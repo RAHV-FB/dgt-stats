@@ -26,7 +26,9 @@ record the source, period and metric of each figure. They are written by
 
 ## Use
 
-The site reads only these files. `scripts/build_site.py` copies the SVGs a page shows into
+The site reads these files and, for coverage years, file dates and code labels, a few tracked raw
+files (the manifest, DGT's dictionary, the INE population files and the toll-motorway series); it
+needs none of the data layers. `scripts/build_site.py` copies the SVGs a page shows into
 `site/figures/` and the tables a page links into `site/tables/`, so a reader can get the full
 result behind a figure. A page that links a missing table stops the build. Neither copy is
 committed. Every committed table is read by a page, a figure, the findings document or a test.

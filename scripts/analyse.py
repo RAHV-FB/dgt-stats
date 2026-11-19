@@ -5,8 +5,10 @@ Usage:
     python scripts/analyse.py figures    # reports/figures/*.svg and captions.json (under a minute)
     python scripts/analyse.py all
 
-``tables`` needs only the processed layer (``scripts/build_tables.py``). ``figures`` comes after ``scripts/microdata.py`` and
-``scripts/severity_model.py``, because the figures include the regional ones.
+``tables`` needs the staging and processed layers (``scripts/ingest.py``,
+``scripts/build_tables.py``). ``figures`` runs after every step that writes tables, because it
+reads them all, those of ``scripts/model.py``, ``scripts/microdata.py``,
+``scripts/severity_model.py`` and ``scripts/exposure_risk.py`` included.
 """
 
 from __future__ import annotations

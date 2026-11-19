@@ -9,8 +9,9 @@ are known. Each answer carries its basis:
 * ``measured``: computed from the file by this module;
 * ``reconciled``: measured against another source on the cases both hold;
 * ``file``: read off the file's own columns or codes (a label, a coding);
-* ``documentation``: the publisher's dictionary, catalogue record or download page (in the
-  manifest), used for definitions only, never for observations.
+* ``documentation``: the publisher's dictionary or download page (whose URL the manifest gives) or
+  a catalogue record cited in ``docs/data_sources.md``, used for definitions only, never for
+  observations.
 
 Writes ``reports/tables/source_comparison.csv`` (one row per source and question).
 """
@@ -84,8 +85,8 @@ def dgt_microdata() -> list[tuple[str, str, str]]:
     return [
         (
             "who records",
-            "compiled and published by the Dirección General de Tráfico (catalogue "
-            "record); the recording police force is not a column of the file",
+            "compiled and published by the Dirección General de Tráfico on DGT en Cifras and "
+            "catalogued on datos.gob.es; the recording police force is not a column of the file",
             "documentation",
         ),
         (

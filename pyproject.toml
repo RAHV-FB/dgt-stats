@@ -27,9 +27,11 @@ dev = [
   "pytest>=8.0",
   "ruff>=0.6",
 ]
-# The browser tests of the built site (tests/test_site_browser.py); they skip without it.
+# The browser tests of the built site (tests/test_site_browser.py, tests/test_tools_browser.py),
+# at the version CI runs. They also need a Chromium build (`python -m playwright install
+# chromium`), and skip without either unless REQUIRE_BROWSER is set.
 browser = [
-  "playwright>=1.56",
+  "playwright==1.56.0",
 ]
 
 [tool.hatch.build.targets.wheel]

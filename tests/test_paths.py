@@ -117,3 +117,37 @@ def test_the_manifest_records_the_dates_the_yearbook_pdf_carries() -> None:
     assert len(created) == 1
     assert f"creado el {dmy(created.pop())}" in row["description"]
     assert f"por última vez el {dmy(modified)}" in row["description"]
+
+
+def test_manifest_descriptions_name_only_repository_files_that_exist() -> None:
+    import re
+
+    # A repository path, not the same letters inside a URL.
+    pattern = r"(?<![\w/.:-])(?:docs|scripts|src|tests)/[\w./-]*\w"
+    for row in _manifest_rows():
+        for named in re.findall(pattern, row["description"]):
+            assert (PROJECT_ROOT / named).exists(), (row["path"], named)
+
+
+def test_the_manifest_records_each_files_original_name() -> None:
+    """A file filed under a new name can be traced to what was downloaded: the last part of its
+    URL names the file, or ``downloaded_as`` does where the URL ends in an archive, a portal's
+    download link or nothing like a file name."""
+    import re
+    from urllib.parse import unquote, urlsplit
+
+    for row in _manifest_rows():
+        if row["downloaded_as"]:
+            continue
+        name = unquote(urlsplit(row["source_url"]).path.rsplit("/", 1)[-1])
+        assert re.fullmatch(r"[^/]+\.(?:xlsx?|csv|txt|pdf|html)", name, flags=re.I), row["path"]
+
+
+def test_the_census_tables_kept_are_the_ones_the_code_reads() -> None:
+    from dgt_stats import io_exposure
+    from dgt_stats.paths import CENSUS_TABLES_2025_PATH, RAW_CENSUS_DIR
+
+    read = {*io_exposure.CENSUS_AGE_TABLE_YEARS, int(CENSUS_TABLES_2025_PATH.stem[-4:])}
+    assert set(CENSUS_TABLE_YEARS) == read
+    kept = {int(path.stem[-4:]) for path in RAW_CENSUS_DIR.glob("censo_tablas_*.xlsx")}
+    assert kept == read

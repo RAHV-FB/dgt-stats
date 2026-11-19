@@ -17,7 +17,8 @@ the national files against the published statistics is `reports/tables/validatio
    over (`emef/exposure.py`) and the EMEF 2024 executive summary's published figures, which only
    check the survey processing (`emef/distance.py`). Definitions such as the public-holiday
    calendars are typed too.
-2. **Raw files are immutable.** `data/raw/<source>/` holds files byte for byte, each listed in
+2. **Raw files are immutable.** `data/raw/<source>/` holds files byte for byte, apart from four
+   extracts written by `scripts/fetch_ine.py` and `scripts/fetch_edm.py`, each listed in
    `data/raw/manifest.csv` with its SHA-256 (checked by `tests/test_paths.py`). Only files the
    code reads, or a published document a check compares against, are kept. Cleaning writes new
    files in `data/staging`, `data/processed` and `data/features`; nothing is edited by hand.
@@ -37,8 +38,9 @@ the national files against the published statistics is `reports/tables/validatio
 ## Layers
 
 `data/raw` holds the source files; `data/staging`, `data/processed` and `data/features` are each
-produced only from the layer before it by the scripts and are not tracked. No source's records are
-merged into another's and there is no master crash database.
+produced only from the layers before it by the scripts and are not tracked (the EMEF files go from
+`data/raw` to `data/processed` directly). No source's records are merged into another's and there
+is no master crash database.
 
 ## National datasets
 
@@ -102,7 +104,7 @@ holding the same set of crash ids.
 The crash and accident-type tables have one row per crash and merge one-to-one. The mediate-cause
 and driver-cause tables have one row per recorded cause (or one blank row) and are aggregated to
 one row per crash before joining. The people table stays person-level, with crash context joined
-many-to-one. The vehicle table is used for type presence only.
+many-to-one. The vehicle table is staged and its rows counted; nothing else reads it.
 
 Count cells leave zero blank. A cause flag says the cause was recorded; mediate causes have no
 explicit "none", so `False` means not recorded. Driver causes have no person or vehicle key and

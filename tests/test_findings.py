@@ -30,3 +30,28 @@ def test_the_document_is_short_plain_markdown() -> None:
 
 def test_the_document_is_deterministic() -> None:
     assert findings.render() == findings.render()
+
+
+def test_every_link_in_the_document_resolves() -> None:
+    """A link to a document beside it must find the file, and a link to the site the page and the
+    section it names. The coding breaks are cited where they are listed, on the methodology page."""
+    from dgt_stats.paths import PROJECT_ROOT
+
+    def page_and_anchor(link: str) -> tuple[str, str]:
+        page, _, anchor = link.removeprefix(findings.SITE_URL).strip("/").partition("#")
+        return (PROJECT_ROOT / "site" / (page or "index.html")).read_text(encoding="utf-8"), anchor
+
+    text = findings.render()
+    links = re.findall(r"\]\(([^)\s]+)\)", text)
+    assert links
+    for link in links:
+        if link.startswith(findings.SITE_URL):
+            html, anchor = page_and_anchor(link)
+            assert not anchor or f'id="{anchor}"' in html, link
+        else:
+            assert (findings.DOCUMENT.parent / link).is_file(), link
+    cited = re.search(r"\]\(([^)\s]+)\)\s+lists\s+the\s+coding\s+breaks", text)
+    assert cited and cited.group(1).startswith(findings.SITE_URL)
+    html, anchor = page_and_anchor(cited.group(1))
+    heading = re.search(rf'<h[2-4] id="{anchor}">([^<]*)<', html)
+    assert heading and heading.group(1).lower().startswith("coding breaks"), cited.group(1)

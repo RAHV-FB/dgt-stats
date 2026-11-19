@@ -232,11 +232,13 @@ def _source_table(numbers: dict[str, str]) -> str:
             "Mobility survey of Spain (MOVILIA)",
             "Ministerio de Transportes",
             f"Spain, {movilia[0]} and {movilia[1]}",
-            f"Published tables: trips by age, main mode and type of day ({movilia[0]}); car "
-            f"journeys over 50 km by age and by month of start ({movilia[1]}).",
+            "Published tables: trips by main mode and type of day, by age and by province, and "
+            f"residents by province ({movilia[0]}); car journeys over 50 km by age "
+            f"({movilia[1]}).",
             "Age mixes for weekend days and for long car journeys, given to the kilometres the "
-            "working-day survey does not cover in the ranges of the rates per kilometre by driver "
-            "age.",
+            "working-day survey does not cover, and a measure of Spain's car travel per resident "
+            "against the province of Barcelona's, in the ranges of the rates per kilometre by "
+            "driver age.",
         ),
         (
             "Population census, relation with economic activity",
