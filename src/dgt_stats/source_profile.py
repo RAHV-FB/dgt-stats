@@ -20,7 +20,8 @@ from __future__ import annotations
 import pandas as pd
 
 from dgt_stats import io_population
-from dgt_stats.microdata import sources
+from dgt_stats.microdata import catalonia, sources
+from dgt_stats.microdata.descriptive import WHOLE_ROAD_SHARE
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROCESSED_DATA_DIR, TABLES_DIR
 
 TABLE = TABLES_DIR / "source_comparison.csv"
@@ -233,10 +234,46 @@ def dgt_aggregates() -> list[tuple[str, str, str]]:
 
 
 # ----------------------------------------------------------------------------- Catalonia
+# The file codes motorways and dual carriageways as such "almost only" in the years that code road
+# types when more than this share of each one's crashes are from those years.
+ALMOST_ONLY = 0.8
+
+
+def _road_type_break(frame: pd.DataFrame) -> str:
+    """The road-type coding break, measured on the file: the years in which it codes motorways
+    and dual carriageways as such (``catalonia.road_type_years``), how many of those crashes fall
+    in them, and how the other years code the same roads (``cat_road_type_by_road``)."""
+    years = catalonia.road_type_years(frame)
+    span = f"{years[0]}-{years[-1]}"
+    in_years = frame.year.isin(years)
+    coded = {code: frame.D_TIPUS_VIA.eq(code) for code in catalonia.HIGH_CAPACITY_ROADS}
+    if not all((rows & in_years).sum() > ALMOST_ONLY * rows.sum() for rows in coded.values()):
+        raise ValueError("the Catalan road-type coding break no longer holds: review its text")
+    text = (
+        f"D_TIPUS_VIA codes motorways and dual carriageways as such almost only in {span}: "
+        + " and ".join(
+            f"{int((rows & in_years).sum()):,} of the {int(rows.sum()):,} '{code}' crashes"
+            for code, rows in coded.items()
+        )
+        + " are from those years; in the other years crashes on the same roads are coded "
+        f"'{catalonia.CONVENTIONAL_ROAD}'"
+    )
+    by_road = _table("cat_road_type_by_road")
+    if by_road is None:
+        return text + " (run `scripts/microdata.py analyse` for the check by road)"
+    return text + (
+        f" ({int(by_road.conventional_other_years.sum()):,} of the "
+        f"{int(by_road.crashes_other_years.sum()):,} crashes of the other years on the "
+        f"{len(by_road)} roads coded as one or the other in at least {WHOLE_ROAD_SHARE:.0%} of "
+        f"their crashes of {span}), so road types are compared only within {span} (see "
+        "`cat_road_type_by_year` and `cat_road_type_by_road`)"
+    )
+
+
 def catalonia_file() -> list[tuple[str, str, str]]:
     frame = pd.read_parquet(
         PROCESSED_DATA_DIR / "catalonia_severe_crashes.parquet",
-        columns=["Any", "nomMun", "nomDem", "D_GRAVETAT"],
+        columns=["Any", "nomMun", "nomDem", "D_GRAVETAT", "year", "zone", "D_TIPUS_VIA"],
     )
     comparison = _table("cat_vs_dgt_province_year")
     artefacts = _table("ml_recording_artefacts")
@@ -315,7 +352,7 @@ def catalonia_file() -> list[tuple[str, str, str]]:
             "measured",
         ),
         ("identifiers", "none; no person or vehicle rows", "file"),
-        ("known recording artefacts", artefact_text, "measured"),
+        ("known recording artefacts", f"{artefact_text}; {_road_type_break(frame)}", "measured"),
         (
             "used for",
             "the model of whether a severe crash was fatal and its tests on held-out years "

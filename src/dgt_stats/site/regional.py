@@ -8,11 +8,13 @@ from __future__ import annotations
 import re
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
+from scipy import stats
 
 from dgt_stats.metrics import wilson
 from dgt_stats.microdata.charts import ROAD_USER_LABELS
-from dgt_stats.microdata.descriptive import WHOLE_ROAD_SHARE
+from dgt_stats.microdata.descriptive import POSTED_LIMIT, WHOLE_ROAD_SHARE
 from dgt_stats.site.components import (
     ALL_PAGES,
     _fmt_dec,
@@ -79,6 +81,9 @@ MOSTLY_CODED_YEARS = 0.8
 HARDLY_CODED = 0.05
 # A province leads "only narrowly" in a year when its rate is less than this share above the next.
 NARROW_LEAD = 0.02
+# The fatal shares at several posted limits differ "by no more than chance" when neither a test
+# of equal shares nor a test for a trend with the limit finds a difference at this level.
+CHANCE_P = 0.05
 
 # Barcelona's two cause lists: causes attached to a driver's action, and contributing factors.
 BCN_CAUSE_KINDS = {" (driver)": "driver cause", " (mediate)": "contributing factor"}
@@ -91,6 +96,11 @@ def _count_word(value: int) -> str:
 def _dash(text: str) -> str:
     """A range written with a hyphen in the tables ('10-30') shown with an en dash."""
     return str(text).replace("-", "–")
+
+
+def _limit(row: pd.Series) -> str:
+    """A posted speed limit or band of limits as the page names it: '60 km/h', '60–70 km/h'."""
+    return _dash(row.level.replace("posted ", ""))
 
 
 def _interval(low: float, high: float) -> str:
@@ -125,6 +135,22 @@ def _pooled_share(rows: pd.DataFrame) -> SimpleNamespace:
     n, events = int(rows.crashes.sum()), int(rows.fatal_crashes.sum())
     low, high = wilson(events, n)
     return SimpleNamespace(n=n, events=events, share=events / n, ci_low=low, ci_high=high)
+
+
+def _limit_tests(rows: pd.DataFrame) -> SimpleNamespace:
+    """Two tests on the fatal shares at several posted limits (rows with ``n``, ``events`` and
+    ``limit``): a chi-square test that the shares are equal, and a Cochran-Armitage test for a
+    linear trend in the share with the limit."""
+    n, events = rows.n.to_numpy(float), rows.events.to_numpy(float)
+    chi2, p_equal, df, _ = stats.chi2_contingency(
+        np.column_stack([events, n - events]), correction=False
+    )
+    limit = rows.limit.to_numpy(float)
+    pooled = events.sum() / n.sum()
+    score = (limit * (events - n * pooled)).sum()
+    variance = pooled * (1 - pooled) * ((n * limit**2).sum() - (n * limit).sum() ** 2 / n.sum())
+    p_trend = 2 * stats.norm.sf(abs(score) / np.sqrt(variance))
+    return SimpleNamespace(chi2=float(chi2), df=int(df), p_equal=float(p_equal), p_trend=p_trend)
 
 
 def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
@@ -209,13 +235,24 @@ def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
         "in those years motorways have the highest fatal share of any road type and urban "
         "streets the lowest",
     )
+    dual = roads.set_index("level").loc[CAT_DUAL]
+    _check(
+        abs(float(dual.share) - float(conventional.share)) < 0.01
+        and dual.ci_low <= conventional.ci_high
+        and conventional.ci_low <= dual.ci_high,
+        "catalonia",
+        "in those years crashes on dual carriageways were fatal about as often as crashes on "
+        "conventional roads",
+    )
     dgt_motorway = _pooled_share(dgt_rows[dgt_rows.label == "motorway"])
+    dgt_dual = _pooled_share(dgt_rows[dgt_rows.label == "dual carriageway"])
     dgt_conventional = _pooled_share(dgt_rows[dgt_rows.label == "conventional road"])
     _check(
-        dgt_motorway.ci_low > dgt_conventional.ci_high,
+        dgt_motorway.ci_low > dgt_conventional.ci_high
+        and dgt_dual.ci_low > dgt_conventional.ci_high,
         "catalonia",
-        "in DGT's coding of the same crashes, crashes on motorways were more often fatal than "
-        "crashes on conventional roads",
+        "in DGT's coding of the same crashes, crashes on motorways and crashes on dual "
+        "carriageways were each more often fatal than crashes on conventional roads",
     )
     dgt_period = f"{overlap_years[0]}–{overlap_years[-1]}"
     return SimpleNamespace(
@@ -224,6 +261,7 @@ def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
         coded_n=int(recorded.n.sum()),
         coded_fatal=coded_fatal,
         conventional=conventional,
+        dual=dual,
         top_road=top_road,
         motorways=motorways,
         duals=duals,
@@ -235,7 +273,9 @@ def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
         file_high=int(file_high),
         dgt_high=int(dgt_high.crashes.sum()),
         dgt_motorway=dgt_motorway,
+        dgt_dual=dgt_dual,
         dgt_conventional=dgt_conventional,
+        dgt_first=overlap_years[0],
         dgt_period=dgt_period,
     )
 
@@ -363,38 +403,61 @@ def _catalonia_facts() -> SimpleNamespace:
 
     limits_ = shares[shares.dimension == "speed limit"].set_index("level")
     generic = limits_.loc["generic limit for the road (value not recorded)"]
-    posted = shares[
-        (shares.dimension == "speed limit")
-        & shares.level.str.startswith("posted ")
-        & (shares.n >= MIN_N)
-    ]
-    posted = posted.assign(
-        limit=posted.level.str.extract(r"(\d+)", expand=False).astype(float)
-    ).sort_values("limit")
     _check(
         generic.n > overall.n / 2,
         "catalonia",
         "most crashes carry the generic limit for the type of road",
     )
-    lowest = posted.iloc[0]
-    # Up to the first band whose interval overlaps the next band's, each band's share is clearly
-    # above the one before; from that band on, the share changes little.
-    apart = [
-        float(low.ci_high) < float(high.ci_low)
-        for (_, low), (_, high) in zip(posted.iloc[:-1].iterrows(), posted.iloc[1:].iterrows())
-    ]
-    level_from = apart.index(False) if False in apart else len(apart)
-    levelled = posted.iloc[level_from:]
-    _check(
-        level_from >= 2
-        and len(levelled) >= 2
-        and not any(apart[level_from:])
-        and float(levelled.ci_high.min()) >= float(levelled.ci_low.max()),
-        "catalonia",
-        "the fatal share rises clearly over the lower posted limits, then changes little: the "
-        "intervals of the higher bands all overlap",
+    # Each posted limit on its own, among those with enough crashes. The share is level from the
+    # lowest limit from which the shares differ by no more than chance: neither a test of equal
+    # shares nor a test for a trend with the limit finds a difference.
+    exact = shares[(shares.dimension == POSTED_LIMIT) & (shares.n >= MIN_N)]
+    exact = exact.assign(limit=exact.level.str.extract(r"(\d+)", expand=False).astype(int))
+    exact = exact.sort_values("limit", ignore_index=True)
+    tests = {start: _limit_tests(exact.iloc[start:]) for start in range(len(exact) - 1)}
+    level_from = next(
+        (start for start, t in tests.items() if min(t.p_equal, t.p_trend) >= CHANCE_P),
+        len(exact),
     )
-    plateau, above = levelled.iloc[0], levelled.iloc[1:]
+    _check(
+        3 <= level_from <= len(exact) - 3,
+        "catalonia",
+        "the fatal share is level, within chance, from one posted limit up, with at least three "
+        "limits below it and three from it up",
+    )
+    rising, level = exact.iloc[:level_from], exact.iloc[level_from:]
+    lowest, below, first_level = rising.iloc[0], rising.iloc[-1], level.iloc[0]
+    level_tests = tests[level_from]
+    level_low, level_high = wilson(int(level.events.sum()), int(level.n.sum()))
+    _check(
+        rising.share.is_monotonic_increasing
+        and _limit_tests(rising).p_trend < CHANCE_P
+        and float(below.ci_high) < level_low,
+        "catalonia",
+        "below that limit the fatal share rises with the limit, and the limit just below it is "
+        "clearly lower than the limits from it up taken together",
+    )
+    # Figure 3 groups the limits in bands. The band that holds both the limit just below the level
+    # and the level's first limit lies between them, and the banded shares rise most steeply up
+    # to it.
+    posted = shares[
+        (shares.dimension == "speed limit")
+        & shares.level.str.startswith("posted ")
+        & (shares.n >= MIN_N)
+    ]
+    ends = posted.level.str.extract(r"(\d+)-(\d+)").astype(int)
+    posted = posted.assign(low=ends[0], high=ends[1]).sort_values("low")
+    mixed = posted[(posted.low <= below.limit) & (posted.high >= first_level.limit)]
+    _check(
+        len(mixed) == 1
+        and float(below.share) < float(mixed.share.iloc[0]) < float(level.share.min())
+        and posted.share.is_monotonic_increasing
+        and posted.share.diff().idxmax() == mixed.index[0],
+        "catalonia",
+        "the band of Figure 3 that holds the limit below the level and the level's first limit "
+        "lies between the two, and the banded shares rise most steeply up to that band",
+    )
+    mixed = mixed.iloc[0]
 
     by_year = frequency.groupby("year")[["crashes", "fatal_crashes", "deaths"]].sum()
     low_year = int(by_year.crashes.idxmin())
@@ -470,9 +533,6 @@ def page_catalonia(captions: dict[str, str]) -> str:
     overall = f.overall
     notes = f'<a href="data.html#{CAT_NOTES}">technical notes</a>'
 
-    def limit(row: pd.Series) -> str:
-        return _dash(row.level.replace("posted ", ""))
-
     body = summary(
         f"In {f.period} the Servei Català de Trànsit recorded {_fmt_int(overall.n)} crashes in "
         "Catalonia that killed or seriously injured someone. In "
@@ -513,15 +573,19 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"<p>In those years about half of the fatal crashes were on conventional roads "
         f"({_fmt_int(road.conventional.events)} of {_fmt_int(road.coded_fatal)}), where "
         f"{_fmt_pct(road.conventional.share)} of serious crashes were fatal (95% interval "
-        f"{_interval(road.conventional.ci_low, road.conventional.ci_high)}). The share was "
-        f"highest on motorways, {_fmt_pct(road.top_road.share)} of "
-        f"{_fmt_int(road.top_road.n)} crashes "
+        f"{_interval(road.conventional.ci_low, road.conventional.ci_high)}), about the same "
+        f"share as on dual carriageways ({_fmt_pct(road.dual.share)}). The share was highest on "
+        f"motorways, {_fmt_pct(road.top_road.share)} of {_fmt_int(road.top_road.n)} crashes "
         f"({_interval(road.top_road.ci_low, road.top_road.ci_high)}), but three years hold too "
-        "few motorway crashes to measure the difference from conventional roads precisely. "
-        "DGT's records, which hold the same crashes, code motorways in every year: in "
-        f"{road.dgt_period} they put the fatal share at {_fmt_pct(road.dgt_motorway.share)} on "
-        f"motorways ({_interval(road.dgt_motorway.ci_low, road.dgt_motorway.ci_high)}) against "
-        f"{_fmt_pct(road.dgt_conventional.share)} on conventional roads "
+        "few motorway crashes to measure the difference from conventional roads precisely.</p>"
+        f"<p>DGT's records hold the same crashes from {road.dgt_first} and code motorways and "
+        f"dual carriageways in every year. In their coding of {road.dgt_period}, crashes on both "
+        "were more often fatal than crashes on conventional roads: "
+        f"{_fmt_pct(road.dgt_motorway.share)} on motorways "
+        f"({_interval(road.dgt_motorway.ci_low, road.dgt_motorway.ci_high)}) and "
+        f"{_fmt_pct(road.dgt_dual.share)} on dual carriageways "
+        f"({_interval(road.dgt_dual.ci_low, road.dgt_dual.ci_high)}), against "
+        f"{_fmt_pct(road.dgt_conventional.share)} "
         f"({_interval(road.dgt_conventional.ci_low, road.dgt_conventional.ci_high)}).</p>"
     )
     body += figure(
@@ -563,22 +627,29 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"and interval, is in the {notes}.</p>"
     )
 
-    body += f"<h2>The fatal share rises with the posted speed limit up to {limit(f.plateau)}</h2>"
+    body += (
+        f"<h2>The fatal share rises with the posted speed limit up to {_limit(f.first_level)}</h2>"
+    )
     body += (
         "<p>The speed-limit field records the limit signposted on the road, not how fast anyone "
-        "was driving; no file in the study records vehicle speeds. Where a limit was posted, "
-        f"the fatal share rises from {_fmt_pct(f.lowest.share)} at {limit(f.lowest)} to "
-        f"{_fmt_pct(f.plateau.share)} at {limit(f.plateau)} and changes little above that ("
-        + ", ".join(f"{_fmt_pct(row.share)} at {limit(row)}" for _, row in f.above.iterrows())
-        + "; the intervals overlap). Higher limits are posted on faster, mostly interurban "
-        "roads, so the rise describes the roads as much as the limits. "
-        f"In {_fmt_int(f.generic.n)} crashes ({_fmt_pct(f.generic.n / overall.n)}) no limit was "
+        "was driving; no file in the study records vehicle speeds. In "
+        f"{_fmt_int(f.generic.n)} crashes ({_fmt_pct(f.generic.n / overall.n)}) no limit was "
         "posted and the generic limit for the type of road applied.</p>"
+        "<p>Where a limit was posted, the fatal share rises from "
+        f"{_fmt_pct(f.lowest.share)} at {_limit(f.lowest)} to {_fmt_pct(f.below.share)} at "
+        f"{_limit(f.below)}, then stays at about "
+        f"{_fmt_pct(f.level.share.min(), 0).removesuffix('%')}–"
+        f"{_fmt_pct(f.level.share.max(), 0)} from {f.first_level.limit} to "
+        f"{_limit(f.level.iloc[-1])}, where the differences between limits are within chance. "
+        f"Figure 3 groups the limits in bands, so its {_limit(f.mixed)} band "
+        f"({_fmt_pct(f.mixed.share)}) lies between the share at {_limit(f.below)} and the level "
+        f"from {_limit(f.first_level)}. Higher limits are posted on faster, mostly interurban "
+        "roads, so the rise describes the roads as much as the limits.</p>"
     )
     body += figure(
         "cat2_fatal_by_speed_limit",
-        "Dot chart of the fatal share by posted speed limit, with 95% intervals; the share "
-        "rises with the lower limits and changes little across the higher ones, and most crashes "
+        "Dot chart of the fatal share by band of posted speed limit, with 95% intervals; the "
+        f"share rises across the bands, most steeply up to {_limit(f.mixed)}, and most crashes "
         "have no posted limit recorded",
         captions,
     )
@@ -614,7 +685,11 @@ def page_catalonia(captions: dict[str, str]) -> str:
         [
             ("cat_fatal_share", "fatal share by group"),
             ("cat_road_type_by_year", "road type by year, in the file and in DGT's records"),
-            ("cat_road_type_by_road", "road type by year on motorways and dual carriageways"),
+            (
+                "cat_road_type_by_road",
+                f"how the motorways and dual carriageways of {road.coded_period} are coded then "
+                "and in the other years",
+            ),
             ("cat_frequency", "crashes by year, province and zone"),
             ("cat_vs_dgt_province_year", "comparison with DGT's crash records"),
             ("cat_per_resident_province_year", "crashes per resident"),
@@ -653,8 +728,8 @@ def _catalonia_notes(captions: dict[str, str]) -> str:
         f"<p>These notes support {page}. How a share computed from crash records is read is set "
         'out under <a href="#records">Reading police crash records</a>; the repository\'s '
         "the consistency checks on the file are in the downloads of that page.</p>"
-        '<h3 id="catalonia-shares">Fatal share by zone, road, vehicle, crash type, lighting and '
-        "junction</h3>"
+        '<h3 id="catalonia-shares">Fatal share by zone, road, vehicle, speed limit, crash type, '
+        "lighting and junction</h3>"
         "<p>Each group is one circumstance at a time, so the groups overlap. A crash involving "
         "several kinds of vehicle or road user counts in each. Zone and road type are separate "
         "fields of the file, so their urban-street groups differ, and road type is compared only "
@@ -667,6 +742,18 @@ def _catalonia_notes(captions: dict[str, str]) -> str:
         "types by year</a>, and the roads it codes as motorways or dual carriageways in "
         f'{road.coded_period} in the <a href="tables/cat_road_type_by_road.csv">table of '
         "motorways and dual carriageways</a>.</p>"
+        "<p>Figure 3 on that page groups the posted speed limits in bands, and the table of fatal "
+        "shares also gives each limit on its own. From "
+        f"{f.first_level.limit} to {_limit(f.level.iloc[-1])}, the "
+        f"shares at the limits with at least {MIN_N} crashes differ by no more than chance: a "
+        f"chi-square test of equal shares gives {f.level_tests.chi2:.1f} on "
+        f"{f.level_tests.df} degrees of freedom (p = {f.level_tests.p_equal:.2f}), and a test "
+        f"for a trend with the limit p = {f.level_tests.p_trend:.2f}. The share at "
+        f"{_limit(f.below)}, {_fmt_pct(f.below.share)} (95% interval "
+        f"{_interval(f.below.ci_low, f.below.ci_high)}), lies below that of the limits from "
+        f"{f.first_level.limit} km/h up taken together, "
+        f"{_fmt_pct(f.level.events.sum() / f.level.n.sum())} "
+        f"({_interval(f.level_low, f.level_high)}).</p>"
         + figure(
             "cat4_fatal_by_crash_type",
             "Dot chart of the fatal share by type of crash, with 95% intervals; head-on "

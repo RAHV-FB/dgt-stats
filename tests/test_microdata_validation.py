@@ -240,6 +240,28 @@ def test_every_source_answers_every_question() -> None:
     assert set(frame.basis) <= {"measured", "reconciled", "file", "documentation"}
 
 
+def test_the_catalan_files_artefacts_include_its_road_type_break() -> None:
+    answers = _table("source_comparison").set_index(["source", "question"]).answer
+    text = answers.loc[("Catalonia, Servei Català de Trànsit", "known recording artefacts")]
+    # Beside the outcome-dependent placeholders, as the DGT row lists DGT's coding breaks.
+    assert "outcome-dependent recording" in text
+    assert "D_TIPUS_VIA codes motorways and dual carriageways as such almost only in 2013-2015" in (
+        text
+    )
+    years = _table("cat_road_type_by_year")
+    cat = years[years.source == "Servei Català de Trànsit"]
+    for code in ("Autopista", "Autovia"):
+        rows = cat[cat.road_type == code]
+        coded = int(rows[rows.file_codes_motorways].crashes.sum())
+        assert f"{coded:,} of the {int(rows.crashes.sum()):,} '{code}' crashes" in text
+    roads = _table("cat_road_type_by_road")
+    assert (
+        f"{int(roads.conventional_other_years.sum()):,} of the "
+        f"{int(roads.crashes_other_years.sum()):,} crashes of the other years on the "
+        f"{len(roads)} roads" in text
+    )
+
+
 def test_the_severity_tests_sit_beside_a_reference_and_the_table() -> None:
     tests = _table("sev_tests")
     # The last year, each province left out, and Barcelona city, each with its own in-domain

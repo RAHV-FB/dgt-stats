@@ -91,9 +91,12 @@ file allows.
 least one death or serious injury. No source key (`cat_crash_id` is a surrogate). Slight-injury crashes are absent, so the
 file supports severity among serious crashes, not how often crashes happen. `C_VELOCITAT_VIA` is
 the road's speed limit, not a vehicle's speed, and a limit only where `D_LIMIT_VELOCITAT` is
-"Senyal velocitat". Severity follows the 24-hour definition. Allowed: aggregates by province and
-year with the DGT microdata and INE residents. Forbidden: matching any Catalan row to a Barcelona
-or DGT record by date, hour, coordinates, street, municipality, injury count or any fuzzy rule.
+"Senyal velocitat". `D_TIPUS_VIA` codes motorways and dual carriageways as such almost only in
+2013-2015, so road types are compared only within those years. Severity follows the 24-hour
+definition. Allowed: aggregates by province and year with the DGT microdata and INE residents, and
+by year and road type beside DGT's coding of the same crashes. Forbidden: matching any Catalan row
+to a Barcelona or DGT record by date, hour, coordinates, street, municipality, injury count or any
+fuzzy rule.
 
 **Barcelona 2025 (`barcelona/2025/`).** Guàrdia Urbana, six tables sharing `Numero_expedient`
 (spelt `Número_expedient` in the driver-cause file; only the column name is normalised), each
@@ -114,6 +117,7 @@ person-level use of the cause tables.
 ## Where sources meet
 
 Aggregates only: the Catalan file against the DGT microdata by province and year (2016-2023;
-counts compared, 24-hour definition validated); the Catalan file per resident (a rate per
+counts compared, 24-hour definition validated) and by year and road type (each source in its own
+coding); the Catalan file per resident (a rate per
 resident, not risk); DGT drivers against a regional survey's working-day kilometres by age group
 (ratios between ages, with a sensitivity range). No record is matched in any of them.

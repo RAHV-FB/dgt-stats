@@ -46,12 +46,14 @@ fitted crashes, 203 of the 223 at the motorway level and 409 of the 490 at the d
 level are from 2013-2015, and the test years 2016-2023 hold only 7 and 65. In the other years the
 State and regional levels, the reference crash's among them, hold crashes on motorways and dual
 carriageways. The motorway and dual-carriageway contrasts in `sev_contrasts` therefore describe
-2013-2015 crashes only, and no result on the site uses them. Refitted with the published
-specification and penalty and the coding of the other years applied to every year, so that each
-motorway and dual-carriageway crash counts under the conventional road of its owner network, or is
-left out where none is named (`sev_road_coding`), the worked examples' ratios move by at most 0.03
-and the reference crash's fatal share from 13.4% to 13.3%. The published results do not depend on
-the break, so the model is not refitted with another road coding.
+almost only 2013-2015 crashes, and no estimate on the model page uses them. Refitted with the
+published specification and penalty and the coding of the other years applied to every year, so
+that each motorway and dual-carriageway crash counts under the conventional road of its owner
+network, or is left out where none is named (`sev_road_coding`), the worked examples' ratios move by
+at most 0.03 and the reference crash's fatal share from 13.4% to 13.3%. The worked examples and the
+reference crash do not depend on the break, so the model is not refitted with another road coding.
+The check gives point estimates only: it does not select the specification again or repeat the
+tests on later years.
 
 ## Model
 
@@ -113,6 +115,6 @@ other source records the inputs, so there is no test outside the Catalan file.
 - The 1,840 crashes with an outcome-dependent road-owner field are excluded, so the results do
   not describe crashes on conventional roads whose owner is "other" or blank.
 - The road levels follow the file's road-type coding, which separates motorways and dual
-  carriageways almost only in 2013-2015: those two levels describe crashes of those years, and the
-  tests on later years say almost nothing about them.
+  carriageways almost only in 2013-2015: those two levels describe almost only crashes of those
+  years, and the tests on later years say almost nothing about them.
 - "Fatal" is a death within 24 hours; Spain's official figures count deaths within 30 days.

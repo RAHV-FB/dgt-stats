@@ -244,6 +244,27 @@ def _pedestrian_by_zone(crashes: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+# Each posted limit on its own, beside the bands of the "speed limit" dimension. The bands pair
+# limits 10 km/h apart, and the 60-70 km/h band pairs a lower share at 60 km/h with the share of
+# the limits from 70 km/h up.
+POSTED_LIMIT = "posted speed limit"
+
+
+def _posted_limits(crashes: pd.DataFrame, dataset: str) -> pd.DataFrame:
+    posted = crashes[crashes.speed_limit_kmh.notna()]
+    kmh = posted.speed_limit_kmh.astype(int)
+    out = shares(
+        posted.assign(posted_limit="posted " + kmh.astype(str) + " km/h"),
+        "fatal",
+        {POSTED_LIMIT: "posted_limit"},
+        dataset,
+        "fatal",
+        CAT_UNIT,
+    )
+    order = out.level.str.extract(r"(\d+)", expand=False).astype(int)
+    return out.iloc[order.argsort(kind="stable")]
+
+
 def catalonia_severity() -> pd.DataFrame:
     crashes = catalonia.read().copy()
     crashes["single_unit_label"] = np.where(crashes.single_unit, "one unit", "two or more units")
@@ -256,7 +277,10 @@ def catalonia_severity() -> pd.DataFrame:
     flags = flag_shares(
         crashes, "fatal", CAT_UNIT_FLAGS, label, "fatal", CAT_UNIT, "unit type involved"
     )
-    return pd.concat([out, roads, flags, _pedestrian_by_zone(crashes)], ignore_index=True)
+    return pd.concat(
+        [out, roads, flags, _pedestrian_by_zone(crashes), _posted_limits(crashes, label)],
+        ignore_index=True,
+    )
 
 
 # A road counts as coded a motorway or dual carriageway along its length when the file codes at
