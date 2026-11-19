@@ -217,23 +217,33 @@ def _speed() -> str:
     )
 
 
+# The sev_contrasts row that averages over every fitted crash instead of one reference crash.
+AVERAGE_BASE = "every fitted crash"
+
+
 def _heavy_vehicles() -> str:
     contrasts = read_table("sev_contrasts")
-    heavy = contrasts[contrasts.base == "interurban"].set_index(["input", "level"])
-    heavy = heavy.loc[("users", "heavy_vehicle")]
+    rows = contrasts[contrasts.input == "users"].set_index(["base", "level"])
+    heavy = rows.loc[(AVERAGE_BASE, "heavy_vehicle")]
+    reference = rows.loc[("interurban", "heavy_vehicle")]
     _require(
         "heavy vehicles",
         {
             "a heavy vehicle about doubles the fatal share, clearly": 1.7 < float(heavy.ratio) < 2.3
             and float(heavy.ratio_low) > 1.5,
+            "averaged over every crash, as for the model page's reference crash": abs(
+                float(heavy.ratio) - float(reference.ratio)
+            )
+            < 0.1,
         },
     )
     return _finding(
         "In Catalonia, severe crashes involving a heavy vehicle were fatal about twice as often",
         "among crashes that killed or seriously injured someone, the Catalan severity model puts "
-        f"the fatal share {float(heavy.ratio):.1f} times as high with a lorry or bus involved "
-        f"(95% interval {float(heavy.ratio_low):.1f}–{float(heavy.ratio_high):.1f}), other "
-        "recorded circumstances held equal; the model has been tested only within Catalonia.",
+        f"the fatal share {float(heavy.ratio):.1f} times as high with a lorry or bus involved, "
+        "averaged over the recorded crashes with their other recorded circumstances held equal "
+        f"(95% interval {float(heavy.ratio_low):.1f}–{float(heavy.ratio_high):.1f}, coefficient "
+        "uncertainty only); the model has been tested only within Catalonia.",
         [("severity-models", "")],
     )
 

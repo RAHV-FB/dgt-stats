@@ -955,7 +955,9 @@ def _severity_model_figures(figures_dir: Path, captions: dict[str, str]) -> None
         "Crashes in Catalonia in which someone was killed or seriously injured, 2016–2023, on "
         "the roads the model covers. Each year was predicted by a model fitted only on the "
         "years before it, with its penalty, form, roads-through-towns rule and whether each "
-        "province has a starting level of its own also chosen on those years alone. The crashes are split into ten equal groups by the model's prediction "
+        "province has a starting level of its own also chosen on those years alone, from options "
+        "set after earlier results on these years had been seen. The crashes are split into ten "
+        "equal groups by the model's prediction "
         f"(about {int(model.n.median()):,} crashes each), and separately by the table's. Each dot "
         "is the share of a group's crashes that were fatal (someone died within 24 hours), with "
         "its 95% interval, against the group's average prediction",

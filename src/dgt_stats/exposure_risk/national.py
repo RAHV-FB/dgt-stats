@@ -84,6 +84,7 @@ NUMERATOR_BANDS: dict[str, tuple[str, ...]] = {
 PRIVATE_CARS = ("Turismo sin remolque", "Turismo con remolque")
 PUBLIC_SERVICE_CARS = ("Turismo de SP hasta 9 plazas",)
 BARCELONA_PROVINCE = "08"
+MADRID_PROVINCE = "28"
 KM_SERVICE_PATH = RAW_DATA_DIR / "dgt" / "km_itv_2024" / "km_servicio_2024.xlsx"
 # Service classes of DGT's kilometre table: taxi (A04) and car hire with driver (A02, the
 # ride-hailing licences) are driven for a living; car hire without driver (A01) and driving
@@ -1062,12 +1063,3 @@ def _sex_per_km(profile: dict) -> pd.DataFrame:
             }
         )
     return pd.DataFrame(result)
-
-
-# ----------------------------------------------------------------------------- old figure
-
-
-# ----------------------------------------------------------------------------- 75 and over: anatomy
-
-
-MADRID_PROVINCE = "28"

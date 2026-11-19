@@ -14,3 +14,9 @@ road_x_crash_table,brier,0.0966496254,0.1045558042
 road_x_crash_table,brier_minus_model,0.001869296749,0.003937547219
 road_x_crash_table,log_loss,0.3313270487,0.3531536447
 road_x_crash_table,log_loss_minus_model,0.006889199422,0.01347563146
+road_x_crash_x_heavy_table,roc_auc,0.7108218189,0.7380148161
+road_x_crash_x_heavy_table,roc_auc_minus_model,-0.02314718993,-0.00569601073
+road_x_crash_x_heavy_table,brier,0.09538539082,0.1034671181
+road_x_crash_x_heavy_table,brier_minus_model,0.0008126484915,0.002647226226
+road_x_crash_x_heavy_table,log_loss,0.3261495031,0.34845468
+road_x_crash_x_heavy_table,log_loss_minus_model,0.002516557018,0.008469903469

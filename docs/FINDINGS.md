@@ -149,17 +149,23 @@ Those on interurban roads, involving heavy vehicles and in head-on collisions.
 - **Strong.** Of 24,478 crashes with a death or serious injury in Catalonia (2010–2023), 12.6% were
   fatal. The fatal share was 19.2% on interurban roads and 6.9% on urban streets, 27.8% with a heavy
   vehicle involved and 25.0% in head-on collisions (the highest of any kind of crash).
-- **Moderate.** With the other recorded circumstances held equal, the model puts the fatal share 2.0
-  times as high with a heavy vehicle involved (95% interval 1.7–2.2). The interval covers
-  coefficient uncertainty only, and the model was tested only within Catalonia.
+- **Moderate.** With the other recorded circumstances held equal and averaged over the recorded
+  crashes, the model puts the fatal share 2.0 times as high with a heavy vehicle involved (95%
+  interval 1.8–2.2), and 2.0 times (1.7–2.2) for a side collision between two cars on a regional
+  road. The intervals cover coefficient uncertainty only; under another form of the model, with the
+  crashes left out for their road-owner field kept, or with a term for a heavy vehicle together with
+  a pedestrian or rider, the ratio for that collision is 1.9 to 2.2. The model was tested only
+  within Catalonia.
 - **Strong.** The Catalan file's fatal crashes equal DGT's crashes with a death within 24 hours in
   all 32 province-years of 2016–2023.
 - **Moderate.** On the crashes of 2016–2023, each predicted from earlier years, the model ranks
-  fatal crashes better than a table of fatal shares by road and crash type (ROC-AUC 0.74 against
-  0.71), but not on roads through towns (0.55 against 0.58).
+  fatal crashes better than a two-way table of fatal shares by road and crash type (ROC-AUC 0.74
+  against 0.71) and, by less, than one that also splits by whether a heavy vehicle was involved
+  (0.72), but not on roads through towns (0.55 against 0.58).
 
 Main limit: the model was tested only within Catalonia; its inputs are recorded in no other source,
-and a fatal crash there means a death within 24 hours.
+and a fatal crash there means a death within 24 hours, which misses more of the later deaths after
+urban and pedestrian crashes.
 
 ## 10. Who is seriously hurt in Barcelona's crashes (2025)?
 

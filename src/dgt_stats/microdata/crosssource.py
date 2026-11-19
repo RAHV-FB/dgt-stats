@@ -20,6 +20,11 @@ contract. Three comparisons are legitimate because both sides share a real key:
    serious injury within 24 hours, the four Catalan provinces) by DGT's road-type code. Each
    source keeps its own coding; the table shows that the file codes motorways and dual
    carriageways as such only in some years, while DGT's records code them in every year.
+4. **Late deaths** (``late_deaths``). DGT's records alone, for the four Catalan provinces and the
+   years both sources cover: how many crashes with a death within 30 days had one within 24 hours,
+   by zone and for pedestrians struck, and the fatal share of the crashes with a death or serious
+   injury within 24 hours under each definition. It shows how far the Catalan file's 24-hour
+   definition changes a comparison between zones; no Catalan crash is matched.
 
 Barcelona 2025 has no counterpart: the DGT microdata end in 2024, INE's table is by province
 rather than municipality, and Catalonia's file ends in 2023.
@@ -184,11 +189,75 @@ def road_type_by_year() -> pd.DataFrame:
     return out.sort_values(["source", "year", "road_type"], ignore_index=True)
 
 
+# DGT's zone codes (``ZONA``) and its code for a pedestrian struck (``TIPO_ACCIDENTE``).
+DGT_ZONES = {
+    1: "interurban road",
+    2: "road through a town",
+    3: "urban street",
+    4: "urban motorway or dual carriageway",
+}
+DGT_PEDESTRIAN_STRUCK = 7
+
+
+def late_deaths() -> pd.DataFrame:
+    """What the 24-hour definition of a fatal crash leaves out, by zone and for crashes in which a
+    pedestrian was struck, in DGT's records for the four Catalan provinces over the years they
+    share with the Catalan file. For each group: the crashes with a death within 30 days and how
+    many of them had one within 24 hours; and, among the crashes with a death or serious injury
+    within 24 hours (the population of the Catalan file), the fatal share counting deaths within
+    24 hours and counting deaths within 30 days."""
+    columns = ["ANYO", "COD_PROVINCIA", "ZONA", "TIPO_ACCIDENTE", "TOTAL_MU24H", "TOTAL_HG24H"]
+    dgt = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=[*columns, "TOTAL_MU30DF"])
+    dgt = dgt[pd.to_numeric(dgt.COD_PROVINCIA, errors="coerce").isin(PROVINCES.values())]
+    year = pd.to_numeric(dgt.ANYO, errors="coerce")
+    shared = sorted(set(catalonia.read().year) & set(year.dropna().astype(int)))
+    dgt = dgt[year.isin(shared).to_numpy()]
+    deaths_24h = pd.to_numeric(dgt.TOTAL_MU24H, errors="coerce").fillna(0)
+    serious_24h = pd.to_numeric(dgt.TOTAL_HG24H, errors="coerce").fillna(0)
+    deaths_30d = pd.to_numeric(dgt.TOTAL_MU30DF, errors="coerce").fillna(0)
+    frame = pd.DataFrame(
+        {
+            "fatal_24h": deaths_24h.gt(0).to_numpy(),
+            "fatal_30d": deaths_30d.gt(0).to_numpy(),
+            "severe_24h": (deaths_24h + serious_24h).gt(0).to_numpy(),
+            "zone": pd.to_numeric(dgt.ZONA, errors="coerce").map(DGT_ZONES).to_numpy(),
+            "pedestrian": (
+                pd.to_numeric(dgt.TIPO_ACCIDENTE, errors="coerce") == DGT_PEDESTRIAN_STRUCK
+            ).to_numpy(),
+        }
+    )
+    groups = {("all crashes", "all"): pd.Series(True, index=frame.index)}
+    groups |= {("zone", label): frame.zone == label for label in DGT_ZONES.values()}
+    groups |= {
+        ("crash type", "pedestrian struck"): frame.pedestrian,
+        ("crash type", "other"): ~frame.pedestrian,
+    }
+    rows = []
+    for (dimension, level), mask in groups.items():
+        dead = frame[mask & frame.fatal_30d]
+        severe = frame[mask & frame.severe_24h]
+        rows.append(
+            {
+                "dimension": dimension,
+                "level": level,
+                "years": f"{shared[0]}-{shared[-1]}",
+                "crashes_fatal_30d": len(dead),
+                "of_which_fatal_24h": int(dead.fatal_24h.sum()),
+                "share_fatal_within_24h": dead.fatal_24h.mean() if len(dead) else float("nan"),
+                "crashes_fatal_or_serious_24h": len(severe),
+                "fatal_share_24h": severe.fatal_24h.mean() if len(severe) else float("nan"),
+                "fatal_share_30d": severe.fatal_30d.mean() if len(severe) else float("nan"),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def write() -> dict[str, pd.DataFrame]:
     tables = {
         "cat_vs_dgt_province_year": catalonia_vs_dgt(),
         "cat_per_resident_province_year": catalonia_per_resident(),
         "cat_road_type_by_year": road_type_by_year(),
+        "cat_dgt_late_deaths": late_deaths(),
     }
     for name, frame in tables.items():
         frame.to_csv(TABLES_DIR / f"{name}.csv", index=False, float_format="%.6g")

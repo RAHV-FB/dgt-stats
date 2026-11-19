@@ -1,0 +1,5 @@
+zone,vulnerable_user,crashes_with_heavy_vehicle,fatal_with_heavy_vehicle,crashes_without_heavy_vehicle,fatal_without_heavy_vehicle,share_with_heavy_vehicle,share_without_heavy_vehicle,ratio,likelihood_ratio,p_value
+urban,True,683,135,10093,567,0.1976573939,0.0561775488,3.518441051,17.51894042,2.844597381e-05
+urban,False,257,21,1239,121,0.08171206226,0.09765940274,0.8367045053,17.51894042,2.844597381e-05
+interurban,True,340,105,4384,609,0.3088235294,0.1389142336,2.223123732,4.711583098,0.0299600499
+interurban,False,1213,409,3249,718,0.3371805441,0.2209910742,1.525765443,4.711583098,0.0299600499
