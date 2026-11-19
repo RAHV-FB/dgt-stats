@@ -1038,10 +1038,69 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     # The occupant shares are computed, not typed.
     assert f"{bike.occupant_deaths_per_fatal_involvement:.2f} for a motorcycle" in text
     assert f"A figure of {truck.occupant_deaths_per_fatal_involvement:.2f}" in text
-    # The table has all-roads rows only, and the intervals are said to cover the counts only.
+    # The table has all-roads rows only, and the intervals are said to cover chance in the counts
+    # only: not the clustering of vehicles in one crash, nor the error of the kilometres.
     rates = pd.read_csv(TABLES_DIR / "q6_rates_2022.csv")
     assert "zone" not in rates.columns and rates.per_billion_km.notna().all()
-    assert "not the uncertainty of the modelled kilometres" in text
+    assert "treat each vehicle as independent" in text
+    assert "take the modelled kilometres as exact" in text
+    # The registration mismatch is named on both sides, and the fleet is defined.
+    assert "kilometres include Spanish vehicles' driving abroad" in text
+    assert "the direction of the net effect is unknown" in text
+    assert "in the previous ten years" in text
+    # 2022 is the highest year of the yearbook tables, so its ratios are given beside the ratios
+    # over all the years, each from the table by year and with its interval.
+    by_year = pd.read_csv(TABLES_DIR / "q6_ratios_by_year.csv").astype({"period": str})
+    span = by_year.loc[by_year.pooled, "period"].iloc[0]
+
+    def ratio(group: str, measure: str, period: str) -> pd.Series:
+        rows = by_year[(by_year.group == group) & (by_year.measure == measure)]
+        return rows.set_index("period").loc[period]
+
+    def interval(row: pd.Series) -> str:
+        return f"95% interval {row.ratio_per_bn_km_low:.1f}–{row.ratio_per_bn_km_high:.1f}"
+
+    this_year, pooled = (ratio("heavy_truck", "fatal_involvement", p) for p in ("2022", span))
+    assert f"{per_km:.1f} times per kilometre ({interval(this_year)})" in text
+    assert f"These were the highest ratios of {span.replace('-', '–')}" in text
+    assert (
+        f"{pooled.ratio_per_100k_vehicles:.1f} times per vehicle and "
+        f"{pooled.ratio_per_bn_km:.1f} times per kilometre ({interval(pooled)})"
+    ) in text
+    # Occupant deaths: the ratio of the two rates is tested, not the overlap of their intervals.
+    occupants = ratio("heavy_truck", "occupant_deaths", span)
+    occupants_2022 = ratio("heavy_truck", "occupant_deaths", "2022")
+    assert f"{occupants.ratio_per_bn_km:.1f} times a car's over" in text
+    assert f"({interval(occupants)})" in text
+    assert f"a ratio of {occupants_2022.ratio_per_bn_km:.1f} ({interval(occupants_2022)})" in text
+    assert occupants_2022.ratio_per_bn_km_low < 1 < occupants_2022.ratio_per_bn_km_high
+    assert occupants.ratio_per_bn_km_high < 1
+    assert "about the same" not in text and "intervals overlap" not in text
+    # So is the order of mopeds and buses: by the ratio of their rates and its interval.
+    fatal = rates[rates.measure == "fatal_involvement"].set_index("group")
+    moped, bus = fatal.loc["moped"], fatal.loc["bus"]
+    order = (moped["count"] / moped.vehicle_km) / (bus["count"] / bus.vehicle_km)
+    half = 1.959964 * np.sqrt(1 / moped["count"] + 1 / bus["count"])
+    assert (
+        f"the rate for mopeds is {order:.1f} times that for buses (95% interval "
+        f"{order * np.exp(-half):.1f}–{order * np.exp(half):.1f}), so their order is not "
+        "established"
+    ) in text
+    assert order * np.exp(-half) < 1
+    # The methodology page defines the fleet, names both sides of the registration mismatch,
+    # shows how old the mopeds are, and says how the years are compared.
+    notes = (built / "data.html").read_text(encoding="utf-8")
+    notes = notes[notes.index('id="vehicle-kilometres"') :]
+    notes = notes[: notes.index("<h2")]
+    assert "re-registration or fine on record in the previous ten years" in notes
+    assert "since those kilometres include their driving abroad" in notes
+    by_age = pd.read_csv(TABLES_DIR / "q6_km_by_age_2022.csv")
+    mopeds = by_age[by_age.group == "moped"]
+    old = mopeds.age_band.isin(["15-19 years", "20 years and over"])
+    share = mopeds.n_vehicles[old].sum() / mopeds.n_vehicles.sum()
+    assert f"{share * 100:.0f}% of the mopeds in it were 15 or more years old" in notes
+    assert 'href="tables/q6_ratios_by_year.csv"' in notes
+    assert "it compares crash counts across years, not DGT's kilometre estimates" in notes
     # At most one closing synthesis, and only after the evidence; no generic heading.
     conclusions = text.count('<div class="conclusion">')
     assert conclusions <= 1

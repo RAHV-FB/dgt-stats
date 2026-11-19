@@ -166,8 +166,10 @@ SUMMARIES = {
     "q9_infraction_shares": speed.infraction_shares,
     # Vehicles per kilometre
     "q6_vehicle_km_2022": vehicles.vehicle_km,
+    "q6_km_by_age_2022": vehicles.km_by_age,
     "q6_rates_2022": vehicles.rates_2022,
     "q6_summary_2022": vehicles.summary_2022,
+    "q6_ratios_by_year": vehicles.ratios_by_year,
     # Policy
     **{
         name: _policy_table(name)

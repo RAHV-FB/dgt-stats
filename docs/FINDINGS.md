@@ -105,13 +105,15 @@ Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.
 
 - **Strong.** Per kilometre in 2022, motorcycles were in fatal crashes 10.1 times as often as cars
   (39.5–47.8 against 4.1–4.5 per billion km, 95% intervals; the intervals cover the crash counts
-  only, and the rate rests on DGT's modelled kilometres), mostly because they are in more crashes.
+  only, and the rate rests on DGT's modelled kilometres), mostly because they are in more crashes;
+  10.0 times over 2020–2024 on the same kilometres.
 - **Moderate.** Heavy trucks are in fewer injury crashes per kilometre than cars (0.42 times), but
-  the share that are fatal is 5.9 times a car's. Deaths per vehicle in a fatal crash average 0.18
-  for a truck's own occupants, so most of those killed were outside the truck.
+  the share that are fatal is 5.9 times a car's in 2022, the highest of 2020–2024, and 5.1 times
+  over the five years. Deaths per vehicle in a fatal crash average 0.18 for a truck's own occupants,
+  so most of those killed were outside the truck.
 
 Main limit: the kilometres are DGT's modelled estimates for one year, valid for groups of vehicles,
-and the intervals cover the crash counts only.
+and the intervals cover chance in the crash counts only, treating each vehicle as independent.
 
 ## 7. How do speed and the other recorded factors relate to deaths?
 
