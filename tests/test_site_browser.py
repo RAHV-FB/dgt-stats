@@ -42,7 +42,9 @@ SITE = PROJECT_ROOT / "site"
 PHONE = {"width": 390, "height": 844}
 LAPTOP = {"width": 1280, "height": 760}
 
-if not (SITE / "crash-explorer.html").exists():
+# The pages are committed, but the figures and tables they show are copied into site/ by the
+# build and are not, so without them the site has not been built here.
+if not ((SITE / "figures").is_dir() and (SITE / "tables").is_dir()):
     if REQUIRED:
         raise RuntimeError("REQUIRE_BROWSER is set but the site is not built: run build_site.py")
     pytest.skip("run scripts/build_site.py first", allow_module_level=True)
@@ -51,10 +53,13 @@ if not (SITE / "crash-explorer.html").exists():
 def _executable() -> str | None:
     if os.environ.get("PLAYWRIGHT_CHROMIUM"):
         return os.environ["PLAYWRIGHT_CHROMIUM"]
+    # A Chromium that Playwright installed for another release, in the older or the newer layout.
     root = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "/opt/pw-browsers"))
     for pattern in (
         "chromium_headless_shell-*/chrome-linux/headless_shell",
+        "chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell",
         "chromium-*/chrome-linux/chrome",
+        "chromium-*/chrome-linux64/chrome",
     ):
         found = sorted(root.glob(pattern))
         if found:

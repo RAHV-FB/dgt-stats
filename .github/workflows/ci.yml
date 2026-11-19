@@ -19,9 +19,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -39,20 +39,29 @@ jobs:
           ruff check src scripts tests
           ruff format --check src scripts tests
 
+      # The data-layer cache below is keyed on the raw files' manifest, so the raw files must match
+      # the checksums it lists.
+      - name: Check the raw files against their checksums
+        env:
+          REQUIRE_DATA: "1"
+        run: pytest -m slow tests/test_paths.py
+
       # The staging and processed layers of the national data are rebuilt from the raw files in
       # data/raw, which are tracked. They take about six minutes to build, so they are cached on
-      # the raw files and on the code that reads them; the reconciliation checks rerun either way.
+      # the raw files' manifest, the locked dependencies and every module of the code that reads
+      # them (tests/test_workflows.py checks the list); the reconciliation checks rerun either way.
       - name: Restore the data layers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             data/staging/dgt
             data/processed/dgt_accidentes.parquet
           key: >-
-            data-${{ hashFiles('data/raw/manifest.csv',
+            data-${{ hashFiles('data/raw/manifest.csv', 'requirements.lock',
+            'scripts/ingest.py', 'scripts/build_tables.py', 'src/dgt_stats/__init__.py',
             'src/dgt_stats/io_*.py', 'src/dgt_stats/agebands.py', 'src/dgt_stats/codes.py',
-            'src/dgt_stats/derive.py', 'src/dgt_stats/labels.py', 'src/dgt_stats/validate.py',
-            'src/dgt_stats/paths.py', 'scripts/ingest.py', 'scripts/build_tables.py') }}
+            'src/dgt_stats/derive.py', 'src/dgt_stats/labels.py', 'src/dgt_stats/paths.py',
+            'src/dgt_stats/rates.py', 'src/dgt_stats/validate.py', 'src/dgt_stats/vehicles.py') }}
 
       - name: Build the staging layer and reconcile against DGT's published totals
         run: python scripts/ingest.py all
@@ -120,7 +129,11 @@ jobs:
           test -z "$(git status --porcelain -- docs ':(exclude)docs/FINDINGS.md')"
           python scripts/compare_reports.py --rebuilt-after "$RUNNER_TEMP/pipeline-start"
 
+      # Here every layer and table has been built, so a test that skips for want of one fails
+      # (tests/conftest.py).
       - name: Test
+        env:
+          REQUIRE_DATA: "1"
         run: pytest
 
   browser:
@@ -128,9 +141,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
