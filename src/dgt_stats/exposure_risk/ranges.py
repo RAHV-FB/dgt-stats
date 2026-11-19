@@ -201,7 +201,9 @@ def ranges(rates: pd.DataFrame, older: pd.DataFrame, sex: pd.DataFrame) -> pd.Da
         raise ValueError(f"ranges: central ratio outside its range:\n{out[~inside]}")
     centre = grid[grid.label == "central"]
     for measure, column in (("involved per km", "involved"), ("killed per km", "killed")):
-        for group in GROUPS:
+        # The older groups' centre is the conditional estimate on the Madrid split
+        # (:func:`national.older_split`), published for involvement only.
+        for group in (*GROUPS, *(OLDER if column == "involved" else ())):
             published = float(out[(out.measure == measure) & (out.group == group)].ratio.iloc[0])
             found = float(centre[centre.measure == measure][group].iloc[0])
             if not np.isclose(found, published, rtol=1e-9):

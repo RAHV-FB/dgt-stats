@@ -81,9 +81,10 @@ No record is linked across sources and there is no merged crash database.
   describe severity among recorded crashes, not rates per journey or kilometre. The one exception
   is the working-day check of involvement per kilometre in Barcelona.
 - No crash file records vehicle speeds. The Catalan speed field is the road's posted limit.
-- No national source measures kilometres by the driver's age. They are estimated from one region's
-  working-day survey applied to Spain, so per-kilometre comparisons by age carry ranges across
-  assumptions beside their confidence intervals.
+- No national source measures kilometres by the driver's age. They are estimated from two regional
+  working-day surveys, the Barcelona area's (EMEF) and Madrid's (2018), whose age profiles are
+  averaged and applied to Spain, so per-kilometre comparisons by age carry ranges across
+  assumptions beside their sampling intervals.
 - There are no person records nationally or in Catalonia. In Barcelona no key links a recorded
   cause to the driver or vehicle concerned.
 - No record is linked between sources: they share no identifier.

@@ -268,8 +268,10 @@ def test_time_pages_are_short_and_keep_their_detail_on_the_methodology_page(
         assert f'<h2 id="{notes}">' in built["data"], slug
 
 
-# The pages that quote the figures for drivers aged 75 and over.
-OLDER_PAGES = ("drivers", "index", "data")
+# The pages that quote the figures for drivers aged 75 and over. The driver risk comparison
+# writes its result in the browser, where tests/test_tools_browser.py holds it to the same rule;
+# here its notes are checked.
+OLDER_PAGES = ("drivers", "index", "data", "driver-risk")
 
 
 def _blocks(text: str, tag: str) -> list[str]:
@@ -303,12 +305,16 @@ def test_the_conditional_75_plus_estimate_is_never_read_alone(built: dict[str, s
             for sentence in re.split(r"(?<=[.;:])\s+(?=[A-Z])", block):
                 if value.search(sentence):
                     # (a) in a sentence that says it is conditional on Madrid's split, not
-                    # established, or a range, in a block with the full range.
+                    # established, or a range, in a block with the full range that states the
+                    # condition: Madrid's split, and that the estimate holds only if it holds.
                     assert any(w in sentence for w in ("Madrid", "not established", "range")), (
                         slug,
                         sentence,
                     )
                     assert any(r in block for r in ranges), (slug, block[:120])
+                    assert "Madrid" in block and (
+                        re.search(r"\bif\b", block) or "conditional" in block
+                    ), (slug, block[:120])
             for match in value.finditer(block):
                 # (e) the word "reference" never stands near the conditional value.
                 near = block[max(0, match.start() - 40) : match.end() + 40]
@@ -335,6 +341,11 @@ def test_older_driver_wording_carries_no_probability_or_ranking(built: dict[str,
         r"most likely",
         r"can only be estimated by borrowing",
         r"the rate for 75 and over",
+        # The survey records exact ages and sampled 75 and over apart until 2016: it is its
+        # public files that group everyone aged 65 and over.
+        r"survey cannot supply",
+        r"cannot give",
+        r"the survey measures their driving as one group",
     )
     for slug in OLDER_PAGES:
         visible = " ".join(_visible(built[slug]).split())

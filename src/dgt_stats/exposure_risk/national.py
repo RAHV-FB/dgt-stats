@@ -31,10 +31,12 @@ aged 15-17 in the tables are left out. Drivers of unrecorded age (2.3% of those 
 out of every rate; the ratios between ages are unchanged by that only if their ages follow the
 recorded mix.
 
-**Uncertainty.** Each interval crosses the EMEF bootstrap replicates (sampling error of the
-exposure shares) with :data:`COUNT_DRAWS` gamma draws of the counts (Poisson error) per replicate,
-and carries the Monte Carlo standard error of each end (:func:`_interval`). The spread between
-alternative assumptions is reported separately, as a range.
+**Uncertainty.** Each interval crosses the surveys' bootstrap replicates (sampling error of the
+exposure shares; for the central estimate the EMEF's replicate b is paired with the Madrid
+survey's household replicate b, :func:`average_profile`) with :data:`COUNT_DRAWS` gamma draws of
+the counts (Poisson error) per replicate, and carries the Monte Carlo standard error of each end
+(:func:`_interval`). The spread between alternative assumptions is reported separately, as a
+range.
 
 **Ages 75 and over.** The EMEF stops at 65 and over. :func:`older_split` divides that group's
 km between 65-74 and 75 and over under three splits (:data:`SPLITS`), by sex, using the
@@ -379,7 +381,8 @@ def _average_profile_crossed() -> dict:
 
 
 def national_km(profile: dict, year: int = YEAR) -> tuple[pd.Series, np.ndarray]:
-    """Method A: working-day car-driver km per day in Spain by group, point and replicates."""
+    """Working-day car-driver km per day in Spain by group under ``profile`` (any of the
+    profiles above), point and replicates."""
     population = population_by_group(year).set_index(["sex", "group"]).population
     point = {}
     replicates = []

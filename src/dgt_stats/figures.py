@@ -568,7 +568,10 @@ OLDER_GROUPS = ("65-74", "75+")
 def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     """Involvement per kilometre by driver age and deaths once involved, from the committed
     ``risk_*`` tables (``scripts/exposure_risk.py``): the central estimate with its 95% sampling
-    interval; the caption gives the range across alternative assumptions beside each ratio."""
+    interval and, as a band behind it, the range across alternative assumptions
+    (``risk_national_ranges``). The figures for 65-74 and 75 and over rest on the Madrid survey's
+    split of the 65-and-over kilometres at 75, so they are drawn hollow, and the caption says
+    which differences the ranges leave not established."""
     from dgt_stats.exposure_risk import national
 
     path = TABLES_DIR / "risk_national_rates.csv"
@@ -590,16 +593,32 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
             "value": float(rates.loc[group, "involved_ratio"]),
             "low": float(rates.loc[group, "involved_ratio_low"]),
             "high": float(rates.loc[group, "involved_ratio_high"]),
+            "range_low": float(ranges.loc[group, "range_min"]),
+            "range_high": float(ranges.loc[group, "range_max"]),
+            "kind": "focal",
         }
         for group in ("18-29", "30-44")
     ]
-    rows.append({"label": GROUP_LABELS["45-64"], "value": 1.0, "low": 1.0, "high": 1.0})
+    rows.append(
+        {
+            "label": GROUP_LABELS["45-64"],
+            "value": 1.0,
+            "low": 1.0,
+            "high": 1.0,
+            "range_low": np.nan,
+            "range_high": np.nan,
+            "kind": "reference",
+        }
+    )
     rows += [
         {
             "label": GROUP_LABELS[group],
             "value": float(split.loc[group, "ratio_to_45_64"]),
             "low": float(split.loc[group, "ratio_low"]),
             "high": float(split.loc[group, "ratio_high"]),
+            "range_low": float(ranges.loc[group, "range_min"]),
+            "range_high": float(ranges.loc[group, "range_max"]),
+            "kind": "conditional",
         }
         for group in OLDER_GROUPS
     ]
@@ -618,19 +637,42 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
         keep_order=True,
         reference_row=GROUP_LABELS["45-64"],
         log=True,
+        style="kind",
+        range_low="range_low",
+        range_high="range_high",
+        legend={
+            "focal": "Estimate, 95% sampling interval",
+            "conditional": "Also rests on Madrid's split at 75",
+            "range": "Range under other assumptions",
+        },
     )
     shown = "; ".join(
         f"{GROUP_LABELS[group]} {ranges.loc[group, 'ratio']:.1f} "
         f"(range {ranges.loc[group, 'range_min']:.1f}–{ranges.loc[group, 'range_max']:.1f})"
         for group in ("18-29", "30-44", "65-74", "75+")
     )
+    # Where a range includes 1 the chart cannot say on which side of the 45-64 rate the group
+    # lies, and the caption says so.
+    unsettled = [
+        f"at {GROUP_LABELS[group]}"
+        for group in ("18-29", "30-44", *OLDER_GROUPS)
+        if ranges.loc[group, "range_min"] < 1 < ranges.loc[group, "range_max"]
+    ]
+    where = " and ".join(unsettled)
+    settled = (
+        f". {where[:1].upper()}{where[1:]} the range includes 1, so a difference from drivers "
+        "aged 45–64 is not established"
+        if unsettled
+        else ""
+    )
     captions["dr1_involved_per_km"] = _caption(
         "Car drivers involved in injury crashes in Spain in 2024 per kilometre driven, as ratios "
-        "to drivers aged 45–64 (log scale), with 95% sampling intervals. The kilometres by age "
-        "share out DGT's car kilometres with the average of the Barcelona and Madrid travel "
-        "surveys' age profiles; at 65–74 and 75 and over they also use the Madrid survey's split "
-        "of the 65-and-over kilometres. The range across alternative assumptions, which the "
-        f"intervals leave out: {shown}",
+        "to drivers aged 45–64 (log scale): each estimate with its 95% sampling interval (line) "
+        "and its range across alternative assumptions (band). The kilometres by age share out "
+        "DGT's car kilometres with the average of the Barcelona and Madrid travel surveys' age "
+        "profiles; at 65–74 and 75 and over (hollow dots) they also use the Madrid survey's split "
+        "of the 65-and-over kilometres, and those figures are conditional on it. Ranges: "
+        f"{shown}{settled}",
         f"{TABLES_SOURCE}; {EMEF_SOURCE}; {EDM_SOURCE}; {KM_2024_SOURCE}; {POPULATION_SOURCE}",
         f"{int(sum(counts[group] for group in ('18-29', '30-44', '45-64', '65+'))):,} drivers "
         "involved",

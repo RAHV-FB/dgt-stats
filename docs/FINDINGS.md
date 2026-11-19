@@ -88,8 +88,8 @@ not established.
   times as often as drivers aged 45–64 (sampling interval 2.5–2.9; range across assumptions
   1.5–3.6). Drivers aged 30–44 were modestly above (about 1.2 times; range 1.1–1.7).
 - **Not established.** Drivers aged 65–74 cannot be told apart from 45–64 per kilometre (about 1.1
-  times; range 0.7–1.6), and the result for 75 and over (range 0.9–3.1) rests on a split of the
-  survey's 65-and-over group that the data cannot check.
+  times; range 0.7–1.6), and the result for 75 and over (range 0.9–3.1) rests on Madrid's 2018 split
+  of the 65-and-over kilometres at 75, which the Barcelona-area survey's public files cannot check.
 - **Strong.** Men were killed 3.6 times as often as women per B-licence holder (2023–2024; 95%
   interval 3.0–4.2).
 - **Moderate.** Per kilometre, men are not shown to be involved in injury crashes more often (0.91

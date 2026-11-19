@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import site, summaries
+from dgt_stats import edm2018, site, summaries
 from dgt_stats.exposure_risk import national
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components
@@ -427,12 +427,17 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     old = severity.loc["75+"]
     assert f"die {old.killed_ratio_to_45_64:.1f} times as often as drivers aged 45–64" in opening
     assert f"(95% interval {old.killed_ratio_low:.1f}–{old.killed_ratio_high:.1f})" in opening
-    for group in ("18-29", "30-44", "65-74", "75+"):
+    for group in ("18-29", "30-44", "65-74"):
         row = involved.loc[group]
         assert f"{row.ratio:.1f} times" in opening, group
         assert f"{row.ratio_low:.1f}–{row.ratio_high:.1f}" in opening, group
         assert f"{row.range_min:.1f}–{row.range_max:.1f}" in opening, group
     assert "cannot be told apart" in opening and "is not established" in opening
+    # The conditional estimate for 75 and over is not quoted there without its condition: the
+    # opening gives only its range; the section below gives the estimate with the condition.
+    oldest = involved.loc["75+"]
+    assert f"not established (range {oldest.range_min:.1f}–{oldest.range_max:.1f})" in opening
+    assert f"{oldest.ratio:.1f} times" not in opening
     assert 'class="key-result"' not in body
     # Three sections whose headings state the findings.
     sections = _sections(body)
@@ -455,11 +460,33 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
         row = involved.loc[group]
         assert f"{row.ratio_low:.1f}–{row.ratio_high:.1f}" in per_km, group
         assert f"{row.range_min:.1f}–{row.range_max:.1f}" in per_km, group
+    # The direction holds under every alternative only where the range excludes 1: at 18-29
+    # and 30-44, not at 65 and over.
+    assert (
+        "The direction of the differences holds under every assumption tested at 18–29 and "
+        "30–44, but not at 65 and over" in per_km
+    )
+    assert "is robust" not in per_km
+    young_row = involved.loc["18-29"]
+    assert (
+        f"above it under every alternative (range {young_row.range_min:.1f}–"
+        f"{young_row.range_max:.1f})" in per_km
+    )
+    # The estimate for 75 and over, with the condition it holds on: the place and the years.
+    assert "is a <a" in per_km and "conditional estimate</a>: it holds only if" in per_km
+    assert (
+        f"drivers aged 75 and over in Spain in {national.YEAR} drive as much less than those "
+        f"aged 65–74 as in Madrid in {edm2018.SURVEY_YEAR}" in per_km
+    )
+    assert "survey cannot supply" not in per_km
     assert 'src="figures/dr1_involved_per_km.svg"' in per_km
     alt = re.search(r'src="figures/dr1_involved_per_km.svg" alt="([^"]*)"', body).group(1)
     for group in ("18-29", "30-44", "65-74", "75+"):
         row = involved.loc[group]
         assert f"{row.range_min:.1f}–{row.range_max:.1f}" in alt, group
+    # The chart's text says what its bands and hollow dots are, and what is not established.
+    assert "range across alternative assumptions as a band" in alt
+    assert "conditional on Madrid" in alt and "not established" in alt
     assert 'href="driver-risk.html"' in body
     # Deaths once involved: counted, with the ratio and what the rate cannot show.
     assert f"{severity.loc['75+', 'killed_per_1000_involved']:.1f}" in deaths
@@ -528,11 +555,38 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         assert f"{value:.1f}" in per_km
     # Men and women, combined.
     assert "3.49 to 3.57" in per_km or "licence holders of any class" in per_km
-    # Ages 75 and over: the conditional estimate, its two other splits and the range that
-    # includes 1.
+    # The sampling interval is that of an average of two surveys: narrower than either survey's
+    # own, whose intervals at 18-29 are quoted, and the surveys differ by more than chance at
+    # 30-44 and 65 and over.
+    rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv").set_index(["method", "group"])
+    for method in (national.BARCELONA_METHOD, national.MADRID_METHOD):
+        row = rates.loc[(method, "18-29")]
+        assert f"{row.involved_ratio_low:.1f}–{row.involved_ratio_high:.1f}" in per_km, method
+    assert "interval of an equal-weight average of the two surveys" in per_km
+    assert "differ by more than chance at 30–44 and at 65 and over" in per_km
+    # Until the profile changed, the published estimates were the Barcelona-area profile's.
+    earlier = rates.loc[(national.BARCELONA_METHOD, "18-29")]
+    split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
+    split = split[
+        (split.profile == national.BARCELONA_METHOD)
+        & (split.assumption == national.REFERENCE_SPLIT)
+    ].set_index("group")
+    assert f"profile alone, which gives {earlier.involved_ratio:.1f} times the 45–64 rate" in per_km
+    assert (
+        f"{split.loc['75+', 'ratio_to_45_64']:.1f} times at 75 and over (95% sampling interval "
+        f"{split.loc['75+', 'ratio_low']:.1f}–{split.loc['75+', 'ratio_high']:.1f})" in per_km
+    )
+    # Ages 75 and over: the conditional estimate with its place and years, its two other splits
+    # and the range that includes 1; it is the survey's public files that group 65 and over.
     row = involved.loc["75+"]
     assert f"({row.range_min:.1f}–{row.range_max:.1f}) includes 1" in section
     assert "conditional estimate" in section
+    assert (
+        f"drivers aged 75 and over in Spain in {national.YEAR} drive as much less than those "
+        f"aged 65–74 as in Madrid in {edm2018.SURVEY_YEAR}" in section
+    )
+    assert "no public file separates them" in section
+    assert "the survey measures their driving as one group" not in section
     assert "equal kilometres per licence holder" in section
     assert 'href="drivers.html#deaths-once-a-crash-has-happened"' in section
 

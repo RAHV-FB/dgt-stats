@@ -121,10 +121,12 @@ deadly they are once they happen (severity).
 - Shares of a known total, such as the speed share among drivers whose status is known and the
   fatal share in the crash explorer, carry a Wilson interval. Shares taken entirely within one
   source's own counts are population counts and carry no interval.
-- Involvement per kilometre by driver age uses survey-based kilometres. Its interval comes from a
-  bootstrap over the survey's respondents and from the sampling of the crash counts.
+- Involvement per kilometre by driver age uses survey-based kilometres. Its interval comes from
+  paired bootstrap replicates of both surveys (EMEF respondents within strata, Madrid households)
+  crossed with draws of the crash counts. As the interval of an average of two surveys it is
+  narrower than either survey's own, and it says nothing of how far either region stands for Spain.
 - A sampling interval is not a range across assumptions. Where the denominator rests on a choice
-  (how far older drivers drive, how the survey region stands for Spain), the results carry a range
+  (how far older drivers drive, how the survey regions stand for Spain), the results carry a range
   across the alternatives beside the interval, and the text reports the range.
 
 ## The analyses
@@ -157,10 +159,15 @@ estimate is read together with its sensitivity to the pre-trend. No causal claim
 `driver_risk.py`, `exposure_risk/`, `emef/`, `edm2018.py`). Three measures are kept apart. Deaths
 per driver involved in an injury crash are counted from DGT's tables. Casualties per licence holder
 use the census. Involvement per kilometre needs kilometres by driver age, which no national source
-gives. They are estimated by applying the working-day car-driving distance by age from the EMEF
-survey (Barcelona area) to DGT's national car-kilometre total, with the Madrid survey's age profile
-and the older MOVILIA surveys as alternatives, and a check in Barcelona on working days. The
-estimates, their bootstrap intervals and the ranges across assumptions are described in
+gives. They are estimated by sharing out DGT's national car-kilometre total with the average of two
+working-day age profiles of car-driving distance, the EMEF survey's (Barcelona area, 2022-2024) and
+the Madrid survey's (2018), after splitting the EMEF's 65-and-over kilometres at 75 with the Madrid
+survey's ratio. The ranges replace that choice with each survey alone, parts of the Barcelona area
+or a transfer per licence holder; give the kilometres the surveys do not cover other age mixes (the
+EMEF's weekend stays, MOVILIA 2006's weekend trips and MOVILIA 2007's long journeys); split the
+65-and-over kilometres at 75 in other ways; and place the drivers of unrecorded age in one group. A
+working-day comparison inside Barcelona is reported separately. The estimates, their bootstrap
+intervals and the ranges across assumptions are described in
 [`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md). The one table of ranges is
 `risk_national_ranges.csv`. Sex rates are per licence holder, by sex and licence class.
 

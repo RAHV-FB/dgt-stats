@@ -724,13 +724,29 @@ DOT_STYLES: dict[str, dict[str, object]] = {
         "line": TEXT_PRIMARY,
         "alpha": 0.9,
     },
+    # An estimate that rests on a further assumption (a conditional estimate): the focal colour,
+    # hollow.
+    "conditional": {
+        "marker": "o",
+        "size": 6.5,
+        "face": SURFACE,
+        "edge": ACCENT,
+        "line": ACCENT,
+        "alpha": 0.8,
+    },
 }
+# A range across alternative assumptions, drawn as a broad light band behind a row's estimate and
+# interval, so that it never looks like the interval: the interval is sampling error, the band
+# how far the estimate moves under other analytic choices.
+RANGE_BAND = {"color": "#d7d7d4", "linewidth": 8.0}
 
 
-def _log_ratio_axis(axis: plt.Axes, lows, highs, reference: float | None = None) -> None:
+def _log_ratio_axis(
+    axis: plt.Axes, lows, highs, reference: float | None = None, dense: bool = False
+) -> None:
     """A logarithmic value axis for ratios: the range of the intervals (and the reference line)
     with a little room, labelled at each doubling, or also at 0.75, 1.5, 3 and so on when the
-    range holds fewer than three doublings."""
+    range holds fewer than three doublings or ``dense`` asks for them."""
     values = [float(v) for v in [*lows, *highs] if pd.notna(v) and float(v) > 0]
     if reference is not None:
         values.append(float(reference))
@@ -739,7 +755,7 @@ def _log_ratio_axis(axis: plt.Axes, lows, highs, reference: float | None = None)
     axis.set_xlim(left, right)
     doublings = [2.0**power for power in range(-4, 5)]
     ticks = [tick for tick in doublings if left <= tick <= right]
-    if len(ticks) < 3:
+    if len(ticks) < 3 or dense:
         extended = sorted({*doublings, *(1.5 * tick for tick in doublings if tick >= 0.5)})
         ticks = [tick for tick in extended if left <= tick <= right]
     axis.xaxis.set_major_locator(matplotlib.ticker.FixedLocator(ticks))
@@ -783,6 +799,9 @@ def dot_interval(
     xlim: tuple[float, float] | None = None,
     log: bool = False,
     integer_ticks: bool = False,
+    range_low: str | None = None,
+    range_high: str | None = None,
+    legend: dict[str, str] | None = None,
 ) -> Path:
     """Dots with interval whiskers, one row per label, highest value at the top.
 
@@ -800,6 +819,11 @@ def dot_interval(
     axis; a row whose value lies beyond its right end is written out at that end instead. A row
     with no value is a note: its label is written with nothing drawn beside it, so that a gap in
     a sequence (years left out, say) shows on the axis.
+
+    ``range_low`` and ``range_high`` name columns of a range across alternative assumptions,
+    drawn as a light band behind each row that has one (:data:`RANGE_BAND`), and taken into the
+    value axis. ``legend`` lists the elements drawn, under the chart: each key is a kind of row
+    (a key of ``DOT_STYLES``) or ``"range"`` for the band, and each value its text.
     """
     apply_style()
     if keep_order or group is not None:
@@ -833,6 +857,22 @@ def dot_interval(
     height = max(2.4, 0.27 * (top + 1) + 1.0)
     fig, axis = _subplots(figsize=(FIGURE_WIDTH, height))
     notes = {i for i in ordered.index if pd.isna(ordered.loc[i, value])}
+    banded = range_low is not None and range_high is not None
+    if banded:
+        for pos, (_, i) in zip(positions, rows):
+            if i is None or i in notes:
+                continue
+            start, end = ordered.loc[i, range_low], ordered.loc[i, range_high]
+            if pd.notna(start) and pd.notna(end):
+                axis.hlines(
+                    pos,
+                    float(start),
+                    float(end),
+                    color=RANGE_BAND["color"],
+                    linewidth=RANGE_BAND["linewidth"],
+                    capstyle="butt",
+                    zorder=1,
+                )
     for kind in DOT_STYLES:
         picked = [
             (pos, i)
@@ -851,12 +891,14 @@ def dot_interval(
             ordered.loc[idx, high],
             kind,
         )
+    # A band is taller than a whisker: the reference line's label stands higher above the top row.
+    headroom = 0.4 if banded else 0.0
     if reference is not None:
         _reference_line(axis, reference, vertical=True)
         if reference_label:
             axis.annotate(
                 reference_label,
-                (reference, top + 0.45),
+                (reference, top + 0.45 + headroom),
                 xytext=(4, 0),
                 textcoords="offset points",
                 fontsize=NOTE_SIZE,
@@ -895,7 +937,11 @@ def dot_interval(
                 arrowprops={"arrowstyle": "->", "color": TEXT_PRIMARY, "lw": 0.8, "shrinkA": 3},
             )
     elif log:
-        _log_ratio_axis(axis, ordered[low], ordered[high], reference)
+        lows, highs = list(ordered[low]), list(ordered[high])
+        if banded:
+            lows, highs = lows + list(ordered[range_low]), highs + list(ordered[range_high])
+        # Ranges are read against more ticks than intervals alone.
+        _log_ratio_axis(axis, lows, highs, reference, dense=banded)
     elif float(ordered[low].min()) >= -1e-9:
         axis.set_xlim(left=0)
         # A share of 0 sits on the axis: its marker and interval are drawn whole, not cut in half
@@ -911,9 +957,43 @@ def dot_interval(
         axis.xaxis.set_major_formatter(
             matplotlib.ticker.FuncFormatter(lambda v, _: _percent_text(v, signed=signed))
         )
-    axis.set_ylim(-0.7, top + 0.7)
+    axis.set_ylim(-0.7, top + 0.7 + headroom)
     _title(path, title)
     axis.set_xlabel(_axis_text(xlabel))
+    if legend:
+        handles = []
+        for key, text in legend.items():
+            if key == "range":
+                handles.append(
+                    matplotlib.lines.Line2D(
+                        [],
+                        [],
+                        color=RANGE_BAND["color"],
+                        linewidth=RANGE_BAND["linewidth"],
+                        solid_capstyle="butt",
+                        label=_axis_text(text),
+                    )
+                )
+                continue
+            look = DOT_STYLES[key]
+            hollow = look["face"] == SURFACE
+            handles.append(
+                matplotlib.lines.Line2D(
+                    [],
+                    [],
+                    color=look["line"],
+                    alpha=look["alpha"],
+                    linewidth=1.6,
+                    marker=look["marker"],
+                    markersize=_mark(look["size"]),
+                    markerfacecolor=look["face"],
+                    markeredgecolor=look["edge"],
+                    markeredgewidth=1.4 if hollow else 1.0,
+                    label=_axis_text(text),
+                )
+            )
+        # Under the axis title, in one row (a narrow chart stacks the entries).
+        _legend_below(axis, -0.27, len(handles), handles=handles)
     return save(fig, path)
 
 
