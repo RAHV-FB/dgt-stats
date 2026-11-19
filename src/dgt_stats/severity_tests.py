@@ -1,6 +1,6 @@
 """The severity model on crashes it was not fitted on, all within the Catalan file.
 
-Four kinds of test, each fitted on the other crashes alone with the choices made on those
+Three kinds of test, each fitted on the other crashes alone with the choices made on those
 crashes (:func:`severity_model.select`): the last year from the years before it, each province
 left out in turn, and Barcelona city from the rest of Catalonia. Each sits beside the same
 choices fitted and cross-validated inside the test population (5 folds), and beside the table of

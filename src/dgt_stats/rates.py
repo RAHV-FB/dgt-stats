@@ -76,7 +76,12 @@ def rate_ratio(
 
 
 def wilson_interval(share: float, n: float, alpha: float = 0.05) -> tuple[float, float]:
-    """Wilson score interval for a survey share with ``n`` respondents."""
+    """Wilson score interval for a share of ``n`` observations.
+
+    No analysis calls it: the crash explorer computes the same interval in the browser
+    (``dgt_stats/site/assets/tools.js``), and the browser tests check the page against this
+    function.
+    """
     if np.isnan(share) or np.isnan(n) or n <= 0:
         return (np.nan, np.nan)
     z = stats.norm.ppf(1 - alpha / 2)

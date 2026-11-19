@@ -70,7 +70,7 @@ PREDICTORS: dict[str, dict[str, object]] = {
         # From the road-type code itself, not ``road_group``: code 5, a conventional road with a
         # dual carriageway, is a conventional road, and from 2021 most of its crashes are coded 6
         # (code 5 falls from about 7,600 crashes a year to about 1,600). Grouping 5 with 6 keeps
-        # that recoding inside one level instead of moving crashes between two (as policy.py does).
+        # that recoding inside one level instead of moving crashes between two.
         "source": "TIPO_VIA",
         "levels": ["urban street", "conventional", "autovía", "motorway", "other road"],
         "map": {

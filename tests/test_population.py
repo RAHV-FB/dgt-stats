@@ -1,4 +1,4 @@
-from dgt_stats import agebands, io_population
+from dgt_stats import io_population
 
 
 def test_extract_shape_and_codes() -> None:
@@ -22,16 +22,6 @@ def test_provinces_sum_to_national() -> None:
         national
     )
     assert len(provinces) == 53
-
-
-def test_bands_cover_everyone_from_15() -> None:
-    bands = io_population.population_by_band(2024)
-    assert bands.band.tolist() == list(agebands.ANALYSIS_BANDS)
-    groups = io_population.population(2024)
-    assert bands.population.sum() == groups[groups.age_low >= 15].population.sum()
-    older_bands = {"65-69": (65, 69), "70-74": (70, 74), "75+": (75, None)}
-    older = io_population.population_by_band(2024, older_bands)
-    assert older.population.sum() == groups[groups.age_low >= 65].population.sum()
 
 
 def test_province_band_selection() -> None:

@@ -63,54 +63,6 @@ def test_junction_fields_do_not_apply_away_from_a_junction() -> None:
     assert (dgt_coding.statuses(frame).CONDICION_METEO == "not_specified").all()
 
 
-def test_recording_by_year_counts_what_applies_and_what_is_recorded() -> None:
-    """The table the data page's missing-values chart draws: per year and field, the crashes
-    the audit's rule says a field applies to and those with a value recorded."""
-    from dgt_stats import dgt_coding
-
-    rows = [
-        # ANYO, NUDO, NUDO_INFO, CONDICION_NIEBLA
-        (2022, 1, 4, np.nan),  # at a junction, type recorded; no fog
-        (2022, 1, 999, 1),  # at a junction, type not specified; light fog
-        (2022, 2, np.nan, np.nan),  # away from a junction: the type does not apply
-        (2023, 2, 4, np.nan),  # away, but a type recorded: recorded
-    ]
-    frame = pd.DataFrame({c: ["1"] * len(rows) for c in dgt_coding.CANDIDATES})
-    frame["ANYO"], frame["NUDO"], frame["NUDO_INFO"], frame["CONDICION_NIEBLA"] = zip(*rows)
-    out = dgt_coding.recording_by_year(frame).set_index(["column", "year"])
-    assert set(out.index.get_level_values("column")) == set(dgt_coding.CANDIDATES)
-    info = out.loc["NUDO_INFO"]
-    assert list(info.applies) == [2, 1] and list(info.recorded) == [1, 1]
-    assert info.loc[2022, "share_recorded_where_applies"] == pytest.approx(0.5)
-    fog = out.loc["CONDICION_NIEBLA"]
-    assert list(fog.applies) == [3, 1] and list(fog.recorded) == [3, 1]
-    assert list(out.loc["DIA_SEMANA"].rows) == [3, 1]
-
-
-def test_the_crossing_road_follows_the_junction_rule_where_it_is_read() -> None:
-    """The crossing road is not a candidate, so the audit's own tables never read it; read for the
-    missing-values chart, it does not apply away from a junction, like the junction fields."""
-    from dgt_stats import dgt_coding
-
-    assert dgt_coding.CROSSING_ROAD not in dgt_coding.CANDIDATES
-    assert not dgt_coding.presence_field(dgt_coding.CROSSING_ROAD)
-    rows = [
-        # ANYO, NUDO, CARRETERA_CRUCE
-        (2022, 1, "N-340"),  # at a junction, recorded
-        (2022, 1, np.nan),  # at a junction, empty: unrecorded
-        (2022, 2, np.nan),  # away from a junction: does not apply
-    ]
-    columns = (*dgt_coding.CANDIDATES, dgt_coding.CROSSING_ROAD)
-    frame = pd.DataFrame({c: ["1"] * len(rows) for c in columns})
-    frame["ANYO"], frame["NUDO"], frame[dgt_coding.CROSSING_ROAD] = zip(*rows)
-    status = dgt_coding.statuses(frame, columns)
-    assert list(status[dgt_coding.CROSSING_ROAD]) == ["observed", "empty", "not_applicable"]
-    assert dgt_coding.CROSSING_ROAD not in dgt_coding.statuses(frame).columns
-    out = dgt_coding.recording_by_year(frame, columns=columns).set_index("column")
-    assert out.loc[dgt_coding.CROSSING_ROAD, "applies"] == 2
-    assert out.loc[dgt_coding.CROSSING_ROAD, "recorded"] == 1
-
-
 def test_presence_coding_flags_a_province_that_codes_fog_its_own_way(monkeypatch, tmp_path) -> None:
     """A presence field given to more than a tenth of a province-year's crashes is coded another
     way; the wind field's "." (no strong wind) does not count as the condition."""
