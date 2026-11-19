@@ -8,6 +8,7 @@ import pytest
 
 from dgt_stats import site, summaries
 from dgt_stats.exposure_risk import national
+from dgt_stats.exposure_risk.ranges import span_text
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components
 from dgt_stats.site import numbers as site_numbers
@@ -430,8 +431,9 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     for group in ("18-29", "30-44", "65-74", "75+"):
         row = involved.loc[group]
         assert f"{row.ratio:.1f} times" in opening, group
-        assert f"{row.ratio_low:.1f}–{row.ratio_high:.1f}" in opening, group
-        assert f"{row.range_min:.1f}–{row.range_max:.1f}" in opening, group
+        assert span_text(row.ratio_low, row.ratio_high) in opening, group
+        # A range end that one decimal would print as 1.0 gets two (0.95 lies below 1).
+        assert span_text(row.range_min, row.range_max) in opening, group
     assert "cannot be told apart" in opening and "is not established" in opening
     assert 'class="key-result"' not in body
     # Three sections whose headings state the findings.
@@ -453,13 +455,15 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert per_km.count("<table") == 1
     for group in ("18-29", "30-44", "65+", "65-74", "75+"):
         row = involved.loc[group]
-        assert f"{row.ratio_low:.1f}–{row.ratio_high:.1f}" in per_km, group
-        assert f"{row.range_min:.1f}–{row.range_max:.1f}" in per_km, group
+        assert span_text(row.ratio_low, row.ratio_high) in per_km, group
+        assert span_text(row.range_min, row.range_max) in per_km, group
     assert 'src="figures/dr1_involved_per_km.svg"' in per_km
     alt = re.search(r'src="figures/dr1_involved_per_km.svg" alt="([^"]*)"', body).group(1)
     for group in ("18-29", "30-44", "65-74", "75+"):
         row = involved.loc[group]
-        assert f"{row.range_min:.1f}–{row.range_max:.1f}" in alt, group
+        assert span_text(row.range_min, row.range_max) in alt, group
+    # Beside the 18-29 estimate, the direction the transfer from two metropolitan surveys errs.
+    assert "hold car licences least often" in per_km and "more likely errs high" in per_km
     assert 'href="driver-risk.html"' in body
     # Deaths once involved: counted, with the ratio and what the rate cannot show.
     assert f"{severity.loc['75+', 'killed_per_1000_involved']:.1f}" in deaths
@@ -505,6 +509,21 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         share = shares[(shares.method == method) & (shares.group == "65+")].share_of_km.iloc[0]
         assert components._fmt_pct(share) in per_km, method
     assert "average of the two shares" in per_km
+    # Both surveys' provinces have Spain's lowest young licence holding; per licence holder the
+    # two surveys put the 18-29 ratio lower, with its interval.
+    rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv")
+    per_licence = rates[
+        (rates.method == national.AVERAGE_LICENCE_METHOD) & (rates.group == "18-29")
+    ].iloc[0]
+    licence = pd.read_csv(TABLES_DIR / "risk_licence_18_29.csv", dtype={"place": str})
+    spain = licence.set_index("place").loc["Spain", "ratio_18_29_to_45_64"]
+    assert "the two provinces where young adults hold car licences least often" in per_km
+    assert f"against {spain:.2f} in Spain" in per_km
+    assert f"18–29 at {per_licence.involved_ratio:.1f} times the 45–64 rate" in per_km
+    assert (
+        f"(95% sampling interval {per_licence.involved_ratio_low:.1f}–"
+        f"{per_licence.involved_ratio_high:.1f})" in per_km
+    )
     # The notes stay short: about ten kilobytes of text beside their three tables.
     assert len(re.sub(r"<[^>]+>", "", per_km)) < 12_000
     # The coverage of DGT's kilometres: the working days' share and the table of its parts.
@@ -513,6 +532,10 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     assert "What DGT&#x27;s kilometres are made of" in per_km or "What DGT's kilometres" in per_km
     # The ranges: what they span, and what produces the ends at 18-29.
     assert "not a confidence interval and not a bound" in per_km
+    assert "the Madrid survey or both carrying driving per licence holder" in per_km
+    assert "another treatment of the Barcelona-area survey&#x27;s trip distances" in per_km or (
+        "another treatment of the Barcelona-area survey's trip distances" in per_km
+    )
     assert involved.loc["18-29", "range_min_from"] in per_km
     assert involved.loc["18-29", "range_max_from"] in per_km
     # The employed share of the survey's older respondents is mentioned once.
@@ -528,12 +551,22 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         assert f"{value:.1f}" in per_km
     # Men and women, combined.
     assert "3.49 to 3.57" in per_km or "licence holders of any class" in per_km
-    # Ages 75 and over: the conditional estimate, its two other splits and the range that
-    # includes 1.
+    # Drivers of unrecorded age: many fled, and those who fled were younger.
+    fled = pd.read_csv(TABLES_DIR / "risk_fled_drivers.csv").set_index("band")
+    assert f"{components._fmt_pct(fled.loc['unknown', 'fled_share'], 0)} of the drivers" in per_km
+    assert "left the scene" in per_km
+    # Ages 75 and over: the conditional estimate, its four other splits (women given men's fall,
+    # which sets the top, and licence holding moved to 2024, lower) and the range that includes 1.
     row = involved.loc["75+"]
-    assert f"({row.range_min:.1f}–{row.range_max:.1f}) includes 1" in section
+    assert f"({span_text(row.range_min, row.range_max)}) includes 1" in section
     assert "conditional estimate" in section
     assert "equal kilometres per licence holder" in section
+    split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
+    split = split[(split.profile == national.CENTRAL_METHOD) & (split.group == "75+")]
+    split = split.set_index("assumption").ratio_to_45_64
+    assert f"the estimate would be {split[national.MEN_PATTERN_SPLIT]:.1f}" in section
+    assert f"the estimate would be {split[national.COHORT_SPLIT]:.1f}" in section
+    assert "care homes" in section and "the top of the range is not a limit" in section
     assert 'href="drivers.html#deaths-once-a-crash-has-happened"' in section
 
 
@@ -839,8 +872,8 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     # with its sampling interval and the range under other assumptions beside it; the caveat on
     # the older groups is said once, on the drivers page, not here.
     assert f"{young.ratio:.1f} times as often as drivers aged 45–64" in finding
-    assert f"{young.ratio_low:.1f}–{young.ratio_high:.1f}" in finding
-    assert f"{young.range_min:.1f}–{young.range_max:.1f}" in finding
+    assert span_text(young.ratio_low, young.ratio_high) in finding
+    assert span_text(young.range_min, young.range_max) in finding
     assert "Madrid" not in finding
     # The sampling interval and the range are linked to their definitions at first use.
     methodology = (built / "data.html").read_text(encoding="utf-8")

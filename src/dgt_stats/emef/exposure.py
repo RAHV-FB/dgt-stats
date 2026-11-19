@@ -11,10 +11,10 @@ fitted distance model within the trip's band (:mod:`distance`, the driving model
 trips of 2021–2024), times 1.45, the road-to-straight-line ratio the EMEF 2021 distance report
 measured for driving trips. A trip that combines car driving with walking only is counted in full;
 a trip that combines it with public transport or another vehicle counts for half its distance in
-the central estimate (the car leg is not recorded), and for nothing or all of it in the
-sensitivity variants. Before 2021 the files have no distance band, so the distance is the same
-model's mean given the trip's duration, flows and the respondent's age without the band:
-*modelled*, not measured, and labelled so.
+the central estimate (the car leg is not recorded), and for nothing or all of it in two of the
+alternatives (:data:`TRIP_VARIANTS`). Before 2021 the files have no distance band, so the
+distance is the same model's mean given the trip's duration, flows and the respondent's age
+without the band: *modelled*, not measured, and labelled so.
 
 **Trips without a band.** From 2021, 1.2% of car-driver trips have no band; most go to or from
 places outside the survey area and many are long (144 of the 558 in 2021–2024 last three hours or
@@ -23,8 +23,12 @@ learn from, so its mean for them is an extrapolation. The central treatment take
 mean but no more than the distance the duration allows at ``UNBANDED_MAX_SPEED`` (80 km/h) door
 to door, a long-distance average that allows for stops and slower roads at either end. The
 alternatives in :data:`TRIP_VARIANTS` (60 and 100 km/h, durations capped at four hours, no bound,
-the trips left out) are tested in :func:`sensitivity`, because a few long trips weigh heavily: in 2022–2024 the 79 car-driver trips without a band made by
-respondents aged 65 and over carry about a fifth of that group's car-driver kilometres. A banded
+the trips left out, the multimodal car leg counted as nothing or in full), fixed band midpoints
+(:data:`MIDPOINTS`) and a road distance bounded by speed (:func:`trip_km_variants`) are each tried,
+one at a time, in the ranges of the per-kilometre ratios (:mod:`dgt_stats.exposure_risk.ranges`),
+and three of them are reported in :func:`sensitivity`, because a few long trips weigh heavily: in
+2022–2024 the 79 car-driver trips without a band made by respondents aged 65 and over carry about
+a fifth of that group's car-driver kilometres. A banded
 trip whose band cannot be reached in its duration (the band's lower edge, by road, at more than
 ``BAND_SPEED_LIMIT`` door to door) is a recording error and is treated as unbanded.
 
@@ -45,7 +49,9 @@ intervals are probably too narrow.
 
 **Publication.** Every table applies the survey's own rule (:mod:`publication`): an estimate
 resting on fewer than 20 sample observations (respondents, drivers or trips, whichever the cell
-counts) is left empty, with its sample count kept.
+counts) is left empty, with its sample count kept. The profiles carried to Spain
+(:func:`dgt_stats.exposure_risk.national.emef_profile`) raise instead, since a profile with an
+empty cell gives no share of the kilometres at all.
 """
 
 from __future__ import annotations
@@ -426,8 +432,9 @@ def bounded_road_ratio(max_speed_kmh: float) -> float:
     return float(optimize.brentq(gap, 1.0, 3.0))
 
 
-# Alternatives to the central distance treatment (:func:`sensitivity`). Each is a defensible
-# choice where the data do not decide.
+# Alternatives to the central distance treatment. Each is a defensible choice where the data do
+# not decide; every one is tried in the ranges of the per-km ratios (``exposure_risk.ranges``), and
+# three are reported in :func:`sensitivity`.
 TRIP_VARIANTS: dict[str, dict[str, object]] = {
     "unbanded trips bounded at 100 km/h": {"max_speed": 100.0},
     "unbanded trips bounded at 60 km/h": {"max_speed": 60.0},
@@ -453,7 +460,10 @@ CATALAN_PROVINCES = ("08", "17", "25", "43")
 
 @cache
 def trip_km_variants() -> pd.DataFrame:
-    """Road km of every car-driver trip under the central treatment and each alternative."""
+    """Road km of every car-driver trip under the central treatment and each alternative: the
+    :data:`TRIP_VARIANTS`, the :data:`MIDPOINTS` within bands (with unbanded trips as in the
+    central treatment, or left out) and a road distance bounded at each of
+    :data:`BOUNDED_SPEEDS` with its ratio recalibrated (:func:`bounded_road_ratio`)."""
     base = car_driver_trips()
     keep = ["year", "person_id", "age4", "weight", "km_source", "car_share", "duration_min"]
     out = base[keep].copy()
@@ -497,7 +507,9 @@ def professional_km(fraction: float, years: tuple[int, ...] = CONTEMPORARY_YEARS
 
 def employment_benchmark() -> pd.DataFrame:
     """The EMEF's weighted share of residents aged 65 and over who are employed, by year, beside
-    the census share for Catalonia (1 January 2024)."""
+    the census share for Catalonia (1 January 2024). Under the survey's rule (:mod:`publication`)
+    the weighted count of employed residents needs 20 employed respondents, and the residents and
+    the share need 20 respondents; both counts are kept."""
     from dgt_stats import io_population
 
     people = person_day()
@@ -509,6 +521,8 @@ def employment_benchmark() -> pd.DataFrame:
             {
                 "year": int(year),
                 "source": "EMEF, survey area",
+                "respondents_65_plus": len(group),
+                "employed_respondents_65_plus": int(employed.sum()),
                 "employed_65_plus": float(group.weight[employed].sum()),
                 "residents_65_plus": float(group.weight.sum()),
             }
@@ -527,7 +541,12 @@ def employment_benchmark() -> pd.DataFrame:
     )
     out = pd.DataFrame(rows)
     out["employed_share"] = out.employed_65_plus / out.residents_65_plus
-    return out
+    out = publication.suppress_small_cells(
+        out, "employed_respondents_65_plus", ["employed_65_plus"]
+    )
+    return publication.suppress_small_cells(
+        out, "respondents_65_plus", ["residents_65_plus", "employed_share"]
+    )
 
 
 def employment_reweighted(frame: pd.DataFrame) -> pd.Series:
@@ -550,7 +569,9 @@ def sensitivity() -> pd.DataFrame:
     central treatment and seven alternatives, one row each, by age group: one survey year, the
     metropolitan region only, three treatments of trip distances, professionals' work driving
     and the older sample's employment set to the census. Rates here are means of yearly rates, so
-    the central row differs slightly from :func:`contemporary`, which divides pooled totals."""
+    the central row differs slightly from :func:`contemporary`, which divides pooled totals. Each
+    age group's estimates rest on its respondents who drove, whose count is kept; under the
+    survey's rule (:mod:`publication`) they are left empty below 20."""
     base = person_day()
     mask = base.year.isin(CONTEMPORARY_YEARS)
     totals = trip_km_variants().groupby(["year", "person_id"])[trip_variant_names()].sum()
@@ -587,13 +608,21 @@ def sensitivity() -> pd.DataFrame:
     rows = []
     for (variant, choice), (frame, column) in frames.items():
         shares, rates = km_shares(frame, column), per_resident(frame, column)
+        drivers = frame.groupby("age4").drove.sum()
         row = {"variant": variant, "choice": choice}
         for age in shares.index:
             row[f"km_per_resident_{age}"] = float(rates[age])
         for age in shares.index:
             row[f"share_of_km_{age}"] = float(shares[age])
+        for age in shares.index:
+            row[f"respondents_driving_{age}"] = int(drivers[age])
         rows.append(row)
-    return pd.DataFrame(rows)
+    out = pd.DataFrame(rows)
+    for age in shares.index:
+        out = publication.suppress_small_cells(
+            out, f"respondents_driving_{age}", [f"km_per_resident_{age}", f"share_of_km_{age}"]
+        )
+    return out
 
 
 WEEKEND_MODES = ("V14A_1", "V14A_2", "V14A_3", "V14B_1", "V14B_2", "V14B_3")
@@ -602,6 +631,7 @@ WEEKEND_MODES = ("V14A_1", "V14A_2", "V14A_3", "V14B_1", "V14B_2", "V14B_3")
 def weekend_away_2023() -> pd.DataFrame:
     """EMEF 2023: share of residents who spent at least one of the last four weekends away from
     their municipality, and share who did so driving a car on the way out or back, by age."""
+    ingest.checked()
     raw = ingest.read_raw(2023, "persons")
     people = ingest.persons_year(2023)
     weekends = pd.to_numeric(raw.V11.replace({"": np.nan, "99": np.nan}))

@@ -8,6 +8,8 @@ trips left out of a denominator, and a distance outside its band.
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -31,6 +33,52 @@ def test_every_check_passes() -> None:
     assert set(checks.year) == set(v.YEARS)
     failed = checks[~checks.passed]
     assert failed.empty, failed.to_string()
+
+
+def test_no_estimate_is_made_when_a_check_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The readers every estimate goes through run the checks first and stop on a failed one.
+    failing = pd.DataFrame(
+        [{"year": 2024, "check": "sample size", "passed": False, "detail": "forced to fail"}]
+    )
+    monkeypatch.setattr(ingest, "validate", lambda: failing)
+    ingest.checked.cache_clear()
+    try:
+        with pytest.raises(ValueError, match="EMEF checks failed"):
+            ingest.trips()
+    finally:
+        monkeypatch.undo()
+        ingest.checked.cache_clear()
+    assert len(ingest.trips()) > 100_000
+
+
+def _spanish(value: float, decimals: int = 0) -> str:
+    """A number as the survey's documents print it: 19.819,6 or 4.644.923."""
+    return f"{value:,.{decimals}f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+
+
+def test_typed_survey_figures_are_in_the_archived_documents() -> None:
+    import pymupdf
+
+    def page(path, number: int) -> str:
+        with pymupdf.open(path) as document:
+            return " ".join(document[number - 1].get_text().split())
+
+    summary = ingest.RAW_EMEF_DIR / "2024" / "emef_2024_executive_summary.pdf"
+    # The published 2024 results the microdata reproduce, each on the page its source names.
+    for name, value, source in ingest.PUBLISHED_2024:
+        number = int(re.search(r"p\. (\d+)", source).group(1))
+        assert _spanish(value, 1) in page(summary, number), (name, source)
+    # The universes of 2019-2024 and the 2024 sample.
+    universes = page(summary, 10)
+    for year in range(2019, 2025):
+        assert _spanish(v.UNIVERSE[year][0]) in universes, year
+    assert f"TOTAL SIMMB {_spanish(v.UNIVERSE[2024][1])}" in page(summary, 87)
+    # The 2014-2018 universes and final samples, Taula 4 of the methodology report.
+    table = page(ingest.RAW_EMEF_DIR / "docs" / "emef_methodology_2003_2018.pdf", 17)
+    for year in range(2014, 2019):
+        population, sample = v.UNIVERSE[year]
+        numbers = (re.escape(_spanish(population)), re.escape(_spanish(sample)))
+        assert re.search(rf"{year} [^0-9]*{numbers[0]} [\d.]+ {numbers[1]} ", table), year
 
 
 def test_every_year_is_present_with_both_files(people: pd.DataFrame, trips: pd.DataFrame) -> None:
@@ -238,6 +286,21 @@ def test_a_band_out_of_reach_in_the_duration_is_flagged() -> None:
     assert flagged.tolist() == [True, False, True, False]
 
 
+def test_no_car_driver_trip_that_took_time_is_given_no_distance() -> None:
+    # A trip whose zone at one end is not recorded once got a missing covariate, a missing
+    # distribution and, through a fallback, 0 km.
+    car = exposure.car_driver_trips()
+    timed = car[car.duration_min.astype(float) > 0]
+    assert (timed.km_straight > 0).all()
+    unrecorded = timed[timed.origin_zone.isna() | timed.destination_zone.isna()]
+    assert len(unrecorded) > 0 and (unrecorded.km_road > 0).all()
+    # A distribution that cannot be computed is refused, not replaced.
+    with pytest.raises(ValueError):
+        distance.truncated_lognormal_mean(
+            np.array([np.nan]), np.array([1.0]), np.array([0.0]), np.array([np.inf])
+        )
+
+
 def test_unbanded_trips_never_exceed_the_door_to_door_bound() -> None:
     car = exposure.car_driver_trips()
     unbanded = car[(car.km_source != "band and duration") & car.duration_min.notna()]
@@ -271,3 +334,18 @@ def test_the_sensitivity_table_has_the_central_row_and_one_row_per_alternative()
     assert len(table) == 8 and table.variant.iloc[0] == "central"
     shares = table.filter(like="share_of_km_")
     assert np.allclose(shares.sum(axis=1), 1.0)
+    # Every cell rests on the respondents who drove in its age group, 20 or more.
+    counts = table.filter(like="respondents_driving_")
+    assert counts.shape[1] == 4
+    assert (counts >= publication.MIN_SAMPLE_OBSERVATIONS).all().all()
+
+
+def test_the_employment_benchmark_keeps_its_sample_counts() -> None:
+    table = exposure.employment_benchmark()
+    survey = table[table.source.str.startswith("EMEF")]
+    assert (survey.employed_respondents_65_plus <= survey.respondents_65_plus).all()
+    small = survey.employed_respondents_65_plus < publication.MIN_SAMPLE_OBSERVATIONS
+    assert survey.loc[small, "employed_65_plus"].isna().all()
+    assert survey.loc[~small, "employed_65_plus"].notna().all()
+    census = table[table.source.str.startswith("census")]
+    assert census.employed_share.notna().all()

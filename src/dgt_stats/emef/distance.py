@@ -30,13 +30,16 @@ October 2022, Table 1) computed, for every trip with coordinates, both the strai
 and the road distance from Google's Distance Matrix API: driving trips averaged 8.9 km in a
 straight line and 12.9 km by road, a ratio of 1.45 (walking 1.32, cycling 1.41, public transport
 1.50, all trips 1.44). The report is not archived in this repository and could not be found online
-again, so these constants rest on the transcription; the EMEF 2024 summary report, which is online,
-gives a mean straight-line trip of 4.7 km and daily straight-line km per mobile person by age, and
-the model reproduces them within 3.1% (:func:`validate_against_report`). These ratios are applied to the expected straight-line distances. They are
-ratios of means for 2021 trips; the ratio for any one trip is unknown, so the sensitivity analysis
-varies the driving ratio. Because a common factor multiplies every age group's kilometres alike,
-it changes absolute rates per kilometre but hardly the ratio of one age group's rate to another's
-(not exactly, because trips without a band are bounded by a door-to-door speed whatever the ratio).
+again, so these constants rest on the transcription; the EMEF 2024 executive summary, which is
+archived (``data/raw/emef/2024``), gives a mean straight-line trip of 4.7 km and daily
+straight-line km per mobile person by age, and the model reproduces them within 3.1%
+(:func:`validate_against_report`). These ratios are applied to the expected straight-line
+distances. They are ratios of means for 2021 trips; the ratio for any one trip is unknown, so two
+alternatives bound long trips' road distance by a speed and recalibrate the driving ratio
+(:func:`dgt_stats.emef.exposure.trip_km_variants`). Because a common factor multiplies every age
+group's kilometres alike, it changes absolute rates per kilometre but hardly the ratio of one age
+group's rate to another's (not exactly, because trips without a band are bounded by a
+door-to-door speed whatever the ratio).
 
 :func:`validate_against_report` reproduces the report's mean straight-line distances by mode and
 its daily road distance per mobile person by age, the only published benchmarks for the method.
@@ -53,12 +56,17 @@ from scipy import optimize, stats
 
 from dgt_stats.emef import variables as v
 
-# EMEF 2021 distance report, Table 1: road (Google) over straight-line mean distance by mode.
+# EMEF 2021 distance report, Table 1: road (Google) over straight-line distance by mode, as the
+# report states them. The table's mean distances are rounded to 0.1 km, so their ratio departs
+# from the stated one where the means are short (walking: 1.4 / 1.0 = 1.40 against 1.32). Driving
+# is the ratio of its two means, 12.9 / 8.9 = 1.449, which the report rounds to 1.45: it
+# reproduces the report's mean road distance of a driving trip (12.9 km) from its mean
+# straight-line one, which :func:`dgt_stats.emef.exposure.bounded_road_ratio` targets.
 ROAD_RATIO: dict[str, float] = {
-    "walking": 1.4 / 1.0,
-    "cycling": 4.5 / 3.2,
+    "walking": 1.32,
+    "cycling": 1.41,
     "driving": 12.9 / 8.9,
-    "transit": 10.3 / 6.9,
+    "transit": 1.50,
 }
 # The same table's mean straight-line distance (km) by mode group, and the overall mean.
 REPORT_STRAIGHT_LINE_KM: dict[str, float] = {
@@ -151,6 +159,8 @@ class IntervalModel:
         road_ratio``); where the bound falls below the band's lower edge, the lower edge is used.
         """
         mu, sigma = self.location_scale(trips)
+        if not (np.isfinite(mu).all() and np.isfinite(sigma).all()):
+            raise ValueError("distance model: a trip's covariates give no finite distribution")
         if use_band:
             low, high = _band_limits(trips.distance_band)
         else:
@@ -172,7 +182,8 @@ class IntervalModel:
 
 
 def _log_duration(trips: pd.DataFrame) -> np.ndarray:
-    # A duration of 0 or missing is treated as one minute / the median of the trip's band.
+    # A duration of 0 is treated as one minute; a missing one as the median duration of the trips
+    # passed with it (in :mod:`exposure`, the banded or the unbanded car-driver trips).
     duration = trips.duration_min.astype(float).to_numpy()
     duration = np.where(np.isnan(duration), np.nanmedian(duration), duration)
     return np.log(np.clip(duration, 1.0, 600.0))
@@ -189,20 +200,26 @@ def _band_limits(bands: pd.Series) -> tuple[np.ndarray, np.ndarray]:
 
 
 def design(trips: pd.DataFrame, columns: tuple[str, ...] | None = None) -> np.ndarray:
-    """The covariates ``x``: duration, flow type, Barcelona ends, age group, year."""
+    """The covariates ``x``: duration, flow type, Barcelona ends, age group, year.
+
+    A flag that cannot be read, because the municipality or a zone at one end is not recorded
+    (zone code 9), is 0: the trip is taken to stay within the survey area and to touch Barcelona
+    city only at an end that says so. Left missing, it made the trip's expected distance missing,
+    which a fallback turned into 0 km (three car-driver trips of 2024)."""
     log_duration = _log_duration(trips)
+
+    def either_end(zone: int) -> np.ndarray:
+        ends = (trips.origin_zone == zone) | (trips.destination_zone == zone)
+        return ends.fillna(False).astype(float).to_numpy()
+
     frame = pd.DataFrame(
         {
             "intercept": 1.0,
             "log_duration": log_duration,
             "log_duration_sq": log_duration**2,
             "same_municipality": trips.same_municipality.fillna(False).astype(float).to_numpy(),
-            "leaves_survey_area": ((trips.origin_zone == 6) | (trips.destination_zone == 6))
-            .astype(float)
-            .to_numpy(),
-            "barcelona_end": ((trips.origin_zone == 1) | (trips.destination_zone == 1))
-            .astype(float)
-            .to_numpy(),
+            "leaves_survey_area": either_end(6),
+            "barcelona_end": either_end(1),
         },
         index=trips.index,
     )
@@ -242,7 +259,12 @@ def design_columns(trips: pd.DataFrame) -> tuple[str, ...]:
 def truncated_lognormal_mean(
     mu: np.ndarray, sigma: np.ndarray, low: np.ndarray, high: np.ndarray
 ) -> np.ndarray:
-    """E[d | low <= d < high] for log d ~ N(mu, sigma^2); ``high`` may be infinite."""
+    """E[d | low <= d < high] for log d ~ N(mu, sigma^2); ``high`` may be infinite.
+
+    Raises if a location or scale is not finite: the trip's covariates could not be read, and no
+    fallback can stand for its distance."""
+    if not (np.isfinite(mu).all() and np.isfinite(sigma).all()):
+        raise ValueError("truncated log-normal mean: a location or scale is not finite")
     log_low = np.where(low > 0, np.log(np.maximum(low, 1e-12)), -np.inf)
     log_high = np.where(np.isinf(high), np.inf, np.log(np.maximum(high, 1e-12)))
     a = (log_low - mu) / sigma
@@ -251,8 +273,13 @@ def truncated_lognormal_mean(
     numerator = _log_diff_cdf(a - sigma, b - sigma)
     denominator = _log_diff_cdf(a, b)
     mean = np.exp(mu + sigma**2 / 2 + numerator - denominator)
-    # Guard against numerical failure far in a tail: fall back to the band's geometric middle.
-    fallback = np.where(np.isinf(high), low * 1.25, np.sqrt(np.maximum(low, 0.05) * high))
+    # Guard against numerical failure far in a tail: fall back to the band's geometric middle, or
+    # for an open band to 1.25 times its lower edge; with no edge at all, the untruncated mean.
+    fallback = np.where(
+        np.isinf(high),
+        np.where(low > 0, low * 1.25, np.exp(mu + sigma**2 / 2)),
+        np.sqrt(np.maximum(low, 0.05) * high),
+    )
     bad = ~np.isfinite(mean) | (mean < low) | (mean > high)
     return np.where(bad, fallback, mean)
 

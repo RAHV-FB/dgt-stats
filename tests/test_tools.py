@@ -43,7 +43,8 @@ def test_per_km_estimates_are_the_central_rates(drivers: dict) -> None:
             assert set(shown) == {"label", "value", "low", "high", "interval"}
         assert measure["groups"]["45-64"]["low"] is None
     young = next(m for m in drivers["age"] if m["id"] == "involved_per_km")["groups"]["18-29"]
-    assert f"{young['value']:.2f}" == "2.68" and young["interval"] == "2.5–2.9"
+    # 2.6745 since a trip with an unrecorded zone stopped getting 0 km (2.6759 before).
+    assert f"{young['value']:.2f}" == "2.67" and young["interval"] == "2.5–2.9"
 
 
 def test_the_older_estimates_follow_the_madrid_split(drivers: dict) -> None:

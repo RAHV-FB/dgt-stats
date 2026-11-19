@@ -363,6 +363,11 @@ def _drivers() -> list[str]:
                 ranges.loc["30-44", "range_min"]
             )
             > 1,
+            "both surveys' provinces have Spain's lowest young licence holding, and per licence "
+            "holder the 18-29 ratio is lower": sorted(f.source_provinces["rank"].astype(int))
+            == [1, 2]
+            and float(f.per_licence.involved_ratio)
+            < float(f.central.loc["18-29", "involved_ratio"]),
             "65-74 cannot be told apart from 45-64": float(older.ratio_low)
             <= 1
             <= float(older.ratio_high)
@@ -394,8 +399,10 @@ def _drivers() -> list[str]:
             "Moderate",
             f"Per kilometre driven, drivers aged 18–29 were involved in injury crashes about "
             f"{young['ratio']} times as often as drivers aged 45–64 (sampling interval "
-            f"{young['interval']}; range across assumptions {young['range']}). Drivers aged "
-            f"30–44 were modestly above (about {middle['ratio']} times; range {middle['range']}).",
+            f"{young['interval']}; range across assumptions {young['range']}); both surveys come "
+            "from the provinces where young adults hold car licences least often, so the estimate "
+            "more likely errs high than low. Drivers aged 30–44 were modestly above (about "
+            f"{middle['ratio']} times; range {middle['range']}).",
         ),
         _claim(
             "Not established",

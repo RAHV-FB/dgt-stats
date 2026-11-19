@@ -49,10 +49,14 @@ dictionary and the codes present in the file; where the two disagree the file wi
   from work described. Their driving at work is outside the survey's kilometres.
 
 `ingest.validate()` runs a set of checks per year (respondent and trip counts, weights summing to
-the survey universe, unique keys, code meanings, the 2024 renamed columns) and every estimate
-depends on all of them passing. `tests/test_emef.py` asserts that they pass, that the published 2024
-figures of the survey are reproduced from the microdata, and that the distance model reproduces the
-benchmarks of the survey's own reports. None of this writes a table.
+the survey universe, unique keys, code meanings, the 2024 renamed columns), and the readers every
+estimate goes through run them first and stop if one fails. `tests/test_emef.py` asserts that they
+pass, that the typed universes, samples and published 2024 figures are in the archived documents,
+that the published 2024 figures of the survey are reproduced from the microdata, and that the
+distance model reproduces the benchmarks of the survey's own reports. None of this writes a table.
+Following the survey's own rule, no EMEF estimate resting on fewer than 20 sample observations is
+published: the tables leave such a cell empty and keep its count, and a profile carried to Spain
+with such a cell is not computed at all.
 
 **EDM2018.** The Encuesta Domiciliaria de Movilidad of the Consorcio Regional de Transportes de
 Madrid gives respondents with *exact* age and their trips as car drivers with distance
@@ -80,9 +84,10 @@ group's kilometres alike, so it changes the level of the rates and hardly the ra
 
 Trips without a band, and trips whose band cannot be reached in their duration, take the model's
 mean given duration, but no more than the duration allows at a long-distance door-to-door speed
-(`exposure.UNBANDED_MAX_SPEED`). A few such long
-trips weigh heavily for drivers aged 65 and over, which is why the treatments of long and unbanded
-trips are tested (`emef_sensitivity`) and why the older groups' intervals are the widest.
+(`exposure.UNBANDED_MAX_SPEED`). A trip whose origin or destination zone is not recorded is taken to
+stay within the survey area. A few long trips weigh heavily for drivers aged 65 and over, which is
+why the other treatments of trip distances are tried in the ranges (three of them are reported in
+`emef_sensitivity`) and why the older groups' intervals are the widest.
 
 ## From the survey to Spain
 
@@ -92,14 +97,22 @@ the population of Spain by sex and single year of age (INE, 1 July 2024), which 
 group's share of the car kilometres (`risk_national_shares`). This assumes that residents of Spain
 of a given age and sex drive in the same proportion to one another as the survey's residents.
 Neither the province of Barcelona nor the Madrid region stands for Spain, and the two disagree most
-at 65 and over, so the central estimate takes the average of the two shares. The shares are applied
-to DGT's 2024 car kilometres from inspection odometer readings, less taxis and ride-hailing cars,
-whose drivers drive for a living and are in neither the survey nor the numerator. The scale sets the
-level of the rates and not their ratios.
+at 65 and over, so the central estimate takes the average of the two shares. Both are also
+untypical of Spain's young drivers: of Spain's 52 provinces they have the lowest car-licence holding
+at 18-29 relative to 45-64 (`risk_licence_18_29`). Carried per licence holder instead of per
+resident, the two surveys give a lower ratio at 18-29 ("per licence holder" in
+`risk_national_rates`), so the transfer more likely overstates that ratio than understates it. The
+shares are applied to DGT's 2024 car kilometres from inspection odometer readings, less taxis and
+ride-hailing cars, whose drivers drive for a living and are in neither the survey nor the numerator.
+The scale sets the level of the rates and not their ratios.
 
 The numerator is DGT's count of private-car drivers involved in injury crashes in 2024 and of those
 killed within 30 days, by age band (`risk_national_numerator`). Drivers of unrecorded age are left
-out of every rate.
+out of every rate, and the ratios assume their ages follow the recorded mix. Many of them left the
+scene, far more than of the drivers of recorded age, and those of recorded age who fled were
+younger than the drivers involved (DGT table 4.4, all vehicle types; `risk_fled_drivers`), so the
+ratio at 18-29 may be slightly understated on that account; the ranges place all of them in one
+group in turn.
 
 The EMEF's youngest group is 16-29 while drivers must be 18, so the group is matched to drivers aged
 18-29 and the tables name it by its drivers.
@@ -119,12 +132,14 @@ the ranges give the weekends and the remainder other measured age mixes.
 
 `risk_national_ranges` holds, for each age group, the central ratio to drivers aged 45-64, its 95%
 sampling interval and the lowest and highest ratio under the alternative assumptions, each computed
-around the published estimate: another regional profile (each survey alone, the Barcelona area
-carrying driving per licence holder instead of per resident, or one part of the province alone);
-another age mix for weekends and holidays and for the remainder (the EMEF's overnight weekend stays
-away, MOVILIA 2006's weekend trips and MOVILIA 2007's long car journeys); another split of the
-65-and-over kilometres at 75; and all the drivers of unrecorded age placed in one age group. The
-first three are crossed; the last is tried alone. The table also names what produces each end. A
+around the published estimate: another regional profile (each survey alone, the Barcelona area,
+the Madrid survey or both carrying driving per licence holder instead of per resident, or one part
+of the province alone); another age mix for weekends and holidays and for the remainder (the EMEF's
+overnight weekend stays away, MOVILIA 2006's weekend trips and MOVILIA 2007's long car journeys);
+another split of the 65-and-over kilometres at 75; another treatment of the EMEF's trip distances
+(`emef/exposure.py`, `trip_km_variants`); and all the drivers of unrecorded age placed in one age
+group. The first three are crossed; the last two are each tried alone, since crossing their
+extremes with every other choice would compound them. The table also names what produces each end. A
 range is the spread of the alternatives tried; it is not a confidence interval and not a bound, and
 other choices would widen it. The sampling interval holds every such choice fixed; it comes from
 resampling respondents within strata (and households for Madrid) crossed with Poisson error in the
@@ -138,15 +153,22 @@ direction is established.
 ## Drivers aged 75 and over
 
 The EMEF groups everyone aged 65 and over. The split of its 65-and-over kilometres between 65-74 and
-75 and over is taken from the Madrid survey's ratio of kilometres per resident,
-which makes the estimate for 75 and over a *conditional* estimate: it holds if drivers aged 75 and
-over drive as much less than those aged 65-74 in Spain as in Madrid. Two other splits are tried
-(`risk_older_split`): Madrid's kilometres per licence holder applied to Spain's licence holders, and
-equal kilometres per licence holder at both ages. Licence holding falls from 65-74 to 75 and over
-about as much in the province of Madrid as in Spain, which makes the first split close to the
-central one; the second gives the lowest ratios. The range for 75 and over includes 1, so the data do
-not establish that these drivers are involved more often per kilometre, or by how much. What they do
-show, with no kilometres, is that a crash is far more often fatal for them.
+75 and over is taken from the Madrid survey's ratio of kilometres per resident, which makes the
+estimate for 75 and over a *conditional* estimate: it holds if drivers aged 75 and over drive as
+much less than those aged 65-74 in Spain as in Madrid. Four other splits are tried
+(`risk_older_split`). Madrid's kilometres per licence holder applied to Spain's licence holders stay
+close to the central split, because licence holding falls from 65-74 to 75 and over about as much in
+the province of Madrid as in Spain; equal kilometres per licence holder at both ages give the lowest
+ratios. Per licence holder, Madrid's men aged 75 and over drive about half as far as those aged
+65-74 while its women drive about as far; giving women men's fall raises the estimate and sets the
+top of the range. The Madrid survey is of 2018, and car-licence holding at 75 and over has grown
+faster than at 65-74 since; moving the survey's ratio forward with that growth, as if driving per
+licence holder had kept the 2018 pattern, lowers the estimate. The Madrid survey also counts only
+people living in households, not in care homes; if care-home residents drive less than people of
+their age at home, the estimate is too low, so the top of the range is not a limit. The range for 75
+and over includes 1, so the data do not establish that these drivers are involved more often per
+kilometre, or by how much. What they do show, with no kilometres, is that a crash is far more often
+fatal for them.
 
 The EMEF's respondents aged 65 and over are in work more often in 2022-2024 than the census counts
 for Catalonia (`emef_employment_benchmark`); setting the share to the census lowers the 65-and-over
@@ -155,8 +177,8 @@ kilometres per resident slightly (`emef_sensitivity`).
 ## The check in Barcelona
 
 Inside Barcelona on working days, involvement per kilometre can be compared without carrying the
-survey to Spain: the Guardia Urbana's 2025 records give the age of most of the car drivers involved in
-injury crashes in the city, uninjured drivers included, and the EMEF gives the kilometres the
+survey to Spain: the Guardia Urbana's 2025 records give the age of most of the car drivers involved
+in injury crashes in the city, uninjured drivers included, and the EMEF gives the kilometres the
 survey area's residents drove inside the city on a working day, over the working days of 2025
 (`exposure_risk/barcelona.py`, `risk_barcelona_rates`). The part of a trip into or out of the city
 that lies inside it cannot be measured, so three versions of the kilometres are given. The crashes
@@ -179,5 +201,8 @@ the estimated kilometres comes from their driving further (`drivers_sex_ratios`)
 * The survey measures residents on working days; non-residents, weekends and driving at work are
   outside it and are covered only through the alternatives of the ranges.
 * The sampling intervals are probably too narrow, and the ranges are not bounds.
-* The 75-and-over estimate rests on a split taken from another region and another year.
+* The 75-and-over estimate rests on a split taken from another region and another year; licence
+  growth since 2018 points lower, and women's driving falling with age as men's does points higher.
+* The two surveys come from the provinces with Spain's lowest licence holding at 18-29, so the
+  18-29 ratio more likely errs high than low.
 * DGT describes its kilometre totals as valid only in aggregate.

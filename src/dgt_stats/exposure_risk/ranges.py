@@ -6,18 +6,25 @@ sampling interval. :func:`ranges` adds the lowest and highest ratio under the al
 assumptions, each computed around that estimate:
 
 * the regional profile: the Barcelona-area survey alone, the Madrid survey alone, the Barcelona
-  area carrying driving per licence holder instead of per resident, and each part of the province
-  alone;
+  area, the Madrid survey or both carrying driving per licence holder instead of per resident
+  (the provinces of Barcelona and Madrid have the lowest licence holding at 18-29 against 45-64 of
+  Spain's provinces), and each part of the province alone;
 * the age mix of the kilometres the survey's working days do not cover (weekends and public
   holidays, and the remainder of DGT's total, :mod:`dgt_stats.exposure_risk.coverage`);
 * the split of the 65-and-over kilometres between 65-74 and 75 and over
   (:data:`dgt_stats.exposure_risk.national.SPLITS`);
+* the treatment of trip distances in the Barcelona-area survey
+  (:func:`dgt_stats.emef.exposure.trip_km_variants`: unbanded trips bounded at another speed,
+  capped, unbounded or left out, the car leg of multimodal trips counted as nothing or in full,
+  fixed band midpoints, a road distance bounded by speed);
 * the age of the drivers whose age is not recorded: all of them in one of the four age groups.
 
-The first three are crossed (every combination); the unrecorded ages are varied alone, since
-assigning all of them to one group in every combination would compound an extreme. A range is
-the spread of the alternatives tried, not a confidence interval and not a bound: other
-choices would widen it.
+The first three are crossed (every combination). The distance treatments and the unrecorded ages
+are varied alone, around the central estimate: assigning all the unrecorded ages to one group in
+every combination would compound an extreme, and so would the extreme distance treatments
+(unbanded trips left out, or at the model's mean with no bound, an extrapolation beyond the
+longest banded trips). A range is the spread of the alternatives tried, not a confidence interval
+and not a bound: other choices would widen it.
 """
 
 from __future__ import annotations
@@ -42,18 +49,24 @@ SPLIT_LABELS = {
     national.REFERENCE_SPLIT: "Madrid km per resident",
     national.LICENCE_SPLIT: "Madrid km per licence holder",
     national.EQUAL_SPLIT: "equal km per licence holder",
+    national.MEN_PATTERN_SPLIT: "Madrid men's km per licence holder for both sexes",
+    national.COHORT_SPLIT: "Madrid km per resident moved to 2024 licence holding",
 }
 
 
 def profiles() -> dict[str, dict]:
     """The central profile and every alternative regional profile: each survey alone, the
-    province carrying driving per licence holder instead of per resident, and each part of the
-    province alone."""
+    Barcelona area, the Madrid survey and both carrying driving per licence holder instead of per
+    resident, and each part of the province alone."""
     out = {
         CENTRAL_PROFILE: national.average_profile(),
         "Barcelona-area survey alone": national.emef_profile(),
         "Madrid survey alone": national.edm_profile(),
         "Barcelona area per licence holder": national.licence_calibrated(national.emef_profile()),
+        "Madrid survey per licence holder": national.licence_calibrated(
+            national.edm_profile(), national.MADRID_PROVINCE
+        ),
+        "both surveys per licence holder": national.average_profile(per_licence=True),
     }
     for area in exposure.AREAS:
         out[area[0].upper() + area[1:] + " alone"] = national.emef_profile(area)
@@ -92,8 +105,9 @@ def _label(profile: str, non_working: str, remainder: str, split: str) -> str:
 
 def alternatives() -> pd.DataFrame:
     """Every combination of regional profile, age mix of the uncovered kilometres and split at
-    75, and every placement of the unrecorded ages around the central estimate, with the
-    ratios to 45-64 of involvement and deaths per km at every age."""
+    75, and every treatment of trip distances and every placement of the unrecorded ages around
+    the central estimate, with the ratios to 45-64 of involvement and deaths per km at every
+    age."""
     counts = national.drivers_involved().set_index("group")
     splits = national._older_ratios()
     rows = []
@@ -119,6 +133,18 @@ def alternatives() -> pd.DataFrame:
                         float(older),
                         "combination",
                     )
+    # The treatments of trip distances, one at a time, around the central estimate: the Barcelona
+    # half of the central profile under each treatment, everything else as in the estimate.
+    for name in exposure.trip_variant_names():
+        profile = national.average_profile(column=name)
+        km, _ = national.national_km(profile)
+        older_km = national._split_older(profile, splits[national.REFERENCE_SPLIT])
+        record(
+            f"trip distances: {name}",
+            km / km.sum(),
+            float(older_km["75+"] / sum(older_km.values())),
+            "distance treatment",
+        )
     # The unrecorded ages, one assumption at a time, around the central estimate. Those put in
     # the 65-and-over group are split between 65-74 and 75+ as the recorded drivers are.
     profile = national.average_profile()
@@ -145,6 +171,19 @@ def alternatives() -> pd.DataFrame:
             extra=moved,
         )
     return pd.DataFrame(rows)
+
+
+def end_text(value: float) -> str:
+    """A ratio printed to one decimal, or to two where one decimal would print 1.0 for a ratio that
+    is not 1 to two decimals: a range end of 0.95 lies below 1, and printed as 1.0 it would read as
+    touching it."""
+    one, two = f"{float(value):.1f}", f"{float(value):.2f}"
+    return two if one == "1.0" and two != "1.00" else one
+
+
+def span_text(low: float, high: float) -> str:
+    """A range or interval of ratios, ``low–high``, each end printed by :func:`end_text`."""
+    return f"{end_text(low)}–{end_text(high)}"
 
 
 def _end(frame: pd.DataFrame, group: str, which: str) -> tuple[float, str]:

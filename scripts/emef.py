@@ -2,14 +2,15 @@
 
 Usage:
     python scripts/emef.py build      # data/processed/emef_{persons,trips}.parquet, after every
-                                     # check passes
+                                     # check passes (an export: the estimates read the raw files)
     python scripts/emef.py exposure   # emef_exposure_contemporary, emef_sensitivity and the 65+
                                      # employment benchmark
     python scripts/emef.py all
 
-The checks themselves (the harmonisation checks of ``ingest.validate``, the published 2024
-figures, the distance report's benchmarks and the duration-only distance check) are asserted by
-``tests/test_emef.py`` and write no tables. ``all`` takes about a minute.
+Every estimate runs the harmonisation checks of ``ingest.validate`` first and stops if one fails.
+The checks themselves, the published 2024 figures, the distance report's benchmarks and the
+duration-only distance check are asserted by ``tests/test_emef.py`` and write no tables. ``all``
+takes about a minute.
 """
 
 from __future__ import annotations

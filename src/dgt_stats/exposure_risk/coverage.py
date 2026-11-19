@@ -12,8 +12,9 @@ data in the repository, and gives the rest other age mixes, which
 **Components** (:func:`components`), added in this order, each at the setting that explains least
 and at the one that explains most:
 
-1. *Working days*: the EMEF's km per working day times the working days of 2024 (weekdays less
-   the fourteen paid public holidays a year that Spanish law allows, two of them local).
+1. *Working days*: the EMEF's km per working day times the working days of 2024: the weekdays
+   less the paid public holidays that fall on one (fourteen a year, two of them local, of which
+   the two national holidays on a Saturday in 2024 take none; :func:`national.working_days`).
 2. *Professionals' work driving*: the EMEF counts, but does not describe, the trips in the course
    of work of people who make eight or more a day; 25% or 50% of them as car trips of the age
    group's mean car-trip length (:data:`dgt_stats.emef.exposure.PROFESSIONAL_CAR_SHARES`).
@@ -48,7 +49,7 @@ import numpy as np
 import pandas as pd
 
 from dgt_stats import io_exposure, io_population, io_traffic
-from dgt_stats.emef import exposure
+from dgt_stats.emef import exposure, publication
 from dgt_stats.exposure_risk import national
 from dgt_stats.paths import RAW_DATA_DIR
 
@@ -324,12 +325,29 @@ def _cumulative(setting: dict[str, float]) -> dict[str, float]:
     return steps
 
 
+def _mix_samples() -> dict[str, pd.Series]:
+    """The respondents each mix's shares rest on, by group: those who drove on the reference day
+    for the working-day mix, the mobility professionals who reported work trips for theirs."""
+    frame, _ = national._emef_frame()
+    groups = list(GROUPS)
+    return {
+        WORKING_DAY_MIX: frame[frame.drove].groupby("age4").size().reindex(groups, fill_value=0),
+        PROFESSIONAL_MIX: frame[frame.work_trips.fillna(0) > 0]
+        .groupby("age4")
+        .size()
+        .reindex(groups, fill_value=0),
+    }
+
+
 def components() -> pd.DataFrame:
-    """The decomposition of DGT's 2024 car km less taxis and ride-hailing cars."""
+    """The decomposition of DGT's 2024 car km less taxis and ride-hailing cars. Each part's age mix
+    is given by its shares at 18-29 and 65 and over, with the respondents they rest on; under the
+    survey's rule (:mod:`dgt_stats.emef.publication`) a share on fewer than 20 is left empty."""
     total = national.dgt_car_km()
     km, professional = _daily_km()
     working_mix = km / km.sum()
     professional_mix = professional / professional.sum()
+    samples = _mix_samples()
     settings = _settings()
     steps = {name: _cumulative(setting) for name, setting in settings.items()}
     mixes_of = {
@@ -343,6 +361,7 @@ def components() -> pd.DataFrame:
     for component, mix in mixes_of.items():
         low = steps["least explained"][component]
         high = steps["most explained"][component]
+        name = PROFESSIONAL_MIX if component.startswith("professional") else WORKING_DAY_MIX
         rows.append(
             {
                 "component": component,
@@ -351,13 +370,20 @@ def components() -> pd.DataFrame:
                 "bn_km_most_explained": high / BILLION,
                 "share_least_explained": low / total,
                 "share_most_explained": high / total,
-                "mix": PROFESSIONAL_MIX
-                if component.startswith("professional")
-                else WORKING_DAY_MIX,
+                "mix": name,
                 "mix_share_18_29": float(mix["16-29"]),
                 "mix_share_65_plus": float(mix["65+"]),
+                "mix_sample_18_29": int(samples[name]["16-29"]),
+                "mix_sample_65_plus": int(samples[name]["65+"]),
             }
         )
+    measured = pd.DataFrame(rows)
+    for share, sample in (
+        ("mix_share_18_29", "mix_sample_18_29"),
+        ("mix_share_65_plus", "mix_sample_65_plus"),
+    ):
+        measured = publication.suppress_small_cells(measured, sample, [share])
+    rows = measured.to_dict("records")
     remainder = {name: total - sum(parts.values()) for name, parts in steps.items()}
     rows.append(
         {

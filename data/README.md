@@ -30,8 +30,8 @@ The raw sources:
 | `raw/idescat/` | Idescat | the release on the 2024 census and economic activity (employed people aged 65 and over in Catalonia) |
 | `raw/catalonia/` | Servei Català de Trànsit | crashes with a death or serious injury, 2010–2023 (downloaded as `export.csv`) |
 | `raw/barcelona/2025/` | Ajuntament de Barcelona, Guàrdia Urbana | six crash tables for 2025 sharing `Numero_expedient` (downloaded as `download.csv` … `download(5).csv`) |
-| `raw/emef/2024/emef_2024_executive_summary.pdf` | AMB, Institut Metròpoli | the EMEF 2024 executive summary, used to check the survey processing |
-| `raw/emef/docs/` | IERMB (now Institut Metròpoli) | the EMEF methodology report 2003–2018 (sampling strata by year) |
+| `raw/emef/2024/emef_2024_executive_summary.pdf` | AMB, Institut Metròpoli | the EMEF 2024 executive summary: published figures that check the survey processing, the 2019–2024 universes, and the 2024 sample and fieldwork dates |
+| `raw/emef/docs/` | IERMB (now Institut Metròpoli) | the EMEF methodology report 2003–2018 (universes, samples and sampling strata by year) |
 | `raw/emef/<year>/` | Autoritat del Transport Metropolità (ATM), Idescat and Institut Metròpoli, published on the Observatori de la Mobilitat de Catalunya (omc.cat) | EMEF working-day mobility survey, public-use microdata 2014–2024: one trip file, one respondent file (published as `Individus` or, in 2018–2020 and 2023, `Opinió`) and one dictionary per year; the 2022 dictionary in its first and revised releases |
 
 The EMEF files were downloaded from the survey's page on omc.cat and renamed `emef_<year>_trips.csv`,

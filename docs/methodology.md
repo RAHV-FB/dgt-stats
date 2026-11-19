@@ -10,12 +10,16 @@ divided by a denominator that could contain it, and each analysis is compared wi
 the same data could have been read. The regional crash records add a severity model, which is kept
 only because it was tested against a simple table. Every result comes from rows of the files in
 `data/raw/`. Studies published elsewhere may define a variable or a method but never supply an
-observation, a coefficient or an effect size. One value comes from a document that is not archived
-here: the road-to-straight-line distance ratio of driving trips (1.45) and the 2021 distance
-benchmarks, from the EMEF 2021 distance report, which measured them on the same survey's trips. A
-few values are typed from documents archived in `data/raw`: Idescat's count of employed people aged
-65 and over, and the EMEF 2024 executive summary's published figures, used only to check the survey
-processing. Definitions such as the public-holiday calendars are typed too.
+observation, a coefficient or an effect size. A few values come from documents that are not
+archived here: the road-to-straight-line distance ratio of driving trips (1.45) and the 2021
+distance benchmarks, from the EMEF 2021 distance report, which measured them on the same survey's
+trips; the EMEF's samples of 2019-2023, which equal the archived files' row counts; and the year
+DGT began counting 30-day deaths (2011). A few values are typed from documents archived in
+`data/raw`, and the tests check the EMEF's against them: Idescat's count of employed people aged 65
+and over; the EMEF's yearly universe and sample sizes; the EMEF 2024 executive summary's published
+figures, used to check the survey processing; and its 2024 fieldwork dates, which set the seasonal
+part of the kilometre-coverage ranges. Definitions such as the public-holiday calendars are typed
+too.
 
 ## Units and records
 

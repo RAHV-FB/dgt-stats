@@ -9,13 +9,19 @@ the national files against the published statistics is `reports/tables/validatio
 
 1. **The data define the analysis.** Every result comes from rows and columns of files under
    `data/raw`. External publications may define a variable or a method; they never supply an
-   observation, a coefficient, a missing variable or a join. One typed value comes from a document
-   that is not archived here: the EMEF's road-to-straight-line distance ratio for driving trips,
-   1.45, and its 2021 benchmarks, from the EMEF 2021 distance report
-   (`src/dgt_stats/emef/distance.py`), so that value rests on the transcription. A few other values
-   are typed from documents archived in `data/raw`: Idescat's count of employed people aged 65 and
-   over (`emef/exposure.py`) and the EMEF 2024 executive summary's published figures, which only
-   check the survey processing (`emef/distance.py`). Definitions such as the public-holiday
+   observation, a coefficient, a missing variable or a join. Values typed from documents that are
+   not archived here rest on the transcription: the EMEF's road-to-straight-line distance ratio for
+   driving trips, 1.45, and its 2021 benchmarks, from the EMEF 2021 distance report
+   (`src/dgt_stats/emef/distance.py`); the EMEF's final samples of 2019-2023, from the survey's
+   technical document (`emef/variables.py`), which only confirm the respondent files' row counts;
+   and the year DGT began counting 30-day deaths (2011), from its 2014 yearbook
+   (`risk_trends.py`). Other typed values come from documents archived in `data/raw`, and
+   `tests/test_emef.py` checks the EMEF's against them: Idescat's count of employed people aged 65
+   and over (`emef/exposure.py`); the EMEF's yearly universes and the other samples, which the
+   respondent files must reproduce (`emef/variables.py`); the EMEF 2024 executive summary's
+   published figures, which check the survey processing (`emef/ingest.py`, `emef/distance.py`);
+   and the 2024 fieldwork dates from its technical sheet, which set the seasonal part of the
+   kilometre-coverage ranges (`exposure_risk/coverage.py`). Definitions such as the public-holiday
    calendars are typed too.
 2. **Raw files are immutable.** `data/raw/<source>/` holds files byte for byte, each listed in
    `data/raw/manifest.csv` with its SHA-256 (checked by `tests/test_paths.py`). Only files the
@@ -73,8 +79,9 @@ people.
 **Traffic and fuel (`transportes/`, `cores/`).** Vehicle-kilometres by type of road (Ministry
 table 1.2.14: State, regional and provincial interurban networks only), toll-motorway traffic,
 monthly road fuel, and the MOVILIA tables. A traffic series is a denominator only for deaths on
-the network it measures; national fuel is not a denominator for interurban deaths, and
-toll-motorway traffic is not one for all roads. MOVILIA counts trips, not kilometres, and does
+the network it measures. National fuel is never the rate for interurban deaths: it appears beside
+the measured kilometres only as a labelled check of the fuel proxy. Toll-motorway traffic is not a
+denominator for all roads. MOVILIA counts trips, not kilometres, and does
 not separate drivers from passengers.
 
 **Travel surveys (`emef/`, `crtm/edm2018/`).** Unit: a respondent and the trips made on one
@@ -82,8 +89,11 @@ reference day (EMEF: a working day in the Barcelona area, 2014-2024; EDM2018: a 
 Community of Madrid, 2018), with the survey's expansion weight. Allowed: weighted kilometres,
 trips and shares of residents by sex and age group, with intervals from the respondents or
 households. Forbidden: attaching respondents to crashes or people; publishing an EMEF estimate
-that rests on fewer than 20 sample observations; splitting the EMEF's 65+ group, which no public
-file allows.
+that rests on fewer than 20 sample observations (a profile carried to Spain with such a cell is
+not computed at all). The EMEF's public files group respondents at 65 and over, and they cannot be
+split: their kilometres are divided at 75 only with an external ratio, the Madrid survey's (or
+another split stated as an assumption), which the central average uses to put the 65+ group on
+Spain's older population and on which the conditional 65-74 and 75+ figures rest.
 
 ## Regional crash microdata
 

@@ -12,7 +12,10 @@ No national source measures kilometres by the driver's age, so they are estimate
   resident is standardised to Spain's population at 65-74 and 75 and over.
 * **Licence-calibrated transfer (A2).** The Barcelona profile carrying km per B-licence holder
   instead of per resident: each group's km per resident is scaled by the ratio of Spain's
-  B-licence prevalence to the province's (DGT driver census 2024, INE population), by sex.
+  B-licence prevalence to the province's (DGT driver census 2024, INE population), by sex. The
+  Madrid profile is carried the same way with the province of Madrid's licence holding, and so is
+  the average of the two: the provinces of Barcelona and Madrid have the lowest licence holding at
+  18-29 against 45-64 of Spain's provinces (:func:`young_licence_prevalence`).
 * **Kilometre scale.** The shares are applied to DGT's 2024 total of car kilometres (inspection
   odometer readings, annualised), less taxi and ride-hailing cars, whose drivers drive for a
   living and are outside both the EMEF and the crash numerator used here. The level of the rates
@@ -29,7 +32,7 @@ left out to match the denominator. The EMEF group 16-29 is matched to drivers ag
 residents aged 16 and 17 count in its population but cannot hold a car licence, and the 41 drivers
 aged 15-17 in the tables are left out. Drivers of unrecorded age (2.3% of those involved) are left
 out of every rate; the ratios between ages are unchanged by that only if their ages follow the
-recorded mix.
+recorded mix, and many of them left the scene (:func:`fled_drivers`).
 
 **Uncertainty.** Each interval crosses the EMEF bootstrap replicates (sampling error of the
 exposure shares) with :data:`COUNT_DRAWS` gamma draws of the counts (Poisson error) per replicate,
@@ -37,12 +40,14 @@ and carries the Monte Carlo standard error of each end (:func:`_interval`). The 
 alternative assumptions is reported separately, as a range.
 
 **Ages 75 and over.** The EMEF stops at 65 and over. :func:`older_split` divides that group's
-km between 65-74 and 75 and over under three splits (:data:`SPLITS`), by sex, using the
+km between 65-74 and 75 and over under five splits (:data:`SPLITS`), by sex, using the
 population of each age in the province of Barcelona and in Spain. The Madrid survey's ratio of km
 per resident (:data:`REFERENCE_SPLIT`) gives a *conditional* estimate, reported beside the measured
 65-and-over figure and never in its place, with a joint sampling interval over both surveys'
 replicates. The other splits are the Madrid km per licence holder on DGT's register applied to
-Spain's licence holders, and equal km per licence holder at 65-74 and 75 and over.
+Spain's licence holders; equal km per licence holder at 65-74 and 75 and over; Madrid men's km per
+licence holder for both sexes; and Madrid's km per resident moved forward with the growth of
+licence holding from 2018 to 2024 (:func:`older_licence_change`).
 """
 
 from __future__ import annotations
@@ -52,8 +57,8 @@ from functools import cache
 import numpy as np
 import pandas as pd
 
-from dgt_stats import edm2018, io_exposure, io_population, io_tables
-from dgt_stats.emef import exposure
+from dgt_stats import agebands, edm2018, io_exposure, io_population, io_tables, regions
+from dgt_stats.emef import exposure, publication
 from dgt_stats.paths import RAW_DATA_DIR
 
 YEAR = 2024
@@ -84,6 +89,7 @@ NUMERATOR_BANDS: dict[str, tuple[str, ...]] = {
 PRIVATE_CARS = ("Turismo sin remolque", "Turismo con remolque")
 PUBLIC_SERVICE_CARS = ("Turismo de SP hasta 9 plazas",)
 BARCELONA_PROVINCE = "08"
+MADRID_PROVINCE = "28"
 KM_SERVICE_PATH = RAW_DATA_DIR / "dgt" / "km_itv_2024" / "km_servicio_2024.xlsx"
 # Service classes of DGT's kilometre table: taxi (A04) and car hire with driver (A02, the
 # ride-hailing licences) are driven for a living; car hire without driver (A01) and driving
@@ -154,9 +160,14 @@ def barcelona_older_population(
 
 @cache
 def _person_frame() -> pd.DataFrame:
-    """Every EMEF respondent with the reference day's car-driver km, and with the work driving of
-    mobility professionals added at each assumed car share."""
+    """Every EMEF respondent with the reference day's car-driver km under the central treatment
+    of trip distances and under each alternative (:func:`exposure.trip_km_variants`), and with the
+    work driving of mobility professionals added at each assumed car share."""
     frame = exposure.person_day()
+    names = exposure.trip_variant_names()
+    totals = exposure.trip_km_variants().groupby(["year", "person_id"])[names].sum()
+    frame = frame.merge(totals, on=["year", "person_id"], how="left", validate="one_to_one")
+    frame[names] = frame[names].fillna(0.0)
     for fraction in exposure.PROFESSIONAL_CAR_SHARES:
         frame[_professional_column(fraction)] = frame.car_km + exposure.professional_km(fraction)
     return frame
@@ -184,12 +195,22 @@ def emef_profile(
     column: str = "car_km",
     years: tuple[int, ...] = exposure.CONTEMPORARY_YEARS,
 ) -> dict:
-    """Working-day car-driver km per resident by (sex, group), point and bootstrap replicates."""
+    """Working-day car-driver km per resident by (sex, group), point and bootstrap replicates.
+
+    Under the survey's publication rule (:mod:`dgt_stats.emef.publication`) every cell must rest
+    on at least 20 respondents who drove; a profile with a smaller cell raises, since leaving the
+    cell empty would leave the profile no share of the kilometres for that group."""
     frame, factors = _emef_frame(area, years)
     out = {}
     for sex in SEXES:
         for group in GROUPS:
             mask = ((frame.sex == sex) & (frame.age4 == group)).to_numpy()
+            drivers = int(frame.drove.to_numpy()[mask].sum())
+            if drivers < publication.MIN_SAMPLE_OBSERVATIONS:
+                raise ValueError(
+                    f"EMEF profile {area or 'province'}, {sex} {group}: {drivers} respondents "
+                    f"who drove, fewer than {publication.MIN_SAMPLE_OBSERVATIONS}"
+                )
             w = frame.weight.to_numpy()[mask]
             km = frame[column].to_numpy()[mask]
             f = factors[mask]
@@ -207,8 +228,10 @@ PREVALENCE_AGES: dict[str, tuple[int, int]] = {
 }
 
 
+@cache
 def licence_prevalence(province_code: str | None = None, year: int = YEAR) -> pd.DataFrame:
-    """B-licence holders per resident (1 July) by sex and group, Spain or one province."""
+    """B-licence holders per resident (1 July) by sex and group, Spain or one province. The result
+    is cached: callers must not change it."""
     holders = io_exposure.b_permit_holders_by_age(year, province_code)
     rows = []
     for sex in SEXES:
@@ -232,14 +255,49 @@ def licence_prevalence(province_code: str | None = None, year: int = YEAR) -> pd
     return pd.DataFrame(rows)
 
 
-def licence_calibrated(profile: dict) -> dict:
-    """Method A2: a province profile scaled by Spain's licence prevalence over the province's."""
+def licence_calibrated(profile: dict, province_code: str = BARCELONA_PROVINCE) -> dict:
+    """A province's profile carrying km per B-licence holder instead of per resident: each cell
+    scaled by Spain's licence prevalence over the province's, by sex and group (Method A2 for the
+    province of Barcelona). The Madrid profile's cells at 65-74 and 75 and over take the 65-and-over
+    factor, as its 65+ cell does, so its split at 75 is unchanged."""
     spain = licence_prevalence().set_index(["sex", "group"]).prevalence
-    province = licence_prevalence(BARCELONA_PROVINCE).set_index(["sex", "group"]).prevalence
-    return {
-        key: (point * spain[key] / province[key], replicates * spain[key] / province[key])
-        for key, (point, replicates) in profile.items()
-    }
+    province = licence_prevalence(province_code).set_index(["sex", "group"]).prevalence
+    out = {}
+    for (sex, group), (point, replicates) in profile.items():
+        key = (sex, "65+" if group in OLDER else group)
+        factor = spain[key] / province[key]
+        out[(sex, group)] = (point * factor, replicates * factor)
+    return out
+
+
+def young_licence_prevalence() -> pd.DataFrame:
+    """Each province's and Spain's B-licence holding at 18-29 (holders aged 18-29 over residents
+    aged 15-29, as :func:`licence_prevalence` reads it) against 45-64, both sexes, ranked from the
+    lowest ratio (``rank`` 1). The two surveys' provinces stand for Spain's young drivers only as
+    far as their licence holding does."""
+    rows = []
+    for code in (None, *(f"{p:02d}" for p in sorted(regions.COMMUNITY_BY_PROVINCE))):
+        table = licence_prevalence(code)
+        totals = table.groupby("group")[["b_licence_holders", "residents"]].sum()
+        prevalence = totals.b_licence_holders / totals.residents
+        rows.append(
+            {
+                "place": code or "Spain",
+                "prevalence_18_29": float(prevalence["16-29"]),
+                "prevalence_45_64": float(prevalence["45-64"]),
+                "ratio_18_29_to_45_64": float(prevalence["16-29"] / prevalence["45-64"]),
+            }
+        )
+    out = pd.DataFrame(rows)
+    names = io_population.read_population().drop_duplicates("province_code")
+    out.insert(
+        1,
+        "name",
+        out.place.map(names.set_index("province_code").province).fillna(out.place).astype(str),
+    )
+    provinces = out.place != "Spain"
+    out.loc[provinces, "rank"] = out[provinces].ratio_18_29_to_45_64.rank(method="min")
+    return out.sort_values("ratio_18_29_to_45_64").reset_index(drop=True)
 
 
 def edm_profile() -> dict:
@@ -292,12 +350,17 @@ def _older_mean_population(profile: dict) -> pd.Series:
 
 
 @cache
-def average_profile() -> dict:
+def average_profile(column: str = "car_km", per_licence: bool = False) -> dict:
     """The central profile: the Barcelona (EMEF, Method A) and Madrid (2018 survey) profiles,
     each scaled to the same national total and averaged cell by cell, so that every age group's
     share of Spain's kilometres is the mean of its shares under the two surveys. Neither survey
     covers Spain; the two largest metropolitan areas differ most at 65 and over, and the mean
     gives them equal weight. The result is cached: callers must not change it.
+
+    For the ranges, ``column`` takes the Barcelona half under another treatment of trip
+    distances (:func:`exposure.trip_km_variants`), and ``per_licence`` carries both surveys per
+    B-licence holder instead of per resident (:func:`licence_calibrated`, each with its own
+    province's licence holding).
 
     The EMEF's 65+ km per resident is a mean over the province of Barcelona's older residents. It
     is first split at 75 with the Madrid survey's ratio of km per resident, replicate by
@@ -305,7 +368,9 @@ def average_profile() -> dict:
     residents (as :func:`edm_profile` does). Replicate b pairs the EMEF's bootstrap b with the
     Madrid survey's household bootstrap b (independent surveys); :func:`_average_profile_crossed`
     crosses them instead, for the 75+ interval."""
-    emef, madrid = emef_profile(), edm_profile()
+    emef, madrid = emef_profile(column=column), edm_profile()
+    if per_licence:
+        emef, madrid = licence_calibrated(emef), licence_calibrated(madrid, MADRID_PROVINCE)
     ratios = edm2018.older_ratio_replicates()
     spain = population_by_group().set_index(["sex", "group"]).population
     barcelona = barcelona_older_population().set_index(["sex", "group"]).population
@@ -440,6 +505,23 @@ def drivers_involved(year: int = YEAR) -> pd.DataFrame:
     return out
 
 
+def fled_drivers(year: int = YEAR) -> pd.DataFrame:
+    """Drivers involved in injury crashes, of every vehicle type, and those who left the scene, by
+    age group, interurban and urban roads together (DGT table 4.4,
+    :func:`io_tables.read_table_4_4_fled`), with each age group's share of the drivers of recorded
+    age, involved and fled. The table gives no vehicle type, so it describes all drivers, not car
+    drivers alone; drivers of unrecorded age who fled are those whose age no one could record."""
+    table = io_tables.read_table_4_4_fled(year)
+    out = table.groupby("band", sort=False)[["involved", "fled"]].sum().reset_index()
+    out.insert(0, "year", year)
+    out["fled_share"] = out.fled / out.involved
+    recorded = out.band != agebands.UNKNOWN
+    for column in ("involved", "fled"):
+        share = out[column] / out.loc[recorded, column].sum()
+        out[f"share_of_recorded_{column}"] = share.where(recorded)
+    return out
+
+
 def licence_holders(year: int = YEAR) -> pd.Series:
     """B-licence holders in Spain by group (DGT driver census)."""
     table = io_exposure.b_permit_holders_by_age(year)
@@ -455,6 +537,11 @@ def licence_holders(year: int = YEAR) -> pd.Series:
 BARCELONA_METHOD = "A: EMEF, province of Barcelona"
 LICENCE_METHOD = "A2: EMEF, province of Barcelona, per licence holder"
 AVERAGE_METHOD = "Average of Barcelona and Madrid"
+MADRID_METHOD = "C: Madrid survey 2018"
+# Both surveys carried per B-licence holder: the provinces of Barcelona and Madrid have the lowest
+# licence holding at 18-29 against 45-64 of Spain's provinces (:func:`young_licence_prevalence`).
+MADRID_LICENCE_METHOD = "C: Madrid survey 2018, per licence holder"
+AVERAGE_LICENCE_METHOD = "Average of Barcelona and Madrid, per licence holder"
 # The published estimate: each age group's share of Spain's kilometres is the mean of its shares
 # under the Barcelona (EMEF) and Madrid (2018) profiles (:func:`average_profile`). Every other
 # profile, Barcelona's and Madrid's alone included, is an alternative in the sensitivity range.
@@ -462,8 +549,8 @@ CENTRAL_METHOD = AVERAGE_METHOD
 
 
 def exposure_profiles() -> dict[str, tuple[pd.Series, np.ndarray]]:
-    """National working-day km per day by group under the central average, Methods A and A2 and
-    each Method C profile."""
+    """National working-day km per day by group under the central average, Methods A and A2, each
+    Method C profile, and the Madrid profile and the average carried per licence holder."""
     out = {
         CENTRAL_METHOD: national_km(average_profile()),
         BARCELONA_METHOD: national_km(emef_profile()),
@@ -471,12 +558,17 @@ def exposure_profiles() -> dict[str, tuple[pd.Series, np.ndarray]]:
     }
     for area in exposure.AREAS:
         out[f"C: EMEF, {area}"] = national_km(emef_profile(area))
-    out["C: Madrid survey 2018"] = national_km(edm_profile())
+    out[MADRID_METHOD] = national_km(edm_profile())
+    out[MADRID_LICENCE_METHOD] = national_km(licence_calibrated(edm_profile(), MADRID_PROVINCE))
+    out[AVERAGE_LICENCE_METHOD] = national_km(average_profile(per_licence=True))
     return out
 
 
 def shares() -> pd.DataFrame:
-    """Each group's share of national car-driver km under every method, with intervals."""
+    """Each group's share of national car-driver km under every method, with intervals. Only the
+    shares are given: the profiles do not all carry road kilometres (the central average is
+    already a share, the Madrid survey's distances are straight lines), and the kilometres on
+    DGT's scale are in :func:`rates`."""
     rows = []
     for method, (km, replicates) in exposure_profiles().items():
         share = km / km.sum()
@@ -486,7 +578,6 @@ def shares() -> pd.DataFrame:
                 {
                     "method": method,
                     "group": group,
-                    "workday_km_per_day_millions": float(km[group]) / 1e6,
                     "share_of_km": float(share[group]),
                     "share_low": float(np.percentile(share_rep[i], 2.5)),
                     "share_high": float(np.percentile(share_rep[i], 97.5)),
@@ -615,17 +706,23 @@ def severity_and_licences() -> pd.DataFrame:
 
 # ----------------------------------------------------------------------------- ages 75 and over
 
-# The three splits of the 65-and-over km between 65-74 and 75 and over. Each is a ratio of car-driver
-# km per resident at 75 and over to 65-74, by sex, applied to Spain's population (and, to take a
+# The splits of the 65-and-over km between 65-74 and 75 and over. Each is a ratio of car-driver km
+# per resident at 75 and over to 65-74, by sex, applied to Spain's population (and, to take a
 # profile's 65-and-over mean apart, to the population it is a mean over: the province of
 # Barcelona's for the EMEF, Spain's for the standardised Madrid profile).
 REFERENCE_SPLIT = "Madrid survey: km per resident"
 LICENCE_SPLIT = "Madrid km per DGT licence holder, Spain's licence holders"
 EQUAL_SPLIT = "equal km per licence holder"
-SPLITS = (REFERENCE_SPLIT, LICENCE_SPLIT, EQUAL_SPLIT)
+# In the Madrid survey men's km per licence holder halves from 65-74 to 75 and over and women's
+# hardly falls; this split gives women men's fall, on Spain's licence holders of each sex.
+MEN_PATTERN_SPLIT = "Madrid men's km per DGT licence holder for both sexes, Spain's licence holders"
+# The Madrid survey is of 2018, and car-licence holding at 75 and over has grown faster than at
+# 65-74 since; this split moves the survey's ratio of km per resident forward with Spain's growth
+# (:func:`older_licence_change`), as if km per licence holder had kept the 2018 pattern.
+COHORT_SPLIT = "Madrid survey: km per resident, licence holding moved from 2018 to 2024"
+SPLITS = (REFERENCE_SPLIT, LICENCE_SPLIT, EQUAL_SPLIT, MEN_PATTERN_SPLIT, COHORT_SPLIT)
 # The splits whose ratios come from the Madrid survey, and so carry its sampling error.
-EDM_SPLITS = (REFERENCE_SPLIT, LICENCE_SPLIT)
-MADRID_METHOD = "C: Madrid survey 2018"
+EDM_SPLITS = (REFERENCE_SPLIT, LICENCE_SPLIT, MEN_PATTERN_SPLIT, COHORT_SPLIT)
 
 
 @cache
@@ -666,6 +763,33 @@ def older_prevalence_ratio(province_code: str | None = None) -> dict[str, float]
     return {sex: float(table[(sex, "75+")] / table[(sex, "65-74")]) for sex in SEXES}
 
 
+@cache
+def older_licence_change() -> dict[str, float]:
+    """By sex, how much the ratio of car-licence holding at 75 and over to that at 65-74 grew in
+    Spain from the Madrid survey's year to :data:`YEAR`: holders per resident at 75 and over over
+    65-74 in 2024, over the same in 2018. The holders of 2018 are every combination of licence
+    classes that includes a car class in the census tables
+    (:func:`io_exposure.car_licence_holders_from_tables`), those of 2024 the census file's B-licence
+    holders; the residents are INE's on 1 July of each year."""
+    before = io_exposure.car_licence_holders_from_tables(edm2018.SURVEY_YEAR)
+    after = io_exposure.b_permit_holders_by_age(YEAR)
+    holders = {
+        edm2018.SURVEY_YEAR: before.rename(columns={"n_car_licence_holders": "holders"}),
+        YEAR: after.rename(columns={"n_b_permit_holders": "holders"}),
+    }
+    out = {}
+    for sex in SEXES:
+        gradient = {}
+        for year, table in holders.items():
+            licensed = table[table.sex == sex].set_index("band").holders
+            people = population_by_group(year).set_index(["sex", "group"]).population
+            young = float(licensed["65-69"] + licensed["70-74"]) / float(people[(sex, "65-74")])
+            old = float(licensed["75+"]) / float(people[(sex, "75+")])
+            gradient[year] = old / young
+        out[sex] = gradient[YEAR] / gradient[edm2018.SURVEY_YEAR]
+    return out
+
+
 def _licence_transfer() -> dict[str, float]:
     """By sex, Spain's B-licence holders per resident at 75 and over against 65-74 over the
     province of Madrid's (DGT census and INE, both 2024): the factor that carries Madrid's ratio
@@ -686,23 +810,34 @@ def _older_ratios() -> dict[str, dict[str, float]]:
     madrid = edm2018.older_ratio_replicates()
     spain = older_prevalence_ratio()
     transfer = _licence_transfer()
+    change = older_licence_change()
+    men_per_holder = madrid["male"]["per_resident"][0] * transfer["male"] / spain["male"]
     out: dict[str, dict[str, float]] = {split: {} for split in SPLITS}
     for sex in SEXES:
         out[REFERENCE_SPLIT][sex] = madrid[sex]["per_resident"][0]
         out[LICENCE_SPLIT][sex] = madrid[sex]["per_resident"][0] * transfer[sex]
         out[EQUAL_SPLIT][sex] = spain[sex]
+        out[MEN_PATTERN_SPLIT][sex] = men_per_holder * spain[sex]
+        out[COHORT_SPLIT][sex] = madrid[sex]["per_resident"][0] * change[sex]
     return out
 
 
 def _split_replicates(split: str) -> dict[str, float | np.ndarray]:
-    """A split's ratio by sex as the Madrid survey's household-bootstrap replicates (the two
-    Madrid splits), or as a fixed number (the equal split)."""
+    """A split's ratio by sex as the Madrid survey's household-bootstrap replicates (the Madrid
+    splits), or as a fixed number (the equal split)."""
     if split not in EDM_SPLITS:
         return dict(_older_ratios()[split])
     madrid = edm2018.older_ratio_replicates()
     if split == REFERENCE_SPLIT:
         return {sex: madrid[sex]["per_resident"][1] for sex in SEXES}
+    if split == COHORT_SPLIT:
+        change = older_licence_change()
+        return {sex: madrid[sex]["per_resident"][1] * change[sex] for sex in SEXES}
     transfer = _licence_transfer()
+    if split == MEN_PATTERN_SPLIT:
+        spain = older_prevalence_ratio()
+        men = madrid["male"]["per_resident"][1] * transfer["male"] / spain["male"]
+        return {sex: men * spain[sex] for sex in SEXES}
     return {sex: madrid[sex]["per_resident"][1] * transfer[sex] for sex in SEXES}
 
 
@@ -901,9 +1036,24 @@ def _older_split_rows(
 
 
 # Estatuto de los Trabajadores, art. 37.2: at most fourteen paid public holidays a year, two of
-# them local. Holidays that fall on a Sunday are usually moved to a weekday, so the working days
-# of a year are its weekdays less fourteen.
+# them local. A holiday that falls on a Sunday is usually moved to the Monday or replaced by a
+# regional one; one that falls on a Saturday is not moved and takes no weekday. The working days
+# of a year are its weekdays less the fourteen, of which the national holidays of fixed date that
+# fall on a Saturday take none (in 2024, 6 January and 12 October): 250 in 2024. Regional and local
+# holidays are taken to fall on weekdays.
 PUBLIC_HOLIDAYS = 14
+# The national holidays of fixed date, (month, day), in every region's calendar.
+NATIONAL_HOLIDAYS: tuple[tuple[int, int], ...] = (
+    (1, 1),
+    (1, 6),
+    (5, 1),
+    (8, 15),
+    (10, 12),
+    (11, 1),
+    (12, 6),
+    (12, 8),
+    (12, 25),
+)
 # A non-working day's resident car driving relative to a working day's: 60% or as much. The two
 # values bound the sensitivity analysis; neither is a measurement (MOVILIA 2006 counts 0.83
 # times as many car trips on a weekend day, drivers and passengers, and longer trips).
@@ -911,10 +1061,13 @@ NON_WORKING_RATIOS = (0.6, 1.0)
 
 
 def working_days(year: int = YEAR) -> tuple[int, int]:
-    """Working and non-working days of ``year`` in Spain."""
+    """Working and non-working days of ``year`` in Spain: the weekdays less the public holidays
+    that fall on one (:data:`PUBLIC_HOLIDAYS`, less the :data:`NATIONAL_HOLIDAYS` that fall on a
+    Saturday)."""
     weekdays = int(np.busday_count(f"{year}-01-01", f"{year + 1}-01-01"))
     days = int((pd.Timestamp(f"{year + 1}-01-01") - pd.Timestamp(f"{year}-01-01")).days)
-    working = weekdays - PUBLIC_HOLIDAYS
+    on_saturday = sum(pd.Timestamp(year, m, d).dayofweek == 5 for m, d in NATIONAL_HOLIDAYS)
+    working = weekdays - (PUBLIC_HOLIDAYS - on_saturday)
     return working, days - working
 
 
@@ -1062,12 +1215,3 @@ def _sex_per_km(profile: dict) -> pd.DataFrame:
             }
         )
     return pd.DataFrame(result)
-
-
-# ----------------------------------------------------------------------------- old figure
-
-
-# ----------------------------------------------------------------------------- 75 and over: anatomy
-
-
-MADRID_PROVINCE = "28"

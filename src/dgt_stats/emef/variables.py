@@ -18,9 +18,15 @@ from __future__ import annotations
 
 YEARS: tuple[int, ...] = tuple(range(2014, 2025))
 
-# Table 1 of the survey's technical document (Document tècnic relatiu a l'EMEF 2025, May 2026):
-# the population aged 16 and over in the survey area and the final sample. The weighted respondent
-# files must reproduce both exactly (``ingest.validate``).
+# The population aged 16 and over in the survey area and the final sample, which the weighted
+# respondent files must reproduce exactly (``ingest.validate``). 2014-2018: Taula 4 (p. 17) of the
+# archived methodology report (data/raw/emef/docs/emef_methodology_2003_2018.pdf). The universes of
+# 2019-2024: the archived 2024 executive summary
+# (data/raw/emef/2024/emef_2024_executive_summary.pdf, p. 10, "Població de 16 anys i més"); its
+# sample of 2024: the same document's technical sheet (p. 87). The samples of 2019-2023 come from Table 1 of the survey's technical document (Document
+# tècnic relatiu a l'EMEF 2025, May 2026), which is not archived; they equal the row counts of the
+# archived respondent files, so for those years the check confirms the reading, not the files.
+# tests/test_emef.py checks every archived value against its document.
 UNIVERSE: dict[int, tuple[int, int]] = {
     2014: (4_644_923, 9_461),
     2015: (4_692_584, 9_490),
