@@ -70,6 +70,10 @@ def bcn_count_semantics(crashes: pd.DataFrame, people: pd.DataFrame) -> pd.DataF
     minor_match = sev.get("minor", 0) == c.n_minor_injuries
     deaths_all = sev.get("fatal", 0)
     deaths_24h = detail.get("died_within_24h", 0)
+    # The crash table classifies at 24 hours, so a person who died later is among its serious
+    # injuries; and it can count slightly injured people that the person table does not hold.
+    serious_with_later = sev.get("serious", 0) + detail.get("died_after_24h", 0)
+    minor_gap = c.n_minor_injuries - sev.get("minor", 0)
     rows = [
         (EXPLICIT_ZERO, sum(explicit_zero.values())),
         ("blank cells in Numero_morts", blanks["Numero_morts"]),
@@ -80,7 +84,30 @@ def bcn_count_semantics(crashes: pd.DataFrame, people: pd.DataFrame) -> pd.DataF
         ("crashes where victims = deaths + serious + minor (blank read as 0)", int(identity.sum())),
         ("crashes", len(crashes)),
         ("crashes where serious-injury persons = Numero_lesionats_greus", int(serious_match.sum())),
+        (
+            "crashes where serious-injury persons + persons died after 24 h = "
+            "Numero_lesionats_greus",
+            int((serious_with_later == c.n_serious_injuries).sum()),
+        ),
         ("crashes where minor-injury persons = Numero_lesionats_lleus", int(minor_match.sum())),
+        (
+            "crashes with more minor injuries in the crash table than minor-injury persons",
+            int((minor_gap > 0).sum()),
+        ),
+        (
+            "crashes with fewer minor injuries in the crash table than minor-injury persons",
+            int((minor_gap < 0).sum()),
+        ),
+        (
+            "minor injuries in the crash table (Numero_lesionats_lleus)",
+            int(c.n_minor_injuries.sum()),
+        ),
+        ("persons with a minor injury", int(sev.get("minor", 0).sum())),
+        (
+            "largest excess of minor injuries in the crash table over minor-injury persons in "
+            "one crash",
+            int(minor_gap.max()),
+        ),
         (
             "crashes where persons died within 24 h = Numero_morts",
             int((deaths_24h == c.n_deaths).sum()),
@@ -101,10 +128,47 @@ def bcn_count_semantics(crashes: pd.DataFrame, people: pd.DataFrame) -> pd.DataF
 
 
 # ----------------------------------------------------------------------------- Catalonia
+# What two records of one crash share even when some fields were filled in differently: the date
+# and minute, the municipality and the counts of deaths, serious injuries and units involved.
+SAME_CRASH_PLACE = ["municipality", "n_deaths", "n_serious_injuries", "n_units"]
+SAME_CRASH = ["date", "hour", "minute", *SAME_CRASH_PLACE]
+
+
+def same_minute_records(frame: pd.DataFrame) -> dict[str, int]:
+    """Rows that share another row's date, minute, municipality and counts of deaths, serious
+    injuries and units involved, and the pairs of rows that match in the same way one minute apart,
+    which is about what chance alone gives."""
+    keyed = frame[[*SAME_CRASH, "fatal"]].dropna(subset=SAME_CRASH)
+    repeated = keyed.duplicated(SAME_CRASH, keep=False)
+    extra = keyed.duplicated(SAME_CRASH, keep="first")
+    sizes = keyed[repeated].groupby(SAME_CRASH).size()
+    stamped = keyed[SAME_CRASH_PLACE].assign(
+        stamp=keyed.date
+        + pd.to_timedelta(keyed.hour.astype(int), unit="h")
+        + pd.to_timedelta(keyed.minute.astype(int), unit="m")
+    )
+    a_minute_later = stamped.assign(stamp=stamped.stamp - pd.Timedelta(minutes=1))
+    return {
+        "rows sharing another row's date, minute, municipality, deaths, serious injuries and "
+        "units": int(repeated.sum()),
+        "groups of rows sharing them": len(sizes),
+        "rows in those groups beyond the first of each": int(extra.sum()),
+        "fatal rows in those groups beyond the first of each": int(
+            (extra & keyed.fatal.eq(1)).sum()
+        ),
+        "pairs of rows sharing them at the same minute": int((sizes * (sizes - 1) // 2).sum()),
+        "pairs of rows sharing them one minute apart": len(
+            stamped.merge(a_minute_later, on=[*SAME_CRASH_PLACE, "stamp"])
+        ),
+    }
+
+
 def cat_checks(frame: pd.DataFrame) -> pd.DataFrame:
     """Consistency of the Catalan file. No row repeats another in every source column; the rows
     that repeat another in everything but the time are counted and kept, since two crashes on the
-    same day, road and place with the same victims are possible."""
+    same day, road and place with the same victims are possible. So are the rows that share
+    another's date, minute, place and counts while other fields differ, with the pairs that match
+    in the same way one minute apart as the level chance gives (:func:`same_minute_records`)."""
     source_columns = [c for c in frame.columns if c[:2] in ("D_", "F_", "C_")] + [
         "zona",
         "via",
@@ -156,6 +220,7 @@ def cat_checks(frame: pd.DataFrame) -> pd.DataFrame:
                 "rows identical in every source column except the time",
                 int(duplicates_ignoring_time.sum()),
             ),
+            *same_minute_records(frame).items(),
             ("rows where victims = deaths + serious + minor", int(identity.sum())),
             (
                 "rows where units = the sum of the unit types (pedestrians included)",

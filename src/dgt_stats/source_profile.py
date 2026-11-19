@@ -336,17 +336,55 @@ def barcelona_files() -> list[tuple[str, str, str]]:
     crashes = pd.read_parquet(PROCESSED_DATA_DIR / "barcelona_accidents.parquet")
     people = pd.read_parquet(PROCESSED_DATA_DIR / "barcelona_people.parquet")
     structure = _table("mq_bcn_structure")
+    semantics = _table("mq_bcn_count_semantics")
+    shares = _table("bcn_crash_severity_share")
     victim = people.victimisation.astype(str).value_counts()
-    vehicle_rows = int(structure.set_index("table").loc["bcn_vehicles", "rows"])
-    vehicle_text = (
-        f"; {vehicle_rows:,} vehicle rows against {int(crashes.n_vehicles.sum()):,} vehicles the "
-        "crash table reports, so vehicle rows are not unique vehicles"
-    )
-    tables_text = (
-        ", ".join(f"{r.table} {r.rows:,}" for r in structure.itertuples())
-        if structure is not None
-        else ""
-    )
+    if structure is not None:
+        tables_text = ", ".join(f"{r.table} {r.rows:,}" for r in structure.itertuples())
+        vehicle_rows = int(structure.set_index("table").loc["bcn_vehicles", "rows"])
+        vehicle_text = (
+            f"; {vehicle_rows:,} vehicle rows against {int(crashes.n_vehicles.sum()):,} vehicles "
+            "the crash table reports, so vehicle rows are not unique vehicles"
+        )
+    else:
+        tables_text = "run `scripts/microdata.py quality` for the row counts"
+        vehicle_text = ""
+    artefacts = ["driver causes have no key to the driver concerned"]
+    if shares is not None:
+        codes = shares[shares.dimension == "crash-type code as recorded"].set_index("level")
+        term, own = codes.loc["Encalç"], codes.loc[["Abast", "Abast multiple"]]
+        artefacts.append(
+            f"the Catalan rear-end term 'Encalç' marks {int(term.n)} crashes, "
+            f"{int(term.events)} of them serious or fatal, against {int(own.events.sum())} of the "
+            f"{int(own.n.sum()):,} under the force's own two rear-end codes, so it may record the "
+            "outcome"
+        )
+    else:
+        artefacts.append("run `scripts/microdata.py analyse` for the rear-end codes")
+    if semantics is not None:
+        checks = semantics.set_index("check").value
+        missing = int(checks["minor injuries in the crash table (Numero_lesionats_lleus)"]) - int(
+            checks["persons with a minor injury"]
+        )
+        short = int(
+            checks["crashes with more minor injuries in the crash table than minor-injury persons"]
+        )
+        matched = min(
+            int(checks["crashes where persons died within 24 h = Numero_morts"]),
+            int(
+                checks[
+                    "crashes where serious-injury persons + persons died after 24 h = "
+                    "Numero_lesionats_greus"
+                ]
+            ),
+        )
+        artefacts.append(
+            f"the crash table counts {missing} more slightly injured people than the person "
+            f"table holds, in {short} crashes; deaths and serious injuries match in "
+            + ("every crash" if matched == int(checks["crashes"]) else f"{matched:,} crashes")
+        )
+    else:
+        artefacts.append("run `scripts/microdata.py quality` for the crash-person reconciliation")
     return [
         (
             "who records",
@@ -406,12 +444,7 @@ def barcelona_files() -> list[tuple[str, str, str]]:
             "person or vehicle key" + vehicle_text,
             "measured",
         ),
-        (
-            "known recording artefacts",
-            "driver causes have no key to the driver concerned; the rear-end code "
-            "'Encalc' is far more often serious and may record the outcome",
-            "measured",
-        ),
+        ("known recording artefacts", "; ".join(artefacts), "measured"),
         (
             "used for",
             "person and crash severity shares, road users, recorded causes",

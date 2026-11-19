@@ -3,8 +3,8 @@
 Usage:
     python scripts/microdata.py build       # data/staging/{barcelona,catalonia}, data/processed/*
     python scripts/microdata.py quality     # mq_bcn_structure, mq_bcn_count_semantics, mq_cat_checks
-    python scripts/microdata.py features    # data/features/catalonia_crash_severity.parquet and
-                                            # ml_recording_artefacts
+    python scripts/microdata.py features    # data/features/catalonia_crash_severity.parquet,
+                                            # ml_recording_artefacts and ml_recording_levels
     python scripts/microdata.py analyse     # descriptive tables, the Catalan-DGT reconciliation
                                             # and the DGT coding tables (dgt_audit_*)
     python scripts/microdata.py sources     # source_comparison.csv

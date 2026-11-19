@@ -5,11 +5,14 @@ methodology page (``technical_notes``)."""
 
 from __future__ import annotations
 
+import math
 from types import SimpleNamespace
 
 import pandas as pd
+from scipy import stats
 
 from dgt_stats.microdata.charts import ROAD_USER_LABELS
+from dgt_stats.microdata.common import wilson
 from dgt_stats.site.components import (
     ALL_PAGES,
     _fmt_dec,
@@ -67,6 +70,20 @@ NUMBER_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "ei
 
 # Barcelona's two cause lists: causes attached to a driver's action, and contributing factors.
 BCN_CAUSE_KINDS = {" (driver)": "driver cause", " (mediate)": "contributing factor"}
+# Barcelona's crash types as a sentence names a group of crashes.
+BCN_CRASH_TYPES = {
+    "pedestrian struck": "crashes in which a pedestrian was struck",
+    "head-on collision": "head-on collisions",
+    "fall inside a vehicle": "falls inside a vehicle",
+    "front-side collision": "front-side collisions",
+    "fall (two-wheeler)": "falls from a two-wheeler",
+    "side collision": "side collisions",
+    "rear-end collision": "rear-end collisions",
+    "collision with a fixed object": "collisions with a fixed object",
+    "other": "other crashes",
+}
+# Two groups' shares are told apart when a two-sided test of their difference passes at this level.
+APART = 0.05
 
 
 def _count_word(value: int) -> str:
@@ -289,6 +306,28 @@ def _catalonia_facts() -> SimpleNamespace:
         "catalonia",
         "a few rows are identical in every source column except the time",
     )
+    # Rows that share another's date, minute, municipality and casualty and unit counts while
+    # other fields differ, against the pairs that match in the same way one minute apart.
+    same_minute = int(
+        checks[
+            "rows sharing another row's date, minute, municipality, deaths, serious injuries and "
+            "units"
+        ]
+    )
+    same_minute_groups = int(checks["groups of rows sharing them"])
+    extra_copies = int(checks["rows in those groups beyond the first of each"])
+    fatal_copies = int(checks["fatal rows in those groups beyond the first of each"])
+    pairs_same_minute = int(checks["pairs of rows sharing them at the same minute"])
+    pairs_a_minute_apart = int(checks["pairs of rows sharing them one minute apart"])
+    fatal_share_without = (overall.events - fatal_copies) / (overall.n - extra_copies)
+    _check(
+        0 < extra_copies < 0.01 * overall.n
+        and pairs_same_minute > 2 * pairs_a_minute_apart
+        and _fmt_pct(fatal_share_without) == _fmt_pct(overall.share),
+        "catalonia",
+        "rows sharing another's date, minute, place and counts are few, far more common at the "
+        "same minute than a minute apart, and leaving them out does not change the fatal share",
+    )
     return SimpleNamespace(**locals())
 
 
@@ -492,10 +531,20 @@ def _catalonia_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(f.worst.rate_serious)} of non-fatal crashes and "
         f"{_fmt_pct(f.worst.rate_fatal)} of fatal ones. The file gives no reason, but the blank "
         "itself carries information about the outcome, and none of these fields is used on the "
-        "Catalonia page. Otherwise the file is consistent: it has no exact duplicate rows "
-        f"({_count_word(f.same_but_time)} rows are identical to another in everything but the "
-        "time, and are kept), and every severity label agrees with the deaths and injuries "
-        "recorded on the same row.</p>"
+        "Catalonia page.</p>"
+        "<p>Otherwise the file is consistent: no row is an exact copy of another, and every "
+        "severity label agrees with the deaths and injuries recorded on the same row. Rows that "
+        "share another row's date, minute, municipality and counts of deaths, serious injuries "
+        "and units involved, while other fields differ, are probably one crash recorded more "
+        "than once: "
+        f"{_fmt_int(f.pairs_same_minute)} pairs of rows match that way at the same minute, "
+        f"against {_fmt_int(f.pairs_a_minute_apart)} pairs one minute apart. They make "
+        f"{_fmt_int(f.same_minute)} rows in {_fmt_int(f.same_minute_groups)} groups, and "
+        f"{_count_word(f.same_but_time)} more rows are identical to another in everything but "
+        "the time. All are kept: without the "
+        f"{_fmt_int(f.extra_copies)} rows beyond the first of each group, "
+        f"{_count_word(f.fatal_copies)} of them fatal, the fatal share would still be "
+        f"{_fmt_pct(f.fatal_share_without)}.</p>"
     )
 
 
@@ -517,8 +566,40 @@ def _cause_rows(causes: pd.DataFrame) -> pd.DataFrame:
             "Crashes": causes.n.to_numpy(),
             "Serious or fatal": causes.events.to_numpy(),
             "Share": causes.share.to_numpy(),
+            "95% interval": [_interval(r.ci_low, r.ci_high) for r in causes.itertuples()],
         }
     )
+
+
+def _crash_type(level: str) -> str:
+    if level not in BCN_CRASH_TYPES:
+        raise ValueError(f"barcelona page: no phrase for the crash type {level!r}")
+    return BCN_CRASH_TYPES[level]
+
+
+def _fisher(a: pd.Series, b: pd.Series) -> float:
+    """The two-sided p-value of Fisher's exact test that two groups' shares (events of n) are
+    equal."""
+    table = [[int(a.events), int(a.n - a.events)], [int(b.events), int(b.n - b.events)]]
+    return float(stats.fisher_exact(table)[1])
+
+
+def _share_ratio(a: pd.Series, b: pd.Series) -> tuple[float, float, float]:
+    """The ratio of two groups' shares, with its 95% interval on the log scale."""
+    ratio = (a.events / a.n) / (b.events / b.n)
+    spread = 1.96 * math.sqrt(1 / a.events - 1 / a.n + 1 / b.events - 1 / b.n)
+    return float(ratio), float(ratio * math.exp(-spread)), float(ratio * math.exp(spread))
+
+
+def _tied_with_first(ranked: pd.DataFrame) -> pd.DataFrame:
+    """The groups ranked next after the first (by share, highest first) that a test cannot tell
+    apart from it, down to the first group it can."""
+    first, tied = ranked.iloc[0], []
+    for level, row in ranked.iloc[1:].iterrows():
+        if _fisher(first, row) < APART:
+            break
+        tied.append(level)
+    return ranked.loc[tied]
 
 
 def _barcelona_facts() -> SimpleNamespace:
@@ -534,17 +615,63 @@ def _barcelona_facts() -> SimpleNamespace:
     n_crashes = int(structure.loc["bcn_accidents", "rows"])
     n_people = int(structure.loc["bcn_people", "rows"])
     road_users = _dimension(people, "road user").set_index("level")
-    labelled = int(people[people.dimension == "road user"].n.sum())
-    severe_people = int(people[people.dimension == "road user"].events.sum())
+    every_road_user = people[people.dimension == "road user"]
+    labelled = int(every_road_user.n.sum())
+    severe_people = int(every_road_user.events.sum())
     natural = int(outcomes.get("excluded_natural_death", 0))
     not_recorded = int(outcomes.get("not_recorded", 0))
     _check(
-        labelled == n_people - not_recorded - natural,
+        labelled == n_people - not_recorded - natural
+        and int(every_road_user.n_incl_unrecorded.sum()) == labelled + not_recorded,
         "barcelona",
         "the person shares leave out only people with no recorded outcome and natural deaths",
     )
     pedestrian, car_driver = road_users.loc["pedestrian"], road_users.loc["car driver"]
     motorcycle = road_users.loc["motorcycle driver"]
+    # The people without a recorded outcome: the crash table's deaths within 24 hours, and its
+    # serious injuries (which include later deaths), match the people recorded with those outcomes
+    # in every crash, so they are none of them. Its slight injuries outnumber the person table's
+    # in a few crashes and never fall short.
+    semantics = read_table("mq_bcn_count_semantics").set_index("check").value
+    serious_match = int(
+        semantics[
+            "crashes where serious-injury persons + persons died after 24 h = "
+            "Numero_lesionats_greus"
+        ]
+    )
+    deaths_match = int(semantics["crashes where persons died within 24 h = Numero_morts"])
+    minor_short = int(
+        semantics["crashes with more minor injuries in the crash table than minor-injury persons"]
+    )
+    minor_in_crash_table = int(
+        semantics["minor injuries in the crash table (Numero_lesionats_lleus)"]
+    )
+    minor_missing = minor_in_crash_table - int(semantics["persons with a minor injury"])
+    minor_most = int(
+        semantics[
+            "largest excess of minor injuries in the crash table over minor-injury persons in one "
+            "crash"
+        ]
+    )
+    _check(
+        serious_match == deaths_match == n_crashes,
+        "barcelona",
+        "the crash table's deaths and serious injuries match the person table's in every crash",
+    )
+    _check(
+        int(
+            semantics[
+                "crashes with fewer minor injuries in the crash table than minor-injury persons"
+            ]
+        )
+        == 0
+        and minor_short > 0
+        and 0 < minor_most <= minor_missing < 0.01 * minor_in_crash_table,
+        "barcelona",
+        "in a few crashes the person table holds fewer slightly injured people than the crash "
+        "table counts, never more, and under one in a hundred of them are missing",
+    )
+    severe_share_all = severe_people / int(every_road_user.n_incl_unrecorded.sum())
     _check(
         pedestrian.ci_low > car_driver.ci_high,
         "barcelona",
@@ -561,9 +688,9 @@ def _barcelona_facts() -> SimpleNamespace:
         "pedestrians and motorcyclists are far more often seriously hurt than car drivers",
     )
     _check(
-        road_users.share.idxmax() == "pedestrian",
+        road_users.index[0] == "pedestrian" and _fisher(pedestrian, road_users.iloc[1]) < APART,
         "barcelona",
-        "pedestrians have the highest share of any road user",
+        "pedestrians have a higher share than any other road user",
     )
     _check(
         car_driver.n == road_users.n.max(),
@@ -585,16 +712,17 @@ def _barcelona_facts() -> SimpleNamespace:
     oldest = ages.loc["75+"]
     younger = ages.drop(index="75+")
     _check(
-        oldest.ci_low > younger.share.max(),
+        ages.index[0] == "75+" and _fisher(oldest, younger.iloc[0]) < APART,
         "barcelona",
-        "people aged 75 and over are the most often seriously hurt age band",
+        "people aged 75 and over are more often seriously hurt than any younger age band",
     )
     sexes = _dimension(people, "sex").set_index("level")
     female, male = sexes.loc["female"], sexes.loc["male"]
+    sex_ratio = _share_ratio(female, male)
     _check(
-        female.ci_low <= male.ci_high and male.ci_low <= female.ci_high,
+        sex_ratio[1] <= 1 <= sex_ratio[2],
         "barcelona",
-        "women and men differ little in the share seriously hurt",
+        "the shares of women and men seriously hurt cannot be told apart",
     )
 
     crash_all = crashes[(crashes.dimension == "cause recorded") & (crashes.level == "all")].iloc[0]
@@ -607,36 +735,43 @@ def _barcelona_facts() -> SimpleNamespace:
     struck = crash_types.loc["pedestrian struck"]
     rear_end = crash_types.loc["rear-end collision"]
     # The codes as recorded: "Encalç", the Catalan file's term for a rear-end collision, against
-    # the Guàrdia Urbana's own rear-end code ("Abast"); together they make the rear-end group.
-    # Multiple rear-end collisions ("Abast multiple") are a crash type of their own.
+    # the Guàrdia Urbana's own two rear-end codes, one of them for a multiple collision ("Abast",
+    # "Abast multiple"); the three together make the rear-end group.
     codes = crashes[crashes.dimension == "crash-type code as recorded"].set_index("level")
     catching_up = codes.loc["Encalç"]
-    own_n, own_events = int(codes.loc["Abast", "n"]), int(codes.loc["Abast", "events"])
-    multiple = codes.loc["Abast multiple"]
+    single, multiple = codes.loc["Abast"], codes.loc["Abast multiple"]
+    own_n, own_events = int(single.n + multiple.n), int(single.events + multiple.events)
+    by_vehicles = crashes[crashes.dimension == "rear-end code by vehicles involved"]
+    catching_up_several = by_vehicles.set_index("level").loc["Encalç, 3 or more vehicles"]
     _check(
-        catching_up.n + codes.loc["Abast", "n"] == rear_end.n
-        and catching_up.events + codes.loc["Abast", "events"] == rear_end.events
+        catching_up.n + own_n == rear_end.n
+        and catching_up.events + own_events == rear_end.events
         and catching_up.share > 10 * crash_all.share
-        and own_events / own_n < crash_all.share
-        and int(multiple.events) == 0,
+        and own_events / own_n < crash_all.share,
         "barcelona",
-        "the term for a catching-up rear collision marks mostly serious crashes, the force's own "
-        "rear-end codes almost none, and the two together make the rear-end group",
+        "the Catalan term for a rear-end collision marks mostly serious crashes, the force's own "
+        "two rear-end codes almost none, and the three together make the rear-end group",
+    )
+    _check(
+        catching_up_several.n > 0 and catching_up_several.events > 0,
+        "barcelona",
+        "the Catalan term was used for serious collisions of three or more vehicles too",
     )
     _check(
         rear_end.ci_high < crash_all.share,
         "barcelona",
         "rear-end collisions are less often serious than the average crash",
     )
+    # The crash types ranked next after a pedestrian struck that a test cannot tell apart from it.
+    tied_types = _tied_with_first(crash_types)
     _check(
-        crash_types.share.idxmax() == "pedestrian struck"
+        crash_types.index[0] == "pedestrian struck"
         and struck.ci_low > crash_all.share
-        and struck.share > 2 * crash_all.share,
+        and len(tied_types) < (len(crash_types) - 1) / 2,
         "barcelona",
-        "among crash types with enough crashes, a pedestrian struck has the highest share, more "
-        "than twice the average",
+        "among crash types with enough crashes, a pedestrian struck has the highest share, above "
+        "the average, and a test tells it apart from most other types",
     )
-    semantics = read_table("mq_bcn_count_semantics").set_index("check").value
     no_victim = int(semantics["blank cells in Numero_victimes"])
     injury_share = crash_all.events / (crash_all.n - no_victim)
     _check(
@@ -654,10 +789,12 @@ def _barcelona_facts() -> SimpleNamespace:
     )
     alc_serious = alcohol.loc[("alcohol recorded", "serious_or_fatal_crash")]
     other_serious = alcohol.loc[("alcohol not recorded", "serious_or_fatal_crash")]
+    alc_ratio = _share_ratio(alc_serious, other_serious)
     _check(
-        alc_serious.share < other_serious.share,
+        alc_ratio[1] <= 1 <= alc_ratio[2],
         "barcelona",
-        "alcohol-recorded crashes are less often serious",
+        "the share of alcohol-recorded crashes that were serious cannot be told apart from the "
+        "other crashes' share",
     )
     # "Not determined" says that no driver cause was established; it is not a cause.
     causes = crashes[
@@ -674,11 +811,20 @@ def _barcelona_facts() -> SimpleNamespace:
         "every crash has one driver-cause and one contributing-factor status",
     )
     most_recorded = causes.iloc[0]
-    most_serious = causes.sort_values("share").iloc[-1]
+    by_share = causes.sort_values("share", ascending=False, kind="stable")
+    most_serious, next_serious = by_share.iloc[0], by_share.iloc[1]
+    # The highest of several shares is quoted with its 95% interval, and with the wider interval
+    # that allows for its being the highest (Bonferroni over the causes compared).
+    selected = wilson(
+        most_serious.events, most_serious.n, z=float(stats.norm.ppf(1 - 0.025 / len(causes)))
+    )
+    selected_low, selected_high = float(selected[0]), float(selected[1])
+    next_apart = _fisher(most_serious, next_serious) < APART
     _check(
-        most_serious.ci_low > crash_all.share,
+        selected_low > crash_all.share,
         "barcelona",
-        "the most often serious recorded cause is above the all-crash share",
+        "the cause with the highest share is above the all-crash share, even allowing for its "
+        "being the highest",
     )
     _check(
         int(driver_status.get("blank", 0)) + int(driver_status.get("not_determined", 0))
@@ -695,7 +841,7 @@ def page_barcelona(captions: dict[str, str]) -> str:
     notes = f'<a href="data.html#{BCN_NOTES}">technical notes</a>'
     body = summary(
         f"The Guàrdia Urbana, Barcelona's city police, recorded {_fmt_int(f.n_crashes)} crashes "
-        f"in {f.year}: every crash it attended, with every person involved. Of the "
+        f"in {f.year}: every crash it attended, with the people it recorded in each. Of the "
         f"{_fmt_int(f.labelled)} people whose outcome was recorded, "
         f"{_fmt_pct(f.severe_people / f.labelled)} were seriously injured (more than 24 hours in "
         f"hospital) or killed. Pedestrians ({_fmt_pct(f.pedestrian.share)}) and motorcyclists "
@@ -714,12 +860,14 @@ def page_barcelona(captions: dict[str, str]) -> str:
         "intervals; pedestrians have the highest share",
         captions,
     )
+    sex_ratio, sex_low, sex_high = (_fmt_dec(value, 2) for value in f.sex_ratio)
     body += (
         f"<p>The shares for {_join(f.rider_shares)} lie between those of car drivers and "
         "motorcyclists. By age, the share is highest among people aged 75 and over "
         f"({_fmt_pct(f.oldest.share)}); in every younger age band it lies between "
-        f"{_fmt_pct(f.younger.share.min())} and {_fmt_pct(f.younger.share.max())}. Women and "
-        f"men differ little ({_fmt_pct(f.female.share)} and {_fmt_pct(f.male.share)}).</p>"
+        f"{_fmt_pct(f.younger.share.min())} and {_fmt_pct(f.younger.share.max())}. The shares "
+        f"for women ({_fmt_pct(f.female.share)}) and men ({_fmt_pct(f.male.share)}) cannot be "
+        f"told apart: their ratio is {sex_ratio} (95% interval {sex_low}–{sex_high}).</p>"
     )
     body += figure(
         "bcn2_severity_by_age",
@@ -728,35 +876,60 @@ def page_barcelona(captions: dict[str, str]) -> str:
         captions,
     )
 
+    # A plain superlative only where a test tells the first crash type apart from the next.
+    tied = f.tied_types
     body += (
         '<h2 id="serious-injury-by-type-of-crash">Crashes in which a pedestrian was struck were '
-        "most often serious</h2>"
+        f"{'among the most' if len(tied) else 'most'} often serious</h2>"
     )
+    struck = f.struck
+    ranking = (
+        f"Among crash types with at least {MIN_N} crashes, the share is highest when a "
+        f"pedestrian was struck: {_fmt_pct(struck.share)} (95% interval "
+        f"{_interval(struck.ci_low, struck.ci_high)})."
+    )
+    if len(tied):
+        next_types = [
+            f"{_crash_type(level)} ({_fmt_pct(row.share)} of {_fmt_int(row.n)})"
+            for level, row in tied.iterrows()
+        ]
+        ranking += (
+            " With these numbers that share cannot be told apart from the next"
+            f"{'' if len(tied) == 1 else ' ' + _count_word(len(tied))}, {_join(next_types)}."
+        )
     body += (
         f"<p>Of the {_fmt_int(f.n_crashes)} crashes, including those in which nobody was hurt, "
         f"{_fmt_pct(crash_all.share)} had at least one serious or fatal injury. That is more than "
         "the share of people, because one seriously injured person places a crash in the group. "
-        f"Among crash types with at least {MIN_N} crashes, the share is highest when a "
-        f"pedestrian was struck: {_fmt_pct(f.struck.share)}, more than twice the average.</p>"
+        f"{ranking}</p>"
     )
     body += figure(
         "bcn4_crash_severity_by_type",
         "Dot chart of the share of crashes with a serious or fatal injury, by crash type, with "
-        "95% intervals; crashes in which a pedestrian was struck have the highest share",
+        "95% intervals; crashes in which a pedestrian was struck "
+        f"{'are among the highest' if len(tied) else 'have the highest share'}",
         captions,
     )
     body += (
         "<p>One crash-type code records the outcome rather than a kind of crash. The Guàrdia "
-        "Urbana codes rear-end collisions with its own term, but in "
-        f"{_fmt_int(catching_up.n)} crashes it used the Catalan file's term for one, and "
-        f"{_fmt_int(catching_up.events)} of those had a serious or fatal injury, against "
-        f"{_fmt_int(f.own_events)} of the {_fmt_int(f.own_n)} with its own code. The page counts "
-        "both as rear-end collisions, which had a serious or fatal injury in "
+        "Urbana codes rear-end collisions with its own two terms, one of them for a multiple "
+        f"collision, but in {_fmt_int(catching_up.n)} crashes it used the Catalan file's term "
+        f"for one, and {_fmt_int(catching_up.events)} of those had a serious or fatal injury, "
+        f"against {_fmt_int(f.own_events)} of the {_fmt_int(f.own_n)} with its own terms. The "
+        "page counts all three as rear-end collisions, which had a serious or fatal injury in "
         f"{_fmt_pct(rear_end.share)} of {_fmt_int(rear_end.n)} crashes.</p>"
     )
 
     most_recorded = _cause(f.most_recorded.label)[0]
-    most_serious = f.most_serious
+    most_serious, next_serious = f.most_serious, f.next_serious
+    next_text = (
+        ""
+        if f.next_apart
+        else " With so few crashes that share cannot be told apart from the next, "
+        f"{esc(_cause(next_serious.label)[0])} ({_fmt_pct(next_serious.share)} of "
+        f"{_fmt_int(next_serious.n)})."
+    )
+    alc_ratio, alc_low, alc_high = (_fmt_dec(value, 2) for value in f.alc_ratio)
     body += f"<h2>The police recorded {esc(most_recorded)} more often than any other cause</h2>"
     body += (
         "<p>For most crashes the Guàrdia Urbana records one or more causes or contributing "
@@ -766,17 +939,21 @@ def page_barcelona(captions: dict[str, str]) -> str:
         "vehicle concerned, or to the person who was hurt.</p>"
         f"<p>{esc(most_recorded[:1].upper() + most_recorded[1:])} was recorded in "
         f"{_fmt_int(f.most_recorded.n)} crashes. Among causes recorded in at least {MIN_N} "
-        "crashes, a serious or fatal injury was most often recorded where "
-        f"{esc(_cause(most_serious.label)[0])} was: {_fmt_pct(most_serious.share)} of "
+        "crashes, the share with a serious or fatal injury was highest where "
+        f"{esc(_cause(most_serious.label)[0])} was recorded: {_fmt_pct(most_serious.share)} of "
         f"{_fmt_int(most_serious.n)} crashes (95% interval "
-        f"{_interval(most_serious.ci_low, most_serious.ci_high)}), against "
-        f"{_fmt_pct(crash_all.share)} of all crashes. Alcohol was recorded in "
-        f"{_fmt_int(f.alc_night.n)} crashes, {_fmt_pct(f.alc_night.share)} of them at night, "
-        f"against {_fmt_pct(f.other_night.share)} of the other crashes. Crashes with alcohol "
-        f"recorded were less often serious or fatal ({_fmt_pct(f.alc_serious.share)}, "
-        f"{_fmt_int(f.alc_serious.events)} crashes, against {_fmt_pct(f.other_serious.share)}), "
-        "which reflects which drivers were tested rather than any protection from alcohol. "
-        f"Every recorded cause is listed in the {notes}.</p>"
+        f"{_interval(most_serious.ci_low, most_serious.ci_high)}, or "
+        f"{_interval(f.selected_low, f.selected_high)} allowing for its being the highest of "
+        f"{_fmt_int(len(f.causes))} causes), against {_fmt_pct(crash_all.share)} of all "
+        f"crashes.{next_text}</p>"
+        f"<p>Alcohol was recorded in {_fmt_int(f.alc_night.n)} crashes, "
+        f"{_fmt_pct(f.alc_night.share)} of them at night, against "
+        f"{_fmt_pct(f.other_night.share)} of the other crashes. Crashes with alcohol recorded "
+        f"were serious or fatal in {_fmt_pct(f.alc_serious.share)} of cases "
+        f"({_fmt_int(f.alc_serious.events)} of {_fmt_int(f.alc_serious.n)}), against "
+        f"{_fmt_pct(f.other_serious.share)} of the other crashes, a difference the data cannot "
+        f"tell from chance (ratio {alc_ratio}, 95% interval {alc_low}–{alc_high}). Every "
+        f"recorded cause is listed in the {notes}.</p>"
     )
     body += limitation(
         "The records cover one year in one city, so they show no change over time, and they "
@@ -795,15 +972,16 @@ def page_barcelona(captions: dict[str, str]) -> str:
     return render_page(
         "barcelona",
         f"Crashes and casualties in Barcelona, {f.year}",
-        f"Every crash Barcelona's city police attended in {f.year}, with each person involved: "
-        "who was seriously hurt, in which kinds of crash, and the causes the police recorded.",
+        f"Every crash Barcelona's city police attended in {f.year}, with the people recorded in "
+        "each: who was seriously hurt, in which kinds of crash, and the causes the police "
+        "recorded.",
         body,
     )
 
 
 def _barcelona_notes() -> str:
     """The people the shares leave out, the counts by road user, age and sex, the crashes
-    without a victim, the two rear-end codes and every recorded cause."""
+    without a victim, the three rear-end codes and every recorded cause."""
     f = _barcelona_facts()
     page = f'<a href="barcelona.html">{TITLES["barcelona"]}</a>'
     left_out = f"the {_fmt_int(f.not_recorded)} people whose outcome was not recorded" + (
@@ -813,6 +991,17 @@ def _barcelona_notes() -> str:
         else ""
     )
     driver_status, mediate_status = f.driver_status, f.mediate_status
+    # The summary's shares, against the same shares with the people whose outcome was not
+    # recorded counted in as not seriously hurt.
+    car_driver = f.car_driver
+    published = _join(
+        [
+            _fmt_pct(f.severe_people / f.labelled),
+            _fmt_pct(f.pedestrian.share),
+            _fmt_pct(f.motorcycle.share),
+            _fmt_pct(car_driver.share, 2),
+        ]
+    )
     return (
         f'<h2 id="{BCN_NOTES}">{TITLES["barcelona"]}: the people left out, the rear-end codes '
         "and every recorded cause</h2>"
@@ -822,27 +1011,40 @@ def _barcelona_notes() -> str:
         "record counts by table are in the downloads of that page.</p>"
         '<h3 id="barcelona-people">Serious or fatal injury by road user, age and sex</h3>'
         "<p>A person counts as seriously injured after more than 24 hours in hospital, and the "
-        f"shares put serious and fatal injuries together. They leave out {left_out}. Counted as "
-        "uninjured, the people without a recorded outcome would lower the overall share from "
-        f"{_fmt_pct(f.severe_people / f.labelled)} to "
-        f"{_fmt_pct(f.severe_people / (f.labelled + f.not_recorded))}.</p>"
+        f"shares put serious and fatal injuries together. They leave out {left_out}. The crash "
+        "table's deaths and serious injuries match the people recorded with those outcomes in "
+        "every crash, so by its count none of the people without a recorded outcome died or was "
+        "seriously injured. Counted in as not seriously hurt, they would give shares of "
+        f"{_fmt_pct(f.severe_share_all)} overall, "
+        f"{_fmt_pct(f.pedestrian.share_incl_unrecorded)} for pedestrians, "
+        f"{_fmt_pct(f.motorcycle.share_incl_unrecorded)} for motorcyclists and "
+        f"{_fmt_pct(car_driver.share_incl_unrecorded, 2)} for car drivers "
+        f"({_fmt_int(car_driver.events)} of {_fmt_int(car_driver.n_incl_unrecorded)}), against "
+        f"{published}.</p>"
+        "<p>The crash and person tables disagree on slight injuries: in "
+        f"{_fmt_int(f.minor_short)} crashes the crash table counts "
+        f"{_fmt_int(f.minor_missing)} more slightly injured people than the person table "
+        f"holds, {_fmt_int(f.minor_most)} of them in a single crash.</p>"
         + "<p>The shares for every road user, age band and sex, for groups of at least "
         f'{MIN_N} people, are in the <a href="tables/bcn_person_severity_share.csv">table of '
-        "injury by person group</a>.</p>"
-        + '<h3 id="barcelona-crashes">Crashes without a victim, and the two rear-end codes</h3>'
+        "injury by person group</a>, with the shares that count in the people without a "
+        "recorded outcome.</p>"
+        + '<h3 id="barcelona-crashes">Crashes without a victim, and the three rear-end codes</h3>'
         f"<p>The police recorded no victim in {_fmt_int(f.no_victim)} of the "
         f"{_fmt_int(f.n_crashes)} crashes they attended. Among the crashes with a victim, "
         f"{_fmt_pct(f.injury_share)} had a serious or fatal injury, against "
         f"{_fmt_pct(f.crash_all.share)} of all crashes.</p>"
-        "<p>The rear-end group joins two codes: the Guàrdia Urbana's own code for a rear-end "
-        f"collision ({_fmt_int(f.own_events)} of {_fmt_int(f.own_n)} crashes with a serious or "
-        "fatal injury) and the Catalan file's term for one "
-        f"({_fmt_int(f.catching_up.events)} of {_fmt_int(f.catching_up.n)}). The term is far "
-        f"more often serious ({_fmt_pct(f.catching_up.share)} against "
-        f"{_fmt_pct(f.own_events / f.own_n)} for the force's own code), so it may record the "
-        "outcome rather than a kind of crash. The "
-        f"{_fmt_int(int(f.multiple.n))} multiple rear-end collisions are a crash type of their "
-        "own, and none had a serious or fatal injury.</p>"
+        "<p>The rear-end group joins three codes: the Guàrdia Urbana's own code for a rear-end "
+        f"collision ({_fmt_int(f.single.events)} of {_fmt_int(f.single.n)} crashes with a "
+        "serious or fatal injury), its code for a multiple one "
+        f"({_fmt_int(f.multiple.events)} of {_fmt_int(f.multiple.n)}) and the Catalan file's "
+        f"term for one ({_fmt_int(f.catching_up.events)} of {_fmt_int(f.catching_up.n)}). The "
+        f"term is far more often serious ({_fmt_pct(f.catching_up.share)}, against "
+        f"{_fmt_pct(f.own_events / f.own_n)} under the force's own two codes), so it may "
+        "record the outcome rather than a kind of crash. It was used for collisions of three "
+        f"or more vehicles too ({_fmt_int(f.catching_up_several.n)} crashes, "
+        f"{_fmt_int(f.catching_up_several.events)} of them serious or fatal), so the force's "
+        "code for a multiple collision belongs in the group as well.</p>"
         '<h3 id="barcelona-causes">Every recorded cause</h3>'
         f"<p>No driver cause is recorded for {_fmt_int(driver_status.get('blank', 0))} crashes "
         f"and only “not determined” for {_fmt_int(driver_status.get('not_determined', 0))}; "
@@ -850,8 +1052,9 @@ def _barcelona_notes() -> str:
         "A crash can have several causes, recorded for the crash as a whole.</p>"
         + table(
             _cause_rows(f.causes),
-            f"Crashes by recorded cause and the share with a serious or fatal injury, Barcelona, "
-            f"{f.year} (causes recorded in at least {MIN_N} crashes; a crash can have several).",
+            f"Crashes by recorded cause and the share with a serious or fatal injury, with 95% "
+            f"intervals, Barcelona, {f.year} (causes recorded in at least {MIN_N} crashes; a "
+            "crash can have several).",
             {"Crashes": "int", "Serious or fatal": "int", "Share": "pct"},
         )
     )

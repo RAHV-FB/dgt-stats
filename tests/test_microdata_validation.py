@@ -15,14 +15,18 @@ def _table(name: str) -> pd.DataFrame:
     return pd.read_csv(path)
 
 
-def test_barcelona_descriptive_tables_read_the_outcome_dependent_term_as_rear_end() -> None:
+def test_barcelona_descriptive_tables_read_the_three_rear_end_codes_as_one_group() -> None:
     from dgt_stats.microdata import barcelona, descriptive
 
-    recorded = pd.Series([barcelona.ACCIDENT_TYPES["Encalç"], barcelona.ACCIDENT_TYPES["Abast"]])
+    # The outcome-dependent Catalan term was used for collisions of two vehicles and of several,
+    # so the force's code for a multiple rear-end collision joins the group as well.
+    codes = ("Encalç", "Abast", "Abast multiple")
+    assert set(codes) == set(descriptive.BCN_REAR_END_CODES)
+    recorded = pd.Series([barcelona.ACCIDENT_TYPES[code] for code in codes])
     merged = descriptive._bcn_crash_type(recorded)
     assert merged.nunique() == 1 and merged.iloc[0] == barcelona.ACCIDENT_TYPES["Abast"]
     # The crash table keeps the field as recorded.
-    assert barcelona.ACCIDENT_TYPES["Encalç"] != barcelona.ACCIDENT_TYPES["Abast"]
+    assert recorded.nunique() == len(codes)
 
 
 def test_absence_coded_dgt_field_counts_blanks_as_recorded() -> None:
@@ -238,6 +242,20 @@ def test_every_source_answers_every_question() -> None:
     assert set(frame.question) == set(source_profile.QUESTIONS)
     assert (frame.groupby("source").question.nunique() == len(source_profile.QUESTIONS)).all()
     assert set(frame.basis) <= {"measured", "reconciled", "file", "documentation"}
+
+
+def test_barcelona_source_profile_answers_without_its_result_tables(monkeypatch) -> None:
+    from dgt_stats import source_profile
+    from dgt_stats.microdata import barcelona
+
+    if not barcelona.PROCESSED_ACCIDENTS.exists():
+        pytest.skip("run `python scripts/microdata.py build` first")
+    # A missing result table leaves a pointer to the step that writes it, not an error.
+    monkeypatch.setattr(source_profile, "_table", lambda name: None)
+    answers = {question: answer for question, answer, _ in source_profile.barcelona_files()}
+    assert set(answers) == set(source_profile.QUESTIONS)
+    assert "scripts/microdata.py quality" in answers["unit of observation"]
+    assert "scripts/microdata.py analyse" in answers["known recording artefacts"]
 
 
 def test_the_severity_tests_sit_beside_a_reference_and_the_table() -> None:
