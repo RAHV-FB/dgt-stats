@@ -4,21 +4,35 @@ Every predictor is an ordered categorical whose first level is the reference (th
 so odds ratios read "relative to the typical crash"). The missing states (not specified, not
 applicable, and a field's explicit unknown code) are levels of their own and no row is dropped,
 because missingness is year-dependent. They are *nuisance* levels (``is_nuisance``): they record
-how a police force fills in the form, which differs by jurisdiction and year (alignment "unknown"
-is almost entirely Cataluña's), so their odds ratios are kept in the tables, flagged, and never
-read as an effect.
+how a police force fills in the form, which differs by jurisdiction and year, so their odds ratios
+are kept in the tables, flagged, and never read as an effect.
+
+A nuisance level must not stand in for the outcome. It does where a force fills a field in
+according to the outcome, and the DGT records of the four Catalan provinces do so for two fields
+(:func:`outcome_recording_table`): road alignment is filled in almost only for crashes in which
+someone died or was admitted to hospital within 24 hours, and the road surface of those crashes is
+coded dry even in rain. Read there, "alignment unknown" marks the crashes without such an outcome
+and the crashes with a recorded alignment are a selection of the severe ones, which inflates the
+location terms. So the frame does not read these fields in those records (``NOT_READ_FIELDS``), nor
+the weather, which records the same wet conditions as the surface: every Catalan crash takes the
+level "not read" in all three. The level is the same for every Catalan crash, so it carries no
+information about which of them had the outcome; it is the rule of the Catalan severity model
+(``microdata.ml.recording``: a field whose recording depends on the outcome is left out) applied
+where the dependence is, the records of one force.
 
 Levels with fewer than ``MIN_LEVEL_CRASHES`` crashes are merged into the reference on the counts of
 the frame passed in, all years together; the counts are of predictors only, never of outcomes.
 ``models.holdout_check`` repeats the merge on the training years alone, so the held-out years
 decide nothing about the model scored on them.
 
-The junction predictor is the one place the frame corrects DGT's coding rather than reading it.
-In the province-years whose junction flag is the wrong way round (:func:`inverted_junction_rows`,
-the DGT microdata audit's rule: the four Catalan provinces in 2023 and 2024), the flag is read the
-other way round (:func:`junction_codes`). The processed layer keeps the flag as DGT publishes it,
-so the audit can still find the inversion; the other treatments are fitted as a sensitivity
-(``models.junction_sensitivity``).
+Two predictors correct DGT's coding rather than reading it. In the province-years whose junction
+flag is the wrong way round (:func:`inverted_junction_rows`, the DGT microdata audit's rule: the
+four Catalan provinces in 2023 and 2024), the flag is read the other way round
+(:func:`junction_codes`); the other treatments are fitted as a sensitivity
+(``models.junction_sensitivity``). In the province-years that code their urban streets as road
+type 14, "other" (:func:`streets_coded_other`: the four Catalan provinces in 2024), those crashes
+are read as urban streets (:func:`road_codes`). The processed layer keeps both fields as DGT
+publishes them, so the audits can still find the breaks.
 """
 
 from __future__ import annotations
@@ -35,12 +49,24 @@ NOT_SPECIFIED = "not specified"
 NOT_APPLICABLE = "not applicable"
 # The label a field's explicit unknown code takes (weather 7, surface 9, alignment 4).
 UNKNOWN = "unknown"
-# The three missing states together: levels that record what the form says, not what happened.
-MISSING_LEVELS = frozenset({NOT_SPECIFIED, NOT_APPLICABLE, UNKNOWN})
-# Cataluña's four provinces (Barcelona, Girona, Lleida, Tarragona; INE codes). Their crashes carry
-# road alignment "unknown" far more often than any other province's (``models.recording_regime``),
-# so the model is refitted without them as a check on the recording regime.
+# The level of a field the model does not read in a force's records (``NOT_READ_FIELDS``).
+NOT_READ = "not read"
+# The missing states together: levels that record what the form says, not what happened.
+MISSING_LEVELS = frozenset({NOT_SPECIFIED, NOT_APPLICABLE, UNKNOWN, NOT_READ})
+# Cataluña's four provinces (Barcelona, Girona, Lleida, Tarragona; INE codes). Their records fill
+# road alignment and road surface in according to the outcome (:func:`outcome_recording_table`),
+# so the model does not read those fields there, and is refitted without them as a check.
 CATALAN_PROVINCES = ("8", "17", "25", "43")
+# The fields the model does not read in the Catalan provinces' records: alignment and road surface,
+# which those records fill in according to the outcome, and the weather, which records the same wet
+# conditions as the surface (read alone there it would take the surface's share of the association
+# in those records only). Every Catalan crash takes ``NOT_READ`` in each, so the three levels hold
+# the same crashes and the fit estimates one coefficient for them (``models.fit_severity`` drops
+# the repeated columns as aliased).
+NOT_READ_FIELDS = ("weather", "surface", "alignment")
+# The 24-hour counts the police know when they fill in the form: a crash with a death or a hospital
+# admission within 24 hours is "severe at recording" in :func:`outcome_recording_table`.
+RECORDING_OUTCOME = ("TOTAL_MU24H", "TOTAL_HG24H")
 # A level with fewer crashes than this is merged into the reference level: it cannot be estimated
 # (several such levels have no events at all) and would only add noise to the table.
 MIN_LEVEL_CRASHES = 500
@@ -245,6 +271,17 @@ MODEL_COLUMNS = list(
 # With the right-of-way flags, which describe how priority was regulated at the junction: the
 # columns :func:`junction_coding_table` reads.
 JUNCTION_COLUMNS = [*MODEL_COLUMNS, *codes.PRIORI_COLUMNS]
+# With the 24-hour counts: the columns ``scripts/model.py`` reads, :func:`outcome_recording_table`
+# included.
+RECORDING_COLUMNS = [*JUNCTION_COLUMNS, *RECORDING_OUTCOME]
+
+# Road type 14, "other", is DGT's code for a road of no other type. A province-year in which more
+# than this share of the street-zone crashes carry it codes its urban streets that way (the four
+# Catalan provinces in 2024, which coded the same streets 9, "urban street", the year before), and
+# the model reads code 14 in the street zone of those province-years as an urban street
+# (:func:`road_codes`). Elsewhere the code holds at most 38% of a province-year's street crashes.
+OTHER_ROAD_CODE = 14
+STREETS_CODED_OTHER_SHARE = 0.5
 
 AT_JUNCTION = "at a junction"
 NOT_AT_JUNCTION = "not at a junction"
@@ -271,10 +308,117 @@ def read_crashes(columns: list[str] | None = None) -> pd.DataFrame:
     return pd.read_parquet(PROCESSED_CRASHES, columns=columns or JUNCTION_COLUMNS)
 
 
+def _codes(predictor: str, level: str) -> list[int]:
+    """DGT's codes for a predictor's level, from the predictor's own map."""
+    mapping: dict = PREDICTORS[predictor]["map"]  # type: ignore[assignment]
+    return [int(code) for code, name in mapping.items() if name == level]
+
+
 def _junction_code(level: str) -> int:
     """NUDO's code for a junction level, from the junction predictor's own map."""
-    mapping: dict = PREDICTORS["junction"]["map"]  # type: ignore[assignment]
-    return next(int(code) for code, name in mapping.items() if name == level)
+    return _codes("junction", level)[0]
+
+
+def streets_coded_other(crashes: pd.DataFrame) -> pd.Series:
+    """The street-zone crashes coded as road type 14, "other", in the province-years whose
+    street-zone crashes carry that code more than ``STREETS_CODED_OTHER_SHARE`` of the time:
+    urban streets coded as another kind of road."""
+    zone = pd.to_numeric(crashes["ZONA"], errors="coerce")
+    road = pd.to_numeric(crashes["TIPO_VIA"], errors="coerce")
+    street = zone.isin(_codes("zone", "street"))
+    other = street & road.eq(OTHER_ROAD_CODE).fillna(False).astype(bool)
+    keys = [crashes["COD_PROVINCIA"].astype("Int16").astype(str), crashes["ANYO"].astype(int)]
+    counts = pd.DataFrame({"street": street, "other": other}).groupby(keys)
+    share = counts.other.transform("sum") / counts.street.transform("sum")
+    return (other & share.gt(STREETS_CODED_OTHER_SHARE)).rename("street_coded_other")
+
+
+def road_codes(crashes: pd.DataFrame) -> pd.Series:
+    """DGT's road type as the model reads it: as published, except that code 14 on the streets of
+    the province-years that code their urban streets that way (:func:`streets_coded_other`) is
+    read as an urban street."""
+    out = pd.to_numeric(crashes["TIPO_VIA"], errors="coerce").astype("Int64")
+    return out.mask(streets_coded_other(crashes), _codes("road", "urban street")[0])
+
+
+def road_coding_table(crashes: pd.DataFrame) -> pd.DataFrame:
+    """The road type of street-zone crashes by year, in Cataluña and in the rest of Spain: how many
+    carry the urban-street code and code 14, "other", and how many the model reads as urban
+    streets instead (``recoded``, :func:`streets_coded_other`), with the province-years they are
+    in."""
+    zone = pd.to_numeric(crashes["ZONA"], errors="coerce")
+    road = pd.to_numeric(crashes["TIPO_VIA"], errors="coerce")
+    street = zone.isin(_codes("zone", "street"))
+    recoded = streets_coded_other(crashes)
+    province = crashes["COD_PROVINCIA"].astype("Int16").astype(str)
+    year = crashes["ANYO"].astype(int)
+    catalan = province.isin(CATALAN_PROVINCES)
+    parts = pd.DataFrame(
+        {
+            "region": catalan.map({True: "Catalonia", False: "rest of Spain"}),
+            "year": year,
+            "street_crashes": street,
+            "street_coded_urban_street": street & road.isin(_codes("road", "urban street")),
+            "street_coded_other": street & road.eq(OTHER_ROAD_CODE).fillna(False).astype(bool),
+            "recoded": recoded,
+        }
+    )
+    out = parts.groupby(["region", "year"]).sum().astype(int).reset_index()
+    pairs = pd.DataFrame({"province": province[recoded], "year": year[recoded]}).drop_duplicates()
+    regions = pairs.province.isin(CATALAN_PROVINCES).map(
+        {True: "Catalonia", False: "rest of Spain"}
+    )
+    counts = pairs.groupby([regions, pairs.year]).size()
+    out["recoded_province_years"] = [
+        int(counts.get((region, year), 0)) for region, year in zip(out.region, out.year)
+    ]
+    return out
+
+
+def outcome_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
+    """How each province's records fill in alignment, road surface and weather, among the crashes
+    with a death or a hospital admission within 24 hours ("severe") and the others.
+
+    The model leaves these fields unread in the Catalan provinces' records (``NOT_READ_FIELDS``),
+    and the table holds the evidence, as counts, so that any region can be summed from it. For
+    each province and group: ``crashes``; ``off_street``, the crashes alignment applies to (all
+    but its "not applicable" code, which every street crash carries) and
+    ``off_street_alignment_unknown``, those with alignment "unknown"; ``wet``, crashes on a wet
+    surface; ``rain``, crashes in rain, and ``rain_wet`` and ``rain_dry``, those in rain on a wet
+    and on a dry surface. A force that fills a field in according to the outcome shows a share far
+    apart between the two groups, where other forces' records show it close.
+    """
+    severe = sum(pd.to_numeric(crashes[c], errors="coerce").fillna(0) for c in RECORDING_OUTCOME)
+    alignment = pd.to_numeric(crashes["TRAZADO_PLANTA"], errors="coerce")
+    surface = pd.to_numeric(crashes["CONDICION_FIRME"], errors="coerce")
+    weather = pd.to_numeric(crashes["CONDICION_METEO"], errors="coerce")
+    off_street = alignment.notna() & alignment.ne(codes.NOT_APPLICABLE_CODE)
+    wet = surface.isin(_codes("surface", "wet"))
+    dry = surface.isin(_codes("surface", "dry"))
+    rain = weather.isin(_codes("weather", "rain"))
+    parts = pd.DataFrame(
+        {
+            "province": crashes["COD_PROVINCIA"].astype(int),
+            "group": severe.gt(0).map({True: "severe", False: "other"}),
+            "crashes": True,
+            "off_street": off_street,
+            "off_street_alignment_unknown": off_street
+            & alignment.isin(_codes("alignment", UNKNOWN)),
+            "wet": wet,
+            "rain": rain,
+            "rain_wet": rain & wet,
+            "rain_dry": rain & dry,
+        }
+    )
+    counts = parts.groupby(["province", "group"]).sum().astype(int).unstack("group", fill_value=0)
+    counts.columns = [f"{group}_{column}" for column, group in counts.columns]
+    names = codes.labels_for("COD_PROVINCIA")
+    counts.insert(0, "province_name", [names.get(str(p), str(p)) for p in counts.index])
+    counts.insert(1, "catalan", counts.index.astype(str).isin(CATALAN_PROVINCES))
+    order = ["province_name", "catalan"] + [
+        f"{group}_{column}" for group in ("severe", "other") for column in parts.columns[2:]
+    ]
+    return counts[order].reset_index()
 
 
 def junction_flags(crashes: pd.DataFrame) -> pd.DataFrame:
@@ -419,36 +563,52 @@ def levels(predictor: str) -> list[str]:
     spec = PREDICTORS[predictor]
     base = list(spec["levels"])  # type: ignore[arg-type]
     extra = [str(spec["fallback"]), NOT_SPECIFIED, NOT_APPLICABLE]
+    if predictor in NOT_READ_FIELDS:
+        extra.append(NOT_READ)
     return base + [level for level in dict.fromkeys(extra) if level not in base]
 
 
 def model_frame(
-    crashes: pd.DataFrame | None = None, junction: str = JUNCTION_TREATMENT
+    crashes: pd.DataFrame | None = None,
+    junction: str = JUNCTION_TREATMENT,
+    not_read: tuple[str, ...] = NOT_READ_FIELDS,
 ) -> pd.DataFrame:
     """One row per crash: outcomes, province, numeric ``crash_year`` and every predictor as an ordered
     categorical (``year`` is the categorical predictor).
 
     The junction predictor reads DGT's flag through :func:`junction_codes` with ``junction`` as
-    the treatment of the province-years whose flag is inverted."""
+    the treatment of the province-years whose flag is inverted, and the road type through
+    :func:`road_codes`. Every crash in the Catalan provinces' records takes ``NOT_READ`` in the
+    fields of ``not_read``; ``models.location_sensitivity`` passes an empty tuple to read them
+    as recorded, for comparison only."""
     if crashes is None:
         crashes = pd.read_parquet(PROCESSED_CRASHES, columns=MODEL_COLUMNS)
+    unknown_fields = set(not_read) - set(NOT_READ_FIELDS)
+    if unknown_fields:
+        raise ValueError(f"fields the model always reads: {sorted(unknown_fields)}")
     out = pd.DataFrame(index=crashes.index)
     out["crash_year"] = crashes["ANYO"].astype("int16")
     out["province"] = crashes["COD_PROVINCIA"].astype("Int16").astype(str)
     for outcome in OUTCOMES:
         out[outcome] = crashes[outcome].astype(bool)
+    catalan = out.province.isin(CATALAN_PROVINCES)
     flags = junction_flags(crashes)
     inverted = inverted_junction_rows(crashes, flags)
+    streets = streets_coded_other(crashes)
     merged: dict[str, dict[str, int]] = {}
     for name, spec in PREDICTORS.items():
         raw = crashes[str(spec["source"])]
         if name == "junction":
             # The levels come from the flag as the model reads it.
             raw = junction_codes(crashes, junction, flags)
+        elif name == "road":
+            raw = road_codes(crashes)
         mapped = _level_series(raw, spec)
         reference = str(list(spec["levels"])[0])  # type: ignore[index]
         for source_level, target in dict(spec.get("fold", {})).items():  # type: ignore[union-attr]
             mapped[mapped == source_level] = target
+        if name in not_read:
+            mapped[catalan] = NOT_READ
         counts = mapped.value_counts()
         small = {
             str(level): int(count)
@@ -468,6 +628,13 @@ def model_frame(
         (int(province), int(year)) for province, year in zip(pairs.province, pairs.year)
     )
     out.attrs["junction_treatment"] = junction
+    # The province-years whose urban streets are coded as another road, read as urban streets.
+    pairs = flags.loc[streets, ["province", "year"]].drop_duplicates()
+    out.attrs["streets_recoded"] = sorted(
+        (int(province), int(year)) for province, year in zip(pairs.province, pairs.year)
+    )
+    out.attrs["streets_recoded_crashes"] = int(streets.sum())
+    out.attrs["not_read"] = tuple(not_read)
     return out
 
 

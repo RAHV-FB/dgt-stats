@@ -382,8 +382,34 @@ def _coding_breaks() -> str:
     near = read_cat.near_junction_fields
     near_others = near.loc[: flip - 1].drop(index=narrow_years)
     narrow_with_near = (read_cat.flagged_at + near) / read_cat.crashes
+    # Outside the inverted province-years, the one whose junction flag disagrees most often with
+    # its junction type, both ways: crashes at a junction without one, and away with one.
+    consistent = junctions[~junctions.junction_flag_inverted.astype(bool)].assign(
+        mixed=lambda t: t.at_junction_type_not_specified + t.away_with_junction_type
+    )
+    mixed = consistent.loc[consistent.mixed.idxmax()]
+    mixed_other_years = consistent[
+        (consistent.province == mixed.province) & (consistent.year != mixed.year)
+    ]
+    # How the association analysis reads the road type of the Catalan streets coded "other".
+    road_read = read_table("q3_road_coding").set_index(["region", "year"])
+    streets_read = int(road_read.recoded.sum())
     _require(
         {
+            "the association analysis reads as urban streets only the Catalan street crashes "
+            "coded 'other' in the later year": streets_read > 0
+            and int(road_read.loc[("Catalonia", other_year), "recoded"]) == streets_read,
+            "the province-year whose junction flag disagrees most with its junction type does so "
+            "both ways, below the share that marks an inverted flag": int(
+                mixed.at_junction_type_not_specified
+            )
+            > 0
+            and int(mixed.away_with_junction_type) > 0
+            and float(mixed.away_with_junction_type)
+            < features.INVERTED_TYPE_SHARE * float(mixed.away_from_junction),
+            "in that province's other years the flag and the junction type always agree": bool(
+                (mixed_other_years.mixed == 0).all()
+            ),
             "the junction flag is inverted in the four Catalan provinces only, every year from "
             "the break": set(inverted.province) == set(junctions[catalan_rows].province)
             and set(inverted.year) == set(after_years)
@@ -489,7 +515,9 @@ def _coding_breaks() -> str:
         "<p>Road-type series are therefore read year by year and alongside zone, the two kinds "
         "of conventional road form one group, and no road-type trend is drawn. Comparisons of "
         "Catalonia with the rest of Spain group every conventional road together for the same "
-        "reason.</p>"
+        f"reason. The association of crash circumstances with fatal outcomes reads the "
+        f"{_fmt_int(streets_read)} Catalan crashes on urban streets coded “other” in "
+        f"{other_year} as urban streets ({severity}).</p>"
         f"<p>Junction shares as published are not compared across {flip}. The association of "
         "junctions with fatal outcomes reads the flag the other way round in those "
         "province-years, which puts the Catalan share at a junction at "
@@ -498,8 +526,15 @@ def _coding_breaks() -> str:
         )
         + ", against "
         + _pct_range(read_rest.loc[after_years].share_at_junction)
-        + f" elsewhere in Spain in the same years ({severity}).</p>"
-        + _presence_breaks()
+        + f" elsewhere in Spain in the same years ({severity}). Outside those province-years "
+        "the flag and the junction type disagree most often in the records for "
+        f"{mixed.province_name} in {int(mixed.year)}: "
+        f"{_fmt_int(mixed.at_junction_type_not_specified)} of the "
+        f"{_fmt_int(mixed.at_junction)} crashes coded at a junction carry no junction type, and "
+        f"{_fmt_int(mixed.away_with_junction_type)} of the {_fmt_int(mixed.away_from_junction)} "
+        "coded away from one carry a junction type, while in the province's other years the two "
+        "always agree. That is below the share that marks a flag as inverted, and the "
+        "association analysis reads the flag there as published.</p>" + _presence_breaks()
     )
 
 

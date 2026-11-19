@@ -166,6 +166,14 @@ These stay distinct (`src/dgt_stats/codes.py`):
 Missingness also depends on the province: most fields have unrecorded shares that differ between
 provinces, and the four Catalan provinces differ from the rest in several fields below.
 
+In the four Catalan provinces two fields are filled in according to the outcome, in every year
+2016-2024. Off urban streets, `TRAZADO_PLANTA` is `4` (unknown) for 99.8% of the crashes without a
+death or a hospital admission within 24 hours and for 28.4% of those with one (1.5% and 0.8%
+elsewhere). In rain, `CONDICION_FIRME` is `1` (dry) for 68% of the crashes with such an outcome
+and 2% of the others (2-3% of both elsewhere). Neither field describes the crash in those records:
+the association analysis does not read them, nor the weather, there
+(`features.NOT_READ_FIELDS`; counts by province in `reports/tables/q3_outcome_recording.csv`).
+
 ### Coding breaks between years
 
 Never read a share in these fields as a trend across the years named without checking it year by
@@ -182,7 +190,9 @@ year and province by province.
 - `TIPO_VIA = 14` ("Otro") rises from 2.9% to 17.2% and `TITULARIDAD_VIA = 5` ("Otra") from 1.6% to
   22.0% between 2016 and 2024, while `TIPO_VIA = 9` ("Calle") falls from 59.9% to 47.5%: a coding
   change in the four Catalan provinces, which record no crash as a street in 2024. Use a collapsed
-  road grouping; the street/other split is not comparable across 2023-2024. The toll/free
+  road grouping; the street/other split is not comparable across 2023-2024. The association
+  analysis reads code 14 in those provinces' 2024 street zone as a street (`features.road_codes`;
+  `reports/tables/q3_road_coding.csv`). The toll/free
   motorway distinction (`TIPO_VIA` 1 and 2) is unusable (the toll share falls from about 2% to 0.4%
   in 2022 and 2024), so the two are always pooled.
 - `TIPO_VIA = 5` (dual-carriageway conventional road) falls from 6.8% to 1.8% of crashes between 2020

@@ -1,0 +1,124 @@
+outcome,stratum,predictor,predictor_label,level,is_reference,log_odds,se,odds_ratio,or_low,or_high,p_value,crashes,is_nuisance,n,events,share_of_events
+fatal,street,crash_type,Crash type,rear-end or chain collision,False,-0.779988,0.0858766,0.458411,0.387398,0.542442,1.05945e-19,93297,False,546619,3890,0.271402
+fatal,street,crash_type,Crash type,pedestrian struck,False,1.15368,0.0791954,3.16982,2.71409,3.70209,4.52342e-48,101279,False,546619,3890,0.271402
+fatal,street,crash_type,Crash type,run-off or overturn,False,1.18896,0.226562,3.28365,2.10624,5.11926,1.53909e-07,46028,False,546619,3890,0.271402
+fatal,street,crash_type,Crash type,head-on collision,False,0.995617,0.12575,2.70639,2.1152,3.46282,2.42507e-15,12992,False,546619,3890,0.271402
+fatal,street,crash_type,Crash type,fall,False,-0.699782,0.123102,0.496694,0.390215,0.632227,1.31139e-08,50809,False,546619,3890,0.271402
+fatal,street,crash_type,Crash type,object or animal struck,False,0.832572,0.112848,2.29923,1.843,2.86839,1.60867e-13,15770,False,546619,3890,0.271402
+fatal,street,crash_type,Crash type,other crash type,False,0.400512,0.132704,1.49259,1.15075,1.93597,0.00254381,31995,False,546619,3890,0.271402
+fatal,street,junction,Junction,at a junction,False,-0.186908,0.0415806,0.82952,0.764598,0.899954,6.95424e-06,252575,False,546619,3890,0.271402
+fatal,street,lighting,Lighting,dusk or dawn,False,0.268133,0.0869434,1.30752,1.10266,1.55044,0.00204242,33383,False,546619,3890,0.271402
+fatal,street,lighting,Lighting,"dark, street lighting",False,0.317371,0.0725648,1.37351,1.19142,1.58343,1.22198e-05,98982,False,546619,3890,0.271402
+fatal,street,lighting,Lighting,"dark, no lighting",False,0.566494,0.155773,1.76208,1.29847,2.39122,0.000276184,20084,False,546619,3890,0.271402
+fatal,street,lighting,Lighting,not specified,False,-0.858901,0.583566,0.423627,0.134974,1.32959,0.141071,891,True,546619,3890,0.271402
+fatal,street,weather,Weather,cloudy,False,0.174,0.0920607,1.19006,0.993585,1.42538,0.0587503,21136,False,546619,3890,0.271402
+fatal,street,weather,Weather,rain,False,-0.166995,0.151835,0.846204,0.628395,1.13951,0.271399,23966,False,546619,3890,0.271402
+fatal,street,weather,Weather,unknown,False,-0.266146,0.151922,0.766327,0.568982,1.03212,0.0797978,20428,True,546619,3890,0.271402
+fatal,street,weather,Weather,not specified,False,-0.445021,0.0834485,0.640811,0.544125,0.754677,9.66664e-08,30300,True,546619,3890,0.271402
+fatal,street,weather,Weather,not read,False,-0.63509,0.137076,0.529888,0.405046,0.693207,3.60178e-06,136955,True,546619,3890,0.271402
+fatal,street,surface,Road surface,wet,False,-0.335822,0.122886,0.71475,0.561764,0.9094,0.00627986,37522,False,546619,3890,0.271402
+fatal,street,surface,Road surface,other surface,False,0.249488,0.155221,1.28337,0.946733,1.7397,0.107985,9097,False,546619,3890,0.271402
+fatal,street,surface,Road surface,unknown,False,-0.064577,0.241444,0.937464,0.584032,1.50478,0.789114,17898,True,546619,3890,0.271402
+fatal,street,hour_band,Time of day,00-06,False,0.368502,0.100606,1.44557,1.18687,1.76066,0.000249472,35857,False,546619,3890,0.271402
+fatal,street,hour_band,Time of day,07-09,False,0.0510013,0.0486443,1.05232,0.956629,1.15759,0.29443,71505,False,546619,3890,0.271402
+fatal,street,hour_band,Time of day,14-16,False,-0.0988892,0.0485361,0.905843,0.823643,0.996247,0.0416066,106196,False,546619,3890,0.271402
+fatal,street,hour_band,Time of day,17-19,False,-0.080472,0.0451275,0.922681,0.844576,1.00801,0.0745512,103140,False,546619,3890,0.271402
+fatal,street,hour_band,Time of day,20-23,False,-0.128258,0.0716823,0.879626,0.764332,1.01231,0.0735726,96324,False,546619,3890,0.271402
+fatal,street,weekend,Weekend,weekend,False,0.155425,0.0303907,1.16815,1.10061,1.23985,3.15017e-07,135985,False,546619,3890,0.271402
+fatal,street,vehicles,Vehicles involved,1 vehicle,False,0.656794,0.0549616,1.9286,1.73164,2.14796,6.48772e-33,187158,False,546619,3890,0.271402
+fatal,street,vehicles,Vehicles involved,3 or more vehicles,False,0.586853,0.111593,1.79832,1.44504,2.23797,1.44925e-07,35954,False,546619,3890,0.271402
+fatal,interurban road,road,Road type,autovía,False,0.0330048,0.0465232,1.03356,0.943481,1.13223,0.47806,72359,False,312238,10093,0.704179
+fatal,interurban road,road,Road type,motorway,False,-0.0218633,0.0689997,0.978374,0.854618,1.12005,0.751349,30791,False,312238,10093,0.704179
+fatal,interurban road,road,Road type,other road,False,-0.131355,0.0764948,0.876906,0.754815,1.01875,0.0859464,19167,False,312238,10093,0.704179
+fatal,interurban road,crash_type,Crash type,rear-end or chain collision,False,-0.722354,0.0655054,0.485608,0.427098,0.552133,2.8188e-28,80553,False,312238,10093,0.704179
+fatal,interurban road,crash_type,Crash type,pedestrian struck,False,2.43666,0.131726,11.4347,8.83285,14.8031,2.14819e-76,6312,False,312238,10093,0.704179
+fatal,interurban road,crash_type,Crash type,run-off or overturn,False,0.768888,0.0745557,2.15737,1.86407,2.49681,6.15894e-25,115960,False,312238,10093,0.704179
+fatal,interurban road,crash_type,Crash type,head-on collision,False,1.74297,0.0550733,5.71429,5.12961,6.36562,8.02186e-220,14573,False,312238,10093,0.704179
+fatal,interurban road,crash_type,Crash type,fall,False,-0.263071,0.136216,0.768687,0.588576,1.00391,0.0534484,11704,False,312238,10093,0.704179
+fatal,interurban road,crash_type,Crash type,object or animal struck,False,-0.0989124,0.153721,0.905822,0.670186,1.22431,0.519929,10727,False,312238,10093,0.704179
+fatal,interurban road,crash_type,Crash type,other crash type,False,0.0887966,0.137799,1.09286,0.834199,1.43172,0.51932,10401,False,312238,10093,0.704179
+fatal,interurban road,junction,Junction,at a junction,False,-0.481004,0.0378708,0.618163,0.573941,0.665792,5.82419e-37,78651,False,312238,10093,0.704179
+fatal,interurban road,lighting,Lighting,dusk or dawn,False,0.0729414,0.0766145,1.07567,0.925686,1.24995,0.341068,17628,False,312238,10093,0.704179
+fatal,interurban road,lighting,Lighting,"dark, street lighting",False,-0.288778,0.128918,0.749179,0.581902,0.964542,0.0250908,21035,False,312238,10093,0.704179
+fatal,interurban road,lighting,Lighting,"dark, no lighting",False,0.268807,0.148209,1.3084,0.978557,1.74943,0.0697223,54294,False,312238,10093,0.704179
+fatal,interurban road,weather,Weather,cloudy,False,-0.0496295,0.0522262,0.951582,0.858996,1.05415,0.341971,24869,False,312238,10093,0.704179
+fatal,interurban road,weather,Weather,rain,False,-0.264004,0.080535,0.767971,0.655833,0.899283,0.001045,24503,False,312238,10093,0.704179
+fatal,interurban road,weather,Weather,hail or snow,False,-0.247781,0.149811,0.780531,0.58193,1.04691,0.098136,1156,False,312238,10093,0.704179
+fatal,interurban road,weather,Weather,unknown,False,0.0378095,0.137266,1.03853,0.793559,1.35913,0.782973,2060,True,312238,10093,0.704179
+fatal,interurban road,weather,Weather,not read,False,-0.638376,0.180646,0.528149,0.370673,0.752528,0.00040955,71776,True,312238,10093,0.704179
+fatal,interurban road,surface,Road surface,wet,False,-0.321882,0.0527346,0.724784,0.653613,0.803704,1.0357e-09,36572,False,312238,10093,0.704179
+fatal,interurban road,surface,Road surface,other surface,False,-0.176788,0.0818686,0.837958,0.713732,0.983805,0.0308188,8960,False,312238,10093,0.704179
+fatal,interurban road,surface,Road surface,unknown,False,0.847932,0.187906,2.33481,1.6155,3.37441,6.40539e-06,612,True,312238,10093,0.704179
+fatal,interurban road,alignment,Alignment,curve,False,0.114761,0.0295651,1.12161,1.05846,1.18852,0.000103757,84782,False,312238,10093,0.704179
+fatal,interurban road,alignment,Alignment,unknown,False,-0.807291,0.254881,0.446065,0.270672,0.735112,0.00153851,3163,True,312238,10093,0.704179
+fatal,interurban road,hour_band,Time of day,00-06,False,0.410274,0.158136,1.50723,1.10554,2.05488,0.0094745,29863,False,312238,10093,0.704179
+fatal,interurban road,hour_band,Time of day,07-09,False,-0.0344662,0.0463773,0.966121,0.882176,1.05805,0.45738,47095,False,312238,10093,0.704179
+fatal,interurban road,hour_band,Time of day,14-16,False,-0.0874665,0.031553,0.91625,0.861303,0.974702,0.00557036,58593,False,312238,10093,0.704179
+fatal,interurban road,hour_band,Time of day,17-19,False,0.0262579,0.0553595,1.02661,0.921046,1.14426,0.635274,59133,False,312238,10093,0.704179
+fatal,interurban road,hour_band,Time of day,20-23,False,0.109137,0.118512,1.11532,0.884137,1.40694,0.357106,41646,False,312238,10093,0.704179
+fatal,interurban road,weekend,Weekend,weekend,False,0.175553,0.0281292,1.19191,1.12797,1.25946,4.34854e-10,98235,False,312238,10093,0.704179
+fatal,interurban road,vehicles,Vehicles involved,1 vehicle,False,-0.492414,0.0594468,0.611149,0.543934,0.686671,1.1984e-16,134128,False,312238,10093,0.704179
+fatal,interurban road,vehicles,Vehicles involved,3 or more vehicles,False,0.323786,0.0453503,1.38235,1.26478,1.51085,9.35643e-13,37887,False,312238,10093,0.704179
+serious,street,crash_type,Crash type,rear-end or chain collision,False,-0.803484,0.0890984,0.447766,0.37602,0.533202,1.9165e-19,93297,False,546619,40571,0.489208
+serious,street,crash_type,Crash type,pedestrian struck,False,0.559771,0.0696414,1.75027,1.52696,2.00625,9.1386e-16,101279,False,546619,40571,0.489208
+serious,street,crash_type,Crash type,run-off or overturn,False,0.296666,0.127288,1.34537,1.04832,1.72659,0.0197706,46028,False,546619,40571,0.489208
+serious,street,crash_type,Crash type,head-on collision,False,0.514621,0.039793,1.673,1.54748,1.80871,2.95245e-38,12992,False,546619,40571,0.489208
+serious,street,crash_type,Crash type,fall,False,-0.26679,0.0843281,0.765834,0.649164,0.903472,0.00155769,50809,False,546619,40571,0.489208
+serious,street,crash_type,Crash type,object or animal struck,False,0.119532,0.0728804,1.12697,0.976959,1.30001,0.100982,15770,False,546619,40571,0.489208
+serious,street,crash_type,Crash type,other crash type,False,-0.256903,0.194963,0.773443,0.527807,1.1334,0.187605,31995,False,546619,40571,0.489208
+serious,street,junction,Junction,at a junction,False,-0.0243819,0.0313441,0.975913,0.917764,1.03775,0.436642,252575,False,546619,40571,0.489208
+serious,street,lighting,Lighting,dusk or dawn,False,0.154527,0.0539089,1.16711,1.05008,1.29717,0.00415111,33383,False,546619,40571,0.489208
+serious,street,lighting,Lighting,"dark, street lighting",False,0.132562,0.0329368,1.14175,1.07037,1.21789,5.70415e-05,98982,False,546619,40571,0.489208
+serious,street,lighting,Lighting,"dark, no lighting",False,0.100831,0.177203,1.10609,0.781547,1.5654,0.569344,20084,False,546619,40571,0.489208
+serious,street,lighting,Lighting,not specified,False,-1.78452,0.59218,0.167877,0.052593,0.535867,0.00258274,891,True,546619,40571,0.489208
+serious,street,weather,Weather,cloudy,False,0.121383,0.0439992,1.12906,1.03577,1.23075,0.00580206,21136,False,546619,40571,0.489208
+serious,street,weather,Weather,rain,False,-0.0784054,0.0517943,0.92459,0.835337,1.02338,0.13008,23966,False,546619,40571,0.489208
+serious,street,weather,Weather,hail or snow,False,-0.311236,0.386348,0.732541,0.343536,1.56204,0.420483,260,False,546619,40571,0.489208
+serious,street,weather,Weather,unknown,False,-0.15113,0.073234,0.859736,0.74478,0.992435,0.0390501,20428,True,546619,40571,0.489208
+serious,street,weather,Weather,not specified,False,0.284139,0.0713507,1.32862,1.15522,1.52804,6.82529e-05,30300,True,546619,40571,0.489208
+serious,street,weather,Weather,not read,False,-0.458569,0.136569,0.632188,0.483725,0.826217,0.000785729,136955,True,546619,40571,0.489208
+serious,street,surface,Road surface,wet,False,-0.186902,0.0362844,0.829525,0.772581,0.890666,2.59055e-07,37522,False,546619,40571,0.489208
+serious,street,surface,Road surface,other surface,False,0.0231029,0.085341,1.02337,0.865747,1.2097,0.786612,9097,False,546619,40571,0.489208
+serious,street,surface,Road surface,unknown,False,-0.296847,0.169355,0.743158,0.533244,1.03571,0.0796345,17898,True,546619,40571,0.489208
+serious,street,surface,Road surface,not specified,False,0.829515,0.671042,2.29221,0.615265,8.53976,0.216399,539,True,546619,40571,0.489208
+serious,street,hour_band,Time of day,00-06,False,0.331299,0.0469107,1.39278,1.27043,1.5269,1.63738e-12,35857,False,546619,40571,0.489208
+serious,street,hour_band,Time of day,07-09,False,0.0313248,0.0216083,1.03182,0.989034,1.07646,0.147151,71505,False,546619,40571,0.489208
+serious,street,hour_band,Time of day,14-16,False,-0.0592066,0.018037,0.942512,0.909775,0.976428,0.00102887,106196,False,546619,40571,0.489208
+serious,street,hour_band,Time of day,17-19,False,0.00389348,0.0187235,1.0039,0.967728,1.04143,0.835271,103140,False,546619,40571,0.489208
+serious,street,hour_band,Time of day,20-23,False,-0.00934783,0.0394904,0.990696,0.916908,1.07042,0.812881,96324,False,546619,40571,0.489208
+serious,street,weekend,Weekend,weekend,False,0.119479,0.0177347,1.12691,1.08841,1.16677,1.61687e-11,135985,False,546619,40571,0.489208
+serious,street,vehicles,Vehicles involved,1 vehicle,False,0.413066,0.0689926,1.51144,1.32028,1.73029,2.13606e-09,187158,False,546619,40571,0.489208
+serious,street,vehicles,Vehicles involved,3 or more vehicles,False,0.185968,0.0470005,1.20438,1.09839,1.3206,7.5984e-05,35954,False,546619,40571,0.489208
+serious,interurban road,road,Road type,autovía,False,-0.235327,0.0473146,0.790312,0.720318,0.867107,6.56949e-07,72359,False,312238,40635,0.48998
+serious,interurban road,road,Road type,motorway,False,-0.227704,0.0502468,0.79636,0.721671,0.878779,5.85108e-06,30791,False,312238,40635,0.48998
+serious,interurban road,road,Road type,other road,False,-0.040821,0.0681603,0.960001,0.83995,1.09721,0.549242,19167,False,312238,40635,0.48998
+serious,interurban road,crash_type,Crash type,rear-end or chain collision,False,-0.814253,0.0635841,0.44297,0.391067,0.501761,1.51907e-37,80553,False,312238,40635,0.48998
+serious,interurban road,crash_type,Crash type,pedestrian struck,False,1.70431,0.0840898,5.49761,4.66226,6.48263,2.47522e-91,6312,False,312238,40635,0.48998
+serious,interurban road,crash_type,Crash type,run-off or overturn,False,0.270284,0.0888985,1.31034,1.10081,1.55974,0.00236287,115960,False,312238,40635,0.48998
+serious,interurban road,crash_type,Crash type,head-on collision,False,1.32491,0.0492748,3.76186,3.41554,4.14329,3.01587e-159,14573,False,312238,40635,0.48998
+serious,interurban road,crash_type,Crash type,fall,False,0.152812,0.0760691,1.16511,1.00373,1.35243,0.0445528,11704,False,312238,40635,0.48998
+serious,interurban road,crash_type,Crash type,object or animal struck,False,-0.160148,0.0776614,0.852017,0.731717,0.992097,0.0391949,10727,False,312238,40635,0.48998
+serious,interurban road,crash_type,Crash type,other crash type,False,0.306624,0.0554016,1.35883,1.21901,1.51469,3.12014e-08,10401,False,312238,40635,0.48998
+serious,interurban road,junction,Junction,at a junction,False,-0.324062,0.028851,0.723205,0.683445,0.765279,2.83137e-29,78651,False,312238,40635,0.48998
+serious,interurban road,lighting,Lighting,dusk or dawn,False,-0.117041,0.0475979,0.889549,0.810316,0.976529,0.0139343,17628,False,312238,40635,0.48998
+serious,interurban road,lighting,Lighting,"dark, street lighting",False,-0.27712,0.0778724,0.757963,0.650673,0.882944,0.000372766,21035,False,312238,40635,0.48998
+serious,interurban road,lighting,Lighting,"dark, no lighting",False,-0.0476174,0.111041,0.953499,0.767011,1.18533,0.668051,54294,False,312238,40635,0.48998
+serious,interurban road,lighting,Lighting,not specified,False,1.3604,1.00088,3.89777,0.548106,27.7183,0.174081,5,True,312238,40635,0.48998
+serious,interurban road,weather,Weather,cloudy,False,-0.041815,0.0326397,0.959047,0.899616,1.0224,0.200155,24869,False,312238,40635,0.48998
+serious,interurban road,weather,Weather,rain,False,-0.312528,0.0332308,0.731595,0.685464,0.780831,5.21389e-21,24503,False,312238,40635,0.48998
+serious,interurban road,weather,Weather,hail or snow,False,-0.374746,0.135895,0.687464,0.526715,0.897271,0.00582232,1156,False,312238,40635,0.48998
+serious,interurban road,weather,Weather,unknown,False,-0.21264,0.10087,0.808447,0.663423,0.985173,0.0350265,2060,True,312238,40635,0.48998
+serious,interurban road,weather,Weather,not read,False,-0.54547,0.105872,0.579569,0.470963,0.713221,2.57497e-07,71776,True,312238,40635,0.48998
+serious,interurban road,surface,Road surface,wet,False,-0.32864,0.0396823,0.719902,0.666033,0.778128,1.21347e-16,36572,False,312238,40635,0.48998
+serious,interurban road,surface,Road surface,other surface,False,-0.0598375,0.0625532,0.941918,0.833235,1.06478,0.338776,8960,False,312238,40635,0.48998
+serious,interurban road,surface,Road surface,unknown,False,0.299133,0.112119,1.34869,1.08262,1.68015,0.00763042,612,True,312238,40635,0.48998
+serious,interurban road,alignment,Alignment,curve,False,0.12387,0.0208507,1.13187,1.08655,1.17908,2.83673e-09,84782,False,312238,40635,0.48998
+serious,interurban road,alignment,Alignment,unknown,False,-0.532218,0.168436,0.587301,0.42217,0.817022,0.00157898,3163,True,312238,40635,0.48998
+serious,interurban road,hour_band,Time of day,00-06,False,0.312531,0.0891545,1.36688,1.14774,1.62787,0.000455754,29863,False,312238,40635,0.48998
+serious,interurban road,hour_band,Time of day,07-09,False,-0.109383,0.0244804,0.896387,0.854393,0.940444,7.88767e-06,47095,False,312238,40635,0.48998
+serious,interurban road,hour_band,Time of day,14-16,False,-0.12315,0.0147333,0.884131,0.858966,0.910034,6.34568e-17,58593,False,312238,40635,0.48998
+serious,interurban road,hour_band,Time of day,17-19,False,0.0344449,0.0245527,1.03504,0.986416,1.08607,0.160648,59133,False,312238,40635,0.48998
+serious,interurban road,hour_band,Time of day,20-23,False,0.080505,0.0609895,1.08383,0.96172,1.22145,0.186841,41646,False,312238,40635,0.48998
+serious,interurban road,weekend,Weekend,weekend,False,0.274221,0.0141084,1.31551,1.27963,1.35239,3.77617e-84,98235,False,312238,40635,0.48998
+serious,interurban road,vehicles,Vehicles involved,1 vehicle,False,-0.211353,0.0769162,0.809488,0.696209,0.9412,0.00599907,134128,False,312238,40635,0.48998
+serious,interurban road,vehicles,Vehicles involved,3 or more vehicles,False,0.157586,0.0335144,1.17068,1.09625,1.25016,2.57594e-06,37887,False,312238,40635,0.48998

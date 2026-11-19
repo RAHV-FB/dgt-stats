@@ -135,12 +135,16 @@ Country.
 The kind of crash and where it happens, much more than the weather or the light.
 
 - **Moderate.** Crash type and place dominate whether an injury crash is fatal. Against the
-  reference crash, a pedestrian struck has odds 6.3 times as high (95% interval 5.2–7.5), a head-on
-  collision 5.5 (5.0–6.1). By place, the highest contrast with an urban street is an urban crossing
-  on a conventional road, 8.8 (6.5–11.7).
+  reference crash, a pedestrian struck has odds 6.7 times as high (95% interval 5.7–7.9), a head-on
+  collision 5.7 (5.2–6.2). These are averages weighted towards interurban roads, which have 70% of
+  the crashes with a death; on urban streets alone a head-on collision has 2.7 (2.1–3.5). By place,
+  a crash on a conventional interurban road has 5.3 times the odds of one on an urban street
+  (4.5–6.3), and 4.9 to 5.4 in the other fits that keep the outcome out of the predictors.
 
 Main limit: the records hold only crashes with victims and the circumstances the police code, so the
-odds ratios are associations conditional on a crash, with recording that differs by region.
+odds ratios are associations conditional on a crash, with recording that differs by region: DGT's
+records for the Catalan provinces fill road alignment and road surface in according to the outcome,
+so the regressions do not read them there.
 
 ## 9. Which severe crashes in Catalonia were fatal?
 

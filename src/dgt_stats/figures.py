@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from dgt_stats import codes, factors, plots, policy, seasonality, summaries
+from dgt_stats import codes, factors, features, plots, policy, seasonality, summaries
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 
@@ -540,6 +540,12 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         + (
             "; levels that record a missing value are in the model but not drawn"
             if len(nuisance)
+            else ""
+        )
+        + (
+            "; alignment, road surface and weather are read outside Catalonia only, whose records "
+            "fill the first two in according to the outcome"
+            if (nuisance.level == features.NOT_READ).any()
             else ""
         ),
         MICRODATA_SOURCE,

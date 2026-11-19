@@ -162,13 +162,73 @@ def test_location_contrasts_add_zone_and_road_with_their_covariance() -> None:
     # A contrast on the reference zone is the road term alone.
     alone = out.loc[("street", "other road")]
     assert alone.log_odds == pytest.approx(fit.params["road=other road"])
+    # Each row names the term behind it with the fewest provinces, and what that term rests on.
+    assert alone.term == "road=other road"
+    other = frame[frame.road == "other road"]
+    assert alone.term_events == int(other.fatal.sum())
+    assert alone.term_provinces_with_events == other[other.fatal].province.nunique()
+    largest = other.province.value_counts()
+    assert alone.term_largest_province == largest.index[0]
+    assert alone.term_largest_province_share == pytest.approx(largest.iloc[0] / len(other))
+    assert row.events == int(
+        frame[(frame.zone == "interurban road") & (frame.road == "conventional")].fatal.sum()
+    )
+    reference = out.loc[("street", "urban street")]
+    assert reference.term == "" and np.isnan(reference.term_provinces_with_events)
+
+
+def test_zone_strata_fit_each_zone_apart(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = _road_frame()
+    monkeypatch.setattr(features, "PREDICTORS", {"road": {}, "zone": {}, "lighting": {}})
+    monkeypatch.setattr(
+        features,
+        "PREDICTOR_LABELS",
+        {"road": "Road type", "zone": "Zone", "lighting": "Lighting"},
+    )
+    monkeypatch.setattr(
+        models, "ZONE_STRATA", {"urban street": ("zone", "road"), "interurban road": ("zone",)}
+    )
+    out = models.zone_strata(frame, "fatal").set_index(["stratum", "predictor", "level"])
+    for stratum, rows in frame.groupby("zone", observed=True):
+        part = out.loc[str(stratum)]
+        assert set(part.n) == {len(rows)} and set(part.events) == {int(rows.fatal.sum())}
+        assert part.share_of_events.iloc[0] == pytest.approx(rows.fatal.sum() / frame.fatal.sum())
+    # The left-out predictors have no rows in the stratum that drops them.
+    assert ("urban street", "road", "conventional") not in out.index
+    assert ("interurban road", "road", "conventional") in out.index
+    # Each stratum's odds ratio is that of a fit on its own rows.
+    rows = frame[frame.zone == "interurban road"]
+    alone = models.fit_severity(models._drop_unused(rows), "fatal", ("road", "lighting"))
+    assert out.loc[("interurban road", "lighting", "dark, no lighting"), "odds_ratio"] == (
+        pytest.approx(float(np.exp(alone.params["lighting=dark, no lighting"])))
+    )
+    assert out.loc[("urban street", "lighting", "dark, no lighting"), "odds_ratio"] > 1
+
+
+def test_folding_the_missing_levels_keeps_the_not_read_level(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _synthetic(2_000)
+    values = np.where(frame.index % 3 == 0, features.UNKNOWN, frame.x2.astype(str))
+    values = np.where(frame.index % 5 == 0, features.NOT_READ, values)
+    frame["x2"] = pd.Categorical(
+        values, categories=["p", "q", features.UNKNOWN, features.NOT_READ], ordered=True
+    )
+    monkeypatch.setattr(features, "PREDICTORS", {"x1": {}, "x2": {}})
+    out = models._fold_missing(frame)
+    assert list(out.x2.cat.categories) == ["p", "q", features.NOT_READ]
+    assert (out.x2[frame.x2 == features.UNKNOWN] == "p").all()
+    assert (out.x2[frame.x2 == features.NOT_READ] == features.NOT_READ).all()
+    assert out.x1.equals(frame.x1)
 
 
 def test_model_frame_levels() -> None:
+    # Provinces outside Cataluña, whose records the model reads field by field (the Catalan
+    # provinces' alignment, surface and weather are not read: tests/test_features.py).
     raw = pd.DataFrame(
         {
             "ANYO": [2019, 2020, 2024],
-            "COD_PROVINCIA": [28, 8, 46],
+            "COD_PROVINCIA": [28, 18, 46],
             "fatal": [False, True, False],
             "serious": [True, True, False],
             "ZONA": [3, 1, 999],
