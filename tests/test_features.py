@@ -1,4 +1,6 @@
-"""The model frame's junction correction: DGT's inverted junction flag read the other way round."""
+"""The model frame's corrections to DGT's coding: the inverted junction flag read the other way
+round, the Catalan urban streets coded "other" in 2024 read as urban streets, and the fields the
+Catalan records fill in according to the outcome not read there."""
 
 import numpy as np
 import pandas as pd
@@ -66,6 +68,121 @@ def test_the_model_frame_reads_the_corrected_flag() -> None:
     assert frame.attrs["junction_inverted"] == [(8, 2023)]
     published = features.model_frame(crashes, junction="as published")
     assert list(published.junction[:2]) == ["at a junction"] * 2
+
+
+def _plain_crashes(provinces: list[int], year: int = 2024) -> pd.DataFrame:
+    """One crash per province, every field at an ordinary recorded value: an interurban crash on a
+    conventional road at 23:00, in the dark without street lighting, in rain on a wet surface, in
+    a curve."""
+    n = len(provinces)
+    frame = pd.DataFrame(
+        {
+            "ANYO": [year] * n,
+            "COD_PROVINCIA": provinces,
+            "fatal": [False] * n,
+            "serious": [False] * n,
+            "ZONA": [1] * n,
+            "TIPO_VIA": [6] * n,
+            "TIPO_ACCIDENTE": [2] * n,
+            "NUDO": [2] * n,
+            "NUDO_INFO": [pd.NA] * n,
+            "CONDICION_ILUMINACION": [5] * n,
+            "CONDICION_METEO": [3] * n,
+            "CONDICION_FIRME": [3] * n,
+            "TRAZADO_PLANTA": [2] * n,
+            "HORA": [23] * n,
+            "hour_band": ["20-23"] * n,
+            "weekend": [False] * n,
+            "TOTAL_VEHICULOS": [2] * n,
+        }
+    )
+    for column in codes.PRIORI_COLUMNS:
+        frame[column] = pd.array([pd.NA] * n, dtype="Int16")
+    return frame.astype({"NUDO": "Int16", "NUDO_INFO": "Int16", "COD_PROVINCIA": "Int16"})
+
+
+def test_the_catalan_records_fields_filled_in_with_the_outcome_are_not_read() -> None:
+    crashes = _plain_crashes([8, 17, 25, 43, 28, 46])
+    frame = features.model_frame(crashes)
+    catalan = frame.province.isin(features.CATALAN_PROVINCES)
+    assert list(catalan) == [True] * 4 + [False] * 2
+    # The fields filled in according to the outcome, and the weather besides.
+    assert set(features.OUTCOME_FILLED_FIELDS) == {"lighting", "surface", "alignment"}
+    assert set(features.NOT_READ_FIELDS) == {*features.OUTCOME_FILLED_FIELDS, "weather"}
+    for name in features.NOT_READ_FIELDS:
+        assert (frame.loc[catalan, name] == features.NOT_READ).all(), name
+    assert list(frame.lighting[~catalan]) == ["dark, no lighting"] * 2
+    assert list(frame.weather[~catalan]) == ["rain"] * 2
+    assert list(frame.surface[~catalan]) == ["wet"] * 2
+    assert list(frame.alignment[~catalan]) == ["curve"] * 2
+    # The other predictors are read in every province, and the level is a nuisance level.
+    assert (frame.zone == "interurban road").all() and (frame.road == "conventional").all()
+    assert (frame.hour_band == "20-23").all()
+    assert features.is_nuisance(features.NOT_READ)
+    assert frame.attrs["not_read"] == features.NOT_READ_FIELDS
+    # Read as recorded, for comparison only; no other field can be left unread.
+    recorded = features.model_frame(crashes, not_read=())
+    assert list(recorded.weather) == ["rain"] * 6 and list(recorded.alignment) == ["curve"] * 6
+    assert list(recorded.lighting) == ["dark, no lighting"] * 6
+    with pytest.raises(ValueError):
+        features.model_frame(crashes, not_read=("zone",))
+    # The fields named in running text, as the specification labels give them.
+    assert features.labels_in_text(features.NOT_READ_FIELDS) == (
+        "lighting, weather, road surface and alignment"
+    )
+    assert features.labels_in_text(("surface",)) == "road surface"
+
+
+def test_streets_coded_other_are_read_as_urban_streets() -> None:
+    # Province 8 codes its 2024 street crashes 14, "other"; province 28 codes most of its own 9.
+    crashes = _plain_crashes([8, 8, 8, 8, 28, 28, 28, 28])
+    crashes["ZONA"] = [3, 3, 3, 1, 3, 3, 3, 3]
+    crashes["TIPO_VIA"] = [14, 14, 14, 14, 9, 9, 9, 14]
+    crashes["TRAZADO_PLANTA"] = [998, 998, 998, 2, 998, 998, 998, 998]
+    recoded = features.streets_coded_other(crashes)
+    assert list(recoded) == [True] * 3 + [False] * 5
+    assert list(features.road_codes(crashes)) == [9, 9, 9, 14, 9, 9, 9, 14]
+    frame = features.model_frame(crashes)
+    assert list(frame.road) == ["urban street"] * 3 + ["other road"] + ["urban street"] * 3 + [
+        "other road"
+    ]
+    assert frame.attrs["streets_recoded"] == [(8, 2024)]
+    assert frame.attrs["streets_recoded_crashes"] == 3
+    table = features.road_coding_table(crashes).set_index("region")
+    catalonia, rest = table.loc["Catalonia"], table.loc["rest of Spain"]
+    assert catalonia.street_crashes == 3 and catalonia.street_coded_other == 3
+    assert catalonia.recoded == 3 and catalonia.recoded_province_years == 1
+    assert rest.street_coded_urban_street == 3 and rest.recoded == 0
+
+
+def test_the_recording_table_counts_each_group() -> None:
+    crashes = _plain_crashes([8, 8, 8, 28, 28])
+    crashes["TOTAL_MU24H"] = [1, 0, 0, 0, 0]
+    crashes["TOTAL_HG24H"] = [0, 0, 0, 2, 0]
+    crashes["ZONA"] = [1, 1, 3, 1, 1]
+    crashes["TRAZADO_PLANTA"] = [1, 4, 998, 4, 2]
+    crashes["CONDICION_FIRME"] = [1, 3, 3, 3, 1]
+    crashes["CONDICION_METEO"] = [4, 3, 1, 3, 1]
+    crashes["HORA"] = pd.array([3, 1, 12, 4, pd.NA], dtype="Int16")
+    crashes["CONDICION_ILUMINACION"] = [1, 4, 1, 5, 1]
+    table = features.outcome_recording_table(crashes).set_index("province")
+    barcelona, madrid = table.loc[8], table.loc[28]
+    assert bool(barcelona.catalan) and not bool(madrid.catalan)
+    assert barcelona.severe_crashes == 1 and barcelona.other_crashes == 2
+    # Alignment applies off urban streets only.
+    assert barcelona.other_off_street == 1 and barcelona.other_off_street_alignment_unknown == 1
+    assert barcelona.severe_off_street == 1 and barcelona.severe_off_street_alignment_unknown == 0
+    # The severe Catalan crash in heavy rain is coded on a dry surface.
+    assert barcelona.severe_rain == 1 and barcelona.severe_rain_dry == 1
+    assert barcelona.severe_rain_wet == 0 and barcelona.other_rain_wet == 1
+    assert madrid.severe_crashes == 1 and madrid.severe_rain_wet == 1
+    assert madrid.other_rain == 0 and madrid.other_off_street == 1
+    # Between 01:00 and 04:59 the severe Catalan crash is coded in daylight; a crash at noon, or
+    # with no hour, is not counted.
+    assert barcelona.severe_dark_hours == 1 and barcelona.severe_dark_hours_daylight == 1
+    assert barcelona.other_dark_hours == 1 and barcelona.other_dark_hours_daylight == 0
+    assert madrid.severe_dark_hours == 1 and madrid.severe_dark_hours_daylight == 0
+    assert madrid.other_dark_hours == 0 and madrid.other_dark_hours_daylight == 0
 
 
 def test_the_coding_table_counts_the_record_crash_by_crash() -> None:
@@ -155,3 +272,81 @@ def test_corrected_catalan_severe_crashes_at_a_junction_match_the_catalan_file()
         assert abs(at - within_or_near) <= dgt_coding.MATCH_TOLERANCE * row.severe_crashes
         checked += 1
     assert checked >= 1
+
+
+def test_the_streets_read_as_urban_are_the_catalan_ones_of_2024() -> None:
+    crashes = _processed(["ANYO", "COD_PROVINCIA", "ZONA", "TIPO_VIA"])
+    recoded = features.streets_coded_other(crashes)
+    found = crashes.loc[recoded, ["COD_PROVINCIA", "ANYO"]].drop_duplicates()
+    assert set(zip(found.COD_PROVINCIA.astype(int), found.ANYO.astype(int))) == {
+        (int(province), 2024) for province in features.CATALAN_PROVINCES
+    }
+    table = features.road_coding_table(crashes).set_index(["region", "year"])
+    catalonia = table.loc["Catalonia"]
+    # Every Catalan street crash of 2024 is coded "other"; the year before, every one was a street.
+    assert catalonia.loc[2024, "recoded"] == catalonia.loc[2024, "street_crashes"] > 10_000
+    assert catalonia.loc[2024, "street_coded_urban_street"] == 0
+    assert catalonia.loc[2023, "street_coded_urban_street"] == catalonia.loc[2023, "street_crashes"]
+    assert table.loc["rest of Spain"].recoded.sum() == 0
+
+
+def _recording_table() -> pd.DataFrame:
+    crashes = _processed(
+        [
+            "COD_PROVINCIA",
+            "TRAZADO_PLANTA",
+            "CONDICION_FIRME",
+            "CONDICION_METEO",
+            "CONDICION_ILUMINACION",
+            features.HOUR,
+            *features.RECORDING_OUTCOME,
+        ]
+    )
+    return features.outcome_recording_table(crashes)
+
+
+def test_the_catalan_records_fill_alignment_and_surface_in_with_the_outcome() -> None:
+    table = _recording_table()
+    shares = table.assign(
+        unknown_other=table.other_off_street_alignment_unknown / table.other_off_street,
+        unknown_severe=table.severe_off_street_alignment_unknown / table.severe_off_street,
+        dry_in_rain_severe=table.severe_rain_dry / table.severe_rain,
+        dry_in_rain_other=table.other_rain_dry / table.other_rain,
+    )
+    catalan, others = shares[shares.catalan], shares[~shares.catalan]
+    # Alignment is unknown for nearly every Catalan crash without a death or a hospital admission
+    # within 24 hours and for a minority of those with one; no other province's records do this.
+    assert {str(p) for p in shares[shares.unknown_other > 0.5].province} == set(
+        features.CATALAN_PROVINCES
+    )
+    assert (catalan.unknown_other > 0.99).all() and (catalan.unknown_severe < 0.4).all()
+    # In rain, most Catalan crashes with such an outcome are coded on a dry surface, few others
+    # are, and in no other province with enough of them are many.
+    assert (catalan.dry_in_rain_severe > 0.5).all() and (catalan.dry_in_rain_other < 0.1).all()
+    assert (others[others.severe_rain >= 10].dry_in_rain_severe < 0.2).all()
+
+
+def test_the_catalan_records_code_crashes_with_the_outcome_in_daylight_at_night() -> None:
+    table = _recording_table()
+    shares = table.assign(
+        daylight_severe=table.severe_dark_hours_daylight / table.severe_dark_hours,
+        daylight_other=table.other_dark_hours_daylight / table.other_dark_hours,
+    )
+    catalan = shares[shares.catalan]
+    pooled = catalan.sum(numeric_only=True)
+    rest = shares[~shares.catalan].sum(numeric_only=True)
+
+    def daylight(counts: pd.Series, group: str) -> float:
+        return counts[f"{group}_dark_hours_daylight"] / counts[f"{group}_dark_hours"]
+
+    # Between 01:00 and 04:59, dark all year, each Catalan province codes its crashes with a death
+    # or a hospital admission within 24 hours in daylight more often than its other crashes, and
+    # together several times as often; elsewhere both are rare, the first rarer.
+    assert (catalan.daylight_severe > catalan.daylight_other).all()
+    assert daylight(pooled, "severe") > 2 * daylight(pooled, "other")
+    assert daylight(rest, "severe") < daylight(rest, "other") < 0.05
+    # No other province with enough such crashes at those hours codes them in daylight more often.
+    enough = shares[shares.severe_dark_hours >= 50]
+    assert {str(p) for p in enough[enough.daylight_severe > enough.daylight_other].province} == set(
+        features.CATALAN_PROVINCES
+    )

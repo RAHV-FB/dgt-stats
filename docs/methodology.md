@@ -184,11 +184,36 @@ associations open to recording bias.
 microdata give the odds that a crash is fatal or serious, given the zone, road type, crash type,
 junction, lighting, weather, surface, alignment, time of day, weekend, number of vehicles and year.
 They are main-effects fits with a cluster-robust covariance by province, reported as odds ratios
-with intervals, average marginal effects and predicted probabilities for named crash profiles. Their
-checks are a holdout (fit on 2016-2022, scored on 2023-2024), year-by-year stability of the largest
-effects, and separation. The records for the four Catalan provinces code the junction flag the wrong
-way round from 2023, and a sensitivity fit reads it the other way. These are associations, not a
-prediction tool: the national microdata hold no driver, vehicle or speed fields.
+with intervals and predicted probabilities for named crash profiles; zone and road type are read
+together as one location. With main effects only, each crash type has one odds ratio for every
+place, an average weighted towards interurban roads, where most deaths occur, so urban streets and
+interurban roads are also fitted apart. Their checks are a holdout (fit on 2016-2022, scored on
+2023-2024), refits before and from 2023, a refit without the Catalan provinces, and separation.
+
+A missing value is a level of its own, and no level may stand in for the outcome. In the four
+Catalan provinces' records, road alignment off urban streets is unknown for 99.8% of the crashes
+without a death or a hospital admission within 24 hours and for 28.4% of those with one (1.5% and
+0.8% elsewhere); in rain the road surface is coded dry for 68% of the crashes with such an outcome
+and 2% of the others (2-3% of both elsewhere); and between 01:00 and 04:59, dark all year, the
+lighting is coded daylight for 19.5% of the crashes with such an outcome and 6.1% of the others
+(0.9% and 2.6% elsewhere). Read there, alignment "unknown" marks the crashes without the outcome,
+and the crashes with a recorded alignment are a selection of the severe ones, which inflates the
+location contrasts. This is the Catalan severity model's rule (a field whose recording depends on
+the outcome is left out) applied where the dependence is: the regressions do not read lighting,
+surface or alignment in those records, nor the weather. The weather records the same wet
+conditions as the surface, and read without it would carry the surface's share of the association
+in those records alone; its own recording is less clearly tied to the outcome. Rain is 0.63 times
+as common among those records' crashes with such an outcome as among the others, against 0.79 in
+the rest of Spain; each of the four provinces lies within the range of the other provinces but
+below their median. Every Catalan crash takes one level, "not read", in the four fields; it is the
+same for each of them, so it carries no information about which were fatal. The location
+contrasts are also fitted with alignment left out, with a term for each province, with the other
+missing-value levels folded into their reference, without the Catalan crashes, and with the four
+fields read as recorded, which shows how far they move the contrasts. The same records code the
+junction flag the wrong way round from 2023, which the regressions read the other way round (a
+sensitivity fit reads it as published), and code every urban street as road type 14, "other", in
+2024, which the regressions read as an urban street. These are associations, not a prediction
+tool: the national microdata hold no driver, vehicle or speed fields.
 
 **Catalonia and Barcelona** ([Catalonia](https://rahv-fb.github.io/dgt-stats/catalonia.html),
 [Barcelona](https://rahv-fb.github.io/dgt-stats/barcelona.html), `microdata/`,

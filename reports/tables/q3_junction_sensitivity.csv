@@ -1,9 +1,9 @@
 outcome,treatment,treatment_label,used,fit,first_year,last_year,n,n_at_junction,recoded,unrecorded,share_at_junction_catalonia,odds_ratio,or_low,or_high
-fatal,flip,flag read the other way round,True,full,2016,2024,875013,337477,47705,0,0.390703,0.690431,0.654392,0.728455
-fatal,flip,flag read the other way round,True,from break,2023,2024,203302,76462,47705,0,0.372204,0.717817,0.649818,0.792932
-serious,flip,flag read the other way round,True,full,2016,2024,875013,337477,47705,0,0.390703,0.861703,0.817415,0.908391
-serious,flip,flag read the other way round,True,from break,2023,2024,203302,76462,47705,0,0.372204,0.889646,0.841176,0.940908
-fatal,as published,flag as DGT publishes it,False,full,2016,2024,875013,349670,0,0,0.446643,0.748769,0.691837,0.810385
-fatal,as published,flag as DGT publishes it,False,from break,2023,2024,203302,88655,0,0,0.627796,0.984373,0.759341,1.27609
-serious,as published,flag as DGT publishes it,False,full,2016,2024,875013,349670,0,0,0.446643,0.905086,0.86076,0.951695
-serious,as published,flag as DGT publishes it,False,from break,2023,2024,203302,88655,0,0,0.627796,1.08083,0.909331,1.28468
+fatal,flip,flag read the other way round,True,full,2016,2024,875013,337477,47705,0,0.390703,0.697162,0.661384,0.734877
+fatal,flip,flag read the other way round,True,from break,2023,2024,203302,76462,47705,0,0.372204,0.720066,0.650352,0.797252
+serious,flip,flag read the other way round,True,full,2016,2024,875013,337477,47705,0,0.390703,0.869675,0.82789,0.91357
+serious,flip,flag read the other way round,True,from break,2023,2024,203302,76462,47705,0,0.372204,0.89247,0.842067,0.945889
+fatal,as published,flag as DGT publishes it,False,full,2016,2024,875013,349670,0,0,0.446643,0.732342,0.687054,0.780615
+fatal,as published,flag as DGT publishes it,False,from break,2023,2024,203302,88655,0,0,0.627796,0.831672,0.721652,0.958464
+serious,as published,flag as DGT publishes it,False,full,2016,2024,875013,349670,0,0,0.446643,0.88961,0.847027,0.934335
+serious,as published,flag as DGT publishes it,False,from break,2023,2024,203302,88655,0,0,0.627796,0.954969,0.879853,1.0365

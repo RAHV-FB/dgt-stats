@@ -1,7 +1,7 @@
 profile,fatal,serious
-"Urban street, side or front-side collision, daylight, two vehicles",0.0037278,0.060126
-"Urban street, pedestrian struck, dark with lighting",0.0256629,0.14297
-"Conventional road, head-on collision, daylight, two vehicles",0.119765,0.351457
-"Conventional road, run-off in a curve, dark without lighting, one vehicle, 00:00–06:59",0.0890075,0.26746
-"Motorway, rear-end collision, daylight, two vehicles",0.013304,0.0696666
-"Autovía, run-off, dark without lighting, one vehicle, weekend, 00:00–06:59",0.096023,0.234867
+"Urban street, side or front-side collision, daylight, two vehicles",0.00429306,0.0677954
+"Urban street, pedestrian struck, dark with lighting",0.0317598,0.169564
+"Conventional road, head-on collision, daylight, two vehicles",0.114547,0.325071
+"Conventional road, run-off in a curve, dark without lighting, one vehicle, 00:00–06:59",0.0860662,0.257564
+"Motorway, rear-end collision, daylight, two vehicles",0.0104472,0.0518637
+"Autovía, run-off, dark without lighting, one vehicle, weekend, 00:00–06:59",0.0938301,0.228914

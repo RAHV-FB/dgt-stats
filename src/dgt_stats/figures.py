@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from dgt_stats import codes, factors, plots, policy, seasonality, summaries
+from dgt_stats import codes, factors, features, plots, policy, seasonality, summaries
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 
@@ -531,6 +531,12 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
             f"{'are' if plural else 'is'} not drawn"
         )
     years = coefficients[coefficients.predictor == "year"].level.astype(int)
+    # The fields the regression does not read in the Catalan records, from the table, and of them
+    # those the records fill in according to the outcome.
+    not_read = set(nuisance.predictor[nuisance.level == features.NOT_READ])
+    unread = tuple(name for name in features.PREDICTORS if name in not_read)
+    others = tuple(name for name in unread if name not in features.OUTCOME_FILLED_FIELDS)
+    filled = f"all but the {features.labels_in_text(others)}" if others else "them"
     captions["s1_forest_fatal"] = _caption(
         "Odds ratios for at least one death in an injury crash, by crash circumstance, from a "
         "logistic regression that also includes the year, against reference levels (hollow "
@@ -540,6 +546,12 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         + (
             "; levels that record a missing value are in the model but not drawn"
             if len(nuisance)
+            else ""
+        )
+        + (
+            f"; {features.labels_in_text(unread)} are read outside Catalonia only, whose records "
+            f"fill {filled} in according to the outcome"
+            if unread
             else ""
         ),
         MICRODATA_SOURCE,

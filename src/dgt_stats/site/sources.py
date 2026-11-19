@@ -10,7 +10,7 @@ import re
 
 import pandas as pd
 
-from dgt_stats import codes, dgt_coding, io_population, io_traffic, risk_trends
+from dgt_stats import codes, dgt_coding, features, io_population, io_traffic, risk_trends
 from dgt_stats.exposure_risk import coverage
 from dgt_stats.microdata import sources as microdata_sources
 from dgt_stats.paths import RAW_DATA_DIR
@@ -472,6 +472,32 @@ def _audit() -> str:
         "sources",
         "the Catalan records code conventional roads their own way",
     )
+    # The fields the Catalan provinces' national records fill in according to the outcome, which
+    # the association analysis leaves unread there (its technical notes give the evidence).
+    recording = read_table("q3_outcome_recording")
+    in_catalonia = recording[recording.catalan.astype(bool)].sum(numeric_only=True)
+    elsewhere = recording[~recording.catalan.astype(bool)].sum(numeric_only=True)
+
+    def share(counts: pd.Series, group: str, part: str, whole: str) -> float:
+        return float(counts[f"{group}_{part}"]) / float(counts[f"{group}_{whole}"])
+
+    def daylight(counts: pd.Series, group: str) -> float:
+        return share(counts, group, "dark_hours_daylight", "dark_hours")
+
+    _check(
+        set(features.OUTCOME_FILLED_FIELDS) == {"alignment", "surface", "lighting"}
+        and share(in_catalonia, "other", "off_street_alignment_unknown", "off_street") > 0.95
+        and share(in_catalonia, "severe", "off_street_alignment_unknown", "off_street") < 0.5
+        and share(elsewhere, "other", "off_street_alignment_unknown", "off_street") < 0.05
+        and share(in_catalonia, "severe", "rain_dry", "rain") > 0.5
+        and share(in_catalonia, "other", "rain_dry", "rain") < 0.1
+        and share(elsewhere, "severe", "rain_dry", "rain") < 0.1
+        and daylight(in_catalonia, "severe") > 2 * daylight(in_catalonia, "other")
+        and daylight(elsewhere, "severe") < daylight(elsewhere, "other"),
+        "sources",
+        "the Catalan provinces' national records fill road alignment, road surface and lighting "
+        "in according to the outcome, and the rest of Spain's do not",
+    )
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     return (
         "<h2>Uneven recording in the national crash records</h2>"
@@ -504,9 +530,13 @@ def _audit() -> str:
         "the wrong way round, recording crashes between junctions as at a junction and crashes "
         "at a junction as away from one, while the rest of Spain does neither "
         '(<a href="data.html#coding-breaks">coding breaks</a>).</p>'
-        "<p>Which fields are unrecorded can also depend on the outcome. The Catalan file shows "
-        'it (<a href="data.html#records">reading police crash records</a>), and the national '
-        "file was not checked for it.</p>"
+        "<p>How a field is filled in can also depend on the outcome. The Catalan file shows it "
+        '(<a href="data.html#records">reading police crash records</a>), and so do DGT\'s '
+        "records for the four Catalan provinces, which fill road alignment, road surface and "
+        "lighting in according to whether someone died or was admitted to hospital within 24 "
+        "hours; the association analysis leaves those fields, and the weather, unread there "
+        '(<a href="data.html#severity-missing">missing values and regional recording</a>). The '
+        "national file's other fields were not checked for it.</p>"
         "<p>The national records are therefore used to describe Spain, including the "
         f"associations reported under {severity}, and not to compare how completely provinces "
         "record a field.</p>"

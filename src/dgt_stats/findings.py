@@ -538,16 +538,23 @@ def _factors() -> list[str]:
 # ----------------------------------------------------------------------------- 7. circumstances
 def _circumstances() -> list[str]:
     f = severity._facts()
-    place = f.strongest_location
+    place, street = f.conventional, f.head_on_street
+    alternatives = f.other_conventional
     _require(
         "circumstances",
         {
             "a pedestrian struck raises the odds of a death clearly": float(f.pedestrian.or_low)
             > 1,
             "a head-on collision raises the odds of a death clearly": float(f.head_on.or_low) > 1,
-            "interurban and urban-crossing locations raise the odds against urban streets": float(
+            "a conventional interurban road raises the odds against urban streets clearly": float(
                 place.or_low
             )
+            > 1,
+            "so does every other fit that keeps the outcome out of the predictors": float(
+                alternatives.or_low.min()
+            )
+            > 1,
+            "a head-on collision raises the odds on urban streets alone too": float(street.or_low)
             > 1,
         },
     )
@@ -558,8 +565,14 @@ def _circumstances() -> list[str]:
             f"reference crash, a pedestrian struck has odds {_times(f.pedestrian.odds_ratio)} "
             f"times as high (95% interval {_ci(f.pedestrian.or_low, f.pedestrian.or_high)}), a "
             f"head-on collision {_times(f.head_on.odds_ratio)} ({_ci(f.head_on.or_low, f.head_on.or_high)}). "
-            f"By place, the highest contrast with an urban street is an {place.zone} on a "
-            f"{place.road} road, {_times(place.odds_ratio)} ({_ci(place.or_low, place.or_high)}).",
+            "These are averages weighted towards interurban roads, which have "
+            f"{_fmt_pct(f.interurban_share, 0)} of the crashes with a death; on urban streets "
+            f"alone a head-on collision has {_times(street.odds_ratio)} "
+            f"({_ci(street.or_low, street.or_high)}). By place, a crash on a conventional "
+            f"interurban road has {_times(place.odds_ratio)} times the odds of one on an urban "
+            f"street ({_ci(place.or_low, place.or_high)}), and "
+            f"{_times(alternatives.odds_ratio.min())} to {_times(alternatives.odds_ratio.max())} "
+            "in the other fits that keep the outcome out of the predictors.",
         ),
     ]
     return _section(
@@ -569,7 +582,9 @@ def _circumstances() -> list[str]:
         claims,
         "the records hold only crashes with victims and the circumstances the police code, so "
         "the odds ratios are associations conditional on a crash, with recording that differs "
-        "by region.",
+        "by region: DGT's records for the Catalan provinces fill road alignment, road surface "
+        "and lighting in according to the outcome, so the regressions do not read them there, "
+        "nor the weather.",
     )
 
 
