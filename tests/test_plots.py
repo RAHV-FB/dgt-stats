@@ -284,6 +284,22 @@ def test_charts_embed_the_glyphs_of_their_serif(tmp_path: Path) -> None:
     assert {ord(c) for c in "Heading one"} <= set(heading.getBestCmap())
 
 
+def test_the_chart_fonts_hold_the_character_set_the_stylesheet_declares() -> None:
+    """scripts/build_fonts.py cuts the committed subsets to ``style.UNICODE_RANGE``: each chart
+    font holds every character of it that STIX Two Text has, and nothing else. The text font has
+    no ≈, ≠, ≤ or ≥, so a range changed without re-cutting the fonts fails here."""
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+
+    from dgt_stats.site.style import UNICODE_RANGE
+
+    declared = set(subset.parse_unicodes(UNICODE_RANGE))
+    for path in plots.CHART_FONT_FILES.values():
+        held = set(TTFont(path).getBestCmap())
+        assert held <= declared, path.name
+        assert declared - held == {ord(c) for c in "≈≠≤≥"}, path.name
+
+
 def test_forest_and_calibration(tmp_path: Path) -> None:
     frame = pd.DataFrame(
         {
