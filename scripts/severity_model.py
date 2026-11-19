@@ -160,6 +160,10 @@ def main() -> None:
     )
     write(contrasts, "sev_contrasts")
     write(severity_model.stability(final, rec), "sev_stability")
+    # The file codes motorways and dual carriageways as such almost only in 2013-2015: the road
+    # levels by year, and the contrasts refitted with one coding for every year.
+    write(severity_model.road_levels(rec), "sev_road_levels")
+    write(severity_model.road_coding_check(final), "sev_road_coding")
     coefficients = pd.DataFrame(
         {
             "column": fitted.columns,

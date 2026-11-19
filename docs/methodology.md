@@ -200,8 +200,12 @@ of causes and vehicle types are built to one row per crash before any join. File
 their columns and de-duplicated by checksum and content, and two different files claiming the same
 table and year stop the build. Cleaning rules that interpret a value (blank Barcelona counts are
 zeros, the crash file's UTM labels are exchanged, the Catalan speed field is a code where the generic
-limit applies) are checked on every build. Neither source has a measure of travel, so both describe
-severity among recorded crashes.
+limit applies) are checked on every build. The Catalan file codes motorways and dual carriageways as
+such almost only in 2013-2015 and nearly every crash on the same roads as a crash on a conventional
+road in the other years (`cat_road_type_by_year`, which sets DGT's coding of the same crashes beside
+the file's, and `cat_road_type_by_road`). Road types are therefore compared only within 2013-2015,
+and the zone, which the break does not touch, over every year. Neither source has a measure of
+travel, so both describe severity among recorded crashes.
 
 **The Catalan severity model** ([model page](https://rahv-fb.github.io/dgt-stats/severity-models.html),
 `severity_model.py`, `scripts/severity_model.py`; described in [`SEVERITY_MODEL.md`](SEVERITY_MODEL.md)).
@@ -239,7 +243,8 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
 - DGT's national microdata are crash-level records only: no driver age, sex, alcohol, drug, speed,
   belt or helmet fields. Person-level risk and factor interactions are out of reach nationally.
 - Police-recorded circumstances vary in completeness by year and by severity, and road-type coding
-  changed in several years.
+  changed in several years, in DGT's records and in the Catalan file, which separates motorways and
+  dual carriageways almost only in 2013-2015.
 - All model results are associations. The 2006 analysis describes a fall that coincides in time with
   a policy change, and its placebo tests show that similar falls occur without one.
 - Vehicle-kilometres by vehicle type exist in detail for 2022 only. Kilometres by driver age are

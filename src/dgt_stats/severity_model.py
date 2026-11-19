@@ -15,7 +15,12 @@ crash:
   (State, regional, provincial, local). Crashes on conventional roads whose owner is recorded as
   "other" or left blank (``EXCLUDED_ROADS``) are left out of the model altogether: they were fatal
   in 3% and 53% of cases against 15-26% for the named networks, so the field records how a crash
-  was documented rather than the road;
+  was documented rather than the road. The file codes motorways and dual carriageways as such
+  almost only in 2013-2015 (``catalonia.road_type_years``); in the other years it codes crashes on
+  them as on conventional roads, which then count under their owner network. The motorway and
+  dual-carriageway terms therefore rest almost only on those three years, and the State and
+  regional levels hold motorway and dual-carriageway crashes of the other years
+  (:func:`road_levels`, :func:`road_coding_check`);
 * *crash type*, *lighting*, *weather*, *surface*, *junction*, *posted speed limit* (the signposted
   limit where the record has one: never a vehicle's speed), *time of day*;
 * *road users involved*: pedestrian, bicycle, moped, motorcycle, car or van, heavy vehicle,
@@ -1024,6 +1029,52 @@ def stability(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
             table["crashes"] = int(mask.sum())
             rows.append(table)
     return pd.concat(rows, ignore_index=True)
+
+
+# --------------------------------------------------------------------------- road-type coding
+
+# The road types the file codes as such almost only in 2013-2015, and what it codes them as in
+# the other years.
+CODED_ONLY_SOME_YEARS = {
+    "Autopista": "Carretera convencional",
+    "Autovia": "Carretera convencional",
+}
+
+
+def road_levels(rec: Records | None = None) -> pd.DataFrame:
+    """The fitted crashes and fatal crashes by road level and year."""
+    rec = rec or records()
+    frame = pd.DataFrame({"road": rec.scenarios.road.to_numpy(), "year": rec.years, "fatal": rec.y})
+    out = frame.groupby(["road", "year"]).fatal.agg(crashes="size", fatal="sum").reset_index()
+    return out.astype({"crashes": int, "fatal": int})
+
+
+def road_of_as_other_years(frame: pd.DataFrame) -> pd.Series:
+    """:func:`road_of` with every crash the file codes as on a motorway or dual carriageway read as
+    on a conventional road, the file's coding outside 2013-2015: such a crash then counts under
+    the conventional road of its owner network, or among ``EXCLUDED_ROADS`` where none is named."""
+    return road_of(frame.assign(D_TIPUS_VIA=frame.D_TIPUS_VIA.replace(CODED_ONLY_SOME_YEARS)))
+
+
+def road_coding_check(choice: Choice) -> pd.DataFrame:
+    """The published model's contrasts from the interurban reference crash, refitted with its
+    specification and penalty on every crash as :func:`road_of_as_other_years` codes it: one
+    coding for every year. Point estimates; the motorway and dual-carriageway levels, left with no
+    crash, are not shown."""
+    frame = load_all()
+    road = road_of_as_other_years(frame)
+    kept = ~road.isin(EXCLUDED_ROADS).to_numpy()
+    frame = frame[kept].reset_index(drop=True)
+    scenarios = scenarios_from_records(frame).assign(road=road[kept].to_numpy())
+    y = frame.fatal.to_numpy().astype(int)
+    columns = choice.columns
+    fitted = fit_logistic(design_matrix(scenarios, columns), y, choice.c, columns)
+    table = scenario_contrasts(fitted, np.zeros((len(columns), len(columns))), REFERENCE_SCENARIO)
+    empty = (table.input == "road") & ~table.level.isin(set(scenarios.road))
+    table = table[~empty.to_numpy()]
+    return table[["input", "level", "probability", "base_probability", "ratio"]].assign(
+        crashes=len(y), fatal=int(y.sum())
+    )
 
 
 def contrast(

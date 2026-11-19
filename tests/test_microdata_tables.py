@@ -161,3 +161,80 @@ def test_outcome_dependent_fields_stay_out_of_the_primary_feature_set() -> None:
     }
     assert flagged, "the recording check found nothing: review the thresholds"
     assert not flagged & primary
+
+
+# ----------------------------------------------------------------------------- Catalan road type
+def test_road_type_years_are_those_that_code_motorways_and_dual_carriageways() -> None:
+    # 2001 codes a fifth of its interurban crashes as motorways or dual carriageways, the other
+    # years almost none; urban crashes do not count either way.
+    crashes = pd.DataFrame(
+        {
+            "year": [2000] * 50 + [2001] * 50 + [2002] * 50,
+            "zone": (["interurban road"] * 40 + ["urban"] * 10) * 3,
+            "D_TIPUS_VIA": (
+                ["Autopista"]
+                + ["Carretera convencional"] * 39
+                + ["Autovia"] * 10
+                + ["Autopista"] * 4
+                + ["Autovia"] * 4
+                + ["Carretera convencional"] * 32
+                + ["Via urbana"] * 10
+                + ["Carretera convencional"] * 40
+                + ["Autopista"] * 10
+            ),
+        }
+    )
+    assert catalonia.road_type_years(crashes) == [2001]
+
+
+def test_the_severity_model_can_read_every_year_as_the_file_codes_most_of_them() -> None:
+    from dgt_stats import severity_model
+
+    frame = pd.DataFrame(
+        {
+            "D_SUBZONA": ["Carretera"] * 4 + ["Zona urbana"],
+            "D_TIPUS_VIA": [
+                "Autopista",
+                "Autovia",
+                "Autopista",
+                "Carretera convencional",
+                "Via urbana( inclou carrer i carrer residencial)",
+            ],
+            "D_TITULARITAT_VIA": ["Estatal", "Autonòmica", None, "Provincial", None],
+        }
+    )
+    as_recorded = severity_model.road_of(frame).tolist()
+    assert as_recorded == [
+        "motorway",
+        "dual_carriageway",
+        "motorway",
+        "conventional_provincial",
+        "urban_street",
+    ]
+    # Read as conventional roads, as the file codes them outside 2013-2015: by owner network,
+    # and among the left-out roads where no owner is named.
+    assert severity_model.road_of_as_other_years(frame).tolist() == [
+        "conventional_state",
+        "conventional_regional",
+        "conventional_owner_blank",
+        "conventional_provincial",
+        "urban_street",
+    ]
+
+
+@needs_catalonia
+def test_the_catalan_file_codes_motorways_only_in_2013_2015() -> None:
+    from dgt_stats.microdata import descriptive
+
+    crashes = catalonia.read()
+    assert catalonia.road_type_years(crashes) == [2013, 2014, 2015]
+    # The fatal shares by road type cover those years only, and say so.
+    shares = descriptive.catalonia_severity()
+    roads = shares[shares.dimension == "road type"]
+    assert set(roads.dataset) == {"Catalonia 2013-2015"}
+    assert roads.n.sum() == crashes.year.between(2013, 2015).sum()
+    # The AP-7, a motorway along its whole length, switches with the coding.
+    ap7 = descriptive.road_type_by_road().set_index("road").loc["AP-7"]
+    assert ap7.coded_as == "motorway"
+    assert ap7.motorway_coded_years == ap7.crashes_coded_years == 108
+    assert (ap7.conventional_other_years, ap7.crashes_other_years) == (413, 422)

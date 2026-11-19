@@ -212,3 +212,196 @@ def test_sources_page_describes_the_uneven_recording_of_dgt_fields(pages: dict[s
     # The junction flag is described as inverted, not as a new way of marking missing types.
     assert "the junction flag the wrong way round" in text
     assert "instead of leaving it blank" not in text
+
+
+def _main(text: str) -> str:
+    import html
+
+    return html.unescape(text[text.find("<main>") : text.find("</main>")])
+
+
+def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
+    pages: dict[str, str],
+) -> None:
+    """The file codes motorways and dual carriageways as such only in 2013-2015, so the page
+    compares road types within those years and makes no claim from the pooled coding."""
+    text = _main(pages["catalonia"])
+    # The pooled coding's claims are gone.
+    assert "Most fatal crashes were on conventional roads" not in text
+    assert "overlaps that of conventional roads" not in text
+    shares = _table("cat_fatal_share")
+    roads = shares[shares.dimension == "road type"].set_index("level")
+    assert set(roads.dataset) == {"Catalonia 2013-2015"}
+    conventional = roads.loc["Carretera convencional"]
+    motorway = roads.loc["Autopista"]
+    assert "codes motorways and dual carriageways as such almost only in 2013–2015" in text
+    assert "Road types are therefore compared within 2013–2015 only" in text
+    assert (
+        "about half of the fatal crashes were on conventional roads "
+        f"({_fmt_int(conventional.events)} of {_fmt_int(roads.events.sum())})" in text
+    )
+    assert f"highest on motorways, {_fmt_pct(motorway.share)} of {_fmt_int(motorway.n)}" in text
+    # The motorway that switches coding is named with its counts.
+    road = _table("cat_road_type_by_road").set_index("road").loc["AP-7"]
+    assert (
+        f"The AP-7 motorway, for example, is coded as a motorway in all "
+        f"{_fmt_int(road.crashes_coded_years)} of its crashes" in text
+    )
+    assert (
+        f"conventional road in {_fmt_int(road.conventional_other_years)} of its "
+        f"{_fmt_int(road.crashes_other_years)} crashes in the other years" in text
+    )
+    # In those years dual carriageways were about level with conventional roads.
+    dual = roads.loc["Autovia"]
+    assert f"about the same share as on dual carriageways ({_fmt_pct(dual.share)})" in text
+    # DGT's coding of the same crashes, from 2016, with the shares and intervals computed from its
+    # counts: motorways and dual carriageways both above conventional roads.
+    from dgt_stats.microdata.common import wilson
+
+    years = _table("cat_road_type_by_year")
+    dgt = years[years.source == "DGT"].groupby("label")[["crashes", "fatal_crashes"]].sum()
+    on = dgt.fatal_crashes / dgt.crashes
+    low, high = wilson(dgt.fatal_crashes, dgt.crashes)
+    interval = {
+        label: f"{_fmt_pct(low[i]).removesuffix('%')}–{_fmt_pct(high[i])}"
+        for i, label in enumerate(dgt.index)
+    }
+    assert int(years[years.source == "DGT"].year.min()) == 2016
+    assert (
+        "DGT's records hold the same crashes from 2016 and code motorways and dual carriageways "
+        "in every year. In their coding of 2016–2023, crashes on both were more often fatal than "
+        f"crashes on conventional roads: {_fmt_pct(on['motorway'])} on motorways "
+        f"({interval['motorway']}) and {_fmt_pct(on['dual carriageway'])} on dual carriageways "
+        f"({interval['dual carriageway']}), against {_fmt_pct(on['conventional road'])} "
+        f"({interval['conventional road']})." in text
+    )
+    assert "21.3% on dual carriageways (18.7–24.2%)" in text
+    i, j = list(dgt.index).index("dual carriageway"), list(dgt.index).index("conventional road")
+    assert low[i] > high[j]
+    assert 'href="tables/cat_road_type_by_year.csv"' in pages["catalonia"]
+    assert (
+        "How the motorways and dual carriageways of 2013–2015 are coded then and in the other "
+        "years" in text
+    )
+    # Figure 1 shows the zone over every year and road type over the years that code it, and
+    # its caption names both periods.
+    import json
+
+    from dgt_stats.paths import FIGURES_DIR
+
+    caption = json.loads((FIGURES_DIR / "captions.json").read_text(encoding="utf-8"))[
+        "cat1_fatal_by_road"
+    ]
+    assert "by zone in 2010–2023, and by road type in 2013–2015" in caption
+    assert "5,715 of them in 2013–2015" in caption
+
+
+def test_catalonia_states_where_a_pooled_ranking_reverses_or_levels_off(
+    pages: dict[str, str],
+) -> None:
+    text = _main(pages["catalonia"])
+    shares = _table("cat_fatal_share")
+    by_zone = shares[shares.dimension == "pedestrian involved, by zone"].set_index("label")
+    interurban = by_zone.loc["interurban road, pedestrian involved"]
+    others = by_zone.loc["interurban road, no pedestrian involved"]
+    assert "Within a zone the order reverses" in text
+    assert (
+        f"on interurban roads {_fmt_pct(interurban.share)} of crashes involving a pedestrian "
+        f"were fatal, against {_fmt_pct(others.share)} of the others" in text
+    )
+    # The fatal share rises with the posted limit up to 70 km/h and is level from there. The
+    # bands of Figure 3 put 60 with 70 km/h, so the page reads the shape from each limit on its
+    # own; overlapping band intervals are not taken to show that the share stops rising.
+    exact = shares[(shares.dimension == "posted speed limit") & ~shares.small_n.astype(bool)]
+    exact = exact.set_index("level").share
+    level = exact[[f"posted {kmh} km/h" for kmh in (70, 80, 90, 100, 120)]]
+    assert "The fatal share rises with the posted speed limit up to 70 km/h" in text
+    assert (
+        f"the fatal share rises from {_fmt_pct(exact['posted 20 km/h'])} at 20 km/h to "
+        f"{_fmt_pct(exact['posted 60 km/h'])} at 60 km/h, then stays at about "
+        f"{_fmt_pct(level.min(), 0).removesuffix('%')}–{_fmt_pct(level.max(), 0)} from 70 to "
+        "120 km/h, where the differences between limits are within chance" in text
+    )
+    assert "about 22–24% from 70 to 120 km/h" in text
+    bands = shares[shares.dimension == "speed limit"].set_index("level").share
+    assert (
+        f"its 60–70 km/h band ({_fmt_pct(bands['posted 60-70 km/h'])}) lies between the share "
+        "at 60 km/h and the level from 70 km/h" in text
+    )
+    assert "changes little above that" not in text and "the intervals overlap" not in text
+    import html
+
+    notes = html.unescape(_notes(pages["data"], "catalonia-method"))
+    assert (
+        "From 70 to 120 km/h, the shares at the limits with at least 30 crashes differ by no more "
+        "than chance: a chi-square test of equal shares gives" in notes
+    )
+    assert f"The share at 60 km/h, {_fmt_pct(exact['posted 60 km/h'])} (95% interval" in notes
+    # The leading province led narrowly in one year, named with its rate and the next one's.
+    rates = _table("cat_per_resident_province_year").pivot(
+        index="year", columns="demarcation", values="crashes_fatal_or_serious_per_100k_residents"
+    )
+    narrow = "most frequent in the province of Lleida in every year, though in 2010 only narrowly"
+    assert narrow in text
+    assert f"({rates.loc[2010, 'Lleida']:.1f} per 100,000 residents against " in text
+
+
+def test_each_posted_limit_adds_up_to_its_band() -> None:
+    shares = _table("cat_fatal_share")
+    exact = shares[shares.dimension == "posted speed limit"]
+    kmh = exact.level.str.extract(r"^posted (\d+) km/h$", expand=False).astype(int)
+    bands = shares[(shares.dimension == "speed limit") & shares.level.str.match(r"posted \d")]
+    ends = bands.level.str.extract(r"(\d+)-(\d+)").astype(int)
+    assert len(bands) == 5 and set(exact.dataset) == set(bands.dataset)
+    for (low, high), band in zip(ends.itertuples(index=False), bands.itertuples()):
+        inside = exact[kmh.between(low, high).to_numpy()]
+        assert (inside.n.sum(), inside.events.sum()) == (band.n, band.events), band.level
+    assert exact.n.sum() == bands.n.sum()
+
+
+def test_coding_breaks_list_the_catalan_files_road_types(pages: dict[str, str]) -> None:
+    import html
+
+    data = pages["data"]
+    start = data.index('id="coding-breaks"')
+    block = html.unescape(data[start : data.index("<p>The fog and strong-wind fields", start)])
+    assert "Coding breaks in the police records" in block
+    assert "Five changes in coding affect series by road type and junction" in block
+    # The first of DGT's breaks names DGT's records, not the Catalan file named just before it.
+    assert "DGT's records for the Catalan provinces code almost every crash on a conventional" in (
+        block
+    )
+    assert "those records code" not in block
+    years = _table("cat_road_type_by_year")
+    cat = years[years.source == "Servei Català de Trànsit"]
+    motorway = cat[cat.road_type == "Autopista"]
+    coded = _fmt_int(motorway[motorway.file_codes_motorways].crashes.sum())
+    assert (
+        "The Servei Català de Trànsit's file codes motorways and dual carriageways as such almost "
+        f"only in 2013–2015: {coded} of the {_fmt_int(motorway.crashes.sum())} crashes it codes "
+        "as on a motorway" in block
+    )
+    dgt = years[(years.source == "DGT") & years.label.isin(["motorway", "dual carriageway"])]
+    assert (
+        f"code {_fmt_int(dgt.crashes.sum())} of them as on motorways or dual carriageways" in block
+    )
+
+
+def test_the_model_notes_disclose_the_road_type_break(pages: dict[str, str]) -> None:
+    notes = _main(pages["data"])
+    start = notes.index("How the Catalan severity model was built")
+    notes = notes[start:]
+    levels = _table("sev_road_levels")
+    motorway = levels[levels.road == "motorway"]
+    in_years = motorway[motorway.year.between(2013, 2015)].crashes.sum()
+    assert (
+        f"{_fmt_int(in_years)} of the {_fmt_int(motorway.crashes.sum())} at its motorway level"
+        in notes
+    )
+    tested = levels[levels.year.between(2016, 2023) & levels.road.isin(["motorway"])]
+    assert f"hold only {_fmt_int(tested.crashes.sum())} and" in notes
+    assert "no estimate on the model page uses them" in notes
+    assert "therefore describe almost only crashes of those years" in notes
+    for name in ("sev_road_levels", "sev_road_coding"):
+        assert f'href="tables/{name}.csv"' in notes, name
+    assert "the ratios of the worked examples on the model page move by at most" in notes

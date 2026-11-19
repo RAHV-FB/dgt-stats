@@ -1,0 +1,113 @@
+source,year,road_type,label,crashes,fatal_crashes,file_codes_motorways
+DGT,2016,1-2,motorway,102,17,False
+DGT,2016,3,dual carriageway,118,16,False
+DGT,2016,4-6,conventional road,666,101,False
+DGT,2016,9,urban street,893,65,False
+DGT,2016,other codes,other,13,3,False
+DGT,2017,1-2,motorway,72,20,False
+DGT,2017,3,dual carriageway,106,16,False
+DGT,2017,4-6,conventional road,681,124,False
+DGT,2017,9,urban street,860,53,False
+DGT,2018,1-2,motorway,99,20,False
+DGT,2018,3,dual carriageway,110,33,False
+DGT,2018,4-6,conventional road,661,121,False
+DGT,2018,9,urban street,874,59,False
+DGT,2018,other codes,other,1,0,False
+DGT,2019,1-2,motorway,93,26,False
+DGT,2019,3,dual carriageway,132,36,False
+DGT,2019,4-6,conventional road,666,110,False
+DGT,2019,9,urban street,841,56,False
+DGT,2020,1-2,motorway,49,12,False
+DGT,2020,3,dual carriageway,92,14,False
+DGT,2020,4-6,conventional road,418,69,False
+DGT,2020,9,urban street,611,45,False
+DGT,2020,other codes,other,38,9,False
+DGT,2021,1-2,motorway,76,22,False
+DGT,2021,3,dual carriageway,91,23,False
+DGT,2021,4-6,conventional road,520,93,False
+DGT,2021,9,urban street,760,44,False
+DGT,2022,1-2,motorway,126,34,False
+DGT,2022,3,dual carriageway,93,22,False
+DGT,2022,4-6,conventional road,563,102,False
+DGT,2022,9,urban street,801,53,False
+DGT,2023,1-2,motorway,120,29,False
+DGT,2023,3,dual carriageway,93,18,False
+DGT,2023,4-6,conventional road,475,83,False
+DGT,2023,9,urban street,929,62,False
+DGT,2023,other codes,other,114,17,False
+Servei Català de Trànsit,2010,Altres,other,178,13,False
+Servei Català de Trànsit,2010,Autopista,motorway,8,1,False
+Servei Català de Trànsit,2010,Autovia,dual carriageway,7,0,False
+Servei Català de Trànsit,2010,Carretera convencional,conventional road,843,202,False
+Servei Català de Trànsit,2010,Via urbana( inclou carrer i carrer residencial),urban street,948,87,False
+Servei Català de Trànsit,2011,Altres,other,70,14,False
+Servei Català de Trànsit,2011,Autopista,motorway,5,0,False
+Servei Català de Trànsit,2011,Autovia,dual carriageway,6,0,False
+Servei Català de Trànsit,2011,Carretera convencional,conventional road,791,167,False
+Servei Català de Trànsit,2011,Via urbana( inclou carrer i carrer residencial),urban street,996,66,False
+Servei Català de Trànsit,2012,Altres,other,101,13,False
+Servei Català de Trànsit,2012,Autovia,dual carriageway,3,0,False
+Servei Català de Trànsit,2012,Carretera convencional,conventional road,859,158,False
+Servei Català de Trànsit,2012,Via urbana( inclou carrer i carrer residencial),urban street,987,72,False
+Servei Català de Trànsit,2013,Altres,other,45,8,True
+Servei Català de Trànsit,2013,Autopista,motorway,64,17,True
+Servei Català de Trànsit,2013,Autovia,dual carriageway,142,26,True
+Servei Català de Trànsit,2013,Camí rural/pista forestal,rural track,1,0,True
+Servei Català de Trànsit,2013,Carretera convencional,conventional road,690,111,True
+Servei Català de Trànsit,2013,Via urbana( inclou carrer i carrer residencial),urban street,960,58,True
+Servei Català de Trànsit,2014,Altres,other,7,0,True
+Servei Català de Trànsit,2014,Autopista,motorway,69,12,True
+Servei Català de Trànsit,2014,Autovia,dual carriageway,141,21,True
+Servei Català de Trànsit,2014,Camí rural/pista forestal,rural track,51,5,True
+Servei Català de Trànsit,2014,Carretera convencional,conventional road,647,105,True
+Servei Català de Trànsit,2014,Via urbana( inclou carrer i carrer residencial),urban street,997,72,True
+Servei Català de Trànsit,2015,Altres,other,1,0,True
+Servei Català de Trànsit,2015,Autopista,motorway,71,13,True
+Servei Català de Trànsit,2015,Autovia,dual carriageway,131,21,True
+Servei Català de Trànsit,2015,Camí rural/pista forestal,rural track,56,8,True
+Servei Català de Trànsit,2015,Carretera convencional,conventional road,693,125,True
+Servei Català de Trànsit,2015,Via urbana( inclou carrer i carrer residencial),urban street,949,71,True
+Servei Català de Trànsit,2016,Altres,other,38,9,False
+Servei Català de Trànsit,2016,Autopista,motorway,2,1,False
+Servei Català de Trànsit,2016,Autovia,dual carriageway,13,0,False
+Servei Català de Trànsit,2016,Camí rural/pista forestal,rural track,19,3,False
+Servei Català de Trànsit,2016,Carretera convencional,conventional road,827,124,False
+Servei Català de Trànsit,2016,Via urbana( inclou carrer i carrer residencial),urban street,894,65,False
+Servei Català de Trànsit,2017,Altres,other,30,10,False
+Servei Català de Trànsit,2017,Autovia,dual carriageway,7,0,False
+Servei Català de Trànsit,2017,Camí rural/pista forestal,rural track,8,1,False
+Servei Català de Trànsit,2017,Carretera convencional,conventional road,815,150,False
+Servei Català de Trànsit,2017,Via urbana( inclou carrer i carrer residencial),urban street,859,52,False
+Servei Català de Trànsit,2018,Altres,other,28,9,False
+Servei Català de Trànsit,2018,Autopista,motorway,2,0,False
+Servei Català de Trànsit,2018,Autovia,dual carriageway,12,5,False
+Servei Català de Trànsit,2018,Camí rural/pista forestal,rural track,6,1,False
+Servei Català de Trànsit,2018,Carretera convencional,conventional road,823,159,False
+Servei Català de Trànsit,2018,Via urbana( inclou carrer i carrer residencial),urban street,874,59,False
+Servei Català de Trànsit,2019,Altres,other,29,5,False
+Servei Català de Trànsit,2019,Autovia,dual carriageway,24,4,False
+Servei Català de Trànsit,2019,Camí rural/pista forestal,rural track,11,2,False
+Servei Català de Trànsit,2019,Carretera convencional,conventional road,827,161,False
+Servei Català de Trànsit,2019,Via urbana( inclou carrer i carrer residencial),urban street,841,56,False
+Servei Català de Trànsit,2020,Altres,other,23,7,False
+Servei Català de Trànsit,2020,Autovia,dual carriageway,3,2,False
+Servei Català de Trànsit,2020,Camí rural/pista forestal,rural track,15,2,False
+Servei Català de Trànsit,2020,Carretera convencional,conventional road,556,93,False
+Servei Català de Trànsit,2020,Via urbana( inclou carrer i carrer residencial),urban street,611,45,False
+Servei Català de Trànsit,2021,Altres,other,29,6,False
+Servei Català de Trànsit,2021,Autovia,dual carriageway,2,0,False
+Servei Català de Trànsit,2021,Camí rural/pista forestal,rural track,8,1,False
+Servei Català de Trànsit,2021,Carretera convencional,conventional road,648,131,False
+Servei Català de Trànsit,2021,Via urbana( inclou carrer i carrer residencial),urban street,761,44,False
+Servei Català de Trànsit,2022,Altres,other,24,2,False
+Servei Català de Trànsit,2022,Autopista,motorway,1,1,False
+Servei Català de Trànsit,2022,Autovia,dual carriageway,4,3,False
+Servei Català de Trànsit,2022,Camí rural/pista forestal,rural track,7,0,False
+Servei Català de Trànsit,2022,Carretera convencional,conventional road,747,152,False
+Servei Català de Trànsit,2022,Via urbana( inclou carrer i carrer residencial),urban street,801,53,False
+Servei Català de Trànsit,2023,Altres,other,13,2,False
+Servei Català de Trànsit,2023,Autopista,motorway,2,1,False
+Servei Català de Trànsit,2023,Autovia,dual carriageway,1,0,False
+Servei Català de Trànsit,2023,Camí rural/pista forestal,rural track,6,2,False
+Servei Català de Trànsit,2023,Carretera convencional,conventional road,774,143,False
+Servei Català de Trànsit,2023,Via urbana( inclou carrer i carrer residencial),urban street,936,61,False

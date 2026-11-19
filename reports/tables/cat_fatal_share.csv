@@ -2,12 +2,6 @@ dataset,unit,outcome,dimension,level,n,events,label,share,ci_low,ci_high,small_n
 Catalonia 2010-2023,crash with a death or serious injury,fatal,zone,Carretera,11026,2112,interurban road,0.191547,0.18431,0.199,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,zone,Travessera,1180,137,through-town road,0.116102,0.0990564,0.135639,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,zone,Zona urbana,12272,844,urban street,0.0687744,0.0644305,0.0733883,False
-Catalonia 2010-2023,crash with a death or serious injury,fatal,road type,Altres,616,98,other,0.159091,0.132332,0.190076,False
-Catalonia 2010-2023,crash with a death or serious injury,fatal,road type,Autopista,224,46,motorway,0.205357,0.157636,0.263014,False
-Catalonia 2010-2023,crash with a death or serious injury,fatal,road type,Autovia,496,82,dual carriageway,0.165323,0.135227,0.200562,False
-Catalonia 2010-2023,crash with a death or serious injury,fatal,road type,Camí rural/pista forestal,188,25,rural track,0.132979,0.0917197,0.188937,False
-Catalonia 2010-2023,crash with a death or serious injury,fatal,road type,Carretera convencional,10540,1981,conventional road,0.187951,0.180606,0.195522,False
-Catalonia 2010-2023,crash with a death or serious injury,fatal,road type,Via urbana( inclou carrer i carrer residencial),12414,861,urban street,0.0693572,0.0650198,0.073961,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,speed limit,generic limit for the road (value not recorded),17969,2129,generic limit for the road (value not recorded),0.118482,0.113838,0.123289,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,speed limit,posted 10-30 km/h,1251,92,posted 10-30 km/h,0.0735412,0.0603454,0.089348,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,speed limit,posted 100-120 km/h,591,141,posted 100-120 km/h,0.238579,0.205974,0.27456,False
@@ -92,6 +86,12 @@ Catalonia 2010-2023,crash with a death or serious injury,fatal,year,2022,1584,21
 Catalonia 2010-2023,crash with a death or serious injury,fatal,year,2023,1732,209,2023,0.12067,0.106162,0.136856,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,units involved,one unit,6593,899,one unit,0.136357,0.128285,0.144852,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,units involved,two or more units,17885,2194,two or more units,0.122673,0.117945,0.127562,False
+Catalonia 2013-2015,crash with a death or serious injury,fatal,road type,Altres,53,8,other,0.150943,0.0785232,0.270545,False
+Catalonia 2013-2015,crash with a death or serious injury,fatal,road type,Autopista,204,42,motorway,0.205882,0.156078,0.266559,False
+Catalonia 2013-2015,crash with a death or serious injury,fatal,road type,Autovia,414,68,dual carriageway,0.164251,0.131679,0.202998,False
+Catalonia 2013-2015,crash with a death or serious injury,fatal,road type,Camí rural/pista forestal,108,13,rural track,0.12037,0.07171,0.19511,False
+Catalonia 2013-2015,crash with a death or serious injury,fatal,road type,Carretera convencional,2030,341,conventional road,0.16798,0.152348,0.184867,False
+Catalonia 2013-2015,crash with a death or serious injury,fatal,road type,Via urbana( inclou carrer i carrer residencial),2906,201,urban street,0.0691672,0.060499,0.0789731,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,unit type involved,all,24478,3093,all,0.126358,0.122255,0.130579,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,unit type involved,pedestrian,5374,587,pedestrian,0.10923,0.101167,0.11785,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,unit type involved,bicycle,2060,135,bicycle,0.065534,0.0556355,0.0770499,False
@@ -100,3 +100,21 @@ Catalonia 2010-2023,crash with a death or serious injury,fatal,unit type involve
 Catalonia 2010-2023,crash with a death or serious injury,fatal,unit type involved,light vehicle,17465,2234,light vehicle,0.127913,0.123041,0.132948,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,unit type involved,heavy vehicle,2717,756,heavy vehicle,0.278248,0.261719,0.295403,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,unit type involved,other unit,696,69,other unit,0.0991379,0.0790879,0.123589,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"pedestrian involved, by zone",Carretera / no pedestrian involved,10436,1921,"interurban road, no pedestrian involved",0.184074,0.176756,0.191626,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"pedestrian involved, by zone",Carretera / pedestrian involved,590,191,"interurban road, pedestrian involved",0.323729,0.287219,0.36252,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"pedestrian involved, by zone",Travessera / no pedestrian involved,830,91,"through-town road, no pedestrian involved",0.109639,0.0901539,0.13272,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"pedestrian involved, by zone",Travessera / pedestrian involved,350,46,"through-town road, pedestrian involved",0.131429,0.0999988,0.170861,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"pedestrian involved, by zone",Zona urbana / no pedestrian involved,7838,494,"urban street, no pedestrian involved",0.0630263,0.0578575,0.0686232,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"pedestrian involved, by zone",Zona urbana / pedestrian involved,4434,350,"urban street, pedestrian involved",0.0789355,0.0713584,0.0872416,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 10 km/h,26,1,posted 10 km/h,0.0384615,0.00682181,0.188932,True
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 20 km/h,150,10,posted 20 km/h,0.0666667,0.0366115,0.118364,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 30 km/h,1075,81,posted 30 km/h,0.0753488,0.0610377,0.0926842,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 40 km/h,1201,111,posted 40 km/h,0.092423,0.077317,0.110128,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 50 km/h,1180,151,posted 50 km/h,0.127966,0.110106,0.148241,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 60 km/h,695,122,posted 60 km/h,0.17554,0.149061,0.205585,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 70 km/h,366,82,posted 70 km/h,0.224044,0.184319,0.269501,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 80 km/h,981,214,posted 80 km/h,0.218145,0.193427,0.245061,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 90 km/h,235,51,posted 90 km/h,0.217021,0.169096,0.27405,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 100 km/h,472,113,posted 100 km/h,0.239407,0.203111,0.27991,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 110 km/h,10,3,posted 110 km/h,0.3,0.107789,0.603227,True
+Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 120 km/h,109,25,posted 120 km/h,0.229358,0.160454,0.316689,False

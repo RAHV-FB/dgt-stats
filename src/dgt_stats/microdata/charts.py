@@ -128,6 +128,26 @@ def _speed_limit_rows(shares: pd.DataFrame) -> tuple[list[str], dict[str, str], 
     return [*order, GENERIC_LIMIT], groups, labels
 
 
+# Figure 1 puts the zone, over every year, above the road type, over the years in which the file
+# codes motorways and dual carriageways as such: one block each, under its own heading.
+ZONE_AND_ROAD = "zone and road type"
+
+
+def _zone_and_road(shares: pd.DataFrame) -> tuple[pd.DataFrame, list[str], dict[str, str], str]:
+    """The rows of Figure 1 (zone, then road type, each from the highest share down), their order,
+    the heading of each block, and the road-type years as a range."""
+    zones = shares[shares.dimension == "zone"].sort_values("share", ascending=False)
+    roads = shares[shares.dimension == "road type"].sort_values("share", ascending=False)
+    if zones.empty or roads.empty or set(zones.level) & set(roads.level):
+        raise ValueError("cat1: zone and road type must both be present, with distinct levels")
+    zone_years = _ranges(str(zones.dataset.iloc[0]).removeprefix("Catalonia "))
+    road_years = _ranges(str(roads.dataset.iloc[0]).removeprefix("Catalonia "))
+    rows = pd.concat([zones, roads]).assign(dimension=ZONE_AND_ROAD)
+    groups = {level: f"Zone, {zone_years}" for level in zones.level}
+    groups |= {level: f"Road type, {road_years}" for level in roads.level}
+    return rows, list(rows.level), groups, road_years
+
+
 def catalonia_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     shares = table("cat_fatal_share")
     # The file's 'other unit' is any vehicle outside the named types; the figure says 'other'.
@@ -137,8 +157,12 @@ def catalonia_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     n = f"{int(overall.n.iloc[0]):,} crashes"
     years = shares[shares.dimension == "year"].level.astype(int)
     period = f"{years.min()}–{years.max()}"
+    road_rows, road_order, road_groups, road_years = _zone_and_road(shares)
+    shares = pd.concat([shares, road_rows], ignore_index=True)
+    coded = shares[shares.dimension == "road type"]
+    coded_share = float(coded.events.sum() / coded.n.sum())
     charts = (
-        ("cat1_fatal_by_road", "road type", "Fatal share by road type", "road type"),
+        ("cat1_fatal_by_road", ZONE_AND_ROAD, "Fatal share by zone and by road type", None),
         (
             "cat2_fatal_by_speed_limit",
             "speed limit",
@@ -155,6 +179,8 @@ def catalonia_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     )
     # The four charts share one scale, so the overall line and the axis line up down the page.
     shown = _labelled(shares[shares.dimension.isin([c[1] for c in charts])])
+    if shown.dimension.nunique() != len(charts):
+        raise ValueError("cat charts: a chart has no rows to draw")
     top = math.ceil(float(shown.ci_high.max()) * 20) / 20
     # Speed limits are ordered: the posted ones run from the lowest, and the crashes with no
     # posted limit recorded, most of the file, come last under a heading of their own.
@@ -171,8 +197,9 @@ def catalonia_figures(figures_dir: Path, captions: dict[str, str]) -> None:
             "limit for the type of road applied"
         )
     }
+    orders = {ZONE_AND_ROAD: road_order, "speed limit": limit_order}
+    blocks = {ZONE_AND_ROAD: road_groups, "speed limit": limit_groups}
     for name, dimension, title, by in charts:
-        limits = dimension == "speed limit"
         _shares(
             shares,
             dimension,
@@ -181,10 +208,12 @@ def catalonia_figures(figures_dir: Path, captions: dict[str, str]) -> None:
             "Fatal crashes among serious and fatal crashes",
             base,
             xlim=(0, top),
-            order=limit_order if limits else None,
-            keep_order=limits,
-            groups=limit_groups if limits else None,
+            order=orders.get(dimension),
+            keep_order=dimension in orders,
+            groups=blocks.get(dimension),
         )
+        if by is None:
+            continue
         captions[name] = _caption(
             f"Fatal crashes as a share of crashes with a death or serious injury, by {by}, "
             f"Catalonia, {period}, with 95% intervals; groups of fewer than {MIN_N} crashes "
@@ -192,6 +221,17 @@ def catalonia_figures(figures_dir: Path, captions: dict[str, str]) -> None:
             CAT_SOURCE,
             n,
         )
+    # Figure 1 has two periods, so its caption names both and says what the dotted line is.
+    captions["cat1_fatal_by_road"] = _caption(
+        "Fatal crashes as a share of crashes with a death or serious injury, Catalonia, with 95% "
+        f"intervals: by zone in {period}, and by road type in {road_years}, the years in which "
+        "the file codes motorways and dual carriageways as such (in the other years it codes "
+        "nearly every crash on them as a crash on a conventional road). The dotted line is the "
+        f"share of all crashes in {period} ({base:.1%}; {coded_share:.1%} in {road_years}); "
+        f"groups of fewer than {MIN_N} crashes are left out",
+        CAT_SOURCE,
+        f"{n}, {int(coded.n.sum()):,} of them in {road_years}",
+    )
 
 
 def barcelona_figures(figures_dir: Path, captions: dict[str, str]) -> None:
