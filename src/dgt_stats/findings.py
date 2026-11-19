@@ -1,11 +1,12 @@
 """The study's conclusions in one short document, ``docs/FINDINGS.md``.
 
 For each research question the document gives the answer, the evidence, how strong it is and the
-main limit. Every number is formatted from the committed result tables with the helpers and
-facts of the site's pages (``dgt_stats.site``), so the document and the site cannot disagree,
-and every qualitative claim is checked against the tables first: if a table no longer supports a
-sentence, :func:`render` raises instead of writing it. ``scripts/build_site.py`` writes the
-document after the pages, and a test holds the committed file to the build.
+main limit. The numbers are formatted from the committed result tables with the helpers and
+facts of the site's pages (``dgt_stats.site``), so the document and the site do not disagree on
+them. The qualitative claims that each section lists in its checks, and those its page's facts
+check, are tested against the tables first: if a table no longer supports one, :func:`render`
+raises instead of writing it. A claim that no check lists is not tested. ``scripts/build_site.py``
+writes the document after the pages, and a test holds the committed file to the build.
 
 Strength labels: *Strong* (counted, or an interval far from no effect, and robust to the checks
 run), *Moderate* (clear on the central assumptions, open to a stated alternative), *Weak*
@@ -32,6 +33,7 @@ from dgt_stats.site import (
 )
 from dgt_stats.site.components import _fmt_int, _fmt_pct, _join, read_table
 from dgt_stats.site.numbers import per_km_ratio
+from dgt_stats.site.regional_common import _year_label
 
 DOCUMENT = PROJECT_ROOT / "docs" / "FINDINGS.md"
 SITE_URL = "https://rahv-fb.github.io/dgt-stats"
@@ -102,21 +104,38 @@ def _long_run() -> list[str]:
             )
             < 0
             < float(alone.annual_change_high),
-            "admissions per tonne of fuel are above ordinary year-to-year variation": float(
+            "the steep fall ended: the refitted last segment's interval lies wholly above the "
+            "steepest segment's": float(alone.annual_change_low) > float(f.steep.high),
+            "deaths have not fallen since the end of the steep fall": float(deaths.loc[last])
+            > float(deaths.loc[end])
+            and float(alone.annual_change) > 0,
+            "admissions per tonne of fuel are just beyond ordinary year-to-year variation, within "
+            "it without personal mobility and other vehicles, and above their falling trend": float(
                 hosp_fuel.ratio_to_base
             )
             > 1
-            and float(hosp_fuel.ratio_low_yty) > 1,
+            and float(hosp_fuel.ratio_low_yty) > 1
+            and 0.01 < float(hosp_fuel.p_value) < 0.05
+            and float(f.without.ratio_low_yty) <= 1 <= float(f.without.ratio_high_yty)
+            and float(f.hosp_trend.trend_annual_change) < 0
+            and float(f.hosp_trend.ratio_to_trend_low) > 1,
             "deaths fell by about three quarters to the end of the steep fall": 0.7 < fall < 0.8,
             "the steepest fall is the fall to the last segment": int(f.steep.end)
             == int(f.flat.start),
             "the last segment has no clear trend": float(f.flat.low) < 0 < float(f.flat.high),
             "per tonne of fuel, deaths fell by more than half": per_tonne_fall > 0.5,
-            "per injury crash the fall is mostly severity": float(f.severity)
-            < float(f.frequency)
-            < 1,
+            "per injury crash, crashes per tonne and deaths per crash both fell": float(f.severity)
+            < 1
+            and float(f.frequency) < 1,
             "per admission the fall is all frequency": float(f.admitted) < float(f.per_fuel)
             and float(f.per_admission) > 1,
+            "both recording steps of the injury-crash series lie inside the split's years": int(
+                f.split_first
+            )
+            <= int(f.step_year) - 1
+            and int(f.urban_to) <= int(f.split_last)
+            and float(f.step_all) > 0
+            and float(f.urban_step) > 0,
             "per fuel is above the 2011-based trend in the last two years, outside its range": all(
                 bool(f.fuel[year].outside_interval) and float(f.fuel[year].ratio) > 1
                 for year in fuel_years
@@ -139,23 +158,29 @@ def _long_run() -> list[str]:
             f"Deaths within 30 days fell by about three quarters between {first} and {end}, "
             f"from {_fmt_int(deaths.loc[first])} to {_fmt_int(deaths.loc[end])}. The steepest "
             f"fall was {f.steep.start}–{end}, {_signed(f.steep.annual_change)} a year "
-            f"(95% interval {_signed(f.steep.low)} to {_signed(f.steep.high)}).",
+            f"(95% interval {_signed(f.steep.low)} to {_signed(f.steep.high)}, taking the turning "
+            "points as known).",
         ),
         _claim(
             "Strong",
-            f"There is no clear trend after {end}: fitted alone, the change for {f.flat.start}–"
-            f"{f.flat.end} is {_signed(alone.annual_change)} a year "
-            f"({_signed(alone.annual_change_low)} to {_signed(alone.annual_change_high)}), and "
+            f"The steep fall ended in {end}: fitted alone, the count of {f.flat.start}–"
+            f"{f.flat.end} changes {_signed(alone.annual_change)} a year (95% interval "
+            f"{_signed(alone.annual_change_low)} to {_signed(alone.annual_change_high)}), against "
+            f"{_signed(f.steep.annual_change)} a year before. A rise since is not established; "
             f"{last} had {_fmt_int(deaths.loc[last])} deaths.",
         ),
         _claim(
             "Moderate",
             f"Deaths per tonne of road fuel sold fell by {_fmt_pct(per_tonne_fall, 0)} between "
-            f"{f.split_first} and {f.split_last}. Whether crashes became rarer or less deadly "
-            "depends on the denominator: per injury crash the fall is mostly in deaths per "
-            f"crash (crashes per tonne fell {_fmt_pct(crash_gain, 0)}); per person admitted to "
-            f"hospital, admissions per tonne fell to {_fmt_pct(f.admitted, 0)} while deaths per "
-            "admission did not fall.",
+            f"{f.split_first} and {f.split_last}; how the fall divides between fewer crashes and "
+            "less deadly ones cannot be told. Per injury crash, recorded crashes per tonne fell "
+            f"{_fmt_pct(crash_gain, 0)} and deaths per crash {_fmt_pct(1 - float(f.severity), 0)}, "
+            f"but recorded injury crashes rose {_fmt_pct(f.step_all, 0)} from {f.step_year - 1} "
+            f"to {f.step_year} and urban ones {_fmt_pct(f.urban_step, 0)} over "
+            f"{f.urban_from}–{f.urban_to}; per person admitted to hospital, admissions per tonne "
+            f"fell {_fmt_pct(1 - float(f.admitted), 0)} and deaths per admission rose "
+            f"{_fmt_pct(float(f.per_admission) - 1, 0)}. Each split depends on how completely the "
+            "lesser casualties are recorded.",
         ),
         _claim(
             "Not established",
@@ -170,25 +195,34 @@ def _long_run() -> list[str]:
         _claim(
             "Weak",
             f"Hospital admissions per tonne of road fuel in {last} are "
-            f"{_fmt_pct(hosp_fuel.ratio_to_base - 1, 0)} above {f.base_year}, beyond ordinary "
-            f"year-to-year variation (interval {_signed(hosp_fuel.ratio_low_yty - 1)} to "
-            f"{_signed(hosp_fuel.ratio_high_yty - 1)}). This depends on how completely "
-            "admissions are recorded, and fuel sold is not kilometres driven.",
+            f"{_fmt_pct(hosp_fuel.ratio_to_base - 1, 0)} above {f.base_year}, just beyond "
+            "ordinary year-to-year variation (95% interval of the change "
+            f"{_signed(hosp_fuel.ratio_low_yty - 1)} to {_signed(hosp_fuel.ratio_high_yty - 1)}), "
+            f"and {_fmt_pct(f.hosp_trend.ratio_to_trend - 1, 0)} above their falling "
+            f"{int(f.hosp_trend.first_year)}–{int(f.hosp_trend.last_year)} trend "
+            f"({_signed(f.hosp_trend.ratio_to_trend_low - 1, 0)} to "
+            f"{_signed(f.hosp_trend.ratio_to_trend_high - 1, 0)}). Without riders of personal "
+            "mobility vehicles, which burn no road fuel, and of other vehicles, the rise on "
+            f"{f.base_year} is {_fmt_pct(f.without.ratio_to_base - 1, 1)} "
+            f"({_signed(f.without.ratio_low_yty - 1)} to {_signed(f.without.ratio_high_yty - 1)}), "
+            "within that variation. Admissions depend on how completely they are recorded, and "
+            "fuel sold is not kilometres driven.",
         ),
         _claim(
             "Not established",
-            f"A change since {f.base_year}. Deaths in {last} are "
-            f"{_fmt_pct(count_ratio.ratio_to_base - 1, 1)} above {f.base_year}, within the "
-            f"variation between ordinary years ({_ci(count_ratio.ratio_low_yty, count_ratio.ratio_high_yty, 2)} "
-            "as a ratio).",
+            f"A change in deaths since {f.base_year}. Deaths in {last} are "
+            f"{_fmt_pct(count_ratio.ratio_to_base - 1, 1)} above {f.base_year} (95% interval of "
+            "the change, allowing for ordinary year-to-year variation, "
+            f"{_signed(count_ratio.ratio_low_yty - 1)} to {_signed(count_ratio.ratio_high_yty - 1)}"
+            f"); a real rise of {_fmt_pct(f.detectable, 0)} would be found {long_run.TIMES[long_run.POWER]}.",
         ),
     ]
     return _section(
         1,
-        "How have road deaths changed since 1993?",
-        "Deaths fell steeply to 2013 and have not clearly changed since.",
+        f"How have road deaths changed since {first}?",
+        f"Deaths fell steeply to {end} and have not fallen since.",
         claims,
-        "traffic is measured by fuel sold and, from 2008, by kilometres on the measured "
+        f"traffic is measured by fuel sold and, from {f.km_first}, by kilometres on the measured "
         "interurban roads; neither measures all travel.",
     )
 
@@ -322,7 +356,7 @@ def _policy() -> list[str]:
     ]
     return _section(
         4,
-        "Did the 2006 points licence cut deaths?",
+        f"Did the {f.it.date.year} points licence cut deaths?",
         "Deaths fell around its introduction, but the series cannot show that the licence caused "
         "the fall or that it lasted.",
         claims,
@@ -736,11 +770,14 @@ def _wrap(line: str) -> str:
 
 def render() -> str:
     """The document as text."""
+    yearbook, catalonia = read_table("risk_annual_panel").year, read_table("cat_frequency").year
+    barcelona = _year_label(read_table("bcn_person_severity_share"))
     lines = [
         "# Findings",
         "",
-        "This study covers road deaths and injuries in Spain from 1993 to 2024, police crash "
-        "records for Catalonia (2010–2023) and Barcelona (2025), and the kilometres driven by "
+        f"This study covers road deaths and injuries in Spain from {yearbook.min()} to "
+        f"{yearbook.max()}, police crash records for Catalonia ({catalonia.min()}–"
+        f"{catalonia.max()}) and Barcelona ({barcelona}), and the kilometres driven by "
         "drivers of each age. Every result is descriptive or an association in recorded data, "
         f"not a causal effect. The pages with the full evidence are on the [site]({SITE_URL}/); "
         f"definitions, checks and technical notes are in the [methodology]({SITE_URL}/data.html).",

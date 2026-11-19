@@ -135,6 +135,7 @@ SUMMARIES = {
     "risk_annual_panel": risk_trends.annual_panel,
     "risk_index": risk_trends.risk_index,
     "risk_dispersion": risk_trends.year_to_year_dispersion,
+    "risk_trend_reading": risk_trends.trend_reading,
     "risk_frequency_severity": risk_trends.frequency_severity,
     "risk_km_crosscheck": risk_trends.km_crosscheck,
     # The long run and the pandemic

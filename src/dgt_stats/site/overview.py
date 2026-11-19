@@ -19,6 +19,8 @@ from dgt_stats.site.components import (
     OVERVIEW,
     PAGE_QUESTIONS,
     _fmt_int,
+    _fmt_pct,
+    _signed_pct,
     definition_link,
     esc,
     read_table,
@@ -101,20 +103,33 @@ def _deaths() -> str:
     steep, flat = count.loc[count.annual_change.idxmin()], count.iloc[-1]
     end = int(steep.end)
     fall = 1 - float(headline.loc[end]) / float(headline.loc[first])
+    # The count's last segment refitted on its own years, the trend the long-run page quotes.
+    projections = read_table("longrun_projection_sensitivity")
+    alone = projections[(projections.measure == "count") & (projections.variant == "main")].iloc[0]
     _require(
         "deaths",
         {
             "deaths fell by about three quarters to the steep fall's end": 0.7 < fall < 0.8,
             "the steepest segment of the count ends where the last starts": end == int(flat.start),
             "the count fell in the steepest segment": float(steep.high) < 0,
-            "the last segment shows no clear rise or fall": float(flat.low) < 0 < float(flat.high),
+            "deaths have not fallen since the steep fall ended": float(headline.loc[last])
+            > float(headline.loc[end])
+            and float(alone.annual_change) > 0,
+            "the last segment refitted alone rises without a clear trend": int(alone.segment_start)
+            == end
+            and float(alone.annual_change_low) < 0 < float(alone.annual_change_high),
         },
     )
     return _finding(
-        f"Road deaths fell by about three quarters between {first} and {end} and have shown no "
-        "clear rise or fall since",
+        f"Road deaths fell by about three quarters between {first} and {end} and have not fallen "
+        "since",
         f"{_fmt_int(headline.loc[first])} people died in {first}, "
-        f"{_fmt_int(headline.loc[end])} in {end} and {_fmt_int(headline.loc[last])} in {last}.",
+        f"{_fmt_int(headline.loc[end])} in {end} and {_fmt_int(headline.loc[last])} in {last}, "
+        f"and fitted alone the count of {end}–{BASE_YEAR} rises "
+        f"{_fmt_pct(float(alone.annual_change))} a year (95% interval "
+        f"{_signed_pct(float(alone.annual_change_low), 1)} to "
+        f"{_signed_pct(float(alone.annual_change_high), 1)}), a rise that is not statistically "
+        "clear.",
         [
             ("long-run", ""),
             (f"long-run#since-{BASE_YEAR}", f"Long-run trends: since {BASE_YEAR}"),

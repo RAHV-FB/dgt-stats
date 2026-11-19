@@ -20,6 +20,29 @@ def test_the_document_has_every_section_with_strength_and_limit() -> None:
         assert re.search(r"\*\*(Strong|Moderate|Weak|Not established)\.\*\*", section)
 
 
+def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> None:
+    from dgt_stats.site import components, long_run
+
+    f = long_run._facts()
+    text = findings.render()
+    flat = " ".join(text.split())
+    section = flat[flat.index("## 1. ") : flat.index("## 2. ")]
+    first, last, end = int(f.panel.index.min()), int(f.panel.index.max()), int(f.steep.end)
+    # The question, the answer and the opening carry the years of the tables, not typed ones.
+    assert section.startswith(f"## 1. How have road deaths changed since {first}?")
+    assert f"Deaths fell steeply to {end} and have not fallen since." in section
+    assert f"in Spain from {first} to {last}," in flat
+    # The split of the long-run fall names both recording steps of the injury-crash series.
+    step = components._fmt_pct(f.step_all, 0)
+    assert f"rose {step} from {f.step_year - 1} to {f.step_year}" in section
+    assert f"{f.urban_from}–{f.urban_to}" in section and "cannot be told" in section
+    # No claim labelled Strong rests on the absence of a clear result.
+    for bullet in re.findall(r"^- (.*(?:\n  .*)*)", text, flags=re.M):
+        if bullet.startswith("**Strong.**"):
+            words = " ".join(bullet.split())
+            assert "no clear" not in words and "not shown" not in words, words
+
+
 def test_the_document_is_short_plain_markdown() -> None:
     text = findings.render()
     assert 120 <= len(text.splitlines()) <= 200

@@ -20,9 +20,9 @@ tables.
 Nothing below is causal. The national data reconcile with DGT's published totals.
 
 1. **Has road safety improved over the long run?** Road deaths fell steeply until 2013 and have
-   shown no clear trend since. A post-pandemic rise in risk is not established: it depends on
-   which pre-pandemic trend deaths per tonne of fuel are compared with, and deaths per measured
-   kilometre on interurban roads stayed within trend.
+   not fallen since, though a rise is not statistically clear. A post-pandemic rise in risk is not
+   established: it depends on which pre-pandemic trend deaths per tonne of fuel are compared with,
+   and deaths per measured kilometre on interurban roads stayed within trend.
    [Long-run trends](https://rahv-fb.github.io/dgt-stats/long-run.html).
 2. **Is summer riskier?** Deaths peak in July to September, even per tonne of fuel sold. Whether
    summer is riskier per kilometre cannot be told.
