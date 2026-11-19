@@ -14,9 +14,11 @@ import re
 import threading
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
-from dgt_stats.paths import PROJECT_ROOT
+from dgt_stats.exposure_risk import national
+from dgt_stats.paths import PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import tool_driver_risk
 
 REQUIRED = bool(os.environ.get("REQUIRE_BROWSER"))
@@ -100,36 +102,173 @@ def _pct(value: float) -> str:
 # --------------------------------------------------------------------------- driver risk
 
 
-def test_the_driver_comparison_opens_on_the_75_plus_estimate(browser, server) -> None:
+def _per_km(data: dict, measure: str = "involved_per_km") -> dict:
+    return next(m for m in data["age"] if m["id"] == measure)
+
+
+def _value(page, name: str) -> str:
+    return page.eval_on_selector(f"[name='{name}']", "e => e.value")
+
+
+def test_the_driver_comparison_opens_on_the_18_29_estimate(browser, server) -> None:
+    # It opens, and resets, on the established finding: drivers aged 18-29 against 45-64 per km,
+    # with the sampling interval and the range under other assumptions.
     page, errors = _open(browser, server, "driver-risk")
-    data = tool_driver_risk.driver_data()
-    oldest = next(m for m in data["age"] if m["id"] == "involved_per_km")["groups"]["75+"]
-    headline = _text(page, "[data-headline]")
-    assert (
-        "drivers aged 75 and over were involved in injury crashes "
-        f"{oldest['value']:.2f} times as often" in headline
-    )
-    assert f"95% sampling interval {oldest['interval']}" in _text(page, "[data-detail]")
-    # No choice of assumptions and no caveat in the tool: the drivers page says it once.
+    young = _per_km(tool_driver_risk.driver_data())["groups"]["18-29"]
+    for step in ("open", "reset"):
+        assert (_value(page, "a"), _value(page, "b")) == ("18-29", "45-64"), step
+        assert _text(page, "[data-headline]") == young["sentence"], step
+        detail = _text(page, "[data-detail]")
+        assert f"95% sampling interval {young['interval']}" in detail, step
+        assert f"range under other assumptions {young['range']}" in detail, step
+        page.select_option("[name='a']", "75+")
+        page.click("[data-reset]")
+    # No choice of assumptions: the methodology page sets them out.
     for name in ("profile", "split"):
         assert page.locator(f"[name='{name}']").count() == 0, name
-    assert page.locator("[data-condition]").count() == 0
-    assert "Madrid" not in _text(page, '[data-tool="driver-risk"]')
     assert not errors
     page.close()
 
 
-def test_every_age_group_shows_its_central_estimate(browser, server) -> None:
+def _conditional_rule(prose: str, rows: list[tuple[str, str]]) -> None:
+    """The rule of test_site_editorial.test_the_conditional_75_plus_estimate_is_never_read_alone,
+    on the comparison's text: ``prose`` is the result as read (headline and detail), ``rows``
+    the figures table's rows, each with the table's caption."""
+    split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
+    madrid = split[
+        (split.profile == national.CENTRAL_METHOD)
+        & (split.assumption == national.REFERENCE_SPLIT)
+        & (split.group == "75+")
+    ].iloc[0]
+    ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
+    older = ranges[(ranges.measure == "involved per km") & (ranges.group == "75+")].iloc[0]
+    span = f"{older.range_min:.1f}–{older.range_max:.1f}"
+    shown = re.escape(f"{madrid.ratio_to_45_64:.1f}")
+    value = re.compile(r"(?<![\d.–])(?<!to )(" + shown + r")(?![\d–]| to \d)")
+    interval = f"{madrid.ratio_low:.1f}–{madrid.ratio_high:.1f}"
+    quoted = False
+    for sentence in re.split(r"(?<=[.;:])\s+(?=[A-Z])", prose):
+        if value.search(sentence):
+            quoted = True
+            # (a) a sentence that says it is not established, gives its range or names Madrid's
+            # split, in a result that carries the full range and the condition.
+            assert any(w in sentence for w in ("Madrid", "not established", "range")), sentence
+    assert quoted, prose
+    assert span in prose and "Madrid" in prose
+    assert re.search(r"\bif\b", prose) or "conditional" in prose
+    for match in value.finditer(prose):
+        # (e) the word "reference" never stands near the conditional value.
+        assert "reference" not in prose[max(0, match.start() - 40) : match.end() + 40]
+    for match in re.finditer(re.escape(interval), prose):
+        # (b) its interval is named an interval.
+        assert "interval" in prose[max(0, match.start() - 60) : match.start()]
+    for caption, row in rows:
+        if value.search(row) and "75" in row:
+            assert "Madrid" in row or "Madrid" in caption, row
+            assert span in row or span in caption, row
+
+
+def _figures(page) -> tuple[str, list[list[str]]]:
+    """The caption and the rows of the table of the figures behind the chart."""
+    caption = _text(page, "[data-figures] caption")
+    rows = page.eval_on_selector_all(
+        "[data-figures] tbody tr",
+        "rows => rows.map(r => Array.from(r.cells).map(c => c.textContent.trim()))",
+    )
+    return caption, rows
+
+
+def test_the_75_plus_estimate_is_never_read_alone(browser, server) -> None:
+    # Whichever group it is set against, the figure for 75 and over is worded as not established,
+    # with its range and the Madrid split it rests on; 65-74 carries the same condition.
+    page, errors = _open(browser, server, "driver-risk")
+    measure = _per_km(tool_driver_risk.driver_data())
+    oldest = measure["groups"]["75+"]
+    for other in ("45-64", "18-29", "65-74", "75+"):
+        page.select_option("[name='a']", "75+")
+        page.select_option("[name='b']", other)
+        headline, detail = _text(page, "[data-headline]"), _text(page, "[data-detail]")
+        assert oldest["sentence"] in headline and "is not established" in headline, other
+        assert oldest["detail"] in detail and measure["condition"] in detail, other
+        caption, rows = _figures(page)
+        assert measure["condition"] in caption, other
+        _conditional_rule(f"{headline} {detail}", [(caption, " ".join(row)) for row in rows])
+    page.select_option("[name='a']", "65-74")
+    page.select_option("[name='b']", "45-64")
+    assert measure["condition"] in _text(page, "[data-detail]")
+    assert "cannot be told apart" in _text(page, "[data-headline]")
+    assert not errors
+    page.close()
+
+
+def test_every_age_group_shows_its_estimate_interval_and_range(browser, server) -> None:
     page, _ = _open(browser, server, "driver-risk")
     data = tool_driver_risk.driver_data()
-    groups = next(m for m in data["age"] if m["id"] == "involved_per_km")["groups"]
+    for measure_id in ("involved_per_km", "killed_per_km"):
+        groups = _per_km(data, measure_id)["groups"]
+        page.select_option("[name='measure']", measure_id)
+        page.select_option("[name='b']", "45-64")
+        for group, shown in groups.items():
+            if group == "45-64":
+                continue
+            page.select_option("[name='a']", group)
+            assert _text(page, "[data-headline]") == shown["sentence"], group
+            detail = _text(page, "[data-detail]")
+            assert shown["detail"] in detail, group
+            assert ("Madrid" in detail) == shown["conditional"], group
+        # Every group's figures, the reference's too, can be read as text beside the chart,
+        # whose bands are the ranges.
+        expected = [
+            [shown["label"], shown["ratio"], shown["interval"], shown["range"]]
+            if "ratio" in shown
+            else [shown["label"], "1", "", ""]
+            for group in data["ages"]
+            if (shown := groups.get(group))
+        ]
+        assert _figures(page)[1] == expected, measure_id
+        assert page.locator("[data-chart] svg rect.range").count() == len(groups) - 1
+        assert "band: range under other assumptions" in _text(page, "[data-chart]")
+    page.close()
+
+
+def test_one_group_twice_or_two_ratios_per_km_are_not_compared(browser, server) -> None:
+    page, _ = _open(browser, server, "driver-risk")
+    groups = _per_km(tool_driver_risk.driver_data())["groups"]
+    # The same group on both sides: its figures once, and no comparison.
+    page.select_option("[name='a']", "75+")
+    page.select_option("[name='b']", "75+")
+    headline, detail = _text(page, "[data-headline]"), _text(page, "[data-detail]")
+    assert headline == groups["75+"]["sentence"]
+    assert detail.count(groups["75+"]["detail"]) == 1
+    assert "Choose two different groups" in detail
+    # Two groups other than the reference: each against 45-64, and no ratio of one to the other,
+    # which would have no interval.
+    page.select_option("[name='b']", "18-29")
+    detail = _text(page, "[data-detail]")
+    assert groups["75+"]["detail"] in detail and groups["18-29"]["detail"] in detail
+    assert "times that for" not in detail
+    assert "how they compare with each other is not estimated here" in detail
+    page.close()
+
+
+def test_a_group_and_its_part_are_compared_with_the_drivers_they_share(browser, server) -> None:
+    page, _ = _open(browser, server, "driver-risk")
+    data = tool_driver_risk.driver_data()
+    killed = next(m for m in data["age"] if m["id"] == "killed_per_involved")
+    page.select_option("[name='measure']", "killed_per_involved")
+    page.select_option("[name='a']", "65+")
+    page.select_option("[name='b']", "65-74")
+    ratio = killed["pairs"]["65+|65-74"]
+    detail = _text(page, "[data-detail]")
+    assert f"{ratio[0]:.2f} times (95% interval {ratio[1]:.2f}–{ratio[2]:.2f})" in detail
+    assert "65 and over includes the drivers aged 65–74" in detail
+    # Separate groups say nothing of the kind.
     page.select_option("[name='b']", "45-64")
-    for group, shown in groups.items():
-        if group == "45-64":
-            continue
-        page.select_option("[name='a']", group)
-        assert f"{shown['value']:.2f} times as often" in _text(page, "[data-headline]"), group
-        assert shown["interval"] in _text(page, "[data-detail]"), group
+    assert "includes the drivers" not in _text(page, "[data-detail]")
+    # The observed figures can be read as text too.
+    caption, rows = _figures(page)
+    assert caption.startswith(killed["label"])
+    assert [row[0] for row in rows] == [killed["groups"][g]["label"] for g in data["ages"]]
     page.close()
 
 

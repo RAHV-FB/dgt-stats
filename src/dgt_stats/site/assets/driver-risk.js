@@ -1,5 +1,6 @@
-/* The driver risk comparison: two groups of car drivers side by side. Every value and interval
-   comes from driver-risk.json; the script only chooses which to show and says what they are. */
+/* The driver risk comparison: two groups of car drivers side by side. Every value, interval and
+   range, and every sentence on what a figure per kilometre establishes, comes from
+   driver-risk.json; the script only chooses which to show and says what they are. */
 (function () {
   "use strict";
 
@@ -18,6 +19,7 @@
   var announce = T.announcer(root.querySelector("[data-status]"));
   var data = null;
   var PER_KM = { involved_per_km: true, killed_per_km: true };
+  var DIFFERENT = "Choose two different groups to compare them.";
 
   function measures() {
     var list = data.age.map(function (m) { return { value: m.id, label: m.label }; });
@@ -32,6 +34,8 @@
     return null;
   }
   function ratio(v) { return T.number(v, 2); }
+  // Ratios per kilometre to one decimal, as the drivers page prints them.
+  function perKm(v) { return T.number(v, 1); }
   function ageLabel(g) { return data.age_labels[g]; }
   function drivers(g) { return "drivers aged " + ageLabel(g); }
 
@@ -44,37 +48,73 @@
     show("band", sex && !PER_KM[m.id]);
     if (!sex) {
       var groups = data.ages.filter(function (g) { return m.groups[g]; }).map(function (g) { return { value: g, label: ageLabel(g) }; });
-      T.options(field("a"), groups, keep ? undefined : "75+");
+      T.options(field("a"), groups, keep ? undefined : "18-29");
       T.options(field("b"), groups, keep ? undefined : data.reference);
     }
   }
 
+  // The figures a chart draws, as a table that a screen reader can read in full. A table takes
+  // the width of its content, so a hidden block holds it.
+  function figures(caption, columns, rows) {
+    var holder = T.element("div", { class: "visually-hidden", "data-figures": "" });
+    var table = holder.appendChild(T.element("table"));
+    table.appendChild(T.element("caption", {}, caption));
+    var head = T.element("tr");
+    columns.forEach(function (name) { head.appendChild(T.element("th", { scope: "col" }, name)); });
+    table.appendChild(T.element("thead")).appendChild(head);
+    var body = table.appendChild(T.element("tbody"));
+    rows.forEach(function (cells) {
+      var row = body.appendChild(T.element("tr"));
+      cells.forEach(function (text, i) { row.appendChild(T.element(i ? "td" : "th", i ? {} : { scope: "row" }, text)); });
+    });
+    out.chart.appendChild(holder);
+  }
+
   function renderPerKmAge(m) {
     var a = field("a").value, b = field("b").value;
-    var verb = m.id === "killed_per_km" ? "were killed" : "were involved in injury crashes";
+    var chosen = a === b ? [a] : [a, b];
     var sentences = [], details = [];
-    [a, b].forEach(function (g) {
+    // Each group's sentence says what its figure establishes; its interval and range follow, and
+    // the figures for 65-74 and 75 and over carry the condition they rest on.
+    chosen.forEach(function (g) {
       if (g === data.reference) return;
-      var e = m.groups[g];
-      sentences.push("Per kilometre driven, " + drivers(g) + " " + verb + " " + ratio(e.value) +
-        " times as often as " + drivers(data.reference) + ".");
-      details.push(ageLabel(g) + ": 95% sampling interval " + e.interval + ".");
+      sentences.push(m.groups[g].sentence);
+      details.push(m.groups[g].detail);
     });
     if (!sentences.length) sentences.push(drivers(data.reference).replace(/^d/, "D") + " are the reference: every per-kilometre figure is a ratio to their rate.");
-    if (a !== data.reference && b !== data.reference && a !== b) {
-      details.push("The estimate for " + ageLabel(a) + " is " + ratio(m.groups[a].value / m.groups[b].value) + " times that for " + ageLabel(b) + ".");
+    if (chosen.some(function (g) { return m.groups[g].conditional; })) details.push(m.condition);
+    if (a === b) {
+      details.push(DIFFERENT);
+    } else if (a !== data.reference && b !== data.reference) {
+      // Two ratios to the same reference: no interval is estimated for the ratio between them,
+      // so it is not printed.
+      details.push("Both figures are ratios to " + drivers(data.reference) + "; how they compare with each other is not estimated here.");
     }
     out.headline.textContent = sentences.join(" ");
     out.detail.textContent = details.join(" ");
-    var bars = data.ages.filter(function (g) { return m.groups[g]; }).map(function (g) {
+    var groups = data.ages.filter(function (g) { return m.groups[g]; });
+    var bars = groups.map(function (g) {
       var e = m.groups[g];
-      return { label: ageLabel(g), value: e.value, low: e.low, high: e.high, muted: g !== a && g !== b };
+      return { label: ageLabel(g), value: e.value, low: e.low, high: e.high,
+        rangeLow: e.range_low, rangeHigh: e.range_high, muted: g !== a && g !== b };
     });
-    T.barChart(out.chart, { bars: bars, format: ratio, log: true, reference: 1, style: "dot",
-      xLabel: "Times the rate of drivers aged " + ageLabel(data.reference) + " (log scale). Line: 95% sampling interval.",
-      description: m.label + " by age, as a ratio to drivers aged " + ageLabel(data.reference) });
+    var description = m.label + " by age, as a ratio to drivers aged " + ageLabel(data.reference);
+    T.barChart(out.chart, { bars: bars, format: perKm, log: true, reference: 1, style: "dot",
+      xLabel: "Times the rate of drivers aged " + ageLabel(data.reference) + " (log scale). Line: 95% sampling interval; band: range under other assumptions.",
+      description: description });
+    // The table quotes every group, the conditional ones included, so its caption carries the
+    // condition.
+    figures(description + "." + (m.condition ? " " + m.condition : ""),
+      ["Age", "Times the " + ageLabel(data.reference) + " rate", "95% sampling interval", "Range under other assumptions"],
+      groups.map(function (g) {
+        var e = m.groups[g];
+        return g === data.reference ? [ageLabel(g), "1", "", ""] : [ageLabel(g), e.ratio, e.interval, e.range];
+      }));
     out.note.textContent = "Estimate for Spain, " + data.year + ", private-car drivers; the kilometres by age come from travel surveys.";
   }
+
+  // Whether group ``whole`` is made of others, ``part`` among them.
+  function holds(whole, part) { return (data.parts[whole] || []).indexOf(part) >= 0; }
 
   function renderObservedAge(m) {
     var a = field("a").value, b = field("b").value;
@@ -83,18 +123,29 @@
     var line = function (g, x) { return ageLabel(g) + ": " + f(x.value) + " " + m.scale + " (95% interval " + f(x.ci[0]) + "–" + f(x.ci[1]) + ")"; };
     out.headline.textContent = line(a, ga) + ".";
     if (a === b) {
-      out.detail.textContent = "Choose two different groups to compare them.";
+      out.detail.textContent = DIFFERENT;
     } else {
       var r = m.pairs[a + "|" + b];
-      out.detail.textContent = line(b, gb) + ". " + ageLabel(a) + " against " + ageLabel(b) + ": " +
+      var text = line(b, gb) + ". " + ageLabel(a) + " against " + ageLabel(b) + ": " +
         ratio(r[0]) + " times (95% interval " + ratio(r[1]) + "–" + ratio(r[2]) + ").";
+      var whole = holds(a, b) ? a : holds(b, a) ? b : null;
+      if (whole) {
+        text += " " + ageLabel(whole) + " includes the drivers aged " + ageLabel(whole === a ? b : a) +
+          ", and the interval allows for the drivers counted in both.";
+      }
+      out.detail.textContent = text;
     }
-    var bars = data.ages.filter(function (g) { return m.groups[g]; }).map(function (g) {
+    var groups = data.ages.filter(function (g) { return m.groups[g]; });
+    var bars = groups.map(function (g) {
       var x = m.groups[g];
       return { label: ageLabel(g), value: x.value, low: x.ci[0], high: x.ci[1], muted: g !== a && g !== b };
     });
     T.barChart(out.chart, { bars: bars, format: f, xLabel: m.label + ". Line: 95% interval.",
       description: m.label + " by age" });
+    figures(m.label + " by age.", ["Age", "Rate " + m.scale, "95% interval"], groups.map(function (g) {
+      var x = m.groups[g];
+      return [ageLabel(g), f(x.value), f(x.ci[0]) + "–" + f(x.ci[1])];
+    }));
     out.note.textContent = "Observed, Spain, " + data.year + ", private-car drivers.";
   }
 

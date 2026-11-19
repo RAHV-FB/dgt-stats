@@ -135,10 +135,15 @@ def _driver_numbers() -> dict[str, object]:
     }
 
 
-def per_km_ratio(numbers: dict[str, object], group: str) -> dict[str, float | str]:
-    """One group's involvement per km against drivers aged 45-64: the central ratio, its 95%
-    sampling interval and the range across the alternative assumptions, all to one decimal."""
-    row = numbers["involved_ranges"].loc[group]
+def per_km_ratio(
+    numbers: dict[str, object], group: str, measure: str = "involved per km"
+) -> dict[str, float | str]:
+    """One group's involvement per km (or, with ``measure`` "killed per km", deaths per km)
+    against drivers aged 45-64: the central ratio, its 95% sampling interval and the range across
+    the alternative assumptions, all to one decimal, as the pages and the driver risk comparison
+    print them."""
+    ranges = numbers["ranges"]
+    row = ranges[(ranges.measure == measure) & (ranges.group == group)].iloc[0]
     return {
         "ratio": f"{row.ratio:.1f}",
         "interval": f"{row.ratio_low:.1f}–{row.ratio_high:.1f}",
