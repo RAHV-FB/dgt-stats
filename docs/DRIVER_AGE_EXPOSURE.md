@@ -95,7 +95,11 @@ Neither the province of Barcelona nor the Madrid region stands for Spain, and th
 at 65 and over, so the central estimate takes the average of the two shares. The shares are applied
 to DGT's 2024 car kilometres from inspection odometer readings, less taxis and ride-hailing cars,
 whose drivers drive for a living and are in neither the survey nor the numerator. The scale sets the
-level of the rates and not their ratios.
+level of the rates and not their central ratios; the ranges depend on it only through the share of
+the total each part holds (below). DGT estimated the 2024 kilometres by a new method, which it says
+changed some values, and its 2024 mean per car is about 5% below its 2023 estimate, a step that
+mixes any change in driving with the change of method ([`data_sources.md`](data_sources.md)); the
+level of the rates, and the share of the kilometres the survey covers, carry that uncertainty.
 
 The numerator is DGT's count of private-car drivers involved in injury crashes in 2024 and of those
 killed within 30 days, by age band (`risk_national_numerator`). Drivers of unrecorded age are left

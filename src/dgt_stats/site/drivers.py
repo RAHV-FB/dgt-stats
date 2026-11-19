@@ -170,6 +170,15 @@ def _facts() -> SimpleNamespace:
     # The kilometres the survey covers, and the employed share of its older respondents.
     covered = float(parts.loc["working days", "share_least_explained"])
     _check(0.45 < covered < 0.55, "the survey's working days cover about half of DGT's km")
+    # DGT's car kilometres for the year come from its latest exercise, made by a new method: the
+    # step in its car mean from the exercise before mixes any change in driving with that change.
+    exercises = read_table("risk_km_crosscheck").set_index("year")
+    _check(
+        int(exercises.index.max()) == YEAR
+        and not bool(exercises.loc[YEAR, "comparable_with_year_before"]),
+        "DGT's kilometres for the year are its latest exercise, made unlike the year before's",
+    )
+    method_step = float(exercises.loc[YEAR, "car_mean_change"])
     survey = employment[employment.source.str.startswith("EMEF")].set_index("year")
     census = float(employment[employment.source.str.startswith("census")].employed_share.iloc[0])
     recent = survey.loc[list(exposure.CONTEMPORARY_YEARS), "employed_share"]
@@ -537,6 +546,14 @@ def technical_notes(captions: dict[str, str]) -> str:
         "province, the work trips of people who drive for a living, the months outside the "
         "fieldwork, and a remainder that no measured part explains. Both surveys describe "
         "weekdays, so the estimate gives all of it the working-day age mix.</p>"
+        f"<p>DGT estimated its {YEAR} kilometres by a new method, which it says changed some "
+        f"values: its {YEAR} mean per car is {_fmt_pct(abs(f.method_step))} "
+        f"{'below' if f.method_step < 0 else 'above'} its {YEAR - 1} estimate, a step that mixes "
+        "any change in driving with the change of method "
+        '(<a href="sources.html#kilometre-estimates">kilometre estimates</a>). The level of the '
+        "kilometres sets the level of every rate per kilometre and the share the survey covers; "
+        "the central ratios between ages do not depend on it, and the ranges only through the "
+        "share of the total each part holds.</p>"
     )
     body += _coverage_table(f)
     body += (

@@ -63,7 +63,9 @@ and year; not for passengers or pedestrians.
 **DGT kilometre estimates (`dgt/km_itv_2022/`, `dgt/km_itv_2024/`).** Vehicle-kilometres from ITV
 odometer readings, by vehicle type, class of service, autonomous community and the registered
 owner's age band. Valid in aggregate, not per vehicle. The owner's age is not the driver's, so it is never the
-denominator of a rate by driver age.
+denominator of a rate by driver age. The years come from separate estimation exercises, and the
+2024 one used a different method, so a change from 2022 or 2023 to 2024 is never read as a change in
+travel; only 2022 and 2023 are compared.
 
 **INE population (`ine/`).** Residents by province, five-year age group and sex, and of Spain by
 single year of age (the file's overlapping "85 y más" and "100 y más" are never summed). Allowed:

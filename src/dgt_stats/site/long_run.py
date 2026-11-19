@@ -103,6 +103,25 @@ def _size(ratio: float, decimals: int = 1) -> str:
     return _fmt_pct(abs(float(ratio) - 1), decimals)
 
 
+def _bounded(low: float, high: float) -> str:
+    """A change known only within bounds, in words that take their direction from the bounds:
+    'between 0.2% lower and 3.0% higher', 'between 2.8% and 5.8% lower' when both fall, or 'up to
+    3.0% higher' when the other bound prints as 0.0%. A bound that prints as 0.0% is no change, so
+    no zero is given a direction."""
+    low, high = (0.0 if _fmt_pct(abs(float(v))) == _fmt_pct(0) else float(v) for v in (low, high))
+    if low == high == 0:
+        raise ValueError("both bounds of the change print as no change, so it has no direction")
+    if low >= 0:
+        if low == 0:
+            return f"up to {_fmt_pct(high)} higher"
+        return f"between {_fmt_pct(low)} and {_fmt_pct(high)} higher"
+    if high <= 0:
+        if high == 0:
+            return f"up to {_fmt_pct(-low)} lower"
+        return f"between {_fmt_pct(-high)} and {_fmt_pct(-low)} lower"
+    return f"between {_fmt_pct(-low)} lower and {_fmt_pct(high)} higher"
+
+
 def _facts() -> SimpleNamespace:
     """Every figure the page and its technical notes quote, read from the tables, with the checks
     that the sentences built on them still hold."""
@@ -272,11 +291,20 @@ def _facts() -> SimpleNamespace:
     road_high = road_deaths * math.exp(risk_trends.NORMAL_QUANTILE * road_log_se)
     all_roads = roads.pivot(index="year", columns="road_class", values="deaths_per_bn_km")
     road_years = all_roads.conventional / all_roads.motorway
-    # DGT's inspection-based kilometres, the other source, over their own years.
-    crosscheck = read_table("risk_km_crosscheck").dropna(subset=["billion_km_ratio"])
-    dgt_km_end = crosscheck.iloc[-1]
-    dgt_per_tonne = float(dgt_km_end.billion_km_ratio / dgt_km_end.road_fuel_tonnes_ratio) - 1
-    dgt_first, dgt_last = int(crosscheck.year.iloc[0]), int(dgt_km_end.year)
+    # DGT's inspection-based kilometres, the other source: separate yearly estimation exercises,
+    # compared only across a step within one approach.
+    exercises = read_table("risk_km_crosscheck").set_index("year")
+    exercise_years = [int(year) for year in exercises.index]
+    same_approach = exercises.comparable_with_year_before.astype(bool)
+    like_years = [int(year) for year in exercises.index[same_approach]]
+    changed_years = [year for year in exercise_years[1:] if year not in like_years]
+    if not like_years or not changed_years:
+        raise ValueError(
+            "long-run page: the tables no longer support: DGT's kilometres have one step within "
+            "one approach and one across a change of method"
+        )
+    like_year, changed_year = like_years[0], changed_years[0]
+    like_step, changed_step = exercises.loc[like_year], exercises.loc[changed_year]
 
     # The page and the notes state each of these; stop if the tables stop supporting them.
     checks = {
@@ -423,6 +451,21 @@ def _facts() -> SimpleNamespace:
         "year's excess needs, as printed": km_last == last - 1
         and drift_extra > needed(km_last)
         and float(f"{drift_extra * 100:.1f}") > float(_points_up(needed(km_last))),
+        # DGT's kilometres: three exercises, the second by the approach of the first and the third
+        # by another method, so one step is compared and the other is named as crossing the change.
+        "DGT's kilometres are three yearly exercises, one step within one approach and the last "
+        "across a change of method": exercise_years
+        == list(range(exercise_years[0], exercise_years[0] + 3))
+        and like_years == [exercise_years[1]]
+        and changed_years == [exercise_years[2]]
+        and not bool(same_approach.iloc[0]),
+        "the study holds DGT's fleet for the first and last exercises only": bool(
+            exercises.billion_km.isna().tolist() == [False, True, False]
+        ),
+        "each step's change in km per tonne is bounded, low below high": all(
+            float(step.km_per_tonne_change_low) < float(step.km_per_tonne_change_high)
+            for step in (like_step, changed_step)
+        ),
     }
     failed = [name for name, ok in checks.items() if not ok]
     if failed:
@@ -724,6 +767,12 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"of traffic, it rises above the range in {f.km_last}.",
         captions,
     )
+    # DGT's kilometres per tonne of fuel on the like-for-like step and on the step across the
+    # change of method, each bounded by the fleet the study does not hold.
+    like_bound = _bounded(f.like_step.km_per_tonne_change_low, f.like_step.km_per_tonne_change_high)
+    across_bound = _bounded(
+        f.changed_step.km_per_tonne_change_low, f.changed_step.km_per_tonne_change_high
+    )
     body += (
         "<p>The interurban series divides interurban deaths by the vehicle-kilometres the "
         "Ministerio de Transportes measures by traffic counts on State, regional and "
@@ -734,10 +783,21 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"of the rate is too high by about that share, but its comparison moves by less than "
         f"{_fmt_pct(COVERAGE_TOLERANCE, 0)}. Measured interurban kilometres per tonne of "
         f"national fuel grew {_fmt_pct(f.drift_before)} a year over {f.fuel_start}–{fit_end} "
-        f"and {_fmt_pct(f.drift_after)} over {fit_end}–{f.km_last}. DGT's inspection-based "
-        f"kilometres, from {f.dgt_first}, put kilometres per tonne "
-        f"{_fmt_pct(abs(f.dgt_per_tonne))} {'lower' if f.dgt_per_tonne < 0 else 'higher'} in "
-        f"{f.dgt_last} than in {f.dgt_first}.</p>"
+        f"and {_fmt_pct(f.drift_after)} over {fit_end}–{f.km_last}.</p>"
+        "<p>DGT's inspection-based kilometres cover every road but cannot extend that check. Its "
+        f"{f.exercise_years[-1]} release sets side by side the mean kilometres of "
+        f"{WORDS[len(f.exercise_years)]} separate estimation exercises, for "
+        f"{_year_list(f.exercise_years)}, and DGT says the {f.changed_year} exercise used a "
+        "different method, which changed some values (DGT, "
+        f'<a href="{risk_trends.KM_REPORT_2024_URL}">{risk_trends.KM_REPORT_2024_TITLE}</a>, '
+        'p. 4; <a href="sources.html#kilometre-estimates">kilometre estimates</a>). Only the step '
+        f"from {f.like_year - 1} to {f.like_year} compares estimates made by the same approach. "
+        f"The study holds no DGT fleet for {f.like_year}, so with each vehicle type's fleet "
+        f"anywhere between its {f.like_year - 1} and {f.changed_year} counts, kilometres per tonne "
+        f"of fuel were {like_bound} in {f.like_year} than in {f.like_year - 1}. In "
+        f"{f.changed_year} they were {across_bound} than in {f.changed_year - 1}, a step that "
+        "crosses the change of method and cannot be told apart from it, so these estimates "
+        f"cannot measure the change over {f.exercise_years[0]}–{f.exercise_years[-1]}.</p>"
         "<p>If fewer lesser casualties are recorded, crashes per tonne fall and deaths per "
         "crash rise by the same factor, leaving deaths per tonne unchanged. The injury-crash "
         f"series has two steps: injury crashes rose {_fmt_pct(f.step_all, 0)} from "

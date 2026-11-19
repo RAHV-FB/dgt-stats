@@ -6,10 +6,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import site, summaries
+from dgt_stats import risk_trends, site, summaries
 from dgt_stats.exposure_risk import national
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
-from dgt_stats.site import components
+from dgt_stats.site import components, long_run
 from dgt_stats.site import numbers as site_numbers
 from dgt_stats.site.script import JS_FLAG
 
@@ -713,7 +713,11 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     )
     for year in range(plateau, int(fuel.year.max()) + 1):
         assert f'<td class="num">{components._fmt_int(counts.loc[year])}</td>' in long_run, year
-    assert "cannot be joined" not in long_run and "different method" not in long_run
+    # DGT's inspection-based kilometres are three estimation exercises, the last by a different
+    # method; the notes name the change, cite DGT's report and say that the estimates cannot
+    # measure the change across it.
+    assert "different method" in notes and f'href="{risk_trends.KM_REPORT_2024_URL}"' in notes
+    assert "one series" not in notes and "in 2024 than in 2022" not in notes
     seasons = (built / "seasons.html").read_text(encoding="utf-8")
     for name in ("m1_season_profile", "m2_month_effects", "m3_lockdown"):
         assert f'src="figures/{name}.svg"' in seasons
@@ -725,6 +729,88 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
         assert fuel_effects.loc[month, "low"] > 1
         assert f"{float(fuel_effects.loc[month, 'rate_ratio']):.2f} times" in seasons
     assert "per unit of petrol" not in seasons.lower()
+
+
+def test_dgts_kilometre_estimates_are_three_exercises_not_one_series(built: Path) -> None:
+    """DGT's 2024 kilometre release sets three estimation exercises side by side, and DGT's report
+    says the 2024 one used a different method. Wherever the years are described the pages say so
+    and cite the report; the long-run notes compare only the step made by one approach, name the
+    change on the other step and say that the change over the whole span is not measured."""
+    exercises = pd.read_csv(TABLES_DIR / "risk_km_crosscheck.csv").set_index("year")
+    assert exercises.comparable_with_year_before.tolist() == [False, True, False]
+    first, like_year, changed_year = (int(year) for year in exercises.index)
+    data = (built / "data.html").read_text(encoding="utf-8")
+    sources = (built / "sources.html").read_text(encoding="utf-8")
+    for text in (data, sources):
+        # DGT says the 2023 exercise followed the approach of 2022, with refitted models, not that
+        # it was made the same way; and the estimates do not measure the change over the span,
+        # which is not to say that they show none.
+        for wrong in (
+            "as one series",
+            "same basis",
+            "one basis",
+            "points the other way",
+            "made the same way",
+            "give no change",
+        ):
+            assert wrong not in text, wrong
+        assert f'href="{risk_trends.KM_REPORT_2024_URL}"' in text
+        assert risk_trends.KM_REPORT_2024_TITLE in text
+        assert "different method" in text
+    main = data[data.find("<main>") : data.find("</main>")]
+    notes = _sections(main)
+    # The long-run notes: the like-for-like step and the step across the change, each as a bound.
+    long_run_notes = notes["long-run-method"]
+    like, across = exercises.loc[like_year], exercises.loc[changed_year]
+    assert (
+        f"Only the step from {first} to {like_year} compares estimates made by the same approach"
+    ) in long_run_notes
+    assert (
+        "kilometres per tonne of fuel were "
+        f"{long_run._bounded(like.km_per_tonne_change_low, like.km_per_tonne_change_high)} in "
+        f"{like_year} than in {first}"
+    ) in long_run_notes
+    assert (
+        f"{long_run._bounded(across.km_per_tonne_change_low, across.km_per_tonne_change_high)} "
+        f"than in {like_year}, a step that crosses the change of method"
+    ) in long_run_notes
+    assert f"cannot measure the change over {first}–{changed_year}" in long_run_notes
+    # The bound's words follow its signs, and a bound that prints as 0.0% is given no direction.
+    assert long_run._bounded(-0.002, 0.03) == "between 0.2% lower and 3.0% higher"
+    assert long_run._bounded(-0.058, -0.028) == "between 2.8% and 5.8% lower"
+    assert long_run._bounded(0.01, 0.03) == "between 1.0% and 3.0% higher"
+    assert long_run._bounded(-0.0004, 0.03) == "up to 3.0% higher"
+    assert long_run._bounded(-0.058, 0.0004) == "up to 5.8% lower"
+    with pytest.raises(ValueError):
+        long_run._bounded(-0.0004, 0.0004)
+    # The vehicles notes: the later exercises, the first by the same approach and the last by
+    # another method, and no comparison.
+    vehicle_notes = notes["vehicle-kilometres"]
+    assert f"for {like_year}, by the same approach, and for {changed_year}" in vehicle_notes
+    assert f"for {changed_year}, by a different method" in vehicle_notes
+    assert "does not compare its rates across years" in vehicle_notes
+    assert 'href="sources.html#kilometre-estimates"' in vehicle_notes
+    # The drivers notes: the level of the latest exercise and the step in its car mean.
+    step = float(exercises.loc[changed_year, "car_mean_change"])
+    assert (
+        f"its {changed_year} mean per car is {components._fmt_pct(abs(step))} "
+        f"{'below' if step < 0 else 'above'} its {like_year} estimate"
+    ) in notes["drivers-per-km"]
+    assert "the central ratios between ages do not depend on it" in notes["drivers-per-km"]
+    # The sources page: three releases, two used, and what each exercise did.
+    assert "in two of DGT&#x27;s three yearly releases" in sources or (
+        "in two of DGT's three yearly releases" in sources
+    )
+    assert 'id="kilometre-estimates"' in sources
+    assert f"compares only {first} with {like_year}" in sources
+    assert "observed reading kept wherever a valid one exists" in sources
+    # The 2023 exercise followed the approach of 2022 with refitted models, as its report says.
+    assert (
+        f"The {like_year} exercise followed the approach of {first}, with the models refitted on "
+        "a partly different set of inspection years and some variables changed"
+    ) in sources
+    assert f'href="{risk_trends.KM_REPORT_2023_URL}"' in sources
+    assert f"{risk_trends.KM_REPORT_2023_TITLE}</a>, pp. 4, 11 and 12" in sources
 
 
 def test_every_internal_link_and_anchor_resolves(built: Path) -> None:

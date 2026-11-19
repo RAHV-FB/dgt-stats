@@ -488,10 +488,13 @@ KM_SERIES_CATEGORIES = {
 def read_km_mean_series_2024() -> pd.DataFrame:
     """Mean annual kilometres by vehicle category for each year the 2024 release covers.
 
-    Table 6 of DGT's 2024 release (sheet ``Tabla 6``) sets out mean annual km per vehicle for
-    2022, 2023 and 2024 side by side, as one series. Its 2022 values for mopeds, motorcycles, cars,
-    vans and buses equal the 2022 release's fleet-weighted means (``km_crosscheck`` checks this).
-    The table gives no fleet for 2023, so it yields mean kilometres, not totals, for that year.
+    Table 6 of DGT's 2024 release (sheet ``Tabla 6``) sets out the mean annual km per vehicle of
+    DGT's three estimation exercises, 2022, 2023 and 2024, side by side. They are not one series:
+    the 2024 exercise used a different method, which DGT says changed some values
+    (``risk_trends.KM_METHODS``). Its 2022 values for mopeds, motorcycles, cars, vans and buses
+    equal the 2022 release's fleet-weighted means (``km_crosscheck`` checks this, which shows where
+    the row comes from, not that the years compare). The table gives no fleet for 2023, so it
+    yields mean kilometres, not totals, for that year.
     """
     frame = pd.read_excel(KM_MEAN_BY_TYPE_2024_PATH, sheet_name="Tabla 6", header=0)
     frame.columns = [" ".join(str(column).split()) for column in frame.columns]

@@ -24,7 +24,7 @@ processing. Definitions such as the public-holiday calendars are typed too.
 | DGT crash microdata | injury crash | 2016-2024 | associations with severity, the crash explorer, deaths per measured kilometre by road class |
 | DGT yearbook series | year, month or province totals | 1993-2024 | long-run trends, seasons, the 2006 licence, reference totals |
 | DGT yearly statistical tables | aggregate cells | 2014-2024 | vehicles involved by type, driver deaths and involvements by age and vehicle |
-| DGT kilometre estimates (ITV) | fleet and mean kilometres by vehicle type and age; vehicles and kilometres by category | 2022, 2024 | vehicle rates per kilometre; the national car-kilometre total for driver age |
+| DGT kilometre estimates (ITV) | fleet and mean kilometres by vehicle type and age; vehicles and kilometres by category | 2022, 2024 | vehicle rates per kilometre; the national car-kilometre total for driver age; kilometres per tonne of fuel, compared from 2022 to 2023 only (the step to 2024 crosses a change of method) |
 | DGT driver census | licence holders by province, sex and age | 2014-2025 | casualties per licence holder |
 | DGT speed-factor report | year, factor, road type | 2014-2023 | speed and other recorded factors |
 | INE population | residents by province, age and sex | 2002-2025 | rates per resident |
@@ -247,8 +247,11 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   dual carriageways almost only in 2013-2015.
 - All model results are associations. The 2006 analysis describes a fall that coincides in time with
   a policy change, and its placebo tests show that similar falls occur without one.
-- Vehicle-kilometres by vehicle type exist in detail for 2022 only. Kilometres by driver age are
-  estimated from regional travel surveys and carried to Spain, and the public EMEF files stop at 65
-  and over.
+- Vehicle-kilometres by vehicle type exist in detail for 2022 only. DGT's kilometre estimates for
+  2022, 2023 and 2024 are three separate exercises, and DGT says the 2024 one used a different
+  method, which changed some values, so they are not one series: only 2022 to 2023 compares
+  estimates made by the same approach ([`data_sources.md`](data_sources.md)). Kilometres by driver
+  age are estimated from regional travel surveys and carried to Spain, and the public EMEF files
+  stop at 65 and over.
 - The regional crash records have no measure of travel. The Catalan file holds only serious crashes.
 - No record is linked across sources.
