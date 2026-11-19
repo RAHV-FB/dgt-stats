@@ -212,3 +212,102 @@ def test_sources_page_describes_the_uneven_recording_of_dgt_fields(pages: dict[s
     # The junction flag is described as inverted, not as a new way of marking missing types.
     assert "the junction flag the wrong way round" in text
     assert "instead of leaving it blank" not in text
+
+
+def _main(text: str) -> str:
+    import html
+
+    return html.unescape(text[text.find("<main>") : text.find("</main>")])
+
+
+def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
+    pages: dict[str, str],
+) -> None:
+    """The file codes motorways and dual carriageways as such only in 2013-2015, so the page
+    compares road types within those years and makes no claim from the pooled coding."""
+    text = _main(pages["catalonia"])
+    # The pooled coding's claims are gone.
+    assert "Most fatal crashes were on conventional roads" not in text
+    assert "overlaps that of conventional roads" not in text
+    shares = _table("cat_fatal_share")
+    roads = shares[shares.dimension == "road type"].set_index("level")
+    assert set(roads.dataset) == {"Catalonia 2013-2015"}
+    conventional = roads.loc["Carretera convencional"]
+    motorway = roads.loc["Autopista"]
+    assert "codes motorways and dual carriageways as such almost only in 2013–2015" in text
+    assert "Road types are therefore compared within 2013–2015 only" in text
+    assert (
+        "about half of the fatal crashes were on conventional roads "
+        f"({_fmt_int(conventional.events)} of {_fmt_int(roads.events.sum())})" in text
+    )
+    assert f"highest on motorways, {_fmt_pct(motorway.share)} of {_fmt_int(motorway.n)}" in text
+    # The motorway that switches coding is named with its counts.
+    road = _table("cat_road_type_by_road").set_index("road").loc["AP-7"]
+    assert (
+        f"The AP-7 motorway, for example, is coded as a motorway in all "
+        f"{_fmt_int(road.crashes_coded_years)} of its crashes" in text
+    )
+    assert (
+        f"conventional road in {_fmt_int(road.conventional_other_years)} of its "
+        f"{_fmt_int(road.crashes_other_years)} crashes in the other years" in text
+    )
+    # DGT's coding of the same crashes, in every year, with the shares computed from its counts.
+    years = _table("cat_road_type_by_year")
+    dgt = years[years.source == "DGT"].groupby("label")[["crashes", "fatal_crashes"]].sum()
+    on = dgt.fatal_crashes / dgt.crashes
+    assert (
+        f"put the fatal share at {_fmt_pct(on['motorway'])} on motorways" in text
+        and f"against {_fmt_pct(on['conventional road'])} on conventional roads" in text
+    )
+    assert 'href="tables/cat_road_type_by_year.csv"' in pages["catalonia"]
+    # Figure 1 shows the zone over every year and road type over the years that code it, and
+    # its caption names both periods.
+    import json
+
+    from dgt_stats.paths import FIGURES_DIR
+
+    caption = json.loads((FIGURES_DIR / "captions.json").read_text(encoding="utf-8"))[
+        "cat1_fatal_by_road"
+    ]
+    assert "by zone in 2010–2023, and by road type in 2013–2015" in caption
+    assert "5,715 of them in 2013–2015" in caption
+
+
+def test_coding_breaks_list_the_catalan_files_road_types(pages: dict[str, str]) -> None:
+    import html
+
+    data = pages["data"]
+    start = data.index('id="coding-breaks"')
+    block = html.unescape(data[start : data.index("<p>The fog and strong-wind fields", start)])
+    assert "Coding breaks in the police records" in block
+    assert "Five changes in coding affect series by road type and junction" in block
+    years = _table("cat_road_type_by_year")
+    cat = years[years.source == "Servei Català de Trànsit"]
+    motorway = cat[cat.road_type == "Autopista"]
+    coded = _fmt_int(motorway[motorway.file_codes_motorways].crashes.sum())
+    assert (
+        "The Servei Català de Trànsit's file codes motorways and dual carriageways as such almost "
+        f"only in 2013–2015: {coded} of the {_fmt_int(motorway.crashes.sum())} crashes it codes "
+        "as on a motorway" in block
+    )
+    dgt = years[(years.source == "DGT") & years.label.isin(["motorway", "dual carriageway"])]
+    assert (
+        f"code {_fmt_int(dgt.crashes.sum())} of them as on motorways or dual carriageways" in block
+    )
+
+
+def test_the_model_notes_disclose_the_road_type_break(pages: dict[str, str]) -> None:
+    notes = _main(pages["data"])
+    start = notes.index("How the Catalan severity model was built")
+    notes = notes[start:]
+    levels = _table("sev_road_levels")
+    motorway = levels[levels.road == "motorway"]
+    in_years = motorway[motorway.year.between(2013, 2015)].crashes.sum()
+    assert (
+        f"{_fmt_int(in_years)} of the {_fmt_int(motorway.crashes.sum())} at its motorway level"
+        in notes
+    )
+    tested = levels[levels.year.between(2016, 2023) & levels.road.isin(["motorway"])]
+    assert f"hold only {_fmt_int(tested.crashes.sum())} and" in notes
+    assert "no estimate on the model page uses them" in notes
+    assert "the ratios of the worked examples on the model page move by at most" in notes

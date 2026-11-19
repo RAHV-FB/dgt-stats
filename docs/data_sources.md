@@ -267,7 +267,13 @@ the DGT microdata.
 | `barcelona/2025/accidents_tipus_gu_bcn_2025.csv` (`download(5).csv`) | 2025 | the type of each crash (collision, run-over, fall...), one row per crash; "Encalç", the Catalan file's term for a rear-end collision, marks almost only serious crashes |
 
 The Catalan file holds no slight-injury crashes, so it describes severity among serious crashes,
-not crash frequency; its speed field is the road's limit, not a driving speed.
+not crash frequency; its speed field is the road's limit, not a driving speed. Its road-type field
+(`D_TIPUS_VIA`) codes motorways (`Autopista`) and dual carriageways (`Autovia`) as such almost only
+in 2013-2015: 204 of its 224 motorway crashes and 414 of its 496 dual-carriageway crashes are from
+those years. In the other years crashes on the same roads are coded `Carretera convencional`: the
+AP-7 is a motorway in 108 of its 108 crashes of 2013-2015 and a conventional road in 413 of its 422
+crashes of the other years (`cat_road_type_by_year`, `cat_road_type_by_road`). Compare road types
+only within 2013-2015; the zone fields (`zona`, `D_SUBZONA`) do not change with it.
 
 ## Working-day mobility survey (`emef/`)
 

@@ -63,6 +63,9 @@ SPECIFICATION_WORDS = {
 FITTED = "fitted (named owner network or not a conventional road)"
 EXCLUDED = "excluded: both"
 EVERYTHING = "all crashes in the file"
+# The road levels the Catalan file codes as such almost only in a few years (``sev_road_levels``).
+CODED_SOME_YEARS = ("motorway", "dual_carriageway")
+CAT_SOURCE = "Servei Català de Trànsit"
 
 
 def _check(holds: bool, claim: str) -> None:
@@ -351,6 +354,52 @@ def _facts() -> SimpleNamespace:
         "interval",
     )
     first_period, second_period = (p.replace("-", "–") for p in stability_periods[:2])
+
+    # The road levels the file codes as such almost only in a few years, and the contrasts
+    # refitted with the coding of the other years applied to every year.
+    coding_years = read_table("cat_road_type_by_year")
+    coded = sorted(
+        int(y)
+        for y in coding_years[
+            (coding_years.source == CAT_SOURCE) & coding_years.file_codes_motorways.astype(bool)
+        ].year.unique()
+    )
+    coded_period = f"{coded[0]}–{coded[-1]}"
+    levels = read_table("sev_road_levels")
+    levels = levels[levels.road.isin(CODED_SOME_YEARS)]
+    level_all = levels.groupby("road").crashes.sum()
+    level_coded = levels[levels.year.isin(coded)].groupby("road").crashes.sum()
+    in_test = levels.year.between(int(first_test), int(last_test))
+    level_test = levels[in_test].groupby("road").crashes.sum().reindex(CODED_SOME_YEARS).fillna(0)
+    mostly_coded = level_coded.reindex(CODED_SOME_YEARS) > 0.8 * level_all.reindex(CODED_SOME_YEARS)
+    _check(
+        bool(mostly_coded.all())
+        and float(level_test.sum()) < 0.01 * float(calc.n)
+        and not set(coded) & set(range(int(first_test), int(last_test) + 1)),
+        "the motorway and dual-carriageway levels rest almost only on the years that code them, "
+        "and the test years hold hardly any such crash",
+    )
+    _check(
+        not any(name == "road" and level in CODED_SOME_YEARS for name, level, _ in EXAMPLES),
+        "no worked example uses the motorway or dual-carriageway level",
+    )
+    recoded = read_table("sev_road_coding").set_index(["input", "level"])
+    shifts = [
+        abs(float(recoded.loc[(name, level), "ratio"]) - float(interurban.loc[(name, level)].ratio))
+        for name, level, _ in EXAMPLES
+    ]
+    widths = [
+        float(interurban.loc[(name, level)].ratio_high - interurban.loc[(name, level)].ratio_low)
+        for name, level, _ in EXAMPLES
+    ]
+    recoded_base = float(recoded.base_probability.iloc[0])
+    _check(
+        all(shift < width / 4 for shift, width in zip(shifts, widths))
+        and abs(recoded_base - base) < 0.005,
+        "with one road coding for every year, the worked examples and the reference crash move "
+        "far less than their intervals",
+    )
+    largest_shift = max(shifts)
     # Every name above is a fact the page or its notes quote.
     return SimpleNamespace(**locals())
 
@@ -621,6 +670,25 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(f.fitted_all.fatal_share)}, and "
         f"{_fmt_pct(f.everything_interurban.fatal_share)} of interurban crashes instead of "
         f"{_fmt_pct(f.fitted_interurban.fatal_share)}.</p>"
+        "<p>The file codes motorways and dual carriageways as such almost only in "
+        f'{f.coded_period} (<a href="#coding-breaks">coding breaks</a>). Of the crashes the '
+        f"model is fitted on, {_fmt_int(f.level_coded['motorway'])} of the "
+        f"{_fmt_int(f.level_all['motorway'])} at its motorway level and "
+        f"{_fmt_int(f.level_coded['dual_carriageway'])} of the "
+        f"{_fmt_int(f.level_all['dual_carriageway'])} at its dual-carriageway level are from "
+        f"those years, and the test years {f.first_test}–{f.last_test} hold only "
+        f"{_fmt_int(f.level_test['motorway'])} and "
+        f"{_fmt_int(f.level_test['dual_carriageway'])}. In the other years crashes on motorways "
+        "and dual carriageways count under the conventional road of their owner network, the "
+        "regional network of the reference crash among them. The contrasts for the two levels "
+        'in the <a href="tables/sev_contrasts.csv">table of contrasts</a> therefore describe '
+        "crashes of those years, and no estimate on the model page uses them. Refitted with the "
+        "file's coding of the other years applied to every year, which counts each motorway and "
+        "dual-carriageway crash under the conventional road of its owner network (or leaves it "
+        "out where none is named, as on conventional roads), the ratios of the worked examples "
+        f"on the model page move by at most {f.largest_shift:.2f}, far less than the widths of "
+        "their intervals, and the reference crash's estimated fatal share from "
+        f"{_fmt_pct(f.base)} to {_fmt_pct(f.recoded_base)}.</p>"
         "<p>A more flexible method, gradient-boosted trees, ranked crashes "
         f"{f.trees_compared} ({_auc(f.trees.roc_auc)}) but gives no interval for an estimate and "
         f"cannot be read term by term, so the logistic model is the one published. The method "

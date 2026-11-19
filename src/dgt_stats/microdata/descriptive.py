@@ -24,9 +24,11 @@ from dgt_stats.paths import TABLES_DIR
 
 MIN_N = 30
 
+# Every Catalan breakdown but road type is over all the file's years. Road type is over the years
+# in which the file codes motorways and dual carriageways as such (``catalonia.road_type_years``);
+# in the others it codes the same roads as conventional roads.
 CAT_DIMENSIONS = {
     "zone": "D_SUBZONA",
-    "road type": "D_TIPUS_VIA",
     "speed limit": "speed_limit_category",
     "lighting": "D_LLUMINOSITAT",
     "crash type": "tipAcc",
@@ -40,6 +42,7 @@ CAT_DIMENSIONS = {
     "year": "year",
     "units involved": "single_unit_label",
 }
+CAT_ROAD_TYPE = {"road type": "D_TIPUS_VIA"}
 # English labels for the Catalan code values shown on the site; the published value is kept in
 # ``level`` beside it. Definitions only: no value is re-coded.
 CATALAN_LABELS = {
@@ -217,27 +220,61 @@ def _barcelona_label(frame: pd.DataFrame) -> str:
     return f"Barcelona {years[0]}" if len(years) == 1 else f"Barcelona {years[0]}-{years[-1]}"
 
 
+CAT_UNIT = "crash with a death or serious injury"
+
+
 def catalonia_severity() -> pd.DataFrame:
     crashes = catalonia.read().copy()
     crashes["single_unit_label"] = np.where(crashes.single_unit, "one unit", "two or more units")
-    out = shares(
-        crashes,
-        "fatal",
-        CAT_DIMENSIONS,
-        _catalonia_label(crashes),
-        "fatal",
-        "crash with a death or serious injury",
-    )
+    label = _catalonia_label(crashes)
+    out = shares(crashes, "fatal", CAT_DIMENSIONS, label, "fatal", CAT_UNIT)
+    # Road type only in the years that code motorways and dual carriageways as such, labelled
+    # with those years.
+    coded = crashes[crashes.year.isin(catalonia.road_type_years(crashes))]
+    roads = shares(coded, "fatal", CAT_ROAD_TYPE, _catalonia_label(coded), "fatal", CAT_UNIT)
     flags = flag_shares(
-        crashes,
-        "fatal",
-        CAT_UNIT_FLAGS,
-        _catalonia_label(crashes),
-        "fatal",
-        "crash with a death or serious injury",
-        "unit type involved",
+        crashes, "fatal", CAT_UNIT_FLAGS, label, "fatal", CAT_UNIT, "unit type involved"
     )
-    return pd.concat([out, flags], ignore_index=True)
+    return pd.concat([out, roads, flags], ignore_index=True)
+
+
+# A road counts as coded a motorway or dual carriageway along its length when the file codes at
+# least this share of its crashes in the years that code road types (``road_type_years``) as one
+# or the other. Roads with motorway or dual-carriageway sections only fall below it.
+WHOLE_ROAD_SHARE = 0.9
+ROAD_TYPE_COUNTS = {
+    "motorway": "Autopista",
+    "dual_carriageway": "Autovia",
+    "conventional": catalonia.CONVENTIONAL_ROAD,
+}
+
+
+def road_type_by_road() -> pd.DataFrame:
+    """The roads the file codes as motorways or dual carriageways along their length in the years
+    that code road types, with their crashes in those years and in the other years by recorded
+    road type: the check that the other years code the same roads as conventional roads."""
+    crashes = catalonia.read()
+    years = catalonia.road_type_years(crashes)
+    named = crashes[crashes.road.notna()].copy()
+    named["coded_years"] = named.year.isin(years)
+    high = named.D_TIPUS_VIA.isin(catalonia.HIGH_CAPACITY_ROADS)
+    share = high[named.coded_years].groupby(named.road[named.coded_years]).mean()
+    kept = named[named.road.isin(share.index[share >= WHOLE_ROAD_SHARE])]
+    rows = []
+    for road, part in kept.groupby("road"):
+        row = {"road": road, "years_coding_road_types": f"{years[0]}-{years[-1]}"}
+        inside = part[part.coded_years]
+        recorded = inside.D_TIPUS_VIA[inside.D_TIPUS_VIA.isin(catalonia.HIGH_CAPACITY_ROADS)]
+        row["coded_as"] = CATALAN_LABELS[recorded.value_counts().index[0]]
+        for period, frame in (("coded_years", inside), ("other_years", part[~part.coded_years])):
+            row[f"crashes_{period}"] = len(frame)
+            for name, value in ROAD_TYPE_COUNTS.items():
+                row[f"{name}_{period}"] = int((frame.D_TIPUS_VIA == value).sum())
+        rows.append(row)
+    out = pd.DataFrame(rows)
+    return out.sort_values(["crashes_other_years", "road"], ascending=[False, True]).reset_index(
+        drop=True
+    )
 
 
 def road_user(people: pd.DataFrame) -> pd.Series:
@@ -373,6 +410,7 @@ def cause_profiles() -> pd.DataFrame:
 def write() -> dict[str, pd.DataFrame]:
     tables = {
         "cat_fatal_share": catalonia_severity(),
+        "cat_road_type_by_road": road_type_by_road(),
         "cat_frequency": catalonia_frequency(),
         "bcn_person_severity_share": barcelona_person_severity(),
         "bcn_crash_severity_share": barcelona_crash_severity(),

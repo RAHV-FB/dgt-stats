@@ -34,6 +34,7 @@ from dgt_stats.site.components import (
     render_page,
     summary,
 )
+from dgt_stats.site.regional import _road_type_facts
 from dgt_stats.site.regional_common import _year_label
 
 TITLES = dict(ALL_PAGES)
@@ -434,10 +435,14 @@ def _coding_breaks() -> str:
         }
     )
     severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
+    catalonia = f'<a href="catalonia.html">{TITLES["catalonia"]}</a>'
+    # The Servei Català de Trànsit file's own break, from the tables behind the Catalonia page.
+    road = _road_type_facts(read_table("cat_fatal_share"))
     return (
-        '<h3 id="coding-breaks">Coding breaks in DGT\'s records</h3>'
-        "<p>Four changes in DGT's coding affect series by road type and junction, and all four "
-        "come from the records for the four Catalan provinces.</p>"
+        '<h3 id="coding-breaks">Coding breaks in the police records</h3>'
+        "<p>Five changes in coding affect series by road type and junction. Four are in DGT's "
+        "coding, and all four come from the records for the four Catalan provinces; the fifth "
+        "is in the Servei Català de Trànsit's own file.</p>"
         f"<ul><li>Until {switch - 1} those records code almost every crash on a conventional "
         "road as a conventional road with a dual carriageway "
         f"({_fmt_int(cat_before.road_type_5_dual_carriageway)} such crashes in {switch - 1}, "
@@ -485,11 +490,25 @@ def _coding_breaks() -> str:
         f"flag, against {_fmt_int(near_others.sum())} in all the other years before {flip}; "
         "counted at a junction, they bring that year's share to "
         + _join([_fmt_pct(narrow_with_near.loc[y], 0) for y in narrow_years])
-        + ".</li></ul>"
+        + ".</li><li>The Servei Català de Trànsit's file codes motorways and dual carriageways "
+        f"as such almost only in {road.coded_period}: {_fmt_int(road.motorways[True])} of the "
+        f"{_fmt_int(road.motorways.sum())} crashes it codes as on a motorway are from those "
+        f"years, and {_fmt_int(road.duals[True])} of the {_fmt_int(road.duals.sum())} on a dual "
+        "carriageway. In the other years it codes nearly every crash on the same roads as a "
+        f"crash on a conventional road: on the {_words(road.whole_roads)} roads it codes as "
+        f"motorways or dual carriageways in at least {_fmt_pct(road.whole_share, 0)} of their "
+        "crashes of "
+        f"{road.coded_period}, {_fmt_int(road.switched)} of the {_fmt_int(road.other_years)} "
+        "crashes of the other years are coded as on conventional roads. DGT's records hold the "
+        f"same crashes for {road.dgt_period} and code {_fmt_int(road.dgt_high)} of them as on "
+        f"motorways or dual carriageways, against the file's {_fmt_int(road.file_high)}.</li></ul>"
         "<p>Road-type series are therefore read year by year and alongside zone, the two kinds "
         "of conventional road form one group, and no road-type trend is drawn. Comparisons of "
         "Catalonia with the rest of Spain group every conventional road together for the same "
-        "reason.</p>"
+        "reason. The Catalan file's road types are compared only within "
+        f"{road.coded_period} ({catalonia}), and the Catalan severity model's motorway and dual-"
+        'carriageway terms rest almost only on those years (<a href="#how-the-model-was-built">'
+        "how the model was built</a>).</p>"
         f"<p>Junction shares as published are not compared across {flip}. The association of "
         "junctions with fatal outcomes reads the flag the other way round in those "
         "province-years, which puts the Catalan share at a junction at "

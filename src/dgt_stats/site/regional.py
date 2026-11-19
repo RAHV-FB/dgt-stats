@@ -5,11 +5,14 @@ methodology page (``technical_notes``)."""
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 
 import pandas as pd
 
+from dgt_stats.metrics import wilson
 from dgt_stats.microdata.charts import ROAD_USER_LABELS
+from dgt_stats.microdata.descriptive import WHOLE_ROAD_SHARE
 from dgt_stats.site.components import (
     ALL_PAGES,
     _fmt_dec,
@@ -65,6 +68,16 @@ CAT_INFLUENCES = {
 
 NUMBER_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
+# The road types as the Catalan file records them, and the two sources of the table that compares
+# the file's road types by year with DGT's coding of the same crashes.
+CAT_MOTORWAY, CAT_DUAL, CAT_CONVENTIONAL = "Autopista", "Autovia", "Carretera convencional"
+CAT_SOURCE, DGT_SOURCE = "Servei Català de Trànsit", "DGT"
+# Above this share of their crashes in the years that code road types, the file codes those road
+# types almost only in those years; below this share of a year's interurban crashes it codes them
+# hardly at all in the others.
+MOSTLY_CODED_YEARS = 0.8
+HARDLY_CODED = 0.05
+
 # Barcelona's two cause lists: causes attached to a driver's action, and contributing factors.
 BCN_CAUSE_KINDS = {" (driver)": "driver cause", " (mediate)": "contributing factor"}
 
@@ -100,6 +113,131 @@ def _blank_label(level: object) -> str:
     raise ValueError(f"catalonia page: no human name for the recorded level {level!r}")
 
 
+def _period(dataset: str) -> str:
+    """The span of years in a Catalan table's dataset label, written with an en dash."""
+    return re.search(r"\d{4}-\d{4}", dataset).group(0).replace("-", "–")
+
+
+def _pooled_share(rows: pd.DataFrame) -> SimpleNamespace:
+    """Crashes, fatal crashes, the fatal share and its 95% interval, over the rows given."""
+    n, events = int(rows.crashes.sum()), int(rows.fatal_crashes.sum())
+    low, high = wilson(events, n)
+    return SimpleNamespace(n=n, events=events, share=events / n, ci_low=low, ci_high=high)
+
+
+def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
+    """The road-type coding break and the comparisons that stand despite it: the file's road
+    types within the years that code them, and DGT's coding of the same crashes."""
+    by_year = read_table("cat_road_type_by_year")
+    by_road = read_table("cat_road_type_by_road")
+    recorded = shares[shares.dimension == "road type"]
+    roads = _dimension(shares, "road type")
+    coded_period = _period(str(recorded.dataset.iloc[0]))
+    file_rows = by_year[by_year.source == CAT_SOURCE]
+    dgt_rows = by_year[by_year.source == DGT_SOURCE]
+    coded_years = sorted(int(y) for y in file_rows[file_rows.file_codes_motorways].year.unique())
+    first_coded, last_coded = coded_years[0], coded_years[-1]
+    _check(
+        coded_years == list(range(first_coded, last_coded + 1))
+        and coded_period == f"{first_coded}–{last_coded}"
+        and int(recorded.n.sum()) == int(file_rows[file_rows.file_codes_motorways].crashes.sum()),
+        "catalonia",
+        "road types are compared over one run of years, those in which the file codes "
+        "motorways and dual carriageways",
+    )
+    by_type = file_rows.groupby(["road_type", "file_codes_motorways"]).crashes.sum().unstack()
+    motorways, duals = by_type.loc[CAT_MOTORWAY], by_type.loc[CAT_DUAL]
+    high = file_rows[file_rows.road_type.isin([CAT_MOTORWAY, CAT_DUAL])]
+    interurban = read_table("cat_frequency")
+    interurban = interurban[interurban.zone == "interurban road"].groupby("year").crashes.sum()
+    high_share = high.groupby("year").crashes.sum().reindex(interurban.index, fill_value=0)
+    high_share = high_share / interurban
+    _check(
+        all(float(t[True]) > MOSTLY_CODED_YEARS * float(t.sum()) for t in (motorways, duals))
+        and float(high_share.drop(index=coded_years).max()) < HARDLY_CODED,
+        "catalonia",
+        "the file codes motorways and dual carriageways almost only in a few years, and hardly "
+        "at all in the others",
+    )
+    # The motorway the file codes as one in all its crashes of those years, with the most crashes
+    # in the other years.
+    whole = by_road[
+        (by_road.coded_as == "motorway")
+        & (by_road.motorway_coded_years == by_road.crashes_coded_years)
+    ]
+    example = whole.sort_values("crashes_other_years").iloc[-1]
+    _check(
+        example.conventional_other_years > 0.9 * example.crashes_other_years,
+        "catalonia",
+        "in the other years the file codes nearly every crash on that motorway as on a "
+        "conventional road",
+    )
+    switched = int(by_road.conventional_other_years.sum())
+    other_years = int(by_road.crashes_other_years.sum())
+    _check(
+        switched > 0.9 * other_years,
+        "catalonia",
+        "on the roads coded as motorways or dual carriageways along their length, nearly every "
+        "crash of the other years is coded as on a conventional road",
+    )
+    overlap_years = sorted(set(dgt_rows.year))
+    file_high = high[high.year.isin(overlap_years)].crashes.sum()
+    dgt_high = dgt_rows[dgt_rows.label.isin(["motorway", "dual carriageway"])]
+    yearly_dgt = dgt_high.groupby("year").crashes.sum()
+    yearly_file = high.groupby("year").crashes.sum().reindex(overlap_years, fill_value=0)
+    _check(
+        bool((yearly_dgt.reindex(overlap_years) > 5 * yearly_file).all())
+        and not set(overlap_years) & set(coded_years),
+        "catalonia",
+        "in every year both hold, DGT's records code several times as many of the same crashes "
+        "as on motorways or dual carriageways as the file does",
+    )
+    conventional = roads.set_index("level").loc[CAT_CONVENTIONAL]
+    top_road = roads.iloc[0]
+    coded_fatal = int(recorded.events.sum())
+    _check(
+        0.4 < conventional.events / coded_fatal < 0.6,
+        "catalonia",
+        "about half of the fatal crashes of the years that code road types were on conventional "
+        "roads",
+    )
+    _check(
+        top_road.level == CAT_MOTORWAY and roads.iloc[-1].label == "urban street",
+        "catalonia",
+        "in those years motorways have the highest fatal share of any road type and urban "
+        "streets the lowest",
+    )
+    dgt_motorway = _pooled_share(dgt_rows[dgt_rows.label == "motorway"])
+    dgt_conventional = _pooled_share(dgt_rows[dgt_rows.label == "conventional road"])
+    _check(
+        dgt_motorway.ci_low > dgt_conventional.ci_high,
+        "catalonia",
+        "in DGT's coding of the same crashes, crashes on motorways were more often fatal than "
+        "crashes on conventional roads",
+    )
+    dgt_period = f"{overlap_years[0]}–{overlap_years[-1]}"
+    return SimpleNamespace(
+        roads=roads,
+        coded_period=coded_period,
+        coded_n=int(recorded.n.sum()),
+        coded_fatal=coded_fatal,
+        conventional=conventional,
+        top_road=top_road,
+        motorways=motorways,
+        duals=duals,
+        example=example,
+        switched=switched,
+        other_years=other_years,
+        whole_roads=len(by_road),
+        whole_share=WHOLE_ROAD_SHARE,
+        file_high=int(file_high),
+        dgt_high=int(dgt_high.crashes.sum()),
+        dgt_motorway=dgt_motorway,
+        dgt_conventional=dgt_conventional,
+        dgt_period=dgt_period,
+    )
+
+
 # ----------------------------------------------------------------------------- Catalonia
 def _catalonia_facts() -> SimpleNamespace:
     """Every figure the Catalonia page and its technical notes quote, read from the tables, with
@@ -115,15 +253,13 @@ def _catalonia_facts() -> SimpleNamespace:
     years = shares[shares.dimension == "year"].level.astype(int)
     first, last = int(years.min()), int(years.max())
     period = f"{first}–{last}"
-    roads = _dimension(shares, "road type")
-    top_road = roads.iloc[0]
+    road = _road_type_facts(shares)
     zones = _dimension(shares, "zone").set_index("label")
     interurban, urban = zones.loc["interurban road"], zones.loc["urban street"]
     units = _dimension(shares, "unit type involved")
     units = units[units.level != "all"].set_index("level")
     heavy, motorcycle = units.loc["heavy vehicle"], units.loc["motorcycle"]
     through = zones.loc["through-town road"]
-    conventional = roads.set_index("level").loc["Carretera convencional"]
     crash_types = _dimension(shares, "crash subtype")
     top_type = crash_types.iloc[0]
     lighting = _dimension(shares, "lighting").set_index("label")
@@ -144,24 +280,9 @@ def _catalonia_facts() -> SimpleNamespace:
         "roads in between",
     )
     _check(
-        conventional.events > overall.events / 2,
+        units.share.idxmax() == "heavy vehicle",
         "catalonia",
-        "conventional roads account for most fatal crashes",
-    )
-    _check(
-        top_road.level != conventional.name
-        and top_road.n < 0.05 * overall.n
-        and top_road.ci_low <= conventional.ci_high
-        and conventional.ci_low <= top_road.ci_high,
-        "catalonia",
-        "the road type with the highest point estimate has few crashes, and its interval "
-        "overlaps that of conventional roads",
-    )
-    _check(
-        roads.iloc[-1].label == "urban street" and units.share.idxmax() == "heavy vehicle",
-        "catalonia",
-        "urban streets have the lowest fatal share of any road type, and crashes involving a "
-        "heavy vehicle the highest of any vehicle",
+        "crashes involving a heavy vehicle have the highest fatal share of any vehicle",
     )
     _check(
         top_type.label == "head-on collision",
@@ -324,21 +445,38 @@ def page_catalonia(captions: dict[str, str]) -> str:
         '<a href="severity-models.html">crash severity model</a>, built on this file, estimates '
         "the fatal share for a combination of circumstances, each adjusted for the others.</p>"
     )
+    road = f.road
+    example = road.example
     body += (
-        "<p>Most fatal crashes were on conventional roads: "
-        f"{_fmt_int(f.conventional.events)} of the {_fmt_int(overall.events)}, with "
-        f"{_fmt_pct(f.conventional.share)} of the {_fmt_int(f.conventional.n)} serious crashes "
-        "on those roads fatal. Roads through towns lay between interurban roads and urban "
-        f"streets, at {_fmt_pct(f.through.share)}. {f.top_road.label.capitalize()}s had the "
-        f"highest share of any road type ({_fmt_pct(f.top_road.share)}), but from only "
-        f"{_fmt_int(f.top_road.n)} crashes, and its 95% interval "
-        f"({_interval(f.top_road.ci_low, f.top_road.ci_high)}) overlaps that of conventional "
-        "roads.</p>"
+        "<p>Roads through towns lay between interurban roads and urban streets, at "
+        f"{_fmt_pct(f.through.share)}. The file also records the type of road, but it codes "
+        f"motorways and dual carriageways as such almost only in {road.coded_period}; in the "
+        "other years it codes nearly every crash on the same roads as a crash on a conventional "
+        "road. The "
+        f"{esc(example.road)} motorway, for example, is coded as a motorway in all "
+        f"{_fmt_int(example.crashes_coded_years)} of its crashes in {road.coded_period} and as a "
+        f"conventional road in {_fmt_int(example.conventional_other_years)} of its "
+        f"{_fmt_int(example.crashes_other_years)} crashes in the other years. Road types are "
+        f"therefore compared within {road.coded_period} only (Figure 1).</p>"
+        f"<p>In those years about half of the fatal crashes were on conventional roads "
+        f"({_fmt_int(road.conventional.events)} of {_fmt_int(road.coded_fatal)}), where "
+        f"{_fmt_pct(road.conventional.share)} of serious crashes were fatal (95% interval "
+        f"{_interval(road.conventional.ci_low, road.conventional.ci_high)}). The share was "
+        f"highest on motorways, {_fmt_pct(road.top_road.share)} of "
+        f"{_fmt_int(road.top_road.n)} crashes "
+        f"({_interval(road.top_road.ci_low, road.top_road.ci_high)}), but three years hold too "
+        "few motorway crashes to measure the difference from conventional roads precisely. "
+        "DGT's records, which hold the same crashes, code motorways in every year: in "
+        f"{road.dgt_period} they put the fatal share at {_fmt_pct(road.dgt_motorway.share)} on "
+        f"motorways ({_interval(road.dgt_motorway.ci_low, road.dgt_motorway.ci_high)}) against "
+        f"{_fmt_pct(road.dgt_conventional.share)} on conventional roads "
+        f"({_interval(road.dgt_conventional.ci_low, road.dgt_conventional.ci_high)}).</p>"
     )
     body += figure(
         "cat1_fatal_by_road",
-        "Dot chart of the fatal share of crashes with a death or serious injury by road type, "
-        "with 95% intervals; urban streets have the lowest share",
+        f"Dot chart of the fatal share of crashes with a death or serious injury by zone in "
+        f"{f.period} and by road type in {road.coded_period}, with 95% intervals; interurban "
+        "roads and motorways have the highest shares and urban streets the lowest",
         captions,
     )
     body += (
@@ -409,6 +547,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
     body += downloads(
         [
             ("cat_fatal_share", "fatal share by group"),
+            ("cat_road_type_by_year", "road type by year, in the file and in DGT's records"),
+            ("cat_road_type_by_road", "road type by year on motorways and dual carriageways"),
             ("cat_frequency", "crashes by year, province and zone"),
             ("cat_vs_dgt_province_year", "comparison with DGT's crash records"),
             ("cat_per_resident_province_year", "crashes per resident"),
@@ -431,6 +571,7 @@ def _catalonia_notes(captions: dict[str, str]) -> str:
     """Every fatal share with its count and interval, the counts by year, the comparison with
     DGT's records and the recording check on the Catalan file."""
     f = _catalonia_facts()
+    road = f.road
     page = f'<a href="catalonia.html">{TITLES["catalonia"]}</a>'
     years = f.by_year.reset_index().rename(
         columns={
@@ -449,11 +590,17 @@ def _catalonia_notes(captions: dict[str, str]) -> str:
         '<h3 id="catalonia-shares">Fatal share by zone, road, vehicle, crash type, lighting and '
         "junction</h3>"
         "<p>Each group is one circumstance at a time, so the groups overlap. A crash involving "
-        "several kinds of vehicle or road user counts in each, and zone and road type are "
-        "separate fields of the file, so their urban-street groups differ slightly.</p>"
+        "several kinds of vehicle or road user counts in each. Zone and road type are separate "
+        "fields of the file, so their urban-street groups differ, and road type is compared only "
+        f"in {road.coded_period}, the years in which the file codes motorways and dual "
+        'carriageways as such (<a href="#coding-breaks">coding breaks</a>).</p>'
         + "<p>Every group's crashes, fatal crashes, fatal share and 95% interval, for groups "
         f'with at least {MIN_N} crashes, are in the <a href="tables/cat_fatal_share.csv">'
-        "table of fatal shares</a>.</p>"
+        "table of fatal shares</a>. The file's road types by year, beside DGT's coding of the "
+        'same crashes, are in the <a href="tables/cat_road_type_by_year.csv">table of road '
+        "types by year</a>, and the roads it codes as motorways or dual carriageways in "
+        f'{road.coded_period} in the <a href="tables/cat_road_type_by_road.csv">table of '
+        "motorways and dual carriageways</a>.</p>"
         + figure(
             "cat4_fatal_by_crash_type",
             "Dot chart of the fatal share by type of crash, with 95% intervals; head-on "
