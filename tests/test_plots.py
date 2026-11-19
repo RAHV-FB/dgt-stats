@@ -628,6 +628,10 @@ def test_build_all_writes_every_registered_figure(tmp_path: Path) -> None:
     assert captions["f1_speed_severity"].endswith(
         f"n = {n_speed:,} crashes with inappropriate speed recorded."
     )
+    # The adjusted ratio's interval is for its weighting of the road types, not an allowance for
+    # how much they differ.
+    assert "is not a range for any one of them" in captions["f1_speed_severity"]
+    assert "also for the differences between road types" not in captions["f1_speed_severity"]
     if EXPECTED_DRIVER_FIGURES:
         severity = pd.read_csv(TABLES_DIR / "risk_severity_and_licences.csv")
         n_involved = int(severity[severity.group != "65+"].involved.sum())

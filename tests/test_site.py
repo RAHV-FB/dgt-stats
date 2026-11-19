@@ -633,6 +633,114 @@ def test_factors_page_carries_speed_severity_and_reads_trends_within_comparable_
         assert "licence class" not in page_text, page.name
 
 
+def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
+    built: Path,
+) -> None:
+    def words(page: str) -> str:
+        return " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+
+    text = (built / "factors.html").read_text(encoding="utf-8")
+    plain = words(text)
+    home = words((built / "index.html").read_text(encoding="utf-8"))
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="factors-method"') :]
+    notes = words(notes[: notes.index("<h2", 1)])
+    pooled = pd.read_csv(TABLES_DIR / "speed_severity_pooled.csv").set_index("road_type")
+    dual = pooled.loc["dual_carriageway"]
+    # The road-type intervals use Student's t, and on dual carriageways the interval reaches
+    # below one: the page does not say every interval lies above one.
+    assert dual.ratio_low < 1 < dual.rate_ratio
+    assert "Every interval lies above one" not in text
+    assert "clearly on three" in plain
+    assert (
+        "smallest on dual carriageways, where it is not clearly above one (95% interval "
+        f"{dual.ratio_low:.2f}–{dual.ratio_high:.2f})"
+    ) in plain
+    assert "times on dual carriageways, where the difference is not clear" in home
+    assert "Student's t" in notes
+    # The summary's interval holds for its weighting, not as a range for one road type.
+    assert "its interval holds for that weighting, not for any one road type" in plain
+    assert "widened to allow for how much the ratios differ" not in plain
+    # The heterogeneity test is scaled by the dispersion that remains once the ratios differ.
+    adjusted = pooled.loc["adjusted"]
+    assert (
+        f"F statistic of {adjusted.heterogeneity_f:.1f} on {int(adjusted.heterogeneity_df)} and "
+        f"{int(adjusted.heterogeneity_df_resid)} degrees of freedom"
+    ) in notes
+    # The labels say what the report's road types hold.
+    assert "the roads DGT calls autovías" in plain
+    parts = pd.read_csv(TABLES_DIR / "speed_urban_parts.csv").set_index("code")
+    assert f"{parts.loc[2, 'share_of_deaths'] * 100:.1f}% of its deaths" in plain
+    # How large a recording difference would produce each ratio by itself: with no real
+    # difference, a death as likely in every crash of a road type and speed recorded k times as
+    # often when someone died, solved for the k that gives each observed ratio.
+    from scipy.optimize import brentq
+
+    types = pooled.drop(index="adjusted")
+    needed = {}
+    for road_type, row in types.iterrows():
+        crashes_all = row.speed_crashes + row.other_crashes
+        q = row.speed_crashes / crashes_all
+        d = (row.speed_deaths + row.other_deaths) / crashes_all
+
+        def produced(k: float, q: float = q, d: float = d) -> float:
+            base = q / (1 + d * (k - 1))  # the chance of recording speed when no one died
+            fatal = d * k * base / q  # deaths per crash where speed is recorded
+            other = d * (1 - k * base) / (1 - q)  # and where it is not
+            return fatal / other
+
+        observed = float(row.rate_ratio)
+        needed[road_type] = brentq(lambda k, r=observed: produced(k) - r, 1.0, 0.99 / q)
+    needed = pd.Series(needed)
+    interurban = needed.drop(index="urban")
+    assert (
+        f"speed recorded {interurban.min():.1f} to {interurban.max():.1f} times as often in "
+        "fatal crashes"
+    ) in plain
+    assert f"would need it {needed.loc['urban']:.1f} times as often" in plain
+    # Night-time and weekend driving: the ratio within the same hour and day of the week.
+    week = pd.read_csv(TABLES_DIR / "speed_time_of_week.csv").set_index("zone")
+    assert (
+        f"{-week.loc['urban', 'change'] * 100:.0f}% lower on urban streets "
+        f"({week.loc['urban', 'adjusted_ratio']:.2f} against "
+        f"{week.loc['urban', 'crude_ratio']:.2f})"
+    ) in plain
+    assert "night-time and weekend driving" in plain
+    # The 2015 step in recorded urban crashes, the crash mix and the urban speed fall.
+    shares = pd.read_csv(TABLES_DIR / "factor_shares.csv")
+    crashes = shares.drop_duplicates(["zone", "year"]).pivot(
+        index="year", columns="zone", values="all_crashes"
+    )
+    step = crashes.loc[2015, "urban"] / crashes.loc[2014, "urban"] - 1
+    assert f"in 2015, when recorded urban injury crashes rose {step * 100:.0f}%" in plain
+    mix = crashes.interurban / crashes["all"]
+    in_step = (mix[2014] - mix[2015]) / (mix[2014] - mix[2023])
+    assert f"Of that move, {in_step * 100:.0f}% came in 2015" in plain
+    assert "because crashes shifted to urban streets" not in plain
+    assert "The rule also misses a change that moves every series" in plain
+    # The interurban alcohol rise in 2019 and the knife-edge of the manoeuvres run.
+    share = shares.set_index(["zone", "factor", "year"]).share
+    alcohol = share.loc[("interurban", "Alcohol")]
+    assert f"about half of it in 2019 ({(alcohol[2019] / alcohol[2018] - 1) * 100:.0f}%" in plain
+    manoeuvres = share.loc[("interurban", "Illegal manoeuvres")]
+    assert (
+        f"That year's rise, {(manoeuvres[2017] / manoeuvres[2016] - 1) * 100:.0f}%, is just under "
+        "the 25% break rule"
+    ) in plain
+    assert f"from {manoeuvres[2017] * 100:.1f}% to {manoeuvres[2023] * 100:.1f}%" in plain
+    # The notes publish the range of thresholds that leave the runs as they are, and the
+    # scatter around each run's trend.
+    assert "from a rise of 22.4% to one of 57.4%" in notes
+    trends = pd.read_csv(TABLES_DIR / "factor_trends.csv")
+    by_road = trends[trends.zone != "all"]
+    assert (
+        f"{by_road.pearson_dispersion.min():.1f} to {by_road.pearson_dispersion.max():.0f} times "
+        "as much as chance"
+    ) in notes
+    for name in ("speed_time_of_week", "speed_urban_parts", "factor_trends"):
+        assert f'href="tables/{name}.csv"' in text, name
+
+
 def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: Path) -> None:
     long_run = (built / "long-run.html").read_text(encoding="utf-8")
     index = pd.read_csv(TABLES_DIR / "risk_index.csv")

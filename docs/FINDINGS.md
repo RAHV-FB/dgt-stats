@@ -119,16 +119,17 @@ Crashes recorded with inappropriate speed are deadlier.
 
 - **Moderate.** Crashes in which the police recorded inappropriate speed had 2.0 times the deaths
   per crash of other crashes on the same kind of road (2016–2023; 95% interval 1.7–2.4), from 1.2
-  times on dual carriageways to 5.9 times on urban streets.
+  times on dual carriageways (autovías), not clearly above one, to 5.9 times on urban streets.
 - **Weak.** On interurban roads the share of crashes with inappropriate speed recorded was flat to
   2020 (18.6% in 2014, 18.5% in 2020) and fell to 14.4% in 2022. On all roads it fell from 10.0% in
-  2014 to 6.9% in 2023, partly because crashes shifted to urban streets, where speed is rarely
-  recorded. A change in recording practice is not excluded, so the series is not read as a change in
-  behaviour.
+  2014 to 6.9% in 2023, partly because the mix of recorded crashes moved towards urban streets,
+  where speed is rarely recorded, mostly in 2015, when recorded urban crashes rose 16%. A change in
+  recording practice is not excluded, so the series is not read as a change in behaviour.
 
 Main limit: the factor is the police's judgement, recorded more or less often over time and by
-place, so the association is open to recording bias; the report excludes Catalonia and the Basque
-Country.
+place, so the association is open to recording bias. If speed made no difference, recording it 1.2
+to 1.8 times as often in fatal crashes as in others would alone produce the interurban ratios; the
+urban ratio would need 5.3 times. The report excludes Catalonia and the Basque Country.
 
 ## 8. What goes with a death in Spain's injury crashes?
 
