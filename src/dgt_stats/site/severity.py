@@ -15,6 +15,7 @@ reported and explained, never read as an effect.
 from __future__ import annotations
 
 import math
+import re
 from types import SimpleNamespace
 
 import pandas as pd
@@ -49,6 +50,12 @@ REGIME_ROWS = (
 # A province needs at least this many crashes in rain with a death or a hospital admission within
 # 24 hours for its share coded on a wet surface to be ranked against the others'.
 MIN_RAIN_CRASHES = 10
+# And at least this many such crashes between 01:00 and 04:59, dark all year, for its share coded
+# in daylight to be set against that of its other crashes at those hours.
+MIN_DARK_CRASHES = 50
+# The fields the page and its notes name as filled in according to the outcome in the Catalan
+# records, each with its evidence below; the regressions leave them and the weather unread there.
+NAMED_OUTCOME_FIELDS = {"lighting", "surface", "alignment"}
 # A location contrast whose thinnest term has deaths in fewer provinces than this gets a note under
 # Table 1: an interval clustered by province rests on too few of them to be reliable.
 MIN_TERM_PROVINCES = 20
@@ -97,6 +104,11 @@ def _pct_span(values: pd.Series) -> str:
 
 def _span(row: pd.Series) -> str:
     return f"{int(row.first_year)}–{int(row.last_year)}"
+
+
+def _level(level: object) -> str:
+    """A level as the text and Figure 1 give it: an hour band '00-06' with an en dash."""
+    return re.sub(r"(?<=\d)-(?=\d)", "–", str(level))
 
 
 def _place(rows: pd.DataFrame, zone: str, road: str) -> pd.DataFrame:
@@ -195,16 +207,25 @@ def _facts() -> SimpleNamespace:
     recorded_severe = recorded_alignment["severe"] / sum(recorded_alignment.values())
     wet_in_rain = {key: share(*key, "rain_wet", "rain") for key in groups}
     dry_in_rain = {key: share(*key, "rain_dry", "rain") for key in groups}
+    # Between 01:00 and 04:59, dark all year, the share of crashes coded in daylight.
+    daylight_at_night = {key: share(*key, "dark_hours_daylight", "dark_hours") for key in groups}
+    # How much more common rain is among the crashes with the outcome than among the others: the
+    # weather, which the regressions leave unread there too, set against the other provinces'.
     rain_share = {key: share(*key, "rain", "crashes") for key in groups}
     catalan_rain_ratio = rain_share[("Catalonia", "severe")] / rain_share[("Catalonia", "other")]
+    rest_rain_ratio = rain_share[("elsewhere", "severe")] / rain_share[("elsewhere", "other")]
     provinces = recording.assign(
         unknown_other=recording.other_off_street_alignment_unknown / recording.other_off_street,
         wet_in_rain=recording.severe_rain_wet / recording.severe_rain,
         rain_ratio=(recording.severe_rain / recording.severe_crashes)
         / (recording.other_rain / recording.other_crashes),
+        daylight_gap=recording.severe_dark_hours_daylight / recording.severe_dark_hours
+        - recording.other_dark_hours_daylight / recording.other_dark_hours,
     )
     rainy = provinces[provinces.severe_rain >= MIN_RAIN_CRASHES].sort_values("wet_in_rain")
     other_rain_ratios = rainy[~rainy.catalan.astype(bool)].rain_ratio
+    catalan_rain_ratios = rainy[rainy.catalan.astype(bool)].rain_ratio
+    dark = provinces[provinces.severe_dark_hours >= MIN_DARK_CRASHES]
     catalan_codes = {str(code) for code in features.CATALAN_PROVINCES}
 
     # The level that replaces those fields in the Catalan records, the same for every crash there.
@@ -376,16 +397,35 @@ def _facts() -> SimpleNamespace:
             str(code) for code in rainy.province.head(len(catalan_codes))
         }
         == catalan_codes,
-        "the Catalan records give rain about as often as other provinces' records do": float(
-            other_rain_ratios.min()
+        "between 01:00 and 04:59 the Catalan records code crashes with the outcome in daylight "
+        "several times as often as the others": daylight_at_night[("Catalonia", "severe")]
+        > 2 * daylight_at_night[("Catalonia", "other")],
+        "elsewhere such crashes are seldom coded in daylight, and less often with the outcome": (
+            daylight_at_night[("elsewhere", "severe")]
+            < daylight_at_night[("elsewhere", "other")]
+            < 0.05
+        ),
+        "of the provinces with enough crashes with the outcome at those hours, the four Catalan "
+        "ones alone code them in daylight more often than the others": catalan_codes
+        <= {str(code) for code in dark.province}
+        and {str(code) for code in dark[dark.daylight_gap > 0].province} == catalan_codes,
+        "the page names the fields filled in according to the outcome, and the weather besides, as "
+        "the fields left unread": set(features.OUTCOME_FILLED_FIELDS) == NAMED_OUTCOME_FIELDS
+        and set(features.NOT_READ_FIELDS) == NAMED_OUTCOME_FIELDS | {"weather"},
+        "rain goes with the outcome less in the Catalan records than in the rest of Spain's": (
+            catalan_rain_ratio < rest_rain_ratio
+        ),
+        "each Catalan province lies within the other provinces' range of rain ratios, below their "
+        "median": len(catalan_rain_ratios) == len(catalan_codes)
+        and bool(
+            catalan_rain_ratios.between(other_rain_ratios.min(), other_rain_ratios.max()).all()
         )
-        <= catalan_rain_ratio
-        <= float(other_rain_ratios.max()),
+        and bool((catalan_rain_ratios < other_rain_ratios.median()).all()),
         "the not-read levels hold every Catalan crash and no other": sorted(unread_fields)
         == sorted(features.NOT_READ_FIELDS)
         and bool((not_read.crashes == not_read.crashes_catalonia).all())
         and set(not_read.crashes) == {n_excluded},
-        "the regression estimates one coefficient for the three not-read levels": len(unread) == 1,
+        "the regression estimates one coefficient for the not-read levels": len(unread) == 1,
         "the road type is read as an urban street in the Catalan records of the last year alone": [
             int(year) for year in recoded_roads.index
         ]
@@ -433,6 +473,13 @@ def _facts() -> SimpleNamespace:
         ),
         "without the Catalan crashes the urban-crossing contrast lies above the model's interval": (
             float(crossing_without.odds_ratio) > float(crossing.or_high)
+        ),
+        "every other specification that keeps the outcome out gives an urban-crossing contrast "
+        "inside the model's interval": len(other_crossings) == len(specifications) - 2
+        and bool(
+            other_crossings.drop(index="without_catalonia")
+            .odds_ratio.between(crossing.or_low, crossing.or_high)
+            .all()
         ),
         "most urban-crossing crashes are Catalan": catalan_crossing_share > 0.5,
         "one contrast at most rests on a term with deaths in few provinces, a zone term": len(thin)
@@ -586,7 +633,7 @@ def page_severity(captions: dict[str, str]) -> str:
         f"pedestrian struck ({float(pedestrian.odds_ratio):.2f}, {_interval(pedestrian)}) and a "
         f"head-on collision ({float(head_on.odds_ratio):.2f}, {_interval(head_on)}) stand far "
         "above every other circumstance; the next strongest is the "
-        f"{str(next_term.predictor_label).lower()} “{next_term.name[1]}”, at "
+        f"{str(next_term.predictor_label).lower()} “{_level(next_term.name[1])}”, at "
         f"{float(next_term.odds_ratio):.2f} ({_interval(next_term)}).</p>"
         "<p>These odds ratios are averages over every kind of place, weighted towards interurban "
         f"roads, which have {_fmt_pct(f.interurban_share, 0)} of the crashes with a death. "
@@ -647,9 +694,11 @@ def page_severity(captions: dict[str, str]) -> str:
     body += (
         "<p>In DGT's records for the four Catalan provinces, road alignment is filled in "
         "almost only for crashes in which someone died or was admitted to hospital within 24 "
-        "hours, and in rain the road surface of those crashes is mostly coded dry, so the two "
-        "fields stand in for the outcome there. The regressions read neither, nor the weather, "
-        f"in those records ({notes}); read as recorded, the three fields would raise the "
+        "hours, and those crashes are coded on a dry surface in rain, and in daylight at night, "
+        f"far more often than the others, so the {_count(len(features.OUTCOME_FILLED_FIELDS))} "
+        "fields stand in for the outcome there. The regressions read none of them in those "
+        f"records, nor the weather ({notes}); read as recorded, the "
+        f"{_count(len(features.NOT_READ_FIELDS))} fields would raise the "
         "conventional interurban contrast to "
         f"{float(f.recorded_conventional.odds_ratio):.2f} and the urban crossing's to "
         f"{float(f.recorded_crossing.odds_ratio):.2f}.</p>"
@@ -863,7 +912,7 @@ def technical_notes(captions: dict[str, str]) -> str:
     kept = f.kept
     moves = _join(
         [
-            f"the {str(row.predictor_label).lower()} “{key[1]}” "
+            f"the {str(row.predictor_label).lower()} “{_level(key[1])}” "
             f"({float(row.odds_ratio):.2f} to {float(row.odds_ratio_without):.2f})"
             for key, row in f.biggest_moves.iterrows()
         ]
@@ -884,15 +933,19 @@ def technical_notes(captions: dict[str, str]) -> str:
         }
         for predictor, level, label in REGIME_ROWS
     ]
-    unknown, dry_in_rain = f.unknown, f.dry_in_rain
+    unknown, dry_in_rain, daylight = f.unknown, f.dry_in_rain, f.daylight_at_night
     lowest = _join([str(name) for name in f.rainy.province_name.head(len(f.catalan_codes))])
     unread = f.unread.iloc[0]
+    filled, unread_count = (
+        _count(len(features.OUTCOME_FILLED_FIELDS)),
+        _count(len(features.NOT_READ_FIELDS)),
+    )
     body += (
         '<h3 id="severity-missing">Missing values and regional recording</h3>'
         "<p>Some levels stand for a missing value, a field's “unknown” or “not specified” "
         "code. They stay in the regression but are left out of the charts and of the results "
         "in the text, and none may stand in for the outcome. In DGT's records for the four "
-        "Catalan provinces two fields would. Road alignment is “unknown” for "
+        f"Catalan provinces {filled} fields would. Road alignment is “unknown” for "
         f"{_fmt_pct(unknown[('Catalonia', 'other')])} of their crashes off urban streets "
         "without a death or a hospital admission within 24 hours, against "
         f"{_fmt_pct(unknown[('Catalonia', 'severe')])} of those with one, so the crashes with "
@@ -903,21 +956,31 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"outcome and {_fmt_pct(dry_in_rain[('Catalonia', 'other')], 0)} of the others, against "
         f"{_pct_span(pd.Series([dry_in_rain[('elsewhere', g)] for g in ('severe', 'other')]))} "
         f"of both elsewhere, and {lowest} have the four lowest shares coded wet of the "
-        f"provinces with at least {_count(MIN_RAIN_CRASHES)} such crashes in rain "
-        '(<a href="tables/q3_outcome_recording.csv">the three fields by province and '
-        "outcome</a>).</p>"
-        "<p>The regressions therefore read neither field in those records, nor the weather. "
-        "The weather is recorded there as elsewhere: rain is "
-        f"{f.catalan_rain_ratio:.2f} times as common among their crashes with such an outcome "
-        "as among the others, within the range of the other provinces "
-        f"({float(f.other_rain_ratios.min()):.2f} to {float(f.other_rain_ratios.max()):.2f}). "
-        "But it records the same wet conditions as the surface, and read without it would "
-        "carry the surface's share of the association in those records alone. Every Catalan "
-        "crash takes the level “not read” in the three fields, the same for each, so the level "
-        "carries no information about which of them were fatal. The three levels hold the same "
-        f"{_fmt_int(f.n_excluded)} crashes, and the regression for a death estimates one "
-        f"coefficient for them, {_ci_of(unread)}, reported under {str(unread.name[0])}; it marks "
-        "the Catalan records, not an effect.</p>"
+        f"provinces with at least {_count(MIN_RAIN_CRASHES)} such crashes in rain. Between "
+        "01:00 and 04:59, dark all year in Spain, their lighting is coded daylight for "
+        f"{_fmt_pct(daylight[('Catalonia', 'severe')])} of the crashes with such an outcome and "
+        f"{_fmt_pct(daylight[('Catalonia', 'other')])} of the others, against "
+        f"{_fmt_pct(daylight[('elsewhere', 'severe')])} and "
+        f"{_fmt_pct(daylight[('elsewhere', 'other')])} elsewhere; of the {_count(len(f.dark))} "
+        f"provinces with at least {_count(MIN_DARK_CRASHES)} crashes with such an outcome at "
+        "those hours, the four Catalan ones alone code them in daylight more often than the "
+        f'others (<a href="tables/q3_outcome_recording.csv">the {unread_count} fields by '
+        "province and outcome</a>).</p>"
+        f"<p>The regressions therefore read none of the {filled} in those records, nor the "
+        "weather. The weather records the same wet conditions as the surface, and read without "
+        "it would carry the surface's share of the association in those records alone; its own "
+        "recording is less clearly tied to the outcome. In those records rain is "
+        f"{f.catalan_rain_ratio:.2f} times as common among the crashes with such an outcome "
+        f"as among the others, against {f.rest_rain_ratio:.2f} in the rest of Spain; each of "
+        "the four provinces lies within the range of the other provinces "
+        f"({float(f.other_rain_ratios.min()):.2f} to {float(f.other_rain_ratios.max()):.2f}), "
+        f"but below their median ({float(f.other_rain_ratios.median()):.2f}). Every Catalan "
+        f"crash takes the level “not read” in the {unread_count} fields, the same for each, so "
+        "the level carries no information about which of them were fatal. The "
+        f"{unread_count} levels hold the same {_fmt_int(f.n_excluded)} crashes, and the "
+        "regression for a death estimates one coefficient for them, "
+        f"{_ci_of(unread)}, reported under {str(unread.name[0])}; it marks the Catalan records, "
+        "not an effect.</p>"
     )
     alternatives = f.other_conventional
     specification_rows = []
@@ -937,7 +1000,7 @@ def technical_notes(captions: dict[str, str]) -> str:
             }
         )
     body += (
-        "<p>Read as recorded instead, the three fields raise the location contrasts: the "
+        f"<p>Read as recorded instead, the {unread_count} fields raise the location contrasts: the "
         f"conventional interurban one from {float(f.conventional.odds_ratio):.2f} to "
         f"{float(f.recorded_conventional.odds_ratio):.2f} and the urban crossing's from "
         f"{float(f.crossing.odds_ratio):.2f} to {float(f.recorded_crossing.odds_ratio):.2f}. "

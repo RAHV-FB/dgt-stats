@@ -704,16 +704,17 @@ def location_contrasts(
 
 
 # The specifications :func:`location_sensitivity` fits the location contrasts under. Every one but
-# the last keeps the outcome out of the predictors in its own way; the last reads the Catalan
-# records' alignment, surface and weather as recorded, the reading the model rejects, to show what
-# those fields do to the contrasts.
+# the last keeps the outcome out of the predictors in its own way; the last reads the fields the
+# model leaves unread in the Catalan records (``features.NOT_READ_FIELDS``) as recorded, the reading
+# the model rejects, to show what those fields do to the contrasts.
+_NOT_READ_TEXT = features.labels_in_text(features.NOT_READ_FIELDS)
 LOCATION_SPECIFICATIONS: dict[str, str] = {
-    "model": "As fitted: alignment, surface and weather not read in the Catalan records",
+    "model": f"As fitted: {_NOT_READ_TEXT} not read in the Catalan records",
     "no_alignment": "Alignment left out of the model",
     "province_terms": "A term for each province",
     "missing_folded": "Every other missing-value level folded into its reference",
     "without_catalonia": "The Catalan provinces' crashes left out",
-    "as_recorded": "The Catalan records' alignment, surface and weather read as recorded",
+    "as_recorded": f"The Catalan records' {_NOT_READ_TEXT} read as recorded",
 }
 PROVINCE_TERM = "province_term"
 
@@ -746,14 +747,15 @@ def location_sensitivity(
     """The location contrasts (:func:`location_contrasts`) under each of
     ``LOCATION_SPECIFICATIONS``, for every outcome in ``fits``.
 
-    The Catalan records fill alignment and road surface in according to the outcome, and the
-    model reads neither there (``features.NOT_READ_FIELDS``). That is one way of keeping the
-    outcome out of the predictors; the others here are leaving alignment out, giving each
-    province a term of its own, folding the remaining missing-value levels into their reference
-    (they lean towards crashes without the outcome too, though far less) and leaving the Catalan
-    crashes out. The last specification reads the Catalan fields as recorded, so the table shows
-    how far those fields move the contrasts. ``used`` marks the model's own specification and
-    ``catalan_fields_read`` the one that lets the outcome in.
+    The Catalan records fill lighting, road surface and alignment in according to the outcome
+    (``features.OUTCOME_FILLED_FIELDS``), and the model reads none of them there, nor the weather
+    (``features.NOT_READ_FIELDS``). That is one way of keeping the outcome out of the predictors;
+    the others here are leaving alignment out, giving each province a term of its own, folding
+    the remaining missing-value levels into their reference (they lean towards crashes without
+    the outcome too, though far less) and leaving the Catalan crashes out. The last specification
+    reads the Catalan fields as recorded, so the table shows how far those fields move the
+    contrasts. ``used`` marks the model's own specification and ``catalan_fields_read`` the one
+    that lets the outcome in.
     """
     inside = frame.province.isin(provinces)
     largest = frame.province.value_counts().index[0]

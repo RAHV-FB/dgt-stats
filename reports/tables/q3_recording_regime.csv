@@ -1,5 +1,6 @@
 predictor,predictor_label,level,crashes,crashes_catalonia,crashes_elsewhere,share_of_catalan_crashes,share_of_other_crashes,catalan_share_of_level,catalan_share_of_all_crashes
 lighting,Lighting,not specified,897,0,897,0,0.0013652,0,0.2491
+lighting,Lighting,not read,217966,217966,0,1,0,1,0.2491
 weather,Weather,unknown,22584,0,22584,0,0.034372,0,0.2491
 weather,Weather,not specified,32188,0,32188,0,0.0489889,0,0.2491
 weather,Weather,not read,217966,217966,0,1,0,1,0.2491

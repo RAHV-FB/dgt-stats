@@ -166,12 +166,14 @@ These stay distinct (`src/dgt_stats/codes.py`):
 Missingness also depends on the province: most fields have unrecorded shares that differ between
 provinces, and the four Catalan provinces differ from the rest in several fields below.
 
-In the four Catalan provinces two fields are filled in according to the outcome, in every year
+In the four Catalan provinces three fields are filled in according to the outcome, in every year
 2016-2024. Off urban streets, `TRAZADO_PLANTA` is `4` (unknown) for 99.8% of the crashes without a
 death or a hospital admission within 24 hours and for 28.4% of those with one (1.5% and 0.8%
 elsewhere). In rain, `CONDICION_FIRME` is `1` (dry) for 68% of the crashes with such an outcome
-and 2% of the others (2-3% of both elsewhere). Neither field describes the crash in those records:
-the association analysis does not read them, nor the weather, there
+and 2% of the others (2-3% of both elsewhere). Between 01:00 and 04:59 (`HORA` 1 to 4), dark all
+year, `CONDICION_ILUMINACION` is `1` (daylight) for 19.5% of the crashes with such an outcome and
+6.1% of the others (0.9% and 2.6% elsewhere). None of the three describes the crash reliably in
+those records: the association analysis does not read them, nor the weather, there
 (`features.NOT_READ_FIELDS`; counts by province in `reports/tables/q3_outcome_recording.csv`).
 
 ### Coding breaks between years

@@ -582,8 +582,9 @@ def _circumstances() -> list[str]:
         claims,
         "the records hold only crashes with victims and the circumstances the police code, so "
         "the odds ratios are associations conditional on a crash, with recording that differs "
-        "by region: DGT's records for the Catalan provinces fill road alignment and road "
-        "surface in according to the outcome, so the regressions do not read them there.",
+        "by region: DGT's records for the Catalan provinces fill road alignment, road surface "
+        "and lighting in according to the outcome, so the regressions do not read them there, "
+        "nor the weather.",
     )
 
 

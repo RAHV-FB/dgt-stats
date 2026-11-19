@@ -8,17 +8,18 @@ how a police force fills in the form, which differs by jurisdiction and year, so
 are kept in the tables, flagged, and never read as an effect.
 
 A nuisance level must not stand in for the outcome. It does where a force fills a field in
-according to the outcome, and the DGT records of the four Catalan provinces do so for two fields
+according to the outcome, and the DGT records of the four Catalan provinces do so for three fields
 (:func:`outcome_recording_table`): road alignment is filled in almost only for crashes in which
-someone died or was admitted to hospital within 24 hours, and the road surface of those crashes is
-coded dry even in rain. Read there, "alignment unknown" marks the crashes without such an outcome
-and the crashes with a recorded alignment are a selection of the severe ones, which inflates the
-location terms. So the frame does not read these fields in those records (``NOT_READ_FIELDS``), nor
-the weather, which records the same wet conditions as the surface: every Catalan crash takes the
-level "not read" in all three. The level is the same for every Catalan crash, so it carries no
-information about which of them had the outcome; it is the rule of the Catalan severity model
-(``microdata.ml.recording``: a field whose recording depends on the outcome is left out) applied
-where the dependence is, the records of one force.
+someone died or was admitted to hospital within 24 hours, and those crashes are coded on a dry
+surface in rain, and in daylight at night, far more often than the others. Read there, "alignment
+unknown" marks the crashes without such an outcome and the crashes with a recorded alignment are a
+selection of the severe ones, which inflates the location terms. So the frame does not read these
+fields in those records (``NOT_READ_FIELDS``), nor the weather, which records the same wet
+conditions as the surface: every Catalan crash takes the level "not read" in all four. The level is
+the same for every Catalan crash, so it carries no information about which of them had the
+outcome; it is the rule of the Catalan severity model (``microdata.ml.recording``: a field whose
+recording depends on the outcome is left out) applied where the dependence is, the records of one
+force.
 
 Levels with fewer than ``MIN_LEVEL_CRASHES`` crashes are merged into the reference on the counts of
 the frame passed in, all years together; the counts are of predictors only, never of outcomes.
@@ -54,19 +55,26 @@ NOT_READ = "not read"
 # The missing states together: levels that record what the form says, not what happened.
 MISSING_LEVELS = frozenset({NOT_SPECIFIED, NOT_APPLICABLE, UNKNOWN, NOT_READ})
 # Cataluña's four provinces (Barcelona, Girona, Lleida, Tarragona; INE codes). Their records fill
-# road alignment and road surface in according to the outcome (:func:`outcome_recording_table`),
-# so the model does not read those fields there, and is refitted without them as a check.
+# lighting, road surface and road alignment in according to the outcome
+# (:func:`outcome_recording_table`), so the model does not read those fields there, and is
+# refitted without them as a check.
 CATALAN_PROVINCES = ("8", "17", "25", "43")
-# The fields the model does not read in the Catalan provinces' records: alignment and road surface,
-# which those records fill in according to the outcome, and the weather, which records the same wet
-# conditions as the surface (read alone there it would take the surface's share of the association
-# in those records only). Every Catalan crash takes ``NOT_READ`` in each, so the three levels hold
-# the same crashes and the fit estimates one coefficient for them (``models.fit_severity`` drops
-# the repeated columns as aliased).
-NOT_READ_FIELDS = ("weather", "surface", "alignment")
+# The fields the Catalan provinces' records fill in according to the outcome
+# (:func:`outcome_recording_table`), and those the model does not read there, in predictor order:
+# the same three and the weather, which records the same wet conditions as the surface (read alone
+# there it would take the surface's share of the association in those records only). Every Catalan
+# crash takes ``NOT_READ`` in each, so the four levels hold the same crashes and the fit estimates
+# one coefficient for them (``models.fit_severity`` drops the repeated columns as aliased).
+OUTCOME_FILLED_FIELDS = ("lighting", "surface", "alignment")
+NOT_READ_FIELDS = ("lighting", "weather", "surface", "alignment")
 # The 24-hour counts the police know when they fill in the form: a crash with a death or a hospital
 # admission within 24 hours is "severe at recording" in :func:`outcome_recording_table`.
 RECORDING_OUTCOME = ("TOTAL_MU24H", "TOTAL_HG24H")
+# The hour of the crash (0-23), and the hours that are dark all year everywhere in Spain, 01:00 to
+# 04:59 (the earliest civil dawn, in the north-east in June, is after 05:30): a crash in them coded
+# in daylight is coded wrongly, so the share so coded shows how a force fills the lighting in.
+HOUR = "HORA"
+DARK_HOURS = (1, 2, 3, 4)
 # A level with fewer crashes than this is merged into the reference level: it cannot be estimated
 # (several such levels have no events at all) and would only add noise to the table.
 MIN_LEVEL_CRASHES = 500
@@ -258,6 +266,13 @@ PREDICTOR_LABELS = {
     "year": "Year",
 }
 
+
+def labels_in_text(predictors: tuple[str, ...]) -> str:
+    """The predictors' labels as a list in running text: "lighting, road surface and alignment"."""
+    names = [PREDICTOR_LABELS[name].lower() for name in predictors]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
 # The junction type: DGT records it for a crash at a junction and leaves it empty otherwise, so it
 # shows where the junction flag is the wrong way round (:func:`inverted_junction_rows`).
 JUNCTION_TYPE = "NUDO_INFO"
@@ -271,9 +286,9 @@ MODEL_COLUMNS = list(
 # With the right-of-way flags, which describe how priority was regulated at the junction: the
 # columns :func:`junction_coding_table` reads.
 JUNCTION_COLUMNS = [*MODEL_COLUMNS, *codes.PRIORI_COLUMNS]
-# With the 24-hour counts: the columns ``scripts/model.py`` reads, :func:`outcome_recording_table`
-# included.
-RECORDING_COLUMNS = [*JUNCTION_COLUMNS, *RECORDING_OUTCOME]
+# With the 24-hour counts and the hour: the columns ``scripts/model.py`` reads,
+# :func:`outcome_recording_table` included.
+RECORDING_COLUMNS = [*JUNCTION_COLUMNS, *RECORDING_OUTCOME, HOUR]
 
 # Road type 14, "other", is DGT's code for a road of no other type. A province-year in which more
 # than this share of the street-zone crashes carry it codes its urban streets that way (the four
@@ -376,8 +391,8 @@ def road_coding_table(crashes: pd.DataFrame) -> pd.DataFrame:
 
 
 def outcome_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
-    """How each province's records fill in alignment, road surface and weather, among the crashes
-    with a death or a hospital admission within 24 hours ("severe") and the others.
+    """How each province's records fill in alignment, road surface, weather and lighting, among the
+    crashes with a death or a hospital admission within 24 hours ("severe") and the others.
 
     The model leaves these fields unread in the Catalan provinces' records (``NOT_READ_FIELDS``),
     and the table holds the evidence, as counts, so that any region can be summed from it. For
@@ -385,17 +400,22 @@ def outcome_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     but its "not applicable" code, which every street crash carries) and
     ``off_street_alignment_unknown``, those with alignment "unknown"; ``wet``, crashes on a wet
     surface; ``rain``, crashes in rain, and ``rain_wet`` and ``rain_dry``, those in rain on a wet
-    and on a dry surface. A force that fills a field in according to the outcome shows a share far
-    apart between the two groups, where other forces' records show it close.
+    and on a dry surface; ``dark_hours``, crashes between 01:00 and 04:59 (``DARK_HOURS``, dark all
+    year), and ``dark_hours_daylight``, those coded in daylight. A force that fills a field in
+    according to the outcome shows a share far apart between the two groups, where other forces'
+    records show it close.
     """
     severe = sum(pd.to_numeric(crashes[c], errors="coerce").fillna(0) for c in RECORDING_OUTCOME)
     alignment = pd.to_numeric(crashes["TRAZADO_PLANTA"], errors="coerce")
     surface = pd.to_numeric(crashes["CONDICION_FIRME"], errors="coerce")
     weather = pd.to_numeric(crashes["CONDICION_METEO"], errors="coerce")
+    lighting = pd.to_numeric(crashes["CONDICION_ILUMINACION"], errors="coerce")
+    hour = pd.to_numeric(crashes[HOUR], errors="coerce")
     off_street = alignment.notna() & alignment.ne(codes.NOT_APPLICABLE_CODE)
     wet = surface.isin(_codes("surface", "wet"))
     dry = surface.isin(_codes("surface", "dry"))
     rain = weather.isin(_codes("weather", "rain"))
+    dark_hours = hour.isin(DARK_HOURS)
     parts = pd.DataFrame(
         {
             "province": crashes["COD_PROVINCIA"].astype(int),
@@ -408,6 +428,8 @@ def outcome_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
             "rain": rain,
             "rain_wet": rain & wet,
             "rain_dry": rain & dry,
+            "dark_hours": dark_hours,
+            "dark_hours_daylight": dark_hours & lighting.isin(_codes("lighting", "daylight")),
         }
     )
     counts = parts.groupby(["province", "group"]).sum().astype(int).unstack("group", fill_value=0)

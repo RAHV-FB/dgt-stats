@@ -261,25 +261,46 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     coefficients = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
     nuisance = coefficients[coefficients.is_nuisance.astype(bool)]
     assert set(nuisance.level) <= {"unknown", "not specified", "not applicable", "not read"}
-    # The Catalan records fill alignment and surface in according to the outcome: the notes give
-    # the evidence from its table, and the regressions read neither there, nor the weather. The
-    # three "not read" levels hold every Catalan crash and share one coefficient.
+    # The Catalan records fill alignment, surface and lighting in according to the outcome: the
+    # page says so, the notes give the evidence from its table, and the regressions read none of
+    # them there, nor the weather. The four "not read" levels hold every Catalan crash and share
+    # one coefficient.
+    assert "in daylight at night, far more often than the others, so the three fields" in text
+    assert "The regressions read none of them in those records, nor the weather" in text
     recording = pd.read_csv(TABLES_DIR / "q3_outcome_recording.csv")
     catalan = recording[recording.catalan.astype(bool)].sum(numeric_only=True)
+    elsewhere = recording[~recording.catalan.astype(bool)].sum(numeric_only=True)
     for part in ("other", "severe"):
         unknown = catalan[f"{part}_off_street_alignment_unknown"] / catalan[f"{part}_off_street"]
         assert components._fmt_pct(float(unknown)) in notes
+        for counts in (catalan, elsewhere):
+            daylight = counts[f"{part}_dark_hours_daylight"] / counts[f"{part}_dark_hours"]
+            assert components._fmt_pct(float(daylight)) in notes
+    assert "Between 01:00 and 04:59, dark all year in Spain, their lighting is coded" in notes
     assert 'href="tables/q3_outcome_recording.csv"' in notes
+    # The weather is left unread too; the notes say what the table shows of its recording,
+    # without calling it the same as elsewhere.
+    rain_ratio = {
+        name: (counts.severe_rain / counts.severe_crashes)
+        / (counts.other_rain / counts.other_crashes)
+        for name, counts in (("Catalonia", catalan), ("elsewhere", elsewhere))
+    }
+    assert (
+        f"In those records rain is {rain_ratio['Catalonia']:.2f} times as common among the "
+        "crashes with such an outcome as among the others, against "
+        f"{rain_ratio['elsewhere']:.2f} in the rest of Spain" in notes
+    )
+    assert "recorded there as elsewhere" not in notes
     regime = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv")
     unread = regime[regime.level == "not read"]
-    assert set(unread.predictor) == {"weather", "surface", "alignment"}
+    assert set(unread.predictor) == {"lighting", "weather", "surface", "alignment"}
     assert (unread.catalan_share_of_level == 1).all()
     assert (unread.share_of_catalan_crashes == 1).all()
     unread_odds = coefficients[
         (coefficients.outcome == "fatal") & (coefficients.level == "not read")
     ].odds_ratio
     assert unread_odds.notna().sum() == 1
-    # Read as recorded, the three fields would inflate the location contrasts; the page gives the
+    # Read as recorded, the four fields would inflate the location contrasts; the page gives the
     # inflated values beside the model's and ranks no contrast as the largest.
     location_fits = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
     recorded = location_fits[

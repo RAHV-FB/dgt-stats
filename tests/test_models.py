@@ -224,7 +224,7 @@ def test_folding_the_missing_levels_keeps_the_not_read_level(
 
 def test_model_frame_levels() -> None:
     # Provinces outside Cataluña, whose records the model reads field by field (the Catalan
-    # provinces' alignment, surface and weather are not read: tests/test_features.py).
+    # provinces' lighting, weather, surface and alignment are not read: tests/test_features.py).
     raw = pd.DataFrame(
         {
             "ANYO": [2019, 2020, 2024],
