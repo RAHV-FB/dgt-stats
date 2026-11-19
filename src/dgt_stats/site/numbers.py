@@ -26,22 +26,21 @@ def _severity_numbers() -> dict[str, object]:
 
 
 def _policy_numbers() -> dict[str, object]:
-    sensitivity = read_table("q8_points_sensitivity").set_index("variant")
-    calendar = read_table("q8_points_calendar_placebo")
-    forecast = read_table("q8_points_forecast")
-    transitions = read_table("q8_points_transitions")
-    trend = read_table("q8_points_trend_choice")
+    """The 2006 case study's tables. ``pretrends`` holds the best fit of each form of pre-trend,
+    best first, and ``weighted`` their weighted average."""
+    pretrends = read_table("q8_points_pretrends")
+    is_weighted = pretrends.form == "weighted"
     return {
-        "sensitivity": sensitivity,
-        "calendar": calendar,
-        "calibration": read_table("q8_points_calibration").iloc[0],
-        "forecast": forecast,
-        "transitions": transitions,
-        "trend": trend,
-        "main": sensitivity.loc["main"],
-        "linear": sensitivity.loc["linear_trend"],
-        "true_calendar": calendar[calendar.is_true].iloc[0],
-        "true_forecast": forecast[forecast.is_true].iloc[0],
+        "pretrends": pretrends[~is_weighted].reset_index(drop=True),
+        "weighted": pretrends[is_weighted].iloc[0],
+        "sensitivity": read_table("q8_points_sensitivity").set_index("variant"),
+        "starts": read_table("q8_points_window_starts"),
+        "trend": read_table("q8_points_trend_choice"),
+        "calendar": read_table("q8_points_calendar_placebo"),
+        "calibration": read_table("q8_points_calibration").set_index(["design", "measure"]),
+        "forecast": read_table("q8_points_forecast"),
+        "transitions": read_table("q8_points_transitions"),
+        "series": read_table("q8_points_series"),
     }
 
 

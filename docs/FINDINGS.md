@@ -61,18 +61,18 @@ riskier per kilometre driven cannot be told.
 ## 4. Did the 2006 points licence cut deaths?
 
 Deaths fell around its introduction, but the series cannot show that the licence caused the fall or
-that it lasted.
+whether it lasted.
 
-- **Weak.** Under the preferred trend, which bends once, the model puts a step at July 2006 at −7.1%
-  (95% interval −13.2% to −0.5%); averaged over the 17 months from it the change is −2.5% (−7.8% to
-  +3.2%).
-- **Weak.** A straight-line trend gives a larger step, −12%, and a lasting fall, −9.5% on average
-  (−14.3% to −4.5%), but fits the earlier months worse, by about 7 points of QAIC.
-- **Not established.** That the licence caused the fall. The placebo count and the recalibrated
-  interval are for the straight-line specification, whose July 2006 step is −9.8%: 6 of 14 placebo
-  Julys with no policy change also have an interval that excludes zero, so the model's intervals are
-  too narrow; the interval recalibrated on the placebos runs from −21.2% to +3.2%, which includes no
-  change.
+- **Weak.** Under every trend tried for the earlier months the model puts a step at July 2006 of
+  −7.1% to −12.6%; weighted by how well each trend fits those months, −10.5% (95% interval −18.2% to
+  −2.0%). It is the largest step of the 15 Julys tested, with July 2004 next at −7.1%.
+- **Not established.** That the fall lasted. Averaged over the 17 months from July 2006 the change
+  runs from −1.8% to −11.5% across the trends: a drop in level in January 2004 gives a fall that
+  lasts, −11.5% (−16.0% to −6.8%), a bend in August 2003 one that wears off by about July 2007,
+  −2.5% (−9.1% to +4.6%). Weighted, it is −8.2% (−16.5% to +0.9%).
+- **Not established.** That the licence caused the fall. Under the two best-fitting trends deaths
+  had already dropped 7.9% or 9.7% in January 2004, and the 17 months after July 2004, before the
+  licence, fell further than those after July 2006 (−9.5% against −7.4%).
 
 Main limit: one national monthly series, a long downward trend and no comparison group.
 

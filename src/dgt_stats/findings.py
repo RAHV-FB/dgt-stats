@@ -17,6 +17,8 @@ from __future__ import annotations
 import textwrap
 from pathlib import Path
 
+import pandas as pd
+
 from dgt_stats.exposure_risk import national as national_rates
 from dgt_stats.paths import PROJECT_ROOT
 from dgt_stats.site import (
@@ -62,6 +64,11 @@ def _dash(text: object) -> str:
 
 def _signed(value: float, decimals: int = 1) -> str:
     return f"{value * 100:+.{decimals}f}%".replace("-", "−")
+
+
+def _month(value: object) -> str:
+    """A month and its year in words."""
+    return f"{pd.Timestamp(value):%B %Y}"
 
 
 def _claim(strength: str, text: str) -> str:
@@ -267,64 +274,67 @@ def _seasons() -> list[str]:
 # ----------------------------------------------------------------------------- 3. policy
 def _policy() -> list[str]:
     f = policy._facts()
-    main, cal, calibration = f.main, f.true_calendar, f.calibration
-    linear, straight = f.linear, f.straight
+    weighted, bend, shift, best, second = f.weighted, f.bend, f.shift, f.best, f.second
+    july, runner_up = f.true_july, f.runner_up
     _require(
         "points licence",
         {
-            "the straight-line trend gives a larger step than the preferred one": float(
-                linear.level_change
-            )
-            < float(main.level_change)
-            < 0,
-            "the straight-line trend gives a lasting fall": float(linear.mean_high) < 0,
-            "the straight-line trend fits the earlier months worse by between 4 and 10 QAIC": 4
-            < float(straight.delta_qaic)
-            < 10,
-            "the placebos and the calibration are for the straight-line step": abs(
-                float(cal.level_change) - float(calibration.level_change)
-            )
-            < 1e-9,
-            "the model finds a step down at July 2006": float(main.level_high) < 0,
-            "July 2006 has the largest step of the placebo Julys": int(cal["rank"]) == 1,
-            "several placebo Julys also exclude zero": int(calibration.n_excluding_zero) >= 3,
-            "the calibrated interval includes no change": float(calibration.calibrated_low)
+            "every pre-trend gives a step down at July 2006": bool((f.steps < 0).all()),
+            "the weighted step's interval lies below zero": float(weighted.level_high) < 0,
+            "the weighted 17-month change includes no change": float(weighted.mean_low)
             < 0
-            < float(calibration.calibrated_high),
+            < float(weighted.mean_high),
+            "the drop in level gives a fall that lasts": float(shift.mean_high) < 0,
+            "the bend gives one that wears off within the window": float(bend.end_change) > 0,
+            "July 2006 has the largest step of the placebo Julys": int(july["rank"]) == 1,
+            "the July with the next largest step was followed by a larger 17-month fall": float(
+                runner_up.mean_change
+            )
+            < float(july.mean_change),
+            "the earlier drops in level are about as large as the step": bool(
+                float(f.steps.min()) <= float(best.level_shift) <= float(f.steps.max())
+                and float(f.steps.min()) <= float(second.level_shift) <= float(f.steps.max())
+            ),
         },
     )
+    months = int(weighted.post_months)
     claims = [
         _claim(
             "Weak",
-            f"Under the preferred trend, which bends once, the model puts a step at "
-            f"{f.break_month} at {_signed(main.level_change)} "
-            f"(95% interval {_signed(main.level_low)} to {_signed(main.level_high)}); averaged "
-            f"over the {main.post_months} months from it the change is "
-            f"{_signed(main.mean_change)} ({_signed(main.mean_low)} to {_signed(main.mean_high)}).",
-        ),
-        _claim(
-            "Weak",
-            f"A straight-line trend gives a larger step, {_signed(linear.level_change, 0)}, and a "
-            f"lasting fall, {_signed(linear.mean_change)} on average ({_signed(linear.mean_low)} "
-            f"to {_signed(linear.mean_high)}), but fits the earlier months worse, by about "
-            f"{float(straight.delta_qaic):.0f} points of QAIC.",
+            "Under every trend tried for the earlier months the model puts a step at "
+            f"{f.break_month} of {_signed(f.steps.max())} to {_signed(f.steps.min())}; weighted "
+            f"by how well each trend fits those months, {_signed(weighted.level_change)} (95% "
+            f"interval {_signed(weighted.level_low)} to {_signed(weighted.level_high)}). It is "
+            f"the largest step of the {int(july.n_fits)} Julys tested, with July "
+            f"{int(runner_up.year)} next at {_signed(runner_up.level_change)}.",
         ),
         _claim(
             "Not established",
-            f"That the licence caused the fall. The placebo count and the recalibrated interval "
-            f"are for the straight-line specification, whose July {f.it.date.year} step is "
-            f"{_signed(cal.level_change)}: {int(calibration.n_excluding_zero)} of "
-            f"{int(calibration.n_placebos)} placebo Julys with no policy change also have an "
-            "interval that excludes zero, so the model's intervals are too narrow; the interval "
-            f"recalibrated on the placebos runs from {_signed(calibration.calibrated_low)} to "
-            f"{_signed(calibration.calibrated_high)}, which includes no change.",
+            f"That the fall lasted. Averaged over the {months} months from {f.break_month} the "
+            f"change runs from {_signed(f.means.max())} to {_signed(f.means.min())} across the "
+            f"trends: a drop in level in {_month(shift.knot1)} gives a fall that lasts, "
+            f"{_signed(shift.mean_change)} ({_signed(shift.mean_low)} to "
+            f"{_signed(shift.mean_high)}), a bend in {_month(bend.knot1)} one that wears off by "
+            f"about {_month(f.back_on_path)}, {_signed(bend.mean_change)} "
+            f"({_signed(bend.mean_low)} to {_signed(bend.mean_high)}). Weighted, it is "
+            f"{_signed(weighted.mean_change)} ({_signed(weighted.mean_low)} to "
+            f"{_signed(weighted.mean_high)}).",
+        ),
+        _claim(
+            "Not established",
+            "That the licence caused the fall. Under the two best-fitting trends deaths had "
+            f"already dropped {_fmt_pct(-float(best.level_shift))} or "
+            f"{_fmt_pct(-float(second.level_shift))} in {_month(best.knot1)}, and the {months} "
+            f"months after July {int(runner_up.year)}, before the licence, fell further than "
+            f"those after July {f.it.date.year} ({_signed(runner_up.mean_change)} against "
+            f"{_signed(july.mean_change)}).",
         ),
     ]
     return _section(
         4,
         "Did the 2006 points licence cut deaths?",
         "Deaths fell around its introduction, but the series cannot show that the licence caused "
-        "the fall or that it lasted.",
+        "the fall or whether it lasted.",
         claims,
         "one national monthly series, a long downward trend and no comparison group.",
     )

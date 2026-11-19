@@ -539,42 +539,79 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
 
 def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> None:
     text = (built / "policy.html").read_text(encoding="utf-8")
-    sensitivity = pd.read_csv(TABLES_DIR / "q8_points_sensitivity.csv").set_index("variant")
-    main = float(sensitivity.loc["main", "level_change"])
-    linear = float(sensitivity.loc["linear_trend", "level_change"])
+    pretrends = pd.read_csv(TABLES_DIR / "q8_points_pretrends.csv")
+    chosen = pretrends[pretrends.form != "weighted"]
+    weighted = pretrends[pretrends.form == "weighted"].iloc[0]
+    signed = components._signed_pct
     # Signed percentages are typeset with a real minus sign, not a hyphen.
-    signed = lambda v: f"{v * 100:+.0f}%".replace("-", "\u2212")  # noqa: E731
-    assert signed(main) in text and signed(linear) in text
-    assert "-7%" not in text and "-12%" not in text
-    assert main > linear  # the preferred specification gives the smaller drop
+    assert not re.search(r"(?<![\w-])-\d+(\.\d+)?%", text)
+    # The heading no longer says the fall did not last: whether it did depends on the pre-trend,
+    # and the page gives the range across the six pre-trends and their weighted average.
+    assert "did not last" not in text and "rejoin the projected path" not in text
+    assert (
+        '<h2 id="estimate">A fall at the change; whether it lasted depends on the trend assumed '
+        "before it</h2>"
+    ) in text
+    opening = re.search(r'<p class="summary">(.*?)</p>', text, re.S).group(1)
+    assert "cannot show that the licence caused" in opening
+    assert "Whether the fall lasted depends on that trend" in opening
+    steps = chosen.level_change.abs()
+    assert f"step down of {steps.min() * 100:.0f}% to {steps.max() * 100:.0f}%" in opening
+    assert (
+        f"from {signed(chosen.mean_change.max(), 1)} to {signed(chosen.mean_change.min(), 1)}"
+        in (opening)
+    )
+    assert (
+        f"{signed(weighted.mean_change, 1)} (95% interval {signed(weighted.mean_low, 1)} to "
+        f"{signed(weighted.mean_high, 1)})"
+    ) in opening
+    # Every pre-trend is in the table, with its QAIC and its step and 17-month change.
+    for row in pretrends.itertuples():
+        assert f">{row.label}</th>" in text, row.label
+        assert f"{signed(row.mean_change, 1)} ({signed(row.mean_low, 1)} to" in text, row.label
+    assert "QAIC" in text and "strong evidence" not in text
+    # The monthly pattern is described, not only the fitted step and slope.
+    assert "The fall was largest in the first two months" in text
+    # The July placebos are fitted as the main estimate is, and July 2004 had the larger fall
+    # over 17 months.
     calendar = pd.read_csv(TABLES_DIR / "q8_points_calendar_placebo.csv")
-    true = calendar[calendar.is_true].iloc[0]
-    assert int(true["rank"]) == 1 and f"largest of {int(true.n_fits)}" in text
+    july = calendar[calendar.design == "weighted"]
+    true = july[july.is_true].iloc[0]
+    runner_up = july[~july.is_true].sort_values("level_change").iloc[0]
+    assert int(true["rank"]) == 1 and f"the largest of {int(true.n_fits)}" in text
+    assert f"the fall after July {int(runner_up.year)} is the larger" in text
+    calibration = pd.read_csv(TABLES_DIR / "q8_points_calibration.csv").set_index(
+        ["design", "measure"]
+    )
+    step = calibration.loc[("weighted", "step")]
+    mean = calibration.loc[("weighted", "mean")]
+    assert (
+        f"{signed(step.calibrated_low, 1)} to {signed(step.calibrated_high, 1)}, which excludes "
+        "zero"
+    ) in text
+    assert f"{signed(mean.calibrated_low, 1)} to {signed(mean.calibrated_high, 1)}, includes" in (
+        text
+    )
     forecast = pd.read_csv(TABLES_DIR / "q8_points_forecast.csv")
-    true_forecast = forecast[forecast.is_true].iloc[0]
+    true_forecast = forecast[(forecast.design == "weighted") & forecast.is_true].iloc[0]
     ordinal = components._ordinal(int(true_forecast["rank"]))
-    assert f"{ordinal} largest of {int(true_forecast.n_fits)}" in text
+    assert f"{ordinal} largest shortfall of {int(true_forecast.n_fits)}" in text
     # The forecast shortfall is printed as the proportional change the rank orders.
     assert f"{abs(np.expm1(true_forecast.log_ratio)) * 100:.1f}% below their forecast" in text
     assert 'src="figures/p2_july_placebos.svg"' in text
-    # The fall is not attributed to the licence.
-    opening = re.search(r'<p class="summary">(.*?)</p>', text, re.S).group(1)
-    assert "cannot show that the licence caused" in opening
-    # The step is never quoted without what the slope change does to it: the summary gives the
-    # average over the post-period with its interval, and says the intervals are too narrow.
-    main_row = sensitivity.loc["main"]
-    assert f"{abs(main_row.mean_change) * 100:.1f}% below the projection" in opening
-    assert components._signed_pct(float(main_row.mean_high), 1) in opening
-    calibration = pd.read_csv(TABLES_DIR / "q8_points_calibration.csv").iloc[0]
-    assert f"at {int(calibration.n_excluding_zero)} of the {int(calibration.n_placebos)}" in opening
-    assert "too narrow" in opening
-    assert components._signed_pct(float(calibration.calibrated_low)) in text
-    assert "strong evidence" not in text and "QAIC" in text
-    # The model's notes are on the methodology page, without a speed-limit design.
+    # The model's notes are on the methodology page: quasi-Poisson errors, with the residual
+    # diagnostics that justify them, and the window starts.
     data = (built / "data.html").read_text(encoding="utf-8")
     notes = data[data.index('id="policy-method"') :]
     notes = notes[: notes.index("<h2", 1)]
     assert 'href="data.html#policy-method"' in text
+    assert "quasi-Poisson" in notes and "Ljung–Box" in notes
+    assert f"p-values of {np.floor(chosen.ljung_box_min_p.min() * 100) / 100:.2f} or more" in notes
+    starts = pd.read_csv(TABLES_DIR / "q8_points_window_starts.csv")
+    for year in starts.start_year:
+        if year != 2000:
+            assert f"Window from January {year}" in notes, year
+    assert "Newey" not in text
 
 
 def test_factors_page_carries_speed_severity_and_reads_trends_within_comparable_runs(

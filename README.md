@@ -28,8 +28,8 @@ Nothing below is causal. The national data reconcile with DGT's published totals
    summer is riskier per kilometre cannot be told.
    [Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html).
 3. **Did the 2006 points licence save lives?** Deaths fell around its introduction. Whether the
-   fall lasted depends on the trend assumed before it, and placebo Julys with no policy change
-   show that the series cannot attribute a fall to the licence.
+   fall lasted depends on the trend assumed before it, and falls nearly as large after other
+   Julys mean that the series cannot attribute the fall to the licence.
    [The 2006 points licence](https://rahv-fb.github.io/dgt-stats/policy.html).
 4. **Which drivers are at higher risk?** Older drivers are the most likely to die once in an injury
    crash (counted). Per kilometre, drivers aged 18-29 are involved in injury crashes clearly more
