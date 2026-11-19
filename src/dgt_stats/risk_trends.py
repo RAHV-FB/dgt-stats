@@ -24,7 +24,7 @@ Denominators:
   per tonne moved on all roads since 2019; ``long_run_efficiency_sensitivity`` shows how far the
   per-fuel reading moves under hypothetical drifts, and ``km_crosscheck`` sets DGT's three yearly
   kilometre estimates beside fuel, step by step; DGT changed its method for 2024, so only the step
-  from 2022 to 2023 compares estimates made the same way.
+  from 2022 to 2023 compares estimates made by the same approach.
 """
 
 from __future__ import annotations
@@ -300,16 +300,19 @@ HYPOTHETICAL_GAINS = (0.0, 0.01, 0.02)
 #   KM_ITV_2022.zip): models fitted to the inspections of several years, leaving out 2020 and
 #   2021 (pp. 18-19), and the model's estimate for every vehicle of the fleet (table 11, p. 24,
 #   whose 'Valor Estimado' row is table 6's 2022 row);
-# - 2023, by the same Observatorio (Informe_KM_Recorridos_2023.pdf): the approach of 2022 again,
-#   with models refitted to several years of inspections (pp. 4 and 12);
+# - 2023, by the same Observatorio (KM_REPORT_2023_URL): "el enfoque metodológico del año
+#   anterior" (p. 4), with the models refitted on a partly different set of inspection years
+#   (table 7, p. 12, against table 8, p. 19, of the 2022 report) and some variables changed: the
+#   load in place of the maximum authorised mass, and the electric range and environmental label
+#   added (p. 11, note 4);
 # - 2024, by Applus IDIADA (KM_REPORT_2024_URL): "una metodología distinta a la utilizada en la
 #   publicación del parque circulante de 2023" (p. 4), with the inspections of 2024 only, a new
 #   filter on extreme values (p. 7) and new variables, keeping each vehicle's observed 2024 reading
 #   where a valid one exists and the model's estimate elsewhere (p. 14). DGT says the changes
 #   produced differences in some values (p. 4).
-# Two consecutive years with the same label were estimated the same way; a step between different
-# labels mixes any change in travel with the change of method. The labels describe the method; no
-# figure is taken from the reports.
+# Two consecutive years with the same label were estimated by the same approach, though with
+# refitted models; a step between different labels mixes any change in travel with the change of
+# method. The labels describe the approach; no figure is taken from the reports.
 KM_METHODS = {
     2022: "models fitted to several years of inspections; the model's estimate for every vehicle",
     2023: "models fitted to several years of inspections; the model's estimate for every vehicle",
@@ -318,6 +321,13 @@ KM_METHODS = {
         "reading where a valid one exists"
     ),
 }
+KM_REPORT_2023_TITLE = (
+    "Estimación de la distancia recorrida anualmente por el parque móvil para el año 2023"
+)
+KM_REPORT_2023_URL = (
+    "https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/"
+    "parque-de-vehiculos/Informe_KM_Recorridos_2023.pdf"
+)
 KM_REPORT_2024_TITLE = (
     "Estimación de la distancia recorrida anualmente por el parque móvil para el año 2024"
 )
@@ -371,8 +381,8 @@ def km_crosscheck() -> pd.DataFrame:
     Table 6 of DGT's 2024 release sets side by side the mean annual kilometres per vehicle of three
     separate estimation exercises, and DGT says the 2024 one used a different method, which
     changed some values (``KM_METHODS``). The years are not one series:
-    ``comparable_with_year_before`` is true only for a year estimated the same way as the year
-    before, and a step that crosses the change mixes any change in travel with the change of
+    ``comparable_with_year_before`` is true only for a year estimated by the same approach as the
+    year before, and a step that crosses the change mixes any change in travel with the change of
     method. Table 6's 2022 means are checked against the 2022 release type by type; the check shows
     where the row comes from, not that the years can be compared.
 

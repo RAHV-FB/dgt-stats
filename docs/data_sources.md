@@ -241,7 +241,9 @@ are not one series:
 - 2022 and 2023, by DGT's Observatorio Nacional de Seguridad Vial: models fitted to the odometer
   readings of several years of inspections (2020 and 2021 left out), and the models' estimate for
   every vehicle of the fleet. The 2023 exercise follows the approach of 2022 ("se sigue el enfoque
-  metodológico del año anterior").
+  metodológico del año anterior"), with the models refitted on a partly different set of inspection
+  years and some variables changed: the load in place of the maximum authorised mass, and the
+  electric range and environmental label added (2023 report, pp. 11-12).
 - 2024, by Applus IDIADA for DGT: "una metodología distinta a la utilizada en la publicación del
   parque circulante de 2023". It uses the inspections of 2024 only, a new filter that drops records
   above the 99.5th percentile of any numeric variable and new model variables, and keeps each
@@ -249,8 +251,8 @@ are not one series:
   says the changes produced differences in some values.
 
 A step to 2024 therefore mixes any change in travel with the change of method, and only 2022 to 2023
-compares estimates made the same way. `risk_trends.km_crosscheck` marks each step; its check that
-table 6's 2022 row equals the 2022 release shows where the row comes from, not that the years
+compares estimates made by the same approach. `risk_trends.km_crosscheck` marks each step; its check
+that table 6's 2022 row equals the 2022 release shows where the row comes from, not that the years
 compare. The repository holds one of the 2022 release's two workbooks and four of the 2024 release's
 seventeen tables. The 2024 release's table 5 (vehicle-kilometres by category, 2022-2024) and table 7
 (mean km by vehicle age, 2024) are not archived, so the fleet and total kilometres for 2023 are not
@@ -268,7 +270,8 @@ figure from them.
 - DGT, Observatorio Nacional de Seguridad Vial, *Estimación de la distancia recorrida anualmente por
   el parque móvil para el año 2023*:
   <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/parque-de-vehiculos/Informe_KM_Recorridos_2023.pdf>.
-  The approach of 2022 followed, p. 4; the years fitted, p. 12; table 10, p. 14.
+  The approach of 2022 followed, p. 4; the variables changed, p. 11, note 4; the years fitted,
+  p. 12; table 10, p. 14.
 - DGT, Observatorio Nacional de Seguridad Vial, *Estimación de la distancia recorrida anualmente por
   el parque móvil* (the 2022 exercise), `KM_Recorridos_ITV_Parque.pdf` in
   <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/Informes_tematicos/KM_ITV_2022.zip>.

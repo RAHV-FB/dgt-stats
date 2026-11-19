@@ -121,14 +121,14 @@ def _source_table(numbers: dict[str, str]) -> str:
     # DGT's yearly kilometre exercises, which the later release sets side by side.
     exercises = read_table("risk_km_crosscheck")
     exercise_years = [int(year) for year in exercises.year]
-    same_way = exercises.comparable_with_year_before.astype(bool).tolist()
+    same_approach = exercises.comparable_with_year_before.astype(bool).tolist()
     _check(
         set(km_years) <= set(exercise_years)
         and len(exercise_years) == 3
-        and same_way == [False, True, False],
+        and same_approach == [False, True, False],
         "sources",
-        "the two releases used are among three yearly exercises, of which the second was made "
-        "like the first and the last by another method",
+        "the two releases used are among three yearly exercises, of which the second followed the "
+        "approach of the first and the last used another method",
     )
     residents = _span([int(year) for year in io_population.read_population().year.unique()])
     single_ages = _span(
@@ -310,6 +310,12 @@ def _source_table(numbers: dict[str, str]) -> str:
     )
     earlier, changed = exercise_years[:2], exercise_years[-1]
     exercise_list = _join([str(year) for year in exercise_years])
+    _check(
+        risk_trends.KM_REPORT_2023_TITLE.endswith(str(earlier[1]))
+        and risk_trends.KM_REPORT_2024_TITLE.endswith(str(changed)),
+        "sources",
+        "each DGT kilometre report is cited for the exercise it describes",
+    )
     return (
         table(frame, "Sources used in the study.")
         + "<p>The yearbook series and the statistical tables count deaths within 30 days. The "
@@ -319,12 +325,16 @@ def _source_table(numbers: dict[str, str]) -> str:
         '<p id="kilometre-estimates">DGT has estimated the kilometres in '
         f"{_words(len(exercise_years))} yearly exercises, for {exercise_list}. Those for "
         f"{earlier[0]} and {earlier[1]} fitted models to the inspections of several years and "
-        f"gave every vehicle the model's estimate. The {changed} exercise used a different "
-        f"method: the inspections of {changed} only, a new filter on extreme values and new "
-        "variables, with each vehicle's observed reading kept wherever a valid one exists. DGT "
+        f"gave every vehicle the model's estimate. The {earlier[1]} exercise followed the "
+        f"approach of {earlier[0]}, with the models refitted on a partly different set of "
+        "inspection years and some variables changed (DGT, "
+        f'<a href="{risk_trends.KM_REPORT_2023_URL}">{risk_trends.KM_REPORT_2023_TITLE}</a>, '
+        f"pp. 4, 11 and 12). The {changed} exercise used a different method: the inspections of "
+        f"{changed} only, a new filter on extreme values and new variables, with each vehicle's "
+        "observed reading kept wherever a valid one exists. DGT "
         "says the change produced differences in some values (DGT, "
         f'<a href="{risk_trends.KM_REPORT_2024_URL}">{risk_trends.KM_REPORT_2024_TITLE}</a>, '
-        "pp. 4, 7 and 14; the earlier reports are cited in the "
+        f"pp. 4, 7 and 14; the {earlier[0]} report is cited in the "
         f'<a href="{SOURCE_REGISTER}">source register</a>). The study therefore compares only '
         f'{earlier[0]} with {earlier[1]} (<a href="data.html#long-run-method">long-run '
         "notes</a>) and uses one exercise for each rate per kilometre: "

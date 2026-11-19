@@ -54,12 +54,13 @@ def _facts() -> SimpleNamespace:
     rates = read_table("q6_summary_2022").set_index("group")
     year = int(read_table("q6_rates_2022").year.iloc[0])
     car, truck, bike = rates.loc["car"], rates.loc["heavy_truck"], rates.loc["motorcycle"]
-    # DGT's yearly kilometre exercises, each marked by whether it was made the same way as the one
+    # DGT's yearly kilometre exercises, each marked by whether it followed the approach of the one
     # before; the later release sets them side by side.
     exercises = read_table("risk_km_crosscheck").set_index("year")
     km_years = [int(y) for y in exercises.index]
-    same_way = [int(y) for y in exercises.index[exercises.comparable_with_year_before.astype(bool)]]
-    new_method = [y for y in km_years if y > year and y not in same_way]
+    comparable = exercises.comparable_with_year_before.astype(bool)
+    same_approach = [int(y) for y in exercises.index[comparable]]
+    new_method = [y for y in km_years if y > year and y not in same_approach]
     # The rates with their 95% intervals, all roads.
     intervals = read_table("q6_rates_2022")
     intervals = intervals.set_index(["measure", "group"])
@@ -124,8 +125,8 @@ def _facts() -> SimpleNamespace:
         < float(car.occupant_deaths_per_bn_km)
         and bounds("occupant_deaths", "heavy_truck")[1] >= bounds("occupant_deaths", "car")[0],
         "DGT's first kilometre exercise is the year compared here; of the later ones, the first "
-        "was made the same way and the last by another method": km_years[0] == year
-        and same_way == [km_years[1]]
+        "followed the same approach and the last used another method": km_years[0] == year
+        and same_approach == [km_years[1]]
         and new_method == km_years[2:] == [km_years[-1]],
     }
     failed = [claim for claim, holds in checks.items() if not holds]
@@ -277,7 +278,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         "vehicle register divide them differently; quadricycles count with mopeds and "
         "motorcycles in the kilometres but among other vehicles in the crash tables.</p>"
         "<p>DGT has since estimated the kilometres for "
-        f"{_join([str(y) for y in f.same_way])}, in the same way, and for "
+        f"{_join([str(y) for y in f.same_approach])}, by the same approach, and for "
         f"{_join([str(y) for y in f.new_method])}, by a different method that DGT says changed "
         'some values (<a href="sources.html#kilometre-estimates">kilometre estimates</a>). The '
         f"vehicles page matches the crash tables and the kilometres for {year} only and does not "

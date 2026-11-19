@@ -229,7 +229,8 @@ def test_dgts_kilometre_exercises_are_compared_only_within_one_method() -> None:
     # The car mean of the first year is the 2022 release's fleet-weighted mean, to the kilometre:
     # where the row comes from, not whether the years compare.
     assert check.loc[2022, "car_mean_km"] == 13_073
-    # 2022 and 2023 were estimated one way and 2024 another, so only one step is like for like.
+    # 2022 and 2023 followed one approach and 2024 another method, so only one step is like for
+    # like.
     assert check.comparable_with_year_before.tolist() == [False, True, False]
     assert check.loc[2022, "method"] == check.loc[2023, "method"] != check.loc[2024, "method"]
     # No change is taken over the span: every change is from the year before.
