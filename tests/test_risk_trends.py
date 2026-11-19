@@ -221,12 +221,53 @@ def test_the_projection_continues_the_last_segment_refitted_on_its_own_years() -
     reason="run `python scripts/ingest.py exposure` first",
 )
 @pytestmark_data
-def test_dgts_kilometre_series_repeats_the_first_release_and_runs_on() -> None:
+def test_dgts_kilometre_exercises_are_compared_only_within_one_method() -> None:
     series = io_exposure.read_exposure("km_medios_serie_2024")
     assert sorted(series.year.unique()) == [2022, 2023, 2024]
     assert series.vehicle_group.notna().all()
     check = risk_trends.km_crosscheck().set_index("year")
-    # The car mean of the first year is the 2022 release's fleet-weighted mean, to the kilometre.
+    # The car mean of the first year is the 2022 release's fleet-weighted mean, to the kilometre:
+    # where the row comes from, not whether the years compare.
     assert check.loc[2022, "car_mean_km"] == 13_073
+    # 2022 and 2023 were estimated one way and 2024 another, so only one step is like for like.
+    assert check.comparable_with_year_before.tolist() == [False, True, False]
+    assert check.loc[2022, "method"] == check.loc[2023, "method"] != check.loc[2024, "method"]
+    # No change is taken over the span: every change is from the year before.
+    assert not [c for c in check.columns if c.endswith("_ratio") or "per_bn_km" in c]
+    assert check.loc[2023, "car_mean_change"] == pytest.approx(12_950 / 13_073 - 1)
+    # The study has no fleet for 2023: its vehicle-km are bounded, the others are the releases'.
     assert check.billion_km.isna().tolist() == [False, True, False]
-    assert check.loc[2022, "billion_km_ratio"] == 1.0
+    for year in (2022, 2024):
+        assert check.loc[year, "billion_km_low"] == check.loc[year, "billion_km_high"]
+        assert check.loc[year, "billion_km_low"] == check.loc[year, "billion_km"]
+    low, high = check.loc[2023, "billion_km_low"], check.loc[2023, "billion_km_high"]
+    assert low < high
+    # The bounds hold the vehicle-km of a 2023 fleet anywhere between the two counts, and its
+    # change per tonne of fuel lies between the step's two bounds.
+    means = series.pivot(index="year", columns="vehicle_group", values="mean_km")
+    km_2024 = io_exposure.read_exposure("km_medios_tipo_2024").set_index("vehicle_group")
+    by_type = (
+        io_exposure.read_exposure("km_medios_2022")
+        .groupby("vehicle_type")[["n_vehicles", "vehicle_km"]]
+        .sum()
+    )
+    fleet_2022 = risk_trends._fleet_2022(by_type, means.loc[2022])
+    # The split of the 2022 heavy type gives that type's vehicle-km back.
+    heavy = by_type.loc[risk_trends.KM_2022_HEAVY]
+    split_km = (
+        fleet_2022[["heavy_truck", "tractor_unit"]]
+        * means.loc[2022, ["heavy_truck", "tractor_unit"]]
+    ).sum()
+    assert split_km == pytest.approx(float(heavy.vehicle_km))
+    assert fleet_2022.sum() == pytest.approx(float(by_type.n_vehicles.sum()))
+    groups = list(km_2024.index)
+    midway = (fleet_2022[groups] + km_2024.n_vehicles.astype(float)[groups]) / 2
+    midway_km = float((midway * means.loc[2023, groups]).sum()) / 1e9
+    assert low < midway_km < high
+    fuel = check.road_fuel_tonnes
+    per_tonne = (midway_km / check.loc[2022, "billion_km"]) / (fuel[2023] / fuel[2022]) - 1
+    step = check.loc[2023]
+    assert step.km_per_tonne_change_low < per_tonne < step.km_per_tonne_change_high
+    later = (check.loc[2024, "billion_km"] / midway_km) / (fuel[2024] / fuel[2023]) - 1
+    across = check.loc[2024]
+    assert across.km_per_tonne_change_low < later < across.km_per_tonne_change_high

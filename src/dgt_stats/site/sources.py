@@ -10,13 +10,14 @@ import re
 
 import pandas as pd
 
-from dgt_stats import codes, dgt_coding, io_population, io_traffic
+from dgt_stats import codes, dgt_coding, io_population, io_traffic, risk_trends
 from dgt_stats.exposure_risk import coverage
 from dgt_stats.microdata import sources as microdata_sources
 from dgt_stats.paths import RAW_DATA_DIR
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
+    SOURCE_REGISTER,
     _fmt_int,
     _fmt_pct,
     _join,
@@ -117,6 +118,18 @@ def _source_table(numbers: dict[str, str]) -> str:
         "sources",
         "two kilometre releases, one used by vehicle type and the other by owner's age",
     )
+    # DGT's yearly kilometre exercises, which the later release sets side by side.
+    exercises = read_table("risk_km_crosscheck")
+    exercise_years = [int(year) for year in exercises.year]
+    same_way = exercises.comparable_with_year_before.astype(bool).tolist()
+    _check(
+        set(km_years) <= set(exercise_years)
+        and len(exercise_years) == 3
+        and same_way == [False, True, False],
+        "sources",
+        "the two releases used are among three yearly exercises, of which the second was made "
+        "like the first and the last by another method",
+    )
     residents = _span([int(year) for year in io_population.read_population().year.unique()])
     single_ages = _span(
         [
@@ -188,8 +201,9 @@ def _source_table(numbers: dict[str, str]) -> str:
             "DGT",
             f"Spain, {_span(km_years)}",
             "Circulating fleet and mean annual kilometres by vehicle type, from the odometer "
-            "readings of roadworthiness inspections, in two releases; the later one gives every "
-            "year since the earlier one as one series, and kilometres by the owner's age band.",
+            f"readings of roadworthiness inspections, in two of DGT's {_words(len(exercise_years))} "
+            "yearly releases; the later one sets the mean kilometres of every exercise side by "
+            "side, and gives kilometres by the owner's age band.",
             f"The national car-kilometre total behind the rates per kilometre by driver age "
             f"({km_owner}), of which company-registered cars are a part; rates per kilometre by "
             f"vehicle type ({km_type}).",
@@ -294,12 +308,27 @@ def _source_table(numbers: dict[str, str]) -> str:
         "sources",
         "the long-run trends have a 24-hour sensitivity test",
     )
+    earlier, changed = exercise_years[:2], exercise_years[-1]
+    exercise_list = _join([str(year) for year in exercise_years])
     return (
         table(frame, "Sources used in the study.")
         + "<p>The yearbook series and the statistical tables count deaths within 30 days. The "
         "yearbook's deaths within 24 hours are used only to check the crash records and in "
         f"a sensitivity test on {page} "
         '(<a href="data.html#definitions">definitions</a>).</p>'
+        '<p id="kilometre-estimates">DGT has estimated the kilometres in '
+        f"{_words(len(exercise_years))} yearly exercises, for {exercise_list}. Those for "
+        f"{earlier[0]} and {earlier[1]} fitted models to the inspections of several years and "
+        f"gave every vehicle the model's estimate. The {changed} exercise used a different "
+        f"method: the inspections of {changed} only, a new filter on extreme values and new "
+        "variables, with each vehicle's observed reading kept wherever a valid one exists. DGT "
+        "says the change produced differences in some values (DGT, "
+        f'<a href="{risk_trends.KM_REPORT_2024_URL}">{risk_trends.KM_REPORT_2024_TITLE}</a>, '
+        "pp. 4, 7 and 14; the earlier reports are cited in the "
+        f'<a href="{SOURCE_REGISTER}">source register</a>). The study therefore compares only '
+        f'{earlier[0]} with {earlier[1]} (<a href="data.html#long-run-method">long-run '
+        "notes</a>) and uses one exercise for each rate per kilometre: "
+        f"{km_type} by vehicle type and {km_owner} by driver age.</p>"
     )
 
 

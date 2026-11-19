@@ -15,7 +15,6 @@ from types import SimpleNamespace
 import pandas as pd
 
 from dgt_stats.site.components import (
-    NAV_GROUPS,
     _fmt_int,
     _fmt_pct,
     _join,
@@ -30,11 +29,6 @@ from dgt_stats.site.components import (
 
 # The section of the methodology page that holds this page's technical notes.
 NOTES_ANCHOR = "vehicle-kilometres"
-
-
-def _page_name(slug: str) -> str:
-    """A page's name as the navigation gives it, so a link never types a year of its own."""
-    return {s: name for _, pages in NAV_GROUPS for s, name in pages}[slug]
 
 
 def _x(value: float) -> str:
@@ -60,8 +54,12 @@ def _facts() -> SimpleNamespace:
     rates = read_table("q6_summary_2022").set_index("group")
     year = int(read_table("q6_rates_2022").year.iloc[0])
     car, truck, bike = rates.loc["car"], rates.loc["heavy_truck"], rates.loc["motorcycle"]
-    # DGT's kilometre series, as its later release sets it out.
-    km_years = sorted(int(year) for year in read_table("risk_km_crosscheck").year)
+    # DGT's yearly kilometre exercises, each marked by whether it was made the same way as the one
+    # before; the later release sets them side by side.
+    exercises = read_table("risk_km_crosscheck").set_index("year")
+    km_years = [int(y) for y in exercises.index]
+    same_way = [int(y) for y in exercises.index[exercises.comparable_with_year_before.astype(bool)]]
+    new_method = [y for y in km_years if y > year and y not in same_way]
     # The rates with their 95% intervals, all roads.
     intervals = read_table("q6_rates_2022")
     intervals = intervals.set_index(["measure", "group"])
@@ -125,14 +123,14 @@ def _facts() -> SimpleNamespace:
         )
         < float(car.occupant_deaths_per_bn_km)
         and bounds("occupant_deaths", "heavy_truck")[1] >= bounds("occupant_deaths", "car")[0],
-        "DGT's kilometre series starts in the year compared here and runs on": (
-            len(km_years) > 1 and km_years[0] == year
-        ),
+        "DGT's first kilometre exercise is the year compared here; of the later ones, the first "
+        "was made the same way and the last by another method": km_years[0] == year
+        and same_way == [km_years[1]]
+        and new_method == km_years[2:] == [km_years[-1]],
     }
     failed = [claim for claim, holds in checks.items() if not holds]
     if failed:
         raise ValueError(f"vehicles page: the tables no longer support: {failed}")
-    later_km_years = km_years[1:]
     return SimpleNamespace(**locals())
 
 
@@ -278,10 +276,13 @@ def technical_notes(captions: dict[str, str]) -> str:
         "roads. Vans and trucks up to 3,500 kg form one group because the crash records and the "
         "vehicle register divide them differently; quadricycles count with mopeds and "
         "motorcycles in the kilometres but among other vehicles in the crash tables.</p>"
-        "<p>DGT's later release gives mean kilometres by vehicle type for "
-        f"{_join([str(y) for y in f.later_km_years])} on the same basis (see "
-        f'<a href="long-run.html#road-fuel">{_page_name("long-run")}</a>); this page matches the '
-        f"crash tables and the kilometres for {year} only. The crash counts include "
+        "<p>DGT has since estimated the kilometres for "
+        f"{_join([str(y) for y in f.same_way])}, in the same way, and for "
+        f"{_join([str(y) for y in f.new_method])}, by a different method that DGT says changed "
+        'some values (<a href="sources.html#kilometre-estimates">kilometre estimates</a>). The '
+        f"vehicles page matches the crash tables and the kilometres for {year} only and does not "
+        f"compare its rates across years: a change from {year} to {f.new_method[-1]} could not be "
+        "told apart from the change of method. The crash counts include "
         "foreign-registered vehicles while the kilometres are those of Spanish-registered vehicles, a "
         "mismatch that cannot be measured and bears most on heavy trucks and buses.</p>"
     )
