@@ -136,8 +136,11 @@ pytest                                # tests, including the reconciliation chec
 pytest -m slow                        # raw-file checksums against data/raw/manifest.csv
 ```
 
-CI runs the whole pipeline and fails if a committed document or page changes, a table's numbers
-move by more than one part in a thousand, or a figure prints anything different.
+CI checks every raw file against its checksum and runs the whole pipeline. It fails if a committed
+document or page changes, if a count, year or other whole number in a table changes, if any other
+number moves by more than one part in a thousand, if a figure prints anything different or draws
+anything more than a point from where it was, or if a test skips for want of a file the pipeline
+should have written.
 `scripts/fetch_ine.py` and `scripts/fetch_edm.py` rebuild committed extracts and stand outside the
 build. Details of each script are in [`scripts/README.md`](scripts/README.md).
 
