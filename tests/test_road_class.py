@@ -24,6 +24,35 @@ def test_kind_of_road_follows_the_road_type_code() -> None:
     assert road_class.KM_COVERAGE_OWNERS == (1, 2, 3)
 
 
+def test_catalan_coverage_reads_a_numbered_road_from_its_name() -> None:
+    roads = pd.DataFrame(
+        [
+            # Catalan crashes coded municipal (4) or other (5) on numbered roads count.
+            (8, "C-17", 4, True),
+            (17, "N-II", 5, True),
+            (8, "BV-5001", 4, True),
+            (43, "TP-2031", 5, True),
+            (25, "C-1412A", 4, True),
+            # Barcelona's rondes and roads without a number keep the owner code.
+            (8, "B-10", 4, False),
+            (8, "B-20", 1, True),
+            (8, "No inventariada", 5, False),
+            (8, "S/D", 2, True),
+            # Elsewhere the owner code alone decides, whatever the road's name.
+            (28, "M-30", 4, False),
+            (46, "CV-35", 5, False),
+            (3, "N-332", 1, True),
+            (48, "BI-631", 3, True),
+        ],
+        columns=["COD_PROVINCIA", "CARRETERA", "TITULARIDAD_VIA", "covered"],
+    )
+    assert road_class.km_coverage(roads).tolist() == roads.covered.tolist()
+    numbered = pd.Series(["C-31", "N-IIA", "GIP-4031", "LV-9132"])
+    unnumbered = pd.Series(["B-10", "B-20Z", "CV-35", "No inventariada", "S/D"])
+    assert road_class.numbered_road(numbered).all()
+    assert not road_class.numbered_road(unnumbered).any()
+
+
 @traffic
 def test_risk_numerator_covers_the_owners_the_kilometres_cover() -> None:
     from dgt_stats import io_traffic
@@ -31,18 +60,29 @@ def test_risk_numerator_covers_the_owners_the_kilometres_cover() -> None:
     risk = road_class.class_risk()
     km = io_traffic.read_road_traffic().set_index("year")
     assert set(risk.year) == set(km.index) & set(range(2016, 2025))
-    for row in risk.itertuples():
+    classes = risk[risk.road_class != road_class.OTHER_CLASS]
+    for row in classes.itertuples():
         types = road_class.RISK_KM_TYPES[row.road_class]
         assert row.billion_vehicle_km == pytest.approx(
             sum(km.loc[row.year, t] for t in types) / 1e3
         )
         assert row.deaths_per_bn_km == pytest.approx(row.deaths / row.billion_vehicle_km)
+    # One crash can kill several people, so the sum of squared deaths is at least the deaths.
+    assert (risk.deaths_squared_sum >= risk.deaths).all()
+    assert (classes.deaths_squared_sum > classes.deaths).all()
+    # The measured networks' other kinds of road have a row of their own, without kilometres,
+    # and few deaths beside the two classes.
+    other = risk[risk.road_class == road_class.OTHER_CLASS].set_index("year")
+    assert set(other.index) == set(classes.year)
+    assert other.billion_vehicle_km.isna().all() and other.deaths_per_bn_km.isna().all()
+    assert (other.deaths < 0.05 * classes.groupby("year").deaths.sum()).all()
     assert set(risk.columns) == {
         "year",
         "road_class",
         "road_class_label",
         "billion_vehicle_km",
         "deaths",
+        "deaths_squared_sum",
         "injury_crashes",
         "deaths_per_bn_km",
         "injury_crashes_per_bn_km",
@@ -59,9 +99,38 @@ def test_conventional_roads_carry_the_most_risk_per_kilometre() -> None:
 
 @processed
 def test_owner_codes_inside_the_coverage_are_stable_across_the_recodings() -> None:
-    # Codes 4 (municipal) and 5 (other) swap in 2021, 2023 and 2024; the covered codes do not.
+    # In the Catalan records codes 4 (municipal) and 5 (other) take turns: code 5 in 2021, 2023
+    # and 2024, code 4 in the other years. The coverage does not move with them.
     frame = road_class.crashes()
     interurban = frame[frame.zone == "interurban"]
     covered = interurban[interurban.in_km_coverage].groupby("ANYO").size()
     normal = covered.drop(index=[2020, 2021])
     assert normal.max() / normal.min() < 1.15
+    catalan = interurban[road_class.catalan(interurban)]
+    share = catalan.groupby("ANYO").in_km_coverage.mean()
+    assert share.max() - share.min() < 0.05
+
+
+@processed
+def test_the_catalan_owner_code_depends_on_the_outcome_and_the_coverage_does_not() -> None:
+    coding = road_class.owner_coding()
+    assert set(coding.region) == set(road_class.REGIONS.values())
+    owners = ["owner_measured", "owner_municipal", "owner_other", "owner_not_specified"]
+    assert (coding[owners].sum(axis=1) == coding.crashes).all()
+    pooled = coding.groupby(["region", "fatal"]).sum(numeric_only=True)
+    coded_away = (pooled.owner_municipal + pooled.owner_other) / pooled.crashes
+    covered = pooled.in_km_coverage / pooled.crashes
+    catalonia, rest = road_class.REGIONS[True], road_class.REGIONS[False]
+    # Coded municipal or other: most non-fatal Catalan crashes, a quarter of fatal ones; elsewhere
+    # the same small share of both.
+    assert coded_away.loc[(catalonia, False)] > 0.6 > 0.3 > coded_away.loc[(catalonia, True)]
+    assert abs(coded_away.loc[(rest, False)] - coded_away.loc[(rest, True)]) < 0.01
+    # Read from the road's name, the coverage of fatal and non-fatal Catalan crashes is close,
+    # as the owner code makes it elsewhere.
+    assert abs(covered.loc[(catalonia, False)] - covered.loc[(catalonia, True)]) < 0.05
+    assert abs(covered.loc[(rest, False)] - covered.loc[(rest, True)]) < 0.01
+    # The two codes take turns in the Catalan records only.
+    yearly = coding.groupby(["region", "year"])[["owner_municipal", "owner_other"]].sum()
+    turns = yearly.loc[catalonia].owner_other > yearly.loc[catalonia].owner_municipal
+    assert [int(year) for year in turns[turns].index] == [2021, 2023, 2024]
+    assert not (yearly.loc[rest].owner_other > 2 * yearly.loc[rest].owner_municipal).any()

@@ -121,10 +121,13 @@ def _long_run() -> list[str]:
                 bool(f.fuel[year].outside_interval) and float(f.fuel[year].ratio) > 1
                 for year in fuel_years
             ),
-            "per fuel is inside the range of a trend started at the last turning point": not bool(
-                later[last].outside_interval
-            )
-            and float(later[last].ratio) > 1,
+            "per fuel is above, and not outside, the range of a trend started at the last turning "
+            "point in each of the last two years": all(
+                not bool(later[year].outside_interval) and float(later[year].ratio) > 1
+                for year in fuel_years
+            ),
+            "the per-fuel projection's ranges missed most pre-pandemic years at the same "
+            "horizons": f.backtest_misses > f.backtest_years / 2,
             "per measured km is inside its trend range": not bool(km.outside_interval),
             "the count in the last year is within an ordinary year's variation of 2019": float(
                 count_ratio.ratio_low_yty
@@ -162,10 +165,16 @@ def _long_run() -> list[str]:
             f"A post-pandemic rise in risk. Per tonne of fuel, {fuel_years[0]} and {fuel_years[1]} "
             f"are {_fmt_pct(f.fuel[fuel_years[0]].ratio - 1, 0)} and "
             f"{_fmt_pct(f.fuel[fuel_years[1]].ratio - 1, 0)} above the trend of "
-            f"{f.fuel_start}–{f.fit_end}, outside its range, but {_fmt_pct(later[last].ratio - 1, 0)} "
-            f"above a trend started in {f.plateau_start} and inside its range. Deaths per "
-            f"measured interurban kilometre in {f.km_last} are {_fmt_pct(km.ratio - 1, 0)} above "
-            "trend, inside its range.",
+            f"{f.fuel_start}–{f.fit_end}, outside a range that assumes that trend went on (built "
+            f"the same way before {f.pandemic}, such ranges missed {f.backtest_misses} of "
+            f"{f.backtest_years} years {long_run.WORDS[f.horizons[0]]} and "
+            f"{long_run.WORDS[f.horizons[1]]} years ahead), but "
+            f"{_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
+            f"{_fmt_pct(later[fuel_years[1]].ratio - 1, 0)} above a trend started in "
+            f"{f.plateau_start}, "
+            f"{long_run._wheres([later[y] for y in fuel_years], fuel_years, 'its range')}. Deaths "
+            f"per measured interurban kilometre in {f.km_last} are {_fmt_pct(km.ratio - 1, 0)} "
+            "above trend, inside its range.",
         ),
         _claim(
             "Weak",
@@ -209,20 +218,20 @@ def _road_classes() -> list[str]:
     claims = [
         _claim(
             "Strong",
-            f"Per measured kilometre, deaths on conventional interurban roads were "
+            f"Per measured vehicle-kilometre, deaths on conventional interurban roads were "
             f"{_times(ratios.min(), 2)} to {_times(ratios.max(), 2)} times those on motorways and "
             f"autovías "
             f"in each year of {first}–{last}; in {f.road_year}, {_times(f.road_deaths, 2)} times "
-            f"(95% interval {_ci(f.road_low, f.road_high, 2)}).",
+            f"(95% interval {_ci(f.road_low, f.road_high, 2)}, taking the kilometres as exact).",
         ),
     ]
     return _section(
         2,
-        "Which roads are deadliest per kilometre?",
+        "Which roads are deadliest per kilometre driven?",
         "Conventional roads, much more than motorways and autovías.",
         claims,
-        "the measured network covers the state and regional interurban roads only, so urban "
-        "streets and local roads are not compared.",
+        "the measured network covers the State, regional and provincial interurban roads only, "
+        "so urban streets and municipal roads are not compared.",
     )
 
 

@@ -23,9 +23,10 @@ Deaths fell steeply to 2013 and have not clearly changed since.
   mostly in deaths per crash (crashes per tonne fell 13%); per person admitted to hospital,
   admissions per tonne fell to 21% while deaths per admission did not fall.
 - **Not established.** A post-pandemic rise in risk. Per tonne of fuel, 2023 and 2024 are 16% and
-  14% above the trend of 2011–2019, outside its range, but 8% above a trend started in 2013 and
-  inside its range. Deaths per measured interurban kilometre in 2023 are 5% above trend, inside its
-  range.
+  14% above the trend of 2011–2019, outside a range that assumes that trend went on (built the same
+  way before 2020, such ranges missed 16 of 26 years four and five years ahead), but 10% and 8%
+  above a trend started in 2013, at the edge of its range in 2023 and within its range in 2024.
+  Deaths per measured interurban kilometre in 2023 are 5% above trend, inside its range.
 - **Weak.** Hospital admissions per tonne of road fuel in 2024 are 13% above 2019, beyond ordinary
   year-to-year variation (interval +1.6% to +25.6%). This depends on how completely admissions are
   recorded, and fuel sold is not kilometres driven.
@@ -35,16 +36,16 @@ Deaths fell steeply to 2013 and have not clearly changed since.
 Main limit: traffic is measured by fuel sold and, from 2008, by kilometres on the measured
 interurban roads; neither measures all travel.
 
-## 2. Which roads are deadliest per kilometre?
+## 2. Which roads are deadliest per kilometre driven?
 
 Conventional roads, much more than motorways and autovías.
 
-- **Strong.** Per measured kilometre, deaths on conventional interurban roads were 3.04 to 3.84
-  times those on motorways and autovías in each year of 2016–2023; in 2023, 3.45 times (95% interval
-  3.03–3.92).
+- **Strong.** Per measured vehicle-kilometre, deaths on conventional interurban roads were 3.02 to
+  3.77 times those on motorways and autovías in each year of 2016–2023; in 2023, 3.40 times (95%
+  interval 2.96–3.90, taking the kilometres as exact).
 
-Main limit: the measured network covers the state and regional interurban roads only, so urban
-streets and local roads are not compared.
+Main limit: the measured network covers the State, regional and provincial interurban roads only, so
+urban streets and municipal roads are not compared.
 
 ## 3. When in the year are deaths highest?
 
