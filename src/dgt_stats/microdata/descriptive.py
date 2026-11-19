@@ -221,6 +221,27 @@ def _barcelona_label(frame: pd.DataFrame) -> str:
 
 
 CAT_UNIT = "crash with a death or serious injury"
+# Crashes involving a pedestrian, against the others, within each zone: most such crashes are on
+# urban streets, where few crashes are fatal, so the share over all zones ranks them below average
+# although within every zone they are fatal more often than the other crashes.
+PEDESTRIAN_BY_ZONE = "pedestrian involved, by zone"
+PEDESTRIAN_LEVELS = {True: "pedestrian involved", False: "no pedestrian involved"}
+
+
+def _pedestrian_by_zone(crashes: pd.DataFrame) -> pd.DataFrame:
+    involved = crashes.involves_pedestrian.fillna(False).astype(bool)
+    split = crashes.D_SUBZONA.astype(str) + " / " + involved.map(PEDESTRIAN_LEVELS)
+    out = shares(
+        crashes.assign(pedestrian_by_zone=split),
+        "fatal",
+        {PEDESTRIAN_BY_ZONE: "pedestrian_by_zone"},
+        _catalonia_label(crashes),
+        "fatal",
+        CAT_UNIT,
+    )
+    zone, group = out.level.str.split(" / ", expand=True).T.to_numpy()
+    out["label"] = [f"{CATALAN_LABELS[z]}, {g}" for z, g in zip(zone, group)]
+    return out
 
 
 def catalonia_severity() -> pd.DataFrame:
@@ -235,7 +256,7 @@ def catalonia_severity() -> pd.DataFrame:
     flags = flag_shares(
         crashes, "fatal", CAT_UNIT_FLAGS, label, "fatal", CAT_UNIT, "unit type involved"
     )
-    return pd.concat([out, roads, flags], ignore_index=True)
+    return pd.concat([out, roads, flags, _pedestrian_by_zone(crashes)], ignore_index=True)
 
 
 # A road counts as coded a motorway or dual carriageway along its length when the file codes at

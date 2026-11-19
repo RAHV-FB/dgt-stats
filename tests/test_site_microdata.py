@@ -273,6 +273,32 @@ def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
     assert "5,715 of them in 2013–2015" in caption
 
 
+def test_catalonia_states_where_a_pooled_ranking_reverses_or_levels_off(
+    pages: dict[str, str],
+) -> None:
+    text = _main(pages["catalonia"])
+    shares = _table("cat_fatal_share")
+    by_zone = shares[shares.dimension == "pedestrian involved, by zone"].set_index("label")
+    interurban = by_zone.loc["interurban road, pedestrian involved"]
+    others = by_zone.loc["interurban road, no pedestrian involved"]
+    assert "Within a zone the order reverses" in text
+    assert (
+        f"on interurban roads {_fmt_pct(interurban.share)} of crashes involving a pedestrian "
+        f"were fatal, against {_fmt_pct(others.share)} of the others" in text
+    )
+    # The fatal share rises with the posted limit only up to 60-70 km/h.
+    assert "The fatal share rises with the posted speed limit up to 60–70 km/h" in text
+    assert "to 19.2% at 60–70 km/h and changes little above that" in text
+    assert "; the intervals overlap)" in text
+    # The leading province led narrowly in one year, named with its rate and the next one's.
+    rates = _table("cat_per_resident_province_year").pivot(
+        index="year", columns="demarcation", values="crashes_fatal_or_serious_per_100k_residents"
+    )
+    narrow = "most frequent in the province of Lleida in every year, though in 2010 only narrowly"
+    assert narrow in text
+    assert f"({rates.loc[2010, 'Lleida']:.1f} per 100,000 residents against " in text
+
+
 def test_coding_breaks_list_the_catalan_files_road_types(pages: dict[str, str]) -> None:
     import html
 

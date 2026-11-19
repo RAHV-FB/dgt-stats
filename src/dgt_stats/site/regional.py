@@ -77,6 +77,8 @@ CAT_SOURCE, DGT_SOURCE = "Servei Català de Trànsit", "DGT"
 # hardly at all in the others.
 MOSTLY_CODED_YEARS = 0.8
 HARDLY_CODED = 0.05
+# A province leads "only narrowly" in a year when its rate is less than this share above the next.
+NARROW_LEAD = 0.02
 
 # Barcelona's two cause lists: causes attached to a driver's action, and contributing factors.
 BCN_CAUSE_KINDS = {" (driver)": "driver cause", " (mediate)": "contributing factor"}
@@ -284,6 +286,28 @@ def _catalonia_facts() -> SimpleNamespace:
         "catalonia",
         "crashes involving a heavy vehicle have the highest fatal share of any vehicle",
     )
+    # Crashes involving a pedestrian, within each zone: below average over all zones, because
+    # most are on urban streets, but above the other crashes on interurban roads and on urban
+    # streets alike.
+    walking = _dimension(shares, "pedestrian involved, by zone").set_index("label")
+    pedestrian = units.loc["pedestrian"]
+    ped_interurban = walking.loc["interurban road, pedestrian involved"]
+    rest_interurban = walking.loc["interurban road, no pedestrian involved"]
+    ped_urban = walking.loc["urban street, pedestrian involved"]
+    rest_urban = walking.loc["urban street, no pedestrian involved"]
+    in_town = float(walking.loc["through-town road, pedestrian involved"].share)
+    rest_in_town = float(walking.loc["through-town road, no pedestrian involved"].share)
+    _check(
+        pedestrian.ci_high < overall.share
+        and ped_urban.n > pedestrian.n / 2
+        and ped_interurban.ci_low > rest_interurban.ci_high
+        and ped_urban.ci_low > rest_urban.ci_high
+        and in_town > rest_in_town,
+        "catalonia",
+        "crashes involving a pedestrian are less often fatal than average, most are on urban "
+        "streets, and within every zone they are more often fatal than the other crashes, "
+        "clearly so on interurban roads and urban streets",
+    )
     _check(
         top_type.label == "head-on collision",
         "catalonia",
@@ -348,16 +372,29 @@ def _catalonia_facts() -> SimpleNamespace:
         limit=posted.level.str.extract(r"(\d+)", expand=False).astype(float)
     ).sort_values("limit")
     _check(
-        posted.share.is_monotonic_increasing,
-        "catalonia",
-        "the fatal share rises with the posted limit",
-    )
-    _check(
         generic.n > overall.n / 2,
         "catalonia",
         "most crashes carry the generic limit for the type of road",
     )
-    lowest, highest = posted.iloc[0], posted.iloc[-1]
+    lowest = posted.iloc[0]
+    # Up to the first band whose interval overlaps the next band's, each band's share is clearly
+    # above the one before; from that band on, the share changes little.
+    apart = [
+        float(low.ci_high) < float(high.ci_low)
+        for (_, low), (_, high) in zip(posted.iloc[:-1].iterrows(), posted.iloc[1:].iterrows())
+    ]
+    level_from = apart.index(False) if False in apart else len(apart)
+    levelled = posted.iloc[level_from:]
+    _check(
+        level_from >= 2
+        and len(levelled) >= 2
+        and not any(apart[level_from:])
+        and float(levelled.ci_high.min()) >= float(levelled.ci_low.max()),
+        "catalonia",
+        "the fatal share rises clearly over the lower posted limits, then changes little: the "
+        "intervals of the higher bands all overlap",
+    )
+    plateau, above = levelled.iloc[0], levelled.iloc[1:]
 
     by_year = frequency.groupby("year")[["crashes", "fatal_crashes", "deaths"]].sum()
     low_year = int(by_year.crashes.idxmin())
@@ -381,6 +418,21 @@ def _catalonia_facts() -> SimpleNamespace:
         "the same province has the highest rate per resident in every year",
     )
     rates = [f"{esc(name)} ({_fmt_dec(rate)})" for name, rate in pooled.iloc[1:].items()]
+    # The year in which the leading province led by least, and the province next to it.
+    yearly = per_resident.pivot(
+        index="year", columns="demarcation", values="crashes_fatal_or_serious_per_100k_residents"
+    )
+    runner_up = yearly.drop(columns=pooled.index[0])
+    margin = yearly[pooled.index[0]] / runner_up.max(axis=1) - 1
+    narrow_year = int(margin.idxmin())
+    narrow_rate = float(yearly.loc[narrow_year, pooled.index[0]])
+    narrow_next = str(runner_up.loc[narrow_year].idxmax())
+    narrow_next_rate = float(runner_up.loc[narrow_year].max())
+    _check(
+        float(margin.min()) < NARROW_LEAD and int((margin < 2 * NARROW_LEAD).sum()) == 1,
+        "catalonia",
+        "the leading province led narrowly in one year only",
+    )
 
     outcome_dependent = artefacts[artefacts.verdict == "outcome-dependent recording"]
     # The recording check runs on every year but the last.
@@ -494,6 +546,14 @@ def page_catalonia(captions: dict[str, str]) -> str:
         captions,
     )
     body += (
+        "<p>Crashes involving a pedestrian were fatal less often than average "
+        f"({_fmt_pct(f.pedestrian.share)}), but most of them were on urban streets, where few "
+        "crashes are fatal. Within a zone the order reverses: on interurban roads "
+        f"{_fmt_pct(f.ped_interurban.share)} of crashes involving a pedestrian were fatal, "
+        f"against {_fmt_pct(f.rest_interurban.share)} of the others, and on urban streets "
+        f"{_fmt_pct(f.ped_urban.share)} against {_fmt_pct(f.rest_urban.share)}.</p>"
+    )
+    body += (
         "<p>At night, crashes on roads without street lighting were fatal in "
         f"{_fmt_pct(f.unlit.share)} of cases and those under adequate street lighting in "
         f"{_fmt_pct(f.lit.share)}, the highest and lowest shares of any lighting condition. "
@@ -503,20 +563,23 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"and interval, is in the {notes}.</p>"
     )
 
-    body += "<h2>The fatal share rises with the posted speed limit</h2>"
+    body += f"<h2>The fatal share rises with the posted speed limit up to {limit(f.plateau)}</h2>"
     body += (
         "<p>The speed-limit field records the limit signposted on the road, not how fast anyone "
         "was driving; no file in the study records vehicle speeds. Where a limit was posted, "
-        f"the fatal share rises with it, from {_fmt_pct(f.lowest.share)} at {limit(f.lowest)} "
-        f"to {_fmt_pct(f.highest.share)} at {limit(f.highest)}. Higher limits are posted on "
-        "faster, mostly interurban roads, so the rise describes the roads as much as the limits. "
+        f"the fatal share rises from {_fmt_pct(f.lowest.share)} at {limit(f.lowest)} to "
+        f"{_fmt_pct(f.plateau.share)} at {limit(f.plateau)} and changes little above that ("
+        + ", ".join(f"{_fmt_pct(row.share)} at {limit(row)}" for _, row in f.above.iterrows())
+        + "; the intervals overlap). Higher limits are posted on faster, mostly interurban "
+        "roads, so the rise describes the roads as much as the limits. "
         f"In {_fmt_int(f.generic.n)} crashes ({_fmt_pct(f.generic.n / overall.n)}) no limit was "
         "posted and the generic limit for the type of road applied.</p>"
     )
     body += figure(
         "cat2_fatal_by_speed_limit",
         "Dot chart of the fatal share by posted speed limit, with 95% intervals; the share "
-        "rises with the limit, and most crashes have no posted limit recorded",
+        "rises with the lower limits and changes little across the higher ones, and most crashes "
+        "have no posted limit recorded",
         captions,
     )
 
@@ -534,8 +597,11 @@ def page_catalonia(captions: dict[str, str]) -> str:
         "crashes equal DGT's crashes with a death within 24 hours. The file does not state its "
         "definition of a fatal crash; this agreement shows it.</p>"
         "<p>Relative to population, such crashes were most frequent in the province of "
-        f"{esc(f.pooled.index[0])} in every year: {_fmt_dec(f.pooled.iloc[0])} a year per "
-        f"100,000 residents over {f.period}, followed by {_join(f.rates)}. Crashes are counted "
+        f"{esc(f.pooled.index[0])} in every year, though in {f.narrow_year} only narrowly "
+        f"({_fmt_dec(f.narrow_rate)} per 100,000 residents against {_fmt_dec(f.narrow_next_rate)} "
+        f"in {esc(f.narrow_next)}). Over {f.period} there were {_fmt_dec(f.pooled.iloc[0])} a "
+        f"year per 100,000 residents in {esc(f.pooled.index[0])}, followed by {_join(f.rates)}. "
+        "Crashes are counted "
         "where they happened and residents where they live, so visitors and through traffic "
         "count in a province's crashes but not in its population. The file has no measure of "
         "how far people travel.</p>"
