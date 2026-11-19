@@ -9,17 +9,22 @@ description = "Road risk in Spain from DGT open data: counts against exposure, a
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
+# The oldest versions the test suite passes with; the results are built with, and reproduce only
+# with, the versions in requirements.lock. Older releases break the build: under pandas 2 a text
+# test on a missing value gives a missing value where pandas 3 gives False, matplotlib before 3.11
+# cannot write the charts' 600 font weight to SVG, pandas 3 refuses openpyxl before 3.1.5, and
+# statsmodels before 0.14.6 does not import with pandas 3.
 dependencies = [
-  "matplotlib>=3.9",
+  "matplotlib>=3.11",
   "numpy>=2.0",
-  "openpyxl>=3.1",
+  "openpyxl>=3.1.5",
   "xlrd>=2.0.1",
-  "pandas>=2.2.2",
+  "pandas>=3.0",
   "pyarrow>=17.0",
   "pymupdf>=1.24.3",
   "scikit-learn>=1.5",
   "scipy>=1.13",
-  "statsmodels>=0.14.2",
+  "statsmodels>=0.14.6",
 ]
 
 [project.optional-dependencies]
