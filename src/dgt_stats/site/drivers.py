@@ -254,15 +254,19 @@ def _facts() -> SimpleNamespace:
     )
     on_duty_top = on_duty.loc[on_duty.ratio_to_45_64.idxmax()]
     # Every interval at 65+ under every count and version includes 1, clear of Monte Carlo error,
-    # except perhaps the highest, whose lower end must then lie within that error of 1.
+    # except the highest, which does not: its lower end lies above 1, but by less than one Monte
+    # Carlo standard error (well inside MC_MARGIN of them), so the resampling does not settle
+    # which side of 1 it lies on. The notes say so beside that interval.
     every_older = city_all[city_all.age4 == "65+"].set_index(["numerator", "denominator"])
     others = every_older.drop(index=(city_design.NUMERATORS[1], on_duty_top.name))
+    top_above_one = float(on_duty_top.ratio_low) - 1
     _check(
         bool((others.ratio_low + MC_MARGIN * others.mc_se_low < 1).all())
         and bool((others.ratio_high - MC_MARGIN * others.mc_se_high > 1).all())
-        and float(on_duty_top.ratio_low - MC_MARGIN * on_duty_top.mc_se_low) < 1,
+        and 0 < top_above_one < float(on_duty_top.mc_se_low),
         "in Barcelona, every interval at 65+ under every count and version includes 1, clear of "
-        "Monte Carlo error, except the highest, whose lower end is within that error of 1",
+        "Monte Carlo error, except the highest, whose lower end lies just above 1, by less than "
+        "its Monte Carlo error",
     )
     refused_drop = city_older.ratio_to_45_64.reindex(refused.index) - refused.ratio_to_45_64
     _check(
@@ -559,7 +563,7 @@ def _barcelona_table(f: SimpleNamespace) -> str:
             city_design.VERSIONS,
             (
                 "Inside-city trips only",
-                "Crossing trips at a city trip's length",
+                "Crossing trips up to a city trip's length",
                 "Crossing trips in full",
             ),
             strict=True,
@@ -694,7 +698,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_km(shorter.crossing_cap_km)} or {_km(longer.crossing_cap_km)} km of each crossing "
         f"trip, either side of the middle version's {_km(f.middle.crossing_cap_km)} km (the "
         "mean length of a trip inside the city), give "
-        f"{shorter.ratio_to_45_64:.1f} and {longer.ratio_to_45_64:.1f} at 65 and over. The "
+        f"{shorter.ratio_to_45_64:.2f} and {longer.ratio_to_45_64:.2f} at 65 and over. The "
         "inside-city version "
         f"rests on few survey respondents at 18–29 ({f.young_respondents}), and the intervals "
         "treat respondents as independent although the survey samples them in clusters, so "
@@ -704,16 +708,18 @@ def technical_notes(captions: dict[str, str]) -> str:
         "of working age, so the older drivers' ratio is more likely biased down than up. Leaving "
         "out the drivers recorded as on duty raises it in every version, to "
         f"{_pair(on_duty.min(), on_duty.max())}; the highest, {_counting(top.crossing_cap_km)}, "
-        f"is {top.ratio_to_45_64:.1f} (95% interval {joint_interval(top)}). That leaves out only "
-        "the drivers at work whose motive was recorded, and the police recorded no motive for "
+        f"is {top.ratio_to_45_64:.1f} (95% interval {joint_interval(top)}, whose lower end lies "
+        "just above 1, by less than its Monte Carlo error). That leaves out only the drivers at "
+        "work whose motive was recorded, and the police recorded no motive for "
         f"{_fmt_pct(f.motive_unknown, 0)} of the drivers of known age "
         f"({_fmt_pct(f.motive_unknown_65, 0)} at 65 and over). It may also leave out drivers "
         "whose kilometres are counted, since the survey records residents' trips on work "
         "errands. Leaving out instead the crashes whose only casualties refused medical care, "
         "which DGT would not count as injury crashes, lowers the older drivers' ratio by "
         f"{_pair(f.refused_drop.min(), f.refused_drop.max(), 2)} in every version. All the "
-        "other 95% intervals at 65 and over, under each count and version, include 1, so this "
-        "comparison cannot tell the older drivers' rate from that of drivers aged 45–64.</p>"
+        "other 95% intervals at 65 and over, under each count and version, include 1, and every "
+        "interval is probably too narrow, so this comparison cannot tell the older drivers' rate "
+        "from that of drivers aged 45–64.</p>"
         "<h3>Men and women</h3>"
         "<p>The survey's kilometres are split by sex and carried to Spain in the same way as by "
         f"age; on that estimate men drove {_fmt_pct(float(f.men_share))} of car "

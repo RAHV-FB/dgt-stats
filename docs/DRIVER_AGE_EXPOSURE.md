@@ -185,9 +185,9 @@ the survey records residents' trips on work errands and leaves undescribed only 
 people who drive for a living. Leaving out the crashes whose only casualties refused medical care,
 which DGT would not count as injury crashes, lowers the older drivers' ratio. Every 95% interval at
 65 and over, under each count and version, includes 1, except with on-duty drivers left out and at
-most 10 km of each crossing trip counted, where the lower end is within its Monte Carlo error of 1,
-so the comparison cannot tell the older drivers' rate inside the city from that of drivers aged
-45-64.
+most 10 km of each crossing trip counted, where the lower end lies just above 1, by less than its
+Monte Carlo error. Every interval is also probably too narrow, so the comparison cannot tell the
+older drivers' rate inside the city from that of drivers aged 45-64.
 
 ## Men and women
 

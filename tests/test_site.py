@@ -542,8 +542,11 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         f"counting at most {shorter.crossing_cap_km:g} or {longer.crossing_cap_km:g} km of each "
         f"crossing trip, either side of the middle version's {middle.crossing_cap_km:.1f} km"
     ) in bcn
+    # To two decimals, so the shorter version reads below the middle one (one decimal in the
+    # table) and the longer above it, as they are.
+    assert shorter.ratio_to_45_64 < middle.ratio_to_45_64 < longer.ratio_to_45_64
     assert (
-        f"give {shorter.ratio_to_45_64:.1f} and {longer.ratio_to_45_64:.1f} at 65 and over"
+        f"give {shorter.ratio_to_45_64:.2f} and {longer.ratio_to_45_64:.2f} at 65 and over"
     ) in bcn
     young = city[(city.age4 == "18-29") & (city.denominator == city_design.VERSIONS[0])].iloc[0]
     assert f"few survey respondents at 18–29 ({young.respondents_with_km})" in bcn
@@ -556,7 +559,7 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         f"raises it in every version, to {on_duty.ratio_to_45_64.min():.1f}–"
         f"{on_duty.ratio_to_45_64.max():.1f}; the highest, counting at most "
         f"{top.crossing_cap_km:g} km of each crossing trip, is {top.ratio_to_45_64:.1f} "
-        f"(95% interval {site_numbers.joint_interval(top)})"
+        f"(95% interval {site_numbers.joint_interval(top)},"
     ) in bcn
     drivers = city[city.denominator == city_design.VERSIONS[0]].set_index("age4")
     unknown = (drivers.motive_not_recorded_share * drivers.drivers_involved).sum() / (
@@ -573,13 +576,22 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     ].set_index("denominator")
     drop = older.ratio_to_45_64 - refused.ratio_to_45_64.reindex(older.index)
     assert f"ratio by {drop.min():.2f}–{drop.max():.2f} in every version" in bcn
-    # Every interval at 65 and over includes 1 but the highest, which begins at 1.0.
+    # Every interval at 65 and over includes 1 but the highest. That one does not, but only by
+    # less than the Monte Carlo error of its lower end, which prints as 1.0: the notes say so
+    # beside it, and rest the reading on that and on the intervals being too narrow.
     every = city_all[city_all.age4 == "65+"].set_index(["numerator", "denominator"])
     rest = every.drop(index=(city_design.NUMERATORS[1], top.name))
     assert ((rest.ratio_low < 1) & (rest.ratio_high > 1)).all()
+    assert 0 < top.ratio_low - 1 < top.mc_se_low
     assert site_numbers.joint_interval(top).startswith("1.0–")
     assert (
-        "All the other 95% intervals at 65 and over, under each count and version, include 1" in bcn
+        f"(95% interval {site_numbers.joint_interval(top)}, whose lower end lies just above 1, "
+        "by less than its Monte Carlo error)"
+    ) in bcn
+    assert (
+        "All the other 95% intervals at 65 and over, under each count and version, include 1, and "
+        "every interval is probably too narrow, so this comparison cannot tell the older "
+        "drivers' rate from that of drivers aged 45–64" in bcn
     )
     # Men and women, combined.
     assert "3.49 to 3.57" in per_km or "licence holders of any class" in per_km
