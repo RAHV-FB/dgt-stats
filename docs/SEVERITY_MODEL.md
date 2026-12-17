@@ -20,9 +20,12 @@ hours, against 67% on urban streets and 69% of crashes in which a pedestrian was
 crashes with a death or serious injury within 24 hours, the interurban fatal share is 2.9 times the
 urban-street share counting deaths within 24 hours and 2.5 times counting deaths within 30 days
 (`cat_dgt_late_deaths`). A 30-day count would raise the fatal share of urban and pedestrian crashes
-more than that of interurban ones. The model is of severity given a severe crash. It cannot say how
-likely a crash is, because the file holds only crashes, and its differences between scenarios are
-associations in these records, not the effect of changing a road or a condition.
+proportionally more than that of interurban ones: from 6.6% to 8.7% on urban streets and from 11.2%
+to 15.1% for crashes in which a pedestrian was struck (by about a third), against 19.4% to 21.6% on
+interurban roads (by about a tenth); in percentage points the rise is 2.1 on urban streets and 2.2
+on interurban roads. The model is of severity given a severe crash. It cannot say how likely a crash
+is, because the file holds only crashes, and its differences between scenarios are associations in
+these records, not the effect of changing a road or a condition.
 
 ## Data
 
@@ -44,12 +47,13 @@ had been seen. The crashes left out were 6-12% of each province's interurban cra
 and 18-27% in 2016-2023. In 2016-2023 most of the blank owners in the province of Barcelona are on
 fatal records, and leaving the crashes out lowers its interurban fatal share from 16.4% to 14.0%;
 elsewhere it raises the share, from 21.8% to 26.8% in Girona, 20.3% to 24.3% in Lleida and 25.6% to
-31.0% in Tarragona (`sev_population`, by province and period). Kept, with their network read from the road's name (the network named most
-often on the file's other crashes on that road, or the regional network where none is named), they
-would put the reference crash at 15.1% instead of 13.4% and the same crash with a heavy vehicle at
-31.4% instead of 26.5%, a ratio of 2.08 instead of 1.98. Kept in the other ways tried (all on the
-regional network, or only one of the two groups kept), the reference crash lies between 11.5% and
-17.5% and the ratio between 1.90 and 2.16 (`sev_sensitivity`).
+31.0% in Tarragona (`sev_population`, by province and period). Kept, with their network read from
+the road's name (the network named most often on the file's other crashes on that road, or the
+regional network where none is named), they would put the reference crash at 15.1% instead of 13.4%
+and the same crash with a heavy vehicle at 31.4% instead of 26.5%, a ratio of 2.08 instead of 1.98.
+Kept in the other ways tried (all on the regional network, or only one of the two groups kept), the
+reference crash lies between 11.5% and 17.5% and the ratio between 1.90 and 2.16
+(`sev_sensitivity`).
 
 **Inputs.** Zone (urban street, road through a town, interurban road) and, for interurban roads,
 the type of road and the owning network; crash type; lighting; weather; road surface; junction;
@@ -124,12 +128,12 @@ such crashes except heavy rain, hail or snow, recorded in clear daylight between
 made, and whose coefficients were fitted, on the years before it. The published model is chosen
 by the same rule on all years and refitted on all of them. The benchmark, set before the test, is a
 table of the fatal share of each road and crash type, shrunk towards the overall share and fitted on
-the same years. A second table also splits by whether a heavy vehicle was involved, the input with
-the largest contrast, picked after results on every year had been seen; gradient-boosted trees on
-the same inputs are a third comparator. Two checks are scored beside them (`sev_rolling_scores`,
-`sev_left_out_scores`): the model chosen by the same rule without the option of province
-intercepts, and the crashes left out for their owner field, scored by each year's fit with their
-network read from the road's name.
+the same years. A second table also splits by whether a heavy vehicle was involved, the largest
+contrast of any input the first table leaves out, picked after results on every year had been seen;
+gradient-boosted trees on the same inputs are a third comparator. Two checks are scored beside them
+(`sev_rolling_scores`, `sev_left_out_scores`): the model chosen by the same rule without the option
+of province intercepts, and the crashes left out for their owner field, scored by each year's fit
+with their network read from the road's name and, by a second rule, all on the regional network.
 
 **Tests on crashes left out** (`severity_tests.py`, `sev_tests`): the last year from the years
 before it; each province left out in turn (the specification without province intercepts); and
@@ -143,13 +147,15 @@ other source records the inputs, so there is no test outside the Catalan file.
   side or angle collision between two cars on a regional road, in daylight, dry, between
   junctions) a heavy vehicle involved goes with about twice the fatal share (ratio 2.0; 95%
   interval 1.7-2.2), the largest increase of any single input. Averaged over every fitted crash,
-  with a heavy vehicle involved and without, the ratio is 1.97 (1.79-2.17). Under the other choices
+  with a heavy vehicle involved and without, the ratio is 1.97 (1.79-2.17); crashes on roads
+  through towns enter it at the regression's estimate, not at the provincial average the published
+  model gives them, which does not change with the vehicles involved. Under the other choices
   of `sev_sensitivity` the reference crash's ratio lies between 1.89 and 2.16. Some other contrasts
   do not keep their direction when the model is refitted on 2010-2016 and on 2017-2023 separately.
 - **Ranking** (`sev_rolling_scores`, `sev_comparison`). Over the 11,611 crashes of 2016-2023 the
-  ROC-AUC is 0.74, against 0.71 for the table (difference 0.02-0.04, 95% interval), ahead in
-  each year. Against the table that also splits by heavy vehicle (0.72) the lead is 0.01-0.02 and
-  the model is ahead in six of the eight years. Within a kind of road it is lower: 0.70 on
+  ROC-AUC is 0.74, against 0.71 for the table (difference 0.021-0.040, 95% interval), ahead in
+  each year. Against the table that also splits by heavy vehicle (0.72) the lead is 0.006-0.023
+  and the model is ahead in six of the eight years. Within a kind of road it is lower: 0.70 on
   interurban roads, 0.66 on urban streets and 0.55 on roads through towns, where it does not beat
   the table (0.58). Gradient-boosted trees reach 0.75, a little better, but give no interval for an
   estimate.
@@ -157,13 +163,15 @@ other source records the inputs, so there is no test outside the Catalan file.
   close to the observed share (12.3%) and the calibration slope is 1.03. By province and kind of
   road the mean estimate falls outside the observed interval in three of the twelve cells (urban
   streets in the province of Barcelona, interurban roads in Girona and in Tarragona), and on
-  interurban roads in Barcelona it lies just inside the upper end of its interval (15.52% against
-  12.55-15.52%). The urban miss in the province of Barcelona lies outside the city: in Barcelona city
-  itself the estimates are close (8.1% against 8.5%), on the province's other urban streets high
-  (7.3% against 5.9%). With the left-out crashes scored too (`sev_left_out_scores`), the interurban
-  estimates fall inside the interval in Girona and Tarragona and below it in Barcelona (15.0%
-  against 16.4%, 15.1-17.8%). Without the option of province intercepts, five of the twelve cells
-  miss instead of three, at the same ROC-AUC.
+  interurban roads in Barcelona it lies just inside the upper end of its interval (15.518% against
+  12.551-15.524%). The urban miss in the province of Barcelona lies outside the city: in Barcelona
+  city itself the estimates are close (8.1% against 8.5%), on the province's other urban streets
+  high (7.3% against 5.9%). With the left-out crashes scored too (`sev_left_out_scores`), the
+  interurban estimates fall inside the interval in Girona and Tarragona under either network rule;
+  in Barcelona they fall below it with the network read from the road's name (15.0% against 16.4%,
+  15.1-17.8%) and just inside it with all of them on the regional network (15.2%). Without the
+  option of province intercepts, five of the twelve cells miss instead of three, at the same
+  ROC-AUC.
 - **Tests on crashes left out** (`sev_tests`, `sev_geography`). In every test the model ranks the
   held-out crashes above the table. Its estimate of the fatal share misses for some provinces left
   out, and fitted without Barcelona city it puts the city's fatal share too low.

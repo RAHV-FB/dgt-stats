@@ -802,8 +802,11 @@ def _catalonia() -> list[str]:
         "Those on interurban roads, involving heavy vehicles and in head-on collisions.",
         claims,
         "the model was tested only within Catalonia; its inputs are recorded in no other "
-        "source, and its 24-hour fatal crashes miss more of the later deaths after urban and "
-        "pedestrian crashes.",
+        "source, and its 24-hour fatal crashes are, in DGT's records, "
+        f"{_fmt_pct(m.late_street.share_fatal_within_24h, 0)} of the crashes with a death within "
+        f"30 days on urban streets and {_fmt_pct(m.late_pedestrian.share_fatal_within_24h, 0)} "
+        "of those in which a pedestrian was struck, against "
+        f"{_fmt_pct(m.late_interurban.share_fatal_within_24h, 0)} on interurban roads.",
     )
 
 
