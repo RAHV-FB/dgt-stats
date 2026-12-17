@@ -437,14 +437,22 @@ def _vehicles() -> list[str]:
     f = vehicles._facts()
     bike = f.intervals.loc[("fatal_involvement", "motorcycle")]
     car = f.intervals.loc[("fatal_involvement", "car")]
+    bike_pooled = float(f.bike_fatal.loc[f.span, "ratio_per_bn_km"])
+    fatal_shares = f.truck_fatal_shares
+    years = f"{f.first_year}–{f.last_year}"
     _require(
         "vehicles",
         {
-            "motorcycles lead per kilometre by far": f.bike_per_km > 5
+            "motorcycles lead per kilometre by far, in the year compared and over the years": (
+                f.bike_per_km > 5 and bike_pooled > 5
+            )
             and float(bike.per_billion_km_low) > float(car.per_billion_km_high),
             "heavy trucks are in fewer injury crashes per km but more of them are fatal": (
                 f.truck_crashes < 1 and f.truck_fatal_share > 2
             ),
+            "the heavy truck's fatal share against a car's peaks in the year compared and stays "
+            "high over the years": fatal_shares.drop(f.span).idxmax() == str(f.year)
+            and float(fatal_shares[f.span]) > 2,
             "most deaths in heavy-truck fatal crashes are outside the truck": f.truck_occupants
             < 0.5,
         },
@@ -456,15 +464,17 @@ def _vehicles() -> list[str]:
             f"{_times(f.bike_per_km)} times as often as cars ({_ci(bike.per_billion_km_low, bike.per_billion_km_high)} "
             f"against {_ci(car.per_billion_km_low, car.per_billion_km_high)} per billion km, "
             "95% intervals; the intervals cover the crash counts only, and the rate rests on DGT's "
-            "modelled kilometres), mostly because they are in more crashes.",
+            "modelled kilometres), mostly because they are in more crashes; "
+            f"{_times(bike_pooled)} times over {years} on the same kilometres.",
         ),
         _claim(
             "Moderate",
             f"Heavy trucks are in fewer injury crashes per kilometre than cars "
             f"({_times(f.truck_crashes, 2)} times), but the share that are fatal is "
-            f"{_times(f.truck_fatal_share)} times a car's. Deaths per vehicle in a fatal crash "
-            f"average {_times(f.truck_occupants, 2)} for a truck's own occupants, so most of "
-            "those killed were outside the truck.",
+            f"{_times(f.truck_fatal_share)} times a car's in {f.year}, the highest of {years}, "
+            f"and {_times(fatal_shares[f.span])} times over the {vehicles.WORDS[f.n_years]} "
+            f"years. Deaths per vehicle in a fatal crash average {_times(f.truck_occupants, 2)} "
+            "for a truck's own occupants, so most of those killed were outside the truck.",
         ),
     ]
     return _section(
@@ -473,7 +483,8 @@ def _vehicles() -> list[str]:
         "Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.",
         claims,
         "the kilometres are DGT's modelled estimates for one year, valid for groups of "
-        "vehicles, and the intervals cover the crash counts only.",
+        "vehicles, and the intervals cover chance in the crash counts only, treating each "
+        "vehicle as independent.",
     )
 
 

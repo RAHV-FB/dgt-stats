@@ -166,8 +166,12 @@ def _vehicles() -> str:
     _require(
         "vehicles",
         {
-            "motorcycles are in fatal crashes at least ten times as often per km as cars": f.bike_per_km
-            > 10
+            # "Far more often": over five times, clear of the cars' interval, and in every year
+            # of the yearbook tables, not only the one quoted.
+            "motorcycles are in fatal crashes far more often per km than cars": f.bike_per_km > 5
+            and f.bounds("fatal_involvement", "motorcycle")[0]
+            > f.bounds("fatal_involvement", "car")[1]
+            and float(f.bike_years.min()) > 5
         },
     )
     return _finding(

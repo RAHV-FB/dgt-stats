@@ -95,9 +95,12 @@ Every rate names its denominator and what it misses.
 - **Residents** (INE): a population rate, not a risk. It ignores how much people travel.
 - **Licence holders** (DGT census): counts who may drive, not who does. Drivers with a licence
   differ by age and sex in how much they drive.
-- **Vehicles** (DGT register and ITV): the circulating fleet, with mean kilometres by type from
-  inspections. Crash counts include foreign vehicles and the kilometres include driving abroad, so
-  the two sides do not cover quite the same vehicles.
+- **Vehicles** (DGT register and ITV): the circulating fleet, every vehicle with an inspection,
+  insurance, change of owner, re-registration or fine on record in the previous ten years, so it
+  can include vehicles no longer driven; mean kilometres by type come from inspections. Crash
+  counts include foreign vehicles and the kilometres include Spanish vehicles' driving abroad, so
+  the two sides do not cover quite the same vehicles; the two partly offset, and the direction of
+  the net effect is unknown.
 - **Road fuel sold** (CORES): covers every road, matching deaths on all roads. It is tonnes sold,
   not kilometres. It leaves out electric and gas vehicles and mixes freight with private travel,
   so deaths per tonne are a proxy rate and are labelled so.
@@ -168,9 +171,14 @@ estimates, their bootstrap intervals and the ranges across assumptions are descr
 cross-section. Vehicles involved in injury and fatal crashes by type are divided by vehicle-kilometres
 from DGT's ITV estimates, for six groups: motorcycles, mopeds, cars, vans with light trucks, heavy
 trucks and buses. Rates are per billion vehicle-kilometres, with exact Poisson intervals.
-Kilometres by vehicle type exist for all roads only, so rows by zone carry rates per vehicle but
-not per kilometre. The kilometres describe a normal year imputed from inspection readings, not
-2022 travel.
+Kilometres by vehicle type exist for all roads only, so every rate covers all roads. The kilometres
+describe a normal year imputed from inspection readings, not 2022 travel. To show how far 2022
+stands for other years, each type's ratio to cars is also computed from the crash counts of every
+year from 2020 to 2024 set against the 2022 fleet and kilometres (`q6_ratios_by_year.csv`), which
+assumes that each type's share of travel did not change. The ratios carry log-normal intervals;
+over the years together, the interval is widened by the square root of the Pearson dispersion of
+the counts across years, floored at 1. These intervals treat each vehicle as independent, although
+several vehicles of one type can be in the same crash, so they understate the uncertainty.
 
 **Speed and other recorded factors** ([factors](https://rahv-fb.github.io/dgt-stats/factors.html),
 `factors.py`, `speed.py`). From DGT's speed-factor report and yearly tables: the share of crashes

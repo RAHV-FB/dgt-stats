@@ -4,11 +4,15 @@ The yearbook tables list 22 unit types, the kilometre table 7 vehicle types, the
 the microdata 12 death columns. One dictionary maps all four onto the same groups so that a rate's
 numerator and denominator always describe the same vehicles. The rates combine the 2022 yearbook
 tables (vehicles involved, occupant deaths) with the 2022 kilometre estimates (fleet × mean km).
+Each type's ratio to cars is also given for every year of the yearbook tables, with the 2022 fleet
+and kilometres held fixed, to show how far 2022 stands for the other years.
 """
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
+from scipy import stats
 
 from dgt_stats import io_exposure, io_tables, rates
 
@@ -355,3 +359,82 @@ def summary_2022() -> pd.DataFrame:
         ascending=False, method="first"
     ).astype(int)
     return out
+
+
+REFERENCE_GROUP = "car"
+
+
+def _widen(ratio: float, bound: float, dispersion: float) -> float:
+    """A log-normal bound moved away from its ratio by the square root of ``dispersion``."""
+    return float(ratio * (bound / ratio) ** np.sqrt(dispersion))
+
+
+def ratios_by_year() -> pd.DataFrame:
+    """Each type's ratio to cars in every year of the yearbook tables and over all of them, with
+    the fleet and the kilometres held at 2022.
+
+    Long table: group × measure × period, where ``period`` is a year or, in the ``pooled`` rows,
+    the span of years summed ("2020-2024"). Every year's counts are set against the 2022 fleet and
+    vehicle-km, so a ratio changes from year to year only through the crash counts; it assumes
+    that each type's share of the fleet and of the kilometres stayed as in 2022. In 2022 the
+    ratios are those of :func:`summary_2022`.
+
+    The intervals are log-normal (95%). A year's interval is Poisson. The pooled interval is
+    widened by the square root of ``dispersion``: the Pearson chi-square of the type's and the
+    cars' counts by year, divided by its degrees of freedom and floored at 1, so it allows for the
+    ratio varying from year to year by more than chance. ``homogeneity_p`` is that chi-square's
+    test of one ratio for every year.
+    """
+    units = io_tables.read_table("tables_units_by_type")
+    years = sorted(int(year) for year in units.year.unique())
+    counts = pd.concat([_counts(year) for year in years], ignore_index=True)
+    km = vehicle_km(by_rate_group=True).set_index("group")
+    span = f"{years[0]}-{years[-1]}"
+    records = []
+    for measure in MEASURES:
+        by_year = counts.pivot(index="year", columns="group", values=measure).reindex(years)
+        cars = by_year[REFERENCE_GROUP].astype(float)
+        for group in RATE_GROUPS:
+            if group == REFERENCE_GROUP:
+                continue
+            own = by_year[group].astype(float)
+            periods = [(str(year), False, own[year], cars[year]) for year in years]
+            periods.append((span, True, own.sum(), cars.sum()))
+            chi2 = float(stats.chi2_contingency(np.vstack([own, cars]), correction=False).statistic)
+            df = len(years) - 1
+            for period, pooled, count, car_count in periods:
+                per_km = rates.rate_ratio(
+                    count, km.vehicle_km[group], car_count, km.vehicle_km[REFERENCE_GROUP]
+                )
+                per_vehicle = rates.rate_ratio(
+                    count, km.n_vehicles[group], car_count, km.n_vehicles[REFERENCE_GROUP]
+                )
+                dispersion = max(1.0, chi2 / df) if pooled else np.nan
+                if pooled:
+                    per_km = (per_km[0], *(_widen(per_km[0], b, dispersion) for b in per_km[1:]))
+                    per_vehicle = (
+                        per_vehicle[0],
+                        *(_widen(per_vehicle[0], b, dispersion) for b in per_vehicle[1:]),
+                    )
+                records.append(
+                    {
+                        "period": period,
+                        "pooled": pooled,
+                        "group": group,
+                        "label": label(group),
+                        "measure": measure,
+                        "measure_label": MEASURES[measure],
+                        "count": int(count),
+                        "car_count": int(car_count),
+                        "ratio_per_bn_km": per_km[0],
+                        "ratio_per_bn_km_low": per_km[1],
+                        "ratio_per_bn_km_high": per_km[2],
+                        "ratio_per_100k_vehicles": per_vehicle[0],
+                        "ratio_per_100k_vehicles_low": per_vehicle[1],
+                        "ratio_per_100k_vehicles_high": per_vehicle[2],
+                        "dispersion": dispersion,
+                        "homogeneity_p": float(stats.chi2.sf(chi2, df)) if pooled else np.nan,
+                        "denominator": DENOMINATOR,
+                    }
+                )
+    return pd.DataFrame.from_records(records)

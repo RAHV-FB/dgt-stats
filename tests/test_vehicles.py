@@ -88,3 +88,62 @@ def test_summary_matches_the_yearbook_and_the_long_table() -> None:
     )
     vans = summary.loc[vehicles.MERGED_GROUP]
     assert f"{vans.fatal_involvement_per_bn_km:.1f}" == "4.4"
+
+
+def test_ratios_by_year_hold_the_2022_kilometres_and_pool_the_years() -> None:
+    table = vehicles.ratios_by_year()
+    years = [str(year) for year in io_tables.VEHICLE_TABLE_YEARS]
+    span = f"{years[0]}-{years[-1]}"
+    assert list(dict.fromkeys(table.period)) == [*years, span]
+    assert set(table.group) == set(vehicles.RATE_GROUPS) - {"car"}
+    assert set(table.measure) == set(vehicles.MEASURES)
+    assert (table.pooled == (table.period == span)).all()
+    assert set(table.denominator) == {vehicles.DENOMINATOR}
+    rows = table.set_index(["group", "measure", "period"])
+    # In 2022 the ratios are those of the rates table.
+    summary = vehicles.summary_2022().set_index("group")
+    for group in ("heavy_truck", "motorcycle", "moped"):
+        for measure in vehicles.MEASURES:
+            row = rows.loc[(group, measure, "2022")]
+            assert row.ratio_per_bn_km == pytest.approx(
+                summary.loc[group, f"{measure}_per_bn_km"]
+                / summary.loc["car", f"{measure}_per_bn_km"]
+            )
+            assert row.ratio_per_100k_vehicles == pytest.approx(
+                summary.loc[group, f"{measure}_per_100k_vehicles"]
+                / summary.loc["car", f"{measure}_per_100k_vehicles"]
+            )
+    # Pinned to TABLA 2.3: heavy trucks (four unit types) and cars (three) in fatal crashes.
+    trucks = rows.loc["heavy_truck"].loc["fatal_involvement"]
+    assert list(trucks.loc[years, "count"]) == [202, 241, 284, 263, 246]
+    assert list(trucks.loc[years, "car_count"]) == [1_067, 1_221, 1_299, 1_481, 1_447]
+    # The pooled row sums the years; with the kilometres fixed, its ratio is the summed counts'
+    # ratio times the same kilometre ratio as every year's.
+    for (group, measure), block in table.groupby(["group", "measure"]):
+        years_only = block[~block.pooled]
+        pooled = block[block.pooled].iloc[0]
+        assert pooled["count"] == years_only["count"].sum()
+        assert pooled.car_count == years_only.car_count.sum()
+        km_ratio = years_only.ratio_per_bn_km / (years_only["count"] / years_only.car_count)
+        assert np.allclose(km_ratio, km_ratio.iloc[0])
+        assert pooled.ratio_per_bn_km == pytest.approx(
+            pooled["count"] / pooled.car_count * km_ratio.iloc[0]
+        )
+        # Every interval holds its ratio; the pooled one is the Poisson interval widened by the
+        # square root of the dispersion, floored at 1.
+        for column in ("ratio_per_bn_km", "ratio_per_100k_vehicles"):
+            assert (block[f"{column}_low"] < block[column]).all()
+            assert (block[column] < block[f"{column}_high"]).all()
+        assert pooled.dispersion >= 1 and years_only.dispersion.isna().all()
+        se = np.sqrt(pooled.dispersion * (1 / pooled["count"] + 1 / pooled.car_count))
+        assert np.log(pooled.ratio_per_bn_km_high / pooled.ratio_per_bn_km) == pytest.approx(
+            1.959964 * se, rel=1e-5
+        )
+    # The dispersion is the Pearson chi-square of the type's and the cars' counts by year over
+    # its degrees of freedom: 8.52 on 4 for heavy trucks in fatal crashes.
+    pooled_trucks = trucks.loc[span]
+    assert pooled_trucks.dispersion == pytest.approx(8.522 / 4, rel=1e-3)
+    assert 0.05 < pooled_trucks.homogeneity_p < 0.1
+    # 2022 is the heavy trucks' highest year against cars; the pooled ratio is lower.
+    assert trucks.loc[years, "ratio_per_bn_km"].idxmax() == "2022"
+    assert pooled_trucks.ratio_per_bn_km < trucks.loc["2022", "ratio_per_bn_km"]
