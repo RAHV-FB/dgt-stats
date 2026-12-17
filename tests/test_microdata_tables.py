@@ -103,6 +103,24 @@ def test_same_minute_records_are_counted_beside_the_matches_a_minute_apart() -> 
     assert list(out.values())[0] == 3
 
 
+def test_rows_that_differ_only_in_the_time_may_differ_in_its_band_too() -> None:
+    from dgt_stats.microdata import quality
+
+    frame = pd.DataFrame(
+        {
+            "dat": ["01/06/2013"] * 4 + ["02/06/2013"],
+            "hor": ["10,4", "21", "10,4", "9", "8"],
+            "grupHor": ["Matí", "Tarda", "Matí", "Matí", "Matí"],
+            "nomMun": ["Reus"] * 5,
+            "F_MORTS": ["0", "0", "1", "0", "0"],
+        }
+    )
+    out = quality.differ_only_in_time(frame, list(frame.columns))
+    # 10:40 and 21:00 fall in different bands of the day and still differ only in the time; a
+    # row with another death count, or on another day, is another crash.
+    assert out.tolist() == [True, True, False, True, False]
+
+
 def test_the_level_scan_flags_an_ordinary_level_used_mostly_for_one_outcome() -> None:
     # Barcelona's police used the Catalan term for a rear-end collision mostly for serious
     # crashes; the scan must find such a level, and pass the levels that only describe a crash.

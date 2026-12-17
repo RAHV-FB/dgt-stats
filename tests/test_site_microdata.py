@@ -185,36 +185,69 @@ def _fisher(a: pd.Series, b: pd.Series) -> float:
     return float(stats.fisher_exact(table)[1])
 
 
+def _tied(frame: pd.DataFrame, dimension: str) -> tuple[pd.Series, list[pd.Series]]:
+    """A dimension's group with the highest share, among groups of at least 30, and every other
+    group that a two-sided test at 5% cannot tell apart from it."""
+    groups = frame[(frame.dimension == dimension) & (frame.n >= 30) & (frame.level != "all")]
+    groups = groups[~groups.level.isin(["not recorded"])]
+    groups = groups[~groups.level.str.startswith("not determined")]
+    groups = groups.sort_values("share", ascending=False, kind="stable")
+    first = groups.iloc[0]
+    return first, [row for _, row in groups.iloc[1:].iterrows() if _fisher(first, row) >= 0.05]
+
+
 def test_barcelona_ranks_only_what_a_test_of_the_difference_supports(
     pages: dict[str, str],
 ) -> None:
+    # Each superlative is tested against every group in its figure or table, not only against
+    # the runner-up: a small group far down the ranking can be as uncertain as the next one.
     text = pages["barcelona"]
+    people = _table("bcn_person_severity_share")
     crashes = _table("bcn_crash_severity_share")
-    # Crash types: a plain "most often" only when the first is told apart from the second.
-    types = crashes[(crashes.dimension == "crash type") & (crashes.n >= 30)]
-    types = types.sort_values("share", ascending=False)
-    first, second = types.iloc[0], types.iloc[1]
-    plain = "Crashes in which a pedestrian was struck were most often serious"
-    if _fisher(first, second) < 0.05:
-        assert plain in text
+    # Road users: a plain "the road users most often" only when a test tells pedestrians apart
+    # from every other road user; otherwise the groups it cannot are named with their counts.
+    first, tied = _tied(people, "road user")
+    assert first.level == "pedestrian"
+    assert "Pedestrians and people aged 75 and over were most often seriously hurt" not in text
+    plain = "Pedestrians were the road users most often seriously hurt"
+    if tied:
+        assert plain not in text
+        assert "Pedestrians were among the road users most often seriously hurt" in text
+        assert "pedestrians have the highest share" not in text
+        for row in tied:
+            assert f"({_fmt_int(row.events)} of {_fmt_int(row.n)})" in text, row.level
     else:
+        assert plain in text
+    # Age bands: the oldest are said to be the age group most often seriously hurt, which a test
+    # against every younger band supports.
+    oldest, tied = _tied(people, "age band")
+    assert oldest.level == "75+" and not tied
+    assert "people aged 75 and over were the age group most often so" in text
+    # Crash types: the same rule.
+    first, tied = _tied(crashes, "crash type")
+    plain = "Crashes in which a pedestrian was struck were most often serious"
+    if tied:
         assert plain not in text and "were among the most often serious" in text
-        assert f"({_fmt_pct(second.share)} of {_fmt_int(second.n)})" in text
+        for row in tied:
+            assert f"({_fmt_pct(row.share)} of {_fmt_int(row.n)})" in text, row.level
+    else:
+        assert plain in text
     assert "more than twice the average" not in text
     # Recorded causes: the highest share is quoted with the interval that allows for its being
-    # the highest, and beside the next when a test cannot tell the two apart.
+    # the highest, and beside every cause a test cannot tell apart from it.
+    top, tied = _tied(crashes, "cause recorded")
     causes = crashes[
         (crashes.dimension == "cause recorded")
         & (crashes.level != "all")
         & (crashes.n >= 30)
         & ~crashes.level.str.startswith("not determined")
-    ].sort_values("share", ascending=False)
-    top, runner_up = causes.iloc[0], causes.iloc[1]
+    ]
     assert "a serious or fatal injury was most often recorded where" not in text
     assert f"allowing for its being the highest of {len(causes)} causes" in text
-    if _fisher(top, runner_up) >= 0.05:
-        assert "cannot be told apart from the next" in text
-        assert f"({_fmt_pct(runner_up.share)} of {_fmt_int(runner_up.n)})" in text
+    for row in tied:
+        assert f"({_fmt_pct(row.share)} of {_fmt_int(row.n)})" in text, row.level
+    if tied:
+        assert "With so few crashes that share cannot be told apart from" in text
     # Shares whose difference a test cannot establish are not said to differ, or to be alike.
     assert "differ little" not in text
     assert "for women" in text and "cannot be told apart: their ratio is" in text
@@ -248,12 +281,28 @@ def test_barcelona_shares_with_the_unrecorded_people_counted_in() -> None:
 def test_catalonia_notes_count_the_rows_that_probably_record_a_crash_twice(
     pages: dict[str, str],
 ) -> None:
+    from dgt_stats.site.regional import _count_word
+
     notes = _notes(pages["data"], "catalonia-method")
     checks = _table("mq_cat_checks").set_index("check").value
     same = _fmt_int(checks["pairs of rows sharing them at the same minute"])
     apart = _fmt_int(checks["pairs of rows sharing them one minute apart"])
     assert "no row is an exact copy of another" in notes
+    assert "Otherwise the file is consistent" not in notes
     assert f"{same} pairs of rows match that way at the same minute, against {apart} pairs" in notes
+    # The rows that differ only in the time are counted with the time's band left out as well
+    # (quality.differ_only_in_time), and none of them is among the rows repeated at the same
+    # minute, so the notes count them as more rows.
+    only_time = int(checks["rows identical in every source column except the time"])
+    both = (
+        "rows identical in every source column except the time that also share another row's "
+        "date and minute"
+    )
+    assert int(checks[both]) == 0
+    assert (
+        f"{_count_word(only_time)} more rows are identical to another in everything but the time"
+        in notes
+    )
 
 
 def test_severity_page_does_not_say_uneven_recording_rules_out_a_predictive_model(

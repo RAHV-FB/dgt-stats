@@ -769,7 +769,7 @@ def _records(captions: dict[str, str]) -> str:
         "blank far more often on fatal records, and the model leaves out the crashes it "
         f'affects (<a href="{DOCS_URL}/SEVERITY_MODEL.md">model note</a>).</p>'
         "<p>An ordinary level can record the outcome too, as one of Barcelona's crash-type codes "
-        f"does. A scan of every level with at least {_fmt_int(recording.LEVEL_MIN_ROWS)} crashes "
+        f"may. A scan of every level with at least {_fmt_int(recording.LEVEL_MIN_ROWS)} crashes "
         "in the fields the model reads compares the level's fatal crashes with the number "
         "expected from the other crashes in its zone. It flags a level with three times that "
         "number or more, or a third or less, unless chance over the "

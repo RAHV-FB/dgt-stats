@@ -302,9 +302,17 @@ def _catalonia_facts() -> SimpleNamespace:
     )
     same_but_time = int(checks["rows identical in every source column except the time"])
     _check(
-        0 < same_but_time < 100,
+        0 < same_but_time < 100
+        and int(
+            checks[
+                "rows identical in every source column except the time that also share another "
+                "row's date and minute"
+            ]
+        )
+        == 0,
         "catalonia",
-        "a few rows are identical in every source column except the time",
+        "a few more rows are identical in every source column except the time, none of them "
+        "among the rows that share another's date and minute",
     )
     # Rows that share another's date, minute, municipality and casualty and unit counts while
     # other fields differ, against the pairs that match in the same way one minute apart.
@@ -532,11 +540,11 @@ def _catalonia_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(f.worst.rate_fatal)} of fatal ones. The file gives no reason, but the blank "
         "itself carries information about the outcome, and none of these fields is used on the "
         "Catalonia page.</p>"
-        "<p>Otherwise the file is consistent: no row is an exact copy of another, and every "
-        "severity label agrees with the deaths and injuries recorded on the same row. Rows that "
-        "share another row's date, minute, municipality and counts of deaths, serious injuries "
-        "and units involved, while other fields differ, are probably one crash recorded more "
-        "than once: "
+        '<h3 id="catalonia-duplicates">Severity labels and repeated rows</h3>'
+        "<p>Every severity label agrees with the deaths and injuries recorded on the same row, "
+        "and no row is an exact copy of another. Rows that share another row's date, minute, "
+        "municipality and counts of deaths, serious injuries and units involved, while other "
+        "fields differ, are probably one crash recorded more than once: "
         f"{_fmt_int(f.pairs_same_minute)} pairs of rows match that way at the same minute, "
         f"against {_fmt_int(f.pairs_a_minute_apart)} pairs one minute apart. They make "
         f"{_fmt_int(f.same_minute)} rows in {_fmt_int(f.same_minute_groups)} groups, and "
@@ -585,21 +593,37 @@ def _fisher(a: pd.Series, b: pd.Series) -> float:
 
 
 def _share_ratio(a: pd.Series, b: pd.Series) -> tuple[float, float, float]:
-    """The ratio of two groups' shares, with its 95% interval on the log scale."""
+    """The ratio of two groups' shares, with its 95% interval on the log scale, which needs at
+    least one event in each group."""
+    if min(int(a.events), int(b.events)) == 0:
+        raise ValueError("a ratio of two shares needs at least one event in each group")
     ratio = (a.events / a.n) / (b.events / b.n)
     spread = 1.96 * math.sqrt(1 / a.events - 1 / a.n + 1 / b.events - 1 / b.n)
     return float(ratio), float(ratio * math.exp(-spread)), float(ratio * math.exp(spread))
 
 
 def _tied_with_first(ranked: pd.DataFrame) -> pd.DataFrame:
-    """The groups ranked next after the first (by share, highest first) that a test cannot tell
-    apart from it, down to the first group it can."""
-    first, tied = ranked.iloc[0], []
-    for level, row in ranked.iloc[1:].iterrows():
-        if _fisher(first, row) < APART:
-            break
-        tied.append(level)
+    """Every group after the first (ranked by share, highest first) that a test cannot tell apart
+    from it. Each group is tested, not only the ones ranked next: a small group far down the
+    ranking can be as uncertain as the runner-up."""
+    first = ranked.iloc[0]
+    tied = [level for level, row in ranked.iloc[1:].iterrows() if _fisher(first, row) >= APART]
     return ranked.loc[tied]
+
+
+def _apart_from(tied: pd.DataFrame, ranked: pd.DataFrame) -> str:
+    """How a sentence introduces the groups a test cannot tell apart from the first: 'the next,'
+    or 'the next two,' when they are the groups ranked straight after it, 'those of' otherwise."""
+    if list(tied.index) == list(ranked.index[1 : len(tied) + 1]):
+        return f"the next{'' if len(tied) == 1 else ' ' + _count_word(len(tied))},"
+    return "those of"
+
+
+def _road_users(level: str) -> str:
+    """A road-user group as a sentence names it: 'taxi passengers', 'drivers of other vehicles'."""
+    if level.startswith("other "):
+        return f"{level.removeprefix('other ')}s of other vehicles"
+    return f"{ROAD_USER_LABELS.get(level, level)}s"
 
 
 def _barcelona_facts() -> SimpleNamespace:
@@ -687,10 +711,13 @@ def _barcelona_facts() -> SimpleNamespace:
         "barcelona",
         "pedestrians and motorcyclists are far more often seriously hurt than car drivers",
     )
+    # The road users a test cannot tell apart from pedestrians, among every group in Figure 1.
+    tied_road_users = _tied_with_first(road_users)
     _check(
-        road_users.index[0] == "pedestrian" and _fisher(pedestrian, road_users.iloc[1]) < APART,
+        road_users.index[0] == "pedestrian" and len(tied_road_users) < (len(road_users) - 1) / 2,
         "barcelona",
-        "pedestrians have a higher share than any other road user",
+        "pedestrians have the highest share of any road user, and a test tells it apart from most "
+        "other road users' shares",
     )
     _check(
         car_driver.n == road_users.n.max(),
@@ -712,9 +739,10 @@ def _barcelona_facts() -> SimpleNamespace:
     oldest = ages.loc["75+"]
     younger = ages.drop(index="75+")
     _check(
-        ages.index[0] == "75+" and _fisher(oldest, younger.iloc[0]) < APART,
+        ages.index[0] == "75+" and _tied_with_first(ages).empty,
         "barcelona",
-        "people aged 75 and over are more often seriously hurt than any younger age band",
+        "people aged 75 and over are more often seriously hurt than any younger age band, by a "
+        "test against each",
     )
     sexes = _dimension(people, "sex").set_index("level")
     female, male = sexes.loc["female"], sexes.loc["male"]
@@ -762,7 +790,7 @@ def _barcelona_facts() -> SimpleNamespace:
         "barcelona",
         "rear-end collisions are less often serious than the average crash",
     )
-    # The crash types ranked next after a pedestrian struck that a test cannot tell apart from it.
+    # The crash types a test cannot tell apart from a pedestrian struck.
     tied_types = _tied_with_first(crash_types)
     _check(
         crash_types.index[0] == "pedestrian struck"
@@ -812,14 +840,15 @@ def _barcelona_facts() -> SimpleNamespace:
     )
     most_recorded = causes.iloc[0]
     by_share = causes.sort_values("share", ascending=False, kind="stable")
-    most_serious, next_serious = by_share.iloc[0], by_share.iloc[1]
+    most_serious = by_share.iloc[0]
     # The highest of several shares is quoted with its 95% interval, and with the wider interval
     # that allows for its being the highest (Bonferroni over the causes compared).
     selected = wilson(
         most_serious.events, most_serious.n, z=float(stats.norm.ppf(1 - 0.025 / len(causes)))
     )
     selected_low, selected_high = float(selected[0]), float(selected[1])
-    next_apart = _fisher(most_serious, next_serious) < APART
+    # The causes a test cannot tell apart from the one with the highest share.
+    tied_causes = _tied_with_first(by_share)
     _check(
         selected_low > crash_all.share,
         "barcelona",
@@ -853,17 +882,39 @@ def page_barcelona(captions: dict[str, str]) -> str:
         "(deaths within 24 hours) cover other crashes."
     )
 
-    body += "<h2>Pedestrians and people aged 75 and over were most often seriously hurt</h2>"
+    # A plain superlative only where a test tells the first group apart from every other one (for
+    # the age bands, the facts check that it does).
+    tied_users, pedestrian = f.tied_road_users, f.pedestrian
+    body += (
+        f"<h2>Pedestrians were {'among the road users' if len(tied_users) else 'the road users'} "
+        "most often seriously hurt, and people aged 75 and over were the age group most often "
+        "so</h2>"
+    )
     body += figure(
         "bcn1_severity_by_road_user",
         "Dot chart of the share of people seriously or fatally injured, by road user, with 95% "
-        "intervals; pedestrians have the highest share",
+        "intervals; pedestrians "
+        f"{'are among the highest' if len(tied_users) else 'have the highest share'}",
         captions,
     )
+    users_ranking = (
+        f"Among road users, the share is highest for pedestrians: {_fmt_pct(pedestrian.share)} "
+        f"(95% interval {_interval(pedestrian.ci_low, pedestrian.ci_high)})."
+    )
+    if len(tied_users):
+        next_users = [
+            f"{_road_users(level)} ({_fmt_int(row.events)} of {_fmt_int(row.n)})"
+            for level, row in tied_users.iterrows()
+        ]
+        users_ranking += (
+            " With these numbers that share cannot be told apart from "
+            f"{_apart_from(tied_users, f.road_users)} {_join(next_users)}."
+        )
     sex_ratio, sex_low, sex_high = (_fmt_dec(value, 2) for value in f.sex_ratio)
     body += (
-        f"<p>The shares for {_join(f.rider_shares)} lie between those of car drivers and "
-        "motorcyclists. By age, the share is highest among people aged 75 and over "
+        f"<p>{users_ranking} The shares for {_join(f.rider_shares)} lie between those of car "
+        "drivers and motorcyclists.</p>"
+        "<p>By age, the share is highest among people aged 75 and over "
         f"({_fmt_pct(f.oldest.share)}); in every younger age band it lies between "
         f"{_fmt_pct(f.younger.share.min())} and {_fmt_pct(f.younger.share.max())}. The shares "
         f"for women ({_fmt_pct(f.female.share)}) and men ({_fmt_pct(f.male.share)}) cannot be "
@@ -876,7 +927,7 @@ def page_barcelona(captions: dict[str, str]) -> str:
         captions,
     )
 
-    # A plain superlative only where a test tells the first crash type apart from the next.
+    # A plain superlative only where a test tells the first crash type apart from every other.
     tied = f.tied_types
     body += (
         '<h2 id="serious-injury-by-type-of-crash">Crashes in which a pedestrian was struck were '
@@ -894,8 +945,8 @@ def page_barcelona(captions: dict[str, str]) -> str:
             for level, row in tied.iterrows()
         ]
         ranking += (
-            " With these numbers that share cannot be told apart from the next"
-            f"{'' if len(tied) == 1 else ' ' + _count_word(len(tied))}, {_join(next_types)}."
+            " With these numbers that share cannot be told apart from "
+            f"{_apart_from(tied, f.crash_types)} {_join(next_types)}."
         )
     body += (
         f"<p>Of the {_fmt_int(f.n_crashes)} crashes, including those in which nobody was hurt, "
@@ -911,7 +962,7 @@ def page_barcelona(captions: dict[str, str]) -> str:
         captions,
     )
     body += (
-        "<p>One crash-type code records the outcome rather than a kind of crash. The Guàrdia "
+        "<p>One crash-type code may record the outcome rather than a kind of crash. The Guàrdia "
         "Urbana codes rear-end collisions with its own two terms, one of them for a multiple "
         f"collision, but in {_fmt_int(catching_up.n)} crashes it used the Catalan file's term "
         f"for one, and {_fmt_int(catching_up.events)} of those had a serious or fatal injury, "
@@ -921,13 +972,16 @@ def page_barcelona(captions: dict[str, str]) -> str:
     )
 
     most_recorded = _cause(f.most_recorded.label)[0]
-    most_serious, next_serious = f.most_serious, f.next_serious
+    most_serious, tied_causes = f.most_serious, f.tied_causes
+    next_causes = [
+        f"{esc(_cause(row.label)[0])} ({_fmt_pct(row.share)} of {_fmt_int(row.n)})"
+        for _, row in tied_causes.iterrows()
+    ]
     next_text = (
-        ""
-        if f.next_apart
-        else " With so few crashes that share cannot be told apart from the next, "
-        f"{esc(_cause(next_serious.label)[0])} ({_fmt_pct(next_serious.share)} of "
-        f"{_fmt_int(next_serious.n)})."
+        " With so few crashes that share cannot be told apart from "
+        f"{_apart_from(tied_causes, f.by_share)} {_join(next_causes)}."
+        if len(tied_causes)
+        else ""
     )
     alc_ratio, alc_low, alc_high = (_fmt_dec(value, 2) for value in f.alc_ratio)
     body += f"<h2>The police recorded {esc(most_recorded)} more often than any other cause</h2>"
