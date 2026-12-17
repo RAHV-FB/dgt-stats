@@ -795,6 +795,9 @@ def city_coding(frame: pd.DataFrame) -> pd.DataFrame:
     return out.sort_values("year").reset_index(drop=True)
 
 
+# Once Barcelona city's records move the rear-end collisions to "other crash type", they give it
+# more than this many times the share of their crashes they gave it in the first year.
+BARCELONA_OTHER_FACTOR = 3
 # What Barcelona city's records do with the crash type, by the outcome (:func:`city_checks`): in the
 # first year more than ``CITY_FIRST_SEVERE`` of the crashes they code 9 have a death or a hospital
 # admission within 24 hours, against fewer than ``CITY_RUN_OFF_SEVERE`` of those they code 19 and
@@ -893,9 +896,6 @@ RUN_OFF_RIGHT_OTHER_CODE = 19
 EARLY_LAST_YEAR = features.EARLY_REGIME_LAST_YEAR
 BARCELONA_SETTLED = 2018
 BASQUE_OTHER_YEAR = 2021
-# Once Barcelona city's records move the rear-end collisions to "other crash type", they give it
-# more than this many times the share of their crashes they gave it in the first year.
-BARCELONA_OTHER_FACTOR = 3
 
 
 def run_off_share(places: pd.DataFrame, place: str) -> pd.Series:
