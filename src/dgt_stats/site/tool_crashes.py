@@ -198,8 +198,9 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "“other”). DGT's run-off-road crash types (by side and outcome) count as one. Deaths "
         "of riders of personal mobility vehicles count under others and not specified. Some "
         "regions' records move crashes from one road type to another from one year to the "
-        "next; a note under the result names the moves a selection includes, and the "
-        'methodology lists them under <a href="data.html#coding-breaks">coding breaks</a>.</p>'
+        "next. The methodology lists the moves found by a rule under "
+        '<a href="data.html#coding-breaks">coding breaks</a> and says what the rule can miss; a '
+        "note under the result names the listed moves that a selection includes.</p>"
         f'<p>The <a href="tables/{TABLE}">full table (CSV)</a> has one row per year, region, '
         "road type and crash type with at least one recorded crash. Its crashes and deaths of "
         "each year add up to DGT's published yearly totals, which the records are checked "

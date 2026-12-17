@@ -197,7 +197,10 @@ year and province by province.
   2019, while streets go from 12,623 to 13,309. The four Catalan provinces' records put 1,226
   interurban crashes in "other" in 2023, against none in 2022, and 364 on roads through towns,
   where conventional roads fall from 885 to 508; in 2024 their streets go from 14,634 crashes to
-  none. Never read a road group's series across those years in those regions.
+  none. The rule cannot see a move in a year when the zone's total changes by half the move or
+  more: in 2020, when the Catalan records' interurban crashes fell from 8,420 to 5,432, they code
+  232 of them as "other" (`TIPO_VIA = 14`), against none in 2019 and 2021, and the rule does not
+  flag that year. Never read a road group's series across those years in those regions.
 - `TIPO_VIA = 5` (dual-carriageway conventional road) falls from 6.8% to 1.8% of crashes between 2020
   and 2021 while `TIPO_VIA = 6` rises from 17.9% to 21.4% and their sum stays near 23%: the
   dual/single carriageway split is not comparable across 2020-2021, so conventional roads are

@@ -357,6 +357,11 @@ def _coding_breaks() -> str:
     entering = cat_moves[cat_moves.road_group.eq("other") & cat_moves.year.eq(first_other)]
     entering = entering.set_index("zone")
     through = cat_moves[cat_moves.road_group.eq("conventional") & cat_moves.year.eq(first_other)]
+    # A move the rule cannot flag: before the moves it does flag, the Catalan records' largest
+    # count of code 14 comes in one year, in which their crashes fell by far more than it.
+    early_other = cat.road_type_14_other.loc[: int(first_other) - 1]
+    jump_year = int(early_other.idxmax())
+    around = cat.road_type_14_other.reindex([jump_year - 1, jump_year + 1])
     explored = read_table(crash_cells.NAME)
     cat_streets = explored[
         explored.community.eq("Catalonia")
@@ -385,6 +390,18 @@ def _coding_breaks() -> str:
             and through.zone.iloc[0] == "urban",
             "the rule flags no other Catalan year": set(cat_moves.year)
             == {first_other, street_year},
+            "before the moves the rule flags, the Catalan records' largest count of code 14 is a "
+            "jump in one year of at least the rule's minimum, which it does not flag": int(
+                early_other.max()
+            )
+            >= dgt_coding.MIN_BREAK_CRASHES
+            and bool(around.notna().all())
+            and float(around.max()) < 0.1 * float(early_other.max())
+            and jump_year not in set(cat_moves.year),
+            "that year the Catalan records' crashes fall by far more than the jump": float(
+                cat.crashes.loc[jump_year - 1] - cat.crashes.loc[jump_year]
+            )
+            > 10 * float(early_other.max()),
             "each other region's moves stay in one zone": bool(
                 (elsewhere.groupby("community").zone.nunique() == 1).all()
             ),
@@ -523,7 +540,14 @@ def _coding_breaks() -> str:
         "zone's total changes by less than half as much and the zone's other groups change the "
         "other way by at least half as much together. In the Catalan records the rule flags the "
         "moves into the “other” group described below and no other year "
-        '(<a href="tables/dgt_audit_road_breaks.csv">moves between road groups, CSV</a>).</p>'
+        '(<a href="tables/dgt_audit_road_breaks.csv">moves between road groups, CSV</a>). The '
+        "rule cannot flag a move in a year when the zone's total changes by half the move or "
+        f"more, so such a move goes unlisted: in {jump_year}, when the Catalan records' crashes "
+        f"fell from {_fmt_int(cat.crashes.loc[jump_year - 1])} to "
+        f"{_fmt_int(cat.crashes.loc[jump_year])}, they code {_fmt_int(early_other.max())} "
+        f"crashes as “other” (code {other_codes[-1]}), against "
+        f"{_fmt_int(around.loc[jump_year - 1])} the year before and "
+        f"{_fmt_int(around.loc[jump_year + 1])} the year after.</p>"
         f"<ul><li>Until {switch - 1} those records code almost every crash on a conventional "
         "road as a conventional road with a dual carriageway "
         f"({_fmt_int(cat_before.road_type_5_dual_carriageway)} such crashes in {switch - 1}, "
@@ -581,7 +605,7 @@ def _coding_breaks() -> str:
         + _join([_fmt_pct(narrow_with_near.loc[y], 0) for y in narrow_years])
         + ".</li></ul>"
         "<p>Road-type series are therefore read year by year and alongside zone, the two kinds "
-        "of conventional road form one group, and no road-type trend is drawn. Comparisons of "
+        "of conventional road form one group, and no road-type trend is fitted. Comparisons of "
         "Catalonia with the rest of Spain group every conventional road together for the same "
         "reason.</p>"
         f"<p>Junction shares as published are not compared across {flip}. The association of "

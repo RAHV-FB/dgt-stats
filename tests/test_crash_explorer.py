@@ -239,9 +239,65 @@ def test_a_move_between_road_groups_is_flagged_and_a_change_in_crashes_is_not() 
     assert (row.before, row.after, row.zone_before, row.zone_after) == (1_000, 600, 1_500, 1_500)
 
 
+def test_a_move_in_a_year_when_the_zone_changes_more_goes_unflagged() -> None:
+    # The rule's limit, which the methodology states: 300 crashes coded "other" (14) in a year
+    # when the zone's total falls by 1,000 are not flagged, though the other groups fall.
+    counts = {
+        (2019, 8, 1, 6): 3_000, (2019, 8, 1, 3): 1_000,
+        (2020, 8, 1, 6): 2_200, (2020, 8, 1, 3): 500, (2020, 8, 1, 14): 300,
+    }  # fmt: skip
+    assert dgt_coding.road_group_breaks(_records(counts)).empty
+
+
 @needs_breaks
 @pytest.mark.skipif(not DGT_PROCESSED_CRASHES.exists(), reason="no processed DGT records")
 def test_the_committed_moves_are_what_the_records_give() -> None:
     pd.testing.assert_frame_equal(
         dgt_coding.road_group_breaks(), pd.read_csv(BREAKS), check_dtype=False
     )
+
+
+@needs_breaks
+@pytest.mark.skipif(not DGT_PROCESSED_CRASHES.exists(), reason="no processed DGT records")
+def test_the_catalan_jump_the_methodology_names_fails_only_the_zone_test() -> None:
+    # The methodology names a move the rule misses: before the Catalan moves it flags, the year
+    # in which the Catalan records code the most crashes 14 ("other"). In the zone that holds the
+    # jump it passes the rule's size test and the zone's other groups move the other way, but the
+    # zone's total changes by more than half the move, so the rule cannot flag it.
+    frame = pd.read_parquet(
+        DGT_PROCESSED_CRASHES, columns=["ANYO", "COD_PROVINCIA", "ZONA_AGRUPADA", "TIPO_VIA"]
+    )
+    catalan = frame[regions.community(frame.COD_PROVINCIA).astype(str) == "Catalonia"]
+    counts = (
+        pd.DataFrame(
+            {
+                "zone": pd.to_numeric(catalan.ZONA_AGRUPADA, errors="coerce").map(
+                    derive.ZONE_BY_CODE
+                ),
+                "road_group": derive.road_group(catalan.TIPO_VIA),
+                "year": pd.to_numeric(catalan.ANYO, errors="coerce").astype(int),
+            }
+        )
+        .dropna()
+        .groupby(["zone", "road_group", "year"])
+        .size()
+        .unstack("year", fill_value=0)
+    )
+    moves = pd.read_csv(BREAKS)
+    flagged = set(moves[moves.community == "Catalonia"].year)
+    coding = pd.read_csv(TABLES_DIR / "gen_coding_by_region.csv")
+    code_14 = coding[coding.region == "Catalonia"].set_index("year").road_type_14_other
+    year = int(code_14.loc[: min(flagged) - 1].idxmax())
+    assert year not in flagged
+    other = counts.xs("other", level="road_group")
+    zone = (other[year] - other[year - 1]).idxmax()
+    part = counts.loc[zone]
+    change = part[year] - part[year - 1]
+    size = int(change["other"])
+    # Most of the year's jump in code 14 lies in that zone.
+    assert size > 0.9 * (code_14.loc[year] - code_14.loc[year - 1])
+    assert size >= max(
+        dgt_coding.MIN_BREAK_CRASHES, dgt_coding.MIN_BREAK_SHARE * part.at["other", year - 1]
+    )
+    assert -int(change.drop("other").clip(upper=0).sum()) >= size / 2
+    assert abs(int(part[year].sum() - part[year - 1].sum())) >= size / 2

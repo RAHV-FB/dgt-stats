@@ -1013,6 +1013,31 @@ def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
         "while the zone's total changes by less than half as much"
     ) in block
     moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
+    # The rule's limit, with the move it misses in the Catalan records: their largest count of
+    # code 14 before the moves it flags, in a year it does not flag.
+    fmt = components._fmt_int
+    coding = pd.read_csv(TABLES_DIR / "gen_coding_by_region.csv")
+    cat_codes = coding[coding.region == "Catalonia"].set_index("year")
+    flagged = set(moves[moves.community == "Catalonia"].year)
+    early = cat_codes.road_type_14_other.loc[: min(flagged) - 1]
+    jump = int(early.idxmax())
+    assert jump not in flagged
+    assert (
+        "The rule cannot flag a move in a year when the zone's total changes by half the move or "
+        f"more, so such a move goes unlisted: in {jump}, when the Catalan records' crashes fell "
+        f"from {fmt(cat_codes.crashes.loc[jump - 1])} to {fmt(cat_codes.crashes.loc[jump])}, they "
+        f"code {fmt(early.max())} crashes as “other” (code 14), against "
+        f"{fmt(cat_codes.road_type_14_other.loc[jump - 1])} the year before and "
+        f"{fmt(cat_codes.road_type_14_other.loc[jump + 1])} the year after."
+    ) in block
+    # So the explorer names the moves listed here, not every move a selection includes.
+    explorer = (built / "crash-explorer.html").read_text(encoding="utf-8")
+    explorer = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", explorer)).split())
+    assert "names the moves a selection includes" not in explorer
+    assert (
+        "The methodology lists the moves found by a rule under coding breaks and says what the "
+        "rule can miss; a note under the result names the listed moves that a selection includes."
+    ) in explorer
     names = {key: label.lower() for key, label in crash_cells.ROAD_TYPES.items()}
     elsewhere = moves[moves.community != "Catalonia"]
     assert set(elsewhere.community) >= {"Basque Country", "Madrid", "Murcia"}
