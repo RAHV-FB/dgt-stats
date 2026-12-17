@@ -70,6 +70,7 @@ def run_national() -> None:
     write(older_split, "risk_older_split")
     sex = national.sex_per_km()
     write(sex, "risk_sex_per_km")
+    write(national.sex_per_km_by_age(), "risk_sex_per_km_by_age")
     write(coverage.components(), "risk_coverage")
     write(ranges.ranges(rates, older_split, sex), "risk_national_ranges")
 

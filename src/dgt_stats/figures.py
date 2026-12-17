@@ -388,6 +388,14 @@ def _sex_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
         "deaths_per_1000_involved": "Killed, once involved",
     }
     cars = ratios[ratios.scope == "car"].assign(panel=lambda f: f.measure.map(short))
+    # Beside the crude ratio at 18 and over, the ratio at equal age (Mantel-Haenszel over bands).
+    adjusted = cars[cars.band == "18+"].assign(
+        band_label="18 and over, at equal age",
+        ratio=lambda f: f.ratio_age_adjusted,
+        low=lambda f: f.age_adjusted_low,
+        high=lambda f: f.age_adjusted_high,
+    )
+    cars = pd.concat([cars, adjusted], ignore_index=True)
     plots.dot_interval_panels(
         cars,
         "panel",
@@ -410,9 +418,10 @@ def _sex_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
     adults = rates_table[(rates_table.scope == "car") & (rates_table.band == "18+")]
     captions["a3_sex_ratios"] = _caption(
         "Men's rates divided by women's among private-car drivers (taxis and ride-hailing cars "
-        "excluded), by age: involvement in injury crashes and death within 30 days per licence "
-        "holder, and death per driver involved, Spain, 2022–2024 pooled, with 95% intervals. "
-        "The estimates per kilometre are given in the text",
+        "excluded), by age band and at 18 and over, crude and at equal age (men and women "
+        "compared within each band): involvement in injury crashes and death within 30 days per "
+        "holder of a car (B) licence, and death per driver involved, Spain, 2022–2024 pooled, "
+        "with 95% intervals. The estimates per kilometre are given in the text",
         f"{TABLES_SOURCE}; {CENSUS_SOURCE}",
         f"{int(adults.drivers_involved.sum()):,} drivers involved",
     )

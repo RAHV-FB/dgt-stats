@@ -30,3 +30,17 @@ def test_the_document_is_short_plain_markdown() -> None:
 
 def test_the_document_is_deterministic() -> None:
     assert findings.render() == findings.render()
+
+
+def test_every_driver_result_names_car_drivers() -> None:
+    # Every number in the drivers section is for private-car drivers: per B-licence holder, men
+    # among all motor-vehicle drivers (motorcyclists included) die far more often relative to
+    # women than among car drivers, so a claim that drops the scope misleads.
+    section = next(
+        part for part in re.split(r"^## ", findings.render(), flags=re.M) if "drivers" in part[:40]
+    )
+    claims = section.split("\nMain limit:")[0].split("\n- ")[1:]
+    assert len(claims) >= 4
+    for claim in claims:
+        assert "car drivers" in claim.lower() or "car-licence" in claim, claim
+    assert "private-car drivers" in section.split("\nMain limit:")[1]

@@ -30,6 +30,13 @@ CENSUS_AGE_ENCODINGS = {2023: "latin-1", 2024: "latin-1", 2025: "utf-8-sig"}
 CENSUS_AGE_TABLE_YEARS = tuple(range(2014, 2024))
 CENSUS_AGE_SHEETS = {"P_6_1_1_7": "total", "P_6_1_2_7": "male", "P_6_1_3_7": "female"}
 CENSUS_TOTAL_ROWS = {"TOTAL GENERAL", "TOTAL CENSO"}
+# The published class × age tables that give holders of a B (car) permit by sex and age: from
+# 2021 their "Permisos B" block has a row of drivers without one ("Sin permiso grupo B"). They
+# are read up to the last year whose licence holders of any class also come from the tables
+# (:data:`CENSUS_AGE_TABLE_YEARS`, :func:`licence_holders_by_age`); later years, from the text
+# files.
+CENSUS_B_TABLE_YEARS = (2021, 2022, 2023)
+WITHOUT_B_ROW = "Sin permiso grupo B"
 
 KM_VEHICLE_TYPES = (
     "Ciclomotor",
@@ -145,11 +152,21 @@ def b_permit_holders_by_age(year: int, province_code: str | None = None) -> pd.D
     """Holders of a B (car) permit by sex (male, female, total) and fine age band, national or for
     one province (``province_code``, two digits).
 
-    Read from ``NUM_PERMISOS_B`` of the census text file, which only the text-file years
-    (``CENSUS_YEARS``) carry. It is the population licensed to drive a car; the census total
-    (``n_drivers``) also counts people whose only permit is for a moped or motorcycle and holders
-    of the LCM and LVA licences. Read from the raw file, so it needs no staging.
+    It is the population licensed to drive a car; the census total (``n_drivers``) also counts
+    people whose only permit is for a moped or motorcycle and holders of the LCM and LVA licences.
+    National counts follow the split of :func:`licence_holders_by_age`: the published tables
+    (:func:`read_b_permit_tables`) for :data:`CENSUS_B_TABLE_YEARS`, the census text files
+    (:func:`read_b_permit_text`) from 2024. Counts by province exist only in the text files
+    (2023-2025). Read from the raw files, so it needs no staging.
     """
+    if province_code is None and year in CENSUS_B_TABLE_YEARS:
+        return read_b_permit_tables(year)
+    return read_b_permit_text(year, province_code)
+
+
+def read_b_permit_text(year: int, province_code: str | None = None) -> pd.DataFrame:
+    """Holders of a B (car) permit from ``NUM_PERMISOS_B`` of the census text file, which only the
+    text-file years carry; columns as :func:`b_permit_holders_by_age`."""
     if year not in CENSUS_AGE_ENCODINGS:
         raise ValueError(f"B-permit holders by age: no census text file for {year}")
     raw = pd.read_csv(
@@ -253,6 +270,69 @@ def read_census_age_tables_all(
     years: tuple[int, ...] = CENSUS_AGE_TABLE_YEARS,
 ) -> pd.DataFrame:
     return pd.concat([read_census_age_tables(year) for year in years], ignore_index=True)
+
+
+def read_b_permit_tables(year: int) -> pd.DataFrame:
+    """Holders of a B (car) permit by sex (male, female, total) and fine age band, national, from
+    the published class × age tables (:data:`CENSUS_B_TABLE_YEARS`).
+
+    Each driver is counted once in every block of rows of those sheets, so the drivers holding a B
+    or B+E permit are the census total (``Total censo``) less the row ``Sin permiso grupo B``: a
+    count of drivers, as ``NUM_PERMISOS_B`` of the text files is, not of permits. Both rows must
+    add up over the bands to their published total, the count may not be negative or exceed the
+    census total in any band, and no one under 18 may hold one; otherwise the reader raises.
+    Columns as :func:`b_permit_holders_by_age`.
+    """
+    if year not in CENSUS_B_TABLE_YEARS:
+        raise ValueError(f"B-permit holders by age: no census table by B permit for {year}")
+    workbook = openpyxl.load_workbook(census_tables_raw_path(year), read_only=True, data_only=True)
+    records: list[dict[str, object]] = []
+    try:
+        for sheet, sex in CENSUS_AGE_SHEETS.items():
+            rows = [tuple(row) for row in workbook[sheet].iter_rows(values_only=True)]
+            texts = [
+                [" ".join(str(cell).split()) if cell is not None else "" for cell in row]
+                for row in rows
+            ]
+            header = next(row for row in texts if any(cell.startswith("15 a 17") for cell in row))
+            total = rows[
+                max(i for i, row in enumerate(texts) if row and row[0].upper() in CENSUS_TOTAL_ROWS)
+            ]
+            without = [i for i, row in enumerate(texts) if WITHOUT_B_ROW in row[:2]]
+            if len(without) != 1:
+                raise ValueError(f"census tables {year} {sheet}: no single row {WITHOUT_B_ROW!r}")
+            without_b = rows[without[0]]
+            sums = {"total": 0, "without": 0}
+            for column, label in enumerate(header):
+                if label.lower().startswith("total"):
+                    published = {"total": total[column], "without": without_b[column]}
+                    continue
+                if not label or label.upper() == "CLASES":
+                    continue
+                parsed = agebands.parse_age_label(label)
+                band = agebands.UNKNOWN if parsed is None else _fine_band(*parsed)
+                everyone, no_b = int(total[column] or 0), int(without_b[column] or 0)
+                sums["total"] += everyone
+                sums["without"] += no_b
+                holders = everyone - no_b
+                if holders < 0 or (band == "15-17" and holders != 0):
+                    raise ValueError(f"census tables {year} {sheet} {label}: {holders} B holders")
+                records.append({"sex": sex, "band": band, "n_b_permit_holders": holders})
+            for name, value in sums.items():
+                if float(published[name] or 0) != value:
+                    raise ValueError(
+                        f"census tables {year} {sheet}: the {name} row sums to {value} over the "
+                        f"bands, published {published[name]}"
+                    )
+    finally:
+        workbook.close()
+    frame = pd.DataFrame.from_records(records)
+    out = frame.groupby(["sex", "band"]).n_b_permit_holders.sum().reset_index().assign(year=year)
+    by_sex = out[out.sex != "total"]
+    total_rows = out[out.sex == "total"]
+    return pd.concat([by_sex, total_rows], ignore_index=True)[
+        ["year", "sex", "band", "n_b_permit_holders"]
+    ].astype({"year": "int16", "sex": "string", "band": "string", "n_b_permit_holders": "int64"})
 
 
 def licence_holders_by_age() -> pd.DataFrame:

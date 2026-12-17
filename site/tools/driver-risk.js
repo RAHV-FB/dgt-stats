@@ -101,12 +101,14 @@
   function renderSex(m) {
     if (PER_KM[m.id]) {
       var k = data.sex.per_km[m.id];
-      var verb = m.id === "killed_per_km" ? "were killed" : "were involved in injury crashes";
-      out.headline.textContent = "Per kilometre driven, men " + verb + " " + ratio(k.ratio) + " times as often as women.";
-      out.detail.textContent = "95% sampling interval " + k.interval + ".";
-      T.barChart(out.chart, { bars: [{ label: "Men against women", value: k.ratio, low: k.low, high: k.high }],
-        format: ratio, log: true, reference: 1, style: "dot", xLabel: "Ratio of men to women (log scale). Line: 95% sampling interval.",
-        description: m.label + ", men against women" });
+      // The headline says what the ratio establishes; the detail gives its interval and range.
+      out.headline.textContent = k.sentence;
+      out.detail.textContent = k.detail + (k.by_age ? " " + k.by_age : "");
+      var bar = function (label, e) { return { label: label, value: e.ratio, low: e.low, high: e.high, rangeLow: e.range_low, rangeHigh: e.range_high }; };
+      var bars = [bar("18 and over", k)].concat(data.ages.filter(function (g) { return k.groups[g]; }).map(function (g) { return bar(k.groups[g].label, k.groups[g]); }));
+      T.barChart(out.chart, { bars: bars, format: ratio, log: true, reference: 1, style: "dot",
+        xLabel: "Ratio of men to women (log scale). Line: 95% sampling interval; band: range across the regional profiles.",
+        description: m.label + ", men against women, at 18 and over and by age" });
       out.note.textContent = "Estimate for Spain, " + data.year + ", private-car drivers aged 18 and over.";
       return;
     }

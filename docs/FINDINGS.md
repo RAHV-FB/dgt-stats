@@ -78,26 +78,31 @@ Main limit: one national monthly series, a long downward trend and no comparison
 
 ## 5. Which drivers are at higher risk?
 
-Older drivers are the most likely to die once in a crash. Per kilometre, drivers aged 18–29 are
-clearly more often in one than drivers aged 45–64; the comparison with drivers aged 75 and over is
-not established.
+Older car drivers are the most likely to die once in a crash. Per kilometre, car drivers aged 18–29
+are clearly more often in one than drivers aged 45–64; the comparison with drivers aged 75 and over
+is not established.
 
 - **Strong.** Once in an injury crash, car drivers aged 75 and over died 3.4 times as often as
-  drivers aged 45–64 in 2024 (95% interval 2.6–4.5). This is counted, not estimated.
-- **Moderate.** Per kilometre driven, drivers aged 18–29 were involved in injury crashes about 2.7
-  times as often as drivers aged 45–64 (sampling interval 2.5–2.9; range across assumptions
+  drivers aged 45–64 in 2024 (95% interval 2.6–4.5), and 3.0 times as often (2.3–4.0) between
+  drivers of the same sex. This is counted, not estimated.
+- **Moderate.** Per kilometre driven, car drivers aged 18–29 were involved in injury crashes about
+  2.7 times as often as drivers aged 45–64 (sampling interval 2.5–2.9; range across assumptions
   1.5–3.6). Drivers aged 30–44 were modestly above (about 1.2 times; range 1.1–1.7).
-- **Not established.** Drivers aged 65–74 cannot be told apart from 45–64 per kilometre (about 1.1
-  times; range 0.7–1.6), and the result for 75 and over (range 0.9–3.1) rests on a split of the
+- **Not established.** Car drivers aged 65–74 cannot be told apart from 45–64 per kilometre (about
+  1.1 times; range 0.7–1.6), and the result for 75 and over (range 0.9–3.1) rests on a split of the
   survey's 65-and-over group that the data cannot check.
-- **Strong.** Men were killed 3.6 times as often as women per B-licence holder (2023–2024; 95%
-  interval 3.0–4.2).
-- **Moderate.** Per kilometre, men are not shown to be involved in injury crashes more often (0.91
-  times women's; range 0.60–1.23), but are killed 2.6 times as often (range 1.7–3.6).
+- **Strong.** Male car drivers were killed 3.7 times as often as female ones per car-licence holder
+  (2022–2024; 95% interval 3.2–4.3), 3.5 times at equal age (3.1–4.0). For all motor-vehicle
+  drivers, motorcyclists included, the ratio per holder of a licence of any class is 6.4 (5.7–7.2).
+- **Moderate.** Per kilometre in 2024, neither male nor female car drivers aged 18 and over are
+  shown to be involved in injury crashes more often (men 0.91 times as often as women; range across
+  regional profiles 0.60–1.23), but men aged 18–29 are (1.3 times; range 1.2–1.6). Men were killed
+  2.6 times as often per kilometre (range 1.7–3.6).
 
-Main limit: no national source counts kilometres by the driver's age, so the kilometres are
-estimated from regional surveys (the EMEF in the Barcelona area and Madrid's 2018 survey) and the
-per-kilometre results rest on them.
+Main limit: except for the one figure for all motor-vehicle drivers, every result here is for
+private-car drivers (taxis and ride-hailing cars excluded). No national source counts kilometres by
+the driver's age or sex, so the kilometres are estimated from regional surveys (the EMEF in the
+Barcelona area and Madrid's 2018 survey) and the per-kilometre results rest on them.
 
 ## 6. Which vehicles are in the most fatal crashes?
 

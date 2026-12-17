@@ -70,9 +70,10 @@ columns, and the Ministry's annual kilometres by road type must add up to the pu
 Smaller sources are covered by unit tests of their internal totals.
 
 Where two publications of the same quantity differ, one is kept for as long as it exists rather
-than mixing them. Licence holders by age come from the published class-by-age tables to 2023 and
-the text files from 2024. 24-hour and 30-day deaths are never combined. Provisional figures are not
-used.
+than mixing them. Licence holders by age, and the holders of a car (B) licence among them, come from
+the published class-by-age tables to 2023 (the car-licence holders from 2021, the first year the
+tables give them) and the text files from 2024. 24-hour and 30-day deaths are never combined.
+Provisional figures are not used.
 
 ## Definitions
 
@@ -162,7 +163,11 @@ survey (Barcelona area) to DGT's national car-kilometre total, with the Madrid s
 and the older MOVILIA surveys as alternatives, and a check in Barcelona on working days. The
 estimates, their bootstrap intervals and the ranges across assumptions are described in
 [`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md). The one table of ranges is
-`risk_national_ranges.csv`. Sex rates are per licence holder, by sex and licence class.
+`risk_national_ranges.csv`. Rates by sex are per holder of a car (B) licence for car drivers and per
+holder of a licence of any class for all motor-vehicle drivers; men are compared with women both
+crude and at equal age (Mantel-Haenszel over age bands). Per kilometre, the survey's kilometres are
+split by sex, and the range for men against women varies only the regional profile. Deaths once
+involved by age are also compared between drivers of the same sex.
 
 **Vehicles** ([Vehicles](https://rahv-fb.github.io/dgt-stats/vehicles.html), `vehicles.py`). A 2022
 cross-section. Vehicles involved in injury and fatal crashes by type are divided by vehicle-kilometres

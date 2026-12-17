@@ -10,7 +10,7 @@ import re
 
 import pandas as pd
 
-from dgt_stats import codes, dgt_coding, io_population, io_traffic
+from dgt_stats import codes, dgt_coding, io_exposure, io_population, io_traffic
 from dgt_stats.exposure_risk import coverage
 from dgt_stats.microdata import sources as microdata_sources
 from dgt_stats.paths import RAW_DATA_DIR
@@ -180,8 +180,10 @@ def _source_table(numbers: dict[str, str]) -> str:
             "DGT",
             f"Spain by province, {_span(census_years)}",
             "Licence holders by province, sex and age band; holders of a car licence (B permit) "
-            f"by age and sex in the text files from {census_text}.",
-            "Rates per licence holder; car-licence holders by age for the analysis of drivers.",
+            f"by age and sex in the tables for {_span(list(io_exposure.CENSUS_B_TABLE_YEARS))} "
+            f"and in the text files from {census_text}.",
+            "Rates per licence holder; car-licence holders by age and sex for the analysis of "
+            "car drivers.",
         ),
         (
             "Kilometre estimates",

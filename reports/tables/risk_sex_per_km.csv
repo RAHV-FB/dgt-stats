@@ -1,3 +1,3 @@
-measure,men_share_of_km,men,women,ratio_men_to_women,ratio_low,ratio_high,mc_se_low,mc_se_high,profile,range_low,range_high
-involved per km,0.6655281158,62064,34257,0.9105077443,0.8714375541,0.9487675633,0.002399605541,0.001976832009,Average of Barcelona and Madrid,0.6046846597,1.228449437
-killed per km,0.6655281158,414,79,2.633700943,2.069766983,3.391120719,0.009406389045,0.01830650528,Average of Barcelona and Madrid,1.749088428,3.553367294
+measure,men_share_of_km,men,women,ratio_men_to_women,ratio_low,ratio_high,mc_se_low,mc_se_high,profile,range_low,range_high,ratio_age_adjusted,age_adjusted_low,age_adjusted_high,age_adjusted_mc_se_low,age_adjusted_mc_se_high,age_adjusted_range_low,age_adjusted_range_high
+involved per km,0.6655281158,62064,34257,0.9105077443,0.8714375541,0.9487675633,0.002399605541,0.001976832009,Average of Barcelona and Madrid,0.6046846597,1.228449437,0.9492282937,0.9067997679,0.9917866517,0.002942203087,0.002665460379,0.7145386285,1.258464955
+killed per km,0.6655281158,414,79,2.633700943,2.069766983,3.391120719,0.009406389045,0.01830650528,Average of Barcelona and Madrid,1.749088428,3.553367294,2.487984469,1.930218966,3.158472642,0.008905642045,0.01861633002,1.932052732,3.283138826

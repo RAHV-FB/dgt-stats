@@ -139,6 +139,7 @@ def _drivers() -> str:
                 oldest.killed_ratio_low
             )
             > 2,
+            "and between drivers of the same sex": float(oldest.killed_ratio_same_sex_low) > 2,
         },
     )
     per_km = _finding(
@@ -155,7 +156,10 @@ def _drivers() -> str:
         f"car drivers aged 75 and over involved in an injury crash died "
         f"{float(oldest.killed_ratio_to_45_64):.1f} times as often as those aged 45–64 in "
         f"{national_rates.YEAR} (95% interval {float(oldest.killed_ratio_low):.1f}–"
-        f"{float(oldest.killed_ratio_high):.1f}).",
+        f"{float(oldest.killed_ratio_high):.1f}), and "
+        f"{float(oldest.killed_ratio_same_sex):.1f} times as often "
+        f"({float(oldest.killed_ratio_same_sex_low):.1f}–"
+        f"{float(oldest.killed_ratio_same_sex_high):.1f}) between drivers of the same sex.",
         [("drivers#deaths-once-a-crash-has-happened", "Drivers: deaths once in a crash")],
     )
     return per_km + deaths

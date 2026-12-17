@@ -465,6 +465,26 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert f"{severity.loc['75+', 'killed_per_1000_involved']:.1f}" in deaths
     assert f"{old.killed_ratio_to_45_64:.1f} times the 45–64 rate" in deaths
     assert "more dangerous to others" in deaths and "who caused a crash" in deaths
+
+    # Between drivers of the same sex, each group's ratio with its interval, and the sex mix
+    # that separates them from the crude ratios; what the records cannot adjust for, and how
+    # much under-recording of non-fatal crashes it would take to matter.
+    def same(group: str) -> str:
+        row = severity.loc[group]
+        return (
+            f"{row.killed_ratio_same_sex:.1f} ({row.killed_ratio_same_sex_low:.1f}–"
+            f"{row.killed_ratio_same_sex_high:.1f})"
+        )
+
+    assert f"the ratios are lower: {same('75+')} at 75 and over and {same('65-74')} at" in deaths
+    assert f"{old.men_share_of_involved * 100:.0f}% of the drivers aged 75 and over" in deaths
+    assert (
+        f"{old.killed_ratio_same_sex:.1f} times as often ({old.killed_ratio_same_sex_low:.1f}–"
+        f"{old.killed_ratio_same_sex_high:.1f}) between drivers of the same sex"
+    ) in opening
+    assert "recorded by the police" in deaths and "cannot be adjusted" in deaths
+    assert "non-fatal injury crashes" in deaths and "with every driver's death recorded" in deaths
+    assert f"about {(1 - 2 / old.killed_ratio_to_45_64) * 100:.0f}% of the drivers" in deaths
     assert 'src="figures/dr2_killed_per_involved.svg"' in deaths
     assert body.count("<figure") == 3
     # Figure 2's text names every age group's rate.
@@ -477,22 +497,62 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     numbers = re.findall(r'<span class="figure-label">Figure (\d+)\.</span>', body)
     names = re.findall(r'id="figure-([a-z0-9_]+)"', body)
     order = dict(zip(names, numbers))
-    assert f"(Figure {order['a3_sex_ratios']})" in sexes
+    assert f"Figure {order['a3_sex_ratios']})" in sexes
     assert "[[figure:" not in body
     assert 'class="figure-narrow" src="figures/narrow/dr1_involved_per_km.svg"' in body
-    # Sex: the ratio per driver involved with its interval, and the per-km ratios with ranges.
+    # Sex: per car-licence holder and once involved, crude and at equal age, with intervals; the
+    # band where men's excess once involved is smallest; the per-km ratios with the range across
+    # the regional profiles, at 18 and over and at 18-29.
     sex = pd.read_csv(TABLES_DIR / "drivers_sex_ratios.csv").set_index(["scope", "band", "measure"])
     fatality_men = sex.loc[("car", "18+", "deaths_per_1000_involved")]
     assert f"{fatality_men.ratio:.2f}" in sexes
     assert f"({fatality_men.low:.2f}–{fatality_men.high:.2f})" in sexes
+    assert f"{fatality_men.ratio_age_adjusted:.2f} times at equal age" in sexes
+    involved_men = sex.loc[("car", "18+", "involved_per_1000_licences")]
+    assert (
+        f"Per car-licence holder, pooling 2022–2024, men were involved {involved_men.ratio:.2f} "
+        f"times as often as women ({involved_men.low:.2f}–{involved_men.high:.2f})"
+    ) in sexes
+    assert f"{involved_men.ratio_age_adjusted:.2f} times at equal age" in sexes
+    once = sex.xs(("car", "deaths_per_1000_involved"), level=("scope", "measure")).drop("18+")
+    least = once.loc[once.ratio.idxmin()]
+    assert f"{least.ratio:.2f} at {least.band_label} (95% interval {least.low:.2f}–" in sexes
     per_km_sex = pd.read_csv(TABLES_DIR / "risk_sex_per_km.csv").set_index("measure")
     row = per_km_sex.loc["involved per km"]
     assert f"{row.ratio_men_to_women:.2f} times" in sexes
-    assert f"range {row.range_low:.2f}–{row.range_high:.2f}" in sexes
+    assert f"range across the regional profiles {row.range_low:.2f}–{row.range_high:.2f}" in sexes
+    assert f"{row.ratio_age_adjusted:.2f} times as often at equal age" in sexes
+    adjusted = f"{row.age_adjusted_range_low:.2f}–{row.age_adjusted_range_high:.2f}"
+    assert f"; range {adjusted}). Both ranges span 1" in sexes
+    by_age = pd.read_csv(TABLES_DIR / "risk_sex_per_km_by_age.csv")
+    young = by_age[
+        (by_age.profile == national.CENTRAL_METHOD)
+        & (by_age.measure == "involved per km")
+        & (by_age.group == "18-29")
+    ].iloc[0]
+    assert (
+        f"men aged 18–29 were involved {young.ratio_men_to_women:.1f} times as often as women "
+        f"per kilometre ({young.ratio_low:.1f}–{young.ratio_high:.1f}; range "
+        f"{young.range_low:.1f}–{young.range_high:.1f})"
+    ) in sexes
+    # At 30-44 and 45-64 men are below women on the central estimate only: the ranges include 1.
+    middle = by_age[
+        (by_age.profile == national.CENTRAL_METHOD)
+        & (by_age.measure == "involved per km")
+        & by_age.group.isin(["30-44", "45-64"])
+    ].set_index("group")
+    spans = " and ".join(
+        f"{middle.loc[g, 'range_low']:.2f}–{middle.loc[g, 'range_high']:.2f}"
+        for g in ("30-44", "45-64")
+    )
+    assert f"but their ranges ({spans}) include 1" in sexes
+    assert "On the central estimate of the kilometres" in sexes
+    assert "Per kilometre in 2024" in sexes
     assert 'src="figures/a3_sex_ratios.svg"' in sexes
     # About ten tables are offered for download.
     links = set(re.findall(r'href="tables/([a-z0-9_]+)\.csv"', body))
     assert 8 <= len(links) <= 12 and "risk_national_ranges" in links
+    assert "risk_sex_per_km_by_age" in links
 
 
 def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> None:
@@ -526,8 +586,32 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     city = city[city.numerator == city.numerator.iloc[0]]
     for value in city[city.age4 == "65+"].ratio_to_45_64:
         assert f"{value:.1f}" in per_km
-    # Men and women, combined.
-    assert "3.49 to 3.57" in per_km or "licence holders of any class" in per_km
+    # Men and women: what the range covers and which way the metropolitan surveys lean; car
+    # drivers per car-licence holder, and what counting licence holders of any class would do.
+    assert "varies only the regional profile" in per_km
+    assert "keep the working-day split by sex" in per_km
+    by_age = pd.read_csv(TABLES_DIR / "risk_sex_per_km_by_age.csv")
+    adult = by_age[(by_age.group == "18+") & (by_age.measure == "involved per km")]
+    adult = adult.set_index("profile").ratio_men_to_women
+    for name in (national.LICENCE_METHOD, national.MADRID_LICENCE_METHOD):
+        assert f"{adult[name]:.2f}" in per_km, name
+    assert "more likely understates men's involvement per kilometre" in per_km
+    assert "holders of a car (B) licence" in per_km
+    assert "census tables for 2022 and 2023 and the census text file for 2024" in per_km
+    classes = pd.read_csv(TABLES_DIR / "drivers_sex_licence_class.csv")
+    classes = classes[classes.measure == "involved_per_1000_licences"]
+    oldest = classes[classes.band == "75+"].set_index("denominator").ratio
+    lowered = f"{oldest['car-licence holders']:.2f} to {oldest['licence holders of any class']:.2f}"
+    assert f"would fall from {lowered} at 75 and over" in per_km
+    assert "Mantel–Haenszel" in per_km
+    motor = pd.read_csv(TABLES_DIR / "drivers_sex_ratios.csv").set_index(
+        ["scope", "band", "measure"]
+    )
+    motor = motor.loc[("motor", "18+", "deaths_per_million_licences")]
+    assert (
+        f"{motor.ratio:.2f} times as often as women per licence holder (2022–2024; 95% interval "
+        f"{motor.low:.2f}–{motor.high:.2f})"
+    ) in per_km
     # Ages 75 and over: the conditional estimate, its two other splits and the range that
     # includes 1.
     row = involved.loc["75+"]
@@ -833,6 +917,10 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     finding = sections["Main findings"]
     assert f"{old.killed_ratio_to_45_64:.1f} times as often" in finding
     assert f"(95% interval {old.killed_ratio_low:.1f}–{old.killed_ratio_high:.1f})" in finding
+    assert (
+        f"{old.killed_ratio_same_sex:.1f} times as often ({old.killed_ratio_same_sex_low:.1f}–"
+        f"{old.killed_ratio_same_sex_high:.1f}) between drivers of the same sex"
+    ) in finding
     ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
     young = ranges[(ranges.measure == "involved per km") & (ranges.group == "18-29")].iloc[0]
     # Involvement per km by the driver's age, the central estimate from the table to one decimal,
