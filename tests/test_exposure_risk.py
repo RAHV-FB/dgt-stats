@@ -128,22 +128,64 @@ def test_the_central_profile_averages_the_barcelona_and_madrid_shares() -> None:
 
 
 def test_barcelona_numerator_and_denominators() -> None:
+    from dgt_stats.microdata import barcelona as city_records
+
     drivers = barcelona.involved_drivers()
     assert set(drivers.day_type) <= set(calendar.DAY_TYPES)
     cars = drivers[drivers.vehicle == "car"]
     # Ride-hailing cars (trip motive "Taxi" on an ordinary car) count as taxis, as nationally.
     assert not cars[barcelona.MOTIVE].eq(barcelona.TAXI).any()
+    # Each variant of the count leaves one group out of the central count, alone, and adds nobody.
+    central_cars = barcelona.numerator(barcelona.NUMERATORS[0])
+    for name, flag in zip(barcelona.NUMERATORS[1:], ("on_duty", "refused_care_only"), strict=True):
+        variant = barcelona.numerator(name)
+        assert set(variant.index) == set(central_cars.index[~central_cars[flag]]), name
+        assert len(variant) < len(central_cars), name
+    # A crash is flagged only if it has casualties and every one of them refused care.
+    people = city_records.read_people()
+    key = city_records.KEY
+    flagged = set(drivers.loc[drivers.refused_care_only, key])
+    hurt = people[
+        people[key].isin(flagged)
+        & ~people.victimisation.isin(["uninjured", "not_recorded", "natural_death"])
+    ]
+    assert set(hurt[key]) == flagged
+    assert (hurt.victimisation == barcelona.REFUSED_CARE).all()
+    # The first and last denominators count a crossing trip not at all and in full.
+    frame = barcelona.city_person_day()
+    assert np.array_equal(frame[barcelona.DENOMINATORS[0]], frame.internal_km)
+    assert np.allclose(frame[barcelona.DENOMINATORS[-1]], frame.internal_km + frame.crossing_km)
     rates = barcelona.rates()
+    assert list(rates.numerator.unique()) == list(barcelona.NUMERATORS)
+    assert list(rates.denominator.unique()) == list(barcelona.DENOMINATORS)
+    assert set(barcelona.VERSIONS) | set(barcelona.MORE_VERSIONS) == set(barcelona.DENOMINATORS)
     central = rates[rates.numerator == barcelona.NUMERATORS[0]]
+    # The kilometres and the respondents behind them rise from each version to the next, with the
+    # most a crossing trip counts for inside the city: nothing, 3 km, the mean length of a trip
+    # inside it, 10 km, the whole trip (empty).
+    for column in ("billion_km", "respondents_with_km"):
+        table = central.pivot(index="age4", columns="denominator", values=column)
+        table = table[list(barcelona.DENOMINATORS)]
+        assert (table.diff(axis=1).iloc[:, 1:] >= 0).all().all(), column
     km = central.pivot(index="age4", columns="denominator", values="billion_km")
-    assert (km[barcelona.DENOMINATORS[0]] < km[barcelona.DENOMINATORS[1]]).all()
-    assert (km[barcelona.DENOMINATORS[1]] < km[barcelona.DENOMINATORS[2]]).all()
+    km = km[list(barcelona.DENOMINATORS)]
+    assert (km.diff(axis=1).iloc[:, 1:] > 0).all().all()
+    caps = central.drop_duplicates("denominator").set_index("denominator").crossing_cap_km
+    caps = caps[list(barcelona.DENOMINATORS)]
+    assert caps.iloc[0] == 0 and np.isnan(caps.iloc[-1])
+    assert caps.iloc[:-1].is_monotonic_increasing and caps.iloc[:-1].is_unique
+    assert caps[barcelona.DENOMINATORS[2]] == pytest.approx(rates.attrs["internal_trip_mean_km"])
+    # The survey's publication rule holds in every cell.
+    assert (rates.respondents_with_km >= 20).all()
     reference = rates[rates.age4 == barcelona.REFERENCE]
     assert np.allclose(reference.ratio_to_45_64, 1.0)
-    assert list(rates.numerator.unique()) == list(barcelona.NUMERATORS)
-    # Leaving out the drivers on duty removes drivers and never adds any.
-    counts = rates.groupby("numerator", sort=False).drivers_involved.sum()
-    assert counts.is_monotonic_decreasing
+    # The share of the drivers counted whose trip motive was not recorded, by age.
+    motive = central_cars[barcelona.MOTIVE].fillna("").str.strip()
+    expected = motive.isin(barcelona.MOTIVE_NOT_RECORDED).groupby(central_cars.age4).mean()
+    shares = central.drop_duplicates("age4").set_index("age4").motive_not_recorded_share
+    for age, share in shares.items():
+        assert share == pytest.approx(expected[age])
+        assert 0 < share < 1
 
 
 def test_the_barcelona_denominators_rest_on_twenty_respondents() -> None:

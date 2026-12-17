@@ -195,8 +195,9 @@ survey's ratio. The ranges replace that choice with each survey alone, parts of 
 or a transfer per licence holder; give the kilometres the surveys do not cover other age mixes (the
 EMEF's weekend stays, MOVILIA 2006's weekend trips and MOVILIA 2007's long journeys); split the
 65-and-over kilometres at 75 in other ways; and place the drivers of unrecorded age in one group. A
-working-day comparison inside Barcelona is reported separately. The estimates, their bootstrap
-intervals and the ranges across assumptions are described in
+working-day comparison inside Barcelona is separate evidence about a different population and cannot
+confirm or bound the national ratios. The estimates, their bootstrap intervals and the ranges across
+assumptions are described in
 [`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md). The one table of ranges is
 `risk_national_ranges.csv`. Sex rates are per licence holder, by sex and licence class.
 

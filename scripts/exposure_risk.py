@@ -1,7 +1,7 @@
 """Crash involvement per kilometre driven, by driver age.
 
 Usage:
-    python scripts/exposure_risk.py barcelona   # the working-day check in Barcelona city
+    python scripts/exposure_risk.py barcelona   # the working-day comparison in Barcelona city
     python scripts/exposure_risk.py national    # Spain: shares, rates, 65-74/75+, coverage, ranges
     python scripts/exposure_risk.py all
 

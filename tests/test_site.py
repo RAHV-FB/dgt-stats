@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import edm2018, policy, risk_trends, site, summaries
+from dgt_stats.exposure_risk import barcelona as city_design
 from dgt_stats.exposure_risk import national
 from dgt_stats.exposure_risk.ranges import end_text, span_text
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
@@ -669,11 +670,77 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     killed = ranges[ranges.measure == "killed per km"].set_index("group").loc["65+"]
     assert f"{killed.ratio:.1f} times as often per kilometre" in per_km
     assert f"{killed.range_min:.1f}–{killed.range_max:.1f}" in per_km
-    # Barcelona's working-day check, with the ratios for 65 and over from its table.
-    city = pd.read_csv(TABLES_DIR / "risk_barcelona_rates.csv")
-    city = city[city.numerator == city.numerator.iloc[0]]
-    for value in city[city.age4 == "65+"].ratio_to_45_64:
-        assert f"{value:.1f}" in per_km
+    # The separate comparison inside Barcelona on working days, from its table: what it cannot
+    # do, the three versions the table shows, which do not bound the ratio, and the two more, the
+    # few young respondents, the two other counts and what they leave open.
+    city_all = pd.read_csv(TABLES_DIR / "risk_barcelona_rates.csv")
+    city = city_all[city_all.numerator == city_design.NUMERATORS[0]]
+    older = city[city.age4 == "65+"].set_index("denominator")
+    assert "A check in Barcelona" not in per_km
+    bcn = per_km[
+        per_km.index("A separate comparison inside Barcelona") : per_km.index("<h3>Men and women")
+    ]
+    assert "so it cannot confirm or bound the national ratios" in bcn
+    shown = older.loc[list(city_design.VERSIONS)].ratio_to_45_64
+    assert f"at {shown.min():.1f}–{shown.max():.1f} times the rate of drivers aged 45–64" in bcn
+    assert "bound the residents' kilometres inside the city but not the ratios between ages" in bcn
+    shorter, longer = (older.loc[name] for name in city_design.MORE_VERSIONS)
+    middle = older.loc[city_design.VERSIONS[1]]
+    assert (
+        f"counting at most {shorter.crossing_cap_km:g} or {longer.crossing_cap_km:g} km of each "
+        f"crossing trip, either side of the middle version's {middle.crossing_cap_km:.1f} km"
+    ) in bcn
+    # To two decimals, so the shorter version reads below the middle one (one decimal in the
+    # table) and the longer above it, as they are.
+    assert shorter.ratio_to_45_64 < middle.ratio_to_45_64 < longer.ratio_to_45_64
+    assert (
+        f"give {shorter.ratio_to_45_64:.2f} and {longer.ratio_to_45_64:.2f} at 65 and over"
+    ) in bcn
+    young = city[(city.age4 == "18-29") & (city.denominator == city_design.VERSIONS[0])].iloc[0]
+    assert f"few survey respondents at 18–29 ({young.respondents_with_km})" in bcn
+    assert "samples them in clusters, so they are probably too narrow" in bcn
+    on_duty = city_all[
+        (city_all.numerator == city_design.NUMERATORS[1]) & (city_all.age4 == "65+")
+    ].set_index("denominator")
+    top = on_duty.loc[on_duty.ratio_to_45_64.idxmax()]
+    assert (
+        f"raises it in every version, to {on_duty.ratio_to_45_64.min():.1f}–"
+        f"{on_duty.ratio_to_45_64.max():.1f}; the highest, counting at most "
+        f"{top.crossing_cap_km:g} km of each crossing trip, is {top.ratio_to_45_64:.1f} "
+        f"(95% interval {site_numbers.joint_interval(top)},"
+    ) in bcn
+    drivers = city[city.denominator == city_design.VERSIONS[0]].set_index("age4")
+    unknown = (drivers.motive_not_recorded_share * drivers.drivers_involved).sum() / (
+        drivers.drivers_involved.sum()
+    )
+    assert (
+        f"no motive for {components._fmt_pct(unknown, 0)} of the drivers of known age "
+        f"({components._fmt_pct(drivers.loc['65+', 'motive_not_recorded_share'], 0)} at 65 and "
+        "over)"
+    ) in bcn
+    assert "the survey records residents' trips on work errands" in bcn
+    refused = city_all[
+        (city_all.numerator == city_design.NUMERATORS[2]) & (city_all.age4 == "65+")
+    ].set_index("denominator")
+    drop = older.ratio_to_45_64 - refused.ratio_to_45_64.reindex(older.index)
+    assert f"ratio by {drop.min():.2f}–{drop.max():.2f} in every version" in bcn
+    # Every interval at 65 and over includes 1 but the highest. That one does not, but only by
+    # less than the Monte Carlo error of its lower end, which prints as 1.0: the notes say so
+    # beside it, and rest the reading on that and on the intervals being too narrow.
+    every = city_all[city_all.age4 == "65+"].set_index(["numerator", "denominator"])
+    rest = every.drop(index=(city_design.NUMERATORS[1], top.name))
+    assert ((rest.ratio_low < 1) & (rest.ratio_high > 1)).all()
+    assert 0 < top.ratio_low - 1 < top.mc_se_low
+    assert site_numbers.joint_interval(top).startswith("1.0–")
+    assert (
+        f"(95% interval {site_numbers.joint_interval(top)}, whose lower end lies just above 1, "
+        "by less than its Monte Carlo error)"
+    ) in bcn
+    assert (
+        "All the other 95% intervals at 65 and over, under each count and version, include 1, and "
+        "every interval is probably too narrow, so this comparison cannot tell the older "
+        "drivers' rate from that of drivers aged 45–64" in bcn
+    )
     # Men and women, combined.
     assert "3.49 to 3.57" in per_km or "licence holders of any class" in per_km
     # Drivers of unrecorded age: many fled, and those who fled were younger.
