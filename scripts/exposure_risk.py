@@ -71,6 +71,7 @@ def run_national() -> None:
     write(national.severity_and_licences(), "risk_severity_and_licences")
     older_split = national.older_split()
     write(older_split, "risk_older_split")
+    write(national.older_per_licence_holder(), "risk_older_per_licence_holder")
     sex = national.sex_per_km()
     write(sex, "risk_sex_per_km")
     write(coverage.components(), "risk_coverage")

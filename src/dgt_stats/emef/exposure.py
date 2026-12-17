@@ -51,7 +51,9 @@ intervals are probably too narrow.
 resting on fewer than 20 sample observations (respondents, drivers or trips, whichever the cell
 counts) is left empty, with its sample count kept. The profiles carried to Spain
 (:func:`dgt_stats.exposure_risk.national.emef_profile`) raise instead, since a profile with an
-empty cell gives no share of the kilometres at all.
+empty cell gives no share of the kilometres at all. The Barcelona working-day rates
+(``risk_barcelona_rates``) carry no sample count; a test checks that each of their denominators
+rests on at least 20 respondents.
 """
 
 from __future__ import annotations

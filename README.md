@@ -103,8 +103,8 @@ No record is linked across sources and there is no merged crash database.
   its 2021 benchmarks, which the tests use; the EMEF's samples of 2019-2023, which equal the
   archived files' row counts; and the year DGT began counting 30-day deaths (2011). The others
   come from documents archived in `data/raw`, and the tests check the EMEF's against them:
-  Idescat's count of employed people aged 65 and over; the EMEF's yearly universe and sample
-  sizes; the EMEF 2024 executive summary's published figures, which check the survey processing;
+  Idescat's count of employed people aged 65 and over; the EMEF's yearly universes and its other
+  samples; the EMEF 2024 executive summary's published figures, which check the survey processing;
   and its 2024 fieldwork dates, which set the seasonal part of the kilometre-coverage ranges.
   Definitions such as the public-holiday calendars are typed too.
 

@@ -160,8 +160,10 @@ much less than those aged 65-74 in Spain as in Madrid. Four other splits are tri
 close to the central split, because licence holding falls from 65-74 to 75 and over about as much in
 the province of Madrid as in Spain; equal kilometres per licence holder at both ages give the lowest
 ratios. Per licence holder, Madrid's men aged 75 and over drive about half as far as those aged
-65-74 while its women drive about as far; giving women men's fall raises the estimate and sets the
-top of the range. The Madrid survey is of 2018, and car-licence holding at 75 and over has grown
+65-74; its women's ratio rests on about a hundred drivers aged 75 and over and its 95% interval
+includes 1, so the survey cannot tell whether their driving falls at all
+(`risk_older_per_licence_holder`). Giving women men's fall raises the estimate and sets the top of
+the range. The Madrid survey is of 2018, and car-licence holding at 75 and over has grown
 faster than at 65-74 since; moving the survey's ratio forward with that growth, as if driving per
 licence holder had kept the 2018 pattern, lowers the estimate. The Madrid survey also counts only
 people living in households, not in care homes; if care-home residents drive less than people of
@@ -203,6 +205,6 @@ the estimated kilometres comes from their driving further (`drivers_sex_ratios`)
 * The sampling intervals are probably too narrow, and the ranges are not bounds.
 * The 75-and-over estimate rests on a split taken from another region and another year; licence
   growth since 2018 points lower, and women's driving falling with age as men's does points higher.
-* The two surveys come from the provinces with Spain's lowest licence holding at 18-29, so the
-  18-29 ratio more likely errs high than low.
+* The two surveys come from the provinces with Spain's lowest licence holding at 18-29 relative to
+  45-64, so the 18-29 ratio more likely errs high than low.
 * DGT describes its kilometre totals as valid only in aggregate.
