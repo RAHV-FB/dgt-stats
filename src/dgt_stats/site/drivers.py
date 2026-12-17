@@ -455,8 +455,9 @@ def _ratio_table(f: SimpleNamespace) -> str:
         "two travel surveys; the 65–74 and 75-and-over rows split the 65-and-over kilometres as "
         "Madrid's survey does. The 95% sampling interval allows only for chance in the surveys "
         "and the crash counts. The range is the lowest and highest ratio under the alternative "
-        "assumptions listed in the technical notes. Data: the CSV of ranges.",
+        "assumptions listed in the technical notes.",
         {"Drivers involved": "int"},
+        data=("risk_national_ranges", "the ratios, intervals and ranges"),
     )
 
 
@@ -515,7 +516,7 @@ def page_drivers(captions: dict[str, str]) -> str:
         f"those aged 65–74 as in Madrid in {edm2018.SURVEY_YEAR}, because the Barcelona-area "
         "survey's public files group everyone aged 65 and over; and the range "
         f"({f.per_km['75+']['range']}) includes 1 "
-        f'(<a href="data.html#{OLDER_NOTES_ANCHOR}">why</a>). Madrid survey data: '
+        f'(<a href="data.html#{OLDER_NOTES_ANCHOR}">why</a>). Madrid survey data, processed: '
         f'<a href="{CRTM_URL}">Powered by CRTM</a>.</li>'
         "</ul>"
     )
@@ -603,6 +604,8 @@ def page_drivers(captions: dict[str, str]) -> str:
             ("emef_exposure_contemporary", "car-driving kilometres per resident, EMEF"),
             ("emef_employment_benchmark", "the survey's employed share at 65 and over"),
             ("drivers_sex_ratios", "men against women per licence holder and once involved"),
+            ("drivers_sex_rates", "the rates of men and women behind those ratios"),
+            ("risk_sex_per_km", "men against women per kilometre"),
         ],
         method=(EXPOSURE_DOC, "how the kilometres by age were estimated"),
     )
@@ -678,7 +681,8 @@ def _coverage_table(f: SimpleNamespace) -> str:
         f"What the {YEAR} DGT car kilometres less taxis and ride-hailing cars "
         f"({_fmt_dec(total)} billion) are made of, as far as the data show. Each part is given "
         "at the setting that explains least and the one that explains most, and the parts are "
-        "added in the order shown. Data: the CSV of the coverage of DGT's kilometres.",
+        "added in the order shown.",
+        data=("risk_coverage", "the coverage of DGT's kilometres"),
     )
 
 

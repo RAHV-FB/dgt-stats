@@ -105,7 +105,11 @@ def test_the_navigation_holds_only_live_pages_and_marks_the_current_one(
 def test_every_table_has_a_caption_and_header_cells(pages: dict[str, str]) -> None:
     for slug in LIVE:
         main = _main(pages[slug])
-        blocks = re.findall(r'<div class="table-block">.*?</table></div></div>', main, re.S)
+        blocks = re.findall(
+            r'<div class="table-block">.*?</table></div>(?:<p class="table-data">.*?</p>)?</div>',
+            main,
+            re.S,
+        )
         # A tool's own table is filled, caption included, by its script (tested in the browser).
         scripted = len(re.findall(r"<table data-table>", main))
         assert len(blocks) + scripted == len(re.findall(r"<table[ >]", main)), slug
@@ -207,11 +211,12 @@ def test_technical_details_and_limitations_use_one_form(pages: dict[str, str]) -
             assert len(label) > 10 and label.lower() not in {"details", "more", "technical"}
         for note in re.findall(r'<aside class="limit"[^>]*>(.*?)</aside>', main, re.S):
             assert '<span class="limit-label">Limitations.</span> ' in note, slug
-        # Every article closes on the same block: its tables, its method (the methodology page is
-        # its own) and its sources. A tool page closes on short notes about its numbers instead.
-        if slug not in ("index", *components.TOOL_SLUGS):
+        # Every article closes on the same block: its tables, where their columns are defined,
+        # its method (the methodology page is its own) and its sources. A tool page closes on
+        # short notes about its numbers instead, and the downloads page is the tables' own list.
+        if slug not in ("index", "downloads", *components.TOOL_SLUGS):
             block = re.search(r'<section class="data-method".*?</section>', main, re.S).group(0)
-            terms = ["Result tables (CSV)", "Source documentation"]
+            terms = ["Result tables (CSV)", "Columns and reuse", "Source documentation"]
             if slug != "data":
                 terms.append("Method")
             for term in terms:

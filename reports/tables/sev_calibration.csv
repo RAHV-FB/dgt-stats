@@ -1,4 +1,4 @@
-estimator,group,n,positives,mean_predicted,predicted_low,predicted_high,observed,observed_low,observed_high
+estimator,group,n,positives,mean_predicted,predicted_min,predicted_max,observed,observed_low,observed_high
 model,1,1162,33,0.02791750937,0.007156102047,0.03731012173,0.02839931153,0.02029220454,0.03961438998
 model,2,1161,45,0.04382261395,0.03731012173,0.05057129134,0.03875968992,0.0290921327,0.05146955054
 model,3,1161,56,0.05566772154,0.05060059727,0.06077272418,0.04823428079,0.03732976554,0.06211860581

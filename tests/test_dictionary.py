@@ -1,0 +1,251 @@
+"""Every table the site offers for download is described column by column, with the terms on
+which it may be reused, and its copy on the site opens in a spreadsheet with its accents intact."""
+
+import json
+import re
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from dgt_stats import dictionary, site, summaries
+from dgt_stats.emef import publication
+from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
+from dgt_stats.site import downloads
+
+pytestmark = pytest.mark.skipif(
+    not (FIGURES_DIR / "captions.json").exists()
+    or not (TABLES_DIR / "risk_annual_panel.csv").exists()
+    or not (TABLES_DIR / "sev_tests.csv").exists()
+    or not summaries.model_tables_present(),
+    reason="run the pipeline first (scripts/model.py, analyse.py all, microdata.py all and "
+    "severity_model.py)",
+)
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    target = tmp_path_factory.mktemp("site")
+    site.build(target)
+    return target
+
+
+def _pages(built: Path) -> dict[str, str]:
+    return {
+        page.stem: page.read_text(encoding="utf-8")
+        for page in built.glob("*.html")
+        if page.stem != downloads.SLUG
+    }
+
+
+def _reuse(text: str) -> str:
+    start = text.find('id="reuse"')
+    return text[start : text.find("<h2", start + 1)]
+
+
+def test_every_linked_table_and_every_column_is_described(built: Path) -> None:
+    linked = {name for names in downloads.linked_tables(_pages(built)).values() for name in names}
+    # Exactly the linked tables are described: no table without an entry, no entry for a table
+    # no page links.
+    assert linked == set(dictionary.TABLES)
+    for name in sorted(linked):
+        columns = downloads.table_columns(name)
+        assert not dictionary.undescribed_columns(name, columns), name
+        assert not dictionary.stale_columns(name, columns), name
+        assert set(dictionary.TABLES[name].sources) <= set(dictionary.SOURCES), name
+        assert dictionary.TABLES[name].sources, name
+    assert not dictionary.problems({name: downloads.table_columns(name) for name in linked})
+
+
+def test_a_column_without_a_description_is_reported() -> None:
+    columns = {name: downloads.table_columns(name) for name in dictionary.TABLES}
+    columns["risk_index"] = [*columns["risk_index"], "unexplained"]
+    columns["sev_comparison"] = [c for c in columns["sev_comparison"] if c != "metric"]
+    columns["no_such_table"] = ["value"]
+    assert dictionary.problems(columns) == [
+        "no_such_table: linked but not described",
+        "risk_index.unexplained: no definition",
+        "sev_comparison.metric: defined but not in the table",
+    ]
+
+
+def test_every_figure_names_the_tables_it_is_drawn_from(built: Path) -> None:
+    captions = json.loads((FIGURES_DIR / "captions.json").read_text(encoding="utf-8"))
+    assert set(captions) == set(dictionary.FIGURE_TABLES)
+    for figure, names in dictionary.FIGURE_TABLES.items():
+        for name in names:
+            assert name in dictionary.TABLES, (figure, name)
+    # Each page links the tables of every figure it shows, the policy page's monthly series and
+    # the methodology page's kilometre check among them.
+    pages = _pages(built)
+    linked = downloads.linked_tables(pages)
+    for slug, figures in downloads.shown_figures(pages).items():
+        for figure in figures:
+            assert set(dictionary.FIGURE_TABLES[figure]) <= set(linked[slug]), (slug, figure)
+    assert "q8_points_series" in linked["policy"] and "q8_points_fit" in linked["policy"]
+    assert {"longrun_km_check", "longrun_km_coverage"} <= set(linked["data"])
+    assert "drivers_sex_rates" in linked["drivers"] and "drivers_sex_rates" in linked["driver-risk"]
+
+
+def test_a_figure_shown_without_its_tables_stops_the_build() -> None:
+    page = '<img class="figure-wide" src="figures/l1_trend_projection.svg" alt="">'
+    with pytest.raises(ValueError, match="l1_trend_projection is drawn from longrun_series"):
+        downloads.check({"long-run": page})
+
+
+def test_the_tables_a_page_shows_are_linked_beside_them(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    # The coverage of DGT's kilometres and the illustrative crash profiles, under their tables.
+    for name in ("risk_coverage", "q3_profiles"):
+        assert re.search(
+            rf'<p class="table-data">Data: <a href="tables/{name}\.csv">[^<]+ \(CSV\)</a>\.</p>',
+            data,
+        ), name
+    drivers = (built / "drivers.html").read_text(encoding="utf-8")
+    assert '<a href="tables/risk_national_ranges.csv">the ratios, intervals and ranges' in drivers
+    assert "Data: the CSV of" not in data + drivers
+
+
+def test_the_published_copies_carry_a_byte_order_mark(built: Path) -> None:
+    published = sorted((built / "tables").glob("*.csv"))
+    assert len(published) == len(dictionary.TABLES)
+    for path in published:
+        content = path.read_bytes()
+        assert content.startswith(site.BYTE_ORDER_MARK), path.name
+        # The copy is the committed table, which carries no mark, with the mark in front.
+        committed = (TABLES_DIR / path.name).read_bytes()
+        assert not committed.startswith(site.BYTE_ORDER_MARK), path.name
+        assert content == site.BYTE_ORDER_MARK + committed, path.name
+    ratios = built / "tables" / "drivers_sex_ratios.csv"
+    assert pd.read_csv(ratios).columns[0] == "scope"
+    assert "18–24" in ratios.read_text(encoding="utf-8-sig")
+
+
+def test_the_downloads_page_describes_each_table_once(built: Path) -> None:
+    text = (built / "downloads.html").read_text(encoding="utf-8")
+    for name, entry in dictionary.TABLES.items():
+        assert text.count(f'<h3 class="file-name" id="{name}">') == 1, name
+        assert f'<a href="tables/{name}.csv">Download {name}.csv</a>' in text, name
+        for column in downloads.table_columns(name):
+            meaning = site.esc(entry.columns[column])
+            assert f"<dt>{site.esc(column)}</dt><dd>{meaning}</dd>" in text, (name, column)
+    assert f"{len(dictionary.TABLES)} files in all" in text
+    assert downloads.ENCODING in text and "utf-8-sig" in text
+    # Every page's data block sends the reader to its own section of the downloads page.
+    for page in built.glob("*.html"):
+        html = page.read_text(encoding="utf-8")
+        for slug in re.findall(r'href="downloads\.html#tables-on-([a-z-]+)"', html):
+            assert slug == page.stem, page.name
+            assert f'<h2 id="tables-on-{slug}">' in text, slug
+    assert 'href="downloads.html#tables-on-this-page"' not in "".join(
+        page.read_text(encoding="utf-8") for page in built.glob("*.html")
+    )
+
+
+def test_the_definitions_name_the_traps_of_each_file() -> None:
+    columns = {name: entry.columns for name, entry in dictionary.TABLES.items()}
+    # risk_index: the plainly named pair is the one the pages read; the chance-only pairs say so.
+    assert "ordinary year's variation" in columns["risk_index"]["ratio_low_yty"]
+    assert "chance in the counts alone" in columns["risk_index"]["ratio_poisson_low"]
+    # A prediction interval read as a ratio is not a range across assumptions, and the reverse.
+    assert "not a range across assumptions" in columns["longrun_series"]["range_low"]
+    assert "not a confidence interval" in columns["risk_sex_per_km"]["range_low"]
+    # The seasonal profile holds indices, with the years they average.
+    assert "average month = 100" in columns["season_profile"]["deaths_all"]
+    assert "2014–2019 and 2022–2024" in dictionary.TABLES["season_profile"].about
+    assert "2017–2019" in columns["season_lockdown"]["deaths_baseline"]
+    # Calibration groups have edges, not intervals; observed shares have Wilson intervals.
+    assert "not an interval" in columns["sev_calibration"]["predicted_min"]
+    assert "Wilson" in columns["sev_calibration"]["observed_low"]
+    # Deaths are within 30 days in DGT's tables and the Catalan file's definition is given.
+    assert "within 30 days" in columns["risk_index"]["outcome"] or (
+        "within 30 days" in dictionary.TABLES["risk_index"].about
+    )
+    assert "24 hours" in dictionary.TABLES["cat_fatal_share"].about
+
+
+def test_the_renamed_columns_say_what_they_hold() -> None:
+    index = pd.read_csv(TABLES_DIR / "risk_index.csv")
+    assert {
+        "rate_poisson_low",
+        "rate_poisson_high",
+        "ratio_poisson_low",
+        "ratio_poisson_high",
+        "ratio_low_yty",
+        "ratio_high_yty",
+    } <= set(index.columns)
+    assert not {"rate_low", "rate_high", "ratio_low", "ratio_high"} & set(index.columns)
+    calibration = pd.read_csv(TABLES_DIR / "sev_calibration.csv")
+    assert {"predicted_min", "predicted_max"} <= set(calibration.columns)
+    assert (calibration.predicted_min <= calibration.mean_predicted).all()
+    assert (calibration.mean_predicted <= calibration.predicted_max).all()
+    # The long-run series states the unit of its rates: per million tonnes for the fuel rows.
+    series = pd.read_csv(TABLES_DIR / "longrun_series.csv")
+    panel = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year")
+    fuel = series[series.measure == "road_fuel"].set_index("year")
+    assert set(fuel.rate_unit) == {"deaths per million tonnes of road fuel"}
+    per_mt = fuel.observed / panel.road_fuel_tonnes.reindex(fuel.index) * 1e6
+    assert (fuel.observed_rate - per_mt).abs().max() < 1e-6 * per_mt.max()
+    assert set(series[series.measure == "count"].rate_unit) == {"deaths"}
+
+
+def test_validation_writes_years_and_counts_as_whole_numbers() -> None:
+    text = (TABLES_DIR / "validation.csv").read_text(encoding="utf-8")
+    assert not re.search(r",\d+\.0,", text)
+    assert re.search(r"^row_count,2016,crashes,\d+,\d+,True,", text, re.M)
+
+
+def test_the_age_mix_of_the_coverage_withholds_what_the_survey_rule_does_not_allow() -> None:
+    parts = pd.read_csv(TABLES_DIR / "risk_coverage.csv").set_index("component")
+    for share, count in (
+        ("mix_share_18_29", "mix_sample_18_29"),
+        ("mix_share_65_plus", "mix_sample_65_plus"),
+    ):
+        rows = parts[parts[count].notna()]
+        small = rows[count] < publication.MIN_SAMPLE_OBSERVATIONS
+        assert rows.loc[small, share].isna().all() and rows.loc[~small, share].notna().all()
+    assert pd.isna(parts.loc["professionals' work driving", "mix_share_65_plus"])
+
+
+def test_the_terms_of_reuse_are_stated_for_every_source_and_file(built: Path) -> None:
+    text = (built / "downloads.html").read_text(encoding="utf-8")
+    terms = _reuse(text)
+    assert "That licence covers the code only." in terms
+    for key, source in dictionary.SOURCES.items():
+        assert f'<dt id="terms-{key}">{site.esc(source.name)}</dt>' in terms, key
+        assert f'href="{site.esc(source.link)}"' in terms, key
+    # Each table names its sources and links their terms.
+    for name, entry in dictionary.TABLES.items():
+        block = text[text.find(f'<h3 class="file-name" id="{name}">') :]
+        block = block[: block.find("</dl>")]
+        for key in entry.sources:
+            assert f'href="#terms-{key}"' in block, (name, key)
+    # The Catalan licence forbids sublicensing, and the CRTM's lets derived works carry other
+    # terms: neither is stated the other way round anywhere.
+    assert "does not allow the data to be sublicensed" in dictionary.SOURCES["sct"].terms
+    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    register = (PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8")
+    data = _reuse((built / "data.html").read_text(encoding="utf-8"))
+    for document in (readme, register, data):
+        assert "covers the code only" in document
+        flat = " ".join(document.split())
+        assert "derived data be distributed under the same licence" not in flat
+        assert "as it requires" not in flat
+        assert "distribute derived data under the same licence" not in flat
+    assert "processed data" in data and "27 February 2020" in data
+    assert "explotados" in register and "27 February 2020" in register
+
+
+def test_the_survey_rule_is_stated_in_full(built: Path) -> None:
+    documents = {
+        "README.md": (PROJECT_ROOT / "README.md").read_text(encoding="utf-8"),
+        "reports/README.md": (PROJECT_ROOT / "reports/README.md").read_text(encoding="utf-8"),
+        "docs/data_sources.md": (PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8"),
+        "data.html": _reuse((built / "data.html").read_text(encoding="utf-8")),
+    }
+    for name, text in documents.items():
+        flat = " ".join(text.split())
+        assert f"at least {publication.MIN_SAMPLE_OBSERVATIONS} sample observations" in flat, name
+        assert f"{publication.MIN_VALID_CELL_SHARE:.0%} of its cells" in flat, name
+        assert '".."' in flat or "“..”" in flat, name
+        assert "left empty" in flat, name

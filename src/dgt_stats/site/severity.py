@@ -828,6 +828,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         "Circumstances not named are at their reference level, including two vehicles; most "
         "crashes in which a pedestrian was struck involve one vehicle.",
         {"Death": "pct", "Death or hospitalisation": "pct"},
+        data=("q3_profiles", "the fitted probabilities of the profiles"),
     )
 
     shown = f.variants[f.variants.outcome.isin(["fatal", "serious"])].copy()

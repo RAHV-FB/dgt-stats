@@ -52,7 +52,11 @@ population, CORES fuel and Ministry traffic files are read from `data/raw/` wher
 other scripts write the result tables. `microdata.py` builds the Catalan and Barcelona layers. The
 site reads the committed result tables and figures, and a few tracked raw files for coverage years,
 file dates and code labels (the manifest, DGT's dictionary, the INE population files and the
-toll-motorway series).
+toll-motorway series). Every table a page links is offered as a CSV file, and the site's downloads
+page says what each of its columns holds, with its unit, its death window and the kind of each
+interval, and on what terms it may be reused (`src/dgt_stats/dictionary.py`); the site build stops
+if a linked table or column is not described there, or if a page shows a figure without linking the
+tables it is drawn from.
 
 ## Reconciliation with DGT's published totals
 

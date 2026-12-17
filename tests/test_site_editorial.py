@@ -27,6 +27,8 @@ pytestmark = pytest.mark.skipif(
 LIVE = tuple(slug for slug, _ in site.ALL_PAGES)
 # The methodology page documents the data dictionary, so it may name a source field.
 METHODOLOGY = "data"
+# The downloads page defines every column of every published table, by its name in the file.
+DOWNLOADS = "downloads"
 
 
 @pytest.fixture(scope="module")
@@ -81,7 +83,7 @@ def test_navigation_follows_the_argument(built: dict[str, str]) -> None:
     groups = dict(site.NAV_GROUPS)
     assert [slug for slug, _ in groups["Crash severity"]][-1:] == ["severity-models"]
     assert [slug for slug, _ in groups["Crash severity"]][1:3] == ["catalonia", "barcelona"]
-    assert [slug for slug, _ in groups["Data and methods"]] == ["sources", "data"]
+    assert [slug for slug, _ in groups["Data and methods"]] == ["sources", "data", "downloads"]
     assert dict(groups["Data and methods"])["sources"] == "Data sources and scope"
     nav = re.search(r'<nav aria-label="Sections">(.*?)</nav>', built["factors"], re.S).group(1)
     links = re.findall(r'href="([a-z-]+)\.html"', nav)
@@ -103,7 +105,7 @@ RAW_FIELD = re.compile(r"\b(?:[A-Z][A-Za-z0-9]*_[A-Za-z0-9_]+|[a-z][a-z0-9]*_[a-
 
 def test_no_raw_field_names_outside_the_methodology(built: dict[str, str]) -> None:
     for slug in LIVE:
-        if slug == METHODOLOGY:
+        if slug in (METHODOLOGY, DOWNLOADS):
             continue
         found = sorted(set(RAW_FIELD.findall(_visible(built[slug]))))
         assert not found, (slug, found)

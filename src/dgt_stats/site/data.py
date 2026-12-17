@@ -982,10 +982,15 @@ def _reuse() -> str:
         _manifest_note("cores/", r"Actualizado el (\d{2}-\d{2}-\d{4})"), dayfirst=True
     )
     idescat_release = _date(_manifest_note("idescat/", r"\((\d{1,2} [A-Z][a-z]+ \d{4})\)"))
+    crtm_update = _date(_manifest_note("crtm/", r"last updated (\d{4}-\d{2}-\d{2})"))
     return (
         '<h2 id="reuse">Reuse</h2>'
-        f'<p>The code is under the <a href="{REPO_URL}/blob/main/LICENSE">MIT licence</a>. The '
-        "data keep the terms of the bodies that publish them, and most of those terms require "
+        f'<p>The code is under the <a href="{REPO_URL}/blob/main/LICENSE">MIT licence</a>, which '
+        "covers the code only. The result tables, the figures and the tools' data are the "
+        "study's calculations from the sources below, and each may be reused on the terms of "
+        'the sources it is computed from: the <a href="downloads.html#reuse">downloads '
+        "page</a> gives those terms and names each file's sources. The data keep the terms of "
+        "the bodies that publish them, and most of those terms require "
         "the date of the data's last update to be given. Where a provider publishes that date, "
         "it is given below. Where it does not, the date given is the one the file itself "
         "records or, failing that, the day it was downloaded, as the source register records "
@@ -1038,16 +1043,28 @@ def _reuse() -> str:
         "holder, the Consorci de l'Autoritat del Transport Metropolità, and the source to be "
         "cited and the date of last update to be given. The files were last updated on "
         f"omc.cat between {_date(emef_dates[0])} and {_date(emef_dates[-1])}, and the register "
-        "gives each file's date. As the survey's dictionaries require, no estimate resting on "
-        f"fewer than {publication.MIN_SAMPLE_OBSERVATIONS} sample observations is published.</p>"
+        "gives each file's date. The survey's dictionaries allow an estimate to be published "
+        f"only if it rests on at least {publication.MIN_SAMPLE_OBSERVATIONS} sample "
+        "observations, and a table only if at least "
+        f"{publication.MIN_VALID_CELL_SHARE:.0%} of its cells do, and ask that a cell that may "
+        "not be published be marked “..”. The published tables meet both conditions; a cell "
+        "the rule withholds is left empty, with beside it the count of respondents it would "
+        "rest on.</p>"
         "<p>The census count of employed people aged 65 and over in Catalonia comes from Idescat's "
         f"release of {idescat_release}, reused under Idescat's "
         '<a href="https://www.idescat.cat/institut/web/?lang=en">legal notice</a>, which allows '
         "reuse if the source is cited, the content is not altered and the date of the latest "
         "update is given. Source: created upon the basis of Idescat's own data.</p>"
-        "<p>The Madrid survey figures use the Consorcio Regional de Transportes de Madrid's "
-        'EDM2018 data (<a href="https://www.crtm.es">Powered by CRTM</a>), and the tables '
-        "derived from them are distributed under the CRTM's licence, as it requires.</p>"
+        "<p>The Madrid survey figures are this study's calculations from the Consorcio Regional "
+        "de Transportes de Madrid's EDM2018 data, processed data in the words of its licence "
+        '(<span lang="es">datos explotados</span>; '
+        '<a href="https://www.crtm.es">Powered by CRTM</a>). The CRTM\'s '
+        '<a href="https://www.crtm.es/licencia-de-uso">open-data licence</a> allows reuse, '
+        "commercial or not, if the CRTM is cited as the source, “Powered by CRTM” is shown with "
+        "a link to its website, and the date of update and the conditions of reuse are kept: "
+        f"the two EDM2018 workbooks were last updated on {crtm_update}. The extracts kept in "
+        "the repository are the CRTM's own data and are shared under the same licence; the "
+        "tables computed from them add value, and the licence allows them other terms.</p>"
         "<p>Every published figure is an aggregate, and nothing identifies a person. The "
         f'file-by-file terms and dates are in the <a href="{DOCS_URL}/data_sources.md">source '
         "register</a>.</p>"
@@ -1102,6 +1119,8 @@ def page_data(captions: dict[str, str]) -> str:
             ("validation", "reconciliation checks"),
             ("missingness_by_year", "missing values by field and year"),
             ("dgt_audit_presence_coding", "fog and wind coding by province and year"),
+            ("longrun_km_check", "interurban deaths against the trend per measured kilometre"),
+            ("longrun_km_coverage", "interurban deaths on roads the kilometres leave out"),
         ]
     )
     return render_page(

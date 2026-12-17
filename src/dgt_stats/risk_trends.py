@@ -189,13 +189,16 @@ def year_to_year_dispersion(years: tuple[int, int] = SCATTER_YEARS) -> pd.DataFr
 def risk_index(base_year: int = BASE_YEAR) -> pd.DataFrame:
     """Each outcome under each denominator, as a rate and a ratio to 2019.
 
-    ``ratio_to_base`` is (rate this year) / (rate in
-    ``base_year``), with a log-normal interval that treats both counts as Poisson and the
-    denominators as known. For the count itself the "denominator" is 1 and the ratio is the change
-    in the count. ``ratio_low_yty`` and ``ratio_high_yty`` widen that interval by the numerator's
-    ``year_to_year_dispersion``, so they cover an ordinary year's variation and not just Poisson
-    chance; the pages read changes against these. Because that dispersion is estimated from seven
-    years, they use the Student-t quantile with its residual degrees of freedom, not the normal.
+    ``rate`` carries its exact Poisson interval (``rate_poisson_low``, ``rate_poisson_high``).
+    ``ratio_to_base`` is (rate this year) / (rate in ``base_year``), with a log-normal interval
+    that treats both counts as Poisson and the denominators as known (``ratio_poisson_low``,
+    ``ratio_poisson_high``). For the count itself the "denominator" is 1 and the ratio is the
+    change in the count. Both pairs allow for chance alone, which the counts exceed, and are named
+    for it, so that a reuser does not read a change against them. ``ratio_low_yty`` and
+    ``ratio_high_yty`` widen the ratio's interval by the numerator's ``year_to_year_dispersion``,
+    so they cover an ordinary year's variation and not just Poisson chance; the pages read changes
+    against these. Because that dispersion is estimated from seven years, they use the Student-t
+    quantile with its residual degrees of freedom, not the normal.
     """
     panel = annual_panel().set_index("year")
     scatter = year_to_year_dispersion().set_index("outcome")
@@ -231,11 +234,11 @@ def risk_index(base_year: int = BASE_YEAR) -> pd.DataFrame:
                         "count": count,
                         "exposure": exposure if column is not None else np.nan,
                         "rate": value,
-                        "rate_low": low,
-                        "rate_high": high,
+                        "rate_poisson_low": low,
+                        "rate_poisson_high": high,
                         "ratio_to_base": ratio,
-                        "ratio_low": ratio_low,
-                        "ratio_high": ratio_high,
+                        "ratio_poisson_low": ratio_low,
+                        "ratio_poisson_high": ratio_high,
                         "ratio_low_yty": ratio * np.exp(-spread),
                         "ratio_high_yty": ratio * np.exp(spread),
                         "index": 100 * ratio,
@@ -773,7 +776,10 @@ def long_run_series() -> pd.DataFrame:
     years out of the scatter a projected year is read against.
 
     Values are in deaths; for the per-fuel measure the trend is multiplied by the actual fuel of
-    each year, so ``observed / expected`` reads the same way for both. ``range_low`` and ``range_high`` are the interval over the expected count.
+    each year, so ``observed / expected`` reads the same way for both. ``range_low`` and
+    ``range_high`` are the interval over the expected count. ``observed_rate`` and
+    ``expected_rate`` give the same two as a rate, in the unit ``rate_unit`` names: deaths for the
+    count, deaths per million tonnes of road fuel for the per-fuel measure (``DENOMINATORS``).
     """
     panel, fits = _long_run_fits()
     last_year = int(panel.index.max())
@@ -797,13 +803,15 @@ def long_run_series() -> pd.DataFrame:
         both.insert(2, "numerator", numerator)
         window = panel.loc[start:last_year]
         if column is not None:
-            per = DENOMINATORS[denominator][2]
+            _, per_label, per = DENOMINATORS[denominator]
             exposure = window[column].to_numpy(dtype=float)
             both["observed_rate"] = both.observed / exposure * per
             both["expected_rate"] = both.expected / exposure * per
+            both["rate_unit"] = f"deaths {per_label.lower()}"
         else:
             both["observed_rate"] = both.observed
             both["expected_rate"] = both.expected
+            both["rate_unit"] = "deaths"
         frames.append(both)
     return pd.concat(frames, ignore_index=True)
 

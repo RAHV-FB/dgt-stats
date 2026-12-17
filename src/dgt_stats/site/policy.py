@@ -372,6 +372,8 @@ def page_policy(captions: dict[str, str]) -> str:
     )
     body += downloads(
         [
+            ("q8_points_series", "monthly deaths, the fitted model and its projections"),
+            ("q8_points_fit", "the main model's coefficients"),
             ("q8_points_calendar_placebo", "July placebos"),
             ("q8_points_calibration", "how the July placebos calibrate the intervals"),
             ("q8_points_forecast", "forecasts made before each July"),

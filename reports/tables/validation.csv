@@ -1,474 +1,474 @@
 check,year,unit,expected,actual,passed,note
-row_count,2016.0,crashes,102362.0,102362.0,True,
-row_count,2017.0,crashes,102233.0,102233.0,True,
-row_count,2018.0,crashes,102299.0,102299.0,True,
-row_count,2019.0,crashes,104080.0,104080.0,True,
-row_count,2020.0,crashes,72959.0,72959.0,True,
-row_count,2021.0,crashes,89862.0,89862.0,True,
-row_count,2022.0,crashes,97916.0,97916.0,True,
-row_count,2023.0,crashes,101306.0,101306.0,True,
-row_count,2024.0,crashes,101996.0,101996.0,True,
-victim_total,2016.0,deaths_30d,1810.0,1810.0,True,
-victim_total,2017.0,deaths_30d,1830.0,1830.0,True,
-victim_total,2018.0,deaths_30d,1806.0,1806.0,True,
-victim_total,2019.0,deaths_30d,1755.0,1755.0,True,
-victim_total,2020.0,deaths_30d,1370.0,1370.0,True,
-victim_total,2021.0,deaths_30d,1533.0,1533.0,True,
-victim_total,2022.0,deaths_30d,1746.0,1746.0,True,
-victim_total,2023.0,deaths_30d,1806.0,1806.0,True,
-victim_total,2024.0,deaths_30d,1785.0,1785.0,True,
-victim_total,2016.0,hospitalised_30d,9755.0,9755.0,True,
-victim_total,2017.0,hospitalised_30d,9546.0,9546.0,True,
-victim_total,2018.0,hospitalised_30d,8935.0,8935.0,True,
-victim_total,2019.0,hospitalised_30d,8613.0,8613.0,True,
-victim_total,2020.0,hospitalised_30d,6681.0,6681.0,True,
-victim_total,2021.0,hospitalised_30d,7784.0,7784.0,True,
-victim_total,2022.0,hospitalised_30d,8502.0,8502.0,True,
-victim_total,2023.0,hospitalised_30d,9265.0,9265.0,True,
-victim_total,2024.0,hospitalised_30d,9561.0,9561.0,True,
-victim_total,2016.0,non_hospitalised_30d,130635.0,130635.0,True,
-victim_total,2017.0,non_hospitalised_30d,129616.0,129616.0,True,
-victim_total,2018.0,non_hospitalised_30d,129674.0,129674.0,True,
-victim_total,2019.0,non_hospitalised_30d,130745.0,130745.0,True,
-victim_total,2020.0,non_hospitalised_30d,87881.0,87881.0,True,
-victim_total,2021.0,non_hospitalised_30d,110378.0,110378.0,True,
-victim_total,2022.0,non_hospitalised_30d,119328.0,119328.0,True,
-victim_total,2023.0,non_hospitalised_30d,124266.0,124266.0,True,
-victim_total,2024.0,non_hospitalised_30d,125084.0,125084.0,True,
-victim_total,2016.0,victims_30d,142200.0,142200.0,True,
-victim_total,2017.0,victims_30d,140992.0,140992.0,True,
-victim_total,2018.0,victims_30d,140415.0,140415.0,True,
-victim_total,2019.0,victims_30d,141113.0,141113.0,True,
-victim_total,2020.0,victims_30d,95932.0,95932.0,True,
-victim_total,2021.0,victims_30d,119695.0,119695.0,True,
-victim_total,2022.0,victims_30d,129576.0,129576.0,True,
-victim_total,2023.0,victims_30d,135337.0,135337.0,True,
-victim_total,2024.0,victims_30d,136430.0,136430.0,True,
-victim_total,2016.0,deaths_24h,1551.0,1551.0,True,
-victim_total,2017.0,deaths_24h,1590.0,1590.0,True,
-victim_total,2018.0,deaths_24h,1556.0,1556.0,True,
-victim_total,2019.0,deaths_24h,1496.0,1496.0,True,
-victim_total,2020.0,deaths_24h,1187.0,1187.0,True,
-victim_total,2021.0,deaths_24h,1311.0,1311.0,True,
-victim_total,2022.0,deaths_24h,1504.0,1504.0,True,
-victim_total,2023.0,deaths_24h,1539.0,1539.0,True,
-victim_total,2024.0,deaths_24h,1522.0,1522.0,True,
-table_1_1_province,2024.0,crashes:araba/álava,867.0,867.0,True,
-table_1_1_province,2024.0,crashes:albacete,854.0,854.0,True,
-table_1_1_province,2024.0,crashes:alicante/alacant,3758.0,3758.0,True,
-table_1_1_province,2024.0,crashes:almería,1503.0,1503.0,True,
-table_1_1_province,2024.0,crashes:ávila,363.0,363.0,True,
-table_1_1_province,2024.0,crashes:badajoz,1075.0,1075.0,True,
-table_1_1_province,2024.0,crashes:balears (illes),2888.0,2888.0,True,
-table_1_1_province,2024.0,crashes:barcelona,17945.0,17945.0,True,
-table_1_1_province,2024.0,crashes:burgos,655.0,655.0,True,
-table_1_1_province,2024.0,crashes:cáceres,517.0,517.0,True,
-table_1_1_province,2024.0,crashes:cádiz,2707.0,2707.0,True,
-table_1_1_province,2024.0,crashes:castellón/castelló,1066.0,1066.0,True,
-table_1_1_province,2024.0,crashes:ciudad real,546.0,546.0,True,
-table_1_1_province,2024.0,crashes:córdoba,812.0,812.0,True,
-table_1_1_province,2024.0,crashes:coruña (a),1713.0,1713.0,True,
-table_1_1_province,2024.0,crashes:cuenca,268.0,268.0,True,
-table_1_1_province,2024.0,crashes:girona,2247.0,2247.0,True,
-table_1_1_province,2024.0,crashes:granada,1319.0,1319.0,True,
-table_1_1_province,2024.0,crashes:guadalajara,410.0,410.0,True,
-table_1_1_province,2024.0,crashes:gipuzkoa,1438.0,1438.0,True,
-table_1_1_province,2024.0,crashes:huelva,743.0,743.0,True,
-table_1_1_province,2024.0,crashes:huesca,437.0,437.0,True,
-table_1_1_province,2024.0,crashes:jaén,959.0,959.0,True,
-table_1_1_province,2024.0,crashes:león,403.0,403.0,True,
-table_1_1_province,2024.0,crashes:lleida,1542.0,1542.0,True,
-table_1_1_province,2024.0,crashes:rioja (la),669.0,669.0,True,
-table_1_1_province,2024.0,crashes:lugo,391.0,391.0,True,
-table_1_1_province,2024.0,crashes:madrid,14183.0,14183.0,True,
-table_1_1_province,2024.0,crashes:málaga,5185.0,5185.0,True,
-table_1_1_province,2024.0,crashes:murcia,3922.0,3922.0,True,
-table_1_1_province,2024.0,crashes:navarra,842.0,842.0,True,
-table_1_1_province,2024.0,crashes:ourense,397.0,397.0,True,
-table_1_1_province,2024.0,crashes:asturias,1945.0,1945.0,True,
-table_1_1_province,2024.0,crashes:palencia,151.0,151.0,True,
-table_1_1_province,2024.0,crashes:palmas (las),1920.0,1920.0,True,
-table_1_1_province,2024.0,crashes:pontevedra,1737.0,1737.0,True,
-table_1_1_province,2024.0,crashes:salamanca,660.0,660.0,True,
-table_1_1_province,2024.0,crashes:santa cruz de tenerife,1937.0,1937.0,True,
-table_1_1_province,2024.0,crashes:cantabria,1203.0,1203.0,True,
-table_1_1_province,2024.0,crashes:segovia,345.0,345.0,True,
-table_1_1_province,2024.0,crashes:sevilla,4748.0,4748.0,True,
-table_1_1_province,2024.0,crashes:soria,117.0,117.0,True,
-table_1_1_province,2024.0,crashes:tarragona,2381.0,2381.0,True,
-table_1_1_province,2024.0,crashes:teruel,254.0,254.0,True,
-table_1_1_province,2024.0,crashes:toledo,918.0,918.0,True,
-table_1_1_province,2024.0,crashes:valencia/valència,5779.0,5779.0,True,
-table_1_1_province,2024.0,crashes:valladolid,889.0,889.0,True,
-table_1_1_province,2024.0,crashes:bizkaia,1849.0,1849.0,True,
-table_1_1_province,2024.0,crashes:zamora,227.0,227.0,True,
-table_1_1_province,2024.0,crashes:zaragoza,1599.0,1599.0,True,
-table_1_1_province,2024.0,crashes:ceuta,300.0,300.0,True,
-table_1_1_province,2024.0,crashes:melilla,413.0,413.0,True,
-table_1_1_province,2024.0,deaths_30d:araba/álava,10.0,10.0,True,
-table_1_1_province,2024.0,deaths_30d:albacete,13.0,13.0,True,
-table_1_1_province,2024.0,deaths_30d:alicante/alacant,67.0,67.0,True,
-table_1_1_province,2024.0,deaths_30d:almería,40.0,40.0,True,
-table_1_1_province,2024.0,deaths_30d:ávila,18.0,18.0,True,
-table_1_1_province,2024.0,deaths_30d:badajoz,26.0,26.0,True,
-table_1_1_province,2024.0,deaths_30d:balears (illes),62.0,62.0,True,
-table_1_1_province,2024.0,deaths_30d:barcelona,130.0,130.0,True,
-table_1_1_province,2024.0,deaths_30d:burgos,26.0,26.0,True,
-table_1_1_province,2024.0,deaths_30d:cáceres,18.0,18.0,True,
-table_1_1_province,2024.0,deaths_30d:cádiz,38.0,38.0,True,
-table_1_1_province,2024.0,deaths_30d:castellón/castelló,30.0,30.0,True,
-table_1_1_province,2024.0,deaths_30d:ciudad real,28.0,28.0,True,
-table_1_1_province,2024.0,deaths_30d:córdoba,32.0,32.0,True,
-table_1_1_province,2024.0,deaths_30d:coruña (a),55.0,55.0,True,
-table_1_1_province,2024.0,deaths_30d:cuenca,16.0,16.0,True,
-table_1_1_province,2024.0,deaths_30d:girona,36.0,36.0,True,
-table_1_1_province,2024.0,deaths_30d:granada,56.0,56.0,True,
-table_1_1_province,2024.0,deaths_30d:guadalajara,17.0,17.0,True,
-table_1_1_province,2024.0,deaths_30d:gipuzkoa,21.0,21.0,True,
-table_1_1_province,2024.0,deaths_30d:huelva,24.0,24.0,True,
-table_1_1_province,2024.0,deaths_30d:huesca,20.0,20.0,True,
-table_1_1_province,2024.0,deaths_30d:jaén,32.0,32.0,True,
-table_1_1_province,2024.0,deaths_30d:león,32.0,32.0,True,
-table_1_1_province,2024.0,deaths_30d:lleida,32.0,32.0,True,
-table_1_1_province,2024.0,deaths_30d:rioja (la),14.0,14.0,True,
-table_1_1_province,2024.0,deaths_30d:lugo,21.0,21.0,True,
-table_1_1_province,2024.0,deaths_30d:madrid,125.0,125.0,True,
-table_1_1_province,2024.0,deaths_30d:málaga,65.0,65.0,True,
-table_1_1_province,2024.0,deaths_30d:murcia,84.0,84.0,True,
-table_1_1_province,2024.0,deaths_30d:navarra,27.0,27.0,True,
-table_1_1_province,2024.0,deaths_30d:ourense,19.0,19.0,True,
-table_1_1_province,2024.0,deaths_30d:asturias,44.0,44.0,True,
-table_1_1_province,2024.0,deaths_30d:palencia,10.0,10.0,True,
-table_1_1_province,2024.0,deaths_30d:palmas (las),36.0,36.0,True,
-table_1_1_province,2024.0,deaths_30d:pontevedra,35.0,35.0,True,
-table_1_1_province,2024.0,deaths_30d:salamanca,15.0,15.0,True,
-table_1_1_province,2024.0,deaths_30d:santa cruz de tenerife,33.0,33.0,True,
-table_1_1_province,2024.0,deaths_30d:cantabria,19.0,19.0,True,
-table_1_1_province,2024.0,deaths_30d:segovia,12.0,12.0,True,
-table_1_1_province,2024.0,deaths_30d:sevilla,71.0,71.0,True,
-table_1_1_province,2024.0,deaths_30d:soria,8.0,8.0,True,
-table_1_1_province,2024.0,deaths_30d:tarragona,58.0,58.0,True,
-table_1_1_province,2024.0,deaths_30d:teruel,9.0,9.0,True,
-table_1_1_province,2024.0,deaths_30d:toledo,32.0,32.0,True,
-table_1_1_province,2024.0,deaths_30d:valencia/valència,66.0,66.0,True,
-table_1_1_province,2024.0,deaths_30d:valladolid,18.0,18.0,True,
-table_1_1_province,2024.0,deaths_30d:bizkaia,15.0,15.0,True,
-table_1_1_province,2024.0,deaths_30d:zamora,24.0,24.0,True,
-table_1_1_province,2024.0,deaths_30d:zaragoza,44.0,44.0,True,
-table_1_1_province,2024.0,deaths_30d:ceuta,1.0,1.0,True,
-table_1_1_province,2024.0,deaths_30d:melilla,1.0,1.0,True,
-table_3_1_month,2024.0,crashes:01,7793.0,7793.0,True,
-table_3_1_month,2024.0,crashes:02,7837.0,7837.0,True,
-table_3_1_month,2024.0,crashes:03,8061.0,8061.0,True,
-table_3_1_month,2024.0,crashes:04,8610.0,8610.0,True,
-table_3_1_month,2024.0,crashes:05,8972.0,8972.0,True,
-table_3_1_month,2024.0,crashes:06,9052.0,9052.0,True,
-table_3_1_month,2024.0,crashes:07,9333.0,9333.0,True,
-table_3_1_month,2024.0,crashes:08,8026.0,8026.0,True,
-table_3_1_month,2024.0,crashes:09,8550.0,8550.0,True,
-table_3_1_month,2024.0,crashes:10,9231.0,9231.0,True,
-table_3_1_month,2024.0,crashes:11,8215.0,8215.0,True,
-table_3_1_month,2024.0,crashes:12,8316.0,8316.0,True,
-table_3_1_month,2024.0,deaths_30d:01,138.0,138.0,True,
-table_3_1_month,2024.0,deaths_30d:02,121.0,121.0,True,
-table_3_1_month,2024.0,deaths_30d:03,145.0,145.0,True,
-table_3_1_month,2024.0,deaths_30d:04,121.0,121.0,True,
-table_3_1_month,2024.0,deaths_30d:05,151.0,151.0,True,
-table_3_1_month,2024.0,deaths_30d:06,155.0,155.0,True,
-table_3_1_month,2024.0,deaths_30d:07,162.0,162.0,True,
-table_3_1_month,2024.0,deaths_30d:08,177.0,177.0,True,
-table_3_1_month,2024.0,deaths_30d:09,160.0,160.0,True,
-table_3_1_month,2024.0,deaths_30d:10,146.0,146.0,True,
-table_3_1_month,2024.0,deaths_30d:11,145.0,145.0,True,
-table_3_1_month,2024.0,deaths_30d:12,164.0,164.0,True,
-code_domain,,DIA_SEMANA,0.0,0.0,True,
-code_domain,,COD_PROVINCIA,0.0,0.0,True,
-code_domain,,ISLA,0.0,0.0,True,
-code_domain,,ZONA,0.0,0.0,True,
-code_domain,,ZONA_AGRUPADA,0.0,0.0,True,
-code_domain,,SENTIDO_1F,0.0,0.0,True,
-code_domain,,TITULARIDAD_VIA,0.0,0.0,True,
-code_domain,,TIPO_VIA,0.0,0.0,True,
-code_domain,,TIPO_ACCIDENTE,0.0,0.0,True,
-code_domain,,NUDO,0.0,0.0,True,
-code_domain,,NUDO_INFO,0.0,0.0,True,
-code_domain,,PRIORI_NORMA,0.0,0.0,True,
-code_domain,,PRIORI_AGENTE,0.0,0.0,True,
-code_domain,,PRIORI_SEMAFORO,0.0,0.0,True,
-code_domain,,PRIORI_VERT_STOP,0.0,0.0,True,
-code_domain,,PRIORI_VERT_CEDA,0.0,0.0,True,
-code_domain,,PRIORI_HORIZ_STOP,0.0,0.0,True,
-code_domain,,PRIORI_HORIZ_CEDA,0.0,0.0,True,
-code_domain,,PRIORI_MARCAS,0.0,0.0,True,
-code_domain,,PRIORI_PEA_NO_ELEV,0.0,0.0,True,
-code_domain,,PRIORI_PEA_ELEV,0.0,0.0,True,
-code_domain,,PRIORI_MARCA_CICLOS,0.0,0.0,True,
-code_domain,,PRIORI_CIRCUNSTANCIAL,0.0,0.0,True,
-code_domain,,PRIORI_OTRA,0.0,0.0,True,
-code_domain,,CONDICION_NIVEL_CIRCULA,0.0,0.0,True,
-code_domain,,CONDICION_FIRME,0.0,0.0,True,
-code_domain,,CONDICION_ILUMINACION,0.0,0.0,True,
-code_domain,,CONDICION_METEO,0.0,0.0,True,
-code_domain,,CONDICION_NIEBLA,0.0,0.0,True,
-code_domain,,CONDICION_VIENTO,0.0,0.0,True,
-code_domain,,VISIB_RESTRINGIDA_POR,0.0,0.0,True,
-code_domain,,ACERA,0.0,0.0,True,
-code_domain,,TRAZADO_PLANTA,0.0,0.0,True,
-census_2025,2025.0,drivers:total,28472636.0,28472636.0,True,difference +0
-census_2025,2025.0,drivers:araba/álava,197294.0,197294.0,True,difference +0
-census_2025,2025.0,drivers:albacete,242877.0,242877.0,True,difference +0
-census_2025,2025.0,drivers:alicante/alacant,1166685.0,1166685.0,True,difference +0
-census_2025,2025.0,drivers:almería,445572.0,445572.0,True,difference +0
-census_2025,2025.0,drivers:ávila,99089.0,99089.0,True,difference +0
-census_2025,2025.0,drivers:badajoz,422295.0,422295.0,True,difference +0
-census_2025,2025.0,drivers:balears (illes),714429.0,714429.0,True,difference +0
-census_2025,2025.0,drivers:barcelona,3180271.0,3180271.0,True,difference +0
-census_2025,2025.0,drivers:burgos,217266.0,217266.0,True,difference +0
-census_2025,2025.0,drivers:cáceres,245195.0,245195.0,True,difference +0
-census_2025,2025.0,drivers:cádiz,773547.0,773547.0,True,difference +0
-census_2025,2025.0,drivers:castellón/castelló,379859.0,379859.0,True,difference +0
-census_2025,2025.0,drivers:ciudad real,305169.0,305169.0,True,difference +0
-census_2025,2025.0,drivers:córdoba,476839.0,476839.0,True,difference +0
-census_2025,2025.0,drivers:coruña (a),719887.0,719887.0,True,difference +0
-census_2025,2025.0,drivers:cuenca,126071.0,126071.0,True,difference +0
-census_2025,2025.0,drivers:girona,485644.0,485644.0,True,difference +0
-census_2025,2025.0,drivers:granada,574253.0,574253.0,True,difference +0
-census_2025,2025.0,drivers:guadalajara,172126.0,172126.0,True,difference +0
-census_2025,2025.0,drivers:gipuzkoa,428567.0,428567.0,True,difference +0
-census_2025,2025.0,drivers:huelva,311348.0,311348.0,True,difference +0
-census_2025,2025.0,drivers:huesca,141105.0,141105.0,True,difference +0
-census_2025,2025.0,drivers:jaén,381265.0,381265.0,True,difference +0
-census_2025,2025.0,drivers:león,289498.0,289498.0,True,difference +0
-census_2025,2025.0,drivers:lleida,267595.0,267595.0,True,difference +0
-census_2025,2025.0,drivers:rioja (la),193610.0,193610.0,True,difference +0
-census_2025,2025.0,drivers:lugo,213088.0,213088.0,True,difference +0
-census_2025,2025.0,drivers:madrid,3849206.0,3849206.0,True,difference +0
-census_2025,2025.0,drivers:málaga,1027048.0,1027048.0,True,difference +0
-census_2025,2025.0,drivers:murcia,953085.0,953085.0,True,difference +0
-census_2025,2025.0,drivers:navarra,411674.0,411674.0,True,difference +0
-census_2025,2025.0,drivers:ourense,188006.0,188006.0,True,difference +0
-census_2025,2025.0,drivers:asturias,609681.0,609681.0,True,difference +0
-census_2025,2025.0,drivers:palencia,99756.0,99756.0,True,difference +0
-census_2025,2025.0,drivers:palmas (las),643976.0,643976.0,True,difference +0
-census_2025,2025.0,drivers:pontevedra,617234.0,617234.0,True,difference +0
-census_2025,2025.0,drivers:salamanca,200107.0,200107.0,True,difference +0
-census_2025,2025.0,drivers:santa cruz de tenerife,603522.0,603522.0,True,difference +0
-census_2025,2025.0,drivers:cantabria,368964.0,368964.0,True,difference +0
-census_2025,2025.0,drivers:segovia,99079.0,99079.0,True,difference +0
-census_2025,2025.0,drivers:sevilla,1192155.0,1192155.0,True,difference +0
-census_2025,2025.0,drivers:soria,56006.0,56006.0,True,difference +0
-census_2025,2025.0,drivers:tarragona,504535.0,504535.0,True,difference +0
-census_2025,2025.0,drivers:teruel,84623.0,84623.0,True,difference +0
-census_2025,2025.0,drivers:toledo,456877.0,456877.0,True,difference +0
-census_2025,2025.0,drivers:valencia/valència,1617193.0,1617193.0,True,difference +0
-census_2025,2025.0,drivers:valladolid,320727.0,320727.0,True,difference +0
-census_2025,2025.0,drivers:bizkaia,653316.0,653316.0,True,difference +0
-census_2025,2025.0,drivers:zamora,105632.0,105632.0,True,difference +0
-census_2025,2025.0,drivers:zaragoza,552052.0,552052.0,True,difference +0
-census_2025,2025.0,drivers:ceuta,41924.0,41924.0,True,difference +0
-census_2025,2025.0,drivers:melilla,45814.0,45814.0,True,difference +0
-driver_deaths,2014.0,driver_deaths:interurban,836.0,836.0,True,
-driver_deaths,2014.0,driver_deaths:urban,207.0,207.0,True,
-driver_deaths,2014.0,driver_deaths:all,1043.0,1043.0,True,
-driver_deaths,2015.0,driver_deaths:interurban,884.0,884.0,True,
-driver_deaths,2015.0,driver_deaths:urban,164.0,164.0,True,
-driver_deaths,2015.0,driver_deaths:all,1048.0,1048.0,True,
-driver_deaths,2016.0,driver_deaths:interurban,865.0,865.0,True,
-driver_deaths,2016.0,driver_deaths:urban,236.0,236.0,True,
-driver_deaths,2016.0,driver_deaths:all,1101.0,1101.0,True,
-driver_deaths,2017.0,driver_deaths:interurban,947.0,947.0,True,
-driver_deaths,2017.0,driver_deaths:urban,224.0,224.0,True,
-driver_deaths,2017.0,driver_deaths:all,1171.0,1171.0,True,
-driver_deaths,2018.0,driver_deaths:interurban,921.0,921.0,True,
-driver_deaths,2018.0,driver_deaths:urban,232.0,232.0,True,
-driver_deaths,2018.0,driver_deaths:all,1153.0,1153.0,True,
-driver_deaths,2019.0,driver_deaths:interurban,885.0,885.0,True,
-driver_deaths,2019.0,driver_deaths:urban,254.0,254.0,True,
-driver_deaths,2019.0,driver_deaths:all,1139.0,1139.0,True,
-driver_deaths,2020.0,driver_deaths:interurban,701.0,701.0,True,
-driver_deaths,2020.0,driver_deaths:urban,221.0,221.0,True,
-driver_deaths,2020.0,driver_deaths:all,922.0,922.0,True,
-driver_deaths,2021.0,driver_deaths:interurban,817.0,817.0,True,
-driver_deaths,2021.0,driver_deaths:urban,205.0,205.0,True,
-driver_deaths,2021.0,driver_deaths:all,1022.0,1022.0,True,
-driver_deaths,2022.0,driver_deaths:interurban,899.0,899.0,True,
-driver_deaths,2022.0,driver_deaths:urban,232.0,232.0,True,
-driver_deaths,2022.0,driver_deaths:all,1131.0,1131.0,True,
-driver_deaths,2023.0,driver_deaths:interurban,921.0,921.0,True,
-driver_deaths,2023.0,driver_deaths:urban,257.0,257.0,True,
-driver_deaths,2023.0,driver_deaths:all,1178.0,1178.0,True,
-driver_deaths,2024.0,driver_deaths:interurban,935.0,935.0,True,
-driver_deaths,2024.0,driver_deaths:urban,251.0,251.0,True,
-driver_deaths,2024.0,driver_deaths:all,1186.0,1186.0,True,
-census_age_2023,2023.0,drivers:15-17,56644.0,56305.0,True,difference -339
-census_age_2023,2023.0,drivers:18-20,489985.0,487041.0,True,difference -2944
-census_age_2023,2023.0,drivers:21-24,1223892.0,1222059.0,True,difference -1833
-census_age_2023,2023.0,drivers:25-29,1769437.0,1767327.0,True,difference -2110
-census_age_2023,2023.0,drivers:30-34,2077779.0,2074952.0,True,difference -2827
-census_age_2023,2023.0,drivers:35-39,2394508.0,2389186.0,True,difference -5322
-census_age_2023,2023.0,drivers:40-44,2941128.0,2934696.0,True,difference -6432
-census_age_2023,2023.0,drivers:45-49,3425264.0,3421313.0,True,difference -3951
-census_age_2023,2023.0,drivers:50-54,3172723.0,3174095.0,True,difference +1372
-census_age_2023,2023.0,drivers:55-59,2900256.0,2899186.0,True,difference -1070
-census_age_2023,2023.0,drivers:60-64,2419028.0,2422571.0,True,difference +3543
-census_age_2023,2023.0,drivers:65-69,1890302.0,1895075.0,True,difference +4773
-census_age_2023,2023.0,drivers:70-74,1363790.0,1367365.0,True,difference +3575
-census_age_2023,2023.0,drivers:75+,1789835.0,1803400.0,True,difference +13565
-census_age_2023,2023.0,drivers:unknown,1.0,1.0,True,difference +0
-table_2_3_vehicles,2020.0,vehicles,124957.0,124957.0,True,tolerance 0.1%
-table_2_3_vehicles,2021.0,vehicles,158492.0,158492.0,True,tolerance 0.1%
-table_2_3_vehicles,2022.0,vehicles,169276.0,169276.0,True,tolerance 0.1%
-table_2_3_vehicles,2023.0,vehicles,175432.0,175384.0,True,tolerance 0.1%
-table_2_3_vehicles,2024.0,vehicles,176398.0,176332.0,True,tolerance 0.1%
-table_2_2_deaths,2020.0,moped,32.0,32.0,True,
-table_2_2_deaths,2020.0,motorcycle,313.0,313.0,True,
-table_2_2_deaths,2020.0,car,544.0,544.0,True,
-table_2_2_deaths,2020.0,van,54.0,54.0,True,
-table_2_2_deaths,2020.0,light_truck,3.0,3.0,True,
-table_2_2_deaths,2020.0,heavy_truck,45.0,45.0,True,
-table_2_2_deaths,2020.0,bus,3.0,3.0,True,
-table_2_2_deaths,2020.0,pedestrian,260.0,260.0,True,
-table_2_2_deaths,2020.0,bicycle,71.0,71.0,True,
-table_2_2_deaths,2020.0,vmp,8.0,8.0,True,
-table_2_2_deaths,2020.0,other,35.0,35.0,True,
-table_2_2_deaths,2020.0,unknown,2.0,2.0,True,
-table_2_2_deaths,2021.0,moped,38.0,38.0,True,
-table_2_2_deaths,2021.0,motorcycle,357.0,357.0,True,
-table_2_2_deaths,2021.0,car,611.0,611.0,True,
-table_2_2_deaths,2021.0,van,67.0,67.0,True,
-table_2_2_deaths,2021.0,light_truck,16.0,16.0,True,
-table_2_2_deaths,2021.0,heavy_truck,33.0,33.0,True,
-table_2_2_deaths,2021.0,bus,5.0,5.0,True,
-table_2_2_deaths,2021.0,pedestrian,301.0,301.0,True,
-table_2_2_deaths,2021.0,bicycle,63.0,63.0,True,
-table_2_2_deaths,2021.0,vmp,9.0,9.0,True,
-table_2_2_deaths,2021.0,other,33.0,33.0,True,
-table_2_2_deaths,2021.0,unknown,0.0,0.0,True,
-table_2_2_deaths,2022.0,moped,36.0,36.0,True,
-table_2_2_deaths,2022.0,motorcycle,401.0,401.0,True,
-table_2_2_deaths,2022.0,car,681.0,681.0,True,
-table_2_2_deaths,2022.0,van,79.0,79.0,True,
-table_2_2_deaths,2022.0,light_truck,19.0,19.0,True,
-table_2_2_deaths,2022.0,heavy_truck,51.0,51.0,True,
-table_2_2_deaths,2022.0,bus,13.0,13.0,True,
-table_2_2_deaths,2022.0,pedestrian,348.0,348.0,True,
-table_2_2_deaths,2022.0,bicycle,81.0,81.0,True,
-table_2_2_deaths,2022.0,vmp,8.0,8.0,True,
-table_2_2_deaths,2022.0,other,29.0,29.0,True,
-table_2_2_deaths,2022.0,unknown,0.0,0.0,True,
-table_2_2_deaths,2023.0,moped,30.0,30.0,True,
-table_2_2_deaths,2023.0,motorcycle,455.0,455.0,True,
-table_2_2_deaths,2023.0,car,703.0,703.0,True,
-table_2_2_deaths,2023.0,van,52.0,52.0,True,
-table_2_2_deaths,2023.0,light_truck,11.0,11.0,True,
-table_2_2_deaths,2023.0,heavy_truck,42.0,42.0,True,
-table_2_2_deaths,2023.0,bus,6.0,6.0,True,
-table_2_2_deaths,2023.0,pedestrian,353.0,353.0,True,
-table_2_2_deaths,2023.0,bicycle,90.0,90.0,True,
-table_2_2_deaths,2023.0,vmp,10.0,10.0,True,
-table_2_2_deaths,2023.0,other,53.0,53.0,True,
-table_2_2_deaths,2023.0,unknown,1.0,1.0,True,
-table_2_2_deaths,2024.0,moped,37.0,37.0,True,
-table_2_2_deaths,2024.0,motorcycle,441.0,441.0,True,
-table_2_2_deaths,2024.0,car,698.0,698.0,True,
-table_2_2_deaths,2024.0,van,89.0,89.0,True,
-table_2_2_deaths,2024.0,light_truck,13.0,13.0,True,
-table_2_2_deaths,2024.0,heavy_truck,39.0,39.0,True,
-table_2_2_deaths,2024.0,bus,6.0,6.0,True,
-table_2_2_deaths,2024.0,pedestrian,320.0,320.0,True,
-table_2_2_deaths,2024.0,bicycle,90.0,90.0,True,
-table_2_2_deaths,2024.0,vmp,19.0,19.0,True,
-table_2_2_deaths,2024.0,other,31.0,31.0,True,
-table_2_2_deaths,2024.0,unknown,2.0,2.0,True,
-table_6_1_drivers,2014.0,interurban:blocks_agree,58976.0,58976.0,True,2 of 2 blocks publish a total
-table_6_1_drivers,2014.0,interurban:table_4_2,58976.0,58976.0,True,tolerance 1.5%
-table_6_1_drivers,2014.0,urban:blocks_agree,95943.0,95943.0,True,2 of 2 blocks publish a total
-table_6_1_drivers,2014.0,urban:table_4_2,95943.0,95943.0,True,tolerance 1.5%
-table_6_1_drivers,2015.0,interurban:blocks_agree,59148.0,59148.0,True,2 of 2 blocks publish a total
-table_6_1_drivers,2015.0,interurban:table_4_2,59148.0,59148.0,True,tolerance 1.5%
-table_6_1_drivers,2015.0,urban:blocks_agree,107474.0,107474.0,True,2 of 2 blocks publish a total
-table_6_1_drivers,2015.0,urban:table_4_2,107474.0,107474.0,True,tolerance 1.5%
-table_6_1_drivers,2016.0,interurban:blocks_agree,63229.0,63229.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2016.0,interurban:table_4_2,63422.0,63229.0,True,tolerance 1.5%
-table_6_1_drivers,2016.0,urban:blocks_agree,110664.0,110664.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2016.0,urban:table_4_2,111257.0,110664.0,True,tolerance 1.5%
-table_6_1_drivers,2017.0,interurban:blocks_agree,65561.0,65561.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2017.0,interurban:table_4_2,65750.0,65561.0,True,tolerance 1.5%
-table_6_1_drivers,2017.0,urban:blocks_agree,108791.0,108791.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2017.0,urban:table_4_2,109380.0,108791.0,True,tolerance 1.5%
-table_6_1_drivers,2018.0,interurban:blocks_agree,65953.0,65953.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2018.0,interurban:table_4_2,66151.0,65953.0,True,tolerance 1.5%
-table_6_1_drivers,2018.0,urban:blocks_agree,108193.0,108193.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2018.0,urban:table_4_2,108825.0,108193.0,True,tolerance 1.5%
-table_6_1_drivers,2019.0,interurban:blocks_agree,65062.0,65062.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2019.0,interurban:table_4_2,65241.0,65062.0,True,tolerance 1.5%
-table_6_1_drivers,2019.0,urban:blocks_agree,111435.0,111435.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2019.0,urban:table_4_2,112455.0,111435.0,True,tolerance 1.5%
-table_6_1_drivers,2020.0,interurban:blocks_agree,44111.0,44111.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2020.0,interurban:table_4_2,44243.0,44111.0,True,tolerance 1.5%
-table_6_1_drivers,2020.0,urban:blocks_agree,76653.0,76653.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2020.0,urban:table_4_2,77329.0,76653.0,True,tolerance 1.5%
-table_6_1_drivers,2021.0,interurban:blocks_agree,54295.0,54295.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2021.0,interurban:table_4_2,54473.0,54295.0,True,tolerance 1.5%
-table_6_1_drivers,2021.0,urban:blocks_agree,96167.0,96167.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2021.0,urban:table_4_2,97215.0,96167.0,True,tolerance 1.5%
-table_6_1_drivers,2022.0,interurban:blocks_agree,57281.0,57281.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2022.0,interurban:table_4_2,57395.0,57281.0,True,tolerance 1.5%
-table_6_1_drivers,2022.0,urban:blocks_agree,105962.0,105962.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2022.0,urban:table_4_2,106971.0,105962.0,True,tolerance 1.5%
-table_6_1_drivers,2023.0,interurban:blocks_agree,61048.0,61048.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2023.0,interurban:table_4_2,61186.0,61048.0,True,tolerance 1.5%
-table_6_1_drivers,2023.0,urban:blocks_agree,108273.0,108273.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2023.0,urban:table_4_2,109124.0,108273.0,True,tolerance 1.5%
-table_6_1_drivers,2024.0,interurban:blocks_agree,61318.0,61318.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2024.0,interurban:table_4_2,61428.0,61318.0,True,tolerance 1.5%
-table_6_1_drivers,2024.0,urban:blocks_agree,108869.0,108869.0,True,6 of 6 blocks publish a total
-table_6_1_drivers,2024.0,urban:table_4_2,109760.0,108869.0,True,tolerance 1.5%
-speed_report_scope,2016.0,all:crashes,70502.0,70502.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017.0,all:crashes,70458.0,70458.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018.0,all:crashes,70640.0,70640.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019.0,all:crashes,72652.0,72652.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020.0,all:crashes,51374.0,51374.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021.0,all:crashes,63508.0,63508.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022.0,all:crashes,70399.0,70399.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023.0,all:crashes,73249.0,73249.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2016.0,all:deaths,1472.0,1472.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017.0,all:deaths,1496.0,1496.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018.0,all:deaths,1431.0,1431.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019.0,all:deaths,1386.0,1386.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020.0,all:deaths,1124.0,1124.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021.0,all:deaths,1234.0,1234.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022.0,all:deaths,1427.0,1427.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023.0,all:deaths,1462.0,1462.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2016.0,urban:crashes,44764.0,44764.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017.0,urban:crashes,43932.0,43932.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018.0,urban:crashes,43859.0,43859.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019.0,urban:crashes,45993.0,45993.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020.0,urban:crashes,31965.0,31965.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021.0,urban:crashes,40631.0,40631.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022.0,urban:crashes,46664.0,46664.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023.0,urban:crashes,48196.0,48196.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2016.0,urban:deaths,403.0,403.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017.0,urban:deaths,398.0,398.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018.0,urban:deaths,371.0,371.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019.0,urban:deaths,393.0,393.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020.0,urban:deaths,298.0,298.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021.0,urban:deaths,315.0,315.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022.0,urban:deaths,361.0,361.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023.0,urban:deaths,395.0,395.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2016.0,interurban:crashes,25738.0,25738.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017.0,interurban:crashes,26526.0,26526.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018.0,interurban:crashes,26781.0,26781.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019.0,interurban:crashes,26659.0,26659.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020.0,interurban:crashes,19409.0,19409.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021.0,interurban:crashes,22877.0,22877.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022.0,interurban:crashes,23735.0,23735.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023.0,interurban:crashes,25053.0,25053.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2016.0,interurban:deaths,1069.0,1069.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017.0,interurban:deaths,1098.0,1098.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018.0,interurban:deaths,1060.0,1060.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019.0,interurban:deaths,993.0,993.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020.0,interurban:deaths,826.0,826.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021.0,interurban:deaths,919.0,919.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022.0,interurban:deaths,1066.0,1066.0,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023.0,interurban:deaths,1067.0,1067.0,True,Spain without Cataluña and País Vasco
+row_count,2016,crashes,102362,102362,True,
+row_count,2017,crashes,102233,102233,True,
+row_count,2018,crashes,102299,102299,True,
+row_count,2019,crashes,104080,104080,True,
+row_count,2020,crashes,72959,72959,True,
+row_count,2021,crashes,89862,89862,True,
+row_count,2022,crashes,97916,97916,True,
+row_count,2023,crashes,101306,101306,True,
+row_count,2024,crashes,101996,101996,True,
+victim_total,2016,deaths_30d,1810,1810,True,
+victim_total,2017,deaths_30d,1830,1830,True,
+victim_total,2018,deaths_30d,1806,1806,True,
+victim_total,2019,deaths_30d,1755,1755,True,
+victim_total,2020,deaths_30d,1370,1370,True,
+victim_total,2021,deaths_30d,1533,1533,True,
+victim_total,2022,deaths_30d,1746,1746,True,
+victim_total,2023,deaths_30d,1806,1806,True,
+victim_total,2024,deaths_30d,1785,1785,True,
+victim_total,2016,hospitalised_30d,9755,9755,True,
+victim_total,2017,hospitalised_30d,9546,9546,True,
+victim_total,2018,hospitalised_30d,8935,8935,True,
+victim_total,2019,hospitalised_30d,8613,8613,True,
+victim_total,2020,hospitalised_30d,6681,6681,True,
+victim_total,2021,hospitalised_30d,7784,7784,True,
+victim_total,2022,hospitalised_30d,8502,8502,True,
+victim_total,2023,hospitalised_30d,9265,9265,True,
+victim_total,2024,hospitalised_30d,9561,9561,True,
+victim_total,2016,non_hospitalised_30d,130635,130635,True,
+victim_total,2017,non_hospitalised_30d,129616,129616,True,
+victim_total,2018,non_hospitalised_30d,129674,129674,True,
+victim_total,2019,non_hospitalised_30d,130745,130745,True,
+victim_total,2020,non_hospitalised_30d,87881,87881,True,
+victim_total,2021,non_hospitalised_30d,110378,110378,True,
+victim_total,2022,non_hospitalised_30d,119328,119328,True,
+victim_total,2023,non_hospitalised_30d,124266,124266,True,
+victim_total,2024,non_hospitalised_30d,125084,125084,True,
+victim_total,2016,victims_30d,142200,142200,True,
+victim_total,2017,victims_30d,140992,140992,True,
+victim_total,2018,victims_30d,140415,140415,True,
+victim_total,2019,victims_30d,141113,141113,True,
+victim_total,2020,victims_30d,95932,95932,True,
+victim_total,2021,victims_30d,119695,119695,True,
+victim_total,2022,victims_30d,129576,129576,True,
+victim_total,2023,victims_30d,135337,135337,True,
+victim_total,2024,victims_30d,136430,136430,True,
+victim_total,2016,deaths_24h,1551,1551,True,
+victim_total,2017,deaths_24h,1590,1590,True,
+victim_total,2018,deaths_24h,1556,1556,True,
+victim_total,2019,deaths_24h,1496,1496,True,
+victim_total,2020,deaths_24h,1187,1187,True,
+victim_total,2021,deaths_24h,1311,1311,True,
+victim_total,2022,deaths_24h,1504,1504,True,
+victim_total,2023,deaths_24h,1539,1539,True,
+victim_total,2024,deaths_24h,1522,1522,True,
+table_1_1_province,2024,crashes:araba/álava,867,867,True,
+table_1_1_province,2024,crashes:albacete,854,854,True,
+table_1_1_province,2024,crashes:alicante/alacant,3758,3758,True,
+table_1_1_province,2024,crashes:almería,1503,1503,True,
+table_1_1_province,2024,crashes:ávila,363,363,True,
+table_1_1_province,2024,crashes:badajoz,1075,1075,True,
+table_1_1_province,2024,crashes:balears (illes),2888,2888,True,
+table_1_1_province,2024,crashes:barcelona,17945,17945,True,
+table_1_1_province,2024,crashes:burgos,655,655,True,
+table_1_1_province,2024,crashes:cáceres,517,517,True,
+table_1_1_province,2024,crashes:cádiz,2707,2707,True,
+table_1_1_province,2024,crashes:castellón/castelló,1066,1066,True,
+table_1_1_province,2024,crashes:ciudad real,546,546,True,
+table_1_1_province,2024,crashes:córdoba,812,812,True,
+table_1_1_province,2024,crashes:coruña (a),1713,1713,True,
+table_1_1_province,2024,crashes:cuenca,268,268,True,
+table_1_1_province,2024,crashes:girona,2247,2247,True,
+table_1_1_province,2024,crashes:granada,1319,1319,True,
+table_1_1_province,2024,crashes:guadalajara,410,410,True,
+table_1_1_province,2024,crashes:gipuzkoa,1438,1438,True,
+table_1_1_province,2024,crashes:huelva,743,743,True,
+table_1_1_province,2024,crashes:huesca,437,437,True,
+table_1_1_province,2024,crashes:jaén,959,959,True,
+table_1_1_province,2024,crashes:león,403,403,True,
+table_1_1_province,2024,crashes:lleida,1542,1542,True,
+table_1_1_province,2024,crashes:rioja (la),669,669,True,
+table_1_1_province,2024,crashes:lugo,391,391,True,
+table_1_1_province,2024,crashes:madrid,14183,14183,True,
+table_1_1_province,2024,crashes:málaga,5185,5185,True,
+table_1_1_province,2024,crashes:murcia,3922,3922,True,
+table_1_1_province,2024,crashes:navarra,842,842,True,
+table_1_1_province,2024,crashes:ourense,397,397,True,
+table_1_1_province,2024,crashes:asturias,1945,1945,True,
+table_1_1_province,2024,crashes:palencia,151,151,True,
+table_1_1_province,2024,crashes:palmas (las),1920,1920,True,
+table_1_1_province,2024,crashes:pontevedra,1737,1737,True,
+table_1_1_province,2024,crashes:salamanca,660,660,True,
+table_1_1_province,2024,crashes:santa cruz de tenerife,1937,1937,True,
+table_1_1_province,2024,crashes:cantabria,1203,1203,True,
+table_1_1_province,2024,crashes:segovia,345,345,True,
+table_1_1_province,2024,crashes:sevilla,4748,4748,True,
+table_1_1_province,2024,crashes:soria,117,117,True,
+table_1_1_province,2024,crashes:tarragona,2381,2381,True,
+table_1_1_province,2024,crashes:teruel,254,254,True,
+table_1_1_province,2024,crashes:toledo,918,918,True,
+table_1_1_province,2024,crashes:valencia/valència,5779,5779,True,
+table_1_1_province,2024,crashes:valladolid,889,889,True,
+table_1_1_province,2024,crashes:bizkaia,1849,1849,True,
+table_1_1_province,2024,crashes:zamora,227,227,True,
+table_1_1_province,2024,crashes:zaragoza,1599,1599,True,
+table_1_1_province,2024,crashes:ceuta,300,300,True,
+table_1_1_province,2024,crashes:melilla,413,413,True,
+table_1_1_province,2024,deaths_30d:araba/álava,10,10,True,
+table_1_1_province,2024,deaths_30d:albacete,13,13,True,
+table_1_1_province,2024,deaths_30d:alicante/alacant,67,67,True,
+table_1_1_province,2024,deaths_30d:almería,40,40,True,
+table_1_1_province,2024,deaths_30d:ávila,18,18,True,
+table_1_1_province,2024,deaths_30d:badajoz,26,26,True,
+table_1_1_province,2024,deaths_30d:balears (illes),62,62,True,
+table_1_1_province,2024,deaths_30d:barcelona,130,130,True,
+table_1_1_province,2024,deaths_30d:burgos,26,26,True,
+table_1_1_province,2024,deaths_30d:cáceres,18,18,True,
+table_1_1_province,2024,deaths_30d:cádiz,38,38,True,
+table_1_1_province,2024,deaths_30d:castellón/castelló,30,30,True,
+table_1_1_province,2024,deaths_30d:ciudad real,28,28,True,
+table_1_1_province,2024,deaths_30d:córdoba,32,32,True,
+table_1_1_province,2024,deaths_30d:coruña (a),55,55,True,
+table_1_1_province,2024,deaths_30d:cuenca,16,16,True,
+table_1_1_province,2024,deaths_30d:girona,36,36,True,
+table_1_1_province,2024,deaths_30d:granada,56,56,True,
+table_1_1_province,2024,deaths_30d:guadalajara,17,17,True,
+table_1_1_province,2024,deaths_30d:gipuzkoa,21,21,True,
+table_1_1_province,2024,deaths_30d:huelva,24,24,True,
+table_1_1_province,2024,deaths_30d:huesca,20,20,True,
+table_1_1_province,2024,deaths_30d:jaén,32,32,True,
+table_1_1_province,2024,deaths_30d:león,32,32,True,
+table_1_1_province,2024,deaths_30d:lleida,32,32,True,
+table_1_1_province,2024,deaths_30d:rioja (la),14,14,True,
+table_1_1_province,2024,deaths_30d:lugo,21,21,True,
+table_1_1_province,2024,deaths_30d:madrid,125,125,True,
+table_1_1_province,2024,deaths_30d:málaga,65,65,True,
+table_1_1_province,2024,deaths_30d:murcia,84,84,True,
+table_1_1_province,2024,deaths_30d:navarra,27,27,True,
+table_1_1_province,2024,deaths_30d:ourense,19,19,True,
+table_1_1_province,2024,deaths_30d:asturias,44,44,True,
+table_1_1_province,2024,deaths_30d:palencia,10,10,True,
+table_1_1_province,2024,deaths_30d:palmas (las),36,36,True,
+table_1_1_province,2024,deaths_30d:pontevedra,35,35,True,
+table_1_1_province,2024,deaths_30d:salamanca,15,15,True,
+table_1_1_province,2024,deaths_30d:santa cruz de tenerife,33,33,True,
+table_1_1_province,2024,deaths_30d:cantabria,19,19,True,
+table_1_1_province,2024,deaths_30d:segovia,12,12,True,
+table_1_1_province,2024,deaths_30d:sevilla,71,71,True,
+table_1_1_province,2024,deaths_30d:soria,8,8,True,
+table_1_1_province,2024,deaths_30d:tarragona,58,58,True,
+table_1_1_province,2024,deaths_30d:teruel,9,9,True,
+table_1_1_province,2024,deaths_30d:toledo,32,32,True,
+table_1_1_province,2024,deaths_30d:valencia/valència,66,66,True,
+table_1_1_province,2024,deaths_30d:valladolid,18,18,True,
+table_1_1_province,2024,deaths_30d:bizkaia,15,15,True,
+table_1_1_province,2024,deaths_30d:zamora,24,24,True,
+table_1_1_province,2024,deaths_30d:zaragoza,44,44,True,
+table_1_1_province,2024,deaths_30d:ceuta,1,1,True,
+table_1_1_province,2024,deaths_30d:melilla,1,1,True,
+table_3_1_month,2024,crashes:01,7793,7793,True,
+table_3_1_month,2024,crashes:02,7837,7837,True,
+table_3_1_month,2024,crashes:03,8061,8061,True,
+table_3_1_month,2024,crashes:04,8610,8610,True,
+table_3_1_month,2024,crashes:05,8972,8972,True,
+table_3_1_month,2024,crashes:06,9052,9052,True,
+table_3_1_month,2024,crashes:07,9333,9333,True,
+table_3_1_month,2024,crashes:08,8026,8026,True,
+table_3_1_month,2024,crashes:09,8550,8550,True,
+table_3_1_month,2024,crashes:10,9231,9231,True,
+table_3_1_month,2024,crashes:11,8215,8215,True,
+table_3_1_month,2024,crashes:12,8316,8316,True,
+table_3_1_month,2024,deaths_30d:01,138,138,True,
+table_3_1_month,2024,deaths_30d:02,121,121,True,
+table_3_1_month,2024,deaths_30d:03,145,145,True,
+table_3_1_month,2024,deaths_30d:04,121,121,True,
+table_3_1_month,2024,deaths_30d:05,151,151,True,
+table_3_1_month,2024,deaths_30d:06,155,155,True,
+table_3_1_month,2024,deaths_30d:07,162,162,True,
+table_3_1_month,2024,deaths_30d:08,177,177,True,
+table_3_1_month,2024,deaths_30d:09,160,160,True,
+table_3_1_month,2024,deaths_30d:10,146,146,True,
+table_3_1_month,2024,deaths_30d:11,145,145,True,
+table_3_1_month,2024,deaths_30d:12,164,164,True,
+code_domain,,DIA_SEMANA,0,0,True,
+code_domain,,COD_PROVINCIA,0,0,True,
+code_domain,,ISLA,0,0,True,
+code_domain,,ZONA,0,0,True,
+code_domain,,ZONA_AGRUPADA,0,0,True,
+code_domain,,SENTIDO_1F,0,0,True,
+code_domain,,TITULARIDAD_VIA,0,0,True,
+code_domain,,TIPO_VIA,0,0,True,
+code_domain,,TIPO_ACCIDENTE,0,0,True,
+code_domain,,NUDO,0,0,True,
+code_domain,,NUDO_INFO,0,0,True,
+code_domain,,PRIORI_NORMA,0,0,True,
+code_domain,,PRIORI_AGENTE,0,0,True,
+code_domain,,PRIORI_SEMAFORO,0,0,True,
+code_domain,,PRIORI_VERT_STOP,0,0,True,
+code_domain,,PRIORI_VERT_CEDA,0,0,True,
+code_domain,,PRIORI_HORIZ_STOP,0,0,True,
+code_domain,,PRIORI_HORIZ_CEDA,0,0,True,
+code_domain,,PRIORI_MARCAS,0,0,True,
+code_domain,,PRIORI_PEA_NO_ELEV,0,0,True,
+code_domain,,PRIORI_PEA_ELEV,0,0,True,
+code_domain,,PRIORI_MARCA_CICLOS,0,0,True,
+code_domain,,PRIORI_CIRCUNSTANCIAL,0,0,True,
+code_domain,,PRIORI_OTRA,0,0,True,
+code_domain,,CONDICION_NIVEL_CIRCULA,0,0,True,
+code_domain,,CONDICION_FIRME,0,0,True,
+code_domain,,CONDICION_ILUMINACION,0,0,True,
+code_domain,,CONDICION_METEO,0,0,True,
+code_domain,,CONDICION_NIEBLA,0,0,True,
+code_domain,,CONDICION_VIENTO,0,0,True,
+code_domain,,VISIB_RESTRINGIDA_POR,0,0,True,
+code_domain,,ACERA,0,0,True,
+code_domain,,TRAZADO_PLANTA,0,0,True,
+census_2025,2025,drivers:total,28472636,28472636,True,difference +0
+census_2025,2025,drivers:araba/álava,197294,197294,True,difference +0
+census_2025,2025,drivers:albacete,242877,242877,True,difference +0
+census_2025,2025,drivers:alicante/alacant,1166685,1166685,True,difference +0
+census_2025,2025,drivers:almería,445572,445572,True,difference +0
+census_2025,2025,drivers:ávila,99089,99089,True,difference +0
+census_2025,2025,drivers:badajoz,422295,422295,True,difference +0
+census_2025,2025,drivers:balears (illes),714429,714429,True,difference +0
+census_2025,2025,drivers:barcelona,3180271,3180271,True,difference +0
+census_2025,2025,drivers:burgos,217266,217266,True,difference +0
+census_2025,2025,drivers:cáceres,245195,245195,True,difference +0
+census_2025,2025,drivers:cádiz,773547,773547,True,difference +0
+census_2025,2025,drivers:castellón/castelló,379859,379859,True,difference +0
+census_2025,2025,drivers:ciudad real,305169,305169,True,difference +0
+census_2025,2025,drivers:córdoba,476839,476839,True,difference +0
+census_2025,2025,drivers:coruña (a),719887,719887,True,difference +0
+census_2025,2025,drivers:cuenca,126071,126071,True,difference +0
+census_2025,2025,drivers:girona,485644,485644,True,difference +0
+census_2025,2025,drivers:granada,574253,574253,True,difference +0
+census_2025,2025,drivers:guadalajara,172126,172126,True,difference +0
+census_2025,2025,drivers:gipuzkoa,428567,428567,True,difference +0
+census_2025,2025,drivers:huelva,311348,311348,True,difference +0
+census_2025,2025,drivers:huesca,141105,141105,True,difference +0
+census_2025,2025,drivers:jaén,381265,381265,True,difference +0
+census_2025,2025,drivers:león,289498,289498,True,difference +0
+census_2025,2025,drivers:lleida,267595,267595,True,difference +0
+census_2025,2025,drivers:rioja (la),193610,193610,True,difference +0
+census_2025,2025,drivers:lugo,213088,213088,True,difference +0
+census_2025,2025,drivers:madrid,3849206,3849206,True,difference +0
+census_2025,2025,drivers:málaga,1027048,1027048,True,difference +0
+census_2025,2025,drivers:murcia,953085,953085,True,difference +0
+census_2025,2025,drivers:navarra,411674,411674,True,difference +0
+census_2025,2025,drivers:ourense,188006,188006,True,difference +0
+census_2025,2025,drivers:asturias,609681,609681,True,difference +0
+census_2025,2025,drivers:palencia,99756,99756,True,difference +0
+census_2025,2025,drivers:palmas (las),643976,643976,True,difference +0
+census_2025,2025,drivers:pontevedra,617234,617234,True,difference +0
+census_2025,2025,drivers:salamanca,200107,200107,True,difference +0
+census_2025,2025,drivers:santa cruz de tenerife,603522,603522,True,difference +0
+census_2025,2025,drivers:cantabria,368964,368964,True,difference +0
+census_2025,2025,drivers:segovia,99079,99079,True,difference +0
+census_2025,2025,drivers:sevilla,1192155,1192155,True,difference +0
+census_2025,2025,drivers:soria,56006,56006,True,difference +0
+census_2025,2025,drivers:tarragona,504535,504535,True,difference +0
+census_2025,2025,drivers:teruel,84623,84623,True,difference +0
+census_2025,2025,drivers:toledo,456877,456877,True,difference +0
+census_2025,2025,drivers:valencia/valència,1617193,1617193,True,difference +0
+census_2025,2025,drivers:valladolid,320727,320727,True,difference +0
+census_2025,2025,drivers:bizkaia,653316,653316,True,difference +0
+census_2025,2025,drivers:zamora,105632,105632,True,difference +0
+census_2025,2025,drivers:zaragoza,552052,552052,True,difference +0
+census_2025,2025,drivers:ceuta,41924,41924,True,difference +0
+census_2025,2025,drivers:melilla,45814,45814,True,difference +0
+driver_deaths,2014,driver_deaths:interurban,836,836,True,
+driver_deaths,2014,driver_deaths:urban,207,207,True,
+driver_deaths,2014,driver_deaths:all,1043,1043,True,
+driver_deaths,2015,driver_deaths:interurban,884,884,True,
+driver_deaths,2015,driver_deaths:urban,164,164,True,
+driver_deaths,2015,driver_deaths:all,1048,1048,True,
+driver_deaths,2016,driver_deaths:interurban,865,865,True,
+driver_deaths,2016,driver_deaths:urban,236,236,True,
+driver_deaths,2016,driver_deaths:all,1101,1101,True,
+driver_deaths,2017,driver_deaths:interurban,947,947,True,
+driver_deaths,2017,driver_deaths:urban,224,224,True,
+driver_deaths,2017,driver_deaths:all,1171,1171,True,
+driver_deaths,2018,driver_deaths:interurban,921,921,True,
+driver_deaths,2018,driver_deaths:urban,232,232,True,
+driver_deaths,2018,driver_deaths:all,1153,1153,True,
+driver_deaths,2019,driver_deaths:interurban,885,885,True,
+driver_deaths,2019,driver_deaths:urban,254,254,True,
+driver_deaths,2019,driver_deaths:all,1139,1139,True,
+driver_deaths,2020,driver_deaths:interurban,701,701,True,
+driver_deaths,2020,driver_deaths:urban,221,221,True,
+driver_deaths,2020,driver_deaths:all,922,922,True,
+driver_deaths,2021,driver_deaths:interurban,817,817,True,
+driver_deaths,2021,driver_deaths:urban,205,205,True,
+driver_deaths,2021,driver_deaths:all,1022,1022,True,
+driver_deaths,2022,driver_deaths:interurban,899,899,True,
+driver_deaths,2022,driver_deaths:urban,232,232,True,
+driver_deaths,2022,driver_deaths:all,1131,1131,True,
+driver_deaths,2023,driver_deaths:interurban,921,921,True,
+driver_deaths,2023,driver_deaths:urban,257,257,True,
+driver_deaths,2023,driver_deaths:all,1178,1178,True,
+driver_deaths,2024,driver_deaths:interurban,935,935,True,
+driver_deaths,2024,driver_deaths:urban,251,251,True,
+driver_deaths,2024,driver_deaths:all,1186,1186,True,
+census_age_2023,2023,drivers:15-17,56644,56305,True,difference -339
+census_age_2023,2023,drivers:18-20,489985,487041,True,difference -2944
+census_age_2023,2023,drivers:21-24,1223892,1222059,True,difference -1833
+census_age_2023,2023,drivers:25-29,1769437,1767327,True,difference -2110
+census_age_2023,2023,drivers:30-34,2077779,2074952,True,difference -2827
+census_age_2023,2023,drivers:35-39,2394508,2389186,True,difference -5322
+census_age_2023,2023,drivers:40-44,2941128,2934696,True,difference -6432
+census_age_2023,2023,drivers:45-49,3425264,3421313,True,difference -3951
+census_age_2023,2023,drivers:50-54,3172723,3174095,True,difference +1372
+census_age_2023,2023,drivers:55-59,2900256,2899186,True,difference -1070
+census_age_2023,2023,drivers:60-64,2419028,2422571,True,difference +3543
+census_age_2023,2023,drivers:65-69,1890302,1895075,True,difference +4773
+census_age_2023,2023,drivers:70-74,1363790,1367365,True,difference +3575
+census_age_2023,2023,drivers:75+,1789835,1803400,True,difference +13565
+census_age_2023,2023,drivers:unknown,1,1,True,difference +0
+table_2_3_vehicles,2020,vehicles,124957,124957,True,tolerance 0.1%
+table_2_3_vehicles,2021,vehicles,158492,158492,True,tolerance 0.1%
+table_2_3_vehicles,2022,vehicles,169276,169276,True,tolerance 0.1%
+table_2_3_vehicles,2023,vehicles,175432,175384,True,tolerance 0.1%
+table_2_3_vehicles,2024,vehicles,176398,176332,True,tolerance 0.1%
+table_2_2_deaths,2020,moped,32,32,True,
+table_2_2_deaths,2020,motorcycle,313,313,True,
+table_2_2_deaths,2020,car,544,544,True,
+table_2_2_deaths,2020,van,54,54,True,
+table_2_2_deaths,2020,light_truck,3,3,True,
+table_2_2_deaths,2020,heavy_truck,45,45,True,
+table_2_2_deaths,2020,bus,3,3,True,
+table_2_2_deaths,2020,pedestrian,260,260,True,
+table_2_2_deaths,2020,bicycle,71,71,True,
+table_2_2_deaths,2020,vmp,8,8,True,
+table_2_2_deaths,2020,other,35,35,True,
+table_2_2_deaths,2020,unknown,2,2,True,
+table_2_2_deaths,2021,moped,38,38,True,
+table_2_2_deaths,2021,motorcycle,357,357,True,
+table_2_2_deaths,2021,car,611,611,True,
+table_2_2_deaths,2021,van,67,67,True,
+table_2_2_deaths,2021,light_truck,16,16,True,
+table_2_2_deaths,2021,heavy_truck,33,33,True,
+table_2_2_deaths,2021,bus,5,5,True,
+table_2_2_deaths,2021,pedestrian,301,301,True,
+table_2_2_deaths,2021,bicycle,63,63,True,
+table_2_2_deaths,2021,vmp,9,9,True,
+table_2_2_deaths,2021,other,33,33,True,
+table_2_2_deaths,2021,unknown,0,0,True,
+table_2_2_deaths,2022,moped,36,36,True,
+table_2_2_deaths,2022,motorcycle,401,401,True,
+table_2_2_deaths,2022,car,681,681,True,
+table_2_2_deaths,2022,van,79,79,True,
+table_2_2_deaths,2022,light_truck,19,19,True,
+table_2_2_deaths,2022,heavy_truck,51,51,True,
+table_2_2_deaths,2022,bus,13,13,True,
+table_2_2_deaths,2022,pedestrian,348,348,True,
+table_2_2_deaths,2022,bicycle,81,81,True,
+table_2_2_deaths,2022,vmp,8,8,True,
+table_2_2_deaths,2022,other,29,29,True,
+table_2_2_deaths,2022,unknown,0,0,True,
+table_2_2_deaths,2023,moped,30,30,True,
+table_2_2_deaths,2023,motorcycle,455,455,True,
+table_2_2_deaths,2023,car,703,703,True,
+table_2_2_deaths,2023,van,52,52,True,
+table_2_2_deaths,2023,light_truck,11,11,True,
+table_2_2_deaths,2023,heavy_truck,42,42,True,
+table_2_2_deaths,2023,bus,6,6,True,
+table_2_2_deaths,2023,pedestrian,353,353,True,
+table_2_2_deaths,2023,bicycle,90,90,True,
+table_2_2_deaths,2023,vmp,10,10,True,
+table_2_2_deaths,2023,other,53,53,True,
+table_2_2_deaths,2023,unknown,1,1,True,
+table_2_2_deaths,2024,moped,37,37,True,
+table_2_2_deaths,2024,motorcycle,441,441,True,
+table_2_2_deaths,2024,car,698,698,True,
+table_2_2_deaths,2024,van,89,89,True,
+table_2_2_deaths,2024,light_truck,13,13,True,
+table_2_2_deaths,2024,heavy_truck,39,39,True,
+table_2_2_deaths,2024,bus,6,6,True,
+table_2_2_deaths,2024,pedestrian,320,320,True,
+table_2_2_deaths,2024,bicycle,90,90,True,
+table_2_2_deaths,2024,vmp,19,19,True,
+table_2_2_deaths,2024,other,31,31,True,
+table_2_2_deaths,2024,unknown,2,2,True,
+table_6_1_drivers,2014,interurban:blocks_agree,58976,58976,True,2 of 2 blocks publish a total
+table_6_1_drivers,2014,interurban:table_4_2,58976,58976,True,tolerance 1.5%
+table_6_1_drivers,2014,urban:blocks_agree,95943,95943,True,2 of 2 blocks publish a total
+table_6_1_drivers,2014,urban:table_4_2,95943,95943,True,tolerance 1.5%
+table_6_1_drivers,2015,interurban:blocks_agree,59148,59148,True,2 of 2 blocks publish a total
+table_6_1_drivers,2015,interurban:table_4_2,59148,59148,True,tolerance 1.5%
+table_6_1_drivers,2015,urban:blocks_agree,107474,107474,True,2 of 2 blocks publish a total
+table_6_1_drivers,2015,urban:table_4_2,107474,107474,True,tolerance 1.5%
+table_6_1_drivers,2016,interurban:blocks_agree,63229,63229,True,6 of 6 blocks publish a total
+table_6_1_drivers,2016,interurban:table_4_2,63422,63229,True,tolerance 1.5%
+table_6_1_drivers,2016,urban:blocks_agree,110664,110664,True,6 of 6 blocks publish a total
+table_6_1_drivers,2016,urban:table_4_2,111257,110664,True,tolerance 1.5%
+table_6_1_drivers,2017,interurban:blocks_agree,65561,65561,True,6 of 6 blocks publish a total
+table_6_1_drivers,2017,interurban:table_4_2,65750,65561,True,tolerance 1.5%
+table_6_1_drivers,2017,urban:blocks_agree,108791,108791,True,6 of 6 blocks publish a total
+table_6_1_drivers,2017,urban:table_4_2,109380,108791,True,tolerance 1.5%
+table_6_1_drivers,2018,interurban:blocks_agree,65953,65953,True,6 of 6 blocks publish a total
+table_6_1_drivers,2018,interurban:table_4_2,66151,65953,True,tolerance 1.5%
+table_6_1_drivers,2018,urban:blocks_agree,108193,108193,True,6 of 6 blocks publish a total
+table_6_1_drivers,2018,urban:table_4_2,108825,108193,True,tolerance 1.5%
+table_6_1_drivers,2019,interurban:blocks_agree,65062,65062,True,6 of 6 blocks publish a total
+table_6_1_drivers,2019,interurban:table_4_2,65241,65062,True,tolerance 1.5%
+table_6_1_drivers,2019,urban:blocks_agree,111435,111435,True,6 of 6 blocks publish a total
+table_6_1_drivers,2019,urban:table_4_2,112455,111435,True,tolerance 1.5%
+table_6_1_drivers,2020,interurban:blocks_agree,44111,44111,True,6 of 6 blocks publish a total
+table_6_1_drivers,2020,interurban:table_4_2,44243,44111,True,tolerance 1.5%
+table_6_1_drivers,2020,urban:blocks_agree,76653,76653,True,6 of 6 blocks publish a total
+table_6_1_drivers,2020,urban:table_4_2,77329,76653,True,tolerance 1.5%
+table_6_1_drivers,2021,interurban:blocks_agree,54295,54295,True,6 of 6 blocks publish a total
+table_6_1_drivers,2021,interurban:table_4_2,54473,54295,True,tolerance 1.5%
+table_6_1_drivers,2021,urban:blocks_agree,96167,96167,True,6 of 6 blocks publish a total
+table_6_1_drivers,2021,urban:table_4_2,97215,96167,True,tolerance 1.5%
+table_6_1_drivers,2022,interurban:blocks_agree,57281,57281,True,6 of 6 blocks publish a total
+table_6_1_drivers,2022,interurban:table_4_2,57395,57281,True,tolerance 1.5%
+table_6_1_drivers,2022,urban:blocks_agree,105962,105962,True,6 of 6 blocks publish a total
+table_6_1_drivers,2022,urban:table_4_2,106971,105962,True,tolerance 1.5%
+table_6_1_drivers,2023,interurban:blocks_agree,61048,61048,True,6 of 6 blocks publish a total
+table_6_1_drivers,2023,interurban:table_4_2,61186,61048,True,tolerance 1.5%
+table_6_1_drivers,2023,urban:blocks_agree,108273,108273,True,6 of 6 blocks publish a total
+table_6_1_drivers,2023,urban:table_4_2,109124,108273,True,tolerance 1.5%
+table_6_1_drivers,2024,interurban:blocks_agree,61318,61318,True,6 of 6 blocks publish a total
+table_6_1_drivers,2024,interurban:table_4_2,61428,61318,True,tolerance 1.5%
+table_6_1_drivers,2024,urban:blocks_agree,108869,108869,True,6 of 6 blocks publish a total
+table_6_1_drivers,2024,urban:table_4_2,109760,108869,True,tolerance 1.5%
+speed_report_scope,2016,all:crashes,70502,70502,True,Spain without Cataluña and País Vasco
+speed_report_scope,2017,all:crashes,70458,70458,True,Spain without Cataluña and País Vasco
+speed_report_scope,2018,all:crashes,70640,70640,True,Spain without Cataluña and País Vasco
+speed_report_scope,2019,all:crashes,72652,72652,True,Spain without Cataluña and País Vasco
+speed_report_scope,2020,all:crashes,51374,51374,True,Spain without Cataluña and País Vasco
+speed_report_scope,2021,all:crashes,63508,63508,True,Spain without Cataluña and País Vasco
+speed_report_scope,2022,all:crashes,70399,70399,True,Spain without Cataluña and País Vasco
+speed_report_scope,2023,all:crashes,73249,73249,True,Spain without Cataluña and País Vasco
+speed_report_scope,2016,all:deaths,1472,1472,True,Spain without Cataluña and País Vasco
+speed_report_scope,2017,all:deaths,1496,1496,True,Spain without Cataluña and País Vasco
+speed_report_scope,2018,all:deaths,1431,1431,True,Spain without Cataluña and País Vasco
+speed_report_scope,2019,all:deaths,1386,1386,True,Spain without Cataluña and País Vasco
+speed_report_scope,2020,all:deaths,1124,1124,True,Spain without Cataluña and País Vasco
+speed_report_scope,2021,all:deaths,1234,1234,True,Spain without Cataluña and País Vasco
+speed_report_scope,2022,all:deaths,1427,1427,True,Spain without Cataluña and País Vasco
+speed_report_scope,2023,all:deaths,1462,1462,True,Spain without Cataluña and País Vasco
+speed_report_scope,2016,urban:crashes,44764,44764,True,Spain without Cataluña and País Vasco
+speed_report_scope,2017,urban:crashes,43932,43932,True,Spain without Cataluña and País Vasco
+speed_report_scope,2018,urban:crashes,43859,43859,True,Spain without Cataluña and País Vasco
+speed_report_scope,2019,urban:crashes,45993,45993,True,Spain without Cataluña and País Vasco
+speed_report_scope,2020,urban:crashes,31965,31965,True,Spain without Cataluña and País Vasco
+speed_report_scope,2021,urban:crashes,40631,40631,True,Spain without Cataluña and País Vasco
+speed_report_scope,2022,urban:crashes,46664,46664,True,Spain without Cataluña and País Vasco
+speed_report_scope,2023,urban:crashes,48196,48196,True,Spain without Cataluña and País Vasco
+speed_report_scope,2016,urban:deaths,403,403,True,Spain without Cataluña and País Vasco
+speed_report_scope,2017,urban:deaths,398,398,True,Spain without Cataluña and País Vasco
+speed_report_scope,2018,urban:deaths,371,371,True,Spain without Cataluña and País Vasco
+speed_report_scope,2019,urban:deaths,393,393,True,Spain without Cataluña and País Vasco
+speed_report_scope,2020,urban:deaths,298,298,True,Spain without Cataluña and País Vasco
+speed_report_scope,2021,urban:deaths,315,315,True,Spain without Cataluña and País Vasco
+speed_report_scope,2022,urban:deaths,361,361,True,Spain without Cataluña and País Vasco
+speed_report_scope,2023,urban:deaths,395,395,True,Spain without Cataluña and País Vasco
+speed_report_scope,2016,interurban:crashes,25738,25738,True,Spain without Cataluña and País Vasco
+speed_report_scope,2017,interurban:crashes,26526,26526,True,Spain without Cataluña and País Vasco
+speed_report_scope,2018,interurban:crashes,26781,26781,True,Spain without Cataluña and País Vasco
+speed_report_scope,2019,interurban:crashes,26659,26659,True,Spain without Cataluña and País Vasco
+speed_report_scope,2020,interurban:crashes,19409,19409,True,Spain without Cataluña and País Vasco
+speed_report_scope,2021,interurban:crashes,22877,22877,True,Spain without Cataluña and País Vasco
+speed_report_scope,2022,interurban:crashes,23735,23735,True,Spain without Cataluña and País Vasco
+speed_report_scope,2023,interurban:crashes,25053,25053,True,Spain without Cataluña and País Vasco
+speed_report_scope,2016,interurban:deaths,1069,1069,True,Spain without Cataluña and País Vasco
+speed_report_scope,2017,interurban:deaths,1098,1098,True,Spain without Cataluña and País Vasco
+speed_report_scope,2018,interurban:deaths,1060,1060,True,Spain without Cataluña and País Vasco
+speed_report_scope,2019,interurban:deaths,993,993,True,Spain without Cataluña and País Vasco
+speed_report_scope,2020,interurban:deaths,826,826,True,Spain without Cataluña and País Vasco
+speed_report_scope,2021,interurban:deaths,919,919,True,Spain without Cataluña and País Vasco
+speed_report_scope,2022,interurban:deaths,1066,1066,True,Spain without Cataluña and País Vasco
+speed_report_scope,2023,interurban:deaths,1067,1067,True,Spain without Cataluña and País Vasco
