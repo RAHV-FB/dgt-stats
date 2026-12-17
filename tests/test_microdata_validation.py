@@ -358,6 +358,42 @@ def test_the_regional_coding_breaks_hold_in_the_audit_tables() -> None:
     checks = dgt_coding.regional_break_checks(flat, falls)
     failed = [claim for claim, holds in checks.items() if not holds]
     assert len(failed) == 1 and "obstacle code" in failed[0]
+    # The Basque Country's records giving 'other crash type' to the rest of Spain's share in 2017,
+    # the overturn code to as many crashes from 2023 as before, or the fall code to no more crashes
+    # from 2022 than before: each stops its own claim, and only it.
+    basque = places.place.eq("Basque Country")
+    crashes = places.crashes
+    rest = places[places.place.eq("rest of Spain")].set_index("year")
+    cases = {
+        "'other crash type' to more than four times": (
+            basque & places.year.eq(2017),
+            f"code_{dgt_coding.OTHER_TYPE_CODE}",
+            lambda rows: (
+                crashes[rows]
+                * float(rest.loc[2017, f"code_{dgt_coding.OTHER_TYPE_CODE}"])
+                / float(rest.loc[2017, "crashes"])
+            ).round(),
+        ),
+        "the overturn code to more than four times": (
+            basque & places.year.gt(dgt_coding.BASQUE_OVERTURN_UNTIL),
+            f"code_{dgt_coding.OVERTURN_CODE}",
+            lambda rows: (crashes[rows] * 0.07).round(),
+        ),
+        "the fall code to a fifth more": (
+            basque & places.year.ge(dgt_coding.BASQUE_FALL_FROM),
+            f"code_{dgt_coding.FALL_CODE}",
+            lambda rows: (crashes[rows] * 0.09).round(),
+        ),
+    }
+    for claim, (rows, column, value) in cases.items():
+        changed = places.copy()
+        changed.loc[rows, column] = value(rows).astype(int)
+        failed = [
+            text
+            for text, holds in dgt_coding.regional_break_checks(changed, falls).items()
+            if not holds
+        ]
+        assert len(failed) == 1 and claim in failed[0], (claim, failed)
 
 
 def test_the_dgt_artefacts_name_the_outcome_recording_and_the_coding_breaks() -> None:
@@ -383,6 +419,25 @@ def test_the_dgt_artefacts_name_the_outcome_recording_and_the_coding_breaks() ->
     # The Basque Country's middle years differ from both sides, and the city-years that fill a
     # field in according to the outcome are named.
     assert "collisions with an obstacle where their other years code run-offs" in answer
+    assert (
+        f"crashes as other crash types until {dgt_coding.BASQUE_OTHER_YEAR} (most in "
+        f"{dgt_coding.BASQUE_OTHER_YEAR}) and as overturns until {dgt_coding.BASQUE_OVERTURN_UNTIL}"
+        f", more crashes as falls from {dgt_coding.BASQUE_FALL_FROM}"
+    ) in answer
     assert "`q3_city_year_recording`" in answer
     city_years = _table("q3_city_year_recording")
     assert features.city_years_in_text(city_years, with_fields=False) in answer
+    # The row names every set of records whose fields the association analysis leaves unread
+    # because they are filled in according to the outcome, not only the city-years: the Catalan
+    # provinces' lighting, road surface and alignment, and Barcelona city's crash type.
+    assert (
+        "the Catalan provinces' records fill the lighting, road surface and alignment in "
+        "according to the outcome, and Barcelona city's records the crash type, so the "
+        "association analysis leaves those fields unread there"
+    ) in answer
+    for name in ("`q3_outcome_recording`", "`q3_crash_type_recording`"):
+        assert name in answer, name
+    checks = source_profile._outcome_filled(
+        _table("q3_outcome_recording"), _table("q3_crash_type_recording")
+    )
+    assert len(checks) == 4 and all(checks.values()), checks

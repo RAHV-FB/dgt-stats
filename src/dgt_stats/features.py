@@ -27,10 +27,10 @@ place gives it to a smaller share, so there the crash type records the outcome. 
 city crash takes "not read" in crash type, a level of its own. Outside the Catalan provinces the
 same rule is applied to the crashes of each municipality, year and zone, which one police force
 mostly records (:func:`city_year_recording_table`): where it finds a field filled in according to
-the outcome, on enough crashes to matter, every crash of that municipality, year and zone takes
-"not read (city-year)" in the field, a level of its own (:func:`city_year_rows`). The rule reads
-every year's records, the held-out years' included, as the Catalan one does: a recording practice
-that carries the outcome is not read in any year.
+the outcome, on enough crashes to matter and by a gap too large to be chance, every crash of that
+municipality, year and zone takes "not read (city-year)" in the field, a level of its own
+(:func:`city_year_rows`). The rule reads every year's records, the held-out years' included, as the
+Catalan one does: a recording practice that carries the outcome is not read in any year.
 
 Levels with fewer than ``MIN_LEVEL_CRASHES`` crashes are merged into the reference on the counts of
 the frame passed in, all years together; the counts are of predictors only, never of outcomes. A
@@ -144,11 +144,15 @@ RECORDING_OUTCOME = ("TOTAL_MU24H", "TOTAL_HG24H")
 # where it can be: at least ``MIN_CELL_SEVERE`` crashes with such an outcome, as fewer give shares
 # too unstable for a factor; and the model leaves the field unread only where at least
 # ``MIN_CELL_UNRECORDED`` crashes leave it unrecorded, enough to move a missing-value level of the
-# regressions (the smallest they keep holds ``MIN_LEVEL_CRASHES``).
+# regressions (the smallest they keep holds ``MIN_LEVEL_CRASHES``), and where the gap is too large
+# to be chance: a Fisher exact test of the two shares (two-sided, :func:`cell_p_values`) gives a
+# p-value below ``CELL_ALPHA``. A cell of a few dozen crashes with the outcome can pass the factor
+# by sampling alone; the test keeps the rule from naming such a cell.
 CELL_RATIO_LIMIT = catalan_recording.RATIO_LIMIT
 CELL_MIN_SHARE = catalan_recording.MIN_RATE
 MIN_CELL_SEVERE = 30
 MIN_CELL_UNRECORDED = 150
+CELL_ALPHA = 0.01
 # The municipalities the pages name, by their INE code: the cities whose records code a field their
 # own way (Barcelona and Madrid) or fill one in according to the outcome in some years.
 CITY_NAMES = {
@@ -538,6 +542,30 @@ def _unrecorded(crashes: pd.DataFrame, field: str) -> pd.Series:
     return _level_series(crashes[str(spec["source"])], spec).isin([UNKNOWN, NOT_SPECIFIED])
 
 
+def cell_p_values(table: pd.DataFrame) -> pd.Series:
+    """For each row of a table with :func:`city_year_recording_table`'s counts, the p-value of a
+    Fisher exact test (two-sided) of the share of the severe crashes that leave the field
+    unrecorded against the share of the others: how often sampling alone would set the two
+    shares as far apart in a cell of that size if the field were recorded alike for both."""
+    from scipy import stats
+
+    counts = table[["severe_unrecorded", "severe_crashes", "other_unrecorded", "other_crashes"]]
+    values = [
+        float(
+            stats.fisher_exact(
+                [
+                    [severe_unrecorded, severe - severe_unrecorded],
+                    [other_unrecorded, other - other_unrecorded],
+                ]
+            ).pvalue
+        )
+        for severe_unrecorded, severe, other_unrecorded, other in counts.astype(int).itertuples(
+            index=False, name=None
+        )
+    ]
+    return pd.Series(values, index=table.index, name="p_value", dtype=float)
+
+
 def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     """How the records of each municipality, year and zone outside the Catalan provinces fill in
     the fields ``NOT_READ_FIELDS``, among the crashes with a death or a hospital admission within 24
@@ -548,10 +576,11 @@ def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     at least ``MIN_CELL_SEVERE`` severe crashes, and per field: the cell's crashes in each group,
     those that leave the field unrecorded (:func:`_unrecorded`), their shares and the ratio of the
     first share to the second. ``outcome_dependent`` applies the Catalan severity model's rule
-    (``CELL_MIN_SHARE``, ``CELL_RATIO_LIMIT``); ``not_read`` marks the outcome-dependent rows with
-    at least ``MIN_CELL_UNRECORDED`` crashes unrecorded, whose field the model does not read in that
-    cell (:func:`city_year_rows`). The Catalan provinces' records are left out: the model reads none
-    of these fields there."""
+    (``CELL_MIN_SHARE``, ``CELL_RATIO_LIMIT``) and ``p_value`` tests the gap
+    (:func:`cell_p_values`); ``not_read`` marks the outcome-dependent rows with at least
+    ``MIN_CELL_UNRECORDED`` crashes unrecorded and a p-value below ``CELL_ALPHA``, whose field the
+    model does not read in that cell (:func:`city_year_rows`). The Catalan provinces' records are
+    left out: the model reads none of these fields there."""
     severe = _severe_at_recording(crashes)
     province = crashes["COD_PROVINCIA"].astype(int)
     outside = ~crashes["COD_PROVINCIA"].astype("Int16").astype(str).isin(CATALAN_PROVINCES)
@@ -599,7 +628,10 @@ def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     out["outcome_dependent"] = (out.unrecorded_share_other >= CELL_MIN_SHARE) & (
         (ratio <= 1 / CELL_RATIO_LIMIT) | (ratio >= CELL_RATIO_LIMIT)
     )
-    out["not_read"] = out.outcome_dependent & (out.unrecorded >= MIN_CELL_UNRECORDED)
+    out["p_value"] = cell_p_values(out)
+    out["not_read"] = (
+        out.outcome_dependent & (out.unrecorded >= MIN_CELL_UNRECORDED) & (out.p_value < CELL_ALPHA)
+    )
     out["province_name"] = [names.get(str(p), str(p)) for p in out.province]
     out["city"] = out.municipality.map(CITY_NAMES).fillna("")
     out["field_label"] = out.field.map(PREDICTOR_LABELS)
@@ -628,6 +660,7 @@ def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
         "unrecorded_share_other",
         "ratio_severe_to_other",
         "outcome_dependent",
+        "p_value",
         "not_read",
     ]
     out = out[columns].astype(dict.fromkeys(counts_columns, int))
@@ -664,9 +697,9 @@ def city_years_not_read(table: pd.DataFrame) -> pd.DataFrame:
 
 
 def city_years_in_text(table: pd.DataFrame, with_fields: bool = True) -> str:
-    """The cells the model leaves unread, in words: "Málaga's records of 2018 (weather and road
-    surface) and 2019 (road surface), Donostia/San Sebastián's of 2023 (...)", or without the
-    fields "Málaga's records of 2018 and 2019, ..."."""
+    """The cells the model leaves unread, in words: "Donostia/San Sebastián's records of 2023
+    (weather and road surface) and 2024 (lighting, ...), Málaga's of 2018 (...)", or without the
+    fields "Donostia/San Sebastián's records of 2023 and 2024, ..."."""
     cells = city_years_not_read(table)
     parts = []
     for i, (city, rows) in enumerate(cells.groupby("city", sort=False)):

@@ -372,6 +372,15 @@ def _facts() -> SimpleNamespace:
     city_year_rows = read_table("q3_city_year_recording")
     flagged = city_year_rows[city_year_rows.not_read.astype(bool)]
     cells = features.city_years_not_read(city_year_rows)
+    # The test of each cell's gap, recomputed from its counts, and the cells that pass the factor
+    # with as many crashes unrecorded but not the test, so are read as recorded.
+    cell_p = features.cell_p_values(city_year_rows)
+    passes_factor = (
+        city_year_rows.outcome_dependent.astype(bool)
+        & (city_year_rows.unrecorded >= features.MIN_CELL_UNRECORDED)
+        & (city_year_rows.severe_crashes >= features.MIN_CELL_SEVERE)
+    )
+    untested = city_year_rows[passes_factor & (cell_p >= features.CELL_ALPHA)]
     cell_fields = [str(key[0]) for key in cell_keys]
     cell_crashes = {
         field: int(cells[cells.fields.map(lambda names, f=field: f in names)].crashes.sum())
@@ -993,14 +1002,14 @@ def _facts() -> SimpleNamespace:
         and bool((flagged.severe_crashes >= features.MIN_CELL_SEVERE).all())
         and bool((flagged.unrecorded >= features.MIN_CELL_UNRECORDED).all())
         and bool((flagged.ratio_severe_to_other < 1).all()),
-        "and no other cell outside Catalonia passes the rule with as many crashes unrecorded": int(
-            (
-                city_year_rows.outcome_dependent.astype(bool)
-                & (city_year_rows.unrecorded >= features.MIN_CELL_UNRECORDED)
-                & (city_year_rows.severe_crashes >= features.MIN_CELL_SEVERE)
-            ).sum()
+        "and each gap is too large to be chance: the Fisher exact test, recomputed from the "
+        "cell's counts, gives a p-value below the stated level": bool(
+            (cell_p.loc[flagged.index] < features.CELL_ALPHA).all()
         )
-        == len(flagged),
+        and bool(((city_year_rows.p_value - cell_p).abs() <= 1e-5 * cell_p + 1e-300).all()),
+        "and no other cell outside Catalonia passes the rule and the test with as many crashes "
+        "unrecorded": int((passes_factor & (cell_p < features.CELL_ALPHA)).sum()) == len(flagged)
+        and set(flagged.index) <= set(city_year_rows.index[passes_factor]),
         "the regressions leave unread exactly those cells' fields, every crash of each cell": sorted(
             cell_fields
         )
@@ -1448,12 +1457,12 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"close ({calibration}), though every tenth's observed share is within half of its "
         "fitted share: the widest gap in the other tenths is in the "
         f"{TENTHS[int(death_worst.decile) - 1]} for a death, "
-        f"{_fmt_pct(float(death_worst.observed))} "
-        f"observed against {_fmt_pct(float(death_worst.predicted))} fitted "
+        f"{_fmt_pct(float(death_worst.observed), 2)} "
+        f"observed against {_fmt_pct(float(death_worst.predicted), 2)} fitted "
         f"({_gap(float(death_worst.miss))}), and in the {TENTHS[int(serious_worst.decile) - 1]} "
         "for a death or a hospitalisation, "
-        f"{_fmt_pct(float(serious_worst.observed))} against "
-        f"{_fmt_pct(float(serious_worst.predicted))} ({_gap(float(serious_worst.miss))}). Their "
+        f"{_fmt_pct(float(serious_worst.observed), 2)} against "
+        f"{_fmt_pct(float(serious_worst.predicted), 2)} ({_gap(float(serious_worst.miss))}). Their "
         "Brier score (mean "
         "squared error) is only "
         f"{_fmt_pct(float(fatal_holdout.brier_skill))} lower than giving every crash the "
@@ -1660,12 +1669,55 @@ def technical_notes(captions: dict[str, str]) -> str:
     gone = _join(
         [f"the {str(label).lower()}'s “{level}”" for _, label, level in f.gone_levels.index]
     )
+
+    # The cells that pass the rule with as many crashes unrecorded but whose gap the test cannot
+    # tell from chance: read as recorded, and named so that the list above is not read as all of
+    # the cells the factor finds.
+    def place(row: tuple) -> str:
+        city = row.city
+        return city if isinstance(city, str) and city else f"municipality {row.municipality}"
+
+    untested = [
+        f"{place(row)}'s {row.zone} crashes of {int(row.year)}, "
+        f"whose {str(row.field_label).lower()} is unrecorded for "
+        f"{_fmt_pct(float(row.unrecorded_share_other))} of those without such an outcome and "
+        f"{_fmt_pct(float(row.unrecorded_share_severe))} of those with one "
+        f"(p = {float(row.p_value):.2f})"
+        for row in f.untested.itertuples()
+    ]
+    untested_text = (
+        f" {_count(len(untested)).capitalize()} more "
+        f"{'cell passes' if len(untested) == 1 else 'cells pass'} the rule with as many crashes "
+        "unrecorded but not the test, and "
+        f"{'is' if len(untested) == 1 else 'are'} read as recorded: {_join(untested)}."
+        if untested
+        else ""
+    )
+    # The rule reads every year's records, so the cells of the held-out years are decided on those
+    # years' outcomes too.
+    first_test = int(f.holdout.first_test_year.min())
+    held_out = cells[cells.year >= first_test]
+    held_out_cells = _join(
+        [
+            f"{city}'s {'cell' if len(rows) == 1 else 'cells'} of "
+            f"{_join([str(int(year)) for year in rows.year])}"
+            for city, rows in held_out.groupby("city", sort=False)
+        ]
+    )
+    held_out_text = (
+        " The rule reads every year's records, the held-out years' included, so it decides "
+        f"{held_out_cells} on the outcomes of the years the holdout scores ({f.test_span})."
+        if not held_out.empty
+        else ""
+    )
     body += (
         "<p>Within one municipality, year and zone the place is held fixed. Applied there outside "
         "Catalonia, to the cells with at least "
         f"{_count(features.MIN_CELL_SEVERE)} crashes with a death or a hospital admission within "
         "24 hours, the same rule finds a field filled in according to the outcome, with at least "
-        f"{_fmt_int(features.MIN_CELL_UNRECORDED)} crashes leaving it unrecorded, in "
+        f"{_fmt_int(features.MIN_CELL_UNRECORDED)} crashes leaving it unrecorded and a gap too "
+        "large to be chance (a Fisher exact test of the two shares, p below "
+        f"{_fmt_pct(features.CELL_ALPHA, 0)}), in "
         f"{_count(len(cells))} city-years, each on the city's urban streets: "
         f"{features.city_years_in_text(f.city_year_rows)}. In each, the crashes with such an "
         "outcome leave the field unrecorded less often than the others, at "
@@ -1676,10 +1728,11 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(float(example.unrecorded_share_other))} of those without such an outcome and "
         f"{_fmt_pct(float(example.unrecorded_share_severe))} of those with one "
         '(<a href="tables/q3_city_year_recording.csv">unrecorded shares by municipality, year and '
-        "zone</a>). The regressions leave those fields unread there: every crash on that city's "
+        f"zone</a>).{untested_text} The regressions leave the fields of the {_count(len(cells))} "
+        "city-years unread there: every crash on that city's "
         f"streets that year, {_fmt_int(int(cells.crashes.sum()))} in all, takes a level "
         f"“{features.NOT_READ_CITY_YEAR}” of its own in the field, which marks those records and "
-        "is not an effect.</p>"
+        f"is not an effect.{held_out_text}</p>"
         "<p>Read as recorded instead, those fields move no recorded circumstance's odds ratio, in "
         f"either regression, by as much as {_fmt_pct(CELL_MOVE, 0)} "
         '(<a href="tables/q3_city_year_sensitivity.csv">odds ratios with those fields read as '

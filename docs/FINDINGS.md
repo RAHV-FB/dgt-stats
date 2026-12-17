@@ -139,7 +139,7 @@ The kind of crash and where it happens, much more than the weather or the light.
   collision 5.7 (5.3–6.3). These are averages weighted towards interurban roads, which have 70% of
   the crashes with a death; on urban streets alone a head-on collision has 2.8 (2.3–3.5). By place,
   a crash on a conventional interurban road has 4.9 times the odds of one on an urban street
-  (4.0–6.0), and 4.6 to 5.3 in the other fits that keep the outcome out of the predictors.
+  (4.1–6.0), and 4.6 to 5.3 in the other fits that keep the outcome out of the predictors.
 
 Main limit: the records hold only crashes with victims and the circumstances the police code, so the
 odds ratios are associations conditional on a crash, with recording that differs by region: DGT's

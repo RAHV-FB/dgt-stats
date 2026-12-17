@@ -1,21 +1,21 @@
 decile,crashes,predicted,observed,outcome,outcome_label
-1,20672,0.0017727,0.00198336,fatal,death within 30 days
-2,20156,0.00248656,0.00292717,fatal,death within 30 days
-3,20165,0.00311209,0.00267791,fatal,death within 30 days
-4,20939,0.00397144,0.00453699,fatal,death within 30 days
-5,19719,0.00588339,0.00684619,fatal,death within 30 days
-6,20335,0.00983987,0.0123924,fatal,death within 30 days
-7,20328,0.0151617,0.0166273,fatal,death within 30 days
-8,20360,0.0214036,0.0184676,fatal,death within 30 days
-9,20364,0.0306137,0.0276959,fatal,death within 30 days
-10,20264,0.0701463,0.0701737,fatal,death within 30 days
-1,20368,0.02403,0.0318146,serious,death or hospitalisation within 30 days
-2,20306,0.0363134,0.0380676,serious,death or hospitalisation within 30 days
-3,20325,0.0514575,0.0620418,serious,death or hospitalisation within 30 days
-4,20406,0.0599453,0.0636577,serious,death or hospitalisation within 30 days
-5,20248,0.0680946,0.0717108,serious,death or hospitalisation within 30 days
-6,20336,0.0818819,0.0873328,serious,death or hospitalisation within 30 days
-7,20327,0.106651,0.107148,serious,death or hospitalisation within 30 days
-8,20371,0.134289,0.132836,serious,death or hospitalisation within 30 days
-9,20334,0.160356,0.153585,serious,death or hospitalisation within 30 days
-10,20281,0.228913,0.227011,serious,death or hospitalisation within 30 days
+1,20560,0.0017756,0.00199416,fatal,death within 30 days
+2,20196,0.00248614,0.00292137,fatal,death within 30 days
+3,20241,0.00310699,0.00266785,fatal,death within 30 days
+4,20827,0.00396407,0.00446536,fatal,death within 30 days
+5,19829,0.00587859,0.0069595,fatal,death within 30 days
+6,20338,0.00984057,0.0123414,fatal,death within 30 days
+7,20338,0.0151692,0.0166191,fatal,death within 30 days
+8,20316,0.0213844,0.0185076,fatal,death within 30 days
+9,20400,0.030596,0.0276961,fatal,death within 30 days
+10,20257,0.0701509,0.0701486,fatal,death within 30 days
+1,20381,0.0240672,0.0315981,serious,death or hospitalisation within 30 days
+2,20295,0.0363708,0.0380882,serious,death or hospitalisation within 30 days
+3,20379,0.0514416,0.0619265,serious,death or hospitalisation within 30 days
+4,21363,0.0600245,0.064504,serious,death or hospitalisation within 30 days
+5,19733,0.0683271,0.0712005,serious,death or hospitalisation within 30 days
+6,19852,0.0820575,0.0881523,serious,death or hospitalisation within 30 days
+7,20321,0.106614,0.106934,serious,death or hospitalisation within 30 days
+8,20343,0.134261,0.134149,serious,death or hospitalisation within 30 days
+9,20306,0.160205,0.152566,serious,death or hospitalisation within 30 days
+10,20329,0.228752,0.226671,serious,death or hospitalisation within 30 days

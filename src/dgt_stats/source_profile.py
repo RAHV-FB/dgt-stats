@@ -157,6 +157,58 @@ def dgt_microdata() -> list[tuple[str, str, str]]:
     ]
 
 
+def _join_words(items: list[str]) -> str:
+    """'a', 'a and b', 'a, b and c'."""
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+# The fewest crashes with a death or a hospital admission within 24 hours that a city or province
+# needs to be set beside Barcelona city in its crash types, as on the association page.
+MIN_PLACE_SEVERE = 300
+
+
+def _outcome_filled(recording: pd.DataFrame, crash_types: pd.DataFrame) -> dict[str, bool]:
+    """The evidence that the Catalan provinces' records fill lighting, road surface and alignment
+    in according to the outcome, and Barcelona city's records the crash type, from the model's
+    recording tables (``features.outcome_recording_table`` and
+    ``features.crash_type_recording_table``): shares of the crashes with a death or a hospital
+    admission within 24 hours ("severe") and of the others. A claim that stops holding stops the
+    source comparison."""
+    catalan = recording[recording.catalan.astype(bool)].sum(numeric_only=True)
+
+    def share(group: str, part: str, whole: str) -> float:
+        return float(catalan[f"{group}_{part}"]) / float(catalan[f"{group}_{whole}"])
+
+    limit = features.CELL_RATIO_LIMIT
+    types = crash_types.assign(
+        ratio=(crash_types.severe / crash_types.severe_crashes)
+        / (crash_types.other / crash_types.other_crashes)
+    )
+    city = pd.to_numeric(types.municipality, errors="coerce").eq(int(features.BARCELONA_CITY))
+    other_type = types.crash_type.eq("other crash type")
+    places = types[~city & other_type & (types.severe_crashes >= MIN_PLACE_SEVERE)].ratio
+    city_ratio = types[city & other_type].ratio
+    return {
+        "the Catalan records leave the alignment off urban streets unknown for most crashes "
+        "without the outcome and for a minority of those with it": share(
+            "other", "off_street_alignment_unknown", "off_street"
+        )
+        > 0.5
+        and share("severe", "off_street_alignment_unknown", "off_street") < 0.5,
+        "in rain they code the road surface dry for most crashes with the outcome and wet for "
+        "most others": share("severe", "rain_dry", "rain") > 0.5
+        and share("other", "rain_wet", "rain") > 0.5,
+        "between 01:00 and 04:59 they code the crashes with the outcome in daylight at least the "
+        "rule's factor as often as the others": share("severe", "dark_hours_daylight", "dark_hours")
+        >= limit * share("other", "dark_hours_daylight", "dark_hours"),
+        "Barcelona city's records give 'other crash type' to the crashes with the outcome at a "
+        "fraction of its share of the others, far below every other place's": len(city_ratio) == 1
+        and float(city_ratio.iloc[0]) <= 1 / limit
+        and not places.empty
+        and float(places.min()) > 3 * float(city_ratio.iloc[0]),
+    }
+
+
 def _dgt_artefacts() -> str:
     """The DGT file's known recording artefacts, with the outcome-recording count and the coding
     breaks of the crash type, zone and missing values measured from the audit tables."""
@@ -199,13 +251,33 @@ def _dgt_artefacts() -> str:
         "weather, run-offs and head-on and side collisions, and Andalusia's weather and surface, "
         f"change after {early}; the Basque Country's records code no falls and more chain "
         f"collisions in {first}, collisions with an obstacle where their other years code "
-        f"run-offs in {first + 1}-{other_year - 1}, far more crashes as other crash types in "
-        f"{other_year}, and more missing values in {first} and {last} "
+        f"run-offs in {first + 1}-{other_year - 1}, several times the rest of Spain's share of "
+        f"crashes as other crash types until {other_year} (most in {other_year}) and as "
+        f"overturns until {dgt_coding.BASQUE_OVERTURN_UNTIL}, more crashes as falls from "
+        f"{dgt_coding.BASQUE_FALL_FROM}, and more missing values in {first} and {last} "
         "(`dgt_audit_place_coding` and `dgt_audit_fall_coding`)"
     )
+    recording, crash_types = _table("q3_outcome_recording"), _table("q3_crash_type_recording")
     city_years = _table("q3_city_year_recording")
-    if city_years is None:
-        return text + "; run `scripts/model.py` for the city-years recorded by the outcome"
+    if recording is None or crash_types is None or city_years is None:
+        return text + "; run `scripts/model.py` for the fields recorded by the outcome"
+    failed = [
+        claim for claim, holds in _outcome_filled(recording, crash_types).items() if not holds
+    ]
+    if failed:
+        raise ValueError(f"source comparison: outcome-filled fields no longer hold: {failed}")
+    catalan_fields = _join_words(
+        [features.PREDICTOR_LABELS[name].lower() for name in features.OUTCOME_FILLED_FIELDS]
+    )
+    city_fields = _join_words(
+        [features.PREDICTOR_LABELS[name].lower() for name in features.CITY_NOT_READ_FIELDS]
+    )
+    text += (
+        f"; the Catalan provinces' records fill the {catalan_fields} in according to the "
+        f"outcome, and Barcelona city's records the {city_fields}, so the association analysis "
+        "leaves those fields unread there (`q3_outcome_recording` and "
+        "`q3_crash_type_recording`)"
+    )
     cells = features.city_years_not_read(city_years)
     flagged = set(city_years.field[city_years.not_read.astype(bool)])
     fields = [features.PREDICTOR_LABELS[name].lower() for name in features.PREDICTORS]
@@ -214,7 +286,7 @@ def _dgt_artefacts() -> str:
     return text + (
         f"; on their urban streets, {features.city_years_in_text(city_years, with_fields=False)} "
         f"fill the {named} in according to the outcome, {_count(len(cells))} city-years outside "
-        "Catalonia (`q3_city_year_recording`)"
+        "Catalonia whose fields it leaves unread as well (`q3_city_year_recording`)"
     )
 
 

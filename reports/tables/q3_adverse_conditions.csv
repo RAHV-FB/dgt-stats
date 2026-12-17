@@ -1,23 +1,23 @@
 outcome,outcome_label,variant,variant_label,predictor,predictor_label,level,n_crashes,n_level,odds_ratio,or_low,or_high
-fatal,death within 30 days,full,Full model,weather,Weather,rain,875013,47842,0.777063,0.675852,0.89343
-fatal,death within 30 days,full,Full model,surface,Road surface,wet,875013,74908,0.721998,0.663501,0.785653
-fatal,death within 30 days,full,Full model,junction,Junction,at a junction,875013,337477,0.704822,0.667338,0.744411
+fatal,death within 30 days,full,Full model,weather,Weather,rain,875013,47842,0.77643,0.675286,0.892723
+fatal,death within 30 days,full,Full model,surface,Road surface,wet,875013,75011,0.722885,0.664684,0.786182
+fatal,death within 30 days,full,Full model,junction,Junction,at a junction,875013,337477,0.704964,0.66746,0.744576
 fatal,death within 30 days,no_surface,Without road surface,weather,Weather,rain,875013,47842,0.57866,0.496989,0.673751
 fatal,death within 30 days,no_surface,Without road surface,junction,Junction,at a junction,875013,337477,0.705002,0.667636,0.74446
-fatal,death within 30 days,no_weather,Without weather,surface,Road surface,wet,875013,74908,0.617029,0.550351,0.691785
-fatal,death within 30 days,no_weather,Without weather,junction,Junction,at a junction,875013,337477,0.706293,0.668544,0.746173
+fatal,death within 30 days,no_weather,Without weather,surface,Road surface,wet,875013,75011,0.617499,0.550862,0.692197
+fatal,death within 30 days,no_weather,Without weather,junction,Junction,at a junction,875013,337477,0.70635,0.668571,0.746264
 fatal,death within 30 days,interurban,Interurban roads only,surface,Road surface,wet,312238,36572,0.717892,0.648456,0.794763
 fatal,death within 30 days,interurban,Interurban roads only,junction,Junction,at a junction,312238,78651,0.617449,0.572952,0.665402
-fatal,death within 30 days,street,Urban streets only,surface,Road surface,wet,546619,37268,0.681215,0.532921,0.870773
-fatal,death within 30 days,street,Urban streets only,junction,Junction,at a junction,546619,252575,0.846874,0.776024,0.924192
-serious,death or hospitalisation within 30 days,full,Full model,weather,Weather,rain,875013,47842,0.804962,0.759584,0.853051
-serious,death or hospitalisation within 30 days,full,Full model,surface,Road surface,wet,875013,74908,0.762395,0.724931,0.801794
-serious,death or hospitalisation within 30 days,full,Full model,junction,Junction,at a junction,875013,337477,0.880676,0.839852,0.923485
+fatal,death within 30 days,street,Urban streets only,surface,Road surface,wet,546619,37371,0.68574,0.539495,0.871629
+fatal,death within 30 days,street,Urban streets only,junction,Junction,at a junction,546619,252575,0.847387,0.776546,0.924691
+serious,death or hospitalisation within 30 days,full,Full model,weather,Weather,rain,875013,47842,0.805836,0.759605,0.854881
+serious,death or hospitalisation within 30 days,full,Full model,surface,Road surface,wet,875013,75011,0.76202,0.724192,0.801823
+serious,death or hospitalisation within 30 days,full,Full model,junction,Junction,at a junction,875013,337477,0.881115,0.840434,0.923765
 serious,death or hospitalisation within 30 days,no_surface,Without road surface,weather,Weather,rain,875013,47842,0.630252,0.585197,0.678777
 serious,death or hospitalisation within 30 days,no_surface,Without road surface,junction,Junction,at a junction,875013,337477,0.882362,0.842295,0.924335
-serious,death or hospitalisation within 30 days,no_weather,Without weather,surface,Road surface,wet,875013,74908,0.673193,0.633173,0.715743
-serious,death or hospitalisation within 30 days,no_weather,Without weather,junction,Junction,at a junction,875013,337477,0.881479,0.841359,0.923511
+serious,death or hospitalisation within 30 days,no_weather,Without weather,surface,Road surface,wet,875013,75011,0.673367,0.633336,0.715928
+serious,death or hospitalisation within 30 days,no_weather,Without weather,junction,Junction,at a junction,875013,337477,0.881768,0.84176,0.923678
 serious,death or hospitalisation within 30 days,interurban,Interurban roads only,surface,Road surface,wet,312238,36572,0.711753,0.659679,0.767938
 serious,death or hospitalisation within 30 days,interurban,Interurban roads only,junction,Junction,at a junction,312238,78651,0.721202,0.684696,0.759654
-serious,death or hospitalisation within 30 days,street,Urban streets only,surface,Road surface,wet,546619,37268,0.814718,0.760135,0.87322
-serious,death or hospitalisation within 30 days,street,Urban streets only,junction,Junction,at a junction,546619,252575,1.00105,0.953849,1.05059
+serious,death or hospitalisation within 30 days,street,Urban streets only,surface,Road surface,wet,546619,37371,0.813802,0.758726,0.872876
+serious,death or hospitalisation within 30 days,street,Urban streets only,junction,Junction,at a junction,546619,252575,1.00183,0.954783,1.0512

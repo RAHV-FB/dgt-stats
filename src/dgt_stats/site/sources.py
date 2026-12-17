@@ -457,7 +457,8 @@ def _audit() -> str:
         and daylight(elsewhere, "severe") < daylight(elsewhere, "other"),
         "sources",
         "the Catalan provinces' national records fill road alignment, road surface and lighting "
-        "in according to the outcome, and the rest of Spain's do not",
+        "in according to the outcome, and the rest of Spain's records taken together show none "
+        "of the three patterns",
     )
     # The crash type, the urban-motorway zone and some missing values, coded their own way by some
     # records in some years (data.html's coding breaks).
@@ -525,11 +526,24 @@ def _audit() -> str:
         and bool(flagged.city.fillna("").ne("").all())
         and bool((flagged.zone == "street").all())
         and bool((flagged.ratio_severe_to_other < 1).all())
+        and bool((features.cell_p_values(flagged) < features.CELL_ALPHA).all())
         and set(cell_fields) <= set(features.NOT_READ_FIELDS)
         and cells.year.groupby(cells.city).nunique().max() <= 2,
         "sources",
         "some cities' records fill the lighting, the weather or the road surface in according to "
-        "the outcome on their streets, in a year or two each",
+        "the outcome on their streets, in a year or two each, by gaps too large to be chance",
+    )
+    # The source register says what the national records are used for; the page's closing
+    # sentence must say the same.
+    register = read_table("source_comparison")
+    used_for = register[
+        register.source.eq("DGT crash microdata") & register.question.eq("used for")
+    ].answer
+    _check(
+        len(used_for) == 1 and "province and year comparisons" in str(used_for.iloc[0]),
+        "sources",
+        "the source register, like the page, uses the national records to compare provinces and "
+        "years",
     )
     fields_or = [f"the {features.PREDICTOR_LABELS[name].lower()}" for name in cell_fields]
     fields_or_text = (
@@ -596,8 +610,8 @@ def _audit() -> str:
         "an effect "
         '(<a href="data.html#severity-missing">missing values and regional recording</a>).</p>'
         "<p>The national records are therefore used to describe Spain, including the "
-        f"associations reported under {severity}, and not to compare provinces with one "
-        "another, since they record fields so differently.</p>"
+        f"associations reported under {severity}, and to compare provinces and years, but not "
+        "to rank provinces by how they record a field.</p>"
     )
 
 

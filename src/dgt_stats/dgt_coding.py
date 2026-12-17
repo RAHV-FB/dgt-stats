@@ -506,8 +506,9 @@ def coding_by_region() -> pd.DataFrame:
 # The places whose records code some fields their own way, as (name, provinces, municipality):
 # Barcelona city's records give "other crash type" and the rear-end or chain collision according to
 # the outcome; the rest of Catalonia gives the falls code 9 and never uses codes 5 and 10; the
-# Basque Country's crash-type codes move in 2017 and in 2021-2022, and its weather, surface and
-# alignment "unknown" codes in 2017; Madrid city's records code almost no head-on or side collision
+# Basque Country's crash-type codes move in 2017 and in 2021-2023 (the obstacle and run-off codes,
+# "other crash type", the overturn and fall codes), and its weather, surface and alignment
+# "unknown" codes in 2017; Madrid city's records code almost no head-on or side collision
 # before 2019, and in 2016-2018 give the urban-motorway zone and the weather "not specified" (999)
 # en bloc; Andalusia's records of 2016-2018 give the weather and the surface "unknown" more often
 # than later. The first place that holds a crash takes it.
@@ -653,9 +654,21 @@ RUN_OFF_CODES = tuple(range(11, 20))
 RUN_OFF_RIGHT_OTHER_CODE = 19
 # The last year of Madrid city's and Andalusia's own coding (``features.EARLY_REGIME_LAST_YEAR``),
 # the year Barcelona city's crash-type coding settles, and the Basque Country's year of "other".
+# Until that year the Basque records give "other crash type" to several times the rest of Spain's
+# share every year, and after it to about the same.
 EARLY_LAST_YEAR = features.EARLY_REGIME_LAST_YEAR
 BARCELONA_SETTLED = 2018
 BASQUE_OTHER_YEAR = 2021
+# The Basque Country's first year of a larger share of falls (code 10), and its last year of
+# several times the rest of Spain's share of overturns on the carriageway (code 9): from 2022 its
+# records give the fall code to a larger share of their crashes than in any earlier year, and from
+# 2023 the overturn code to a far smaller one. Some of their falls may have carried code 9 until
+# then, as all the Catalan records' falls do, but the Basque records use both codes in every year
+# from 2017, so the two cannot be told apart crash by crash. The model reads the Basque code 9 as
+# published, a run-off or overturn, and its refit without the Basque records shows what that does
+# to the odds ratios.
+BASQUE_FALL_FROM = 2022
+BASQUE_OVERTURN_UNTIL = 2022
 
 
 def run_off_share(places: pd.DataFrame, place: str) -> pd.Series:
@@ -695,6 +708,7 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
     obstacle = share(basque, f"code_{OBSTACLE_CODE}")
     basque_run_off = run_off_share(places, basque)
     rest = "rest of Spain"
+    overturn, fall = f"code_{OVERTURN_CODE}", f"code_{FALL_CODE}"
     return {
         "the Catalan records never use the fall code or the chain-collision code": int(
             catalan[f"code_{FALL_CODE}"].sum()
@@ -766,6 +780,41 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
             float(share(basque, other).loc[BASQUE_OTHER_YEAR - 1]),
             float(share(basque, other).loc[BASQUE_OTHER_YEAR + 1]),
         ),
+        f"until {BASQUE_OTHER_YEAR - 1} they give 'other crash type' to more than four times the "
+        f"rest of Spain's share every year, and from {BASQUE_OTHER_YEAR + 1} to less than twice "
+        "it": bool(
+            (
+                share(basque, other).loc[: BASQUE_OTHER_YEAR - 1]
+                > 4 * share(rest, other).loc[: BASQUE_OTHER_YEAR - 1]
+            ).all()
+        )
+        and bool(
+            (
+                share(basque, other).loc[BASQUE_OTHER_YEAR + 1 :]
+                < 2 * share(rest, other).loc[BASQUE_OTHER_YEAR + 1 :]
+            ).all()
+        )
+        and len(share(basque, other).loc[BASQUE_OTHER_YEAR + 1 :]) > 1,
+        f"until {BASQUE_OVERTURN_UNTIL} they give the overturn code to more than four times the "
+        f"rest of Spain's share every year, and from {BASQUE_OVERTURN_UNTIL + 1} to less than "
+        "half their lowest earlier share": bool(
+            (
+                share(basque, overturn).loc[:BASQUE_OVERTURN_UNTIL]
+                > 4 * share(rest, overturn).loc[:BASQUE_OVERTURN_UNTIL]
+            ).all()
+        )
+        and len(share(basque, overturn).loc[BASQUE_OVERTURN_UNTIL + 1 :]) > 0
+        and float(share(basque, overturn).loc[BASQUE_OVERTURN_UNTIL + 1 :].max())
+        < float(share(basque, overturn).loc[:BASQUE_OVERTURN_UNTIL].min()) / 2,
+        f"from {BASQUE_FALL_FROM} they give the fall code to a fifth more of their crashes than "
+        "in any earlier year, and to more than the rest of Spain's records in any year": len(
+            share(basque, fall).loc[BASQUE_FALL_FROM:]
+        )
+        > 0
+        and float(share(basque, fall).loc[BASQUE_FALL_FROM:].min())
+        > 1.2 * float(share(basque, fall).loc[: BASQUE_FALL_FROM - 1].max())
+        and float(share(basque, fall).loc[BASQUE_FALL_FROM:].min())
+        > float(share(rest, fall).max()),
         "the Basque Country's records give the weather, surface and alignment 'unknown' to far "
         "more crashes in the first year than in any later one": all(
             float(share(basque, column).loc[first])

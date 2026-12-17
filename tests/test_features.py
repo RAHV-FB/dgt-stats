@@ -444,6 +444,39 @@ def test_the_city_year_rule_finds_the_cells_that_fill_a_field_in_with_the_outcom
     )
 
 
+def test_a_gap_that_could_be_chance_leaves_the_field_read() -> None:
+    from scipy import stats
+
+    # Two street cells that pass the rule's factor with enough crashes unrecorded: a city whose
+    # crashes without the outcome all leave the weather unrecorded and those with one never do,
+    # and another whose shares, 10% of 40 against 20% of 1,000, are a factor apart by a gap that
+    # sampling alone gives often in a cell of 40 such crashes.
+    crashes = pd.concat(
+        [
+            _cell(20, "20069", 3, severe=40, other=200, unknown_other=200),
+            _cell(29, "29067", 3, severe=40, other=1000, unknown_other=200, unknown_severe=4),
+        ],
+        ignore_index=True,
+    )
+    table = features.city_year_recording_table(crashes)
+    weather = table[table.field == "weather"].set_index("municipality")
+    assert weather.outcome_dependent.all()
+    assert (weather.unrecorded >= features.MIN_CELL_UNRECORDED).all()
+    # The p-value is Fisher's exact test of the two shares, two-sided.
+    expected = stats.fisher_exact([[4, 36], [200, 800]]).pvalue
+    assert weather.loc["29067"].p_value == pytest.approx(expected)
+    assert weather.loc["29067"].p_value > features.CELL_ALPHA
+    assert weather.loc["20069"].p_value < features.CELL_ALPHA
+    # Only the cell whose gap is too large to be chance is left unread, and only it is named.
+    assert list(weather.not_read) == [True, False]
+    assert features.city_years_in_text(table) == (
+        "Donostia/San Sebastián's records of 2023 (weather)"
+    )
+    frame = features.model_frame(crashes)
+    assert frame.attrs["city_years_not_read"] == {"weather": 240}
+    assert not (frame.weather[crashes.COD_PROVINCIA == 29] == features.NOT_READ_CITY_YEAR).any()
+
+
 def test_the_model_frame_leaves_those_fields_unread_in_every_crash_of_the_cell() -> None:
     crashes = _city_year_crashes()
     frame = features.model_frame(crashes)

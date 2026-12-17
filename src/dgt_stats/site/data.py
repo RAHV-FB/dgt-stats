@@ -8,6 +8,7 @@ says how the results are produced from them.
 from __future__ import annotations
 
 import inspect
+import math
 import re
 
 import pandas as pd
@@ -299,6 +300,19 @@ def _pct_range(values: pd.Series) -> str:
     return low if low == high else f"{low}–{high}"
 
 
+def _pct_range_dec(values: pd.Series) -> str:
+    """'0.7%', or '0.6%–0.8%' when the values round apart: shares under a few per cent."""
+    low, high = _fmt_pct(values.min(), 1), _fmt_pct(values.max(), 1)
+    return low if low == high else f"{low}–{high}"
+
+
+def _regime_move(rows: pd.DataFrame, level: str) -> str:
+    """A level's odds ratio in the full model and refitted without a set of records, from
+    ``q3_regime_sensitivity``'s rows indexed by level: '2.17 to 2.16'."""
+    row = rows.loc[level]
+    return f"{float(row.odds_ratio):.2f} to {float(row.odds_ratio_without):.2f}"
+
+
 def _coding_breaks() -> str:
     other = read_table("q2_other_road_by_period")
     earlier, later = other.iloc[0], other.iloc[-1]
@@ -586,6 +600,20 @@ def _regional_breaks() -> str:
     basque_run_off = dgt_coding.run_off_share(places, basque)
     middle = slice(first + 1, other_year - 1)
     after = slice(other_year, last)
+    rest = "rest of Spain"
+    overturn_until, fall_from = dgt_coding.BASQUE_OVERTURN_UNTIL, dgt_coding.BASQUE_FALL_FROM
+    # What the Basque records' crash types do to the regressions: each crash type's odds ratio
+    # refitted without them (``models.REGIMES``), the largest move rounded up to a whole per cent.
+    refits = read_table("q3_regime_sensitivity")
+    basque_refit = refits[
+        refits.regime.eq("basque_country")
+        & refits.predictor.eq("crash_type")
+        & ~refits.is_nuisance.astype(bool)
+    ]
+    basque_types = basque_refit[basque_refit.outcome.eq("fatal")].set_index("level")
+    basque_type_move = (
+        math.ceil(float((basque_refit.ratio_without_to_full - 1).abs().max()) * 100) / 100
+    )
     # The city-years outside Catalonia whose records fill a field in according to the outcome
     # (``features.city_year_rows``), and the Basque Country's later peak in the weather and surface
     # "unknown", which one of them makes.
@@ -598,12 +626,21 @@ def _regional_breaks() -> str:
     in_basque = flagged.province.astype(str).isin(features.BASQUE_PROVINCES)
     peak_cells = flagged[in_basque & flagged.year.eq(peak_year)]
     peak_fields = {"weather_unknown": "weather", "surface_unknown": "surface"}
+    # The shares that year among the Basque crashes outside those cells: their unrecorded crashes
+    # leave the count and all their crashes leave the total.
+    peak_crashes = (
+        peak_cells.drop_duplicates(["province", "municipality", "year", "zone"])[
+            ["severe_crashes", "other_crashes"]
+        ]
+        .sum()
+        .sum()
+    )
     without_peak = {
         column: (
             float(count(basque, column).loc[peak_year])
             - float(peak_cells[peak_cells.field.eq(peak_fields[column])].unrecorded.sum())
         )
-        / float(count(basque, "crashes").loc[peak_year])
+        / (float(count(basque, "crashes").loc[peak_year]) - float(peak_crashes))
         for column in peak_columns
     }
     peak_city = peak_cells.city.fillna("").drop_duplicates()
@@ -618,6 +655,19 @@ def _regional_breaks() -> str:
             and bool((flagged.ratio_severe_to_other <= 1 / features.CELL_RATIO_LIMIT + 1e-12).all())
             and bool((flagged.severe_crashes >= features.MIN_CELL_SEVERE).all())
             and bool((flagged.unrecorded >= features.MIN_CELL_UNRECORDED).all()),
+            "and in each the Fisher exact test of the two shares, recomputed from the counts, "
+            "gives a p-value below the stated level": bool(
+                (features.cell_p_values(flagged) < features.CELL_ALPHA).all()
+            ),
+            "the association analysis reads DGT's overturn code as a run-off or overturn outside "
+            "the Catalan provinces, and refitted without the Basque Country's records every "
+            "crash type's odds ratio stays inside the full model's interval, in both "
+            "regressions": features.PREDICTORS["crash_type"]["map"][dgt_coding.OVERTURN_CODE]
+            == "run-off or overturn"
+            and features.CATALAN_FALL_CODE == dgt_coding.OVERTURN_CODE
+            and set(basque_refit.outcome) == set(features.OUTCOMES)
+            and {"run-off or overturn", "fall"} <= set(basque_types.index)
+            and bool(basque_refit.within_full_interval.astype(bool).all()),
             "the Basque Country's highest later shares of the weather and surface 'unknown' are "
             "in one year, which one city's block of records left unread makes: without it, that "
             "year's shares are below another later year's": len(peak_years) == 1
@@ -688,13 +738,28 @@ def _regional_breaks() -> str:
         + " of their crashes, against at most "
         + _join([_fmt_pct(float(share(basque, c).loc[first + 1 :].max()), 0) for c in unknown])
         + f" later; the later peak of the first two, in {peak_year}, comes from "
-        f"{peak_city.iloc[0]}'s street crashes, listed below. In {other_year} they give "
-        f"{_fmt_pct(float(share(basque, other).loc[other_year]), 0)} of their crashes “other "
-        f"crash type”, against {_fmt_pct(float(share(basque, other).loc[other_year - 1]), 0)} "
-        f"in {other_year - 1} and {_fmt_pct(float(share(basque, other).loc[other_year + 1]), 0)}"
-        f" in {other_year + 1}, and in {last} they give lighting, weather and surface “not "
-        f"specified” to {_fmt_int(int(count(basque, 'lighting_not_specified').loc[last]))} "
-        "crashes each.</li>"
+        f"{peak_city.iloc[0]}'s street crashes, listed below. They give “other crash type” to "
+        f"{_pct_range(share(basque, other).loc[: other_year - 1])} of their crashes a year in "
+        f"{first}–{other_year - 1}, against "
+        f"{_pct_range(share(rest, other).loc[: other_year - 1])} in the rest of Spain's "
+        f"records, then to {_fmt_pct(float(share(basque, other).loc[other_year]), 0)} in "
+        f"{other_year} and to {_pct_range(share(basque, other).loc[other_year + 1 :])} from "
+        f"{other_year + 1}. They give the code for an overturn on the carriageway to "
+        f"{_pct_range(share(basque, overturn).loc[:overturn_until])} of their crashes a year in "
+        f"{first}–{overturn_until}, against "
+        f"{_pct_range_dec(share(rest, overturn).loc[:overturn_until])} in the rest of Spain's, "
+        f"and to {_pct_range(share(basque, overturn).loc[overturn_until + 1 :])} from "
+        f"{overturn_until + 1}, while the fall code goes from "
+        f"{_pct_range(share(basque, fall).loc[first + 1 : fall_from - 1])} of their crashes a "
+        f"year in {first + 1}–{fall_from - 1} to "
+        f"{_pct_range(share(basque, fall).loc[fall_from:])} from {fall_from}. The association "
+        "analysis reads their overturn code as published, as a run-off or overturn; refitted "
+        "without the Basque Country's records, no crash type's odds ratio moves by more than "
+        f"{_fmt_pct(basque_type_move, 0)} (for a death, a run-off or overturn "
+        f"{_regime_move(basque_types, 'run-off or overturn')} and a fall "
+        f"{_regime_move(basque_types, 'fall')}). In {last} they give lighting, weather and "
+        "surface “not specified” to "
+        f"{_fmt_int(int(count(basque, 'lighting_not_specified').loc[last]))} crashes each.</li>"
         "<li>Andalusia's records give the weather “unknown” to "
         f"{_pct_range(share(andalusia, 'weather_unknown').loc[early])} of their crashes a year "
         f"in {first}–{early_last} and the road surface to "
@@ -708,7 +773,9 @@ def _regional_breaks() -> str:
         "admission within 24 hours leave them unrecorded at least "
         f"{features.CELL_RATIO_LIMIT:.1f} times as often as those with one, with at least "
         f"{_words(features.MIN_CELL_SEVERE)} crashes with such an outcome and "
-        f"{_fmt_int(features.MIN_CELL_UNRECORDED)} with the field unrecorded "
+        f"{_fmt_int(features.MIN_CELL_UNRECORDED)} with the field unrecorded, and by a gap that a "
+        "Fisher exact test of the two shares puts beyond chance (p below "
+        f"{_fmt_pct(features.CELL_ALPHA, 0)}) "
         '(<a href="tables/q3_city_year_recording.csv">unrecorded shares by municipality, year and '
         "zone</a>). These "
         f"{_words(len(cells))} city-years hold {_fmt_int(int(cells.crashes.sum()))} crashes."
