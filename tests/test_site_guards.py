@@ -1,0 +1,285 @@
+"""The build stops when a result table no longer supports a statement the page checks against it.
+
+Each test changes one result table in memory, as the page reads it, and builds the section that
+describes it: either the section's check stops the build, or the sentence follows the table. No
+file is written. The sentences are the methodology page's on the checks on the data, the rates and
+their denominators, the speed report, the long-run trends and the drivers of unrecorded age, and
+the sources page's on unrecorded fields in DGT's records.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+from collections.abc import Callable
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from dgt_stats import summaries
+from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
+from dgt_stats.site import components, data, drivers, factors, long_run, regional, sources
+
+NEEDED = (
+    "validation",
+    "speed_severity",
+    "longrun_segments",
+    "risk_national_numerator",
+    "risk_coverage",
+    "q6_rates_2022",
+    "dgt_audit_regional",
+    "dgt_audit_junction_coding",
+    "source_comparison",
+)
+
+pytestmark = pytest.mark.skipif(
+    not (FIGURES_DIR / "captions.json").exists()
+    or not all((TABLES_DIR / f"{name}.csv").exists() for name in NEEDED)
+    or not summaries.model_tables_present(),
+    reason="run the pipeline first (`python scripts/analyse.py all` and the steps before it)",
+)
+
+Change = Callable[[pd.DataFrame], pd.DataFrame]
+
+
+@pytest.fixture
+def mutate(monkeypatch: pytest.MonkeyPatch) -> Callable[[str, Change], None]:
+    """Change a result table as the pages read it, in memory only."""
+    original = pd.read_csv
+    changes: dict[str, Change] = {}
+
+    def read_csv(path: object, *args: object, **kwargs: object) -> pd.DataFrame:
+        frame = original(path, *args, **kwargs)
+        name = Path(path).stem if isinstance(path, (str, Path)) else ""
+        return changes[name](frame.copy()) if name in changes else frame
+
+    monkeypatch.setattr(pd, "read_csv", read_csv)
+    return changes.__setitem__
+
+
+@pytest.fixture(scope="module")
+def captions() -> dict[str, str]:
+    return components.read_captions()
+
+
+def _text(page: str) -> str:
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+
+
+def _table(name: str) -> pd.DataFrame:
+    return pd.read_csv(TABLES_DIR / f"{name}.csv")
+
+
+def test_the_speed_report_is_reconciled_only_in_the_years_both_sources_cover(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    validation = _table("validation")
+    scope = validation[validation.check == "speed_report_scope"]
+    first, last = int(scope.year.min()), int(scope.year.max())
+    notes = _text(factors.technical_notes(captions))
+    assert (
+        f"reproduce the report's totals exactly in every year both cover, {first} to {last}, "
+        "the years of the comparison by road type"
+    ) in notes
+    # The report records five factors; the drug series is the one left out.
+    assert "each of five factors recorded" in notes and "The drug series is left out" in notes
+    # The factor shares start before the crash records, so their first year is not one checked.
+    assert int(_table("factor_shares").year.min()) < first
+    # Without the reconciliation of the first two years, the sentence no longer holds.
+    mutate(
+        "validation",
+        lambda v: v[~((v.check == "speed_report_scope") & v.year.isin([first, first + 1]))],
+    )
+    with pytest.raises(ValueError, match="reproduce the report's totals"):
+        factors.technical_notes(captions)
+
+
+def test_a_failed_year_of_the_speed_report_check_stops_the_build(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    def fail_one(v: pd.DataFrame) -> pd.DataFrame:
+        row = v.index[v.check == "speed_report_scope"][0]
+        v.loc[row, "passed"] = False
+        return v
+
+    mutate("validation", fail_one)
+    with pytest.raises(ValueError, match="reproduce the report's totals"):
+        factors.technical_notes(captions)
+
+
+def test_the_checks_on_the_data_give_each_checks_own_years(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    validation = _table("validation")
+
+    def years(check: str) -> str:
+        return data._runs(validation[validation.check == check].year)
+
+    text = _text(data._checks())
+    assert f"deaths per year with the yearbook ({years('row_count')})" in text
+    assert f"by province and by month for {years('table_1_1_province')}" in text
+    assert f"the total of vehicles involved for {years('table_2_2_deaths')}" in text
+    assert f"the crashes and deaths of its provinces for {years('speed_report_scope')}" in text
+    assert "by year, province, month and vehicle type" not in text
+    # Checked by month in another year than by province, the one phrase no longer fits both.
+    mutate(
+        "validation",
+        lambda v: v.assign(year=v.year.where(v.check != "table_3_1_month", v.year - 1)),
+    )
+    with pytest.raises(ValueError, match="by province and by month in the same years"):
+        data._checks()
+
+
+def test_the_rates_name_only_the_denominators_the_pages_use(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    text = _text(data._rates())
+    assert "rates per registered vehicle" not in text and "Per registered vehicle" not in text
+    assert "Per vehicle on the road" in text
+    # Interurban deaths per measured kilometre count pedestrians and cyclists too.
+    assert "counted against residents and road fuel only" not in text
+    assert "per kilometre measured on interurban roads count their deaths" in text
+    # The definition describes the vehicles page's rates; without them the build stops.
+    mutate("q6_rates_2022", lambda r: r[r.measure != "occupant_deaths"])
+    with pytest.raises(ValueError, match="rates per vehicle"):
+        data._rates()
+
+
+def test_the_build_claims_only_the_checks_it_makes() -> None:
+    text = _text(data._reproduce())
+    assert "checks many of its statements against them" in text
+    assert "no longer supports a sentence that describes it" not in text
+
+
+def test_the_unrecorded_age_shares_follow_the_involved_and_the_killed(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    numerator = _table("risk_national_numerator").set_index("group")
+    known = numerator.loc[list(drivers.GROUPS)]
+
+    def share(column: str, unknown: float) -> str:
+        return components._fmt_pct(unknown / (known[column].sum() + unknown))
+
+    killed = float(numerator.loc["unknown", "killed"])
+    involved = share("involved", float(numerator.loc["unknown", "involved"]))
+    notes = _text(drivers.technical_notes(captions))
+    assert (
+        f"They are {involved} of the drivers involved and {share('killed', killed)} of those "
+        f"killed, and are left out of every rate, which lowers each rate of involvement by about "
+        f"{involved} and each death rate by about {share('killed', killed)}."
+    ) in notes
+    # With forty killed drivers of unrecorded age, the death rates' share is theirs.
+    more = 40.0
+    mutate(
+        "risk_national_numerator",
+        lambda n: n.assign(killed=n.killed.where(n.group != "unknown", more)),
+    )
+    notes = _text(drivers.technical_notes(captions))
+    assert f"{share('killed', more)} of those killed" in notes
+    assert f"each death rate by about {share('killed', more)}" in notes
+
+
+def test_the_first_long_run_segments_are_each_measures_own(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    segments = _table("longrun_segments")
+    count = segments[segments.measure == "count"].iloc[0]
+    fuel = segments[segments.measure == "road_fuel"].iloc[0]
+    notes = _text(long_run.technical_notes(captions))
+    assert (
+        f"The count falls {components._fmt_pct(-count.annual_change)} a year to "
+        f"{int(count.end)} and deaths per tonne of fuel "
+        f"{components._fmt_pct(-fuel.annual_change)} a year from {int(fuel.start)} to "
+        f"{int(fuel.end)}"
+    ) in notes
+    assert "fall slowly" not in notes
+    # The kilometre drift after the fit is a yearly rate too.
+    assert re.search(r"grew [\d.]+% a year over \d{4}–\d{4} and [\d.]+% a year over", notes)
+    # A first segment that falls faster than the next stops the build.
+    first_fuel = segments.index[segments.measure == "road_fuel"][0]
+    mutate(
+        "longrun_segments",
+        lambda s: s.assign(annual_change=s.annual_change.where(s.index != first_fuel, -0.2)),
+    )
+    with pytest.raises(ValueError, match="first segment is a slower fall"):
+        long_run.technical_notes(captions)
+
+
+def test_the_right_of_way_shares_describe_the_crashes_the_fields_apply_to(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    text = _text(sources._audit())
+    assert "Among crashes recorded at a junction" not in text
+    assert "Among the crashes the right-of-way fields apply to" in text
+    assert "and to one away from a junction only where a value is recorded" in text
+    # The fields apply to more crashes than those flagged at a junction: away from one, those
+    # with a value recorded. Applied to the junction crashes alone, the sentence stops the build.
+    junctions = _table("dgt_audit_junction_coding")
+    at_junction = float(junctions.at_junction.sum() / junctions.crashes.sum())
+    regional_audit = _table("dgt_audit_regional").set_index("field")
+    assert (regional_audit.loc[["NUDO_INFO", "PRIORI_NORMA"]].applies_share > at_junction).all()
+    mutate(
+        "dgt_audit_regional",
+        lambda r: r.assign(
+            applies_share=r.applies_share.where(
+                ~r.field.str.startswith(("PRIORI_", "NUDO_INFO")), at_junction
+            )
+        ),
+    )
+    with pytest.raises(ValueError, match="away from one, only where a value is recorded"):
+        sources._audit()
+
+
+def test_the_source_comparison_counts_the_right_of_way_flags_as_one_field() -> None:
+    regional_audit = _table("dgt_audit_regional")
+    priority = regional_audit.field.str.startswith("PRIORI_")
+    fields = int((~priority).sum()) + 1
+    uneven = int((~regional_audit[~priority].comparable_across_provinces).sum()) + 1
+    shares = pd.concat(
+        [
+            regional_audit[~priority].unrecorded_share,
+            pd.Series([regional_audit[priority].unrecorded_share.max()]),
+        ]
+    )
+    answers = _table("source_comparison").set_index(["source", "question"]).answer
+    missing = answers.loc[("DGT crash microdata", "missing and not specified")]
+    assert (
+        f"over {fields} circumstance fields (the {int(priority.sum())} right-of-way flags "
+        f"counted as one) {shares.median():.1%}"
+    ) in missing
+    assert f"{uneven} fields vary by more than 10 points between provinces" in missing
+    # The sources page counts them the same way.
+    page = _text(sources._audit())
+    assert f"Of the {fields} fields examined" in page
+    assert f"{sources._words(uneven)} have an unrecorded share" in page
+    # The documentation rows agree with the sources table.
+    never = answers.loc[("DGT and INE published aggregates", "never used for")]
+    assert "per-km rates by driver age" not in never
+    assert "only the car-kilometre total is used" in never
+    catalan = answers.loc[("Catalonia, Servei Català de Trànsit", "used for")]
+    assert "fatal shares by circumstance" in catalan and "per resident by province" in catalan
+
+
+def test_the_coverage_table_pairs_each_parts_kilometres_and_share() -> None:
+    f = drivers._facts()
+    table = drivers._coverage_table(f)
+    total = float(f.parts.dgt_total_bn_km.iloc[0])
+    rows = re.findall(r"<tr><th[^>]*>(.*?)</th><td[^>]*>(.*?)</td><td[^>]*>(.*?)</td></tr>", table)
+    assert len(rows) == len(drivers.COVERAGE_LABELS)
+
+    def values(cell: str) -> list[float]:
+        return [float(v) for v in re.findall(r"-?[\d.]+", cell.replace("\u2212", "-"))]
+
+    for label, km, share in rows:
+        km_values, share_values = values(km), values(share)
+        assert len(km_values) == len(share_values), label
+        # Each share is its own kilometres over the total, in the same position.
+        for km_value, share_value in zip(km_values, share_values, strict=True):
+            assert abs(100 * km_value / total - share_value) <= 1, (label, km, share)
+
+
+def test_the_catalonia_notes_have_no_doubled_article(captions: dict[str, str]) -> None:
+    notes = _text(regional._catalonia_notes(captions))
+    assert "repository's the" not in notes
+    assert "the consistency checks on the file are in the downloads of that page" in notes

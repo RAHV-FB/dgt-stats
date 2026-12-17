@@ -785,8 +785,8 @@ def _catalonia_notes(captions: dict[str, str]) -> str:
         f'<h2 id="{CAT_NOTES}">{TITLES["catalonia"]}: every fatal share and the checks on the '
         "file</h2>"
         f"<p>These notes support {page}. How a share computed from crash records is read is set "
-        'out under <a href="#records">Reading police crash records</a>; the repository\'s '
-        "the consistency checks on the file are in the downloads of that page.</p>"
+        'out under <a href="#records">Reading police crash records</a>; the consistency checks '
+        "on the file are in the downloads of that page.</p>"
         '<h3 id="catalonia-shares">Fatal share by zone, road, vehicle, speed limit, crash type, '
         "lighting and junction</h3>"
         "<p>Each group is one circumstance at a time, so the groups overlap. A crash involving "

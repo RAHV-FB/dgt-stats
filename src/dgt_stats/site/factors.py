@@ -69,6 +69,19 @@ def _facts() -> SimpleNamespace:
     yearly = speed["yearly"]
     by_type = yearly[yearly.totals_source == "microdata"]
     types_span = f"{int(by_type.year.min())}–{int(by_type.year.max())}"
+    # The years in which the crash records reproduce the report's totals: every zone, crashes and
+    # deaths, checked by ``validate.check_speed_report_scope``.
+    scope = read_table("validation")
+    scope = scope[scope.check == "speed_report_scope"]
+    reconciled = {
+        int(year)
+        for year, rows in scope.groupby("year")
+        if rows.passed.astype(bool).all()
+        and set(rows.unit)
+        == {f"{zone}:{metric}" for zone in factors.ZONE_LABELS for metric in ("crashes", "deaths")}
+    }
+    # The factors the report records: the four the page reads and the one it leaves out.
+    report_factors = len(factors.FACTOR_LABELS) + len(factors.OMITTED_FACTORS)
     crude, rate = float(adjusted.crude_ratio), float(adjusted.rate_ratio)
     adjusted_ci = f"{float(adjusted.ratio_low):.2f}–{float(adjusted.ratio_high):.2f}"
     where_share = 1 - math.log(rate) / math.log(crude)
@@ -262,6 +275,11 @@ def _facts() -> SimpleNamespace:
     n_type_years = int(by_type.year.nunique())
     type_df = int(types.df.iloc[0])
     checks = {
+        "the crash records reproduce the report's totals in every year of the road-type "
+        "comparison, and only in those": reconciled == {int(year) for year in by_type.year},
+        "the report records five factors and the page reads the four it labels": report_factors == 5
+        and set(numbers["shares"].index.get_level_values("factor"))
+        == set(factors.FACTOR_LABELS.values()),
         "speed crashes are a larger share of deaths than of crashes": float(latest.share_of_deaths)
         > float(latest.share_of_crashes),
         "the adjusted ratio is above one and below the crude one": 1 < rate < crude,
@@ -709,9 +727,11 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"<p>These notes support {page}; the {document} gives the full account. The data are "
         'DGT\'s <span lang="es">Informe temático Factor Velocidad</span>, which leaves out '
         "Catalonia and the Basque Country and gives crashes and deaths with speed recorded by "
-        "road type, and the injury crashes with each of four factors recorded. Totals of all "
+        "road type, and the injury crashes with each of five factors recorded. Totals of all "
         "crashes by road type come from DGT's crash records for the same provinces, which "
-        f"reproduce the report's totals exactly in every year from {f.first} to {f.last}; the "
+        "reproduce the report's totals exactly in every year both cover, "
+        f"{int(f.by_type.year.min())} to {int(f.by_type.year.max())}, the years of the "
+        "comparison by road type; the "
         "report's interurban categories are matched to the records' road types by name, a match "
         "checked only through the interurban total.</p>"
         "<p>The report's <span lang=\"es\">autopistas</span>, the page's motorways, are the "

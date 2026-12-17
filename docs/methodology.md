@@ -305,8 +305,9 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   pipeline. In CI a test that skips because a layer or table is missing fails instead
   (`REQUIRE_DATA`).
 - Numbers on the site and in `FINDINGS.md` are computed from the committed tables, apart from the
-  coverage years and file dates the site reads from the tracked raw files. Tests guard the
-  qualitative claims, so a sentence that the tables stop supporting fails the build.
+  coverage years and file dates the site reads from the tracked raw files. Checks in the page
+  builders guard many of the qualitative claims, so a guarded sentence that the tables stop
+  supporting fails the build; not every sentence has such a check.
 
 ## Limits
 
