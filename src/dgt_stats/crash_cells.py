@@ -17,7 +17,9 @@ The groupings:
   (11-19, by side and outcome) form one type, so the list stays readable, and that code 9, an
   overturn on the carriageway, is a fall in the four Catalan provinces' records, which never use
   the fall code and give the falls that code (``features.crash_type_codes``, as the association
-  analysis reads it). Some records code the crash type their own way in some years
+  analysis reads it), except that Barcelona city's records of the first year give most falls
+  without a death or a hospital admission within 24 hours code 19, which counts as a run-off
+  (``dgt_coding.city_checks``). Some records code the crash type their own way in some years
   (``dgt_coding.crash_type_regimes``); the explorer names them where a selection includes them;
 * road user: DGT's twelve per-crash death counts in eight groups. Personal mobility vehicles
   (e-scooters) have their own count only from 2020; before, such deaths are under other

@@ -272,7 +272,8 @@ and from 1.28 to 1.07 for a death or a hospitalisation. The page notes the refit
 row's crashes come from one of these sets. The tables name each outcome in an `outcome_label`
 column: "serious" is a death or a hospitalisation within 30 days, the deaths included.
 
-A missing value is a level of its own, and no level may stand in for the outcome. In the four
+A missing value is a level of its own (one held by fewer than 500 crashes is merged into the
+field's reference level), and no level may stand in for the outcome. In the four
 Catalan provinces' records, road alignment off urban streets is unknown for 99.8% of the crashes
 without a death or a hospital admission within 24 hours and for 28.4% of those with one (1.5% and
 0.8% elsewhere); in rain the road surface is coded dry for 68% of the crashes with such an outcome
@@ -294,10 +295,11 @@ missing-value levels folded into their reference, without the Catalan crashes, a
 fields read as recorded, which shows how far they move the contrasts. The same records code the
 junction flag the wrong way round from 2023, which the regressions read the other way round (a
 sensitivity fit reads it as published), and code every urban street as road type 14, "other", in
-2024, which the regressions read as an urban street. They give falls the code for an overturn,
-which the regressions read as a fall: in every province and year from 2016 to 2023 the crashes so
-coded with a death or a hospital admission within 24 hours match the Servei Català de Trànsit
-file's falls. Barcelona city's records give the crash type according to the outcome ("other crash
+2024, which the regressions read as an urban street. They give falls the code for an overturn
+(except Barcelona city's of 2016, which give most falls without a death or a hospital admission
+within 24 hours code 19, other run-offs to the right), which the regressions read as a fall: in
+every province and year from 2016 to 2023 the crashes so coded with a death or a hospital
+admission within 24 hours match the Servei Català de Trànsit file's falls. Barcelona city's records give the crash type according to the outcome ("other crash
 type" is 0.5% of the crashes with a death or a hospital admission within 24 hours and 27% of the
 others), so the regressions do not read the crash type there. Outside Catalonia the same rule,
 applied to the crashes of each municipality, year and zone with at least 30 crashes with a death or

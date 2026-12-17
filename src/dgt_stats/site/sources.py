@@ -17,6 +17,7 @@ from dgt_stats import (
     io_exposure,
     io_population,
     io_traffic,
+    regions,
     risk_trends,
 )
 from dgt_stats.exposure_risk import coverage
@@ -613,6 +614,21 @@ def _audit() -> str:
     fields_or_text = (
         fields_or[0] if len(fields_or) == 1 else ", ".join(fields_or[:-1]) + " or " + fields_or[-1]
     )
+    # The regions besides Catalonia whose records move crashes from one road group to another
+    # within a zone from one year to the next (``dgt_coding.road_group_breaks``), as data.html's
+    # coding breaks name them.
+    moves = read_table("dgt_audit_road_breaks")
+    movers = [
+        regions.possessive(name)
+        for name in sorted(set(moves.community.astype(str)) - {"Catalonia"})
+    ]
+    _check(
+        bool(movers),
+        "sources",
+        "the records of some regions besides Catalonia move crashes from one road group to "
+        "another within a zone in some years",
+    )
+    movers_text = _join(movers)
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     return (
         "<h2>Uneven recording in the national crash records</h2>"
@@ -648,9 +664,11 @@ def _audit() -> str:
         "the wrong way round, recording crashes between junctions as at a junction and crashes "
         "at a junction as away from one, while the rest of Spain does neither. The crash type, "
         "the urban-motorway zone and some missing values are coded differently in some places "
-        "too: the Catalan provinces' records give falls the code for an overturn, and Barcelona "
-        "city's, Madrid city's, the Basque Country's and Andalusia's change codes from one year "
-        'to another (<a href="data.html#coding-breaks">coding breaks</a>).</p>'
+        "too: the Catalan provinces' records give most falls the code for an overturn, and "
+        "Barcelona city's, Madrid city's, the Basque Country's and Andalusia's change codes from "
+        f"one year to another. {movers_text[:1].upper()}{movers_text[1:]} records also move "
+        "crashes from one road type to another within a zone in some years "
+        '(<a href="data.html#coding-breaks">coding breaks</a>).</p>'
         "<p>How a field is filled in can also depend on the outcome. The Catalan file shows it "
         '(<a href="data.html#records">reading police crash records</a>), and so does DGT\'s. In '
         f"{_words(len(dependent))} of its fields the unrecorded share differs by a factor of "

@@ -444,6 +444,13 @@ def _facts() -> SimpleNamespace:
     falls_read = fall_coding.code_9.sum() - int(
         read_table("dgt_audit_place_coding").query("place == 'Barcelona city'").code_9.sum()
     )
+    # The year in which Barcelona city's records give that code only to the falls with a death or
+    # a hospital admission within 24 hours and the code for other run-offs to the right to most of
+    # the others (``dgt_coding.city_checks``); the regressions read no crash type in the city.
+    city_coding = read_table("dgt_audit_city_coding")
+    city_falls_years = dgt_coding.crash_type_codings(
+        read_table("dgt_audit_place_coding"), fall_coding
+    )["barcelona_city"]["falls_by_outcome"]
 
     # The refits without each recording regime: the terms of the regression for a death that
     # leave their interval, and the levels and Table 1 rows that rest mostly on one regime.
@@ -808,6 +815,10 @@ def _facts() -> SimpleNamespace:
         and int(city_not_read.crashes_catalonia.iloc[0]) == city_crashes
         and len(city_unread) == 1,
         "the Catalan records never use the fall code": int(fall_coding.code_10.sum()) == 0,
+        "in one year Barcelona city's records give that code only to the falls with a death or a "
+        "hospital admission within 24 hours, and the code for other run-offs to the right to most "
+        "of the others": len(city_falls_years) == 1
+        and all(dgt_coding.city_checks(city_coding).values()),
         "their crashes with a death or a hospital admission within 24 hours coded 9 are the "
         "Catalan file's falls in every province and year both cover": len(falls_compared)
         == fall_coding.province.nunique() * len(falls_years)
@@ -1236,9 +1247,9 @@ def page_severity(captions: dict[str, str]) -> str:
         f"“{f.other_type}” goes to {_fmt_pct(float(f.city_other.severe_share))} of the city's "
         "crashes with a death or a hospital admission within 24 hours and to "
         f"{_fmt_pct(float(f.city_other.other_share))} of the others, so the regressions read no "
-        f"crash type in the city's {_fmt_int(f.city_crashes)} crashes. The Catalan provinces' "
-        "records give falls the code for an overturn, and the regressions read it as a fall "
-        "there.</p>"
+        f"crash type in the city's {_fmt_int(f.city_crashes)} crashes. Outside the city the "
+        "Catalan provinces' records give falls the code for an overturn, and the regressions read "
+        "it as a fall there.</p>"
         f"<p>The records of {_count(f.cells.city.nunique())} cities fill "
         f"{_fields_or(f.cell_fields)} in according to the outcome on their streets in a year or "
         f"two: {features.city_years_in_text(f.city_year_rows, with_fields=False)}. The "
@@ -1595,7 +1606,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{float(f.other_level_refit.odds_ratio):.2f} to "
         f"{float(f.other_level_refit.odds_ratio_without):.2f}.</p>"
         "<p>The four Catalan provinces' records never use DGT's code for a fall, and give falls "
-        "the code for an overturn on the carriageway: in every province and year from "
+        "the code for an overturn on the carriageway, except Barcelona city's records of "
+        f"{_join([str(year) for year in f.city_falls_years])}, which give the code for other "
+        "run-offs to the right to most falls without a death or a hospital admission within 24 "
+        'hours (<a href="#coding-breaks">coding breaks</a>): in every province and year from '
         f"{f.falls_years[0]} to {f.falls_years[-1]}, as many of their crashes with a death or a "
         "hospital admission within 24 hours carry that code as the Servei Català de Trànsit's "
         'file counts falls on the road (<a href="tables/dgt_audit_fall_coding.csv">falls by '

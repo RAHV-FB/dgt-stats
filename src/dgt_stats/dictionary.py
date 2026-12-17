@@ -27,10 +27,13 @@ from dgt_stats import (
     driver_risk,
     edm2018,
     factors,
+    features,
+    labels,
     metrics,
     models,
     policy,
     risk_trends,
+    road_class,
     seasonality,
     severity_model,
     severity_tests,
@@ -307,10 +310,41 @@ _CONTRAST_COLUMNS = {
     "not the effect of changing the circumstance.",
 }
 
+# The owners of DGT's road-owner codes, as the Basque owner table's columns name them.
+_OWNERS = {
+    1: "the State",
+    2: "the autonomous community",
+    3: "a provincial council",
+    4: "a municipality",
+    5: "another body",
+}
+
+# The sets of records the DGT association model is refitted without, in words.
+_REGIMES = "; ".join(regime.label for regime in models.REGIMES.values())
+# A crash with a death or a hospital admission within 24 hours: the counts the police have when
+# they fill in the form, by which the model judges whether a field is filled in by the outcome.
+_SEVERE_24H = "with a death or a hospital admission within 24 hours"
+# The Catalan severity model's rule for a field filled in according to the outcome, as the city-year
+# and outcome-recording tables apply it.
+_RULE = (
+    f"at least {features.CELL_MIN_SHARE:.0%} of the other crashes leave the field unrecorded and "
+    f"the ratio is {features.CELL_RATIO_LIMIT} or more, or 1/{features.CELL_RATIO_LIMIT} or less"
+)
+
+# The DGT association model's outcome, as a key and in words (``features.OUTCOME_LABELS``).
+_OUTCOME = (
+    "fatal (a death within 30 days) or serious (a death, or an admission to hospital for more "
+    "than 24 hours, within 30 days)."
+)
+_OUTCOME_LABEL = (
+    "The outcome in words: death within 30 days (fatal), or death or hospitalisation within 30 "
+    "days (serious, the deaths included)."
+)
+
 # The DGT association model's odds ratios.
 _ODDS_COLUMNS = {
-    "outcome": "fatal (a death within 30 days) or serious (a death, or an admission to "
-    "hospital for more than 24 hours, within 30 days).",
+    "outcome": _OUTCOME,
+    "outcome_label": _OUTCOME_LABEL,
     "predictor": "The model's predictor.",
     "predictor_label": "The predictor in words.",
     "level": "The predictor's level.",
@@ -331,6 +365,7 @@ _ODDS_RATIO = (
 
 _LOCATION_COLUMNS = {
     "outcome": _ODDS_COLUMNS["outcome"],
+    "outcome_label": _OUTCOME_LABEL,
     "zone": "Zone of the crash in the model (street, interurban road and so on).",
     "road": "Road type in the model.",
     "is_reference": "True for the reference location (an urban street in the street zone), "
@@ -344,6 +379,8 @@ _LOCATION_COLUMNS = {
     "term_provinces_with_events": "Provinces with at least one such crash.",
     "term_largest_province": "INE code of the province with most of the term's crashes.",
     "term_largest_province_share": "That province's share of the term's crashes (0 to 1).",
+    "largest_province": "INE code of the province with most of the location's crashes.",
+    "largest_province_share": "That province's share of the location's crashes (0 to 1).",
     "log_odds": "Log odds ratio of the location against the reference: the sum of its zone and "
     "road-type coefficients.",
     "se": "Standard error of log_odds, from the clustered covariance of the two coefficients.",
@@ -678,11 +715,13 @@ TABLES: dict[str, Table] = {
             "year": "Calendar year.",
             "deaths_microdata": "Interurban deaths in the crash records.",
             "deaths_counted_network": "Of them, on roads of the State, the regions and the "
-            "provincial councils, whose kilometres the Ministry counts: by the owner code, and in "
-            "the four Catalan provinces, whose records code the owner by the outcome, also by the "
-            "road's name.",
-            "deaths_named_in": "Of deaths_counted_network, the Catalan deaths that the road's "
-            "name puts on those networks although their owner code does not.",
+            "provincial councils, whose kilometres the Ministry counts: by the owner code, and "
+            "also by the road's name in the four Catalan provinces, whose records code the owner "
+            "by the outcome, and in the three Basque provinces, whose records code the same "
+            "road's owner differently from year to year.",
+            "deaths_named_in": "Of deaths_counted_network, the deaths that the road's name puts "
+            "on those networks although their owner code does not: Catalan and Basque.",
+            "deaths_named_in_basque": "Of deaths_named_in, the Basque ones (the rest are Catalan).",
             "deaths_municipal": "On roads run by municipalities.",
             "deaths_other_owner": "On roads of other owners.",
             "deaths_outside": "deaths_microdata − deaths_counted_network: on roads the "
@@ -872,9 +911,34 @@ TABLES: dict[str, Table] = {
             "owner_municipal": "Coded to a municipality (4).",
             "owner_other": "Coded to another body (5).",
             "owner_not_specified": "Coded to no owner.",
-            "in_km_coverage": "Counted as on the measured networks: by the owner code, and in the "
-            "Catalan provinces, whose records code the owner by the outcome, also by the road's "
-            "name.",
+            "in_km_coverage": "Counted as on the measured networks: by the owner code, and also by "
+            "the road's name in the Catalan provinces, whose records code the owner by the "
+            "outcome, and in the Basque provinces, whose records code the same road's owner "
+            "differently from year to year.",
+        },
+    ),
+    "road_class_basque_owner_coding": Table(
+        "How DGT's crash records code the owner of an interurban road in the three Basque "
+        "provinces, by year and group of road: the same roads carry different owner codes in "
+        "different years, so the measured networks' coverage reads a numbered Basque road from "
+        "its name. Deaths are within 30 days. One row per year and group of road.",
+        ("dgt",),
+        {
+            "year": "Calendar year.",
+            "road_group": "The group's key: "
+            + "; ".join(f"{key}, {label}" for key, label in road_class.BASQUE_ROAD_GROUPS.items())
+            + ". The last is what the records say, not what the road is.",
+            "road_group_label": "The group in words.",
+            "crashes": "Interurban injury crashes.",
+            "deaths": "Deaths within 30 days in them.",
+            **{
+                column: f"Of the crashes, coded to {_OWNERS[code]} (owner code {code})."
+                for column, code in road_class.OWNER_COLUMNS.items()
+            },
+            "owner_not_specified": "Of the crashes, coded to no owner.",
+            "in_km_coverage": "Crashes counted as on the measured networks: on a numbered road "
+            "whatever the owner code, on a road the records do not name by the owner code.",
+            "deaths_in_km_coverage": "Deaths in those crashes.",
         },
     ),
     # ------------------------------------------------------------------ seasons
@@ -1963,6 +2027,7 @@ TABLES: dict[str, Table] = {
         ("dgt",),
         {
             "outcome": _ODDS_COLUMNS["outcome"],
+            "outcome_label": _OUTCOME_LABEL,
             "variant": "The variant's key.",
             "variant_label": "The variant in words.",
             "predictor": "The predictor.",
@@ -1982,6 +2047,7 @@ TABLES: dict[str, Table] = {
         ("dgt",),
         {
             "outcome": _ODDS_COLUMNS["outcome"],
+            "outcome_label": _OUTCOME_LABEL,
             "treatment": "How the flag is read.",
             "treatment_label": "The treatment in words.",
             "used": "True for the treatment the model uses.",
@@ -1999,25 +2065,86 @@ TABLES: dict[str, Table] = {
         },
     ),
     "q3_regime_sensitivity": Table(
-        "Every odds ratio of the association model beside the same model refitted without the "
-        "four Catalan provinces, whose records fill some fields in according to the outcome. "
-        "One row per outcome, predictor and level (year terms left out).",
+        "Every odds ratio of the association model beside the same model refitted without one "
+        "set of records that codes some fields its own way (models.REGIMES: "
+        f"{_REGIMES}), the Catalan provinces' records among them because they fill some fields "
+        "in according to the outcome. One row per set of records, outcome, predictor and level "
+        "(year terms left out).",
         ("dgt",),
         {
+            "regime": "The key of the set of records left out of the refit.",
+            "regime_label": "That set of records in words.",
             **{k: v for k, v in _ODDS_COLUMNS.items() if k not in ("log_odds", "se")},
             "odds_ratio": _ODDS_RATIO,
-            "is_nuisance": "True for a level that records a missing value.",
-            "odds_ratio_without": "The odds ratio refitted without the excluded provinces.",
+            "is_nuisance": "True for a level that records a missing value or a field left "
+            "unread: fitted, never read as an effect.",
+            "odds_ratio_without": "The odds ratio refitted without that set of records; empty "
+            "where the refit cannot estimate the level.",
             "or_low_without": CLUSTERED.low("odds_ratio_without"),
             "or_high_without": CLUSTERED.high("odds_ratio_without"),
-            "crashes": "Crashes at the level, all provinces.",
-            "crashes_without": "Crashes at the level without the excluded provinces.",
+            "crashes": "Crashes at the level, all records.",
+            "crashes_without": "Crashes at the level without that set of records.",
             "n": "Crashes of the full model.",
             "n_without": "Crashes of the refit.",
-            "excluded_provinces": "INE codes of the provinces left out.",
             "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio.",
             "within_full_interval": "True when odds_ratio_without lies within the full model's "
             "interval.",
+        },
+    ),
+    "q3_regime_locations": Table(
+        "The odds of each outcome at each combination of zone and road type against an urban "
+        "street (as in q3_location_contrasts) beside the same contrasts refitted without one set "
+        "of records that codes some fields its own way (models.REGIMES, as in "
+        "q3_regime_sensitivity). One row per set of records, outcome and location (the reference "
+        "left out).",
+        ("dgt",),
+        {
+            "regime": "The key of the set of records left out of the refit.",
+            "regime_label": "That set of records in words.",
+            "outcome": _OUTCOME,
+            "outcome_label": _OUTCOME_LABEL,
+            "zone": _LOCATION_COLUMNS["zone"],
+            "road": _LOCATION_COLUMNS["road"],
+            "crashes": "Crashes at this location, all records.",
+            "crashes_in_regime": "Of them, in that set of records, which the refit leaves out.",
+            "odds_ratio": "The odds of the outcome at this location against an urban street in "
+            "the full model, other predictors held equal.",
+            "or_low": CLUSTERED.low("odds_ratio"),
+            "or_high": CLUSTERED.high("odds_ratio"),
+            "odds_ratio_without": "The same refitted without that set of records; empty where "
+            "the refit cannot estimate it.",
+            "or_low_without": CLUSTERED.low("odds_ratio_without"),
+            "or_high_without": CLUSTERED.high("odds_ratio_without"),
+            "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio.",
+            "within_full_interval": "True when odds_ratio_without lies within the full model's "
+            "interval.",
+        },
+    ),
+    "q3_level_ratios": Table(
+        "Two crash types compared in the association model by the ratio of their odds ratios, "
+        "with its interval from the fit's covariance (models.level_ratio), in the model of every "
+        "zone and in each zone fitted apart: two levels are told apart by this ratio, not by "
+        "whether their intervals overlap. One row per outcome, stratum and pair of levels.",
+        ("dgt",),
+        {
+            "outcome": _OUTCOME,
+            "outcome_label": _OUTCOME_LABEL,
+            "stratum": "all zones (the full model), or the zone fitted apart (street or "
+            "interurban road).",
+            "predictor": "The model's predictor.",
+            "level": "The level compared.",
+            "against": "The level it is compared with.",
+            "odds_ratio_level": "level's odds ratio against the predictor's reference level.",
+            "odds_ratio_against": "against's odds ratio against the predictor's reference level.",
+            "ratio": "odds_ratio_level ÷ odds_ratio_against: how many times the odds of the "
+            "outcome at level are those at against, other predictors held equal.",
+            "ratio_low": "Lower end of the 95% Wald interval of ratio, from the difference of "
+            "the two log odds ratios and their covariance, standard errors clustered by province.",
+            "ratio_high": "Upper end of that interval.",
+            "p_value": "Two-sided p-value of the difference of the two log odds ratios "
+            "(clustered).",
+            "n": "Crashes the fit is fitted on.",
+            "events": "Of them, crashes with the outcome.",
         },
     ),
     "q3_holdout_summary": Table(
@@ -2026,6 +2153,7 @@ TABLES: dict[str, Table] = {
         ("dgt",),
         {
             "outcome": _ODDS_COLUMNS["outcome"],
+            "outcome_label": _OUTCOME_LABEL,
             "train_years": "Years fitted.",
             "test_years": "Years scored.",
             "first_train_year": "First year fitted.",
@@ -2049,6 +2177,104 @@ TABLES: dict[str, Table] = {
             "auc_missing_only": "The same from nothing but which fields were left unrecorded.",
             "levels_merged_on_training_years": "Levels too small on the years fitted, merged "
             "into their reference.",
+        },
+    ),
+    "q3_calibration": Table(
+        "How the association model's predictions compare with what happened in the years it was "
+        "scored on (the holdout of q3_holdout_summary): the crashes of those years in ten groups "
+        "of equal size, by predicted probability. One row per outcome and tenth.",
+        ("dgt",),
+        {
+            "decile": "The tenth of predicted probability, 1 (lowest) to 10 (highest).",
+            "crashes": "Crashes of the years scored in the tenth.",
+            "predicted": "Their mean predicted probability of the outcome (0 to 1).",
+            "observed": "Their share with the outcome (0 to 1).",
+            "outcome": _OUTCOME,
+            "outcome_label": _OUTCOME_LABEL,
+        },
+    ),
+    "q3_crash_type_recording": Table(
+        "How each place's records give the crash type among the crashes "
+        f"{_SEVERE_24H} (severe) and the others, {_DGT_YEARS}: a place is a city with at least "
+        f"{features.CITY_UNIT_CRASHES:,} crashes, or a province without its cities. A crash type "
+        "that a place's records give according to the outcome has its share of the severe "
+        "crashes far apart from its share of the others. One row per place and crash type.",
+        ("dgt",),
+        {
+            "province": "INE province code.",
+            "municipality": "INE code of the city; empty for a province without its cities.",
+            "place": "The place in words.",
+            "city": "True for a city counted apart from its province.",
+            "catalan": "True for the four Catalan provinces.",
+            "crash_type": "The crash type as the association model reads DGT's code (the Catalan "
+            "provinces' overturn code as a fall), before any is left unread.",
+            "severe": f"The place's crashes of this type {_SEVERE_24H}.",
+            "other": "The place's other crashes of this type.",
+            "severe_crashes": f"All the place's crashes {_SEVERE_24H}.",
+            "other_crashes": "All the place's other crashes.",
+        },
+    ),
+    "q3_city_year_recording": Table(
+        "How the records of each municipality, year and zone outside the four Catalan provinces "
+        f"fill in lighting, weather, road surface and alignment among the crashes {_SEVERE_24H} "
+        f"(severe) and the others, {_DGT_YEARS}. A field is filled in according to the outcome "
+        f"in a cell when {_RULE} (the Catalan severity model's rule). One row per cell with at "
+        f"least {features.MIN_CELL_SEVERE} severe crashes, and per field.",
+        ("dgt",),
+        {
+            "province": "INE province code.",
+            "province_name": "The province.",
+            "municipality": "INE municipality code as DGT records it, its codes for small towns "
+            "pooled by province included.",
+            "city": "The city's name where the pages name it; empty otherwise.",
+            "year": "Calendar year.",
+            "zone": "The zone as the association model reads it (street, interurban road and so "
+            "on).",
+            "field": "The field's key in the model: lighting, weather, surface or alignment.",
+            "field_label": "The field in words.",
+            "severe_crashes": f"The cell's crashes {_SEVERE_24H}.",
+            "other_crashes": "The cell's other crashes.",
+            "severe_unrecorded": "Of the severe crashes, those that leave the field unrecorded "
+            "(unknown or not specified, never not applicable).",
+            "other_unrecorded": "Of the others, those that leave it unrecorded.",
+            "unrecorded": "severe_unrecorded + other_unrecorded.",
+            "unrecorded_share_severe": "severe_unrecorded ÷ severe_crashes (0 to 1).",
+            "unrecorded_share_other": "other_unrecorded ÷ other_crashes (0 to 1).",
+            "ratio_severe_to_other": "unrecorded_share_severe ÷ unrecorded_share_other; empty "
+            "where none of the other crashes leaves the field unrecorded.",
+            "outcome_dependent": f"True when {_RULE}.",
+            "p_value": "Two-sided p-value of a Fisher exact test of the two unrecorded shares: "
+            "how often chance alone would set them as far apart in a cell of that size.",
+            "not_read": "True where the association model leaves the field unread in the cell: "
+            f"outcome_dependent, at least {features.MIN_CELL_UNRECORDED} crashes unrecorded and "
+            f"p_value below {features.CELL_ALPHA:.0%}.",
+        },
+    ),
+    "q3_city_year_sensitivity": Table(
+        "Every odds ratio of the association model beside the same model with the fields it "
+        "leaves unread in some city-years (not_read in q3_city_year_recording) read as recorded "
+        "there instead. One row per outcome and level (year terms and reference levels left "
+        "out); a level only one of the two fits has keeps the other side empty.",
+        ("dgt",),
+        {
+            "outcome": _OUTCOME,
+            "outcome_label": _OUTCOME_LABEL,
+            "predictor": "The model's predictor.",
+            "predictor_label": "The predictor in words.",
+            "level": "The predictor's level.",
+            "is_nuisance": "True for a level that records a missing value or a field left "
+            "unread: fitted, never read as an effect.",
+            "odds_ratio": "The level's odds ratio in the model.",
+            "or_low": CLUSTERED.low("odds_ratio"),
+            "or_high": CLUSTERED.high("odds_ratio"),
+            "odds_ratio_as_recorded": "The level's odds ratio with those fields read as recorded.",
+            "or_low_as_recorded": CLUSTERED.low("odds_ratio_as_recorded"),
+            "or_high_as_recorded": CLUSTERED.high("odds_ratio_as_recorded"),
+            "crashes": "Crashes at the level in the model.",
+            "crashes_as_recorded": "Crashes at the level with the fields read as recorded.",
+            "ratio_as_recorded_to_model": "odds_ratio_as_recorded ÷ odds_ratio.",
+            "within_model_interval": "True when odds_ratio_as_recorded lies within the model's "
+            "interval.",
         },
     ),
     "q3_outcome_recording": Table(
@@ -2102,9 +2328,9 @@ TABLES: dict[str, Table] = {
         ("dgt",),
         {
             "profile": "The crash profile.",
-            "fatal": "Predicted probability of a death within 30 days (0 to 1).",
-            "serious": "Predicted probability of a death, or an admission to hospital for more "
-            "than 24 hours, within 30 days (0 to 1).",
+            "death_within_30_days": "Predicted probability of a death within 30 days (0 to 1).",
+            "death_or_hospitalisation_within_30_days": "Predicted probability of a death, or an "
+            "admission to hospital for more than 24 hours, within 30 days (0 to 1).",
         },
     ),
     # ------------------------------------------------------------------ Catalonia
@@ -2766,6 +2992,108 @@ TABLES: dict[str, Table] = {
             f"{dgt_coding.MAX_PRESENCE_SHARE:.0%}.",
             "cat_file_severe_crashes": "Catalan file: crashes with a death or serious injury.",
             "cat_file_fog": "Of them, with fog recorded.",
+        },
+    ),
+    "dgt_audit_place_coding": Table(
+        f"DGT's crash records by place and year, {_DGT_YEARS}: each crash-type code as DGT "
+        "publishes it, the urban-motorway zone and some missing-value codes, in the places whose "
+        "records code them their own way and in the rest of Spain. A crash belongs to the first "
+        "place in the list that holds it. One row per place and year.",
+        ("dgt",),
+        {
+            "place": "The place: " + ", ".join(name for name, _, _ in dgt_coding.PLACES) + ".",
+            "year": "Calendar year.",
+            "crashes": "Injury crashes.",
+            **{
+                f"code_{code}": f"Crashes with DGT's crash-type code {code}: {label.lower()}."
+                for code, label in (
+                    (int(key), value) for key, value in labels.ENGLISH["TIPO_ACCIDENTE"].items()
+                )
+                if code in dgt_coding.CRASH_TYPE_CODES
+            },
+            "zone_4": f"Crashes in zone {dgt_coding.URBAN_MOTORWAY_ZONE}, an urban motorway or "
+            "dual carriageway.",
+            **{
+                name: f"Crashes coded {code} in {column}."
+                for column, code, name in dgt_coding.PLACE_MISSING_CODES
+            },
+        },
+    ),
+    "dgt_audit_fall_coding": Table(
+        f"The four Catalan provinces' crash-type codes {dgt_coding.OVERTURN_CODE} (overturn on "
+        f"the carriageway) and {dgt_coding.FALL_CODE} (fall) in DGT's records, by province and "
+        "year, beside the falls on the road in the Servei Català de Trànsit's file, which holds "
+        f"the crashes {_SEVERE_24H}. One row per province and year.",
+        ("dgt", "sct"),
+        {
+            "province": "INE province code.",
+            "province_name": "The province.",
+            "year": "Calendar year.",
+            "crashes": "The province's injury crashes in DGT's records.",
+            "code_9": "Of them, coded 9, an overturn on the carriageway.",
+            "code_10": "Of them, coded 10, a fall.",
+            "severe_crashes": f"Of them, {_SEVERE_24H}.",
+            "severe_code_9": "Of those, coded 9.",
+            "severe_code_10": "Of those, coded 10.",
+            "cat_file_severe_crashes": "The province's crashes in the Servei Català de Trànsit's "
+            "file; empty in the years it does not cover.",
+            "cat_file_falls": "Of them, falls on the road (subtype “Caiguda en la via”); empty "
+            "in the years the file does not cover.",
+            "falls_match": "True where severe_code_9 equals cat_file_falls; empty in the years "
+            "the file does not cover.",
+        },
+    ),
+    "dgt_audit_city_coding": Table(
+        "Barcelona city's crashes in DGT's records by year: those coded 9 (overturn on the "
+        "carriageway), 19 (another run-off to the right) and 20 (other crash type), each also "
+        f"among the crashes {_SEVERE_24H}, beside the city's crashes and falls in the Servei "
+        "Català de Trànsit's file. One row per year.",
+        ("dgt", "sct"),
+        {
+            "year": "Calendar year.",
+            "crashes": "The city's injury crashes.",
+            "severe_crashes": f"Of them, {_SEVERE_24H}.",
+            **{
+                column: text
+                for code, kind in (
+                    (9, "an overturn on the carriageway"),
+                    (19, "another run-off to the right"),
+                    (20, "other crash type"),
+                )
+                for column, text in (
+                    (f"code_{code}", f"Of the crashes, coded {code}, {kind}."),
+                    (f"severe_code_{code}", f"Of those coded {code}, {_SEVERE_24H}."),
+                )
+            },
+            "cat_file_severe_crashes": "The city's crashes in the Servei Català de Trànsit's "
+            "file; empty in the years it does not cover.",
+            "cat_file_falls": "Of them, falls on the road (subtype “Caiguda en la via”); empty "
+            "in the years the file does not cover.",
+            "falls_match": "True where severe_code_9 equals cat_file_falls; empty in the years "
+            "the file does not cover.",
+        },
+    ),
+    "dgt_audit_outcome_recording": Table(
+        "Each field's unrecorded share among the crashes with a death within 30 days and the "
+        "others, in the four Catalan provinces' records and the rest of Spain's, over all zones "
+        f"and within the urban streets and the interurban roads, {_DGT_YEARS}, counting only the "
+        "crashes the field applies to. One row per field, region and zone.",
+        ("dgt",),
+        {
+            "field": "DGT's field (column).",
+            "field_group": "The field, with the right-of-way flags counted as one (PRIORI_*).",
+            "region": "Catalonia or rest of Spain.",
+            "zone": "The crashes compared: " + ", ".join(dgt_coding.OUTCOME_ZONES) + ".",
+            "fatal_crashes": "Crashes with a death within 30 days that the field applies to.",
+            "other_crashes": "The other crashes it applies to.",
+            "unrecorded_share_fatal": "Share of fatal_crashes that leave the field unrecorded "
+            "(not specified, unknown or blank; 0 to 1).",
+            "unrecorded_share_not_fatal": "Share of other_crashes that leave it unrecorded.",
+            "ratio_fatal_to_not_fatal": "unrecorded_share_fatal ÷ unrecorded_share_not_fatal.",
+            "outcome_dependent": f"True when at least {dgt_coding.OUTCOME_MIN_SHARE:.0%} of the "
+            "other crashes leave the field unrecorded and the ratio is "
+            f"{dgt_coding.OUTCOME_RATIO_LIMIT} or more, or 1/{dgt_coding.OUTCOME_RATIO_LIMIT} or "
+            "less (the Catalan severity model's rule).",
         },
     ),
     "validation": Table(

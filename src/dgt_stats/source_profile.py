@@ -247,11 +247,15 @@ def _dgt_artefacts() -> str:
             "(`dgt_audit_outcome_recording`)"
         )
     places, falls = _table("dgt_audit_place_coding"), _table("dgt_audit_fall_coding")
-    if places is None or falls is None:
+    city = _table("dgt_audit_city_coding")
+    if places is None or falls is None or city is None:
         return text + "; run `scripts/microdata.py analyse` for the crash-type coding breaks"
     failed = [
         claim
-        for claim, holds in dgt_coding.regional_break_checks(places, falls).items()
+        for claim, holds in {
+            **dgt_coding.regional_break_checks(places, falls),
+            **dgt_coding.city_checks(city),
+        }.items()
         if not holds
     ]
     if failed:
@@ -261,10 +265,17 @@ def _dgt_artefacts() -> str:
     animal = catalan.groupby("year")[f"code_{dgt_coding.ANIMAL_CODE}"].sum()
     early = dgt_coding.EARLY_LAST_YEAR
     other_year = dgt_coding.BASQUE_OTHER_YEAR
+    # The year in which Barcelona city's records give the overturn code only to the falls with a
+    # death or a hospital admission within 24 hours and code most of the others as other run-offs
+    # to the right (``dgt_coding.city_checks``).
+    by_outcome = dgt_coding.crash_type_codings(places, falls)["barcelona_city"]["falls_by_outcome"]
     text += (
-        "; the Catalan provinces code falls as overturns, have no chain-collision code and code "
-        f"animal strikes only from {int(animal.index[animal > 0].min())}; Barcelona city's crash "
-        f"type changes between {first} and {dgt_coding.BARCELONA_SETTLED}; Madrid city's zone, "
+        "; the Catalan provinces code falls as overturns (Barcelona city's records of "
+        f"{_join_words([str(year) for year in by_outcome])} code most of those without a death "
+        "or a hospital admission within 24 hours as other run-offs), have no chain-collision code "
+        f"and code animal strikes only from {int(animal.index[animal > 0].min())}; Barcelona "
+        f"city's crash type changes between {first} and {dgt_coding.BARCELONA_SETTLED}; Madrid "
+        "city's zone, "
         "weather, run-offs and head-on and side collisions, and Andalusia's weather and surface, "
         f"change after {early}; the Basque Country's records code no falls and more chain "
         f"collisions in {first}, collisions with an obstacle where their other years code "
@@ -272,7 +283,7 @@ def _dgt_artefacts() -> str:
         f"crashes as other crash types until {other_year} (most in {other_year}) and as "
         f"overturns until {dgt_coding.BASQUE_OVERTURN_UNTIL}, more crashes as falls from "
         f"{dgt_coding.BASQUE_FALL_FROM}, and more missing values in {first} and {last} "
-        "(`dgt_audit_place_coding` and `dgt_audit_fall_coding`)"
+        "(`dgt_audit_place_coding`, `dgt_audit_fall_coding` and `dgt_audit_city_coding`)"
     )
     recording, crash_types = _table("q3_outcome_recording"), _table("q3_crash_type_recording")
     city_years = _table("q3_city_year_recording")

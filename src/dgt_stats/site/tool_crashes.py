@@ -302,8 +302,23 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
     other_share = share("Basque Country", dgt_coding.OTHER_TYPE_CODE)
     rest_other = share(rest, dgt_coding.OTHER_TYPE_CODE)
     after_other = [year for year in every if year > other_years[-1]]
+    # The Basque "other crash type" of each year up to its peak year, and of the peak year itself,
+    # which gives it to more than twice either neighbouring year's share (``regional_break_checks``).
+    peak_other = dgt_coding.BASQUE_OTHER_YEAR
+    before_peak = [year for year in other_years if year < peak_other]
+    _require(
+        {
+            "the Basque Country's own 'other crash type' ends in its peak year, after earlier "
+            "years of their own": bool(before_peak)
+            and other_years[-1] == peak_other
+            and float(other_share.loc[peak_other]) > float(other_share.loc[before_peak].max())
+        }
+    )
     other_spans = _spans(
-        other_share.loc[other_years], rest_other.loc[other_years], other_share.loc[after_other]
+        other_share.loc[before_peak],
+        other_share.loc[[peak_other]],
+        rest_other.loc[other_years],
+        other_share.loc[after_other],
     )
     overturn_share = share("Basque Country", dgt_coding.OVERTURN_CODE)
     rest_overturn = share(rest, dgt_coding.OVERTURN_CODE)
@@ -384,8 +399,9 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
             ),
             part(
                 other_years,
-                f"give “other crash type” to {other_spans[0]} of their crashes a year, against "
-                f"{other_spans[1]} in the rest of Spain's records and {other_spans[2]} in their own "
+                f"give “other crash type” to {other_spans[0]} of their crashes a year until "
+                f"{before_peak[-1]} and to {other_spans[1]} in {peak_other}, against "
+                f"{other_spans[2]} in the rest of Spain's records and {other_spans[3]} in their own "
                 f"from {after_other[0]}",
             ),
             part(
@@ -434,6 +450,41 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
             entry["reading"] = readings[key]
         out.append(entry)
     return out
+
+
+def _city_years() -> str:
+    """The sentence on the city-years whose records fill the lighting, the weather or the road
+    surface in according to the outcome on their streets, which the analysis of crash circumstances
+    leaves unread (``features.city_years_not_read``): the explorer counts crashes by none of those
+    fields, so it shows those records as DGT publishes them, and the build stops if it ever reads
+    one of them."""
+    city_years = read_table("q3_city_year_recording")
+    cells = features.city_years_not_read(city_years)
+    unread = {field for fields in cells.fields for field in fields}
+    fields = [name for name in features.PREDICTORS if name in unread]
+    read = {*crash_cells.COLUMNS, *crash_cells.DIMENSIONS}
+    _require(
+        {
+            "some city-years outside Catalonia fill a field in according to the outcome on their "
+            "streets, which the analysis leaves unread": not cells.empty
+            and bool(fields)
+            and bool((cells.zone == "street").all())
+            and not set(cells.province.astype(str)) & set(features.CATALAN_PROVINCES),
+            "the explorer's table counts crashes by none of those fields": not read
+            & {str(features.PREDICTORS[name]["source"]) for name in fields}
+            and not read & set(fields),
+        }
+    )
+    names = [f"the {features.PREDICTOR_LABELS[name].lower()}" for name in fields]
+    fields_text = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
+    severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
+    return (
+        f"On their urban streets, {esc(features.city_years_in_text(city_years, False))} fill "
+        f"{fields_text} in according to the outcome, and the analysis of crash circumstances "
+        f"leaves those fields unread there ({severity}). The explorer counts crashes by none of "
+        "those fields, so it shows those records as DGT publishes them and those city-years "
+        "change none of its figures."
+    )
 
 
 def _codes(group: str) -> str:
@@ -569,6 +620,7 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "coding of their own; a note under the result names the listed moves and records that a "
         "selection includes. Deaths of riders of personal mobility vehicles count under others "
         "and not specified.</p>"
+        f"<p>{_city_years()}</p>"
         f'<p>The <a href="tables/{TABLE}">full table (CSV)</a> has one row per year, region, '
         "road type and crash type with at least one recorded crash. Its crashes and deaths of "
         "each year add up to DGT's published yearly totals, which the records are checked "

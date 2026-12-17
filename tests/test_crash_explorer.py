@@ -649,11 +649,17 @@ def test_the_data_file_names_the_records_that_code_the_crash_type_their_own_way(
     other = _share(places, "Basque Country", dgt_coding.OTHER_TYPE_CODE)
     other_rest = _share(places, "rest of Spain", dgt_coding.OTHER_TYPE_CODE)
     until = dgt_coding.BASQUE_OTHER_YEAR
+    # The years before the Basque peak and the peak year itself are given apart, as the coding
+    # breaks give them: the peak is more than twice either neighbouring year's share.
     assert (
-        f"“other crash type” to {span(other.loc[:until])} of their crashes a year, against "
+        f"“other crash type” to {span(other.loc[: until - 1])} of their crashes a year until "
+        f"{until - 1} and to {pct(other.loc[until])} in {until}, against "
         f"{span(other_rest.loc[:until])} in the rest of Spain's records and "
         f"{span(other.loc[until + 1 :])} in their own from {until + 1}"
     ) in basque[2]["text"]
+    assert float(other.loc[until]) > 2 * max(
+        float(other.loc[until - 1]), float(other.loc[until + 1])
+    )
     overturn = _share(places, "Basque Country", dgt_coding.OVERTURN_CODE)
     overturn_rest = _share(places, "rest of Spain", dgt_coding.OVERTURN_CODE)
     until = dgt_coding.BASQUE_OVERTURN_UNTIL

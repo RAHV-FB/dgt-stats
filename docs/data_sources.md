@@ -340,11 +340,14 @@ year and province by province.
     to 19), which they give to 1-2% of their crashes a year against 7-9% from 2019; and the Basque
     Country's in every year: no code 10 and 8% code 5 in 2016, code 6 (collision with an obstacle)
     for 9-10% of their crashes a year and the run-off codes for 4-5% in 2017-2020, against 1-3% and
-    17-26% in their other years, "other" for 12-32% in 2016-2021 and code 9 for 4.0-8.4% in
-    2016-2022, against 2% and 0.6-0.8% in the rest of Spain's records and 3-4% and 1.8% in their own
-    later years, and code 10 for 13-15% from 2022, against at most 10% in their earlier years and in
-    the rest of Spain's records (`dgt_coding.crash_type_codings`, which takes those years from the
-    checks on the place table, `regional_break_checks`).
+    17-26% in their other years, "other" for 12-18% a year in 2016-2020 and 32% in 2021 and code 9
+    for 4.0-8.4% in 2016-2022, against 2% and 0.6-0.8% in the rest of Spain's records and 3-4% and
+    1.8% in their own later years, and code 10 for 13-15% from 2022, against at most 10% in their
+    earlier years and in the rest of Spain's records (`dgt_coding.crash_type_codings`, which takes
+    those years from the checks on the place table, `regional_break_checks`). The city-years whose
+    lighting, weather or road surface the association analysis leaves unread
+    (`q3_city_year_recording`) change none of the explorer's figures, which count crashes by none of
+    those fields; the explorer's notes say so.
 - Some records code missing values their own way in some years. The Basque Country's give the
   weather, road surface and alignment "unknown" to 60%, 49% and 13% of their 2016 crashes, against
   at most 24%, 25% and 2% later, and give lighting, weather and surface "not specified" to 463
