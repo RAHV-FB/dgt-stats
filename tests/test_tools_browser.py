@@ -288,7 +288,7 @@ def test_observed_measures_compare_two_groups_with_an_interval(browser, server) 
     ratio = killed["pairs"]["75+|45-64"]
     detail = _text(page, "[data-detail]")
     assert f"{ratio[0]:.2f} times (95% interval {ratio[1]:.2f}–{ratio[2]:.2f})" in detail
-    assert "15.9 per 1,000 drivers involved" in _text(page, "[data-headline]")
+    assert "15.1 per 1,000 drivers involved" in _text(page, "[data-headline]")
     # The same group on both sides is not a comparison.
     page.select_option("[name='b']", "75+")
     assert "Choose two different groups" in _text(page, "[data-detail]")

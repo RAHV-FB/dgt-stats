@@ -176,11 +176,13 @@ def test_licence_calibration_scales_by_prevalence_only() -> None:
         )
 
 
-def test_the_surveys_provinces_have_spains_lowest_young_licence_holding() -> None:
+def test_the_surveys_provinces_are_among_spains_lowest_in_young_licence_holding() -> None:
     table = national.young_licence_prevalence().set_index("place")
     assert len(table) == 53  # Spain and its 52 provinces
-    assert table.loc["08", "rank"] == 1 and table.loc["28", "rank"] == 2
-    assert table.loc["08", "ratio_18_29_to_45_64"] < table.loc["Spain", "ratio_18_29_to_45_64"]
+    # With the census and residents of 2025, Araba/Álava's ratio falls just below theirs.
+    assert table.loc["01", "rank"] == 1
+    assert table.loc["08", "rank"] == 2 and table.loc["28", "rank"] == 3
+    assert table.loc["28", "ratio_18_29_to_45_64"] < table.loc["Spain", "ratio_18_29_to_45_64"]
     # Carried per licence holder, the two surveys give drivers aged 18-29 more of the kilometres,
     # so a lower ratio than the central estimate.
     rates = national.rates()
@@ -319,11 +321,12 @@ def test_older_split_joint_interval(older_split_table) -> None:
     split = older_split_table.set_index(["profile", "assumption", "group"]).sort_index()
     barcelona = split.loc[(national.BARCELONA_METHOD, national.REFERENCE_SPLIT)]
     central = split.loc[(national.CENTRAL_METHOD, national.REFERENCE_SPLIT)]
-    assert barcelona.loc["75+", "ratio_to_45_64"] == pytest.approx(2.055, abs=0.001)
-    assert barcelona.loc["65-74", "ratio_to_45_64"] == pytest.approx(0.939, abs=0.001)
+    # On the crashes, residents and kilometres of 2025.
+    assert barcelona.loc["75+", "ratio_to_45_64"] == pytest.approx(2.104, abs=0.001)
+    assert barcelona.loc["65-74", "ratio_to_45_64"] == pytest.approx(0.943, abs=0.001)
     # The Madrid profile has fewer kilometres at 65 and over, so the average raises both.
-    assert central.loc["75+", "ratio_to_45_64"] == pytest.approx(2.427, abs=0.001)
-    assert central.loc["65-74", "ratio_to_45_64"] == pytest.approx(1.108, abs=0.001)
+    assert central.loc["75+", "ratio_to_45_64"] == pytest.approx(2.480, abs=0.001)
+    assert central.loc["65-74", "ratio_to_45_64"] == pytest.approx(1.110, abs=0.001)
     for _, row in split.iterrows():
         assert row.ratio_low <= row.ratio_to_45_64 <= row.ratio_high
         # The Monte Carlo error of each end is real but small against the interval's width.
