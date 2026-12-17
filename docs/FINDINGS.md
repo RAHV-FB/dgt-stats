@@ -65,14 +65,17 @@ whether it lasted.
 
 - **Weak.** Under every trend tried for the earlier months the model puts a step at July 2006 of
   −7.1% to −12.6%; weighted by how well each trend fits those months, −10.5% (95% interval −18.2% to
-  −2.0%). It is the largest step of the 15 Julys tested, with July 2004 next at −7.1%.
+  −2.0%). Refitted the same way on the 60 months before and 17 after each of 15 Julys, July 2006 has
+  the largest step, −9.8%, with July 2004 next at −7.1%.
 - **Not established.** That the fall lasted. Averaged over the 17 months from July 2006 the change
   runs from −1.8% to −11.5% across the trends: a drop in level in January 2004 gives a fall that
   lasts, −11.5% (−16.0% to −6.8%), a bend in August 2003 one that wears off by about July 2007,
   −2.5% (−9.1% to +4.6%). Weighted, it is −8.2% (−16.5% to +0.9%).
-- **Not established.** That the licence caused the fall. Under the two best-fitting trends deaths
-  had already dropped 7.9% or 9.7% in January 2004, and the 17 months after July 2004, before the
-  licence, fell further than those after July 2006 (−9.5% against −7.4%).
+- **Not established.** That the licence caused the fall. Deaths had already fallen by about as much
+  in 2004. The two best-fitting trends place that fall in January 2004, a drop of 7.9% or 9.7%. The
+  refit at July 2004 cannot place a change in the 18 months before that July, so it counts that
+  fall, or part of it, after that July: in the same refits, the 17 months after July 2004 fell
+  further than those after July 2006 (−9.5% against −7.4%).
 
 Main limit: one national monthly series, a long downward trend and no comparison group.
 

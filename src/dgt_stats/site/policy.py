@@ -1,8 +1,8 @@
 """The points-based driving licence: monthly road deaths around its start, a fall at the change
 whose persistence depends on the trend assumed for the earlier months, and the falsification tests
-(July placebos and forecasts made before each July) that the fall does not pass. The model, the
-six pre-trends and every specification are technical notes on the methodology page
-(``technical_notes``)."""
+(July placebos and forecasts made before each July), under which falls nearly as large follow
+other Julys. The model, the six pre-trends and every specification are technical notes on the
+methodology page (``technical_notes``)."""
 
 from __future__ import annotations
 
@@ -96,6 +96,14 @@ def _interval(row: pd.Series, prefix: str, decimals: int = 1) -> str:
     )
 
 
+def _gap_range(gaps: pd.Series) -> str:
+    """Shortfalls below the projections, every one negative, from the smallest to the largest in
+    whole percentages: '13% to 18%'."""
+    if not bool((gaps < 0).all()):
+        raise ValueError("policy page: a month quoted as below every projection is not")
+    return f"{abs(float(gaps.max())) * 100:.0f}% to {abs(float(gaps.min())) * 100:.0f}%"
+
+
 def _floor(value: float, decimals: int = 2) -> str:
     """A positive number rounded down, so that 'p of x or more' is never an overstatement."""
     return f"{math.floor(value * 10**decimals) / 10**decimals:.{decimals}f}"
@@ -124,19 +132,23 @@ def _facts() -> SimpleNamespace:
     last_knot = it.date - pd.DateOffset(months=policy.EDGE_MONTHS + 1)
     # The point at which the slope change has worn the step away under the bend.
     back_on_path = _months_after(it.date, float(bend.months_to_zero))
-    # Observed deaths against each projection, in the first two months and in the rest.
+    # Observed deaths against each projection: in the first two months together, in each of them,
+    # and in the rest.
     after = series[series.post.astype(bool)].reset_index(drop=True)
     first, rest = after.iloc[:2], after.iloc[2:]
     gaps = pd.DataFrame(
         {
             form: {
                 "first": float(first.deaths.sum() / first[f"counterfactual_{form}"].sum() - 1),
+                "month1": float(first.deaths.iloc[0] / first[f"counterfactual_{form}"].iloc[0] - 1),
+                "month2": float(first.deaths.iloc[1] / first[f"counterfactual_{form}"].iloc[1] - 1),
                 "rest": float(rest.deaths.sum() / rest[f"counterfactual_{form}"].sum() - 1),
             }
             for form in forms.index
         }
     ).T
-    first_months = f"{_month(first.period.iloc[0]).split()[0]} and {_month(first.period.iloc[1])}"
+    month1, month2 = (_month(first.period.iloc[i]).split()[0] for i in (0, 1))
+    first_months = f"{month1} and {_month(first.period.iloc[1])}"
     rest_months = f"{_month(rest.period.iloc[0])} to {_month(rest.period.iloc[-1])}"
     # The July placebos and the forecasts, in the design of the main estimate (``weighted``) and
     # with a straight line.
@@ -162,16 +174,45 @@ def _facts() -> SimpleNamespace:
     ].sort_values("log_ratio")
     placebo_years = sorted(int(year) for year in july.year)
     left_out = sorted(set(range(placebo_years[0], placebo_years[-1] + 1)) - set(placebo_years))
-    # The twelve-month comparison, read against the steep segment of the long-run count.
+    # The twelve-month comparison, read against the steep segment of the long-run count. It ranks
+    # every July with twelve months on each side whose twenty-four months miss the pandemic.
     true_transition = transitions[transitions.year == it.date.year].iloc[0]
     ranked = transitions[transitions["rank"].notna()]
     larger = ranked[ranked.twelve_month_ratio < float(true_transition.twelve_month_ratio)]
+    comparable = [
+        int(year)
+        for year in transitions[transitions.twelve_month_ratio.notna()].year
+        if not policy._overlaps_excluded(
+            pd.Timestamp(year=int(year) - 1, month=7, day=1),
+            pd.Timestamp(year=int(year) + 1, month=6, day=1),
+        )
+    ]
     segments = _long_run_numbers()["segments"].query("measure == 'count'")
     steep = segments[(segments.start <= it.date.year) & (segments.end > it.date.year)].iloc[0]
     # DGT estimated 30-day deaths from 24-hour deaths before this year.
     counted_from = risk_trends.DEATHS_30D_COUNTED_FROM
     extended = sensitivity.loc["long"]
+    # The window starts: every January from the first of the series to the last whose months
+    # before the change leave room for every form of pre-trend, and the start whose 17-month
+    # interval excludes no change.
     other_starts = starts[starts.start_year != it.pre_start.year]
+    first_start, last_start = int(starts.start_year.min()), int(starts.start_year.max())
+    start_room = {
+        year: policy.leaves_room_for_every_form(
+            policy._months_between(pd.Timestamp(year=year, month=1, day=1), it.date)
+        )
+        for year in (last_start, last_start + 1)
+    }
+    clear_starts = starts[(starts.mean_low > 0) | (starts.mean_high < 0)]
+    earliest_start = starts[starts.start_year == first_start].iloc[0]
+    # The drop of the best trends falls in the months before the July with the next largest
+    # step in which that July's trends cannot place a change.
+    drop = pd.Timestamp(best.knot1)
+    runner_up_date = pd.Timestamp(year=int(runner_up.year), month=7, day=1)
+    edge_months = policy.EDGE_MONTHS
+    # Neighbouring placebo windows, a year apart, share most of their months.
+    window_months = pre_months + post_months
+    shared_months = window_months - 12
     unmapped = set(sensitivity.index) - set(SPECIFICATIONS) - set(DATED_SPECIFICATIONS)
     steps = chosen.level_change.astype(float)
     means = chosen.mean_change.astype(float)
@@ -226,10 +267,14 @@ def _facts() -> SimpleNamespace:
         )
         > 10
         and bool((others.delta_qaic < 10).all()),
-        # The monthly pattern: largest in the first two months under every projection, and a
-        # step followed by a rising slope in every model.
+        # The monthly pattern: largest in the first two months under every projection, together
+        # and each on its own, and a step followed by a rising slope in every model.
         "the fall is largest in the first two months under every projection": bool(
             (gaps["first"] < gaps["rest"]).all() and (gaps["first"] < 0).all()
+        ),
+        "each of the first two months lies below every projection, and below the later months": (
+            bool((gaps[["month1", "month2"]].max(axis=1) < gaps["rest"]).all())
+            and bool((gaps[["month1", "month2"]] < 0).all().all())
         ),
         "every model draws a return after the step": bool(
             (chosen.slope_change_annual.astype(float) > 0).all()
@@ -265,6 +310,10 @@ def _facts() -> SimpleNamespace:
         < float(true_july.mean_change),
         "that July is the only one with a larger 17-month fall": list(mean_ahead.year)
         == [int(runner_up.year)],
+        "the forecasts put the same Julys ahead of the true one as the 17-month averages": sorted(
+            int(year) for year in beyond.year
+        )
+        == sorted(int(year) for year in mean_ahead.year),
         "rank 1 of the July placebos falls short of conventional significance": 1
         / float(true_july.n_fits)
         > 0.05,
@@ -272,6 +321,10 @@ def _facts() -> SimpleNamespace:
         "the calibrated 17-month interval includes no change": float(mean_cal.calibrated_low)
         < 0
         < float(mean_cal.calibrated_high),
+        "placebo windows a year apart share most of their months": 0
+        < window_months / 2
+        < shared_months
+        and bool((july.year.sort_values().diff() == 1).any()),
         "the calibration describes the calendar-matched July": int(step_cal.year) == it.date.year
         and abs(float(step_cal.estimate) - float(true_july.level_change)) < 1e-9,
         "the straight line's 17-month intervals are far too narrow at the placebos": int(
@@ -289,20 +342,48 @@ def _facts() -> SimpleNamespace:
             true_straight_forecast["rank"]
         )
         == len(straight_beyond) + 1,
-        # The attribution: deaths had already dropped by about as much in January 2004.
+        # The attribution: deaths had already dropped by about as much in January 2004, and the
+        # placebo at July 2004 counts that fall, or part of it, after that July, because its
+        # trends cannot place a change in the months before that July in which the drop falls.
         "the earlier drops in level lie within the range of the steps at the change": bool(
             float(steps.min())
             <= min(float(best.level_shift), float(second.level_shift))
             <= max(float(best.level_shift), float(second.level_shift))
             <= float(steps.max())
         ),
+        "the earlier drop falls in the year of the July with the next largest step": drop.year
+        == int(runner_up.year),
+        "and in the months before that July in which its trends cannot place a change": (
+            runner_up_date - pd.DateOffset(months=edge_months) <= drop < runner_up_date
+        ),
         # The technical notes.
         "no residuals show serial correlation": bool(
             (chosen.ljung_box_min_p.astype(float) > 0.05).all()
         ),
+        "the window starts are every January from the first of the series": first_start
+        == int(transitions.year.min())
+        and list(starts.start_year) == list(range(first_start, last_start + 1)),
+        "the last window start is the last that leaves room for every form of pre-trend": (
+            start_room[last_start] and not start_room[last_start + 1]
+        ),
         "every window start gives a step down": bool((starts.level_change < 0).all()),
-        "every window start's 17-month interval includes no change": bool(
-            ((starts.mean_low < 0) & (starts.mean_high > 0)).all()
+        "the 17-month interval includes no change for every window start but the first": list(
+            clear_starts.start_year
+        )
+        == [first_start],
+        "under the first window start the 17-month interval lies below zero": float(
+            earliest_start.mean_high
+        )
+        < 0,
+        "the best fit from the first window start bends in the first month that window allows": (
+            earliest_start.best_form in ("bend", "two_bends")
+            and pd.Timestamp(earliest_start.best_knot1)
+            == pd.Timestamp(year=first_start, month=1, day=1)
+            + pd.DateOffset(months=policy.EDGE_MONTHS)
+        ),
+        "the twelve-month comparisons rank every July whose twenty-four months miss the pandemic": (
+            [int(year) for year in ranked.year] == comparable
+            and int(true_transition.n_ranked) == len(ranked)
         ),
         "the twelve-month fall is a large one but not the largest": bool(
             len(larger) >= 1 and (larger.year > it.date.year).all()
@@ -405,9 +486,9 @@ def page_policy(captions: dict[str, str]) -> str:
         "it. Weighting each trend by its fit, the step is "
         f"{_interval(weighted, 'level')} and the average over the {post_months} months "
         f"{_interval(weighted, 'mean')}.</p>"
-        f"<p>Month by month, deaths were {abs(float(f.gaps['first'].max())) * 100:.0f}% to "
-        f"{abs(float(f.gaps['first'].min())) * 100:.0f}% below every projection in "
-        f"{f.first_months}, and from {f.rest_months} between "
+        f"<p>Deaths in {f.first_months} together were {_gap_range(f.gaps['first'])} below every "
+        f"projection, {_gap_range(f.gaps['month1'])} in {f.month1} and "
+        f"{_gap_range(f.gaps['month2'])} in {f.month2}; from {f.rest_months} they were between "
         f"{abs(float(f.gaps['rest'].max())) * 100:.0f}% and "
         f"{abs(float(f.gaps['rest'].min())) * 100:.0f}% below, depending on the projection. The "
         "fall was largest in the first two months; the steady return that the model draws after "
@@ -457,13 +538,15 @@ def page_policy(captions: dict[str, str]) -> str:
         f"exclude zero {_times(int(step_cal.n_excluding_zero))} for the step and "
         f"{_times(int(mean_cal.n_excluding_zero))} for the {post_months}-month average, where "
         f"about {float(step_cal.expected_excluding_zero):.1f} would be expected. An interval set "
-        f"by the spread of the placebo steps puts the July {it.date.year} step at "
+        "by the spread of the placebo steps, a rough guide since their windows overlap, puts the "
+        f"July {it.date.year} step at "
         f"{_signed_pct(float(step_cal.calibrated_low), 1)} to "
         f"{_signed_pct(float(step_cal.calibrated_high), 1)}, which excludes zero; the same "
         f"interval for the {post_months}-month average, "
         f"{_signed_pct(float(mean_cal.calibrated_low), 1)} to "
-        f"{_signed_pct(float(mean_cal.calibrated_high), 1)}, includes no change. Forecasts made "
-        f"from the {f.pre_months} months before each July agree: the months after "
+        f"{_signed_pct(float(mean_cal.calibrated_high), 1)}, includes no change.</p>"
+        f"<p>Forecasts made from the {f.pre_months} months before each July agree with the "
+        f"{post_months}-month averages: the months after "
         f"{f.break_month} fall {abs(math.expm1(float(true_forecast.log_ratio))) * 100:.1f}% "
         f"below their forecast, the {_ordinal(int(true_forecast['rank']))} largest shortfall of "
         f"{int(true_forecast.n_fits)}, after July "
@@ -472,15 +555,19 @@ def page_policy(captions: dict[str, str]) -> str:
 
     body += (
         '<h2 id="attribution">The fall cannot be attributed to the licence</h2>'
-        "<p>Within the fitted window the fall competes with other explanations. Under the two "
-        "best-fitting trends deaths had already dropped by about as much in "
-        f"{_month(best.knot1)}, {abs(float(best.level_shift)) * 100:.1f}% or "
-        f"{abs(float(second.level_shift)) * 100:.1f}%, and the {post_months} months after July "
-        f"{int(runner_up.year)}, {_number_word(it.date.year - int(runner_up.year))} years before "
-        f"the licence, fell further than those after July {it.date.year}. With one national "
-        "series and no comparison group, the fall cannot be separated from "
-        f"anything else that changed in the summer of {it.date.year}.</p>"
-        f"<p>The window ends in {_month(it.post_end)}, before the Penal Code reform that made "
+        "<p>Within the fitted window the fall competes with other explanations. Deaths had "
+        f"already fallen by about as much in {f.drop.year}, "
+        f"{_number_word(it.date.year - f.drop.year)} years before the licence. The two "
+        f"best-fitting trends place that fall in {_month(best.knot1)}, a drop of "
+        f"{abs(float(best.level_shift)) * 100:.1f}% or "
+        f"{abs(float(second.level_shift)) * 100:.1f}%. The July placebos cannot place a change "
+        f"in the {f.edge_months} months before a July, so the one at July "
+        f"{int(runner_up.year)} counts that fall, or part of it, after that July: the "
+        f"{post_months} months after July {int(runner_up.year)} fell further than those after "
+        f"July {it.date.year}.</p>"
+        "<p>With one national series and no comparison group, the fall cannot be separated from "
+        f"anything else that changed in the summer of {it.date.year}. The window ends in "
+        f"{_month(it.post_end)}, before the Penal Code reform that made "
         "serious speeding and drink-driving criminal offences and before the recession that "
         "followed; over a longer window they cannot be separated from the licence. Every "
         f"specification tried, and the twelve-month comparisons, are in the {notes_link}.</p>"
@@ -529,8 +616,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         "<p>The model is a Poisson regression of monthly deaths within 30 days from "
         f"{_month(it.pre_start)} to {_month(it.post_end)}, with a term for each calendar month, "
         f"a pre-trend, and a step and a change of slope at {break_month}. Intervals are "
-        "quasi-Poisson: the Poisson standard errors scaled by the Pearson dispersion, "
-        f"{dispersion.min():.1f} to {dispersion.max():.1f} across the pre-trends. The Pearson "
+        "quasi-Poisson: the Poisson variances are scaled by the Pearson dispersion, "
+        f"{dispersion.min():.1f} to {dispersion.max():.1f} across the pre-trends, so the "
+        "standard errors are scaled by its square root. The Pearson "
         "residuals show no serial correlation under any pre-trend: the lag-one autocorrelation "
         f"lies between {_fmt_dec(lag1.min(), 2)} and "
         f"{'+' if lag1.max() > 0 else ''}{_fmt_dec(lag1.max(), 2)}, and Ljung–Box tests at lags "
@@ -554,13 +642,17 @@ def technical_notes(captions: dict[str, str]) -> str:
         "unconditional variance).</p>"
         f"<p>The window opens in {_month(it.pre_start)}, {f.main_pre_months} months before the "
         "change. That is a judgement, so the weighted estimate is also given with the window "
-        f"opening in every January from {int(f.starts.start_year.min())} to "
-        f"{int(f.starts.start_year.max())}: the step then runs from "
+        f"opening in every January from {f.first_start}, where the series begins, to "
+        f"{f.last_start}, the last that leaves room for two bends {policy.MIN_BEND_GAP} months "
+        "apart: the step then runs from "
         f"{_signed_pct(float(f.starts.level_change.max()), 1)} to "
         f"{_signed_pct(float(f.starts.level_change.min()), 1)} and the {post_months}-month "
         f"average from {_signed_pct(float(f.starts.mean_change.max()), 1)} to "
-        f"{_signed_pct(float(f.starts.mean_change.min()), 1)}, every interval of the average "
-        "including no change. Averaged instead over every position of every form, each form "
+        f"{_signed_pct(float(f.starts.mean_change.min()), 1)}. The interval of the average "
+        f"includes no change for every start but January {f.first_start}, where the average is "
+        f"{_interval(f.earliest_start, 'mean')} and the best fit puts a bend in "
+        f"{_month(f.earliest_start.best_knot1)}, the first month that window allows for a change. "
+        "Averaged instead over every position of every form, each form "
         f"given equal weight in advance, the {post_months}-month average is "
         f"{_interval(every, 'mean')}. A step without a change of slope, which cannot wear off, "
         f"gives {_interval(no_slope, 'level')}.</p>"
@@ -573,7 +665,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_ordinal(int(true_july.mean_rank))}, behind July {int(f.runner_up.year)}'s. The "
         "placebo steps vary less than the procedure's standard errors imply "
         f"({float(step_cal.se_ratio):.1f} times as much), the {post_months}-month averages a "
-        f"little more ({float(mean_cal.se_ratio):.1f} times). Fitted with a straight line "
+        f"little more ({float(mean_cal.se_ratio):.1f} times). Windows a year apart share "
+        f"{f.shared_months} of their {f.window_months} months, so the placebos are not "
+        "independent, and their spread, and the intervals set by it, are only a rough guide. "
+        "Fitted with a straight line "
         f"instead, the step intervals exclude zero at {int(f.straight_step_cal.n_excluding_zero)} "
         f"of the {int(f.straight_step_cal.n_placebos)} placebos, but those of the "
         f"{post_months}-month average at {int(f.straight_mean_cal.n_excluding_zero)}: a straight "
@@ -589,9 +684,11 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_join([str(int(y)) for y in f.straight_beyond.year])}. Deaths in the twelve months "
         f"from July {it.date.year} were "
         f"{abs(math.expm1(float(true_transition.twelve_month_ratio))) * 100:.1f}% below the "
-        f"twelve months before, the {_ordinal(int(true_transition['rank']))} largest fall of "
-        f"{int(true_transition.n_ranked)} years; over {int(f.steep.start)}–{int(f.steep.end)} "
-        f"deaths fell about {_fmt_pct(abs(float(f.steep.annual_change)), 0)} a year anyway.</p>"
+        f"twelve months before, the {_ordinal(int(true_transition['rank']))} largest fall of the "
+        f"{int(true_transition.n_ranked)} Julys from {int(f.ranked.year.min())} to "
+        f"{int(f.ranked.year.max())} whose twenty-four months avoid the pandemic; over "
+        f"{int(f.steep.start)}–{int(f.steep.end)} deaths fell about "
+        f"{_fmt_pct(abs(float(f.steep.annual_change)), 0)} a year anyway.</p>"
         f"<p>The window ends before the Penal Code reform of {_month(it.second_break)}. Extended "
         f"to {_month(it.long_post_end)} with a second step at the reform, the weighted step is "
         f"{_interval(extended, 'level')}. DGT estimated 30-day deaths from 24-hour deaths until "

@@ -295,6 +295,13 @@ def _policy() -> list[str]:
                 float(f.steps.min()) <= float(best.level_shift) <= float(f.steps.max())
                 and float(f.steps.min()) <= float(second.level_shift) <= float(f.steps.max())
             ),
+            "the earlier drop falls in the months before the July with the next largest step in "
+            "which that July's trends cannot place a change": f.drop.year == int(runner_up.year)
+            and f.runner_up_date - pd.DateOffset(months=f.edge_months) <= f.drop < f.runner_up_date,
+            # The Julys are refitted on a shorter window than the main estimate's, so their
+            # figures for July 2006 are its own and are quoted as such.
+            "the July refits use a shorter window than the main estimate": f.pre_months
+            < f.main_pre_months,
         },
     )
     months = int(weighted.post_months)
@@ -304,9 +311,11 @@ def _policy() -> list[str]:
             "Under every trend tried for the earlier months the model puts a step at "
             f"{f.break_month} of {_signed(f.steps.max())} to {_signed(f.steps.min())}; weighted "
             f"by how well each trend fits those months, {_signed(weighted.level_change)} (95% "
-            f"interval {_signed(weighted.level_low)} to {_signed(weighted.level_high)}). It is "
-            f"the largest step of the {int(july.n_fits)} Julys tested, with July "
-            f"{int(runner_up.year)} next at {_signed(runner_up.level_change)}.",
+            f"interval {_signed(weighted.level_low)} to {_signed(weighted.level_high)}). "
+            f"Refitted the same way on the {f.pre_months} months before and {months} after each "
+            f"of {int(july.n_fits)} Julys, July {f.it.date.year} has the largest step, "
+            f"{_signed(july.level_change)}, with July {int(runner_up.year)} next at "
+            f"{_signed(runner_up.level_change)}.",
         ),
         _claim(
             "Not established",
@@ -322,11 +331,14 @@ def _policy() -> list[str]:
         ),
         _claim(
             "Not established",
-            "That the licence caused the fall. Under the two best-fitting trends deaths had "
-            f"already dropped {_fmt_pct(-float(best.level_shift))} or "
-            f"{_fmt_pct(-float(second.level_shift))} in {_month(best.knot1)}, and the {months} "
-            f"months after July {int(runner_up.year)}, before the licence, fell further than "
-            f"those after July {f.it.date.year} ({_signed(runner_up.mean_change)} against "
+            "That the licence caused the fall. Deaths had already fallen by about as much in "
+            f"{f.drop.year}. The two best-fitting trends place that fall in "
+            f"{_month(best.knot1)}, a drop of {_fmt_pct(-float(best.level_shift))} or "
+            f"{_fmt_pct(-float(second.level_shift))}. The refit at July {int(runner_up.year)} "
+            f"cannot place a change in the {f.edge_months} months before that July, so it counts "
+            "that fall, or part of it, after that July: in the same refits, the "
+            f"{months} months after July {int(runner_up.year)} fell further than those after "
+            f"July {f.it.date.year} ({_signed(runner_up.mean_change)} against "
             f"{_signed(july.mean_change)}).",
         ),
     ]

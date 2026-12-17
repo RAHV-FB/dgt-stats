@@ -183,6 +183,6 @@ SUMMARIES = {
             "q8_points_forecast",
         )
     },
-    # The same estimate with the fitting window opened in other years (about 20 seconds).
+    # The same estimate with the fitting window opened in other years (about a minute).
     "q8_points_window_starts": policy.window_start_fits,
 }

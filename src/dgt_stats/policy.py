@@ -208,11 +208,12 @@ def _fit(
 ) -> tuple[pd.DataFrame, float, np.ndarray, pd.DataFrame]:
     """Fit a Poisson or negative-binomial regression with model-based errors.
 
-    Poisson errors are quasi-Poisson: the model's standard errors scaled by the Pearson
-    dispersion, which is floored at 1 as in the long-run trends. The residuals of these fits
-    show no autocorrelation (``residual_diagnostics``), so no correction for it is made; a
-    Newey–West correction with many lags is biased towards intervals that are too narrow in a
-    series this short. The negative binomial carries the extra variation in its variance.
+    Poisson errors are quasi-Poisson: the model's variances are scaled by the Pearson dispersion,
+    floored at 1 as in the long-run trends, so its standard errors are scaled by the square root
+    of the dispersion. The residuals of these fits show no autocorrelation
+    (``residual_diagnostics``), so no correction for it is made; a Newey–West correction with many
+    lags is biased towards intervals that are too narrow in a series this short. The negative
+    binomial carries the extra variation in its variance.
 
     Returns the coefficients with their 95 % intervals, the Pearson dispersion, the fitted means
     and the covariance of the coefficients.
@@ -448,8 +449,9 @@ class TrendForm:
     label: str
 
 
-# Every pre-trend with at most two terms beyond a straight line: no change, a curve, a change of
-# slope (one or two), a change of level, and a change of level and slope in the same month.
+# Six forms of pre-trend, none with more than two terms beyond a straight line: no change, a curve,
+# a change of slope (one or two), a change of level, and a change of level and slope in the same
+# month. Other two-term forms, such as two changes of level, are not fitted.
 PRETREND_FORMS: dict[str, TrendForm] = {
     "straight": TrendForm("linear", 0, "Straight line"),
     "curve": TrendForm("quadratic", 0, "Curve"),
@@ -635,10 +637,18 @@ def residual_diagnostics(fit: ItsFit, max_lag: int = 24) -> dict[str, float]:
 # The calendar-matched placebo fits use a shorter pre-window than the main fit so that enough
 # other Julys qualify: 60 months before the break and the true post-window of 17 months after it.
 CALENDAR_PRE_MONTHS = 60
+# The pandemic months, first and last both included: no placebo window and no twelve-month
+# comparison may hold any of them.
 EXCLUDED_WINDOW = (pd.Timestamp("2020-03-01"), pd.Timestamp("2021-12-01"))
 # The two ways each July is fitted: the six pre-trends chosen and weighted on that window's own
 # earlier months, as the main estimate is, and one straight line.
 PLACEBO_DESIGNS = ("weighted", "straight")
+
+
+def _overlaps_excluded(start: pd.Timestamp, end: pd.Timestamp) -> bool:
+    """Whether the months from ``start`` to ``end``, both included, share at least one month with
+    ``EXCLUDED_WINDOW``."""
+    return start <= EXCLUDED_WINDOW[1] and end >= EXCLUDED_WINDOW[0]
 
 
 def _window_is_clean(
@@ -649,7 +659,7 @@ def _window_is_clean(
         return False
     if start <= intervention.date <= end:
         return False
-    if start < EXCLUDED_WINDOW[1] and end > EXCLUDED_WINDOW[0]:
+    if _overlaps_excluded(start, end):
         return False
     return True
 
@@ -764,15 +774,18 @@ def placebo_calibration(
     """How well the model's own intervals hold up at the July placebos, and an interval that
     uses the placebos instead, for one estimate (``value``, with its interval ``low``-``high``).
 
-    At a placebo July nothing was introduced, so a model whose 95 % intervals were right would
-    exclude no change at about one placebo in twenty. ``n_excluding_zero`` counts how often the
-    interval does. ``placebo_sd`` is the standard deviation of the placebo estimates on the log
-    scale: how much the estimate moves from July to July when nothing happens, which includes the
-    error of projecting a trend that is not the true one. ``se_ratio`` compares it with the median
-    standard error the model reports for those same fits. The calibrated interval for the true
-    July is its estimate plus or minus the Student t quantile (``n_placebos - 1`` degrees of
-    freedom) times ``placebo_sd``; it is computed for the calendar-matched fit, which has the
-    same window shape as the placebos, and for no other specification.
+    No change is known to have been introduced at a placebo July. If nothing changed there, a
+    model whose 95 % intervals were right would exclude no change at about one placebo in twenty;
+    ``n_excluding_zero`` counts how often the interval does. ``placebo_sd`` is the standard
+    deviation of the placebo estimates on the log scale: how much the estimate moves from July to
+    July, which includes the error of projecting a trend that is not the true one and any real
+    change at those Julys. ``se_ratio`` compares it with the median standard error the model
+    reports for those same fits. The calibrated interval for the true July is its estimate plus
+    or minus the Student t quantile (``n_placebos - 1`` degrees of freedom) times
+    ``placebo_sd``; it is computed for the calendar-matched fit, which has the same window shape
+    as the placebos, and for no other specification. Neighbouring placebo windows share most of
+    their months, so the placebo estimates are not independent and ``placebo_sd`` is only a rough
+    measure of that movement.
     """
     from scipy import stats
 
@@ -834,8 +847,11 @@ def seasonal_transitions(series: pd.DataFrame) -> pd.DataFrame:
     For every year the frame carries the log ratio of the twelve months from July to the twelve
     months before July. It has the same number of each
     calendar month on both sides, so seasonality cancels exactly and what is left is the level
-    change across that July. ``rank`` orders the years by that statistic, smallest first.
-    ``peak_month`` is the calendar month with most deaths in the year (the first, on a tie).
+    change across that July. A year whose twenty-four months, from July of the year before to
+    June of the year after, share a month with the pandemic (``EXCLUDED_WINDOW``) is marked
+    ``excluded``. ``rank`` orders the other years by that statistic, smallest first, and
+    ``n_ranked`` counts them. ``peak_month`` is the calendar month with most deaths in the year
+    (the first, on a tie).
     """
     values = series.set_index("period").deaths
     records: list[dict[str, object]] = []
@@ -856,7 +872,13 @@ def seasonal_transitions(series: pd.DataFrame) -> pd.DataFrame:
             row["twelve_month_ratio"] = float(np.log(np.sum(after) / np.sum(before)))
         records.append(row)
     out = pd.DataFrame.from_records(records)
-    out["excluded"] = out.year.isin((2019, 2020, 2021))
+    out["excluded"] = [
+        _overlaps_excluded(
+            pd.Timestamp(year=int(year) - 1, month=7, day=1),
+            pd.Timestamp(year=int(year) + 1, month=6, day=1),
+        )
+        for year in out.year
+    ]
     ranked = out[out.twelve_month_ratio.notna() & ~out.excluded]
     out["rank"] = np.nan
     out.loc[ranked.index, "rank"] = ranked.twelve_month_ratio.rank(method="min")
@@ -1178,17 +1200,28 @@ def projection_names(pretrends: pd.DataFrame) -> dict[str, str]:
     }
 
 
-# The Januaries the fitting window may open in, around the main start of January 2000.
-WINDOW_STARTS = tuple(range(1995, 2003))
+def leaves_room_for_every_form(pre_months: int) -> bool:
+    """Whether ``pre_months`` months before the break can hold every form of pre-trend: two
+    bends ``MIN_BEND_GAP`` months apart, each leaving ``EDGE_MONTHS`` on either side
+    (``pretrend_candidates``)."""
+    return pre_months - 2 * EDGE_MONTHS - 1 >= MIN_BEND_GAP
+
+
+# The Januaries the fitting window may open in: every one from 1993, the first of the series, to
+# 2002, the last whose months before the change leave room for every form of pre-trend.
+WINDOW_STARTS = tuple(range(1993, 2003))
 
 
 def window_start_fits(starts: tuple[int, ...] = WINDOW_STARTS) -> pd.DataFrame:
     """The weighted estimate with the fitting window opened in January of each of ``starts``.
 
     The window's start is a judgement: a longer window holds more of the earlier trend but asks
-    more of a pre-trend with at most two changes. Each start repeats the whole procedure, the
-    pre-trends chosen and weighted on its own months before the break. ``best_form`` and
-    ``best_label`` name the best-fitting pre-trend.
+    more of a pre-trend with at most two changes. ``WINDOW_STARTS`` takes every January from the
+    first of the series to the last that leaves room for every form of pre-trend
+    (``leaves_room_for_every_form``), with none left out. Each start repeats the whole
+    procedure, the pre-trends chosen and weighted on its own months before the break.
+    ``best_form`` and ``best_label`` name the best-fitting pre-trend, and ``best_knot1`` and
+    ``best_knot2`` the months in which it changes.
     """
     it = INTERVENTIONS["points_licence"]
     series = monthly_series()
@@ -1206,6 +1239,8 @@ def window_start_fits(starts: tuple[int, ...] = WINDOW_STARTS) -> pd.DataFrame:
                 "post_months": months,
                 "best_form": best.form,
                 "best_label": best.label,
+                "best_knot1": best.knot1,
+                "best_knot2": best.knot2,
                 **weighted_changes(pretrends.fits, pretrends.weights, months),
             }
         )

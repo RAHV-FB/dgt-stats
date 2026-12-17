@@ -329,7 +329,8 @@ def test_calendar_placebos_use_clean_windows_at_the_same_month(tables) -> None:
         end = date + pd.DateOffset(months=it.post_months - 1)
         assert start >= series.period.min() and end <= series.period.max()
         assert not (start <= it.date <= end)  # never contains the real intervention
-        assert not (start < policy.EXCLUDED_WINDOW[1] and end > policy.EXCLUDED_WINDOW[0])
+        # Never a month of the pandemic, whose first and last months both count.
+        assert end < policy.EXCLUDED_WINDOW[0] or start > policy.EXCLUDED_WINDOW[1]
     calendar = tables["q8_points_calendar_placebo"]
     assert list(calendar.design.unique()) == list(policy.PLACEBO_DESIGNS)
     for design, fits in calendar.groupby("design"):
@@ -355,16 +356,34 @@ def test_calendar_placebos_use_clean_windows_at_the_same_month(tables) -> None:
     assert straight.low == pytest.approx(direct.level_low)
 
 
+def test_the_pandemic_window_counts_its_first_and_last_months() -> None:
+    first, last = policy.EXCLUDED_WINDOW
+    month = pd.DateOffset(months=1)
+    assert policy._overlaps_excluded(first - 12 * month, first)
+    assert policy._overlaps_excluded(last, last + 12 * month)
+    assert policy._overlaps_excluded(first - month, last + month)
+    assert not policy._overlaps_excluded(first - 12 * month, first - month)
+    assert not policy._overlaps_excluded(last + month, last + 12 * month)
+
+
 def test_seasonal_transitions_cancel_seasonality_and_rank_2006() -> None:
     series = policy.monthly_series()
     transitions = policy.seasonal_transitions(series)
     assert set(transitions.year) == set(series.period.dt.year)
     # The first and last years cannot have a twelve-month ratio on both sides.
     assert transitions.twelve_month_ratio.isna().sum() == 2
-    assert transitions[transitions.year.isin((2019, 2020, 2021))].excluded.all()
+    # A year is left out when its twenty-four months, July before to June after, hold a month of
+    # the pandemic: 2022 reads July to December 2021.
+    assert set(transitions[transitions.excluded].year) == {2019, 2020, 2021, 2022}
+    for row in transitions.itertuples():
+        first = pd.Timestamp(year=row.year - 1, month=7, day=1)
+        last = pd.Timestamp(year=row.year + 1, month=6, day=1)
+        touches = first <= policy.EXCLUDED_WINDOW[1] and last >= policy.EXCLUDED_WINDOW[0]
+        assert row.excluded == touches, row.year
     assert transitions[transitions.excluded]["rank"].isna().all()
     ranked = transitions[transitions["rank"].notna()]
-    assert len(ranked) == int(transitions.n_ranked.iloc[0])
+    assert len(ranked) == int(transitions.n_ranked.iloc[0]) == 26
+    assert ranked.year.min() == 1994 and ranked.year.max() == 2023
     row = transitions[transitions.year == 2006].iloc[0]
     values = series.set_index("period").deaths
     after = values["2006-07-01":"2007-06-01"].sum()
@@ -413,3 +432,28 @@ def test_window_starts_repeat_the_procedure(tables) -> None:
     assert first.level_low == pytest.approx(main.level_low)
     assert starts.iloc[1].n_months == first.n_months - 24
     assert set(starts.best_form) <= set(policy.PRETREND_FORMS)
+    # The best fit's knots are published with it: one for a change of level and bend.
+    best = tables["q8_points_pretrends"].iloc[0]
+    assert pd.Timestamp(first.best_knot1) == pd.Timestamp(best.knot1)
+    assert pd.isna(first.best_knot2)
+
+
+def test_window_starts_run_from_the_series_start_to_the_last_with_room_for_every_form() -> None:
+    """Every January from the first of the series to the last whose months before the change can
+    hold two bends a year apart, so no start is left out by choice."""
+    series = policy.monthly_series()
+    it = policy.INTERVENTIONS["points_licence"]
+    starts = policy.WINDOW_STARTS
+    assert starts == tuple(range(starts[0], starts[-1] + 1))
+    assert starts[0] == series.period.dt.year.min()
+    assert it.pre_start.year in starts
+
+    def forms(year: int) -> set[str]:
+        pre = policy._pre_period(series, pd.Timestamp(year=year, month=1, day=1), it.date)
+        room = policy.leaves_room_for_every_form(len(pre))
+        found = {form for form, _ in policy.pretrend_candidates(pre)}
+        assert room == (found == set(policy.PRETREND_FORMS)), year
+        return found
+
+    assert forms(starts[-1]) == set(policy.PRETREND_FORMS)
+    assert "two_bends" not in forms(starts[-1] + 1)

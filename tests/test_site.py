@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import site, summaries
+from dgt_stats import policy, site, summaries
 from dgt_stats.exposure_risk import national
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components
@@ -570,8 +570,28 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
         assert f">{row.label}</th>" in text, row.label
         assert f"{signed(row.mean_change, 1)} ({signed(row.mean_low, 1)} to" in text, row.label
     assert "QAIC" in text and "strong evidence" not in text
-    # The monthly pattern is described, not only the fitted step and slope.
+    # The monthly pattern is described, not only the fitted step and slope: July and August
+    # together, then each month on its own, for July alone falls less short of the projections.
     assert "The fall was largest in the first two months" in text
+    assert "Month by month" not in text
+    series = pd.read_csv(TABLES_DIR / "q8_points_series.csv")
+    after = series[series.post.astype(bool)].reset_index(drop=True)
+    forms = chosen.form.tolist()
+
+    def gaps(rows: pd.DataFrame) -> pd.Series:
+        return pd.Series(
+            {form: rows.deaths.sum() / rows[f"counterfactual_{form}"].sum() - 1 for form in forms}
+        )
+
+    def shortfalls(values: pd.Series) -> str:
+        return f"{abs(values.max()) * 100:.0f}% to {abs(values.min()) * 100:.0f}%"
+
+    together, july_alone, august = gaps(after.iloc[:2]), gaps(after.iloc[:1]), gaps(after.iloc[1:2])
+    assert shortfalls(july_alone) == "7% to 13%"
+    assert (
+        f"Deaths in July and August 2006 together were {shortfalls(together)} below every "
+        f"projection, {shortfalls(july_alone)} in July and {shortfalls(august)} in August;"
+    ) in text
     # The July placebos are fitted as the main estimate is, and July 2004 had the larger fall
     # over 17 months.
     calendar = pd.read_csv(TABLES_DIR / "q8_points_calendar_placebo.csv")
@@ -589,6 +609,9 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
         f"{signed(step.calibrated_low, 1)} to {signed(step.calibrated_high, 1)}, which excludes "
         "zero"
     ) in text
+    # Windows a year apart overlap, so the placebos are not independent: the page says so, and
+    # the technical notes say by how much (below).
+    assert "the spread of the placebo steps, a rough guide since their windows overlap" in text
     assert f"{signed(mean.calibrated_low, 1)} to {signed(mean.calibrated_high, 1)}, includes" in (
         text
     )
@@ -596,9 +619,23 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     true_forecast = forecast[(forecast.design == "weighted") & forecast.is_true].iloc[0]
     ordinal = components._ordinal(int(true_forecast["rank"]))
     assert f"{ordinal} largest shortfall of {int(true_forecast.n_fits)}" in text
+    assert "agree with the 17-month averages: the months after July 2006" in text
     # The forecast shortfall is printed as the proportional change the rank orders.
     assert f"{abs(np.expm1(true_forecast.log_ratio)) * 100:.1f}% below their forecast" in text
     assert 'src="figures/p2_july_placebos.svg"' in text
+    # The drop of January 2004 and the larger fall after July 2004 are one fall, placed twice:
+    # the July 2004 placebo cannot place a change in the months in which the drop falls, so it
+    # is not a second piece of evidence.
+    assert "Deaths had already fallen by about as much in 2004, two years before the licence." in (
+        text
+    )
+    assert "The two best-fitting trends place that fall in January 2004, a drop of" in text
+    assert (
+        f"The July placebos cannot place a change in the {policy.EDGE_MONTHS} months before a "
+        "July, so the one at July 2004 counts that fall, or part of it, after that July: the 17 "
+        "months after July 2004 fell further than those after July 2006."
+    ) in text
+    assert "show the same fall" not in text
     # The model's notes are on the methodology page: quasi-Poisson errors, with the residual
     # diagnostics that justify them, and the window starts.
     data = (built / "data.html").read_text(encoding="utf-8")
@@ -606,11 +643,45 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     notes = notes[: notes.index("<h2", 1)]
     assert 'href="data.html#policy-method"' in text
     assert "quasi-Poisson" in notes and "Ljung–Box" in notes
+    # Quasi-Poisson scales the variances by the dispersion, so the standard errors by its root.
+    assert "the Poisson variances are scaled by the Pearson dispersion" in notes
+    assert "so the standard errors are scaled by its square root" in notes
+    assert "standard errors scaled by the Pearson dispersion" not in notes
     assert f"p-values of {np.floor(chosen.ljung_box_min_p.min() * 100) / 100:.2f} or more" in notes
+    window = policy.CALENDAR_PRE_MONTHS + policy.INTERVENTIONS["points_licence"].post_months
+    assert f"Windows a year apart share {window - 12} of their {window} months" in notes
+    # The window starts run from the first January of the series, 1993, to 2002, and the one
+    # start whose 17-month interval excludes no change is named with its interval.
     starts = pd.read_csv(TABLES_DIR / "q8_points_window_starts.csv")
+    assert list(starts.start_year) == list(range(1993, 2003))
     for year in starts.start_year:
         if year != 2000:
             assert f"Window from January {year}" in notes, year
+    assert "every January from 1993, where the series begins, to 2002" in notes
+    assert "every interval of the average including no change" not in notes
+    clear = starts[(starts.mean_low > 0) | (starts.mean_high < 0)]
+    assert list(clear.start_year) == [1993]
+    first = clear.iloc[0]
+    assert (
+        "The interval of the average includes no change for every start but January 1993, where "
+        f"the average is {signed(first.mean_change, 1)} ({signed(first.mean_low, 1)} to "
+        f"{signed(first.mean_high, 1)}) and the best fit puts a bend in July 1994"
+    ) in notes
+    assert (
+        f"the {first.post_months}-month average from {signed(starts.mean_change.max(), 1)} to "
+        f"{signed(starts.mean_change.min(), 1)}"
+    ) in notes
+    # The twelve-month comparison ranks every July whose twenty-four months miss the pandemic,
+    # which leaves out 2022 (its months run from July 2021) as well as 2019-2021.
+    transitions = pd.read_csv(TABLES_DIR / "q8_points_transitions.csv")
+    assert set(transitions[transitions.excluded].year) == {2019, 2020, 2021, 2022}
+    transition = transitions[transitions.year == 2006].iloc[0]
+    assert (
+        f"the {components._ordinal(int(transition['rank']))} largest fall of the "
+        f"{int(transition.n_ranked)} Julys from 1994 to 2023 whose twenty-four months avoid the "
+        "pandemic"
+    ) in notes
+    assert int(transition.n_ranked) == 26
     assert "Newey" not in text
 
 
