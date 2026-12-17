@@ -52,11 +52,14 @@ In summer, and not only because more fuel is sold then.
 
 - **Moderate.** Deaths in July, August and September exceed the average month even per tonne of road
   fuel sold: July 1.12 times (95% interval 1.06–1.18), August 1.09 (1.03–1.15).
-- **Moderate.** In April 2020, deaths fell 68% against the 2017–2019 average for the month and road
-  fuel sold fell 58%.
+- **Not established.** A fall in deaths per unit of traffic in the April 2020 lockdown. Against the
+  Aprils of 2017–2019, deaths fell 68% and road fuel sold 58%, so deaths per tonne fell 24% (95%
+  interval −48% to +11%). Diesel, the fuel of nearly all lorries, fell 54% and petrol 76%, so a
+  tonne of fuel did not stand for the same traffic as before.
 
-Main limit: road fuel sold is the only traffic series available by month, so whether summer is
-riskier per kilometre driven cannot be told.
+Main limit: road fuel sold is the only monthly stand-in for traffic that covers all roads, and it is
+fuel sold, not kilometres driven; petrol sold and toll-motorway traffic, which peak in August,
+disagree with it about August, so whether summer is riskier per kilometre driven cannot be told.
 
 ## 4. Did the 2006 points licence cut deaths?
 

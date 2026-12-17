@@ -230,13 +230,24 @@ def _road_classes() -> list[str]:
 def _seasons() -> list[str]:
     f = seasons._facts()
     july, august = f.july_fuel, f.august_fuel
+    profile = f.profile
     _require(
         "seasons",
         {
             "July to September deaths exceed the average month per tonne of fuel": f.above
             == [7, 8, 9],
-            "the lockdown fall in deaths exceeds the fall in road fuel": abs(f.deaths_fall)
-            > abs(f.fuel_fall),
+            "the April fall per tonne of road fuel has an interval that includes no change": (
+                f.per_tonne < 0 and f.per_tonne_low < 0 < f.per_tonne_high
+            ),
+            "diesel fell less than petrol in April": f.diesel_fall > f.petrol_fall,
+            "petrol sold and toll traffic peak in August, where they put deaths below traffic and "
+            "road fuel puts them above it": f.ratio(8, seasons.FUEL) > 1
+            and all(
+                int(profile[series].idxmax()) == 8
+                and f.ratio(8, series) < 1
+                and f.daily_ratio(8, series) < 1
+                for series in seasons.OTHER_TRAFFIC
+            ),
         },
     )
     claims = [
@@ -248,10 +259,14 @@ def _seasons() -> list[str]:
             f"{_times(august.rate_ratio, 2)} ({_ci(august.low, august.high, 2)}).",
         ),
         _claim(
-            "Moderate",
-            f"In April {f.lockdown_year}, deaths fell {_fmt_pct(-f.deaths_fall, 0)} against the "
-            f"{f.baseline} average for the month and road fuel sold fell "
-            f"{_fmt_pct(-f.fuel_fall, 0)}.",
+            "Not established",
+            f"A fall in deaths per unit of traffic in the April {f.lockdown_year} lockdown. "
+            f"Against the Aprils of {f.baseline}, deaths fell {_fmt_pct(-f.deaths_fall, 0)} and "
+            f"road fuel sold {_fmt_pct(-f.fuel_fall, 0)}, so deaths per tonne fell "
+            f"{_fmt_pct(-f.per_tonne, 0)} (95% interval {_signed(f.per_tonne_low, 0)} to "
+            f"{_signed(f.per_tonne_high, 0)}). Diesel, the fuel of nearly all lorries, fell "
+            f"{_fmt_pct(-f.diesel_fall, 0)} and petrol {_fmt_pct(-f.petrol_fall, 0)}, so a tonne "
+            "of fuel did not stand for the same traffic as before.",
         ),
     ]
     return _section(
@@ -259,8 +274,10 @@ def _seasons() -> list[str]:
         "When in the year are deaths highest?",
         "In summer, and not only because more fuel is sold then.",
         claims,
-        "road fuel sold is the only traffic series available by month, so whether summer is "
-        "riskier per kilometre driven cannot be told.",
+        "road fuel sold is the only monthly stand-in for traffic that covers all roads, and it is "
+        "fuel sold, not kilometres driven; petrol sold and toll-motorway traffic, which peak in "
+        "August, disagree with it about August, so whether summer is riskier per kilometre driven "
+        "cannot be told.",
     )
 
 
