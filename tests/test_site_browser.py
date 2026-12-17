@@ -548,3 +548,19 @@ def test_keyboard_alone_operates_the_crash_explorer(explorer) -> None:
             "(el) => document.querySelector(`label[for='${el.id}']`)?.textContent", control
         )
         assert label, control.get_attribute("id")
+
+
+def test_the_crash_explorer_labels_only_the_years_it_shows(explorer) -> None:
+    # A single year is drawn in the middle of a wider scale, but no year outside the records is
+    # labelled on its axis.
+    years = [str(year) for year in _explorer_data()["years"]]
+
+    def year_labels() -> list[str]:
+        ticks = explorer.query_selector_all("[data-chart] svg text.tick")
+        return [t.text_content() for t in ticks if re.fullmatch(r"\d{4}", t.text_content())]
+
+    assert year_labels() == years
+    for index in (0, len(years) - 1):
+        explorer.select_option('[name="from"]', str(index))
+        explorer.select_option('[name="to"]', str(index))
+        assert year_labels() == [years[index]], index
