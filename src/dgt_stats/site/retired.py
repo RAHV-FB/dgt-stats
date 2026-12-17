@@ -104,8 +104,9 @@ RETIRED: dict[str, Retired] = {
     "trends-explorer": Retired(
         target="long-run.html",
         title="The trends and rates explorer was withdrawn",
-        lead="It showed Spain's road deaths, hospital admissions and injury crashes year by year, "
-        "as counts or as rates, for the years a reader chose.",
+        lead="It only re-presented yearly series from the study's result tables: Spain's road "
+        "deaths, hospital admissions and injury crashes, as counts or as rates, for the years a "
+        "reader chose.",
         body="<p>Road deaths over the years, against road fuel sold and kilometres driven, are on "
         "the page "
         + _link("long-run.html", TITLES["long-run"])

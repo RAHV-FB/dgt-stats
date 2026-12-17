@@ -105,7 +105,8 @@ No record is linked across sources and there is no merged crash database.
   published figures, which only check the survey processing. Definitions such as the public-holiday
   calendars are typed too.
 
-The full account is in [`docs/methodology.md`](docs/methodology.md).
+[`docs/methodology.md`](docs/methodology.md) summarises the methods. The notes on the site's
+[methodology page](https://rahv-fb.github.io/dgt-stats/data.html) give each analysis in detail.
 
 ## Reproduce
 

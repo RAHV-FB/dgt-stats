@@ -671,8 +671,9 @@ def _nav(slug: str) -> str:
 def _place(slug: str) -> tuple[str, str]:
     """Where a page sits: its section above the title, and the pages either side in reading order.
 
-    Every page of the navigation, the tools included, is in the reading order; a page outside the
-    navigation (the home page, an old address, the not-found page) has neither."""
+    Every page of the navigation, the home page and the tools included, is in the reading order.
+    The home page shows neither, and nor does a page outside the navigation (an old address, the
+    not-found page)."""
     titles = dict(ALL_PAGES)
     group = next((label for label, pages in NAV_GROUPS if slug in dict(pages)), None)
     if group is None or slug == "index":

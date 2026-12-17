@@ -1106,6 +1106,14 @@ def test_links_into_the_documents_name_sections_that_exist(built: Path) -> None:
     assert data.count("methods document</a> summarises the method, and these notes") == 3
     findings_text = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
     assert "(methodology.md) lists the coding breaks" not in findings_text
+    # The README says the same of the methods document.
+    readme = " ".join((PROJECT_ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert "full account" not in readme
+    assert (
+        "[`docs/methodology.md`](docs/methodology.md) summarises the methods. The notes on the "
+        f"site's [methodology page]({components.SITE_URL}/data.html) give each analysis in "
+        "detail."
+    ) in readme
 
 
 def test_coding_breaks_name_the_fog_and_wind_fields_coded_another_way(built: Path) -> None:
