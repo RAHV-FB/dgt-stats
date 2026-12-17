@@ -162,7 +162,10 @@ SUMMARIES = {
     # Speed as a severity factor, and the other concurrent factors
     "speed_severity": factors.speed_severity,
     "speed_severity_pooled": factors.speed_severity_pooled,
+    "speed_time_of_week": factors.speed_time_of_week,
+    "speed_urban_parts": factors.urban_zone_parts,
     "factor_shares": factors.factor_shares_segmented,
+    "factor_trends": factors.share_trends,
     # Context: the 2024 road-type recoding
     "q2_other_road_by_period": other_road_by_period,
     # The crash statistics explorer's counts by year, region, road type and crash type

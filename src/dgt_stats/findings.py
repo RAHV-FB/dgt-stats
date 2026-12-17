@@ -487,8 +487,14 @@ def _factors() -> list[str]:
     _require(
         "factors",
         {
-            "every road type has more deaths per crash where speed is recorded": bool(
-                (types.ratio_low > 1).all()
+            "every road type has more deaths per crash where speed is recorded, clearly on all "
+            "but dual carriageways, whose interval reaches below one": bool(
+                (types.rate_ratio > 1).all()
+                and (types.drop(index="dual_carriageway").ratio_low > 1).all()
+                and float(types.loc["dual_carriageway", "ratio_low"]) <= 1
+            ),
+            "the lowest ratio is on dual carriageways and the highest on urban streets": (
+                low.name == "dual_carriageway" and high.name == "urban"
             ),
             "the adjusted ratio lies between the road types'": float(low.rate_ratio)
             < float(adjusted.rate_ratio)
@@ -500,6 +506,12 @@ def _factors() -> list[str]:
                 float(f.speed_all.share_last) < float(f.speed_all.share_first)
                 and f.speed_all_fall > f.speed_same_mix_fall > 0
             ),
+            "most of the move towards urban streets came in the step in recorded urban crashes": (
+                f.mix_in_step > 0.5 and f.urban_step > 0.1
+            ),
+            "the urban ratio would need far more differential recording than the interurban": (
+                float(f.needed.loc["urban"]) > 2 * float(f.needed_interurban.max())
+            ),
         },
     )
     claims = [
@@ -508,8 +520,8 @@ def _factors() -> list[str]:
             f"Crashes in which the police recorded inappropriate speed had "
             f"{_times(adjusted.rate_ratio)} times the deaths per crash of other crashes on the "
             f"same kind of road ({_dash(adjusted.year)}; 95% interval {_ci(adjusted.ratio_low, adjusted.ratio_high)}), "
-            f"from {_times(low.rate_ratio)} times on {low.road_type_label.lower()} to "
-            f"{_times(high.rate_ratio)} times on {high.road_type_label.lower()}.",
+            f"from {_times(low.rate_ratio)} times on dual carriageways (autovías), not clearly "
+            f"above one, to {_times(high.rate_ratio)} times on urban streets.",
         ),
         _claim(
             "Weak",
@@ -518,10 +530,11 @@ def _factors() -> list[str]:
             f"{_fmt_pct(f.inter_series.loc[f.flat_to])} in {f.flat_to}) and fell to "
             f"{_fmt_pct(f.inter_series.loc[f.fall_to])} in {f.fall_to}. On all roads it fell "
             f"from {_fmt_pct(f.speed_all.share_first)} in {f.speed_all.first_year} to "
-            f"{_fmt_pct(f.speed_all.share_last)} in {f.speed_all.last_year}, partly because "
-            "crashes shifted to urban streets, where speed is rarely recorded. A change in "
-            "recording practice is not excluded, so the series is not read as a change in "
-            "behaviour.",
+            f"{_fmt_pct(f.speed_all.share_last)} in {f.speed_all.last_year}, partly because the "
+            "mix of recorded crashes moved towards urban streets, where speed is rarely recorded, "
+            f"mostly in {f.step_to}, when recorded urban crashes rose {_fmt_pct(f.urban_step, 0)}. "
+            "A change in recording practice is not excluded, so the series is not read as a "
+            "change in behaviour.",
         ),
     ]
     return _section(
@@ -530,8 +543,12 @@ def _factors() -> list[str]:
         "Crashes recorded with inappropriate speed are deadlier.",
         claims,
         "the factor is the police's judgement, recorded more or less often over time and by "
-        "place, so the association is open to recording bias; the report excludes Catalonia "
-        "and the Basque Country.",
+        "place, so the association is open to recording bias. If speed made no difference, "
+        f"recording it {float(f.needed_interurban.min()):.1f} to "
+        f"{float(f.needed_interurban.max()):.1f} times as often in fatal crashes as in others "
+        "would alone produce the interurban ratios; the urban ratio would need "
+        f"{float(f.needed.loc['urban']):.1f} times. The report excludes Catalonia and the Basque "
+        "Country.",
     )
 
 

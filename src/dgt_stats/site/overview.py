@@ -194,8 +194,11 @@ def _speed() -> str:
                 pooled.year.astype(str)
             )
             == {str(adjusted.year)},
-            "every road type has more deaths per crash where speed is recorded": bool(
-                (types.ratio_low > 1).all()
+            "every road type has more deaths per crash where speed is recorded, clearly on all "
+            "but dual carriageways, whose interval reaches below one": bool(
+                (types.rate_ratio > 1).all()
+                and (types.drop(index="dual_carriageway").ratio_low > 1).all()
+                and float(types.loc["dual_carriageway", "ratio_low"]) <= 1
             ),
             "the lowest ratio is on dual carriageways and the highest on urban streets": (
                 lowest.name == "dual_carriageway" and highest.name == "urban"
@@ -211,8 +214,8 @@ def _speed() -> str:
         f"in Spain outside Catalonia and the Basque Country over {first_year}–{last_year}, those "
         f"crashes had {float(adjusted.rate_ratio):.1f} times as many deaths per crash as other "
         "crashes on the same kind of road, from "
-        f"{float(lowest.rate_ratio):.1f} times on dual carriageways to "
-        f"{float(highest.rate_ratio):.1f} times on urban streets.",
+        f"{float(lowest.rate_ratio):.1f} times on dual carriageways, where the difference is not "
+        f"clear, to {float(highest.rate_ratio):.1f} times on urban streets.",
         [("factors#road-types", "")],
     )
 

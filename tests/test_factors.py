@@ -1,9 +1,10 @@
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 
-from dgt_stats import factors, io_reports, rates
-from dgt_stats.paths import DGT_PROCESSED_CRASHES
+from dgt_stats import factors, io_reports, rates, risk_trends
+from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
 
 def _shares(values: dict[int, tuple[float, float]]) -> pd.DataFrame:
@@ -73,20 +74,100 @@ def test_speed_severity_is_higher_everywhere_and_adjustment_shrinks_it() -> None
     assert adjusted.rate_ratio < adjusted.crude_ratio
     assert adjusted.ratio_low > 1
     # The road-type intervals allow for year-to-year variation: the Poisson interval widened by
-    # the square root of each road type's dispersion, around the same pooled ratio.
+    # the square root of each road type's dispersion, around the same pooled ratio. The
+    # dispersion is estimated from the same eight years, so the quantile is Student's t on its
+    # 7 degrees of freedom, not the normal one.
+    z = stats.norm.ppf(0.975)
     for road_type, row in detail.iterrows():
         poisson = rates.rate_ratio(
             row.speed_deaths, row.speed_crashes, row.other_deaths, row.other_crashes
         )
         assert row.rate_ratio == pytest.approx(poisson[0])
-        assert row.dispersion >= 1
+        assert row.dispersion >= 1 and row.df == 7
         widening = np.log(row.ratio_high / row.rate_ratio) / np.log(poisson[2] / poisson[0])
-        assert widening == pytest.approx(np.sqrt(row.dispersion)), road_type
+        expected = np.sqrt(row.dispersion) * risk_trends.t_quantile(row.df) / z
+        assert widening == pytest.approx(expected), road_type
+    # With it the dual-carriageway ratio is above one but not clearly so.
+    dual = detail.loc["dual_carriageway"]
+    assert dual.ratio_low < 1 < dual.rate_ratio
+    assert (detail.drop(index="dual_carriageway").ratio_low > 1).all()
     # One ratio for every road type does not fit: the ratios differ by more than chance, and
-    # letting them differ removes most of the extra variation.
+    # letting them differ removes most of the extra variation. Under quasi-likelihood the
+    # likelihood-ratio statistic is scaled by the dispersion of the model in which they differ.
     assert adjusted.heterogeneity_df == 3 and adjusted.heterogeneity_p < 0.001
+    f_statistic = (
+        adjusted.heterogeneity_lr / adjusted.heterogeneity_df / adjusted.dispersion_by_road_type
+    )
+    assert adjusted.heterogeneity_f == pytest.approx(f_statistic)
+    assert adjusted.heterogeneity_p == pytest.approx(
+        stats.f.sf(f_statistic, adjusted.heterogeneity_df, adjusted.heterogeneity_df_resid)
+    )
     assert adjusted.dispersion_by_road_type < adjusted.dispersion / 2
     assert detail.rate_ratio.min() < adjusted.rate_ratio < detail.rate_ratio.max()
+
+
+def test_mantel_haenszel_compares_only_within_strata() -> None:
+    # Two strata with the same ratio, 3, but different mixes: the crude ratio is pulled away from
+    # it by the mix, the Mantel-Haenszel ratio is not.
+    events_1 = pd.Series([30.0, 6.0])
+    exposure_1 = pd.Series([1000.0, 1000.0])
+    events_0 = pd.Series([10.0, 20.0])
+    exposure_0 = pd.Series([1000.0, 10000.0])
+    crude = (events_1.sum() / exposure_1.sum()) / (events_0.sum() / exposure_0.sum())
+    assert crude == pytest.approx(6.6)
+    adjusted = factors.mantel_haenszel_rate_ratio(events_1, exposure_1, events_0, exposure_0)
+    assert adjusted == pytest.approx(3.0)
+
+
+def test_threshold_robustness_is_read_from_the_changes_and_counts() -> None:
+    # Interurban: rises of 10% and 22%; urban: a 60% jump. Every run stays the same between
+    # the largest change that is not a break and the smallest that is one.
+    rows = []
+    for zone, values in {
+        "interurban": [(1000, 40000), (1100, 40000), (1342, 40000)],
+        "urban": [(700, 40000), (720, 40000), (1152, 40000)],
+    }.items():
+        for year, (crashes, total) in zip((2014, 2015, 2016), values):
+            rows.append(
+                {
+                    "year": year,
+                    "zone": zone,
+                    "factor": "Alcohol",
+                    "crashes": crashes,
+                    "all_crashes": total,
+                }
+            )
+    shares = pd.DataFrame(rows)
+    shares["share"] = shares.crashes / shares.all_crashes
+    shares["zone_label"] = shares.zone
+    robust = factors.threshold_robustness(shares)
+    assert robust["ratio_low"] == pytest.approx(1.22)
+    assert (robust["low"].zone, int(robust["low"].to_year)) == ("interurban", 2016)
+    assert robust["ratio_high"] == pytest.approx(1.6)
+    assert (robust["high"].zone, int(robust["high"].to_year)) == ("urban", 2016)
+    assert robust["min_crashes_high"] == 700
+
+    def runs(ratio: float) -> list[tuple[str, int, int]]:
+        windows = factors.comparable_windows(break_ratio=ratio, shares=shares)
+        return list(zip(windows.zone, windows.first_year, windows.last_year))
+
+    assert runs(robust["ratio_low"]) == runs(robust["ratio_high"] - 1e-9) == runs(1.25)
+    assert runs(robust["ratio_low"] - 1e-9) != runs(1.25)
+    assert runs(robust["ratio_high"]) != runs(1.25)
+
+
+def test_share_trends_fit_a_steady_change_within_each_run() -> None:
+    # A share that grows by exactly 5% a year: the trend is the change between the end years,
+    # and the dispersion, below chance, is floored at 1.
+    values = {year: (round(1000 * 1.05 ** (year - 2014)), 40000) for year in range(2014, 2020)}
+    trends = factors.share_trends(_shares(values))
+    assert len(trends) == 1
+    row = trends.iloc[0]
+    assert (row.first_year, row.last_year, row.df) == (2014, 2019, 4)
+    assert row.trend_change == pytest.approx(1.05**5 - 1, abs=1e-3)
+    assert row.change_in_share == pytest.approx(1.05**5 - 1, abs=1e-3)
+    assert row.dispersion == 1 and row.pearson_dispersion < 1
+    assert row.trend_low < row.trend_change < row.trend_high
 
 
 @pytestmark_data
@@ -99,3 +180,64 @@ def test_known_recording_breaks_are_found() -> None:
     assert set(urban_distraction.to_year) == {2016, 2019}
     interurban_alcohol = changes[(changes.zone == "interurban") & (changes.factor == "Alcohol")]
     assert not interurban_alcohol.is_break.any()
+
+
+@pytestmark_data
+def test_day_and_hour_cells_add_up_to_the_report_and_give_its_ratio_when_collapsed() -> None:
+    cells = factors.time_of_week_cells()
+    assert len(cells) == 2 * 7 * 24
+    totals = factors.report_totals()
+    totals = totals[totals.zone != "all"].groupby("zone")[["crashes", "deaths"]].sum()
+    speed = factors.speed_crashes()
+    urban = speed.road_type == "urban"
+    speed_by_zone = {
+        "urban": speed[urban][["speed_crashes", "speed_deaths"]].sum(),
+        "interurban": speed[~urban][["speed_crashes", "speed_deaths"]].sum(),
+    }
+    summary = factors.speed_time_of_week().set_index("zone")
+    for zone, group in cells.groupby("zone"):
+        # The report's own cells hold every crash and death with speed recorded in the zone, and
+        # the scaled counts of all crashes add up to the report's totals.
+        assert group.speed_crashes.sum() == speed_by_zone[zone].speed_crashes
+        assert group.speed_deaths.sum() == speed_by_zone[zone].speed_deaths
+        assert group.all_crashes.sum() == pytest.approx(totals.loc[zone, "crashes"])
+        assert group.all_deaths.sum() == pytest.approx(totals.loc[zone, "deaths"])
+        crude = (group.speed_deaths.sum() / group.speed_crashes.sum()) / (
+            group.other_deaths.sum() / group.other_crashes.sum()
+        )
+        report = (speed_by_zone[zone].speed_deaths / speed_by_zone[zone].speed_crashes) / (
+            (totals.loc[zone, "deaths"] - speed_by_zone[zone].speed_deaths)
+            / (totals.loc[zone, "crashes"] - speed_by_zone[zone].speed_crashes)
+        )
+        assert crude == pytest.approx(report)
+        assert summary.loc[zone, "crude_ratio"] == pytest.approx(report)
+    # Comparing within the same hour and day lowers both ratios; the urban one stays far higher.
+    assert (summary.adjusted_ratio < summary.crude_ratio).all()
+    assert summary.loc["urban", "adjusted_ratio"] > 2 * summary.loc["interurban", "adjusted_ratio"]
+
+
+@pytestmark_data
+def test_urban_zone_parts_add_up_to_the_pooled_urban_row() -> None:
+    parts = factors.urban_zone_parts().set_index("code")
+    assert set(parts.index) == set(factors.URBAN_PARTS)
+    pooled = factors.speed_severity_pooled().set_index("road_type").loc["urban"]
+    assert parts.crashes.sum() == pooled.speed_crashes + pooled.other_crashes
+    assert parts.deaths.sum() == pooled.speed_deaths + pooled.other_deaths
+    # Through-town stretches are a small part of the zone's crashes but a larger one of its deaths.
+    assert parts.loc[2, "share_of_deaths"] > 3 * parts.loc[2, "share_of_crashes"]
+
+
+@pytest.mark.skipif(
+    not (TABLES_DIR / "factor_shares.csv").exists(),
+    reason="run `python scripts/analyse.py tables` first",
+)
+def test_the_runs_hold_down_to_the_interurban_manoeuvres_rise_of_2017() -> None:
+    shares = pd.read_csv(TABLES_DIR / "factor_shares.csv")
+    changes = factors.factor_consistency(shares=shares).set_index(["zone", "factor", "to_year"])
+    robust = factors.threshold_robustness(shares)
+    assert (
+        robust["ratio_low"]
+        == changes.loc[("interurban", "Illegal manoeuvres", 2017), "share_ratio"]
+    )
+    assert robust["ratio_low"] <= factors.BREAK_RATIO < robust["ratio_high"]
+    assert robust["min_crashes_high"] >= factors.MIN_CRASHES

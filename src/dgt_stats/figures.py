@@ -445,8 +445,8 @@ def _factor_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         "Deaths within 30 days per 100 injury crashes in which the police recorded "
         "inappropriate speed, as a ratio to the same rate in the other injury crashes on the "
         "same type of road, Spain outside Catalonia and the Basque Country, 2016–2023 pooled, "
-        "with 95% intervals that allow for year-to-year variation (for the adjusted ratio, also "
-        "for the differences between road types)",
+        "with 95% intervals that allow for year-to-year variation; the adjusted ratio's interval "
+        "holds for its weighting of the four road types and is not a range for any one of them",
         f"{SPEED_REPORT_SOURCE}; {MICRODATA_SOURCE}",
         f"{int(pooled.speed_crashes.sum()):,} crashes with inappropriate speed recorded",
     )
