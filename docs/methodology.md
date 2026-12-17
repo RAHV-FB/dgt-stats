@@ -267,9 +267,9 @@ supports the frequency of serious crashes and severity among them, never the cha
 fatal counts equal DGT's 24-hour counts province by province and year (2016-2023), so its severity is
 read on the 24-hour definition. The Barcelona files are six tables sharing a case number. The two
 cause tables are aggregated to one row per crash before any join, and the vehicle table, which has
-no vehicle key, is only counted. Files are identified by
-their columns and de-duplicated by checksum and content, and two different files claiming the same
-table and year stop the build. Cleaning rules that interpret a value (blank Barcelona counts are
+no vehicle key, is only counted. Each table is read from a fixed file named in
+`microdata/sources.py` and listed with its checksum in the manifest, and on reading only the
+column names are normalised. Cleaning rules that interpret a value (blank Barcelona counts are
 zeros, the Catalan speed field is a code where the generic limit applies) are checked on every
 build. The Catalan file codes motorways and dual carriageways as
 such almost only in 2013-2015 and nearly every crash on the same roads as a crash on a conventional
