@@ -82,7 +82,7 @@ PAGE_QUESTIONS = {
     "type.",
     "long-run": "How road deaths have changed since 1993 and since 2019, against fuel sold and "
     "kilometres driven.",
-    "seasons": "Which months are deadliest, and how the 2020 lockdown changed them.",
+    "seasons": "Which months are deadliest, and how far deaths fell in the 2020 lockdown.",
     "policy": "Whether the points-based licence of July 2006 changed monthly deaths.",
     "drivers": "How often drivers of each age and sex are in crashes per kilometre, and how "
     "often a crash kills them.",

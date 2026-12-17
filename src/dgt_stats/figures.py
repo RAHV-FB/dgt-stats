@@ -10,6 +10,7 @@ on the pages and in the methodology.
 
 from __future__ import annotations
 
+import calendar
 import json
 import logging
 import re
@@ -349,11 +350,20 @@ def _season_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
     )
     captions["m2_month_effects"] = _caption(
         "Deaths within 30 days in each month against the average month of the same year, per "
-        f"day of the month and per tonne of road fuel sold, Spain, {years}, with 95% intervals",
+        f"day of the month and per tonne of road fuel sold, Spain, {years}, with 95% intervals, "
+        "each for its month taken alone",
         f"{SERIES_SOURCE}; {FUEL_SOURCE}",
     )
 
     changes = summary("season_lockdown")
+    year = seasonality.LOCKDOWN_YEAR
+    before = seasonality.LOCKDOWN_BASELINE
+    baseline = f"{min(before)}–{max(before)}"
+    # The leap day: each month is compared per day, and the caption says which one had 29 days.
+    leap = changes[changes.days == 29]
+    if len(leap) != 1:
+        raise ValueError(f"season charts: expected one month of 29 days, got {len(leap)}")
+    leap_month = calendar.month_name[int(leap.month.iloc[0])]
     lockdown = changes.melt(
         id_vars=["month", "month_label"],
         value_vars=["deaths_change", "road_fuel_tonnes_change"],
@@ -371,7 +381,7 @@ def _season_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         "series_label",
         "change",
         figures_dir / "m3_lockdown.svg",
-        "2020 against the same month of 2017–2019: deaths and road fuel sold",
+        f"{year} against the same month of {baseline}, per day: deaths and road fuel sold",
         order=list(dict.fromkeys(lockdown.series_label)),
         reference=0,
         percent=True,
@@ -379,9 +389,10 @@ def _season_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         styles=_season_styles(lockdown),
     )
     captions["m3_lockdown"] = _caption(
-        "Change in deaths within 30 days and in road fuel sold (petrol plus diesel) in each month "
-        "of 2020 against the mean of the same month in 2017–2019, Spain; the state of alarm "
-        "began on 14 March 2020",
+        "Change per day in deaths within 30 days and in road fuel sold (petrol plus diesel) in "
+        f"each month of {year} against the mean of the same month in {baseline}, Spain "
+        f"({leap_month} {year} had {int(leap.days.iloc[0])} days); the state of alarm began on "
+        f"14 March {year}",
         f"{SERIES_SOURCE}; {FUEL_SOURCE}",
     )
 

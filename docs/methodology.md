@@ -161,8 +161,13 @@ deaths per measured kilometre (`road_class.py`).
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over 2014-2019 and 2022-2024,
 leaving out the pandemic years. Month effects come from quasi-Poisson models with year effects.
-Deaths per tonne of road fuel show whether the summer peak survives a traffic denominator. Fuel is
-not distance, so the page cannot say whether summer is riskier per kilometre.
+Their 95% intervals are for each month alone; p-values adjusted by Holm's method allow for the
+twelve months compared, and refits leaving out one year at a time, or pooling every year from
+2011, show how far the pattern rests on the years pooled. Deaths per tonne of road fuel show
+whether the summer peak survives a traffic denominator. Fuel sold is not distance, and monthly
+sales also move with when fuel is bought, so the page cannot say whether summer is riskier per
+kilometre. The 2020 lockdown months are compared per day with the same months of 2017-2019, with
+a 95% interval for the change in deaths per tonne of fuel and the change against other baselines.
 
 **The 2006 points licence** ([policy](https://rahv-fb.github.io/dgt-stats/policy.html),
 `policy.py`). A segmented Poisson regression of monthly deaths on a pre-trend, month-of-year terms,

@@ -1378,6 +1378,111 @@ def test_dgts_kilometre_estimates_are_three_exercises_not_one_series(built: Path
     assert f"{risk_trends.KM_REPORT_2023_TITLE}</a>, pp. 4, 11 and 12" in sources
 
 
+def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
+    def plain(page: str) -> str:
+        return " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+
+    seasons = plain((built / "seasons.html").read_text(encoding="utf-8"))
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = plain(data[data.index('id="seasons-method"') :].split("<h2", 1)[0])
+    effects = pd.read_csv(TABLES_DIR / "season_month_effects.csv")
+    fuel = effects[effects.exposure == "road_fuel_tonnes"].set_index("month")
+    # The intervals are for each month alone: the month set apart that loses its place once the
+    # twelve months compared are allowed for is named, with its adjusted p-value.
+    apart = fuel[(fuel.low > 1) | (fuel.high < 1)]
+    unclear = apart[apart.p_holm >= 0.05]
+    assert len(unclear) == 1
+    month = unclear.iloc[0]
+    name = pd.Timestamp(2001, int(month.name), 1).month_name()
+    assert "Allowing for the twelve months compared (Holm's method)" in seasons
+    assert f"{name}'s shortfall is no longer clear, with an adjusted p of {month.p_holm:.2f}" in (
+        seasons
+    )
+    kept = apart[apart.p_holm < 0.05]
+    closest = kept.loc[kept.p_holm.idxmax()]
+    closest_name = pd.Timestamp(2001, int(closest.name), 1).month_name()
+    assert f"{closest_name}'s the highest at {closest.p_holm:.2f}" in seasons
+    assert "on the normal scale the intervals use" in notes
+    assert "adjusted by Holm's method for the twelve months compared" in notes
+    # The window's start is a choice, and a longer window sets the same months apart.
+    assert "Starting in 2014 is a choice" in notes
+    # The section on the measures of traffic names every month set apart per tonne of fuel that
+    # road fuel, petrol sold or toll traffic puts on the other side of the average month on the
+    # index, not February and August alone, and the lead names July as well as August.
+    profile = pd.read_csv(TABLES_DIR / "season_profile.csv").set_index("month")
+    measures = ("road_fuel_tonnes", "petrol_tonnes", "toll_intensity")
+
+    def others(m: int) -> list[str]:
+        """The measures that put month m on the other side from the model per tonne of fuel."""
+        return [s for s in measures if (profile.deaths_all[m] > profile[s][m]) != (fuel.low[m] > 1)]
+
+    disputed = [int(m) for m in apart.index if others(int(m))]
+    names = [pd.Timestamp(2001, m, 1).month_name() for m in disputed]
+    assert len(names) > 2
+    heading = ", ".join(names[:-1]) + " and " + names[-1]
+    assert f"The measures of traffic disagree about {heading}, so the pattern per kilometre" in (
+        seasons
+    )
+    assert "disagree about February and August" not in seasons
+    assert others(8) == ["petrol_tonnes", "toll_intensity"]
+    assert others(7) == ["toll_intensity"]
+    assert (
+        "but other measures of traffic disagree about August, and toll-motorway traffic about "
+        "July." in seasons
+    )
+    assert "disagree about August. In the April" not in seasons
+    assert all(others(m) == ["toll_intensity"] for m in (3, 7))
+    shown = {
+        (m, s): f"{profile[s][m]:.0f}" for m in (3, 7) for s in ("deaths_all", "toll_intensity")
+    }
+    assert (
+        "Toll-motorway traffic disagrees about March and July too, though petrol sold does not: "
+        f"in the average March deaths stand at {shown[3, 'deaths_all']} and toll-motorway "
+        f"traffic at {shown[3, 'toll_intensity']}, and in the average July at "
+        f"{shown[7, 'deaths_all']} and {shown[7, 'toll_intensity']}" in seasons
+    )
+    assert "only monthly measure of traffic" not in seasons
+    assert "the only monthly stand-in for traffic that covers all roads" in seasons
+    assert "On this index, of the months set apart per tonne of fuel only" in seasons
+    # Fuel sold is not fuel burnt.
+    assert "It is fuel sold, not fuel burnt" in notes
+    # The April 2020 change per tonne carries its interval, which includes no change, and the
+    # heading no longer says deaths fell more than road fuel.
+    april = pd.read_csv(TABLES_DIR / "season_lockdown.csv").set_index("month").loc[4]
+    low, high = (
+        april.deaths_per_road_fuel_tonnes_change_low,
+        april.deaths_per_road_fuel_tonnes_change_high,
+    )
+    assert low < 0 < high
+    interval = f"(95% interval {components._signed_pct(low)} to {components._signed_pct(high)})"
+    assert interval in seasons
+    assert "the data cannot tell this change from no change" in seasons
+    assert "fell more than road fuel" not in seasons
+    diesel = components._fmt_pct(-april.diesel_tonnes_change, 0)
+    petrol = components._fmt_pct(-april.petrol_tonnes_change, 0)
+    assert f"Diesel, the fuel of nearly all lorries, fell {diesel} and petrol {petrol}" in seasons
+    assert "a sign that freight held up better than private travel" in seasons
+    assert "the change per tonne cannot be read as a change per kilometre" in seasons
+    # The interval allows for chance in the counts only, and the notes say so without claiming
+    # it is too narrow, which ordinary months do not bear out.
+    assert "if anything too narrow" not in notes
+    assert "It does not allow for any change in deaths per tonne that 2020 would have" in notes
+    # The 2020 months are compared per day, so February 2020's leap day is no rise.
+    assert "Change per day in deaths" in seasons
+    assert "The 2020 comparison is made per day" in notes
+    assert "February 2020, with 29 days against 28 in the baseline years" in notes
+    for table in ("season_month_windows", "season_lockdown_baselines"):
+        assert f"tables/{table}.csv" in (built / "seasons.html").read_text(encoding="utf-8")
+    # The findings keep the page's limits: fuel is not the only monthly traffic series, the other
+    # two disagree with it about August and toll traffic about July, and a fall per unit of traffic
+    # in the lockdown is not established.
+    document = " ".join((PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8").split())
+    assert "only traffic series available by month" not in document
+    assert "the only monthly stand-in for traffic that covers all roads" in document
+    assert "disagree with it about August, and toll-motorway traffic about July" in document
+    assert "**Not established.** A fall in deaths per unit of traffic in the April 2020" in document
+
+
 def test_every_internal_link_and_anchor_resolves(built: Path) -> None:
     pages = {p.name for p in built.glob("*.html")}
     ids = {
