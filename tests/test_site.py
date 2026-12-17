@@ -1037,6 +1037,32 @@ def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
     assert "Urban streets" not in set(catalan.road_type)
 
 
+def test_links_into_the_documents_name_sections_that_exist(built: Path) -> None:
+    # A link to a section of a document in docs/ names one of its headings (as GitHub makes the
+    # anchor: lower case, punctuation dropped, spaces as hyphens).
+    def anchors(document: str) -> set[str]:
+        text = (PROJECT_ROOT / "docs" / document).read_text(encoding="utf-8")
+        headings = re.findall(r"^#+\s+(.+?)\s*$", text, re.M)
+        return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
+
+    pattern = rf'href="{re.escape(components.DOCS_URL)}/([A-Za-z_]+\.md)#([^"]+)"'
+    linked = [
+        (page.name, document, anchor)
+        for page in built.glob("*.html")
+        for document, anchor in re.findall(pattern, page.read_text(encoding="utf-8"))
+    ]
+    assert linked
+    for name, document, anchor in linked:
+        assert anchor in anchors(document), (name, document, anchor)
+    # The methods document summarises each page's method; the methodology page's notes give the
+    # detail, and the coding breaks are listed on the methodology page, not in the document.
+    data = (built / "data.html").read_text(encoding="utf-8")
+    assert "gives the full account" not in data and "in its section on" not in data
+    assert data.count("methods document</a> summarises the method, and these notes") == 3
+    findings_text = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    assert "(methodology.md) lists the coding breaks" not in findings_text
+
+
 def test_coding_breaks_name_the_fog_and_wind_fields_coded_another_way(built: Path) -> None:
     from dgt_stats import dgt_coding
 

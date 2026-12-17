@@ -678,12 +678,12 @@ def technical_notes(captions: dict[str, str]) -> str:
     last, fit_end, first = f.last, f.fit_end, f.first
     pandemic = f.pandemic
     projection = f.projection
-    document = f'<a href="{DOCS_URL}/methodology.md">methods document</a>'
+    document = f'<a href="{DOCS_URL}/methodology.md#the-analyses">methods document</a>'
 
     body = (
         f'<h2 id="{NOTES}">{TITLES["long-run"]}: fitting, projections and checks</h2>'
         f'<p>These notes support <a href="long-run.html">{TITLES["long-run"]}</a>; the '
-        f"{document} gives the full account.</p>"
+        f"{document} summarises the method, and these notes give the detail.</p>"
         "<p>Each series is a segmented log-linear Poisson regression (a joinpoint model) with "
         "up to "
         f"{WORDS[risk_trends.MAX_BREAKS]} turning points, which describe the series and say "

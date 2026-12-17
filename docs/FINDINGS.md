@@ -183,6 +183,6 @@ allow.
   checks pass.
 
 Main limit: the police records code circumstances unevenly across years and regions (the
-[methodology](methodology.md) lists the coding breaks). The study would gain most from kilometres
-driven by age on a national basis, from a measure of exposure for the regional records and from
-exact age above 65 in the EMEF.
+[methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).
+The study would gain most from kilometres driven by age on a national basis, from a measure of
+exposure for the regional records and from exact age above 65 in the EMEF.

@@ -538,14 +538,14 @@ def technical_notes(captions: dict[str, str]) -> str:
     without, numbers = f.without, f.numbers
     fatal_holdout, serious_holdout = f.fatal_holdout, f.serious_holdout
     page = f'<a href="severity.html">{TITLES["severity"]}</a>'
-    document = f'<a href="{DOCS_URL}/methodology.md">methods document</a>'
+    document = f'<a href="{DOCS_URL}/methodology.md#the-analyses">methods document</a>'
     coding = '<a href="#coding-breaks">coding breaks</a>'
     flipped = _join([str(y) for y in f.flipped_years])
 
     body = (
         f'<h2 id="{NOTES}">{TITLES["severity"]}: the regressions and their checks</h2>'
-        f"<p>These notes support {page}; the {document}, in its section on associations in DGT "
-        "crash records, gives the full account.</p>"
+        f"<p>These notes support {page}; the {document} summarises the method, and these notes "
+        "give the detail.</p>"
         '<h3 id="severity-regressions">The records and the regressions</h3>'
         "<p>DGT's file has one row per injury crash, with counts of the people killed and "
         "injured but no record of individual drivers, vehicles or people. Two logistic "

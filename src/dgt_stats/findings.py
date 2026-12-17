@@ -30,11 +30,10 @@ from dgt_stats.site import (
     severity,
     vehicles,
 )
-from dgt_stats.site.components import _fmt_int, _fmt_pct, _join, read_table
+from dgt_stats.site.components import SITE_URL, _fmt_int, _fmt_pct, _join, read_table
 from dgt_stats.site.numbers import per_km_ratio
 
 DOCUMENT = PROJECT_ROOT / "docs" / "FINDINGS.md"
-SITE_URL = "https://rahv-fb.github.io/dgt-stats"
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September")
 
 
@@ -714,9 +713,9 @@ def _data() -> list[str]:
         "limits above allow.",
         claims,
         "the police records code circumstances unevenly across years and regions (the "
-        "[methodology](methodology.md) lists the coding breaks). The study would gain most from "
-        "kilometres driven by age on a national basis, from a measure of exposure for the "
-        "regional records and from exact age above 65 in the EMEF.",
+        f"[methodology]({SITE_URL}/data.html#coding-breaks) lists the coding breaks). The study "
+        "would gain most from kilometres driven by age on a national basis, from a measure of "
+        "exposure for the regional records and from exact age above 65 in the EMEF.",
     )
 
 

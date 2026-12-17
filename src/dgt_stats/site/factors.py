@@ -424,11 +424,12 @@ def technical_notes(captions: dict[str, str]) -> str:
     f = _facts()
     adjusted = f.adjusted
     page = f'<a href="factors.html">{TITLES["factors"]}</a>'
-    document = f'<a href="{DOCS_URL}/methodology.md">methods document</a>'
+    document = f'<a href="{DOCS_URL}/methodology.md#the-analyses">methods document</a>'
     return (
         f'<h2 id="{NOTES}">{TITLES["factors"]}: the speed report, the adjusted ratio and the '
         "break rule</h2>"
-        f"<p>These notes support {page}; the {document} gives the full account. The data are "
+        f"<p>These notes support {page}; the {document} summarises the method, and these notes "
+        "give the detail. The data are "
         'DGT\'s <span lang="es">Informe temático Factor Velocidad</span>, which leaves out '
         "Catalonia and the Basque Country and gives crashes and deaths with speed recorded by "
         "road type, and the injury crashes with each of four factors recorded. Totals of all "
