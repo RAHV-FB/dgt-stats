@@ -1,7 +1,18 @@
 name: Publish site
 
-# Deploys only after the Checks workflow has succeeded on main, so a page the checks would reject
-# is never published. Checks already ran the tests, so none run here.
+# Publishes site/ as built from the tip of main, once the Checks workflow has passed on that commit,
+# so a page the checks would reject is never published. Checks already ran the tests, so none run
+# here.
+# - Checks also runs on pull requests, and a pull request from a fork's main branch has a head
+#   branch called main too. Only a passed Checks run on a push to main of this repository
+#   publishes; every other run is skipped before anything is checked out.
+# - Only the commit at the tip of main is published. That is checked when the run starts, again
+#   before the site is uploaded and again before it is deployed, so re-running an older Checks run,
+#   or an older run of this workflow, cannot roll the site back.
+# - A manual run publishes the tip of main, and only if a Checks run on that commit, on a push to
+#   main or a manual run of Checks there, has passed.
+# - The job that builds the site runs the repository's code with a read-only token. The job that
+#   deploys it runs none of that code.
 on:
   workflow_run:
     workflows: ["Checks"]
@@ -9,28 +20,46 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
-  deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+  build:
+    name: Build the site of a checked commit at the tip of main
+    # For a workflow_run event, github.sha is the tip of main when the Checks run completed.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      actions: read # to find the Checks runs of a commit
+      contents: read # to check out the commit and read the tip of main
+    outputs:
+      current: ${{ steps.tip.outputs.current }}
     steps:
-      - uses: actions/checkout@v5
+      - name: Require a passed Checks run on this commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=success" \
+            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | length')
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::No Checks run on $GITHUB_SHA on main has passed, so it is not published."
+            exit 1
+          fi
+
+      # The event's commit: the one the Checks run passed, which the gate above makes the tip of
+      # main, or the tip of main for a manual run.
+      - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
-      - uses: actions/setup-python@v6
+          persist-credentials: false
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -45,9 +74,57 @@ jobs:
         run: |
           git diff --exit-code -- site
           test -z "$(git status --porcelain -- site)" || { git status --porcelain -- site; exit 1; }
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+
+      # The tip of main may have moved on while this run waited or built; the newer commit
+      # publishes itself once its own checks pass.
+      - name: Check the commit is still the tip of main
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not publishing $GITHUB_SHA: main is now at $tip."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.tip.outputs.current == 'true'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
+
+  deploy:
+    name: Deploy the site to GitHub Pages
+    needs: build
+    if: needs.build.outputs.current == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # to read the tip of main
+      pages: write # to deploy to Pages
+      id-token: write # to show that the deployment comes from this workflow
+    # One deployment at a time; a later one waits rather than cancelling this one. Set on this job
+    # rather than on the workflow, so that a run whose build is skipped cannot displace a waiting
+    # deployment.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Re-running this job on its own deploys the site the run's first attempt uploaded, which may
+      # no longer be the tip of main.
+      - name: Check the commit is still the tip of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::error::Not deploying $GITHUB_SHA: main is now at $tip."
+            exit 1
+          fi
+      - uses: actions/configure-pages@v6
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

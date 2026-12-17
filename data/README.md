@@ -68,7 +68,8 @@ Barcelona files are the person-level microdata. Records are never merged across 
 
 Existing outputs of the national layer are skipped unless `--force` is given; the microdata
 staging files are rebuilt whenever a source file's SHA-256 changes. Tests that need a layer skip
-themselves with a message until it has been built.
+themselves with a message until it has been built. In CI, where every layer has been built, such
+a skip fails instead (`REQUIRE_DATA`, in `tests/conftest.py`).
 
 ## Notes on the national files
 

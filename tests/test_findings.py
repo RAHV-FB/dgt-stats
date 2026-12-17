@@ -1,8 +1,12 @@
 """The findings document is generated from the committed tables and matches the committed file."""
 
+import os
 import re
+import subprocess
+import sys
 
 from dgt_stats import findings
+from dgt_stats.paths import PROJECT_ROOT
 
 SECTIONS = 11
 
@@ -28,5 +32,17 @@ def test_the_document_is_short_plain_markdown() -> None:
     assert all(len(line) <= 100 for line in text.splitlines() if not line.startswith("#"))
 
 
-def test_the_document_is_deterministic() -> None:
-    assert findings.render() == findings.render()
+def test_the_document_does_not_depend_on_the_process() -> None:
+    # Another interpreter with another string-hash seed iterates sets of strings in another order,
+    # so a document that depended on that order would differ from this process's.
+    seed = "2" if os.environ.get("PYTHONHASHSEED") == "1" else "1"
+    path = os.pathsep.join(filter(None, [str(PROJECT_ROOT / "src"), os.environ.get("PYTHONPATH")]))
+    script = "import sys; from dgt_stats import findings; sys.stdout.write(findings.render())"
+    rendered = subprocess.run(
+        [sys.executable, "-c", script],
+        env={**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": path, "PYTHONIOENCODING": "utf-8"},
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
+    assert rendered == findings.render()

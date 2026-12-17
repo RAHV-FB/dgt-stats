@@ -254,12 +254,15 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   written with a fixed number of significant digits so that last-bit differences between library
   versions do not reach the committed files.
 - CI rebuilds every table, figure and document from the raw files. A document must match the
-  committed copy byte for byte; a table must match to within one part in a thousand in every
-  number (the last digits of the fitted results move with the processor's numerical kernels);
-  a figure must print exactly the same labels, numbers and titles (its layout comes from text
-  measured on the machine). CI then builds the site and compares it with the committed pages.
+  committed copy byte for byte. In a table every count, year and other whole number must match
+  exactly and every other number to within one part in a thousand (the last digits of the fitted
+  results move with the processor's numerical kernels). A figure must print exactly the same
+  labels, numbers and titles, and draw the same elements, each within a point of where the
+  committed copy has it. CI then builds the site and compares it with the committed pages.
 - `pytest` runs the reconciliation, the data-contract, analysis and site tests. `pytest -m slow`
-  checks every raw file against its checksum in `data/raw/manifest.csv`.
+  checks every raw file against its checksum in `data/raw/manifest.csv`; CI runs it before the
+  pipeline. In CI a test that skips because a layer or table is missing fails instead
+  (`REQUIRE_DATA`).
 - Numbers on the site and in `FINDINGS.md` are computed from the committed tables. Tests guard the
   qualitative claims, so a sentence that the tables stop supporting fails the build.
 
