@@ -464,12 +464,13 @@ def _facts() -> SimpleNamespace:
         part = rates_car.xs(sex, level="sex")[column]
         return float(part[["65-74", "75+"]].sum() / part.drop(index="18+").sum())
 
-    per_licence = adult.loc["involved_per_1000_licences"]
+    # Named apart from ``per_licence`` above, the 18-29 estimate carried per licence holder.
+    sex_per_licence = adult.loc["involved_per_1000_licences"]
     once = adult.loc["deaths_per_1000_involved"]
     _check(
         older_share("licence_holder_years", "male") > older_share("licence_holder_years", "female")
         and older_share("drivers_involved", "male") > older_share("drivers_involved", "female")
-        and float(per_licence.ratio_age_adjusted) > float(per_licence.ratio)
+        and float(sex_per_licence.ratio_age_adjusted) > float(sex_per_licence.ratio)
         and float(once.ratio_age_adjusted) < float(once.ratio),
         "men licence holders and men involved are older than women: at equal age the ratio per "
         "licence holder is higher and the ratio once involved lower than the crude ones",

@@ -1393,6 +1393,10 @@ def page_data(captions: dict[str, str]) -> str:
             ("road_class_owner_coding", "road owner coding by region, year and outcome"),
             ("longrun_km_check", "interurban deaths against the trend per measured kilometre"),
             ("longrun_km_coverage", "interurban deaths on roads the kilometres leave out"),
+            ("risk_licence_18_29", "car-licence holding at 18–29 against 45–64, by province"),
+            ("risk_fled_drivers", "drivers who left the scene, by age"),
+            ("risk_older_per_licence_holder", "Madrid's km per licence holder at 75 and over"),
+            ("drivers_sex_licence_class", "men against women per car or any licence holder"),
         ]
     )
     return render_page(

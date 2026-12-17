@@ -778,11 +778,13 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         f"(95% sampling interval {per_licence.involved_ratio_low:.1f}–"
         f"{per_licence.involved_ratio_high:.1f})" in per_km
     )
-    # The notes stay short: about eleven kilobytes of text beside their three tables. They hold
+    # The notes stay short: about sixteen kilobytes of text beside their three tables. They hold
     # the change in DGT's kilometre method, the young-licence and fled-driver checks, the four
-    # splits at 75 and the averaged interval with the earlier profile's figures; each of those
-    # fixes fitted under 12,000 characters alone, and together they need 13,000.
-    assert len(re.sub(r"<[^>]+>", "", per_km)) < 13_000
+    # splits at 75 and the averaged interval with the earlier profile's figures (13,000 together),
+    # and since then the qualifications and other versions of the comparison inside Barcelona and
+    # the comparison of men and women per car-licence holder; each of those two fitted under
+    # 12,000 characters alone, and with the rest they need 16,300.
+    assert len(re.sub(r"<[^>]+>", "", per_km)) < 16_300
     # The coverage of DGT's kilometres: the working days' share and the table of its parts.
     parts = pd.read_csv(TABLES_DIR / "risk_coverage.csv").set_index("component")
     assert components._fmt_pct(parts.loc["working days", "share_least_explained"], 0) in per_km

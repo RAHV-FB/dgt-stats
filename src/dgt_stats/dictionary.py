@@ -17,6 +17,7 @@ shows a figure without linking them.
 
 from __future__ import annotations
 
+import calendar
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
@@ -24,6 +25,7 @@ from dgt_stats import (
     crash_cells,
     dgt_coding,
     driver_risk,
+    edm2018,
     factors,
     metrics,
     models,
@@ -402,12 +404,132 @@ _BCN_YEAR = barcelona.YEAR
 _POINTS = policy.INTERVENTIONS["points_licence"]
 _BREAK = f"{_POINTS.date:%B %Y}"
 _POST = _POINTS.post_months
+_POINTS_WINDOW = f"{_POINTS.pre_start:%B %Y} to {_POINTS.post_end:%B %Y}"
+_FORMS = ", ".join(f"{key} ({spec.label.lower()})" for key, spec in policy.PRETREND_FORMS.items())
+# A single fit's interval comes from its quasi-Poisson standard errors; an estimate averaged over
+# the forms of pre-trend has Burnham and Anderson's unconditional standard error, which adds the
+# spread between the forms to their own errors.
+_POINTS_INTERVAL = Interval(
+    "nominal 95% interval",
+    "from the quasi-Poisson standard errors of a single fit, or, for an estimate averaged over "
+    "the forms of pre-trend, from Burnham and Anderson's unconditional standard error, which adds "
+    "the spread between the forms",
+)
+_KNOT_COLUMNS = {
+    "knot1": "Month of the first bend or change of level (empty for a straight line or a curve).",
+    "knot2": "Month of the second bend (two bends only).",
+}
+_TREND_SHAPE_COLUMNS = {
+    "slope_before": "The fitted pre-trend's change per year at the start of the window "
+    "(proportional).",
+    "slope_after": "Its change per year in the last month before the break.",
+    "level_shift": "Its change of level at the knot (proportional), for the forms with one.",
+}
+# The changes every estimate of the points licence reports, as proportional changes.
+_POINTS_CHANGE_COLUMNS = {
+    "post_months": "Months from the break over which mean_change is averaged; end_change is the "
+    "last of them.",
+    "level_change": "The change in the month of the break: exp(the level term) − 1.",
+    **_bounds("level", "level_change", _POINTS_INTERVAL),
+    "slope_change_annual": "The change in the trend after the break, per year: exp(12 × the "
+    "monthly slope term) − 1.",
+    **_bounds("slope", "slope_change_annual", _POINTS_INTERVAL),
+    "mean_change": "The change averaged over the post_months months from the break.",
+    **_bounds("mean", "mean_change", _POINTS_INTERVAL),
+    "end_change": "The change in the last of those months.",
+    **_bounds("end", "end_change", _POINTS_INTERVAL),
+    "months_to_zero": "Month from the break in which the fitted change returns to zero; empty "
+    "if it does not.",
+}
 _SCATTER = _span(*risk_trends.SCATTER_YEARS)
 _SEX_YEARS = _span(min(driver_risk.SEX_POOL_YEARS), max(driver_risk.SEX_POOL_YEARS))
 _PROFILE_YEARS = _years(seasonality.PROFILE_YEARS)
 _LOCKDOWN_BASE = _years(seasonality.LOCKDOWN_BASELINE)
 _KM_YEAR = vehicles.KM_YEAR
 _RISK_YEAR = national.YEAR
+
+# The month effects of the seasons page, for one set of pooled years.
+_MONTH_EFFECT_COLUMNS = {
+    "month": "Month number, 1 to 12.",
+    "month_label": "Month name.",
+    "rate_ratio": "The month's rate against the average month (1 = an ordinary month).",
+    "low": "Lower end of the 95% interval of rate_ratio, for the month taken alone, on the "
+    "overdispersed (quasi-Poisson) scale.",
+    "high": "Upper end of that interval.",
+    "p_value": "Two-sided p-value of the month's difference from the average month, on the normal "
+    "scale the interval uses.",
+    "p_holm": "p_value adjusted by Holm's method for the twelve months compared under the same "
+    "exposure.",
+    "dispersion": "Pearson dispersion of the model.",
+    "first_year": "First year pooled.",
+    "last_year": "Last year pooled.",
+    "n_years": "Years pooled.",
+    "years": "The years pooled.",
+}
+
+
+def _lockdown_columns(baseline: str) -> dict[str, str]:
+    """A month of the lockdown year against the same month of ``baseline``, per day."""
+    deaths_interval = Interval(
+        "95% interval",
+        "it allows for chance in the death counts only, quasi-Poisson with the dispersion of the "
+        "month model of deaths per day",
+    )
+    per_tonne_interval = Interval(
+        "95% interval",
+        "it allows for chance in the death counts only, quasi-Poisson with the dispersion of the "
+        "month model per tonne of road fuel, the fuel sold taken as fixed",
+    )
+    return {
+        "days": "Days in the month.",
+        "deaths": f"Deaths within 30 days in the month of {seasonality.LOCKDOWN_YEAR}.",
+        "deaths_baseline": "The deaths within 30 days the month would have had at the mean daily "
+        f"rate of the same month in {baseline}.",
+        "deaths_change": "deaths ÷ deaths_baseline − 1.",
+        **_bounds("deaths_change", "deaths_change", deaths_interval),
+        "road_fuel_tonnes_change": "Road fuel sold per day in the month ÷ its mean per day in "
+        f"the same month of {baseline} − 1.",
+        "petrol_tonnes_change": "The same for petrol sold. It describes the mix of the fuel sold "
+        "and divides nothing.",
+        "diesel_tonnes_change": "The same for diesel sold, which also divides nothing.",
+        "deaths_per_road_fuel_tonnes_change": "The change in deaths per tonne of road fuel: "
+        "(1 + deaths_change) ÷ (1 + road_fuel_tonnes_change) − 1.",
+        **_bounds(
+            "deaths_per_road_fuel_tonnes_change",
+            "deaths_per_road_fuel_tonnes_change",
+            per_tonne_interval,
+        ),
+    }
+
+
+_RISK_OUTCOMES = (
+    "deaths_30d (deaths within 30 days), hospitalised_30d (people admitted to hospital for more "
+    "than 24 hours, counted at 30 days), hospitalised_without_pmv_other (the same without the "
+    "riders of personal mobility vehicles and other vehicles, who burn no road fuel and have a "
+    "column of their own only from 2020) or crashes (injury crashes)."
+)
+
+# Men against women per km: the ratio, its sampling interval and Monte Carlo errors, the range
+# across the regional profiles (central profile's rows only) and, at 18 and over, the ratio at
+# equal age with the same.
+_SEX_PER_KM_COLUMNS = {
+    "ratio_men_to_women": "Men's rate per km ÷ women's.",
+    **_bounds("ratio", "ratio_men_to_women", CROSSED),
+    "mc_se_low": _mc_se("ratio_low"),
+    "mc_se_high": _mc_se("ratio_high"),
+    "profile": "The kilometre profile of the estimate.",
+    "range_low": "In the published profile's rows, the lowest ratio of the same measure and group "
+    "under the other kilometre profiles: a range across assumptions, not a confidence interval.",
+    "range_high": "The highest ratio under the other profiles.",
+    "ratio_age_adjusted": "At 18 and over, men against women at equal age: the Mantel-Haenszel "
+    "ratio over the age groups, each group weighted by its kilometres; empty for an age group.",
+    **_bounds("age_adjusted", "ratio_age_adjusted", CROSSED),
+    "age_adjusted_mc_se_low": _mc_se("age_adjusted_low"),
+    "age_adjusted_mc_se_high": _mc_se("age_adjusted_high"),
+    "age_adjusted_range_low": "In the published profile's 18+ rows, the lowest ratio at equal "
+    "age under the other profiles: a range across assumptions.",
+    "age_adjusted_range_high": "The highest ratio at equal age under the other profiles.",
+}
 
 TABLES: dict[str, Table] = {
     # ------------------------------------------------------------------ long-run trends
@@ -481,6 +603,29 @@ TABLES: dict[str, Table] = {
             "observed": "Deaths in the year, counted as the variant counts them.",
         },
     ),
+    "longrun_projection_backtest": Table(
+        "How the long-run projection's ranges fared before the pandemic, for deaths per tonne of "
+        "road fuel: the projection rebuilt with the data up to each origin year alone (the "
+        "turning points searched on those years, the last segment refitted and projected one to "
+        f"{risk_trends.BACKTEST_HORIZON} years ahead with the same 95% prediction interval), and "
+        "each projected year's observed deaths read against it. Values are in deaths, as in "
+        "longrun_series. One row per origin and projected year.",
+        ("dgt", "cores"),
+        {
+            "measure": "road_fuel (deaths per tonne of road fuel sold).",
+            "measure_label": "The measure in words.",
+            "origin": "The last year of the data the projection is built from.",
+            "breaks": "Turning points the joinpoint search chose on the years up to origin.",
+            "segment_start": "First year of the last segment, refitted alone and projected.",
+            "annual_change": "Annual change of that refit (0.01 = 1% a year).",
+            "dispersion": "Pearson dispersion of the refit.",
+            "df": "Its residual degrees of freedom; the prediction interval uses Student's t on "
+            "them.",
+            "year": "Projected year.",
+            "horizon": "year − origin.",
+            **_TREND_COLUMNS,
+        },
+    ),
     "longrun_efficiency": Table(
         f"The per-fuel reading of each year after {_BASE} if kilometres per tonne of fuel had grown "
         "faster than in the last pre-pandemic segment by a hypothetical extra amount a year. The "
@@ -533,7 +678,11 @@ TABLES: dict[str, Table] = {
             "year": "Calendar year.",
             "deaths_microdata": "Interurban deaths in the crash records.",
             "deaths_counted_network": "Of them, on roads of the State, the regions and the "
-            "provincial councils, whose kilometres the Ministry counts.",
+            "provincial councils, whose kilometres the Ministry counts: by the owner code, and in "
+            "the four Catalan provinces, whose records code the owner by the outcome, also by the "
+            "road's name.",
+            "deaths_named_in": "Of deaths_counted_network, the Catalan deaths that the road's "
+            "name puts on those networks although their owner code does not.",
             "deaths_municipal": "On roads run by municipalities.",
             "deaths_other_owner": "On roads of other owners.",
             "deaths_outside": "deaths_microdata − deaths_counted_network: on roads the "
@@ -545,7 +694,8 @@ TABLES: dict[str, Table] = {
     ),
     "risk_index": Table(
         "Deaths within 30 days, people admitted to hospital for more than 24 hours (counted at "
-        "30 days) and injury crashes, each as a count, per 100,000 residents and per million "
+        "30 days, also without the riders of personal mobility and other vehicles) and injury "
+        "crashes, each as a count, per 100,000 residents and per million "
         "tonnes of road fuel, every year from "
         f"{risk_trends.BASE_YEAR}, with the change against {risk_trends.BASE_YEAR}. One row per "
         "outcome, denominator and year. The pages judge a change by the interval that allows "
@@ -553,7 +703,7 @@ TABLES: dict[str, Table] = {
         "allow for chance alone, which the counts exceed.",
         ("dgt", "ine", "cores"),
         {
-            "outcome": "deaths_30d, hospitalised_30d or crashes.",
+            "outcome": _RISK_OUTCOMES,
             "outcome_label": "The outcome in words.",
             "denominator": "count (none), residents or road_fuel.",
             "denominator_label": "The denominator and its scale in words.",
@@ -571,7 +721,46 @@ TABLES: dict[str, Table] = {
             f"{_SCATTER} dispersion (risk_dispersion), with Student's t. The pages read changes "
             "against this pair.",
             "ratio_high_yty": "Upper end of that interval.",
+            "p_value": "Two-sided p-value of the same Student's t test of no change: below 0.05 "
+            "exactly when ratio_low_yty and ratio_high_yty exclude 1.",
             "index": f"100 × ratio_to_base ({risk_trends.BASE_YEAR} = 100).",
+        },
+    ),
+    "risk_trend_reading": Table(
+        "Deaths within 30 days and people admitted to hospital (counted at 30 days, also without "
+        "the riders of personal mobility and other vehicles), each as a count, per 100,000 "
+        "residents and per million tonnes of road fuel, every year after "
+        f"{risk_trends.SCATTER_YEARS[1]} against a log-linear Poisson trend fitted over "
+        f"{_SCATTER} and continued: did "
+        "the rate keep to the course it was on? Injury crashes are left out, because their "
+        "rise over those years is almost all a step in recorded urban crashes. One row per "
+        "outcome, denominator and year.",
+        ("dgt", "ine", "cores"),
+        {
+            "outcome": "deaths_30d, hospitalised_30d or hospitalised_without_pmv_other (see "
+            "risk_index).",
+            "outcome_label": "The outcome in words.",
+            "denominator": "count (none), residents or road_fuel.",
+            "denominator_label": "The denominator and its scale in words.",
+            "first_year": "First year of the trend's fit.",
+            "last_year": "Last year of the trend's fit.",
+            "dispersion": "The outcome's Pearson dispersion over those years, at least 1 "
+            "(risk_dispersion), at which the trend's scale is fixed.",
+            "df_resid": "Its residual degrees of freedom: the Student's t of the intervals.",
+            "year": "Calendar year.",
+            "count": "The outcome's count in the year.",
+            "exposure": "Residents on 1 July (INE), or road fuel sold in tonnes (CORES); empty "
+            "for the count.",
+            "expected": "The count the trend expects for the year, at the year's own exposure.",
+            "ratio_to_trend": "count ÷ expected.",
+            "ratio_to_trend_low": "Lower end of the 95% interval of ratio_to_trend, centred on it: "
+            "the trend's own uncertainty plus an ordinary year's scatter around it (dispersion ÷ "
+            "expected) on the log scale, with Student's t on df_resid.",
+            "ratio_to_trend_high": "Upper end of that interval.",
+            "range_low": "The same spread around 1: where a year on the trend would fall (lower "
+            "end). It is not a range across assumptions.",
+            "range_high": "Upper end of that range.",
+            "trend_annual_change": "The trend's change per year (−0.02 = −2% a year).",
         },
     ),
     "risk_dispersion": Table(
@@ -579,7 +768,7 @@ TABLES: dict[str, Table] = {
         "Poisson chance allows. One row per outcome.",
         ("dgt",),
         {
-            "outcome": "deaths_30d, hospitalised_30d or crashes.",
+            "outcome": _RISK_OUTCOMES,
             "outcome_label": "The outcome in words.",
             "first_year": "First year of the fit.",
             "last_year": "Last year of the fit.",
@@ -631,16 +820,61 @@ TABLES: dict[str, Table] = {
         ("dgt", "transportes"),
         {
             "year": "Calendar year.",
-            "road_class": "motorway (toll motorways, autovías and free motorways) or "
-            "conventional (conventional and multi-lane roads).",
+            "road_class": "motorway (toll motorways, autovías and free motorways), conventional "
+            "(conventional and multi-lane roads) or other (the same networks' other kinds of "
+            "road: service and slip roads, tracks and roads coded other, with no kilometres).",
             "road_class_label": "The class in words.",
             "billion_vehicle_km": "Vehicle-kilometres on the class, billions (Ministry, table "
-            "1.2.14).",
+            "1.2.14); empty for other.",
             "deaths": "Deaths within 30 days in interurban crashes on the class's roads of those "
             "owners.",
+            "deaths_squared_sum": "The sum over those crashes of each crash's deaths squared: the "
+            "variance of the death count when one crash can kill several people, which the "
+            "intervals of a ratio between the classes use.",
             "injury_crashes": "Injury crashes there.",
             "deaths_per_bn_km": "deaths per billion vehicle-km.",
             "injury_crashes_per_bn_km": "injury_crashes per billion vehicle-km.",
+        },
+    ),
+    "road_class_other_roads": Table(
+        "The interurban injury crashes on the networks whose kilometres the Ministry counts that "
+        "are in neither road class of road_class_risk (service and slip roads, tracks and roads "
+        "coded other, which have no kilometres), by DGT road-type code and autonomous community, "
+        "over the years of the kilometres. Deaths are within 30 days. One row per year, road "
+        "type and community.",
+        ("dgt",),
+        {
+            "year": "Calendar year.",
+            "road_type": "DGT's road-type code (TIPO_VIA).",
+            "road_type_label": "The code in English (DGT's own label in Spanish).",
+            "community": "Autonomous community of the crash's province.",
+            "injury_crashes": "Injury crashes.",
+            "deaths": "Deaths within 30 days in them.",
+            "deaths_numbered_road": "Of those deaths, the ones on a road whose name carries a "
+            "number (N-634, BI-637, N-II and the like): a description only, which decides no "
+            "crash's class or coverage.",
+        },
+    ),
+    "road_class_owner_coding": Table(
+        "How DGT's crash records code the owner of an interurban road, by year, region (the four "
+        "Catalan provinces, and the rest of Spain) and outcome, and how many crashes the "
+        "measured networks' coverage counts. In the Catalan rows the share coded to a "
+        "municipality or another body differs between fatal and other crashes. One row per "
+        "year, region and outcome.",
+        ("dgt",),
+        {
+            "year": "Calendar year.",
+            "region": "Catalonia (its four provinces) or Spain outside Catalonia.",
+            "fatal": "True for crashes with a death within 30 days.",
+            "crashes": "Interurban injury crashes.",
+            "owner_measured": "Of them, coded to the State, a region or a provincial council "
+            "(owner codes 1 to 3), the networks whose kilometres the Ministry counts.",
+            "owner_municipal": "Coded to a municipality (4).",
+            "owner_other": "Coded to another body (5).",
+            "owner_not_specified": "Coded to no owner.",
+            "in_km_coverage": "Counted as on the measured networks: by the owner code, and in the "
+            "Catalan provinces, whose records code the owner by the outcome, also by the road's "
+            "name.",
         },
     ),
     # ------------------------------------------------------------------ seasons
@@ -666,161 +900,234 @@ TABLES: dict[str, Table] = {
     ),
     "season_month_effects": Table(
         "Each month's deaths against the average month, per day and per tonne of road fuel, "
-        "from quasi-Poisson models with a term for each year. Deaths are within 30 days. One row "
-        "per exposure and month.",
+        f"from quasi-Poisson models with a term for each year, pooled over {_PROFILE_YEARS}. "
+        "Deaths are within 30 days. One row per exposure and month.",
         ("dgt", "cores"),
         {
             "exposure": "none (deaths per day) or road_fuel_tonnes (deaths per tonne of road "
             "fuel).",
             "exposure_label": "The exposure in words.",
-            "month": "Month number, 1 to 12.",
-            "month_label": "Month name.",
-            "rate_ratio": "The month's rate against the average month (1 = an ordinary month).",
-            "low": "Lower end of the 95% interval of rate_ratio on the overdispersed "
-            "(quasi-Poisson) scale.",
-            "high": "Upper end of that interval.",
-            "dispersion": "Pearson dispersion of the model.",
-            "first_year": "First year pooled.",
-            "last_year": "Last year pooled.",
-            "n_years": "Years pooled.",
-            "years": "The years pooled.",
+            **_MONTH_EFFECT_COLUMNS,
+        },
+    ),
+    "season_month_windows": Table(
+        "Each month's deaths per tonne of road fuel against the average month, as in "
+        "season_month_effects, in the published years and in other sets of years: each of "
+        f"{_PROFILE_YEARS} left out in turn, and every year from "
+        f"{seasonality.DEATHS_30D_COUNTED_FROM} (the first whose 30-day deaths DGT counted rather "
+        f"than estimated) to {max(seasonality.PROFILE_YEARS)}, still without the pandemic years. "
+        "One row per set of years and month.",
+        ("dgt", "cores"),
+        {
+            "window": f"published ({_PROFILE_YEARS}), without_<year> (those years with one left "
+            f"out) or from_{seasonality.DEATHS_30D_COUNTED_FROM}.",
+            "left_out_year": "The year left out, in the without_<year> sets; empty otherwise.",
+            "exposure": "road_fuel_tonnes (deaths per tonne of road fuel).",
+            "exposure_label": "The exposure in words.",
+            **_MONTH_EFFECT_COLUMNS,
         },
     ),
     "season_lockdown": Table(
-        f"Each month of {seasonality.LOCKDOWN_YEAR} against the mean of the same month in "
-        f"{_LOCKDOWN_BASE}: deaths within 30 days and road fuel sold. One row per month.",
+        f"Each month of {seasonality.LOCKDOWN_YEAR} against the same month of {_LOCKDOWN_BASE}, "
+        "per day, so that a February of 29 days is set against Februaries of 28: deaths within 30 "
+        "days, road fuel sold and, to describe its mix, petrol and diesel sold. Changes are "
+        "proportional (−0.10 = 10% lower). One row per month.",
         ("dgt", "cores"),
         {
             "month": "Month number, 1 to 12.",
             "month_label": "Month name.",
-            "deaths": f"Deaths within 30 days in the month of {seasonality.LOCKDOWN_YEAR}.",
-            "deaths_baseline": f"Mean deaths within 30 days in the same month of {_LOCKDOWN_BASE}.",
-            "deaths_change": "deaths ÷ deaths_baseline − 1.",
-            "road_fuel_tonnes_change": "Road fuel sold in the month ÷ its mean in the same "
-            "month of the baseline years − 1.",
-            "deaths_per_road_fuel_tonnes_change": "Change in deaths per tonne of road fuel "
-            "against the baseline.",
+            **_lockdown_columns(_LOCKDOWN_BASE),
+        },
+    ),
+    "season_lockdown_baselines": Table(
+        f"{calendar.month_name[seasonality.LOCKDOWN_MONTH]} {seasonality.LOCKDOWN_YEAR} against "
+        "every baseline of consecutive years that ends in "
+        f"{seasonality.LOCKDOWN_YEAR - 1} and starts within the profile years, from "
+        f"{seasonality.LOCKDOWN_YEAR - 1} alone to "
+        f"{min(seasonality.PROFILE_YEARS)}–{seasonality.LOCKDOWN_YEAR - 1}, compared as in "
+        "season_lockdown. One row per baseline.",
+        ("dgt", "cores"),
+        {
+            "baseline_first": "First year of the baseline.",
+            "baseline_last": "Last year of the baseline.",
+            "n_years": "Years in the baseline.",
+            "published": f"True for {_LOCKDOWN_BASE}, the baseline the seasons page reads.",
+            "month": "Month number.",
+            "month_label": "Month name.",
+            **_lockdown_columns("the baseline years"),
         },
     ),
     # ------------------------------------------------------------------ the 2006 points licence
     "q8_points_series": Table(
-        f"Monthly deaths within 30 days around the points-based licence of {_BREAK}, with the "
-        "main model's fit and its no-change projection, and the same for one straight "
-        "pre-trend. One row per month.",
+        f"Monthly deaths within 30 days, {_POINTS_WINDOW}, around the points-based licence of "
+        f"{_BREAK}, with the segmented model's fitted deaths and its projection with no change "
+        "under each of the six forms of pre-trend, and both averaged over the forms with their "
+        "weights. One row per month.",
         ("dgt",),
         {
             "period": "The month (its first day).",
             "deaths": "Deaths within 30 days in the month.",
-            "fitted_main": "The main model's fitted deaths (piecewise pre-trend, month terms, a "
-            f"level and slope change from {_BREAK}).",
-            "counterfactual_main": f"The same model with no change in {_BREAK}: what the "
-            "pre-trend projects.",
             "post": f"True from {_BREAK}.",
-            "fitted_linear": "Fitted deaths of the model with one straight pre-trend.",
-            "counterfactual_linear": "That model's projection with no change.",
+            **{
+                column: text
+                for form, spec in policy.PRETREND_FORMS.items()
+                for column, text in (
+                    (
+                        f"fitted_{form}",
+                        f"Fitted deaths of the segmented model under the {form} pre-trend "
+                        f"({spec.label.lower()}): a quasi-Poisson regression on that trend, "
+                        "month-of-year terms and a change of level and of slope from "
+                        f"{_BREAK}.",
+                    ),
+                    (
+                        f"counterfactual_{form}",
+                        "The same fit with the change left out: the deaths its pre-trend and "
+                        "month terms project.",
+                    ),
+                )
+            },
+            "fitted_weighted": "The six fitted series averaged month by month on the log scale "
+            "with the forms' weights (q8_points_pretrends).",
+            "counterfactual_weighted": "The six projections averaged in the same way.",
         },
     ),
     "q8_points_fit": Table(
-        f"The coefficients of the main model of monthly deaths around {_BREAK}: a Poisson "
-        "regression with a piecewise-linear trend, month-of-year terms and a level and slope "
-        "change at the break. One row per term. The page shows that these nominal intervals are "
-        "too narrow for this series (q8_points_calibration).",
+        f"The coefficients of the segmented model of monthly deaths, {_POINTS_WINDOW}, under "
+        "each of the six forms of pre-trend: a quasi-Poisson regression on a constant, the "
+        f"pre-trend, month-of-year terms and a change of level and of slope from {_BREAK}. One "
+        "row per form and term.",
         ("dgt",),
         {
-            "term": "The model term: const, t (months since the first), t_hinge1 (the trend's "
-            "change of slope "
-            "at its knot), post (level change), post_t (slope change per month), m2 to m12 "
-            "(months against January).",
+            "form": f"The form of pre-trend: {_FORMS}.",
+            "term": "The model term: const; t (months since the window's first month); t2 (the "
+            "curve's squared term, in years squared); t_hinge1 and t_hinge2 (the change of slope "
+            "at each bend); t_shift1 (the change of level); post (the change of level from the "
+            "break); post_t (the change of slope after it, per month); m2 to m12 (each month "
+            "against January).",
             "estimate": "The coefficient on the log scale.",
-            "se": f"Its Newey–West standard error ({policy.HAC_LAGS} lags).",
-            "low": "Lower end of its nominal 95% interval on the log scale, from that standard "
-            "error.",
+            "se": "Its quasi-Poisson standard error: the Poisson one times the square root of the "
+            "fit's Pearson dispersion, where that is above 1.",
+            "low": "Lower end of its nominal 95% Wald interval on the log scale, from that "
+            "standard error.",
             "high": "Upper end of that interval.",
-            "label": "The term in words where it has one.",
+            "label": "The term in words where it has one, otherwise the term.",
+        },
+    ),
+    "q8_points_pretrends": Table(
+        "The estimate under each form of pre-trend and under their weighted average. Each form "
+        f"takes the knots that fit the months before {_BREAK} best by QAIC; its row gives that "
+        f"fit to the earlier months, the segmented model under it over {_POINTS_WINDOW} and the "
+        "serial correlation of the model's residuals. The last row, weighted, averages the six "
+        "forms with their weights. Changes are proportional (−0.10 = 10% fewer deaths than "
+        "projected). One row per form, then the average.",
+        ("dgt",),
+        {
+            "form": f"The form of pre-trend ({_FORMS}), or weighted for the average.",
+            "label": "The form in words, with the month or months in which its trend changes.",
+            **_KNOT_COLUMNS,
+            "delta_qaic": f"Its QAIC on the months before {_BREAK} less the lowest QAIC of any "
+            "candidate (q8_points_trend_choice).",
+            "weight": "Its weight: exp(−delta_qaic ÷ 2) over the sum for the six forms; 1 in the "
+            "weighted row.",
+            **_TREND_SHAPE_COLUMNS,
+            "window": "The months the segmented model is fitted to, first to last.",
+            "n_months": "Number of months fitted.",
+            **_POINTS_CHANGE_COLUMNS,
+            "dispersion": "Pearson dispersion of the segmented fit.",
+            "residual_lag1": "Lag-one autocorrelation of the segmented fit's Pearson residuals.",
+            "ljung_box_min_p": "The smallest Ljung–Box p-value of those residuals over lags 1 to "
+            "24.",
+            "durbin_watson": "Durbin–Watson statistic of those residuals (2 when they are "
+            "uncorrelated).",
         },
     ),
     "q8_points_sensitivity": Table(
-        f"The change in {_BREAK} under each specification of the model. Changes are "
-        "proportional (−0.10 = 10% fewer deaths than projected). Every interval is the nominal "
-        f"95% interval from Newey–West standard errors ({policy.HAC_LAGS} lags), which the "
-        "placebo Julys show to be too narrow (q8_points_calibration). One row per specification.",
+        f"The weighted estimate of the change from {_BREAK} under each specification of the "
+        "model. Changes are proportional (−0.10 = 10% fewer deaths than projected). One row per "
+        "specification.",
         ("dgt",),
         {
             "label": "The specification in words.",
             "variant": "The specification's key.",
-            "family": "poisson or negative_binomial.",
+            "family": "poisson (quasi-Poisson errors) or negative_binomial.",
             "window": "The months fitted, first to last.",
             "n_months": "Number of months fitted.",
-            "level_change": "Change in the month of the break: exp(the level coefficient) − 1.",
-            **_bounds("level", "level_change", "nominal 95% interval"),
-            "slope_change_annual": "Change in the trend after the break, per year: exp(12 × the "
-            "monthly slope change) − 1.",
-            **_bounds("slope", "slope_change_annual", "nominal 95% interval"),
-            "dispersion": "Pearson dispersion of the fit.",
-            "post_months": "Months after the break over which the change is averaged.",
-            "mean_change": "The change averaged over those months.",
-            **_bounds("mean", "mean_change", "nominal 95% interval"),
-            "end_change": "The change in the last of those months.",
-            **_bounds("end", "end_change", "nominal 95% interval"),
-            "months_to_zero": "Month after the break in which the fitted change returns to zero; "
-            "empty if it does not.",
+            **_POINTS_CHANGE_COLUMNS,
             "second_break_change": f"Change at the second break, {_POINTS.second_break:%B %Y}, "
-            "in the long variant only.",
+            "in the long variant only, averaged over the forms.",
         },
     ),
     "q8_points_trend_choice": Table(
-        f"The pre-trend chosen on the months before {_BREAK} alone: the best candidate knots "
-        "of a piecewise-linear trend by QAIC, and one straight trend. One row per candidate.",
+        f"The candidate pre-trends fitted to the months before {_BREAK} alone, compared by QAIC: "
+        "the best position of each of the six forms and the ten best candidates overall, best "
+        "first. One row per candidate.",
         ("dgt",),
         {
-            "knot": "Month of the knot (empty for one straight trend).",
-            "label": "The candidate in words.",
-            "n_parameters": "Parameters, the knot's position counted as one.",
+            "form": f"The form of pre-trend: {_FORMS}.",
+            "label": "The candidate in words, with the month or months in which its trend changes.",
+            **_KNOT_COLUMNS,
+            "n_parameters": "Parameters, each searched knot counted as one beyond its coefficient.",
             "deviance": "Poisson deviance of the fit.",
-            "dispersion": "Pearson dispersion of the best one-knot fit, at least 1, by which "
-            "the log-likelihood is divided.",
+            "dispersion": "The one Pearson dispersion by which every candidate's log-likelihood "
+            "is divided: that of the best-fitting candidate with most terms, at least 1.",
             "qaic": "Quasi-AIC (lower is better).",
             "delta_qaic": "qaic − the lowest qaic.",
-            "chosen": "True for the trend the main model uses.",
+            "best_of_form": "True for the best position of its form, the candidates the estimate "
+            "averages.",
+            "weight": "exp(−delta_qaic ÷ 2) over the sum for the best of each form; 0 for the "
+            "other candidates.",
+            **_TREND_SHAPE_COLUMNS,
         },
     ),
     "q8_points_calendar_placebo": Table(
-        "The same model with its break at July of other years, when no licence came in, each on "
-        f"a window of {policy.CALENDAR_PRE_MONTHS} months before the break and {_POST} from it. "
-        "One row per break.",
+        "The same estimate with its break at July of other years, when no licence came in, each "
+        f"on a window of {policy.CALENDAR_PRE_MONTHS} months before the break and {_POST} from "
+        f"it, and {_BREAK} refitted on the same shape; windows that hold the change or the "
+        "pandemic months are left out. Each July is fitted two ways (design). Changes are "
+        "proportional. One row per design and July.",
         ("dgt",),
         {
+            "design": "weighted (the six pre-trends chosen and weighted on the window's own "
+            "earlier months, as the main estimate is) or straight (one straight pre-trend).",
             "break_date": "Month of the break.",
             "year": "Its year.",
-            "level_change": "Fitted change in the first month from the break (proportional).",
-            "low": "Lower end of its nominal 95% Newey–West interval (too narrow: see "
-            "q8_points_calibration).",
-            "high": "Upper end of that interval.",
-            "dispersion": "Pearson dispersion of the fit.",
+            "level_change": "The change in the month of the break.",
+            "low": _POINTS_INTERVAL.low("level_change"),
+            "high": _POINTS_INTERVAL.high("level_change"),
+            "mean_change": f"The change averaged over the {_POST} months from the break.",
+            **_bounds("mean", "mean_change", _POINTS_INTERVAL),
             "is_true": f"True for {_BREAK}.",
-            "rank": "Rank of level_change from the largest fall (1).",
-            "n_fits": "Breaks fitted.",
+            "rank": "Rank of level_change within the design, from the largest fall (1).",
+            "mean_rank": "Rank of mean_change within the design, from the largest fall (1).",
+            "n_fits": "Julys fitted in the design.",
         },
     ),
     "q8_points_calibration": Table(
-        f"How the model's intervals hold up at the placebo Julys, and an interval for {_BREAK} "
-        "that uses the placebos' spread instead. One row.",
+        f"How the nominal intervals hold up at the placebo Julys, and an interval for {_BREAK} "
+        "that uses the spread of the placebo estimates instead, for each design and for the "
+        "change in the month of the break and the change averaged over the months after it. "
+        "Neighbouring placebo windows share most of their months, so that spread is only a "
+        "rough measure. One row per design and measure.",
         ("dgt",),
         {
+            "design": "weighted or straight, as in q8_points_calendar_placebo.",
+            "measure": f"step (the change in {_BREAK}) or mean (the change averaged over the "
+            f"{_POST} months from it).",
             "year": "The true break's year.",
-            "level_change": "Its fitted change on the placebo window shape.",
-            "nominal_low": "Lower end of its nominal 95% Newey–West interval.",
+            "estimate": "Its change on the placebo window's shape (proportional).",
+            "nominal_low": "Lower end of its nominal 95% interval.",
             "nominal_high": "Upper end of that interval.",
             "n_placebos": "Placebo Julys.",
             "n_excluding_zero": "Placebo Julys whose nominal interval excludes no change.",
-            "expected_excluding_zero": "How many would be expected to if the intervals were right: "
-            "5% of n_placebos.",
-            "placebo_sd": "Standard deviation of the placebo changes on the log scale.",
-            "median_nominal_se": "Median standard error the model reports for them.",
+            "expected_excluding_zero": "How many would if the intervals were right and nothing "
+            "changed at those Julys: 5% of n_placebos.",
+            "placebo_sd": "Standard deviation of the placebo estimates on the log scale.",
+            "median_nominal_se": "Median standard error, on the log scale, of those same "
+            "estimates.",
             "se_ratio": "placebo_sd ÷ median_nominal_se.",
             "t_quantile": "Student's t quantile on n_placebos − 1 degrees of freedom.",
-            "calibrated_low": "Lower end of the 95% interval of level_change from the placebos' "
-            "spread (Student's t).",
+            "calibrated_low": "Lower end of the 95% interval of the estimate from the placebos' "
+            "spread: log(1 + estimate) − t_quantile × placebo_sd, as a proportional change.",
             "calibrated_high": "Upper end of that interval.",
         },
     ),
@@ -830,28 +1137,51 @@ TABLES: dict[str, Table] = {
         ("dgt",),
         {
             "year": "Calendar year.",
-            "peak_month": "The month with most deaths in the year (number).",
+            "peak_month": "The month with most deaths in the year (number; the first on a tie).",
             "twelve_month_ratio": "log(deaths from July to the next June ÷ deaths in the twelve "
             "months before); empty where a month is missing.",
-            "excluded": "True for the years around the pandemic, left out of the ranking.",
+            "excluded": "True where the 24 months compared share a month with the pandemic "
+            f"({policy.EXCLUDED_WINDOW[0]:%B %Y} to {policy.EXCLUDED_WINDOW[1]:%B %Y}); such "
+            "years are left out of the ranking.",
             "rank": "Rank of twelve_month_ratio from the largest fall (1).",
             "n_ranked": "Years ranked.",
         },
     ),
     "q8_points_forecast": Table(
-        f"How far the {_POST} months from each July fall below a model fitted on the "
-        f"{policy.CALENDAR_PRE_MONTHS} months before it, with no intervention term. One row per "
-        "July.",
+        f"How far the {_POST} months from each July fall below a forecast from the "
+        f"{policy.CALENDAR_PRE_MONTHS} months before it, a pre-trend and month-of-year terms with "
+        "no intervention term, made two ways (design). One row per design and July.",
         ("dgt",),
         {
+            "design": "weighted (the best of each pre-trend form chosen on those months, the "
+            "forecasts averaged month by month on the log scale with their weights) or straight "
+            "(one straight pre-trend).",
             "break_date": "Month of the July.",
             "year": "Its year.",
             "observed": f"Deaths within 30 days over the {_POST} months.",
-            "predicted": "Deaths the model predicts for them.",
+            "predicted": "Deaths the forecast predicts for them.",
             "log_ratio": "log(observed ÷ predicted).",
             "is_true": f"True for {_BREAK}.",
-            "rank": "Rank of log_ratio from the largest shortfall (1).",
-            "n_fits": "Julys fitted.",
+            "rank": "Rank of log_ratio within the design, from the largest shortfall (1).",
+            "n_fits": "Julys fitted in the design.",
+        },
+    ),
+    "q8_points_window_starts": Table(
+        f"The weighted estimate of the change from {_BREAK} with the fitting window opened in "
+        f"January of each year from {min(policy.WINDOW_STARTS)} to {max(policy.WINDOW_STARTS)}, "
+        "the pre-trends chosen and weighted again on each window's months before the break. "
+        "Changes are proportional. One row per start.",
+        ("dgt",),
+        {
+            "start_year": "The year whose January opens the window.",
+            "window": "The months fitted, first to last.",
+            "n_months": "Number of months fitted.",
+            "best_form": "The form of pre-trend that fits that window's earlier months best.",
+            "best_label": "That pre-trend in words, with the month or months in which it changes.",
+            "best_knot1": "Month of its first bend or change of level (empty for a straight line "
+            "or a curve).",
+            "best_knot2": "Month of its second bend (two bends only).",
+            **_POINTS_CHANGE_COLUMNS,
         },
     ),
     # ------------------------------------------------------------------ drivers
@@ -1004,6 +1334,16 @@ TABLES: dict[str, Table] = {
             **_bounds("killed_ratio", "killed_ratio_to_45_64", LOG_POISSON),
             "b_licence_holders": "B-licence (car) holders in the group (DGT driver census).",
             "involved_per_1000_licence_holders": "involved per 1,000 B-licence holders.",
+            "men_share_of_involved": "Men's share of the drivers involved in the group whose sex "
+            "is recorded (0 to 1).",
+            "killed_ratio_same_sex": "killed_ratio_to_45_64 between drivers of the same sex: the "
+            "Mantel-Haenszel ratio over men and women, drivers involved as the exposure, drivers "
+            "of unrecorded sex left out.",
+            **_bounds(
+                "killed_ratio_same_sex",
+                "killed_ratio_same_sex",
+                Interval("95% log-normal interval", "Greenland and Robins's variance"),
+            ),
         },
     ),
     "risk_coverage": Table(
@@ -1037,18 +1377,27 @@ TABLES: dict[str, Table] = {
         },
     ),
     "risk_barcelona_rates": Table(
-        "A working-day check in Barcelona city: car drivers involved in crashes with a casualty "
-        f"recorded by the Guàrdia Urbana in {_BCN_YEAR}, per billion working-day kilometres "
-        f"driven inside the city by residents of the survey area (EMEF {_EMEF_YEARS}). One row "
-        "per numerator, denominator and age group. Only the ratios to drivers aged 45-64 are "
-        "read.",
+        "A separate comparison inside Barcelona city on working days: car drivers involved in "
+        f"crashes with a casualty recorded by the Guàrdia Urbana in {_BCN_YEAR}, per billion "
+        "working-day kilometres driven inside the city by residents of the survey area (EMEF "
+        f"{_EMEF_YEARS}). It is evidence about a different population from the national ratios "
+        "and cannot confirm or bound them. One row per count of drivers, version of the "
+        "kilometres and age group. Only the ratios to drivers aged 45-64 are read.",
         ("bcn", "emef"),
         {
-            "numerator": "Which drivers are counted (taxis and ride-hailing cars are always "
-            "left out; a variant also leaves out drivers at work).",
-            "denominator": "How trips crossing the city boundary count: internal trips only, "
-            "crossing trips at an internal trip's length, or crossing trips in full.",
+            "numerator": "Which drivers are counted: taxis and ride-hailing cars are always left "
+            "out; one variant also leaves out the drivers recorded as on duty, another the "
+            "crashes whose only casualties refused medical care (which DGT would not count), "
+            "keeping the on-duty drivers.",
+            "denominator": "How the part of a trip across the city boundary that lies inside the "
+            "city is counted: none of it, at most 3 km, the mean road length of a trip inside "
+            "the city, at most 10 km, or the whole trip.",
+            "crossing_cap_km": "The most road km of a crossing trip that version counts inside "
+            "the city; empty where it counts the whole trip.",
             "age4": "Driver age group (18-29 drivers against 16-29 residents' kilometres).",
+            "respondents_with_km": "Survey respondents with kilometres in the group under that "
+            "version; the survey's rule needs at least "
+            f"{publication.MIN_SAMPLE_OBSERVATIONS} behind an estimate.",
             "drivers_involved": "Drivers involved, of recorded age.",
             "drivers_age_not_recorded": "Drivers involved whose age is not recorded.",
             "drivers_allocated": "drivers_involved with those of unrecorded age spread in "
@@ -1064,8 +1413,19 @@ TABLES: dict[str, Table] = {
                 ),
             ),
             "rate_allocated_per_bn_km": "drivers_allocated per billion km.",
+            "motive_not_recorded_share": "Share of the drivers counted in the group whose trip "
+            "motive the police did not record (0 to 1).",
             "ratio_to_45_64": "rate_per_bn_km ÷ that of drivers aged 45-64.",
-            **_bounds("ratio", "ratio_to_45_64", CROSSED),
+            **_bounds(
+                "ratio",
+                "ratio_to_45_64",
+                Interval(
+                    "95% interval",
+                    "the 2.5th and 97.5th percentiles over the EMEF's bootstrap replicates crossed "
+                    "with gamma draws of each count; it treats respondents as independent, "
+                    "although the survey samples them in clusters, so it is probably too narrow",
+                ),
+            ),
             "mc_se_low": _mc_se("ratio_low"),
             "mc_se_high": _mc_se("ratio_high"),
         },
@@ -1124,25 +1484,37 @@ TABLES: dict[str, Table] = {
     "drivers_sex_ratios": Table(
         f"Men's rate against women's, for drivers in {_SEX_YEARS} pooled, by age band: three "
         "measures, for drivers of motor vehicles and of private cars. Deaths are within 30 days; "
-        "licence holders hold a licence of any class. One row per scope, band and measure.",
+        "car drivers are counted against holders of a car (B) licence and drivers of motor "
+        "vehicles against holders of a licence of any class. One row per scope, band and "
+        "measure.",
         ("dgt",),
         {
             "scope": "motor (drivers of motor vehicles) or car (private cars; taxis and "
             "ride-hailing cars left out).",
             "scope_label": "The scope in words.",
-            "band": "Age band key.",
+            "band": "Age band key (18+ for all adults).",
             "band_label": "The age band in words.",
             "measure": "The rate compared.",
-            "measure_label": "The rate whose men-to-women ratio the row gives.",
+            "measure_label": "The rate whose men-to-women ratio the row gives, with the licence "
+            "holders it counts against.",
             "ratio": "Men's rate ÷ women's (dimensionless).",
             "low": LOG_POISSON.low("ratio"),
             "high": "Upper end of that interval.",
+            "ratio_age_adjusted": "In the 18+ rows, men against women at equal age: the "
+            "Mantel-Haenszel ratio over the six age bands, each band's comparison weighted by its "
+            "exposure; empty in the band rows.",
+            **_bounds(
+                "age_adjusted",
+                "ratio_age_adjusted",
+                Interval("95% log-normal interval", "Greenland and Robins's variance"),
+            ),
         },
     ),
     "drivers_sex_rates": Table(
         f"Drivers involved in injury crashes and killed within 30 days, by sex and age band, "
-        f"{_SEX_YEARS} pooled, against licence holders of any class (licence-holder-years) and "
-        "against drivers involved. One row per scope, sex and band.",
+        f"{_SEX_YEARS} pooled, against licence holders (licence-holder-years: car-licence "
+        "holders for car drivers, holders of a licence of any class for drivers of motor "
+        "vehicles) and against drivers involved. One row per scope, sex and band.",
         ("dgt",),
         {
             "scope": "motor (drivers of motor vehicles) or car (private cars; taxis and "
@@ -1152,7 +1524,8 @@ TABLES: dict[str, Table] = {
             "band": "Age band key (18+ for all adults).",
             "driver_deaths": "Drivers killed within 30 days.",
             "drivers_involved": "Drivers involved in injury crashes.",
-            "licence_holder_years": "Licence holders of any class summed over the years.",
+            "licence_holder_years": "The licence holders the scope counts against (see "
+            "licence_holders), summed over the years.",
             "involved_per_1000_licences": "drivers_involved per 1,000 licence-holder-years.",
             **_bounds("involved_per_1000_licences", "involved_per_1000_licences", GARWOOD),
             "deaths_per_million_licences": "driver_deaths per million licence-holder-years.",
@@ -1166,26 +1539,121 @@ TABLES: dict[str, Table] = {
             "sex_label": "Men or Women.",
             "band_label": "The age band in words.",
             "years": "The years pooled.",
+            "licence_holders": "car-licence holders (B or a class that requires it) for car "
+            "drivers, licence holders of any class for drivers of motor vehicles.",
+        },
+    ),
+    "drivers_sex_licence_class": Table(
+        f"Private-car drivers, men against women per licence holder, {_SEX_YEARS} pooled, by age "
+        "band and at 18 and over, counted two ways: against holders of a car (B) licence, the "
+        "published measure, and against holders of a licence of any class, which adds people "
+        "whose licences are all for other vehicles. One row per denominator, band and measure.",
+        ("dgt",),
+        {
+            "years": "The years pooled.",
+            "denominator": "car-licence holders or licence holders of any class.",
+            "band": "Age band key (18+ for all adults).",
+            "measure": "involved_per_1000_licences or deaths_per_million_licences (deaths "
+            "within 30 days).",
+            "count_men": "Men drivers involved, or killed.",
+            "count_women": "Women drivers involved, or killed.",
+            "holder_years_men": "Men licence holders of the denominator's kind, summed over the "
+            "years.",
+            "holder_years_women": "Women licence holders, summed over the years.",
+            "ratio": "Men's rate ÷ women's.",
+            "low": LOG_POISSON.low("ratio"),
+            "high": "Upper end of that interval.",
         },
     ),
     "risk_sex_per_km": Table(
         f"Men against women aged 18 and over driving private cars in {_RISK_YEAR}: drivers "
         "involved and killed per kilometre, with the kilometres split by sex from the published "
-        "average profile. One row per measure.",
+        "average profile, and the ratio at equal age. One row per measure.",
         ("dgt", "emef", "crtm", "ine"),
         {
             "measure": "involved per km, or killed per km.",
             "men_share_of_km": "Men's share of the kilometres (0 to 1).",
             "men": "Men drivers involved, or killed within 30 days.",
             "women": "Women drivers involved, or killed within 30 days.",
-            "ratio_men_to_women": "Men's rate per km ÷ women's.",
-            **_bounds("ratio", "ratio_men_to_women", CROSSED),
-            "mc_se_low": _mc_se("ratio_low"),
-            "mc_se_high": _mc_se("ratio_high"),
-            "profile": "The kilometre profile of the estimate.",
-            "range_low": "Lowest ratio under the other kilometre profiles: a range across "
-            "assumptions, not a confidence interval.",
-            "range_high": "Highest ratio under the other profiles.",
+            **_SEX_PER_KM_COLUMNS,
+        },
+    ),
+    "risk_sex_per_km_by_age": Table(
+        f"Men against women driving private cars in {_RISK_YEAR}, involved and killed per "
+        "kilometre, at 18 and over and in each age group, under every kilometre profile the "
+        "range spans: the published average of the two surveys, each survey alone, each "
+        "carried per licence holder, and each part of the Barcelona area. Only the regional "
+        "profile varies; the kilometres outside the surveys' working days keep the working-day "
+        "split by sex. One row per profile, measure and group.",
+        ("dgt", "emef", "crtm", "ine"),
+        {
+            "profile": "The kilometre profile of the row.",
+            "measure": "involved per km, or killed per km.",
+            "group": "Driver age group, or 18+ for all drivers aged 18 and over.",
+            "men": "Men drivers involved, or killed within 30 days, in the group.",
+            "women": "Women drivers involved, or killed within 30 days, in the group.",
+            "men_share_of_km": "Men's share of the group's kilometres under the profile (0 to 1).",
+            **_SEX_PER_KM_COLUMNS,
+        },
+    ),
+    "risk_licence_18_29": Table(
+        f"Car-licence holding at 18-29 against 45-64 in Spain and in each province, {_RISK_YEAR}: "
+        "B-licence holders aged 18-29 over residents aged 18-29, against holders aged 45-64 over "
+        "residents of those ages, both sexes. The ratio is ranked, not the holding at 18-29 "
+        "alone. One row per place, from the lowest ratio.",
+        ("dgt", "ine"),
+        {
+            "place": "Spain, or the province's INE code.",
+            "name": "The place's name.",
+            "prevalence_18_29": "Holders aged 18-29 ÷ residents aged 18-29 (residents counted from "
+            "five-year groups: those aged 20-29 and two-fifths of those aged 15-19).",
+            "prevalence_45_64": "Holders aged 45-64 ÷ residents aged 45-64.",
+            "ratio_18_29_to_45_64": "prevalence_18_29 ÷ prevalence_45_64.",
+            "rank": "Rank of the province's ratio from the lowest (1); empty for Spain.",
+        },
+    ),
+    "risk_fled_drivers": Table(
+        f"Drivers of every vehicle type involved in injury crashes in Spain in {_RISK_YEAR} and "
+        "those who left the scene, by age band, interurban and urban roads together (DGT's "
+        "yearbook table 4.4, which gives no vehicle type). One row per age band.",
+        ("dgt",),
+        {
+            "year": "Calendar year.",
+            "band": "Age band, as DGT's table gives it, or unknown for drivers whose age is not "
+            "recorded.",
+            "involved": "Drivers involved.",
+            "fled": "Of them, drivers who left the scene.",
+            "fled_share": "fled ÷ involved (0 to 1).",
+            "share_of_recorded_involved": "The band's share of the drivers involved whose age "
+            "is recorded; empty for unknown.",
+            "share_of_recorded_fled": "The band's share of the drivers of recorded age who fled; "
+            "empty for unknown.",
+        },
+    ),
+    "risk_older_per_licence_holder": Table(
+        f"By sex, the Madrid survey's ({edm2018.SURVEY_YEAR}) car-driving kilometres per licence "
+        "holder at 75 and over against 65-74: its ratio of kilometres per resident divided by "
+        f"the province of Madrid's ratio of DGT car-licence holders per resident ({_RISK_YEAR}), "
+        "with the respondents of each age who drove on the survey day. One row per sex.",
+        ("crtm", "dgt", "ine"),
+        {
+            "sex": "male or female.",
+            "drivers_65_74": "Respondents aged 65-74 who drove a car on the survey day.",
+            "drivers_75_plus": "Respondents aged 75 and over who did.",
+            "ratio_per_resident": "Car-driving km per resident at 75 and over ÷ at 65-74.",
+            "dgt_prevalence_ratio": "Licence holders per resident at 75 and over ÷ at 65-74, "
+            "province of Madrid, DGT's census.",
+            "ratio_per_dgt_holder": "ratio_per_resident ÷ dgt_prevalence_ratio: km per licence "
+            "holder at 75 and over ÷ at 65-74.",
+            **_bounds(
+                "ratio",
+                "ratio_per_dgt_holder",
+                Interval(
+                    "95% interval",
+                    "the 2.5th and 97.5th percentiles over the survey's household bootstrap "
+                    "replicates, the licence holding taken as fixed",
+                ),
+            ),
         },
     ),
     # ------------------------------------------------------------------ vehicles
@@ -1253,7 +1721,8 @@ TABLES: dict[str, Table] = {
             "ratio_per_bn_km": "The group's rate per billion vehicle-km ÷ cars'.",
             **_bounds(
                 "ratio_per_bn_km",
-                "ratio_per_bn_km (for a pooled row widened by the square root of dispersion)",
+                "ratio_per_bn_km (for a pooled row widened by the square root of dispersion, "
+                "with Student's t on df)",
                 LOG_POISSON,
             ),
             "ratio_per_100k_vehicles": "The group's rate per 100,000 vehicles ÷ cars'.",
@@ -1264,6 +1733,8 @@ TABLES: dict[str, Table] = {
             ),
             "dispersion": "Pooled rows: the chi-square of the group's and cars' counts by year ÷ "
             "its degrees of freedom, at least 1.",
+            "df": "Pooled rows: those degrees of freedom, the number of years less one, on which "
+            "the pooled interval's Student's t rests.",
             "homogeneity_p": "Pooled rows: p-value of that chi-square's test of one ratio for "
             "every year.",
             "denominator": "The denominators in words.",
@@ -1991,9 +2462,14 @@ TABLES: dict[str, Table] = {
     ),
     "sev_left_out_scores": Table(
         "The rolling scores of the model on the fitted crashes together with the crashes left "
-        "out for their road-owner field. One row per subset and estimator.",
+        "out for their road-owner field, the left-out crashes placed on a network by each of two "
+        "rules. One row per rule, subset and estimator.",
         ("sct",),
         {
+            "network": "How the left-out crashes are placed on a network: read from the road's "
+            "name (the owner network named most often on the file's other crashes on a "
+            "conventional road of the same name, the regional network where none names one), or "
+            "all on the regional network.",
             "subset": "The crashes scored.",
             "estimator": "model.",
             **_SCORE_COLUMNS,
@@ -2215,6 +2691,33 @@ TABLES: dict[str, Table] = {
             "percentage points).",
         },
     ),
+    "dgt_audit_road_breaks": Table(
+        "The years in which a region's records move crashes from one road group to another "
+        f"within a zone, found by a rule in DGT's crash records, {_DGT_YEARS}: in one autonomous "
+        "community and zone, a road group's crashes change from one year to the next by at least "
+        f"{dgt_coding.MIN_BREAK_CRASHES} and by at least "
+        f"{round(100 * dgt_coding.MIN_BREAK_SHARE)}% of its crashes the year before, while the "
+        "zone's crashes change by less than half as much and the zone's other groups change the "
+        "other way by at least half as much together. The rule cannot flag a move in a year when "
+        "the zone's total changes by half the move or more. Crashes with no road type are left "
+        "out. One row per flagged group and year.",
+        ("dgt",),
+        {
+            "community": "Autonomous community of the crash's province.",
+            "zone": "interurban or urban (DGT's zone field).",
+            "year": "The year of the move (the later of the two years compared).",
+            "road_group": "The road group that changed: motorway, dual_carriageway, "
+            "conventional, urban_street or other, from DGT's road-type code as the crash "
+            "explorer groups it.",
+            "before": "The group's injury crashes in the community and zone the year before.",
+            "after": "Its injury crashes that year.",
+            "partner": "The group of the same zone that moved most the other way.",
+            "partner_before": "The partner's injury crashes the year before.",
+            "partner_after": "Its injury crashes that year.",
+            "zone_before": "All the zone's injury crashes in the community the year before.",
+            "zone_after": "All of them that year.",
+        },
+    ),
     "dgt_audit_junction_coding": Table(
         "How DGT's records use the junction flag, by province and year, beside the Catalan "
         "file's coding of the same crashes. One row per province and year.",
@@ -2307,7 +2810,11 @@ TABLES: dict[str, Table] = {
         {
             "year": "Calendar year.",
             "community": "Autonomous community of the province of the crash.",
-            "road_type": "Road type group.",
+            "road_type": "Road type group, from DGT's road-type code: Motorways (codes 1 and 2), "
+            "Dual carriageways (autovías, code 3), Conventional roads (codes 4 to 6: roads for "
+            "motor vehicles, and conventional roads with a dual or a single carriageway), Urban "
+            "streets (9), Other roads (service and slip roads, "
+            "tracks, enclosed areas, cycle paths and roads coded other), or Not recorded.",
             "crash_type": "Crash type (run-off-road codes as one).",
             "injury_crashes": "Injury crashes.",
             "fatal_crashes": "Of them, with a death within 30 days.",
@@ -2326,7 +2833,7 @@ TABLES: dict[str, Table] = {
 FIGURE_TABLES: dict[str, tuple[str, ...]] = {
     "l1_trend_projection": ("longrun_series",),
     "l4_km_against_fuel": ("longrun_km_check", "longrun_km_coverage"),
-    "m1_season_profile": ("season_profile",),
+    "m1_season_profile": ("season_profile", "season_month_effects"),
     "m2_month_effects": ("season_month_effects",),
     "m3_lockdown": ("season_lockdown",),
     "a3_sex_ratios": ("drivers_sex_ratios", "drivers_sex_rates"),
@@ -2341,7 +2848,7 @@ FIGURE_TABLES: dict[str, tuple[str, ...]] = {
     "f1_speed_severity": ("speed_severity_pooled",),
     "f2_factor_shares": ("factor_shares",),
     "s1_forest_fatal": ("q3_model_coefficients",),
-    "p1_points_series": ("q8_points_series",),
+    "p1_points_series": ("q8_points_series", "q8_points_pretrends"),
     "p2_july_placebos": ("q8_points_calendar_placebo",),
     "cat1_fatal_by_road": ("cat_fatal_share",),
     "cat2_fatal_by_speed_limit": ("cat_fatal_share",),

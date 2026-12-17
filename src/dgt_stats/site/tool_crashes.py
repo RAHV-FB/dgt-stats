@@ -16,7 +16,7 @@ from __future__ import annotations
 from scipy import stats
 
 from dgt_stats import crash_cells, derive, regions
-from dgt_stats.site.components import DOCS_URL, _join, esc, read_table
+from dgt_stats.site.components import DOCS_URL, DOWNLOADS_MARKER, _join, esc, read_table
 from dgt_stats.site.tool_frame import tool_page
 
 DATA_FILE = "crash-explorer.json"
@@ -205,7 +205,9 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "road type and crash type with at least one recorded crash. Its crashes and deaths of "
         "each year add up to DGT's published yearly totals, which the records are checked "
         f'against (<a href="{DOCS_URL}/methodology.md#reconciliation-with-dgts-published-totals">'
-        "methods document</a>).</p>"
+        f'methods document</a>). The <a href="{DOWNLOADS_MARKER}">downloads page</a> says what '
+        "each of its columns holds and on what terms it and the explorer's data may be "
+        "reused.</p>"
     )
     return tool_page(
         "crash-explorer",
