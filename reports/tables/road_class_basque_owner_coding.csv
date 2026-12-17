@@ -1,0 +1,28 @@
+year,road_group,road_group_label,crashes,deaths,owner_state,owner_region,owner_provincial,owner_municipal,owner_other,owner_not_specified,in_km_coverage,deaths_in_km_coverage
+2016,N,N- roads,386,4,0,0,386,0,0,0,386,4
+2016,numbered,"A-, AP-, BI- and GI- roads",915,20,47,0,761,0,107,0,915,20
+2016,unnumbered,roads without a number,907,16,0,0,883,3,21,0,883,15
+2017,N,N- roads,480,10,0,0,438,42,0,0,480,10
+2017,numbered,"A-, AP-, BI- and GI- roads",1489,23,52,0,1309,128,0,0,1489,23
+2017,unnumbered,roads without a number,43,1,0,0,37,6,0,0,37,1
+2018,N,N- roads,488,8,0,0,457,31,0,0,488,8
+2018,numbered,"A-, AP-, BI- and GI- roads",1705,28,50,0,1516,137,2,0,1705,28
+2018,unnumbered,roads without a number,63,0,0,0,59,4,0,0,59,0
+2019,N,N- roads,487,12,0,0,440,47,0,0,487,12
+2019,numbered,"A-, AP-, BI- and GI- roads",1726,32,64,0,1499,160,3,0,1726,32
+2019,unnumbered,roads without a number,47,0,0,0,36,11,0,0,36,0
+2020,N,N- roads,396,4,0,0,348,48,0,0,396,4
+2020,numbered,"A-, AP-, BI- and GI- roads",1321,22,0,0,1183,138,0,0,1321,22
+2020,unnumbered,roads without a number,53,0,0,0,48,5,0,0,48,0
+2021,N,N- roads,392,9,0,0,0,0,392,0,392,9
+2021,numbered,"A-, AP-, BI- and GI- roads",1457,31,0,136,1319,2,0,0,1457,31
+2021,unnumbered,roads without a number,96,0,0,0,65,0,31,0,65,0
+2022,N,N- roads,437,9,0,0,0,0,437,0,437,9
+2022,numbered,"A-, AP-, BI- and GI- roads",1493,20,0,138,1352,3,0,0,1493,20
+2022,unnumbered,roads without a number,85,0,0,0,74,0,11,0,74,0
+2023,N,N- roads,492,15,0,0,1,0,491,0,492,15
+2023,numbered,"A-, AP-, BI- and GI- roads",1605,25,0,192,1408,5,0,0,1605,25
+2023,unnumbered,roads without a number,103,0,0,0,90,1,12,0,90,0
+2024,N,N- roads,453,12,0,0,0,0,453,0,453,12
+2024,numbered,"A-, AP-, BI- and GI- roads",1583,18,0,196,1384,3,0,0,1583,18
+2024,unnumbered,roads without a number,75,1,0,2,58,1,14,0,60,1

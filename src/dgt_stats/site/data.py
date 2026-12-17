@@ -54,6 +54,9 @@ JUST_ABOVE = 0.01
 CLOSE_SHARE = 0.02
 # A field recorded in more than this share of crashes in every year counts as always recorded.
 ALWAYS_RECORDED = 0.99
+# A year in which more than this share of the crashes on numbered Basque roads are coded municipal
+# is one of the years of that code.
+BASQUE_MUNICIPAL_YEAR = 0.05
 # Fields of DGT's records that describe every crash, named in the missing-values figure's text.
 CORE_FIELDS = {
     "DIA_SEMANA": "day",
@@ -452,8 +455,9 @@ def _coding_breaks() -> str:
     severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
     return (
         '<h3 id="coding-breaks">Coding breaks in DGT\'s records</h3>'
-        "<p>Five changes in DGT's coding affect series by road type, junction and road owner, and "
-        "all five come from the records for the four Catalan provinces.</p>"
+        "<p>Six changes in DGT's coding affect series by road type, junction and road owner. The "
+        "last of them comes from the records for the three Basque provinces, and the other five "
+        "from the records for the four Catalan provinces.</p>"
         f"<ul><li>Until {switch - 1} those records code almost every crash on a conventional "
         "road as a conventional road with a dual carriageway "
         f"({_fmt_int(cat_before.road_type_5_dual_carriageway)} such crashes in {switch - 1}, "
@@ -503,6 +507,7 @@ def _coding_breaks() -> str:
         + _join([_fmt_pct(narrow_with_near.loc[y], 0) for y in narrow_years])
         + ".</li>"
         + _owner_break()
+        + _basque_owner_break()
         + "</ul>"
         "<p>Road-type series are therefore read year by year and alongside zone, the two kinds "
         "of conventional road form one group, and no road-type trend is drawn. Comparisons of "
@@ -577,6 +582,61 @@ def _owner_break() -> str:
         "comparisons per measured kilometre on "
         f'<a href="long-run.html#interurban">{TITLES["long-run"]}</a> therefore read the owner '
         "of a numbered Catalan road from its name.</li>"
+    )
+
+
+def _basque_owner_break() -> str:
+    """The road's owner in the Basque records, coded differently on the same roads from year to
+    year, from the Basque owner-coding table of the road-type comparison."""
+    table = read_table("road_class_basque_owner_coding")
+    n_roads = table[table.road_group == "N"].set_index("year").sort_index()
+    numbered = (
+        table[table.road_group != "unnumbered"]
+        .groupby("year")[["crashes", "owner_municipal", "in_km_coverage"]]
+        .sum()
+    )
+    municipal_share = numbered.owner_municipal / numbered.crashes
+    provincial_years = n_roads.index[n_roads.owner_provincial > n_roads.owner_other]
+    other_years = n_roads.index[n_roads.owner_other > n_roads.owner_provincial]
+    swap = int(other_years.min())
+    municipal_years = municipal_share.index[municipal_share > BASQUE_MUNICIPAL_YEAR]
+    rest_years = municipal_share.index.difference(municipal_years)
+    provincial = n_roads.loc[provincial_years].owner_provincial
+    other = n_roads.loc[other_years].owner_other
+    _require(
+        {
+            "the Basque records code the N- roads to a provincial council up to one year and to "
+            "another body from the next": len(provincial_years) > 0
+            and int(provincial_years.max()) == swap - 1
+            and set(provincial_years) | set(other_years) == set(n_roads.index),
+            "before the change no N- road crash is coded to another body, and from it almost "
+            "none to a provincial council": int(n_roads.loc[provincial_years].owner_other.sum())
+            == 0
+            and float(
+                (n_roads.loc[other_years].owner_provincial / n_roads.loc[other_years].crashes).max()
+            )
+            < 0.01,
+            "the municipal code is used on numbered Basque roads in a run of years and almost "
+            "never in the others": len(municipal_years) > 0
+            and int(municipal_years.max()) - int(municipal_years.min()) + 1 == len(municipal_years)
+            and float(municipal_share.loc[rest_years].max()) < 0.01,
+            "read from the name, every crash on a numbered Basque road is on the measured "
+            "networks": bool((numbered.in_km_coverage == numbered.crashes).all()),
+        }
+    )
+    return (
+        "<li>In the records for the three Basque provinces the owner code of the same road "
+        "changes from year to year. The N- roads are coded to a provincial council in "
+        f"{_runs(provincial_years)} ({_fmt_int(provincial.min())} to "
+        f"{_fmt_int(provincial.max())} crashes a year) and to another body in {_runs(other_years)} "
+        f"({_fmt_int(other.min())} to {_fmt_int(other.max())} a year); in "
+        f"{_runs(municipal_years)}, {_pct_range(municipal_share.loc[municipal_years])} of the "
+        "crashes on numbered roads are coded municipal, against at most "
+        f"{_fmt_pct(municipal_share.loc[rest_years].max())} in the other years. The Ministerio de "
+        "Transportes counts the Basque provincial councils' roads with the regional networks, so "
+        'the comparisons per measured kilometre on <a href="long-run.html#interurban">'
+        f"{TITLES['long-run']}</a> read a numbered Basque road as on the measured networks "
+        "whatever its owner code.</li>"
     )
 
 
@@ -1089,6 +1149,10 @@ def page_data(captions: dict[str, str]) -> str:
             ("missingness_by_year", "missing values by field and year"),
             ("dgt_audit_presence_coding", "fog and wind coding by province and year"),
             ("road_class_owner_coding", "road owner coding by region, year and outcome"),
+            (
+                "road_class_basque_owner_coding",
+                "road owner coding in the Basque records by year and road",
+            ),
         ]
     )
     return render_page(

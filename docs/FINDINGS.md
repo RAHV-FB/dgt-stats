@@ -40,9 +40,9 @@ interurban roads; neither measures all travel.
 
 Conventional roads, much more than motorways and autovías.
 
-- **Strong.** Per measured vehicle-kilometre, deaths on conventional interurban roads were 3.02 to
-  3.77 times those on motorways and autovías in each year of 2016–2023; in 2023, 3.40 times (95%
-  interval 2.96–3.90, taking the kilometres as exact).
+- **Strong.** Per measured vehicle-kilometre, deaths on conventional interurban roads were 3.03 to
+  3.78 times those on motorways and autovías in each year of 2016–2023; in 2023, 3.36 times (95%
+  interval 2.93–3.86, taking the kilometres as exact).
 
 Main limit: the measured network covers the State, regional and provincial interurban roads only, so
 urban streets and municipal roads are not compared.

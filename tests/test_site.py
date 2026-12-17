@@ -1080,9 +1080,11 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     assert f"{ratio:.2f} times as many (95% interval {low:.2f}–{high:.2f}" in road_types
     assert "allows for crashes with several deaths but takes the kilometres as exact" in road_types
     assert f"those of {int(roads.year.max())} are partly estimated" in road_types
-    # The Catalan owner code depends on the outcome, so the coverage reads the road's name there.
+    # The Catalan owner code depends on the outcome and the Basque one follows the year, so the
+    # coverage reads the road's name there.
     interurban = _section(long_run, "interurban")
     assert "a numbered road's owner is read from its name" in interurban
+    assert "on whether a crash was fatal (Catalan provinces) or on the year (Basque" in interurban
     coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv")
     assert components._fmt_pct(float(coverage.outside_share.min())) in interurban
     # The per-fuel check lies outside its range by less than a point: just outside it.
@@ -1133,15 +1135,29 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
         f"{int(coded.deaths_numbered_road.sum())} were on numbered roads, "
         f"{int(basque.deaths_numbered_road.sum())} of them in the Basque Country." in outside
     )
-    named = coverage.deaths_named_in
-    assert f"adds {int(named.min())} to {int(named.max())} Catalan deaths a year" in notes
+    # The road's name puts deaths on the measured networks in the Catalan and the Basque records.
+    named_basque = coverage.deaths_named_in_basque
+    named_catalan = coverage.deaths_named_in - named_basque
+    assert (
+        f"adds {int(named_catalan.min())} to {int(named_catalan.max())} Catalan deaths a year"
+        in notes
+    )
+    assert (
+        f"adds {int(named_basque.min())} to {int(named_basque.max())} Basque deaths a year" in notes
+    )
 
 
 def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
     data = (built / "data.html").read_text(encoding="utf-8")
     start = data.index('id="coding-breaks"')
     block = components.html.unescape(data[start : data.index("<h2", start)])
-    assert "Five changes in DGT's coding" in block and "all five come from" in block
+    # The Basque change is listed last, so the first bullet's "those records" are the Catalan ones.
+    assert "Six changes in DGT's coding" in block
+    assert (
+        "The last of them comes from the records for the three Basque provinces, and the other "
+        "five from the records for the four Catalan provinces." in block
+    )
+    assert block.rindex("<li>") == block.index("<li>In the records for the three Basque provinces")
     owners = pd.read_csv(TABLES_DIR / "road_class_owner_coding.csv")
     catalan = owners[owners.region == "Catalonia"]
     pooled = catalan.groupby("fatal")[["crashes", "owner_municipal", "owner_other"]].sum()
@@ -1150,3 +1166,32 @@ def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
     assert f"against {components._fmt_pct(away.loc[True], 0)} of fatal ones" in block
     assert "the code for another body in 2021 and 2023–2024" in block
     assert 'href="tables/road_class_owner_coding.csv"' in data
+
+
+def test_coding_breaks_name_the_basque_owner_code(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    start = data.index('id="coding-breaks"')
+    block = components.html.unescape(data[start : data.index("<h2", start)])
+    basque = next(
+        item
+        for item in block.split("<li>")
+        if item.startswith("In the records for the three Basque provinces")
+    )
+    coding = pd.read_csv(TABLES_DIR / "road_class_basque_owner_coding.csv")
+    n_roads = coding[coding.road_group == "N"].set_index("year")
+    provincial = n_roads[n_roads.owner_provincial > n_roads.owner_other].owner_provincial
+    other = n_roads[n_roads.owner_other > n_roads.owner_provincial].owner_other
+    fmt = components._fmt_int
+    assert f"provincial council in {int(provincial.index.min())}–{int(provincial.index.max())}" in (
+        basque
+    )
+    assert f"({fmt(provincial.min())} to {fmt(provincial.max())} crashes a year)" in basque
+    assert f"another body in {int(other.index.min())}–{int(other.index.max())}" in basque
+    assert f"({fmt(other.min())} to {fmt(other.max())} a year)" in basque
+    numbered = coding[coding.road_group != "unnumbered"].groupby("year").sum(numeric_only=True)
+    municipal = numbered.owner_municipal / numbered.crashes
+    years = municipal[municipal > 0.05]
+    assert f"in {int(years.index.min())}–{int(years.index.max())}, " in basque
+    assert f"{components._fmt_pct(years.min(), 0)}–{components._fmt_pct(years.max(), 0)}" in basque
+    assert "whatever its owner code" in basque
+    assert 'href="tables/road_class_basque_owner_coding.csv"' in data

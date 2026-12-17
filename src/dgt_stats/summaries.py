@@ -150,6 +150,7 @@ SUMMARIES = {
     "road_class_risk": road_class.class_risk,
     "road_class_other_roads": road_class.other_roads,
     "road_class_owner_coding": road_class.owner_coding,
+    "road_class_basque_owner_coding": road_class.basque_owner_coding,
     # Seasonality and mobility
     "season_profile": seasonality.seasonal_profile,
     "season_month_effects": seasonality.month_effects,
