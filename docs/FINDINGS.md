@@ -86,32 +86,34 @@ not established.
   drivers aged 45–64 in 2024 (95% interval 2.6–4.5). This is counted, not estimated.
 - **Moderate.** Per kilometre driven, drivers aged 18–29 were involved in injury crashes about 2.7
   times as often as drivers aged 45–64 (sampling interval 2.5–2.9; range across assumptions
-  1.5–3.6). Drivers aged 30–44 were modestly above (about 1.2 times; range 1.1–1.7).
+  1.5–3.6); both surveys come from the provinces where young adults hold car licences least often,
+  so the estimate more likely errs high than low. Drivers aged 30–44 were modestly above (about 1.2
+  times; range 1.1–1.7).
 - **Not established.** Drivers aged 65–74 cannot be told apart from 45–64 per kilometre (about 1.1
-  times; range 0.7–1.6), and the result for 75 and over (range 0.9–3.1) rests on a split of the
-  survey's 65-and-over group that the data cannot check.
+  times; range 0.6–1.7), and the 75-and-over result (range 0.95–3.4) rests on Madrid's 2018 split of
+  the 65-and-over kilometres at 75, which the Barcelona-area survey's public files cannot check.
 - **Strong.** Men were killed 3.6 times as often as women per B-licence holder (2023–2024; 95%
   interval 3.0–4.2).
 - **Moderate.** Per kilometre, men are not shown to be involved in injury crashes more often (0.91
   times women's; range 0.60–1.23), but are killed 2.6 times as often (range 1.7–3.6).
 
-Main limit: no national source counts kilometres by the driver's age, so the kilometres are
-estimated from regional surveys (the EMEF in the Barcelona area and Madrid's 2018 survey) and the
-per-kilometre results rest on them.
+Main limit: no national source counts kilometres by the driver's age, so the per-kilometre results
+rest on regional surveys (the EMEF in the Barcelona area and Madrid's 2018 survey).
 
 ## 6. Which vehicles are in the most fatal crashes?
 
 Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.
 
 - **Strong.** Per kilometre in 2022, motorcycles were in fatal crashes 10.1 times as often as cars
-  (39.5–47.8 against 4.1–4.5 per billion km, 95% intervals; the intervals cover the crash counts
-  only, and the rate rests on DGT's modelled kilometres), mostly because they are in more crashes.
+  (39.5–47.8 against 4.1–4.5 per billion km, 95% intervals), mostly because they are in more
+  crashes; 10.0 times over 2020–2024 on the same kilometres.
 - **Moderate.** Heavy trucks are in fewer injury crashes per kilometre than cars (0.42 times), but
-  the share that are fatal is 5.9 times a car's. Deaths per vehicle in a fatal crash average 0.18
-  for a truck's own occupants, so most of those killed were outside the truck.
+  the share that are fatal is 5.9 times a car's in 2022, the highest of 2020–2024, and 5.1 times
+  over the five years. Deaths per vehicle in a fatal crash average 0.18 for a truck's own occupants,
+  so most of those killed were outside the truck.
 
 Main limit: the kilometres are DGT's modelled estimates for one year, valid for groups of vehicles,
-and the intervals cover the crash counts only.
+and the intervals cover chance in the crash counts only, treating each vehicle as independent.
 
 ## 7. How do speed and the other recorded factors relate to deaths?
 
@@ -119,16 +121,17 @@ Crashes recorded with inappropriate speed are deadlier.
 
 - **Moderate.** Crashes in which the police recorded inappropriate speed had 2.0 times the deaths
   per crash of other crashes on the same kind of road (2016–2023; 95% interval 1.7–2.4), from 1.2
-  times on dual carriageways to 5.9 times on urban streets.
+  times on dual carriageways (autovías), not clearly above one, to 5.9 times on urban streets.
 - **Weak.** On interurban roads the share of crashes with inappropriate speed recorded was flat to
   2020 (18.6% in 2014, 18.5% in 2020) and fell to 14.4% in 2022. On all roads it fell from 10.0% in
-  2014 to 6.9% in 2023, partly because crashes shifted to urban streets, where speed is rarely
-  recorded. A change in recording practice is not excluded, so the series is not read as a change in
-  behaviour.
+  2014 to 6.9% in 2023, partly because the mix of recorded crashes moved towards urban streets,
+  where speed is rarely recorded, mostly in 2015, when recorded urban crashes rose 16%. A change in
+  recording practice is not excluded, so the series is not read as a change in behaviour.
 
 Main limit: the factor is the police's judgement, recorded more or less often over time and by
-place, so the association is open to recording bias; the report excludes Catalonia and the Basque
-Country.
+place, so the association is open to recording bias. If speed made no difference, recording it 1.2
+to 1.8 times as often in fatal crashes as in others would alone produce the interurban ratios; the
+urban ratio would need 5.3 times. The report excludes Catalonia and the Basque Country.
 
 ## 8. What goes with a death in Spain's injury crashes?
 
@@ -153,17 +156,22 @@ Those on interurban roads, involving heavy vehicles and in head-on collisions.
 - **Strong.** Of 24,478 crashes with a death or serious injury in Catalonia (2010–2023), 12.6% were
   fatal. The fatal share was 19.2% on interurban roads and 6.9% on urban streets, 27.8% with a heavy
   vehicle involved and 25.0% in head-on collisions (the highest of any kind of crash).
-- **Moderate.** With the other recorded circumstances held equal, the model puts the fatal share 2.0
-  times as high with a heavy vehicle involved (95% interval 1.7–2.2). The interval covers
-  coefficient uncertainty only, and the model was tested only within Catalonia.
+- **Moderate.** With the other recorded circumstances held equal and averaged over the recorded
+  crashes, the model puts the fatal share 2.0 times as high with a heavy vehicle involved (95%
+  interval 1.8–2.2), and 2.0 times (1.7–2.2) for a side collision between two cars on a regional
+  road. The intervals cover coefficient uncertainty only; under another form of the model, with the
+  crashes left out for their road-owner field kept, or with a term for a heavy vehicle together with
+  a pedestrian or rider, the ratio for that collision is 1.9 to 2.2.
 - **Strong.** The Catalan file's fatal crashes equal DGT's crashes with a death within 24 hours in
   all 32 province-years of 2016–2023.
 - **Moderate.** On the crashes of 2016–2023, each predicted from earlier years, the model ranks
-  fatal crashes better than a table of fatal shares by road and crash type (ROC-AUC 0.74 against
-  0.71), but not on roads through towns (0.55 against 0.58).
+  fatal crashes better than a two-way table of fatal shares by road and crash type (ROC-AUC 0.74
+  against 0.71) and, by less, than one that also splits by whether a heavy vehicle was involved
+  (0.72), but not on roads through towns (0.55 against 0.58).
 
 Main limit: the model was tested only within Catalonia; its inputs are recorded in no other source,
-and a fatal crash there means a death within 24 hours.
+and a fatal crash there means a death within 24 hours, which misses more of the later deaths after
+urban and pedestrian crashes.
 
 ## 10. Who is seriously hurt in Barcelona's crashes (2025)?
 
@@ -187,6 +195,6 @@ allow.
   checks pass.
 
 Main limit: the police records code circumstances unevenly across years and regions (the
-[methodology](methodology.md) lists the coding breaks). The study would gain most from kilometres
-driven by age on a national basis, from a measure of exposure for the regional records and from
-exact age above 65 in the EMEF.
+[methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).
+The study would gain most from kilometres driven by age on a national basis, from a measure of
+exposure for the regional records and from exact age above 65 in the EMEF.
