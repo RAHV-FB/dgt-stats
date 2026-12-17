@@ -120,9 +120,10 @@ jobs:
       # On one machine every file reproduces byte for byte. Across machines the last digits of some
       # fitted results move with the processor's numerical kernels, and so do the last digits of a
       # figure's coordinates. So the documents must match byte for byte, and
-      # scripts/compare_reports.py checks the tables (whole numbers exactly, other numbers within
-      # one part in a thousand) and the figures (everything they print identical, everything they
-      # draw within a point), and that no file is new or missing.
+      # scripts/compare_reports.py checks the tables (numbers written whole in both copies
+      # exactly, no fraction in a column of whole numbers, other numbers within one part in a
+      # thousand) and the figures (everything they print identical, everything they draw within a
+      # point), and that no file is new or missing.
       - name: Check the rebuilt tables, figures and documents match the committed copies
         run: |
           git status --short -- reports docs

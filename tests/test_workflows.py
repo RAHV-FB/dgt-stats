@@ -75,6 +75,10 @@ def test_only_the_tip_of_main_is_uploaded_and_deployed() -> None:
     assert "if: steps.tip.outputs.current == 'true'" in build
     assert "if: needs.build.outputs.current == 'true'" in deploy
     assert deploy.index(TIP_OF_MAIN) < deploy.index("uses: actions/deploy-pages")
+    # The deploy job fails rather than skips a step, because its environment records a deployment
+    # of the commit whenever the job passes.
+    assert "exit 1" in _steps(deploy)["Check the commit is still the tip of main"]
+    assert not re.search(r"^ {6}(?:- | {2})if:", deploy, flags=re.M)
 
 
 def test_a_manual_run_needs_a_passed_checks_run_on_the_same_commit() -> None:

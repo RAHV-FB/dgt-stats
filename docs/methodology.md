@@ -300,13 +300,17 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   modules that draw random numbers (the severity model, the survey bootstraps). Result tables are
   written with a fixed number of significant digits so that last-bit differences between library
   versions do not reach the committed files.
-- CI rebuilds every table and figure from the raw files. In a table every count, year and other
-  whole number must match the committed copy exactly and every other number to within one part in
-  a thousand (the last digits of the fitted results move with the processor's numerical kernels). A
-  figure must print exactly the same labels, numbers and titles, and draw the same elements, each
-  within a point of where the committed copy has it. In a separate job CI builds the site and
-  `FINDINGS.md` from the committed tables and requires both to match the committed copies byte for
-  byte. No step writes the hand-written documents, and nothing checks them against the code.
+- CI rebuilds every table and figure from the raw files. In a table a number written whole in both
+  copies must match exactly, and a number in a column of whole numbers (counts, years, codes) may
+  not gain a fraction larger than a millionth, the size of rounding noise at zero. Every other
+  number must match to within one part in a thousand: the last digits of the fitted results move
+  with the processor's numerical kernels, and a fitted value can be written whole on one machine
+  only because it rounded to a whole number at the digits written, so a whole number in a column
+  that also holds fractions is held to the same tolerance. A figure must print exactly the same
+  labels, numbers and titles, and draw the same elements, each within a point of where the committed
+  copy has it. In a separate job CI builds the site and `FINDINGS.md` from the committed tables and
+  requires both to match the committed copies byte for byte. No step writes the hand-written
+  documents, and nothing checks them against the code.
 - `pytest` runs the reconciliation, the data-contract, analysis and site tests. `pytest -m slow`
   checks every raw file against its checksum in `data/raw/manifest.csv`; CI runs it before the
   pipeline. In CI a test that skips because a layer or table is missing fails instead
