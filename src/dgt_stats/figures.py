@@ -68,6 +68,12 @@ def _year_runs(years: list[int]) -> list[str]:
     return [str(run[0]) if len(run) == 1 else f"{run[0]}–{run[-1]}" for run in runs]
 
 
+def _number_word(value: int) -> str:
+    """A small count in words."""
+    words = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+    return words[value] if 0 <= value < len(words) else str(value)
+
+
 def _join_words(items: list[str]) -> str:
     """'a', 'a and b', 'a, b and c'."""
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
@@ -767,18 +773,30 @@ def _policy_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
     points = policy.INTERVENTIONS["points_licence"]
     series = summary("q8_points_series")
     series["period"] = pd.to_datetime(series.period)
+    pretrends = summary("q8_points_pretrends")
+    rows = pretrends.set_index("form")
+    bend, shift = (rows.loc[form] for form in policy.PROJECTED_PRETRENDS)
     # The lower panel enlarges the months around the change, from the January of the year before.
     zoom_from = pd.Timestamp(year=points.date.year - 1, month=1, day=1)
     after = series[series.period >= points.date]
-    if not (after.counterfactual_linear > after.counterfactual_main).all():
-        raise ValueError("p1 caption: the straight-line projection no longer gives the larger drop")
+    if not (after.counterfactual_shift > after.counterfactual_bend).all():
+        raise ValueError("p1 caption: the drop in level no longer projects above the bend")
+    # The caption says the fall wears off under the bend and lasts under the drop in level.
+    if not (
+        float(bend.end_change) > 0
+        and float(bend.months_to_zero) < points.post_months
+        and float(shift.end_change) < 0
+        and float(shift.mean_high) < 0
+    ):
+        raise ValueError("p1 caption: the two projections no longer bracket a fall that lasts")
+    projection = policy.projection_names(pretrends)
     break_label = f"{points.date.day} {points.date:%B %Y}"
     plots.intervention(
         series,
         "period",
         "deaths",
-        "fitted_main",
-        "counterfactual_main",
+        "fitted_weighted",
+        "counterfactual_bend",
         figures_dir / "p1_points_series.svg",
         "Monthly road deaths around the points-based licence, "
         f"{series.period.min().year}–{series.period.max().year}",
@@ -788,30 +806,31 @@ def _policy_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         # One name for each line, the same in the legend, the caption and the page.
         names={
             "observed": "Observed deaths",
-            "fitted": "Fitted model",
-            "counterfactual": "Projection without the change, preferred pre-trend",
+            "fitted": "Fitted model, weighted over the trends",
+            "counterfactual": projection["bend"],
         },
-        alternative=(
-            "counterfactual_linear",
-            "Projection without the change, straight-line pre-trend",
-        ),
+        alternative=("counterfactual_shift", projection["shift"]),
         zero_based=False,
         zoom_from=zoom_from,
     )
     captions["p1_points_series"] = _caption(
         "Monthly road deaths within 30 days, Spain, "
         f"{series.period.min():%B %Y} to {series.period.max():%B %Y} (top) and enlarged from "
-        f"{zoom_from:%B %Y} (bottom), with the fitted model, a segmented regression, and from "
-        f"{break_label} two projections without the change: the preferred pre-trend (dashed) "
-        "and a straight-line pre-trend (dotted), which gives the larger drop. The value axes do "
-        "not start at zero. The projections are drawn without intervals; the intervals of the "
-        "step and of the average change are given in the text and in the table of every "
-        "specification",
+        f"{zoom_from:%B %Y} (bottom), with the fitted model, weighted over "
+        f"{_number_word(len(rows) - 1)} trends for the earlier months, and from {break_label} "
+        f"two of their projections without the change: from a bend in "
+        f"{pd.Timestamp(bend.knot1):%B %Y} (dashed), under which the fall wears off, and from a "
+        f"drop in level in {pd.Timestamp(shift.knot1):%B %Y} (dotted), under which it lasts. The "
+        "value axes do not start at zero. The projections are drawn without intervals; the "
+        "table gives those of the step and the average change",
         SERIES_SOURCE,
         f"{int(series.deaths.sum()):,} deaths",
     )
 
+    # The placebo chart shows the procedure of the main estimate: the trends for the earlier
+    # months chosen and weighted in each window.
     placebo = summary("q8_points_calendar_placebo")
+    placebo = placebo[placebo.design == "weighted"].copy()
     placebo["label"] = pd.to_datetime(placebo.break_date).dt.strftime("%Y")
     # The Julys whose windows hold the change are left out of the placebos; a note row stands in
     # each run of them, so the axis does not read as consecutive years.
@@ -856,10 +875,10 @@ def _policy_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
     captions["p2_july_placebos"] = _caption(
         "Estimated change in the level of monthly deaths at 1 July 2006 and at every other "
         f"July of {years.min()}–{years.max()} whose window avoids July 2006 and the pandemic, "
-        f"each from the same segmented regression on {pre} months before and {post} after, Spain, "
-        "with model-based 95% intervals, which these placebos show to be too narrow; the "
-        f"filled marker is July 2006. The Julys of {_join_words(left_out)} are left out because "
-        "their windows include July 2006",
+        f"each from the same segmented regression on {pre} months before and {post} after, its "
+        f"trends for the earlier months chosen and weighted on those {pre} months, Spain, with "
+        "95% intervals; the filled marker is July 2006. The Julys of "
+        f"{_join_words(left_out)} are left out because their windows include July 2006",
         SERIES_SOURCE,
         f"{int(placebo.n_fits.dropna().iloc[0])} fits",
     )

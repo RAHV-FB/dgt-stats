@@ -178,6 +178,7 @@ SUMMARIES = {
         for name in (
             "q8_points_fit",
             "q8_points_series",
+            "q8_points_pretrends",
             "q8_points_sensitivity",
             "q8_points_trend_choice",
             "q8_points_calendar_placebo",
@@ -186,4 +187,6 @@ SUMMARIES = {
             "q8_points_forecast",
         )
     },
+    # The same estimate with the fitting window opened in other years (about a minute).
+    "q8_points_window_starts": policy.window_start_fits,
 }

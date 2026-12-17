@@ -164,10 +164,17 @@ not distance, so the page cannot say whether summer is riskier per kilometre.
 **The 2006 points licence** ([policy](https://rahv-fb.github.io/dgt-stats/policy.html),
 `policy.py`). A segmented Poisson regression of monthly deaths on a pre-trend, month-of-year terms,
 a level change at July 2006 and a slope change, fitted to January 2000 to November 2007 with
-Newey-West standard errors. The pre-trend is chosen on the months before the intervention only.
-Calendar-matched placebos refit the same model with the break at July of every other year. Deaths
-usually peak in summer, so a fall after one July is compared with falls after other Julys. The
-estimate is read together with its sensitivity to the pre-trend. No causal claim is made.
+quasi-Poisson standard errors; its residuals show no serial correlation, so no correction for it
+is made. How the earlier trend would have continued is not known, so the model is fitted under six
+forms of pre-trend: a straight line, a curve, one bend, two bends, a change of level, and a change
+of level with a bend. Each is placed by QAIC on the months before the intervention only. The forms
+that fit those months about as well disagree on whether the fall lasted, so the estimate is
+reported under each form and as their QAIC-weighted average, whose interval allows for not knowing
+which form is right, and again with the window opened in each January from 1993, where the series
+begins, to 2002, the last that leaves room for every form. Calendar-matched placebos apply the same
+procedure on a shorter window, the 60 months before a July and the 17 after, at July 2006 and at
+July of each other year whose window avoids July 2006 and the pandemic. Deaths usually peak in
+summer, so a fall after one July is compared with falls after other Julys. No causal claim is made.
 
 **Drivers** ([Drivers](https://rahv-fb.github.io/dgt-stats/drivers.html),
 `driver_risk.py`, `exposure_risk/`, `emef/`, `edm2018.py`). Three measures are kept apart. Deaths
@@ -316,7 +323,8 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   changed in several years, in DGT's records and in the Catalan file, which separates motorways and
   dual carriageways almost only in 2013-2015.
 - All model results are associations. The 2006 analysis describes a fall that coincides in time with
-  a policy change, and its placebo tests show that similar falls occur without one.
+  a policy change, and falls nearly as large follow other Julys, including July 2004, two years
+  before the licence.
 - Vehicle-kilometres by vehicle type exist in detail for 2022 only. DGT's kilometre estimates for
   2022, 2023 and 2024 are three separate exercises, and DGT says the 2024 one used a different
   method, which changed some values, so they are not one series: only 2022 to 2023 compares
