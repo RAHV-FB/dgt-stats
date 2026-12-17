@@ -603,8 +603,9 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
 # The places whose records code some fields their own way, as (name, provinces, municipality):
 # Barcelona city's records give "other crash type" and the rear-end or chain collision according to
 # the outcome; the rest of Catalonia gives the falls code 9 and never uses codes 5 and 10; the
-# Basque Country's crash-type codes move in 2017 and in 2021-2022, and its weather, surface and
-# alignment "unknown" codes in 2017; Madrid city's records code almost no head-on or side collision
+# Basque Country's crash-type codes move in 2017 and in 2021-2023 (the obstacle and run-off codes,
+# "other crash type", the overturn and fall codes), and its weather, surface and alignment
+# "unknown" codes in 2017; Madrid city's records code almost no head-on or side collision
 # before 2019, and in 2016-2018 give the urban-motorway zone and the weather "not specified" (999)
 # en bloc; Andalusia's records of 2016-2018 give the weather and the surface "unknown" more often
 # than later. The first place that holds a crash takes it.
@@ -893,9 +894,21 @@ RUN_OFF_CODES = tuple(range(11, 20))
 RUN_OFF_RIGHT_OTHER_CODE = 19
 # The last year of Madrid city's and Andalusia's own coding (``features.EARLY_REGIME_LAST_YEAR``),
 # the year Barcelona city's crash-type coding settles, and the Basque Country's year of "other".
+# Until that year the Basque records give "other crash type" to several times the rest of Spain's
+# share every year, and after it to about the same.
 EARLY_LAST_YEAR = features.EARLY_REGIME_LAST_YEAR
 BARCELONA_SETTLED = 2018
 BASQUE_OTHER_YEAR = 2021
+# The Basque Country's first year of a larger share of falls (code 10), and its last year of
+# several times the rest of Spain's share of overturns on the carriageway (code 9): from 2022 its
+# records give the fall code to a larger share of their crashes than in any earlier year, and from
+# 2023 the overturn code to a far smaller one. Some of their falls may have carried code 9 until
+# then, as all the Catalan records' falls do, but the Basque records use both codes in every year
+# from 2017, so the two cannot be told apart crash by crash. The model reads the Basque code 9 as
+# published, a run-off or overturn, and its refit without the Basque records shows what that does
+# to the odds ratios.
+BASQUE_FALL_FROM = 2022
+BASQUE_OVERTURN_UNTIL = 2022
 
 
 def run_off_share(places: pd.DataFrame, place: str) -> pd.Series:
@@ -935,6 +948,7 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
     obstacle = share(basque, f"code_{OBSTACLE_CODE}")
     basque_run_off = run_off_share(places, basque)
     rest = "rest of Spain"
+    overturn, fall = f"code_{OVERTURN_CODE}", f"code_{FALL_CODE}"
     return {
         "the Catalan records never use the fall code or the chain-collision code": int(
             catalan[f"code_{FALL_CODE}"].sum()
@@ -1006,6 +1020,41 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
             float(share(basque, other).loc[BASQUE_OTHER_YEAR - 1]),
             float(share(basque, other).loc[BASQUE_OTHER_YEAR + 1]),
         ),
+        f"until {BASQUE_OTHER_YEAR - 1} they give 'other crash type' to more than four times the "
+        f"rest of Spain's share every year, and from {BASQUE_OTHER_YEAR + 1} to less than twice "
+        "it": bool(
+            (
+                share(basque, other).loc[: BASQUE_OTHER_YEAR - 1]
+                > 4 * share(rest, other).loc[: BASQUE_OTHER_YEAR - 1]
+            ).all()
+        )
+        and bool(
+            (
+                share(basque, other).loc[BASQUE_OTHER_YEAR + 1 :]
+                < 2 * share(rest, other).loc[BASQUE_OTHER_YEAR + 1 :]
+            ).all()
+        )
+        and len(share(basque, other).loc[BASQUE_OTHER_YEAR + 1 :]) > 1,
+        f"until {BASQUE_OVERTURN_UNTIL} they give the overturn code to more than four times the "
+        f"rest of Spain's share every year, and from {BASQUE_OVERTURN_UNTIL + 1} to less than "
+        "half their lowest earlier share": bool(
+            (
+                share(basque, overturn).loc[:BASQUE_OVERTURN_UNTIL]
+                > 4 * share(rest, overturn).loc[:BASQUE_OVERTURN_UNTIL]
+            ).all()
+        )
+        and len(share(basque, overturn).loc[BASQUE_OVERTURN_UNTIL + 1 :]) > 0
+        and float(share(basque, overturn).loc[BASQUE_OVERTURN_UNTIL + 1 :].max())
+        < float(share(basque, overturn).loc[:BASQUE_OVERTURN_UNTIL].min()) / 2,
+        f"from {BASQUE_FALL_FROM} they give the fall code to a fifth more of their crashes than "
+        "in any earlier year, and to more than the rest of Spain's records in any year": len(
+            share(basque, fall).loc[BASQUE_FALL_FROM:]
+        )
+        > 0
+        and float(share(basque, fall).loc[BASQUE_FALL_FROM:].min())
+        > 1.2 * float(share(basque, fall).loc[: BASQUE_FALL_FROM - 1].max())
+        and float(share(basque, fall).loc[BASQUE_FALL_FROM:].min())
+        > float(share(rest, fall).max()),
         "the Basque Country's records give the weather, surface and alignment 'unknown' to far "
         "more crashes in the first year than in any later one": all(
             float(share(basque, column).loc[first])
@@ -1035,51 +1084,9 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
     }
 
 
-# The last year in which the Basque Country's records give the overturn code to far more of their
-# crashes than the rest of Spain's records do, and the factor: a crash type that a place's records
-# give to more than ``REST_FACTOR`` times the share of their crashes that the rest of Spain's give it
-# is coded their own way (the Basque "other crash type" until ``BASQUE_OTHER_YEAR`` and overturn
-# until ``BASQUE_OVERTURN_LAST_YEAR``; less than that factor in each later year).
-BASQUE_OVERTURN_LAST_YEAR = 2022
-REST_FACTOR = 4
+# The rest of Spain's row of :func:`place_coding`'s table, against which the crash explorer gives
+# the shares of the records that code the crash type their own way.
 REST = "rest of Spain"
-
-
-def against_rest(places: pd.DataFrame, place: str, number: int) -> pd.Series:
-    """How many times the share of the rest of Spain's crashes with crash-type code ``number`` a
-    place's records give that code each year, from :func:`place_coding`'s table."""
-    t = places.set_index(["place", "year"]).sort_index()
-    column = f"code_{number}"
-    place_share = t.loc[place, column] / t.loc[place, "crashes"]
-    return place_share / (t.loc[REST, column] / t.loc[REST, "crashes"])
-
-
-def basque_share_checks(places: pd.DataFrame) -> dict[str, bool]:
-    """The crash types that the Basque Country's records give to several times the share of their
-    crashes that the rest of Spain's records give them, and until which year, each with the test
-    that finds it in :func:`place_coding`'s table: "other crash type" until ``BASQUE_OTHER_YEAR``
-    and the overturn until ``BASQUE_OVERTURN_LAST_YEAR``. The crash explorer names the records in
-    those years (:func:`crash_type_regimes`). A claim that stops holding stops the build."""
-
-    def far_until(number: int, until: int) -> bool:
-        ratio = against_rest(places, "Basque Country", number).sort_index()
-        before, after = ratio.loc[:until], ratio.loc[until + 1 :]
-        return (
-            len(before) > 1
-            and len(after) > 0
-            and float(before.min()) > REST_FACTOR
-            and float(after.max()) < REST_FACTOR
-        )
-
-    return {
-        f"until {BASQUE_OTHER_YEAR} the Basque Country's records give 'other crash type' to more "
-        f"than {REST_FACTOR} times the share of their crashes that the rest of Spain's give it, "
-        "every year, and to less in each later year": far_until(OTHER_TYPE_CODE, BASQUE_OTHER_YEAR),
-        f"until {BASQUE_OVERTURN_LAST_YEAR} they give the overturn code to more than {REST_FACTOR} "
-        "times that share, every year, and to less in each later year": far_until(
-            OVERTURN_CODE, BASQUE_OVERTURN_LAST_YEAR
-        ),
-    }
 
 
 # The sets of records that code the crash type their own way (:func:`crash_type_regimes`), with
@@ -1097,10 +1104,9 @@ def crash_type_codings(
     places: pd.DataFrame, falls: pd.DataFrame
 ) -> dict[str, dict[str, list[int]]]:
     """For each set of records of ``CRASH_TYPE_RECORDS``, the years of each way in which it codes
-    the crash type its own way, as the claims of :func:`regional_break_checks` and
-    :func:`basque_share_checks` find them in :func:`place_coding`'s table (``places``) and
-    :func:`fall_coding`'s (``falls``). If one of those claims no longer holds, it raises rather
-    than name years the tables do not support.
+    the crash type its own way, as the claims of :func:`regional_break_checks` find them in
+    :func:`place_coding`'s table (``places``) and :func:`fall_coding`'s (``falls``). If one of
+    those claims no longer holds, it raises rather than name years the tables do not support.
 
     * The four Catalan provinces' (``falls_as_overturns``): every year. They never use the fall code
       or the chain-collision code, use the animal-strike code only from one year on, and give the
@@ -1116,12 +1122,13 @@ def crash_type_codings(
       collision and few run-offs.
     * The Basque Country's: the first year (``no_falls``), with no fall code and many chain
       collisions; the years between it and ``BASQUE_OTHER_YEAR`` (``obstacles_for_run_offs``), with
-      the obstacle code where the other years give the run-off codes; and the years until
-      ``BASQUE_OTHER_YEAR`` (``other_type``) and ``BASQUE_OVERTURN_LAST_YEAR`` (``overturns``), with
-      "other crash type" and the overturn more than ``REST_FACTOR`` times as common as in the rest
-      of Spain's records.
+      the obstacle code where the other years give the run-off codes; the years until
+      ``BASQUE_OTHER_YEAR`` (``other_type``) and ``BASQUE_OVERTURN_UNTIL`` (``overturns``), with
+      "other crash type" and the overturn several times as common as in the rest of Spain's records;
+      and the years from ``BASQUE_FALL_FROM`` (``more_falls``), with more falls than in any earlier
+      year.
     """
-    checks = {**regional_break_checks(places, falls), **basque_share_checks(places)}
+    checks = regional_break_checks(places, falls)
     failed = [claim for claim, holds in checks.items() if not holds]
     if failed:
         raise ValueError(f"the coding-break claims no longer hold: {'; '.join(failed)}")
@@ -1141,7 +1148,8 @@ def crash_type_codings(
             "no_falls": [first],
             "obstacles_for_run_offs": [year for year in years if first < year < BASQUE_OTHER_YEAR],
             "other_type": [year for year in years if year <= BASQUE_OTHER_YEAR],
-            "overturns": [year for year in years if year <= BASQUE_OVERTURN_LAST_YEAR],
+            "overturns": [year for year in years if year <= BASQUE_OVERTURN_UNTIL],
+            "more_falls": [year for year in years if year >= BASQUE_FALL_FROM],
         },
     }
 

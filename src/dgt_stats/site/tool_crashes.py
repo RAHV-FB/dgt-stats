@@ -212,6 +212,7 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
     basque = codings["basque_country"]
     no_falls, middle = basque["no_falls"], basque["obstacles_for_run_offs"]
     other_years, overturn_years = basque["other_type"], basque["overturns"]
+    more_falls = basque["more_falls"]
     rest = dgt_coding.REST
     basque_run_off = dgt_coding.run_off_share(places, "Basque Country")
     rest_run_off = dgt_coding.run_off_share(places, rest)
@@ -262,7 +263,8 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
             "a gap": no_falls == [first]
             and middle == list(range(first + 1, middle[-1] + 1))
             and other_years == list(range(first, other_years[-1] + 1))
-            and overturn_years == list(range(first, overturn_years[-1] + 1)),
+            and overturn_years == list(range(first, overturn_years[-1] + 1))
+            and more_falls == list(range(more_falls[0], every[-1] + 1)),
         }
     )
     # How the four Catalan provinces' records code the falls, with the exception of Barcelona
@@ -302,6 +304,12 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
         overturn_share.loc[overturn_years],
         rest_overturn.loc[overturn_years],
         overturn_share.loc[after_overturn],
+    )
+    falls_share = share("Basque Country", dgt_coding.FALL_CODE)
+    rest_falls = share(rest, dgt_coding.FALL_CODE)
+    before_falls = [year for year in every if year < more_falls[0]]
+    falls_spans = _spans(
+        falls_share.loc[more_falls], falls_share.loc[before_falls].max(), rest_falls.max()
     )
     severe_span, others_span = (
         _fmt_pct(float(severe_other.loc[moved].max()), 1),
@@ -377,6 +385,12 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
                 f"give the code for an overturn to {overturn_spans[0]} of their crashes a year, "
                 f"against {overturn_spans[1]} in the rest of Spain's records and "
                 f"{overturn_spans[2]} in their own from {after_overturn[0]}",
+            ),
+            part(
+                more_falls,
+                f"give the fall code to {falls_spans[0]} of their crashes a year, against at most "
+                f"{falls_spans[1]} in their earlier years and {falls_spans[2]} in the rest of "
+                "Spain's records",
             ),
         ],
     }

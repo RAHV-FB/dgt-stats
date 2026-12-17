@@ -267,21 +267,21 @@ year and province by province.
   - The Basque Country's records give no crash code 10 (fall) in 2016, against 307 to 654 a year
     after, and give "other" to 32% of their crashes in 2021, against 14% in 2020 and 4% in 2022.
   - The crash explorer reads code 9 in the four Catalan provinces as a fall too (`crash_cells`,
-    through `features.crash_type_codes`), so it counts no Catalan overturn; Barcelona city's
-    crashes coded 19 in 2016, most of them falls without a death or a hospital admission within
-    24 hours, count as run-offs there. Wherever a selection picks a crash type or breaks crashes
-    down by it, a note names each set of records above whose region and years the selection
-    includes, and for one region says what those records do in the years selected: the Catalan
-    provinces' in every year; Barcelona city's in every year, by the outcome (code 9 and 19 in
-    2016, "other" from 2017); Madrid city's in 2016-2018, with their head-on and side collisions
-    and their run-off codes (11 to 19), which they give to 1-2% of their crashes a year against
-    7-9% from 2019; and the Basque Country's in 2016-2022, with no code 10 and 8% code 5 in 2016,
-    code 6 (collision with an obstacle) for 9-10% of their crashes a year and the run-off codes
-    for 4-5% in 2017-2020, against 1-3% and 17-26% in their other years, "other" for 12-32% in
-    2016-2021 and code 9 for 4.0-8.4% in 2016-2022, against 2% and 0.6-0.8% in the rest of Spain's
-    records and 3-4% and 1.8% in their own later years (`dgt_coding.crash_type_codings`, which
-    takes those years from the checks on the place table, `regional_break_checks` and
-    `basque_share_checks`).
+    through `features.crash_type_codes`), so it counts no Catalan overturn; Barcelona city's crashes
+    coded 19 in 2016, most of them falls without a death or a hospital admission within 24 hours,
+    count as run-offs there. Wherever a selection picks a crash type or breaks crashes down by it, a
+    note names each set of records above whose region and years the selection includes, and for one
+    region says what those records do in the years selected: the Catalan provinces' in every year;
+    Barcelona city's in every year, by the outcome (codes 9 and 19 in 2016, "other" from 2017);
+    Madrid city's in 2016-2018, with their head-on and side collisions and their run-off codes (11
+    to 19), which they give to 1-2% of their crashes a year against 7-9% from 2019; and the Basque
+    Country's in every year: no code 10 and 8% code 5 in 2016, code 6 (collision with an obstacle)
+    for 9-10% of their crashes a year and the run-off codes for 4-5% in 2017-2020, against 1-3% and
+    17-26% in their other years, "other" for 12-32% in 2016-2021 and code 9 for 4.0-8.4% in
+    2016-2022, against 2% and 0.6-0.8% in the rest of Spain's records and 3-4% and 1.8% in their own
+    later years, and code 10 for 13-15% from 2022, against at most 10% in their earlier years and in
+    the rest of Spain's records (`dgt_coding.crash_type_codings`, which takes those years from the
+    checks on the place table, `regional_break_checks`).
 - Some records code missing values their own way in some years. The Basque Country's give the
   weather, road surface and alignment "unknown" to 60%, 49% and 13% of their 2016 crashes, against
   at most 24%, 25% and 2% later, and give lighting, weather and surface "not specified" to 463

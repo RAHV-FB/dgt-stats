@@ -535,7 +535,8 @@ def test_the_crash_explorer_warns_where_records_code_the_crash_type_their_own_wa
         "with an obstacle"
     )
     assert "give no crash the fall code" not in caveats()
-    # Its overturns of the last year of their own share carry the line; the later years do not.
+    # Its overturns of the last year of their own share carry the line with that part; the later
+    # years carry it with the falls part only, from the first year of more falls.
     show(type=kind[overturn])
     last_overturn = basque["overturns"][-1]
     show(**{"from": position[last_overturn], "to": position[last]})
@@ -544,7 +545,11 @@ def test_the_crash_explorer_warns_where_records_code_the_crash_type_their_own_wa
         f"In {first}–{last_overturn} the Basque Country's records give the code for an overturn"
     )
     show(**{"from": position[last_overturn + 1]})
-    assert entries["basque_country"]["name"] not in caveats()
+    assert own("basque_country") in caveats()
+    assert own("basque_country").startswith(
+        f"From {basque['more_falls'][0]} the Basque Country's records give the fall code"
+    )
+    assert "code for an overturn to" not in caveats()
     # Madrid city's head-on collisions: none of its own years, no line; a span into them, its line,
     # with its run-off codes.
     early = dgt_coding.EARLY_LAST_YEAR
@@ -600,9 +605,11 @@ def test_the_crash_explorer_warns_where_records_code_the_crash_type_their_own_wa
     show(**{"from": position[early + 1]})
     assert entries["madrid_city"]["name"] not in caveats()
     assert entries["basque_country"]["name"] in caveats()
-    # Years after the Basque Country's own codings leave its records out.
-    show(**{"from": position[last_overturn + 1], "to": position[last]})
-    assert entries["basque_country"]["name"] not in caveats()
+    # A region whose records code the crash type as DGT publishes it carries no such line.
+    show(by="year")
+    show(region=region["Andalusia"])
+    assert spain not in caveats()
+    assert not any(entry["name"] in caveats() for entry in entries.values())
 
 
 def test_the_crash_explorer_says_when_nothing_was_recorded(explorer) -> None:

@@ -321,14 +321,16 @@ def test_the_records_that_code_the_crash_type_their_own_way_follow_the_checks() 
     places, falls = pd.read_csv(PLACES), pd.read_csv(FALLS)
     years = sorted(int(year) for year in places.year.unique())
     first = years[0]
-    other_year, overturn_year = dgt_coding.BASQUE_OTHER_YEAR, dgt_coding.BASQUE_OVERTURN_LAST_YEAR
+    other_year, overturn_year = dgt_coding.BASQUE_OTHER_YEAR, dgt_coding.BASQUE_OVERTURN_UNTIL
+    fall_from = dgt_coding.BASQUE_FALL_FROM
     codings = dgt_coding.crash_type_codings(places, falls)
     # The Catalan provinces' every year. Barcelona city's in the first year, whose records give
     # the falls without a death or a hospital admission within 24 hours the code for other run-offs
     # to the right, and from the year they start moving rear-end collisions to "other crash type".
     # Madrid city's until its own coding ends. The Basque Country's in the first year, in the years
-    # between it and the year of "other crash type", and in the years their "other crash type" and
-    # overturn are far more common than in the rest of Spain's records.
+    # between it and the year of "other crash type", in the years their "other crash type" and
+    # overturn are far more common than in the rest of Spain's records, and in the years of more
+    # falls than any earlier year's.
     assert codings == {
         "catalan_provinces": {"falls_as_overturns": years},
         "barcelona_city": {"falls_by_outcome": [first], "rear_ends_as_other": years[1:]},
@@ -340,27 +342,38 @@ def test_the_records_that_code_the_crash_type_their_own_way_follow_the_checks() 
             "obstacles_for_run_offs": [year for year in years if first < year < other_year],
             "other_type": [year for year in years if year <= other_year],
             "overturns": [year for year in years if year <= overturn_year],
+            "more_falls": [year for year in years if year >= fall_from],
         },
     }
     assert dgt_coding.crash_type_regimes(places, falls) == {
         "catalan_provinces": years,
         "barcelona_city": years,
         "madrid_city": [year for year in years if year <= dgt_coding.EARLY_LAST_YEAR],
-        "basque_country": [year for year in years if year <= overturn_year],
+        "basque_country": years,
     }
     city = places[places.place == "Barcelona city"].set_index("year")
     other = city[f"code_{dgt_coding.OTHER_TYPE_CODE}"] / city.crashes
     assert (other.loc[first + 1 :] > dgt_coding.BARCELONA_OTHER_FACTOR * other.loc[first]).all()
-    # The Basque Country's "other crash type" and overturn: more than the factor times the rest of
-    # Spain's share in each year until their last, less in each year after; and the obstacle code
-    # in the middle years.
-    for code, until in (
-        (dgt_coding.OTHER_TYPE_CODE, other_year),
-        (dgt_coding.OVERTURN_CODE, overturn_year),
-    ):
-        ratio = _share(places, "Basque Country", code) / _share(places, "rest of Spain", code)
-        assert (ratio.loc[:until] > dgt_coding.REST_FACTOR).all(), code
-        assert (ratio.loc[until + 1 :] < dgt_coding.REST_FACTOR).all(), code
+
+    # The Basque Country's "other crash type" and overturn: more than four times the rest of
+    # Spain's share in each year until their last, and later less than twice it and less than half
+    # their lowest earlier share; their falls, a fifth more from the first year of more falls than
+    # in any earlier year; and the obstacle code in the middle years.
+    def against_rest(code: int) -> pd.Series:
+        return _share(places, "Basque Country", code) / _share(places, "rest of Spain", code)
+
+    other_ratio, overturn_ratio = (
+        against_rest(dgt_coding.OTHER_TYPE_CODE),
+        against_rest(dgt_coding.OVERTURN_CODE),
+    )
+    assert (other_ratio.loc[:other_year] > 4).all() and (
+        other_ratio.loc[other_year + 1 :] < 2
+    ).all()
+    assert (overturn_ratio.loc[:overturn_year] > 4).all()
+    overturns = _share(places, "Basque Country", dgt_coding.OVERTURN_CODE)
+    assert overturns.loc[overturn_year + 1 :].max() < overturns.loc[:overturn_year].min() / 2
+    basque_falls = _share(places, "Basque Country", dgt_coding.FALL_CODE)
+    assert basque_falls.loc[fall_from:].min() > 1.2 * basque_falls.loc[: fall_from - 1].max()
     obstacle = _share(places, "Basque Country", dgt_coding.OBSTACLE_CODE)
     middle = codings["basque_country"]["obstacles_for_run_offs"]
     assert obstacle.loc[middle].min() > 3 * obstacle.drop(index=middle).max()
@@ -372,7 +385,8 @@ def test_the_records_that_code_the_crash_type_their_own_way_follow_the_checks() 
 
     # A claim that stops holding stops the list: the Basque "other crash type" of its year no
     # longer stands out; the Basque overturns of the last year go down to the rest of Spain's
-    # share, or those of the next year up to that year's.
+    # share, or those of the next year up to that year's; the Basque falls of the first year of
+    # more falls go back to the year before's.
     basque = places[places.place == "Basque Country"].set_index("year")
     rest_share = _share(places, "rest of Spain", dgt_coding.OVERTURN_CODE)
     for broken in (
@@ -393,6 +407,12 @@ def test_the_records_that_code_the_crash_type_their_own_way_follow_the_checks() 
             overturn_year + 1,
             dgt_coding.OVERTURN_CODE,
             int(basque.loc[overturn_year, f"code_{dgt_coding.OVERTURN_CODE}"]),
+        ),
+        changed(
+            "Basque Country",
+            fall_from,
+            dgt_coding.FALL_CODE,
+            int(basque.loc[fall_from - 1, f"code_{dgt_coding.FALL_CODE}"]),
         ),
     ):
         with pytest.raises(ValueError, match="coding-break claims"):
@@ -528,7 +548,7 @@ def test_the_data_file_names_the_records_that_code_the_crash_type_their_own_way(
         "in every year",
         "in every year",
         f"in {first}–{dgt_coding.EARLY_LAST_YEAR}",
-        f"in {first}–{dgt_coding.BASQUE_OVERTURN_LAST_YEAR}",
+        "in every year",
     ]
     # Each part holds in the years of one of the records' codings, which together are their years;
     # its sentence opens with those years unless they are every year.
@@ -544,7 +564,8 @@ def test_the_data_file_names_the_records_that_code_the_crash_type_their_own_way(
         f"in {first}",
         f"in {first + 1}–{dgt_coding.BASQUE_OTHER_YEAR - 1}",
         f"in {first}–{dgt_coding.BASQUE_OTHER_YEAR}",
-        f"in {first}–{dgt_coding.BASQUE_OVERTURN_LAST_YEAR}",
+        f"in {first}–{dgt_coding.BASQUE_OVERTURN_UNTIL}",
+        f"from {dgt_coding.BASQUE_FALL_FROM}",
     ]
 
     def pct(value: float, decimals: int = 0) -> str:
@@ -556,7 +577,8 @@ def test_the_data_file_names_the_records_that_code_the_crash_type_their_own_way(
 
     # What the Basque records do, with the shares of the place table: the obstacle code where the
     # other years and the rest of Spain's records give the run-off codes, "other crash type" and
-    # the overturn several times as common as in the rest of Spain's records.
+    # the overturn several times as common as in the rest of Spain's records, and more falls from
+    # one year than in any earlier year.
     run_off_codes = range(11, 20)
     obstacle = _share(places, "Basque Country", dgt_coding.OBSTACLE_CODE)
     run_off = _share(places, "Basque Country", *run_off_codes)
@@ -578,12 +600,20 @@ def test_the_data_file_names_the_records_that_code_the_crash_type_their_own_way(
     ) in basque[2]["text"]
     overturn = _share(places, "Basque Country", dgt_coding.OVERTURN_CODE)
     overturn_rest = _share(places, "rest of Spain", dgt_coding.OVERTURN_CODE)
-    until = dgt_coding.BASQUE_OVERTURN_LAST_YEAR
+    until = dgt_coding.BASQUE_OVERTURN_UNTIL
     assert (
         f"code for an overturn to {span(overturn.loc[:until], 1)} of their crashes a year, "
         f"against {span(overturn_rest.loc[:until], 1)} in the rest of Spain's records and "
         f"{span(overturn.loc[until + 1 :], 1)} in their own from {until + 1}"
     ) in basque[3]["text"]
+    basque_falls = _share(places, "Basque Country", dgt_coding.FALL_CODE)
+    rest_falls = _share(places, "rest of Spain", dgt_coding.FALL_CODE)
+    since = dgt_coding.BASQUE_FALL_FROM
+    assert (
+        f"give the fall code to {span(basque_falls.loc[since:])} of their crashes a year, against "
+        f"at most {pct(basque_falls.loc[: since - 1].max())} in their earlier years and "
+        f"{pct(rest_falls.max())} in the rest of Spain's records"
+    ) == basque[4]["text"]
     # Madrid city's run-off codes, few until its own coding ends.
     madrid = _share(places, "Madrid city", *run_off_codes)
     early = dgt_coding.EARLY_LAST_YEAR
