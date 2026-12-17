@@ -132,6 +132,15 @@ def bcn_count_semantics(crashes: pd.DataFrame, people: pd.DataFrame) -> pd.DataF
 # and minute, the municipality and the counts of deaths, serious injuries and units involved.
 SAME_CRASH_PLACE = ["municipality", "n_deaths", "n_serious_injuries", "n_units"]
 SAME_CRASH = ["date", "hour", "minute", *SAME_CRASH_PLACE]
+# The time as the file records it: hours and minutes, and the morning, afternoon or night band
+# that follows from them.
+TIME_COLUMNS = ("hor", "grupHor")
+
+
+def differ_only_in_time(frame: pd.DataFrame, columns: list[str]) -> pd.Series:
+    """Rows identical to another row in every one of ``columns`` except the time. The time's band
+    is left out with it: two records of one time that fall in different bands differ in both."""
+    return frame.duplicated([c for c in columns if c not in TIME_COLUMNS], keep=False)
 
 
 def same_minute_records(frame: pd.DataFrame) -> dict[str, int]:
@@ -165,10 +174,11 @@ def same_minute_records(frame: pd.DataFrame) -> dict[str, int]:
 
 def cat_checks(frame: pd.DataFrame) -> pd.DataFrame:
     """Consistency of the Catalan file. No row repeats another in every source column; the rows
-    that repeat another in everything but the time are counted and kept, since two crashes on the
-    same day, road and place with the same victims are possible. So are the rows that share
-    another's date, minute, place and counts while other fields differ, with the pairs that match
-    in the same way one minute apart as the level chance gives (:func:`same_minute_records`)."""
+    that repeat another in everything but the time (:func:`differ_only_in_time`) are counted and
+    kept, since two crashes on the same day, road and place with the same victims are possible.
+    So are the rows that share another's date, minute, place and counts while other fields
+    differ, with the pairs that match in the same way one minute apart as the level chance gives
+    (:func:`same_minute_records`), and the rows the two checks share."""
     source_columns = [c for c in frame.columns if c[:2] in ("D_", "F_", "C_")] + [
         "zona",
         "via",
@@ -191,9 +201,9 @@ def cat_checks(frame: pd.DataFrame) -> pd.DataFrame:
         if c not in ("n_deaths", "n_serious_injuries", "n_minor_injuries", "n_victims", "n_units")
     ]
     units = frame[unit_parts].sum(axis=1) == frame.n_units
-    duplicates_ignoring_time = frame.duplicated(
-        [c for c in source_columns if c != "hor"], keep=False
-    )
+    duplicates_ignoring_time = differ_only_in_time(frame, source_columns)
+    keyed = frame[SAME_CRASH].dropna()
+    same_minute = keyed.duplicated(keep=False).reindex(frame.index, fill_value=False)
     return pd.DataFrame(
         [
             ("rows (crashes)", len(frame)),
@@ -221,6 +231,11 @@ def cat_checks(frame: pd.DataFrame) -> pd.DataFrame:
                 int(duplicates_ignoring_time.sum()),
             ),
             *same_minute_records(frame).items(),
+            (
+                "rows identical in every source column except the time that also share another "
+                "row's date and minute",
+                int((duplicates_ignoring_time & same_minute).sum()),
+            ),
             ("rows where victims = deaths + serious + minor", int(identity.sum())),
             (
                 "rows where units = the sum of the unit types (pedestrians included)",

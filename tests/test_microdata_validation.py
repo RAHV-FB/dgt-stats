@@ -29,6 +29,20 @@ def test_barcelona_descriptive_tables_read_the_three_rear_end_codes_as_one_group
     assert recorded.nunique() == len(codes)
 
 
+def test_a_rear_end_crash_without_a_vehicle_count_joins_neither_vehicle_band() -> None:
+    from dgt_stats.microdata import descriptive
+
+    counts = pd.Series([1, 2, 3, 14, 0, None], dtype="Int64")
+    assert descriptive.rear_end_band(counts).tolist() == [
+        "1 or 2 vehicles",
+        "1 or 2 vehicles",
+        "3 or more vehicles",
+        "3 or more vehicles",
+        "vehicles not recorded",
+        "vehicles not recorded",
+    ]
+
+
 def test_absence_coded_dgt_field_counts_blanks_as_recorded() -> None:
     from dgt_stats import dgt_coding
 

@@ -67,7 +67,12 @@ CAT_RETRO = ("retrospective_administrative",)
 # ----------------------------------------------------------------------------- Catalonia
 _CAT_CONDITIONS = [
     ("D_TIPUS_VIA", "road type"),
-    ("D_TITULARITAT_VIA", "road owner ('NA' on urban streets)"),
+    (
+        "D_TITULARITAT_VIA",
+        "road owner ('NA' on urban streets); its level 'Altres' follows the outcome "
+        "(ml_recording_levels), and the severity model leaves out the conventional roads with "
+        "that owner",
+    ),
     ("D_SUBZONA", "zone detail (urban street, interurban road, through-town road)"),
     ("D_FUNC_ESP_VIA", "special road function"),
     ("D_INTER_SECCIO", "intersection or road section"),
