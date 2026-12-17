@@ -974,12 +974,21 @@ def _data_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     ):
         raise ValueError("d1 caption: the fields whose empty cells it describes have changed")
     optional_names = _join_words([MISSINGNESS_FIELDS[c].lower() for c in OPTIONAL_FIELDS])
+    # The island field's undocumented 0 outside the island provinces, which ``codes.status`` reads
+    # as not applicable: its share of the year's crashes where it is largest.
+    island = profile[profile.column == "ISLA"].set_index("year").share_not_applicable
+    island_year = int(island.idxmax())
+    if MISSINGNESS_FIELDS["ISLA"].lower() != empty_na[0] or float(island.max()) < 0.01:
+        raise ValueError("d1 caption: the island field's code 0 is no longer read as described")
     captions["d1_missingness"] = _caption(
         "Share of crashes with a value recorded in each field of the DGT crash records, among "
         f"the crashes the field applies to, by year, Spain, {int(profile.year.min())}–"
         f"{int(profile.year.max())}. A value is not applicable, and is left out, when it is 998 "
-        "(not applicable), when the road is 'No inventariada' (no road number) and when the "
-        f"{empty_na[0]} field is empty, which DGT's dictionary defines as not applicable. An "
+        "(not applicable), when the road is 'No inventariada' (no road number), when the "
+        f"{empty_na[0]} field is empty, which DGT's dictionary defines as not applicable, and "
+        f"when, outside the Balearic and Canary provinces, the {empty_na[0]} field carries the "
+        "code 0, which the dictionary does not list "
+        f"({island.max() * 100:.1f}% of the crashes of {island_year}). An "
         "empty cell in the fog or strong wind field counts as recorded, as the 'no' of a field "
         "filled in only when the condition was present. A value is missing when it is 999 (not "
         "specified), an explicit unknown code, a placeholder (kilometre post 9999, and 1000 in "

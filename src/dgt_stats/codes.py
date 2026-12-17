@@ -32,9 +32,10 @@ NOT_CODE_SHEETS = frozenset(
 # Codes that occur in the published files but are absent from the dictionary, with the meaning
 # inferred from the data. ``ISLA`` 0 appears from 2018 on. Until 2024 it is almost only in the
 # island provinces, where a crash was assigned to no island, and is treated as "not specified"
-# there. From March 2025 it is also on about a quarter of the crashes elsewhere, nearly all urban,
-# where no island applies: outside the island provinces it means what an empty island field means,
-# "not applicable" (:func:`status` with ``provinces``).
+# there. In 2025 it is on 23,371 of the 97,183 crashes outside them (24%): a few hundred in January
+# and February, then over a quarter from March, nearly all urban. No island applies there, so
+# outside the island provinces it means what an empty island field means, "not applicable"
+# (:func:`status` with ``provinces``).
 UNDOCUMENTED_CODES: dict[str, dict[str, str]] = {"ISLA": {"0": "Isla sin especificar"}}
 UNDOCUMENTED_NOT_SPECIFIED: dict[str, str] = {"ISLA": "0"}
 # The provinces with islands (INE codes): Illes Balears, Las Palmas and Santa Cruz de Tenerife.

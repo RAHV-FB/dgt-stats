@@ -938,9 +938,6 @@ KM_MEASURES = {
         "Interurban deaths over national road fuel (scopes differ; fuel-proxy diagnostic)",
     ),
 }
-# Road owners in the microdata (``TITULARIDAD_VIA``) whose roads table 1.2.14 counts: State,
-# regions, and provincial councils, cabildos and consells.
-KM_NETWORK_OWNERS = (1, 2, 3)
 
 
 def interurban_km_panel() -> pd.DataFrame:
@@ -1042,47 +1039,79 @@ def km_trend_check(last_pre_year: int = BASE_YEAR) -> pd.DataFrame:
     return pd.DataFrame.from_records(records)
 
 
+# The columns :func:`interurban_network_coverage` reads.
+COVERAGE_COLUMNS = list(
+    dict.fromkeys(
+        [
+            "ANYO",
+            "zone",
+            "COD_PROVINCIA",
+            "COD_MUNICIPIO",
+            "CARRETERA",
+            "TITULARIDAD_VIA",
+            "n_deaths",
+            *dgt_coding.PLACEHOLDER_FIELDS,
+            "TOTAL_MU24H",
+            "TOTAL_MU30DF",
+        ]
+    )
+)
+
+
 def interurban_network_coverage() -> pd.DataFrame:
     """How many interurban deaths are on roads the measured kilometres leave out, by year.
 
     Table 1.2.14 counts vehicle-km on the roads of the State, the regions and the provincial
     councils; the yearbook's interurban deaths also include roads run by municipalities and other
-    bodies. The microdata (2016 onwards) record the road's owner (``TITULARIDAD_VIA``), so the
-    share of interurban deaths outside the counted networks can be measured year by year:
-    ``deaths_outside`` sums municipal (4), other (5) and unspecified owners. ``deaths_series`` is
-    the yearbook's interurban count for the same year, against which the microdata total is
-    checked. The owner is read as :func:`dgt_coding.road_owner` reads it: in 2025 the Catalan
-    provinces' records code their State roads as another body's, and those crashes are read as on
-    the State's roads.
+    bodies. The microdata (2016 onwards) record the road's owner (``TITULARIDAD_VIA``) and name, so
+    the share of interurban deaths outside the counted networks can be measured year by year, with
+    the rule of the road-type comparison (:func:`dgt_coding.on_measured_network`): the owner code,
+    and in the four Catalan provinces, whose records code the owner by the outcome, also the
+    road's name. ``deaths_counted_network`` are the deaths inside the networks and
+    ``deaths_outside`` the rest; ``deaths_named_in`` are the Catalan deaths the road's name puts
+    inside although their owner code does not, and ``deaths_municipal`` and ``deaths_other_owner``
+    the deaths outside coded municipal (4) and other (5). ``deaths_placeholder`` are the deaths of
+    the Catalan records whose road and circumstances are placeholders
+    (:func:`dgt_coding.placeholder_records`): they are in neither group, and ``outside_share`` is
+    ``deaths_outside`` over the deaths in the two groups. ``outside_share_rest`` is the same share
+    without the Catalan provinces (``deaths_rest``, ``deaths_outside_rest``), whose owner codes
+    change with the outcome and the year. ``deaths_series`` is the yearbook's interurban count for
+    the same year, against which the microdata total is checked.
     """
-    crashes = pd.read_parquet(
-        DGT_PROCESSED_CRASHES,
-        columns=[
-            "ANYO",
-            "zone",
-            "ZONA_AGRUPADA",
-            "COD_PROVINCIA",
-            "CARRETERA",
-            "TITULARIDAD_VIA",
-            "n_deaths",
-        ],
-    )
+    crashes = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=COVERAGE_COLUMNS)
     crashes = crashes[crashes.zone == "interurban"]
-    owner = dgt_coding.road_owner(crashes).astype("float").fillna(-1).astype(int)
+    owner = pd.to_numeric(crashes.TITULARIDAD_VIA, errors="coerce")
     deaths = crashes.n_deaths.astype(int)
+    read = ~dgt_coding.placeholder_records(crashes).to_numpy(dtype=bool)
+    inside = dgt_coding.on_measured_network(crashes).to_numpy(dtype=bool)
+    by_owner = owner.isin(dgt_coding.NETWORK_OWNERS).fillna(False).to_numpy(dtype=bool)
+    municipal = owner.eq(dgt_coding.MUNICIPAL_OWNER).fillna(False).to_numpy(dtype=bool)
+    other = owner.eq(dgt_coding.OTHER_OWNER).fillna(False).to_numpy(dtype=bool)
+    rest = ~dgt_coding.catalan(crashes).to_numpy(dtype=bool)
+    year = crashes.ANYO
+
+    def total(mask: np.ndarray | None = None) -> pd.Series:
+        kept = deaths if mask is None else deaths.where(mask, 0)
+        return kept.groupby(year).sum()
+
     by_year = pd.DataFrame(
         {
-            "deaths_microdata": deaths.groupby(crashes.ANYO).sum(),
-            "deaths_counted_network": deaths.where(owner.isin(KM_NETWORK_OWNERS), 0)
-            .groupby(crashes.ANYO)
-            .sum(),
-            "deaths_municipal": deaths.where(owner == 4, 0).groupby(crashes.ANYO).sum(),
-            "deaths_other_owner": deaths.where(owner == 5, 0).groupby(crashes.ANYO).sum(),
+            "deaths_microdata": total(),
+            "deaths_placeholder": total(~read),
+            "deaths_counted_network": total(read & inside),
+            "deaths_named_in": total(read & inside & ~by_owner),
+            "deaths_municipal": total(read & ~inside & municipal),
+            "deaths_other_owner": total(read & ~inside & other),
+            "deaths_outside": total(read & ~inside),
+            "deaths_rest": total(read & rest),
+            "deaths_outside_rest": total(read & rest & ~inside),
         }
     )
     by_year.index = by_year.index.astype(int)
-    by_year["deaths_outside"] = by_year.deaths_microdata - by_year.deaths_counted_network
-    by_year["outside_share"] = by_year.deaths_outside / by_year.deaths_microdata
+    by_year["outside_share"] = by_year.deaths_outside / (
+        by_year.deaths_counted_network + by_year.deaths_outside
+    )
+    by_year["outside_share_rest"] = by_year.deaths_outside_rest / by_year.deaths_rest
     monthly = io_tables.read_table("series_monthly")
     series = (
         monthly[(monthly.metric == "deaths_30d") & (monthly.zone == "interurban")]
@@ -1095,9 +1124,13 @@ def interurban_network_coverage() -> pd.DataFrame:
     return by_year.reset_index().astype(
         {
             "deaths_microdata": int,
+            "deaths_placeholder": int,
             "deaths_counted_network": int,
+            "deaths_named_in": int,
             "deaths_municipal": int,
             "deaths_other_owner": int,
             "deaths_outside": int,
+            "deaths_rest": int,
+            "deaths_outside_rest": int,
         }
     )

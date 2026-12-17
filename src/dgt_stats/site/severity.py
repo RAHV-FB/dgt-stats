@@ -858,8 +858,8 @@ def technical_notes(captions: dict[str, str]) -> str:
             if f.year_after is None
             else (
                 f", and in {f.recoded_year + 1} again coded "
-                f"{_fmt_int(int(f.year_after.street_coded_urban_street))} of "
-                f"{_fmt_int(int(f.year_after.street_crashes))} as one"
+                f"{_fmt_int(int(f.year_after.street_coded_urban_street))} of the "
+                f"{_fmt_int(int(f.year_after.street_crashes))} the regressions read as one"
             )
         )
         + f" ({coding}); the regressions read the crashes of {f.recoded_year} as urban streets "

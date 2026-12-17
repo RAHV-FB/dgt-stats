@@ -124,13 +124,22 @@ def test_network_coverage_reproduces_the_series_and_measures_the_gap() -> None:
     coverage = risk_trends.interurban_network_coverage().set_index("year")
     # The microdata's interurban deaths are the yearbook's, year by year.
     assert (coverage.deaths_microdata == coverage.deaths_series).all()
-    parts = coverage.deaths_counted_network + coverage.deaths_outside
+    # Every death is inside the networks, outside them or in a placeholder record, which is in
+    # neither group; there are such records in 2025 alone.
+    parts = coverage.deaths_counted_network + coverage.deaths_outside + coverage.deaths_placeholder
     assert (parts == coverage.deaths_microdata).all()
+    assert [int(y) for y in coverage.index[coverage.deaths_placeholder > 0]] == [2025]
     assert (
         coverage.deaths_municipal + coverage.deaths_other_owner <= coverage.deaths_outside
     ).all()
-    # Roads outside the networks table 1.2.14 counts carry a real but minority share.
-    assert ((coverage.outside_share > 0.02) & (coverage.outside_share < 0.25)).all()
+    # The Catalan deaths the road's name puts on the networks, in every year.
+    assert (coverage.deaths_named_in > 0).all()
+    # Roads outside the networks table 1.2.14 counts carry a real but minority share, in Spain
+    # and without the Catalan provinces.
+    for share in (coverage.outside_share, coverage.outside_share_rest):
+        assert ((share > 0.02) & (share < 0.25)).all()
+    # Read by the road's name, the Catalan records do not move the share by more than a point.
+    assert (abs(coverage.outside_share - coverage.outside_share_rest) < 0.01).all()
     # The per-fuel arm of the kilometre check is labelled as a diagnostic, not a rate.
     assert "diagnostic" in risk_trends.KM_MEASURES["per_fuel"][1]
 

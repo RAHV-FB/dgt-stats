@@ -32,10 +32,11 @@ rule: the four Catalan provinces from 2023), the flag is read the other way roun
 (:func:`junction_codes`); the other treatments are fitted as a sensitivity
 (``models.junction_sensitivity``). In the province-years that code their urban streets as road
 type 14, "other" (:func:`streets_coded_other`: the four Catalan provinces in 2024), those crashes
-are read as urban streets (:func:`road_codes`). The crashes on Barcelona's rondes that the records
-code as urban crossings (2025, :func:`dgt_coding.rondes_coded_urban_crossing`) are read as on an
-interurban road, their zone in every other year (:func:`zone_codes`). The processed layer keeps
-the fields as DGT publishes them, so the audits can still find the breaks.
+are read as urban streets (:func:`road_codes`). The crashes on Barcelona's rondes, inside the city
+and outside it, that the records code as on urban crossings or urban motorways (2025,
+:func:`dgt_coding.rondes_coded_urban`) are read as on an interurban road, their zone in every
+other year (:func:`zone_codes`). The processed layer keeps the fields as DGT publishes them, so
+the audits can still find the breaks.
 """
 
 from __future__ import annotations
@@ -370,12 +371,13 @@ def streets_coded_other(crashes: pd.DataFrame) -> pd.Series:
 
 def zone_codes(crashes: pd.DataFrame) -> pd.Series:
     """DGT's zone as the model reads it: as published, except that the crashes on Barcelona's
-    rondes that the records code as urban crossings (:func:`dgt_coding.rondes_coded_urban_crossing`)
-    are read as on an interurban road. A frame without the place columns is read as published."""
+    rondes that the records code as on urban crossings or urban motorways
+    (:func:`dgt_coding.rondes_coded_urban`) are read as on an interurban road. A frame without the
+    place columns is read as published."""
     out = pd.to_numeric(crashes["ZONA"], errors="coerce").astype("Int64")
     if not all(column in crashes for column in PLACE_COLUMNS):
         return out
-    rondes = dgt_coding.rondes_coded_urban_crossing(crashes)
+    rondes = dgt_coding.rondes_coded_urban(crashes)
     return out.mask(rondes, _codes("zone", "interurban road")[0])
 
 
@@ -689,7 +691,7 @@ def model_frame(
         (int(province), int(year)) for province, year in zip(pairs.province, pairs.year)
     )
     out.attrs["streets_recoded_crashes"] = int(streets.sum())
-    # The crashes on Barcelona's rondes coded as urban crossings, read as on an interurban road.
+    # The crashes on Barcelona's rondes coded as on urban roads, read as on an interurban road.
     published_zone = pd.to_numeric(crashes["ZONA"], errors="coerce").astype("Int64")
     out.attrs["rondes_recoded_crashes"] = int(zone_codes(crashes).ne(published_zone).sum())
     out.attrs["not_read"] = tuple(not_read)

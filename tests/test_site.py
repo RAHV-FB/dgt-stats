@@ -547,8 +547,26 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     # The chart's text says what its bands and hollow dots are, and what is not established.
     assert "range across alternative assumptions as a band" in alt
     assert "conditional on Madrid" in alt and "not established" in alt
-    # Beside the 18-29 estimate, the direction the transfer from two metropolitan surveys errs.
-    assert "hold car licences least often" in per_km and "more likely errs high" in per_km
+    # Beside the 18-29 estimate, the direction the transfer from two metropolitan surveys errs,
+    # with where the two surveys' provinces stand in Spain's ranking of young licence holding.
+    from dgt_stats.site import drivers
+
+    licence = pd.read_csv(TABLES_DIR / "risk_licence_18_29.csv", dtype={"place": str})
+    ranks = licence.set_index("place").loc[
+        [national.BARCELONA_PROVINCE, national.MADRID_PROVINCE], "rank"
+    ]
+    last_rank = int(ranks.max())
+    provinces = (
+        "the two provinces"
+        if last_rank == 2
+        else f"two of the {drivers.LOWEST_PROVINCES[last_rank]} provinces"
+    )
+    bullet = per_km[per_km.index("<strong>18–29</strong>") :].split("</li>")[0]
+    assert (
+        f"Both surveys come from {provinces} where young adults hold car licences least often"
+        in bullet
+    )
+    assert "more likely errs high" in bullet
     assert 'href="driver-risk.html"' in body
     # Deaths once involved: counted, with the ratio and what the rate cannot show.
     assert f"{severity.loc['75+', 'killed_per_1000_involved']:.1f}" in deaths
@@ -650,10 +668,28 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     )
     assert any_class < b_only
     assert f"from {any_class:.2f} to {b_only:.2f}" in per_km
-    # Drivers of unrecorded age: many fled, and those who fled were younger.
+    # Drivers of unrecorded age: many fled, and those of recorded age who fled were younger, on
+    # the share under 45, tested against those who stayed.
+    from scipy import stats
+
     fled = pd.read_csv(TABLES_DIR / "risk_fled_drivers.csv").set_index("band")
     assert f"{components._fmt_pct(fled.loc['unknown', 'fled_share'], 0)} of the drivers" in per_km
     assert "left the scene" in per_km
+    recorded = fled.drop(index="unknown")
+    younger = ["0-13", "14-17", "18-24", "25-44"]
+    stayed = recorded.involved - recorded.fled
+    table = [
+        [int(recorded.fled[younger].sum()), int(recorded.fled.drop(index=younger).sum())],
+        [int(stayed[younger].sum()), int(stayed.drop(index=younger).sum())],
+    ]
+    assert stats.fisher_exact(table)[1] < 0.05
+    fled_share = recorded.fled[younger].sum() / recorded.fled.sum()
+    involved_share = recorded.involved[younger].sum() / recorded.involved.sum()
+    assert (
+        f"{components._fmt_pct(fled_share, 0)} of them were under 45, against "
+        f"{components._fmt_pct(involved_share, 0)} (Fisher's exact test" in per_km
+    )
+    assert "aged 18–24, against" not in per_km
     # The sampling interval is that of an average of two surveys: narrower than either survey's
     # own, whose intervals at 18-29 are quoted, and the surveys differ by more than chance at
     # 30-44 and 65 and over.
@@ -1381,6 +1417,14 @@ def test_the_missing_values_figure_leaves_not_applicable_out(built: Path) -> Non
     assert "kilometre post field" in caption
     assert "the flag is read the other way round" not in caption
     assert "recorded less often" not in caption
+    # The island code 0 outside the island provinces counts as not applicable, as in the text.
+    profile = pd.read_csv(TABLES_DIR / "missingness_by_year.csv")
+    island = profile[profile.column == "ISLA"].set_index("year").share_not_applicable
+    assert (
+        "outside the Balearic and Canary provinces, the island field carries the code 0, which "
+        f"the dictionary does not list ({island.max() * 100:.1f}% of the crashes of "
+        f"{int(island.idxmax())})" in caption
+    )
 
 
 def test_navigation_groups_its_pages_under_labels(built: Path) -> None:
@@ -1514,3 +1558,136 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     if conclusions:
         assert text.rfind("</table>") < text.find('<div class="conclusion">')
     assert "Interpretation" not in text
+
+
+def _visible(html_text: str) -> str:
+    """A page's text with its tags taken out and its spaces collapsed."""
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html_text))
+
+
+def test_since_2019_says_how_far_each_denominator_moved(built: Path) -> None:
+    # Deaths fell per resident because the population grew more than they did, and rose per tonne
+    # of fuel because fuel sold grew less: each change read from the annual panel.
+    text = (built / "long-run.html").read_text(encoding="utf-8")
+    since = text[text.index('id="since-2019"') :]
+    since = _visible(since[: since.index("<h2", 1)])
+    panel = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year")
+    last = int(panel.deaths_30d.dropna().index.max())
+    residents = float(panel.loc[last, "residents"] / panel.loc[2019, "residents"]) - 1
+    fuel = float(panel.loc[last, "road_fuel_tonnes"] / panel.loc[2019, "road_fuel_tonnes"]) - 1
+    deaths = float(panel.loc[last, "deaths_30d"] / panel.loc[2019, "deaths_30d"]) - 1
+    assert residents > deaths > fuel > 0
+    assert (
+        f"because the population grew {components._fmt_pct(residents)}, more than deaths, and "
+        f"road fuel sold grew {components._fmt_pct(fuel)}, less than deaths" in since
+    )
+    assert "fuel sales fell" not in since
+
+
+def test_the_coverage_shift_is_read_by_road_name_and_holds_without_catalonia(
+    built: Path,
+) -> None:
+    coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv").set_index("year")
+    last, fit_end = int(coverage.index.max()), 2019
+
+    def shift(column: str) -> float:
+        share = coverage[column]
+        return (1 - float(share.loc[last])) / (1 - float(share.loc[fit_end])) - 1
+
+    national_shift, rest_shift = shift("outside_share"), shift("outside_share_rest")
+    assert abs(national_shift - rest_shift) < long_run.COVERAGE_TOLERANCE
+    page = _visible((built / "long-run.html").read_text(encoding="utf-8"))
+    assert (
+        f"would move the {last} comparison {components._fmt_pct(abs(national_shift))} lower, "
+        "still inside the range" in page
+    )
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="long-run-method"') :]
+    notes = _visible(notes[: notes.index("<h2", 1)])
+    assert f"the shift is {components._fmt_pct(abs(rest_shift))}, within one percentage point" in (
+        notes
+    )
+    placeholders = int(coverage.deaths_placeholder.sum())
+    assert f"leave out the {placeholders} deaths recorded in {last} with placeholders" in notes
+    # The road types read the rondes coded as urban as interurban and say what no rule can mend.
+    assert "which no rule can pick out" in notes
+
+
+def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> None:
+    from dgt_stats import validate
+
+    validation = pd.read_csv(TABLES_DIR / "validation.csv")
+    users = validation[validation.check == "series_road_users"]
+    noted = sorted(
+        {int(y) for y in users.year[users.note.fillna("").str.contains(validate.LEFT_OUT_NOTE)]}
+    )
+    assert noted == sorted({int(y) for y in users.year[users.expected != users.actual]})
+    consistency = validation.check.isin(validate.CONSISTENCY_CHECKS)
+    data = (built / "data.html").read_text(encoding="utf-8")
+    checks = data[data.index('id="checks"') :]
+    checks = _visible(checks[: checks.index("<h2", 1)])
+    assert (
+        f"In all there are {components._fmt_int((~consistency).sum())} reconciliation checks, "
+        f"and another {components._fmt_int(consistency.sum())} compare DGT's files with one "
+        "another" in checks
+    )
+    assert f"add up to the total in every year but {' and '.join(map(str, noted))}" in checks
+    assert "Table 6 of DGT's 2025 kilometre release repeats the 2024 release's" in checks
+    findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    findings = re.sub(r"\s+", " ", findings)
+    assert f"all {components._fmt_int((~consistency).sum())} reconciliation checks pass" in (
+        findings
+    )
+
+
+def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -> None:
+    counts = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
+    now = counts.loc[counts.index.max()]
+    data = (built / "data.html").read_text(encoding="utf-8")
+    block = data[data.index('id="coding-2025"') :]
+    block = _visible(block[: block.index("</ul>")])
+    assert "change six things more" in block
+    # Road owners: the State's code by outcome, the Generalitat's deaths, and the rule.
+    assert (
+        f"keep that code for {components._fmt_pct(122 / float(now.catalan_state_road_severe), 0)}"
+        " of those with a death or a hospital admission within 30 days" in block
+    )
+    assert "code 15 of the 53 deaths as on the autonomous community's roads" in block
+    assert "whatever its owner code" in block
+    assert "so the measured networks keep their deaths" not in block
+    # The rondes outside the city, and the urban crossings no rule can restore.
+    assert (
+        f"{int(now.rondes_outside_urban)} of the {int(now.rondes_outside_crashes)} on their "
+        "sections outside the city" in block
+    )
+    assert f"code {int(now.catalan_named_urban_crossing)} of their" in block
+    assert "no rule can tell which of those were on an urban crossing" in block
+    # The sources page gives the island code's share with its denominator.
+    sources = _visible((built / "sources.html").read_text(encoding="utf-8"))
+    assert "a quarter of the crashes outside the Balearic and Canary provinces" in sources
+    assert "crashes elsewhere carries" not in sources
+
+
+def test_the_reuse_dates_of_dgts_2025_files_are_the_manifests(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    reuse = data[data.index('id="reuse"') :]
+    reuse = _visible(reuse[: reuse.index("<h2", 1)])
+    assert "the series and the statistical tables of 2025 on 3 December 2026" in reuse
+    assert (
+        "the kilometre release of 2025 on 10 December 2026, its tables being dated 2 December "
+        "2026" in reuse
+    )
+    assert "DGT publishes no date of last update" not in reuse
+    assert "DGT's pages state a date of last update for its earlier files too" in reuse
+
+
+def test_the_street_counts_of_2025_are_those_the_regressions_read(built: Path) -> None:
+    # The road-coding table counts the crashes the regressions read, without the placeholder
+    # records, so the sentence in the association analysis's notes says so.
+    road = pd.read_csv(TABLES_DIR / "q3_road_coding.csv").set_index(["region", "year"])
+    after = road.loc[("Catalonia", 2025)]
+    text = _visible((built / "data.html").read_text(encoding="utf-8"))
+    assert (
+        f"again coded {int(after.street_coded_urban_street):,} of the "
+        f"{int(after.street_crashes):,} the regressions read as one" in text
+    )

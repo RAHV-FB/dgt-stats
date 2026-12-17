@@ -152,3 +152,27 @@ def test_the_census_tables_kept_are_the_ones_the_code_reads() -> None:
     assert set(CENSUS_TABLE_YEARS) == read
     kept = {int(path.stem[-4:]) for path in RAW_CENSUS_DIR.glob("censo_tablas_*.xlsx")}
     assert kept == read
+
+
+def test_the_manifest_records_dgts_stated_dates_for_its_latest_files() -> None:
+    """DGT's pages state a date of last update for each file; the manifest records those of the
+    latest microdata, series, statistical tables and kilometre release (read on 17 December
+    2026), and the methodology page reads them from it."""
+    rows = {r["path"]: r["description"] for r in _manifest_rows()}
+    stated = {
+        "dgt/microdata/accidentes_2024.xlsx": "last updated 2025-11-05",
+        "dgt/microdata/accidentes_2025.xlsx": "last updated 2026-10-21",
+        "dgt/tables/series_historicas_2025.xlsx": "last updated 2026-12-03",
+        "dgt/tables/tablas_estadisticas_2025.xlsx": "last updated 2026-12-03",
+    }
+    for path, date in stated.items():
+        assert date in rows[path], path
+    releases = [path for path in rows if path.startswith("dgt/km_itv_2025/")]
+    assert len(releases) == 5
+    for path in releases:
+        assert "release last updated 2026-12-10" in rows[path], path
+        assert "tables dated 2026-12-02" in rows[path], path
+    # The earlier files carry no stated date: the methodology page dates them by download.
+    for path, description in rows.items():
+        if path.startswith("dgt/") and path not in stated and path not in releases:
+            assert "last updated" not in description, path

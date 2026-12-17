@@ -492,15 +492,28 @@ def _audit() -> str:
     # The latest year's recodings, which the data page sets out (``data._recodings``).
     recodings = read_table("dgt_audit_recodings").set_index("year")
     recoded_year = int(recodings.index.max())
-    latest = recodings.loc[recoded_year]
+    latest, earlier = recodings.loc[recoded_year], recodings.loc[: recoded_year - 1]
+    crossing = recodings.catalan_named_urban_crossing / recodings.catalan_named_crashes
     _check(
-        int(latest.state_road_read_as_state) > 0
-        and int(latest.barcelona_rondes_urban_crossing) > 0
+        float(latest.catalan_state_road_coded_state)
+        < 0.1 * float(latest.catalan_state_road_crashes)
+        and bool(
+            (
+                earlier.catalan_state_road_coded_state > 0.5 * earlier.catalan_state_road_crashes
+            ).all()
+        )
+        and float(latest.catalan_c_road_deaths_regional) < 0.5 * float(latest.catalan_c_road_deaths)
+        and bool(
+            (earlier.catalan_c_road_deaths_regional > 0.5 * earlier.catalan_c_road_deaths).all()
+        )
+        and int(latest.rondes_read_interurban) > 0
+        and float(crossing.loc[recoded_year]) < 0.75 * float(crossing.loc[recoded_year - 1])
         and 0.2 < float(latest.island_zero_mainland) / float(latest.mainland_crashes) < 0.3,
         "sources",
-        "in the latest year the Catalan records code State roads as another body's and "
-        "Barcelona's rondes as urban crossings, and about a quarter of crashes outside the island "
-        "provinces carry the island code 0",
+        "in the latest year, unlike every year before, the Catalan records code nearly all "
+        "State-road crashes and most C-road deaths as another body's, Barcelona's rondes as urban "
+        "roads and far fewer crashes on numbered roads as on urban crossings than the year before, "
+        "and about a quarter of crashes outside the island provinces carry the island code 0",
     )
     # The fields the Catalan provinces' national records fill in according to the outcome, which
     # the association analysis leaves unread there (its technical notes give the evidence).
@@ -560,10 +573,12 @@ def _audit() -> str:
         "the wrong way round, recording crashes between junctions as at a junction and crashes "
         "at a junction as away from one, while the rest of Spain does neither "
         '(<a href="data.html#coding-breaks">coding breaks</a>). In '
-        f"{recoded_year} the same records code the State's roads as another body's and "
-        "Barcelona's ring roads as urban crossings, and the island field of a quarter of the "
-        f'crashes elsewhere carries a code DGT does not document (<a href="data.html#coding-'
-        f'{recoded_year}">changes of {recoded_year}</a>).</p>'
+        f"{recoded_year} the same records code nearly all crashes on the State's roads, and most "
+        "deaths on the Generalitat's, as on another body's roads, Barcelona's ring roads as urban "
+        "roads and many crashes on urban crossings as on interurban roads, and the island field "
+        "of a quarter of the crashes outside the Balearic and Canary provinces carries a code DGT "
+        f'does not document (<a href="data.html#coding-{recoded_year}">changes of '
+        f"{recoded_year}</a>).</p>"
         "<p>How a field is filled in can also depend on the outcome. The Catalan file shows it "
         '(<a href="data.html#records">reading police crash records</a>), and so do DGT\'s '
         "records for the four Catalan provinces, which fill road alignment, road surface and "

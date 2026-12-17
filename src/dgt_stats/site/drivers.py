@@ -22,6 +22,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from dgt_stats import edm2018
 from dgt_stats.emef import exposure
@@ -45,6 +46,11 @@ from dgt_stats.site.components import (
 )
 from dgt_stats.site.numbers import _driver_numbers, _sex_numbers, per_km_ratio
 
+# The drivers of recorded age who left the scene are compared with the others on their share under
+# this age, with Fisher's exact test, two-sided; they are said to be younger when the test passes
+# at ``YOUNGER_LEVEL``.
+YOUNGER_THAN = 45
+YOUNGER_LEVEL = 0.05
 # How far down Spain's ranking of young licence holding (lowest first) the two surveys' provinces
 # may stand for the page to say they come from where young adults hold licences least often.
 LOWEST_PROVINCES = {2: "two", 3: "three"}
@@ -131,21 +137,47 @@ def _facts() -> SimpleNamespace:
         "licence holding, and carried per licence holder the surveys put the 18-29 ratio below "
         "the estimate",
     )
-    # Drivers of unrecorded age: many left the scene, and those who did were younger.
+    # Drivers of unrecorded age: many left the scene, and those of recorded age who did were
+    # younger than the others, on the share under ``YOUNGER_THAN``, tested.
     fled = read_table("risk_fled_drivers").set_index("band")
     recorded = fled.drop(index="unknown")
     fled_recorded_share = float(recorded.fled.sum() / recorded.involved.sum())
+    younger = [
+        band
+        for band in recorded.index
+        if "-" in str(band) and int(str(band).split("-")[1]) < YOUNGER_THAN
+    ]
+    stayed = recorded.involved - recorded.fled
+    fled_younger, fled_all = int(recorded.fled[younger].sum()), int(recorded.fled.sum())
+    stayed_younger, stayed_all = int(stayed[younger].sum()), int(stayed.sum())
+    fled_younger_share = fled_younger / fled_all
+    involved_younger_share = float(recorded.involved[younger].sum() / recorded.involved.sum())
+    fled_p = float(
+        stats.fisher_exact(
+            [
+                [fled_younger, fled_all - fled_younger],
+                [stayed_younger, stayed_all - stayed_younger],
+            ]
+        )[1]
+    )
     young_unrecorded = float(central.loc["18-29", "involved_ratio"]) * (
         float(numerator.loc["18-29", "involved"] + numerator.loc["unknown", "involved"])
         / float(numerator.loc["18-29", "involved"])
     )
     _check(
         float(fled.loc["unknown", "fled_share"]) > 10 * fled_recorded_share
-        and float(recorded.loc["18-24", "share_of_recorded_fled"])
-        > float(recorded.loc["18-24", "share_of_recorded_involved"])
+        and bool(younger)
+        and all(
+            int(str(band).rstrip("+").split("-")[0]) >= YOUNGER_THAN
+            for band in recorded.index
+            if band not in younger
+        )
+        and fled_younger_share > involved_younger_share
+        and fled_p < YOUNGER_LEVEL
         and young_unrecorded < float(involved.loc["18-29", "range_max"]),
-        "drivers of unrecorded age left the scene far more often than the others, those who fled "
-        "were younger than the drivers involved, and all of them at 18-29 stays inside the range",
+        "drivers of unrecorded age left the scene far more often than the others, those of "
+        f"recorded age who fled were more often under {YOUNGER_THAN} than the others, by a "
+        "two-sided Fisher test, and all of them at 18-29 stays inside the range",
     )
     # The splits at 75 that test Madrid's own pattern: women's fall as men's, and licence holding
     # moved from 2018 to the year of the rates.
@@ -403,6 +435,11 @@ def _facts() -> SimpleNamespace:
     return SimpleNamespace(**locals())
 
 
+def _p_value(p: float) -> str:
+    """A p-value as the notes print it: 'p < 0.001', or to three decimals."""
+    return "p < 0.001" if p < 0.001 else f"p = {p:.3f}"
+
+
 def lowest_licence_provinces(f: SimpleNamespace) -> str:
     """'the two provinces' or 'two of the three provinces': where the two surveys' provinces stand
     among Spain's when ranked by licence holding at 18-29 relative to 45-64, lowest first."""
@@ -522,8 +559,9 @@ def page_drivers(captions: dict[str, str]) -> str:
         "<ul>"
         f"<li><strong>18–29</strong>: clearly above the 45–64 rate, {young['ratio']} times, and "
         f"above it under every alternative (range {young['range']}). Both surveys come from "
-        "the provinces where young adults hold car licences least often, so the estimate more "
-        f'likely errs high than low (<a href="data.html#{NOTES_ANCHOR}">why</a>).</li>'
+        f"{lowest_licence_provinces(f)} where young adults hold car licences least often, so the "
+        "estimate more likely errs high than low "
+        f'(<a href="data.html#{NOTES_ANCHOR}">why</a>).</li>'
         f"<li><strong>30–44</strong>: modestly above, {middle['ratio']} times, and above 1 "
         "under every alternative.</li>"
         f"<li><strong>65–74</strong>: cannot be told apart from the 45–64 rate "
@@ -898,9 +936,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         "ages follow the recorded mix. That is doubtful: across all vehicle types, "
         f"{_fmt_pct(float(f.fled.loc['unknown', 'fled_share']), 0)} of the drivers whose age is "
         f"not recorded left the scene, against {_fmt_pct(f.fled_recorded_share)} of the others, "
-        "and those of recorded age who fled were younger than the drivers involved "
-        f"({_fmt_pct(float(f.recorded.loc['18-24', 'share_of_recorded_fled']), 0)} aged 18–24, "
-        f"against {_fmt_pct(float(f.recorded.loc['18-24', 'share_of_recorded_involved']), 0)}). "
+        "and those of recorded age who fled were younger than the drivers involved: "
+        f"{_fmt_pct(f.fled_younger_share, 0)} of them were under {YOUNGER_THAN}, against "
+        f"{_fmt_pct(f.involved_younger_share, 0)} (Fisher's exact test of those who fled against "
+        f"the others, {_p_value(f.fled_p)}). "
         "If the drivers of unrecorded age are younger, the 18–29 ratio is higher: "
         f"{f.young_unrecorded:.1f} if all of them were aged 18–29. The ranges include the case "
         "where all of them belong to one age group.</p>"

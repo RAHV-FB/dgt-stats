@@ -20,6 +20,7 @@ from dgt_stats import (
     labels,
     risk_trends,
     severity_model,
+    validate,
 )
 from dgt_stats import figures as figure_data
 from dgt_stats.derive import ROAD_GROUP_BY_TYPE
@@ -616,8 +617,42 @@ def _recodings() -> str:
     now, before = counts.loc[year], counts.loc[: year - 1]
     prior = counts.loc[year - 1]
     island_share = float(now.island_zero_mainland) / float(now.mainland_crashes)
+    # Road owners in the Catalan records: the State's code on the roads named A-, AP- and N-, by
+    # outcome, the Generalitat's on the C- roads' deaths, and the outcome rule of the earlier years.
     state_share = float(now.catalan_state_road_coded_state) / float(now.catalan_state_road_crashes)
     state_before = before.catalan_state_road_coded_state / before.catalan_state_road_crashes
+    severe_share = float(now.catalan_state_road_severe_coded_state) / float(
+        now.catalan_state_road_severe
+    )
+    others_coded = int(now.catalan_state_road_coded_state) - int(
+        now.catalan_state_road_severe_coded_state
+    )
+    others = int(now.catalan_state_road_crashes) - int(now.catalan_state_road_severe)
+    others_share = others_coded / others
+    others_before = (
+        before.catalan_state_road_coded_state - before.catalan_state_road_severe_coded_state
+    ) / (before.catalan_state_road_crashes - before.catalan_state_road_severe)
+    regional_share = float(now.catalan_c_road_deaths_regional) / float(now.catalan_c_road_deaths)
+    regional_before = before.catalan_c_road_deaths_regional / before.catalan_c_road_deaths
+    local_before = before.catalan_c_road_deaths_local_other
+    pooled = before.sum()
+    nonfatal_read_in = float(
+        (pooled.catalan_numbered_read_in - pooled.catalan_numbered_fatal_read_in)
+        / (pooled.catalan_numbered_crashes - pooled.catalan_numbered_fatal)
+    )
+    fatal_read_in = float(pooled.catalan_numbered_fatal_read_in / pooled.catalan_numbered_fatal)
+    yearly_nonfatal = (before.catalan_numbered_read_in - before.catalan_numbered_fatal_read_in) / (
+        before.catalan_numbered_crashes - before.catalan_numbered_fatal
+    )
+    yearly_fatal = before.catalan_numbered_fatal_read_in / before.catalan_numbered_fatal
+    first_year = int(before.index.min())
+    # The urban crossings on the Catalan numbered roads, against the years since the records last
+    # coded none, and elsewhere in Spain.
+    crossing = counts.catalan_named_urban_crossing / counts.catalan_named_crashes
+    rest_crossing = counts.rest_named_urban_crossing / counts.rest_named_crashes
+    none_years = [int(y) for y in before.index[before.catalan_named_urban_crossing == 0]]
+    window = before.loc[max(none_years) + 1 :].index if none_years else before.index
+    crossing_window, rest_window = crossing.loc[window], rest_crossing.loc[window]
     basque_urban = float(now.basque_urban_crashes) / float(prior.basque_urban_crashes) - 1
     basque_interurban = (
         float(now.basque_interurban_crashes) / float(prior.basque_interurban_crashes) - 1
@@ -629,19 +664,51 @@ def _recodings() -> str:
             "in the latest year a large share of crashes outside the island provinces carry the "
             "island code 0, and before it almost none": island_share > 0.1
             and bool((before.island_zero_mainland < 0.01 * before.mainland_crashes).all()),
-            "in the latest year the Catalan records code few State-road crashes as the State's, "
-            "and in every year before most": state_share < dgt_coding.STATE_OWNER_SHARE
-            and bool((state_before > dgt_coding.STATE_OWNER_SHARE).all())
-            and int(now.state_road_read_as_state) > 0
-            and int(before.state_road_read_as_state.sum()) == 0,
-            "in the latest year nearly every crash on Barcelona's rondes is coded as on an urban "
-            "crossing, in no year before, and the rondes go unnamed in the year's last months": (
+            "in every year the Catalan records code the owner of numbered roads by the outcome, "
+            "most non-fatal crashes off the measured networks and few fatal ones": nonfatal_read_in
+            > 0.5
+            > 0.25
+            > fatal_read_in
+            and bool((yearly_nonfatal > 2 * yearly_fatal).all()),
+            "in the latest year the Catalan records code few crashes on roads named A-, AP- or N- "
+            "as the State's, and in every year before most": state_share < 0.5
+            and bool((state_before > 0.5).all()),
+            "in the latest year they keep the State's code for most of those crashes with a death "
+            "or an admission and almost none of the others, which before were coded like them": (
+                severe_share > 0.5 > 0.05 > others_share
+            )
+            and bool((others_before > 0.5).all())
+            and others_coded < 0.05 * int(now.catalan_state_road_coded_state),
+            "in the latest year they code a smaller share of the C- roads' deaths as the "
+            "Generalitat's than in any year before, and more of them as a municipality's or "
+            "another body's": regional_share < float(regional_before.min())
+            and int(now.catalan_c_road_deaths_local_other) > int(local_before.max()),
+            "in the latest year nearly every named crash on Barcelona's rondes in the city is coded "
+            "as on an urban crossing, in no year before, and the rondes go unnamed in the year's "
+            "last months": (
                 float(now.barcelona_rondes_urban_crossing)
                 > 0.9 * float(now.barcelona_rondes_crashes)
             )
             and int(before.barcelona_rondes_urban_crossing.sum()) == 0
             and int(now.barcelona_rondes_last_month) < 12
             and bool((before.barcelona_rondes_last_month == 12).all()),
+            "outside the city a large part of the rondes' named crashes are coded as urban in the "
+            "latest year, and nearly none before; the analysis reads all of them as interurban": (
+                float(now.rondes_outside_urban) > 0.25 * float(now.rondes_outside_crashes)
+            )
+            and int(before.rondes_outside_urban.sum())
+            < 0.01 * int(before.rondes_outside_crashes.sum())
+            and int(now.rondes_read_interurban)
+            == int(now.barcelona_rondes_urban_crossing) + int(now.rondes_outside_urban)
+            and int(before.rondes_read_interurban.sum()) == 0,
+            "the Catalan records code a smaller share of their numbered-road crashes as on urban "
+            "crossings than in any year since they last coded none, while the rest of Spain's "
+            "share stays inside its range": len(window) >= 3
+            and float(crossing.loc[year]) < float(crossing_window.min())
+            and float(rest_window.min())
+            <= float(rest_crossing.loc[year])
+            <= float(rest_window.max())
+            and int(now.catalan_named_crossing_deaths) < int(prior.catalan_named_crossing_deaths),
             "the placeholder records are of the latest year only, one death each": int(
                 now.placeholder_records
             )
@@ -653,43 +720,80 @@ def _recodings() -> str:
         }
     )
     month = MONTH_NAMES[int(now.barcelona_rondes_last_month) - 1]
-    return (
-        f'<p id="coding-{year}">DGT\'s records of {year} change five things more. The yearbook '
-        "flags none of them.</p><ul>"
+    none_text = (
+        f" (they coded none in {_span(pd.Series(none_years))})"
+        if none_years and none_years == list(range(none_years[0], none_years[-1] + 1))
+        else ""
+    )
+    items = [
         f"<li>The island field carries the code 0, which DGT's dictionary does not list, in "
         f"{_fmt_int(now.island_zero_mainland)} of the {_fmt_int(now.mainland_crashes)} crashes "
         f"outside the Balearic and Canary provinces ({_fmt_pct(island_share, 0)}), against "
         f"{_fmt_int(prior.island_zero_mainland)} in {year - 1}. No island applies there, so the "
         "study reads the code there as “not applicable”, as it reads an empty island field, and "
-        "keeps it as “not specified” in the island provinces.</li>"
-        f"<li>The records for the Catalan provinces code {_fmt_int(now.catalan_state_road_coded_state)} "
-        f"of their {_fmt_int(now.catalan_state_road_crashes)} interurban crashes on State roads "
-        f"(A-, AP- and N- roads) as on the State's, {_fmt_pct(state_share, 0)}, against "
-        f"{_pct_range(state_before)} in every year before; the rest are coded as on another "
-        "body's roads. The study reads every crash on a State road in those records as on the "
-        f"State's, so the measured networks keep their deaths and crashes ({long_run}).</li>"
+        "keeps it as “not specified” in the island provinces.</li>",
+        "<li>The records for the Catalan provinces code a road's owner by the outcome. Over "
+        f"{first_year}–{year - 1} they code {_fmt_pct(nonfatal_read_in, 0)} of the non-fatal "
+        "interurban crashes on numbered roads as on a municipality's or another body's road, "
+        f"against {_fmt_pct(fatal_read_in, 0)} of the fatal ones. In {year} they code "
+        f"{_fmt_int(now.catalan_state_road_coded_state)} of their "
+        f"{_fmt_int(now.catalan_state_road_crashes)} interurban crashes on roads named A-, AP- "
+        f"or N- as on the State's roads, {_fmt_pct(state_share, 0)}, against "
+        f"{_pct_range(state_before)} in every year before, and keep that code for "
+        f"{_fmt_pct(severe_share, 0)} of those with a death or a hospital admission within 30 "
+        f"days but {_fmt_pct(others_share, 1)} of the others. On the Generalitat's C- roads they "
+        f"code {_fmt_int(now.catalan_c_road_deaths_regional)} of the "
+        f"{_fmt_int(now.catalan_c_road_deaths)} deaths as on the autonomous community's roads, "
+        f"{_fmt_pct(regional_share, 0)}, against {_pct_range(regional_before)} in every year "
+        f"before, and {_fmt_int(now.catalan_c_road_deaths_local_other)} as on a municipality's "
+        f"or another body's, against {_fmt_int(local_before.min())}–"
+        f"{_fmt_int(local_before.max())} a year before. So in every year the study reads a Catalan crash on a "
+        "numbered road of the State, the Generalitat or a Diputació as on the networks whose "
+        "kilometres are measured, whatever its owner code, and Barcelona's rondes inside the "
+        f"city by their code ({long_run}); the change of {year} then moves no crash on a numbered "
+        "road off those networks.</li>",
         f"<li>The records code {_fmt_int(now.barcelona_rondes_urban_crossing)} of the "
         f"{_fmt_int(now.barcelona_rondes_crashes)} crashes on Barcelona's rondes, the B-10 and "
-        "B-20, as on urban crossings, with the road type of an urban street, where every year "
-        "before codes them as on interurban roads. They name the road until "
-        f"{month} and on no crash after it, so a crash on them later in the year cannot be told "
-        "from other crashes. DGT's split between interurban roads and towns moves the crashes "
-        "coded as on urban crossings into towns: "
+        "B-20, inside the city as on urban crossings, with the road type of an urban street, "
+        f"and {_fmt_int(now.rondes_outside_urban)} of the {_fmt_int(now.rondes_outside_crashes)} "
+        "on their sections outside the city as on urban crossings or urban motorways, where "
+        "every year before codes nearly all of them as on interurban roads. They name the road "
+        f"until {month} and on no crash after it, so a crash on them later in the year cannot be "
+        "told from other crashes. DGT's split between interurban roads and towns moves the "
+        "crashes coded as urban into towns: "
         f"{_fmt_int(now.barcelona_urban_crossing)} of Barcelona's crashes are on urban "
         f"crossings, against {_fmt_int(prior.barcelona_urban_crossing)} in {year - 1}. The "
-        f"association analysis reads the named ones as on interurban roads ({severity}).</li>"
+        "association analysis and the comparison of road types read the named ones as on "
+        f"interurban roads ({severity}).</li>",
+        "<li>Outside Barcelona city, and the rondes aside, the Catalan records code "
+        f"{_fmt_int(now.catalan_named_urban_crossing)} of their "
+        f"{_fmt_int(now.catalan_named_crashes)} crashes on numbered roads as on urban crossings, "
+        f"roads through a town, {_fmt_pct(float(crossing.loc[year]))}, against "
+        f"{_fmt_pct(float(crossing_window.min()))}–{_fmt_pct(float(crossing_window.max()))} in "
+        f"each year from {int(window.min())} to {year - 1}{none_text}; in the rest of Spain the "
+        f"share is {_fmt_pct(float(rest_crossing.loc[year]))}, within its "
+        f"{_fmt_pct(float(rest_window.min()))}–{_fmt_pct(float(rest_window.max()))} of those "
+        f"years. Deaths on those Catalan urban crossings fall from "
+        f"{_fmt_int(prior.catalan_named_crossing_deaths)} in {year - 1} to "
+        f"{_fmt_int(now.catalan_named_crossing_deaths)}. The records code the others as on "
+        "interurban roads, and no rule can tell which of those were on an urban crossing, so "
+        f"DGT's interurban counts for {year}, and the study's, include them.</li>",
         f"<li>The Catalan records hold {_fmt_int(now.placeholder_records)} crashes, each with "
         "one death after the first day and none within it, whose circumstances carry "
         "placeholders: lighting, weather and road surface “not specified”. No earlier year has "
         "such a record. Their deaths are counted; the association analysis leaves the crashes "
-        "out.</li>"
+        "out, and so does the share of interurban deaths on the measured networks.</li>",
         f"<li>The Basque provinces' records hold {_fmt_int(now.basque_urban_crashes)} crashes in "
         f"towns, {_fmt_pct(-basque_urban, 0)} fewer than in {year - 1}, while their interurban "
         f"crashes number {_fmt_int(now.basque_interurban_crashes)}, against "
         f"{_fmt_int(prior.basque_interurban_crashes)}, and their deaths "
         f"{_fmt_int(now.basque_deaths)}, against {_fmt_int(prior.basque_deaths)}. The Basque "
         "traffic authority supplies these records, and nothing in them says whether the fall is "
-        "in crashes or in their recording, so it is not read as a change in safety.</li></ul>"
+        "in crashes or in their recording, so it is not read as a change in safety.</li>",
+    ]
+    return (
+        f'<p id="coding-{year}">DGT\'s records of {year} change {_words(len(items))} things '
+        f"more. The yearbook flags none of them.</p><ul>{''.join(items)}</ul>"
     )
 
 
@@ -979,7 +1083,41 @@ def _records(captions: dict[str, str]) -> str:
 def _checks() -> str:
     validation = read_table("validation")
     failing = validation[~validation.passed.astype(bool)]
-    _require({"every reconciliation check passes": failing.empty})
+    # The checks of DGT's files against one another: the series' road-user columns, whose bicycle
+    # column leaves out some cyclists in the years the note names, and the kilometre releases.
+    users = validation[validation.check == "series_road_users"]
+    notes = users.note.fillna("").astype(str)
+    noted = sorted({int(y) for y in users.year[notes.str.contains(validate.LEFT_OUT_NOTE)]})
+    unequal = sorted({int(y) for y in users.year[users.expected != users.actual]})
+    latest = users[
+        (users.year == (noted[-1] if noted else -1))
+        & users.unit.str.startswith("drivers_and_passengers:")
+        & users.unit.str.endswith(":all")
+    ].set_index("unit")
+    shortfall = {
+        unit.split(":")[1]: int(row.expected - row.actual) for unit, row in latest.iterrows()
+    }
+    releases = validation[validation.check == "km_table_6_release"]
+    pairs = sorted(
+        {pair for unit in releases.unit for pair in re.findall(r"(\d{4}) against (\d{4})", unit)}
+    )
+    release_years = sorted({int(y) for y in releases.year})
+    _require(
+        {
+            "every reconciliation check passes": failing.empty,
+            "the series' road-user columns fall short of their total in exactly the years whose "
+            "rows carry the bicycle note": bool(noted)
+            and noted == unequal
+            and set(shortfall) == {"deaths_30d", "hospitalised_30d", "non_hospitalised_30d"}
+            and all(value > 0 for value in shortfall.values()),
+            "one earlier kilometre release is compared with the latest, over consecutive years": (
+                len(pairs) == 1
+                and release_years == list(range(release_years[0], release_years[-1] + 1))
+            ),
+        }
+    )
+    (earlier_release, latest_release) = pairs[0]
+    consistency = validation.check.isin(validate.CONSISTENCY_CHECKS)
     return (
         '<h2 id="checks">Checks on the data</h2>'
         "<p>Before any analysis, reconciliation checks tie DGT's crash records, yearbook tables "
@@ -991,8 +1129,20 @@ def _checks() -> str:
         "tables with DGT's published totals. The kilometre table by owner's age reconciles with "
         "the same release's published fleet to within "
         f"{_fmt_pct(io_exposure.KM_OWNER_TOLERANCE)}, the margin left by owners DGT could not "
-        'classify. The <a href="tables/validation.csv">full list of checks</a> is published as '
-        "a table.</p>"
+        "classify. In all there are "
+        f"{_fmt_int((~consistency).sum())} reconciliation checks, and another "
+        f"{_fmt_int(consistency.sum())} compare DGT's files with one another. In the yearbook "
+        "series the columns for each kind of road "
+        f"user add up to the total in every year but {_join([str(y) for y in noted])}, when the "
+        "bicycle column leaves out cyclists that the total and TABLA 2.2 count: among the "
+        f"drivers and passengers of {noted[-1]}, {_fmt_int(shortfall['deaths_30d'])} deaths, "
+        f"{_fmt_int(shortfall['hospitalised_30d'])} people admitted to hospital and "
+        f"{_fmt_int(shortfall['non_hospitalised_30d'])} not admitted. Those years pass only "
+        "where the shortfall equals TABLA 2.2's cyclists less the column, and the study counts "
+        "cyclists from the crash records or TABLA 2.2. Table 6 of DGT's "
+        f"{latest_release} kilometre release repeats the {earlier_release} release's mean "
+        f"kilometres for {release_years[0]}–{release_years[-1]}. The "
+        '<a href="tables/validation.csv">full list of checks</a> is published as a table.</p>'
     )
 
 
@@ -1067,12 +1217,16 @@ def _date(text: str, dayfirst: bool = False) -> str:
     return f"{stamp.day} {stamp:%B %Y}"
 
 
-def _downloaded(paths: tuple[str, ...]) -> str:
+def _downloaded(paths: tuple[str, ...], unless: str | None = None) -> str:
     """When the files under ``paths`` (path prefixes) were downloaded, from the manifest's
     ``added`` column: one date, or the first and the last. A file recorded only as added before a
-    date counts as added on it, and the text then says the first date may be earlier."""
+    date counts as added on it, and the text then says the first date may be earlier. With
+    ``unless``, the files whose description matches it are left out."""
     manifest = _manifest()
-    added = manifest[manifest.path.str.startswith(paths)].added.astype(str)
+    rows = manifest[manifest.path.str.startswith(paths)]
+    if unless is not None:
+        rows = rows[~rows.description.astype(str).str.contains(unless)]
+    added = rows.added.astype(str)
     _require({f"the manifest dates the files {paths}": len(added) >= 1})
     dates = pd.to_datetime(added.str.removeprefix("before "))
     first, last = dates.min(), dates.max()
@@ -1124,7 +1278,37 @@ def _reuse() -> str:
         if len(microdata_dates) == 1
         else ", ".join(microdata_dates[:-1]) + " and " + microdata_dates[-1]
     )
-    dgt_downloaded = _downloaded(("dgt/",))
+    # DGT's stated dates for its latest series, statistical tables and kilometre release.
+    ((series_year, series_update),) = _manifest_notes(
+        "dgt/tables/series_historicas_",
+        r"Anuario de Accidentes (\d{4}) \(.*?last updated (\d{4}-\d{2}-\d{2})",
+    )
+    ((tables_year, tables_update),) = _manifest_notes(
+        "dgt/tables/tablas_estadisticas_",
+        r"tablas estadísticas (\d{4}) \(.*?last updated (\d{4}-\d{2}-\d{2})",
+    )
+    ((km_year, km_update, km_tables),) = _manifest_notes(
+        "dgt/km_itv_",
+        r"parque móvil (\d{4}), material adicional \(release last updated "
+        r"(\d{4}-\d{2}-\d{2}) by DGT's page, tables dated (\d{4}-\d{2}-\d{2})\)",
+    )
+    _require(
+        {
+            "the series, the tables and the kilometre release with a stated date are the latest "
+            "year's": int(series_year) == int(tables_year) == int(km_year) == MICRODATA_YEARS[-1]
+        }
+    )
+    if series_update == tables_update:
+        tables_dated = (
+            f"the series and the statistical tables of {series_year} on {_date(series_update)}"
+        )
+    else:
+        tables_dated = (
+            f"the series of {series_year} on {_date(series_update)}, the statistical tables on "
+            f"{_date(tables_update)}"
+        )
+    # The DGT files whose stated date the manifest does not record, dated by their download.
+    dgt_downloaded = _downloaded(("dgt/",), unless=r"last updated \d{4}-\d{2}-\d{2}")
     ine_downloaded = _downloaded(
         ("ine/ine_poblacion_provincias_edad_sexo.csv", "ine/ine_poblacion_edad_simple_sexo.csv")
     )
@@ -1151,9 +1335,12 @@ def _reuse() -> str:
         "endorsement is implied and the metadata are kept. DGT's other statistics name no "
         "licence. They are reused as public-sector information under Ley 37/2007 on the reuse "
         "of public-sector information, on the same conditions. Source: Dirección General de "
-        f"Tráfico. {microdata_dated}. DGT publishes no date of last update for the earlier "
-        "microdata or its other files, so the register gives the date DGT published a file, "
-        f"where it states one, and the date each was downloaded, {dgt_downloaded}.</p>"
+        f"Tráfico. {microdata_dated}; {tables_dated}; and the kilometre release of {km_year} on "
+        f"{_date(km_update)}, its tables being dated {_date(km_tables)}. DGT's pages state a "
+        "date of last update for its earlier files too. The source register gives those of the "
+        "earlier microdata, statistical tables and kilometre releases, some of which are "
+        "placeholders, and the manifest dates the earlier files by their download, "
+        f"{dgt_downloaded}.</p>"
         "<p>INE's population tables are under the "
         '<a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution '
         '4.0</a> licence (<a href="https://www.ine.es/aviso_legal/">INE legal notice</a>): '

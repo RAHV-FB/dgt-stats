@@ -7,22 +7,19 @@ No national source measures kilometres by the driver's age, so they are estimate
   of Barcelona, 2022-2024; :func:`emef_profile`) and the Madrid household survey of 2018 (km per
   resident by exact age; :func:`edm_profile`) are each applied to the population of Spain on 1
   July of :data:`YEAR` (INE, single years of age), which gives each age group's share of driving.
-  This
-  assumes that, within an age group and sex, residents of Spain drive in the same proportion to
-  one another as the survey's residents. The Madrid survey gives exact ages, so its 65+ km per
+  This assumes that, within an age group and sex, residents of Spain drive in the same proportion
+  to one another as the survey's residents. The Madrid survey gives exact ages, so its 65+ km per
   resident is standardised to Spain's population at 65-74 and 75 and over.
 * **Licence-calibrated transfer (A2).** The Barcelona profile carrying km per B-licence holder
   instead of per resident: each group's km per resident is scaled by the ratio of Spain's
   B-licence prevalence to the province's (DGT driver census and INE population of :data:`YEAR`),
-  by sex. The
-  Madrid profile is carried the same way with the province of Madrid's licence holding, and so is
-  the average of the two: the provinces of Barcelona and Madrid are among the three of Spain's
+  by sex. The Madrid profile is carried the same way with the province of Madrid's licence holding,
+  and so is the average of the two: the provinces of Barcelona and Madrid are among the three of Spain's
   provinces with the lowest licence holding at 18-29 against 45-64
   (:func:`young_licence_prevalence`).
 * **Kilometre scale.** The shares are applied to DGT's total of car kilometres for :data:`YEAR`
   (inspection odometer readings, annualised), less taxi and ride-hailing cars, whose drivers drive
-  for a
-  living and are outside both the EMEF and the crash numerator used here. The level of the rates
+  for a living and are outside both the EMEF and the crash numerator used here. The level of the rates
   depends on it; their ratios between ages do not.
 
 **Central estimate.** The published rates use the mean of the Barcelona and Madrid profiles
@@ -31,13 +28,13 @@ the two surveys. Every other profile is an alternative in the ranges
 (:mod:`dgt_stats.exposure_risk.ranges`).
 
 **Numerator.** Car drivers involved in injury crashes in Spain in :data:`YEAR` (DGT, tables 4.2 I
-and U),
-private cars with and without trailer; drivers of public-service cars (taxi and ride-hailing) are
-left out to match the denominator. The EMEF group 16-29 is matched to drivers aged 18-29:
-residents aged 16 and 17 count in its population but cannot hold a car licence, and the 41 drivers
-aged 15-17 in the tables are left out. Drivers of unrecorded age (2.3% of those involved) are left
-out of every rate; the ratios between ages are unchanged by that only if their ages follow the
-recorded mix, and many of them left the scene (:func:`fled_drivers`).
+and U), private cars with and without trailer; drivers of public-service cars (taxi and
+ride-hailing) are left out to match the denominator. The EMEF group 16-29 is matched to drivers
+aged 18-29: residents aged 16 and 17 count in its population but cannot hold a car licence, and the
+few dozen drivers aged 15-17 in the tables are left out. Drivers of unrecorded age (about 2% of
+those involved, ``unknown_share`` in ``risk_national_numerator``) are left out of every rate; the
+ratios between ages are unchanged by that only if their ages follow the recorded mix, and many of
+them left the scene (:func:`fled_drivers`).
 
 **Uncertainty.** Each interval crosses the surveys' bootstrap replicates (sampling error of the
 exposure shares; for the central estimate the EMEF's replicate b is paired with the Madrid
@@ -316,8 +313,7 @@ def edm_profile() -> dict:
 
     The 65+ cell is standardised to Spain's population: Madrid's km per resident at 65-74 and at
     75 and over, weighted by Spain's residents of those ages and sex on 1 July of :data:`YEAR`,
-    replicate by
-    replicate. Madrid's own 65+ mean would carry the age mix of Madrid's 65-and-over residents,
+    replicate by replicate. Madrid's own 65+ mean would carry the age mix of Madrid's 65-and-over residents,
     fewer of them aged 75 and over than Spain's, to Spain's older population. The EMEF profiles
     are not standardised: the survey's public files group everyone aged 65 and over, so their
     65+ km per resident is a mean over the residents of those ages in the profile's area (the

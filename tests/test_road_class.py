@@ -68,16 +68,29 @@ def test_owner_codes_inside_the_coverage_are_stable_across_the_recodings() -> No
 
 
 @processed
-def test_catalan_state_roads_stay_in_the_coverage_when_coded_as_another_owners() -> None:
-    """In 2025 the Catalan records code their State roads as another body's; read through
-    ``dgt_coding.road_owner`` every interurban crash on them is covered, as most were as published
-    in the years before."""
+def test_catalan_numbered_roads_stay_in_the_coverage_in_every_year() -> None:
+    """The Catalan records code a road's owner by the outcome, and in 2025 code most State roads as
+    another body's; read by name, every interurban crash on a numbered road there (the city's
+    rondes aside) is covered in every year, where as published most non-fatal ones were not."""
     from dgt_stats import dgt_coding
 
     frame = road_class.crashes()
-    catalan = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").isin(dgt_coding.CATALAN_PROVINCES)
-    state = frame.CARRETERA.astype("string").str.strip().str.match(dgt_coding.STATE_ROAD)
-    rows = frame[catalan & state.fillna(False).astype(bool) & (frame.zone == "interurban")]
-    covered = rows.groupby("ANYO").in_km_coverage.mean()
-    assert covered.loc[2025] == 1.0
-    assert covered.loc[:2024].between(0.75, 0.95).all()
+    numbered = dgt_coding.numbered_network_road(frame).to_numpy(dtype=bool)
+    rows = frame[numbered & (frame.zone == "interurban").to_numpy(dtype=bool)]
+    assert rows.in_km_coverage.all()
+    published = pd.to_numeric(rows.TITULARIDAD_VIA, errors="coerce").isin(
+        road_class.KM_COVERAGE_OWNERS
+    )
+    by_year = published.groupby(rows.ANYO).mean()
+    assert by_year.loc[:2024].between(0.25, 0.5).all() and by_year.loc[2025] < 0.1
+
+
+@processed
+def test_the_rondes_coded_as_urban_in_2025_are_read_as_interurban() -> None:
+    from dgt_stats import dgt_coding
+
+    frame = road_class.crashes()
+    rondes = dgt_coding.rondes_coded_urban(frame).to_numpy(dtype=bool)
+    assert rondes.sum() == 372 and set(frame.ANYO[rondes]) == {2025}
+    assert frame.interurban[rondes].all() and (frame.zone[rondes] == "urban").all()
+    assert (frame.interurban == (frame.zone == "interurban") | rondes).all()

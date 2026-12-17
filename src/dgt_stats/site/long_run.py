@@ -36,6 +36,12 @@ MEASURE_SHORT = {
     "count": "Deaths",
     "road_fuel": "Deaths per tonne of fuel",
 }
+# The shift that counting only the deaths on the measured networks makes to the last measured
+# year's comparison must be the same, to within this, with and without the Catalan provinces, whose
+# records code a road's owner by the outcome and, in 2025, code nearly every crash on the State's
+# roads as another body's: otherwise one region's coding, not where deaths happened, would be
+# moving it.
+COVERAGE_TOLERANCE = 0.01
 # A projected year this close to its trend is described as on it.
 ON_TREND = 0.01
 # A year inside its range by less than this is described as at the edge of it.
@@ -189,10 +195,18 @@ def _facts() -> SimpleNamespace:
     hosp = latest.xs("hospitalised_30d", level="outcome")
     df_resid = int(scatter.loc["deaths_30d", "df_resid"])
     ratio = {key: float(deaths.loc[key, "ratio_to_base"]) for key in deaths.index}
-    # The only rise beyond ordinary variation is in admissions per tonne of fuel: the extra
-    # yearly growth in kilometres per tonne that would bring its lower bound to no change.
+    # Admissions rise beyond ordinary variation in number and per tonne of fuel: the extra yearly
+    # growth in kilometres per tonne that would bring the rise per tonne's lower bound to no
+    # change.
     hosp_drift = float(hosp.loc["road_fuel", "ratio_low_yty"]) ** (1 / (last - base_year)) - 1
     per_fuel_index = deaths.loc["road_fuel"]
+    # How far the deaths and the two denominators moved from the base year: residents on 1 July
+    # and road fuel sold in the year.
+    deaths_change = ratio["count"] - 1
+    residents_change = float(panel.loc[last, "residents"] / panel.loc[base_year, "residents"]) - 1
+    fuel_change = (
+        float(panel.loc[last, "road_fuel_tonnes"] / panel.loc[base_year, "road_fuel_tonnes"]) - 1
+    )
     index = risk["index"].set_index(["outcome", "denominator", "year"])
 
     def rate(outcome: str, key: str, year: int) -> float:
@@ -249,8 +263,15 @@ def _facts() -> SimpleNamespace:
         if bool(km_check.loc[("per_fuel", year)].outside_interval)
     ]
     km_base = int(km_row.projection_start)
-    share = coverage.outside_share
-    share_shift = (1 - float(share.loc[km_last])) / (1 - float(share.loc[fit_end])) - 1
+    share, share_rest = coverage.outside_share, coverage.outside_share_rest
+
+    def shift(shares: pd.Series) -> float:
+        """How far counting only the deaths on the measured networks moves the last measured
+        year's comparison with its trend, fitted to the years up to ``fit_end``."""
+        return (1 - float(shares.loc[km_last])) / (1 - float(shares.loc[fit_end])) - 1
+
+    share_shift, share_shift_rest = shift(share), shift(share_rest)
+    placeholder_deaths = int(coverage.deaths_placeholder.sum())
     per_tonne = km_panel.km_per_tonne
     vehicle_km = km_panel.vehicle_km
     km_fall = 1 - float(vehicle_km.loc[pandemic]) / float(vehicle_km.loc[fit_end])
@@ -284,6 +305,11 @@ def _facts() -> SimpleNamespace:
     road_high = road_deaths * math.exp(risk_trends.NORMAL_QUANTILE * road_log_se)
     all_roads = roads.pivot(index="year", columns="road_class", values="deaths_per_bn_km")
     road_years = all_roads.conventional / all_roads.motorway
+    # The Catalan records' crashes on urban crossings, which the latest records code as on
+    # interurban roads more often than before (``dgt_coding.recodings_by_year``).
+    recodings = read_table("dgt_audit_recodings").set_index("year")
+    crossing_share = recodings.catalan_named_urban_crossing / recodings.catalan_named_crashes
+    crossing_year = int(recodings.index.max())
     # DGT's inspection-based kilometres, the other source: separate yearly estimation exercises,
     # compared only across a step within one approach.
     exercises = read_table("risk_km_crosscheck").set_index("year")
@@ -402,11 +428,30 @@ def _facts() -> SimpleNamespace:
         )
         < float(km_row.ratio) * (1 + share_shift)
         < float(km_row.range_high)
-        and _fmt_pct(abs(share_shift), 0) != _fmt_pct(0, 0),
+        and _fmt_pct(abs(share_shift)) != _fmt_pct(0),
+        "the coverage shift is the same, within the tolerance, without the Catalan provinces": abs(
+            share_shift - share_shift_rest
+        )
+        < COVERAGE_TOLERANCE
+        and (share_shift < 0) == (share_shift_rest < 0)
+        and _fmt_pct(abs(share_shift_rest)) != _fmt_pct(0),
+        "the shares leave out only the deaths of the placeholder records, which are Catalan": bool(
+            (
+                coverage.deaths_counted_network
+                + coverage.deaths_outside
+                + coverage.deaths_placeholder
+                == coverage.deaths_microdata
+            ).all()
+        )
+        and placeholder_deaths > 0
+        and [int(y) for y in coverage.index[coverage.deaths_placeholder > 0]] == [km_last],
         "interurban km per tonne grew, and faster after the fit than before": 0
         < drift_before
         < drift_after,
         "the road-type comparison uses the last year of measured kilometres": road_year == km_last,
+        "in the road-type comparison's last year the Catalan records code far fewer crashes on "
+        "numbered roads as on urban crossings than the year before": crossing_year == road_year
+        and float(crossing_share.loc[road_year]) < 0.75 * float(crossing_share.loc[road_year - 1]),
         "conventional roads have more crashes per km, more of them deadly, crashes the larger "
         "factor": road_crashes > road_deadly > 1,
         # The answer to 'has it got worse?' on the last year against the base year.
@@ -441,6 +486,11 @@ def _facts() -> SimpleNamespace:
         "deaths rose as a count, fell per resident and rose per tonne of fuel": (
             ratio["count"] > 1 and ratio["residents"] < 1 and ratio["road_fuel"] > 1
         ),
+        "residents grew more than deaths and road fuel sold grew less than deaths, each by a "
+        "change that prints": residents_change > deaths_change > fuel_change > 0
+        and _fmt_pct(residents_change) != _fmt_pct(deaths_change)
+        and _fmt_pct(fuel_change) != _fmt_pct(deaths_change)
+        and _fmt_pct(fuel_change) != _fmt_pct(0),
         "admissions rise beyond ordinary variation in number and per tonne of fuel but not per "
         "resident, and a small drift in kilometres per tonne would bring the rise per tonne "
         "within it": (
@@ -536,7 +586,9 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"<p>Spain recorded {_fmt_int(deaths.loc['count', 'count'])} road deaths in {last}, "
         f"{size(deaths, 'count')} more than in {base}. Per resident they fell "
         f"{size(deaths, 'residents')} and per tonne of road fuel sold they rose "
-        f"{size(deaths, 'road_fuel')}, because the population grew while fuel sales fell. People "
+        f"{size(deaths, 'road_fuel')}, because the population grew "
+        f"{_fmt_pct(f.residents_change)}, more than deaths, and road fuel sold grew "
+        f"{_fmt_pct(f.fuel_change)}, less than deaths. People "
         f"admitted to hospital after a crash rose {size(hosp, 'count')} in number and "
         f"{size(hosp, 'road_fuel')} per tonne of road fuel, both beyond ordinary variation, and "
         f"{size(hosp, 'residents')} per resident, within it. Per tonne of fuel the excess would "
@@ -665,8 +717,7 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"{_fmt_pct(float(f.share.min()))} to {_fmt_pct(float(f.share.max()))} of interurban "
         f"deaths occurred each year from {f.cov_first} to {f.cov_last}, are not measured; "
         f"counting only the deaths on the measured roads would move the {f.km_last} comparison "
-        f"{_fmt_pct(abs(f.share_shift), 0)} {'lower' if f.share_shift < 0 else 'higher'}, still "
-        "inside the range.</p>"
+        f"{_higher_or_lower(f.share_shift)}, still inside the range.</p>"
     )
     body += (
         '<h2 id="road-fuel">Road fuel stands in for kilometres driven, which no source counts '
@@ -815,7 +866,16 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"other bodies carry {_fmt_pct(float(f.share.loc[fit_end]))} of interurban deaths in "
         f"{fit_end} and {_fmt_pct(float(f.share.loc[f.km_last]))} in {f.km_last}, so the level "
         f"of the rate is too high by about that share, and its comparison by "
-        f"{_fmt_pct(abs(f.share_shift), 0)}. Measured interurban kilometres per tonne of "
+        f"{_fmt_pct(abs(f.share_shift))}. Without the Catalan provinces, whose records code a "
+        "road's owner by the outcome and in "
+        f"{f.km_last} code nearly every crash on the State's roads as another body's, the shift "
+        f"is {_fmt_pct(abs(f.share_shift_rest))}, within "
+        f"{WORDS[round(COVERAGE_TOLERANCE * 100)]} percentage point of it. The shares count a Catalan "
+        "crash on a numbered road of the State, the Generalitat or a Diputació as on the "
+        "measured networks whatever its owner code, and leave out the "
+        f"{_fmt_int(f.placeholder_deaths)} deaths recorded in {f.km_last} with placeholders for "
+        f'the road (<a href="data.html#coding-{f.km_last}">changes of {f.km_last}</a>). Measured '
+        "interurban kilometres per tonne of "
         f"national fuel grew {_fmt_pct(f.drift_before)} a year over {f.fuel_start}–{fit_end} "
         f"and {_fmt_pct(f.drift_after)} over {fit_end}–{f.km_last}.</p>"
         "<p>DGT's inspection-based kilometres cover every road but cannot extend that check. Its "
@@ -842,7 +902,13 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{f.urban_from} and {f.urban_to} while interurban ones fell "
         f"{_fmt_pct(-f.interurban_then, 0)}. On the measured networks in {f.road_year}, "
         f"conventional roads had {f.road_crashes:.2f} times the injury crashes per kilometre of "
-        f"motorways and {f.road_deadly:.2f} times the deaths per injury crash.</p>"
+        f"motorways and {f.road_deadly:.2f} times the deaths per injury crash. The road types "
+        "count the interurban crashes on those networks by the rule of the coverage share, and "
+        f"read the crashes on Barcelona's rondes that the {f.road_year} records code as urban as "
+        f"interurban, as every other year codes them. The {f.road_year} records also code as "
+        "interurban roads many Catalan crashes on urban crossings, which no rule can pick out, so "
+        f"that year's conventional roads include some of them "
+        f'(<a href="data.html#coding-{f.road_year}">changes of {f.road_year}</a>).</p>'
         f"<p>DGT estimated the 30-day deaths of {first} to "
         f"{risk_trends.DEATHS_30D_COUNTED_FROM - 1} from deaths within 24 hours, with "
         f"correction factors, and has counted them since {risk_trends.DEATHS_30D_COUNTED_FROM} "

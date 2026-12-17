@@ -375,6 +375,23 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     madrid = _explorer_data()["regions"].index("Madrid")
     explorer.select_option('[name="region"]', str(madrid))
     assert "Catalonia's records" not in caveats()
+    assert "Basque Country's records" not in caveats()
+    # The Basque Country names its fall in crashes in towns that is not read as a change in
+    # safety, with a link to the data page's list of the year's changes.
+    data = _explorer_data()
+    (fall,) = data["breaks"]["basque"]
+    explorer.select_option('[name="region"]', str(data["basque"]))
+    assert (
+        f"The Basque Country's records hold {fall['fall']}% fewer crashes in towns in "
+        f"{fall['year']} than the year before" in caveats()
+    )
+    assert "Catalonia's records" not in caveats()
+    assert explorer.query_selector(f'[data-caveats] a[href="data.html#coding-{fall["year"]}"]')
+    explorer.select_option('[name="region"]', "all")
+    explorer.select_option('[name="by"]', "region")
+    assert "Basque Country's records" in caveats() and "Catalonia's records" in caveats()
+    explorer.select_option('[name="by"]', "year")
+    explorer.select_option('[name="region"]', str(madrid))
     # Small cells are flagged in the table and named once below it.
     explorer.select_option('[name="by"]', "type")
     flagged = [row for row in _explorer_rows(explorer) if "low support" in row[0]]

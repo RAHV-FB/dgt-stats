@@ -298,18 +298,25 @@ def test_the_streets_read_as_urban_are_the_catalan_ones_of_2024() -> None:
 
 
 def test_the_rondes_read_as_interurban_are_barcelonas_of_2025() -> None:
-    """Barcelona's rondes are coded as interurban roads in every crash of 2016-2024 and as urban
-    crossings in 2025; the model reads the named ones of 2025 as on interurban roads, and no other
+    """Barcelona's rondes are coded as interurban roads in every crash of 2016-2024 inside the city
+    (and all but two outside it), and in 2025 as urban crossings inside the city and, on nearly
+    half the crashes outside it, as urban motorways or urban crossings; the model reads the named
+    ones of 2025 in an urban zone as on interurban roads, in the city and outside it, and no other
     crash's zone."""
     crashes = _processed(["ANYO", "COD_MUNICIPIO", "CARRETERA", "ZONA"])
     published = pd.to_numeric(crashes.ZONA, errors="coerce")
     read = features.zone_codes(crashes)
     changed = read.ne(published.astype("Int64")).fillna(False).astype(bool)
     assert sorted(crashes.ANYO[changed].unique()) == [2025]
-    assert crashes.COD_MUNICIPIO[changed].eq("08019").all()
     assert crashes.CARRETERA[changed].str.match(r"B-(?:10|20)").all()
-    assert set(published[changed]) == {2} and set(read[changed]) == {1}
-    assert 250 < int(changed.sum()) < 300
+    assert set(published[changed]) == {2, 4} and set(read[changed]) == {1}
+    city = crashes.COD_MUNICIPIO[changed].eq("08019")
+    assert int(city.sum()) == 276 and int((~city).sum()) == 96
+    assert set(published[changed][~city.to_numpy()]) == {2, 4}
+    # The two crashes outside the city coded as urban before 2025 stand as published.
+    rondes = crashes.CARRETERA.astype("string").str.match(r"B-(?:10|20)\b").fillna(False)
+    earlier = rondes & crashes.ANYO.lt(2025) & published.isin([2, 4])
+    assert int(earlier.sum()) == 2 and not changed[earlier].any()
 
 
 def test_the_placeholder_records_left_out_are_the_catalan_ones_of_2025() -> None:

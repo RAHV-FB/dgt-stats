@@ -159,3 +159,16 @@ def test_the_data_file_decodes_back_to_the_table(table: pd.DataFrame) -> None:
         breaks["dualUntil"] < breaks["otherFrom"] and breaks["junction"][0] <= breaks["junction"][1]
     )
     assert breaks["junction"][-1] <= table.year.max()
+    # The Barcelona rondes' year and the Basque year with far fewer crashes in towns, read from
+    # the data page's recodings table.
+    assert payload["regions"][payload["basque"]] == "Basque Country"
+    recodings = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
+    assert breaks["rondes"] == [
+        int(y) for y in recodings.index[recodings.rondes_read_interurban > 0]
+    ]
+    urban = recodings.basque_urban_crashes
+    falls = [
+        {"year": int(year), "fall": round(-(urban.loc[year] / urban.loc[year - 1] - 1) * 100)}
+        for year in [fall["year"] for fall in breaks["basque"]]
+    ]
+    assert breaks["basque"] == falls and [fall["year"] for fall in falls] == [2025]

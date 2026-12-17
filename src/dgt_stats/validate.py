@@ -253,6 +253,12 @@ def check_census(census: pd.DataFrame, province_table: pd.DataFrame) -> list[Res
     return results
 
 
+# The checks that compare DGT's files with one another rather than with its published totals: the
+# yearbook series' road-user columns against its own TOTAL column, and one kilometre release's
+# table 6 against another's. The rest are reconciliation checks.
+CONSISTENCY_CHECKS = ("series_road_users", "km_table_6_release")
+# The words of the note on a series row whose bicycle column leaves out cyclists.
+LEFT_OUT_NOTE = "column leaves out"
 # The series' column for cyclists and TABLA 2.2's row for them.
 SERIES_BICYCLES = "Bicicletas"
 TABLE_BICYCLES = "Bicicleta"
@@ -293,7 +299,7 @@ def check_series_road_users(road_users: pd.DataFrame, victims: pd.DataFrame) -> 
             left_out = float(counted) - column
             passed = shortfall == left_out
             note = (
-                f"the {SERIES_BICYCLES} column leaves out {left_out:.0f} "
+                f"the {SERIES_BICYCLES} {LEFT_OUT_NOTE} {left_out:.0f} "
                 f"cyclist{'' if left_out == 1 else 's'} that TOTAL and TABLA 2.2 count"
             )
         results.append(

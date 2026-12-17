@@ -4,8 +4,8 @@ of, and which age mixes the rest can be given.
 The central estimate (:mod:`dgt_stats.exposure_risk.national`) carries the EMEF's and the Madrid
 survey's working-day car-driver km per resident, by age and sex, to Spain's population. Over the
 working days of the year (``national.YEAR``) that is about half of DGT's car kilometres for that
-year less taxis and ride-hailing cars. The central estimate spreads DGT's whole total with the working-day age mix, so it assumes
-that the other half has the same age mix. This module measures the pieces of that half with the
+year less taxis and ride-hailing cars. The central estimate spreads DGT's whole total with the
+working-day age mix, so it assumes that the other half has the same age mix. This module measures the pieces of that half with the
 data in the repository, and gives the rest other age mixes, which
 :mod:`dgt_stats.exposure_risk.ranges` uses.
 
@@ -342,9 +342,9 @@ def _mix_samples() -> dict[str, pd.Series]:
 
 def components() -> pd.DataFrame:
     """The decomposition of DGT's car km of the year less taxis and ride-hailing cars. Each part's
-    age mix
-    is given by its shares at 18-29 and 65 and over, with the respondents they rest on; under the
-    survey's rule (:mod:`dgt_stats.emef.publication`) a share on fewer than 20 is left empty."""
+    age mix is given by its shares at 18-29 and 65 and over, with the respondents they rest on;
+    under the survey's rule (:mod:`dgt_stats.emef.publication`) a share on fewer than 20 is left
+    empty."""
     total = national.dgt_car_km()
     km, professional = _daily_km()
     working_mix = km / km.sum()

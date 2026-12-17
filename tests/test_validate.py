@@ -134,3 +134,16 @@ def test_km_releases_repeat_the_earlier_table_6(results: pd.DataFrame) -> None:
     rows = results[results.check == "km_table_6_release"]
     assert sorted(rows.year.unique()) == [2022, 2023, 2024]
     assert len(rows) == 3 * 8 and rows.passed.all()
+
+
+def test_the_consistency_checks_are_named_apart_from_the_reconciliations(
+    results: pd.DataFrame,
+) -> None:
+    # The checks of DGT's files against one another are counted apart from the reconciliations
+    # with its published totals; the bicycle note's words find the years the series falls short.
+    families = set(results.check)
+    assert set(validate.CONSISTENCY_CHECKS) <= families
+    assert families - set(validate.CONSISTENCY_CHECKS)
+    users = results[results.check == "series_road_users"]
+    noted = users.note.fillna("").str.contains(validate.LEFT_OUT_NOTE)
+    assert sorted(set(users.year[noted])) == sorted(set(users.year[users.expected != users.actual]))

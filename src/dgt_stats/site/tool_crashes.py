@@ -52,10 +52,29 @@ def _levels(values, order) -> list[str]:
     return [level for level in order if level in present]
 
 
+# A year whose Basque records hold this much fewer crashes in towns than the year before, while
+# their interurban crashes change by less than ``BASQUE_STEADY``, is one the data page does not read
+# as a change in safety (``data._recodings``).
+BASQUE_URBAN_FALL = 1 / 6
+BASQUE_STEADY = 0.05
+
+
+def _basque_falls(recodings) -> list[dict[str, int]]:
+    """The years whose Basque records hold far fewer crashes in towns than the year before while
+    their interurban crashes hold steady, with the fall in whole per cent."""
+    table = recodings.set_index("year").sort_index()
+    urban = table.basque_urban_crashes / table.basque_urban_crashes.shift() - 1
+    interurban = table.basque_interurban_crashes / table.basque_interurban_crashes.shift() - 1
+    years = urban.index[(urban < -BASQUE_URBAN_FALL) & (interurban.abs() < BASQUE_STEADY)]
+    return [{"year": int(year), "fall": round(-float(urban.loc[year]) * 100)} for year in years]
+
+
 def _coding_breaks() -> dict[str, object]:
-    """The years of the Catalan coding breaks the data page describes (``data._coding_breaks``):
-    the dual-carriageway code, the urban streets coded "other", the inverted junction flag and
-    Barcelona's rondes coded as urban crossings with the road type of a street."""
+    """The years of the coding breaks the data page describes (``data._coding_breaks`` and
+    ``data._recodings``): in Catalonia's records the dual-carriageway code, the urban streets coded
+    "other", the inverted junction flag and Barcelona's rondes coded as urban roads; in the Basque
+    Country's, the years with far fewer crashes in towns that are not read as a change in
+    safety."""
     coding = read_table("gen_coding_by_region")
     catalonia = coding[coding.region == "Catalonia"].set_index("year")
     switch = int(catalonia[catalonia.road_type_5_dual_carriageway.eq(0)].index.min())
@@ -66,14 +85,13 @@ def _coding_breaks() -> dict[str, object]:
         int(year) for year in junctions[junctions.junction_flag_inverted.astype(bool)].year.unique()
     )
     recodings = read_table("dgt_audit_recodings")
-    rondes = sorted(
-        int(year) for year in recodings[recodings.barcelona_rondes_urban_crossing > 0].year
-    )
+    rondes = sorted(int(year) for year in recodings[recodings.rondes_read_interurban > 0].year)
     return {
         "dualUntil": switch - 1,
         "otherFrom": other_year,
         "junction": [inverted[0], inverted[-1]],
         "rondes": rondes,
+        "basque": _basque_falls(recodings),
     }
 
 
@@ -106,6 +124,7 @@ def data_files() -> dict[str, object]:
             "users": [label for label, _ in crash_cells.ROAD_USERS.values()],
             "notRecorded": crash_cells.NOT_RECORDED,
             "catalonia": dimensions["regions"].index("Catalonia"),
+            "basque": dimensions["regions"].index("Basque Country"),
             "breaks": _coding_breaks(),
             "minSupport": MIN_SUPPORT,
             "z": float(stats.norm.ppf(0.975)),

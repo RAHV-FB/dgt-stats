@@ -17,7 +17,7 @@ from __future__ import annotations
 import textwrap
 from pathlib import Path
 
-from dgt_stats import edm2018
+from dgt_stats import edm2018, validate
 from dgt_stats.exposure_risk import national as national_rates
 from dgt_stats.paths import PROJECT_ROOT
 from dgt_stats.site import (
@@ -772,11 +772,15 @@ def _barcelona() -> list[str]:
 def _data() -> list[str]:
     validation = read_table("validation")
     _require("data", {"every reconciliation check passes": bool(validation.passed.all())})
+    # The reconciliation checks against DGT's published totals, apart from the checks of DGT's
+    # files against one another (the series' road-user columns, the kilometre releases).
+    consistency = validation.check.isin(validate.CONSISTENCY_CHECKS)
     claims = [
         _claim(
             "Strong",
             f"The national files reconcile with DGT's published totals: all "
-            f"{_fmt_int(len(validation))} reconciliation checks pass.",
+            f"{_fmt_int((~consistency).sum())} reconciliation checks pass, and so do the "
+            f"{_fmt_int(consistency.sum())} checks of DGT's files against one another.",
         ),
     ]
     return _section(

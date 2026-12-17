@@ -46,7 +46,7 @@ def main() -> int:
         features.province_years(frame.attrs["streets_recoded"]) or "no province-year",
     )
     log.info(
-        "zone read as interurban road for %s crashes on Barcelona's rondes coded urban crossings",
+        "zone read as interurban road for %s crashes on Barcelona's rondes coded urban roads",
         f"{frame.attrs['rondes_recoded_crashes']:,}",
     )
     log.info(
