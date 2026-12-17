@@ -22,7 +22,14 @@ def test_series_annual_headline_totals(annual) -> None:
     assert value(1993, "deaths_30d") == 6_378
     assert value(2020, "crashes") == 72_959
     assert value(2024, "vehicle_fleet") == 36_241_784
-    assert annual.year.min() == 1993 and annual.year.max() == 2024
+    # The 2025 edition adds 2025 and leaves every earlier total as it was.
+    assert value(2025, "crashes") == 103_591
+    assert value(2025, "crashes", "interurban") == 35_975
+    assert value(2025, "crashes", "urban") == 67_616
+    assert value(2025, "deaths_30d") == 1_775
+    assert value(2025, "hospitalised_30d") == 9_888
+    assert value(2025, "vehicle_fleet") == 37_045_841
+    assert annual.year.min() == 1993 and annual.year.max() == 2025
 
 
 def test_series_monthly_sums_match_annual_totals(annual) -> None:
@@ -56,29 +63,60 @@ def test_series_road_users() -> None:
     assert vmp_1993.value.isna().all()
 
 
-def test_tables_2024_province_and_month() -> None:
-    province = tables.read_table_1_1()
+def test_series_bicycle_column_leaves_out_cyclists_from_2024() -> None:
+    """The 2025 edition's Bicicletas column holds 75 deaths in 2025 and 85 in 2024 while TOTAL counts
+    the 79 and 90 cyclists TABLA 2.2 and the microdata count, so the columns fall short of TOTAL by
+    4 and 5; in 2023 and before they add up."""
+    users = tables.read_series_road_users()
+    deaths = users[
+        (users.population == "drivers_and_passengers")
+        & (users.severity == "deaths_30d")
+        & (users.zone == "all")
+    ]
+    shortfall = deaths.groupby("year").apply(
+        lambda b: b.value[b.is_total].sum() - b.value[~b.is_total].fillna(0).sum(),
+        include_groups=False,
+    )
+    bicycles = deaths[deaths.vehicle_type == "Bicicletas"].set_index("year").value
+    assert bicycles[2025] == 75 and bicycles[2024] == 85
+    assert shortfall[2025] == 4 and shortfall[2024] == 5
+    assert (shortfall.loc[:2023] == 0).all()
+
+
+@pytest.mark.parametrize(
+    ("year", "crashes", "deaths", "hospitalised"),
+    [(2024, 101_996, 1_785, 9_561), (2025, 103_591, 1_775, 9_888)],
+)
+def test_province_and_month_tables(year: int, crashes: int, deaths: int, hospitalised: int) -> None:
+    province = tables.read_table_1_1(year)
+    assert set(province.year) == {year}
     total = province[province.is_total & (province.zone == "all")].set_index("metric").value
-    assert total["crashes"] == 101_996
-    assert total["deaths_30d"] == 1_785
-    assert total["hospitalised_30d"] == 9_561
+    assert total["crashes"] == crashes
+    assert total["deaths_30d"] == deaths
+    assert total["hospitalised_30d"] == hospitalised
     provinces = province[
         ~province.is_total & (province.zone == "all") & (province.metric == "crashes")
     ]
     assert len(provinces) == 52
-    assert provinces.value.sum() == 101_996
+    assert provinces.value.sum() == crashes
 
-    month = tables.read_table_3_1()
+    month = tables.read_table_3_1(year)
     total = month[month.is_total & (month.zone == "all")].set_index("metric").value
-    assert total["crashes"] == 101_996
-    assert total["deaths_30d"] == 1_785
+    assert total["crashes"] == crashes
+    assert total["deaths_30d"] == deaths
     months = month[~month.is_total & (month.zone == "all") & (month.metric == "deaths_30d")]
     assert list(months.month) == list(range(1, 13))
-    assert months.value.sum() == 1_785
+    assert months.value.sum() == deaths
+
+
+def test_province_and_month_tables_cover_every_yearly_workbook() -> None:
+    assert tables.PROVINCE_MONTH_TABLE_YEARS == tables.VEHICLE_TABLE_YEARS
+    assert tables.PROVINCE_MONTH_TABLE_YEARS[0] == 2020
+    assert tables.PROVINCE_MONTH_TABLE_YEARS[-1] == max(tables.TABLE_YEARS)
 
 
 def test_tables_2024_units() -> None:
-    units = tables.read_table_2_3()
+    units = tables.read_table_2_3(2024)
     total = units[units.is_total & (units.zone == "all")].set_index("metric").value
     assert total["crashes"] == 190_508
     pedestrians = units[
@@ -88,7 +126,7 @@ def test_tables_2024_units() -> None:
     assert set(units.year) == {2024}
 
 
-DRIVER_DEATHS_INTERURBAN = {2014: 836, 2015: 884, 2020: 701, 2024: 935}
+DRIVER_DEATHS_INTERURBAN = {2014: 836, 2015: 884, 2020: 701, 2024: 935, 2025: 921}
 
 
 def test_driver_victims_every_year_reconciles_with_the_series() -> None:
@@ -125,7 +163,7 @@ def test_drivers_involved_every_year() -> None:
     assert not involved.is_total.all()
 
 
-def test_vehicle_tables_2020_to_2024_and_both_2_2_layouts() -> None:
+def test_vehicle_tables_from_2020_and_both_2_2_layouts() -> None:
     units = tables.read_units_by_type_all()
     assert sorted(units.year.unique()) == list(tables.VEHICLE_TABLE_YEARS)
     total_2022 = units[(units.year == 2022) & units.is_total & (units.zone == "all")]
@@ -165,7 +203,17 @@ def test_vehicle_tables_2020_to_2024_and_both_2_2_layouts() -> None:
         (2023, "urban"): 518.0,
         (2024, "interurban"): 1_291.0,
         (2024, "urban"): 494.0,
+        (2025, "interurban"): 1_279.0,
+        (2025, "urban"): 496.0,
     }
+    # TABLA 2.2 counts 79 cyclists killed in 2025, the series' bicycle column 75.
+    bikes = victims[
+        (victims.year == 2025)
+        & (victims.unit_type == "Bicicleta")
+        & (victims.metric == "deaths_30d")
+        & (victims.role == "total")
+    ]
+    assert bikes.value.sum() == 79
 
 
 def test_vehicle_groups_cover_every_source_once() -> None:

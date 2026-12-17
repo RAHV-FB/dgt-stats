@@ -1,3 +1,5 @@
+import re
+
 import pandas as pd
 import pytest
 
@@ -72,17 +74,37 @@ def test_measured_interurban_kilometres_parse_every_year_and_add_up() -> None:
     from dgt_stats.paths import ROAD_TRAFFIC_PATH
 
     if not ROAD_TRAFFIC_PATH.exists():
-        pytest.skip("the Ministry's yearbook chapter is not in data/raw")
+        pytest.skip("the Ministry's road-traffic series is not in data/raw")
     km = io_traffic.read_road_traffic().set_index("year")
-    assert list(km.index) == list(range(2004, 2024))
+    assert list(km.index) == list(range(2004, 2026))
     parts = km[list(io_traffic.ROAD_TRAFFIC_COLUMNS)].sum(axis=1)
     assert ((parts - km.total).abs() / km.total <= 1e-4).all()
     # Two rows pinned to the printed table, so a shifted column cannot pass.
     assert km.loc[2023, "autovia_free_motorway"] == 140_043
     assert km.loc[2023, "conventional_heavy_share"] == pytest.approx(0.086)
     assert km.loc[2004, "total"] == 241_715
+    # The 2025 edition adds 2024 and 2025 and revises 2021, most of it on autovías.
+    assert km.loc[2025, "total"] == 271_353
+    assert km.loc[2024, "total"] == 262_020
+    assert km.loc[2021, "total"] == 243_041
+    assert km.loc[2021, "autovia_free_motorway"] == 128_712
     shares = [f"{name}_heavy_share" for name in io_traffic.ROAD_TRAFFIC_COLUMNS]
     assert km[shares].stack().between(0.03, 0.25).all()
+
+
+def test_the_latest_year_of_measured_kilometres_is_partly_estimated() -> None:
+    """The long-run notes say the latest year of the Ministry's series is partly estimated: the
+    edition's own notes say some regions sent no counts for it and their traffic was estimated."""
+    import pymupdf
+
+    from dgt_stats.paths import ROAD_TRAFFIC_PATH
+
+    if not ROAD_TRAFFIC_PATH.exists():
+        pytest.skip("the Ministry's road-traffic series is not in data/raw")
+    latest = int(io_traffic.read_road_traffic().year.max())
+    text = " ".join(" ".join(page.get_text().split()) for page in pymupdf.open(ROAD_TRAFFIC_PATH))
+    assert re.search(rf"No se ha recibido datos de [^.]+ en {latest}\. Se ha estimado", text)
+    assert f"Se ha estimado el tráfico {latest}" in text
 
 
 def test_road_fuel_does_not_depend_on_the_columns_it_does_not_read(tmp_path, monkeypatch) -> None:

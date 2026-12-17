@@ -20,9 +20,12 @@ by the road fuel sold each year. Two published Spanish series are monthly and re
 Neither is vehicle-kilometres on all Spanish roads by month, which does not exist. What each is
 and is not is set out on the site's methodology page; here they are only parsed.
 
-A third series is annual and measured: the Ministerio de Transportes' yearbook table 1.2.14 gives
-vehicle-kilometres on the whole interurban network of the State, the regions and the provincial
-councils, by type of road, from 2004, built from the traffic-count plans of each network. It
+A third series is annual and measured: table 1.2.14 of the Ministerio de Transportes' yearbook Los
+transportes y las infraestructuras, which its Dirección General de Carreteras publishes as a
+"Serie histórica" (``carreteras_<year>.pdf``), gives vehicle-kilometres on the whole interurban
+network of the State, the regions and the provincial councils, by type of road, from 2004, built
+from the traffic-count plans of each network. Each edition repeats every year; the 2025 edition
+revises 2021 and no other year. It
 leaves out interurban roads run by municipalities, which the Ministry puts at up to a tenth of
 traffic, and it is not comparable across 2007–2008, when the road inventory was redone. It is
 used by ``risk_trends`` (interurban deaths per measured kilometre, the long-run page's check of

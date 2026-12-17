@@ -3,10 +3,12 @@ from dgt_stats import io_population
 
 def test_extract_shape_and_codes() -> None:
     frame = io_population.read_population()
-    assert len(frame) == 149_460
+    assert len(frame) == 155_820
     assert frame.province_code.nunique() == 53  # 52 provinces + ES
     assert set(frame.sex.unique()) == {"male", "female", "total"}
-    assert frame.year.min() == 2002 and frame.year.max() == 2025
+    # 1 January and 1 July from 2002, to 1 January 2026.
+    assert frame.year.min() == 2002 and frame.year.max() == 2026
+    assert set(frame[frame.year == 2026].reference) == {"1 January"}
 
 
 def test_national_65_plus_matches_dgt_report() -> None:

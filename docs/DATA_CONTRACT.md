@@ -50,9 +50,11 @@ is no master crash database.
 
 ## National datasets
 
-**DGT crash microdata, 2016-2024 (`dgt/microdata/`).** Unit: one road crash with at least one
-victim, Spain. Key: (`ANYO`, `ID_ACCIDENTE`); the identifier is a sequence that restarts every
-year and carries no information of its own. Records identical in every other column exist (urban
+**DGT crash microdata, 2016-2025 (`dgt/microdata/`).** Unit: one road crash with at least one
+victim, Spain. One workbook a year, read from its first sheet: to 2024 `ACCIDENTES_YY` beside a
+stale description sheet, in 2025 a single sheet named `Sheet1` with the same 73 columns. Key:
+(`ANYO`, `ID_ACCIDENTE`); the identifier is a sequence that restarts every year and carries no
+information of its own. Records identical in every other column exist (urban
 crashes have no coordinates), so a repeated record is not by itself a duplicate. There are no person
 records: no driver age, sex, alcohol, drugs or speed. Allowed: the code dictionary by code;
 aggregation to province-year or Spain-year and comparison with other aggregates at that level.
@@ -61,27 +63,36 @@ deaths by road-user type as vehicle involvement.
 
 **DGT yearbook series and statistical tables (`dgt/tables/`).** Unit: published aggregate cells.
 Allowed: comparison and denominators at the published aggregation and scope. Forbidden:
-disaggregating to crashes or people.
+disaggregating to crashes or people. From 2024 the series' `Bicicletas` column leaves out cyclists
+that its `TOTAL` and TABLA 2.2 count, so cyclists are counted from the microdata or TABLA 2.2.
 
 **DGT driver census (`dgt/census/`).** Unit: licence holders by province, sex, licence class or
-age band, year. The text files count each driver once, by highest class; the published tables
+age band, year; a year's census is the stock on 31 December, so it is the denominator of that
+year's crashes. The text files count each driver once, by highest class; the published tables
 count permits, so the two are not mixed. Denominator for driver outcomes of the same sex, age band
-and year; not for passengers or pedestrians.
+and year; not for passengers or pedestrians. The 2025 file's year of issue is not read: it has no
+2025 category although its total counts the drivers first licensed in 2025.
 
-**DGT kilometre estimates (`dgt/km_itv_2022/`, `dgt/km_itv_2024/`).** Vehicle-kilometres from ITV
-odometer readings, by vehicle type, class of service, autonomous community and the registered
-owner's age band. Valid in aggregate, not per vehicle. The owner's age is not the driver's, so it is never the
-denominator of a rate by driver age. The years come from separate estimation exercises, and the
-2024 one used a different method, so a change from 2022 or 2023 to 2024 is never read as a change in
-travel; only 2022 and 2023 are compared.
+**DGT kilometre estimates (`dgt/km_itv_2022/`, `dgt/km_itv_2024/`, `dgt/km_itv_2025/`).**
+Vehicle-kilometres from ITV odometer readings, by vehicle type, class of service, autonomous
+community and the registered owner's age band. Valid in aggregate, not per vehicle. The owner's age
+is not the driver's, so it is never the denominator of a rate by driver age. The years come from
+separate estimation exercises: the 2024 one used a different method, and the 2025 one adds
+variables to it and fits its models to the 2025 inspections. So a change from 2022 or 2023 to 2024,
+or from 2024 to 2025, is never read as a change in travel; only 2022 and 2023 are compared. A
+year's kilometres are a rate for that year (each vehicle's annualised reading at its inspections
+of the year, or a model's estimate) and are paired only with crashes and licence holders of the
+same year, nationally, by matching vehicle categories. The owner's community is never a geography
+of where crashes happen.
 
 **INE population (`ine/`).** Residents by province, five-year age group and sex, and of Spain by
 single year of age (the file's overlapping "85 y más" and "100 y más" are never summed). Allowed:
 rates per resident at province-year or Spain-year. Forbidden: attaching residents to crashes or
 people.
 
-**Traffic and fuel (`transportes/`, `cores/`).** Vehicle-kilometres by type of road (Ministry
-table 1.2.14: State, regional and provincial interurban networks only), toll-motorway traffic,
+**Traffic and fuel (`transportes/`, `cores/`).** Vehicle-kilometres by type of road (table 1.2.14
+of the Ministry's yearbook *Los transportes y las infraestructuras*, its 2025 edition: State,
+regional and provincial interurban networks only), toll-motorway traffic,
 monthly road fuel, and the MOVILIA tables. A traffic series is a denominator only for deaths on
 the network it measures. National fuel is never the rate for interurban deaths: it appears beside
 the measured kilometres only as a labelled check of the fuel proxy. Toll-motorway traffic is not a

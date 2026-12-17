@@ -309,7 +309,18 @@ def test_the_conditional_75_plus_estimate_is_never_read_alone(built: dict[str, s
                 # value (both surveys per licence holder put that group at 2.4 too).
                 if "18–29" in sentence and "75" not in sentence:
                     continue
-                if value.search(sentence):
+                # A sentence about no driver at all quotes another figure that happens to print
+                # the same (the placebo steps of the policy notes vary 2.5 times as much as...).
+                if not any(w in sentence for w in ("75", "65", "older", "driver")):
+                    continue
+                # A match that the sentence gives as another group's ratio ("2.5 times the 45–64
+                # rate at 18–29") quotes that group's figure, which can print the same.
+                quoted = [
+                    match
+                    for match in value.finditer(sentence)
+                    if "18–29" not in sentence[match.end() : match.end() + 40]
+                ]
+                if quoted:
                     # (a) in a sentence that says it is conditional on Madrid's split, not
                     # established, or a range, in a block with the full range that states the
                     # condition: Madrid's split, and that the estimate holds only if it holds.

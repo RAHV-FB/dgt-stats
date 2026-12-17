@@ -45,6 +45,10 @@ from dgt_stats.site.components import (
 )
 from dgt_stats.site.numbers import _driver_numbers, _sex_numbers, per_km_ratio
 
+# How far down Spain's ranking of young licence holding (lowest first) the two surveys' provinces
+# may stand for the page to say they come from where young adults hold licences least often.
+LOWEST_PROVINCES = {2: "two", 3: "three"}
+
 REFERENCE = "45-64"
 YEAR = national.YEAR
 CITY_YEAR = city_design.YEAR
@@ -115,7 +119,7 @@ def _facts() -> SimpleNamespace:
     source_provinces = licence.loc[[national.BARCELONA_PROVINCE, national.MADRID_PROVINCE]]
     per_licence = rates.loc[(national.AVERAGE_LICENCE_METHOD, "18-29")]
     _check(
-        sorted(source_provinces["rank"].astype(int)) == [1, 2]
+        int(source_provinces["rank"].max()) in LOWEST_PROVINCES
         and bool(
             (
                 source_provinces.ratio_18_29_to_45_64 < licence.loc["Spain"].ratio_18_29_to_45_64
@@ -123,8 +127,9 @@ def _facts() -> SimpleNamespace:
         )
         and float(per_licence.involved_ratio) < float(central.loc["18-29", "involved_ratio"])
         and float(per_licence.involved_ratio_high) < float(central.loc["18-29", "involved_ratio"]),
-        "the two surveys' provinces have the lowest young licence holding of Spain's provinces, "
-        "and carried per licence holder the surveys put the 18-29 ratio below the estimate",
+        "the two surveys' provinces are among Spain's two or three provinces with the lowest young "
+        "licence holding, and carried per licence holder the surveys put the 18-29 ratio below "
+        "the estimate",
     )
     # Drivers of unrecorded age: many left the scene, and those who did were younger.
     fled = read_table("risk_fled_drivers").set_index("band")
@@ -143,7 +148,7 @@ def _facts() -> SimpleNamespace:
         "were younger than the drivers involved, and all of them at 18-29 stays inside the range",
     )
     # The splits at 75 that test Madrid's own pattern: women's fall as men's, and licence holding
-    # moved from 2018 to 2024.
+    # moved from 2018 to the year of the rates.
     split_table = read_table("risk_older_split")
     split_table = split_table[split_table.profile == national.CENTRAL_METHOD]
     men_pattern = split_table[
@@ -325,10 +330,11 @@ def _facts() -> SimpleNamespace:
         "involvement per km",
     )
     _check(
-        float(severity.loc["75+", "killed_ratio_to_45_64"])
-        > float(involved.loc["75+", "range_max"]),
-        "deaths once involved separate drivers aged 75 and over from 45-64 more than any "
-        "involvement-per-km ratio does",
+        float(severity.loc["75+", "killed_ratio_low"]) > 2
+        and float(involved.loc["75+", "range_min"]) < 1 < float(involved.loc["75+", "range_max"]),
+        "a crash is far more often fatal for drivers aged 75 and over than for those aged 45-64 "
+        "(the interval of the ratio of deaths once involved lies above 2), while the range of "
+        "their involvement per km includes 1",
     )
     # Men and women.
     car = sex_ratios.xs("car", level="scope")
@@ -355,6 +361,13 @@ def _facts() -> SimpleNamespace:
         "DGT's kilometres for the year are its latest exercise, made unlike the year before's",
     )
     method_step = float(exercises.loc[YEAR, "car_mean_change"])
+    # The first exercise made by a new method, which DGT says changed some values; any later one
+    # extends that method.
+    first_new_method = min(
+        int(year)
+        for year, comparable in exercises.comparable_with_year_before.astype(bool).items()
+        if year > exercises.index.min() and not comparable
+    )
     survey = employment[employment.source.str.startswith("EMEF")].set_index("year")
     census = float(employment[employment.source.str.startswith("census")].employed_share.iloc[0])
     recent = survey.loc[list(exposure.CONTEMPORARY_YEARS), "employed_share"]
@@ -388,6 +401,13 @@ def _facts() -> SimpleNamespace:
         "leaving out the drivers recorded as on duty raises the older drivers' ratio in Barcelona",
     )
     return SimpleNamespace(**locals())
+
+
+def lowest_licence_provinces(f: SimpleNamespace) -> str:
+    """'the two provinces' or 'two of the three provinces': where the two surveys' provinces stand
+    among Spain's when ranked by licence holding at 18-29 relative to 45-64, lowest first."""
+    last = int(f.source_provinces["rank"].max())
+    return "the two provinces" if last == 2 else f"two of the {LOWEST_PROVINCES[last]} provinces"
 
 
 def _young_licence(f: SimpleNamespace) -> str:
@@ -740,9 +760,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         "group's share of the kilometres. Neither region stands for Spain, and the two disagree "
         "most at 65 and over, so the estimate uses the average of the two shares; the "
         "Barcelona-area survey's 65-and-over kilometres are first put on Spain's mix of ages at "
-        "65–74 and 75 and over, using Madrid's split between them. Both surveys come from the two "
-        "provinces where young adults hold car licences least often relative to those aged "
-        f"45–64 ({_young_licence(f)}). Carried per licence holder instead of per resident, the two "
+        "65–74 and 75 and over, using Madrid's split between them. Both surveys come from "
+        f"{lowest_licence_provinces(f)} where young adults hold car licences least often "
+        f"relative to those aged 45–64 ({_young_licence(f)}). Carried per licence holder instead "
+        "of per resident, the two "
         f"surveys put drivers aged 18–29 at {float(f.per_licence.involved_ratio):.1f} times the "
         "45–64 rate (95% sampling interval "
         f"{_pair(f.per_licence.involved_ratio_low, f.per_licence.involved_ratio_high)}) instead "
@@ -770,8 +791,14 @@ def technical_notes(captions: dict[str, str]) -> str:
         "province, the work trips of people who drive for a living, the months outside the "
         "fieldwork, and a remainder that no measured part explains. Both surveys describe "
         "weekdays, so the estimate gives all of it the working-day age mix.</p>"
-        f"<p>DGT estimated its {YEAR} kilometres by a new method, which it says changed some "
-        f"values: its {YEAR} mean per car is {_fmt_pct(abs(f.method_step))} "
+        f"<p>DGT estimated its {YEAR} kilometres "
+        + (
+            "by a new method, which it says changed some values"
+            if YEAR == f.first_new_method
+            else f"by its {f.first_new_method} method with variables added, fitted to the "
+            f"inspections of {YEAR}"
+        )
+        + f": its {YEAR} mean per car is {_fmt_pct(abs(f.method_step))} "
         f"{'below' if f.method_step < 0 else 'above'} its {YEAR - 1} estimate, a step that mixes "
         "any change in driving with the change of method "
         '(<a href="sources.html#kilometre-estimates">kilometre estimates</a>). The level of the '

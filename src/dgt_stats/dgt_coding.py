@@ -1,6 +1,6 @@
 """How the DGT crash microdata record circumstances: unrecorded values, junction and presence coding.
 
-The DGT microdata (one row per police-recorded crash with victims, all of Spain, 2016-2024) are
+The DGT microdata (one row per police-recorded crash with victims, all of Spain, from 2016) are
 the national layer. This module measures three things about how its circumstance fields are
 filled in, and the tables it writes are read by the models, the figures and the pages:
 
@@ -19,6 +19,12 @@ filled in, and the tables it writes are read by the models, the figures and the 
 A cell where the field does not apply is not unrecorded (:func:`statuses`): a 998 "No aplica"
 code, an empty fog or wind field, and an empty or 999 junction type or right-of-way flag in a
 crash recorded away from a junction.
+
+Three rules read DGT's 2025 records where they code something new, each found in the data rather
+than by year: the Catalan provinces' State roads coded as another owner's
+(:func:`state_roads_coded_other`), Barcelona's rondes coded as urban crossings
+(:func:`rondes_coded_urban_crossing`), and the Catalan deaths recorded with placeholders for the
+crash's circumstances (:func:`placeholder_records`).
 """
 
 from __future__ import annotations
@@ -406,6 +412,188 @@ def presence_breaks(presence: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+# ----------------------------------------------------------------------------- 2025 recodings
+
+# Road-owner codes (``TITULARIDAD_VIA``): the State's, and "Otra", another body's.
+STATE_OWNER = 1
+OTHER_OWNER = 5
+# A State road as the Catalan records name it: an autopista (AP-), an autovía (A-) or a national
+# road (N-), with Arabic or Roman numerals (N-II). In the Catalan provinces the Generalitat's roads
+# are C- and the provinces' own letters, so these prefixes name State roads only; elsewhere they do
+# not (the A- roads of Andalusia, the Basque N- roads of the Diputaciones Forales).
+STATE_ROAD = r"^(?:A|AP|N)-[0-9IVX]"
+# A province-year whose records code fewer than this share of the interurban crashes on State
+# roads as the State's codes its State roads as another owner's.
+STATE_OWNER_SHARE = 0.5
+
+
+def _road_names(frame: pd.DataFrame) -> pd.Series:
+    return frame["CARRETERA"].astype("string").str.strip().str.upper()
+
+
+def _province_year(frame: pd.DataFrame) -> list[pd.Series]:
+    return [
+        pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").astype(int),
+        pd.to_numeric(frame.ANYO, errors="coerce").astype(int),
+    ]
+
+
+def state_roads_coded_other(frame: pd.DataFrame) -> pd.Series:
+    """The crashes on State roads in the Catalan province-years that code their State roads as
+    another owner's.
+
+    In 2016-2024 the records of each Catalan province code most interurban crashes on a road named
+    as a State road (:data:`STATE_ROAD`) as on the State's (owner 1), and in 2025 almost none: most
+    are "Otra", another body's (owner 5). A province-year in which fewer than
+    :data:`STATE_OWNER_SHARE` of those crashes are coded the State's codes its State roads that way,
+    and its crashes on them, in either zone, are read as on the State's roads (:func:`road_owner`).
+    """
+    catalan = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").isin(CATALAN_PROVINCES)
+    state = catalan & _road_names(frame).str.match(STATE_ROAD).fillna(False).astype(bool)
+    owner = pd.to_numeric(frame.TITULARIDAD_VIA, errors="coerce")
+    interurban = pd.to_numeric(frame.ZONA_AGRUPADA, errors="coerce").eq(1)
+    counted = pd.DataFrame(
+        {"state": state & interurban, "coded": state & interurban & owner.eq(STATE_OWNER)}
+    ).groupby(_province_year(frame))
+    share = counted.coded.transform("sum") / counted.state.transform("sum")
+    return (state & share.lt(STATE_OWNER_SHARE)).rename("state_road_coded_other")
+
+
+def road_owner(frame: pd.DataFrame) -> pd.Series:
+    """The road owner as the study reads it: DGT's code, except that the crashes on State roads of
+    the province-years that code them as another owner's (:func:`state_roads_coded_other`) are on
+    the State's."""
+    owner = pd.to_numeric(frame.TITULARIDAD_VIA, errors="coerce").astype("Int64")
+    return owner.mask(state_roads_coded_other(frame), STATE_OWNER).rename("road_owner")
+
+
+# Barcelona city (INE municipality code) and its rondes, the ring roads B-10 and B-20.
+BARCELONA_CITY = "08019"
+RONDES = r"^B-(?:10|20)\b"
+# The zone codes (``ZONA``) of an interurban road and of an urban crossing, a road through a town.
+INTERURBAN_ZONE = 1
+URBAN_CROSSING_ZONE = 2
+
+
+def rondes_coded_urban_crossing(frame: pd.DataFrame) -> pd.Series:
+    """The crashes on Barcelona's rondes, named by their road, that the records code as on an
+    urban crossing.
+
+    The records code every crash on the B-10 and B-20 in Barcelona city as on an interurban road
+    in 2016-2024, and nearly all of them as on an urban crossing in 2025, with the road type of an
+    urban street; they name the road until October 2025 and none of them afterwards. The
+    association analysis reads the named ones as on an interurban road, their zone in every other
+    year (``features.zone_codes``); the unnamed ones cannot be told from other crashes. DGT's zone
+    split, its yearbook's and the processed table's, keeps them where DGT puts them."""
+    city = frame["COD_MUNICIPIO"].astype("string").str.strip().eq(BARCELONA_CITY)
+    rondes = _road_names(frame).str.match(RONDES).fillna(False).astype(bool)
+    zone = pd.to_numeric(frame.ZONA, errors="coerce")
+    return (city & rondes & zone.eq(URBAN_CROSSING_ZONE)).rename("ronda_coded_urban_crossing")
+
+
+# The circumstance fields the placeholder records leave "not specified" (999).
+PLACEHOLDER_FIELDS = ("CONDICION_ILUMINACION", "CONDICION_METEO", "CONDICION_FIRME")
+
+
+def placeholder_records(frame: pd.DataFrame) -> pd.Series:
+    """The Catalan crashes recorded with placeholders for their circumstances: lighting, weather
+    and road surface all "not specified", and a death within 30 days but none within 24 hours.
+
+    There are none until 2024 and 14 in 2025, all with one victim who died after the first day,
+    most at hour 0 on a road with no name. Their deaths are DGT's and are counted, but their hour,
+    road and conditions are placeholders, so the association analysis leaves them out."""
+    catalan = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").isin(CATALAN_PROVINCES)
+    unspecified = pd.concat(
+        [
+            pd.to_numeric(frame[c], errors="coerce").eq(codes.NOT_SPECIFIED_CODE)
+            for c in PLACEHOLDER_FIELDS
+        ],
+        axis=1,
+    ).all(axis=1)
+    later = pd.to_numeric(frame.TOTAL_MU30DF, errors="coerce").fillna(0).gt(0)
+    first_day = pd.to_numeric(frame.TOTAL_MU24H, errors="coerce").fillna(0).gt(0)
+    return (catalan & unspecified & later & ~first_day).rename("placeholder_record")
+
+
+# The Basque provinces (Álava, Gipuzkoa, Bizkaia), whose records the Basque traffic authority
+# supplies.
+BASQUE_PROVINCES = (1, 20, 48)
+RECODING_COLUMNS = [
+    "ANYO",
+    "MES",
+    "COD_PROVINCIA",
+    "COD_MUNICIPIO",
+    "ISLA",
+    "ZONA",
+    "ZONA_AGRUPADA",
+    "CARRETERA",
+    "TITULARIDAD_VIA",
+    *PLACEHOLDER_FIELDS,
+    "TOTAL_MU24H",
+    "TOTAL_MU30DF",
+]
+
+
+def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
+    """The counts behind the coding changes DGT's 2025 records make, one row per year.
+
+    * ``island_zero_mainland``: crashes outside the island provinces whose island field is the
+      undocumented 0, out of ``mainland_crashes`` (``codes.status`` reads it there as "not
+      applicable");
+    * ``catalan_state_road_crashes``, interurban crashes on State roads in the Catalan provinces,
+      ``catalan_state_road_coded_state`` those coded as on the State's, and
+      ``state_road_read_as_state``, the crashes :func:`state_roads_coded_other` reads as on them;
+    * ``barcelona_rondes_crashes``, crashes on Barcelona's rondes named by their road,
+      ``barcelona_rondes_urban_crossing`` those coded as on an urban crossing
+      (:func:`rondes_coded_urban_crossing`), ``barcelona_rondes_last_month`` the last month with
+      one, and ``barcelona_urban_crossing``, the city's crashes coded as on an urban crossing;
+    * ``placeholder_records`` and ``placeholder_deaths`` (:func:`placeholder_records`);
+    * ``basque_interurban_crashes``, ``basque_urban_crashes`` and ``basque_deaths``, the Basque
+      provinces' crashes by DGT's zone and their deaths within 30 days.
+    """
+    if frame is None:
+        frame = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=RECODING_COLUMNS)
+    province = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce")
+    year = pd.to_numeric(frame.ANYO, errors="coerce").astype(int)
+    island = pd.to_numeric(frame.ISLA, errors="coerce")
+    mainland = ~province.isin(codes.ISLAND_PROVINCES)
+    catalan = province.isin(CATALAN_PROVINCES)
+    interurban = pd.to_numeric(frame.ZONA_AGRUPADA, errors="coerce").eq(1)
+    state = catalan & interurban & _road_names(frame).str.match(STATE_ROAD).fillna(False)
+    owner = pd.to_numeric(frame.TITULARIDAD_VIA, errors="coerce")
+    city = frame.COD_MUNICIPIO.astype("string").str.strip().eq(BARCELONA_CITY)
+    rondes = city & _road_names(frame).str.match(RONDES).fillna(False).astype(bool)
+    zone = pd.to_numeric(frame.ZONA, errors="coerce")
+    placeholders = placeholder_records(frame)
+    deaths = pd.to_numeric(frame.TOTAL_MU30DF, errors="coerce").fillna(0)
+    basque = province.isin(BASQUE_PROVINCES)
+    parts = pd.DataFrame(
+        {
+            "crashes": True,
+            "mainland_crashes": mainland,
+            "island_zero_mainland": mainland & island.eq(0),
+            "catalan_state_road_crashes": state.astype(bool),
+            "catalan_state_road_coded_state": (state & owner.eq(STATE_OWNER)).astype(bool),
+            "state_road_read_as_state": state_roads_coded_other(frame),
+            "barcelona_rondes_crashes": rondes,
+            "barcelona_rondes_urban_crossing": rondes & zone.eq(URBAN_CROSSING_ZONE),
+            "barcelona_urban_crossing": city & zone.eq(URBAN_CROSSING_ZONE),
+            "placeholder_records": placeholders,
+            "placeholder_deaths": deaths.where(placeholders, 0),
+            "basque_interurban_crashes": basque & interurban,
+            "basque_urban_crashes": basque & ~interurban,
+            "basque_deaths": deaths.where(basque, 0),
+        }
+    )
+    out = parts.groupby(year).sum().astype(int)
+    month = pd.to_numeric(frame.MES, errors="coerce")
+    out["barcelona_rondes_last_month"] = (
+        month[rondes].groupby(year[rondes]).max().reindex(out.index).fillna(0).astype(int)
+    )
+    out.index.name = "year"
+    return out.reset_index()
+
+
 def coding_by_region() -> pd.DataFrame:
     """Codes whose use changes in DGT's records, by year, for Catalonia and the rest of Spain.
 
@@ -447,7 +635,8 @@ def coding_by_region() -> pd.DataFrame:
 
 def write() -> dict[str, pd.DataFrame]:
     """Write ``dgt_audit_regional``, ``dgt_audit_junction_coding``,
-    ``dgt_audit_presence_coding`` and ``gen_coding_by_region`` to ``reports/tables``."""
+    ``dgt_audit_presence_coding``, ``dgt_audit_recodings`` and ``gen_coding_by_region`` to
+    ``reports/tables``."""
     frame = read()
     status = statuses(frame)
     coding = junction_coding(frame, status)
@@ -455,6 +644,7 @@ def write() -> dict[str, pd.DataFrame]:
         "dgt_audit_regional": regional_recording(frame, status, coding),
         "dgt_audit_junction_coding": coding,
         "dgt_audit_presence_coding": presence_coding(frame),
+        "dgt_audit_recodings": recodings_by_year(),
         "gen_coding_by_region": coding_by_region(),
     }
     TABLES_DIR.mkdir(parents=True, exist_ok=True)

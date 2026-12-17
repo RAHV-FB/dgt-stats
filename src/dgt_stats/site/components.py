@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from dgt_stats import labels
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 from dgt_stats.site.script import CONTENT_SECURITY_POLICY, JS_FLAG
 from dgt_stats.site.style import FIGURE_SWITCH_REMS
@@ -209,11 +210,12 @@ def _svg_size(name: str, directory: Path = FIGURES_DIR) -> tuple[float, float] |
 # The Spanish titles and terms the pages quote inside English sentences. Organisations, places and
 # publication names are proper names, which WCAG 2.1 SC 3.1.2 exempts, so they are not listed here.
 SPANISH_RUNS: tuple[str, ...] = (
-    "Series históricas del Anuario de Accidentes 2024",
-    "Ficheros de microdatos de accidentes con víctimas 2016–2024",
-    "Accidentes con víctimas, tablas estadísticas 2014–2024",
+    labels.SERIES_TITLE,
+    labels.MICRODATA_TITLE,
+    labels.TABLES_TITLE,
     "Kilómetros recorridos estimados a partir de la ITV 2022",
-    "Kilómetros anualizados recorridos por el parque móvil 2024",
+    *labels.KM_RELEASE_TITLES,
+    labels.ROAD_TRAFFIC_TITLE,
     "Estadística Continua de Población",
     "Censo de conductores 2014–2025",
     "Informe temático Factor Velocidad",

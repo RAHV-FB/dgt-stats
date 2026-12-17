@@ -200,11 +200,11 @@ def test_an_emef_profile_cell_below_twenty_drivers_is_refused(monkeypatch) -> No
 
 def test_fled_drivers_add_up_to_table_4_4() -> None:
     fled = national.fled_drivers().set_index("band")
-    # DGT table 4.4, 2024, interurban and urban: 5,132 drivers of unrecorded age, 1,395 of them
-    # fled; 261 of the 166,056 of recorded age.
-    assert fled.loc["unknown", ["involved", "fled"]].tolist() == [5132, 1395]
+    # DGT table 4.4, 2025, interurban and urban: 4,537 drivers of unrecorded age, 1,610 of them
+    # fled; 449 of the 169,506 of recorded age.
+    assert fled.loc["unknown", ["involved", "fled"]].tolist() == [4537, 1610]
     recorded = fled.drop(index="unknown")
-    assert recorded.involved.sum() == 166_056 and recorded.fled.sum() == 261
+    assert recorded.involved.sum() == 169_506 and recorded.fled.sum() == 449
     assert recorded.share_of_recorded_fled.sum() == pytest.approx(1.0)
     assert pd.isna(fled.loc["unknown", "share_of_recorded_fled"])
 
@@ -216,6 +216,10 @@ def test_spanish_calendar_and_non_working_shares() -> None:
     assert national.working_days(2024) == (250, 116)
     # 2023: only 1 January fell on a weekend, a Sunday, which moves to the Monday.
     assert national.working_days(2023) == (260 - 14, 365 - 246)
+    # 2025, the year of the rates: 261 weekdays less the fourteen, two of which (1 November and 6
+    # December) fell on a Saturday and took no weekday.
+    assert dt.date(2025, 11, 1).weekday() == dt.date(2025, 12, 6).weekday() == 5
+    assert national.working_days(2025) == (249, 116)
     assert national.NON_WORKING_RATIOS == (0.6, 1.0)
 
 
@@ -414,7 +418,7 @@ def test_licence_split_counts_licence_holders_one_way() -> None:
     assert np.allclose(men_pattern["female"] / spain["female"], men_pattern["male"] / spain["male"])
 
 
-def test_licence_holding_moved_from_2018_to_2024() -> None:
+def test_licence_holding_moved_from_2018_to_the_year_of_the_rates() -> None:
     # Car-licence holders in 2018: every class combination with a car class in the census tables.
     holders = io_exposure.car_licence_holders_from_tables(2018).set_index(["sex", "band"])
     assert holders.loc[("male", "75+"), "n_car_licence_holders"] == 914_045
@@ -423,8 +427,9 @@ def test_licence_holding_moved_from_2018_to_2024() -> None:
         io_exposure.car_licence_holders_from_tables(2021)  # permit groups, not combinations
     # Holding at 75 and over grew faster than at 65-74, women's much faster.
     change = national.older_licence_change()
-    assert change["male"] == pytest.approx(1.125, abs=0.001)
-    assert change["female"] == pytest.approx(1.347, abs=0.001)
+    assert national.YEAR == 2025
+    assert change["male"] == pytest.approx(1.139, abs=0.001)
+    assert change["female"] == pytest.approx(1.401, abs=0.001)
     ratios = national._older_ratios()
     replicates = national._split_replicates(national.COHORT_SPLIT)
     survey = edm2018.older_ratio_replicates()

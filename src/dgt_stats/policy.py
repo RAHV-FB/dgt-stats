@@ -1,7 +1,7 @@
 """Policy case study (question Q8): interrupted time series on monthly road deaths.
 
 The points-based licence of 1 July 2006 is a segmented regression on the yearbook's monthly death
-series (1993–2024): a Poisson regression with Newey–West standard errors, whose estimate is read
+series (from 1993): a Poisson regression with Newey–West standard errors, whose estimate is read
 as a coincidence unless the pre-trend, the placebo distribution and the sensitivity fits all agree.
 """
 
@@ -65,7 +65,7 @@ def _period(year: pd.Series, month: pd.Series) -> pd.Series:
 
 
 def monthly_series(metric: str = "deaths_30d", zone: str = "all") -> pd.DataFrame:
-    """One row per month, 1993–2024, from the yearbook series: ``period``, ``deaths``."""
+    """One row per month from January 1993, from the yearbook series: ``period``, ``deaths``."""
     monthly = io_tables.read_table("series_monthly")
     rows = monthly[(monthly.metric == metric) & (monthly.zone == zone)]
     out = pd.DataFrame(

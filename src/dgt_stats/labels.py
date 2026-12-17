@@ -1,6 +1,36 @@
-"""English labels for the DGT crash-type codes and the road-user death columns."""
+"""English labels for the DGT crash-type codes and the road-user death columns, and the Spanish
+titles of the publications the captions and pages cite."""
 
 from __future__ import annotations
+
+from dgt_stats.paths import (
+    KM_RELEASE_YEARS,
+    MICRODATA_YEARS,
+    ROAD_TRAFFIC_PATH,
+    SERIES_YEAR,
+    TABLE_YEARS,
+)
+
+# The titles of the DGT publications the study reads, with the years of the editions and files it
+# holds, as the figure captions cite them and the pages mark them as Spanish.
+SERIES_TITLE = f"Series históricas del Anuario de Accidentes {SERIES_YEAR}"
+MICRODATA_TITLE = (
+    f"Ficheros de microdatos de accidentes con víctimas {MICRODATA_YEARS[0]}–{MICRODATA_YEARS[-1]}"
+)
+TABLES_TITLE = f"Accidentes con víctimas, tablas estadísticas {TABLE_YEARS[0]}–{TABLE_YEARS[-1]}"
+
+
+def km_release_title(year: int) -> str:
+    """The title of DGT's kilometre release for ``year`` (from 2024)."""
+    return f"Kilómetros anualizados recorridos por el parque móvil {year}"
+
+
+KM_RELEASE_TITLES = tuple(km_release_title(year) for year in KM_RELEASE_YEARS if year >= 2024)
+# The Ministry's road-traffic series: the tables of the year's edition of its yearbook Los
+# transportes y las infraestructuras that its Dirección General de Carreteras publishes as a
+# "Serie histórica".
+ROAD_TRAFFIC_YEAR = int(ROAD_TRAFFIC_PATH.stem.rsplit("_", 1)[-1])
+ROAD_TRAFFIC_TITLE = f"Los transportes y las infraestructuras {ROAD_TRAFFIC_YEAR}"
 
 ENGLISH: dict[str, dict[str, str]] = {
     "TIPO_ACCIDENTE": {

@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import road_class
-from dgt_stats.paths import DGT_PROCESSED_CRASHES, ROAD_TRAFFIC_PATH
+from dgt_stats.paths import DGT_PROCESSED_CRASHES, MICRODATA_YEARS, ROAD_TRAFFIC_PATH
 
 processed = pytest.mark.skipif(
     not DGT_PROCESSED_CRASHES.exists(),
@@ -30,7 +30,7 @@ def test_risk_numerator_covers_the_owners_the_kilometres_cover() -> None:
 
     risk = road_class.class_risk()
     km = io_traffic.read_road_traffic().set_index("year")
-    assert set(risk.year) == set(km.index) & set(range(2016, 2025))
+    assert set(risk.year) == set(km.index) & set(MICRODATA_YEARS)
     for row in risk.itertuples():
         types = road_class.RISK_KM_TYPES[row.road_class]
         assert row.billion_vehicle_km == pytest.approx(
@@ -65,3 +65,19 @@ def test_owner_codes_inside_the_coverage_are_stable_across_the_recodings() -> No
     covered = interurban[interurban.in_km_coverage].groupby("ANYO").size()
     normal = covered.drop(index=[2020, 2021])
     assert normal.max() / normal.min() < 1.15
+
+
+@processed
+def test_catalan_state_roads_stay_in_the_coverage_when_coded_as_another_owners() -> None:
+    """In 2025 the Catalan records code their State roads as another body's; read through
+    ``dgt_coding.road_owner`` every interurban crash on them is covered, as most were as published
+    in the years before."""
+    from dgt_stats import dgt_coding
+
+    frame = road_class.crashes()
+    catalan = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").isin(dgt_coding.CATALAN_PROVINCES)
+    state = frame.CARRETERA.astype("string").str.strip().str.match(dgt_coding.STATE_ROAD)
+    rows = frame[catalan & state.fillna(False).astype(bool) & (frame.zone == "interurban")]
+    covered = rows.groupby("ANYO").in_km_coverage.mean()
+    assert covered.loc[2025] == 1.0
+    assert covered.loc[:2024].between(0.75, 0.95).all()

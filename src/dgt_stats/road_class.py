@@ -2,8 +2,8 @@
 
 :func:`class_risk` divides deaths and injury crashes on autopistas and autovías (pooled) and on
 conventional roads by the vehicle-kilometres the Ministry of Transport measures on the same kinds of
-road (yearbook table 1.2.14), year by year. Both numerator and denominator come from DGT's crash
-microdata and the Ministry's yearbook.
+road (table 1.2.14 of its yearbook Los transportes y las infraestructuras), year by year. Both
+numerator and denominator come from DGT's crash microdata and the Ministry's series.
 
 **Kinds of road.** Interurban crashes are classed by road-type code (``TIPO_VIA``): autopistas are
 toll and free motorways (1 and 2), autovías are code 3 and conventional roads are codes 4 to 6 (roads
@@ -17,7 +17,9 @@ the networks of the State, the autonomous communities and the provincial council
 roads run by municipalities and other bodies. The crash records carry the owner of the road
 (``TITULARIDAD_VIA``: 1 State, 2 autonomous community, 3 provincial council, cabildo or consell,
 4 municipal, 5 other, 999 not specified), so the numerator is restricted to the owners the
-kilometres cover (:data:`KM_COVERAGE_OWNERS`). That removes about one death in twenty in each class
+kilometres cover (:data:`KM_COVERAGE_OWNERS`), read as :func:`dgt_coding.road_owner` reads them:
+in 2025 the Catalan provinces' records code their State roads as another body's, and those crashes
+are read as on the State's roads. That removes about one death in twenty in each class
 but about one injury crash in five, so it matters little for deaths per kilometre and more for
 injury crashes per kilometre. One mismatch is left: crashes on these kinds of road recorded in the
 urban zone (urban crossings) are in neither numerator, while whether their kilometres are in the
@@ -29,7 +31,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from dgt_stats import io_traffic
+from dgt_stats import dgt_coding, io_traffic
 from dgt_stats.paths import DGT_PROCESSED_CRASHES
 
 PROCESSED_CRASHES = DGT_PROCESSED_CRASHES
@@ -52,7 +54,16 @@ RISK_KM_TYPES = {
 }
 RISK_CLASS_OF = {"autopista": "motorway", "autovia": "motorway", "conventional": "conventional"}
 
-CRASH_COLUMNS = ["ANYO", "zone", "TIPO_VIA", "TITULARIDAD_VIA", "TOTAL_MU30DF"]
+CRASH_COLUMNS = [
+    "ANYO",
+    "zone",
+    "ZONA_AGRUPADA",
+    "COD_PROVINCIA",
+    "CARRETERA",
+    "TIPO_VIA",
+    "TITULARIDAD_VIA",
+    "TOTAL_MU30DF",
+]
 
 
 def kind_of_road(road_type: pd.Series) -> pd.Series:
@@ -72,7 +83,7 @@ def kind_of_road(road_type: pd.Series) -> pd.Series:
 def crashes() -> pd.DataFrame:
     """One row per injury crash: year, zone, kind of road, owner coverage and deaths."""
     frame = pd.read_parquet(PROCESSED_CRASHES, columns=CRASH_COLUMNS)
-    owner = pd.to_numeric(frame.TITULARIDAD_VIA, errors="coerce")
+    owner = dgt_coding.road_owner(frame)
     return frame.assign(
         kind_of_road=kind_of_road(frame.TIPO_VIA),
         in_km_coverage=owner.isin(KM_COVERAGE_OWNERS).to_numpy(),

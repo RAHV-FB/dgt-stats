@@ -12,13 +12,21 @@ import re
 
 import pandas as pd
 
-from dgt_stats import codes, dgt_coding, features, io_exposure, risk_trends, severity_model
+from dgt_stats import (
+    codes,
+    dgt_coding,
+    features,
+    io_exposure,
+    labels,
+    risk_trends,
+    severity_model,
+)
 from dgt_stats import figures as figure_data
 from dgt_stats.derive import ROAD_GROUP_BY_TYPE
 from dgt_stats.edm2018 import SURVEY_YEAR as MADRID_SURVEY_YEAR
 from dgt_stats.microdata.ml import features as catalan_features
 from dgt_stats.microdata.ml import recording
-from dgt_stats.paths import RAW_DATA_DIR
+from dgt_stats.paths import MICRODATA_YEARS, RAW_DATA_DIR
 from dgt_stats.site.components import (
     ALL_PAGES,
     DEFINITION_IDS,
@@ -304,9 +312,12 @@ def _pct_range(values: pd.Series) -> str:
 
 def _coding_breaks() -> str:
     other = read_table("q2_other_road_by_period")
-    earlier, later = other.iloc[0], other.iloc[-1]
-    earlier_years = [int(year) for year in re.findall(r"\d{4}", str(earlier.period))]
-    earlier_count = earlier_years[-1] - earlier_years[0] + 1
+    recoded = other[other.recoded.astype(bool)]
+    _require({"one run of years codes urban streets as 'other'": len(recoded) == 1})
+    earlier, later = other.iloc[0], recoded.iloc[0]
+    # The years after the recoded ones, if the records have gone back to the street code.
+    after = other[~other.recoded.astype(bool) & (other.first_year > int(later.last_year))]
+    earlier_count = int(earlier.last_year) - int(earlier.first_year) + 1
     coding = read_table("gen_coding_by_region").set_index(["region", "year"]).sort_index()
     cat, rest = coding.loc["Catalonia"], coding.loc["Spain outside Catalonia"]
     switch = int(cat[cat.road_type_5_dual_carriageway.eq(0)].index.min())
@@ -328,6 +339,9 @@ def _coding_breaks() -> str:
             )
             > 2 * float(earlier.street_crashes) / earlier_count,
             "the later road-type period is a single year": str(later.period).isdigit(),
+            "after it the group's crashes are mostly off urban streets again, as before it": bool(
+                (after.street_share < 0.5).all()
+            ),
             "the group's last code is DGT's 'other' and its first two service and slip roads": [
                 road_types.get(str(code)) for code in (*other_codes[:2], other_codes[-1])
             ]
@@ -378,7 +392,11 @@ def _coding_breaks() -> str:
     narrow_years = [int(year) for year in narrow.year]
     wider = matched[~matched.junction_flag_inverted.astype(bool) & ~matched.year.isin(narrow_years)]
     before = [year for year in cat_share.loc[: flip - 1].index if int(year) not in narrow_years]
-    # How the association analysis reads those province-years (``features.junction_codes``).
+    # How the association analysis reads those province-years (``features.junction_codes``). It
+    # leaves out DGT's placeholder records (``dgt_coding.placeholder_records``), all Catalan.
+    recodings = read_table("dgt_audit_recodings").set_index("year")
+    placeholders = int(recodings.placeholder_records.sum())
+    placeholder_years = [int(y) for y in recodings.index[recodings.placeholder_records > 0]]
     read = read_table("q3_junction_coding").set_index(["region", "year"])
     read_cat = read.loc["Catalonia"]
     read_rest = read.loc["rest of Spain"]
@@ -428,8 +446,13 @@ def _coding_breaks() -> str:
             )
             < 0.05,
             "the association analysis reads the flag the other way round in exactly the inverted "
-            "province-years": int(read.recoded.sum()) == int(inverted.crashes.sum())
-            and int(read.crashes_in_inverted_province_years.sum()) == int(inverted.crashes.sum())
+            "province-years, in every crash but the placeholder records it leaves out": int(
+                read.recoded.sum()
+            )
+            == int(inverted.crashes.sum()) - placeholders
+            and int(read.crashes_in_inverted_province_years.sum())
+            == int(inverted.crashes.sum()) - placeholders
+            and set(placeholder_years) <= set(after_years)
             and [int(y) for y in read_cat.index[read_cat.recoded > 0]] == after_years,
             "read that way, the Catalan share at a junction is close to the rest of Spain's in "
             "the same years": float(
@@ -477,14 +500,22 @@ def _coding_breaks() -> str:
         f"{_fmt_int(cat_before.road_type_6_single_carriageway)} on single carriageways); from "
         f"{switch} they use the single-carriageway code instead. Elsewhere the dual-carriageway "
         f"code holds between {_fmt_int(rest_dual.min())} and {_fmt_int(rest_dual.max())} crashes "
-        f"a year.</li><li>In {later.period} many crashes on urban streets begin to be coded in "
+        f"a year.</li><li>In {later.period} many crashes on urban streets are coded in "
         f"the “other” road group (codes {_code_list(other_codes)}, service roads, slip roads, "
         "cycle paths and other minor roads): "
         f"{_fmt_pct(later.street_share, 0)} of that year's crashes in the group are on urban "
         f"streets, against {_fmt_pct(earlier.street_share, 0)} in "
         f"{str(earlier.period).replace('-', '–')}. Most of them carry code {other_codes[-1]}, "
         f"“other” itself, and {_fmt_int(cat_other)} of the {_fmt_int(all_other)} crashes with "
-        f"that code in {later.period} are Catalan.</li><li>From {flip} the same records code the "
+        f"that code in {later.period} are Catalan"
+        + (
+            f". In {_runs(range(int(after.first_year.min()), int(after.last_year.max()) + 1))} "
+            "the records code their urban streets as streets again: "
+            f"{_pct_range(after.street_share)} of the group's crashes are on urban streets"
+            if not after.empty
+            else ""
+        )
+        + f".</li><li>From {flip} the same records code the "
         "junction flag the wrong way round. The share of their crashes coded at a junction goes "
         f"from between {_fmt_pct(cat_share.loc[before].min(), 0)} and "
         f"{_fmt_pct(cat_share.loc[before].max(), 0)} a year in {cat_share.index.min()}–"
@@ -555,7 +586,110 @@ def _coding_breaks() -> str:
         f"{_fmt_int(mixed.away_with_junction_type)} of the {_fmt_int(mixed.away_from_junction)} "
         "coded away from one carry a junction type, while in the province's other years the two "
         "always agree. That is below the share that marks a flag as inverted, and the "
-        "association analysis reads the flag there as published.</p>" + _presence_breaks()
+        "association analysis reads the flag there as published.</p>"
+        + _recodings()
+        + _presence_breaks()
+    )
+
+
+MONTH_NAMES = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+
+
+def _recodings() -> str:
+    """What DGT's latest records code differently, from the counts of ``dgt_audit_recodings``
+    (``dgt_coding.recodings_by_year``), and how the study reads each."""
+    counts = read_table("dgt_audit_recodings").set_index("year")
+    year = int(counts.index.max())
+    now, before = counts.loc[year], counts.loc[: year - 1]
+    prior = counts.loc[year - 1]
+    island_share = float(now.island_zero_mainland) / float(now.mainland_crashes)
+    state_share = float(now.catalan_state_road_coded_state) / float(now.catalan_state_road_crashes)
+    state_before = before.catalan_state_road_coded_state / before.catalan_state_road_crashes
+    basque_urban = float(now.basque_urban_crashes) / float(prior.basque_urban_crashes) - 1
+    basque_interurban = (
+        float(now.basque_interurban_crashes) / float(prior.basque_interurban_crashes) - 1
+    )
+    severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
+    long_run = f'<a href="long-run.html">{TITLES["long-run"]}</a>'
+    _require(
+        {
+            "in the latest year a large share of crashes outside the island provinces carry the "
+            "island code 0, and before it almost none": island_share > 0.1
+            and bool((before.island_zero_mainland < 0.01 * before.mainland_crashes).all()),
+            "in the latest year the Catalan records code few State-road crashes as the State's, "
+            "and in every year before most": state_share < dgt_coding.STATE_OWNER_SHARE
+            and bool((state_before > dgt_coding.STATE_OWNER_SHARE).all())
+            and int(now.state_road_read_as_state) > 0
+            and int(before.state_road_read_as_state.sum()) == 0,
+            "in the latest year nearly every crash on Barcelona's rondes is coded as on an urban "
+            "crossing, in no year before, and the rondes go unnamed in the year's last months": (
+                float(now.barcelona_rondes_urban_crossing)
+                > 0.9 * float(now.barcelona_rondes_crashes)
+            )
+            and int(before.barcelona_rondes_urban_crossing.sum()) == 0
+            and int(now.barcelona_rondes_last_month) < 12
+            and bool((before.barcelona_rondes_last_month == 12).all()),
+            "the placeholder records are of the latest year only, one death each": int(
+                now.placeholder_records
+            )
+            > 0
+            and int(before.placeholder_records.sum()) == 0
+            and int(now.placeholder_deaths) == int(now.placeholder_records),
+            "the Basque crashes in towns fall by more than a sixth in the latest year while the "
+            "interurban ones hold steady": basque_urban < -1 / 6 and abs(basque_interurban) < 0.05,
+        }
+    )
+    month = MONTH_NAMES[int(now.barcelona_rondes_last_month) - 1]
+    return (
+        f'<p id="coding-{year}">DGT\'s records of {year} change five things more. The yearbook '
+        "flags none of them.</p><ul>"
+        f"<li>The island field carries the code 0, which DGT's dictionary does not list, in "
+        f"{_fmt_int(now.island_zero_mainland)} of the {_fmt_int(now.mainland_crashes)} crashes "
+        f"outside the Balearic and Canary provinces ({_fmt_pct(island_share, 0)}), against "
+        f"{_fmt_int(prior.island_zero_mainland)} in {year - 1}. No island applies there, so the "
+        "study reads the code there as “not applicable”, as it reads an empty island field, and "
+        "keeps it as “not specified” in the island provinces.</li>"
+        f"<li>The records for the Catalan provinces code {_fmt_int(now.catalan_state_road_coded_state)} "
+        f"of their {_fmt_int(now.catalan_state_road_crashes)} interurban crashes on State roads "
+        f"(A-, AP- and N- roads) as on the State's, {_fmt_pct(state_share, 0)}, against "
+        f"{_pct_range(state_before)} in every year before; the rest are coded as on another "
+        "body's roads. The study reads every crash on a State road in those records as on the "
+        f"State's, so the measured networks keep their deaths and crashes ({long_run}).</li>"
+        f"<li>The records code {_fmt_int(now.barcelona_rondes_urban_crossing)} of the "
+        f"{_fmt_int(now.barcelona_rondes_crashes)} crashes on Barcelona's rondes, the B-10 and "
+        "B-20, as on urban crossings, with the road type of an urban street, where every year "
+        "before codes them as on interurban roads. They name the road until "
+        f"{month} and on no crash after it, so a crash on them later in the year cannot be told "
+        "from other crashes. DGT's split between interurban roads and towns moves the crashes "
+        "coded as on urban crossings into towns: "
+        f"{_fmt_int(now.barcelona_urban_crossing)} of Barcelona's crashes are on urban "
+        f"crossings, against {_fmt_int(prior.barcelona_urban_crossing)} in {year - 1}. The "
+        f"association analysis reads the named ones as on interurban roads ({severity}).</li>"
+        f"<li>The Catalan records hold {_fmt_int(now.placeholder_records)} crashes, each with "
+        "one death after the first day and none within it, whose circumstances carry "
+        "placeholders: lighting, weather and road surface “not specified”. No earlier year has "
+        "such a record. Their deaths are counted; the association analysis leaves the crashes "
+        "out.</li>"
+        f"<li>The Basque provinces' records hold {_fmt_int(now.basque_urban_crashes)} crashes in "
+        f"towns, {_fmt_pct(-basque_urban, 0)} fewer than in {year - 1}, while their interurban "
+        f"crashes number {_fmt_int(now.basque_interurban_crashes)}, against "
+        f"{_fmt_int(prior.basque_interurban_crashes)}, and their deaths "
+        f"{_fmt_int(now.basque_deaths)}, against {_fmt_int(prior.basque_deaths)}. The Basque "
+        "traffic authority supplies these records, and nothing in them says whether the fall is "
+        "in crashes or in their recording, so it is not read as a change in safety.</li></ul>"
     )
 
 
@@ -739,6 +873,7 @@ def _records(captions: dict[str, str]) -> str:
 
     pavement_na = overall("ACERA", "share_not_applicable")
     island_empty = overall("ISLA", "share_empty")
+    island_na = island_empty + overall("ISLA", "share_not_applicable")
     shown = figure_data.recorded_where_applicable(missing)
     names = figure_data.MISSINGNESS_FIELDS
     _require(
@@ -811,8 +946,10 @@ def _records(captions: dict[str, str]) -> str:
         "<p>The figure leaves “not applicable” out of each field's share, so a field that "
         "applies only to some crashes is judged on the crashes it applies to. The pavement field "
         f"is “not applicable” in {_fmt_pct(pavement_na, 0)} of crashes, and the island field is "
-        "empty, which DGT's dictionary defines as not applicable, in "
-        f"{_fmt_pct(island_empty, 0)}. In the figure an empty fog or strong-wind field counts "
+        "empty, which DGT's dictionary defines as not applicable, or carries outside the island "
+        "provinces a code 0 the study reads the same way "
+        f'(<a href="#coding-breaks">coding breaks</a>), in {_fmt_pct(island_na, 0)}. In the '
+        "figure an empty fog or strong-wind field counts "
         "as recorded. The junction type, the right-of-way flags and the crossing road apply "
         "only at a junction, which this table cannot identify, so they are not drawn.</p>"
         + figure("d1_missingness", _missingness_alt(missing), captions)
@@ -966,15 +1103,33 @@ def _reuse() -> str:
     )
     emef_span = f"{emef_years[0]}–{emef_years[-1]}"
     emef_dates = _manifest_notes("emef/", r"file date on omc\.cat (\d{4}-\d{2}-\d{2})")
-    microdata_year, microdata_update = _manifest_notes(
+    microdata_updates = _manifest_notes(
         "dgt/microdata/", r"víctimas (\d{4}), last updated (\d{4}-\d{2}-\d{2})"
-    )[-1]
+    )
+    updated_years = [int(year) for year, _ in microdata_updates]
+    _require(
+        {
+            "the microdata with a date of last update are the latest years": updated_years
+            == list(range(updated_years[0], MICRODATA_YEARS[-1] + 1))
+            and updated_years[0] > MICRODATA_YEARS[0]
+        }
+    )
+    microdata_dates = [
+        f"{'those' if i else 'The crash microdata'} of {year} "
+        f"{'' if i else 'were last updated '}on {_date(update)}"
+        for i, (year, update) in enumerate(microdata_updates)
+    ]
+    microdata_dated = (
+        microdata_dates[0]
+        if len(microdata_dates) == 1
+        else ", ".join(microdata_dates[:-1]) + " and " + microdata_dates[-1]
+    )
     dgt_downloaded = _downloaded(("dgt/",))
     ine_downloaded = _downloaded(
         ("ine/ine_poblacion_provincias_edad_sexo.csv", "ine/ine_poblacion_edad_simple_sexo.csv")
     )
     yearbook_modified = _date(
-        _manifest_note("transportes/anuario_", r"por última vez el (\d{2}-\d{2}-\d{4})"),
+        _manifest_note("transportes/carreteras_", r"por última vez el (\d{2}-\d{2}-\d{4})"),
         dayfirst=True,
     )
     transport_downloaded = _downloaded(("transportes/peaje_", "transportes/movilia_2006"))
@@ -996,10 +1151,9 @@ def _reuse() -> str:
         "endorsement is implied and the metadata are kept. DGT's other statistics name no "
         "licence. They are reused as public-sector information under Ley 37/2007 on the reuse "
         "of public-sector information, on the same conditions. Source: Dirección General de "
-        f"Tráfico. The crash microdata of {microdata_year} were last updated on "
-        f"{_date(microdata_update)}. DGT publishes no date of last update for the earlier "
-        "microdata or its other files, so the register gives the date each was downloaded, "
-        f"{dgt_downloaded}.</p>"
+        f"Tráfico. {microdata_dated}. DGT publishes no date of last update for the earlier "
+        "microdata or its other files, so the register gives the date DGT published a file, "
+        f"where it states one, and the date each was downloaded, {dgt_downloaded}.</p>"
         "<p>INE's population tables are under the "
         '<a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution '
         '4.0</a> licence (<a href="https://www.ine.es/aviso_legal/">INE legal notice</a>): '
@@ -1011,8 +1165,9 @@ def _reuse() -> str:
         "which allows commercial and non-commercial reuse if the origin is cited, the date of "
         "last update is kept, the content is not distorted, no endorsement is implied and the "
         'metadata are kept: <span lang="es">Origen de los datos: Ministerio de Transportes y '
-        "Movilidad Sostenible</span>. The roads chapter of its statistical yearbook carries no "
-        "published date of last update; by its own metadata the file was last modified on "
+        "Movilidad Sostenible</span>. Its road-traffic series, the tables of its yearbook "
+        f"{labels.ROAD_TRAFFIC_TITLE}, carries no published date of last update; by its own "
+        "metadata the file was last modified on "
         f"{yearbook_modified}. The toll-motorway series and "
         "the MOVILIA tables carry no date of last update; they were downloaded "
         f"{transport_downloaded}.</p>"

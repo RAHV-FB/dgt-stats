@@ -139,8 +139,10 @@ def dgt_microdata() -> list[tuple[str, str, str]]:
             "known recording artefacts",
             "unrecorded shares differ between provinces; from 2023 the Catalan provinces give "
             "the junction flag inverted; fog and wind are recorded only when present, and some "
-            "province-years code them the other way (see `dgt_audit_junction_coding` and "
-            "`dgt_audit_presence_coding`)",
+            "province-years code them the other way; in 2025 the Catalan provinces code State "
+            "roads as another owner's and Barcelona's ring roads as urban crossings, and a "
+            "quarter of mainland crashes carry an undocumented island code (see "
+            "`dgt_audit_junction_coding`, `dgt_audit_presence_coding` and `dgt_audit_recodings`)",
             "measured",
         ),
         (

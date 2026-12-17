@@ -115,8 +115,8 @@ def test_ratios_by_year_hold_the_2022_kilometres_and_pool_the_years() -> None:
             )
     # Pinned to TABLA 2.3: heavy trucks (four unit types) and cars (three) in fatal crashes.
     trucks = rows.loc["heavy_truck"].loc["fatal_involvement"]
-    assert list(trucks.loc[years, "count"]) == [202, 241, 284, 263, 246]
-    assert list(trucks.loc[years, "car_count"]) == [1_067, 1_221, 1_299, 1_481, 1_447]
+    assert list(trucks.loc[years, "count"]) == [202, 241, 284, 263, 246, 241]
+    assert list(trucks.loc[years, "car_count"]) == [1_067, 1_221, 1_299, 1_481, 1_447, 1_382]
     # The pooled row sums the years; with the kilometres fixed, its ratio is the summed counts'
     # ratio times the same kilometre ratio as every year's.
     for (group, measure), block in table.groupby(["group", "measure"]):
@@ -140,9 +140,9 @@ def test_ratios_by_year_hold_the_2022_kilometres_and_pool_the_years() -> None:
             1.959964 * se, rel=1e-5
         )
     # The dispersion is the Pearson chi-square of the type's and the cars' counts by year over
-    # its degrees of freedom: 8.52 on 4 for heavy trucks in fatal crashes.
+    # its degrees of freedom: 9.82 on 5 for heavy trucks in fatal crashes.
     pooled_trucks = trucks.loc[span]
-    assert pooled_trucks.dispersion == pytest.approx(8.522 / 4, rel=1e-3)
+    assert pooled_trucks.dispersion == pytest.approx(9.822 / 5, rel=1e-3)
     assert 0.05 < pooled_trucks.homogeneity_p < 0.1
     # 2022 is the heavy trucks' highest year against cars; the pooled ratio is lower.
     assert trucks.loc[years, "ratio_per_bn_km"].idxmax() == "2022"

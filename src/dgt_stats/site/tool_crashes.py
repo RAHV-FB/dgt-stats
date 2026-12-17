@@ -53,19 +53,27 @@ def _levels(values, order) -> list[str]:
 
 
 def _coding_breaks() -> dict[str, object]:
-    """The years of the Catalan coding breaks the data page describes (``data._coding_breaks``)."""
+    """The years of the Catalan coding breaks the data page describes (``data._coding_breaks``):
+    the dual-carriageway code, the urban streets coded "other", the inverted junction flag and
+    Barcelona's rondes coded as urban crossings with the road type of a street."""
     coding = read_table("gen_coding_by_region")
     catalonia = coding[coding.region == "Catalonia"].set_index("year")
     switch = int(catalonia[catalonia.road_type_5_dual_carriageway.eq(0)].index.min())
     other = read_table("q2_other_road_by_period")
+    (other_year,) = (int(period) for period in other[other.recoded.astype(bool)].period)
     junctions = read_table("dgt_audit_junction_coding")
     inverted = sorted(
         int(year) for year in junctions[junctions.junction_flag_inverted.astype(bool)].year.unique()
     )
+    recodings = read_table("dgt_audit_recodings")
+    rondes = sorted(
+        int(year) for year in recodings[recodings.barcelona_rondes_urban_crossing > 0].year
+    )
     return {
         "dualUntil": switch - 1,
-        "otherFrom": int(other.period.iloc[-1]),
+        "otherFrom": other_year,
         "junction": [inverted[0], inverted[-1]],
+        "rondes": rondes,
     }
 
 

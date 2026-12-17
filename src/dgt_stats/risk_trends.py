@@ -2,13 +2,15 @@
 
 Two questions share this module because they share the denominators.
 
-* **2019 to 2024.** Did the counts change after the pandemic once they are divided by something?
+* **2019 to the latest year.** Did the counts change after the pandemic once they are divided by
+  something?
   Deaths, hospitalised injured and injury crashes are set against residents and road fuel. Each is
   indexed to 2019, with the uncertainty of the change.
-* **1993 to 2024.** Which of the changes in the long series are structural and which are the
-  pandemic? A segmented (joinpoint) log-linear trend is fitted to the deaths of 1993–2019, with the
-  number and position of its turning points chosen by the data, and its last segment, refitted on
-  its own years, is projected through 2020–2024: for the count and for deaths over road fuel.
+* **1993 to the latest year.** Which of the changes in the long series are structural and which
+  are the pandemic? A segmented (joinpoint) log-linear trend is fitted to the deaths of 1993–2019,
+  with the number and position of its turning points chosen by the data, and its last segment,
+  refitted on its own years, is projected through every year from 2020: for the count and for
+  deaths over road fuel.
   ``long_run_projection_sensitivity`` shows how the reading of those years moves with the choices
   behind the projection.
 
@@ -22,9 +24,9 @@ Denominators:
   kilometre changes, electric kilometres burn no fuel, freight and cars are mixed, and fuel bought
   in Spain is not all burnt on Spanish roads. No series in the repository measures how kilometres
   per tonne moved on all roads since 2019; ``long_run_efficiency_sensitivity`` shows how far the
-  per-fuel reading moves under hypothetical drifts, and ``km_crosscheck`` sets DGT's three yearly
-  kilometre estimates beside fuel, step by step; DGT changed its method for 2024, so only the step
-  from 2022 to 2023 compares estimates made by the same approach.
+  per-fuel reading moves under hypothetical drifts, and ``km_crosscheck`` sets DGT's yearly
+  kilometre estimates beside fuel, step by step; DGT changed its method for 2024 and again for
+  2025, so only the step from 2022 to 2023 compares estimates made by the same approach.
 """
 
 from __future__ import annotations
@@ -38,7 +40,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-from dgt_stats import io_exposure, io_population, io_tables, io_traffic, rates
+from dgt_stats import dgt_coding, io_exposure, io_population, io_tables, io_traffic, rates
 from dgt_stats.paths import DGT_PROCESSED_CRASHES
 
 BASE_YEAR = 2019
@@ -139,7 +141,7 @@ def annual_panel() -> pd.DataFrame:
     return out.reset_index()
 
 
-# --------------------------------------------------------------------------- 2019 to 2024
+# --------------------------------------------------------------------------- 2019 to the latest year
 
 
 def year_to_year_dispersion(years: tuple[int, int] = SCATTER_YEARS) -> pd.DataFrame:
@@ -293,9 +295,9 @@ def frequency_severity(base_year: int = FREQUENCY_SEVERITY_BASE) -> pd.DataFrame
 HYPOTHETICAL_GAINS = (0.0, 0.01, 0.02)
 
 
-# DGT's kilometre estimates come from separate yearly estimation exercises, which table 6 of its
-# 2024 release sets side by side ("los tres ejercicios de estimación", 2024 report, p. 14). How
-# each was made, from DGT's reports:
+# DGT's kilometre estimates come from separate yearly estimation exercises, which table 6 of each
+# release sets side by side ("los tres ejercicios de estimación", 2024 report, p. 14; "los cuatro
+# ejercicios de estimación", 2025 report, p. 14). How each was made, from DGT's reports:
 # - 2022, by the Observatorio Nacional de Seguridad Vial (KM_Recorridos_ITV_Parque.pdf in
 #   KM_ITV_2022.zip): models fitted to the inspections of several years, leaving out 2020 and
 #   2021 (pp. 18-19), and the model's estimate for every vehicle of the fleet (table 11, p. 24,
@@ -310,6 +312,13 @@ HYPOTHETICAL_GAINS = (0.0, 0.01, 0.02)
 #   filter on extreme values (p. 7) and new variables, keeping each vehicle's observed 2024 reading
 #   where a valid one exists and the model's estimate elsewhere (p. 14). DGT says the changes
 #   produced differences in some values (p. 4).
+# - 2025, by Applus IDIADA (KM_REPORT_2025_URL): "siguiendo la metodología introducida en la
+#   publicación del parque circulante de 2024", with the inspections of 2025 only, the observed
+#   reading where a valid one exists and the model's estimate elsewhere, and new variables for some
+#   categories: seats, standing places and maximum authorised mass (p. 4). Its models are fitted
+#   to another year's inspections with other variables, and the report claims comparability only
+#   for its cleaned inspection statistics, not for the model-based kilometres, so 2025 is an
+#   exercise of its own and a step from 2024 is not read as a change in travel.
 # Two consecutive years with the same label were estimated by the same approach, though with
 # refitted models; a step between different labels mixes any change in travel with the change of
 # method. The labels describe the approach; no figure is taken from the reports.
@@ -319,6 +328,10 @@ KM_METHODS = {
     2024: (
         "models fitted to 2024 inspections, with a new filter and new variables; the observed "
         "reading where a valid one exists"
+    ),
+    2025: (
+        "models fitted to 2025 inspections, with variables added for some categories; the "
+        "observed reading where a valid one exists"
     ),
 }
 KM_REPORT_2023_TITLE = (
@@ -335,6 +348,13 @@ KM_REPORT_2024_URL = (
     "https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/"
     "parque-de-vehiculos/KM_Estimados_Publicacion_Parque2024.pdf"
 )
+KM_REPORT_2025_TITLE = (
+    "Estimación de la distancia recorrida anualmente por el parque móvil para el año 2025"
+)
+KM_REPORT_2025_URL = (
+    "https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/"
+    "parque-de-vehiculos/KM-Parque-Movil-2025.pdf"
+)
 
 # The 2022 release's types whose fleet-weighted mean table 6 repeats to the kilometre. Light trucks
 # are left out: the 2022 workbook counts 936 vehicles as light trucks that the 2022 report's
@@ -349,53 +369,35 @@ KM_SERIES_SAME_TYPES = {
 }
 # Table 6 rounds its means to whole kilometres.
 KM_SERIES_TOLERANCE = 1.0
-# The 2022 workbook's types as table 6's groups, but for its heavy type, which holds two of them.
-KM_2022_GROUPS = {**KM_SERIES_SAME_TYPES, "Camión hasta 3.500Kg": "light_truck"}
-KM_2022_HEAVY = "Camión más de 3.500Kg"
-
-
-def _fleet_2022(by_type: pd.DataFrame, means: pd.Series) -> pd.Series:
-    """The 2022 release's fleet by table 6's eight groups.
-
-    The release gives heavy trucks and tractor units as one type. Its vehicles are split between the
-    two so that table 6's 2022 means for them give the type's vehicle-kilometres; the split serves
-    only to bound the fleet of a year the study has no fleet for.
-    """
-    fleet = {
-        group: float(by_type.loc[name, "n_vehicles"]) for name, group in KM_2022_GROUPS.items()
-    }
-    heavy = by_type.loc[KM_2022_HEAVY]
-    truck, tractor = float(means["heavy_truck"]), float(means["tractor_unit"])
-    tractors = (float(heavy.vehicle_km) - truck * float(heavy.n_vehicles)) / (tractor - truck)
-    if not 0 < tractors < float(heavy.n_vehicles):
-        raise ValueError("km table 6: the heavy means do not bracket the 2022 release's heavy mean")
-    fleet["heavy_truck"] = float(heavy.n_vehicles) - tractors
-    fleet["tractor_unit"] = tractors
-    return pd.Series(fleet)
+# Table 5 rounds each category's vehicle-km to a million (one decimal of its tens of millions) in
+# every year but one, so a year's total may differ from a release's own figure by half a million
+# a category.
+KM_TOTAL_TOLERANCE = 0.5e6
 
 
 def km_crosscheck() -> pd.DataFrame:
     """DGT's yearly kilometre estimates beside road fuel, one row per year, each with its step from
     the year before.
 
-    Table 6 of DGT's 2024 release sets side by side the mean annual kilometres per vehicle of three
-    separate estimation exercises, and DGT says the 2024 one used a different method, which
-    changed some values (``KM_METHODS``). The years are not one series:
-    ``comparable_with_year_before`` is true only for a year estimated by the same approach as the
-    year before, and a step that crosses the change mixes any change in travel with the change of
-    method. Table 6's 2022 means are checked against the 2022 release type by type; the check shows
-    where the row comes from, not that the years can be compared.
+    Tables 5 and 6 of DGT's latest kilometre release set side by side the vehicle-kilometres and
+    the mean annual kilometres per vehicle of every estimation exercise, each a separate one
+    (``KM_METHODS``): DGT says the 2024 one used a different method, which changed some values,
+    and the 2025 one adds variables to the 2024 method and fits its models to another year's
+    inspections. The years are not one series: ``comparable_with_year_before`` is true only for a
+    year estimated by the same approach as the year before, and a step that crosses a change mixes
+    any change in travel with the change of method. Table 6's 2022 means are checked against the
+    2022 release type by type, and table 5's totals against each release's own figure for its own
+    year; the checks show where the rows come from, not that the years can be compared.
 
     ``car_mean_km`` is table 6's mean for cars and ``car_mean_change`` its change from the year
-    before. Vehicle-kilometres need the fleet, which the study holds for 2022 (the 2022 release)
-    and 2024 (the 2024 release's detail sheet) but not 2023: ``billion_km`` is empty for 2023, and
-    ``billion_km_low`` and ``billion_km_high`` bound it with each type's fleet anywhere between its
-    2022 and 2024 counts. ``km_per_tonne_change_low`` and ``km_per_tonne_change_high`` bound the
-    change in vehicle-kilometres per tonne of road fuel from the year before.
+    before; ``billion_km`` is table 5's total and ``km_per_tonne_change`` the change from the year
+    before in vehicle-kilometres per tonne of road fuel.
     """
     km_2022 = io_exposure.read_exposure("km_medios_2022")
-    km_2024 = io_exposure.read_exposure("km_medios_tipo_2024").set_index("vehicle_group")
-    series = io_exposure.read_exposure("km_medios_serie_2024")
+    detail = io_exposure.read_exposure("km_medios_tipo")
+    tables = io_exposure.read_exposure("km_medios_serie")
+    latest = int(tables.release.max())
+    series = tables[tables.release == latest]
     means = series.pivot(index="year", columns="vehicle_group", values="mean_km")
     years = [int(year) for year in means.index]
     if years != sorted(KM_METHODS):
@@ -411,29 +413,26 @@ def km_crosscheck() -> pd.DataFrame:
                 f"km table 6: {group} {first} mean {means.loc[first, group]:,.0f} km differs from "
                 f"the {first} release's {own:,.0f} km"
             )
-    groups = list(km_2024.index)
-    if sorted(groups) != sorted(means.columns):
-        raise ValueError("km table 6: its groups are not those of the 2024 detail sheet")
-    # The two years with a fleet, and the vehicle-kilometres each release gives for its own year.
-    fleets = {
-        int(km_2022.year.iloc[0]): _fleet_2022(by_type, means.loc[first])[groups],
-        int(km_2024.year.iloc[0]): km_2024.n_vehicles.astype(float)[groups],
-    }
-    totals = {
-        int(km_2022.year.iloc[0]): float(km_2022.vehicle_km.sum()),
-        int(km_2024.year.iloc[0]): float(km_2024.total_km.sum()),
-    }
-    low_fleet = np.minimum(*fleets.values())
-    high_fleet = np.maximum(*fleets.values())
+    vehicle_km = io_exposure.read_exposure("km_vehiculos_km")
+    vehicle_km = vehicle_km[vehicle_km.release == latest]
+    if sorted(vehicle_km.vehicle_group.unique()) != sorted(means.columns):
+        raise ValueError("km table 5: its groups are not those of table 6")
+    totals = vehicle_km.groupby("year").vehicle_km.sum()
+    if [int(year) for year in totals.index] != years:
+        raise ValueError(f"km table 5: years {list(totals.index)} are not table 6's {years}")
+    # Each release's own vehicle-kilometres for its own year, which table 5 repeats.
+    own_totals = {int(km_2022.year.iloc[0]): float(km_2022.vehicle_km.sum())}
+    own_totals |= {int(year): float(part.total_km.sum()) for year, part in detail.groupby("year")}
+    for year, total in own_totals.items():
+        allowed = KM_TOTAL_TOLERANCE * len(means.columns)
+        if abs(float(totals[year]) - total) > allowed:
+            raise ValueError(
+                f"km table 5: {year} total {totals[year]:,.0f} km differs from the {year} "
+                f"release's {total:,.0f} km"
+            )
     panel = annual_panel().set_index("year")
     records = []
     for index, year in enumerate(years):
-        if year in totals:
-            billion_km = low = high = totals[year] / 1e9
-        else:
-            billion_km = np.nan
-            low = float((low_fleet * means.loc[year, groups]).sum()) / 1e9
-            high = float((high_fleet * means.loc[year, groups]).sum()) / 1e9
         records.append(
             {
                 "year": year,
@@ -441,9 +440,7 @@ def km_crosscheck() -> pd.DataFrame:
                 "comparable_with_year_before": index > 0
                 and KM_METHODS[year] == KM_METHODS[years[index - 1]],
                 "car_mean_km": float(means.loc[year, "car"]),
-                "billion_km": billion_km,
-                "billion_km_low": low,
-                "billion_km_high": high,
+                "billion_km": float(totals[year]) / 1e9,
                 "road_fuel_tonnes": float(panel.loc[year, "road_fuel_tonnes"]),
             }
         )
@@ -451,12 +448,11 @@ def km_crosscheck() -> pd.DataFrame:
     before = out.shift()
     out["car_mean_change"] = out.car_mean_km / before.car_mean_km - 1
     fuel = out.road_fuel_tonnes / before.road_fuel_tonnes
-    out["km_per_tonne_change_low"] = out.billion_km_low / before.billion_km_high / fuel - 1
-    out["km_per_tonne_change_high"] = out.billion_km_high / before.billion_km_low / fuel - 1
+    out["km_per_tonne_change"] = out.billion_km / before.billion_km / fuel - 1
     return out
 
 
-# --------------------------------------------------------------------------- 1993 to 2024
+# --------------------------------------------------------------------------- 1993 to the latest year
 
 
 @dataclass
@@ -893,7 +889,7 @@ def long_run_projection_sensitivity() -> pd.DataFrame:
 
 
 def long_run_efficiency_sensitivity() -> pd.DataFrame:
-    """The 2020–2024 per-fuel ratio to trend under hypothetical extra drifts of the fuel proxy.
+    """The per-fuel ratio to trend from 2020 under hypothetical extra drifts of the fuel proxy.
 
     Projecting the pre-2020 per-fuel trend assumes that whatever moved kilometres per tonne during
     its last segment went on at the same pace. This shows what an *extra* ``g`` a year from 2020
@@ -1055,13 +1051,24 @@ def interurban_network_coverage() -> pd.DataFrame:
     share of interurban deaths outside the counted networks can be measured year by year:
     ``deaths_outside`` sums municipal (4), other (5) and unspecified owners. ``deaths_series`` is
     the yearbook's interurban count for the same year, against which the microdata total is
-    checked.
+    checked. The owner is read as :func:`dgt_coding.road_owner` reads it: in 2025 the Catalan
+    provinces' records code their State roads as another body's, and those crashes are read as on
+    the State's roads.
     """
     crashes = pd.read_parquet(
-        DGT_PROCESSED_CRASHES, columns=["ANYO", "zone", "TITULARIDAD_VIA", "n_deaths"]
+        DGT_PROCESSED_CRASHES,
+        columns=[
+            "ANYO",
+            "zone",
+            "ZONA_AGRUPADA",
+            "COD_PROVINCIA",
+            "CARRETERA",
+            "TITULARIDAD_VIA",
+            "n_deaths",
+        ],
     )
     crashes = crashes[crashes.zone == "interurban"]
-    owner = crashes.TITULARIDAD_VIA.astype("float").fillna(-1).astype(int)
+    owner = dgt_coding.road_owner(crashes).astype("float").fillna(-1).astype(int)
     deaths = crashes.n_deaths.astype(int)
     by_year = pd.DataFrame(
         {

@@ -3,8 +3,8 @@ of, and which age mixes the rest can be given.
 
 The central estimate (:mod:`dgt_stats.exposure_risk.national`) carries the EMEF's and the Madrid
 survey's working-day car-driver km per resident, by age and sex, to Spain's population. Over the
-working days of 2024 that is about half of DGT's 2024 car kilometres less taxis and ride-hailing
-cars. The central estimate spreads DGT's whole total with the working-day age mix, so it assumes
+working days of the year (``national.YEAR``) that is about half of DGT's car kilometres for that
+year less taxis and ride-hailing cars. The central estimate spreads DGT's whole total with the working-day age mix, so it assumes
 that the other half has the same age mix. This module measures the pieces of that half with the
 data in the repository, and gives the rest other age mixes, which
 :mod:`dgt_stats.exposure_risk.ranges` uses.
@@ -12,20 +12,21 @@ data in the repository, and gives the rest other age mixes, which
 **Components** (:func:`components`), added in this order, each at the setting that explains least
 and at the one that explains most:
 
-1. *Working days*: the EMEF's km per working day times the working days of 2024: the weekdays
-   less the paid public holidays that fall on one (fourteen a year, two of them local, of which
-   the two national holidays on a Saturday in 2024 take none; :func:`national.working_days`).
+1. *Working days*: the EMEF's km per working day times the working days of the year: the
+   weekdays less the paid public holidays that fall on one (fourteen a year, two of them local, of
+   which the national holidays on a Saturday take none; :func:`national.working_days`).
 2. *Professionals' work driving*: the EMEF counts, but does not describe, the trips in the course
    of work of people who make eight or more a day; 25% or 50% of them as car trips of the age
    group's mean car-trip length (:data:`dgt_stats.emef.exposure.PROFESSIONAL_CAR_SHARES`).
 3. *Regional level*: how much more Spain drives per resident than the province of Barcelona, from
-   MOVILIA 2006 car trips per resident (province against Spain) and DGT's 2024 car km per resident
-   by the owner's autonomous community (Catalonia against Spain, with and without Madrid, where
-   many company fleets are registered). It scales components 1 and 2.
-4. *Non-working days*: the other days of 2024, each carrying 60% or 100% of a working day's
+   MOVILIA 2006 car trips per resident (province against Spain) and DGT's car km per resident of
+   the year by the owner's autonomous community (Catalonia against Spain, with and without Madrid,
+   where many company fleets are registered). It scales components 1 and 2.
+4. *Non-working days*: the other days of the year, each carrying 60% or 100% of a working day's
    resident driving (:data:`NON_WORKING_RATIOS`, an assumption; MOVILIA 2006 is the evidence).
 5. *Months outside the fieldwork*: the ratio of the year's mean daily petrol sales, road fuel
-   sales or toll-motorway traffic to the mean over the days of the 2024 EMEF fieldwork.
+   sales or toll-motorway traffic to the mean over its days that fall in the months of the 2024
+   EMEF fieldwork, each month weighted by its fieldwork days.
 
 The *remainder* is DGT's total less components 1-5; it is what no measured piece accounts for.
 Company-registered cars and car hire without driver are reported beside the components and not
@@ -51,7 +52,7 @@ import pandas as pd
 from dgt_stats import io_exposure, io_population, io_traffic
 from dgt_stats.emef import exposure, publication
 from dgt_stats.exposure_risk import national
-from dgt_stats.paths import RAW_DATA_DIR
+from dgt_stats.paths import RAW_DATA_DIR, km_raw_path
 
 YEAR = national.YEAR
 GROUPS = national.GROUPS
@@ -66,7 +67,7 @@ FIELDWORK_2024: tuple[tuple[dt.date, dt.date], ...] = (
     (dt.date(2024, 4, 1), dt.date(2024, 6, 21)),
     (dt.date(2024, 9, 26), dt.date(2024, 11, 27)),
 )
-KM_COMMUNITIES_PATH = RAW_DATA_DIR / "dgt" / "km_itv_2024" / "km_comunidades_2024.xlsx"
+KM_COMMUNITIES_PATH = km_raw_path("km_comunidades", YEAR)
 CATALONIA = ("08", "17", "25", "43")
 MADRID = ("28",)
 MOVILIA_2006 = national.MOVILIA_PATH
@@ -118,7 +119,7 @@ def _check_title(path, sheet: str, start: str) -> None:
 @cache
 def regional_evidence() -> pd.DataFrame:
     """Spain's level of car driving per resident against the province of Barcelona (MOVILIA 2006)
-    and against Catalonia (DGT 2024, by the owner's autonomous community)."""
+    and against Catalonia (DGT, the year's kilometres by the owner's autonomous community)."""
     for sheet, start in (
         ("T61-1", "61. Desplazamientos según modo principal"),
         ("T61-5", "61. Desplazamientos según modo principal"),
@@ -145,7 +146,7 @@ def regional_evidence() -> pd.DataFrame:
         }
         for day, rate in per_resident.items()
     ]
-    km = pd.read_excel(KM_COMMUNITIES_PATH, "Detalle 2024", header=0)
+    km = pd.read_excel(KM_COMMUNITIES_PATH, f"Detalle {YEAR}", header=0)
     km.columns = ["category", "community", "cars", "km", "mean_km"]
     km = km[(km.category.str.strip() == "Turismos") & (km.community != "Extranjero")]
     km = km.set_index("community")
@@ -182,7 +183,7 @@ def regional_evidence() -> pd.DataFrame:
     rows += [
         {
             "evidence": "regional level",
-            "measure": f"{label} (DGT 2024, by the owner's autonomous community)",
+            "measure": f"{label} (DGT {YEAR}, by the owner's autonomous community)",
             "value": float(value),
             "used_as_regional_factor": used,
         }
@@ -210,8 +211,8 @@ def _fieldwork_day_weights() -> pd.Series:
 
 @cache
 def seasonal_evidence(year: int = YEAR) -> pd.DataFrame:
-    """The year's mean daily fuel sales and toll-motorway traffic over their mean on the days of
-    the EMEF 2024 fieldwork, each month weighted by its fieldwork days."""
+    """The year's mean daily fuel sales and toll-motorway traffic over their mean on its days in
+    the months of the EMEF 2024 fieldwork, each month weighted by its fieldwork days."""
     fuel = io_traffic.read_cores_fuel()
     toll = io_traffic.read_toll_traffic()
     weights = _fieldwork_day_weights()
@@ -248,9 +249,9 @@ def seasonal_factors() -> tuple[float, float]:
 
 @cache
 def fleet_evidence() -> pd.DataFrame:
-    """Kilometres of company-registered cars, car hire without driver and driving schools (DGT
-    2024): reported beside the components, not added to them."""
-    km = io_exposure.read_exposure("km_edad_propietario_2024")
+    """Kilometres of company-registered cars, car hire without driver and driving schools (DGT,
+    the year's release): reported beside the components, not added to them."""
+    km = io_exposure.read_exposure("km_edad_propietario")
     company = float(
         km[(km.vehicle_group == "car") & (km.year == YEAR) & km.is_company].total_km.sum()
     )
@@ -340,7 +341,8 @@ def _mix_samples() -> dict[str, pd.Series]:
 
 
 def components() -> pd.DataFrame:
-    """The decomposition of DGT's 2024 car km less taxis and ride-hailing cars. Each part's age mix
+    """The decomposition of DGT's car km of the year less taxis and ride-hailing cars. Each part's
+    age mix
     is given by its shares at 18-29 and 65 and over, with the respondents they rest on; under the
     survey's rule (:mod:`dgt_stats.emef.publication`) a share on fewer than 20 is left empty."""
     total = national.dgt_car_km()

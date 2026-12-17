@@ -29,7 +29,11 @@ def main() -> int:
     )
     started = time.perf_counter()
     TABLES_DIR.mkdir(parents=True, exist_ok=True)
-    crashes = features.read_crashes(features.RECORDING_COLUMNS)
+    crashes = features.model_crashes(features.read_crashes(features.RECORDING_COLUMNS))
+    log.info(
+        "left out: %s Catalan crashes recorded with placeholders for their circumstances",
+        f"{crashes.attrs['placeholder_records']:,}",
+    )
     frame = features.model_frame(crashes)
     log.info("model frame: %s crashes, %d predictors", f"{len(frame):,}", len(features.PREDICTORS))
     log.info(
@@ -40,6 +44,10 @@ def main() -> int:
         "road type 14 read as an urban street for %s street crashes in %s",
         f"{frame.attrs['streets_recoded_crashes']:,}",
         features.province_years(frame.attrs["streets_recoded"]) or "no province-year",
+    )
+    log.info(
+        "zone read as interurban road for %s crashes on Barcelona's rondes coded urban crossings",
+        f"{frame.attrs['rondes_recoded_crashes']:,}",
     )
     log.info(
         "not read in the Catalan records: %s (%s crashes)",

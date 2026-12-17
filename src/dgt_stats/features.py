@@ -26,22 +26,24 @@ the frame passed in, all years together; the counts are of predictors only, neve
 ``models.holdout_check`` repeats the merge on the training years alone, so the held-out years
 decide nothing about the model scored on them.
 
-Two predictors correct DGT's coding rather than reading it. In the province-years whose junction
-flag is the wrong way round (:func:`inverted_junction_rows`, the DGT microdata audit's rule: the
-four Catalan provinces in 2023 and 2024), the flag is read the other way round
+Three predictors correct DGT's coding rather than reading it. In the province-years whose
+junction flag is the wrong way round (:func:`inverted_junction_rows`, the DGT microdata audit's
+rule: the four Catalan provinces from 2023), the flag is read the other way round
 (:func:`junction_codes`); the other treatments are fitted as a sensitivity
 (``models.junction_sensitivity``). In the province-years that code their urban streets as road
 type 14, "other" (:func:`streets_coded_other`: the four Catalan provinces in 2024), those crashes
-are read as urban streets (:func:`road_codes`). The processed layer keeps both fields as DGT
-publishes them, so the audits can still find the breaks.
+are read as urban streets (:func:`road_codes`). The crashes on Barcelona's rondes that the records
+code as urban crossings (2025, :func:`dgt_coding.rondes_coded_urban_crossing`) are read as on an
+interurban road, their zone in every other year (:func:`zone_codes`). The processed layer keeps
+the fields as DGT publishes them, so the audits can still find the breaks.
 """
 
 from __future__ import annotations
 
 import pandas as pd
 
-from dgt_stats import codes
-from dgt_stats.paths import DGT_PROCESSED_CRASHES
+from dgt_stats import codes, dgt_coding
+from dgt_stats.paths import DGT_PROCESSED_CRASHES, MICRODATA_YEARS
 
 PROCESSED_CRASHES = DGT_PROCESSED_CRASHES
 
@@ -78,6 +80,8 @@ DARK_HOURS = (1, 2, 3, 4)
 # A level with fewer crashes than this is merged into the reference level: it cannot be estimated
 # (several such levels have no events at all) and would only add noise to the table.
 MIN_LEVEL_CRASHES = 500
+# The year whose odds the year terms are relative to: the last year before the pandemic.
+REFERENCE_YEAR = 2019
 
 # Each predictor: source column, ordered levels (reference first) and a code -> level map.
 # Codes not listed fall to ``fallback`` (the missing markers 999/998 are handled first).
@@ -166,8 +170,8 @@ PREDICTORS: dict[str, dict[str, object]] = {
     "junction": {
         # The yes/no field, read the other way round in the province-years whose flag is
         # inverted (:func:`junction_codes`); the junction type (NUDO_INFO) only decides which
-        # province-years those are. ``models.period_refits`` fits 2016-2022 and 2023-2024 apart
-        # as a check that the corrected flag means the same in both.
+        # province-years those are. ``models.period_refits`` fits the years before 2023 and those
+        # from it apart as a check that the corrected flag means the same in both.
         "source": "NUDO",
         "levels": ["not at a junction", "at a junction"],
         "map": {2: "not at a junction", 1: "at a junction"},
@@ -244,9 +248,13 @@ PREDICTORS: dict[str, dict[str, object]] = {
         "fallback": "3 or more vehicles",
     },
     "year": {
+        # One level per year of the microdata, the reference first.
         "source": "ANYO",
-        "levels": ["2019", "2016", "2017", "2018", "2020", "2021", "2022", "2023", "2024"],
-        "map": {year: str(year) for year in range(2016, 2025)},
+        "levels": [
+            str(year)
+            for year in sorted(MICRODATA_YEARS, key=lambda year: (year != REFERENCE_YEAR, year))
+        ],
+        "map": {year: str(year) for year in MICRODATA_YEARS},
         "fallback": NOT_SPECIFIED,
     },
 }
@@ -276,19 +284,21 @@ def labels_in_text(predictors: tuple[str, ...]) -> str:
 # The junction type: DGT records it for a crash at a junction and leaves it empty otherwise, so it
 # shows where the junction flag is the wrong way round (:func:`inverted_junction_rows`).
 JUNCTION_TYPE = "NUDO_INFO"
+# The municipality and road name, which find the crashes on Barcelona's rondes (:func:`zone_codes`).
+PLACE_COLUMNS = ["COD_MUNICIPIO", "CARRETERA"]
 MODEL_COLUMNS = list(
     dict.fromkeys(
         ["ANYO", "COD_PROVINCIA", "fatal", "serious"]
         + [str(spec["source"]) for spec in PREDICTORS.values()]
-        + [JUNCTION_TYPE]
+        + [JUNCTION_TYPE, *PLACE_COLUMNS]
     )
 )
 # With the right-of-way flags, which describe how priority was regulated at the junction: the
 # columns :func:`junction_coding_table` reads.
 JUNCTION_COLUMNS = [*MODEL_COLUMNS, *codes.PRIORI_COLUMNS]
-# With the 24-hour counts and the hour: the columns ``scripts/model.py`` reads,
-# :func:`outcome_recording_table` included.
-RECORDING_COLUMNS = [*JUNCTION_COLUMNS, *RECORDING_OUTCOME, HOUR]
+# With the 24-hour counts, the 30-day deaths and the hour: the columns ``scripts/model.py`` reads,
+# :func:`outcome_recording_table` and the placeholder records (:func:`model_crashes`) included.
+RECORDING_COLUMNS = [*JUNCTION_COLUMNS, *RECORDING_OUTCOME, "TOTAL_MU30DF", HOUR]
 
 # Road type 14, "other", is DGT's code for a road of no other type. A province-year in which more
 # than this share of the street-zone crashes carry it codes its urban streets that way (the four
@@ -323,6 +333,16 @@ def read_crashes(columns: list[str] | None = None) -> pd.DataFrame:
     return pd.read_parquet(PROCESSED_CRASHES, columns=columns or JUNCTION_COLUMNS)
 
 
+def model_crashes(crashes: pd.DataFrame) -> pd.DataFrame:
+    """The crashes the association analysis reads: all but the Catalan deaths recorded with
+    placeholders for the crash's circumstances (:func:`dgt_coding.placeholder_records`), whose
+    hour, road and conditions describe no crash. ``attrs["placeholder_records"]`` counts them."""
+    placeholders = dgt_coding.placeholder_records(crashes)
+    out = crashes[~placeholders].copy()
+    out.attrs["placeholder_records"] = int(placeholders.sum())
+    return out
+
+
 def _codes(predictor: str, level: str) -> list[int]:
     """DGT's codes for a predictor's level, from the predictor's own map."""
     mapping: dict = PREDICTORS[predictor]["map"]  # type: ignore[assignment]
@@ -346,6 +366,17 @@ def streets_coded_other(crashes: pd.DataFrame) -> pd.Series:
     counts = pd.DataFrame({"street": street, "other": other}).groupby(keys)
     share = counts.other.transform("sum") / counts.street.transform("sum")
     return (other & share.gt(STREETS_CODED_OTHER_SHARE)).rename("street_coded_other")
+
+
+def zone_codes(crashes: pd.DataFrame) -> pd.Series:
+    """DGT's zone as the model reads it: as published, except that the crashes on Barcelona's
+    rondes that the records code as urban crossings (:func:`dgt_coding.rondes_coded_urban_crossing`)
+    are read as on an interurban road. A frame without the place columns is read as published."""
+    out = pd.to_numeric(crashes["ZONA"], errors="coerce").astype("Int64")
+    if not all(column in crashes for column in PLACE_COLUMNS):
+        return out
+    rondes = dgt_coding.rondes_coded_urban_crossing(crashes)
+    return out.mask(rondes, _codes("zone", "interurban road")[0])
 
 
 def road_codes(crashes: pd.DataFrame) -> pd.Series:
@@ -625,6 +656,8 @@ def model_frame(
             raw = junction_codes(crashes, junction, flags)
         elif name == "road":
             raw = road_codes(crashes)
+        elif name == "zone":
+            raw = zone_codes(crashes)
         mapped = _level_series(raw, spec)
         reference = str(list(spec["levels"])[0])  # type: ignore[index]
         for source_level, target in dict(spec.get("fold", {})).items():  # type: ignore[union-attr]
@@ -656,6 +689,9 @@ def model_frame(
         (int(province), int(year)) for province, year in zip(pairs.province, pairs.year)
     )
     out.attrs["streets_recoded_crashes"] = int(streets.sum())
+    # The crashes on Barcelona's rondes coded as urban crossings, read as on an interurban road.
+    published_zone = pd.to_numeric(crashes["ZONA"], errors="coerce").astype("Int64")
+    out.attrs["rondes_recoded_crashes"] = int(zone_codes(crashes).ne(published_zone).sum())
     out.attrs["not_read"] = tuple(not_read)
     return out
 

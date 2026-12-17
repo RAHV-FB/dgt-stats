@@ -217,9 +217,10 @@ def _facts() -> SimpleNamespace:
         < float(truck_this_year.ratio_per_bn_km_low)
         and float(occupants_pooled.ratio_per_bn_km_high) < float(truck_pooled.ratio_per_bn_km_low),
         "DGT's first kilometre exercise is the year compared here; of the later ones, the first "
-        "followed the same approach and the last used another method": km_years[0] == year
+        "followed the same approach and each one after it used another method": km_years[0] == year
         and same_approach == [km_years[1]]
-        and new_method == km_years[2:] == [km_years[-1]],
+        and new_method == km_years[2:]
+        and len(new_method) >= 1,
     }
     failed = [claim for claim, holds in checks.items() if not holds]
     if failed:
@@ -398,7 +399,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         "<p>DGT has since estimated the kilometres for "
         f"{_join([str(y) for y in f.same_approach])}, by the same approach, and for "
         f"{_join([str(y) for y in f.new_method])}, by a different method that DGT says changed "
-        'some values (<a href="sources.html#kilometre-estimates">kilometre estimates</a>). The '
+        "some values"
+        + (f", extended in {_join([str(y) for y in f.new_method[1:]])}" if f.new_method[1:] else "")
+        + ' (<a href="sources.html#kilometre-estimates">kilometre estimates</a>). The '
         f"vehicles page uses the kilometres for {year} only and does not compare rates built on "
         f"different years' kilometre estimates: a change from {year} to {f.new_method[-1]} could "
         "not be told apart from the change of method. The crash counts include "

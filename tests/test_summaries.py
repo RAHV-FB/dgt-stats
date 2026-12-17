@@ -15,13 +15,17 @@ pytestmark = pytest.mark.skipif(
 
 def test_other_road_by_period_splits_the_pooled_row() -> None:
     other = summaries.other_road_by_period().set_index("period")
-    assert list(other.index) == ["2016-2023", "2024"]
+    # The Catalan records code their urban streets "other" in 2024 alone, so the years before it
+    # and the year after it are periods of their own.
+    assert list(other.index) == ["2016-2023", "2024", "2025"]
+    assert other.recoded.tolist() == [False, True, False]
     assert (
         other.crashes.sum() == summaries.read_crashes(["road_group"]).road_group.eq("other").sum()
     )
     assert other.share_of_row.sum() == pytest.approx(1, abs=1e-3)
-    assert other.loc["2024", "share_of_row"] == pytest.approx(0.3945, abs=5e-4)
+    assert other.loc["2024", "share_of_row"] == pytest.approx(0.3649, abs=5e-4)
     assert other.loc["2024", "street_share"] > 0.8 > other.loc["2016-2023", "street_share"]
+    assert other.loc["2025", "street_share"] < 0.5
     # the 2024 "other" row is mostly urban street and much less deadly than the 2016-2023 one
     assert other.loc["2016-2023", "fatal_share"] > 2 * other.loc["2024", "fatal_share"]
     assert (other.fatal_share == (other.fatal_crashes / other.crashes).round(4)).all()
@@ -31,7 +35,7 @@ def test_registry_holds_only_tables_the_site_or_a_figure_uses() -> None:
     names = set(summaries.SUMMARIES)
     # One prefix per page: the six pillars (risk, longrun, season, drivers, speed, factor), the
     # road classes (road), the earlier analyses they keep
-    # (q6 vehicles, q8 policy, q9 speed status), the 2024 road-type recoding (q2) and the crash
+    # (q6 vehicles, q8 policy, q9 speed status), the Catalan road-type recoding (q2) and the crash
     # explorer's counts (explore). The severity models are written by scripts/model.py and are not
     # here.
     assert {name.split("_")[0] for name in names} == {

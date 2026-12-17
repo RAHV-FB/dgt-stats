@@ -36,8 +36,6 @@ MEASURE_SHORT = {
     "count": "Deaths",
     "road_fuel": "Deaths per tonne of fuel",
 }
-# The prose says a coverage gap of this size moves the comparison by less than this.
-COVERAGE_TOLERANCE = 0.01
 # A projected year this close to its trend is described as on it.
 ON_TREND = 0.01
 # A year inside its range by less than this is described as at the edge of it.
@@ -103,23 +101,12 @@ def _size(ratio: float, decimals: int = 1) -> str:
     return _fmt_pct(abs(float(ratio) - 1), decimals)
 
 
-def _bounded(low: float, high: float) -> str:
-    """A change known only within bounds, in words that take their direction from the bounds:
-    'between 0.2% lower and 3.0% higher', 'between 2.8% and 5.8% lower' when both fall, or 'up to
-    3.0% higher' when the other bound prints as 0.0%. A bound that prints as 0.0% is no change, so
-    no zero is given a direction."""
-    low, high = (0.0 if _fmt_pct(abs(float(v))) == _fmt_pct(0) else float(v) for v in (low, high))
-    if low == high == 0:
-        raise ValueError("both bounds of the change print as no change, so it has no direction")
-    if low >= 0:
-        if low == 0:
-            return f"up to {_fmt_pct(high)} higher"
-        return f"between {_fmt_pct(low)} and {_fmt_pct(high)} higher"
-    if high <= 0:
-        if high == 0:
-            return f"up to {_fmt_pct(-low)} lower"
-        return f"between {_fmt_pct(-high)} and {_fmt_pct(-low)} lower"
-    return f"between {_fmt_pct(-low)} lower and {_fmt_pct(high)} higher"
+def _higher_or_lower(value: float) -> str:
+    """A change in words that take their direction from its sign: '0.6% higher', '2.8% lower'.
+    A change that prints as 0.0% has no direction, so it is refused."""
+    if _fmt_pct(abs(float(value))) == _fmt_pct(0):
+        raise ValueError("the change prints as no change, so it has no direction")
+    return f"{_fmt_pct(abs(float(value)))} {'higher' if float(value) > 0 else 'lower'}"
 
 
 def _facts() -> SimpleNamespace:
@@ -255,6 +242,12 @@ def _facts() -> SimpleNamespace:
     km_pandemic = km_check.loc[("per_km", pandemic)]
     km_projected = [km_check.loc[("per_km", year)] for year in range(pandemic, km_last + 1)]
     fuel_km_row = km_check.loc[("per_fuel", km_last)]
+    # The projected years in which interurban deaths over national fuel lie outside their range.
+    fuel_km_out = [
+        year
+        for year in range(pandemic, km_last + 1)
+        if bool(km_check.loc[("per_fuel", year)].outside_interval)
+    ]
     km_base = int(km_row.projection_start)
     share = coverage.outside_share
     share_shift = (1 - float(share.loc[km_last])) / (1 - float(share.loc[fit_end])) - 1
@@ -304,6 +297,8 @@ def _facts() -> SimpleNamespace:
             "one approach and one across a change of method"
         )
     like_year, changed_year = like_years[0], changed_years[0]
+    # The exercises after the first change of method, each made unlike the one before.
+    later_years = changed_years[1:]
     like_step, changed_step = exercises.loc[like_year], exercises.loc[changed_year]
 
     # The page and the notes state each of these; stop if the tables stop supporting them.
@@ -317,9 +312,11 @@ def _facts() -> SimpleNamespace:
         == [pandemic, second]
         and all(float(count[y].ratio) < 1 for y in count_out)
         and count_back == second + 1,
-        "per fuel inside in the pandemic years and outside, above, in the last two": fuel_out
-        == list(recent)
-        and all(float(fuel[y].ratio) > 1 for y in recent)
+        "per fuel inside in the pandemic years and outside, above, every year from a later year "
+        "to the last": bool(fuel_out)
+        and fuel_out == list(range(fuel_out[0], last + 1))
+        and fuel_out[0] > second
+        and all(float(fuel[y].ratio) > 1 for y in fuel_out)
         and last - 2 > pandemic,
         "per fuel projected from the count's last turning point: above trend, last year inside": (
             all(float(row.ratio) > 1 for row in fuel_later)
@@ -386,14 +383,26 @@ def _facts() -> SimpleNamespace:
         )
         < ON_TREND
         and km_fall > 0,
-        "interurban deaths over national fuel above their interval": bool(
+        "interurban deaths over national fuel inside their range in the last measured year and "
+        "above it only in earlier years, when the measure per km was inside": not bool(
             fuel_km_row.outside_interval
         )
-        and float(fuel_km_row.ratio) > 1,
+        and bool(fuel_km_out)
+        and all(
+            float(km_check.loc[("per_fuel", year)].ratio) > 1
+            and not bool(km_check.loc[("per_km", year)].outside_interval)
+            for year in fuel_km_out
+        )
+        and max(fuel_km_out) < km_last,
         "microdata reproduce the interurban series": bool(
             (coverage.deaths_microdata == coverage.deaths_series).all()
         ),
-        "coverage shift under the tolerance": abs(share_shift) < COVERAGE_TOLERANCE,
+        "counting only deaths on the measured roads keeps the last year inside its range": float(
+            km_row.range_low
+        )
+        < float(km_row.ratio) * (1 + share_shift)
+        < float(km_row.range_high)
+        and _fmt_pct(abs(share_shift), 0) != _fmt_pct(0, 0),
         "interurban km per tonne grew, and faster after the fit than before": 0
         < drift_before
         < drift_after,
@@ -432,10 +441,11 @@ def _facts() -> SimpleNamespace:
         "deaths rose as a count, fell per resident and rose per tonne of fuel": (
             ratio["count"] > 1 and ratio["residents"] < 1 and ratio["road_fuel"] > 1
         ),
-        "admissions rise beyond ordinary variation only per tonne of fuel, and a small drift in "
-        "kilometres per tonne would bring that within it": (
-            [key for key in hosp.index if _beyond(hosp.loc[key])] == ["road_fuel"]
-            and float(hosp.loc["road_fuel", "ratio_low_yty"]) > 1
+        "admissions rise beyond ordinary variation in number and per tonne of fuel but not per "
+        "resident, and a small drift in kilometres per tonne would bring the rise per tonne "
+        "within it": (
+            [key for key in hosp.index if _beyond(hosp.loc[key])] == ["count", "road_fuel"]
+            and all(float(hosp.loc[key, "ratio_low_yty"]) > 1 for key in ("count", "road_fuel"))
             and 0 < hosp_drift < 0.01
         ),
         "annual counts scatter more than Poisson chance": all(
@@ -447,24 +457,33 @@ def _facts() -> SimpleNamespace:
         "a smaller extra drift clears the later year's excess than the earlier year's": 0
         < needed(last)
         < needed(last - 1),
-        "measured interurban km per tonne grew faster after the fit by more than the earlier "
-        "year's excess needs, as printed": km_last == last - 1
+        "measured interurban km per tonne grew faster after the fit by more than the last "
+        "measured year's excess in deaths per tonne of fuel needs, as printed": km_last in fuel_out
         and drift_extra > needed(km_last)
         and float(f"{drift_extra * 100:.1f}") > float(_points_up(needed(km_last))),
-        # DGT's kilometres: three exercises, the second by the approach of the first and the third
-        # by another method, so one step is compared and the other is named as crossing the change.
-        "DGT's kilometres are three yearly exercises, one step within one approach and the last "
-        "across a change of method": exercise_years
-        == list(range(exercise_years[0], exercise_years[0] + 3))
+        # DGT's kilometres: yearly exercises, the second by the approach of the first and each
+        # later one by another method, so one step is compared and the others are named as
+        # crossing a change.
+        "DGT's kilometres are consecutive yearly exercises, one step within one approach and "
+        "every later step across a change of method": len(exercise_years) >= 3
+        and exercise_years == list(range(exercise_years[0], exercise_years[-1] + 1))
         and like_years == [exercise_years[1]]
-        and changed_years == [exercise_years[2]]
+        and changed_years == exercise_years[2:]
         and not bool(same_approach.iloc[0]),
-        "the study holds DGT's fleet for the first and last exercises only": bool(
-            exercises.billion_km.isna().tolist() == [False, True, False]
+        "DGT's latest release gives every exercise's vehicle-kilometres": bool(
+            exercises.billion_km.notna().all()
         ),
-        "each step's change in km per tonne is bounded, low below high": all(
-            float(step.km_per_tonne_change_low) < float(step.km_per_tonne_change_high)
+        "the compared step and the first step across the change of method each print as a "
+        "change in km per tonne": all(
+            _fmt_pct(abs(float(step.km_per_tonne_change))) != _fmt_pct(0)
             for step in (like_step, changed_step)
+        ),
+        "each DGT kilometre report is cited for the exercise it describes": (
+            risk_trends.KM_REPORT_2024_TITLE.endswith(str(changed_year))
+            and all(
+                getattr(risk_trends, f"KM_REPORT_{year}_TITLE").endswith(str(year))
+                for year in later_years
+            )
         ),
     }
     failed = [name for name, ok in checks.items() if not ok]
@@ -518,9 +537,11 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"{size(deaths, 'count')} more than in {base}. Per resident they fell "
         f"{size(deaths, 'residents')} and per tonne of road fuel sold they rose "
         f"{size(deaths, 'road_fuel')}, because the population grew while fuel sales fell. People "
-        f"admitted to hospital after a crash rose {size(hosp, 'road_fuel')} per tonne of road "
-        "fuel, beyond ordinary variation, an excess that would vanish had kilometres per tonne "
-        f"of fuel grown {_fmt_pct(f.hosp_drift)} a year faster.</p>"
+        f"admitted to hospital after a crash rose {size(hosp, 'count')} in number and "
+        f"{size(hosp, 'road_fuel')} per tonne of road fuel, both beyond ordinary variation, and "
+        f"{size(hosp, 'residents')} per resident, within it. Per tonne of fuel the excess would "
+        f"vanish had kilometres per tonne of fuel grown {_fmt_pct(f.hosp_drift)} a year "
+        "faster.</p>"
     )
     body += table(
         pd.DataFrame(rows),
@@ -589,9 +610,9 @@ def page_long_run(captions: dict[str, str]) -> str:
         "segment gone on with its ordinary scatter. The count was below its range in "
         f"{_year_list(f.count_out)} and has been within "
         f"it since {f.count_back}. Deaths per tonne of fuel stayed within range in those years, "
-        f"because fuel sales fell too, and were {_off(fuel[last - 1].ratio)} and "
-        f"{_off(fuel[last].ratio)} above the trend in {last - 1} and {last}, outside its "
-        "range.</p>"
+        f"because fuel sales fell too, and have been above it every year since {f.fuel_out[0]}: "
+        f"{_off(fuel[last - 1].ratio)} and {_off(fuel[last].ratio)} above the trend in "
+        f"{last - 1} and {last}.</p>"
     )
     yearly = []
     for year in range(plateau_start, last + 1):
@@ -621,8 +642,13 @@ def page_long_run(captions: dict[str, str]) -> str:
     body += (
         f"<p>Started in {plateau_start}, where the count turned, instead of {f.fuel_start}, the "
         f"trend leaves smaller excesses: {_off(f.fuel_later[0].ratio)} and "
-        f"{_off(f.fuel_later[1].ratio)}, {_where(f.fuel_later[0])} in {last - 1} and "
-        f"{_where(f.fuel_later[1])} in {last}. Had the kilometres a tonne of fuel represents "
+        f"{_off(f.fuel_later[1].ratio)}, "
+        + (
+            f"both {_where(f.fuel_later[0])}, in {last - 1} and {last}"
+            if _where(f.fuel_later[0]) == _where(f.fuel_later[1])
+            else f"{_where(f.fuel_later[0])} in {last - 1} and {_where(f.fuel_later[1])} in {last}"
+        )
+        + ". Had the kilometres a tonne of fuel represents "
         f"grown {_points_up(f.needed(last - 1))} percentage points a year faster from "
         f"{f.pandemic} than before, the {last - 1} excess would also fall within the range; for "
         f"{last}, {_points_up(f.needed(last))} points would be enough. The projections under "
@@ -637,8 +663,10 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"{f.km_last} were {_against(f.km_row.ratio)}, inside its range of "
         f"±{_off(f.km_row.range_high)}. Roads run by municipalities and other bodies, where "
         f"{_fmt_pct(float(f.share.min()))} to {_fmt_pct(float(f.share.max()))} of interurban "
-        f"deaths occurred each year from {f.cov_first} to {f.cov_last}, are not measured; that "
-        f"moves the comparison by less than {_fmt_pct(COVERAGE_TOLERANCE, 0)}.</p>"
+        f"deaths occurred each year from {f.cov_first} to {f.cov_last}, are not measured; "
+        f"counting only the deaths on the measured roads would move the {f.km_last} comparison "
+        f"{_fmt_pct(abs(f.share_shift), 0)} {'lower' if f.share_shift < 0 else 'higher'}, still "
+        "inside the range.</p>"
     )
     body += (
         '<h2 id="road-fuel">Road fuel stands in for kilometres driven, which no source counts '
@@ -648,8 +676,10 @@ def page_long_run(captions: dict[str, str]) -> str:
         "elsewhere, so a change per tonne cannot be read as a change per kilometre. Divided by "
         "national road fuel instead, as a check on road fuel as a measure of traffic, the "
         "interurban deaths were "
-        f"{_against(f.fuel_km_row.ratio, 'their trend')} in {f.km_last}, outside its range.</p>"
-        "<p>The measures part because measured kilometres per tonne of fuel grew "
+        f"{_against(f.fuel_km_row.ratio, 'their trend')} in {f.km_last}, inside its range; they "
+        f"were above it in {_year_list(f.fuel_km_out)}, when deaths per measured kilometre were "
+        "not.</p>"
+        "<p>Measured kilometres per tonne of fuel grew "
         f"{f.drift_extra * 100:.1f} percentage points a year faster after {fit_end} than "
         f"before; had kilometres per tonne grown that much faster on all roads, the {f.km_last} "
         "excess in deaths per tonne of fuel would fall within its range. Whether they did is "
@@ -764,14 +794,18 @@ def technical_notes(captions: dict[str, str]) -> str:
         "Two panels of interurban deaths as a ratio to their pre-pandemic trend, with the "
         f"trend's range shaded from {pandemic}. Per measured kilometre the ratio stays within "
         "the range every year; over national road fuel, shown as a check on fuel as a measure "
-        f"of traffic, it rises above the range in {f.km_last}.",
+        f"of traffic, it lies above the range in {_year_list(f.fuel_km_out)}.",
         captions,
     )
     # DGT's kilometres per tonne of fuel on the like-for-like step and on the step across the
-    # change of method, each bounded by the fleet the study does not hold.
-    like_bound = _bounded(f.like_step.km_per_tonne_change_low, f.like_step.km_per_tonne_change_high)
-    across_bound = _bounded(
-        f.changed_step.km_per_tonne_change_low, f.changed_step.km_per_tonne_change_high
+    # change of method; the later exercises' steps are named, not compared.
+    later = "".join(
+        f" The {year} exercise adds model variables for some vehicle types to the "
+        f"{year - 1} method and fits its models to the inspections of {year} (DGT, "
+        f'<a href="{getattr(risk_trends, f"KM_REPORT_{year}_URL")}">'
+        f"{getattr(risk_trends, f'KM_REPORT_{year}_TITLE')}</a>, p. 4), so its step from "
+        f"{year - 1} is not compared either."
+        for year in f.later_years
     )
     body += (
         "<p>The interurban series divides interurban deaths by the vehicle-kilometres the "
@@ -780,8 +814,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"the latest year, {f.km_last}, is partly estimated. Roads run by municipalities and "
         f"other bodies carry {_fmt_pct(float(f.share.loc[fit_end]))} of interurban deaths in "
         f"{fit_end} and {_fmt_pct(float(f.share.loc[f.km_last]))} in {f.km_last}, so the level "
-        f"of the rate is too high by about that share, but its comparison moves by less than "
-        f"{_fmt_pct(COVERAGE_TOLERANCE, 0)}. Measured interurban kilometres per tonne of "
+        f"of the rate is too high by about that share, and its comparison by "
+        f"{_fmt_pct(abs(f.share_shift), 0)}. Measured interurban kilometres per tonne of "
         f"national fuel grew {_fmt_pct(f.drift_before)} a year over {f.fuel_start}–{fit_end} "
         f"and {_fmt_pct(f.drift_after)} over {fit_end}–{f.km_last}.</p>"
         "<p>DGT's inspection-based kilometres cover every road but cannot extend that check. Its "
@@ -791,13 +825,16 @@ def technical_notes(captions: dict[str, str]) -> str:
         "different method, which changed some values (DGT, "
         f'<a href="{risk_trends.KM_REPORT_2024_URL}">{risk_trends.KM_REPORT_2024_TITLE}</a>, '
         'p. 4; <a href="sources.html#kilometre-estimates">kilometre estimates</a>). Only the step '
-        f"from {f.like_year - 1} to {f.like_year} compares estimates made by the same approach. "
-        f"The study holds no DGT fleet for {f.like_year}, so with each vehicle type's fleet "
-        f"anywhere between its {f.like_year - 1} and {f.changed_year} counts, kilometres per tonne "
-        f"of fuel were {like_bound} in {f.like_year} than in {f.like_year - 1}. In "
-        f"{f.changed_year} they were {across_bound} than in {f.changed_year - 1}, a step that "
-        "crosses the change of method and cannot be told apart from it, so these estimates "
-        f"cannot measure the change over {f.exercise_years[0]}–{f.exercise_years[-1]}.</p>"
+        f"from {f.like_year - 1} to {f.like_year} compares estimates made by the same approach: "
+        "on the vehicle-kilometres the release gives for every exercise, kilometres per tonne "
+        f"of fuel were {_higher_or_lower(f.like_step.km_per_tonne_change)} in {f.like_year} than "
+        "in "
+        f"{f.like_year - 1}. In {f.changed_year} they were "
+        f"{_higher_or_lower(f.changed_step.km_per_tonne_change)} than in {f.changed_year - 1}, a "
+        "step "
+        f"that crosses the change of method and cannot be told apart from it.{later} These "
+        "estimates therefore cannot measure the change over "
+        f"{f.exercise_years[0]}–{f.exercise_years[-1]}.</p>"
         "<p>If fewer lesser casualties are recorded, crashes per tonne fall and deaths per "
         "crash rise by the same factor, leaving deaths per tonne unchanged. The injury-crash "
         f"series has two steps: injury crashes rose {_fmt_pct(f.step_all, 0)} from "

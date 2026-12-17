@@ -25,16 +25,16 @@ too.
 
 | Source | Unit | Years | Used for |
 |---|---|---|---|
-| DGT crash microdata | injury crash | 2016-2024 | associations with severity, the crash explorer, deaths per measured kilometre by road class |
-| DGT yearbook series | year, month or province totals | 1993-2024 | long-run trends, seasons, the 2006 licence, reference totals |
-| DGT yearly statistical tables | aggregate cells | 2014-2024 | vehicles involved by type, driver deaths and involvements by age and vehicle |
-| DGT kilometre estimates (ITV) | fleet and mean kilometres by vehicle type and age; vehicles and kilometres by category | 2022, 2024 | vehicle rates per kilometre; the national car-kilometre total for driver age; kilometres per tonne of fuel, compared from 2022 to 2023 only (the step to 2024 crosses a change of method) |
+| DGT crash microdata | injury crash | 2016-2025 | associations with severity, the crash explorer, deaths per measured kilometre by road class |
+| DGT yearbook series | year, month or province totals | 1993-2025 | long-run trends, seasons, the 2006 licence, reference totals |
+| DGT yearly statistical tables | aggregate cells | 2014-2025 | vehicles involved by type, driver deaths and involvements by age and vehicle |
+| DGT kilometre estimates (ITV) | fleet and mean kilometres by vehicle type and age; vehicles and kilometres by category | 2022, 2025 (and the 2024 release's table 6 as a check) | vehicle rates per kilometre (2022); the national car-kilometre total for driver age (2025); kilometres per tonne of fuel, compared from 2022 to 2023 only (the steps to 2024 and to 2025 cross changes of method) |
 | DGT driver census | licence holders by province, sex and age | 2014-2025 | casualties per licence holder |
 | DGT speed-factor report | year, factor, road type | 2014-2023 | speed and other recorded factors |
-| INE population | residents by province, age and sex | 2002-2025 | rates per resident |
+| INE population | residents by province, age and sex | 2002-2026 | rates per resident |
 | CORES road fuel | month | 1996- | traffic denominator for long-run and seasonal risk |
 | Toll-motorway traffic | month | 1990- | a traffic index shown beside deaths, never a denominator |
-| Ministerio de Transportes, yearbook table 1.2.14 | year, road type | 2004-2023 | measured interurban vehicle-kilometres |
+| Ministerio de Transportes, table 1.2.14 of the yearbook *Los transportes y las infraestructuras* | year, road type | 2004-2025 | measured interurban vehicle-kilometres |
 | Servei Català de Trànsit | crash with a death or serious injury | 2010-2023 | Catalonia |
 | Guàrdia Urbana | crash; person record | 2025 | Barcelona |
 | EMEF, EDM2018, MOVILIA | survey trips and respondents | 2006-2024 | car-driving kilometres by driver age |
@@ -61,9 +61,14 @@ with DGT's own totals (`validate.py`, enforced by `tests/test_validate.py`). The
 
 - crashes, deaths, hospitalised and non-hospitalised people per year with the yearbook, on both the
   30-day and the 24-hour definition, exactly;
-- 2024 crashes and deaths by province and by month with the 2024 tables, exactly;
+- each year's crashes and deaths by province and by month with that year's tables, 2020-2025,
+  exactly;
 - deaths by means of transport and vehicles involved in the yearly tables with the microdata;
 - driver deaths in the yearly tables with the yearbook series, in both zones;
+- that the yearbook series' columns of drivers and occupants by vehicle add up to their total, or
+  fall short of it by exactly the cyclists that the 2025 edition's bicycle column leaves out from
+  2024, which the check records;
+- that the 2025 kilometre release repeats the 2024 release's mean kilometres unchanged;
 - the driver census text files with the published census tables, and the blocks of table 6.1 that
   publish a total with table 4.2;
 - the speed report's own crashes and deaths with the microdata restricted to its provinces;
@@ -73,7 +78,8 @@ The tests also check, on the staging layer, that each crash has one identifier p
 (`tests/test_microdata.py`).
 
 Some inputs have no separate total to check against, so their readers check them instead. The
-kilometres by category in the 2024 estimates must add up to the same release's published totals,
+kilometres by category and owner's age in the 2025 estimates must add up to the same release's
+published totals, its vehicle-kilometres to each release's own figure for its own year,
 the monthly traffic series must be complete, each CORES subtotal must equal the sum of its product
 columns, and the Ministry's annual kilometres by road type must add up to the published total.
 Smaller sources are covered by unit tests of their internal totals.
@@ -156,7 +162,7 @@ The page also compares the latest year with 2019 under each denominator, and the
 deaths per measured kilometre (`road_class.py`).
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
-deaths are divided by the mean month of their own year and averaged over 2014-2019 and 2022-2024,
+deaths are divided by the mean month of their own year and averaged over 2014-2019 and 2022-2025,
 leaving out the pandemic years. Month effects come from quasi-Poisson models with year effects.
 Deaths per tonne of road fuel show whether the summer peak survives a traffic denominator. Fuel is
 not distance, so the page cannot say whether summer is riskier per kilometre.
@@ -192,7 +198,7 @@ trucks and buses. Rates are per billion vehicle-kilometres, with exact Poisson i
 Kilometres by vehicle type exist for all roads only, so every rate covers all roads. The kilometres
 describe a normal year imputed from inspection readings, not 2022 travel. To show how far 2022
 stands for other years, each type's ratio to cars is also computed from the crash counts of every
-year from 2020 to 2024 set against the 2022 fleet and kilometres (`q6_ratios_by_year.csv`), which
+year from 2020 to 2025 set against the 2022 fleet and kilometres (`q6_ratios_by_year.csv`), which
 assumes that each type's share of travel did not change. The ratios carry log-normal intervals;
 over the years together, the interval is widened by the square root of the Pearson dispersion of
 the counts across years, floored at 1. These intervals treat each vehicle as independent, although
@@ -225,33 +231,41 @@ They are main-effects fits with a cluster-robust covariance by province, reporte
 with intervals and predicted probabilities for named crash profiles; zone and road type are read
 together as one location. With main effects only, each crash type has one odds ratio for every
 place, an average weighted towards interurban roads, where most deaths occur, so urban streets and
-interurban roads are also fitted apart. Their checks are a holdout (fit on 2016-2022, scored on
-2023-2024), refits before and from 2023, a refit without the Catalan provinces, and separation.
+interurban roads are also fitted apart. Their checks are a holdout (fit on the years before the
+latest two, 2016-2023, and scored on 2024-2025), refits before and from 2023, a refit without the
+Catalan provinces, and separation.
 
 A missing value is a level of its own, and no level may stand in for the outcome. In the four
 Catalan provinces' records, road alignment off urban streets is unknown for 99.8% of the crashes
-without a death or a hospital admission within 24 hours and for 28.4% of those with one (1.5% and
-0.8% elsewhere); in rain the road surface is coded dry for 68% of the crashes with such an outcome
+without a death or a hospital admission within 24 hours and for 31.0% of those with one (1.4% and
+0.8% elsewhere); in rain the road surface is coded dry for 67% of the crashes with such an outcome
 and 2% of the others (2-3% of both elsewhere); and between 01:00 and 04:59, dark all year, the
-lighting is coded daylight for 19.5% of the crashes with such an outcome and 6.1% of the others
-(0.9% and 2.6% elsewhere). Read there, alignment "unknown" marks the crashes without the outcome,
+lighting is coded daylight for 21.2% of the crashes with such an outcome and 6.2% of the others
+(1.0% and 2.6% elsewhere). Read there, alignment "unknown" marks the crashes without the outcome,
 and the crashes with a recorded alignment are a selection of the severe ones, which inflates the
 location contrasts. This is the Catalan severity model's rule (a field whose recording depends on
 the outcome is left out) applied where the dependence is: the regressions do not read lighting,
 surface or alignment in those records, nor the weather. The weather records the same wet
 conditions as the surface, and read without it would carry the surface's share of the association
-in those records alone; its own recording is less clearly tied to the outcome. Rain is 0.63 times
-as common among those records' crashes with such an outcome as among the others, against 0.79 in
-the rest of Spain; each of the four provinces lies within the range of the other provinces but
-below their median. Every Catalan crash takes one level, "not read", in the four fields; it is the
+in those records alone; its own recording is less clearly tied to the outcome. Rain is 0.61 times
+as common among those records' crashes with such an outcome as among the others, against 0.80 in
+the rest of Spain; three of the four provinces lie within the range of the other provinces and
+Lleida below it, all four below their median. Every Catalan crash takes one level, "not read", in the four fields; it is the
 same for each of them, so it carries no information about which were fatal. The location
 contrasts are also fitted with alignment left out, with a term for each province, with the other
 missing-value levels folded into their reference, without the Catalan crashes, and with the four
 fields read as recorded, which shows how far they move the contrasts. The same records code the
 junction flag the wrong way round from 2023, which the regressions read the other way round (a
 sensitivity fit reads it as published), and code every urban street as road type 14, "other", in
-2024, which the regressions read as an urban street. These are associations, not a prediction
-tool: the national microdata hold no driver, vehicle or speed fields.
+2024, which the regressions read as an urban street. In 2025 the records code Barcelona's ring
+roads, the B-10 and B-20, as urban crossings, where every earlier year codes them as interurban
+roads: the regressions read the crashes that name those roads as on interurban roads. They leave
+out 14 Catalan crashes of 2025 whose records carry placeholders for the crash's circumstances
+(lighting, weather and surface "not specified", one death after the first day and none within it).
+In the island field, which the regressions do not read, the code 0 marks about a quarter of the
+crashes outside the island provinces from March 2025, and is read there as "not applicable". These
+are associations, not a prediction tool: the national microdata hold no driver, vehicle or speed
+fields.
 
 **Catalonia and Barcelona** ([Catalonia](https://rahv-fb.github.io/dgt-stats/catalonia.html),
 [Barcelona](https://rahv-fb.github.io/dgt-stats/barcelona.html), `microdata/`,
@@ -318,9 +332,10 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
 - All model results are associations. The 2006 analysis describes a fall that coincides in time with
   a policy change, and its placebo tests show that similar falls occur without one.
 - Vehicle-kilometres by vehicle type exist in detail for 2022 only. DGT's kilometre estimates for
-  2022, 2023 and 2024 are three separate exercises, and DGT says the 2024 one used a different
-  method, which changed some values, so they are not one series: only 2022 to 2023 compares
-  estimates made by the same approach ([`data_sources.md`](data_sources.md)). Kilometres by driver
+  2022, 2023, 2024 and 2025 are four separate exercises: DGT says the 2024 one used a different
+  method, which changed some values, and the 2025 one adds variables to that method and fits its
+  models to the 2025 inspections. They are not one series: only 2022 to 2023 compares estimates
+  made by the same approach ([`data_sources.md`](data_sources.md)). Kilometres by driver
   age are estimated from regional travel surveys and carried to Spain, and the public EMEF files
   stop at 65 and over.
 - The regional crash records have no measure of travel. The Catalan file holds only serious crashes.

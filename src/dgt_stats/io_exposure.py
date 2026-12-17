@@ -13,12 +13,12 @@ from dgt_stats.paths import (
     CENSUS_TABLES_2025_PATH,
     CENSUS_YEARS,
     DGT_STAGING_DIR,
-    KM_BY_OWNER_AGE_2024_PATH,
     KM_MEAN_2022_PATH,
-    KM_MEAN_BY_TYPE_2024_PATH,
+    KM_RELEASE_YEARS,
     census_age_raw_path,
     census_raw_path,
     census_tables_raw_path,
+    km_raw_path,
 )
 
 log = logging.getLogger(__name__)
@@ -438,7 +438,7 @@ def read_km_mean_2022() -> pd.DataFrame:
     )
 
 
-# DGT's 2024 kilometre release groups the fleet by the owner's age. The bands are its own; the
+# DGT's kilometre releases from 2024 group the fleet by the owner's age. The bands are its own; the
 # company row has no age and is kept as a row of its own rather than being spread over the others.
 KM_OWNER_CATEGORIES = {
     "Ciclomotores": "moped",
@@ -466,27 +466,42 @@ KM_OWNER_TOTALS = {
 KM_OWNER_TOLERANCE = 0.005
 
 
-def read_km_by_owner_age_2024() -> pd.DataFrame:
-    """Vehicles and annual kilometres by vehicle category and the owner's age band, 2024.
+def _km_release_years(name: str) -> tuple[int, ...]:
+    """The kilometre releases whose table ``name`` is archived (:func:`paths.km_raw_path`)."""
+    return tuple(year for year in KM_RELEASE_YEARS if km_raw_path(name, year).exists())
 
-    DGT's *Kilómetros anualizados recorridos por el parque móvil 2024* publishes this table in its
-    additional material. It is the only Spanish source that puts distance driven and a person's age
-    in the same cell, and it does it for the whole circulating fleet rather than for a survey
-    sample. What it is not is the *driver's* age: a car registered to a person of 75 may be driven
-    by someone else, and the vehicles registered to companies carry no age at all. The reader keeps
-    the company row so that the share of kilometres it holds is visible wherever the table is used.
 
-    The parsed rows are reconciled against the same release's table 6 (vehicles and mean annual km
-    by category) within 0.5 %, the margin left by the owners DGT could not classify.
+def _detail_sheet(year: int) -> str:
+    """The name of a release's sheet of detail for its own year."""
+    return f"Detalle {year}"
+
+
+def read_km_by_owner_age(year: int) -> pd.DataFrame:
+    """Vehicles and annual kilometres by vehicle category and the owner's age band, in the release
+    for ``year``.
+
+    DGT's *Kilómetros anualizados recorridos por el parque móvil* publishes this table in the
+    additional material of its releases from 2024. It is the only Spanish source that puts
+    distance driven and a person's age in the same cell, and it does it for the whole circulating
+    fleet rather than for a survey sample. What it is not is the *driver's* age: a car registered
+    to a person of 75 may be driven by someone else, and the vehicles registered to companies carry
+    no age at all. The reader keeps the company row so that the share of kilometres it holds is
+    visible wherever the table is used.
+
+    The parsed rows are reconciled against the same release's fleet and kilometres by category
+    (its detail sheet for its own year) within 0.5 %, the margin left by the owners DGT could not
+    classify.
     """
-    detail = pd.read_excel(KM_BY_OWNER_AGE_2024_PATH, sheet_name="Detalle 2024", header=0)
+    detail = pd.read_excel(
+        km_raw_path("km_edad_propietario", year), sheet_name=_detail_sheet(year), header=0
+    )
     detail.columns = ["category_es", "owner_band", "n_vehicles", "total_km", "mean_km"]
     unknown = set(detail.category_es.unique()) - set(KM_OWNER_CATEGORIES)
     if unknown:
         raise ValueError(f"km by owner age: unexpected vehicle categories {sorted(unknown)}")
     out = pd.DataFrame(
         {
-            "year": 2024,
+            "year": year,
             "vehicle_group": detail.category_es.map(KM_OWNER_CATEGORIES),
             "category_es": detail.category_es,
             "owner_band": detail.owner_band.astype(str).str.strip(),
@@ -502,7 +517,7 @@ def read_km_by_owner_age_2024() -> pd.DataFrame:
         None if company else _fine_band(*agebands.parse_age_label(_owner_label(label)))
         for label, company in zip(out.owner_band, out.is_company)
     ]
-    published = read_km_means_2024().set_index("vehicle_group")
+    published = read_km_means(year).set_index("vehicle_group")
     parsed = out.groupby("vehicle_group")[["n_vehicles", "total_km"]].sum()
     for group, row in parsed.iterrows():
         for column in ("n_vehicles", "total_km"):
@@ -534,17 +549,26 @@ def _owner_label(label: str) -> str:
     return f"de {text} a {text}"
 
 
-def read_km_means_2024() -> pd.DataFrame:
-    """Vehicles, total and mean annual kilometres by vehicle category, 2024 (the 2024 detail sheet
-    of the workbook that holds the release's table 6)."""
-    frame = pd.read_excel(KM_MEAN_BY_TYPE_2024_PATH, sheet_name="Detalle 2024", header=0)
+def read_km_by_owner_age_all() -> pd.DataFrame:
+    return pd.concat(
+        [read_km_by_owner_age(year) for year in _km_release_years("km_edad_propietario")],
+        ignore_index=True,
+    )
+
+
+def read_km_means(year: int) -> pd.DataFrame:
+    """Vehicles, total and mean annual kilometres by vehicle category in the release for ``year``
+    (the detail sheet for its own year of the workbook that holds the release's table 6)."""
+    frame = pd.read_excel(
+        km_raw_path("km_medios_tipo", year), sheet_name=_detail_sheet(year), header=0
+    )
     frame.columns = ["category_es", "n_vehicles", "total_km", "mean_km"]
     unknown = set(frame.category_es.unique()) - set(KM_OWNER_TOTALS)
     if unknown:
-        raise ValueError(f"km means 2024: unexpected categories {sorted(unknown)}")
+        raise ValueError(f"km means {year}: unexpected categories {sorted(unknown)}")
     out = pd.DataFrame(
         {
-            "year": 2024,
+            "year": year,
             "vehicle_group": frame.category_es.map(KM_OWNER_TOTALS),
             "category_es": frame.category_es,
             "n_vehicles": pd.to_numeric(frame.n_vehicles).astype("int64"),
@@ -555,7 +579,13 @@ def read_km_means_2024() -> pd.DataFrame:
     return out.astype({"year": "int16", "vehicle_group": "string", "category_es": "string"})
 
 
-# The column headings of the 2024 release's table 6, whitespace collapsed, and their groups.
+def read_km_means_all() -> pd.DataFrame:
+    return pd.concat(
+        [read_km_means(year) for year in _km_release_years("km_medios_tipo")], ignore_index=True
+    )
+
+
+# The column headings of the releases' tables 5 and 6, whitespace collapsed, and their groups.
 KM_SERIES_CATEGORIES = {
     "Ciclomotores": "moped",
     "Motocicletas": "motorcycle",
@@ -568,32 +598,68 @@ KM_SERIES_CATEGORIES = {
 }
 
 
-def read_km_mean_series_2024() -> pd.DataFrame:
-    """Mean annual kilometres by vehicle category for each year the 2024 release covers.
-
-    Table 6 of DGT's 2024 release (sheet ``Tabla 6``) sets out the mean annual km per vehicle of
-    DGT's three estimation exercises, 2022, 2023 and 2024, side by side. They are not one series:
-    the 2024 exercise used a different method, which DGT says changed some values
-    (``risk_trends.KM_METHODS``). Its 2022 values for mopeds, motorcycles, cars, vans and buses
-    equal the 2022 release's fleet-weighted means (``km_crosscheck`` checks this, which shows where
-    the row comes from, not that the years compare). The table gives no fleet for 2023, so it
-    yields mean kilometres, not totals, for that year.
-    """
-    frame = pd.read_excel(KM_MEAN_BY_TYPE_2024_PATH, sheet_name="Tabla 6", header=0)
+def _km_year_table(path, sheet: str, value: str) -> pd.DataFrame:
+    """A release's table with one row per year and one column per vehicle category, long."""
+    frame = pd.read_excel(path, sheet_name=sheet, header=0)
     frame.columns = [" ".join(str(column).split()) for column in frame.columns]
     unknown = set(frame.columns) - {"Año", *KM_SERIES_CATEGORIES}
     if unknown:
-        raise ValueError(f"km table 6: unexpected columns {sorted(unknown)}")
-    long = frame.melt(id_vars="Año", var_name="category_es", value_name="mean_km")
-    out = pd.DataFrame(
+        raise ValueError(f"km {sheet}: unexpected columns {sorted(unknown)}")
+    long = frame.melt(id_vars="Año", var_name="category_es", value_name=value)
+    return pd.DataFrame(
         {
             "year": pd.to_numeric(long["Año"]).astype("int16"),
             "vehicle_group": long.category_es.map(KM_SERIES_CATEGORIES),
             "category_es": long.category_es,
-            "mean_km": pd.to_numeric(long.mean_km).astype("float64"),
+            value: pd.to_numeric(long[value]).astype("float64"),
         }
     )
-    return out.astype({"vehicle_group": "string", "category_es": "string"})
+
+
+def read_km_mean_series(release: int) -> pd.DataFrame:
+    """Mean annual kilometres by vehicle category for each year a release covers (its table 6).
+
+    Table 6 of DGT's releases from 2024 (sheet ``Tabla 6``) sets out the mean annual km per vehicle
+    of each of DGT's estimation exercises side by side: 2022, 2023 and 2024 in the 2024 release,
+    and 2025 too in the 2025 one. They are not one series: the 2024 and 2025 exercises each used a
+    method of their own (``risk_trends.KM_METHODS``). Its 2022 values for mopeds, motorcycles,
+    cars, vans and buses equal the 2022 release's fleet-weighted means (``km_crosscheck`` checks
+    this, which shows where the row comes from, not that the years compare), and each release
+    repeats the earlier ones' rows (``validate.check_km_releases``). ``release`` is the year of
+    the release the row is read from.
+    """
+    out = _km_year_table(km_raw_path("km_medios_tipo", release), "Tabla 6", "mean_km")
+    out.insert(0, "release", release)
+    return out.astype({"release": "int16", "vehicle_group": "string", "category_es": "string"})
+
+
+def read_km_mean_series_all() -> pd.DataFrame:
+    return pd.concat(
+        [read_km_mean_series(year) for year in _km_release_years("km_medios_tipo")],
+        ignore_index=True,
+    )
+
+
+# Table 5 gives vehicle-kilometres in units of ten million.
+KM_TABLE_5_UNIT = 1e7
+
+
+def read_km_vehicle_km(release: int) -> pd.DataFrame:
+    """Vehicle-kilometres by vehicle category for each year a release covers (its table 5, sheet
+    ``Tabla 5``), in kilometres. DGT publishes them in tens of millions; the 2025 release rounds
+    them to one decimal, a million kilometres, except for 2023. ``release`` is the year of the
+    release."""
+    out = _km_year_table(km_raw_path("km_vehiculos_km", release), "Tabla 5", "vehicle_km")
+    out["vehicle_km"] = out.vehicle_km * KM_TABLE_5_UNIT
+    out.insert(0, "release", release)
+    return out.astype({"release": "int16", "vehicle_group": "string", "category_es": "string"})
+
+
+def read_km_vehicle_km_all() -> pd.DataFrame:
+    return pd.concat(
+        [read_km_vehicle_km(year) for year in _km_release_years("km_vehiculos_km")],
+        ignore_index=True,
+    )
 
 
 EXPOSURE_BUILDERS = {
@@ -603,9 +669,10 @@ EXPOSURE_BUILDERS = {
     "censo_edad_tablas": read_census_age_tables_all,
     "conductores_por_edad": licence_holders_by_age,
     "km_medios_2022": read_km_mean_2022,
-    "km_edad_propietario_2024": read_km_by_owner_age_2024,
-    "km_medios_tipo_2024": read_km_means_2024,
-    "km_medios_serie_2024": read_km_mean_series_2024,
+    "km_edad_propietario": read_km_by_owner_age_all,
+    "km_medios_tipo": read_km_means_all,
+    "km_medios_serie": read_km_mean_series_all,
+    "km_vehiculos_km": read_km_vehicle_km_all,
 }
 
 

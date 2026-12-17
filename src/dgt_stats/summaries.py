@@ -13,13 +13,13 @@ from __future__ import annotations
 
 from functools import cache
 
-import numpy as np
 import pandas as pd
 
 from dgt_stats import (
     crash_cells,
     driver_risk,
     factors,
+    features,
     labels,
     policy,
     risk_trends,
@@ -58,25 +58,47 @@ def read_crashes(columns: list[str] | None = None) -> pd.DataFrame:
 
 
 def other_road_by_period() -> pd.DataFrame:
-    """The "other" road group before and from 2024, when the records of the four Catalan provinces
-    start coding urban streets as "other".
+    """The "other" road group in the years whose records code urban streets as "other" and in the
+    years around them.
 
-    One row per period (``2016-2023`` and ``2024``): crashes, their share of the pooled row, the
-    share on urban streets (``ZONA`` 3) and the fatal share. The data page's account of the coding
-    breaks and the crash explorer's caveats read it (``site/data.py``, ``site/tool_crashes.py``).
+    The records of the four Catalan provinces code their urban streets as road type 14, "other",
+    in 2024 and as streets again in 2025; the years come from the data, as the years of the
+    province-years ``features.streets_coded_other`` finds. One row per run of consecutive years
+    with or without that coding (``2016-2023``, ``2024``, ``2025``; ``recoded`` says which):
+    crashes, their share of the pooled row, the share on urban streets (``ZONA`` 3) and the fatal
+    share. The data page's account of the coding breaks and the crash explorer's caveats read it
+    (``site/data.py``, ``site/tool_crashes.py``).
     """
-    crashes = read_crashes(["ANYO", "road_group", "ZONA", "fatal"])
+    crashes = read_crashes(["ANYO", "COD_PROVINCIA", "road_group", "ZONA", "TIPO_VIA", "fatal"])
+    recoded_years = set(crashes.ANYO[features.streets_coded_other(crashes)].astype(int))
+    years = sorted(int(year) for year in crashes.ANYO.unique())
+    runs: list[list[int]] = []
+    for year in years:
+        if runs and (runs[-1][-1] in recoded_years) == (year in recoded_years):
+            runs[-1].append(year)
+        else:
+            runs.append([year])
+    period_of = {
+        year: (f"{run[0]}-{run[-1]}" if len(run) > 1 else str(run[0]))
+        for run in runs
+        for year in run
+    }
     other = crashes[crashes.road_group == "other"].copy()
-    other["period"] = np.where(other.ANYO >= 2024, "2024", "2016-2023")
+    other["period"] = other.ANYO.astype(int).map(period_of)
     out = (
         other.groupby("period")
         .agg(
+            first_year=("ANYO", "min"),
+            last_year=("ANYO", "max"),
             crashes=("fatal", "size"),
             fatal_crashes=("fatal", "sum"),
             street_crashes=("ZONA", lambda z: int((pd.to_numeric(z, errors="coerce") == 3).sum())),
         )
         .reset_index()
+        .sort_values("first_year")
+        .reset_index(drop=True)
     )
+    out.insert(1, "recoded", out.first_year.isin(recoded_years))
     out["share_of_row"] = (out.crashes / out.crashes.sum()).round(4)
     out["street_share"] = (out.street_crashes / out.crashes).round(4)
     out["fatal_share"] = (out.fatal_crashes / out.crashes).round(4)
@@ -130,7 +152,7 @@ def _policy_table(name: str):
 # --------------------------------------------------------------------------- registry
 
 SUMMARIES = {
-    # 2019 to 2024: counts against exposure
+    # 2019 to the latest year: counts against exposure
     "risk_annual_panel": risk_trends.annual_panel,
     "risk_index": risk_trends.risk_index,
     "risk_dispersion": risk_trends.year_to_year_dispersion,
@@ -161,7 +183,7 @@ SUMMARIES = {
     "speed_urban_parts": factors.urban_zone_parts,
     "factor_shares": factors.factor_shares_segmented,
     "factor_trends": factors.share_trends,
-    # Context: the 2024 road-type recoding
+    # Context: the Catalan road-type recoding of 2024
     "q2_other_road_by_period": other_road_by_period,
     # The crash statistics explorer's counts by year, region, road type and crash type
     crash_cells.NAME: crash_cells.crash_cells,

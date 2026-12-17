@@ -26,8 +26,10 @@ contract. Three comparisons are legitimate because both sides share a real key:
    injury within 24 hours under each definition. It shows how far the Catalan file's 24-hour
    definition changes a comparison between zones; no Catalan crash is matched.
 
-Barcelona 2025 has no counterpart: the DGT microdata end in 2024, INE's table is by province
-rather than municipality, and Catalonia's file ends in 2023.
+Barcelona 2025 is compared with nothing. DGT's records from 2025 hold the city's crashes too, but
+the Guàrdia Urbana's table holds more crashes than DGT's records of the city and neither file says
+which crashes the other leaves out; INE's table is by province rather than municipality, and
+Catalonia's file ends in 2023.
 """
 
 from __future__ import annotations

@@ -594,15 +594,20 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         share = shares[(shares.method == method) & (shares.group == "65+")].share_of_km.iloc[0]
         assert components._fmt_pct(share) in per_km, method
     assert "average of the two shares" in per_km
-    # Both surveys' provinces have Spain's lowest young licence holding; per licence holder the
-    # two surveys put the 18-29 ratio lower, with its interval.
+    # Both surveys' provinces are among Spain's lowest in young licence holding (second and third
+    # with the census of 2025); per licence holder the two surveys put the 18-29 ratio lower, with
+    # its interval.
     rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv")
     per_licence = rates[
         (rates.method == national.AVERAGE_LICENCE_METHOD) & (rates.group == "18-29")
     ].iloc[0]
     licence = pd.read_csv(TABLES_DIR / "risk_licence_18_29.csv", dtype={"place": str})
     spain = licence.set_index("place").loc["Spain", "ratio_18_29_to_45_64"]
-    assert "the two provinces where young adults hold car licences least often" in per_km
+    ranks = licence.set_index("place").loc[
+        [national.BARCELONA_PROVINCE, national.MADRID_PROVINCE], "rank"
+    ]
+    assert sorted(ranks.astype(int)) == [2, 3]
+    assert "two of the three provinces where young adults hold car licences least often" in per_km
     assert f"against {spain:.2f} in Spain" in per_km
     assert f"18–29 at {per_licence.involved_ratio:.1f} times the 45–64 rate" in per_km
     assert (
@@ -637,8 +642,14 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     city = city[city.numerator == city.numerator.iloc[0]]
     for value in city[city.age4 == "65+"].ratio_to_45_64:
         assert f"{value:.1f}" in per_km
-    # Men and women, combined.
-    assert "3.49 to 3.57" in per_km or "licence holders of any class" in per_km
+    # Men and women, combined: counting only car-licence holders raises men's ratio a little.
+    b_licence = pd.read_csv(TABLES_DIR / "drivers_sex_b_licence.csv").set_index("denominator")
+    any_class, b_only = (
+        b_licence.loc[name, "ratio"]
+        for name in ("licence holders of any class", "B-licence holders")
+    )
+    assert any_class < b_only
+    assert f"from {any_class:.2f} to {b_only:.2f}" in per_km
     # Drivers of unrecorded age: many fled, and those who fled were younger.
     fled = pd.read_csv(TABLES_DIR / "risk_fled_drivers.csv").set_index("band")
     assert f"{components._fmt_pct(fled.loc['unknown', 'fled_share'], 0)} of the drivers" in per_km
@@ -975,6 +986,7 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     # measure the change across it.
     assert "different method" in notes and f'href="{risk_trends.KM_REPORT_2024_URL}"' in notes
     assert "one series" not in notes and "in 2024 than in 2022" not in notes
+    assert "in 2025 than in 2024" not in notes
     seasons = (built / "seasons.html").read_text(encoding="utf-8")
     for name in ("m1_season_profile", "m2_month_effects", "m3_lockdown"):
         assert f'src="figures/{name}.svg"' in seasons
@@ -988,14 +1000,15 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert "per unit of petrol" not in seasons.lower()
 
 
-def test_dgts_kilometre_estimates_are_three_exercises_not_one_series(built: Path) -> None:
-    """DGT's 2024 kilometre release sets three estimation exercises side by side, and DGT's report
-    says the 2024 one used a different method. Wherever the years are described the pages say so
-    and cite the report; the long-run notes compare only the step made by one approach, name the
-    change on the other step and say that the change over the whole span is not measured."""
+def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: Path) -> None:
+    """DGT's latest kilometre release sets four estimation exercises side by side; its report on
+    2024 says that exercise used a different method, and the 2025 one adds variables to it.
+    Wherever the years are described the pages say so and cite the reports; the long-run notes
+    compare only the step made by one approach, name the change on the others and say that the
+    change over the whole span is not measured."""
     exercises = pd.read_csv(TABLES_DIR / "risk_km_crosscheck.csv").set_index("year")
-    assert exercises.comparable_with_year_before.tolist() == [False, True, False]
-    first, like_year, changed_year = (int(year) for year in exercises.index)
+    assert exercises.comparable_with_year_before.tolist() == [False, True, False, False]
+    first, like_year, changed_year, later_year = (int(year) for year in exercises.index)
     data = (built / "data.html").read_text(encoding="utf-8")
     sources = (built / "sources.html").read_text(encoding="utf-8")
     for text in (data, sources):
@@ -1013,10 +1026,14 @@ def test_dgts_kilometre_estimates_are_three_exercises_not_one_series(built: Path
             assert wrong not in text, wrong
         assert f'href="{risk_trends.KM_REPORT_2024_URL}"' in text
         assert risk_trends.KM_REPORT_2024_TITLE in text
+        assert f'href="{risk_trends.KM_REPORT_2025_URL}"' in text
+        assert risk_trends.KM_REPORT_2025_TITLE in text
         assert "different method" in text
     main = data[data.find("<main>") : data.find("</main>")]
     notes = _sections(main)
-    # The long-run notes: the like-for-like step and the step across the change, each as a bound.
+    # The long-run notes: the like-for-like step and the step across the change, each a point now
+    # that the latest release gives every exercise's vehicle-kilometres, and the later exercise
+    # named but not compared.
     long_run_notes = notes["long-run-method"]
     like, across = exercises.loc[like_year], exercises.loc[changed_year]
     assert (
@@ -1024,42 +1041,52 @@ def test_dgts_kilometre_estimates_are_three_exercises_not_one_series(built: Path
     ) in long_run_notes
     assert (
         "kilometres per tonne of fuel were "
-        f"{long_run._bounded(like.km_per_tonne_change_low, like.km_per_tonne_change_high)} in "
-        f"{like_year} than in {first}"
+        f"{long_run._higher_or_lower(like.km_per_tonne_change)} in {like_year} than in {first}"
     ) in long_run_notes
     assert (
-        f"{long_run._bounded(across.km_per_tonne_change_low, across.km_per_tonne_change_high)} "
-        f"than in {like_year}, a step that crosses the change of method"
+        f"{long_run._higher_or_lower(across.km_per_tonne_change)} than in {like_year}, a step "
+        "that crosses the change of method"
     ) in long_run_notes
-    assert f"cannot measure the change over {first}–{changed_year}" in long_run_notes
-    # The bound's words follow its signs, and a bound that prints as 0.0% is given no direction.
-    assert long_run._bounded(-0.002, 0.03) == "between 0.2% lower and 3.0% higher"
-    assert long_run._bounded(-0.058, -0.028) == "between 2.8% and 5.8% lower"
-    assert long_run._bounded(0.01, 0.03) == "between 1.0% and 3.0% higher"
-    assert long_run._bounded(-0.0004, 0.03) == "up to 3.0% higher"
-    assert long_run._bounded(-0.058, 0.0004) == "up to 5.8% lower"
+    assert f"so its step from {changed_year} is not compared either" in long_run_notes
+    assert f"cannot measure the change over {first}–{later_year}" in long_run_notes
+    later = exercises.loc[later_year]
+    assert f"{long_run._higher_or_lower(later.km_per_tonne_change)} than in" not in long_run_notes
+    # The change's words follow its sign, and a change that prints as 0.0% is given no direction.
+    assert long_run._higher_or_lower(0.0062) == "0.6% higher"
+    assert long_run._higher_or_lower(-0.028) == "2.8% lower"
     with pytest.raises(ValueError):
-        long_run._bounded(-0.0004, 0.0004)
-    # The vehicles notes: the later exercises, the first by the same approach and the last by
+        long_run._higher_or_lower(-0.0004)
+    # The vehicles notes: the later exercises, the first by the same approach and the others by
     # another method, and no comparison.
     vehicle_notes = notes["vehicle-kilometres"]
-    assert f"for {like_year}, by the same approach, and for {changed_year}" in vehicle_notes
-    assert f"for {changed_year}, by a different method" in vehicle_notes
+    assert (
+        f"for {like_year}, by the same approach, and for {changed_year} and {later_year}"
+        in vehicle_notes
+    )
+    assert (
+        f"by a different method that DGT says changed some values, extended in {later_year}"
+        in vehicle_notes
+    )
     # The vehicles page sets every year's crashes against the first exercise's kilometres, so the
     # comparison it rules out is between rates built on different exercises.
     assert f"uses the kilometres for {first} only" in vehicle_notes
     assert "does not compare rates built on different years" in vehicle_notes
     assert 'href="sources.html#kilometre-estimates"' in vehicle_notes
-    # The drivers notes: the level of the latest exercise and the step in its car mean.
-    step = float(exercises.loc[changed_year, "car_mean_change"])
+    # The drivers notes: the level of the latest exercise and the step in its car mean, made by
+    # the method of the first changed exercise with variables added.
+    step = float(exercises.loc[later_year, "car_mean_change"])
     assert (
-        f"its {changed_year} mean per car is {components._fmt_pct(abs(step))} "
-        f"{'below' if step < 0 else 'above'} its {like_year} estimate"
+        f"its {later_year} mean per car is {components._fmt_pct(abs(step))} "
+        f"{'below' if step < 0 else 'above'} its {changed_year} estimate"
     ) in notes["drivers-per-km"]
+    assert (
+        f"by its {changed_year} method with variables added, fitted to the inspections of "
+        f"{later_year}" in notes["drivers-per-km"]
+    )
     assert "the central ratios between ages do not depend on it" in notes["drivers-per-km"]
-    # The sources page: three releases, two used, and what each exercise did.
-    assert "in two of DGT&#x27;s three yearly releases" in sources or (
-        "in two of DGT's three yearly releases" in sources
+    # The sources page: four exercises, three releases held, and what each exercise did.
+    assert "in three of DGT&#x27;s four yearly releases" in sources or (
+        "in three of DGT's four yearly releases" in sources
     )
     assert 'id="kilometre-estimates"' in sources
     assert f"compares only {first} with {like_year}" in sources
@@ -1071,6 +1098,7 @@ def test_dgts_kilometre_estimates_are_three_exercises_not_one_series(built: Path
     ) in sources
     assert f'href="{risk_trends.KM_REPORT_2023_URL}"' in sources
     assert f"{risk_trends.KM_REPORT_2023_TITLE}</a>, pp. 4, 11 and 12" in sources
+    assert f"The {later_year} exercise followed the {changed_year} method" in sources
 
 
 def test_every_internal_link_and_anchor_resolves(built: Path) -> None:

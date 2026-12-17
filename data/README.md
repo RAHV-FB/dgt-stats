@@ -17,15 +17,15 @@ The raw sources:
 
 | Folder | Publisher | Files |
 |---|---|---|
-| `raw/dgt/microdata/` | Dirección General de Tráfico | crash microdata 2016–2024 (one row per crash with victims) and code dictionary |
-| `raw/dgt/tables/` | DGT | yearbook historical series 1993–2024; statistical tables as 2020–2024 workbooks plus the 2014–2019 chapters |
+| `raw/dgt/microdata/` | Dirección General de Tráfico | crash microdata 2016–2025 (one row per crash with victims) and code dictionary |
+| `raw/dgt/tables/` | DGT | yearbook historical series 1993–2025 (the 2025 edition, which repeats and partly revises the earlier years); statistical tables as 2020–2025 workbooks plus the 2014–2019 chapters |
 | `raw/dgt/tables/chapters/<year>/` | DGT | for 2014–2019 only the statistical tables of group 4 and group 6 |
 | `raw/dgt/census/` | DGT | driver census by class and by age (text extracts 2023–2025) and published census tables 2014–2023 and 2025 (the 2024 workbook is not read, so it is not kept) |
-| `raw/dgt/km_itv_2022/`, `raw/dgt/km_itv_2024/` | DGT | kilometre estimates from ITV inspections |
+| `raw/dgt/km_itv_2022/`, `raw/dgt/km_itv_2024/`, `raw/dgt/km_itv_2025/` | DGT | kilometre estimates from ITV inspections: the 2022 release by vehicle type and age, the 2024 release's table 6 (which the 2025 release must repeat), and the 2025 release's tables 5, 6 and 9 and its tables by class of service and owner's age |
 | `raw/dgt/reports/` | DGT | the speed-factor thematic report (PDF) |
-| `raw/ine/` | INE | residents by province, age and sex, and of Spain by single year of age and sex, 2002–2025 (extracts written by `scripts/fetch_ine.py`) |
+| `raw/ine/` | INE | residents by province, age and sex, and of Spain by single year of age and sex, 1 January 2002 to 1 January 2026 (extracts written by `scripts/fetch_ine.py`) |
 | `raw/crtm/edm2018/` | Consorcio Regional de Transportes de Madrid (CRTM) | Madrid household travel survey 2018: respondents and car-driver trips (extracts written by `scripts/fetch_edm.py`; CRTM open-data licence, "Powered by CRTM") |
-| `raw/transportes/` | Ministerio de Transportes | yearbook roads chapter 2023 (vehicle-km by road type), toll-motorway traffic, MOVILIA 2006–2007 |
+| `raw/transportes/` | Ministerio de Transportes | the road-traffic series 2004–2025 (vehicle-km by road type, table 1.2.14 of its yearbook Los transportes y las infraestructuras 2025), toll-motorway traffic, MOVILIA 2006–2007 |
 | `raw/cores/` | CORES | monthly road fuel by product |
 | `raw/idescat/` | Idescat | the release on the 2024 census and economic activity (employed people aged 65 and over in Catalonia) |
 | `raw/catalonia/` | Servei Català de Trànsit | crashes with a death or serious injury, 2010–2023 (downloaded as `export.csv`) |
@@ -61,7 +61,7 @@ age. Records are never merged across sources.
 
 | Output | Unit | Notes |
 |---|---|---|
-| `processed/dgt_accidentes.parquet` | one DGT crash with victims, 2016–2024 | outcome flags (fatal, serious, deaths, vulnerable road users' deaths), zone, road group, hour band, night and weekend added beside the codes |
+| `processed/dgt_accidentes.parquet` | one DGT crash with victims, 2016–2025 | outcome flags (fatal, serious, deaths, vulnerable road users' deaths), zone, road group, hour band, night and weekend added beside the codes |
 | `processed/catalonia_severe_crashes.parquet` | one Catalan crash with a death or serious injury | surrogate `cat_crash_id`; all 58 source columns kept; parsed hour, posted speed limit only where signposted, unit-type flags |
 | `processed/barcelona_accidents.parquet` | one Barcelona crash | crash table + accident type (one-to-one) + aggregated causes and person-role counts |
 | `processed/barcelona_people.parquet` | one person record | raw victimisation kept; `serious_or_fatal` target with blanks and natural deaths left missing |

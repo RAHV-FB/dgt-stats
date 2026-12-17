@@ -1,4 +1,5 @@
-"""Readers for the published DGT tables: the 1993–2024 series and the yearly statistical tables.
+"""Readers for the published DGT tables: the yearbook series from 1993 and the yearly statistical
+tables.
 
 Every function returns a tidy ``pandas.DataFrame`` and records the sheet it came from in a
 ``source_sheet`` column. Sheet layouts are located by the label in the first header cell rather than
@@ -17,8 +18,8 @@ from dgt_stats import agebands
 from dgt_stats.paths import (
     DGT_STAGING_DIR,
     SERIES_PATH,
+    TABLE_WORKBOOK_YEARS,
     TABLE_YEARS,
-    TABLES_2024_PATH,
     tables_raw_path,
 )
 
@@ -150,7 +151,7 @@ def _year_rows(rows: list[tuple], header_index: int) -> list[tuple]:
 
 
 def read_series_annual() -> pd.DataFrame:
-    """Annual national totals 1993–2024: crashes by zone, victims by severity, and DGT rate table."""
+    """Annual national totals from 1993: crashes by zone, victims by severity, and DGT rate table."""
     frames: list[pd.DataFrame] = []
 
     rows = _rows(SERIES_PATH, "Acc_Vict")
@@ -255,7 +256,12 @@ def read_series_monthly() -> pd.DataFrame:
 
 
 def read_series_road_users() -> pd.DataFrame:
-    """Driver (and passenger) casualties by vehicle type × year × zone, 1993–2024."""
+    """Driver (and passenger) casualties by vehicle type × year × zone, from 1993.
+
+    The columns are as published. From 2024 the ``Bicicletas`` column of the 2025 edition leaves
+    out some cyclists that ``TOTAL`` counts, so the columns no longer add up to it there
+    (``validate.check_series_road_users``); cyclists are counted from the microdata or TABLA 2.2.
+    """
     records: list[dict[str, object]] = []
     for sheet, (population, severity, zone) in ROAD_USER_SHEETS.items():
         rows = _rows(SERIES_PATH, sheet)
@@ -288,7 +294,7 @@ def read_series_road_users() -> pd.DataFrame:
     )
 
 
-# --------------------------------------------------------------------------- 2024 statistical tables
+# --------------------------------------------------------------------------- province and month tables
 
 PROVINCE_TABLE_METRICS = (
     "crashes",
@@ -299,9 +305,14 @@ PROVINCE_TABLE_METRICS = (
 )
 
 
-def read_table_1_1() -> pd.DataFrame:
-    """TABLA 1.1: 2024 crashes and victims by province and zone."""
-    rows = _rows(TABLES_2024_PATH, "TABLA 1.1")
+# The years whose province and month tables (TABLA 1.1 and 3.1) the microdata are reconciled with:
+# every yearly workbook, which from 2020 share one layout.
+PROVINCE_MONTH_TABLE_YEARS = TABLE_WORKBOOK_YEARS
+
+
+def read_table_1_1(year: int) -> pd.DataFrame:
+    """TABLA 1.1: one year's crashes and victims by province and zone."""
+    rows = _rows(tables_raw_path(year), "TABLA 1.1")
     header = _find_header(rows, "PROVINCIAS")
     zones = ("interurban", "urban", "all")
     frames: list[pd.DataFrame] = []
@@ -317,6 +328,7 @@ def read_table_1_1() -> pd.DataFrame:
             frames.append(
                 pd.DataFrame(
                     {
+                        "year": year,
                         "province": name,
                         "is_total": name.upper() == "TOTAL",
                         "zone": zone,
@@ -328,7 +340,13 @@ def read_table_1_1() -> pd.DataFrame:
             )
     out = pd.concat(frames, ignore_index=True)
     return out.astype(
-        {"province": "string", "zone": "string", "metric": "string", "source_sheet": "string"}
+        {
+            "year": "int16",
+            "province": "string",
+            "zone": "string",
+            "metric": "string",
+            "source_sheet": "string",
+        }
     )
 
 
@@ -342,9 +360,9 @@ MONTH_TABLE_METRICS = (
 )
 
 
-def read_table_3_1() -> pd.DataFrame:
-    """TABLA 3.1: 2024 crashes and victims by month and zone."""
-    rows = _rows(TABLES_2024_PATH, "TABLA 3.1")
+def read_table_3_1(year: int) -> pd.DataFrame:
+    """TABLA 3.1: one year's crashes and victims by month and zone."""
+    rows = _rows(tables_raw_path(year), "TABLA 3.1")
     header = _find_header(rows, "MES")
     zones = ("interurban", "urban", "all")
     frames: list[pd.DataFrame] = []
@@ -361,6 +379,7 @@ def read_table_3_1() -> pd.DataFrame:
             frames.append(
                 pd.DataFrame(
                     {
+                        "year": year,
                         "month_name": name,
                         "month": month,
                         "is_total": name.upper() == "TOTAL",
@@ -374,6 +393,7 @@ def read_table_3_1() -> pd.DataFrame:
     out = pd.concat(frames, ignore_index=True)
     return out.astype(
         {
+            "year": "int16",
             "month_name": "string",
             "month": "Int8",
             "zone": "string",
@@ -384,7 +404,22 @@ def read_table_3_1() -> pd.DataFrame:
 
 
 VEHICLE_TABLE_METRICS = ("crashes", "fatal_crashes", "injury_crashes")
-VEHICLE_TABLE_YEARS = tuple(range(2020, 2025))
+
+
+def read_province_tables_all(years: tuple[int, ...] = PROVINCE_MONTH_TABLE_YEARS) -> pd.DataFrame:
+    out = pd.concat([read_table_1_1(year) for year in years], ignore_index=True)
+    close_workbooks()
+    return out
+
+
+def read_month_tables_all(years: tuple[int, ...] = PROVINCE_MONTH_TABLE_YEARS) -> pd.DataFrame:
+    out = pd.concat([read_table_3_1(year) for year in years], ignore_index=True)
+    close_workbooks()
+    return out
+
+
+# The yearly workbooks, from 2020, publish the vehicle tables 2.2 and 2.3 in one layout.
+VEHICLE_TABLE_YEARS = TABLE_WORKBOOK_YEARS
 UNIT_ROLES = ("total", "driver", "passenger", "pedestrian")
 UNIT_VICTIM_METRICS = (
     "involved",
@@ -395,11 +430,11 @@ UNIT_VICTIM_METRICS = (
 )
 
 
-def read_table_2_3(year: int = 2024) -> pd.DataFrame:
+def read_table_2_3(year: int) -> pd.DataFrame:
     """TABLA 2.3: units (vehicles and pedestrians) involved, by type, zone and crash severity.
 
-    The five workbooks 2020–2024 share the layout: one row per unit type, three zone blocks of three
-    severity columns (injury crashes, 30-day fatal crashes, crashes with injured only).
+    The yearly workbooks from 2020 share the layout: one row per unit type, three zone blocks of
+    three severity columns (injury crashes, 30-day fatal crashes, crashes with injured only).
     """
     rows = _rows(tables_raw_path(year), "TABLA 2.3")
     header = _find_header(rows, "TIPO VEHÍCULO")
@@ -450,8 +485,8 @@ def read_units_by_type_all(years: tuple[int, ...] = VEHICLE_TABLE_YEARS) -> pd.D
 def read_table_2_2(year: int) -> pd.DataFrame:
     """TABLA 2.2: victims by means of transport, role (driver, passenger, pedestrian) and zone.
 
-    2020–2022 publish one sheet with the interurban and urban blocks side by side; 2023–2024 split it
-    into ``2.2.I`` and ``2.2.U``. Each zone block is four role blocks of five columns: units
+    2020–2022 publish one sheet with the interurban and urban blocks side by side; from 2023 it is
+    split into ``2.2.I`` and ``2.2.U``. Each zone block is four role blocks of five columns: units
     involved, victims, deaths, hospitalised and non-hospitalised (30-day definitions).
     """
     path = tables_raw_path(year)
@@ -511,7 +546,7 @@ def read_victims_by_mode_all(years: tuple[int, ...] = VEHICLE_TABLE_YEARS) -> pd
     return out
 
 
-# --------------------------------------------------------------------------- driver tables 2014–2024
+# --------------------------------------------------------------------------- driver tables from 2014
 
 DRIVER_SEX_LABELS = {
     "v": "male",
@@ -880,7 +915,7 @@ def read_table_6_1(year: int, zone: str) -> pd.DataFrame:
 
     Long format: ``year``, ``zone``, ``block`` (speed, driver, door, lighting, load, summary),
     ``item``, ``vehicle_group``, ``value``. The block totals are the drivers involved. Rows are
-    located by label, so the four layouts of 2014–2024 parse the same way.
+    located by label, so the four layouts from 2014 parse the same way.
     """
     zone_code = {"interurban": "I", "urban": "U"}[zone]
     rows = _rows_any(tables_raw_path(year, 6), f"6.1.{zone_code}")
@@ -955,8 +990,8 @@ TABLE_BUILDERS = {
     "series_annual": read_series_annual,
     "series_monthly": read_series_monthly,
     "series_road_users": read_series_road_users,
-    "tables_2024_province": read_table_1_1,
-    "tables_2024_month": read_table_3_1,
+    "tables_province": read_province_tables_all,
+    "tables_month": read_month_tables_all,
     "tables_units_by_type": read_units_by_type_all,
     "tables_victims_by_mode": read_victims_by_mode_all,
     "tables_driver_victims": read_driver_victims_all,

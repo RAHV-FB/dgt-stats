@@ -82,10 +82,10 @@ def test_per_km_estimates_are_the_central_rates_with_their_ranges(drivers: dict)
         assert measure["groups"]["45-64"]["low"] is None
         assert "range_low" not in measure["groups"]["45-64"]
     young = next(m for m in drivers["age"] if m["id"] == "involved_per_km")["groups"]["18-29"]
-    # 2.6745 since a trip with an unrecorded zone stopped getting 0 km (2.6759 before), printed to
-    # one decimal as the drivers page prints it.
-    assert f"{young['value']:.2f}" == "2.67"
-    assert young["ratio"] == "2.7" and young["interval"] == "2.5–2.9"
+    # 2.6133 on the crashes and kilometres of 2025 (2.6745 on those of 2024), printed to one
+    # decimal as the drivers page prints it.
+    assert f"{young['value']:.2f}" == "2.61"
+    assert young["ratio"] == "2.6" and young["interval"] == "2.4–2.8"
     # Drivers aged 18-29 and 30-44 are above the 45-64 rate under every assumption, as the
     # drivers page says, and the sentence states the ratio plainly.
     for group in ("18-29", "30-44"):
@@ -150,7 +150,7 @@ def test_the_older_estimates_follow_the_madrid_split_and_say_so(drivers: dict) -
     assert oldest["verdict"] == tool_driver_risk.UNSETTLED
     assert "is not established" in oldest["sentence"]
     assert f"{oldest['range']}, which includes 1" in oldest["detail"]
-    assert oldest["ratio"] == "2.4" and oldest["interval"] == "2.0–3.0"
+    assert oldest["ratio"] == "2.5" and oldest["interval"] == "2.0–3.1"
     # Deaths per km have no split: no condition.
     killed = next(m for m in drivers["age"] if m["id"] == "killed_per_km")
     assert "condition" not in killed and not set(killed["groups"]) & {"65-74", "75+"}
@@ -175,7 +175,7 @@ def test_observed_driver_rates_and_their_ratios(drivers: dict) -> None:
     assert shown == pytest.approx(
         [value, value * math.exp(-1.959964 * se), value * math.exp(1.959964 * se)], rel=1e-6
     )
-    assert f"{killed['groups']['75+']['value']:.1f}" == "15.9"
+    assert f"{killed['groups']['75+']['value']:.1f}" == "15.1"
     assert f"{killed['groups']['45-64']['value']:.1f}" == "4.6"
 
 

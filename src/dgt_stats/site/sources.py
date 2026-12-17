@@ -114,21 +114,22 @@ def _source_table(numbers: dict[str, str]) -> str:
     km_owner = _span(_raw_years("dgt/km_itv_", "edad_propietario"))
     km_type = _span_of(read_table("q6_rates_2022").year)
     _check(
-        len(km_years) == 2 and km_type != km_owner,
+        len(km_years) >= 2 and km_type != km_owner and int(km_owner) == max(km_years),
         "sources",
-        "two kilometre releases, one used by vehicle type and the other by owner's age",
+        "kilometre releases of different years, the earliest used by vehicle type and the latest "
+        "by owner's age",
     )
-    # DGT's yearly kilometre exercises, which the later release sets side by side.
+    # DGT's yearly kilometre exercises, which the latest release sets side by side.
     exercises = read_table("risk_km_crosscheck")
     exercise_years = [int(year) for year in exercises.year]
     same_approach = exercises.comparable_with_year_before.astype(bool).tolist()
     _check(
         set(km_years) <= set(exercise_years)
-        and len(exercise_years) == 3
-        and same_approach == [False, True, False],
+        and len(exercise_years) >= 3
+        and same_approach == [False, True] + [False] * (len(exercise_years) - 2),
         "sources",
-        "the two releases used are among three yearly exercises, of which the second followed the "
-        "approach of the first and the last used another method",
+        "the releases are among yearly exercises, of which the second followed the approach of "
+        "the first and each later one used another method",
     )
     residents = _span([int(year) for year in io_population.read_population().year.unique()])
     single_ages = _span(
@@ -201,9 +202,10 @@ def _source_table(numbers: dict[str, str]) -> str:
             "DGT",
             f"Spain, {_span(km_years)}",
             "Circulating fleet and mean annual kilometres by vehicle type, from the odometer "
-            f"readings of roadworthiness inspections, in two of DGT's {_words(len(exercise_years))} "
-            "yearly releases; the later one sets the mean kilometres of every exercise side by "
-            "side, and gives kilometres by the owner's age band.",
+            f"readings of roadworthiness inspections, in {_words(len(km_years))} of DGT's "
+            f"{_words(len(exercise_years))} yearly releases; the latest sets the mean kilometres "
+            "and the vehicle-kilometres of every exercise side by side, and gives kilometres by "
+            "the owner's age band.",
             f"The national car-kilometre total behind the rates per kilometre by driver age "
             f"({km_owner}), of which company-registered cars are a part; rates per kilometre by "
             f"vehicle type ({km_type}).",
@@ -310,13 +312,25 @@ def _source_table(numbers: dict[str, str]) -> str:
         "sources",
         "the long-run trends have a 24-hour sensitivity test",
     )
-    earlier, changed = exercise_years[:2], exercise_years[-1]
+    earlier, changed, later = exercise_years[:2], exercise_years[2], exercise_years[3:]
     exercise_list = _join([str(year) for year in exercise_years])
     _check(
         risk_trends.KM_REPORT_2023_TITLE.endswith(str(earlier[1]))
-        and risk_trends.KM_REPORT_2024_TITLE.endswith(str(changed)),
+        and risk_trends.KM_REPORT_2024_TITLE.endswith(str(changed))
+        and all(
+            getattr(risk_trends, f"KM_REPORT_{year}_TITLE").endswith(str(year)) for year in later
+        ),
         "sources",
         "each DGT kilometre report is cited for the exercise it describes",
+    )
+    later_text = "".join(
+        f" The {year} exercise followed the {year - 1} method with model variables added for "
+        "some vehicle types (seats, standing places and maximum authorised mass), on the "
+        f"inspections of {year} only; its report claims comparability with {year - 1} for its "
+        "cleaned inspection readings, not for the modelled kilometres, so it is an exercise of "
+        f'its own (DGT, <a href="{getattr(risk_trends, f"KM_REPORT_{year}_URL")}">'
+        f"{getattr(risk_trends, f'KM_REPORT_{year}_TITLE')}</a>, pp. 4 and 7)."
+        for year in later
     )
     return (
         table(frame, "Sources used in the study.")
@@ -337,9 +351,9 @@ def _source_table(numbers: dict[str, str]) -> str:
         "says the change produced differences in some values (DGT, "
         f'<a href="{risk_trends.KM_REPORT_2024_URL}">{risk_trends.KM_REPORT_2024_TITLE}</a>, '
         f"pp. 4, 7 and 14; the {earlier[0]} report is cited in the "
-        f'<a href="{SOURCE_REGISTER}">source register</a>). The study therefore compares only '
-        f'{earlier[0]} with {earlier[1]} (<a href="data.html#long-run-method">long-run '
-        "notes</a>) and uses one exercise for each rate per kilometre: "
+        f'<a href="{SOURCE_REGISTER}">source register</a>).{later_text} The study therefore '
+        f'compares only {earlier[0]} with {earlier[1]} (<a href="data.html#long-run-method">'
+        "long-run notes</a>) and uses one exercise for each rate per kilometre: "
         f"{km_type} by vehicle type and {km_owner} by driver age.</p>"
     )
 
@@ -475,6 +489,19 @@ def _audit() -> str:
         "sources",
         "the Catalan records code conventional roads their own way",
     )
+    # The latest year's recodings, which the data page sets out (``data._recodings``).
+    recodings = read_table("dgt_audit_recodings").set_index("year")
+    recoded_year = int(recodings.index.max())
+    latest = recodings.loc[recoded_year]
+    _check(
+        int(latest.state_road_read_as_state) > 0
+        and int(latest.barcelona_rondes_urban_crossing) > 0
+        and 0.2 < float(latest.island_zero_mainland) / float(latest.mainland_crashes) < 0.3,
+        "sources",
+        "in the latest year the Catalan records code State roads as another body's and "
+        "Barcelona's rondes as urban crossings, and about a quarter of crashes outside the island "
+        "provinces carry the island code 0",
+    )
     # The fields the Catalan provinces' national records fill in according to the outcome, which
     # the association analysis leaves unread there (its technical notes give the evidence).
     recording = read_table("q3_outcome_recording")
@@ -532,7 +559,11 @@ def _audit() -> str:
         f"dual carriageways until {switch - 1}, and from {inverted_from} code the junction flag "
         "the wrong way round, recording crashes between junctions as at a junction and crashes "
         "at a junction as away from one, while the rest of Spain does neither "
-        '(<a href="data.html#coding-breaks">coding breaks</a>).</p>'
+        '(<a href="data.html#coding-breaks">coding breaks</a>). In '
+        f"{recoded_year} the same records code the State's roads as another body's and "
+        "Barcelona's ring roads as urban crossings, and the island field of a quarter of the "
+        f'crashes elsewhere carries a code DGT does not document (<a href="data.html#coding-'
+        f'{recoded_year}">changes of {recoded_year}</a>).</p>'
         "<p>How a field is filled in can also depend on the outcome. The Catalan file shows it "
         '(<a href="data.html#records">reading police crash records</a>), and so do DGT\'s '
         "records for the four Catalan provinces, which fill road alignment, road surface and "

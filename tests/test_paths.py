@@ -101,15 +101,16 @@ def test_the_manifest_records_the_update_date_the_cores_file_states() -> None:
     assert stated.pop() in row["description"]
 
 
-def test_the_manifest_records_the_dates_the_yearbook_pdf_carries() -> None:
+def test_the_manifest_records_the_dates_the_road_traffic_pdf_carries() -> None:
     import re
 
-    data = (RAW_DATA_DIR / "transportes" / "anuario_carreteras_2023.pdf").read_bytes()
+    from dgt_stats.paths import ROAD_TRAFFIC_PATH
+
+    data = ROAD_TRAFFIC_PATH.read_bytes()
     created = {m.decode() for m in re.findall(rb"CreationDate\s*\(D:(\d{8})", data)}
     modified = max(m.decode() for m in re.findall(rb"ModDate\s*\(D:(\d{8})", data))
-    row = next(
-        r for r in _manifest_rows() if r["path"] == "transportes/anuario_carreteras_2023.pdf"
-    )
+    path = str(ROAD_TRAFFIC_PATH.relative_to(RAW_DATA_DIR))
+    row = next(r for r in _manifest_rows() if r["path"] == path)
 
     def dmy(stamp: str) -> str:
         return f"{stamp[6:8]}-{stamp[4:6]}-{stamp[:4]}"

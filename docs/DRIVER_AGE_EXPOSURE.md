@@ -94,27 +94,28 @@ why the other treatments of trip distances are tried in the ranges (three of the
 
 The central object is the car-driver kilometres per resident, by sex and age group, on a working
 day (`emef_exposure_contemporary`, 2022-2024). Each survey's kilometres per resident are applied to
-the population of Spain by sex and single year of age (INE, 1 July 2024), which gives each age
+the population of Spain by sex and single year of age (INE, 1 July 2025), which gives each age
 group's share of the car kilometres (`risk_national_shares`). This assumes that residents of Spain
 of a given age and sex drive in the same proportion to one another as the survey's residents.
 Neither the province of Barcelona nor the Madrid region stands for Spain, and the two disagree most
 at 65 and over, so the central estimate takes the average of the two shares. Both are also
-untypical of Spain's young drivers: of Spain's 52 provinces they have the lowest car-licence holding
-at 18-29 relative to 45-64 (`risk_licence_18_29`). Carried per licence holder instead of per
-resident, the two surveys give a lower ratio at 18-29 ("per licence holder" in
-`risk_national_rates`), so the transfer more likely overstates that ratio than understates it.
+untypical of Spain's young drivers: of Spain's 52 provinces they are two of the three with the
+lowest car-licence holding at 18-29 relative to 45-64 (`risk_licence_18_29`). Carried per licence
+holder instead of per resident, the two surveys give a lower ratio at 18-29 ("per licence holder"
+in `risk_national_rates`), so the transfer more likely overstates that ratio than understates it.
 Until October 2026 the published estimates used the Barcelona-area profile alone; its estimates
 remain in the tables (`risk_national_rates`, `risk_older_split`) and lie inside the ranges. The
-shares are applied to DGT's 2024 car kilometres from inspection odometer readings, less taxis and
+shares are applied to DGT's 2025 car kilometres from inspection odometer readings, less taxis and
 ride-hailing cars, whose drivers drive for a living and are in neither the survey nor the numerator.
 The scale sets the level of the rates and not their central ratios; the ranges depend on it only
 through the share of the total each part holds (below). DGT estimated the 2024 kilometres by a new
-method, which it says changed some values, and its 2024 mean per car is about 5% below its 2023
-estimate, a step that mixes any change in driving with the change of method
-([`data_sources.md`](data_sources.md)); the level of the rates, and the share of the kilometres the
-survey covers, carry that uncertainty.
+method, which it says changed some values, and the 2025 kilometres in an exercise of its own, which
+adds variables to that method and fits its models to the inspections of 2025. Its mean per car is
+about 5% lower in 2024 than in 2023 and about 4% lower in 2025 than in 2024, steps that mix any
+change in driving with the changes of method ([`data_sources.md`](data_sources.md)); the level of
+the rates, and the share of the kilometres the survey covers, carry that uncertainty.
 
-The numerator is DGT's count of private-car drivers involved in injury crashes in 2024 and of those
+The numerator is DGT's count of private-car drivers involved in injury crashes in 2025 and of those
 killed within 30 days, by age band (`risk_national_numerator`). Drivers of unrecorded age are left
 out of every rate, and the ratios assume their ages follow the recorded mix. Many of them left the
 scene, far more than of the drivers of recorded age, and those of recorded age who fled were
@@ -167,7 +168,7 @@ The EMEF's public files group everyone aged 65 and over (earlier editions of the
 65-74 and 75 and over as separate strata, but no public file separates them). The split of its
 65-and-over kilometres between 65-74 and 75 and over is taken from the Madrid survey's ratio of
 kilometres per resident, which makes the estimate for 75 and over a *conditional* estimate: it holds
-if drivers aged 75 and over in Spain in 2024 drive as much less than those aged 65-74 as in Madrid
+if drivers aged 75 and over in Spain in 2025 drive as much less than those aged 65-74 as in Madrid
 in 2018. Four other splits are tried (`risk_older_split`). Madrid's kilometres per licence holder
 applied to Spain's licence holders stay close to the central split, because licence holding falls
 from 65-74 to 75 and over about as much in the province of Madrid as in Spain; equal kilometres per
@@ -215,6 +216,6 @@ the estimated kilometres comes from their driving further (`drivers_sex_ratios`)
 * The sampling intervals are probably too narrow, and the ranges are not bounds.
 * The 75-and-over estimate rests on a split taken from another region and another year; licence
   growth since 2018 points lower, and women's driving falling with age as men's does points higher.
-* The two surveys come from the provinces with Spain's lowest licence holding at 18-29, so the
-  18-29 ratio more likely errs high than low.
+* The two surveys come from two of the three provinces with Spain's lowest licence holding at
+  18-29, so the 18-29 ratio more likely errs high than low.
 * DGT describes its kilometre totals as valid only in aggregate.

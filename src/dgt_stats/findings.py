@@ -364,9 +364,9 @@ def _drivers() -> list[str]:
                 ranges.loc["30-44", "range_min"]
             )
             > 1,
-            "both surveys' provinces have Spain's lowest young licence holding, and per licence "
-            "holder the 18-29 ratio is lower": sorted(f.source_provinces["rank"].astype(int))
-            == [1, 2]
+            "both surveys' provinces are among Spain's lowest in young licence holding, and per "
+            "licence holder the 18-29 ratio is lower": int(f.source_provinces["rank"].max())
+            in drivers.LOWEST_PROVINCES
             and float(f.per_licence.involved_ratio)
             < float(f.central.loc["18-29", "involved_ratio"]),
             "drivers aged 30-44 are only modestly above: under 1.5 times, and under twice the "
@@ -404,7 +404,8 @@ def _drivers() -> list[str]:
             f"Per kilometre driven, drivers aged 18–29 were involved in injury crashes about "
             f"{young['ratio']} times as often as drivers aged 45–64 (sampling interval "
             f"{young['interval']}; range across assumptions {young['range']}); both surveys come "
-            "from the provinces where young adults hold car licences least often, so the estimate "
+            f"from {drivers.lowest_licence_provinces(f)} where young adults hold car licences "
+            "least often, so the estimate "
             "more likely errs high than low. Drivers aged 30–44 were modestly above (about "
             f"{middle['ratio']} times; range {middle['range']}).",
         ),
@@ -807,10 +808,12 @@ def _wrap(line: str) -> str:
 
 def render() -> str:
     """The document as text."""
+    years = read_table("risk_annual_panel").year
     lines = [
         "# Findings",
         "",
-        "This study covers road deaths and injuries in Spain from 1993 to 2024, police crash "
+        f"This study covers road deaths and injuries in Spain from {int(years.min())} to "
+        f"{int(years.max())}, police crash "
         "records for Catalonia (2010–2023) and Barcelona (2025), and the kilometres driven by "
         "drivers of each age. Every result is descriptive or an association in recorded data, "
         f"not a causal effect. The pages with the full evidence are on the [site]({SITE_URL}/); "

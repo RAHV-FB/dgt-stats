@@ -12,14 +12,15 @@ pytestmark = pytest.mark.skipif(
 
 def test_monthly_series_is_complete_and_matches_the_yearbook() -> None:
     series = policy.monthly_series()
-    assert len(series) == 384
+    assert len(series) == 396
     assert series.period.iloc[0] == pd.Timestamp("1993-01-01")
-    assert series.period.iloc[-1] == pd.Timestamp("2024-12-01")
+    assert series.period.iloc[-1] == pd.Timestamp("2025-12-01")
     year_2006 = series[series.period.dt.year == 2006].set_index(
         series.period.dt.month[series.period.dt.year == 2006]
     )
     assert year_2006.deaths.loc[7] == 380 and year_2006.deaths.loc[12] == 324
     assert series[series.period.dt.year == 2024].deaths.sum() == 1_785
+    assert series[series.period.dt.year == 2025].deaths.sum() == 1_775
     interurban = policy.monthly_series(zone="interurban")
     urban = policy.monthly_series(zone="urban")
     gap = interurban.deaths + urban.deaths - series.deaths

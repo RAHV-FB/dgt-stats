@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from dgt_stats import codes, factors, features, plots, policy, seasonality, summaries
+from dgt_stats import codes, factors, features, labels, plots, policy, seasonality, summaries
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 
@@ -27,16 +27,17 @@ CAPTIONS_PATH = FIGURES_DIR / "captions.json"
 TITLES_PATH = FIGURES_DIR / "titles.json"
 log = logging.getLogger(__name__)
 
-SERIES_SOURCE = "DGT, Series históricas del Anuario de Accidentes 2024"
-MICRODATA_SOURCE = "DGT, Ficheros de microdatos de accidentes con víctimas 2016–2024"
-TABLES_SOURCE = "DGT, Accidentes con víctimas, tablas estadísticas 2014–2024"
+SERIES_SOURCE = f"DGT, {labels.SERIES_TITLE}"
+MICRODATA_SOURCE = f"DGT, {labels.MICRODATA_TITLE}"
+TABLES_SOURCE = f"DGT, {labels.TABLES_TITLE}"
 KM_SOURCE = "DGT, Kilómetros recorridos estimados a partir de la ITV 2022"
-KM_2024_SOURCE = "DGT, Kilómetros anualizados recorridos por el parque móvil 2024"
 SPEED_REPORT_SOURCE = "DGT, Informe temático Factor Velocidad 2014–2023"
 POPULATION_SOURCE = "INE, Estadística Continua de Población"
 CENSUS_SOURCE = "DGT, Censo de conductores 2014–2025"
 FUEL_SOURCE = "CORES, consumo de productos petrolíferos"
-ROAD_TRAFFIC_SOURCE = "Ministerio de Transportes y Movilidad Sostenible, Anuario Estadístico 2023"
+ROAD_TRAFFIC_SOURCE = (
+    f"Ministerio de Transportes y Movilidad Sostenible, {labels.ROAD_TRAFFIC_TITLE}, tabla 1.2.14"
+)
 TRAFFIC_SOURCE = (
     "CORES, consumo de productos petrolíferos; Ministerio de Transportes y Movilidad Sostenible, "
     "tráfico en autopistas estatales de peaje"
@@ -388,6 +389,9 @@ def _sex_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
         "deaths_per_1000_involved": "Killed, once involved",
     }
     cars = ratios[ratios.scope == "car"].assign(panel=lambda f: f.measure.map(short))
+    rates_table = summary("drivers_sex_rates")
+    (pooled,) = rates_table.years.unique()
+    pooled = str(pooled).replace("-", "–")
     plots.dot_interval_panels(
         cars,
         "panel",
@@ -396,7 +400,7 @@ def _sex_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
         "low",
         "high",
         figures_dir / "a3_sex_ratios.svg",
-        "Men against women, private-car drivers: crashing, and dying (2022–2024)",
+        f"Men against women, private-car drivers: crashing, and dying ({pooled})",
         order=list(dict.fromkeys(cars.band_label)),
         panel_order=list(short.values()),
         # Ratios on a log scale, where a ratio of 2 and one of 1/2 are the same distance from 1.
@@ -406,12 +410,11 @@ def _sex_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
         shared=True,
         log=True,
     )
-    rates_table = summary("drivers_sex_rates")
     adults = rates_table[(rates_table.scope == "car") & (rates_table.band == "18+")]
     captions["a3_sex_ratios"] = _caption(
         "Men's rates divided by women's among private-car drivers (taxis and ride-hailing cars "
         "excluded), by age: involvement in injury crashes and death within 30 days per licence "
-        "holder, and death per driver involved, Spain, 2022–2024 pooled, with 95% intervals. "
+        f"holder, and death per driver involved, Spain, {pooled} pooled, with 95% intervals. "
         "The estimates per kilometre are given in the text",
         f"{TABLES_SOURCE}; {CENSUS_SOURCE}",
         f"{int(adults.drivers_involved.sum()):,} drivers involved",
@@ -642,7 +645,7 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
         "high",
         figures_dir / "dr1_involved_per_km.svg",
         "Car drivers involved in injury crashes per kilometre driven, against drivers aged "
-        "45–64 (2024)",
+        f"45–64 ({national.YEAR})",
         xlabel="Times the rate of drivers aged 45–64 (log scale)",
         reference=1.0,
         reference_label="45–64 rate",
@@ -680,14 +683,16 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
         else ""
     )
     captions["dr1_involved_per_km"] = _caption(
-        "Car drivers involved in injury crashes in Spain in 2024 per kilometre driven, as ratios "
+        f"Car drivers involved in injury crashes in Spain in {national.YEAR} per kilometre driven, "
+        "as ratios "
         "to drivers aged 45–64 (log scale): each estimate with its 95% sampling interval (line) "
         "and its range across alternative assumptions (band). The kilometres by age share out "
         "DGT's car kilometres with the average of the Barcelona and Madrid travel surveys' age "
         "profiles; at 65–74 and 75 and over (hollow dots) they also use the Madrid survey's split "
         "of the 65-and-over kilometres, and those figures are conditional on it. Ranges: "
         f"{shown}{settled}",
-        f"{TABLES_SOURCE}; {EMEF_SOURCE}; {EDM_SOURCE}; {KM_2024_SOURCE}; {POPULATION_SOURCE}",
+        f"{TABLES_SOURCE}; {EMEF_SOURCE}; {EDM_SOURCE}; "
+        f"DGT, {labels.km_release_title(national.YEAR)}; {POPULATION_SOURCE}",
         f"{int(sum(counts[group] for group in ('18-29', '30-44', '45-64', '65+'))):,} drivers "
         "involved",
     )
@@ -701,7 +706,7 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
         "killed_per_1000_involved_low",
         "killed_per_1000_involved_high",
         figures_dir / "dr2_killed_per_involved.svg",
-        "Car drivers killed per 1,000 involved in an injury crash, by age (2024)",
+        f"Car drivers killed per 1,000 involved in an injury crash, by age ({national.YEAR})",
         xlabel="Drivers killed within 30 days per 1,000 drivers involved",
         reference=float(severity.set_index("group").loc["45-64", "killed_per_1000_involved"]),
         reference_label="45–64 rate",
@@ -711,7 +716,7 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
     )
     captions["dr2_killed_per_involved"] = _caption(
         "Private-car drivers who died within 30 days per 1,000 involved in an injury crash, by "
-        "age, Spain, 2024, with 95% intervals; no measure of driving enters the rate",
+        f"age, Spain, {national.YEAR}, with 95% intervals; no measure of driving enters the rate",
         TABLES_SOURCE,
         f"{int(severity.involved.sum()):,} drivers involved",
     )

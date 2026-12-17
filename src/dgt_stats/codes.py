@@ -30,10 +30,15 @@ NOT_CODE_SHEETS = frozenset(
 )
 
 # Codes that occur in the published files but are absent from the dictionary, with the meaning
-# inferred from the data. ``ISLA`` 0 appears from 2018 on, almost only in island provinces, where a
-# crash was assigned to no island; it is treated as "not specified".
+# inferred from the data. ``ISLA`` 0 appears from 2018 on. Until 2024 it is almost only in the
+# island provinces, where a crash was assigned to no island, and is treated as "not specified"
+# there. From March 2025 it is also on about a quarter of the crashes elsewhere, nearly all urban,
+# where no island applies: outside the island provinces it means what an empty island field means,
+# "not applicable" (:func:`status` with ``provinces``).
 UNDOCUMENTED_CODES: dict[str, dict[str, str]] = {"ISLA": {"0": "Isla sin especificar"}}
 UNDOCUMENTED_NOT_SPECIFIED: dict[str, str] = {"ISLA": "0"}
+# The provinces with islands (INE codes): Illes Balears, Las Palmas and Santa Cruz de Tenerife.
+ISLAND_PROVINCES = frozenset({7, 35, 38})
 
 # The four non-coded fields have no code list, so they carry no 999 or 998; each uses a placeholder
 # of its own instead, and the missingness profile counts these as not observed:
@@ -200,8 +205,14 @@ def decode(column: str, values: Iterable[object]) -> pd.Series:
     return out.astype("string")
 
 
-def status(column: str, values: Iterable[object]) -> pd.Series:
-    """Classify each value as observed / unknown / not_specified / not_applicable / empty."""
+def status(
+    column: str, values: Iterable[object], provinces: Iterable[object] | None = None
+) -> pd.Series:
+    """Classify each value as observed / unknown / not_specified / not_applicable / empty.
+
+    ``provinces``, the crashes' province codes, matters for the island field only: its undocumented
+    0 is "not specified" in the island provinces and "not applicable" elsewhere
+    (:data:`ISLAND_PROVINCES`). Without them every 0 is "not specified"."""
     series = values if isinstance(values, pd.Series) else pd.Series(list(values))
     keys = series.map(_code_key)
     unknown = EXPLICIT_UNKNOWN.get(column)
@@ -219,8 +230,15 @@ def status(column: str, values: Iterable[object]) -> pd.Series:
             return "unknown"
         return "observed"
 
+    states = keys.map(classify)
+    if provinces is not None and column == "ISLA":
+        code = pd.to_numeric(pd.Series(list(provinces), index=series.index), errors="coerce")
+        mainland = ~code.isin(ISLAND_PROVINCES)
+        states = states.mask(
+            mainland & keys.eq(UNDOCUMENTED_NOT_SPECIFIED["ISLA"]), "not_applicable"
+        )
     return pd.Series(
-        pd.Categorical(keys.map(classify), categories=list(STATUS_LEVELS)),
+        pd.Categorical(states, categories=list(STATUS_LEVELS)),
         index=series.index,
         name=f"status_{column}",
     )

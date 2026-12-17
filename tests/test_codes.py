@@ -51,6 +51,25 @@ def test_undocumented_island_code_is_not_specified() -> None:
     assert "0" in codes.allowed_codes("ISLA")
 
 
+def test_island_code_zero_does_not_apply_outside_the_island_provinces() -> None:
+    """From March 2025 a quarter of the crashes outside the Balearic and Canary provinces carry
+    ISLA 0, where no island applies: it reads as an empty island field does there, and stays "not
+    specified" in the island provinces. Only the island field takes the province into account."""
+    values = pd.Series([0, 0, 0, 0, None, 3], dtype="object")
+    provinces = pd.Series([7, 35, 38, 28, 28, 35])
+    out = codes.status("ISLA", values, provinces=provinces)
+    assert list(out) == [
+        "not_specified",
+        "not_specified",
+        "not_specified",
+        "not_applicable",
+        "empty",
+        "observed",
+    ]
+    weather = codes.status("CONDICION_METEO", pd.Series([999]), provinces=pd.Series([28]))
+    assert list(weather) == ["not_specified"]
+
+
 def test_code_key_accepts_float_strings() -> None:
     assert codes._code_key("1.0") == "1"
     assert codes._code_key(2.0) == "2"

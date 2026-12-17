@@ -22,9 +22,9 @@ read, and only one of them is used as a denominator:
 Petrol and toll intensity appear in the seasonal profile only; the lockdown comparison uses road
 fuel alone, because both were above their baseline before March 2020 and the toll network shrank.
 
-The seasonal profile is computed from 2014–2019 and 2022–2024, leaving out the two pandemic years;
-each month's value is divided by the mean month of its own year, so the trend does not leak into the
-season. ``deaths_per_road_fuel_tonnes`` in the profile is the deaths index divided by the road-fuel
+The seasonal profile is computed from every year from 2014 to the last of the yearbook series,
+leaving out the two pandemic years, 2020 and 2021; each month's value is divided by the mean month of
+its own year, so the trend does not leak into the season. ``deaths_per_road_fuel_tonnes`` in the profile is the deaths index divided by the road-fuel
 index: 100 means that month's deaths are what its share of the year's fuel sales would predict.
 """
 
@@ -39,8 +39,14 @@ import statsmodels.api as sm
 import statsmodels.formula.api as smf
 
 from dgt_stats import io_tables, io_traffic
+from dgt_stats.paths import SERIES_YEAR
 
-PROFILE_YEARS = (2014, 2015, 2016, 2017, 2018, 2019, 2022, 2023, 2024)
+# The years the seasonal profile pools: from 2014 to the last of the series, without the pandemic.
+PROFILE_FIRST_YEAR = 2014
+PANDEMIC_YEARS = (2020, 2021)
+PROFILE_YEARS = tuple(
+    year for year in range(PROFILE_FIRST_YEAR, SERIES_YEAR + 1) if year not in PANDEMIC_YEARS
+)
 LOCKDOWN_YEAR = 2020
 LOCKDOWN_BASELINE = (2017, 2018, 2019)
 

@@ -7,8 +7,8 @@ assumptions, each computed around that estimate:
 
 * the regional profile: the Barcelona-area survey alone, the Madrid survey alone, the Barcelona
   area, the Madrid survey or both carrying driving per licence holder instead of per resident
-  (the provinces of Barcelona and Madrid have the lowest licence holding at 18-29 against 45-64 of
-  Spain's provinces), and each part of the province alone;
+  (the provinces of Barcelona and Madrid are among the three of Spain's provinces with the lowest
+  licence holding at 18-29 against 45-64), and each part of the province alone;
 * the age mix of the kilometres the survey's working days do not cover (weekends and public
   holidays, and the remainder of DGT's total, :mod:`dgt_stats.exposure_risk.coverage`);
 * the split of the 65-and-over kilometres between 65-74 and 75 and over
@@ -50,7 +50,7 @@ SPLIT_LABELS = {
     national.LICENCE_SPLIT: "Madrid km per licence holder",
     national.EQUAL_SPLIT: "equal km per licence holder",
     national.MEN_PATTERN_SPLIT: "Madrid men's km per licence holder for both sexes",
-    national.COHORT_SPLIT: "Madrid km per resident moved to 2024 licence holding",
+    national.COHORT_SPLIT: f"Madrid km per resident moved to {national.YEAR} licence holding",
 }
 
 

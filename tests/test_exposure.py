@@ -77,3 +77,26 @@ def test_licence_holders_by_age_series() -> None:
     assert totals[2025] == CENSUS_TOTALS[2025]
     older = series[(series.sex == "total") & (series.band == "75+")].set_index("year").n_drivers
     assert older[2014] == 1_206_810 and older[2023] == 1_789_835
+
+
+def test_km_releases_are_read_by_year_from_their_own_detail_sheets() -> None:
+    """Each release's tables are read from its own folder and its detail sheet for its own year
+    ('Detalle 2024', 'Detalle 2025'): table 6 of both releases held, the latest's table 5 with
+    every exercise's vehicle-km, and the owner-age table within 0.5% of the release's totals."""
+    from dgt_stats.paths import KM_RELEASE_YEARS
+
+    assert KM_RELEASE_YEARS == (2022, 2024, 2025)
+    means = exposure.read_km_means_all()
+    assert sorted(means.year.unique()) == [2024, 2025]
+    totals = means.groupby("year").total_km.sum()
+    assert abs(totals[2025] / 395.967e9 - 1) < 1e-5 and abs(totals[2024] / 400.098e9 - 1) < 1e-5
+    series = exposure.read_km_mean_series_all()
+    assert series.groupby("release").year.nunique().to_dict() == {2024: 3, 2025: 4}
+    cars = series[(series.vehicle_group == "car")].set_index(["release", "year"]).mean_km
+    assert cars[(2025, 2025)] == 11_806 and cars[(2024, 2024)] == cars[(2025, 2024)] == 12_295
+    vehicle_km = exposure.read_km_vehicle_km_all()
+    assert set(vehicle_km.release) == {2025}
+    by_year = vehicle_km.groupby("year").vehicle_km.sum()
+    assert abs(by_year[2023] - 409.717e9) < 1e6
+    owners = exposure.read_km_by_owner_age(2025)
+    assert set(owners.year) == {2025} and owners.is_company.any()

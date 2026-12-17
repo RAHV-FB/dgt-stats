@@ -20,7 +20,9 @@ FAMILIES = {
     "census_age_2023",
     "code_domain",
     "driver_deaths",
+    "km_table_6_release",
     "row_count",
+    "series_road_users",
     "speed_report_scope",
     "table_1_1_province",
     "table_2_2_deaths",
@@ -53,8 +55,8 @@ def test_census_checks_cover_every_province(results: pd.DataFrame) -> None:
 
 def test_missingness_profile_shape() -> None:
     profile = validate.missingness_profile(io_microdata.read_all())
-    assert set(profile.year) == set(range(2016, 2025))
-    assert len(profile) == 9 * len(validate.PROFILE_COLUMNS)
+    assert set(profile.year) == set(MICRODATA_YEARS)
+    assert len(profile) == len(MICRODATA_YEARS) * len(validate.PROFILE_COLUMNS)
     assert ((profile.share_observed >= 0) & (profile.share_observed <= 1)).all()
     weather_2016 = profile[(profile.year == 2016) & (profile.column == "CONDICION_METEO")].iloc[0]
     assert abs(weather_2016.share_not_specified - 0.10) < 0.01
@@ -71,3 +73,64 @@ def test_driver_deaths_cover_every_year_and_zone(results: pd.DataFrame) -> None:
     rows = results[results.check == "driver_deaths"]
     assert len(rows) == len(TABLE_YEARS) * 3
     assert rows.passed.all()
+
+
+def test_province_and_month_tables_reconcile_every_yearly_workbook(
+    results: pd.DataFrame,
+) -> None:
+    from dgt_stats.io_tables import PROVINCE_MONTH_TABLE_YEARS
+
+    for check in ("table_1_1_province", "table_3_1_month"):
+        rows = results[results.check == check]
+        assert sorted(rows.year.unique()) == list(PROVINCE_MONTH_TABLE_YEARS), check
+        assert rows.passed.all(), check
+
+
+def test_series_road_user_columns_add_up_but_for_the_cyclists_left_out(
+    results: pd.DataFrame,
+) -> None:
+    """From 2024 the 2025 edition's bicycle column falls short of TOTAL by exactly the cyclists
+    TABLA 2.2 counts beyond it (the code-43 gap), and every earlier year adds up."""
+    rows = results[results.check == "series_road_users"]
+    gap = rows[rows.expected != rows.actual]
+    assert sorted(gap.year.unique()) == [2024, 2025]
+    assert gap.note.str.contains("leaves out").all() and gap.passed.all()
+    deaths = rows[(rows.unit == "drivers_and_passengers:deaths_30d:all")].set_index("year")
+    assert deaths.loc[2025, "expected"] - deaths.loc[2025, "actual"] == 4
+    assert deaths.loc[2024, "expected"] - deaths.loc[2024, "actual"] == 5
+    assert (rows[rows.year < 2024].expected == rows[rows.year < 2024].actual).all()
+
+
+def test_series_road_user_check_fails_a_gap_the_cyclists_do_not_explain() -> None:
+    users = pd.DataFrame(
+        {
+            "year": [2025] * 3,
+            "population": ["drivers"] * 3,
+            "severity": ["deaths_30d"] * 3,
+            "zone": ["all"] * 3,
+            "vehicle_type": ["Bicicletas", "Turismos", "TOTAL"],
+            "is_total": [False, False, True],
+            "value": [75.0, 600.0, 680.0],
+        }
+    )
+    victims = pd.DataFrame(
+        {
+            "year": [2025, 2025],
+            "unit_type": ["Bicicleta", "Bicicleta"],
+            "is_total": [False, False],
+            "zone": ["interurban", "urban"],
+            "role": ["driver", "driver"],
+            "metric": ["deaths_30d", "deaths_30d"],
+            "value": [50.0, 29.0],
+        }
+    )
+    explained = validate.check_series_road_users(users, victims)
+    assert len(explained) == 1 and not explained[0].passed  # gap 5, cyclists left out 4
+    users.loc[users.vehicle_type == "TOTAL", "value"] = 679.0
+    assert validate.check_series_road_users(users, victims)[0].passed
+
+
+def test_km_releases_repeat_the_earlier_table_6(results: pd.DataFrame) -> None:
+    rows = results[results.check == "km_table_6_release"]
+    assert sorted(rows.year.unique()) == [2022, 2023, 2024]
+    assert len(rows) == 3 * 8 and rows.passed.all()

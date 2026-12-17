@@ -27,7 +27,7 @@ def _with_all_zones(frame: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
 
 
 def infraction_shares() -> pd.DataFrame:
-    """Drivers by speed status, year and zone, 2014–2024: counts and shares of all drivers,
+    """Drivers by speed status, year and zone, from 2014: counts and shares of all drivers,
     including the share with no status recorded."""
     speed = _infractions()
     speed = speed[(speed.block == "speed") & (speed.vehicle_group == "total")]

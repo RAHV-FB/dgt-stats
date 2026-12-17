@@ -8,6 +8,7 @@ import pytest
 
 from dgt_stats import codes, features
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
+from dgt_stats.site import severity as severity_page
 
 
 def _crashes() -> pd.DataFrame:
@@ -225,7 +226,7 @@ def test_corrected_catalan_junction_shares_are_in_line_with_earlier_years_and_sp
     catalonia, rest = table.loc["Catalonia"], table.loc["rest of Spain"]
     inverted = catalonia[catalonia.inverted_province_years > 0].index
     before = catalonia[catalonia.index < inverted.min()]
-    assert list(inverted) == [2023, 2024]
+    assert list(inverted) == [2023, 2024, 2025]
     # As published the Catalan share at a junction jumps; corrected it lies among the earlier
     # years' shares and close to the rest of Spain's in the same years.
     assert (catalonia.loc[inverted].share_flagged_at > before.share_flagged_at.max() + 0.15).all()
@@ -283,11 +284,51 @@ def test_the_streets_read_as_urban_are_the_catalan_ones_of_2024() -> None:
     }
     table = features.road_coding_table(crashes).set_index(["region", "year"])
     catalonia = table.loc["Catalonia"]
-    # Every Catalan street crash of 2024 is coded "other"; the year before, every one was a street.
+    # Every Catalan street crash of 2024 is coded "other"; the year before, every one was a street,
+    # and in 2025 nearly every one is a street again, which the rule leaves as published.
     assert catalonia.loc[2024, "recoded"] == catalonia.loc[2024, "street_crashes"] > 10_000
     assert catalonia.loc[2024, "street_coded_urban_street"] == 0
     assert catalonia.loc[2023, "street_coded_urban_street"] == catalonia.loc[2023, "street_crashes"]
+    assert catalonia.loc[2025, "recoded"] == 0
+    assert (
+        catalonia.loc[2025, "street_coded_urban_street"]
+        > 0.99 * catalonia.loc[2025, "street_crashes"]
+    )
     assert table.loc["rest of Spain"].recoded.sum() == 0
+
+
+def test_the_rondes_read_as_interurban_are_barcelonas_of_2025() -> None:
+    """Barcelona's rondes are coded as interurban roads in every crash of 2016-2024 and as urban
+    crossings in 2025; the model reads the named ones of 2025 as on interurban roads, and no other
+    crash's zone."""
+    crashes = _processed(["ANYO", "COD_MUNICIPIO", "CARRETERA", "ZONA"])
+    published = pd.to_numeric(crashes.ZONA, errors="coerce")
+    read = features.zone_codes(crashes)
+    changed = read.ne(published.astype("Int64")).fillna(False).astype(bool)
+    assert sorted(crashes.ANYO[changed].unique()) == [2025]
+    assert crashes.COD_MUNICIPIO[changed].eq("08019").all()
+    assert crashes.CARRETERA[changed].str.match(r"B-(?:10|20)").all()
+    assert set(published[changed]) == {2} and set(read[changed]) == {1}
+    assert 250 < int(changed.sum()) < 300
+
+
+def test_the_placeholder_records_left_out_are_the_catalan_ones_of_2025() -> None:
+    columns = [
+        "ANYO",
+        "COD_PROVINCIA",
+        "CONDICION_ILUMINACION",
+        "CONDICION_METEO",
+        "CONDICION_FIRME",
+        "TOTAL_MU24H",
+        "TOTAL_MU30DF",
+    ]
+    crashes = _processed(columns)
+    kept = features.model_crashes(crashes)
+    assert kept.attrs["placeholder_records"] == len(crashes) - len(kept) == 14
+    gone = crashes.drop(index=kept.index)
+    assert set(gone.ANYO) == {2025}
+    assert set(gone.COD_PROVINCIA.astype(int)) <= {8, 17, 25, 43}
+    assert (gone.TOTAL_MU30DF == 1).all() and (gone.TOTAL_MU24H == 0).all()
 
 
 def _recording_table() -> pd.DataFrame:
@@ -345,8 +386,11 @@ def test_the_catalan_records_code_crashes_with_the_outcome_in_daylight_at_night(
     assert (catalan.daylight_severe > catalan.daylight_other).all()
     assert daylight(pooled, "severe") > 2 * daylight(pooled, "other")
     assert daylight(rest, "severe") < daylight(rest, "other") < 0.05
-    # No other province with enough such crashes at those hours codes them in daylight more often.
+    # No other province with enough such crashes at those hours codes them in daylight more often
+    # by more than a percentage point (two do by less, since 2025 joined the pooled years).
     enough = shares[shares.severe_dark_hours >= 50]
-    assert {str(p) for p in enough[enough.daylight_severe > enough.daylight_other].province} == set(
+    gap = enough.daylight_severe - enough.daylight_other
+    assert {str(p) for p in enough[gap > severity_page.DAYLIGHT_GAP].province} == set(
         features.CATALAN_PROVINCES
     )
+    assert severity_page.DAYLIGHT_GAP == 0.01

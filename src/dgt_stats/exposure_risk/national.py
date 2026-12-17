@@ -6,18 +6,22 @@ No national source measures kilometres by the driver's age, so they are estimate
 * **Profiles.** The EMEF's working-day car-driver km per resident by age group and sex (province
   of Barcelona, 2022-2024; :func:`emef_profile`) and the Madrid household survey of 2018 (km per
   resident by exact age; :func:`edm_profile`) are each applied to the population of Spain on 1
-  July 2024 (INE, single years of age), which gives each age group's share of driving. This
+  July of :data:`YEAR` (INE, single years of age), which gives each age group's share of driving.
+  This
   assumes that, within an age group and sex, residents of Spain drive in the same proportion to
   one another as the survey's residents. The Madrid survey gives exact ages, so its 65+ km per
   resident is standardised to Spain's population at 65-74 and 75 and over.
 * **Licence-calibrated transfer (A2).** The Barcelona profile carrying km per B-licence holder
   instead of per resident: each group's km per resident is scaled by the ratio of Spain's
-  B-licence prevalence to the province's (DGT driver census 2024, INE population), by sex. The
+  B-licence prevalence to the province's (DGT driver census and INE population of :data:`YEAR`),
+  by sex. The
   Madrid profile is carried the same way with the province of Madrid's licence holding, and so is
-  the average of the two: the provinces of Barcelona and Madrid have the lowest licence holding at
-  18-29 against 45-64 of Spain's provinces (:func:`young_licence_prevalence`).
-* **Kilometre scale.** The shares are applied to DGT's 2024 total of car kilometres (inspection
-  odometer readings, annualised), less taxi and ride-hailing cars, whose drivers drive for a
+  the average of the two: the provinces of Barcelona and Madrid are among the three of Spain's
+  provinces with the lowest licence holding at 18-29 against 45-64
+  (:func:`young_licence_prevalence`).
+* **Kilometre scale.** The shares are applied to DGT's total of car kilometres for :data:`YEAR`
+  (inspection odometer readings, annualised), less taxi and ride-hailing cars, whose drivers drive
+  for a
   living and are outside both the EMEF and the crash numerator used here. The level of the rates
   depends on it; their ratios between ages do not.
 
@@ -26,7 +30,8 @@ No national source measures kilometres by the driver's age, so they are estimate
 the two surveys. Every other profile is an alternative in the ranges
 (:mod:`dgt_stats.exposure_risk.ranges`).
 
-**Numerator.** Car drivers involved in injury crashes in Spain in 2024 (DGT, tables 4.2 I and U),
+**Numerator.** Car drivers involved in injury crashes in Spain in :data:`YEAR` (DGT, tables 4.2 I
+and U),
 private cars with and without trailer; drivers of public-service cars (taxi and ride-hailing) are
 left out to match the denominator. The EMEF group 16-29 is matched to drivers aged 18-29:
 residents aged 16 and 17 count in its population but cannot hold a car licence, and the 41 drivers
@@ -49,7 +54,7 @@ per resident (:data:`REFERENCE_SPLIT`) gives a *conditional* estimate, reported 
 replicates. The other splits are the Madrid km per licence holder on DGT's register applied to
 Spain's licence holders; equal km per licence holder at 65-74 and 75 and over; Madrid men's km per
 licence holder for both sexes; and Madrid's km per resident moved forward with the growth of
-licence holding from 2018 to 2024 (:func:`older_licence_change`).
+licence holding from 2018 to :data:`YEAR` (:func:`older_licence_change`).
 """
 
 from __future__ import annotations
@@ -61,9 +66,12 @@ import pandas as pd
 
 from dgt_stats import agebands, edm2018, io_exposure, io_population, io_tables, regions
 from dgt_stats.emef import exposure, publication
-from dgt_stats.paths import RAW_DATA_DIR
+from dgt_stats.paths import CENSUS_YEARS, KM_RELEASE_YEARS, RAW_DATA_DIR, TABLE_YEARS, km_raw_path
 
-YEAR = 2024
+# The year of the crashes, licence holders, residents and kilometres: the latest year all of them
+# reach, so that every input is of the same year (DGT's driver tables, its census of 31 December,
+# its kilometre release and INE's residents on 1 July).
+YEAR = min(TABLE_YEARS[-1], CENSUS_YEARS[-1], KM_RELEASE_YEARS[-1])
 REFERENCE_DATE = "1 July"
 BILLION = 1e9
 SEED = 20261008
@@ -92,7 +100,7 @@ PRIVATE_CARS = ("Turismo sin remolque", "Turismo con remolque")
 PUBLIC_SERVICE_CARS = ("Turismo de SP hasta 9 plazas",)
 BARCELONA_PROVINCE = "08"
 MADRID_PROVINCE = "28"
-KM_SERVICE_PATH = RAW_DATA_DIR / "dgt" / "km_itv_2024" / "km_servicio_2024.xlsx"
+KM_SERVICE_PATH = km_raw_path("km_servicio", YEAR)
 # Service classes of DGT's kilometre table: taxi (A04) and car hire with driver (A02, the
 # ride-hailing licences) are driven for a living; car hire without driver (A01) and driving
 # schools (A03) are driven by ordinary drivers and learners, and stay in.
@@ -307,7 +315,8 @@ def edm_profile() -> dict:
     replicates, with its own cells at 65-74 and 75 and over (exact ages).
 
     The 65+ cell is standardised to Spain's population: Madrid's km per resident at 65-74 and at
-    75 and over, weighted by Spain's residents of those ages and sex on 1 July 2024, replicate by
+    75 and over, weighted by Spain's residents of those ages and sex on 1 July of :data:`YEAR`,
+    replicate by
     replicate. Madrid's own 65+ mean would carry the age mix of Madrid's 65-and-over residents,
     fewer of them aged 75 and over than Spain's, to Spain's older population. The EMEF profiles
     are not standardised: the survey's public files group everyone aged 65 and over, so their
@@ -462,7 +471,7 @@ def national_km(profile: dict, year: int = YEAR) -> tuple[pd.Series, np.ndarray]
 
 @cache
 def dgt_car_km() -> float:
-    """DGT's 2024 car kilometres less taxi and ride-hailing cars."""
+    """DGT's car kilometres for :data:`YEAR` less taxi and ride-hailing cars."""
     table = pd.read_excel(KM_SERVICE_PATH, header=0)
     table.columns = ["category", "service", "description", "vehicles", "km", "mean_km"]
     cars = table[table.category.str.strip() == "TURISMOS"]
@@ -722,7 +731,7 @@ MEN_PATTERN_SPLIT = "Madrid men's km per DGT licence holder for both sexes, Spai
 # The Madrid survey is of 2018, and car-licence holding at 75 and over has grown faster than at
 # 65-74 since; this split moves the survey's ratio of km per resident forward with Spain's growth
 # (:func:`older_licence_change`), as if km per licence holder had kept the 2018 pattern.
-COHORT_SPLIT = "Madrid survey: km per resident, licence holding moved from 2018 to 2024"
+COHORT_SPLIT = f"Madrid survey: km per resident, licence holding moved from 2018 to {YEAR}"
 SPLITS = (REFERENCE_SPLIT, LICENCE_SPLIT, EQUAL_SPLIT, MEN_PATTERN_SPLIT, COHORT_SPLIT)
 # The splits whose ratios come from the Madrid survey, and so carry its sampling error.
 EDM_SPLITS = (REFERENCE_SPLIT, LICENCE_SPLIT, MEN_PATTERN_SPLIT, COHORT_SPLIT)
@@ -770,10 +779,10 @@ def older_prevalence_ratio(province_code: str | None = None) -> dict[str, float]
 def older_licence_change() -> dict[str, float]:
     """By sex, how much the ratio of car-licence holding at 75 and over to that at 65-74 grew in
     Spain from the Madrid survey's year to :data:`YEAR`: holders per resident at 75 and over over
-    65-74 in 2024, over the same in 2018. The holders of 2018 are every combination of licence
-    classes that includes a car class in the census tables
-    (:func:`io_exposure.car_licence_holders_from_tables`), those of 2024 the census file's B-licence
-    holders; the residents are INE's on 1 July of each year."""
+    65-74 in :data:`YEAR`, over the same in 2018. The holders of 2018 are every combination of
+    licence classes that includes a car class in the census tables
+    (:func:`io_exposure.car_licence_holders_from_tables`), those of :data:`YEAR` the census file's
+    B-licence holders; the residents are INE's on 1 July of each year."""
     before = io_exposure.car_licence_holders_from_tables(edm2018.SURVEY_YEAR)
     after = io_exposure.b_permit_holders_by_age(YEAR)
     holders = {
@@ -795,8 +804,8 @@ def older_licence_change() -> dict[str, float]:
 
 def _licence_transfer() -> dict[str, float]:
     """By sex, Spain's B-licence holders per resident at 75 and over against 65-74 over the
-    province of Madrid's (DGT census and INE, both 2024): the factor that carries Madrid's ratio
-    of km per resident to Spain as a ratio of km per licence holder, with one definition of a
+    province of Madrid's (DGT census and INE, both :data:`YEAR`): the factor that carries Madrid's
+    ratio of km per resident to Spain as a ratio of km per licence holder, with one definition of a
     licence holder (DGT's register) in both places."""
     spain = older_prevalence_ratio()
     madrid = older_prevalence_ratio(MADRID_PROVINCE)
@@ -1042,7 +1051,7 @@ def _older_split_rows(
 # them local. A holiday that falls on a Sunday is usually moved to the Monday or replaced by a
 # regional one; one that falls on a Saturday is not moved and takes no weekday. The working days
 # of a year are its weekdays less the fourteen, of which the national holidays of fixed date that
-# fall on a Saturday take none (in 2024, 6 January and 12 October): 250 in 2024. Regional and local
+# fall on a Saturday take none (in 2025, 1 November and 6 December): 249 in 2025. Regional and local
 # holidays are taken to fall on weekdays.
 PUBLIC_HOLIDAYS = 14
 # The national holidays of fixed date, (month, day), in every region's calendar.

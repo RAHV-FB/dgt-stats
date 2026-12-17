@@ -244,9 +244,10 @@
       if (region === data.catalonia || by === "region" || (roadInvolved && catalanRecords)) {
         var breaks = data.breaks;
         var junction = breaks.junction[0] === breaks.junction[1] ? String(breaks.junction[0]) : breaks.junction[0] + "–" + breaks.junction[1];
+        var rondes = breaks.rondes.length ? ", Barcelona's ring roads as urban streets in " + breaks.rondes.join(" and ") : "";
         line([
           "Catalonia's records code conventional roads as dual carriageways until " + breaks.dualUntil +
-            ", many urban streets as other roads in " + breaks.otherFrom +
+            ", many urban streets as other roads in " + breaks.otherFrom + rondes +
             ", and the junction flag the wrong way round in " + junction + " (",
           { href: "data.html#coding-breaks", text: "coding breaks" },
           ").",

@@ -17,16 +17,20 @@ import pandas as pd
 from sklearn.metrics import brier_score_loss, roc_auc_score
 
 from dgt_stats import features
+from dgt_stats.paths import MICRODATA_YEARS
 
 log = logging.getLogger(__name__)
 
-HOLDOUT_YEARS = (2023, 2024)
+# The holdout scores the model on the two latest years of the microdata, fitted on the years
+# before them.
+HOLDOUT_YEARS = MICRODATA_YEARS[-2:]
 # The first year DGT's records for the Catalan provinces code the junction flag the wrong way
 # round (data.html's coding breaks). ``period_refits`` fits the years before it and from it apart,
 # and ``junction_sensitivity`` refits the years from it, to check the corrected flag.
 JUNCTION_RECODING_YEAR = 2023
 PERIOD_TERMS: tuple[tuple[str, str], ...] = (("junction", "at a junction"),)
-PROFILE_YEAR = "2024"
+# The year the named crash profiles are predicted in: the latest.
+PROFILE_YEAR = str(MICRODATA_YEARS[-1])
 
 # Named crash profiles for the predicted-probability table; unspecified predictors sit at reference.
 PROFILES: dict[str, dict[str, str]] = {
@@ -845,7 +849,7 @@ def _profile_design(frame: pd.DataFrame, fit: Fit, settings: dict[str, str]) -> 
 
 
 def profiles(frame: pd.DataFrame, fits: dict[str, Fit]) -> pd.DataFrame:
-    """Predicted probability of each outcome for the named crash profiles (year 2024)."""
+    """Predicted probability of each outcome for the named crash profiles (in ``PROFILE_YEAR``)."""
     records = []
     for name, settings in PROFILES.items():
         record: dict[str, object] = {"profile": name}

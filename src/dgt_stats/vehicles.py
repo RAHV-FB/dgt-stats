@@ -374,7 +374,7 @@ def ratios_by_year() -> pd.DataFrame:
     the fleet and the kilometres held at 2022.
 
     Long table: group × measure × period, where ``period`` is a year or, in the ``pooled`` rows,
-    the span of years summed ("2020-2024"). Every year's counts are set against the 2022 fleet and
+    the span of years summed ("2020-2025"). Every year's counts are set against the 2022 fleet and
     vehicle-km, so a ratio changes from year to year only through the crash counts; it assumes
     that each type's share of the fleet and of the kilometres stayed as in 2022. In 2022 the
     ratios are those of :func:`summary_2022`.

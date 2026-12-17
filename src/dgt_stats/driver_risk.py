@@ -2,8 +2,9 @@
 
 DGT's driver tables give, by sex and the driver's age band, drivers involved in injury crashes
 (table 4.2) and drivers killed within 30 days (table 4.1.1). Against holders of a licence from the
-driver census, three rates follow for 2022-2024 pooled: drivers involved and drivers killed per
-licence holder, and drivers killed per driver involved (which needs no exposure at all). No file
+driver census, three rates follow for the three latest years pooled: drivers involved and drivers
+killed per licence holder, and drivers killed per driver involved (which needs no exposure at all).
+No file
 in the repository measures driving by sex, so these rates are per licence holder and per driver
 involved; the per-kilometre comparison of men and women is
 :func:`dgt_stats.exposure_risk.national.sex_per_km`.
@@ -17,6 +18,7 @@ from __future__ import annotations
 import pandas as pd
 
 from dgt_stats import agebands, io_exposure, io_tables, rates
+from dgt_stats.paths import CENSUS_YEARS, TABLE_YEARS
 
 KM_YEAR = 2024
 
@@ -45,8 +47,11 @@ def _exposure_band_key(band: str) -> str | None:
 
 SEX_BANDS = ("18-24", "25-34", "35-54", "55-64", "65-74", "75+")
 ADULT_BAND = "18+"
-# Three years pooled, so that the rates for women over 65, a few deaths a year, are readable.
-SEX_POOL_YEARS = (2022, 2023, 2024)
+# The three latest years of the driver tables pooled, so that the rates for women over 65, a few
+# deaths a year, are readable.
+SEX_POOL_YEARS = TABLE_YEARS[-3:]
+# The pooled years whose census text files give B-licence holders by sex and age.
+SEX_B_LICENCE_YEARS = tuple(year for year in SEX_POOL_YEARS if year in CENSUS_YEARS)
 SEX_LABELS = {"male": "Men", "female": "Women"}
 VEHICLE_SCOPES = {
     "motor": "Drivers of motor vehicles",
@@ -92,9 +97,9 @@ def driver_counts_by_sex(years: tuple[int, ...], scope: str) -> pd.DataFrame:
     Licence holders summed over the years are licence-holder-years, the denominator for a pooled
     rate. They are holders of a licence of any class (the census total) in both scopes: B-permit
     holders by sex and age exist only from 2021 (published tables) and 2023 (text files), so the
-    2014–2024 series cannot use them. The numerator counts every driver involved, including
+    series from 2014 cannot use them. The numerator counts every driver involved, including
     unlicensed and foreign drivers. Drivers whose sex or age the tables do not record are left
-    out (in 2022–2024, under 1 % and about 2 % of car drivers involved).
+    out (under 1 % and about 2 % of car drivers involved in the pooled years).
     """
     victims = io_tables.read_table("tables_driver_victims")
     involved = io_tables.read_table("tables_drivers_involved")
@@ -171,7 +176,7 @@ def sex_ratios(years: tuple[int, ...] = SEX_POOL_YEARS) -> pd.DataFrame:
     return pd.DataFrame.from_records(records)
 
 
-def sex_b_licence(years: tuple[int, ...] = (2023, 2024)) -> pd.DataFrame:
+def sex_b_licence(years: tuple[int, ...] = SEX_B_LICENCE_YEARS) -> pd.DataFrame:
     """Private-car drivers aged 18 and over killed per million licence holders, men against
     women, with licence holders of any class (the page's measure) and with B (car) licence
     holders only, which the census gives by sex and age only for the text-file years."""
