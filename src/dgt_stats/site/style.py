@@ -398,6 +398,14 @@ main { padding: var(--space-7) 0 var(--space-7); min-width: 0; }
 .facts dt, .facts dd { margin: 0; padding: var(--space-2) 0; border-bottom: 1px solid var(--rule); }
 .facts dt { color: var(--text-muted); padding-right: var(--space-5); }
 .facts dd { font-variant-numeric: tabular-nums; }
+/* The downloads page: each table's columns, and each source's terms of reuse. A column's name
+   can be longer than its track, so it may break anywhere. */
+.facts.columns, .facts.terms { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); }
+.facts.columns dt, .file-name, .table-meta { overflow-wrap: anywhere; }
+.table-meta { font-size: var(--text-small); color: var(--text-muted); }
+@media (max-width: 40rem) {
+  .facts.columns, .facts.terms { grid-template-columns: 1fr; }
+}
 
 /* ------------------------------------------------------------------ figures */
 figure { margin: var(--space-6) 0 var(--space-7); max-width: var(--wide); }
@@ -442,6 +450,7 @@ figcaption p { margin: 0; }
   font-size: var(--text-sm); line-height: 1.5; color: var(--text-muted);
 }
 .table-tools { margin: 0 0 var(--space-2); font-size: var(--text-xs); color: var(--text-muted); }
+.table-data { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--text-muted); }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; font-size: var(--text-sm); line-height: 1.45; font-variant-numeric: tabular-nums lining-nums; }
 th, td {

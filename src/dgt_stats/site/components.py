@@ -72,7 +72,14 @@ NAV_GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("crash-explorer", "Crash statistics explorer"),
         ),
     ),
-    (METHODS, (("sources", "Data sources and scope"), ("data", "Methodology"))),
+    (
+        METHODS,
+        (
+            ("sources", "Data sources and scope"),
+            ("data", "Methodology"),
+            ("downloads", "Downloads"),
+        ),
+    ),
 )
 # The line above a page's title: the group it belongs to.
 EYEBROWS = {group: group for group, _ in NAV_GROUPS}
@@ -101,6 +108,8 @@ PAGE_QUESTIONS = {
     "sources": "Where every figure comes from, what it covers and what it cannot show.",
     "data": "Definitions, rates and intervals, the checks on the data, how to reproduce the "
     "results and each page's technical notes.",
+    "downloads": "Every result table as a CSV file: what each column holds and on what terms it "
+    "may be reused.",
 }
 
 
@@ -345,6 +354,7 @@ def table(
     formats: dict[str, str] | None = None,
     spanish_columns: tuple[str, ...] = (),
     reference_rows: tuple[str, ...] = (),
+    data: tuple[str, str] | None = None,
 ) -> str:
     """Render a frame as an HTML table.
 
@@ -352,6 +362,7 @@ def table(
     Numeric columns are right-aligned and the others left-aligned. A row whose first cell is in
     ``reference_rows``, or with a cell marked '(reference)', is lightly shaded as the row the
     others are compared with. The caption's first sentence is set as the table's title.
+    ``data`` is ``(result table, label)``: the CSV the table is drawn from, linked under it.
     """
     formats = formats or {}
     assert not frame.columns.duplicated().any(), list(frame.columns)
@@ -432,21 +443,31 @@ def table(
         shown += f'<p class="table-note" aria-hidden="true">{mark_spanish(esc(note))}</p>'
     spoken = esc(title) + (f". {esc(note)}" if note else "")
     table_class = ' class="stack"' if stacked else ""
+    source = (
+        f'<p class="table-data">Data: <a href="tables/{data[0]}.csv">{esc(data[1])} (CSV)</a>.</p>'
+        if data
+        else ""
+    )
     return (
         f'<div class="table-block">{shown}'
         '<p class="table-tools" hidden>Scroll sideways to see the whole table.</p>'
         f'<div class="table-wrap" role="region" tabindex="0" aria-label="{esc(title)}">'
         f'<table{table_class}><caption class="visually-hidden">{spoken}</caption>'
-        f"<thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table></div></div>"
+        f"<thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
+        f"{source}</div>"
     )
 
 
 SOURCE_REGISTER = f"{DOCS_URL}/data_sources.md"
+# Where a page's data block sends a reader for the columns of its tables: the page's section of
+# the downloads page, whose slug ``render_page`` puts in place of the marker.
+DOWNLOADS_MARKER = "downloads.html#tables-on-this-page"
 
 
 def downloads(items: list[tuple[str, str]], method: tuple[str, str] | None = None) -> str:
-    """The page's closing 'Data and method' block: its result tables as CSV files, where its
-    method is set out, and where its sources are documented.
+    """The page's closing 'Data and method' block: its result tables as CSV files, where their
+    columns and terms of reuse are described, where its method is set out, and where its sources
+    are documented.
 
     ``method`` is ``(href, label)``, for example ``("data.html#rates", "how rates are built")``.
     """
@@ -456,6 +477,10 @@ def downloads(items: list[tuple[str, str]], method: tuple[str, str] | None = Non
     )
     many = ' class="many"' if len(items) > 5 else ""
     rows = f"<dt>Result tables (CSV)</dt><dd><ul{many}>{links}</ul></dd>"
+    rows += (
+        f'<dt>Columns and reuse</dt><dd><a href="{DOWNLOADS_MARKER}">What each column holds, '
+        "and the terms of reuse</a></dd>"
+    )
     if method:
         label = method[1][:1].upper() + method[1][1:]
         rows += f'<dt>Method</dt><dd><a href="{method[0]}">{esc(label)}</a></dd>'
@@ -606,8 +631,10 @@ def _number(body: str) -> str:
             '<caption class="visually-hidden">', f'<caption class="visually-hidden">{label} ', 1
         )
 
+    # A table block ends with its table, or with the link to the CSV it is drawn from.
     pattern = re.compile(
-        r'<p class="figure-title" id="[^"]+">|<div class="table-block">.*?</table></div></div>',
+        r'<p class="figure-title" id="[^"]+">|<div class="table-block">.*?</table></div>'
+        r'(?:<p class="table-data">.*?</p>)?</div>',
         re.S,
     )
     body = pattern.sub(
@@ -708,6 +735,7 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
     which it introduces, and on the tool pages, where it says what the tool computes."""
     eyebrow, pager = _place(slug)
     page_title = SITE_TITLE if slug == "index" else esc(title) + " · " + SITE_TITLE
+    body = body.replace(DOWNLOADS_MARKER, f"downloads.html#tables-on-{slug}")
     body, entries = _sections(_number(body))
     visible = len(re.sub(r"<[^>]+>", "", body))
     rail = ""
@@ -764,9 +792,9 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
 <p>{SITE_TITLE}, an independent analysis by <a href="{PROFILE_URL}">Russell Howard (RAHV-FB)</a>.
 Data from the Dirección General de Tráfico, INE, the Ministerio de Transportes, CORES, the Servei
 Català de Trànsit, the Ajuntament de Barcelona, the Autoritat del Transport Metropolità, Idescat and
-Institut Metròpoli (EMEF), Idescat (population census) and the Consorcio Regional de Transportes de
-Madrid (<a href="https://www.crtm.es">Powered by CRTM</a>).
-All results are computed by the code in the repository from the published files and the cited
+Institut Metròpoli (EMEF), Idescat (census) and the Consorcio Regional de Transportes de Madrid
+(processed data; <a href="https://www.crtm.es">Powered by CRTM</a>).
+All results are computed by the repository's code from the published files and the cited
 <a href="data.html#reproduce">values it holds</a>.</p>
 <p><a href="sources.html">Data sources</a> · <a href="data.html">Methodology</a> ·
 <a href="data.html#reuse">Reuse and licences</a> ·

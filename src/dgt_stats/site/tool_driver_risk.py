@@ -29,7 +29,7 @@ from scipy import stats
 
 from dgt_stats import edm2018
 from dgt_stats.exposure_risk import national
-from dgt_stats.site.components import read_table
+from dgt_stats.site.components import DOWNLOADS_MARKER, esc, read_table
 from dgt_stats.site.numbers import (
     ABOVE,
     BELOW,
@@ -502,6 +502,18 @@ def _field(name: str, label: str, hidden: bool = False) -> str:
     )
 
 
+# The result tables the tool's data are computed from, linked on its page.
+DATA_TABLES = (
+    ("risk_national_ranges", "per kilometre by age, with ranges"),
+    ("risk_national_rates", "per kilometre by age, every profile"),
+    ("risk_older_split", "65–74 and 75 and over"),
+    ("risk_severity_and_licences", "per car-licence holder and once involved, by age"),
+    ("drivers_sex_rates", "men and women by age band"),
+    ("drivers_sex_ratios", "men against women by age band"),
+    ("risk_sex_per_km_by_age", "men against women per kilometre, by age"),
+)
+
+
 def page_driver_risk(captions: dict[str, str]) -> str:
     del captions
     tool = (
@@ -543,6 +555,10 @@ def page_driver_risk(captions: dict[str, str]) -> str:
         "split of the 65-and-over kilometres at 75. The "
         '<a href="drivers.html">drivers page</a> sets out what they show, and the '
         '<a href="data.html">methodology page</a> the method.</p>'
+        "<p>The tool's numbers come from these tables (CSV): "
+        + ", ".join(f'<a href="tables/{name}.csv">{esc(label)}</a>' for name, label in DATA_TABLES)
+        + f'. The <a href="{DOWNLOADS_MARKER}">downloads page</a> says what each of their '
+        "columns holds and on what terms they and the tool's data may be reused.</p>"
     )
     return tool_page(
         "driver-risk",

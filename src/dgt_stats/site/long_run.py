@@ -1030,6 +1030,7 @@ def page_long_run(captions: dict[str, str]) -> str:
             ("longrun_projection_backtest", f"the projection's ranges tried before {f.pandemic}"),
             ("longrun_efficiency", "hypothetical fuel drifts"),
             ("longrun_km_check", "trend per measured kilometre, with the fuel check"),
+            ("longrun_km_coverage", "interurban deaths on roads the kilometres leave out"),
             ("risk_index", f"{f.base_year} to {last} under each denominator"),
             ("risk_dispersion", "the year-to-year scatter of each count"),
             (

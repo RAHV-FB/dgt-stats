@@ -556,7 +556,9 @@ def run_all(output_dir: Path = TABLES_DIR) -> tuple[pd.DataFrame, pd.DataFrame]:
     output_dir.mkdir(parents=True, exist_ok=True)
     crashes = io_microdata.read_all()
     results = run_checks(crashes)
-    results.to_csv(output_dir / VALIDATION_PATH.name, index=False)
+    # Years and counts are whole numbers, held as floats because a check of every year has no
+    # year: written without a decimal point, as 2016 and 102362, not 2016.0 and 102362.0.
+    results.to_csv(output_dir / VALIDATION_PATH.name, index=False, float_format="%.15g")
     summary = results.groupby("check").passed.agg(["size", "sum"])
     for check, (size, passed) in summary.iterrows():
         log.info("validate %-20s %4d checks, %4d passed", check, size, passed)

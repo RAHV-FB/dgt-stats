@@ -740,10 +740,11 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert "On the central estimate of the kilometres" in sexes
     assert "Per kilometre in 2024" in sexes
     assert 'src="figures/a3_sex_ratios.svg"' in sexes
-    # About ten tables are offered for download.
+    # About a dozen tables are offered for download, among them the ones behind the comparison of
+    # men and women: the rates the figure counts and the per-kilometre ratio the text quotes.
     links = set(re.findall(r'href="tables/([a-z0-9_]+)\.csv"', body))
-    assert 8 <= len(links) <= 12 and "risk_national_ranges" in links
-    assert "risk_sex_per_km_by_age" in links
+    assert 8 <= len(links) <= 15 and "risk_national_ranges" in links
+    assert {"drivers_sex_rates", "risk_sex_per_km", "risk_sex_per_km_by_age"} <= links
 
 
 def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> None:

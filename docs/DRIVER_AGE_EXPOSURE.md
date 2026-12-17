@@ -56,15 +56,17 @@ pass, that the typed universes, samples and published 2024 figures are in the ar
 that the published 2024 figures of the survey are reproduced from the microdata, and that the
 distance model reproduces the benchmarks of the survey's own reports. None of this writes a table.
 Following the survey's own rule, no EMEF estimate resting on fewer than 20 sample observations is
-published: the tables leave such a cell empty and keep its count, and a profile carried to Spain
-with such a cell is not computed at all.
+published, and no table with fewer than 60% of its cells publishable: the tables leave such a cell
+empty and keep its count beside it, where the survey's own tables print "..", and a profile carried
+to Spain with such a cell is not computed at all.
 
 **EDM2018.** The Encuesta Domiciliaria de Movilidad of the Consorcio Regional de Transportes de
 Madrid gives respondents with *exact* age and their trips as car drivers with distance
 (`src/dgt_stats/edm2018.py`; `scripts/fetch_edm.py` extracts the public workbooks). It is used for
 the split of driving between 65-74 and 75 and over, which the EMEF's public files do not give, and
 as the second regional age profile of the central estimate. Madrid survey data are (c) Consorcio
-Regional de Transportes de Madrid, reused under its open-data licence; Powered by CRTM
+Regional de Transportes de Madrid, reused under its open-data licence and used here as processed
+data; Powered by CRTM
 (<https://www.crtm.es>).
 
 ## From distance bands to kilometres
