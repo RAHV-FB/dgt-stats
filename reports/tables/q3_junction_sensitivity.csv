@@ -1,9 +1,9 @@
 outcome,treatment,treatment_label,used,fit,first_year,last_year,n,n_at_junction,recoded,unrecorded,share_at_junction_catalonia,odds_ratio,or_low,or_high
-fatal,flip,flag read the other way round,True,full,2016,2024,875013,337477,47705,0,0.390703,0.697162,0.661384,0.734877
-fatal,flip,flag read the other way round,True,from break,2023,2024,203302,76462,47705,0,0.372204,0.720066,0.650352,0.797252
-serious,flip,flag read the other way round,True,full,2016,2024,875013,337477,47705,0,0.390703,0.869675,0.82789,0.91357
-serious,flip,flag read the other way round,True,from break,2023,2024,203302,76462,47705,0,0.372204,0.89247,0.842067,0.945889
-fatal,as published,flag as DGT publishes it,False,full,2016,2024,875013,349670,0,0,0.446643,0.732342,0.687054,0.780615
-fatal,as published,flag as DGT publishes it,False,from break,2023,2024,203302,88655,0,0,0.627796,0.831672,0.721652,0.958464
-serious,as published,flag as DGT publishes it,False,full,2016,2024,875013,349670,0,0,0.446643,0.88961,0.847027,0.934335
-serious,as published,flag as DGT publishes it,False,from break,2023,2024,203302,88655,0,0,0.627796,0.954969,0.879853,1.0365
+fatal,flip,flag read the other way round,True,full,2016,2025,978590,376009,71796,0,0.388066,0.692716,0.656885,0.730501
+fatal,flip,flag read the other way round,True,from break,2023,2025,306879,114994,71796,0,0.369519,0.697356,0.631133,0.770528
+serious,flip,flag read the other way round,True,full,2016,2025,978590,376009,71796,0,0.388066,0.868704,0.833562,0.905328
+serious,flip,flag read the other way round,True,from break,2023,2025,306879,114994,71796,0,0.369519,0.880975,0.83522,0.929237
+fatal,as published,flag as DGT publishes it,False,full,2016,2025,978590,394745,0,0,0.465469,0.740622,0.686331,0.799207
+fatal,as published,flag as DGT publishes it,False,from break,2023,2025,306879,133730,0,0,0.630481,0.824624,0.705418,0.963976
+serious,as published,flag as DGT publishes it,False,full,2016,2025,978590,394745,0,0,0.465469,0.896969,0.858786,0.936849
+serious,as published,flag as DGT publishes it,False,from break,2023,2025,306879,133730,0,0,0.630481,0.94376,0.875035,1.01788

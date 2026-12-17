@@ -9,9 +9,13 @@ year,road_class,road_class_label,billion_vehicle_km,deaths,injury_crashes,deaths
 2019,motorway,Autopistas and autovías,142.964,318,10332,2.224336197,72.26994208
 2020,conventional,Conventional roads,86.468,644,13978,7.447841976,161.6551788
 2020,motorway,Autopistas and autovías,109.219,212,6595,1.941054212,60.38326665
-2021,conventional,Conventional roads,100.413,683,15322,6.801908119,152.5898041
-2021,motorway,Autopistas and autovías,139.534,302,8586,2.164347041,61.53338971
+2021,conventional,Conventional roads,100.766,683,15322,6.778079908,152.0552567
+2021,motorway,Autopistas and autovías,142.275,302,8586,2.122649798,60.34791776
 2022,conventional,Conventional roads,112.778,809,15846,7.17338488,140.5061271
 2022,motorway,Autopistas and autovías,141.68,334,9293,2.357425184,65.59147374
 2023,conventional,Conventional roads,109.979,815,16463,7.410505642,149.692214
 2023,motorway,Autopistas and autovías,150.32,323,9874,2.148749335,65.68653539
+2024,conventional,Conventional roads,111.772,798,16664,7.139534051,149.0892173
+2024,motorway,Autopistas and autovías,150.247,346,10026,2.3028746,66.73011774
+2025,conventional,Conventional roads,114.394,786,16887,6.870989737,147.6213787
+2025,motorway,Autopistas and autovías,156.959,311,9627,1.981409158,61.33448862

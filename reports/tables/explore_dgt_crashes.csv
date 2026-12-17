@@ -8204,3 +8204,941 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2024,Melilla,Other roads,Pedestrian struck,1,0,0,0,0,0,0,0,0,0,0
 2024,Melilla,Other roads,Run-off road,2,0,0,0,0,0,0,0,0,0,0
 2024,Melilla,Other roads,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Urban streets,Head-on collision,339,8,8,0,0,1,3,3,0,0,1
+2025,Andalusia,Urban streets,Head-on/side collision,4201,11,11,0,0,0,9,1,0,0,1
+2025,Andalusia,Urban streets,Side collision,1067,2,2,0,0,0,1,0,0,0,1
+2025,Andalusia,Urban streets,Rear-end collision,2105,2,2,0,1,0,0,1,0,0,0
+2025,Andalusia,Urban streets,Multiple or chain collision,174,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Urban streets,Collision with obstacle or road element,238,6,6,0,0,0,4,2,0,0,0
+2025,Andalusia,Urban streets,Pedestrian struck,2021,38,39,36,1,0,1,0,0,0,1
+2025,Andalusia,Urban streets,Animal struck,6,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Urban streets,Overturn,64,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Urban streets,Fall (rider or occupant),1648,4,4,0,0,0,3,0,0,0,1
+2025,Andalusia,Urban streets,Run-off road,614,19,22,2,0,0,13,7,0,0,0
+2025,Andalusia,Urban streets,Other crash type,349,1,1,0,0,0,1,0,0,0,0
+2025,Andalusia,Conventional roads,Head-on collision,260,35,47,0,0,4,8,31,4,0,0
+2025,Andalusia,Conventional roads,Head-on/side collision,578,19,20,0,0,1,7,12,0,0,0
+2025,Andalusia,Conventional roads,Side collision,186,2,2,0,0,0,1,0,1,0,0
+2025,Andalusia,Conventional roads,Rear-end collision,386,7,7,0,3,0,1,0,1,0,2
+2025,Andalusia,Conventional roads,Multiple or chain collision,91,1,1,0,0,0,0,1,0,0,0
+2025,Andalusia,Conventional roads,Collision with obstacle or road element,26,1,1,0,0,0,1,0,0,0,0
+2025,Andalusia,Conventional roads,Pedestrian struck,77,11,11,11,0,0,0,0,0,0,0
+2025,Andalusia,Conventional roads,Animal struck,50,1,1,0,0,0,0,0,1,0,0
+2025,Andalusia,Conventional roads,Overturn,31,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Conventional roads,Fall (rider or occupant),127,1,1,0,1,0,0,0,0,0,0
+2025,Andalusia,Conventional roads,Run-off road,1145,49,55,0,1,0,16,34,3,1,0
+2025,Andalusia,Conventional roads,Other crash type,30,2,2,0,0,1,0,1,0,0,0
+2025,Andalusia,Dual carriageways,Head-on collision,26,5,5,0,0,0,1,4,0,0,0
+2025,Andalusia,Dual carriageways,Head-on/side collision,127,1,1,0,0,0,1,0,0,0,0
+2025,Andalusia,Dual carriageways,Side collision,212,3,3,0,0,0,2,1,0,0,0
+2025,Andalusia,Dual carriageways,Rear-end collision,682,5,5,0,1,1,0,1,0,2,0
+2025,Andalusia,Dual carriageways,Multiple or chain collision,191,3,5,0,0,0,1,1,3,0,0
+2025,Andalusia,Dual carriageways,Collision with obstacle or road element,49,4,5,2,0,0,0,1,1,1,0
+2025,Andalusia,Dual carriageways,Pedestrian struck,33,9,10,10,0,0,0,0,0,0,0
+2025,Andalusia,Dual carriageways,Animal struck,13,1,1,0,0,0,1,0,0,0,0
+2025,Andalusia,Dual carriageways,Overturn,11,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Dual carriageways,Fall (rider or occupant),57,1,1,0,0,0,1,0,0,0,0
+2025,Andalusia,Dual carriageways,Run-off road,591,32,36,0,0,0,13,19,2,2,0
+2025,Andalusia,Dual carriageways,Other crash type,17,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Motorways,Head-on/side collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Motorways,Side collision,9,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Motorways,Rear-end collision,38,1,1,0,0,0,1,0,0,0,0
+2025,Andalusia,Motorways,Multiple or chain collision,17,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Motorways,Collision with obstacle or road element,2,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Motorways,Pedestrian struck,2,1,2,1,0,0,0,1,0,0,0
+2025,Andalusia,Motorways,Animal struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Motorways,Fall (rider or occupant),2,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Motorways,Run-off road,28,1,1,0,0,0,0,1,0,0,0
+2025,Andalusia,Motorways,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Other roads,Head-on collision,57,1,1,0,0,0,1,0,0,0,0
+2025,Andalusia,Other roads,Head-on/side collision,202,3,3,0,1,1,0,0,0,0,1
+2025,Andalusia,Other roads,Side collision,73,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Other roads,Rear-end collision,117,1,1,0,0,0,1,0,0,0,0
+2025,Andalusia,Other roads,Multiple or chain collision,14,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Other roads,Collision with obstacle or road element,9,1,1,0,1,0,0,0,0,0,0
+2025,Andalusia,Other roads,Pedestrian struck,80,1,1,1,0,0,0,0,0,0,0
+2025,Andalusia,Other roads,Animal struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Andalusia,Other roads,Overturn,7,1,1,1,0,0,0,0,0,0,0
+2025,Andalusia,Other roads,Fall (rider or occupant),71,1,1,0,1,0,0,0,0,0,0
+2025,Andalusia,Other roads,Run-off road,164,12,14,0,1,0,2,7,3,1,0
+2025,Andalusia,Other roads,Other crash type,23,1,1,0,0,1,0,0,0,0,0
+2025,Aragon,Urban streets,Head-on collision,32,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Urban streets,Head-on/side collision,257,2,2,0,1,0,1,0,0,0,0
+2025,Aragon,Urban streets,Side collision,95,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Urban streets,Rear-end collision,201,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Urban streets,Multiple or chain collision,7,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Urban streets,Collision with obstacle or road element,13,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Urban streets,Pedestrian struck,301,4,4,4,0,0,0,0,0,0,0
+2025,Aragon,Urban streets,Animal struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Urban streets,Overturn,4,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Urban streets,Fall (rider or occupant),138,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Urban streets,Run-off road,43,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Urban streets,Other crash type,57,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Conventional roads,Head-on collision,48,9,10,0,1,0,2,5,1,1,0
+2025,Aragon,Conventional roads,Head-on/side collision,104,2,2,0,0,0,0,2,0,0,0
+2025,Aragon,Conventional roads,Side collision,40,1,1,0,0,0,1,0,0,0,0
+2025,Aragon,Conventional roads,Rear-end collision,65,1,1,0,1,0,0,0,0,0,0
+2025,Aragon,Conventional roads,Multiple or chain collision,8,1,1,0,0,0,0,1,0,0,0
+2025,Aragon,Conventional roads,Collision with obstacle or road element,9,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Conventional roads,Pedestrian struck,8,1,1,1,0,0,0,0,0,0,0
+2025,Aragon,Conventional roads,Animal struck,35,1,1,0,0,0,1,0,0,0,0
+2025,Aragon,Conventional roads,Overturn,9,1,1,0,0,0,0,0,0,1,0
+2025,Aragon,Conventional roads,Fall (rider or occupant),56,1,1,0,0,0,1,0,0,0,0
+2025,Aragon,Conventional roads,Run-off road,428,17,19,0,0,0,5,11,0,3,0
+2025,Aragon,Conventional roads,Other crash type,5,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Dual carriageways,Head-on collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Dual carriageways,Head-on/side collision,24,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Dual carriageways,Side collision,26,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Dual carriageways,Rear-end collision,100,4,4,0,0,0,0,3,1,0,0
+2025,Aragon,Dual carriageways,Multiple or chain collision,19,1,1,0,0,0,0,1,0,0,0
+2025,Aragon,Dual carriageways,Collision with obstacle or road element,9,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Dual carriageways,Pedestrian struck,2,1,1,1,0,0,0,0,0,0,0
+2025,Aragon,Dual carriageways,Animal struck,5,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Dual carriageways,Fall (rider or occupant),8,1,1,0,0,0,1,0,0,0,0
+2025,Aragon,Dual carriageways,Run-off road,112,2,2,0,0,0,1,1,0,0,0
+2025,Aragon,Dual carriageways,Other crash type,3,1,1,1,0,0,0,0,0,0,0
+2025,Aragon,Motorways,Head-on/side collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Motorways,Rear-end collision,14,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Motorways,Multiple or chain collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Motorways,Collision with obstacle or road element,4,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Motorways,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Motorways,Fall (rider or occupant),2,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Motorways,Run-off road,18,2,3,0,0,0,0,3,0,0,0
+2025,Aragon,Motorways,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Head-on collision,4,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Head-on/side collision,17,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Side collision,8,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Rear-end collision,12,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Multiple or chain collision,4,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Collision with obstacle or road element,5,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Pedestrian struck,14,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Animal struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Overturn,5,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Fall (rider or occupant),18,0,0,0,0,0,0,0,0,0,0
+2025,Aragon,Other roads,Run-off road,39,3,3,0,1,0,0,0,2,0,0
+2025,Aragon,Other roads,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Head-on collision,32,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Head-on/side collision,266,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Side collision,79,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Rear-end collision,146,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Multiple or chain collision,15,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Collision with obstacle or road element,22,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Pedestrian struck,297,8,8,8,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Animal struck,3,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Fall (rider or occupant),181,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Run-off road,73,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Urban streets,Other crash type,42,1,1,0,0,0,0,1,0,0,0
+2025,Asturias,Conventional roads,Head-on collision,46,5,5,0,1,0,1,3,0,0,0
+2025,Asturias,Conventional roads,Head-on/side collision,118,1,1,0,0,0,0,1,0,0,0
+2025,Asturias,Conventional roads,Side collision,38,1,1,0,1,0,0,0,0,0,0
+2025,Asturias,Conventional roads,Rear-end collision,78,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Conventional roads,Multiple or chain collision,9,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Conventional roads,Collision with obstacle or road element,6,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Conventional roads,Pedestrian struck,25,1,1,1,0,0,0,0,0,0,0
+2025,Asturias,Conventional roads,Animal struck,18,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Conventional roads,Overturn,16,1,1,0,0,0,1,0,0,0,0
+2025,Asturias,Conventional roads,Fall (rider or occupant),58,1,1,0,0,0,1,0,0,0,0
+2025,Asturias,Conventional roads,Run-off road,219,4,4,0,0,0,0,4,0,0,0
+2025,Asturias,Conventional roads,Other crash type,10,1,1,0,1,0,0,0,0,0,0
+2025,Asturias,Dual carriageways,Head-on collision,1,1,1,0,0,0,0,1,0,0,0
+2025,Asturias,Dual carriageways,Head-on/side collision,14,1,1,0,1,0,0,0,0,0,0
+2025,Asturias,Dual carriageways,Side collision,16,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Dual carriageways,Rear-end collision,89,2,2,0,0,0,0,2,0,0,0
+2025,Asturias,Dual carriageways,Multiple or chain collision,20,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Dual carriageways,Collision with obstacle or road element,3,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Dual carriageways,Pedestrian struck,2,1,1,1,0,0,0,0,0,0,0
+2025,Asturias,Dual carriageways,Animal struck,11,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Dual carriageways,Overturn,5,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Dual carriageways,Fall (rider or occupant),3,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Dual carriageways,Run-off road,80,5,5,0,0,0,2,3,0,0,0
+2025,Asturias,Dual carriageways,Other crash type,5,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Motorways,Head-on/side collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Motorways,Side collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Motorways,Rear-end collision,3,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Motorways,Multiple or chain collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Motorways,Run-off road,6,1,1,0,0,0,0,0,0,1,0
+2025,Asturias,Other roads,Head-on collision,8,1,1,0,0,0,0,1,0,0,0
+2025,Asturias,Other roads,Head-on/side collision,27,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Other roads,Side collision,7,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Other roads,Rear-end collision,12,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Other roads,Multiple or chain collision,5,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Other roads,Collision with obstacle or road element,6,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Other roads,Pedestrian struck,10,1,1,1,0,0,0,0,0,0,0
+2025,Asturias,Other roads,Animal struck,4,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Other roads,Overturn,3,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Other roads,Fall (rider or occupant),22,0,0,0,0,0,0,0,0,0,0
+2025,Asturias,Other roads,Run-off road,49,4,4,0,0,0,0,1,1,0,2
+2025,Asturias,Other roads,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Urban streets,Head-on collision,61,2,2,0,1,0,1,0,0,0,0
+2025,Balearic Islands,Urban streets,Head-on/side collision,403,2,2,0,0,0,1,1,0,0,0
+2025,Balearic Islands,Urban streets,Side collision,155,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Urban streets,Rear-end collision,199,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Urban streets,Multiple or chain collision,13,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Urban streets,Collision with obstacle or road element,56,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Urban streets,Pedestrian struck,272,8,8,8,0,0,0,0,0,0,0
+2025,Balearic Islands,Urban streets,Animal struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Urban streets,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Urban streets,Fall (rider or occupant),166,1,1,0,0,0,1,0,0,0,0
+2025,Balearic Islands,Urban streets,Run-off road,76,7,7,2,0,1,4,0,0,0,0
+2025,Balearic Islands,Urban streets,Other crash type,60,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Conventional roads,Head-on collision,71,10,13,0,0,0,5,7,1,0,0
+2025,Balearic Islands,Conventional roads,Head-on/side collision,199,4,4,0,2,0,2,0,0,0,0
+2025,Balearic Islands,Conventional roads,Side collision,52,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Conventional roads,Rear-end collision,135,4,4,0,0,0,2,2,0,0,0
+2025,Balearic Islands,Conventional roads,Multiple or chain collision,15,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Conventional roads,Collision with obstacle or road element,7,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Conventional roads,Pedestrian struck,11,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Conventional roads,Animal struck,4,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Conventional roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Conventional roads,Fall (rider or occupant),34,3,3,0,0,0,3,0,0,0,0
+2025,Balearic Islands,Conventional roads,Run-off road,212,7,8,0,1,0,3,3,0,0,1
+2025,Balearic Islands,Conventional roads,Other crash type,6,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Dual carriageways,Head-on/side collision,32,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Dual carriageways,Side collision,16,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Dual carriageways,Rear-end collision,50,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Dual carriageways,Multiple or chain collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Dual carriageways,Collision with obstacle or road element,7,1,1,0,0,0,1,0,0,0,0
+2025,Balearic Islands,Dual carriageways,Pedestrian struck,6,1,1,1,0,0,0,0,0,0,0
+2025,Balearic Islands,Dual carriageways,Fall (rider or occupant),8,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Dual carriageways,Run-off road,28,1,1,0,0,0,0,1,0,0,0
+2025,Balearic Islands,Dual carriageways,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Motorways,Head-on/side collision,13,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Motorways,Side collision,27,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Motorways,Rear-end collision,92,1,1,0,0,0,1,0,0,0,0
+2025,Balearic Islands,Motorways,Multiple or chain collision,34,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Motorways,Collision with obstacle or road element,1,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Motorways,Pedestrian struck,5,1,1,1,0,0,0,0,0,0,0
+2025,Balearic Islands,Motorways,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Motorways,Fall (rider or occupant),2,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Motorways,Run-off road,39,1,1,0,0,0,0,1,0,0,0
+2025,Balearic Islands,Motorways,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Other roads,Head-on collision,18,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Other roads,Head-on/side collision,20,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Other roads,Side collision,16,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Other roads,Rear-end collision,13,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Other roads,Multiple or chain collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Other roads,Collision with obstacle or road element,3,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Other roads,Pedestrian struck,4,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Other roads,Overturn,2,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Other roads,Fall (rider or occupant),17,1,1,0,0,0,0,0,0,0,1
+2025,Balearic Islands,Other roads,Run-off road,39,0,0,0,0,0,0,0,0,0,0
+2025,Balearic Islands,Other roads,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Urban streets,Head-on collision,35,3,3,0,0,0,0,1,1,0,1
+2025,Canary Islands,Urban streets,Head-on/side collision,466,2,2,0,0,0,1,0,0,0,1
+2025,Canary Islands,Urban streets,Side collision,116,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Urban streets,Rear-end collision,230,1,1,0,0,0,1,0,0,0,0
+2025,Canary Islands,Urban streets,Multiple or chain collision,16,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Urban streets,Collision with obstacle or road element,20,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Urban streets,Pedestrian struck,371,4,4,3,0,0,0,1,0,0,0
+2025,Canary Islands,Urban streets,Animal struck,4,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Urban streets,Overturn,10,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Urban streets,Fall (rider or occupant),148,2,2,0,0,0,2,0,0,0,0
+2025,Canary Islands,Urban streets,Run-off road,153,12,12,1,0,1,6,2,2,0,0
+2025,Canary Islands,Urban streets,Other crash type,35,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Conventional roads,Head-on collision,82,10,12,0,0,0,1,10,1,0,0
+2025,Canary Islands,Conventional roads,Head-on/side collision,209,4,5,0,0,0,3,2,0,0,0
+2025,Canary Islands,Conventional roads,Side collision,77,1,1,0,0,0,1,0,0,0,0
+2025,Canary Islands,Conventional roads,Rear-end collision,170,1,1,0,0,0,1,0,0,0,0
+2025,Canary Islands,Conventional roads,Multiple or chain collision,43,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Conventional roads,Collision with obstacle or road element,9,1,1,0,0,0,0,1,0,0,0
+2025,Canary Islands,Conventional roads,Pedestrian struck,48,6,6,6,0,0,0,0,0,0,0
+2025,Canary Islands,Conventional roads,Animal struck,3,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Conventional roads,Overturn,5,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Conventional roads,Fall (rider or occupant),81,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Conventional roads,Run-off road,399,22,23,4,0,0,13,3,2,1,0
+2025,Canary Islands,Conventional roads,Other crash type,12,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Dual carriageways,Head-on collision,6,1,1,0,0,0,0,1,0,0,0
+2025,Canary Islands,Dual carriageways,Head-on/side collision,21,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Dual carriageways,Side collision,30,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Dual carriageways,Rear-end collision,157,1,1,0,0,0,1,0,0,0,0
+2025,Canary Islands,Dual carriageways,Multiple or chain collision,75,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Dual carriageways,Collision with obstacle or road element,6,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Dual carriageways,Pedestrian struck,6,2,2,2,0,0,0,0,0,0,0
+2025,Canary Islands,Dual carriageways,Overturn,4,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Dual carriageways,Fall (rider or occupant),17,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Dual carriageways,Run-off road,86,1,1,0,0,0,1,0,0,0,0
+2025,Canary Islands,Dual carriageways,Other crash type,3,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Motorways,Head-on collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Motorways,Head-on/side collision,18,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Motorways,Side collision,27,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Motorways,Rear-end collision,170,1,1,0,0,0,1,0,0,0,0
+2025,Canary Islands,Motorways,Multiple or chain collision,73,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Motorways,Collision with obstacle or road element,2,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Motorways,Pedestrian struck,7,4,4,4,0,0,0,0,0,0,0
+2025,Canary Islands,Motorways,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Motorways,Fall (rider or occupant),10,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Motorways,Run-off road,84,3,3,1,0,0,0,2,0,0,0
+2025,Canary Islands,Motorways,Other crash type,5,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Other roads,Head-on collision,3,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Other roads,Head-on/side collision,22,1,1,0,1,0,0,0,0,0,0
+2025,Canary Islands,Other roads,Side collision,6,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Other roads,Rear-end collision,36,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Other roads,Multiple or chain collision,6,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Other roads,Collision with obstacle or road element,2,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Other roads,Pedestrian struck,15,2,2,1,0,0,0,1,0,0,0
+2025,Canary Islands,Other roads,Fall (rider or occupant),17,0,0,0,0,0,0,0,0,0,0
+2025,Canary Islands,Other roads,Run-off road,31,2,2,0,0,0,1,0,1,0,0
+2025,Canary Islands,Other roads,Other crash type,8,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Head-on collision,16,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Head-on/side collision,163,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Side collision,55,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Rear-end collision,101,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Multiple or chain collision,14,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Collision with obstacle or road element,4,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Pedestrian struck,137,2,2,2,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Animal struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Fall (rider or occupant),70,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Run-off road,34,1,1,1,0,0,0,0,0,0,0
+2025,Cantabria,Urban streets,Other crash type,12,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Conventional roads,Head-on collision,25,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Conventional roads,Head-on/side collision,70,2,3,0,0,0,1,2,0,0,0
+2025,Cantabria,Conventional roads,Side collision,15,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Conventional roads,Rear-end collision,38,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Conventional roads,Multiple or chain collision,10,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Conventional roads,Collision with obstacle or road element,2,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Conventional roads,Pedestrian struck,19,1,1,1,0,0,0,0,0,0,0
+2025,Cantabria,Conventional roads,Animal struck,12,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Conventional roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Conventional roads,Fall (rider or occupant),30,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Conventional roads,Run-off road,125,5,11,0,0,0,1,10,0,0,0
+2025,Cantabria,Conventional roads,Other crash type,7,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Dual carriageways,Head-on collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Dual carriageways,Head-on/side collision,8,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Dual carriageways,Side collision,18,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Dual carriageways,Rear-end collision,71,1,1,0,0,0,0,1,0,0,0
+2025,Cantabria,Dual carriageways,Multiple or chain collision,26,1,1,1,0,0,0,0,0,0,0
+2025,Cantabria,Dual carriageways,Collision with obstacle or road element,1,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Dual carriageways,Pedestrian struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Dual carriageways,Animal struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Dual carriageways,Overturn,2,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Dual carriageways,Fall (rider or occupant),5,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Dual carriageways,Run-off road,69,3,3,0,0,0,1,2,0,0,0
+2025,Cantabria,Dual carriageways,Other crash type,6,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Motorways,Rear-end collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Motorways,Run-off road,1,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Head-on collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Head-on/side collision,6,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Side collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Rear-end collision,18,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Multiple or chain collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Collision with obstacle or road element,4,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Pedestrian struck,9,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Fall (rider or occupant),6,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Run-off road,13,0,0,0,0,0,0,0,0,0,0
+2025,Cantabria,Other roads,Other crash type,2,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Urban streets,Head-on collision,51,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Urban streets,Head-on/side collision,469,1,1,0,0,0,1,0,0,0,0
+2025,Castile and León,Urban streets,Side collision,84,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Urban streets,Rear-end collision,243,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Urban streets,Multiple or chain collision,21,1,1,0,0,0,1,0,0,0,0
+2025,Castile and León,Urban streets,Collision with obstacle or road element,42,1,1,0,0,0,0,1,0,0,0
+2025,Castile and León,Urban streets,Pedestrian struck,480,15,15,15,0,0,0,0,0,0,0
+2025,Castile and León,Urban streets,Animal struck,4,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Urban streets,Overturn,8,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Urban streets,Fall (rider or occupant),256,1,1,0,0,0,0,0,0,0,1
+2025,Castile and León,Urban streets,Run-off road,76,1,1,0,0,0,0,1,0,0,0
+2025,Castile and León,Urban streets,Other crash type,57,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Conventional roads,Head-on collision,73,17,19,0,0,0,4,13,2,0,0
+2025,Castile and León,Conventional roads,Head-on/side collision,196,12,12,0,1,0,4,6,1,0,0
+2025,Castile and León,Conventional roads,Side collision,37,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Conventional roads,Rear-end collision,94,4,4,0,1,0,1,1,1,0,0
+2025,Castile and León,Conventional roads,Multiple or chain collision,11,2,2,0,0,0,0,1,0,1,0
+2025,Castile and León,Conventional roads,Collision with obstacle or road element,11,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Conventional roads,Pedestrian struck,43,6,6,6,0,0,0,0,0,0,0
+2025,Castile and León,Conventional roads,Animal struck,61,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Conventional roads,Overturn,9,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Conventional roads,Fall (rider or occupant),68,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Conventional roads,Run-off road,689,33,39,0,0,0,10,23,3,0,3
+2025,Castile and León,Conventional roads,Other crash type,15,1,1,0,0,0,0,0,0,0,1
+2025,Castile and León,Dual carriageways,Head-on collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Dual carriageways,Head-on/side collision,15,1,2,0,0,0,0,2,0,0,0
+2025,Castile and León,Dual carriageways,Side collision,14,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Dual carriageways,Rear-end collision,118,6,7,0,0,0,1,6,0,0,0
+2025,Castile and León,Dual carriageways,Multiple or chain collision,20,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Dual carriageways,Collision with obstacle or road element,17,1,1,0,0,0,0,0,1,0,0
+2025,Castile and León,Dual carriageways,Pedestrian struck,4,3,3,2,0,0,0,1,0,0,0
+2025,Castile and León,Dual carriageways,Animal struck,8,1,1,0,0,0,0,1,0,0,0
+2025,Castile and León,Dual carriageways,Overturn,2,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Dual carriageways,Fall (rider or occupant),14,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Dual carriageways,Run-off road,235,15,18,0,0,0,2,11,2,3,0
+2025,Castile and León,Dual carriageways,Other crash type,5,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Motorways,Head-on/side collision,3,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Motorways,Side collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Motorways,Rear-end collision,10,1,1,0,0,0,0,1,0,0,0
+2025,Castile and León,Motorways,Multiple or chain collision,4,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Motorways,Collision with obstacle or road element,2,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Motorways,Run-off road,17,3,4,0,0,0,0,2,0,2,0
+2025,Castile and León,Other roads,Head-on collision,5,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Other roads,Head-on/side collision,21,1,1,0,0,0,1,0,0,0,0
+2025,Castile and León,Other roads,Side collision,8,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Other roads,Rear-end collision,24,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Other roads,Multiple or chain collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Other roads,Collision with obstacle or road element,5,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Other roads,Pedestrian struck,11,3,3,3,0,0,0,0,0,0,0
+2025,Castile and León,Other roads,Animal struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Other roads,Overturn,3,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Other roads,Fall (rider or occupant),20,0,0,0,0,0,0,0,0,0,0
+2025,Castile and León,Other roads,Run-off road,52,5,5,0,0,0,0,4,0,0,1
+2025,Castile and León,Other roads,Other crash type,2,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Urban streets,Head-on collision,33,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Urban streets,Head-on/side collision,377,2,2,0,1,0,1,0,0,0,0
+2025,Castile-La Mancha,Urban streets,Side collision,78,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Urban streets,Rear-end collision,124,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Urban streets,Multiple or chain collision,8,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Urban streets,Collision with obstacle or road element,44,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Urban streets,Pedestrian struck,309,11,11,11,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Urban streets,Overturn,10,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Urban streets,Fall (rider or occupant),126,1,1,0,1,0,0,0,0,0,0
+2025,Castile-La Mancha,Urban streets,Run-off road,67,2,2,1,0,0,0,1,0,0,0
+2025,Castile-La Mancha,Urban streets,Other crash type,35,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Conventional roads,Head-on collision,54,13,17,0,0,0,0,14,2,1,0
+2025,Castile-La Mancha,Conventional roads,Head-on/side collision,150,2,2,0,0,0,0,1,0,0,1
+2025,Castile-La Mancha,Conventional roads,Side collision,42,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Conventional roads,Rear-end collision,104,3,3,0,1,0,0,2,0,0,0
+2025,Castile-La Mancha,Conventional roads,Multiple or chain collision,12,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Conventional roads,Collision with obstacle or road element,9,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Conventional roads,Pedestrian struck,21,3,3,3,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Conventional roads,Animal struck,41,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Conventional roads,Overturn,12,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Conventional roads,Fall (rider or occupant),43,1,1,0,0,0,1,0,0,0,0
+2025,Castile-La Mancha,Conventional roads,Run-off road,566,25,27,0,1,0,6,18,2,0,0
+2025,Castile-La Mancha,Conventional roads,Other crash type,3,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Dual carriageways,Head-on collision,4,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Dual carriageways,Head-on/side collision,8,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Dual carriageways,Side collision,20,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Dual carriageways,Rear-end collision,156,8,8,0,0,0,1,4,0,2,1
+2025,Castile-La Mancha,Dual carriageways,Multiple or chain collision,45,1,1,0,0,0,1,0,0,0,0
+2025,Castile-La Mancha,Dual carriageways,Collision with obstacle or road element,14,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Dual carriageways,Pedestrian struck,7,3,3,3,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Dual carriageways,Animal struck,5,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Dual carriageways,Overturn,4,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Dual carriageways,Fall (rider or occupant),3,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Dual carriageways,Run-off road,205,8,8,0,0,0,2,4,0,2,0
+2025,Castile-La Mancha,Dual carriageways,Other crash type,4,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Motorways,Rear-end collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Motorways,Collision with obstacle or road element,1,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Motorways,Run-off road,17,3,3,0,0,0,0,3,0,0,0
+2025,Castile-La Mancha,Other roads,Head-on collision,5,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Other roads,Head-on/side collision,9,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Other roads,Side collision,8,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Other roads,Rear-end collision,8,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Other roads,Collision with obstacle or road element,2,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Other roads,Pedestrian struck,9,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Other roads,Animal struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Other roads,Overturn,10,1,1,0,0,0,0,1,0,0,0
+2025,Castile-La Mancha,Other roads,Fall (rider or occupant),15,0,0,0,0,0,0,0,0,0,0
+2025,Castile-La Mancha,Other roads,Run-off road,77,5,5,1,0,0,0,2,1,1,0
+2025,Castile-La Mancha,Other roads,Other crash type,3,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Urban streets,Head-on collision,350,1,1,0,0,0,1,0,0,0,0
+2025,Catalonia,Urban streets,Head-on/side collision,3337,4,4,0,1,0,3,0,0,0,0
+2025,Catalonia,Urban streets,Side collision,2355,3,3,0,0,0,1,0,0,0,2
+2025,Catalonia,Urban streets,Rear-end collision,1168,2,2,0,0,0,2,0,0,0,0
+2025,Catalonia,Urban streets,Collision with obstacle or road element,531,6,6,0,0,1,3,2,0,0,0
+2025,Catalonia,Urban streets,Pedestrian struck,2431,23,23,22,0,0,1,0,0,0,0
+2025,Catalonia,Urban streets,Animal struck,23,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Urban streets,Overturn,2056,5,5,1,1,0,3,0,0,0,0
+2025,Catalonia,Urban streets,Run-off road,404,7,7,0,0,0,2,5,0,0,0
+2025,Catalonia,Urban streets,Other crash type,2524,15,16,5,1,0,5,5,0,0,0
+2025,Catalonia,Conventional roads,Head-on collision,412,40,45,0,0,2,12,27,3,1,0
+2025,Catalonia,Conventional roads,Head-on/side collision,685,11,11,0,2,0,3,5,0,0,1
+2025,Catalonia,Conventional roads,Side collision,457,3,3,0,0,0,1,1,0,1,0
+2025,Catalonia,Conventional roads,Rear-end collision,973,4,4,0,2,0,0,0,0,0,2
+2025,Catalonia,Conventional roads,Collision with obstacle or road element,131,3,3,0,0,0,1,2,0,0,0
+2025,Catalonia,Conventional roads,Pedestrian struck,81,11,11,11,0,0,0,0,0,0,0
+2025,Catalonia,Conventional roads,Animal struck,182,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Conventional roads,Overturn,799,5,5,0,0,0,3,1,0,0,1
+2025,Catalonia,Conventional roads,Run-off road,1472,31,32,0,3,0,6,19,0,1,3
+2025,Catalonia,Conventional roads,Other crash type,247,10,10,0,0,0,3,5,1,0,1
+2025,Catalonia,Dual carriageways,Head-on collision,10,2,4,0,0,0,0,4,0,0,0
+2025,Catalonia,Dual carriageways,Head-on/side collision,84,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Dual carriageways,Side collision,227,6,6,0,0,0,3,2,1,0,0
+2025,Catalonia,Dual carriageways,Rear-end collision,636,3,3,0,0,0,0,2,0,1,0
+2025,Catalonia,Dual carriageways,Collision with obstacle or road element,73,2,2,0,0,0,2,0,0,0,0
+2025,Catalonia,Dual carriageways,Pedestrian struck,16,2,2,2,0,0,0,0,0,0,0
+2025,Catalonia,Dual carriageways,Animal struck,17,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Dual carriageways,Overturn,122,1,1,0,0,0,1,0,0,0,0
+2025,Catalonia,Dual carriageways,Run-off road,294,4,4,0,0,0,1,2,1,0,0
+2025,Catalonia,Dual carriageways,Other crash type,57,1,1,0,0,0,1,0,0,0,0
+2025,Catalonia,Motorways,Head-on collision,6,1,1,0,0,0,0,0,0,1,0
+2025,Catalonia,Motorways,Head-on/side collision,67,1,1,0,0,0,0,1,0,0,0
+2025,Catalonia,Motorways,Side collision,297,4,4,0,0,0,2,0,0,2,0
+2025,Catalonia,Motorways,Rear-end collision,893,6,7,0,0,0,1,4,1,0,1
+2025,Catalonia,Motorways,Collision with obstacle or road element,75,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Motorways,Pedestrian struck,10,4,4,4,0,0,0,0,0,0,0
+2025,Catalonia,Motorways,Animal struck,20,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Motorways,Overturn,129,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Motorways,Run-off road,240,9,10,0,0,0,2,6,2,0,0
+2025,Catalonia,Motorways,Other crash type,73,1,1,0,0,0,1,0,0,0,0
+2025,Catalonia,Other roads,Head-on collision,15,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Other roads,Head-on/side collision,14,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Other roads,Side collision,8,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Other roads,Rear-end collision,11,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Other roads,Collision with obstacle or road element,3,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Other roads,Pedestrian struck,16,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Other roads,Animal struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Other roads,Overturn,29,0,0,0,0,0,0,0,0,0,0
+2025,Catalonia,Other roads,Run-off road,20,1,1,0,0,0,1,0,0,0,0
+2025,Catalonia,Other roads,Other crash type,24,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Urban streets,Head-on collision,238,2,2,0,1,0,1,0,0,0,0
+2025,Valencian Community,Urban streets,Head-on/side collision,2346,6,6,0,1,0,2,1,0,0,2
+2025,Valencian Community,Urban streets,Side collision,756,1,1,0,0,1,0,0,0,0,0
+2025,Valencian Community,Urban streets,Rear-end collision,1066,1,1,0,0,0,1,0,0,0,0
+2025,Valencian Community,Urban streets,Multiple or chain collision,101,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Urban streets,Collision with obstacle or road element,211,5,5,0,0,0,1,2,1,0,1
+2025,Valencian Community,Urban streets,Pedestrian struck,1363,19,19,19,0,0,0,0,0,0,0
+2025,Valencian Community,Urban streets,Animal struck,14,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Urban streets,Overturn,37,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Urban streets,Fall (rider or occupant),1393,6,6,0,3,0,0,0,0,0,3
+2025,Valencian Community,Urban streets,Run-off road,209,9,9,0,1,0,4,1,1,0,2
+2025,Valencian Community,Urban streets,Other crash type,339,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Conventional roads,Head-on collision,111,9,13,0,1,0,3,8,1,0,0
+2025,Valencian Community,Conventional roads,Head-on/side collision,327,12,12,0,1,2,8,1,0,0,0
+2025,Valencian Community,Conventional roads,Side collision,123,3,3,0,0,0,2,1,0,0,0
+2025,Valencian Community,Conventional roads,Rear-end collision,298,3,3,0,1,0,2,0,0,0,0
+2025,Valencian Community,Conventional roads,Multiple or chain collision,42,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Conventional roads,Collision with obstacle or road element,15,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Conventional roads,Pedestrian struck,26,3,3,3,0,0,0,0,0,0,0
+2025,Valencian Community,Conventional roads,Animal struck,30,1,1,0,0,1,0,0,0,0,0
+2025,Valencian Community,Conventional roads,Overturn,32,1,1,0,0,0,1,0,0,0,0
+2025,Valencian Community,Conventional roads,Fall (rider or occupant),136,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Conventional roads,Run-off road,614,26,27,0,2,2,11,12,0,0,0
+2025,Valencian Community,Conventional roads,Other crash type,31,1,1,0,0,0,0,1,0,0,0
+2025,Valencian Community,Dual carriageways,Head-on collision,9,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Dual carriageways,Head-on/side collision,126,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Dual carriageways,Side collision,146,1,1,0,0,0,0,0,0,0,1
+2025,Valencian Community,Dual carriageways,Rear-end collision,424,3,3,0,0,0,1,2,0,0,0
+2025,Valencian Community,Dual carriageways,Multiple or chain collision,113,1,1,0,0,0,0,1,0,0,0
+2025,Valencian Community,Dual carriageways,Collision with obstacle or road element,35,2,2,0,0,0,0,1,0,1,0
+2025,Valencian Community,Dual carriageways,Pedestrian struck,15,2,2,2,0,0,0,0,0,0,0
+2025,Valencian Community,Dual carriageways,Animal struck,7,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Dual carriageways,Overturn,14,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Dual carriageways,Fall (rider or occupant),60,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Dual carriageways,Run-off road,349,13,14,0,0,0,10,3,0,1,0
+2025,Valencian Community,Dual carriageways,Other crash type,14,2,4,0,0,0,1,3,0,0,0
+2025,Valencian Community,Motorways,Head-on/side collision,6,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Motorways,Side collision,10,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Motorways,Rear-end collision,60,3,3,0,0,0,1,1,1,0,0
+2025,Valencian Community,Motorways,Multiple or chain collision,24,2,2,0,0,0,0,2,0,0,0
+2025,Valencian Community,Motorways,Collision with obstacle or road element,6,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Motorways,Pedestrian struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Motorways,Animal struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Motorways,Overturn,3,2,2,0,0,0,2,0,0,0,0
+2025,Valencian Community,Motorways,Run-off road,72,1,1,0,0,0,0,0,0,1,0
+2025,Valencian Community,Motorways,Other crash type,3,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Other roads,Head-on collision,45,2,2,0,0,0,1,1,0,0,0
+2025,Valencian Community,Other roads,Head-on/side collision,88,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Other roads,Side collision,33,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Other roads,Rear-end collision,53,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Other roads,Multiple or chain collision,5,1,1,0,0,0,0,0,0,1,0
+2025,Valencian Community,Other roads,Collision with obstacle or road element,8,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Other roads,Pedestrian struck,37,3,3,3,0,0,0,0,0,0,0
+2025,Valencian Community,Other roads,Animal struck,4,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Other roads,Overturn,9,0,0,0,0,0,0,0,0,0,0
+2025,Valencian Community,Other roads,Fall (rider or occupant),58,1,1,0,0,0,0,0,0,0,1
+2025,Valencian Community,Other roads,Run-off road,136,9,10,1,2,0,2,3,0,0,2
+2025,Valencian Community,Other roads,Other crash type,4,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Urban streets,Head-on collision,14,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Urban streets,Head-on/side collision,208,1,1,0,0,0,0,1,0,0,0
+2025,Extremadura,Urban streets,Side collision,62,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Urban streets,Rear-end collision,118,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Urban streets,Multiple or chain collision,6,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Urban streets,Collision with obstacle or road element,28,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Urban streets,Pedestrian struck,216,3,3,2,0,0,0,0,0,1,0
+2025,Extremadura,Urban streets,Overturn,8,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Urban streets,Fall (rider or occupant),75,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Urban streets,Run-off road,22,2,2,0,0,0,1,0,0,0,1
+2025,Extremadura,Urban streets,Other crash type,32,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Conventional roads,Head-on collision,26,5,8,0,0,0,0,6,2,0,0
+2025,Extremadura,Conventional roads,Head-on/side collision,56,2,2,0,0,0,0,1,0,0,1
+2025,Extremadura,Conventional roads,Side collision,12,1,1,0,0,0,0,1,0,0,0
+2025,Extremadura,Conventional roads,Rear-end collision,38,2,3,0,1,0,0,2,0,0,0
+2025,Extremadura,Conventional roads,Multiple or chain collision,8,1,2,0,0,0,0,2,0,0,0
+2025,Extremadura,Conventional roads,Collision with obstacle or road element,1,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Conventional roads,Pedestrian struck,7,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Conventional roads,Animal struck,17,2,2,0,0,0,0,2,0,0,0
+2025,Extremadura,Conventional roads,Fall (rider or occupant),3,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Conventional roads,Run-off road,238,14,15,0,0,1,5,7,2,0,0
+2025,Extremadura,Conventional roads,Other crash type,6,1,1,0,1,0,0,0,0,0,0
+2025,Extremadura,Dual carriageways,Head-on collision,2,1,1,0,0,0,0,1,0,0,0
+2025,Extremadura,Dual carriageways,Head-on/side collision,4,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Dual carriageways,Side collision,9,1,1,0,0,0,0,1,0,0,0
+2025,Extremadura,Dual carriageways,Rear-end collision,35,1,1,0,0,0,1,0,0,0,0
+2025,Extremadura,Dual carriageways,Multiple or chain collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Dual carriageways,Collision with obstacle or road element,2,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Dual carriageways,Pedestrian struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Dual carriageways,Animal struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Dual carriageways,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Dual carriageways,Fall (rider or occupant),3,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Dual carriageways,Run-off road,49,4,4,0,0,0,1,2,1,0,0
+2025,Extremadura,Dual carriageways,Other crash type,2,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Head-on collision,8,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Head-on/side collision,17,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Side collision,4,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Rear-end collision,17,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Multiple or chain collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Collision with obstacle or road element,3,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Pedestrian struck,18,2,2,2,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Animal struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Fall (rider or occupant),10,0,0,0,0,0,0,0,0,0,0
+2025,Extremadura,Other roads,Run-off road,33,2,2,0,0,0,0,1,0,0,1
+2025,Extremadura,Other roads,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Urban streets,Head-on collision,46,2,2,0,0,0,1,1,0,0,0
+2025,Galicia,Urban streets,Head-on/side collision,255,2,2,0,1,0,0,1,0,0,0
+2025,Galicia,Urban streets,Side collision,99,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Urban streets,Rear-end collision,168,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Urban streets,Multiple or chain collision,28,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Urban streets,Collision with obstacle or road element,18,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Urban streets,Pedestrian struck,399,8,8,8,0,0,0,0,0,0,0
+2025,Galicia,Urban streets,Animal struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Urban streets,Fall (rider or occupant),117,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Urban streets,Run-off road,155,3,3,0,0,0,1,1,0,0,1
+2025,Galicia,Urban streets,Other crash type,35,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Conventional roads,Head-on collision,152,17,20,0,0,0,4,15,0,0,1
+2025,Galicia,Conventional roads,Head-on/side collision,388,15,17,0,0,0,8,8,0,0,1
+2025,Galicia,Conventional roads,Side collision,79,2,2,0,0,0,1,0,0,1,0
+2025,Galicia,Conventional roads,Rear-end collision,236,2,2,0,1,0,0,1,0,0,0
+2025,Galicia,Conventional roads,Multiple or chain collision,30,1,1,0,0,0,1,0,0,0,0
+2025,Galicia,Conventional roads,Collision with obstacle or road element,19,1,1,0,0,0,0,1,0,0,0
+2025,Galicia,Conventional roads,Pedestrian struck,139,18,18,18,0,0,0,0,0,0,0
+2025,Galicia,Conventional roads,Animal struck,43,1,1,0,0,0,0,1,0,0,0
+2025,Galicia,Conventional roads,Overturn,7,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Conventional roads,Fall (rider or occupant),66,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Conventional roads,Run-off road,732,29,31,1,0,1,3,22,2,1,1
+2025,Galicia,Conventional roads,Other crash type,28,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Dual carriageways,Head-on collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Dual carriageways,Head-on/side collision,14,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Dual carriageways,Side collision,28,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Dual carriageways,Rear-end collision,112,3,3,0,0,0,1,2,0,0,0
+2025,Galicia,Dual carriageways,Multiple or chain collision,24,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Dual carriageways,Collision with obstacle or road element,5,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Dual carriageways,Pedestrian struck,7,1,1,1,0,0,0,0,0,0,0
+2025,Galicia,Dual carriageways,Animal struck,3,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Dual carriageways,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Dual carriageways,Fall (rider or occupant),11,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Dual carriageways,Run-off road,155,6,7,0,0,0,4,3,0,0,0
+2025,Galicia,Dual carriageways,Other crash type,5,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Motorways,Head-on collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Motorways,Head-on/side collision,3,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Motorways,Side collision,9,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Motorways,Rear-end collision,51,1,1,0,0,0,0,1,0,0,0
+2025,Galicia,Motorways,Multiple or chain collision,18,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Motorways,Collision with obstacle or road element,4,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Motorways,Animal struck,12,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Motorways,Fall (rider or occupant),1,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Motorways,Run-off road,94,1,1,0,0,0,0,1,0,0,0
+2025,Galicia,Motorways,Other crash type,2,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Other roads,Head-on collision,30,2,2,0,1,0,1,0,0,0,0
+2025,Galicia,Other roads,Head-on/side collision,61,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Other roads,Side collision,15,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Other roads,Rear-end collision,17,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Other roads,Multiple or chain collision,3,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Other roads,Collision with obstacle or road element,4,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Other roads,Pedestrian struck,30,4,4,4,0,0,0,0,0,0,0
+2025,Galicia,Other roads,Animal struck,8,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Other roads,Overturn,4,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Other roads,Fall (rider or occupant),21,0,0,0,0,0,0,0,0,0,0
+2025,Galicia,Other roads,Run-off road,140,10,10,1,0,0,1,5,1,0,2
+2025,Galicia,Other roads,Other crash type,12,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Urban streets,Head-on collision,232,2,2,0,0,0,2,0,0,0,0
+2025,Madrid,Urban streets,Head-on/side collision,2607,5,5,0,1,0,3,1,0,0,0
+2025,Madrid,Urban streets,Side collision,859,1,1,0,0,0,1,0,0,0,0
+2025,Madrid,Urban streets,Rear-end collision,2129,3,3,0,1,0,2,0,0,0,0
+2025,Madrid,Urban streets,Multiple or chain collision,262,1,1,0,0,0,1,0,0,0,0
+2025,Madrid,Urban streets,Collision with obstacle or road element,419,2,2,0,0,0,1,1,0,0,0
+2025,Madrid,Urban streets,Pedestrian struck,1884,30,30,30,0,0,0,0,0,0,0
+2025,Madrid,Urban streets,Animal struck,10,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Urban streets,Overturn,74,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Urban streets,Fall (rider or occupant),1950,5,5,0,0,0,2,0,0,0,3
+2025,Madrid,Urban streets,Run-off road,1009,9,9,0,1,0,5,3,0,0,0
+2025,Madrid,Urban streets,Other crash type,162,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Conventional roads,Head-on collision,69,6,7,0,0,0,2,5,0,0,0
+2025,Madrid,Conventional roads,Head-on/side collision,137,5,5,0,0,0,1,3,1,0,0
+2025,Madrid,Conventional roads,Side collision,45,2,2,0,0,0,1,1,0,0,0
+2025,Madrid,Conventional roads,Rear-end collision,144,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Conventional roads,Multiple or chain collision,16,1,1,0,0,0,0,1,0,0,0
+2025,Madrid,Conventional roads,Collision with obstacle or road element,10,1,1,0,0,0,1,0,0,0,0
+2025,Madrid,Conventional roads,Pedestrian struck,38,2,2,2,0,0,0,0,0,0,0
+2025,Madrid,Conventional roads,Animal struck,15,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Conventional roads,Overturn,2,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Conventional roads,Fall (rider or occupant),43,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Conventional roads,Run-off road,294,14,14,0,1,0,6,7,0,0,0
+2025,Madrid,Conventional roads,Other crash type,4,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Dual carriageways,Head-on collision,13,1,1,0,0,0,0,1,0,0,0
+2025,Madrid,Dual carriageways,Head-on/side collision,71,1,1,0,0,0,1,0,0,0,0
+2025,Madrid,Dual carriageways,Side collision,115,2,2,0,1,0,1,0,0,0,0
+2025,Madrid,Dual carriageways,Rear-end collision,466,5,5,0,1,0,1,2,1,0,0
+2025,Madrid,Dual carriageways,Multiple or chain collision,155,1,1,0,0,0,1,0,0,0,0
+2025,Madrid,Dual carriageways,Collision with obstacle or road element,15,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Dual carriageways,Pedestrian struck,13,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Dual carriageways,Animal struck,5,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Dual carriageways,Overturn,3,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Dual carriageways,Fall (rider or occupant),41,1,1,0,0,0,1,0,0,0,0
+2025,Madrid,Dual carriageways,Run-off road,237,11,11,0,0,0,3,5,2,1,0
+2025,Madrid,Dual carriageways,Other crash type,8,1,1,0,0,0,0,0,1,0,0
+2025,Madrid,Motorways,Head-on collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Motorways,Head-on/side collision,22,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Motorways,Side collision,70,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Motorways,Rear-end collision,251,3,3,0,0,0,0,3,0,0,0
+2025,Madrid,Motorways,Multiple or chain collision,71,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Motorways,Collision with obstacle or road element,4,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Motorways,Pedestrian struck,6,2,2,2,0,0,0,0,0,0,0
+2025,Madrid,Motorways,Overturn,4,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Motorways,Fall (rider or occupant),21,1,1,0,0,0,1,0,0,0,0
+2025,Madrid,Motorways,Run-off road,84,7,7,0,0,0,5,1,0,0,1
+2025,Madrid,Motorways,Other crash type,2,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Head-on collision,7,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Head-on/side collision,18,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Side collision,6,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Rear-end collision,41,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Multiple or chain collision,4,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Collision with obstacle or road element,5,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Pedestrian struck,17,1,1,1,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Fall (rider or occupant),17,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Run-off road,29,0,0,0,0,0,0,0,0,0,0
+2025,Madrid,Other roads,Other crash type,2,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Urban streets,Head-on collision,115,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Urban streets,Head-on/side collision,1185,4,4,0,0,0,3,0,0,0,1
+2025,Murcia,Urban streets,Side collision,188,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Urban streets,Rear-end collision,490,5,5,1,1,0,2,1,0,0,0
+2025,Murcia,Urban streets,Multiple or chain collision,35,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Urban streets,Collision with obstacle or road element,52,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Urban streets,Pedestrian struck,394,6,6,6,0,0,0,0,0,0,0
+2025,Murcia,Urban streets,Animal struck,4,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Urban streets,Overturn,7,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Urban streets,Fall (rider or occupant),403,1,1,0,0,0,0,0,0,0,1
+2025,Murcia,Urban streets,Run-off road,348,8,8,2,1,0,3,2,0,0,0
+2025,Murcia,Urban streets,Other crash type,76,1,1,0,1,0,0,0,0,0,0
+2025,Murcia,Conventional roads,Head-on collision,37,4,4,0,1,0,1,2,0,0,0
+2025,Murcia,Conventional roads,Head-on/side collision,117,7,7,0,0,1,2,4,0,0,0
+2025,Murcia,Conventional roads,Side collision,26,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Conventional roads,Rear-end collision,59,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Conventional roads,Multiple or chain collision,8,1,1,0,0,0,1,0,0,0,0
+2025,Murcia,Conventional roads,Collision with obstacle or road element,3,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Conventional roads,Pedestrian struck,5,3,4,4,0,0,0,0,0,0,0
+2025,Murcia,Conventional roads,Animal struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Conventional roads,Overturn,2,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Conventional roads,Fall (rider or occupant),13,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Conventional roads,Run-off road,151,11,11,0,0,0,5,2,2,1,1
+2025,Murcia,Conventional roads,Other crash type,8,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Dual carriageways,Head-on collision,4,1,1,0,0,0,0,1,0,0,0
+2025,Murcia,Dual carriageways,Head-on/side collision,10,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Dual carriageways,Side collision,25,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Dual carriageways,Rear-end collision,133,5,5,0,1,0,0,3,0,1,0
+2025,Murcia,Dual carriageways,Multiple or chain collision,33,1,2,0,0,0,0,2,0,0,0
+2025,Murcia,Dual carriageways,Collision with obstacle or road element,10,1,1,1,0,0,0,0,0,0,0
+2025,Murcia,Dual carriageways,Animal struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Dual carriageways,Overturn,3,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Dual carriageways,Fall (rider or occupant),12,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Dual carriageways,Run-off road,85,3,3,0,0,0,0,2,1,0,0
+2025,Murcia,Dual carriageways,Other crash type,6,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Motorways,Head-on collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Motorways,Head-on/side collision,3,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Motorways,Side collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Motorways,Rear-end collision,9,1,1,0,0,0,1,0,0,0,0
+2025,Murcia,Motorways,Multiple or chain collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Motorways,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Motorways,Fall (rider or occupant),1,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Motorways,Run-off road,8,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Other roads,Head-on collision,8,1,1,0,0,0,0,1,0,0,0
+2025,Murcia,Other roads,Head-on/side collision,32,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Other roads,Side collision,4,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Other roads,Rear-end collision,6,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Other roads,Collision with obstacle or road element,2,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Other roads,Pedestrian struck,3,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Other roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Other roads,Fall (rider or occupant),4,0,0,0,0,0,0,0,0,0,0
+2025,Murcia,Other roads,Run-off road,38,1,1,0,0,0,0,0,0,1,0
+2025,Murcia,Other roads,Other crash type,2,1,1,1,0,0,0,0,0,0,0
+2025,Navarre,Urban streets,Head-on collision,13,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Urban streets,Head-on/side collision,160,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Urban streets,Side collision,28,1,1,0,0,0,0,0,0,0,1
+2025,Navarre,Urban streets,Rear-end collision,51,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Urban streets,Multiple or chain collision,5,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Urban streets,Collision with obstacle or road element,9,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Urban streets,Pedestrian struck,138,2,2,2,0,0,0,0,0,0,0
+2025,Navarre,Urban streets,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Urban streets,Fall (rider or occupant),156,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Urban streets,Run-off road,20,1,1,0,0,0,1,0,0,0,0
+2025,Navarre,Urban streets,Other crash type,9,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Conventional roads,Head-on collision,14,8,12,0,0,0,1,5,2,4,0
+2025,Navarre,Conventional roads,Head-on/side collision,27,3,3,0,1,0,1,1,0,0,0
+2025,Navarre,Conventional roads,Side collision,7,1,1,0,0,0,0,1,0,0,0
+2025,Navarre,Conventional roads,Rear-end collision,21,1,1,0,0,0,0,1,0,0,0
+2025,Navarre,Conventional roads,Multiple or chain collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Conventional roads,Collision with obstacle or road element,5,1,1,0,0,0,1,0,0,0,0
+2025,Navarre,Conventional roads,Pedestrian struck,3,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Conventional roads,Animal struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Conventional roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Conventional roads,Fall (rider or occupant),12,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Conventional roads,Run-off road,56,10,10,0,1,0,2,6,0,0,1
+2025,Navarre,Conventional roads,Other crash type,3,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Dual carriageways,Head-on/side collision,5,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Dual carriageways,Side collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Dual carriageways,Rear-end collision,16,1,1,0,0,0,0,1,0,0,0
+2025,Navarre,Dual carriageways,Multiple or chain collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Dual carriageways,Collision with obstacle or road element,3,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Dual carriageways,Pedestrian struck,1,1,1,1,0,0,0,0,0,0,0
+2025,Navarre,Dual carriageways,Animal struck,1,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Dual carriageways,Fall (rider or occupant),1,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Dual carriageways,Run-off road,16,3,3,0,0,0,1,2,0,0,0
+2025,Navarre,Dual carriageways,Other crash type,3,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Motorways,Head-on collision,1,1,1,0,0,0,0,1,0,0,0
+2025,Navarre,Motorways,Side collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Motorways,Rear-end collision,4,1,1,0,0,0,0,1,0,0,0
+2025,Navarre,Motorways,Multiple or chain collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Motorways,Pedestrian struck,1,1,1,1,0,0,0,0,0,0,0
+2025,Navarre,Motorways,Run-off road,16,3,3,0,0,0,0,2,0,1,0
+2025,Navarre,Motorways,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Other roads,Head-on collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Other roads,Rear-end collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Other roads,Collision with obstacle or road element,1,0,0,0,0,0,0,0,0,0,0
+2025,Navarre,Other roads,Pedestrian struck,4,2,2,2,0,0,0,0,0,0,0
+2025,Navarre,Other roads,Overturn,2,2,2,0,0,0,0,1,0,0,1
+2025,Navarre,Other roads,Run-off road,3,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Urban streets,Head-on collision,40,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Urban streets,Head-on/side collision,260,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Urban streets,Side collision,55,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Urban streets,Rear-end collision,188,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Urban streets,Multiple or chain collision,11,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Urban streets,Collision with obstacle or road element,29,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Urban streets,Pedestrian struck,303,7,7,7,0,0,0,0,0,0,0
+2025,Basque Country,Urban streets,Animal struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Urban streets,Overturn,23,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Urban streets,Fall (rider or occupant),202,1,1,0,0,0,0,0,0,0,1
+2025,Basque Country,Urban streets,Run-off road,76,2,2,0,1,0,1,0,0,0,0
+2025,Basque Country,Urban streets,Other crash type,53,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Conventional roads,Head-on collision,29,6,7,0,1,0,0,5,1,0,0
+2025,Basque Country,Conventional roads,Head-on/side collision,124,2,2,0,0,1,1,0,0,0,0
+2025,Basque Country,Conventional roads,Side collision,35,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Conventional roads,Rear-end collision,114,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Conventional roads,Multiple or chain collision,6,1,1,0,0,0,1,0,0,0,0
+2025,Basque Country,Conventional roads,Collision with obstacle or road element,8,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Conventional roads,Pedestrian struck,18,1,1,1,0,0,0,0,0,0,0
+2025,Basque Country,Conventional roads,Animal struck,13,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Conventional roads,Overturn,4,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Conventional roads,Fall (rider or occupant),83,2,2,0,1,0,1,0,0,0,0
+2025,Basque Country,Conventional roads,Run-off road,262,7,7,0,1,0,3,3,0,0,0
+2025,Basque Country,Conventional roads,Other crash type,17,2,2,0,1,0,1,0,0,0,0
+2025,Basque Country,Dual carriageways,Head-on collision,7,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Dual carriageways,Head-on/side collision,33,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Dual carriageways,Side collision,38,1,1,0,0,0,1,0,0,0,0
+2025,Basque Country,Dual carriageways,Rear-end collision,210,1,1,0,0,0,0,1,0,0,0
+2025,Basque Country,Dual carriageways,Multiple or chain collision,18,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Dual carriageways,Collision with obstacle or road element,13,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Dual carriageways,Animal struck,7,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Dual carriageways,Overturn,4,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Dual carriageways,Fall (rider or occupant),37,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Dual carriageways,Run-off road,284,4,4,0,0,0,1,2,0,1,0
+2025,Basque Country,Dual carriageways,Other crash type,9,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Motorways,Head-on collision,2,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Motorways,Head-on/side collision,8,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Motorways,Side collision,11,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Motorways,Rear-end collision,55,1,1,0,0,0,0,0,0,1,0
+2025,Basque Country,Motorways,Multiple or chain collision,3,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Motorways,Collision with obstacle or road element,7,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Motorways,Pedestrian struck,2,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Motorways,Animal struck,4,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Motorways,Fall (rider or occupant),6,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Motorways,Run-off road,159,3,3,0,0,0,0,3,0,0,0
+2025,Basque Country,Motorways,Other crash type,2,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Other roads,Head-on collision,29,1,1,0,0,0,0,1,0,0,0
+2025,Basque Country,Other roads,Head-on/side collision,125,3,3,0,1,0,0,1,1,0,0
+2025,Basque Country,Other roads,Side collision,40,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Other roads,Rear-end collision,137,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Other roads,Multiple or chain collision,7,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Other roads,Collision with obstacle or road element,30,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Other roads,Pedestrian struck,48,1,1,1,0,0,0,0,0,0,0
+2025,Basque Country,Other roads,Animal struck,13,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Other roads,Overturn,6,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Other roads,Fall (rider or occupant),146,0,0,0,0,0,0,0,0,0,0
+2025,Basque Country,Other roads,Run-off road,259,8,9,0,0,0,3,5,0,1,0
+2025,Basque Country,Other roads,Other crash type,29,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Urban streets,Head-on collision,6,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Urban streets,Head-on/side collision,112,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Urban streets,Side collision,20,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Urban streets,Rear-end collision,57,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Urban streets,Multiple or chain collision,2,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Urban streets,Collision with obstacle or road element,4,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Urban streets,Pedestrian struck,121,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Urban streets,Fall (rider or occupant),68,1,1,0,0,0,0,0,0,0,1
+2025,La Rioja,Urban streets,Run-off road,15,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Urban streets,Other crash type,26,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Conventional roads,Head-on collision,10,3,3,0,0,0,0,3,0,0,0
+2025,La Rioja,Conventional roads,Head-on/side collision,28,1,1,0,0,0,0,0,1,0,0
+2025,La Rioja,Conventional roads,Side collision,9,1,1,0,0,0,0,0,0,0,1
+2025,La Rioja,Conventional roads,Rear-end collision,22,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Conventional roads,Multiple or chain collision,3,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Conventional roads,Collision with obstacle or road element,3,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Conventional roads,Pedestrian struck,3,1,1,1,0,0,0,0,0,0,0
+2025,La Rioja,Conventional roads,Animal struck,7,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Conventional roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Conventional roads,Fall (rider or occupant),18,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Conventional roads,Run-off road,65,5,5,0,1,0,1,3,0,0,0
+2025,La Rioja,Conventional roads,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Dual carriageways,Head-on/side collision,3,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Dual carriageways,Side collision,3,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Dual carriageways,Rear-end collision,21,1,1,0,0,0,0,1,0,0,0
+2025,La Rioja,Dual carriageways,Multiple or chain collision,4,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Dual carriageways,Pedestrian struck,1,1,1,1,0,0,0,0,0,0,0
+2025,La Rioja,Dual carriageways,Fall (rider or occupant),5,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Dual carriageways,Run-off road,13,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Dual carriageways,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Motorways,Rear-end collision,1,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Motorways,Multiple or chain collision,2,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Motorways,Pedestrian struck,1,1,1,1,0,0,0,0,0,0,0
+2025,La Rioja,Motorways,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Motorways,Run-off road,15,2,2,0,0,0,0,2,0,0,0
+2025,La Rioja,Other roads,Head-on collision,4,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Other roads,Head-on/side collision,9,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Other roads,Side collision,1,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Other roads,Rear-end collision,3,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Other roads,Collision with obstacle or road element,1,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Other roads,Pedestrian struck,5,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Other roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Other roads,Fall (rider or occupant),12,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Other roads,Run-off road,9,0,0,0,0,0,0,0,0,0,0
+2025,La Rioja,Other roads,Other crash type,1,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Urban streets,Head-on collision,11,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Urban streets,Head-on/side collision,66,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Urban streets,Side collision,17,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Urban streets,Rear-end collision,54,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Urban streets,Multiple or chain collision,4,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Urban streets,Pedestrian struck,41,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Urban streets,Fall (rider or occupant),37,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Urban streets,Run-off road,2,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Urban streets,Other crash type,13,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Conventional roads,Head-on collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Conventional roads,Head-on/side collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Conventional roads,Side collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Conventional roads,Rear-end collision,3,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Conventional roads,Pedestrian struck,4,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Conventional roads,Run-off road,1,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Other roads,Head-on collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Other roads,Head-on/side collision,6,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Other roads,Side collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Other roads,Rear-end collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Ceuta,Other roads,Fall (rider or occupant),1,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Head-on collision,22,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Head-on/side collision,130,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Side collision,35,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Rear-end collision,55,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Multiple or chain collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Collision with obstacle or road element,5,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Pedestrian struck,56,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Overturn,5,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Fall (rider or occupant),56,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Run-off road,14,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Urban streets,Other crash type,7,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Other roads,Head-on collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Other roads,Head-on/side collision,1,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Other roads,Rear-end collision,5,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Other roads,Pedestrian struck,3,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Other roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Other roads,Fall (rider or occupant),1,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Other roads,Run-off road,1,0,0,0,0,0,0,0,0,0,0
+2025,Melilla,Other roads,Other crash type,1,0,0,0,0,0,0,0,0,0,0

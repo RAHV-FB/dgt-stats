@@ -1,23 +1,23 @@
 source,question,answer,basis
 DGT crash microdata,who records,compiled and published by the Dirección General de Tráfico on DGT en Cifras and catalogued on datos.gob.es; the recording police force is not a column of the file,documentation
-DGT crash microdata,unit of observation,"one crash with victims; 875,013 rows, 0 duplicate keys (year, ID_ACCIDENTE)",measured
+DGT crash microdata,unit of observation,"one crash with victims; 978,604 rows, 0 duplicate keys (year, ID_ACCIDENTE)",measured
 DGT crash microdata,inclusion rule,"every crash with at least one victim on a public road, urban or interurban; rows reproduce the yearbook's annual crash totals",reconciled
 DGT crash microdata,severity definition,"deaths within 24 hours and within 30 days, hospitalised over 24 hours, slight injuries, as separate counts; 14.2% of 30-day deaths occur after the first 24 hours",measured
 DGT crash microdata,geography,52 provinces and municipality codes; urban or interurban zone,measured
-DGT crash microdata,time coverage,2016-2024,measured
+DGT crash microdata,time coverage,2016-2025,measured
 DGT crash microdata,when variables are known,"time, place, road and conditions at the scene; 30-day deaths after a follow-up of a month",file
 DGT crash microdata,observed or coded afterwards,circumstance codes describe the scene; no cause or contributory-factor field in the crash file,file
-DGT crash microdata,missing and not specified,"median share unrecorded (not specified, unknown or blank, among the crashes each field applies to) over 30 circumstance fields 20.4%, highest 44% (CONDICION_NIVEL_CIRCULA); 20 fields vary by more than 10 points between provinces",measured
+DGT crash microdata,missing and not specified,"median share unrecorded (not specified, unknown or blank, among the crashes each field applies to) over 30 circumstance fields 21.1%, highest 43% (CONDICION_NIVEL_CIRCULA); 20 fields vary by more than 10 points between provinces",measured
 DGT crash microdata,identifiers,ID_ACCIDENTE unique within a year; no person or vehicle file in the repository; no key shared with the regional files,measured
-DGT crash microdata,known recording artefacts,"unrecorded shares differ between provinces; from 2023 the Catalan provinces give the junction flag inverted; fog and wind are recorded only when present, and some province-years code them the other way (see `dgt_audit_junction_coding` and `dgt_audit_presence_coding`)",measured
+DGT crash microdata,known recording artefacts,"unrecorded shares differ between provinces; from 2023 the Catalan provinces give the junction flag inverted; fog and wind are recorded only when present, and some province-years code them the other way; in 2025 the Catalan provinces code State roads as another owner's and Barcelona's ring roads as urban crossings, and a quarter of mainland crashes carry an undocumented island code (see `dgt_audit_junction_coding`, `dgt_audit_presence_coding` and `dgt_audit_recodings`)",measured
 DGT crash microdata,used for,"national trends, province and year comparisons, shares by zone and road",documentation
 DGT crash microdata,never used for,linking records to the Catalan or Barcelona files; denominators for individual crashes,documentation
 DGT and INE published aggregates,who records,"DGT (yearbook series, statistical tables, driver census, kilometre estimates from vehicle inspections); INE (resident population)",documentation
-DGT and INE published aggregates,unit of observation,"published aggregates: a count for a year (and province, age, sex or vehicle type); 40 DGT files; INE residents by province, age and sex (149,460 rows)",measured
+DGT and INE published aggregates,unit of observation,"published aggregates: a count for a year (and province, age, sex or vehicle type); 43 DGT files; INE residents by province, age and sex (155,820 rows)",measured
 DGT and INE published aggregates,inclusion rule,as published; the crash series reconcile with the crash microdata year by year,reconciled
 DGT and INE published aggregates,severity definition,deaths within 30 days (the monthly series is also published with deaths within 24 hours); hospitalised injuries,documentation
 DGT and INE published aggregates,geography,Spain and its 52 provinces,measured
-DGT and INE published aggregates,time coverage,yearbook series from 1993; residents 2002-2025,measured
+DGT and INE published aggregates,time coverage,yearbook series from 1993; residents 2002-2026,measured
 DGT and INE published aggregates,when variables are known,after the year closes,documentation
 DGT and INE published aggregates,observed or coded afterwards,"aggregated from records; kilometres are model estimates from inspection odometer readings, by owner age not driver age",documentation
 DGT and INE published aggregates,missing and not specified,a published table has no missing cells; categories such as 'unknown age' are reported as their own rows,file

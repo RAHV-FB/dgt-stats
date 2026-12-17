@@ -1,41 +1,41 @@
 method,group,share_of_km,share_low,share_high
-Average of Barcelona and Madrid,18-29,0.1069005514,0.1013941965,0.1135161207
-Average of Barcelona and Madrid,30-44,0.3112212876,0.3018362396,0.3223007192
-Average of Barcelona and Madrid,45-64,0.4724884194,0.4614747642,0.4837875315
-Average of Barcelona and Madrid,65+,0.1093897416,0.1002925206,0.1189306548
-"A: EMEF, province of Barcelona",18-29,0.1140105991,0.1041102976,0.1249074233
-"A: EMEF, province of Barcelona",30-44,0.2786561132,0.2636150288,0.2939238323
-"A: EMEF, province of Barcelona",45-64,0.4769951287,0.4596500612,0.4934341989
-"A: EMEF, province of Barcelona",65+,0.130338159,0.1154535073,0.1479078333
-"A2: EMEF, province of Barcelona, per licence holder",18-29,0.124221592,0.1134605059,0.1359314823
-"A2: EMEF, province of Barcelona, per licence holder",30-44,0.2960713839,0.280437044,0.3119126352
-"A2: EMEF, province of Barcelona, per licence holder",45-64,0.4586228519,0.4415252626,0.4747556475
-"A2: EMEF, province of Barcelona, per licence holder",65+,0.1210841722,0.1070259364,0.1376182816
-"C: EMEF, Barcelona city",18-29,0.0835175728,0.0630793519,0.1108248043
-"C: EMEF, Barcelona city",30-44,0.2500452125,0.2138468671,0.2882350766
-"C: EMEF, Barcelona city",45-64,0.5015938707,0.4494565022,0.5543674827
-"C: EMEF, Barcelona city",65+,0.1648433439,0.1266684194,0.2060570864
-"C: EMEF, rest of the metropolitan area (AMB)",18-29,0.1045644965,0.08462063994,0.128849105
-"C: EMEF, rest of the metropolitan area (AMB)",30-44,0.2625449998,0.2412846898,0.2872470288
-"C: EMEF, rest of the metropolitan area (AMB)",45-64,0.4986964218,0.464987535,0.5304487164
-"C: EMEF, rest of the metropolitan area (AMB)",65+,0.1341940819,0.1056877109,0.1659290774
-"C: EMEF, rest of the metropolitan region (RMB)",18-29,0.1170194742,0.1021503837,0.1328715027
-"C: EMEF, rest of the metropolitan region (RMB)",30-44,0.3047019301,0.2827240063,0.3261195705
-"C: EMEF, rest of the metropolitan region (RMB)",45-64,0.4558008444,0.4335730216,0.4846056218
-"C: EMEF, rest of the metropolitan region (RMB)",65+,0.1224777514,0.1024351008,0.148769644
-"C: EMEF, rest of the province",18-29,0.1566307337,0.1330204904,0.1774365264
-"C: EMEF, rest of the province",30-44,0.3037437451,0.2784429696,0.3317779931
-"C: EMEF, rest of the province",45-64,0.4244123134,0.3948134888,0.4537783269
-"C: EMEF, rest of the province",65+,0.1152132078,0.09667770531,0.1357200779
-C: Madrid survey 2018,18-29,0.09991796898,0.09322367877,0.1068790318
-C: Madrid survey 2018,30-44,0.3440980032,0.3336023127,0.3565575181
-C: Madrid survey 2018,45-64,0.4685149968,0.4569316857,0.4803453585
-C: Madrid survey 2018,65+,0.087469031,0.08060905759,0.09578628733
-"C: Madrid survey 2018, per licence holder",18-29,0.1093632977,0.1021653488,0.1168670858
-"C: Madrid survey 2018, per licence holder",30-44,0.3499115237,0.3394503579,0.3624049851
-"C: Madrid survey 2018, per licence holder",45-64,0.4559501903,0.4446029068,0.4675651633
-"C: Madrid survey 2018, per licence holder",65+,0.08477498834,0.07809653779,0.09281834204
-"Average of Barcelona and Madrid, per licence holder",18-29,0.1167277985,0.1107968697,0.1238539038
-"Average of Barcelona and Madrid, per licence holder",30-44,0.3228373748,0.3133288673,0.3340252484
-"Average of Barcelona and Madrid, per licence holder",45-64,0.4570478485,0.4462280339,0.4680465453
-"Average of Barcelona and Madrid, per licence holder",65+,0.1033869781,0.09473194626,0.1123438723
+Average of Barcelona and Madrid,18-29,0.1092055795,0.1035913362,0.1159426465
+Average of Barcelona and Madrid,30-44,0.3066216282,0.2973402495,0.3176448037
+Average of Barcelona and Madrid,45-64,0.4727385178,0.4617127354,0.4840734727
+Average of Barcelona and Madrid,65+,0.1114342746,0.1021981254,0.1210953368
+"A: EMEF, province of Barcelona",18-29,0.1163765459,0.1062882618,0.1274875782
+"A: EMEF, province of Barcelona",30-44,0.2743166938,0.2593443536,0.289419605
+"A: EMEF, province of Barcelona",45-64,0.4769209528,0.4595260716,0.4933959581
+"A: EMEF, province of Barcelona",65+,0.1323858075,0.1172978105,0.150190395
+"A2: EMEF, province of Barcelona, per licence holder",18-29,0.1258901483,0.115036466,0.1377503179
+"A2: EMEF, province of Barcelona, per licence holder",30-44,0.2913831851,0.2758270026,0.3070797925
+"A2: EMEF, province of Barcelona, per licence holder",45-64,0.4593394229,0.4420708255,0.4754303341
+"A2: EMEF, province of Barcelona, per licence holder",65+,0.1233872437,0.1091282528,0.1401894513
+"C: EMEF, Barcelona city",18-29,0.08523040523,0.0643713206,0.1131755845
+"C: EMEF, Barcelona city",30-44,0.2461462612,0.2103595446,0.2839013284
+"C: EMEF, Barcelona city",45-64,0.501252666,0.4490757028,0.5546022702
+"C: EMEF, Barcelona city",65+,0.1673706676,0.1287301726,0.2089849266
+"C: EMEF, rest of the metropolitan area (AMB)",18-29,0.1067009405,0.08642101296,0.131306939
+"C: EMEF, rest of the metropolitan area (AMB)",30-44,0.2584252796,0.237396275,0.282914037
+"C: EMEF, rest of the metropolitan area (AMB)",45-64,0.4985680665,0.4646321983,0.5303643812
+"C: EMEF, rest of the metropolitan area (AMB)",65+,0.1363057134,0.1073695239,0.1685279855
+"C: EMEF, rest of the metropolitan region (RMB)",18-29,0.1195151099,0.1043082116,0.1357256544
+"C: EMEF, rest of the metropolitan region (RMB)",30-44,0.3000921922,0.278329048,0.3214134338
+"C: EMEF, rest of the metropolitan region (RMB)",45-64,0.4559443254,0.4336721113,0.4847620536
+"C: EMEF, rest of the metropolitan region (RMB)",65+,0.1244483726,0.1041292411,0.1511355541
+"C: EMEF, rest of the province",18-29,0.1598106955,0.1357989257,0.18096683
+"C: EMEF, rest of the province",30-44,0.2988622514,0.2738710774,0.3266691025
+"C: EMEF, rest of the province",45-64,0.4243299738,0.3945798228,0.45363433
+"C: EMEF, rest of the province",65+,0.1169970793,0.09820217377,0.1377384509
+C: Madrid survey 2018,18-29,0.1022044945,0.09534623387,0.1093160975
+C: Madrid survey 2018,30-44,0.339326998,0.3289468036,0.3517242195
+C: Madrid survey 2018,45-64,0.469252271,0.4576825549,0.4811082026
+C: Madrid survey 2018,65+,0.08921623641,0.08222926387,0.09767961809
+"C: Madrid survey 2018, per licence holder",18-29,0.1111496895,0.1038428241,0.1187846215
+"C: Madrid survey 2018, per licence holder",30-44,0.3451281356,0.3347074984,0.3575766243
+"C: Madrid survey 2018, per licence holder",45-64,0.4566435788,0.4452972763,0.4682946726
+"C: Madrid survey 2018, per licence holder",65+,0.0870785961,0.08023950468,0.09530256662
+"Average of Barcelona and Madrid, per licence holder",18-29,0.1184342264,0.1124195223,0.1256489859
+"Average of Barcelona and Madrid, per licence holder",30-44,0.318057318,0.3086528002,0.3291912352
+"Average of Barcelona and Madrid, per licence holder",45-64,0.457678832,0.446866302,0.4687176998
+"Average of Barcelona and Madrid, per licence holder",65+,0.1058296236,0.0970249036,0.1149317697

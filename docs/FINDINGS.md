@@ -1,6 +1,6 @@
 # Findings
 
-This study covers road deaths and injuries in Spain from 1993 to 2024, police crash records for
+This study covers road deaths and injuries in Spain from 1993 to 2025, police crash records for
 Catalonia (2010–2023) and Barcelona (2025), and the kilometres driven by drivers of each age. Every
 result is descriptive or an association in recorded data, not a causal effect. The pages with the
 full evidence are on the [site](https://rahv-fb.github.io/dgt-stats/); definitions, checks and
@@ -17,20 +17,20 @@ Deaths fell steeply to 2013 and have not clearly changed since.
 - **Strong.** Deaths within 30 days fell by about three quarters between 1993 and 2013, from 6,378
   to 1,680. The steepest fall was 2003–2013, −10.9% a year (95% interval −11.6% to −10.3%).
 - **Strong.** There is no clear trend after 2013: fitted alone, the change for 2013–2019 is +1.2% a
-  year (−0.2% to +2.7%), and 2024 had 1,785 deaths.
-- **Moderate.** Deaths per tonne of road fuel sold fell by 76% between 1996 and 2024. Whether
+  year (−0.2% to +2.7%), and 2025 had 1,775 deaths.
+- **Moderate.** Deaths per tonne of road fuel sold fell by 77% between 1996 and 2025. Whether
   crashes became rarer or less deadly depends on the denominator: per injury crash the fall is
-  mostly in deaths per crash (crashes per tonne fell 13%); per person admitted to hospital,
+  mostly in deaths per crash (crashes per tonne fell 14%); per person admitted to hospital,
   admissions per tonne fell to 21% while deaths per admission did not fall.
-- **Not established.** A post-pandemic rise in risk. Per tonne of fuel, 2023 and 2024 are 16% and
-  14% above the trend of 2011–2019, outside its range, but 8% above a trend started in 2013 and
-  inside its range. Deaths per measured interurban kilometre in 2023 are 5% above trend, inside its
+- **Not established.** A post-pandemic rise in risk. Per tonne of fuel, 2024 and 2025 are 14% and
+  13% above the trend of 2011–2019, outside its range, but 6% above a trend started in 2013 and
+  inside its range. Deaths per measured interurban kilometre in 2025 are 4% above trend, inside its
   range.
-- **Weak.** Hospital admissions per tonne of road fuel in 2024 are 13% above 2019, beyond ordinary
-  year-to-year variation (interval +1.6% to +25.6%). This depends on how completely admissions are
+- **Weak.** Hospital admissions per tonne of road fuel in 2025 are 14% above 2019, beyond ordinary
+  year-to-year variation (interval +2.5% to +26.5%). This depends on how completely admissions are
   recorded, and fuel sold is not kilometres driven.
-- **Not established.** A change since 2019. Deaths in 2024 are 1.7% above 2019, within the variation
-  between ordinary years (0.92–1.13 as a ratio).
+- **Not established.** A change since 2019. Deaths in 2025 are 1.1% above 2019, within the variation
+  between ordinary years (0.91–1.12 as a ratio).
 
 Main limit: traffic is measured by fuel sold and, from 2008, by kilometres on the measured
 interurban roads; neither measures all travel.
@@ -40,8 +40,8 @@ interurban roads; neither measures all travel.
 Conventional roads, much more than motorways and autovías.
 
 - **Strong.** Per measured kilometre, deaths on conventional interurban roads were 3.04 to 3.84
-  times those on motorways and autovías in each year of 2016–2023; in 2023, 3.45 times (95% interval
-  3.03–3.92).
+  times those on motorways and autovías in each year of 2016–2025; in 2025, 3.47 times (95% interval
+  3.04–3.95).
 
 Main limit: the measured network covers the state and regional interurban roads only, so urban
 streets and local roads are not compared.
@@ -51,7 +51,7 @@ streets and local roads are not compared.
 In summer, and not only because more fuel is sold then.
 
 - **Moderate.** Deaths in July, August and September exceed the average month even per tonne of road
-  fuel sold: July 1.12 times (95% interval 1.06–1.18), August 1.09 (1.03–1.15).
+  fuel sold: July 1.11 times (95% interval 1.06–1.17), August 1.09 (1.04–1.15).
 - **Moderate.** In April 2020, deaths fell 68% against the 2017–2019 average for the month and road
   fuel sold fell 58%.
 
@@ -82,20 +82,20 @@ Older drivers are the most likely to die once in a crash. Per kilometre, drivers
 clearly more often in one than drivers aged 45–64; the comparison with drivers aged 75 and over is
 not established.
 
-- **Strong.** Once in an injury crash, car drivers aged 75 and over died 3.4 times as often as
-  drivers aged 45–64 in 2024 (95% interval 2.6–4.5). This is counted, not estimated.
-- **Moderate.** Per kilometre driven, drivers aged 18–29 were involved in injury crashes about 2.7
-  times as often as drivers aged 45–64 (sampling interval 2.5–2.9; range across assumptions
-  1.5–3.6); both surveys come from the provinces where young adults hold car licences least often,
-  so the estimate more likely errs high than low. Drivers aged 30–44 were modestly above (about 1.2
-  times; range 1.1–1.7).
+- **Strong.** Once in an injury crash, car drivers aged 75 and over died 3.3 times as often as
+  drivers aged 45–64 in 2025 (95% interval 2.5–4.4). This is counted, not estimated.
+- **Moderate.** Per kilometre driven, drivers aged 18–29 were involved in injury crashes about 2.6
+  times as often as drivers aged 45–64 (sampling interval 2.4–2.8; range across assumptions
+  1.5–3.6); both surveys come from two of the three provinces where young adults hold car licences
+  least often, so the estimate more likely errs high than low. Drivers aged 30–44 were modestly
+  above (about 1.2 times; range 1.1–1.7).
 - **Not established.** Drivers aged 65–74 cannot be told apart from 45–64 per kilometre (about 1.1
-  times; range 0.6–1.7), and the 75-and-over result (range 0.95–3.4) rests on Madrid's 2018 split of
+  times; range 0.6–1.7), and the 75-and-over result (range 0.97–3.4) rests on Madrid's 2018 split of
   the 65-and-over kilometres at 75, which the Barcelona-area survey's public files cannot check.
-- **Strong.** Men were killed 3.6 times as often as women per B-licence holder (2023–2024; 95%
-  interval 3.0–4.2).
-- **Moderate.** Per kilometre, men are not shown to be involved in injury crashes more often (0.91
-  times women's; range 0.60–1.23), but are killed 2.6 times as often (range 1.7–3.6).
+- **Strong.** Men were killed 3.6 times as often as women per B-licence holder (2023–2025; 95%
+  interval 3.2–4.2).
+- **Moderate.** Per kilometre, men are not shown to be involved in injury crashes more often (0.94
+  times women's; range 0.62–1.27), but are killed 2.4 times as often (range 1.6–3.3).
 
 Main limit: no national source counts kilometres by the driver's age, so the per-kilometre results
 rest on regional surveys (the EMEF in the Barcelona area and Madrid's 2018 survey).
@@ -106,10 +106,10 @@ Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.
 
 - **Strong.** Per kilometre in 2022, motorcycles were in fatal crashes 10.1 times as often as cars
   (39.5–47.8 against 4.1–4.5 per billion km, 95% intervals), mostly because they are in more
-  crashes; 10.0 times over 2020–2024 on the same kilometres.
+  crashes; 10.0 times over 2020–2025 on the same kilometres.
 - **Moderate.** Heavy trucks are in fewer injury crashes per kilometre than cars (0.42 times), but
-  the share that are fatal is 5.9 times a car's in 2022, the highest of 2020–2024, and 5.1 times
-  over the five years. Deaths per vehicle in a fatal crash average 0.18 for a truck's own occupants,
+  the share that are fatal is 5.9 times a car's in 2022, the highest of 2020–2025, and 5.0 times
+  over the six years. Deaths per vehicle in a fatal crash average 0.18 for a truck's own occupants,
   so most of those killed were outside the truck.
 
 Main limit: the kilometres are DGT's modelled estimates for one year, valid for groups of vehicles,
@@ -138,11 +138,11 @@ urban ratio would need 5.3 times. The report excludes Catalonia and the Basque C
 The kind of crash and where it happens, much more than the weather or the light.
 
 - **Moderate.** Crash type and place dominate whether an injury crash is fatal. Against the
-  reference crash, a pedestrian struck has odds 6.7 times as high (95% interval 5.7–7.9), a head-on
+  reference crash, a pedestrian struck has odds 6.6 times as high (95% interval 5.7–7.7), a head-on
   collision 5.7 (5.2–6.2). These are averages weighted towards interurban roads, which have 70% of
-  the crashes with a death; on urban streets alone a head-on collision has 2.7 (2.1–3.5). By place,
+  the crashes with a death; on urban streets alone a head-on collision has 2.9 (2.2–3.6). By place,
   a crash on a conventional interurban road has 5.3 times the odds of one on an urban street
-  (4.5–6.3), and 4.8 to 5.4 in the other fits that keep the outcome out of the predictors.
+  (4.5–6.3), and 4.9 to 5.4 in the other fits that keep the outcome out of the predictors.
 
 Main limit: the records hold only crashes with victims and the circumstances the police code, so the
 odds ratios are associations conditional on a crash, with recording that differs by region: DGT's
@@ -191,7 +191,7 @@ journey or per kilometre.
 As counts, well; as measures of causes or of kilometres by age, only as far as the limits above
 allow.
 
-- **Strong.** The national files reconcile with DGT's published totals: all 473 reconciliation
+- **Strong.** The national files reconcile with DGT's published totals: all 1,757 reconciliation
   checks pass.
 
 Main limit: the police records code circumstances unevenly across years and regions (the
