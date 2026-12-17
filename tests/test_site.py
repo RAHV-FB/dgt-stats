@@ -907,7 +907,7 @@ def test_coding_breaks_describe_the_inverted_catalan_junction_flag(built: Path) 
     from dgt_stats import dgt_coding
 
     data = (built / "data.html").read_text(encoding="utf-8")
-    # The four changes and how the series are read, up to the fog and strong-wind fields.
+    # The five changes and how the series are read, up to the fog and strong-wind fields.
     block = data[data.index('id="coding-breaks"') :]
     block = components.html.unescape(block[: block.index("<p>The fog and strong-wind fields")])
     assert "the junction flag the wrong way round" in block
@@ -918,8 +918,10 @@ def test_coding_breaks_describe_the_inverted_catalan_junction_flag(built: Path) 
     first = matched[matched.junction_flag_inverted].iloc[0]
     assert components._fmt_pct(first.dgt_share_at_junction) in block
     assert components._fmt_pct(first.cat_share_between_junctions) in block
-    # The "other" road group and code 14 are named apart.
+    # The "other" road group and code 14 are named apart. Code 14 names no kind of road, so the
+    # group is not called minor roads.
     assert "“other” road group" in block and "code 14" in block
+    assert "roads DGT records only as “other”" in block and "minor" not in block
     # How the association analysis treats the inverted years, from the table it reads.
     assert "reads the flag the other way round in those province-years" in block
     assert "read from the years before it" not in block
@@ -1118,6 +1120,19 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     notes = _section(data, "long-run-method")
     other = roads[roads.road_class == "other"].deaths
     assert f"{int(other.min())} to {int(other.max())} a year" in notes
+    # DGT's "other" is not called a minor kind of road: the notes say how many of its deaths were
+    # on numbered roads, from the table that splits the row by kind of road and community.
+    outside = next(block for block in notes.split("<p>") if "neither class" in block)
+    assert "minor" not in outside
+    assert 'href="tables/road_class_other_roads.csv"' in outside
+    kinds = pd.read_csv(TABLES_DIR / "road_class_other_roads.csv")
+    coded = kinds[kinds.year.isin(roads.year) & (kinds.road_type == 14)]
+    basque = coded[coded.community == "Basque Country"]
+    assert (
+        f"Of the {int(coded.deaths.sum())} deaths coded “other” in those years, "
+        f"{int(coded.deaths_numbered_road.sum())} were on numbered roads, "
+        f"{int(basque.deaths_numbered_road.sum())} of them in the Basque Country." in outside
+    )
     named = coverage.deaths_named_in
     assert f"adds {int(named.min())} to {int(named.max())} Catalan deaths a year" in notes
 

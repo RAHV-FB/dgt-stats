@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from dgt_stats import risk_trends, road_class
+from dgt_stats import regions, risk_trends, road_class
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -43,6 +43,11 @@ ON_TREND = 0.01
 # A year inside its range by less than this is described as at the edge of it, and a year outside
 # it by less than this as just outside it.
 EDGE = 0.01
+# The kinds of road outside the two road classes that the technical notes name, by DGT road-type
+# code: service roads, slip roads, local tracks, cycle paths and tracks, and DGT's "other".
+NAMED_OTHER_KINDS = (7, 8, 10, 12, 13, road_class.OTHER_ROAD_TYPE)
+# The community whose records hold most of the deaths coded "other" on numbered roads.
+BASQUE_COUNTRY = "Basque Country"
 WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
 TITLES = dict(ALL_PAGES)
 # The section of the methodology page that holds this page's technical notes.
@@ -315,6 +320,17 @@ def _facts() -> SimpleNamespace:
     other_roads = roads[roads.road_class == road_class.OTHER_CLASS].set_index("year").deaths
     other_roads = other_roads.reindex(road_years.index)
     class_deaths = roads[roads.road_class.isin(road_class.RISK_CLASSES)].groupby("year").deaths
+    other_share = float((other_roads / class_deaths.sum()).max())
+    # The same deaths by DGT road-type code and community. Most of those DGT codes only as
+    # "other" are on numbered roads.
+    other_kinds = read_table("road_class_other_roads")
+    other_kinds = other_kinds[other_kinds.year.isin(road_years.index)]
+    coded_other = other_kinds[other_kinds.road_type == road_class.OTHER_ROAD_TYPE]
+    coded_other_deaths = int(coded_other.deaths.sum())
+    coded_other_numbered = int(coded_other.deaths_numbered_road.sum())
+    coded_other_basque = int(
+        coded_other[coded_other.community == BASQUE_COUNTRY].deaths_numbered_road.sum()
+    )
     # DGT's inspection-based kilometres, the other source, over their own years.
     crosscheck = read_table("risk_km_crosscheck").dropna(subset=["billion_km_ratio"])
     dgt_km_end = crosscheck.iloc[-1]
@@ -420,7 +436,19 @@ def _facts() -> SimpleNamespace:
         "the measured networks' other kinds of road carry few deaths beside the two classes": bool(
             other_roads.notna().all()
         )
-        and float((other_roads / class_deaths.sum()).max()) < 0.05,
+        and other_share < 0.05,
+        "the kinds of road outside the two classes add up to the road-type table's row of them": (
+            other_kinds.groupby("year").deaths.sum().reindex(road_years.index).eq(other_roads).all()
+        ),
+        "the notes name every kind of road outside the two classes that had deaths": set(
+            other_kinds[other_kinds.deaths > 0].road_type.astype(int)
+        )
+        <= set(NAMED_OTHER_KINDS),
+        "most deaths coded 'other' are on numbered roads, most of those in the Basque Country": (
+            BASQUE_COUNTRY in regions.COMMUNITIES
+            and coded_other_numbered > coded_other_deaths / 2
+            and coded_other_basque > coded_other_numbered / 2
+        ),
         "the name puts some Catalan deaths on the measured networks in every year": bool(
             (named_in > 0).all()
         ),
@@ -841,11 +869,17 @@ def technical_notes(captions: dict[str, str]) -> str:
         "numbered State, Generalitat or Diputació road counts as on the measured networks "
         "whatever its owner code, except on Barcelona's rondes, which are municipal within the "
         f"city; that adds {_fmt_int(f.named_in.min())} to {_fmt_int(f.named_in.max())} Catalan "
-        "deaths a year. Deaths on those networks' service roads, slip roads, local tracks and "
-        "other minor kinds of road, "
-        f"{_fmt_int(f.other_roads.min())} to {_fmt_int(f.other_roads.max())} a year in "
-        f"{int(f.road_years.index.min())}–{int(f.road_years.index.max())}, are in neither class "
-        "of the road-type comparison.</p>"
+        "deaths a year.</p>"
+        "<p>Deaths on the measured networks' service roads, slip roads, local tracks and cycle "
+        "paths, and on roads whose kind DGT records only as “other”, are in neither class of the "
+        'road-type comparison (<a href="tables/road_class_other_roads.csv">kinds of road '
+        f"outside the classes</a>): {_fmt_int(f.other_roads.min())} to "
+        f"{_fmt_int(f.other_roads.max())} a year in "
+        f"{int(f.road_years.index.min())}–{int(f.road_years.index.max())}, never more than "
+        f"{_fmt_pct(f.other_share)} of the deaths in the two classes. Of the "
+        f"{_fmt_int(f.coded_other_deaths)} deaths coded “other” in those years, "
+        f"{_fmt_int(f.coded_other_numbered)} were on numbered roads, "
+        f"{_fmt_int(f.coded_other_basque)} of them in the {BASQUE_COUNTRY}.</p>"
         f"<p>DGT estimated the 30-day deaths of {first} to "
         f"{risk_trends.DEATHS_30D_COUNTED_FROM - 1} from deaths within 24 hours, with "
         f"correction factors, and has counted them since {risk_trends.DEATHS_30D_COUNTED_FROM} "

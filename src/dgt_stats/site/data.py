@@ -333,11 +333,19 @@ def _coding_breaks() -> str:
             )
             > 2 * float(earlier.street_crashes) / earlier_count,
             "the later road-type period is a single year": str(later.period).isdigit(),
-            "the group's last code is DGT's 'other' and its first two service and slip roads": [
-                road_types.get(str(code)) for code in (*other_codes[:2], other_codes[-1])
+            "the group's codes are DGT's service and slip roads, local tracks, enclosed areas, "
+            "cycle paths and tracks, and 'other', in that order": [
+                road_types.get(str(code)) for code in other_codes
             ]
-            == ["Vía de servicio", "Ramal de enlace", "Otro"]
-            and any("ciclista" in road_types.get(str(code), "") for code in other_codes),
+            == [
+                "Vía de servicio",
+                "Ramal de enlace",
+                "Camino vecinal",
+                "Recinto delimitado",
+                "Vía ciclista",
+                "Senda ciclable",
+                "Otro",
+            ],
             "most of the group's crashes in the later year carry code 14": all_other
             > 0.5 * float(later.crashes),
             "until the switch the Catalan records use the dual-carriageway code for conventional "
@@ -454,7 +462,7 @@ def _coding_breaks() -> str:
         f"code holds between {_fmt_int(rest_dual.min())} and {_fmt_int(rest_dual.max())} crashes "
         f"a year.</li><li>In {later.period} many crashes on urban streets begin to be coded in "
         f"the “other” road group (codes {_code_list(other_codes)}, service roads, slip roads, "
-        "cycle paths and other minor roads): "
+        "local tracks, enclosed areas, cycle paths and roads DGT records only as “other”): "
         f"{_fmt_pct(later.street_share, 0)} of that year's crashes in the group are on urban "
         f"streets, against {_fmt_pct(earlier.street_share, 0)} in "
         f"{str(earlier.period).replace('-', '–')}. Most of them carry code {other_codes[-1]}, "

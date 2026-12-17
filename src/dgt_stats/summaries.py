@@ -148,6 +148,7 @@ SUMMARIES = {
     "longrun_km_coverage": risk_trends.interurban_network_coverage,
     # Casualties by road class, and deaths per measured vehicle-km on interurban roads
     "road_class_risk": road_class.class_risk,
+    "road_class_other_roads": road_class.other_roads,
     "road_class_owner_coding": road_class.owner_coding,
     # Seasonality and mobility
     "season_profile": seasonality.seasonal_profile,

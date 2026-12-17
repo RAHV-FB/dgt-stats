@@ -14,7 +14,10 @@ motorways with autovías and the crash data put them with toll motorways. Crashe
 of road of the measured networks (service roads, slip roads, local tracks, cycle paths and DGT's
 "other") are in neither class; the State network's kilometres leave out slip and service roads
 (footnote (1) of table 1.2.16.1). :func:`class_risk` gives their deaths a row of their own, without
-kilometres.
+kilometres, and :func:`other_roads` splits that row by road-type code and community. DGT's "other"
+(code 14) names no kind of road and is not kept for minor ones: most of its deaths are on numbered
+roads, chiefly in the Basque records. A road's name does not fix its class (BI-631, GI-20 and N-240
+carry crashes coded to both), so those crashes are not assigned to one.
 
 **Which roads the kilometres cover.** Footnote (1) of table 1.2.14 says the kilometres are those of
 the networks of the State, the autonomous communities and the provincial councils, and leave out
@@ -44,7 +47,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from dgt_stats import io_traffic
+from dgt_stats import io_traffic, regions
 from dgt_stats.dgt_coding import CATALAN_PROVINCES
 from dgt_stats.paths import DGT_PROCESSED_CRASHES
 
@@ -80,6 +83,24 @@ RISK_CLASS_OF = {"autopista": "motorway", "autovia": "motorway", "conventional":
 # The row of the crashes on the measured networks' other kinds of road, which have no kilometres.
 OTHER_CLASS = "other"
 OTHER_CLASS_LABEL = "Other kinds of road (service and slip roads, tracks, other), no kilometres"
+# DGT's road-type codes outside the two classes, in English; DGT's own labels in the comments.
+OTHER_ROAD_TYPES = {
+    7: "service road",  # Vía de servicio
+    8: "slip road",  # Ramal de enlace
+    9: "street",  # Calle
+    10: "local track",  # Camino vecinal
+    11: "enclosed area",  # Recinto delimitado
+    12: "cycle path",  # Vía ciclista
+    13: "cycle track",  # Senda ciclable
+    14: "other",  # Otro
+}
+# DGT's code for a road it records only as "other".
+OTHER_ROAD_TYPE = 14
+# A road's name with a number, anywhere in Spain: letters and a number in Arabic numerals (N-634,
+# BI-637, LU-P-1601, RM-E22, or a name written without its hyphen) or Roman ones (N-II, AS-I).
+# Names without a number ("No inventariada", "S/D", a track's name) do not match. It describes the
+# crashes outside the two classes in :func:`other_roads`; it decides no crash's coverage.
+NUMBERED_NAME = r"^[A-Z]{1,4}(?:-[A-Z]{1,2}-?|-)?[0-9]|^[A-Z]{1,4}-[IVX]+[A-Z]?$"
 
 CRASH_COLUMNS = [
     "ANYO",
@@ -120,6 +141,12 @@ def numbered_road(name: pd.Series) -> pd.Series:
     return numbered & ~rondes
 
 
+def numbered_name(name: pd.Series) -> pd.Series:
+    """Whether a road's name carries a number, anywhere in Spain (:data:`NUMBERED_NAME`)."""
+    name = name.astype("string").str.strip().str.upper()
+    return name.str.match(NUMBERED_NAME).fillna(False).astype(bool)
+
+
 def km_coverage(frame: pd.DataFrame) -> pd.Series:
     """Whether each crash is on a road whose kilometres table 1.2.14 counts.
 
@@ -141,6 +168,13 @@ def crashes() -> pd.DataFrame:
     )
 
 
+def measured_crashes(years) -> pd.DataFrame:
+    """The interurban injury crashes on the measured networks (:func:`km_coverage`) in ``years``."""
+    frame = crashes()
+    keep = frame.ANYO.isin(years) & (frame.zone == "interurban") & frame.in_km_coverage
+    return frame[keep].copy()
+
+
 def class_risk() -> pd.DataFrame:
     """Deaths and injury crashes per billion vehicle-km, motorways against conventional roads.
 
@@ -153,10 +187,7 @@ def class_risk() -> pd.DataFrame:
     which are in neither class and have no kilometres.
     """
     traffic = io_traffic.read_road_traffic().set_index("year")
-    frame = crashes()
-    frame = frame[
-        frame.ANYO.isin(traffic.index) & (frame.zone == "interurban") & frame.in_km_coverage
-    ].copy()
+    frame = measured_crashes(traffic.index)
     frame["risk_class"] = frame.kind_of_road.map(RISK_CLASS_OF).astype("object").fillna(OTHER_CLASS)
     frame["deaths"] = frame.TOTAL_MU30DF.astype(float)
     frame["deaths_squared"] = frame.deaths**2
@@ -189,6 +220,35 @@ def class_risk() -> pd.DataFrame:
     # Alphabetical: conventional, motorway, then the other kinds of road.
     out = pd.DataFrame.from_records(records).sort_values(["year", "road_class"])
     return out.reset_index(drop=True)
+
+
+def other_roads() -> pd.DataFrame:
+    """The crashes of :func:`class_risk`'s :data:`OTHER_CLASS` row, by kind of road and community.
+
+    One row per year, DGT road-type code (``road_type``, named in ``road_type_label`` from
+    :data:`OTHER_ROAD_TYPES`) and community of the province, over the years of the kilometres:
+    the interurban injury crashes on the measured networks that are in neither class, their deaths,
+    and the deaths on a road whose name carries a number (``deaths_numbered_road``,
+    :data:`NUMBERED_NAME`).
+    """
+    years = io_traffic.read_road_traffic().year
+    frame = measured_crashes(years)
+    frame = frame[frame.kind_of_road.isna()]
+    numbered = numbered_name(frame.CARRETERA)
+    deaths = frame.TOTAL_MU30DF.astype(int)
+    out = pd.DataFrame(
+        {
+            "year": frame.ANYO.astype(int).to_numpy(),
+            "road_type": pd.to_numeric(frame.TIPO_VIA, errors="coerce").astype("Int64").to_numpy(),
+            "community": regions.community(frame.COD_PROVINCIA).to_numpy(),
+            "injury_crashes": 1,
+            "deaths": deaths.to_numpy(),
+            "deaths_numbered_road": deaths.where(numbered, 0).to_numpy(),
+        }
+    )
+    counts = out.groupby(["year", "road_type", "community"], dropna=False).sum().reset_index()
+    counts.insert(2, "road_type_label", counts.road_type.map(OTHER_ROAD_TYPES))
+    return counts.sort_values(["year", "road_type", "community"]).reset_index(drop=True)
 
 
 def owner_coding() -> pd.DataFrame:

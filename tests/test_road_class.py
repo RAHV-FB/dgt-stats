@@ -53,6 +53,41 @@ def test_catalan_coverage_reads_a_numbered_road_from_its_name() -> None:
     assert not road_class.numbered_road(unnumbered).any()
 
 
+def test_numbered_names_anywhere_carry_a_number() -> None:
+    numbered = pd.Series(
+        ["N-634", "BI-637", "A-2128", "LU-P-1601", "RM-E22", "EX-A1", "CV103", "N-II", "n-iia "]
+    )
+    unnumbered = pd.Series(
+        ["No inventariada", "S/D", "LE-SN", "CV-S/D", "CAMINO DE", "PISTA FORE", "C.S. XIV", None]
+    )
+    assert road_class.numbered_name(numbered).all()
+    assert not road_class.numbered_name(unnumbered).any()
+
+
+def test_other_road_types_are_dgts_codes_outside_the_two_classes() -> None:
+    from dgt_stats import codes
+
+    dgt = codes.labels_for("TIPO_VIA")
+    classed = {
+        *road_class.AUTOPISTA_CODES,
+        *road_class.AUTOVIA_CODES,
+        *road_class.CONVENTIONAL_CODES,
+    }
+    assert {int(code) for code in dgt} - classed == set(road_class.OTHER_ROAD_TYPES)
+    # Each English name stands for DGT's own label; code 14 is DGT's "other".
+    assert {dgt[str(code)]: name for code, name in road_class.OTHER_ROAD_TYPES.items()} == {
+        "Vía de servicio": "service road",
+        "Ramal de enlace": "slip road",
+        "Calle": "street",
+        "Camino vecinal": "local track",
+        "Recinto delimitado": "enclosed area",
+        "Vía ciclista": "cycle path",
+        "Senda ciclable": "cycle track",
+        "Otro": "other",
+    }
+    assert road_class.OTHER_ROAD_TYPES[road_class.OTHER_ROAD_TYPE] == "other"
+
+
 @traffic
 def test_risk_numerator_covers_the_owners_the_kilometres_cover() -> None:
     from dgt_stats import io_traffic
@@ -87,6 +122,31 @@ def test_risk_numerator_covers_the_owners_the_kilometres_cover() -> None:
         "deaths_per_bn_km",
         "injury_crashes_per_bn_km",
     }
+
+
+@traffic
+def test_other_roads_split_the_other_row_by_kind_of_road_and_community() -> None:
+    from dgt_stats import regions
+
+    risk = road_class.class_risk()
+    other = risk[risk.road_class == road_class.OTHER_CLASS].set_index("year").sort_index()
+    kinds = road_class.other_roads()
+    by_year = kinds.groupby("year")[["deaths", "injury_crashes"]].sum().sort_index()
+    assert by_year.index.tolist() == other.index.tolist()
+    assert by_year.deaths.tolist() == other.deaths.tolist()
+    assert by_year.injury_crashes.tolist() == other.injury_crashes.tolist()
+    assert set(kinds.road_type) <= set(road_class.OTHER_ROAD_TYPES)
+    assert (
+        kinds.road_type_label.tolist() == kinds.road_type.map(road_class.OTHER_ROAD_TYPES).tolist()
+    )
+    assert set(kinds.community) <= set(regions.COMMUNITIES)
+    assert (kinds.deaths_numbered_road <= kinds.deaths).all() and (kinds.injury_crashes > 0).all()
+    # DGT's "other" is not kept for minor roads: most of its deaths are on numbered roads, most of
+    # those in the Basque records.
+    coded = kinds[kinds.road_type == road_class.OTHER_ROAD_TYPE]
+    basque = coded[coded.community == "Basque Country"]
+    assert coded.deaths_numbered_road.sum() > coded.deaths.sum() / 2
+    assert basque.deaths_numbered_road.sum() > coded.deaths_numbered_road.sum() / 2
 
 
 @traffic
