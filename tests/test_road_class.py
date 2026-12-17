@@ -189,7 +189,10 @@ def test_the_catalan_owner_code_depends_on_the_outcome_and_the_coverage_does_not
     # as the owner code makes it elsewhere.
     assert abs(covered.loc[(catalonia, False)] - covered.loc[(catalonia, True)]) < 0.05
     assert abs(covered.loc[(rest, False)] - covered.loc[(rest, True)]) < 0.01
-    # The two codes take turns in the Catalan records only.
+    # The two codes take turns in the Catalan records. Pooled over the rest of Spain the code for
+    # another body never reaches twice the municipal code, although the Basque records alternate
+    # the two as well, on a few hundred crashes a year (code 4 in 2017-2020, code 5 in 2016 and
+    # from 2021).
     yearly = coding.groupby(["region", "year"])[["owner_municipal", "owner_other"]].sum()
     turns = yearly.loc[catalonia].owner_other > yearly.loc[catalonia].owner_municipal
     assert [int(year) for year in turns[turns].index] == [2021, 2023, 2024]

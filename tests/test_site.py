@@ -1141,7 +1141,15 @@ def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
     data = (built / "data.html").read_text(encoding="utf-8")
     start = data.index('id="coding-breaks"')
     block = components.html.unescape(data[start : data.index("<h2", start)])
-    assert "Five changes in DGT's coding" in block and "all five come from" in block
+    # The list covers the Catalan records' changes only, so the opening sentence names those
+    # records and counts the items listed; it does not say that every change is Catalan (the
+    # Basque records also recode the owner and road type of numbered roads).
+    assert (
+        "Five changes in the coding of DGT's records for the four Catalan provinces affect series "
+        "by road type, junction and road owner." in block
+    )
+    assert "all five come from" not in block
+    assert block[block.index("<ul>") : block.index("</ul>")].count("<li>") == 5
     owners = pd.read_csv(TABLES_DIR / "road_class_owner_coding.csv")
     catalan = owners[owners.region == "Catalonia"]
     pooled = catalan.groupby("fatal")[["crashes", "owner_municipal", "owner_other"]].sum()

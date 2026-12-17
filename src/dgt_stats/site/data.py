@@ -452,8 +452,8 @@ def _coding_breaks() -> str:
     severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
     return (
         '<h3 id="coding-breaks">Coding breaks in DGT\'s records</h3>'
-        "<p>Five changes in DGT's coding affect series by road type, junction and road owner, and "
-        "all five come from the records for the four Catalan provinces.</p>"
+        "<p>Five changes in the coding of DGT's records for the four Catalan provinces affect "
+        "series by road type, junction and road owner.</p>"
         f"<ul><li>Until {switch - 1} those records code almost every crash on a conventional "
         "road as a conventional road with a dual carriageway "
         f"({_fmt_int(cat_before.road_type_5_dual_carriageway)} such crashes in {switch - 1}, "
