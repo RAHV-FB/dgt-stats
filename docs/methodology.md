@@ -159,7 +159,8 @@ per driver involved in an injury crash are counted from DGT's tables. Casualties
 use the census. Involvement per kilometre needs kilometres by driver age, which no national source
 gives. They are estimated by applying the working-day car-driving distance by age from the EMEF
 survey (Barcelona area) to DGT's national car-kilometre total, with the Madrid survey's age profile
-and the older MOVILIA surveys as alternatives, and a check in Barcelona on working days. The
+and the older MOVILIA surveys as alternatives. A working-day comparison inside Barcelona is separate
+evidence about a different population and cannot confirm or bound the national ratios. The
 estimates, their bootstrap intervals and the ranges across assumptions are described in
 [`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md). The one table of ranges is
 `risk_national_ranges.csv`. Sex rates are per licence holder, by sex and licence class.

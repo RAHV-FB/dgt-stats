@@ -72,14 +72,14 @@ No record is linked across sources and there is no merged crash database.
 |---|---|---|
 | **National** | DGT crash microdata, yearbook series and tables, driver census, kilometre estimates; INE residents; traffic and fuel series | trends, denominators and rates, province and year comparisons, the association analysis of crash severity |
 | **Catalonia** | Servei Català de Trànsit, crashes with a death or serious injury, 2010-2023 | crash circumstances and the severity model |
-| **Barcelona** | Guàrdia Urbana crash, person, vehicle and cause tables, 2025 | who is hurt, by road-user type; a check of involvement per kilometre by age |
+| **Barcelona** | Guàrdia Urbana crash, person, vehicle and cause tables, 2025 | who is hurt, by road-user type; a separate comparison of involvement per kilometre by age |
 | **Travel surveys** | EMEF working-day mobility survey of the Barcelona area, 2014-2024; Madrid household travel survey 2018; MOVILIA 2006 and 2007 | car-driving kilometres by driver age, the denominator of involvement per kilometre |
 
 ## What the data cannot do
 
 - The regional crash records carry no measure of travel, so the Catalan and Barcelona analyses
   describe severity among recorded crashes, not rates per journey or kilometre. The one exception
-  is the working-day check of involvement per kilometre in Barcelona.
+  is the working-day comparison of involvement per kilometre in Barcelona.
 - No crash file records vehicle speeds. The Catalan speed field is the road's posted limit.
 - No national source measures kilometres by the driver's age. They are estimated from one region's
   working-day survey applied to Spain, so per-kilometre comparisons by age carry ranges across

@@ -152,16 +152,42 @@ The EMEF's respondents aged 65 and over are in work more often in 2022-2024 than
 for Catalonia (`emef_employment_benchmark`); setting the share to the census lowers the 65-and-over
 kilometres per resident slightly (`emef_sensitivity`).
 
-## The check in Barcelona
+## A separate comparison inside Barcelona
 
 Inside Barcelona on working days, involvement per kilometre can be compared without carrying the
-survey to Spain: the Guardia Urbana's 2025 records give the age of most of the car drivers involved in
+survey to Spain: the Guàrdia Urbana's 2025 records give the age of most of the car drivers involved in
 injury crashes in the city, uninjured drivers included, and the EMEF gives the kilometres the
 survey area's residents drove inside the city on a working day, over the working days of 2025
-(`exposure_risk/barcelona.py`, `risk_barcelona_rates`). The part of a trip into or out of the city
-that lies inside it cannot be measured, so three versions of the kilometres are given. The crashes
-include drivers whose kilometres the survey does not count, mostly of working age, so older drivers'
-ratio is more likely biased down than up.
+(`exposure_risk/barcelona.py`, `risk_barcelona_rates`). It is separate evidence about a different
+population (the streets of one city, casualties who refused medical care counted as injured, and
+drivers in the crashes whose kilometres the survey does not count), so it cannot confirm or bound
+the national ratios.
+
+The part of a trip into or out of the city that lies inside it cannot be measured. Each version of
+the kilometres takes that part to be the trip's road length up to a set number of kilometres: none,
+3 km, the mean length of a trip inside the city, 10 km, or the whole trip (`crossing_cap_km`). The
+first and the last are extremes, since a crossing trip lies partly, and never wholly, inside the
+city. They bound the residents' kilometres inside the city but not the ratios between ages: drivers
+aged 45-64 make more of their city driving on crossing trips, and drivers aged 65 and over make
+longer ones, so both extremes give the older drivers a lower ratio than the three versions between
+them. The methodology page tabulates the two extremes and the middle version and gives the other two
+in its text. The intervals treat respondents as independent although the survey samples them in
+clusters, so they are probably too narrow, and the inside-city kilometres of the youngest group
+rest on few respondents (`respondents_with_km`).
+
+The crashes include drivers whose kilometres the survey does not count, mostly of working age, so
+the older drivers' ratio is more likely biased down than up. Two variants of the count, each applied
+on its own, test parts of this and of the definition of an injury crash. Leaving out the drivers
+recorded as on duty raises the older drivers' ratio. It can leave out only the drivers at work whose
+motive was recorded, and the police record no motive for about half of the drivers
+(`motive_not_recorded_share`). It may also leave out drivers whose kilometres are counted, because
+the survey records residents' trips on work errands and leaves undescribed only the trips at work of
+people who drive for a living. Leaving out the crashes whose only casualties refused medical care,
+which DGT would not count as injury crashes, lowers the older drivers' ratio. Every 95% interval at
+65 and over, under each count and version, includes 1, except with on-duty drivers left out and at
+most 10 km of each crossing trip counted, where the lower end is within its Monte Carlo error of 1,
+so the comparison cannot tell the older drivers' rate inside the city from that of drivers aged
+45-64.
 
 ## Men and women
 
