@@ -9,11 +9,14 @@ adds up the rows the reader selects; the interval of a fatal share is the Wilson
 ``Tools.wilson`` with the normal quantile published here. The moves between road types it names
 come from the table that lists them under coding breaks on the methodology page
 (``dgt_audit_road_breaks``), and the records that code the crash type their own way, with their
-years, from the claims that list them there (``dgt_coding.crash_type_regimes``, on
-``dgt_audit_place_coding`` and ``dgt_audit_fall_coding``).
+years and what they do in them, from the claims of ``dgt_coding`` (``crash_type_codings``, on
+``dgt_audit_place_coding`` and ``dgt_audit_fall_coding``, and ``city_checks``, on
+``dgt_audit_city_coding``).
 """
 
 from __future__ import annotations
+
+from typing import Any
 
 import pandas as pd
 from scipy import stats
@@ -126,21 +129,48 @@ def _when(years: list[int], every: list[int]) -> str:
     return "in " + _join([str(year) for year in years])
 
 
+def _lead(years: list[int], every: list[int]) -> str:
+    """The years that open the sentence of one way of coding: none when it holds in every year of
+    the records, otherwise those years in running text (:func:`_when`)."""
+    return "" if years == every else _when(years, every)
+
+
+def _spans(*shares: pd.Series | float) -> list[str]:
+    """Shares as ranges in running text, "9%–10%", or one share where the range rounds to one: in
+    whole percentages, or to a tenth of one when a share is below 1%."""
+    series = [pd.Series(values, dtype=float) for values in shares]
+    decimals = 1 if min(float(values.min()) for values in series) < 0.01 else 0
+    out = []
+    for values in series:
+        low = _fmt_pct(float(values.min()), decimals)
+        high = _fmt_pct(float(values.max()), decimals)
+        out.append(low if low == high else f"{low}–{high}")
+    return out
+
+
 def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str, object]]:
     """The records that code the crash type their own way, and in which years, as the data page's
-    coding breaks list them (``dgt_coding.crash_type_regimes``, which stops the build if one of
-    their claims no longer holds).
+    coding breaks list them (``dgt_coding.crash_type_codings``, which stops the build if one of
+    their claims no longer holds), with what each set of records does in those years.
 
     One entry per set of records: its key, the position of its region in ``region_list``, its name
-    as an owner, its years, those years in running text (``when``) and what its records do
-    (``detail``); the four Catalan provinces' entry also says, in a sentence of its own, how the
-    explorer reads their overturn code (``reading``). The explorer's table is checked against the
-    DGT microdata audit's place table: its Catalan falls are the crashes that the four Catalan
-    provinces' records code as an overturn or a fall, and the other regions' falls and overturns
-    are DGT's codes as published.
+    as an owner, its years and those years in running text (``when``), and its ``parts``: one per
+    way in which its records code the crash type, with that way's years, the years that open its
+    sentence (``lead``, none when it holds in every year) and what the records do (``text``). A
+    part or a reading can carry ``exceptions``, clauses added to its text when a selection includes
+    their years, and a ``tail`` that closes it after them. The four Catalan provinces' entry also
+    says how the explorer reads their overturn code (``reading``), except in Barcelona city's
+    records of the year in which they give that code only to the falls with a death or a hospital
+    admission within 24 hours (``dgt_coding.city_checks``, on ``dgt_audit_city_coding``); those
+    records' own entry says so too, and that they give the crash type according to the outcome.
+    The explorer's table is checked against the DGT microdata audit's place table: its Catalan
+    falls are the crashes that the four Catalan provinces' records code as an overturn or a fall,
+    and the other regions' falls and overturns are DGT's codes as published.
     """
     places = read_table("dgt_audit_place_coding")
     falls = read_table("dgt_audit_fall_coding")
+    city_table = read_table("dgt_audit_city_coding")
+    codings = dgt_coding.crash_type_codings(places, falls)
     regimes = dgt_coding.crash_type_regimes(places, falls)
     every = sorted(int(year) for year in places.year.unique())
     first = every[0]
@@ -160,6 +190,11 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
     def published(counts: pd.DataFrame, *columns: str) -> list[int]:
         return [int(count) for count in counts[list(columns)].sum(axis=1).reindex(every)]
 
+    def share(place: str, *codes: int) -> pd.Series:
+        return (
+            t.loc[place, [f"code_{code}" for code in codes]].sum(axis=1) / t.loc[place, "crashes"]
+        )
+
     in_catalonia = table.community.eq("Catalonia")
     community = {
         key: set(regions.community(pd.Series(provinces)))
@@ -167,12 +202,20 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
     }
     animal_from = int(catalan.index[catalan[f"code_{dgt_coding.ANIMAL_CODE}"] > 0].min())
     city = t.loc["Barcelona city"]
-    city_from = regimes["barcelona_city"][0]
+    by_outcome = codings["barcelona_city"]["falls_by_outcome"]
+    moved = codings["barcelona_city"]["rear_ends_as_other"]
     rear_end = city[f"code_{dgt_coding.REAR_END_CODE}"]
     run_off = city[f"code_{dgt_coding.RUN_OFF_RIGHT_OTHER_CODE}"]
-    basque = t.loc["Basque Country"]
-    other_share = basque[f"code_{dgt_coding.OTHER_TYPE_CODE}"] / basque.crashes
-    fall_year, other_year = regimes["basque_country"]
+    severe_other, others_other = dgt_coding.city_shares(city_table, dgt_coding.OTHER_TYPE_CODE)
+    madrid_years = codings["madrid_city"]["few_collisions"]
+    madrid_run_off = dgt_coding.run_off_share(places, "Madrid city")
+    basque = codings["basque_country"]
+    no_falls, middle = basque["no_falls"], basque["obstacles_for_run_offs"]
+    other_years, overturn_years = basque["other_type"], basque["overturns"]
+    rest = dgt_coding.REST
+    basque_run_off = dgt_coding.run_off_share(places, "Basque Country")
+    rest_run_off = dgt_coding.run_off_share(places, rest)
+    outer = [year for year in every if year not in middle]
     _require(
         {
             "the explorer counts as falls the crashes the four Catalan provinces' records code as "
@@ -193,46 +236,177 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
             "each set of records lies in one region": all(
                 len(names) == 1 and next(iter(names)) in region_list for names in community.values()
             ),
+            "the city table holds Barcelona city's crashes of the place table": city_table.set_index(
+                "year"
+            )[["crashes", overturn_code, f"code_{dgt_coding.RUN_OFF_RIGHT_OTHER_CODE}"]]
+            .astype(int)
+            .equals(
+                city[["crashes", overturn_code, f"code_{dgt_coding.RUN_OFF_RIGHT_OTHER_CODE}"]]
+                .astype(int)
+                .rename_axis("year")
+            ),
+            **dgt_coding.city_checks(city_table),
+            "Barcelona city's records give the crash type according to the outcome in every year: "
+            "the falls in the first, 'other crash type' in each later one": by_outcome == [first]
+            and moved == every[1:]
+            and dgt_coding.city_other_years(city_table) == moved,
             "Barcelona city's records move most of their rear-end collisions and other run-offs "
-            "to the right in the first year of their own coding": float(rear_end.loc[city_from])
+            "to the right in the first year of their own 'other crash type', and from then on give "
+            "more crashes the overturn code than the code for other run-offs to the right": float(
+                rear_end.loc[moved[0]]
+            )
             < float(rear_end.loc[first]) / 2
-            and float(run_off.loc[city_from]) < float(run_off.loc[first]) / 2,
-            "the Basque Country's years are the first, with no fall code, and the year of "
-            "'other crash type'": fall_year == first and other_year > first,
+            and float(run_off.loc[moved[0]]) < float(run_off.loc[first]) / 2
+            and bool((city[overturn_code].loc[moved] > run_off.loc[moved]).all()),
+            "the Basque Country's own codings start in the first year or the next and run without "
+            "a gap": no_falls == [first]
+            and middle == list(range(first + 1, middle[-1] + 1))
+            and other_years == list(range(first, other_years[-1] + 1))
+            and overturn_years == list(range(first, overturn_years[-1] + 1)),
         }
     )
-    details = {
-        "catalan_provinces": (
-            "never use DGT's codes for a fall or a chain collision, use the code for an animal "
-            f"struck only from {animal_from}, and give falls the code for an overturn on the "
-            "carriageway, which counts as a fall here"
-        ),
-        "barcelona_city": (
-            f"move most rear-end collisions to “other crash type” from {city_from}, and the "
-            "other run-offs to the right to the code for an overturn, which counts as a fall here"
-        ),
-        "madrid_city": "code almost no head-on or side collision "
-        + _when(regimes["madrid_city"], every),
-        "basque_country": (
-            f"give no crash the fall code in {fall_year}, and give “other crash type” to "
-            f"{_fmt_pct(other_share.loc[other_year], 0)} of their crashes in {other_year}, against "
-            f"{_fmt_pct(other_share.loc[other_year - 1], 0)} in {other_year - 1} and "
-            f"{_fmt_pct(other_share.loc[other_year + 1], 0)} in {other_year + 1}"
-        ),
+    # How the four Catalan provinces' records code the falls, with the exception of Barcelona
+    # city's records of the year in which they give that code only to the falls with a death or a
+    # hospital admission within 24 hours, and how the explorer reads the code.
+    falls_rule = "give falls the code for an overturn on the carriageway"
+    city_exception = (
+        f"except Barcelona city's records of {_join([str(year) for year in by_outcome])}, which "
+        "give it only to the falls with a death or a hospital admission within 24 hours"
+    )
+    read_as_fall = "; the code for an overturn counts as a fall here"
+    # Barcelona city's records give the crash type according to the outcome in every year; for
+    # Catalonia alone the line says which figures hold their crashes.
+    by_outcome_rule = "give the crash type according to the outcome"
+    chain = share("Basque Country", dgt_coding.CHAIN_CODE)
+    chain_first, chain_later = _spans(chain.loc[no_falls], chain.loc[no_falls[-1] + 1 :].max())
+    obstacle = share("Basque Country", dgt_coding.OBSTACLE_CODE)
+    rest_obstacle = share(rest, dgt_coding.OBSTACLE_CODE)
+    middle_spans = _spans(
+        obstacle.loc[middle],
+        basque_run_off.loc[middle],
+        obstacle.loc[outer],
+        basque_run_off.loc[outer],
+        rest_obstacle,
+        rest_run_off,
+    )
+    other_share = share("Basque Country", dgt_coding.OTHER_TYPE_CODE)
+    rest_other = share(rest, dgt_coding.OTHER_TYPE_CODE)
+    after_other = [year for year in every if year > other_years[-1]]
+    other_spans = _spans(
+        other_share.loc[other_years], rest_other.loc[other_years], other_share.loc[after_other]
+    )
+    overturn_share = share("Basque Country", dgt_coding.OVERTURN_CODE)
+    rest_overturn = share(rest, dgt_coding.OVERTURN_CODE)
+    after_overturn = [year for year in every if year > overturn_years[-1]]
+    overturn_spans = _spans(
+        overturn_share.loc[overturn_years],
+        rest_overturn.loc[overturn_years],
+        overturn_share.loc[after_overturn],
+    )
+    severe_span, others_span = (
+        _fmt_pct(float(severe_other.loc[moved].max()), 1),
+        _spans(others_other.loc[moved])[0],
+    )
+    madrid_spans = _spans(
+        madrid_run_off.loc[madrid_years],
+        madrid_run_off.loc[[year for year in every if year not in madrid_years]],
+    )
+
+    def part(years: list[int], text: str, **extra: object) -> dict[str, Any]:
+        return {"years": years, "lead": _lead(years, every), "text": text, **extra}
+
+    parts: dict[str, list[dict[str, Any]]] = {
+        "catalan_provinces": [
+            part(
+                codings["catalan_provinces"]["falls_as_overturns"],
+                "never use DGT's codes for a fall or a chain collision, use the code for an animal "
+                f"struck only from {animal_from}, and {falls_rule}",
+                exceptions=[{"years": by_outcome, "text": city_exception}],
+                tail=read_as_fall,
+            )
+        ],
+        "barcelona_city": [
+            part(
+                regimes["barcelona_city"],
+                f"{by_outcome_rule}, and Catalonia's fatal shares by crash type include their "
+                "crashes",
+            ),
+            part(
+                by_outcome,
+                "give the code for an overturn on the carriageway, which counts as a fall here, to "
+                "the falls with a death or a hospital admission within 24 hours, and the code for "
+                "other run-offs to the right, which counts as a run-off here, to most of the others",
+            ),
+            part(
+                moved,
+                "give most falls the code for an overturn, and move most rear-end collisions to "
+                f"“other crash type”, which they give to at most {severe_span} of their crashes "
+                "with a death or a hospital admission within 24 hours a year and to "
+                f"{others_span} of the others",
+            ),
+        ],
+        "madrid_city": [
+            part(
+                madrid_years,
+                "code almost no head-on or side collision, and give the run-off codes to "
+                f"{madrid_spans[0]} of their crashes a year, against {madrid_spans[1]} after",
+            )
+        ],
+        "basque_country": [
+            part(
+                no_falls,
+                "give no crash the fall code, and give the chain-collision code to "
+                f"{chain_first} of their crashes, against at most {chain_later} later",
+            ),
+            part(
+                middle,
+                "give the code for a collision with an obstacle to "
+                f"{middle_spans[0]} of their crashes a year and the run-off codes to "
+                f"{middle_spans[1]}, against {middle_spans[2]} and {middle_spans[3]} in their "
+                f"other years and {middle_spans[4]} and {middle_spans[5]} in the rest of Spain's "
+                "records",
+            ),
+            part(
+                other_years,
+                f"give “other crash type” to {other_spans[0]} of their crashes a year, against "
+                f"{other_spans[1]} in the rest of Spain's records and {other_spans[2]} in their own "
+                f"from {after_other[0]}",
+            ),
+            part(
+                overturn_years,
+                f"give the code for an overturn to {overturn_spans[0]} of their crashes a year, "
+                f"against {overturn_spans[1]} in the rest of Spain's records and "
+                f"{overturn_spans[2]} in their own from {after_overturn[0]}",
+            ),
+        ],
     }
     readings = {
-        "catalan_provinces": f"{_capital(RECORD_NAMES['catalan_provinces'])} records give falls "
-        "the code for an overturn on the carriageway, which counts as a fall here."
+        "catalan_provinces": {
+            "text": f"{_capital(RECORD_NAMES['catalan_provinces'])} records {falls_rule}",
+            "exceptions": [
+                {
+                    "years": by_outcome,
+                    "text": f"{city_exception} and most of the others the code for other run-offs "
+                    "to the right, counted as a run-off here",
+                }
+            ],
+            "tail": read_as_fall,
+        },
+        "barcelona_city": {
+            "text": f"{_capital(RECORD_NAMES['barcelona_city'])} records {by_outcome_rule}"
+        },
     }
     out = []
     for key, years in regimes.items():
+        covered = sorted({year for item in parts[key] for year in item["years"]})
+        _require({f"what {RECORD_NAMES[key]} records do covers their years": covered == years})
         entry: dict[str, object] = {
             "key": key,
             "region": region_list.index(next(iter(community[key]))),
             "name": RECORD_NAMES[key],
             "years": years,
             "when": _when(years, every),
-            "detail": details[key],
+            "parts": parts[key],
         }
         if key in readings:
             entry["reading"] = readings[key]
@@ -337,8 +511,13 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
     table = _table()
     first, last = _years(table)
     # The claims behind the note on the Catalan overturn code and the crash-type notes the page
-    # script shows (the build stops if one no longer holds).
+    # script shows (the build stops if one no longer holds), and the year in which Barcelona city's
+    # records give that code only to the falls with a death or a hospital admission within 24 hours.
     _type_regimes(table, _levels(table.community, regions.COMMUNITIES))
+    codings = dgt_coding.crash_type_codings(
+        read_table("dgt_audit_place_coding"), read_table("dgt_audit_fall_coding")
+    )
+    by_outcome = _join([str(year) for year in codings["barcelona_city"]["falls_by_outcome"]])
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     notes = (
         "<p>The counts are the injury crashes the police recorded in DGT's crash records, "
@@ -357,9 +536,13 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "year to the next.</p>"
         "<p>DGT's run-off-road crash types (by side and outcome) count as one. The four Catalan "
         "provinces' records never use DGT's code for a fall and give falls the code for an "
-        "overturn on the carriageway, so that code counts as a fall there, as the analysis of "
-        f"crash circumstances reads it ({severity}). Some records also code the crash type their "
-        "own way in some years. A note under the result names the moves between road types and "
+        f"overturn on the carriageway, except Barcelona city's records of {by_outcome}, which give "
+        "it only to the falls with a death or a hospital admission within 24 hours and most of "
+        "the others the code for other run-offs to the right, counted as a run-off. The overturn "
+        "code counts as a fall in the Catalan records, as the analysis of crash circumstances "
+        f"reads it ({severity}). Some records also code the crash type their own way in some "
+        "years, and Barcelona city's give it according to the outcome. A note under the result "
+        "names the moves between road types and "
         "the records with a crash-type coding of their own that a selection includes, and the "
         'methodology lists them under <a href="data.html#coding-breaks">coding breaks</a>. '
         "Deaths of riders of personal mobility vehicles count under others and not "

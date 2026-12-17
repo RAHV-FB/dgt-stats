@@ -644,6 +644,9 @@ def _regional_breaks() -> str:
     places = read_table("dgt_audit_place_coding")
     falls = read_table("dgt_audit_fall_coding")
     _require(dgt_coding.regional_break_checks(places, falls))
+    # What Barcelona city's records do with the crash type according to the outcome.
+    city = read_table("dgt_audit_city_coding")
+    _require(dgt_coding.city_checks(city))
     t = places.set_index(["place", "year"]).sort_index()
     first, last = int(places.year.min()), int(places.year.max())
     early_last = dgt_coding.EARLY_LAST_YEAR
@@ -704,7 +707,8 @@ def _regional_breaks() -> str:
         f"type includes them ({explorer}).</p><ul>"
         "<li>The four Catalan provinces' records never use DGT's codes for a fall or a chain "
         f"collision, and use the code for an animal struck only from {animal_from}. They give "
-        "falls the code for an overturn on the carriageway: in every province and year from "
+        "falls the code for an overturn on the carriageway, except Barcelona city's records of "
+        f"{first} (below): in every province and year from "
         f"{int(compared.year.min())} to {int(compared.year.max())}, as many of their crashes "
         "with a death or a hospital admission within 24 hours carry it as the Servei Català de "
         "Trànsit's file counts falls on the road "
@@ -720,7 +724,7 @@ def _regional_breaks() -> str:
         f"goes from {_fmt_int(int(count(bcn, overturn).loc[first]))} crashes in {first} to "
         f"{_fmt_int(int(count(bcn, overturn).loc[first + 1]))} in {first + 1}, and the code for "
         f"other run-offs to the right from {_fmt_int(int(count(bcn, run_off).loc[first]))} to "
-        f"{_fmt_int(int(count(bcn, run_off).loc[first + 1]))}.</li>"
+        f"{_fmt_int(int(count(bcn, run_off).loc[first + 1]))}. " + _city_outcome(city) + "</li>"
         "<li>Madrid city's records code almost no head-on or side collision in "
         f"{first}–{early_last}: {span(count(madrid, head_on).loc[early])} head-on and "
         f"{span(count(madrid, side).loc[early])} side collisions a year, against "
@@ -754,6 +758,50 @@ def _regional_breaks() -> str:
         f"{_fmt_pct(float(share(andalusia, 'surface_unknown').loc[late].max()), 0)} a year from "
         f"{early_last + 1} "
         '(<a href="tables/dgt_audit_place_coding.csv">codes by place and year</a>).</li></ul>'
+    )
+
+
+def _city_outcome(city: pd.DataFrame) -> str:
+    """What Barcelona city's records do with the crash type according to the outcome, from the DGT
+    microdata audit's city table (``dgt_coding.city_checks``): in the first year they give the
+    overturn code only to the falls with a death or a hospital admission within 24 hours and code
+    19 to most of the others, and from the year they move the rear-end collisions to "other crash
+    type" they give it almost only to the crashes without such an outcome."""
+    t = city.set_index("year").sort_index()
+    first = int(t.index.min())
+    moved = dgt_coding.city_other_years(city)
+    later_severe = (t.severe_code_9 / t.code_9).loc[first + 1 :]
+    held = (t.code_9 + t.code_19).loc[first : dgt_coding.BARCELONA_SETTLED]
+    severe_other, others_other = dgt_coding.city_shares(city, dgt_coding.OTHER_TYPE_CODE)
+    first_year = t.loc[first]
+    _require(
+        {
+            "Barcelona city's crashes coded 9 with a death or a hospital admission within 24 "
+            "hours in the first year are the Catalan file's falls in the city": float(
+                first_year.severe_code_9
+            )
+            == float(first_year.cat_file_falls),
+            "the city's records give 'other crash type' its larger share from the year after the "
+            "first to the last": moved == [int(year) for year in t.index if year > first],
+        }
+    )
+    return (
+        f"In {first} the city's records give the overturn code only to the falls with a death or "
+        "a hospital admission within 24 hours, and most of the others the code for other run-offs "
+        "to the "
+        f"right: {_fmt_int(int(first_year.severe_code_9))} of the "
+        f"{_fmt_int(int(first_year.code_9))} crashes coded as overturns had such an outcome, as "
+        "many as the Servei Català de Trànsit's file counts falls in the city, against "
+        f"{_words(int(first_year.severe_code_19))} of the {_fmt_int(int(first_year.code_19))} "
+        f"coded as other run-offs to the right and {_pct_range(later_severe)} of those coded as "
+        "overturns in each later year, while the two codes together hold "
+        f"{_fmt_int(int(held.min()))} to {_fmt_int(int(held.max()))} crashes a year in "
+        f"{first}–{dgt_coding.BARCELONA_SETTLED}. From {moved[0]} they give “other crash type” "
+        f"to at most {_fmt_pct(float(severe_other.loc[moved].max()), 1)} of their crashes with "
+        "such an outcome a year and to "
+        f"{_pct_range(others_other.loc[moved])} of the others "
+        '(<a href="tables/dgt_audit_city_coding.csv">crash types by outcome in Barcelona city'
+        "</a>)."
     )
 
 
