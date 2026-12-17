@@ -258,6 +258,12 @@ year and province by province.
     2016-2018, against 162 to 212 and 551 to 965 from 2019.
   - The Basque Country's records give no crash code 10 (fall) in 2016, against 307 to 654 a year
     after, and give "other" to 32% of their crashes in 2021, against 14% in 2020 and 4% in 2022.
+  - The crash explorer reads code 9 in the four Catalan provinces as a fall too (`crash_cells`,
+    through `features.crash_type_codes`), so it counts no Catalan overturn. Wherever a selection
+    picks a crash type or breaks crashes down by it, a note names each set of records above whose
+    region and years the selection includes: the Catalan provinces' in every year, Barcelona
+    city's from 2017, Madrid city's in 2016-2018 and the Basque Country's in 2016 and 2021
+    (`dgt_coding.crash_type_regimes`, which takes those years from the checks on the place table).
 - Some records code missing values their own way in some years. The Basque Country's give the
   weather, road surface and alignment "unknown" to 60%, 49% and 13% of their 2016 crashes, against
   at most 24%, 25% and 2% later, and give lighting, weather and surface "not specified" to 463

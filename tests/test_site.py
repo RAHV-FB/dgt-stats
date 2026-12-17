@@ -1438,6 +1438,28 @@ def test_the_coding_breaks_name_the_records_outside_catalonia(built: Path) -> No
     assert "reads the overturn code of the Catalan records as a fall" in breaks
 
 
+def test_the_explorer_reads_the_catalan_overturn_code_as_the_analysis_does(built: Path) -> None:
+    # The explorer's notes say how it reads the Catalan overturn code and that a note names the
+    # records coding the crash type their own way; the methodology says the same of the explorer.
+    explorer = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "crash-explorer.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    assert (
+        "The four Catalan provinces' records never use DGT's code for a fall and give falls the "
+        "code for an overturn on the carriageway, so that code counts as a fall there"
+    ) in explorer
+    assert "Some records also code the crash type their own way in some years" in explorer
+    data = (built / "data.html").read_text(encoding="utf-8")
+    breaks = data[data.index('id="coding-breaks"') :]
+    breaks = breaks[: breaks.index("<h2", 1)]
+    assert "The crash explorer reads that code as a fall too" in breaks
+    assert 'href="crash-explorer.html"' in breaks
+    # Both read the same code in the same provinces.
+    assert features.CATALAN_FALL_CODE == dgt_coding.OVERTURN_CODE
+
+
 def test_the_sources_page_measures_the_national_outcome_recording(built: Path) -> None:
     from dgt_stats.site import sources as sources_page
 

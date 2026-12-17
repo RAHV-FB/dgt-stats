@@ -676,13 +676,32 @@ def _regional_breaks() -> str:
     madrid_zone = count(madrid, "zone_4")
     unknown = ("weather_unknown", "surface_unknown", "alignment_unknown")
     severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
+    # The crash explorer's table reads the Catalan overturn code as a fall too: no Catalan crash
+    # under the overturn, and as many Catalan falls as the records code overturns and falls.
+    explored = read_table(crash_cells.NAME)
+    explored_types = (
+        explored[explored.community.eq("Catalonia")].groupby("crash_type").injury_crashes.sum()
+    )
+    _require(
+        {
+            "the crash explorer reads the Catalan overturn code as a fall": int(
+                explored_types.get(crash_cells.CRASH_TYPE_BY_CODE[dgt_coding.OVERTURN_CODE], 0)
+            )
+            == 0
+            and int(explored_types.get(crash_cells.CRASH_TYPE_BY_CODE[dgt_coding.FALL_CODE], 0))
+            == int(catalan[overturn].sum() + catalan[fall].sum())
+        }
+    )
+    explorer = f'<a href="crash-explorer.html">{TITLES["crash-explorer"]}</a>'
     return (
         "<p>The crash type, the urban-motorway zone and some missing values are coded their own "
         "way in the records of some places and years. The association analysis reads the "
         "overturn code of the Catalan "
         "records as a fall and no crash type in Barcelona city's records, keeps those missing "
         "values as levels of their own, and is refitted without each of the sets of records "
-        f"below ({severity}).</p><ul>"
+        f"below ({severity}). The crash explorer reads that code as a fall too, and names the "
+        "records below that code the crash type their own way wherever a selection by crash "
+        f"type includes them ({explorer}).</p><ul>"
         "<li>The four Catalan provinces' records never use DGT's codes for a fall or a chain "
         f"collision, and use the code for an animal struck only from {animal_from}. They give "
         "falls the code for an overturn on the carriageway: in every province and year from "

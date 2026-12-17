@@ -272,6 +272,39 @@
       line([name.charAt(0).toUpperCase() + name.slice(1) + " records move crashes " + phrases.join(", and ") + " (", link, ")."]);
     }
 
+    // The records that code the crash type their own way. data.typeRegimes has one entry per set
+    // of records: its region, its name as an owner, the years in which it codes the crash type its
+    // own way, those years and what the records do in words, and for the Catalan provinces how the
+    // explorer reads their overturn code. They matter only where a crash type is chosen or is the
+    // breakdown, and a selection includes a set of records when it holds its region and one of
+    // its years. For Spain or each region the line names every set the selection includes, with
+    // its years; for one region, one line per set says what its records do.
+    function drawTypeRegimes(by) {
+      var type = chosen("type"), region = chosen("region");
+      if (type === null && by !== "type") return;
+      var first = data.years[Number(controls.from.value)], last = data.years[Number(controls.to.value)];
+      var included = data.typeRegimes.filter(function (regime) {
+        var during = regime.years.some(function (year) { return year >= first && year <= last; });
+        return during && (region === null || regime.region === region);
+      });
+      if (!included.length) return;
+      var link = { href: "data.html#coding-breaks", text: "coding breaks" };
+      if (region === null) {
+        var named = included.map(function (regime) { return regime.name + " " + regime.when; });
+        var serial = named.some(function (item) { return item.indexOf(" and ") >= 0; });
+        var readings = included
+          .filter(function (regime) { return regime.reading; })
+          .map(function (regime) { return " " + regime.reading; })
+          .join("");
+        line(["Some records in this selection code the crash type their own way: " + list(named, serial) + " (", link, ")." + readings]);
+        return;
+      }
+      included.forEach(function (regime) {
+        var name = regime.name.charAt(0).toUpperCase() + regime.name.slice(1);
+        line([name + " records " + regime.detail + " (", link, ")."]);
+      });
+    }
+
     function drawCaveats(results, by) {
       caveats.textContent = "";
       var outcome = controls.outcome.value;
@@ -284,6 +317,7 @@
         line(["Only injury crashes recorded by the police are counted."]);
       }
       drawRoadBreaks(by);
+      drawTypeRegimes(by);
       var low = results.some(lowSupport);
       if (low) {
         line(["Rows marked low support rest on fewer than " + data.minSupport + " injury crashes: numbers that small vary widely by chance."]);

@@ -439,6 +439,91 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     assert caveats().count("low support") == 1
 
 
+def test_the_crash_explorer_warns_where_records_code_the_crash_type_their_own_way(
+    explorer,
+) -> None:
+    import pandas as pd
+
+    from dgt_stats import crash_cells, dgt_coding
+
+    def caveats() -> str:
+        return re.sub(r"\s+", " ", explorer.text_content("[data-caveats]"))
+
+    def show(**choice: str) -> None:
+        for name, value in choice.items():
+            explorer.select_option(f'[name="{name}"]', value)
+
+    def own(key: str) -> str:
+        """The line for one set of records, as a single region's selection shows it."""
+        name, detail = entries[key]["name"], entries[key]["detail"]
+        return f"{name[0].upper()}{name[1:]} records {detail} (coding breaks)."
+
+    data = _explorer_data()
+    position = {year: str(index) for index, year in enumerate(data["years"])}
+    region = {name: str(index) for index, name in enumerate(data["regions"])}
+    kind = {name: str(index) for index, name in enumerate(data["types"])}
+    entries = {entry["key"]: entry for entry in data["typeRegimes"]}
+    tables = REPORTS_DIR / "tables"
+    places = pd.read_csv(tables / "dgt_audit_place_coding.csv")
+    regimes = dgt_coding.crash_type_regimes(
+        places, pd.read_csv(tables / "dgt_audit_fall_coding.csv")
+    )
+    assert {key: entry["years"] for key, entry in entries.items()} == regimes
+    first, last = data["years"][0], data["years"][-1]
+    spain = "Some records in this selection code the crash type their own way"
+
+    # With every crash type together, how the crash type is coded does not change the figures.
+    assert spain not in caveats() and not any(own(key) in caveats() for key in entries)
+    # The Basque Country's "other crash type", year by year: its line, with both of its years.
+    show(region=region["Basque Country"], type=kind["Other crash type"])
+    assert own("basque_country") in caveats()
+    assert explorer.query_selector('[data-caveats] a[href="data.html#coding-breaks"]')
+    # Years between its breaks carry no line; a span across one does.
+    fall_year, other_year = regimes["basque_country"]
+    show(**{"from": position[fall_year + 1], "to": position[other_year - 1]})
+    assert own("basque_country") not in caveats()
+    show(to=position[other_year + 1])
+    assert own("basque_country") in caveats()
+    show(**{"from": position[other_year + 1], "to": position[last]})
+    assert own("basque_country") not in caveats()
+    # Madrid city's head-on collisions: none of its own years, no line; a span into them, its line.
+    show(region=region["Madrid"], type=kind["Head-on collision"])
+    assert own("madrid_city") not in caveats()
+    show(**{"from": position[dgt_coding.EARLY_LAST_YEAR]})
+    assert own("madrid_city") in caveats()
+    # Catalonia's crash types in the first year: the Catalan provinces' line, and Barcelona city's
+    # only once the years reach its own coding.
+    show(region=region["Catalonia"], by="type")
+    show(**{"from": position[first], "to": position[first]})
+    assert own("catalan_provinces") in caveats() and own("barcelona_city") not in caveats()
+    show(to=position[last])
+    assert own("catalan_provinces") in caveats() and own("barcelona_city") in caveats()
+    # Falls by region: every set of records the years include is named with its years, and the
+    # Catalan overturn code is said to count as a fall.
+    fall = crash_cells.CRASH_TYPE_BY_CODE[dgt_coding.FALL_CODE]
+    overturn = crash_cells.CRASH_TYPE_BY_CODE[dgt_coding.OVERTURN_CODE]
+    show(by="year")
+    show(region="all", type=kind[fall], by="region")
+    named = [f"{entry['name']} {entry['when']}" for entry in data["typeRegimes"]]
+    serial = any(" and " in item for item in named)
+    listed = ", ".join(named[:-1]) + (", and " if serial else " and ") + named[-1]
+    reading = entries["catalan_provinces"]["reading"]
+    assert f"{spain}: {listed} (coding breaks). {reading}" in caveats()
+    # Catalonia's row holds the crashes its records code as overturns or falls, and it has no
+    # overturn.
+    catalan = places[places.place.isin(["Barcelona city", "Catalonia outside Barcelona city"])]
+    rows = {row[0].replace(" low support", ""): row for row in _explorer_rows(explorer)}
+    codes = [f"code_{dgt_coding.OVERTURN_CODE}", f"code_{dgt_coding.FALL_CODE}"]
+    assert _value(rows["Catalonia"][1]) == int(catalan[codes].sum().sum())
+    show(type=kind[overturn])
+    rows = {row[0].replace(" low support", ""): row for row in _explorer_rows(explorer)}
+    assert _value(rows["Catalonia"][1]) == 0 and f"{spain}:" in caveats()
+    # Years after Madrid city's own coding leave its records out of the list.
+    show(**{"from": position[dgt_coding.EARLY_LAST_YEAR + 1]})
+    assert entries["madrid_city"]["name"] not in caveats()
+    assert entries["catalan_provinces"]["name"] in caveats()
+
+
 def test_the_crash_explorer_says_when_nothing_was_recorded(explorer) -> None:
     data = _explorer_data()
     explorer.select_option('[name="region"]', str(data["regions"].index("Ceuta")))
