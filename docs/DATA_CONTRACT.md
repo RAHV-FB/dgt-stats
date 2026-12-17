@@ -52,7 +52,8 @@ is no master crash database.
 
 **DGT crash microdata, 2016-2025 (`dgt/microdata/`).** Unit: one road crash with at least one
 victim, Spain. One workbook a year, read from its first sheet: to 2024 `ACCIDENTES_YY` beside a
-stale description sheet, in 2025 a single sheet named `Sheet1` with the same 73 columns. Key:
+description sheet (a stale copy of 2022's in 2023 and 2024); in 2025 a single sheet named `Sheet1`
+with the 73 columns of 2021-2024 (72 in 2016-2019, 74 in 2020). Key:
 (`ANYO`, `ID_ACCIDENTE`); the identifier is a sequence that restarts every year and carries no
 information of its own. Records identical in every other column exist (urban
 crashes have no coordinates), so a repeated record is not by itself a duplicate. There are no person
@@ -81,9 +82,11 @@ separate estimation exercises: the 2024 one used a different method, and the 202
 variables to it and fits its models to the 2025 inspections. So a change from 2022 or 2023 to 2024,
 or from 2024 to 2025, is never read as a change in travel; only 2022 and 2023 are compared. A
 year's kilometres are a rate for that year (each vehicle's annualised reading at its inspections
-of the year, or a model's estimate) and are paired only with crashes and licence holders of the
-same year, nationally, by matching vehicle categories. The owner's community is never a geography
-of where crashes happen.
+of the year, or a model's estimate) and are paired with crashes and licence holders of the same
+year, nationally, by matching vehicle categories. One exception is allowed and labelled: the
+vehicle-type ratios by year hold the 2022 fleet and kilometres fixed for the crashes of every year
+from 2020, and the page that shows them says that they assume each type's share of the fleet and
+of travel did not change. The owner's community is never a geography of where crashes happen.
 
 **INE population (`ine/`).** Residents by province, five-year age group and sex, and of Spain by
 single year of age (the file's overlapping "85 y más" and "100 y más" are never summed). Allowed:

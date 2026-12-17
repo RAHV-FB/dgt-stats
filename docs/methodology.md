@@ -159,7 +159,20 @@ Because the choice of last segment moves the projection, the page shows more tha
 deaths are fitted the same way from 2008 against the vehicle-kilometres the Ministry measures on
 interurban roads (`risk_trends.km_trend_check`), as a check on road fuel as a measure of traffic.
 The page also compares the latest year with 2019 under each denominator, and the types of road by
-deaths per measured kilometre (`road_class.py`).
+deaths per measured kilometre (`road_class.py`). The measured kilometres are those of the networks
+of the State, the regions and the provincial councils, so the deaths and crashes on them are found
+by the road's owner code and, in the four Catalan provinces, also by the road's name, in every year
+(`dgt_coding.on_measured_network`): those records code the owner by the outcome (over 2016-2024,
+two thirds of their non-fatal interurban crashes on numbered roads as on a municipality's or
+another body's road, against a fifth of the fatal ones), and in 2025 they code nearly every crash on
+the State's roads as another body's, keeping the State's code almost only for crashes with a death
+or a hospital admission, and most deaths on the Generalitat's C- roads as a municipality's or
+another body's. The share of interurban deaths outside the measured networks leaves out the deaths
+recorded with placeholders for the road, and the shift it makes to the comparison must agree within
+a percentage point with the shift computed without the Catalan provinces. The road types read the
+crashes on Barcelona's rondes that the 2025 records code as urban as interurban; the Catalan
+crashes on urban crossings that the same records code as interurban cannot be picked out, and the
+technical notes say so.
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over 2014-2019 and 2022-2025,
@@ -258,8 +271,12 @@ fields read as recorded, which shows how far they move the contrasts. The same r
 junction flag the wrong way round from 2023, which the regressions read the other way round (a
 sensitivity fit reads it as published), and code every urban street as road type 14, "other", in
 2024, which the regressions read as an urban street. In 2025 the records code Barcelona's ring
-roads, the B-10 and B-20, as urban crossings, where every earlier year codes them as interurban
-roads: the regressions read the crashes that name those roads as on interurban roads. They leave
+roads, the B-10 and B-20, as urban crossings inside the city, and nearly half of their crashes
+outside it as urban motorways or urban crossings, where every earlier year codes them as
+interurban roads: the regressions read the crashes that name those roads and that the 2025 records
+put in an urban zone, inside the city or outside it, as on interurban roads. The same records code
+fewer crashes on numbered roads as on urban crossings than any year since 2020, and no rule can
+pick out the others. They leave
 out 14 Catalan crashes of 2025 whose records carry placeholders for the crash's circumstances
 (lighting, weather and surface "not specified", one death after the first day and none within it).
 In the island field, which the regressions do not read, the code 0 marks about a quarter of the
