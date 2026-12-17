@@ -130,6 +130,15 @@ jobs:
           test -z "$(git status --porcelain -- docs ':(exclude)docs/FINDINGS.md')"
           python scripts/compare_reports.py --rebuilt-after "$RUNNER_TEMP/pipeline-start"
 
+      # When the rebuilt copies differ, keep them so the difference can be read file by file.
+      - name: Keep the rebuilt reports when the check fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rebuilt-reports
+          path: reports/
+          retention-days: 14
+
       # Here every layer and table has been built, so a test that skips for want of one fails
       # (tests/conftest.py).
       - name: Test
