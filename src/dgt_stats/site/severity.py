@@ -94,7 +94,7 @@ def _span(row: pd.Series) -> str:
 
 
 def _auc(value: float) -> str:
-    """ROC-AUC to two decimals, the scale of the model and validation pages."""
+    """ROC-AUC to two decimals, the scale of the severity model page."""
     return f"{float(value):.2f}"
 
 

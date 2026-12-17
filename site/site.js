@@ -130,7 +130,7 @@
     else if (media && media.addListener) media.addListener(show);
   }
 
-  // Print the technical details open, then restore them.
+  // Print every closed disclosure (the contents list of a long page) open, then close it again.
   var closed = [];
   window.addEventListener("beforeprint", function () {
     closed = Array.prototype.slice.call(document.querySelectorAll("details:not([open])"));

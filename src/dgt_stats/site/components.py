@@ -517,16 +517,6 @@ def limitation(text: str) -> str:
     )
 
 
-def technical(label: str, body: str, anchor: str | None = None) -> str:
-    """Secondary detail a reader can open: full counts, specifications, diagnostics. The label
-    says exactly what is inside. ``anchor`` gives it an id, so the text can send readers to it."""
-    attribute = f' id="{anchor}"' if anchor else ""
-    return (
-        f'<details class="technical"{attribute}><summary>{esc(label)}</summary>'
-        f'<div class="technical-body">{body}</div></details>'
-    )
-
-
 def _slug(text: str) -> str:
     plain = re.sub(r"<[^>]+>", "", text)
     plain = html.unescape(plain).lower()
@@ -679,15 +669,15 @@ def _nav(slug: str) -> str:
 
 
 def _place(slug: str) -> tuple[str, str]:
-    """Where a page sits: its section above the title, and the pages either side in reading order."""
+    """Where a page sits: its section above the title, and the pages either side in reading order.
+
+    Every page of the navigation, the tools included, is in the reading order; a page outside the
+    navigation (the home page, an old address, the not-found page) has neither."""
     titles = dict(ALL_PAGES)
     group = next((label for label, pages in NAV_GROUPS if slug in dict(pages)), None)
     if group is None or slug == "index":
         return "", ""
     eyebrow = f'<p class="eyebrow">{esc(EYEBROWS[group])}</p>'
-    # A tool is opened from the tools page, not read in sequence: it has no reading-order links.
-    if slug not in READING_ORDER:
-        return eyebrow, ""
     position = READING_ORDER.index(slug)
     links = []
     if position > 0:

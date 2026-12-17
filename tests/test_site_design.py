@@ -198,18 +198,14 @@ def test_long_pages_have_contents_and_short_pages_do_not(pages: dict[str, str]) 
         assert between == "", slug
 
 
-def test_technical_details_and_limitations_use_one_form(pages: dict[str, str]) -> None:
+def test_disclosures_and_limitations_use_one_form(pages: dict[str, str]) -> None:
     for slug in LIVE:
         main = _main(pages[slug])
-        # Every disclosure is either the contents list or a technical block with a specific label.
-        # A disclosure may carry an id, which a link in the text opens.
+        # The one disclosure is a long page's contents list: technical detail is set out on the
+        # methodology page, not folded away on the page it supports.
         details = re.findall(r'<details class="([^"]+)"[^>]*>', main)
-        assert set(details) <= {"toc-inline", "technical"}, slug
+        assert set(details) <= {"toc-inline"}, slug
         assert len(details) == main.count("<details"), slug
-        labels = re.findall(r'<details class="technical"[^>]*><summary>([^<]+)</summary>', main)
-        assert len(labels) == len(set(labels)), slug
-        for label in labels:
-            assert len(label) > 10 and label.lower() not in {"details", "more", "technical"}
         for note in re.findall(r'<aside class="limit"[^>]*>(.*?)</aside>', main, re.S):
             assert '<span class="limit-label">Limitations.</span> ' in note, slug
         # Every article closes on the same block: its tables, its method (the methodology page is
