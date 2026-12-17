@@ -4,9 +4,10 @@ Two questions share this module because they share the denominators.
 
 * **2019 to 2024.** Did the counts change after the pandemic once they are divided by something?
   Deaths, hospitalised injured and injury crashes are set against residents and road fuel. Each is
-  indexed to 2019, with the uncertainty of the change (``risk_index``), and set against its own
-  2013–2019 trend continued (``trend_reading``): the first asks whether the rate rose, the second
-  whether it kept to the course it was on.
+  indexed to 2019, with the uncertainty of the change (``risk_index``). Deaths and the hospitalised
+  are also set against their own 2013–2019 trend continued (``trend_reading``): the first asks
+  whether the rate rose, the second whether it kept to the course it was on. Injury crashes are
+  not, because over those years their rise is almost all a step in recorded urban crashes.
 * **1993 to 2024.** Which of the changes in the long series are structural and which are the
   pandemic? A segmented (joinpoint) log-linear trend is fitted to the deaths of 1993–2019, with the
   number and position of its turning points chosen by the data, and its last segment, refitted on
@@ -64,6 +65,11 @@ OUTCOMES = {
     ),
     "crashes": "Injury crashes",
 }
+# The outcomes ``trend_reading`` sets against their own trend. Injury crashes are left out: over
+# the scatter window their rise is almost all a step in recorded urban crashes (2013–2016, while
+# interurban ones fell, and flat from then on), so their trend would carry that step on into later
+# years, which would then read as below it.
+TREND_OUTCOMES = ("deaths_30d", "hospitalised_30d", "hospitalised_without_pmv_other")
 # The yearbook's vehicle types whose admitted riders ``hospitalised_without_pmv_other`` leaves out.
 # Personal mobility vehicles (VMP: electric scooters and the like) burn no road fuel and have a
 # column of their own only from 2020, so they are left out together with the other vehicles, the
@@ -339,20 +345,25 @@ def against_trend(
 
 
 def trend_reading(years: tuple[int, int] = SCATTER_YEARS) -> pd.DataFrame:
-    """Each outcome under each denominator against its own trend over ``years``, continued.
+    """Deaths and the hospitalised (``TREND_OUTCOMES``) under each denominator against their own
+    trend over ``years``, continued.
 
     ``risk_index`` sets each later year against the base year: did the rate rise? This sets it
     against the trend the rate was on (``against_trend``): did it keep to that course? The two
     differ when the rate was moving before the base year. Each trend is fitted over the stretch
     whose scatter measures an ordinary year, with the scatter and the Student-t quantile of the
     numerator's ``year_to_year_dispersion``, as in ``risk_index``. ``trend_annual_change`` is the
-    trend's yearly change; one row per outcome, denominator and year after the trend.
+    trend's yearly change; one row per outcome, denominator and year after the trend. Injury
+    crashes are left out (see ``TREND_OUTCOMES``). The intervals are on the log scale, centred on
+    the ratio as in ``risk_index``; the long-run projection (``project_segment``) puts the same
+    variance on the count scale, so for deaths as a count its ranges differ slightly from these.
     """
     panel = annual_panel().set_index("year")
     scatter = year_to_year_dispersion(years).set_index("outcome")
     window, later = panel.loc[years[0] : years[1]], panel.loc[years[1] + 1 :]
     frames = []
-    for outcome, outcome_label in OUTCOMES.items():
+    for outcome in TREND_OUTCOMES:
+        outcome_label = OUTCOMES[outcome]
         dispersion = float(scatter.loc[outcome, "dispersion"])
         df = int(scatter.loc[outcome, "df_resid"])
         for key, (column, label, _) in DENOMINATORS.items():

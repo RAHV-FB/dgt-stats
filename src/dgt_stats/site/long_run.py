@@ -240,6 +240,20 @@ def _facts() -> SimpleNamespace:
     hosp_trend = trend.loc[("hospitalised_30d", "road_fuel", last)]
     hosp_trend_count = trend.loc[("hospitalised_30d", "count", last)]
     without_trend = trend.loc[("hospitalised_without_pmv_other", "road_fuel", last)]
+    trend_outcomes = set(trend.index.get_level_values("outcome"))
+    # For deaths as a count the trend reading continues the projection's trend with the same
+    # variance; its range is symmetric on the logarithmic scale, the projection's on the count's.
+    # The tables hold six decimals, hence the tolerance.
+    deaths_trend = {year: trend.loc[("deaths_30d", "count", year)] for year in after}
+    same_trend = all(
+        math.isclose(float(deaths_trend[year].expected), float(count[year].expected), rel_tol=1e-6)
+        and math.isclose(
+            math.log(float(deaths_trend[year].range_high)),
+            float(count[year].range_high) - 1,
+            rel_tol=1e-6,
+        )
+        for year in after
+    )
     # The extra yearly growth in kilometres per tonne, beyond the pace the trend carries, that
     # would bring the lower end of admissions per tonne against the trend down to no change.
     hosp_trend_drift = float(hosp_trend.ratio_to_trend_low) ** (1 / (last - base_year)) - 1
@@ -375,10 +389,13 @@ def _facts() -> SimpleNamespace:
         < float(last_segments["count"].high),
         "the count refitted alone rises without a clear trend": float(count_alone.annual_change) > 0
         and float(count_alone.annual_change_low) < 0 < float(count_alone.annual_change_high),
-        "the count has not fallen since its last turning point": float(
-            panel.loc[last, "deaths_30d"]
+        "the count has not fallen since its last turning point: no year after it but the "
+        "pandemic years below the range had fewer deaths, and the last year had more": all(
+            float(panel.loc[year, "deaths_30d"]) >= float(panel.loc[plateau_start, "deaths_30d"])
+            for year in range(plateau_start, last + 1)
+            if year not in count_out
         )
-        > float(panel.loc[plateau_start, "deaths_30d"]),
+        and float(panel.loc[last, "deaths_30d"]) > float(panel.loc[plateau_start, "deaths_30d"]),
         "deaths within 24 hours rose less than within 30 days, from the same turning point, "
         "without a clear trend": float(within_day.loc[last] / within_day.loc[plateau_start])
         < float(panel.loc[last, "deaths_30d"] / panel.loc[plateau_start, "deaths_30d"])
@@ -487,7 +504,11 @@ def _facts() -> SimpleNamespace:
             and 0 < hosp_drift < 0.01
         ),
         "the admissions excess is just beyond ordinary variation, and not once the table's "
-        "comparisons are allowed for": 0.01 < hosp_p < 0.05 < hosp_p_together,
+        "comparisons are allowed for, as the two printed p-values show": 0.01
+        < hosp_p
+        < 0.05
+        < hosp_p_together
+        and float(_p(hosp_p)) < 0.05 < float(_p(hosp_p_together)),
         "an ordinary year moves deaths about the same either way, and a change must be larger "
         "than that to be found four times in five": max(death_errors) - min(death_errors) < 1e-9
         and abs(round(100 * (1 - math.exp(-ordinary))) - round(100 * ordinary)) <= 1
@@ -515,6 +536,17 @@ def _facts() -> SimpleNamespace:
         and float(without_trend.ratio_to_trend_low) > 1
         and int(hosp_trend.first_year) == scatter_first
         and int(hosp_trend.last_year) == base_year,
+        "the trend reading gives deaths and admissions under every denominator and leaves out "
+        "injury crashes, whose step in urban recording lies inside the scatter window while "
+        "interurban ones fell": trend_outcomes
+        == {"deaths_30d", "hospitalised_30d", "hospitalised_without_pmv_other"}
+        and set(trend.index.get_level_values("denominator")) == set(risk_trends.DENOMINATORS)
+        and scatter_first <= urban_from < urban_to <= scatter_last
+        and urban_step > 0 > interurban_then,
+        "for deaths as a count the trend reading continues the projection's trend with the same "
+        "variance, its range set on the logarithmic scale and the projection's on the count's": (
+            same_trend
+        ),
         "measured interurban kilometres per tonne grew faster after the base year than the "
         "admissions threshold against it, after almost no growth over the scatter window, and "
         "less than the trend reading would need": hosp_drift < drift_after
@@ -623,9 +655,9 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"<p>People admitted to hospital after a crash rose {size(hosp.loc['road_fuel'])} per "
         "tonne of road fuel, just beyond ordinary variation, though not once the table's "
         f"{WORDS[len(SINCE_ROWS)]} comparisons are allowed for (p = {_p(f.hosp_p)}, or "
-        f"{_p(f.hosp_p_together)} allowing for them). That excess would vanish had kilometres per "
-        f"tonne of fuel grown {_points_up(f.hosp_drift)}% a year since {base}; on the interurban "
-        "roads whose traffic is measured, kilometres per tonne of fuel grew "
+        f"{_p(f.hosp_p_together)} allowing for them). The rise would fall within that variation "
+        f"had kilometres per tonne of fuel grown {_points_up(f.hosp_drift)}% a year since {base}; "
+        "on the interurban roads whose traffic is measured, kilometres per tonne of fuel grew "
         f"{_fmt_pct(f.drift_after)} a year from {f.fit_end} to {f.km_last}, after almost no "
         f"growth over {f.scatter_first}–{f.fit_end}. Admissions, unlike deaths, depend on how "
         "completely the lesser casualties are recorded.</p>"
@@ -648,8 +680,9 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"{int(trend.first_year)}–{int(trend.last_year)}. Against that trend continued, "
         f"admissions per tonne in {last} were {_off(trend.ratio_to_trend)} above it (95% "
         f"interval {interval(trend.ratio_to_trend_low, trend.ratio_to_trend_high, 0)}), and "
-        f"{_off(f.without_trend.ratio_to_trend)} above it without personal mobility and other "
-        f"vehicles ({interval(f.without_trend.ratio_to_trend_low, f.without_trend.ratio_to_trend_high, 0)}); "
+        "without personal mobility and other vehicles "
+        f"{_off(f.without_trend.ratio_to_trend)} above their own "
+        f"({interval(f.without_trend.ratio_to_trend_low, f.without_trend.ratio_to_trend_high, 0)}); "
         f"kilometres per tonne would have had to grow {_points_up(f.hosp_trend_drift)}% a year "
         f"faster than over {int(trend.first_year)}–{int(trend.last_year)} for {last} to fall "
         "within the trend's range. "
@@ -844,7 +877,7 @@ def page_long_run(captions: dict[str, str]) -> str:
             ("risk_dispersion", "the year-to-year scatter of each count"),
             (
                 "risk_trend_reading",
-                f"each count against its own {f.scatter_first}–{f.scatter_last} trend",
+                f"deaths and admissions against their own {f.scatter_first}–{f.scatter_last} trend",
             ),
             ("risk_frequency_severity", "crash frequency and severity"),
             ("road_class_risk", "road types per measured kilometre"),
@@ -904,11 +937,18 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(float(f.per_fuel_index.ratio_to_base) - 1)} above {f.base_year}, within an "
         f"ordinary year's variation, but above a trend that kept falling, about "
         f"{_fmt_pct(-f.refit_slope, 0)} a year and {_fmt_pct(f.trend_fall, 0)} in all by "
-        f"{last}. The section on {last} against {f.base_year} also reads each count against its "
-        f"own {f.scatter_first}–{f.scatter_last} trend, continued: the interval allows for the "
-        "trend's uncertainty and for an ordinary year's scatter around it, with the count's "
-        f"scatter factor and Student's t, as in the comparison with {f.base_year} "
-        '(<a href="tables/risk_trend_reading.csv">trend reading</a>).</p>'
+        f"{last}.</p>"
+        f"<p>The section on {last} against {f.base_year} also reads hospital admissions per "
+        "tonne of fuel, all and without riders of personal mobility and other vehicles, against "
+        f"their own {f.scatter_first}–{f.scatter_last} trend, continued: each interval allows for "
+        "the trend's uncertainty and for an ordinary year's scatter around it, with the scatter "
+        f"factor of its count and Student's t, as in the comparison with {f.base_year}, and is "
+        "symmetric on the logarithmic scale. The linked table gives deaths and admissions under "
+        'every denominator (<a href="tables/risk_trend_reading.csv">trend reading</a>); it leaves '
+        "out injury crashes, whose trend over those years carries the step in recorded urban "
+        f"crashes of {f.urban_from}–{f.urban_to} described below. For deaths as a count it "
+        "continues the projection's trend with the same variance, but the projection's ranges are "
+        "symmetric on the scale of the count, so the two differ slightly.</p>"
     )
     body += figure(
         "l4_km_against_fuel",

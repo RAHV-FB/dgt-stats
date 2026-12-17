@@ -20,12 +20,12 @@ Deaths fell steeply to 2013 and have not fallen since.
 - **Strong.** The steep fall ended in 2013: fitted alone, the count of 2013–2019 changes +1.2% a
   year (95% interval −0.2% to +2.7%), against −10.9% a year before. A rise since is not established;
   2024 had 1,785 deaths.
-- **Moderate.** Deaths per tonne of road fuel sold fell by 76% between 1996 and 2024; how the fall
-  divides between fewer crashes and less deadly ones cannot be told. Per injury crash, recorded
-  crashes per tonne fell 13% and deaths per crash 73%, but recorded injury crashes rose 13% from
-  1997 to 1998 and urban ones 26% over 2013–2016; per person admitted to hospital, admissions per
-  tonne fell 79% and deaths per admission rose 15%. Each split depends on how completely the lesser
-  casualties are recorded.
+- **Moderate.** Deaths per tonne of road fuel sold fell by 76% between 1996 and 2024.
+- **Not established.** How that fall divides between fewer crashes and less deadly ones. Per injury
+  crash, recorded crashes per tonne fell 13% and deaths per crash 73%, but recorded injury crashes
+  rose 13% from 1997 to 1998 and urban ones 26% over 2013–2016; per person admitted to hospital,
+  admissions per tonne fell 79% and deaths per admission rose 15%. Each split depends on how
+  completely the lesser casualties are recorded.
 - **Not established.** A post-pandemic rise in risk. Per tonne of fuel, 2023 and 2024 are 16% and
   14% above the trend of 2011–2019, outside its range, but 8% above a trend started in 2013 and
   inside its range. Deaths per measured interurban kilometre in 2023 are 5% above trend, inside its
@@ -33,9 +33,9 @@ Deaths fell steeply to 2013 and have not fallen since.
 - **Weak.** Hospital admissions per tonne of road fuel in 2024 are 13% above 2019, just beyond
   ordinary year-to-year variation (95% interval of the change +1.6% to +25.6%), and 40% above their
   falling 2013–2019 trend (+21% to +62%). Without riders of personal mobility vehicles, which burn
-  no road fuel, and of other vehicles, the rise on 2019 is 8.8% (−2.6% to +21.5%), within that
-  variation. Admissions depend on how completely they are recorded, and fuel sold is not kilometres
-  driven.
+  no road fuel, and of other vehicles, admissions per tonne are 8.8% above 2019 (−2.6% to +21.5%),
+  within that variation, but still 35% above their own trend (+16% to +57%). Admissions depend on
+  how completely they are recorded, and fuel sold is not kilometres driven.
 - **Not established.** A change in deaths since 2019. Deaths in 2024 are 1.7% above 2019 (95%
   interval of the change, allowing for ordinary year-to-year variation, −8.3% to +12.9%); a real
   rise of 15% would be found four times in five.

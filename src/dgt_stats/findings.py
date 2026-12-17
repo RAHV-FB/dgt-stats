@@ -110,15 +110,15 @@ def _long_run() -> list[str]:
             > float(deaths.loc[end])
             and float(alone.annual_change) > 0,
             "admissions per tonne of fuel are just beyond ordinary year-to-year variation, within "
-            "it without personal mobility and other vehicles, and above their falling trend": float(
-                hosp_fuel.ratio_to_base
-            )
-            > 1
+            "it without personal mobility and other vehicles, and above their falling trend both "
+            "with and without them": float(hosp_fuel.ratio_to_base) > 1
             and float(hosp_fuel.ratio_low_yty) > 1
             and 0.01 < float(hosp_fuel.p_value) < 0.05
+            and float(f.without.ratio_to_base) > 1
             and float(f.without.ratio_low_yty) <= 1 <= float(f.without.ratio_high_yty)
             and float(f.hosp_trend.trend_annual_change) < 0
-            and float(f.hosp_trend.ratio_to_trend_low) > 1,
+            and float(f.hosp_trend.ratio_to_trend_low) > 1
+            and float(f.without_trend.ratio_to_trend_low) > 1,
             "deaths fell by about three quarters to the end of the steep fall": 0.7 < fall < 0.8,
             "the steepest fall is the fall to the last segment": int(f.steep.end)
             == int(f.flat.start),
@@ -172,15 +172,18 @@ def _long_run() -> list[str]:
         _claim(
             "Moderate",
             f"Deaths per tonne of road fuel sold fell by {_fmt_pct(per_tonne_fall, 0)} between "
-            f"{f.split_first} and {f.split_last}; how the fall divides between fewer crashes and "
-            "less deadly ones cannot be told. Per injury crash, recorded crashes per tonne fell "
-            f"{_fmt_pct(crash_gain, 0)} and deaths per crash {_fmt_pct(1 - float(f.severity), 0)}, "
-            f"but recorded injury crashes rose {_fmt_pct(f.step_all, 0)} from {f.step_year - 1} "
-            f"to {f.step_year} and urban ones {_fmt_pct(f.urban_step, 0)} over "
-            f"{f.urban_from}–{f.urban_to}; per person admitted to hospital, admissions per tonne "
-            f"fell {_fmt_pct(1 - float(f.admitted), 0)} and deaths per admission rose "
-            f"{_fmt_pct(float(f.per_admission) - 1, 0)}. Each split depends on how completely the "
-            "lesser casualties are recorded.",
+            f"{f.split_first} and {f.split_last}.",
+        ),
+        _claim(
+            "Not established",
+            "How that fall divides between fewer crashes and less deadly ones. Per injury crash, "
+            f"recorded crashes per tonne fell {_fmt_pct(crash_gain, 0)} and deaths per crash "
+            f"{_fmt_pct(1 - float(f.severity), 0)}, but recorded injury crashes rose "
+            f"{_fmt_pct(f.step_all, 0)} from {f.step_year - 1} to {f.step_year} and urban ones "
+            f"{_fmt_pct(f.urban_step, 0)} over {f.urban_from}–{f.urban_to}; per person admitted "
+            f"to hospital, admissions per tonne fell {_fmt_pct(1 - float(f.admitted), 0)} and "
+            f"deaths per admission rose {_fmt_pct(float(f.per_admission) - 1, 0)}. Each split "
+            "depends on how completely the lesser casualties are recorded.",
         ),
         _claim(
             "Not established",
@@ -202,11 +205,14 @@ def _long_run() -> list[str]:
             f"{int(f.hosp_trend.first_year)}–{int(f.hosp_trend.last_year)} trend "
             f"({_signed(f.hosp_trend.ratio_to_trend_low - 1, 0)} to "
             f"{_signed(f.hosp_trend.ratio_to_trend_high - 1, 0)}). Without riders of personal "
-            "mobility vehicles, which burn no road fuel, and of other vehicles, the rise on "
-            f"{f.base_year} is {_fmt_pct(f.without.ratio_to_base - 1, 1)} "
+            "mobility vehicles, which burn no road fuel, and of other vehicles, admissions per "
+            f"tonne are {_fmt_pct(f.without.ratio_to_base - 1, 1)} above {f.base_year} "
             f"({_signed(f.without.ratio_low_yty - 1)} to {_signed(f.without.ratio_high_yty - 1)}), "
-            "within that variation. Admissions depend on how completely they are recorded, and "
-            "fuel sold is not kilometres driven.",
+            "within that variation, but still "
+            f"{_fmt_pct(f.without_trend.ratio_to_trend - 1, 0)} above their own trend "
+            f"({_signed(f.without_trend.ratio_to_trend_low - 1, 0)} to "
+            f"{_signed(f.without_trend.ratio_to_trend_high - 1, 0)}). Admissions depend on how "
+            "completely they are recorded, and fuel sold is not kilometres driven.",
         ),
         _claim(
             "Not established",

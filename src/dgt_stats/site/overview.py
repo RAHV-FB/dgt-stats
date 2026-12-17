@@ -103,9 +103,11 @@ def _deaths() -> str:
     steep, flat = count.loc[count.annual_change.idxmin()], count.iloc[-1]
     end = int(steep.end)
     fall = 1 - float(headline.loc[end]) / float(headline.loc[first])
-    # The count's last segment refitted on its own years, the trend the long-run page quotes.
+    # The count's last segment refitted on its own years, the trend the long-run page quotes; the
+    # refit ends the year before its projection starts.
     projections = read_table("longrun_projection_sensitivity")
-    alone = projections[(projections.measure == "count") & (projections.variant == "main")].iloc[0]
+    main = projections[(projections.measure == "count") & (projections.variant == "main")]
+    alone, refit_end = main.iloc[0], int(main.year.min()) - 1
     _require(
         "deaths",
         {
@@ -125,7 +127,7 @@ def _deaths() -> str:
         "since",
         f"{_fmt_int(headline.loc[first])} people died in {first}, "
         f"{_fmt_int(headline.loc[end])} in {end} and {_fmt_int(headline.loc[last])} in {last}, "
-        f"and fitted alone the count of {end}–{BASE_YEAR} rises "
+        f"and fitted alone the count of {end}–{refit_end} rises "
         f"{_fmt_pct(float(alone.annual_change))} a year (95% interval "
         f"{_signed_pct(float(alone.annual_change_low), 1)} to "
         f"{_signed_pct(float(alone.annual_change_high), 1)}), a rise that is not statistically "

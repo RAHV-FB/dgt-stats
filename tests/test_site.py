@@ -665,6 +665,8 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert p_values[-1] == min(p_values) and 0.01 < p_values[-1] < 0.05 < together
     assert f"p = {p_values[-1]:.2f}, or {together:.2f} allowing" in since
     assert "a year since 2019" in since and "a year faster.</p>" not in since
+    # Under that drift the excess would fall within ordinary variation; it would not vanish.
+    assert "would vanish" not in since and "rise would fall within that variation had" in since
     # Who the extra admissions were, and the rise without personal mobility and other vehicles,
     # whose travel burns no road fuel.
     panel = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year")
@@ -684,7 +686,19 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert per_tonne.trend_annual_change < 0 and per_tonne.ratio_to_trend_low > 1
     assert f"{components._fmt_pct(-per_tonne.trend_annual_change)} a year per tonne" in since
     assert f"{components._fmt_pct(per_tonne.ratio_to_trend - 1, 0)} above it" in since
+    # Without personal mobility and other vehicles the subset is read against its own trend.
+    subset = trend.loc[("hospitalised_without_pmv_other", "road_fuel")]
+    above = components._fmt_pct(subset.ratio_to_trend - 1, 0)
+    assert subset.ratio_to_trend_low > 1
+    assert f"other vehicles {above} above their own (" in since
     assert 'href="tables/risk_trend_reading.csv"' in long_run
+    # The trend table carries deaths and admissions only: over 2013-2019 the injury crashes'
+    # trend carries the step in recorded urban crashes.
+    assert set(trend.index.get_level_values("outcome")) == {
+        "deaths_30d",
+        "hospitalised_30d",
+        "hospitalised_without_pmv_other",
+    }
     # Since the count's last turning point, deaths have not fallen and a rise is not clear; the
     # 24-hour count, which the police count directly, rose less, and the years back inside the
     # range lie near the plateau's average.
@@ -717,6 +731,15 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert "l2_observed_over_trend" not in long_run + notes
     assert 'href="tables/longrun_segments.csv"' in notes
     assert 'href="data.html#long-run-method"' in long_run
+    # The notes say what the section on the last year reads against the trend, admissions per
+    # tonne of fuel and not every count, and why the trend table leaves injury crashes out.
+    assert "reads each count against its own" not in notes
+    assert "also reads hospital admissions per tonne of fuel" in notes
+    assert "it leaves out injury crashes" in notes and "recorded urban crashes" in notes
+    # For deaths as a count the table's ranges and the projection's differ only in the scale on
+    # which each is symmetric, which the notes say.
+    assert "symmetric on the logarithmic scale" in notes
+    assert "projection's ranges are symmetric on the scale of the count" in notes
     assert "occupant" not in long_run.lower() and "per registered vehicle" not in long_run
     series = pd.read_csv(TABLES_DIR / "longrun_series.csv")
     assert set(series.measure) == {"count", "road_fuel"}
@@ -743,7 +766,7 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert 'href="tables/risk_frequency_severity.csv"' in long_run
     assert 'href="tables/road_class_risk.csv"' in long_run
     # The split is shown both ways and not attributed to severity (the home page leaves it to this
-    # page, and the findings say it cannot be told); the per-fuel excess is shown under another
+    # page, and the findings label it not established); the per-fuel excess is shown under another
     # start of the trend.
     assert "admitted to hospital" in long_run
     document = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")

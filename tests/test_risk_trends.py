@@ -232,9 +232,18 @@ def test_admissions_split_by_zone_and_by_vehicle_add_up() -> None:
 @pytestmark_data
 def test_the_trend_reading_continues_the_scatter_windows_trend() -> None:
     reading = risk_trends.trend_reading()
+    # Deaths and admissions under every denominator. Injury crashes are left out: over the
+    # scatter window their count rose mainly through a step in the recording of urban crashes,
+    # which their trend would carry on as if it were a change on the roads.
     assert set(zip(reading.outcome, reading.denominator)) == {
-        (o, d) for o in risk_trends.OUTCOMES for d in risk_trends.DENOMINATORS
+        (o, d) for o in risk_trends.TREND_OUTCOMES for d in risk_trends.DENOMINATORS
     }
+    assert "crashes" in risk_trends.OUTCOMES and "crashes" not in risk_trends.TREND_OUTCOMES
+    panel = risk_trends.annual_panel().set_index("year")
+    first = risk_trends.SCATTER_YEARS[0]
+    crashes = panel.loc[[first, first + 3], ["crashes_urban", "crashes_interurban"]]
+    urban, interurban = (crashes.iloc[1] / crashes.iloc[0] - 1).to_numpy()
+    assert urban > 0.2 and interurban < 0
     assert (reading.year > risk_trends.SCATTER_YEARS[1]).all()
     assert (reading.ratio_to_trend == reading["count"] / reading.expected).all()
     # Each count carries its own scatter, as in the comparison with the base year.
