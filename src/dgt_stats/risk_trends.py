@@ -4,7 +4,10 @@ Two questions share this module because they share the denominators.
 
 * **2019 to 2024.** Did the counts change after the pandemic once they are divided by something?
   Deaths, hospitalised injured and injury crashes are set against residents and road fuel. Each is
-  indexed to 2019, with the uncertainty of the change.
+  indexed to 2019, with the uncertainty of the change (``risk_index``). Deaths and the hospitalised
+  are also set against their own 2013–2019 trend continued (``trend_reading``): the first asks
+  whether the rate rose, the second whether it kept to the course it was on. Injury crashes are
+  not, because over those years their rise is almost all a step in recorded urban crashes.
 * **1993 to 2024.** Which of the changes in the long series are structural and which are the
   pandemic? A segmented (joinpoint) log-linear trend is fitted to the deaths of 1993–2019, with the
   number and position of its turning points chosen by the data, and its last segment, refitted on
@@ -36,7 +39,7 @@ from functools import cache
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-from scipy import stats
+from scipy import optimize, stats
 
 from dgt_stats import io_exposure, io_population, io_tables, io_traffic, rates
 from dgt_stats.paths import DGT_PROCESSED_CRASHES
@@ -58,8 +61,24 @@ SCATTER_YEARS = (2013, 2019)
 OUTCOMES = {
     "deaths_30d": "Deaths within 30 days",
     "hospitalised_30d": "Injured and hospitalised",
+    "hospitalised_without_pmv_other": (
+        "Injured and hospitalised, without riders of personal mobility and other vehicles"
+    ),
     "crashes": "Injury crashes",
 }
+# The outcomes ``trend_reading`` sets against their own trend. Injury crashes are left out: over
+# the scatter window their rise is almost all a step in recorded urban crashes (2013–2016, while
+# interurban ones fell, and flat from then on), so their trend would carry that step on into later
+# years, which would then read as below it.
+TREND_OUTCOMES = ("deaths_30d", "hospitalised_30d", "hospitalised_without_pmv_other")
+# The yearbook's vehicle types whose admitted riders ``hospitalised_without_pmv_other`` leaves out.
+# Personal mobility vehicles (VMP: electric scooters and the like) burn no road fuel and have a
+# column of their own only from 2020, so they are left out together with the other vehicles, the
+# group most likely to have held them before: the comparison then does not depend on where they
+# were counted.
+PMV = "VMP"
+OTHER_VEHICLES = "Otros"
+MOTORCYCLES = "Motocicletas"
 # Denominator key -> (exposure column, label, rate per this many units of exposure).
 DENOMINATORS: dict[str, tuple[str | None, str, float]] = {
     "count": (None, "Count, no denominator", 1.0),
@@ -83,24 +102,50 @@ def t_quantile(df: float) -> float:
 def annual_outcomes() -> pd.DataFrame:
     """Injury crashes, 30-day deaths and hospitalised injured per year, national, 1993 onwards.
 
-    With injury crashes on interurban roads and in towns (``crashes_interurban``, ``crashes_urban``: the recording of
+    With injury crashes on interurban roads and in towns (``crashes_interurban``, ``crashes_urban``: recorded
     urban crashes rose in steps that the national count inherits), and deaths within 24 hours
     (``deaths_24h``: counted directly by the police in every year, whereas DGT estimated the 30-day
     deaths of 1993–2010 from them with correction factors).
+
+    The hospitalised are also split by zone (``hospitalised_interurban``, ``hospitalised_urban``,
+    from the monthly sheets) and by the vehicle of the admitted driver or passenger (the yearbook's
+    table of drivers and passengers by vehicle type; the rest are pedestrians): ``hospitalised_pmv``
+    counts riders of personal mobility vehicles from the year the yearbook gives them a column,
+    ``hospitalised_pmv_other`` them and the riders of other vehicles, ``hospitalised_motorcycle``
+    motorcyclists, and ``hospitalised_without_pmv_other`` everyone admitted but the riders of
+    personal mobility and other vehicles.
     """
     annual = io_tables.read_table("series_annual")
     zones = annual.pivot_table(
         index="year", columns=["metric", "zone"], values="value", aggfunc="first"
     )
-    out = zones.xs("all", axis=1, level="zone")[list(OUTCOMES)].copy()
+    counted = [outcome for outcome in OUTCOMES if outcome in zones.columns.get_level_values(0)]
+    out = zones.xs("all", axis=1, level="zone")[counted].copy()
     for zone in ("interurban", "urban"):
         out[f"crashes_{zone}"] = zones[("crashes", zone)]
     monthly = io_tables.read_table("series_monthly")
-    out["deaths_24h"] = (
-        monthly[(monthly.metric == "deaths_24h") & (monthly.zone == "all")]
-        .groupby("year")
-        .value.sum(min_count=12)
-    )
+
+    def yearly(metric: str, zone: str) -> pd.Series:
+        rows = monthly[(monthly.metric == metric) & (monthly.zone == zone)]
+        return rows.groupby("year").value.sum(min_count=12)
+
+    out["deaths_24h"] = yearly("deaths_24h", "all")
+    for zone in ("interurban", "urban"):
+        out[f"hospitalised_{zone}"] = yearly("hospitalised_30d", zone)
+    users = io_tables.read_table("series_road_users")
+    users = users[
+        (users.population == "drivers_and_passengers")
+        & (users.severity == "hospitalised_30d")
+        & (users.zone == "all")
+    ].pivot_table(index="year", columns="vehicle_type", values="value", aggfunc="first")
+    # A personal mobility vehicle has no count before its column starts.
+    parts = users.drop(columns="TOTAL").fillna({PMV: 0.0})
+    if not np.allclose(parts.sum(axis=1), users.TOTAL):
+        raise ValueError("hospitalised drivers and passengers: the vehicle types do not add up")
+    out["hospitalised_pmv"] = users[PMV]
+    out["hospitalised_pmv_other"] = parts[PMV] + parts[OTHER_VEHICLES]
+    out["hospitalised_motorcycle"] = parts[MOTORCYCLES]
+    out["hospitalised_without_pmv_other"] = out.hospitalised_30d - out.hospitalised_pmv_other
     out.index = out.index.astype(int)
     out.columns.name = None
     return out
@@ -196,6 +241,8 @@ def risk_index(base_year: int = BASE_YEAR) -> pd.DataFrame:
     ``year_to_year_dispersion``, so they cover an ordinary year's variation and not just Poisson
     chance; the pages read changes against these. Because that dispersion is estimated from seven
     years, they use the Student-t quantile with its residual degrees of freedom, not the normal.
+    They are the interval of the change, centred on it; the same spread around 1 is the range of
+    an ordinary year's change. ``p_value`` is the two-sided p-value of the same t test of no change.
     """
     panel = annual_panel().set_index("year")
     scatter = year_to_year_dispersion().set_index("outcome")
@@ -218,9 +265,9 @@ def risk_index(base_year: int = BASE_YEAR) -> pd.DataFrame:
                 ratio, ratio_low, ratio_high = rates.rate_ratio(
                     count, exposure, base_count, base_exposure
                 )
-                spread = float(quantile[numerator]) * np.sqrt(
-                    float(dispersion[numerator]) * (1 / count + 1 / base_count)
-                )
+                error = np.sqrt(float(dispersion[numerator]) * (1 / count + 1 / base_count))
+                spread = float(quantile[numerator]) * error
+                df = float(scatter.loc[numerator, "df_resid"])
                 records.append(
                     {
                         "outcome": outcome,
@@ -238,10 +285,127 @@ def risk_index(base_year: int = BASE_YEAR) -> pd.DataFrame:
                         "ratio_high": ratio_high,
                         "ratio_low_yty": ratio * np.exp(-spread),
                         "ratio_high_yty": ratio * np.exp(spread),
+                        "p_value": float(2 * stats.t.sf(abs(np.log(ratio)) / error, df)),
                         "index": 100 * ratio,
                     }
                 )
     return pd.DataFrame.from_records(records)
+
+
+def against_trend(
+    window: pd.DataFrame,
+    later: pd.DataFrame,
+    outcome: str,
+    column: str | None,
+    dispersion: float,
+    df: int,
+) -> pd.DataFrame:
+    """Each year of ``later`` against the log-linear Poisson trend of ``outcome`` over ``window``.
+
+    The trend is fitted with the logarithm of ``column`` as an offset (none for the count) and its
+    scale fixed at ``dispersion``, and continued to every year of ``later`` with that year's
+    exposure. ``ratio_to_trend`` is the year's count over the trend's. The variance of its
+    logarithm is the dispersion times the trend's own (x'(X'WX)⁻¹x) plus that of a year's scatter
+    around it (dispersion / expected), and the interval uses Student's t with ``df`` degrees of
+    freedom: ``ratio_to_trend_low`` and ``ratio_to_trend_high`` are centred on the ratio, and
+    ``range_low`` and ``range_high`` are the same spread around 1, where a year on the trend would
+    fall.
+    """
+    first = int(window.index.min())
+    design = sm.add_constant(window.index.to_numpy(dtype=float) - first)
+    offset = None if column is None else np.log(window[column].to_numpy(dtype=float))
+    model = sm.GLM(
+        window[outcome].to_numpy(dtype=float), design, family=sm.families.Poisson(), offset=offset
+    )
+    fit = model.fit(scale=dispersion)
+    params, cov = np.asarray(fit.params), np.asarray(fit.cov_params())
+    quantile = t_quantile(df)
+    records = []
+    for year, row in later.iterrows():
+        x = np.array([1.0, float(year) - first])
+        exposure = 1.0 if column is None else float(row[column])
+        expected = float(np.exp(x @ params)) * exposure
+        count = float(row[outcome])
+        spread = quantile * float(np.sqrt(x @ cov @ x + dispersion / expected))
+        ratio = count / expected
+        records.append(
+            {
+                "year": int(year),
+                "count": count,
+                "exposure": exposure if column is not None else np.nan,
+                "expected": expected,
+                "ratio_to_trend": ratio,
+                "ratio_to_trend_low": ratio * np.exp(-spread),
+                "ratio_to_trend_high": ratio * np.exp(spread),
+                "range_low": float(np.exp(-spread)),
+                "range_high": float(np.exp(spread)),
+                "trend_annual_change": float(np.exp(params[1]) - 1),
+            }
+        )
+    return pd.DataFrame.from_records(records)
+
+
+def trend_reading(years: tuple[int, int] = SCATTER_YEARS) -> pd.DataFrame:
+    """Deaths and the hospitalised (``TREND_OUTCOMES``) under each denominator against their own
+    trend over ``years``, continued.
+
+    ``risk_index`` sets each later year against the base year: did the rate rise? This sets it
+    against the trend the rate was on (``against_trend``): did it keep to that course? The two
+    differ when the rate was moving before the base year. Each trend is fitted over the stretch
+    whose scatter measures an ordinary year, with the scatter and the Student-t quantile of the
+    numerator's ``year_to_year_dispersion``, as in ``risk_index``. ``trend_annual_change`` is the
+    trend's yearly change; one row per outcome, denominator and year after the trend. Injury
+    crashes are left out (see ``TREND_OUTCOMES``). The intervals are on the log scale, centred on
+    the ratio as in ``risk_index``; the long-run projection (``project_segment``) puts the same
+    variance on the count scale, so for deaths as a count its ranges differ slightly from these.
+    """
+    panel = annual_panel().set_index("year")
+    scatter = year_to_year_dispersion(years).set_index("outcome")
+    window, later = panel.loc[years[0] : years[1]], panel.loc[years[1] + 1 :]
+    frames = []
+    for outcome in TREND_OUTCOMES:
+        outcome_label = OUTCOMES[outcome]
+        dispersion = float(scatter.loc[outcome, "dispersion"])
+        df = int(scatter.loc[outcome, "df_resid"])
+        for key, (column, label, _) in DENOMINATORS.items():
+            frame = against_trend(window, later, outcome, column, dispersion, df)
+            frame.insert(0, "outcome", outcome)
+            frame.insert(1, "outcome_label", outcome_label)
+            frame.insert(2, "denominator", key)
+            frame.insert(3, "denominator_label", label)
+            frame.insert(4, "first_year", years[0])
+            frame.insert(5, "last_year", years[1])
+            frame.insert(6, "dispersion", dispersion)
+            frame.insert(7, "df_resid", df)
+            frames.append(frame)
+    return pd.concat(frames, ignore_index=True)
+
+
+def holm(p_values: list[float]) -> list[float]:
+    """Holm's step-down adjustment of p-values for the number of comparisons made together."""
+    order = np.argsort(p_values)
+    count = len(p_values)
+    adjusted = np.empty(count)
+    running = 0.0
+    for rank, index in enumerate(order):
+        running = max(running, min(1.0, (count - rank) * float(p_values[index])))
+        adjusted[index] = running
+    return adjusted.tolist()
+
+
+def detectable_change(error: float, df: float, power: float = 0.8) -> float:
+    """The smallest true change, as a ratio above 1, that a two-sided t test at ``COVERAGE`` with
+    standard error ``error`` on the log scale and ``df`` degrees of freedom finds with probability
+    ``power`` (from the noncentral t distribution)."""
+    critical = t_quantile(df)
+
+    def shortfall(log_change: float) -> float:
+        shift = log_change / error
+        found = stats.nct.sf(critical, df, shift) + stats.nct.cdf(-critical, df, shift)
+        return float(found) - power
+
+    # Eight standard errors are found with near certainty; beyond them scipy's tail can fail.
+    return float(np.exp(optimize.brentq(shortfall, 1e-9 * error, 8 * error)))
 
 
 FREQUENCY_SEVERITY_BASE = 1996

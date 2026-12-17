@@ -1002,23 +1002,91 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     long_run = (built / "long-run.html").read_text(encoding="utf-8")
     index = pd.read_csv(TABLES_DIR / "risk_index.csv")
     # The last year against 2019: deaths as a count, per resident and per tonne of fuel, and
-    # admissions per tonne, each with its change and its interval for an ordinary year.
+    # admissions per tonne, each with its change and the interval of the change, widened for an
+    # ordinary year's variation (an interval centred on the change, not a range around no change).
     since = long_run[long_run.index('id="since-2019"') :]
     since = since[: since.index("<h2", 1)]
     latest = index[index.year == index.year.max()].set_index(["outcome", "denominator"])
-    for outcome, key in (
+    shown = (
         ("deaths_30d", "count"),
         ("deaths_30d", "residents"),
         ("deaths_30d", "road_fuel"),
         ("hospitalised_30d", "road_fuel"),
-    ):
+    )
+    for outcome, key in shown:
         row = latest.loc[(outcome, key)]
         assert components._change(float(row.ratio_to_base)) in since, (outcome, key)
         assert components._change(float(row.ratio_low_yty)) in since, (outcome, key)
         assert components._change(float(row.ratio_high_yty)) in since, (outcome, key)
+    assert "95% interval of the change" in since and "for an ordinary year" not in since
     assert "licence holder" not in since and "registered vehicle" not in since
     dispersion = pd.read_csv(TABLES_DIR / "risk_dispersion.csv").set_index("outcome")
     assert components._fmt_dec(dispersion.loc["deaths_30d", "dispersion"]) in since
+    # The admissions excess against 2019 is just beyond ordinary variation, and not once the
+    # table's four comparisons are allowed for (for the smallest p-value, Holm's adjustment
+    # multiplies it by their number); the threshold drift is stated since 2019.
+    p_values = [float(latest.loc[pair, "p_value"]) for pair in shown]
+    together = len(p_values) * p_values[-1]
+    assert p_values[-1] == min(p_values) and 0.01 < p_values[-1] < 0.05 < together
+    assert f"p = {p_values[-1]:.2f}, or {together:.2f} allowing" in since
+    assert "a year since 2019" in since and "a year faster.</p>" not in since
+    # Under that drift the excess would fall within ordinary variation; it would not vanish.
+    assert "would vanish" not in since and "rise would fall within that variation had" in since
+    # Who the extra admissions were, and the rise without personal mobility and other vehicles,
+    # whose travel burns no road fuel.
+    panel = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year")
+    rise = panel.loc[int(index.year.max())] - panel.loc[2019]
+    assert f"{components._fmt_int(rise.hospitalised_30d)} more people admitted" in since
+    assert f"{components._fmt_int(rise.hospitalised_urban)} were hurt on urban streets" in since
+    assert f"other vehicles account for {components._fmt_int(rise.hospitalised_pmv_other)}" in since
+    assert f"motorcyclists for {components._fmt_int(rise.hospitalised_motorcycle)}" in since
+    without = latest.loc[("hospitalised_without_pmv_other", "road_fuel")]
+    assert without.ratio_low_yty < 1 < without.ratio_to_base
+    for value in (without.ratio_low_yty, without.ratio_high_yty):
+        assert components._change(float(value)) in since
+    # Against the trend admissions were on over 2013-2019, continued, they lie far above it.
+    trend = pd.read_csv(TABLES_DIR / "risk_trend_reading.csv")
+    trend = trend[trend.year == trend.year.max()].set_index(["outcome", "denominator"])
+    per_tonne = trend.loc[("hospitalised_30d", "road_fuel")]
+    assert per_tonne.trend_annual_change < 0 and per_tonne.ratio_to_trend_low > 1
+    assert f"{components._fmt_pct(-per_tonne.trend_annual_change)} a year per tonne" in since
+    assert f"{components._fmt_pct(per_tonne.ratio_to_trend - 1, 0)} above it" in since
+    # Without personal mobility and other vehicles the subset is read against its own trend.
+    subset = trend.loc[("hospitalised_without_pmv_other", "road_fuel")]
+    above = components._fmt_pct(subset.ratio_to_trend - 1, 0)
+    assert subset.ratio_to_trend_low > 1
+    assert f"other vehicles {above} above their own (" in since
+    assert 'href="tables/risk_trend_reading.csv"' in long_run
+    # The trend table carries deaths and admissions only: over 2013-2019 the injury crashes'
+    # trend carries the step in recorded urban crashes.
+    assert set(trend.index.get_level_values("outcome")) == {
+        "deaths_30d",
+        "hospitalised_30d",
+        "hospitalised_without_pmv_other",
+    }
+    # Since the count's last turning point, deaths have not fallen and a rise is not clear; the
+    # 24-hour count, which the police count directly, rose less, and the years back inside the
+    # range lie near the plateau's average.
+    projections = pd.read_csv(TABLES_DIR / "longrun_projection_sensitivity.csv")
+    first_years = projections.groupby(["measure", "variant"]).first()
+    alone, alone_24h = first_years.loc[("count", "main")], first_years.loc[("count", "deaths_24h")]
+    turn = int(alone.segment_start)
+    assert alone.annual_change_low < 0 < alone.annual_change < alone.annual_change_high
+    assert f"and have not fallen since: {components._fmt_int(panel.deaths_30d[turn])}" in long_run
+    for page in (long_run, (built / "index.html").read_text(encoding="utf-8")):
+        assert "no clear rise or fall" not in page and "levelled off" not in page
+        assert "have not fallen since" in page
+        assert f"(95% interval {site._signed_pct(alone.annual_change_low, 1)} to" in page
+    last_year = int(index.year.max())
+    assert (
+        f"from {components._fmt_int(panel.deaths_24h[turn])} in {turn} to "
+        f"{components._fmt_int(panel.deaths_24h[last_year])} in {last_year}"
+    ) in long_run
+    assert int(alone_24h.segment_start) == turn
+    assert f"{site._signed_pct(alone_24h.annual_change_high, 1)})" in long_run
+    mean = dispersion.loc["deaths_30d", "mean_count"]
+    assert f"average of {components._fmt_int(mean)} deaths a year" in long_run
+    assert site._signed_pct(panel.deaths_30d[last_year] / mean - 1, 1) in long_run
     # The projection under other choices is a technical note on the methodology page; the
     # measured-kilometre check, with its figure in the notes, is stated on the page itself.
     data = (built / "data.html").read_text(encoding="utf-8")
@@ -1028,6 +1096,15 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert "l2_observed_over_trend" not in long_run + notes
     assert 'href="tables/longrun_segments.csv"' in notes
     assert 'href="data.html#long-run-method"' in long_run
+    # The notes say what the section on the last year reads against the trend, admissions per
+    # tonne of fuel and not every count, and why the trend table leaves injury crashes out.
+    assert "reads each count against its own" not in notes
+    assert "also reads hospital admissions per tonne of fuel" in notes
+    assert "it leaves out injury crashes" in notes and "recorded urban crashes" in notes
+    # For deaths as a count the table's ranges and the projection's differ only in the scale on
+    # which each is symmetric, which the notes say.
+    assert "symmetric on the logarithmic scale" in notes
+    assert "projection's ranges are symmetric on the scale of the count" in notes
     assert "occupant" not in long_run.lower() and "per registered vehicle" not in long_run
     series = pd.read_csv(TABLES_DIR / "longrun_series.csv")
     assert set(series.measure) == {"count", "road_fuel"}
@@ -1054,10 +1131,13 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert 'href="tables/risk_frequency_severity.csv"' in long_run
     assert 'href="tables/road_class_risk.csv"' in long_run
     # The split is shown both ways and not attributed to severity (the home page leaves it to this
-    # page); the per-fuel excess is shown under another start of the trend.
+    # page, and the findings label it not established); the per-fuel excess is shown under another
+    # start of the trend.
     assert "admitted to hospital" in long_run
-    for page in (long_run, (built / "index.html").read_text(encoding="utf-8")):
+    document = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    for page in (long_run, (built / "index.html").read_text(encoding="utf-8"), document):
         assert "mostly because crashes became less deadly" not in page
+        assert "the fall is mostly in deaths per crash" not in page
     assert 'href="tables/longrun_projection_sensitivity.csv"' in long_run
     # The per-fuel excess is qualified by the extra growth in kilometres per tonne that would
     # bring each of the last two years inside the trend's range, read from the drift table.

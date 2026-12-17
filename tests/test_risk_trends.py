@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from dgt_stats import io_exposure, io_tables, risk_trends
@@ -175,6 +176,79 @@ def test_ordinary_variation_uses_t_with_the_scatter_fits_degrees_of_freedom() ->
         phi * (1 / row["count"] + 1 / base["count"])
     )
     assert np.log(row.ratio_high_yty / row.ratio_to_base) == pytest.approx(spread)
+    # The p-value is the same t test: below 5% exactly when the interval leaves out no change.
+    later = index[index.year > risk_trends.BASE_YEAR]
+    excludes = (later.ratio_low_yty > 1) | (later.ratio_high_yty < 1)
+    assert ((later.p_value < 0.05) == excludes).all()
+
+
+def test_a_rate_on_its_trend_reads_on_it_and_a_step_reads_above() -> None:
+    # A rate falling 4% a year against an exposure growing 1% a year: continued, the later years
+    # lie on the trend; with a 30% step after the fitted years they lie 30% above it, beyond its
+    # range, which widens as the trend runs on.
+    years = np.arange(2013, 2025)
+    exposure = 1e6 * 1.01 ** (years - 2013)
+    counts = np.round(9000 * 0.96 ** (years - 2013) * exposure / 1e6)
+    frame = pd.DataFrame({"count": counts, "exposure": exposure}, index=years)
+    window, later = frame.loc[:2019], frame.loc[2020:]
+    on = risk_trends.against_trend(window, later, "count", "exposure", 4.0, 5)
+    assert on.ratio_to_trend.to_numpy() == pytest.approx(1.0, abs=1e-3)
+    assert on.trend_annual_change.iloc[0] == pytest.approx(-0.04, abs=1e-3)
+    assert ((on.range_low < 1) & (1 < on.range_high)).all()
+    assert (np.diff(on.range_high.to_numpy()) > 0).all()
+    stepped = later.assign(count=later["count"] * 1.3)
+    above = risk_trends.against_trend(window, stepped, "count", "exposure", 4.0, 5)
+    assert above.ratio_to_trend.to_numpy() == pytest.approx(1.3, abs=2e-3)
+    assert (above.ratio_to_trend_low > 1).all()
+    assert (above.ratio_to_trend_low / above.ratio_to_trend).to_numpy() == pytest.approx(
+        above.range_low.to_numpy()
+    )
+
+
+def test_holm_and_the_detectable_change() -> None:
+    assert risk_trends.holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
+    # With many degrees of freedom the change found four times in five approaches the normal
+    # value, (1.96 + 0.84) standard errors; with few it is larger.
+    normal = np.exp((1.959964 + 0.841621) * 0.04)
+    assert risk_trends.detectable_change(0.04, 2000) == pytest.approx(normal, rel=1e-3)
+    assert risk_trends.detectable_change(0.04, 5) > normal
+
+
+@pytestmark_data
+def test_admissions_split_by_zone_and_by_vehicle_add_up() -> None:
+    panel = risk_trends.annual_panel().set_index("year")
+    zones = panel.hospitalised_interurban + panel.hospitalised_urban
+    assert (zones == panel.hospitalised_30d).all()
+    # Personal mobility vehicles have a column only from 2020; they and the other vehicles are
+    # left out together, and the rest of the admitted are everyone else.
+    pmv = panel.hospitalised_pmv
+    assert pmv.loc[:2019].isna().all() and pmv.loc[2020:].notna().all()
+    assert (panel.hospitalised_pmv_other >= pmv.fillna(0)).all()
+    parts = panel.hospitalised_without_pmv_other + panel.hospitalised_pmv_other
+    assert (parts == panel.hospitalised_30d).all()
+    assert (panel.hospitalised_motorcycle < panel.hospitalised_without_pmv_other).all()
+
+
+@pytestmark_data
+def test_the_trend_reading_continues_the_scatter_windows_trend() -> None:
+    reading = risk_trends.trend_reading()
+    # Deaths and admissions under every denominator. Injury crashes are left out: over the
+    # scatter window their count rose mainly through a step in recorded urban crashes, while
+    # interurban ones fell, which their trend would carry on into later years.
+    assert set(zip(reading.outcome, reading.denominator)) == {
+        (o, d) for o in risk_trends.TREND_OUTCOMES for d in risk_trends.DENOMINATORS
+    }
+    assert "crashes" in risk_trends.OUTCOMES and "crashes" not in risk_trends.TREND_OUTCOMES
+    panel = risk_trends.annual_panel().set_index("year")
+    first = risk_trends.SCATTER_YEARS[0]
+    crashes = panel.loc[[first, first + 3], ["crashes_urban", "crashes_interurban"]]
+    urban, interurban = (crashes.iloc[1] / crashes.iloc[0] - 1).to_numpy()
+    assert urban > 0.2 and interurban < 0
+    assert (reading.year > risk_trends.SCATTER_YEARS[1]).all()
+    assert (reading.ratio_to_trend == reading["count"] / reading.expected).all()
+    # Each count carries its own scatter, as in the comparison with the base year.
+    scatter = risk_trends.year_to_year_dispersion().set_index("outcome").dispersion
+    assert (reading.dispersion == reading.outcome.map(scatter)).all()
 
 
 @pytestmark_data
