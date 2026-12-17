@@ -12,7 +12,7 @@ import pytest
 
 from dgt_stats import site, summaries
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
-from dgt_stats.site import components
+from dgt_stats.site import components, retired
 from dgt_stats.site.style import FIGURE_SWITCH_REMS, STYLE
 
 pytestmark = pytest.mark.skipif(
@@ -34,7 +34,12 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def pages(built: Path) -> dict[str, str]:
-    return {page.stem: page.read_text(encoding="utf-8") for page in built.glob("*.html")}
+    # The not-found page writes its links from the site's root, so that they work at any depth;
+    # read here as the other pages write them.
+    return {
+        page.stem: page.read_text(encoding="utf-8").replace(f'="{retired.SITE_PATH}', '="')
+        for page in built.glob("*.html")
+    }
 
 
 def _main(text: str) -> str:
@@ -193,18 +198,14 @@ def test_long_pages_have_contents_and_short_pages_do_not(pages: dict[str, str]) 
         assert between == "", slug
 
 
-def test_technical_details_and_limitations_use_one_form(pages: dict[str, str]) -> None:
+def test_disclosures_and_limitations_use_one_form(pages: dict[str, str]) -> None:
     for slug in LIVE:
         main = _main(pages[slug])
-        # Every disclosure is either the contents list or a technical block with a specific label.
-        # A disclosure may carry an id, which a link in the text opens.
+        # The one disclosure is a long page's contents list: technical detail is set out on the
+        # methodology page, not folded away on the page it supports.
         details = re.findall(r'<details class="([^"]+)"[^>]*>', main)
-        assert set(details) <= {"toc-inline", "technical"}, slug
+        assert set(details) <= {"toc-inline"}, slug
         assert len(details) == main.count("<details"), slug
-        labels = re.findall(r'<details class="technical"[^>]*><summary>([^<]+)</summary>', main)
-        assert len(labels) == len(set(labels)), slug
-        for label in labels:
-            assert len(label) > 10 and label.lower() not in {"details", "more", "technical"}
         for note in re.findall(r'<aside class="limit"[^>]*>(.*?)</aside>', main, re.S):
             assert '<span class="limit-label">Limitations.</span> ' in note, slug
         # Every article closes on the same block: its tables, its method (the methodology page is

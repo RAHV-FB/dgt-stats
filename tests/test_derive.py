@@ -42,6 +42,14 @@ def test_add_fields_outcomes_and_groupings() -> None:
         "other",
         "<NA>",
     ]
+    # Both kinds of conventional road (codes 5 and 6, whose split the Catalan records change in
+    # 2021) and roads for motor vehicles (4) form one group; dual carriageways are autovías alone.
+    assert list(derive.road_group(pd.Series([3, 4, 5, 6]))) == [
+        "dual_carriageway",
+        "conventional",
+        "conventional",
+        "conventional",
+    ]
     assert list(out.hour_band.fillna("<NA>")) == [
         "00-06",
         "00-06",

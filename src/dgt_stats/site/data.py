@@ -14,9 +14,11 @@ import pandas as pd
 
 from dgt_stats import (
     codes,
+    crash_cells,
     dgt_coding,
     features,
     io_exposure,
+    regions,
     risk_trends,
     road_class,
     severity_model,
@@ -336,6 +338,27 @@ def _pct_range(values: pd.Series) -> str:
     return low if low == high else f"{low}–{high}"
 
 
+def _none(count: object) -> str:
+    """A count in running prose, with no crash as "none"."""
+    return "none" if int(count) == 0 else _fmt_int(count)
+
+
+def _moves(rows: pd.DataFrame) -> str:
+    """One region's moves between road groups (rows of ``dgt_audit_road_breaks``): for each year,
+    the group that changed most and the group that moved most the other way, with their crashes
+    the year before and that year."""
+    names = {key: label.lower() for key, label in crash_cells.ROAD_TYPES.items()}
+    years = []
+    for year, part in rows.groupby("year"):
+        main = part.loc[(part.after - part.before).abs().idxmax()]
+        years.append(
+            f"{int(year)} ({names[main.road_group]} {_fmt_int(main.before)} to "
+            f"{_fmt_int(main.after)}, {names[main.partner]} {_fmt_int(main.partner_before)} to "
+            f"{_fmt_int(main.partner_after)})"
+        )
+    return f"on {rows.zone.iloc[0]} roads in {_join(years)}"
+
+
 def _coding_breaks() -> str:
     other = read_table("q2_other_road_by_period")
     earlier, later = other.iloc[0], other.iloc[-1]
@@ -352,6 +375,69 @@ def _coding_breaks() -> str:
     # The "other" road group of derive.py, and its last code, labelled "other" itself.
     other_codes = sorted(code for code, group in ROAD_GROUP_BY_TYPE.items() if group == "other")
     road_types = codes.labels_for("TIPO_VIA")
+    # The years in which a region's records move crashes from one road group to another, by the
+    # rule of dgt_coding.road_group_breaks: the Catalan ones, in the list below, and the others.
+    moves = read_table("dgt_audit_road_breaks")
+    cat_moves = moves[moves.community.eq("Catalonia")]
+    streets = cat_moves[cat_moves.road_group.eq("urban_street")].iloc[0]
+    street_year = int(streets.year)
+    urban_other = cat_moves[cat_moves.road_group.eq("other") & cat_moves.zone.eq("urban")]
+    urban_other = urban_other.set_index("year")
+    first_other = cat_moves[cat_moves.road_group.eq("other")].year.min()
+    entering = cat_moves[cat_moves.road_group.eq("other") & cat_moves.year.eq(first_other)]
+    entering = entering.set_index("zone")
+    through = cat_moves[cat_moves.road_group.eq("conventional") & cat_moves.year.eq(first_other)]
+    # A move the rule cannot flag: before the moves it does flag, the Catalan records' largest
+    # count of code 14 comes in one year, in which their crashes fell by far more than it.
+    early_other = cat.road_type_14_other.loc[: int(first_other) - 1]
+    jump_year = int(early_other.idxmax())
+    around = cat.road_type_14_other.reindex([jump_year - 1, jump_year + 1])
+    explored = read_table(crash_cells.NAME)
+    cat_streets = explored[
+        explored.community.eq("Catalonia")
+        & explored.road_type.eq(crash_cells.ROAD_TYPES["urban_street"])
+        & explored.year.eq(street_year)
+    ].injury_crashes.sum()
+    elsewhere = moves[~moves.community.eq("Catalonia")]
+    regional = [
+        f"{regions.possessive(name)} {_moves(rows)}"
+        for name, rows in elsewhere.groupby("community", sort=True)
+    ]
+    _require(
+        {
+            "the Catalan records stop coding urban streets in the year the 'other' group takes "
+            "them, and code none at all that year": int(streets.after) == 0
+            and street_year == other_year
+            and streets.partner == "other"
+            and int(cat_streets) == 0,
+            "the Catalan records first move crashes into the 'other' group the year before, on "
+            "interurban roads, which had almost none, and on urban roads, from conventional "
+            "roads": int(first_other) == street_year - 1
+            and set(entering.index) == {"interurban", "urban"}
+            and int(entering.loc["interurban", "before"]) <= 1
+            and len(through) == 1
+            and through.partner.iloc[0] == "other"
+            and through.zone.iloc[0] == "urban",
+            "the rule flags no other Catalan year": set(cat_moves.year)
+            == {first_other, street_year},
+            "before the moves the rule flags, the Catalan records' largest count of code 14 is a "
+            "jump in one year of at least the rule's minimum, which it does not flag": int(
+                early_other.max()
+            )
+            >= dgt_coding.MIN_BREAK_CRASHES
+            and bool(around.notna().all())
+            and float(around.max()) < 0.1 * float(early_other.max())
+            and jump_year not in set(cat_moves.year),
+            "that year the Catalan records' crashes fall by far more than the jump": float(
+                cat.crashes.loc[jump_year - 1] - cat.crashes.loc[jump_year]
+            )
+            > 10 * float(early_other.max()),
+            "each other region's moves stay in one zone": bool(
+                (elsewhere.groupby("community").zone.nunique() == 1).all()
+            ),
+            "every region named has a move": len(regional) == elsewhere.community.nunique() > 0,
+        }
+    )
     _require(
         {
             "most of the later 'other' crashes are on urban streets": float(later.street_share)
@@ -512,17 +598,42 @@ def _coding_breaks() -> str:
         '<h3 id="coding-breaks">Coding breaks in the police records</h3>'
         "<p>Five changes in the coding of DGT's records for the four Catalan provinces affect "
         "series by road type, junction and road owner. A sixth, in the Servei Català de "
-        "Trànsit's own file, affects that file's series by road type.</p>"
+        "Trànsit's own file, affects that file's series by road type. The records of "
+        f"{_words(len(regional))} other regions also move crashes from one road group to another "
+        "within a zone from one year to the next: "
+        + _join(regional)
+        + ". Such a year is flagged where, in one region and zone, a road group changes by at "
+        f"least {dgt_coding.MIN_BREAK_CRASHES} crashes and "
+        f"{_fmt_pct(dgt_coding.MIN_BREAK_SHARE, 0)} of its crashes the year before, while the "
+        "zone's total changes by less than half as much and the zone's other groups change the "
+        "other way by at least half as much together. In the Catalan records the rule flags the "
+        "moves into the “other” group described below and no other year "
+        '(<a href="tables/dgt_audit_road_breaks.csv">moves between road groups, CSV</a>). The '
+        "rule cannot flag a move in a year when the zone's total changes by half the move or "
+        f"more, so such a move goes unlisted: in {jump_year}, when the Catalan records' crashes "
+        f"fell from {_fmt_int(cat.crashes.loc[jump_year - 1])} to "
+        f"{_fmt_int(cat.crashes.loc[jump_year])}, they code {_fmt_int(early_other.max())} "
+        f"crashes as “other” (code {other_codes[-1]}), against "
+        f"{_fmt_int(around.loc[jump_year - 1])} the year before and "
+        f"{_fmt_int(around.loc[jump_year + 1])} the year after.</p>"
         f"<ul><li>Until {switch - 1} DGT's records for the Catalan provinces code almost every "
         "crash on a conventional road as a conventional road with a dual carriageway "
         f"({_fmt_int(cat_before.road_type_5_dual_carriageway)} such crashes in {switch - 1}, "
         f"{_fmt_int(cat_before.road_type_6_single_carriageway)} on single carriageways); from "
         f"{switch} they use the single-carriageway code instead. Elsewhere the dual-carriageway "
         f"code holds between {_fmt_int(rest_dual.min())} and {_fmt_int(rest_dual.max())} crashes "
-        f"a year.</li><li>In {later.period} many crashes on urban streets begin to be coded in "
-        f"the “other” road group (codes {_code_list(other_codes)}, service roads, slip roads, "
-        "local tracks, enclosed areas, cycle paths and roads DGT records only as “other”): "
-        f"{_fmt_pct(later.street_share, 0)} of that year's crashes in the group are on urban "
+        f"a year.</li><li>In {int(first_other)} those records move crashes into the “other” "
+        f"road group (codes {_code_list(other_codes)}, service roads, slip roads, local tracks, "
+        "enclosed areas, cycle paths and roads DGT records only as “other”): "
+        f"{_fmt_int(entering.loc['interurban', 'after'])} on interurban roads, against "
+        f"{_none(entering.loc['interurban', 'before'])} the year before, and "
+        f"{_fmt_int(entering.loc['urban', 'after'])} on urban roads, where conventional roads "
+        f"fall from {_fmt_int(through.before.iloc[0])} to {_fmt_int(through.after.iloc[0])}. In "
+        f"{street_year} they code no crash as an urban street, against "
+        f"{_fmt_int(streets.before)} the year before, and their urban crashes in the group rise "
+        f"from {_fmt_int(urban_other.loc[street_year, 'before'])} to "
+        f"{_fmt_int(urban_other.loc[street_year, 'after'])}. Across Spain the zone field places "
+        f"{_fmt_pct(later.street_share, 0)} of that year's crashes in the group on urban "
         f"streets, against {_fmt_pct(earlier.street_share, 0)} in "
         f"{str(earlier.period).replace('-', '–')}. Most of them carry code {other_codes[-1]}, "
         f"“other” itself, and {_fmt_int(cat_other)} of the {_fmt_int(all_other)} crashes with "
@@ -575,7 +686,7 @@ def _coding_breaks() -> str:
         f"same crashes for {road.dgt_period} and code {_fmt_int(road.dgt_high)} of them as on "
         f"motorways or dual carriageways, against the file's {_fmt_int(road.file_high)}.</li></ul>"
         "<p>Road-type series are therefore read year by year and alongside zone, the two kinds "
-        "of conventional road form one group, and no road-type trend is drawn. Comparisons of "
+        "of conventional road form one group, and no road-type trend is fitted. Comparisons of "
         "Catalonia with the rest of Spain group every conventional road together for the same "
         "reason. The Catalan file's road types are compared only within "
         f"{road.coded_period} ({catalonia}), and the Catalan severity model's motorway and dual-"

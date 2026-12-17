@@ -10,6 +10,8 @@ What they check:
 
 * the crash explorer shows what its table holds, names the caveats that apply, and every control
   is reachable and operable from the keyboard;
+* an old address sends the reader on to where its content is now, and the not-found page works
+  at any depth under the site's path;
 * at a phone's width no page scrolls sideways;
 * at a phone's width every figure loads the chart drawn for a phone, fits its column without
   scrolling and shows its smallest text at 11 px or more, while a desktop loads the full chart.
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import functools
 import http.server
+import io
 import json
 import os
 import re
@@ -28,6 +31,7 @@ from pathlib import Path
 import pytest
 
 from dgt_stats.paths import PROJECT_ROOT, REPORTS_DIR
+from dgt_stats.site import retired
 from dgt_stats.site.components import FIGURE_SCALE
 
 # With REQUIRE_BROWSER set (as in CI), a missing browser library or an unbuilt site is an error,
@@ -93,7 +97,14 @@ def browser():
         launched.close()
 
 
-PAGES = sorted(path.stem for path in SITE.glob("*.html"))
+# Every page a reader stays on. An old address that sends the reader on, and the not-found page,
+# which is served under the site's path, are checked on their own below.
+PAGES = sorted(
+    path.stem
+    for path in SITE.glob("*.html")
+    if path.stem != retired.NOT_FOUND
+    and not (path.stem in retired.RETIRED and retired.RETIRED[path.stem].moved)
+)
 CONTRAST = """() => {
   const rgb = (value) => value.match(/[0-9.]+/g).slice(0, 3).map(Number);
   const luminance = ([r, g, b]) => {
@@ -335,7 +346,7 @@ def test_the_crash_explorer_loads_and_every_control_changes_the_result(explorer)
     changes = [
         ("from", "2"),
         ("to", str(len(data["years"]) - 2)),
-        ("region", str(data["catalonia"])),
+        ("region", str(data["regions"].index("Catalonia"))),
         ("road", "0"),
         ("type", "0"),
         ("outcome", "fatal_share"),
@@ -361,21 +372,72 @@ def test_the_crash_explorer_loads_and_every_control_changes_the_result(explorer)
 
 
 def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
-    def caveats() -> str:
-        return explorer.text_content("[data-caveats]")
+    import pandas as pd
 
+    from dgt_stats import crash_cells, regions
+
+    def caveats() -> str:
+        return re.sub(r"\s+", " ", explorer.text_content("[data-caveats]"))
+
+    def involving(group: str) -> pd.DataFrame:
+        return moves[(moves.road_group == group) | (moves.partner == group)]
+
+    data = _explorer_data()
+    moves = pd.read_csv(REPORTS_DIR / "tables" / "dgt_audit_road_breaks.csv")
+    region = {name: str(index) for index, name in enumerate(data["regions"])}
+    road = {name: str(index) for index, name in enumerate(data["roads"])}
     assert "recorded by the police" in caveats()
     assert "30 days" not in caveats() and "coding breaks" not in caveats()
     explorer.select_option('[name="outcome"]', "fatal_share")
     assert "30 days" in caveats() and "not rates per person" in caveats()
-    explorer.select_option('[name="road"]', "0")
-    assert "Catalonia's records" in caveats()
+    # Spain's urban streets: every region whose records move crashes to or from them is named.
+    explorer.select_option('[name="road"]', road["Urban streets"])
+    streets = involving("urban_street")
+    assert "Some regions' records move crashes from one road type to another" in caveats()
+    for community in set(streets.community):
+        assert regions.possessive(community) in caveats(), community
     assert explorer.query_selector('[data-caveats] a[href="data.html#coding-breaks"]')
-    # A region other than Catalonia leaves Catalonia's coding out of it.
-    madrid = _explorer_data()["regions"].index("Madrid")
-    explorer.select_option('[name="region"]', str(madrid))
-    assert "Catalonia's records" not in caveats()
+    # One region: its own moves and their years, and no other region's.
+    explorer.select_option('[name="region"]', region["Madrid"])
+    year = int(streets[streets.community == "Madrid"].year.iloc[0])
+    assert (
+        f"Madrid's records move crashes between urban streets and dual carriageways in {year}"
+    ) in caveats()
+    assert "Catalonia's" not in caveats()
+    explorer.select_option('[name="region"]', region["Catalonia"])
+    assert "when they record none on urban streets" in caveats()
+    # The Basque Country's other roads, both of its years; then Spain's, every region named.
+    explorer.select_option('[name="region"]', region["Basque Country"])
+    explorer.select_option('[name="road"]', road["Other roads"])
+    years = sorted(set(moves[moves.community == "Basque Country"].year))
+    assert (
+        "The Basque Country's records move crashes between conventional roads and other roads in "
+        + " and ".join(str(year) for year in years)
+    ) in caveats()
+    explorer.select_option('[name="region"]', "all")
+    for group in ("other", "conventional"):
+        explorer.select_option('[name="road"]', road[crash_cells.ROAD_TYPES[group]])
+        years_by_region = involving(group).groupby("community").year.unique()
+        named = [
+            f"{regions.possessive(community)} in {' and '.join(str(y) for y in sorted(years))}"
+            for community, years in years_by_region.items()
+        ]
+        # A list whose items hold an "and" of their own takes a comma before its last "and".
+        assert len(named) > 1 and any(" and " in item for item in named), group
+        listed = ", ".join(named[:-1]) + ", and " + named[-1]
+        assert f"to the next: {listed} (coding breaks)." in caveats(), group
+    # A road type no region's records move crashes to or from carries no such line.
+    still = [
+        label
+        for key, label in crash_cells.ROAD_TYPES.items()
+        if key not in {*moves.road_group, *moves.partner}
+    ]
+    for label in still:
+        explorer.select_option('[name="road"]', road[label])
+        assert "coding breaks" not in caveats(), label
     # Small cells are flagged in the table and named once below it.
+    explorer.select_option('[name="region"]', region["Madrid"])
+    explorer.select_option('[name="road"]', road["Urban streets"])
     explorer.select_option('[name="by"]', "type")
     flagged = [row for row in _explorer_rows(explorer) if "low support" in row[0]]
     assert flagged and all(0 < _value(row[1]) < _explorer_data()["minSupport"] for row in flagged)
@@ -553,3 +615,104 @@ def test_keyboard_alone_operates_the_crash_explorer(explorer) -> None:
             "(el) => document.querySelector(`label[for='${el.id}']`)?.textContent", control
         )
         assert label, control.get_attribute("id")
+
+
+def test_the_crash_explorer_labels_only_the_years_it_shows(explorer) -> None:
+    # A single year is drawn in the middle of a wider scale, but no year outside the records is
+    # labelled on its axis.
+    years = [str(year) for year in _explorer_data()["years"]]
+
+    def year_labels() -> list[str]:
+        ticks = explorer.query_selector_all("[data-chart] svg text.tick")
+        return [t.text_content() for t in ticks if re.fullmatch(r"\d{4}", t.text_content())]
+
+    assert year_labels() == years
+    for index in (0, len(years) - 1):
+        explorer.select_option('[name="from"]', str(index))
+        explorer.select_option('[name="to"]', str(index))
+        assert year_labels() == [years[index]], index
+
+
+# ------------------------------------------------------- old addresses and the not-found page
+
+
+def test_an_old_address_leads_to_where_its_content_is(browser, server) -> None:
+    for slug, old in retired.RETIRED.items():
+        page = browser.new_page()
+        page.goto(f"{server}/{slug}.html")
+        if old.moved:
+            # Sent on at once, to the page and section that hold the content now.
+            page.wait_for_url(f"{server}/{old.target}")
+        else:
+            # A withdrawn tool's notice stays, and links to where its subject is covered.
+            page.wait_for_load_state("networkidle")
+            assert page.url == f"{server}/{slug}.html"
+            assert "was withdrawn" in page.text_content("h1")
+            assert page.query_selector(f'main a[href="{old.target}"]')
+        page.close()
+
+
+class _Pages(http.server.SimpleHTTPRequestHandler):
+    """The site as GitHub Pages serves it: under the site's path, with ``404.html`` and a 404
+    status for any address there that holds no file."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, directory=str(SITE), **kwargs)
+
+    def log_message(self, *args) -> None:
+        pass
+
+    def send_head(self):
+        path = self.path.split("?")[0].split("#")[0]
+        if not path.startswith(retired.SITE_PATH):
+            self.send_error(404)
+            return None
+        local = path.removeprefix(retired.SITE_PATH) or "index.html"
+        if not (SITE / local).is_file():
+            body = (SITE / f"{retired.NOT_FOUND}.html").read_bytes()
+            self.send_response(404)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return io.BytesIO(body)
+        self.path = "/" + local
+        return super().send_head()
+
+
+@pytest.fixture(scope="module")
+def pages_server():
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Pages)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{httpd.server_address[1]}{retired.SITE_PATH}"
+    httpd.shutdown()
+
+
+@pytest.mark.parametrize(
+    "address", ["no-such-page.html", "tables/a_table_no_longer_published.csv", "a/b/c/"]
+)
+def test_the_not_found_page_works_at_any_depth(browser, pages_server, address: str) -> None:
+    page = browser.new_page(viewport=PHONE)
+    failed: list[str] = []
+    errors: list[str] = []
+    page.on("response", lambda r: failed.append(r.url) if r.status >= 400 else None)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    response = page.goto(pages_server + address, wait_until="networkidle")
+    assert response.status == 404 and page.text_content("h1") == "Page not found"
+    # Its stylesheet, font and script load from the site's root wherever it is served.
+    assert failed == [pages_server + address] and errors == []
+    assert "Nunito Sans" in page.evaluate("getComputedStyle(document.body).fontFamily")
+    assert page.evaluate("!document.querySelector('.theme-toggle').hidden")
+    overflow = page.evaluate(
+        "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+    )
+    assert overflow <= 1
+    # Its links lead into the site, and the skip link stays on the page.
+    links = page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
+    inside = [link for link in links if not link.startswith("https://")]
+    assert inside and all(link.startswith(pages_server) for link in inside)
+    assert pages_server + "index.html#the-pages" in inside
+    page.focus(".skip-link")
+    page.keyboard.press("Enter")
+    assert page.url == pages_server + address + "#content"
+    page.close()

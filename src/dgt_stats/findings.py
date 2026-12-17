@@ -34,12 +34,11 @@ from dgt_stats.site import (
     severity,
     vehicles,
 )
-from dgt_stats.site.components import _fmt_int, _fmt_pct, _join, read_table
+from dgt_stats.site.components import SITE_URL, _fmt_int, _fmt_pct, _join, read_table
 from dgt_stats.site.numbers import INCLUDES, REACHES, per_km_ratio, side_of_one
 from dgt_stats.site.regional_common import _year_label
 
 DOCUMENT = PROJECT_ROOT / "docs" / "FINDINGS.md"
-SITE_URL = "https://rahv-fb.github.io/dgt-stats"
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September")
 
 

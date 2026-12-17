@@ -18,8 +18,10 @@ pages quote in ``numbers`` and the helpers of the regional and model pages in
 ``regional_common``.
 
 The interactive tools (the ``tool_*`` modules) are pages like the others; their
-scripts and the data they read are published in ``site/tools``. A page no builder writes any
-more is removed from ``site``.
+scripts and the data they read are published in ``site/tools``. The addresses of the pages the
+site no longer publishes keep a short notice that leads to where their content is now, and
+``404.html`` answers any other missing address (``retired``). Any other page no builder writes is
+removed from ``site``.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ import shutil
 from pathlib import Path
 
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
-from dgt_stats.site import tool_crashes, tool_driver_risk
+from dgt_stats.site import retired, tool_crashes, tool_driver_risk
 from dgt_stats.site.components import (
     ALL_PAGES,
     NAV_GROUPS,
@@ -159,10 +161,15 @@ def build(site_dir: Path = SITE_DIR) -> list[Path]:
         target = site_dir / f"{slug}.html"
         target.write_text(builder(captions), encoding="utf-8")
         written.append(target)
+    # The old addresses' notices and the not-found page.
+    for slug, text in retired.pages().items():
+        target = site_dir / f"{slug}.html"
+        target.write_text(text, encoding="utf-8")
+        written.append(target)
     pages = [path for path in written if path.suffix == ".html"]
     written.extend(publish_figures(site_dir, pages))
     written.extend(publish_tables(site_dir, pages))
-    # A page no builder wrote any more is dead: remove it rather than leave it published.
+    # Any other page is dead: remove it rather than leave it published.
     for stale in set(site_dir.glob("*.html")) - set(written):
         stale.unlink()
     return written

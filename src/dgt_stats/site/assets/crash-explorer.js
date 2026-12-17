@@ -227,6 +227,51 @@
       caveats.appendChild(item);
     }
 
+    // "a", "a and b", "a, b and c"; with serial set, "a, and b" and "a, b, and c", for items that
+    // hold an "and" of their own.
+    function list(items, serial) {
+      if (items.length < 2) return items.join("");
+      return items.slice(0, -1).join(", ") + (serial ? ", and " : " and ") + items[items.length - 1];
+    }
+    function roadName(position) { return data.roads[position].toLowerCase(); }
+
+    // The moves between road types that the selection includes. data.breaks has one entry per
+    // region and year in which the region's records move crashes from one road type to another;
+    // they matter only where a road type is chosen or is the breakdown.
+    function drawRoadBreaks(by) {
+      var road = chosen("road"), region = chosen("region");
+      if (road === null && by !== "road") return;
+      var moves = data.breaks.filter(function (move) {
+        return (region === null || move.region === region) && (road === null || move.roads.indexOf(road) >= 0);
+      });
+      if (!moves.length) return;
+      var link = { href: "data.html#coding-breaks", text: "coding breaks" };
+      var groups = [], keyed = {};
+      moves.forEach(function (move) {
+        var key = region === null ? String(move.region) : move.roads.join(",") + "/" + move.none.join(",");
+        if (!keyed[key]) groups.push(keyed[key] = { move: move, years: [] });
+        keyed[key].years.push(String(move.year));
+      });
+      if (region === null) {
+        var named = groups.map(function (group) { return group.move.name + " in " + list(group.years); });
+        var serial = named.some(function (item) { return item.indexOf(" and ") >= 0; });
+        line([
+          "Some regions' records move crashes from one road type to another from one year to the next: " +
+            list(named, serial) + " (",
+          link,
+          ").",
+        ]);
+        return;
+      }
+      var phrases = groups.map(function (group) {
+        var phrase = "between " + list(group.move.roads.map(roadName)) + " in " + list(group.years);
+        if (group.move.none.length) phrase += ", when they record none on " + list(group.move.none.map(roadName));
+        return phrase;
+      });
+      var name = moves[0].name;
+      line([name.charAt(0).toUpperCase() + name.slice(1) + " records move crashes " + phrases.join(", and ") + " (", link, ")."]);
+    }
+
     function drawCaveats(results, by) {
       caveats.textContent = "";
       var outcome = controls.outcome.value;
@@ -238,20 +283,7 @@
       } else {
         line(["Only injury crashes recorded by the police are counted."]);
       }
-      var region = chosen("region");
-      var catalanRecords = region === null || region === data.catalonia;
-      var roadInvolved = chosen("road") !== null || by === "road";
-      if (region === data.catalonia || by === "region" || (roadInvolved && catalanRecords)) {
-        var breaks = data.breaks;
-        var junction = breaks.junction[0] === breaks.junction[1] ? String(breaks.junction[0]) : breaks.junction[0] + "–" + breaks.junction[1];
-        line([
-          "Catalonia's records code conventional roads as dual carriageways until " + breaks.dualUntil +
-            ", many urban streets as other roads in " + breaks.otherFrom +
-            ", and the junction flag the wrong way round in " + junction + " (",
-          { href: "data.html#coding-breaks", text: "coding breaks" },
-          ").",
-        ]);
-      }
+      drawRoadBreaks(by);
       var low = results.some(lowSupport);
       if (low) {
         line(["Rows marked low support rest on fewer than " + data.minSupport + " injury crashes: numbers that small vary widely by chance."]);

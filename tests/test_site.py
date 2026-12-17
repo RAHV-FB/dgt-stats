@@ -11,13 +11,24 @@ from dgt_stats.exposure_risk import barcelona as city_design
 from dgt_stats.exposure_risk import national
 from dgt_stats.exposure_risk.ranges import end_text, span_text
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
-from dgt_stats.site import components, long_run
+from dgt_stats.site import components, long_run, retired
 from dgt_stats.site import numbers as site_numbers
 from dgt_stats.site.script import JS_FLAG
 
 # The national analysis pages in navigation order; then the regional, model and sources pages.
 ANALYSIS_PAGES = tuple(slug for slug, _ in components.SPAIN_PAGES)
 REGIONAL_PAGES = ("catalonia", "barcelona", "severity-models", "sources")
+# Every page the site has published, with the old addresses that keep a notice, and the page for
+# any other missing address.
+PUBLISHED = {slug for slug, _ in site.ALL_PAGES} | set(retired.RETIRED)
+WRITTEN = PUBLISHED | {retired.NOT_FOUND}
+
+
+def _local(text: str) -> str:
+    """A page's links as the other pages write them: the not-found page writes its own from the
+    site's root, so that they work at any depth."""
+    return text.replace(f'="{retired.SITE_PATH}', '="')
+
 
 pytestmark = pytest.mark.skipif(
     not (FIGURES_DIR / "captions.json").exists()
@@ -64,7 +75,7 @@ def test_every_page_is_written_with_one_heading(built: Path) -> None:
         "barcelona",
         "severity-models",
     ]
-    assert {slug for slug, _ in site.ALL_PAGES} == {p.stem for p in built.glob("*.html")}
+    assert WRITTEN == {p.stem for p in built.glob("*.html")}
     # The site's one site-wide script is its own reading aid. The tools' scripts and data live
     # apart in tools/, and only the tool pages load them.
     assert [p.name for p in built.glob("*.js")] == ["site.js"]
@@ -91,7 +102,56 @@ def test_the_build_removes_a_page_no_builder_writes(tmp_path: Path) -> None:
     (tmp_path / "old-page.html").write_text("<p>stale</p>", encoding="utf-8")
     site.build(tmp_path)
     assert not (tmp_path / "old-page.html").exists()
-    assert {slug for slug, _ in site.ALL_PAGES} == {p.stem for p in tmp_path.glob("*.html")}
+    assert WRITTEN == {p.stem for p in tmp_path.glob("*.html")}
+
+
+def test_every_address_the_site_published_still_leads_somewhere(built: Path) -> None:
+    # The pages live at e593b6b, before six were folded into others or withdrawn. Removing a page
+    # must leave a notice at its address, so this list only grows.
+    published_once = {
+        "index", "long-run", "seasons", "policy", "drivers", "vehicles", "factors", "severity",
+        "catalonia", "barcelona", "severity-models", "driver-risk", "crash-explorer", "sources",
+        "data", "trends", "speed", "validation", "explore", "calculator", "trends-explorer",
+    }  # fmt: skip
+    assert published_once <= PUBLISHED
+    pages = {p.stem: p.read_text(encoding="utf-8") for p in built.glob("*.html")}
+    ids = {slug: set(re.findall(r'\sid="([^"]+)"', text)) for slug, text in pages.items()}
+    live = {slug for slug, _ in site.ALL_PAGES}
+    for slug, page in retired.RETIRED.items():
+        text = pages[slug]
+        # Kept out of search results, and out of the navigation of every page.
+        assert '<meta name="robots" content="noindex">' in text, slug
+        assert not any(f'href="{slug}.html' in pages[other] for other in pages), slug
+        # Its notice leads to a live page and a section that exist.
+        target, _, anchor = page.target.partition("#")
+        assert target.removesuffix(".html") in live, slug
+        assert not anchor or anchor in ids[target.removesuffix(".html")], slug
+        assert f'href="{page.target}"' in text, slug
+        refresh = f'<meta http-equiv="refresh" content="0; url={page.target}">'
+        canonical = f'<link rel="canonical" href="{components.SITE_URL}/{target}">'
+        if page.moved:
+            assert refresh in text and canonical in text, slug
+        else:
+            # A withdrawn tool says so, and stays rather than sending the reader on.
+            assert "was withdrawn" in page.title and 'http-equiv="refresh"' not in text, slug
+    assert not (live & set(retired.RETIRED))
+
+
+def test_the_not_found_page_works_at_any_depth(built: Path) -> None:
+    # GitHub Pages serves it for any missing address under the site, so every link and file is
+    # written from the site's root, and only the skip link stays within the page.
+    text = (built / "404.html").read_text(encoding="utf-8")
+    assert retired.SITE_PATH == "/dgt-stats/"
+    assert '<meta name="robots" content="noindex">' in text
+    assert "<h1>Page not found</h1>" in text
+    for attribute, value in re.findall(r'\b(href|src)="([^"]*)"', text):
+        if value.startswith(("https://", "data:", "#")):
+            assert value == "#content" or not value.startswith("#"), value
+            continue
+        assert value.startswith(retired.SITE_PATH), (attribute, value)
+        path = value.removeprefix(retired.SITE_PATH).partition("#")[0]
+        assert (built / path).exists(), value
+    assert f'href="{retired.SITE_PATH}index.html#the-pages"' in text
 
 
 def test_reuse_names_each_provider_its_terms_and_its_dates(built: Path) -> None:
@@ -151,7 +211,7 @@ def test_sources_give_the_census_tables_car_licence_holders_from_2015(built: Pat
 
 def test_referenced_assets_exist(built: Path) -> None:
     for page in built.glob("*.html"):
-        text = page.read_text(encoding="utf-8")
+        text = _local(page.read_text(encoding="utf-8"))
         for src in re.findall(r'src="([^"]+)"', text):
             assert (built / src).exists(), (page.name, src)
         for href in re.findall(r'href="([^"]+\.(?:css|csv))"', text):
@@ -1651,7 +1711,7 @@ def test_every_internal_link_and_anchor_resolves(built: Path) -> None:
         for p in built.glob("*.html")
     }
     for page in sorted(built.glob("*.html")):
-        text = page.read_text(encoding="utf-8")
+        text = _local(page.read_text(encoding="utf-8"))
         for href in re.findall(r'href="([^"]+)"', text):
             if href.startswith(("http://", "https://", "mailto:", "data:")):
                 continue
@@ -1666,7 +1726,7 @@ def test_every_internal_link_and_anchor_resolves(built: Path) -> None:
 
 def test_every_page_has_a_description_and_every_image_an_alt(built: Path) -> None:
     for page in sorted(built.glob("*.html")):
-        text = page.read_text(encoding="utf-8")
+        text = _local(page.read_text(encoding="utf-8"))
         description = re.search(r'<meta name="description" content="([^"]*)"', text)
         assert description and len(description.group(1)) > 40, page.name
         if page.name == "index.html":
@@ -1890,6 +1950,126 @@ def test_coding_breaks_describe_the_inverted_catalan_junction_flag(built: Path) 
     year = int(narrow.year.iloc[0])
     assert f"In {year} the records use a narrower definition of a junction" in block
     assert "under the narrower definition below" in block
+
+
+def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
+    from dgt_stats import crash_cells, dgt_coding, regions
+
+    data = (built / "data.html").read_text(encoding="utf-8")
+    block = data[data.index('id="coding-breaks"') :]
+    block = components.html.unescape(block[: block.index("<p>Road-type series are therefore")])
+    # Not every road-type break is Catalan: each other region whose records move crashes between
+    # road groups is named, with the year and the counts of the groups that moved most, and the
+    # rule that flags them is stated with its thresholds.
+    assert "all four come from" not in block and "many crashes on urban streets" not in block
+    assert 'href="tables/dgt_audit_road_breaks.csv"' in block
+    assert (
+        f"a road group changes by at least {dgt_coding.MIN_BREAK_CRASHES} crashes and "
+        f"{components._fmt_pct(dgt_coding.MIN_BREAK_SHARE, 0)} of its crashes the year before, "
+        "while the zone's total changes by less than half as much"
+    ) in block
+    moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
+    # The rule's limit, with the move it misses in the Catalan records: their largest count of
+    # code 14 before the moves it flags, in a year it does not flag.
+    fmt = components._fmt_int
+    coding = pd.read_csv(TABLES_DIR / "gen_coding_by_region.csv")
+    cat_codes = coding[coding.region == "Catalonia"].set_index("year")
+    flagged = set(moves[moves.community == "Catalonia"].year)
+    early = cat_codes.road_type_14_other.loc[: min(flagged) - 1]
+    jump = int(early.idxmax())
+    assert jump not in flagged
+    assert (
+        "The rule cannot flag a move in a year when the zone's total changes by half the move or "
+        f"more, so such a move goes unlisted: in {jump}, when the Catalan records' crashes fell "
+        f"from {fmt(cat_codes.crashes.loc[jump - 1])} to {fmt(cat_codes.crashes.loc[jump])}, they "
+        f"code {fmt(early.max())} crashes as “other” (code 14), against "
+        f"{fmt(cat_codes.road_type_14_other.loc[jump - 1])} the year before and "
+        f"{fmt(cat_codes.road_type_14_other.loc[jump + 1])} the year after."
+    ) in block
+    # So the explorer names the moves listed here, not every move a selection includes.
+    explorer = (built / "crash-explorer.html").read_text(encoding="utf-8")
+    explorer = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", explorer)).split())
+    assert "names the moves a selection includes" not in explorer
+    assert (
+        "The methodology lists the moves found by a rule under coding breaks and says what the "
+        "rule can miss; a note under the result names the listed moves that a selection includes."
+    ) in explorer
+    names = {key: label.lower() for key, label in crash_cells.ROAD_TYPES.items()}
+    elsewhere = moves[moves.community != "Catalonia"]
+    assert set(elsewhere.community) >= {"Basque Country", "Madrid", "Murcia"}
+    for (community, year), rows in elsewhere.groupby(["community", "year"]):
+        assert regions.possessive(community) in block, community
+        shown = [
+            f"{year} ({names[row.road_group]} {components._fmt_int(row.before)} to "
+            f"{components._fmt_int(row.after)}, {names[row.partner]}"
+            for row in rows.itertuples()
+        ]
+        assert any(text in block for text in shown), (community, year)
+    # In the Catalan records the move into the "other" group: no urban street at all in its
+    # second year, which the explorer's own table confirms.
+    streets = moves[(moves.community == "Catalonia") & (moves.road_group == "urban_street")]
+    year = int(streets.year.iloc[0])
+    assert (
+        f"In {year} they code no crash as an urban street, against "
+        f"{components._fmt_int(streets.before.iloc[0])} the year before"
+    ) in block
+    explored = pd.read_csv(TABLES_DIR / f"{crash_cells.NAME}.csv")
+    catalan = explored[(explored.community == "Catalonia") & (explored.year == year)]
+    assert "Urban streets" not in set(catalan.road_type)
+
+
+def test_dual_carriageways_are_the_autovias_on_every_page(built: Path) -> None:
+    from dgt_stats import derive
+
+    # On the site, as in the crash explorer, dual carriageways are the autovías (code 3). Until
+    # 2020 the Catalan records coded their conventional roads with code 5, a conventional road
+    # with a dual carriageway, which the site counts as a conventional road, so no page says they
+    # coded conventional roads as dual carriageways.
+    assert [c for c, g in derive.ROAD_GROUP_BY_TYPE.items() if g == "dual_carriageway"] == [3]
+    assert derive.ROAD_GROUP_BY_TYPE[5] == "conventional"
+    for page in sorted(built.glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+        assert "conventional roads as dual carriageways" not in text, page.name
+        if page.name == "sources.html":
+            assert (
+                "code almost every crash on a conventional road as one on a conventional road "
+                "with a dual carriageway (DGT's code 5) until"
+            ) in text
+
+
+def test_links_into_the_documents_name_sections_that_exist(built: Path) -> None:
+    # A link to a section of a document in docs/ names one of its headings (as GitHub makes the
+    # anchor: lower case, punctuation dropped, spaces as hyphens).
+    def anchors(document: str) -> set[str]:
+        text = (PROJECT_ROOT / "docs" / document).read_text(encoding="utf-8")
+        headings = re.findall(r"^#+\s+(.+?)\s*$", text, re.M)
+        return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
+
+    pattern = rf'href="{re.escape(components.DOCS_URL)}/([A-Za-z_]+\.md)#([^"]+)"'
+    linked = [
+        (page.name, document, anchor)
+        for page in built.glob("*.html")
+        for document, anchor in re.findall(pattern, page.read_text(encoding="utf-8"))
+    ]
+    assert linked
+    for name, document, anchor in linked:
+        assert anchor in anchors(document), (name, document, anchor)
+    # The methods document summarises each page's method; the methodology page's notes give the
+    # detail, and the coding breaks are listed on the methodology page, not in the document.
+    data = (built / "data.html").read_text(encoding="utf-8")
+    assert "gives the full account" not in data and "in its section on" not in data
+    assert data.count("methods document</a> summarises the method, and these notes") == 3
+    findings_text = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    assert "(methodology.md) lists the coding breaks" not in findings_text
+    # The README says the same of the methods document.
+    readme = " ".join((PROJECT_ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert "full account" not in readme
+    assert (
+        "[`docs/methodology.md`](docs/methodology.md) summarises the methods. The notes on the "
+        f"site's [methodology page]({components.SITE_URL}/data.html) give each analysis in "
+        "detail."
+    ) in readme
 
 
 def test_coding_breaks_name_the_fog_and_wind_fields_coded_another_way(built: Path) -> None:

@@ -3,7 +3,7 @@
 It opens and closes the section menus and the small-screen menu, marks the section of a long page
 that is being read in its contents rail, gives a chart or table a keyboard stop and a note about
 scrolling sideways only when it overflows its column, switches between the light and dark themes,
-and opens the technical details before a page is printed. The pages set ``class="js"`` on
+and opens the closed contents list before a page is printed. The pages set ``class="js"`` on
 ``<html>`` from a one-line inline script, which also applies a theme the reader picked earlier, so
 that without scripting the navigation is simply shown open and the theme follows the system.
 """
@@ -170,7 +170,7 @@ SCRIPT = r"""
     else if (media && media.addListener) media.addListener(show);
   }
 
-  // Print the technical details open, then restore them.
+  // Print every closed disclosure (the contents list of a long page) open, then close it again.
   var closed = [];
   window.addEventListener("beforeprint", function () {
     closed = Array.prototype.slice.call(document.querySelectorAll("details:not([open])"));
