@@ -264,7 +264,9 @@ def car_licence_holders_from_tables(year: int) -> pd.DataFrame:
     row each (sheets P.6.1.2.7 and P.6.1.3.7, 2015-2020): the rows above ``TOTAL`` whose
     combination includes a class of :data:`CAR_LICENCE_CLASSES`. The rows must add up to
     ``TOTAL``, otherwise the reader raises; so does a year whose sheets group the classes
-    (2014's "Otras", the permit groups from 2021)."""
+    (2014's "Otras"; from 2021 the same sheets give car-licence holders as one group, "Permisos
+    B", and the census text files give them from 2023, :func:`b_permit_holders_by_age`). Car-licence
+    holders by sex and age are therefore published for every year from 2015, in three layouts."""
     workbook = openpyxl.load_workbook(census_tables_raw_path(year), read_only=True, data_only=True)
     records: list[dict[str, object]] = []
     try:

@@ -16,10 +16,10 @@ distance benchmarks, from the EMEF 2021 distance report, which measured them on 
 trips; the EMEF's samples of 2019-2023, which equal the archived files' row counts; and the year
 DGT began counting 30-day deaths (2011). A few values are typed from documents archived in
 `data/raw`, and the tests check the EMEF's against them: Idescat's count of employed people aged 65
-and over; the EMEF's yearly universe and sample sizes; the EMEF 2024 executive summary's published
-figures, used to check the survey processing; and its 2024 fieldwork dates, which set the seasonal
-part of the kilometre-coverage ranges. Definitions such as the public-holiday calendars are typed
-too.
+and over; the EMEF's yearly universes and its other samples; the EMEF 2024 executive summary's
+published figures, used to check the survey processing; and its 2024 fieldwork dates, which set the
+seasonal part of the kilometre-coverage ranges. Definitions such as the public-holiday calendars are
+typed too.
 
 ## Units and records
 

@@ -8,7 +8,7 @@ import pytest
 
 from dgt_stats import edm2018, policy, risk_trends, site, summaries
 from dgt_stats.exposure_risk import national
-from dgt_stats.exposure_risk.ranges import span_text
+from dgt_stats.exposure_risk.ranges import end_text, span_text
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components, long_run
 from dgt_stats.site import numbers as site_numbers
@@ -548,7 +548,10 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert "range across alternative assumptions as a band" in alt
     assert "conditional on Madrid" in alt and "not established" in alt
     # Beside the 18-29 estimate, the direction the transfer from two metropolitan surveys errs.
-    assert "hold car licences least often" in per_km and "more likely errs high" in per_km
+    # Their young adults hold licences least often relative to those aged 45-64 only: on holding
+    # at 18-29 alone another province is lower.
+    assert "hold car licences least often relative to those aged 45–64" in per_km
+    assert "more likely errs high" in per_km
     assert 'href="driver-risk.html"' in body
     # Deaths once involved: counted, with the ratio and what the rate cannot show.
     assert f"{severity.loc['75+', 'killed_per_1000_involved']:.1f}" in deaths
@@ -594,16 +597,22 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         share = shares[(shares.method == method) & (shares.group == "65+")].share_of_km.iloc[0]
         assert components._fmt_pct(share) in per_km, method
     assert "average of the two shares" in per_km
-    # Both surveys' provinces have Spain's lowest young licence holding; per licence holder the
-    # two surveys put the 18-29 ratio lower, with its interval.
+    # Both surveys' provinces have Spain's lowest young licence holding relative to 45-64, each
+    # measured over the residents of those ages; per licence holder the two surveys put the 18-29
+    # ratio lower, with its interval.
     rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv")
     per_licence = rates[
         (rates.method == national.AVERAGE_LICENCE_METHOD) & (rates.group == "18-29")
     ].iloc[0]
     licence = pd.read_csv(TABLES_DIR / "risk_licence_18_29.csv", dtype={"place": str})
-    spain = licence.set_index("place").loc["Spain", "ratio_18_29_to_45_64"]
-    assert "the two provinces where young adults hold car licences least often" in per_km
-    assert f"against {spain:.2f} in Spain" in per_km
+    licence = licence.set_index("place").ratio_18_29_to_45_64
+    assert (
+        "the two provinces where young adults hold car licences least often relative to those "
+        "aged 45–64" in per_km
+    )
+    for place in (national.BARCELONA_PROVINCE, national.MADRID_PROVINCE):
+        assert f"{licence[place]:.2f} times as often" in per_km, place
+    assert f"against {licence['Spain']:.2f} in Spain" in per_km
     assert f"18–29 at {per_licence.involved_ratio:.1f} times the 45–64 rate" in per_km
     assert (
         f"(95% sampling interval {per_licence.involved_ratio_low:.1f}–"
@@ -682,8 +691,50 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     split = split.set_index("assumption").ratio_to_45_64
     assert f"the estimate would be {split[national.MEN_PATTERN_SPLIT]:.1f}" in section
     assert f"the estimate would be {split[national.COHORT_SPLIT]:.1f}" in section
+    # Per licence holder, Madrid's men's fall is given with its interval; its women's ratio rests
+    # on about a hundred drivers and its interval includes 1, so the notes do not say they drive
+    # about as far.
+    holder = pd.read_csv(TABLES_DIR / "risk_older_per_licence_holder.csv").set_index("sex")
+    men, women = holder.loc["male"], holder.loc["female"]
+    assert f"(95% interval {men.ratio_low:.2f}–{men.ratio_high:.2f})" in section
+    assert f"from {int(women.drivers_75_plus)} drivers aged 75 and over" in section
+    assert f"interval of {women.ratio_low:.2f}–{women.ratio_high:.2f}" in section
+    assert women.ratio_low < 1 < women.ratio_high
+    assert "cannot tell whether their driving falls at all" in section
+    assert "about as far" not in section
     assert "care homes" in section and "the top of the range is not a limit" in section
     assert 'href="drivers.html#deaths-once-a-crash-has-happened"' in section
+
+
+def test_the_75_and_over_range_reads_the_same_everywhere(built: Path) -> None:
+    # The lower end of the 75-and-over range of involvement per km lies just below 1. Printed at
+    # one decimal it would read 1.0, as if the range touched 1, so every end is printed by
+    # ranges.end_text: the range reads the same on each page that gives it, in the findings and
+    # in the driver risk comparison's data, and its one-decimal form appears nowhere.
+    table = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
+    row = table[table.measure == "involved per km"].set_index("group").loc["75+"]
+    shown = span_text(row.range_min, row.range_max)
+    texts = {page.name: page.read_text(encoding="utf-8") for page in built.glob("*.html")}
+    texts["FINDINGS.md"] = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    tool = json.loads((built / "tools" / "driver-risk.json").read_text(encoding="utf-8"))
+    texts["driver-risk.json"] = json.dumps(tool, ensure_ascii=False)
+    for name in ("drivers.html", "data.html", "FINDINGS.md"):
+        assert shown in texts[name], name
+    estimate = next(m for m in tool["age"] if m["id"] == "involved_per_km")["groups"]["75+"]
+    if "range" in estimate:
+        assert estimate["range"] == shown
+    one_decimal = f"{row.range_min:.1f}–{row.range_max:.1f}"
+    if one_decimal != shown:
+        for name, text in texts.items():
+            assert one_decimal not in text, name
+    # The rule itself: two decimals only where one would print 1.0 for a ratio that is not 1.
+    assert [end_text(v) for v in (0.9505, 0.9489, 0.996, 1.04, 1.06)] == [
+        "0.95",
+        "0.9",
+        "1.0",
+        "1.04",
+        "1.1",
+    ]
 
 
 def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> None:

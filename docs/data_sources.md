@@ -240,7 +240,7 @@ year and province by province.
 | File | Coverage | Content |
 |---|---|---|
 | `series_historicas_2024.xlsx` | 1993-2024 | annual series: crashes, victims (24 hours and 30 days), by month, province, sex, age, pedestrians, driver deaths by vehicle type, rates per fleet and population (originally `Series-Historicas-Anuario-Accidentes-2024.xlsx`) |
-| `tablas_estadisticas_2020.xlsx` ... `_2024.xlsx` | one workbook per year | the yearbook's statistical tables with the same sheet names: province and month totals, vehicles involved by type (2.3), victims by mode (2.2), drivers by age and sex (4.1.1, 4.2), driver infractions (6.1) |
+| `tablas_estadisticas_2020.xlsx` ... `_2024.xlsx` | one workbook per year | the yearbook's statistical tables with the same sheet names: province and month totals, vehicles involved by type (2.3), victims by mode (2.2), drivers by age and sex (4.1.1, 4.2), drivers who left the scene by age group (4.4, read for 2024: `io_tables.read_table_4_4_fled`), driver infractions (6.1) |
 | `chapters/<2014..2019>/grupo_4`, `grupo_6` | 2014-2019 | the same tables 4.1.1, 4.2 and 6.1 for the earlier years, from the chapter workbooks of those years (chapter 4: drivers; chapter 6: infractions). 2014 is `.xls`; 2015 uses upper-case titles without the year |
 
 ## Driver census and kilometre estimates
