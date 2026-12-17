@@ -296,10 +296,10 @@ def test_the_conditional_75_plus_estimate_is_never_read_alone(built: dict[str, s
     ranges = (span_text(older.range_min, older.range_max),)
     values = [f"{madrid.ratio_to_45_64:.1f}"]
     # The value as a quoted figure, not as one end of another interval or range printed at one
-    # decimal ("2.1–3.4", "1.9 to 2.4"); the conditional estimate's own interval is checked
-    # under (b).
+    # decimal ("2.1–3.4", "1.9 to 2.4") nor as a percentage ("2.4%"), which a ratio never is; the
+    # conditional estimate's own interval is checked under (b).
     value = re.compile(
-        r"(?<![\d.–])(?<!to )(" + "|".join(re.escape(v) for v in values) + r")(?![\d–]| to \d)"
+        r"(?<![\d.–])(?<!to )(" + "|".join(re.escape(v) for v in values) + r")(?![\d–%]| to \d)"
     )
     intervals = [span_text(madrid.ratio_low, madrid.ratio_high)]
     for slug in OLDER_PAGES:

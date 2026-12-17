@@ -318,3 +318,193 @@ def test_the_late_deaths_table_compares_the_two_definitions_on_the_same_crashes(
     everything = late.loc[("all crashes", "all")]
     assert zones.crashes_fatal_30d.sum() == everything.crashes_fatal_30d
     assert set(late.years) == {"2016-2023"}
+
+
+def test_outcome_recording_compares_the_crashes_with_a_death_and_the_others() -> None:
+    from dgt_stats import dgt_coding
+
+    # Outside Catalonia: 100 crashes with a death on interurban roads, 2 with the weather "not
+    # specified" (999), and 300 others on urban streets, 60 with it. 200 Catalan crashes, recorded
+    # in full.
+    zones = [1] * 100 + [3] * 300 + [3] * 200
+    frame = pd.DataFrame({c: ["1"] * len(zones) for c in dgt_coding.CANDIDATES})
+    frame["COD_PROVINCIA"] = [28] * 400 + [8] * 200
+    frame["TOTAL_MU30DF"] = [1] * 100 + [0] * 500
+    frame["ZONA"] = zones
+    frame["CONDICION_METEO"] = [999] * 2 + [1] * 98 + [999] * 60 + [1] * 240 + [1] * 200
+    status = dgt_coding.statuses(frame)
+    table = dgt_coding.outcome_recording(frame, status)
+    rows = table[table.field.eq("CONDICION_METEO")].set_index(["region", "zone"])
+    rest = rows.loc[("rest of Spain", "all zones")]
+    assert (rest.fatal_crashes, rest.other_crashes) == (100, 300)
+    assert rest.unrecorded_share_fatal == pytest.approx(0.02)
+    assert rest.unrecorded_share_not_fatal == pytest.approx(0.2)
+    assert rest.ratio_fatal_to_not_fatal == pytest.approx(0.1) and bool(rest.outcome_dependent)
+    # Within one zone there are no crashes of the other group to compare with.
+    assert not bool(rows.loc[("rest of Spain", "urban streets"), "outcome_dependent"])
+    assert not bool(rows.loc[("Catalonia", "all zones"), "outcome_dependent"])
+    assert dgt_coding.outcome_dependent_fields(table) == ["CONDICION_METEO"]
+    assert dgt_coding.outcome_dependent_fields(table, region="Catalonia") == []
+    assert dgt_coding.outcome_dependent_fields(table, "urban streets") == []
+    # The right-of-way flags count as one field.
+    assert set(table.field_group) == {dgt_coding.field_group(c) for c in dgt_coding.CANDIDATES}
+    assert dgt_coding.field_group("PRIORI_SEMAFORO") == "PRIORI_*"
+
+
+def _gap_table(street: tuple, interurban: tuple, overall: tuple) -> pd.DataFrame:
+    """One field's rows of the outcome-recording table in the rest of Spain: for each zone, the
+    crashes with a death and the others, and the unrecorded share of each."""
+    rows = []
+    for zone, (fatal, other, a, b) in (
+        ("all zones", overall),
+        ("urban streets", street),
+        ("interurban roads", interurban),
+    ):
+        rows.append(
+            {
+                "field": "CONDICION_METEO",
+                "region": "rest of Spain",
+                "zone": zone,
+                "fatal_crashes": fatal,
+                "other_crashes": other,
+                "unrecorded_share_fatal": a,
+                "unrecorded_share_not_fatal": b,
+                "ratio_fatal_to_not_fatal": a / b,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def test_a_gap_from_where_crashes_happen_is_told_apart() -> None:
+    from dgt_stats import dgt_coding
+
+    overall = (1_000, 100_000, 0.03, 0.09)
+    # Deaths more common on interurban roads, recorded more fully, and within each zone the gap
+    # less than half as wide: the gap comes from the mix of zones.
+    mixed = _gap_table((300, 70_000, 0.10, 0.12), (700, 30_000, 0.010, 0.010), overall)
+    assert dgt_coding.zone_mix(mixed, "CONDICION_METEO")
+    # The same gap within urban streets: not the mix.
+    within = _gap_table((300, 70_000, 0.04, 0.12), (700, 30_000, 0.010, 0.010), overall)
+    assert not dgt_coding.zone_mix(within, "CONDICION_METEO")
+    # A wide gap on shares below the recording rule's minimum does not count.
+    small = _gap_table((300, 70_000, 0.10, 0.12), (700, 30_000, 0.006, 0.002), overall)
+    assert dgt_coding.zone_mix(small, "CONDICION_METEO")
+    # Interurban crashes recorded less fully: not the mix either.
+    fuller_streets = _gap_table((300, 70_000, 0.010, 0.012), (700, 30_000, 0.10, 0.10), overall)
+    assert not dgt_coding.zone_mix(fuller_streets, "CONDICION_METEO")
+    # Nor when deaths are no more common on interurban roads.
+    same_rate = _gap_table((300, 70_000, 0.10, 0.12), (90, 30_000, 0.010, 0.010), overall)
+    assert not dgt_coding.zone_mix(same_rate, "CONDICION_METEO")
+
+
+def test_the_regional_coding_breaks_hold_in_the_audit_tables() -> None:
+    from dgt_stats import dgt_coding
+
+    places, falls = _table("dgt_audit_place_coding"), _table("dgt_audit_fall_coding")
+    checks = dgt_coding.regional_break_checks(places, falls)
+    assert all(checks.values()), [claim for claim, holds in checks.items() if not holds]
+    # Each claim stops holding when its records stop showing it: Madrid city giving the
+    # urban-motorway zone after 2018 as often as before.
+    changed = places.copy()
+    late = changed.place.eq("Madrid city") & changed.year.gt(dgt_coding.EARLY_LAST_YEAR)
+    changed.loc[late, "zone_4"] = 600
+    checks = dgt_coding.regional_break_checks(changed, falls)
+    failed = [claim for claim, holds in checks.items() if not holds]
+    assert len(failed) == 1 and "urban-motorway zone" in failed[0]
+    # A Catalan fall count that no longer matches the Catalan file's.
+    unmatched = falls.copy()
+    unmatched.loc[unmatched.cat_file_falls.notna().idxmax(), "falls_match"] = False
+    assert not all(dgt_coding.regional_break_checks(places, unmatched).values())
+    # The Basque Country's records giving the obstacle code in their middle years no more often
+    # than in the others.
+    flat = places.copy()
+    middle = flat.place.eq("Basque Country") & flat.year.between(
+        int(places.year.min()) + 1, dgt_coding.BASQUE_OTHER_YEAR - 1
+    )
+    flat.loc[middle, f"code_{dgt_coding.OBSTACLE_CODE}"] = 60
+    checks = dgt_coding.regional_break_checks(flat, falls)
+    failed = [claim for claim, holds in checks.items() if not holds]
+    assert len(failed) == 1 and "obstacle code" in failed[0]
+    # The Basque Country's records giving 'other crash type' to the rest of Spain's share in 2017,
+    # the overturn code to as many crashes from 2023 as before, or the fall code to no more crashes
+    # from 2022 than before: each stops its own claim, and only it.
+    basque = places.place.eq("Basque Country")
+    crashes = places.crashes
+    rest = places[places.place.eq("rest of Spain")].set_index("year")
+    cases = {
+        "'other crash type' to more than four times": (
+            basque & places.year.eq(2017),
+            f"code_{dgt_coding.OTHER_TYPE_CODE}",
+            lambda rows: (
+                crashes[rows]
+                * float(rest.loc[2017, f"code_{dgt_coding.OTHER_TYPE_CODE}"])
+                / float(rest.loc[2017, "crashes"])
+            ).round(),
+        ),
+        "the overturn code to more than four times": (
+            basque & places.year.gt(dgt_coding.BASQUE_OVERTURN_UNTIL),
+            f"code_{dgt_coding.OVERTURN_CODE}",
+            lambda rows: (crashes[rows] * 0.07).round(),
+        ),
+        "the fall code to a fifth more": (
+            basque & places.year.ge(dgt_coding.BASQUE_FALL_FROM),
+            f"code_{dgt_coding.FALL_CODE}",
+            lambda rows: (crashes[rows] * 0.09).round(),
+        ),
+    }
+    for claim, (rows, column, value) in cases.items():
+        changed = places.copy()
+        changed.loc[rows, column] = value(rows).astype(int)
+        failed = [
+            text
+            for text, holds in dgt_coding.regional_break_checks(changed, falls).items()
+            if not holds
+        ]
+        assert len(failed) == 1 and claim in failed[0], (claim, failed)
+
+
+def test_the_dgt_artefacts_name_the_outcome_recording_and_the_coding_breaks() -> None:
+    from dgt_stats import dgt_coding, features, source_profile
+
+    comparison = _table("source_comparison")
+    row = comparison[
+        comparison.source.eq("DGT crash microdata")
+        & comparison.question.eq("known recording artefacts")
+    ]
+    assert len(row) == 1
+    answer = str(row.answer.iloc[0])
+    # The committed table says what the audit tables measure now.
+    assert answer == source_profile._dgt_artefacts()
+    dependent = dgt_coding.outcome_dependent_fields(_table("dgt_audit_outcome_recording"))
+    assert 0 < len(dependent) < 10
+    assert f"; {source_profile.NUMBER_WORDS[len(dependent)]} fields have an unrecorded share" in (
+        answer
+    )
+    for name in ("dgt_audit_outcome_recording", "dgt_audit_place_coding", "dgt_audit_fall_coding"):
+        assert f"`{name}`" in answer, name
+    assert "the Catalan provinces code falls as overturns" in answer
+    # The Basque Country's middle years differ from both sides, and the city-years that fill a
+    # field in according to the outcome are named.
+    assert "collisions with an obstacle where their other years code run-offs" in answer
+    assert (
+        f"crashes as other crash types until {dgt_coding.BASQUE_OTHER_YEAR} (most in "
+        f"{dgt_coding.BASQUE_OTHER_YEAR}) and as overturns until {dgt_coding.BASQUE_OVERTURN_UNTIL}"
+        f", more crashes as falls from {dgt_coding.BASQUE_FALL_FROM}"
+    ) in answer
+    assert "`q3_city_year_recording`" in answer
+    city_years = _table("q3_city_year_recording")
+    assert features.city_years_in_text(city_years, with_fields=False) in answer
+    # The row names every set of records whose fields the association analysis leaves unread
+    # because they are filled in according to the outcome, not only the city-years: the Catalan
+    # provinces' lighting, road surface and alignment, and Barcelona city's crash type.
+    assert (
+        "the Catalan provinces' records fill the lighting, road surface and alignment in "
+        "according to the outcome, and Barcelona city's records the crash type, so the "
+        "association analysis leaves those fields unread there"
+    ) in answer
+    for name in ("`q3_outcome_recording`", "`q3_crash_type_recording`"):
+        assert name in answer, name
+    checks = source_profile._outcome_filled(
+        _table("q3_outcome_recording"), _table("q3_crash_type_recording")
+    )
+    assert len(checks) == 4 and all(checks.values()), checks

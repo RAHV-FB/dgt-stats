@@ -1,23 +1,23 @@
-outcome,variant,variant_label,predictor,predictor_label,level,n_crashes,n_level,odds_ratio,or_low,or_high
-fatal,full,Full model,weather,Weather,rain,875013,48947,0.773715,0.674349,0.887722
-fatal,full,Full model,surface,Road surface,wet,875013,75162,0.726881,0.667194,0.791907
-fatal,full,Full model,junction,Junction,at a junction,875013,337477,0.697162,0.661384,0.734877
-fatal,no_surface,Without road surface,weather,Weather,rain,875013,48947,0.579552,0.498534,0.673735
-fatal,no_surface,Without road surface,junction,Junction,at a junction,875013,337477,0.697339,0.661849,0.734733
-fatal,no_weather,Without weather,surface,Road surface,wet,875013,75162,0.619058,0.552193,0.69402
-fatal,no_weather,Without weather,junction,Junction,at a junction,875013,337477,0.698518,0.662529,0.736461
-fatal,interurban,Interurban roads only,surface,Road surface,wet,312238,36572,0.720893,0.650991,0.798301
-fatal,interurban,Interurban roads only,junction,Junction,at a junction,312238,78651,0.618333,0.574249,0.665801
-fatal,street,Urban streets only,surface,Road surface,wet,546619,37522,0.709028,0.558188,0.900629
-fatal,street,Urban streets only,junction,Junction,at a junction,546619,252575,0.833137,0.767459,0.904437
-serious,full,Full model,weather,Weather,rain,875013,48947,0.806592,0.760137,0.855886
-serious,full,Full model,surface,Road surface,wet,875013,75162,0.762079,0.724312,0.801816
-serious,full,Full model,junction,Junction,at a junction,875013,337477,0.869675,0.82789,0.91357
-serious,no_surface,Without road surface,weather,Weather,rain,875013,48947,0.630635,0.587699,0.676708
-serious,no_surface,Without road surface,junction,Junction,at a junction,875013,337477,0.870786,0.829608,0.914008
-serious,no_weather,Without weather,surface,Road surface,wet,875013,75162,0.672871,0.634485,0.713579
-serious,no_weather,Without weather,junction,Junction,at a junction,875013,337477,0.870232,0.82937,0.913106
-serious,interurban,Interurban roads only,surface,Road surface,wet,312238,36572,0.711661,0.660182,0.767154
-serious,interurban,Interurban roads only,junction,Junction,at a junction,312238,78651,0.725168,0.683316,0.769584
-serious,street,Urban streets only,surface,Road surface,wet,546619,37522,0.824575,0.767099,0.886357
-serious,street,Urban streets only,junction,Junction,at a junction,546619,252575,0.978635,0.920253,1.04072
+outcome,outcome_label,variant,variant_label,predictor,predictor_label,level,n_crashes,n_level,odds_ratio,or_low,or_high
+fatal,death within 30 days,full,Full model,weather,Weather,rain,875013,47842,0.77643,0.675286,0.892723
+fatal,death within 30 days,full,Full model,surface,Road surface,wet,875013,75011,0.722885,0.664684,0.786182
+fatal,death within 30 days,full,Full model,junction,Junction,at a junction,875013,337477,0.704964,0.66746,0.744576
+fatal,death within 30 days,no_surface,Without road surface,weather,Weather,rain,875013,47842,0.57866,0.496989,0.673751
+fatal,death within 30 days,no_surface,Without road surface,junction,Junction,at a junction,875013,337477,0.705002,0.667636,0.74446
+fatal,death within 30 days,no_weather,Without weather,surface,Road surface,wet,875013,75011,0.617499,0.550862,0.692197
+fatal,death within 30 days,no_weather,Without weather,junction,Junction,at a junction,875013,337477,0.70635,0.668571,0.746264
+fatal,death within 30 days,interurban,Interurban roads only,surface,Road surface,wet,312238,36572,0.717892,0.648456,0.794763
+fatal,death within 30 days,interurban,Interurban roads only,junction,Junction,at a junction,312238,78651,0.617449,0.572952,0.665402
+fatal,death within 30 days,street,Urban streets only,surface,Road surface,wet,546619,37371,0.68574,0.539495,0.871629
+fatal,death within 30 days,street,Urban streets only,junction,Junction,at a junction,546619,252575,0.847387,0.776546,0.924691
+serious,death or hospitalisation within 30 days,full,Full model,weather,Weather,rain,875013,47842,0.805836,0.759605,0.854881
+serious,death or hospitalisation within 30 days,full,Full model,surface,Road surface,wet,875013,75011,0.76202,0.724192,0.801823
+serious,death or hospitalisation within 30 days,full,Full model,junction,Junction,at a junction,875013,337477,0.881115,0.840434,0.923765
+serious,death or hospitalisation within 30 days,no_surface,Without road surface,weather,Weather,rain,875013,47842,0.630252,0.585197,0.678777
+serious,death or hospitalisation within 30 days,no_surface,Without road surface,junction,Junction,at a junction,875013,337477,0.882362,0.842295,0.924335
+serious,death or hospitalisation within 30 days,no_weather,Without weather,surface,Road surface,wet,875013,75011,0.673367,0.633336,0.715928
+serious,death or hospitalisation within 30 days,no_weather,Without weather,junction,Junction,at a junction,875013,337477,0.881768,0.84176,0.923678
+serious,death or hospitalisation within 30 days,interurban,Interurban roads only,surface,Road surface,wet,312238,36572,0.711753,0.659679,0.767938
+serious,death or hospitalisation within 30 days,interurban,Interurban roads only,junction,Junction,at a junction,312238,78651,0.721202,0.684696,0.759654
+serious,death or hospitalisation within 30 days,street,Urban streets only,surface,Road surface,wet,546619,37371,0.813802,0.758726,0.872876
+serious,death or hospitalisation within 30 days,street,Urban streets only,junction,Junction,at a junction,546619,252575,1.00183,0.954783,1.0512
