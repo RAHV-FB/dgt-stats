@@ -137,6 +137,7 @@ pytest                                # tests, including the reconciliation chec
 pytest -m slow                        # raw-file checksums against data/raw/manifest.csv
 
 # The tests of the built site in a browser, which CI runs; without Playwright and Chromium they skip
+# (on Linux, add --with-deps, as CI does, to install the system libraries Chromium needs)
 python -m pip install "playwright==1.56.0" && python -m playwright install chromium
 REQUIRE_BROWSER=1 pytest tests/test_site_browser.py tests/test_tools_browser.py
 ```
@@ -185,8 +186,8 @@ Every published figure is an aggregate and nothing on the site identifies a pers
 
 The fonts are not covered by the MIT licence. Nunito Sans and STIX Two Text, in
 `src/dgt_stats/site/fonts` and `src/dgt_stats/fonts`, and the subsets of STIX Two Text embedded in
-the SVG figures, are under the SIL Open Font License 1.1, whose text ships beside them. The files in
-those two folders are subsets of the open fonts in the google/fonts repository, cut by
+the SVG figures, are under the SIL Open Font License 1.1, whose text ships beside them. The font
+files in those two folders are subsets of the open fonts in the google/fonts repository, cut by
 `scripts/build_fonts.py`, which stands outside the build. Avenir Next is not distributed: pages ask
 for it by name and use it where the reader's system has it.
 

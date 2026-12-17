@@ -255,8 +255,8 @@ kilometres for 2023 are not in the repository.
 ## Regional crash microdata (`catalonia/`, `barcelona/2025/`)
 
 The regional files arrived under generic download names, kept in the manifest's `downloaded_as`
-column; each was identified by its columns and filed under a descriptive name
-(`src/dgt_stats/microdata/sources.py`). No record of one is linked to a record of another or of
+column, and were filed under the descriptive names below. `src/dgt_stats/microdata/sources.py`
+names the file each table is read from. No record of one is linked to a record of another or of
 the DGT microdata.
 
 | File (downloaded as) | Coverage | Content |

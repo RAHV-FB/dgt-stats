@@ -1,8 +1,8 @@
 """How the DGT crash microdata record circumstances: unrecorded values, junction and presence coding.
 
 The DGT microdata (one row per police-recorded crash with victims, all of Spain, 2016-2024) are
-the national layer. This module measures three things about how its circumstance fields are
-filled in, and the tables it writes are read by the models, the figures and the pages:
+the national layer. This module measures how its circumstance fields are filled in, and the tables
+it writes are read by the pages and the source comparison (:mod:`dgt_stats.source_profile`):
 
 * **unrecorded shares** by field and province (:func:`regional_recording`,
   ``dgt_audit_regional``): the share of values "not specified", "unknown" or blank, among the

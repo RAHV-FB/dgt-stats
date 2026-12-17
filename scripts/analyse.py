@@ -6,9 +6,10 @@ Usage:
     python scripts/analyse.py all
 
 ``tables`` needs the staging and processed layers (``scripts/ingest.py``,
-``scripts/build_tables.py``). ``figures`` runs after every step that writes tables, because it
-reads them all, those of ``scripts/model.py``, ``scripts/microdata.py``,
-``scripts/severity_model.py`` and ``scripts/exposure_risk.py`` included.
+``scripts/build_tables.py``). ``figures`` draws the national charts from the same layers and reads
+the tables written by ``scripts/ingest.py`` (``missingness_by_year``), ``scripts/model.py``,
+``scripts/microdata.py analyse``, ``scripts/severity_model.py`` and ``scripts/exposure_risk.py``,
+so it runs after them.
 """
 
 from __future__ import annotations
