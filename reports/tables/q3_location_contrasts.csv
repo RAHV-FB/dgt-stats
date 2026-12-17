@@ -1,21 +1,21 @@
 outcome,zone,road,is_reference,crashes,observed_share,events,term,term_events,term_provinces_with_events,term_largest_province,term_largest_province_share,log_odds,se,odds_ratio,or_low,or_high
 fatal,street,urban street,True,595932,0.00674574,4020,,,,,,0,0,1,1,1
-fatal,interurban road,conventional,False,211834,0.0360565,7638,zone=interurban road,11256,51,8,0.141621,1.67019,0.0834729,5.31318,4.5113,6.25758
-fatal,interurban road,autovía,False,80318,0.0268059,2153,road=autovía,2182,50,28,0.160795,1.66406,0.0704756,5.28072,4.59943,6.06293
-fatal,interurban road,motorway,False,34645,0.0219368,760,road=motorway,760,35,8,0.385755,1.60857,0.109176,4.99564,4.0333,6.1876
-fatal,urban crossing,conventional,False,11864,0.0273938,325,zone=urban crossing,353,47,8,0.430624,1.56468,0.146187,4.78116,3.59003,6.36748
-fatal,interurban road,other road,False,21406,0.0329347,705,zone=interurban road,11256,51,8,0.141621,1.51463,0.107986,4.54772,3.68023,5.61968
-fatal,urban crossing,other road,False,1268,0.0102524,13,zone=urban crossing,353,47,8,0.430624,1.40912,0.173198,4.09234,2.91437,5.74644
-fatal,urban motorway or dual carriageway,autovía,False,2713,0.00995208,27,zone=urban motorway or dual carriageway,27,10,28,0.627971,1.04458,0.412689,2.84221,1.26583,6.38173
-fatal,street,other road,False,16588,0.0194116,322,road=other road,1040,51,48,0.107096,0.877809,0.107628,2.40562,1.94812,2.97057
-fatal,urban crossing,urban street,False,1461,0.00889802,13,zone=urban crossing,353,47,8,0.430624,0.531309,0.16986,1.70116,1.21944,2.37317
+fatal,interurban road,conventional,False,211840,0.0360555,7638,zone=interurban road,11257,51,8,0.141858,1.6702,0.0835094,5.31321,4.51101,6.25807
+fatal,interurban road,autovía,False,80380,0.0267977,2154,road=autovía,2182,50,28,0.160795,1.66406,0.0704744,5.28071,4.59944,6.0629
+fatal,interurban road,motorway,False,34673,0.0219191,760,road=motorway,760,35,8,0.385755,1.60848,0.109172,4.99519,4.03297,6.187
+fatal,urban crossing,conventional,False,11858,0.0274077,325,zone=urban crossing,353,47,8,0.430391,1.5651,0.146047,4.78316,3.59252,6.3684
+fatal,interurban road,other road,False,21406,0.0329347,705,zone=interurban road,11257,51,8,0.141858,1.51461,0.108015,4.54767,3.67998,5.61994
+fatal,urban crossing,other road,False,1268,0.0102524,13,zone=urban crossing,353,47,8,0.430391,1.40952,0.173073,4.09399,2.91626,5.74733
+fatal,urban motorway or dual carriageway,autovía,False,2651,0.00980762,26,zone=urban motorway or dual carriageway,26,10,28,0.648063,1.02962,0.424941,2.80001,1.21744,6.43977
+fatal,street,other road,False,16588,0.0194116,322,road=other road,1040,51,48,0.107096,0.877794,0.107638,2.40559,1.94805,2.97059
+fatal,urban crossing,urban street,False,1461,0.00889802,13,zone=urban crossing,353,47,8,0.430391,0.531725,0.16973,1.70187,1.22025,2.37356
 serious,street,urban street,True,595932,0.0732751,43667,,,,,,0,0,1,1,1
-serious,interurban road,conventional,False,211834,0.150807,31946,zone=interurban road,45673,51,8,0.141621,0.81433,0.0569526,2.25766,2.01921,2.52428
-serious,interurban road,other road,False,21406,0.155704,3333,zone=interurban road,45673,51,8,0.141621,0.796165,0.0854304,2.21702,1.87522,2.62113
-serious,urban crossing,conventional,False,11864,0.12028,1427,zone=urban crossing,1714,50,8,0.430624,0.776468,0.0561051,2.17378,1.94742,2.42646
-serious,urban crossing,other road,False,1268,0.118297,150,zone=urban crossing,1714,50,8,0.430624,0.758302,0.0844693,2.13465,1.80895,2.51899
-serious,interurban road,motorway,False,34645,0.0837639,2902,road=motorway,2912,35,8,0.385755,0.547868,0.0435737,1.72956,1.58798,1.88376
-serious,interurban road,autovía,False,80318,0.0931298,7480,road=autovía,7636,50,28,0.160795,0.547741,0.0566155,1.72934,1.54771,1.93229
-serious,street,other road,False,16588,0.120207,1994,road=other road,5477,52,48,0.107096,0.423732,0.0729591,1.52765,1.3241,1.76249
-serious,urban crossing,urban street,False,1461,0.0889802,130,zone=urban crossing,1714,50,8,0.430624,0.334571,0.0769223,1.39734,1.20178,1.62472
-serious,urban motorway or dual carriageway,autovía,False,2713,0.0549208,149,zone=urban motorway or dual carriageway,160,19,28,0.627971,-0.126054,0.225094,0.881567,0.567094,1.37043
+serious,interurban road,conventional,False,211840,0.150802,31946,zone=interurban road,45677,51,8,0.141858,0.814283,0.0569544,2.25756,2.0191,2.52417
+serious,interurban road,other road,False,21406,0.155704,3333,zone=interurban road,45677,51,8,0.141858,0.79609,0.0854408,2.21686,1.87504,2.62099
+serious,urban crossing,conventional,False,11858,0.120341,1427,zone=urban crossing,1714,50,8,0.430391,0.77698,0.0559865,2.17489,1.94887,2.42713
+serious,urban crossing,other road,False,1268,0.118297,150,zone=urban crossing,1714,50,8,0.430391,0.758787,0.0843547,2.13568,1.81023,2.51965
+serious,interurban road,motorway,False,34673,0.0837251,2903,road=motorway,2912,35,8,0.385755,0.54761,0.0435763,1.72912,1.58757,1.88329
+serious,interurban road,autovía,False,80380,0.0930953,7483,road=autovía,7636,50,28,0.160795,0.547564,0.0566206,1.72904,1.54742,1.93197
+serious,street,other road,False,16588,0.120207,1994,road=other road,5477,52,48,0.107096,0.423708,0.0729646,1.52762,1.32406,1.76247
+serious,urban crossing,urban street,False,1461,0.0889802,130,zone=urban crossing,1714,50,8,0.430391,0.335079,0.0767831,1.39805,1.20272,1.6251
+serious,urban motorway or dual carriageway,autovía,False,2651,0.0550736,146,zone=urban motorway or dual carriageway,156,19,28,0.648063,-0.132817,0.227683,0.875625,0.560421,1.36811

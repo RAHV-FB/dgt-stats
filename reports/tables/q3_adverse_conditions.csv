@@ -1,23 +1,23 @@
 outcome,variant,variant_label,predictor,predictor_label,level,n_crashes,n_level,odds_ratio,or_low,or_high
-fatal,full,Full model,weather,Weather,rain,978590,55685,0.780925,0.68722,0.887406
-fatal,full,Full model,surface,Road surface,wet,978590,84844,0.730991,0.668822,0.798939
-fatal,full,Full model,junction,Junction,at a junction,978590,376009,0.692716,0.656885,0.730501
-fatal,no_surface,Without road surface,weather,Weather,rain,978590,55685,0.588168,0.512367,0.675183
-fatal,no_surface,Without road surface,junction,Junction,at a junction,978590,376009,0.692892,0.657253,0.730463
-fatal,no_weather,Without weather,surface,Road surface,wet,978590,84844,0.626662,0.562812,0.697755
-fatal,no_weather,Without weather,junction,Junction,at a junction,978590,376009,0.694045,0.657976,0.732091
-fatal,interurban,Interurban roads only,surface,Road surface,wet,348479,40931,0.717542,0.644841,0.798438
-fatal,interurban,Interurban roads only,junction,Junction,at a junction,348479,86953,0.613583,0.568839,0.661846
+fatal,full,Full model,weather,Weather,rain,978590,55685,0.780914,0.6872,0.887408
+fatal,full,Full model,surface,Road surface,wet,978590,84844,0.731003,0.668827,0.798958
+fatal,full,Full model,junction,Junction,at a junction,978590,376009,0.692705,0.656879,0.730486
+fatal,no_surface,Without road surface,weather,Weather,rain,978590,55685,0.588168,0.512366,0.675185
+fatal,no_surface,Without road surface,junction,Junction,at a junction,978590,376009,0.692882,0.657246,0.730449
+fatal,no_weather,Without weather,surface,Road surface,wet,978590,84844,0.62667,0.562818,0.697766
+fatal,no_weather,Without weather,junction,Junction,at a junction,978590,376009,0.694028,0.657964,0.732069
+fatal,interurban,Interurban roads only,surface,Road surface,wet,348575,40931,0.717558,0.644854,0.798459
+fatal,interurban,Interurban roads only,junction,Junction,at a junction,348575,86971,0.613602,0.568863,0.66186
 fatal,street,Urban streets only,surface,Road surface,wet,612520,42746,0.747014,0.593997,0.93945
 fatal,street,Urban streets only,junction,Junction,at a junction,612520,282196,0.828086,0.767374,0.8936
-serious,full,Full model,weather,Weather,rain,978590,55685,0.818989,0.772878,0.867852
-serious,full,Full model,surface,Road surface,wet,978590,84844,0.75896,0.717776,0.802508
-serious,full,Full model,junction,Junction,at a junction,978590,376009,0.868704,0.833562,0.905328
-serious,no_surface,Without road surface,weather,Weather,rain,978590,55685,0.638449,0.594171,0.686026
-serious,no_surface,Without road surface,junction,Junction,at a junction,978590,376009,0.869591,0.83498,0.905637
-serious,no_weather,Without weather,surface,Road surface,wet,978590,84844,0.674409,0.633653,0.717786
-serious,no_weather,Without weather,junction,Junction,at a junction,978590,376009,0.869392,0.835076,0.905118
-serious,interurban,Interurban roads only,surface,Road surface,wet,348479,40931,0.704618,0.651519,0.762044
-serious,interurban,Interurban roads only,junction,Junction,at a junction,348479,86953,0.730178,0.691597,0.77091
+serious,full,Full model,weather,Weather,rain,978590,55685,0.818984,0.77287,0.86785
+serious,full,Full model,surface,Road surface,wet,978590,84844,0.758972,0.717791,0.802517
+serious,full,Full model,junction,Junction,at a junction,978590,376009,0.868699,0.833567,0.905313
+serious,no_surface,Without road surface,weather,Weather,rain,978590,55685,0.638453,0.594173,0.686033
+serious,no_surface,Without road surface,junction,Junction,at a junction,978590,376009,0.869586,0.834984,0.905622
+serious,no_weather,Without weather,surface,Road surface,wet,978590,84844,0.674415,0.633659,0.717793
+serious,no_weather,Without weather,junction,Junction,at a junction,978590,376009,0.86939,0.835081,0.905109
+serious,interurban,Interurban roads only,surface,Road surface,wet,348575,40931,0.704618,0.651516,0.762048
+serious,interurban,Interurban roads only,junction,Junction,at a junction,348575,86971,0.730286,0.691591,0.771145
 serious,street,Urban streets only,surface,Road surface,wet,612520,42746,0.825534,0.765256,0.890559
 serious,street,Urban streets only,junction,Junction,at a junction,612520,282196,0.971184,0.922799,1.02211

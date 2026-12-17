@@ -39,9 +39,9 @@ interurban roads; neither measures all travel.
 
 Conventional roads, much more than motorways and autovías.
 
-- **Strong.** Per measured kilometre, deaths on conventional interurban roads were 3.04 to 3.84
-  times those on motorways and autovías in each year of 2016–2025; in 2025, 3.47 times (95% interval
-  3.04–3.95).
+- **Strong.** Per measured kilometre, deaths on conventional interurban roads were 3.02 to 3.77
+  times those on motorways and autovías in each year of 2016–2025; in 2025, 3.43 times (95% interval
+  3.01–3.89).
 
 Main limit: the measured network covers the state and regional interurban roads only, so urban
 streets and local roads are not compared.
@@ -191,8 +191,8 @@ journey or per kilometre.
 As counts, well; as measures of causes or of kilometres by age, only as far as the limits above
 allow.
 
-- **Strong.** The national files reconcile with DGT's published totals: all 1,757 reconciliation
-  checks pass.
+- **Strong.** The national files reconcile with DGT's published totals: all 1,139 reconciliation
+  checks pass, and so do the 618 checks of DGT's files against one another.
 
 Main limit: the police records code circumstances unevenly across years and regions (the
 [methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).

@@ -1,9 +1,9 @@
 outcome,treatment,treatment_label,used,fit,first_year,last_year,n,n_at_junction,recoded,unrecorded,share_at_junction_catalonia,odds_ratio,or_low,or_high
-fatal,flip,flag read the other way round,True,full,2016,2025,978590,376009,71796,0,0.388066,0.692716,0.656885,0.730501
-fatal,flip,flag read the other way round,True,from break,2023,2025,306879,114994,71796,0,0.369519,0.697356,0.631133,0.770528
-serious,flip,flag read the other way round,True,full,2016,2025,978590,376009,71796,0,0.388066,0.868704,0.833562,0.905328
-serious,flip,flag read the other way round,True,from break,2023,2025,306879,114994,71796,0,0.369519,0.880975,0.83522,0.929237
-fatal,as published,flag as DGT publishes it,False,full,2016,2025,978590,394745,0,0,0.465469,0.740622,0.686331,0.799207
-fatal,as published,flag as DGT publishes it,False,from break,2023,2025,306879,133730,0,0,0.630481,0.824624,0.705418,0.963976
-serious,as published,flag as DGT publishes it,False,full,2016,2025,978590,394745,0,0,0.465469,0.896969,0.858786,0.936849
-serious,as published,flag as DGT publishes it,False,from break,2023,2025,306879,133730,0,0,0.630481,0.94376,0.875035,1.01788
+fatal,flip,flag read the other way round,True,full,2016,2025,978590,376009,71796,0,0.388066,0.692705,0.656879,0.730486
+fatal,flip,flag read the other way round,True,from break,2023,2025,306879,114994,71796,0,0.369519,0.697353,0.631122,0.770535
+serious,flip,flag read the other way round,True,full,2016,2025,978590,376009,71796,0,0.388066,0.868699,0.833567,0.905313
+serious,flip,flag read the other way round,True,from break,2023,2025,306879,114994,71796,0,0.369519,0.880965,0.835193,0.929246
+fatal,as published,flag as DGT publishes it,False,full,2016,2025,978590,394745,0,0,0.465469,0.740552,0.686321,0.799068
+fatal,as published,flag as DGT publishes it,False,from break,2023,2025,306879,133730,0,0,0.630481,0.824671,0.705403,0.964104
+serious,as published,flag as DGT publishes it,False,full,2016,2025,978590,394745,0,0,0.465469,0.896898,0.858803,0.936681
+serious,as published,flag as DGT publishes it,False,from break,2023,2025,306879,133730,0,0,0.630481,0.943808,0.875076,1.01794

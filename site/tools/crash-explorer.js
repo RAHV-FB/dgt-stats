@@ -244,12 +244,23 @@
       if (region === data.catalonia || by === "region" || (roadInvolved && catalanRecords)) {
         var breaks = data.breaks;
         var junction = breaks.junction[0] === breaks.junction[1] ? String(breaks.junction[0]) : breaks.junction[0] + "–" + breaks.junction[1];
-        var rondes = breaks.rondes.length ? ", Barcelona's ring roads as urban streets in " + breaks.rondes.join(" and ") : "";
+        var rondes = breaks.rondes.length ? ", Barcelona's ring roads as urban roads in " + breaks.rondes.join(" and ") : "";
         line([
           "Catalonia's records code conventional roads as dual carriageways until " + breaks.dualUntil +
             ", many urban streets as other roads in " + breaks.otherFrom + rondes +
             ", and the junction flag the wrong way round in " + junction + " (",
           { href: "data.html#coding-breaks", text: "coding breaks" },
+          ").",
+        ]);
+      }
+      var basque = data.breaks.basque;
+      if (basque.length && (region === data.basque || by === "region")) {
+        var latest = basque[basque.length - 1].year;
+        line([
+          "The Basque Country's records hold " +
+            basque.map(function (fall) { return fall.fall + "% fewer crashes in towns in " + fall.year; }).join(" and ") +
+            " than the year before while their interurban crashes hold steady; nothing in them says whether the fall is in crashes or in their recording (",
+          { href: "data.html#coding-" + latest, text: "changes of " + latest },
           ").",
         ]);
       }
