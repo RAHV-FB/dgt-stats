@@ -135,13 +135,17 @@ def _driver_numbers() -> dict[str, object]:
     }
 
 
-def per_km_ratio(numbers: dict[str, object], group: str) -> dict[str, float | str]:
-    """One group's involvement per km against drivers aged 45-64: the central ratio, its 95%
-    sampling interval and the range across the alternative assumptions, all to one decimal, but
-    an end that one decimal would print as 1.0 to two (:func:`ranges.end_text`)."""
+def per_km_ratio(
+    numbers: dict[str, object], group: str, measure: str = "involved per km"
+) -> dict[str, float | str]:
+    """One group's involvement per km (or, with ``measure`` "killed per km", deaths per km)
+    against drivers aged 45-64: the central ratio, its 95% sampling interval and the range across
+    the alternative assumptions, as the pages and the driver risk comparison print them: to one
+    decimal, but an end that one decimal would print as 1.0 to two (:func:`ranges.end_text`)."""
     from dgt_stats.exposure_risk import ranges
 
-    row = numbers["involved_ranges"].loc[group]
+    table = numbers["ranges"]
+    row = table[(table.measure == measure) & (table.group == group)].iloc[0]
     return {
         "ratio": f"{row.ratio:.1f}",
         "interval": ranges.span_text(row.ratio_low, row.ratio_high),

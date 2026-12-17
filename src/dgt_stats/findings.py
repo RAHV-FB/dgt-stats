@@ -17,6 +17,7 @@ from __future__ import annotations
 import textwrap
 from pathlib import Path
 
+from dgt_stats import edm2018
 from dgt_stats.exposure_risk import national as national_rates
 from dgt_stats.paths import PROJECT_ROOT
 from dgt_stats.site import (
@@ -368,6 +369,9 @@ def _drivers() -> list[str]:
             == [1, 2]
             and float(f.per_licence.involved_ratio)
             < float(f.central.loc["18-29", "involved_ratio"]),
+            "drivers aged 30-44 are only modestly above: under 1.5 times, and under twice the "
+            "45-64 rate on every assumption": float(ranges.loc["30-44", "ratio"]) < 1.5
+            and float(ranges.loc["30-44", "range_max"]) < 2,
             "65-74 cannot be told apart from 45-64": float(older.ratio_low)
             <= 1
             <= float(older.ratio_high)
@@ -409,8 +413,9 @@ def _drivers() -> list[str]:
             f"Drivers aged 65–74 cannot be told apart from 45–64 per kilometre (about "
             f"{per_km_ratio(numbers, '65-74')['ratio']} times; range "
             f"{per_km_ratio(numbers, '65-74')['range']}), and the result for 75 and over "
-            f"(range {per_km_ratio(numbers, '75+')['range']}) rests on a split of the survey's "
-            "65-and-over group that the data cannot check.",
+            f"(range {per_km_ratio(numbers, '75+')['range']}) rests on Madrid's "
+            f"{edm2018.SURVEY_YEAR} split of the 65-and-over kilometres at 75, which the "
+            "Barcelona-area survey's public files cannot check.",
         ),
         _claim(
             "Strong",

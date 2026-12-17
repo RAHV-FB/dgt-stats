@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import figures, plots, summaries
+from dgt_stats.exposure_risk.ranges import span_text
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import TABLES_DIR
 
@@ -180,6 +181,56 @@ def test_dot_interval(tmp_path: Path) -> None:
         reference_label="Spain",
     )
     _svg_ok(out)
+
+
+def test_dot_interval_draws_a_range_behind_each_interval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A range across alternative assumptions is a broad light band behind the row's interval,
+    # taken into the axis; a conditional estimate is a hollow dot; the legend names what is drawn.
+    drawn = _capture_axes(monkeypatch)
+    frame = pd.DataFrame(
+        {
+            "name": ["young", "reference", "old"],
+            "v": [2.7, 1.0, 2.4],
+            "lo": [2.5, 1.0, 2.0],
+            "hi": [2.9, 1.0, 3.0],
+            "rlo": [1.5, float("nan"), 0.6],
+            "rhi": [3.6, float("nan"), 3.1],
+            "kind": ["focal", "reference", "conditional"],
+        }
+    )
+    out = plots.dot_interval(
+        frame,
+        "name",
+        "v",
+        "lo",
+        "hi",
+        tmp_path / "bands.svg",
+        "Bands",
+        reference=1.0,
+        reference_row="reference",
+        keep_order=True,
+        log=True,
+        style="kind",
+        range_low="rlo",
+        range_high="rhi",
+        legend={"focal": "Estimate", "conditional": "Conditional", "range": "Range"},
+    )
+    _svg_ok(out)
+    axis = drawn[0][0]
+    bands = [
+        c for c in axis.collections if list(c.get_linewidths()) == [plots.RANGE_BAND["linewidth"]]
+    ]
+    assert len(bands) == 2  # the reference row has no range
+    low, high = axis.get_xlim()
+    assert low < 0.6 and high > 3.6
+    # The range is read against the denser ticks: 0.75, 1.5 and 3 between the doublings.
+    assert {0.75, 1.5, 3.0} <= {round(t, 2) for t in axis.get_xticks()}
+    hollow = [line for line in axis.lines if line.get_markerfacecolor() == plots.SURFACE]
+    assert len(hollow) == 2  # the conditional estimate and the reference
+    legend = axis.get_legend()
+    assert [t.get_text() for t in legend.get_texts()] == ["Estimate", "Conditional", "Range"]
 
 
 def test_dot_interval_can_keep_its_ticks_on_whole_numbers(
@@ -636,8 +687,28 @@ def test_build_all_writes_every_registered_figure(tmp_path: Path) -> None:
         severity = pd.read_csv(TABLES_DIR / "risk_severity_and_licences.csv")
         n_involved = int(severity[severity.group != "65+"].involved.sum())
         assert captions["dr2_killed_per_involved"].endswith(f"n = {n_involved:,} drivers involved.")
-        # The per-km chart shows each estimate and its sampling interval.
-        assert "95% sampling intervals" in captions["dr1_involved_per_km"]
+        # The per-km chart shows each estimate, its sampling interval and its range under other
+        # assumptions; the caption says which figures rest on Madrid's split and where the range
+        # leaves a difference not established, and the chart's legend says what it draws.
+        caption = captions["dr1_involved_per_km"]
+        assert "95% sampling interval (line)" in caption
+        assert "range across alternative assumptions (band)" in caption
+        assert "conditional on it" in caption and "is not established" in caption
+        ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
+        older = ranges[(ranges.measure == "involved per km") & (ranges.group == "75+")].iloc[0]
+        # A range end that one decimal would print as 1.0 gets two (0.95 lies below 1).
+        span = span_text(older.range_min, older.range_max)
+        assert f"75 and over {older.ratio:.1f} (range {span})" in caption
+        for chart in (tmp_path, narrow):
+            labels = re.findall(
+                r"<text[^>]*>([^<]+)</text>", (chart / "dr1_involved_per_km.svg").read_text()
+            )
+            for entry in (
+                "Estimate, 95% sampling interval",
+                "Also rests on Madrid&#39;s split at 75",
+                "Range under other assumptions",
+            ):
+                assert entry in labels or entry.replace("&#39;", "'") in labels, (chart, entry)
 
 
 @pytest.mark.skipif(not _TABLES_PRESENT, reason="run `python scripts/analyse.py tables` first")

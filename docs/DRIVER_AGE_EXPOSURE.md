@@ -61,9 +61,10 @@ with such a cell is not computed at all.
 **EDM2018.** The Encuesta Domiciliaria de Movilidad of the Consorcio Regional de Transportes de
 Madrid gives respondents with *exact* age and their trips as car drivers with distance
 (`src/dgt_stats/edm2018.py`; `scripts/fetch_edm.py` extracts the public workbooks). It is used for
-the split of driving between 65-74 and 75 and over, which the EMEF cannot give, and as a second
-regional age profile. Madrid survey data are (c) Consorcio Regional de Transportes de Madrid, reused
-under its open-data licence; Powered by CRTM (<https://www.crtm.es>).
+the split of driving between 65-74 and 75 and over, which the EMEF's public files do not give, and
+as the second regional age profile of the central estimate. Madrid survey data are (c) Consorcio
+Regional de Transportes de Madrid, reused under its open-data licence; Powered by CRTM
+(<https://www.crtm.es>).
 
 ## From distance bands to kilometres
 
@@ -101,7 +102,9 @@ at 65 and over, so the central estimate takes the average of the two shares. Bot
 untypical of Spain's young drivers: of Spain's 52 provinces they have the lowest car-licence holding
 at 18-29 relative to 45-64 (`risk_licence_18_29`). Carried per licence holder instead of per
 resident, the two surveys give a lower ratio at 18-29 ("per licence holder" in
-`risk_national_rates`), so the transfer more likely overstates that ratio than understates it. The
+`risk_national_rates`), so the transfer more likely overstates that ratio than understates it.
+Until October 2026 the published estimates used the Barcelona-area profile alone; its estimates
+remain in the tables (`risk_national_rates`, `risk_older_split`) and lie inside the ranges. The
 shares are applied to DGT's 2024 car kilometres from inspection odometer readings, less taxis and
 ride-hailing cars, whose drivers drive for a living and are in neither the survey nor the numerator.
 The scale sets the level of the rates and not their central ratios; the ranges depend on it only
@@ -149,31 +152,35 @@ range is the spread of the alternatives tried; it is not a confidence interval a
 other choices would widen it. The sampling interval holds every such choice fixed; it comes from
 resampling respondents within strata (and households for Madrid) crossed with Poisson error in the
 crash counts, and is probably too narrow because the public files carry neither the sampling units
-nor the calibration of the weights.
+nor the calibration of the weights. As the interval of an equal-weight average of the two surveys it
+is also narrower than either survey's own, and it does not measure how far either region stands for
+Spain: at 30-44 and at 65 and over the two surveys' estimates differ by more than chance, and only
+the range covers that difference.
 
 What the tables show: the direction at 18-29 holds under every alternative, 30-44 is modestly above
-the reference under every alternative, 65-74 cannot be told apart from it, and for 75 and over no
-direction is established.
+the reference under every alternative, 65-74 cannot be told apart from it, at 65 and over as a whole
+the range includes 1, and for 75 and over no direction is established.
 
 ## Drivers aged 75 and over
 
-The EMEF groups everyone aged 65 and over. The split of its 65-and-over kilometres between 65-74 and
-75 and over is taken from the Madrid survey's ratio of kilometres per resident, which makes the
-estimate for 75 and over a *conditional* estimate: it holds if drivers aged 75 and over drive as
-much less than those aged 65-74 in Spain as in Madrid. Four other splits are tried
-(`risk_older_split`). Madrid's kilometres per licence holder applied to Spain's licence holders stay
-close to the central split, because licence holding falls from 65-74 to 75 and over about as much in
-the province of Madrid as in Spain; equal kilometres per licence holder at both ages give the lowest
-ratios. Per licence holder, Madrid's men aged 75 and over drive about half as far as those aged
-65-74 while its women drive about as far; giving women men's fall raises the estimate and sets the
-top of the range. The Madrid survey is of 2018, and car-licence holding at 75 and over has grown
-faster than at 65-74 since; moving the survey's ratio forward with that growth, as if driving per
-licence holder had kept the 2018 pattern, lowers the estimate. The Madrid survey also counts only
-people living in households, not in care homes; if care-home residents drive less than people of
-their age at home, the estimate is too low, so the top of the range is not a limit. The range for 75
-and over includes 1, so the data do not establish that these drivers are involved more often per
-kilometre, or by how much. What they do show, with no kilometres, is that a crash is far more often
-fatal for them.
+The EMEF's public files group everyone aged 65 and over (earlier editions of the survey sampled
+65-74 and 75 and over as separate strata, but no public file separates them). The split of its
+65-and-over kilometres between 65-74 and 75 and over is taken from the Madrid survey's ratio of
+kilometres per resident, which makes the estimate for 75 and over a *conditional* estimate: it holds
+if drivers aged 75 and over in Spain in 2024 drive as much less than those aged 65-74 as in Madrid
+in 2018. Four other splits are tried (`risk_older_split`). Madrid's kilometres per licence holder
+applied to Spain's licence holders stay close to the central split, because licence holding falls
+from 65-74 to 75 and over about as much in the province of Madrid as in Spain; equal kilometres per
+licence holder at both ages give the lowest ratios. Per licence holder, Madrid's men aged 75 and
+over drive about half as far as those aged 65-74 while its women drive about as far; giving women
+men's fall raises the estimate and sets the top of the range. The Madrid survey is of 2018, and
+car-licence holding at 75 and over has grown faster than at 65-74 since; moving the survey's ratio
+forward with that growth, as if driving per licence holder had kept the 2018 pattern, lowers the
+estimate. The Madrid survey also counts only people living in households, not in care homes; if
+care-home residents drive less than people of their age at home, the estimate is too low, so the
+top of the range is not a limit. The range for 75 and over includes 1, so the data do not establish
+that these drivers are involved more often per kilometre, or by how much. What they do show, with
+no kilometres, is that a crash is far more often fatal for them.
 
 The EMEF's respondents aged 65 and over are in work more often in 2022-2024 than the census counts
 for Catalonia (`emef_employment_benchmark`); setting the share to the census lowers the 65-and-over

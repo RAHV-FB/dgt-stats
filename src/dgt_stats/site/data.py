@@ -15,6 +15,7 @@ import pandas as pd
 from dgt_stats import codes, dgt_coding, features, io_exposure, risk_trends, severity_model
 from dgt_stats import figures as figure_data
 from dgt_stats.derive import ROAD_GROUP_BY_TYPE
+from dgt_stats.edm2018 import SURVEY_YEAR as MADRID_SURVEY_YEAR
 from dgt_stats.microdata.ml import features as catalan_features
 from dgt_stats.microdata.ml import recording
 from dgt_stats.paths import RAW_DATA_DIR
@@ -239,9 +240,9 @@ def _rates() -> str:
             "Per vehicle-kilometre",
             "The Ministerio de Transportes' measurements on State, regional and provincial "
             "interurban roads, and DGT's estimates by vehicle type from inspection odometer "
-            "readings. Kilometres by driver age are estimated from the EMEF working-day "
-            "survey's age profile, applied to Spain's population and scaled to DGT's car "
-            "kilometres.",
+            "readings. Kilometres by driver age share out DGT's car kilometres with the average "
+            "of two working-day travel surveys' age profiles, the Barcelona area's (EMEF) and "
+            f"Madrid's ({MADRID_SURVEY_YEAR}), each applied to Spain's population.",
         ),
         (
             "Per driver involved",
@@ -257,7 +258,7 @@ def _rates() -> str:
         + "<p>Pedestrians and cyclists hold no licence for the trip in which they are hurt and "
         "travel in no registered vehicle, so they are counted against residents and road fuel "
         "only. Road fuel stands in for the kilometres driven on all roads, and the kilometres "
-        "by driver age carry one region's survey to Spain; neither can be tested for Spain as "
+        "by driver age carry two regional surveys to Spain; neither can be tested for Spain as "
         "a whole. Some rates do not fully meet the rule, and each page says "
         "so: rates per resident count visitors' deaths, rates per licence holder (by sex) "
         "count unlicensed and foreign drivers, rates per registered vehicle and "

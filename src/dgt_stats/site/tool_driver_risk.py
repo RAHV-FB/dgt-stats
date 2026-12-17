@@ -8,11 +8,14 @@ Two kinds of result are kept apart. Rates per licence holder and deaths per 1,00
 involved are observed: counts of drivers in DGT's crash records over licence holders or over the
 drivers involved, with 95% intervals for chance variation in the counts. Rates per kilometre are
 estimates: DGT records no distance by the driver's age, so the kilometres come from travel
-surveys (the average of the Barcelona and Madrid age profiles; ``risk_national_rates``,
-``risk_older_split``), each shown with its 95% sampling interval. The tool offers no choice of
-assumptions: the drivers page says once how far the estimates depend on them, and the methodology
-page sets them out. Involvement counts every driver in a crash, whoever caused it; it does not
-measure responsibility.
+surveys (the average of the Barcelona and Madrid age profiles). Each is shown as the drivers page
+shows it (``risk_national_ranges``, formatted by :func:`dgt_stats.site.numbers.per_km_ratio`):
+with its 95% sampling interval, the range across the alternative assumptions, and what the two
+together establish against drivers aged 45-64 (:func:`verdict`). The figures for 65-74 and 75
+and over also carry the condition they rest on, the Madrid survey's split of the 65-and-over
+kilometres at 75. The tool offers no choice of assumptions; the methodology page sets them out.
+Involvement counts every driver in a crash, whoever caused it; it does not measure
+responsibility.
 """
 
 from __future__ import annotations
@@ -22,9 +25,10 @@ import math
 import pandas as pd
 from scipy import stats
 
+from dgt_stats import edm2018
 from dgt_stats.exposure_risk import national
 from dgt_stats.site.components import read_table
-from dgt_stats.site.numbers import joint_interval, mc_interval, rate_interval
+from dgt_stats.site.numbers import _driver_numbers, mc_interval, per_km_ratio
 from dgt_stats.site.tool_frame import tool_page
 
 Z = stats.norm.ppf(0.975)
@@ -38,7 +42,81 @@ AGE_LABELS = {
 }
 REFERENCE = "45-64"
 PROFILE_GROUPS = ("18-29", "30-44", "45-64", "65+")
+# The groups whose kilometres split the 65-and-over kilometres at 75 as the Madrid survey does.
 SPLIT_GROUPS = ("65-74", "75+")
+# Groups made of others: 65 and over is the drivers aged 65-74 and 75 and over together.
+PARTS = {"65+": SPLIT_GROUPS}
+# The per-km measures: the measure's name in ``risk_national_ranges`` and what the drivers did.
+PER_KM = {
+    "involved_per_km": ("involved per km", "were involved in injury crashes"),
+    "killed_per_km": ("killed per km", "were killed"),
+}
+# What a per-km ratio to drivers aged 45-64 establishes (:func:`verdict`).
+HIGHER, LOWER = "higher under every assumption", "lower under every assumption"
+INDISTINCT, UNSETTLED = "cannot be told apart", "not established"
+
+
+def _check(holds: bool, claim: str) -> None:
+    if not holds:
+        raise ValueError(f"driver risk comparison: the tables no longer support: {claim}")
+
+
+def verdict(row: pd.Series) -> str:
+    """What a row of ``risk_national_ranges`` establishes against drivers aged 45-64: the group
+    cannot be told apart from them when its 95% sampling interval includes 1; it is higher (or
+    lower) when the interval and the range under every other assumption lie above (or below) 1;
+    otherwise the difference is not established, since the interval excludes 1 but the range
+    does not."""
+    if float(row.ratio_low) <= 1 <= float(row.ratio_high):
+        return INDISTINCT
+    if float(row.range_min) > 1:
+        return HIGHER
+    if float(row.range_max) < 1:
+        return LOWER
+    return UNSETTLED
+
+
+def _sentence(group: str, value: float, ratio: str, verb: str, reading: str) -> str:
+    """The headline for one group's ratio per km, worded by what the ratio establishes."""
+    who = f"drivers aged {AGE_LABELS[group]}"
+    reference = f"drivers aged {AGE_LABELS[REFERENCE]}"
+    estimate = f"the estimate is {ratio} times the {AGE_LABELS[REFERENCE]} rate"
+    if reading in (HIGHER, LOWER):
+        return f"Per kilometre driven, {who} {verb} {ratio} times as often as {reference}."
+    if reading == INDISTINCT:
+        return (
+            f"Per kilometre driven, {who} cannot be told apart from {reference} in how often "
+            f"they {verb}: {estimate}."
+        )
+    more = "more" if value > 1 else "less"
+    return (
+        f"Per kilometre driven, whether {who} {verb} {more} often than {reference} is not "
+        f"established: {estimate}."
+    )
+
+
+def _detail(group: str, shown: dict[str, object], reading: str) -> str:
+    """The interval and the range of one group's ratio per km, and which of them includes 1."""
+    sampling = f"95% sampling interval {shown['interval']}"
+    if reading == INDISTINCT:
+        sampling += ", which includes 1"
+    spread = f"range under other assumptions {shown['range']}"
+    if reading == UNSETTLED:
+        spread += ", which includes 1"
+    elif reading in (HIGHER, LOWER):
+        side = "above" if reading == HIGHER else "below"
+        spread += f", {side} the {AGE_LABELS[REFERENCE]} rate under every assumption tested"
+    return f"{AGE_LABELS[group]}: {sampling}; {spread}."
+
+
+def _condition() -> str:
+    """The assumption that the figures for 65-74 and 75 and over rest on."""
+    return (
+        f"The figures for {AGE_LABELS['65-74']} and {AGE_LABELS['75+']} hold only if drivers aged "
+        f"75 and over in Spain in {national.YEAR} drive as much less than those aged 65–74 as in "
+        f"Madrid in {edm2018.SURVEY_YEAR}: the Barcelona-area survey's public files group "
+        "everyone aged 65 and over, so the split at 75 comes from Madrid's survey."
+    )
 
 
 def _poisson(count: float, exposure: float, scale: float) -> list[float]:
@@ -54,44 +132,44 @@ def _ratio(a: float, b: float, se: float) -> list[float]:
     return [value, value * math.exp(-Z * se), value * math.exp(Z * se)]
 
 
-def _estimate(value: float, low: float | None, high: float | None, interval: str | None) -> dict:
-    return {"value": value, "low": low, "high": high, "interval": interval}
-
-
-def _per_km(rates: pd.DataFrame, column: str) -> dict[str, object]:
-    """One per-km measure for the four age groups: the central estimate (the average of the
-    Barcelona and Madrid age profiles) with its 95% sampling interval."""
-    groups = {}
-    for group in PROFILE_GROUPS:
-        row = rates.loc[group]
-        reference = group == REFERENCE
-        groups[group] = {"label": AGE_LABELS[group]} | _estimate(
-            float(row[column]),
-            None if reference else float(row[f"{column}_low"]),
-            None if reference else float(row[f"{column}_high"]),
-            None if reference else rate_interval(row, column),
-        )
-    return groups
+def _per_km(numbers: dict[str, object], measure_id: str, groups: tuple[str, ...]) -> dict:
+    """One per-km measure for ``groups``: each group's central estimate (the average of the
+    Barcelona and Madrid age profiles; for 65-74 and 75 and over with the Madrid split), its 95%
+    sampling interval and its range across the alternative assumptions, printed as the drivers
+    page prints them, with the sentences that say what they establish."""
+    measure, verb = PER_KM[measure_id]
+    ranges = numbers["ranges"]
+    ranges = ranges[ranges.measure == measure].set_index("group")
+    out: dict[str, dict] = {}
+    for group in groups:
+        if group == REFERENCE:
+            out[group] = {"label": AGE_LABELS[group], "value": 1.0, "low": None, "high": None}
+            continue
+        row = ranges.loc[group]
+        shown = per_km_ratio(numbers, group, measure)
+        reading = verdict(row)
+        out[group] = {
+            "label": AGE_LABELS[group],
+            "value": float(row.ratio),
+            "low": float(row.ratio_low),
+            "high": float(row.ratio_high),
+            "range_low": float(row.range_min),
+            "range_high": float(row.range_max),
+            "ratio": shown["ratio"],
+            "interval": shown["interval"],
+            "range": shown["range"],
+            "verdict": reading,
+            "sentence": _sentence(group, float(row.ratio), str(shown["ratio"]), verb, reading),
+            "detail": _detail(group, shown, reading),
+            "conditional": group in SPLIT_GROUPS,
+        }
+    return out
 
 
 def _age_measures() -> list[dict[str, object]]:
-    rates = read_table("risk_national_rates")
-    rates = rates[rates.method == national.CENTRAL_METHOD].set_index("group")
-    involved_per_km = _per_km(rates, "involved_ratio")
-    killed_per_km = _per_km(rates, "killed_ratio")
-    # Ages 65-74 and 75 and over: the 65-and-over kilometres split as in Madrid's survey.
-    split = read_table("risk_older_split")
-    conditional = split[
-        (split.profile == national.CENTRAL_METHOD) & (split.assumption == national.REFERENCE_SPLIT)
-    ].set_index("group")
-    for group in SPLIT_GROUPS:
-        row = conditional.loc[group]
-        involved_per_km[group] = {"label": AGE_LABELS[group]} | _estimate(
-            float(row.ratio_to_45_64),
-            float(row.ratio_low),
-            float(row.ratio_high),
-            joint_interval(row),
-        )
+    numbers = _driver_numbers()
+    involved_per_km = _per_km(numbers, "involved_per_km", (*PROFILE_GROUPS, *SPLIT_GROUPS))
+    killed_per_km = _per_km(numbers, "killed_per_km", PROFILE_GROUPS)
     severity = read_table("risk_severity_and_licences").set_index("group")
     per_licence, killed_per_licence, killed_per_involved = {}, {}, {}
     for group, row in severity.iterrows():
@@ -127,6 +205,7 @@ def _age_measures() -> list[dict[str, object]]:
             "label": "Involved in injury crashes, per km driven",
             "kind": "estimate",
             "groups": involved_per_km,
+            "condition": _condition(),
         },
         {
             "id": "killed_per_km",
@@ -165,16 +244,43 @@ def _age_measures() -> list[dict[str, object]]:
 
 
 def _pairs(groups: dict[str, dict], poisson: bool) -> dict[str, list[float]]:
-    """The ratio of every group's rate to every other's, with a 95% interval: for rates over a
-    fixed exposure (licence holders) from the event counts alone; for shares of the drivers
-    involved from both counts of each share."""
+    """The ratio of every group's rate to every other's, with a 95% interval from the standard
+    error of its logarithm. Counts are Poisson over fixed licence holders (``poisson``) or
+    binomial among the drivers involved. For two groups with no driver in common the variance is
+    1/x_a + 1/x_b, or 1/x_a - 1/n_a + 1/x_b - 1/n_b (Katz's, for a ratio of two proportions). A
+    group made of others (:data:`PARTS`) shares their drivers: 65 and over against 65-74 or 75
+    and over takes the variance by the delta method over the parts, which share none (for
+    Poisson counts, 1/x_part - 1/x_whole)."""
+    for whole, parts in PARTS.items():
+        for k, name in enumerate(("events", "exposure")):
+            _check(
+                math.isclose(
+                    groups[whole]["counts"][k], sum(groups[part]["counts"][k] for part in parts)
+                ),
+                f"the {name} of {whole} are the sum of those of {', '.join(parts)}",
+            )
+    atoms = {group: PARTS.get(group, (group,)) for group in groups}
+
+    def variance(atom: str) -> float:
+        events, total = groups[atom]["counts"]
+        return events if poisson else events * (1 - events / total)
+
     out = {}
     for a, ga in groups.items():
         for b, gb in groups.items():
             if a == b:
                 continue
             (xa, na), (xb, nb) = ga["counts"], gb["counts"]
-            if poisson:
+            if set(atoms[a]) & set(atoms[b]):
+                se = math.sqrt(
+                    sum(
+                        ((1 / xa if atom in atoms[a] else 0) - (1 / xb if atom in atoms[b] else 0))
+                        ** 2
+                        * variance(atom)
+                        for atom in dict.fromkeys((*atoms[a], *atoms[b]))
+                    )
+                )
+            elif poisson:
                 se = math.sqrt(1 / xa + 1 / xb)
             else:
                 se = math.sqrt(1 / xa - 1 / na + 1 / xb - 1 / nb)
@@ -235,6 +341,7 @@ def driver_data() -> dict[str, object]:
         "reference": REFERENCE,
         "ages": list(AGE_LABELS),
         "age_labels": AGE_LABELS,
+        "parts": {whole: list(parts) for whole, parts in PARTS.items()},
         "age": _age_measures(),
         "sex": _sex_measures(),
     }
@@ -283,10 +390,15 @@ def page_driver_risk(captions: dict[str, str]) -> str:
         "measure responsibility, which the public records do not hold. Deaths per driver "
         "involved say how often a crash kills the driver, not how often drivers crash.</p>"
         "<p>Rates per licence holder and per driver involved are observed counts, with 95% "
-        "intervals for chance variation. Rates per kilometre are estimates: the kilometres "
-        "driven by each age come from travel surveys, with a 95% sampling interval. How much "
-        'they depend on the surveys is on the <a href="drivers.html">drivers page</a>, and the '
-        'method on the <a href="data.html">methodology page</a>.</p>'
+        "intervals for chance variation; 65 and over includes 65–74 and 75 and over, and the "
+        "intervals of its comparisons with them allow for the drivers counted in both. Rates per "
+        "kilometre are estimates: the kilometres driven by each age come from travel surveys. "
+        "Each is shown with its 95% sampling interval, which allows only for chance, and its "
+        "range under other assumptions, the lowest and highest value when the kilometres are "
+        "estimated in the other ways tested; the figures for 65–74 and 75 and over also rest on "
+        "the Madrid survey's split of the 65-and-over kilometres at 75. The "
+        '<a href="drivers.html">drivers page</a> sets out what they show, and the '
+        '<a href="data.html">methodology page</a> the method.</p>'
     )
     return tool_page(
         "driver-risk",

@@ -130,6 +130,6 @@ person-level use of the cause tables.
 
 Aggregates only: the Catalan file against the DGT microdata by province and year (2016-2023;
 counts compared, 24-hour definition validated) and by year and road type (each source in its own
-coding); the Catalan file per resident (a rate per
-resident, not risk); DGT drivers against a regional survey's working-day kilometres by age group
-(ratios between ages, with a sensitivity range). No record is matched in any of them.
+coding); the Catalan file per resident (a rate per resident, not risk); DGT drivers against two
+regional surveys' working-day kilometres by age group (ratios between ages, with a sensitivity
+range). No record is matched in any of them.
