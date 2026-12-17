@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from dgt_stats import codes, factors, plots, policy, seasonality, summaries
+from dgt_stats import codes, factors, features, plots, policy, seasonality, summaries
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 
@@ -487,6 +487,10 @@ def _factor_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
 # The model table keeps DGT's Spanish name for a road type; the figure uses the English one that
 # the crash-circumstances page and its tables use.
 FOREST_LEVELS = {"autovía": "dual carriageway"}
+# A level with more than this share of its crashes in one recording regime's records
+# (``models.REGIMES``) is named in the caption beside its odds ratio refitted without them, as the
+# severity page's ``MAX_REGIME_SHARE`` notes Table 1's rows.
+CONCENTRATED_SHARE = 0.5
 
 
 def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
@@ -531,17 +535,68 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
             f"{'are' if plural else 'is'} not drawn"
         )
     years = coefficients[coefficients.predictor == "year"].level.astype(int)
+    # The fields the regression does not read in the Catalan records, from the table, and of them
+    # those the records fill in according to the outcome; and those it does not read in Barcelona
+    # city's.
+    not_read = set(nuisance.predictor[nuisance.level == features.NOT_READ])
+    unread = tuple(
+        name
+        for name in features.PREDICTORS
+        if name in not_read and name in features.NOT_READ_FIELDS
+    )
+    city_unread = tuple(
+        name
+        for name in features.PREDICTORS
+        if name in not_read and name in features.CITY_NOT_READ_FIELDS
+    )
+    if not_read - set(unread) - set(city_unread):
+        raise ValueError(f"s1 forest plot: unexplained not-read fields: {sorted(not_read)}")
+    others = tuple(name for name in unread if name not in features.OUTCOME_FILLED_FIELDS)
+    unread_parts = [f"the Catalan records' {features.labels_in_text(unread)}"] if unread else []
+    if city_unread:
+        unread_parts.append(f"Barcelona city's {features.labels_in_text(city_unread)}")
+    filled = f"all but the {features.labels_in_text(others)}" if others else "all"
+    # The levels with most of their crashes in one recording regime's records, beside their odds
+    # ratio refitted without those records.
+    refits = summaries.read_model_table("q3_regime_sensitivity")
+    refits = refits[(refits.outcome == "fatal") & ~refits.is_nuisance.astype(bool)]
+    held = list(
+        refits[1 - refits.crashes_without / refits.crashes > CONCENTRATED_SHARE].itertuples()
+    )
+    early = f"{years.min()}–{features.EARLY_REGIME_LAST_YEAR}"
+    records = {
+        "catalonia": "Catalan",
+        "basque_country": "Basque",
+        "madrid_city_2016_2018": f"Madrid city's of {early}",
+        "andalusia_2016_2018": f"Andalusia's of {early}",
+    }
+    if not {row.regime for row in held} <= set(records):
+        raise ValueError(f"s1 forest plot: regimes without a name: {[r.regime for r in held]}")
+    held_note = (
+        "; "
+        + _join_words(
+            [f"most “{held[0].level}” crashes are {records[held[0].regime]}"]
+            + [f"most “{row.level}” ones are {records[row.regime]}" for row in held[1:]]
+        )
+        + ": without them, "
+        + _join_words([f"{row.odds_ratio_without:.2f}" for row in held])
+        if held
+        else ""
+    )
     captions["s1_forest_fatal"] = _caption(
         "Odds ratios for at least one death in an injury crash, by crash circumstance, from a "
-        "logistic regression that also includes the year, against reference levels (hollow "
-        f"markers), with 95% intervals, Spain, {years.min()}–{years.max()}; zone and road "
-        "type describe one location between them and are read together"
+        "logistic regression with the year, against reference levels (hollow markers), with 95% "
+        f"intervals, Spain, {years.min()}–{years.max()}; zone and road type are read together, "
+        "as one location"
         + note
+        + ("; missing-value levels are fitted but not drawn" if len(nuisance) else "")
         + (
-            "; levels that record a missing value are in the model but not drawn"
-            if len(nuisance)
+            f"; {_join_words(unread_parts)} are not read: {filled} are recorded according to the "
+            "outcome"
+            if unread_parts
             else ""
-        ),
+        )
+        + held_note,
         MICRODATA_SOURCE,
         f"{n_model:,} crashes",
     )

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from dgt_stats import io_population
+from dgt_stats import dgt_coding, io_population
 from dgt_stats.microdata import sources
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROCESSED_DATA_DIR, TABLES_DIR
 
@@ -44,6 +44,14 @@ QUESTIONS = (
 def _table(name: str) -> pd.DataFrame | None:
     path = TABLES_DIR / f"{name}.csv"
     return pd.read_csv(path) if path.exists() else None
+
+
+# Counts under ten are written as words.
+NUMBER_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+
+
+def _count(value: int) -> str:
+    return NUMBER_WORDS[value] if 0 <= value < len(NUMBER_WORDS) else f"{value:,}"
 
 
 def _years(values: pd.Series) -> str:
@@ -81,6 +89,7 @@ def dgt_microdata() -> list[tuple[str, str, str]]:
         )
     else:
         missing = "run `scripts/microdata.py analyse` for the measured shares"
+    artefacts = _dgt_artefacts()
     return [
         (
             "who records",
@@ -133,14 +142,7 @@ def dgt_microdata() -> list[tuple[str, str, str]]:
             "repository; no key shared with the regional files",
             "measured",
         ),
-        (
-            "known recording artefacts",
-            "unrecorded shares differ between provinces; from 2023 the Catalan provinces give "
-            "the junction flag inverted; fog and wind are recorded only when present, and some "
-            "province-years code them the other way (see `dgt_audit_junction_coding` and "
-            "`dgt_audit_presence_coding`)",
-            "measured",
-        ),
+        ("known recording artefacts", artefacts, "measured"),
         (
             "used for",
             "national trends, province and year comparisons, shares by zone and road",
@@ -153,6 +155,51 @@ def dgt_microdata() -> list[tuple[str, str, str]]:
             "documentation",
         ),
     ]
+
+
+def _dgt_artefacts() -> str:
+    """The DGT file's known recording artefacts, with the outcome-recording count and the coding
+    breaks of the crash type, zone and missing values measured from the audit tables."""
+    text = (
+        "unrecorded shares differ between provinces; from 2023 the Catalan provinces give "
+        "the junction flag inverted; fog and wind are recorded only when present, and some "
+        "province-years code them the other way (see `dgt_audit_junction_coding` and "
+        "`dgt_audit_presence_coding`)"
+    )
+    outcome = _table("dgt_audit_outcome_recording")
+    if outcome is None:
+        text += "; run `scripts/microdata.py analyse` for the outcome-recording check"
+    else:
+        text += (
+            f"; {_count(len(dgt_coding.outcome_dependent_fields(outcome)))} fields have an "
+            "unrecorded share that differs by a factor of "
+            f"{dgt_coding.OUTCOME_RATIO_LIMIT:.1f} or more between the crashes with a death "
+            "within 30 days and the others, in the Catalan provinces or the rest of Spain "
+            "(`dgt_audit_outcome_recording`)"
+        )
+    places, falls = _table("dgt_audit_place_coding"), _table("dgt_audit_fall_coding")
+    if places is None or falls is None:
+        return text + "; run `scripts/microdata.py analyse` for the crash-type coding breaks"
+    failed = [
+        claim
+        for claim, holds in dgt_coding.regional_break_checks(places, falls).items()
+        if not holds
+    ]
+    if failed:
+        raise ValueError(f"source comparison: coding breaks no longer hold: {failed}")
+    first, last = int(places.year.min()), int(places.year.max())
+    catalan = places[places.place.isin(["Barcelona city", "Catalonia outside Barcelona city"])]
+    animal = catalan.groupby("year")[f"code_{dgt_coding.ANIMAL_CODE}"].sum()
+    early = dgt_coding.EARLY_LAST_YEAR
+    return text + (
+        "; the Catalan provinces code falls as overturns, have no chain-collision code and code "
+        f"animal strikes only from {int(animal.index[animal > 0].min())}; Barcelona city's crash "
+        f"type changes between {first} and {dgt_coding.BARCELONA_SETTLED}; Madrid city's zone, "
+        f"weather and head-on and side collisions, and Andalusia's weather and surface, change "
+        f"after {early}; the Basque Country's falls, crash types and missing values differ in "
+        f"{first}, {dgt_coding.BASQUE_OTHER_YEAR} and {last} from its other years "
+        "(`dgt_audit_place_coding` and `dgt_audit_fall_coding`)"
+    )
 
 
 def dgt_aggregates() -> list[tuple[str, str, str]]:

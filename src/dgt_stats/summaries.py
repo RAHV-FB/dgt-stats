@@ -96,12 +96,18 @@ MODEL_TABLES = (
     "q3_holdout_summary",
     "q3_period_refits",
     "q3_location_contrasts",
+    "q3_location_sensitivity",
+    "q3_zone_strata",
     "q3_profiles",
     "q3_adverse_conditions",
+    "q3_outcome_recording",
+    "q3_crash_type_recording",
     "q3_recording_regime",
     "q3_regime_sensitivity",
+    "q3_regime_locations",
     "q3_junction_coding",
     "q3_junction_sensitivity",
+    "q3_road_coding",
 )
 
 

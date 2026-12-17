@@ -1,0 +1,19 @@
+region,year,street_crashes,street_coded_urban_street,street_coded_other,recoded,recoded_province_years
+Catalonia,2016,17269,17268,1,0,0
+Catalonia,2017,16971,16971,0,0,0
+Catalonia,2018,16916,16916,0,0,0
+Catalonia,2019,16946,16946,0,0,0
+Catalonia,2020,11547,11545,2,0,0
+Catalonia,2021,13870,13870,0,0,0
+Catalonia,2022,14453,14453,0,0,0
+Catalonia,2023,14634,14634,0,0,0
+Catalonia,2024,14349,0,14349,14349,4
+rest of Spain,2016,46169,44029,1671,0,0
+rest of Spain,2017,45463,43926,1102,0,0
+rest of Spain,2018,45251,43922,944,0,0
+rest of Spain,2019,48143,46648,1069,0,0
+rest of Spain,2020,33653,32470,845,0,0
+rest of Spain,2021,42261,40531,1281,0,0
+rest of Spain,2022,48548,46768,1258,0,0
+rest of Spain,2023,49887,48092,1294,0,0
+rest of Spain,2024,50289,48421,1415,0,0

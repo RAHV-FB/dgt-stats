@@ -9,7 +9,8 @@ outside the build.
 - `build_tables.py [--force]`: `data/staging/dgt/` to `data/processed/dgt_accidentes.parquet`
   (derived fields and labels).
 - `model.py`: the associations between recorded circumstances and crash severity in DGT's crash
-  records, with their sensitivity fits and holdout (`q3_*` tables; about three minutes).
+  records, with their sensitivity fits, regime refits and holdout (`q3_*` tables; about six to eight
+  minutes).
 - `analyse.py {tables,figures,all}`: the national result tables, including the crash explorer's
   table (`explore_dgt_crashes`; about a minute), and the SVG figures with their captions (under a
   minute). `tables` needs only the processed layer; `figures` also needs the regional tables from

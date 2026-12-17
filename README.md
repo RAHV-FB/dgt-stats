@@ -119,7 +119,7 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1   # the fitted
 
 python scripts/ingest.py all          # data/raw -> data/staging/dgt, reconciliation checks (~4-5 min)
 python scripts/build_tables.py        # data/processed/dgt_accidentes.parquet
-python scripts/model.py               # associations in DGT crash records (~3 min)
+python scripts/model.py               # associations in DGT crash records (~6-8 min)
 python scripts/analyse.py tables      # national result tables, incl. the crash explorer's (~1 min)
 python scripts/microdata.py build     # Catalonia and Barcelona: staging and processed tables (the five microdata.py steps take under a minute together)
 python scripts/microdata.py quality

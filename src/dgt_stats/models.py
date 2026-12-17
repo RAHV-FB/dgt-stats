@@ -625,6 +625,14 @@ def location_contrasts(
     their covariance in the full model, ``var(a) + var(b) + 2 cov(a, b)``. Only combinations
     with at least ``min_crashes`` crashes are reported, and none with a missing-value level; the
     reference combination is the first row, at 1.
+
+    The intervals are clustered by province, which is reliable when many provinces contribute to
+    the terms a contrast adds. ``events`` counts the combination's own crashes with the outcome;
+    the ``term_*`` columns describe the contrast's term with the fewest provinces behind it: its
+    crashes with the outcome, the provinces they come from, and the province with most of the
+    term's crashes and its share of them, so that a row resting on a few provinces can be told
+    apart. ``largest_province`` and ``largest_province_share`` give the province with most of the
+    combination's own crashes.
     """
     from scipy import stats
 
@@ -632,6 +640,20 @@ def location_contrasts(
     zone_reference = str(frame.zone.cat.categories[0])
     road_reference = str(frame.road.cat.categories[0])
     counts = frame.groupby(["zone", "road"], observed=True).size()
+
+    def support(column: str) -> dict[str, object]:
+        """A design column's crashes with the outcome, and the provinces behind it."""
+        name, level = column.split("=", 1)
+        rows = frame.loc[frame[name] == level, ["province", fit.outcome]]
+        by_province = rows.groupby("province")[fit.outcome].agg(["size", "sum"])
+        return {
+            "term": column,
+            "term_events": int(rows[fit.outcome].sum()),
+            "term_provinces_with_events": int((by_province["sum"] > 0).sum()),
+            "term_largest_province": str(by_province["size"].idxmax()),
+            "term_largest_province_share": float(by_province["size"].max() / len(rows)),
+        }
+
     records = []
     for (zone, road), crashes in counts.items():
         if crashes < min_crashes or features.is_nuisance(zone) or features.is_nuisance(road):
@@ -646,6 +668,21 @@ def location_contrasts(
         weights = pd.Series(1.0, index=columns)
         estimate = float(weights @ fit.params[columns]) if columns else 0.0
         se = float(np.sqrt(weights @ fit.cov.loc[columns, columns] @ weights)) if columns else 0.0
+        in_cell = (frame.zone == zone) & (frame.road == road)
+        cell = frame.loc[in_cell, fit.outcome]
+        cell_provinces = frame.loc[in_cell, "province"].value_counts()
+        supports = [support(column) for column in columns]
+        thinnest = (
+            min(supports, key=lambda s: s["term_provinces_with_events"])
+            if supports
+            else {
+                "term": "",
+                "term_events": np.nan,
+                "term_provinces_with_events": np.nan,
+                "term_largest_province": "",
+                "term_largest_province_share": np.nan,
+            }
+        )
         records.append(
             {
                 "outcome": fit.outcome,
@@ -653,9 +690,11 @@ def location_contrasts(
                 "road": str(road),
                 "is_reference": not columns,
                 "crashes": int(crashes),
-                "observed_share": float(
-                    frame.loc[(frame.zone == zone) & (frame.road == road), fit.outcome].mean()
-                ),
+                "observed_share": float(cell.mean()),
+                "events": int(cell.sum()),
+                "largest_province": str(cell_provinces.index[0]),
+                "largest_province_share": float(cell_provinces.iloc[0] / len(cell)),
+                **thinnest,
                 "log_odds": estimate,
                 "se": se,
                 "odds_ratio": float(np.exp(estimate)),
@@ -667,6 +706,130 @@ def location_contrasts(
     return out.sort_values(["is_reference", "odds_ratio"], ascending=[False, False]).reset_index(
         drop=True
     )
+
+
+# The specifications :func:`location_sensitivity` fits the location contrasts under. Every one but
+# the last keeps the outcome out of the predictors in its own way; the last reads the fields the
+# model leaves unread in the Catalan records (``features.NOT_READ_FIELDS``) as recorded, the reading
+# the model rejects, to show what those fields do to the contrasts.
+_NOT_READ_TEXT = features.labels_in_text(features.NOT_READ_FIELDS)
+LOCATION_SPECIFICATIONS: dict[str, str] = {
+    "model": f"As fitted: {_NOT_READ_TEXT} not read in the Catalan records",
+    "no_alignment": "Alignment left out of the model",
+    "province_terms": "A term for each province",
+    "missing_folded": "Every other missing-value level folded into its reference",
+    "without_catalonia": "The Catalan provinces' crashes left out",
+    "as_recorded": f"The Catalan records' {_NOT_READ_TEXT} read as recorded",
+}
+PROVINCE_TERM = "province_term"
+
+
+def _fold_missing(frame: pd.DataFrame, keep: tuple[str, ...] = (features.NOT_READ,)):
+    """Every missing-value level but those in ``keep`` folded into its predictor's reference."""
+    out = frame.copy()
+    for name in features.PREDICTORS:
+        column = out[name]
+        reference = str(column.cat.categories[0])
+        folded = [
+            level
+            for level in column.cat.categories
+            if features.is_nuisance(level) and level not in keep
+        ]
+        if not folded:
+            continue
+        values = column.astype(str).where(~column.isin(folded), reference)
+        kept = [level for level in column.cat.categories if level not in folded]
+        out[name] = pd.Categorical(values, categories=kept, ordered=True)
+    return out
+
+
+def location_sensitivity(
+    crashes: pd.DataFrame,
+    frame: pd.DataFrame,
+    fits: dict[str, Fit],
+    provinces: tuple[str, ...] = features.CATALAN_PROVINCES,
+) -> pd.DataFrame:
+    """The location contrasts (:func:`location_contrasts`) under each of
+    ``LOCATION_SPECIFICATIONS``, for every outcome in ``fits``.
+
+    The Catalan records fill lighting, road surface and alignment in according to the outcome
+    (``features.OUTCOME_FILLED_FIELDS``), and the model reads none of them there, nor the weather
+    (``features.NOT_READ_FIELDS``). That is one way of keeping the outcome out of the predictors;
+    the others here are leaving alignment out, giving each province a term of its own, folding
+    the remaining missing-value levels into their reference (they lean towards crashes without
+    the outcome too, though far less) and leaving the Catalan crashes out. The last specification
+    reads the Catalan fields as recorded, so the table shows how far those fields move the
+    contrasts. ``used`` marks the model's own specification and ``catalan_fields_read`` the one
+    that lets the outcome in.
+    """
+    inside = frame.province.isin(provinces)
+    largest = frame.province.value_counts().index[0]
+    ordered = [largest, *sorted((p for p in frame.province.unique() if p != largest), key=int)]
+    with_provinces = frame.assign(
+        **{PROVINCE_TERM: pd.Categorical(frame.province, categories=ordered, ordered=True)}
+    )
+    every = tuple(features.PREDICTORS)
+    variants: dict[str, tuple[pd.DataFrame, tuple[str, ...]]] = {
+        "no_alignment": (frame, tuple(p for p in every if p != "alignment")),
+        "province_terms": (with_provinces, (*every, PROVINCE_TERM)),
+        "missing_folded": (_fold_missing(frame), every),
+        "without_catalonia": (_drop_unused(frame[~inside]), every),
+        "as_recorded": (features.model_frame(crashes, not_read=()), every),
+    }
+    parts = []
+    for outcome, fit in fits.items():
+        for key, label in LOCATION_SPECIFICATIONS.items():
+            if key == "model":
+                rows, refit = frame, fit
+            else:
+                rows, predictors = variants[key]
+                refit = fit_severity(rows, outcome, predictors)
+            part = location_contrasts(rows, refit)
+            part.insert(1, "specification", key)
+            part.insert(2, "specification_label", label)
+            part.insert(3, "used", key == "model")
+            part.insert(4, "catalan_fields_read", key == "as_recorded")
+            part["n"] = refit.n
+            parts.append(part)
+    return pd.concat(parts, ignore_index=True)
+
+
+# The zones :func:`zone_strata` fits apart, with the predictors each leaves out: zone in both, and
+# road type on urban streets, where it is almost always the urban street.
+ZONE_STRATA: dict[str, tuple[str, ...]] = {
+    "street": ("zone", "road"),
+    "interurban road": ("zone",),
+}
+
+
+def zone_strata(frame: pd.DataFrame, outcome: str = "fatal") -> pd.DataFrame:
+    """The full model fitted on urban streets alone and on interurban roads alone.
+
+    The model has main effects only, so each crash type has one odds ratio for every location,
+    an average over the zones weighted by where the outcome falls. Fitted apart, each zone has
+    its own. One row per stratum and non-reference level (year aside), with the stratum's crashes
+    (``n``), its crashes with the outcome (``events``) and their share of all such crashes in
+    ``frame`` (``share_of_events``).
+    """
+    total = int(frame[outcome].sum())
+    parts = []
+    for stratum, drop in ZONE_STRATA.items():
+        rows = _drop_unused(frame[frame.zone == stratum])
+        predictors = tuple(name for name in features.PREDICTORS if name not in drop)
+        fit = fit_severity(rows, outcome, predictors)
+        table = odds_ratios(fit)
+        table = table[table.predictor != "year"].copy()
+        table.insert(1, "stratum", stratum)
+        table["crashes"] = [
+            int((rows[predictor] == level).sum())
+            for predictor, level in zip(table.predictor, table.level)
+        ]
+        table["is_nuisance"] = table.level.map(features.is_nuisance)
+        table["n"] = fit.n
+        table["events"] = fit.events
+        table["share_of_events"] = fit.events / total
+        parts.append(table)
+    return pd.concat(parts, ignore_index=True)
 
 
 def _profile_design(frame: pd.DataFrame, fit: Fit, settings: dict[str, str]) -> pd.DataFrame:
@@ -687,14 +850,29 @@ def _profile_design(frame: pd.DataFrame, fit: Fit, settings: dict[str, str]) -> 
 
 
 def profiles(frame: pd.DataFrame, fits: dict[str, Fit]) -> pd.DataFrame:
-    """Predicted probability of each outcome for the named crash profiles (year 2024)."""
+    """Predicted probability of each outcome for the named crash profiles (year 2024), one column
+    per outcome named by what it is (``features.outcome_column``)."""
     records = []
     for name, settings in PROFILES.items():
         record: dict[str, object] = {"profile": name}
         for outcome, fit in fits.items():
-            record[outcome] = float(predict(fit, _profile_design(frame, fit, settings))[0])
+            value = float(predict(fit, _profile_design(frame, fit, settings))[0])
+            record[features.outcome_column(outcome)] = value
         records.append(record)
     return pd.DataFrame.from_records(records)
+
+
+def label_outcomes(table: pd.DataFrame) -> pd.DataFrame:
+    """``table`` with an ``outcome_label`` column after ``outcome`` (``features.OUTCOME_LABELS``),
+    so that "serious" in a result table reads as the death or hospitalisation it is."""
+    if "outcome" not in table or "outcome_label" in table:
+        return table
+    out = table.copy()
+    labels = out.outcome.map(features.OUTCOME_LABELS)
+    if labels.isna().any():
+        raise ValueError(f"outcomes without a label: {sorted(set(out.outcome[labels.isna()]))}")
+    out.insert(out.columns.get_loc("outcome") + 1, "outcome_label", labels)
+    return out
 
 
 # --------------------------------------------------------- adverse conditions, tested
@@ -806,14 +984,21 @@ def recording_regime(
     frame: pd.DataFrame,
     provinces: tuple[str, ...] = features.CATALAN_PROVINCES,
     predictors: tuple[str, ...] | None = None,
+    regimes: dict[str, Regime] | None = None,
 ) -> pd.DataFrame:
-    """How the missing-state levels split between ``provinces`` (Cataluña's) and the rest of Spain.
+    """How the missing-state levels split between ``provinces`` (Cataluña's) and the rest of Spain,
+    and where each level's crashes are.
 
     One row per predictor and nuisance level present in ``frame``: its crashes in each part, the
-    share of each part's crashes it holds, and the share of the level's crashes that are in
-    ``provinces``. Counted from the model frame, so from the same processed crash table the models
-    are fitted to.
+    share of each part's crashes it holds, the share of the level's crashes that are in
+    ``provinces``, the share in each of ``REGIMES`` (``share_in_<regime>``), and the province-year
+    with most of the level's crashes (``main_province``, ``main_year``) with its share of them.
+    Counted from the model frame, so from the same processed crash table the models are fitted
+    to; the Catalan "not read" levels hold every Catalan crash and no other, and crash type's holds
+    Barcelona city's.
     """
+    regimes = REGIMES if regimes is None else regimes
+    in_regime = {key: regime.rows(frame) for key, regime in regimes.items()}
     inside = frame.province.isin(provinces)
     n_inside, n_outside = int(inside.sum()), int((~inside).sum())
     records = []
@@ -827,6 +1012,8 @@ def recording_regime(
             a, b = int((at_level & inside).sum()), int((at_level & ~inside).sum())
             if a + b == 0:
                 continue
+            places = frame.loc[at_level].groupby(["province", "crash_year"]).size()
+            main_province, main_year = places.idxmax()
             records.append(
                 {
                     "predictor": name,
@@ -839,57 +1026,156 @@ def recording_regime(
                     "share_of_other_crashes": b / n_outside if n_outside else np.nan,
                     "catalan_share_of_level": a / (a + b),
                     "catalan_share_of_all_crashes": n_inside / (n_inside + n_outside),
+                    **{
+                        f"share_in_{key}": float((at_level & rows).sum() / (a + b))
+                        for key, rows in in_regime.items()
+                    },
+                    "main_province": str(main_province),
+                    "main_year": int(main_year),
+                    "main_province_year_share": float(places.max() / (a + b)),
                 }
             )
     return pd.DataFrame.from_records(records)
 
 
+@dataclass(frozen=True)
+class Regime:
+    """Records that code some fields their own way (data.html's coding breaks): the crashes of
+    ``provinces``, of one ``municipality`` if given, up to ``last_year`` if given."""
+
+    label: str
+    provinces: tuple[str, ...]
+    municipality: str | None = None
+    last_year: int | None = None
+
+    def rows(self, frame: pd.DataFrame) -> pd.Series:
+        out = frame.province.isin(self.provinces)
+        if self.municipality is not None:
+            out &= frame.municipality.eq(self.municipality)
+        if self.last_year is not None:
+            out &= frame.crash_year.le(self.last_year)
+        return out
+
+
+# The regimes the regressions are refitted without (:func:`regime_refits`). The Catalan records
+# fill some fields in according to the outcome, and the model leaves those unread there; the
+# Basque Country's records code crash type, weather, road surface and alignment their own way in
+# some years; Madrid city's records of 2016-2018 code almost no head-on or side collision, give
+# weather and other fields "not specified" (999) en bloc and hold most of the urban-motorway zone;
+# Andalusia's records of 2016-2018 hold most of the weather and surface "unknown" outside the
+# Basque Country.
+REGIMES: dict[str, Regime] = {
+    "catalonia": Regime("Catalonia (the four provinces)", features.CATALAN_PROVINCES),
+    "basque_country": Regime("Basque Country", features.BASQUE_PROVINCES),
+    "madrid_city_2016_2018": Regime(
+        "Madrid city, 2016–2018",
+        ("28",),
+        features.MADRID_CITY,
+        last_year=features.EARLY_REGIME_LAST_YEAR,
+    ),
+    "andalusia_2016_2018": Regime(
+        "Andalusia, 2016–2018",
+        features.ANDALUSIAN_PROVINCES,
+        last_year=features.EARLY_REGIME_LAST_YEAR,
+    ),
+}
+
+
+def regime_refits(
+    frame: pd.DataFrame,
+    fits: dict[str, Fit],
+    regimes: dict[str, Regime] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Every odds ratio and location contrast of the full models beside the same models refitted
+    without each regime's crashes.
+
+    A recording regime could lean on the coefficients through the fields the model reads. Each
+    refit drops one regime's crashes and keeps the specification, so ``odds_ratio_without /
+    odds_ratio`` says how much a coefficient moves when that regime is out of the data. Returns
+    (odds ratios, location contrasts). In the first, year terms and reference rows are left out
+    and nuisance levels kept and flagged; in the second, ``crashes_in_regime`` counts the
+    combination's crashes that the refit leaves out.
+    """
+    coefficients, locations = [], []
+    for key, regime in (regimes or REGIMES).items():
+        inside = regime.rows(frame)
+        kept = _drop_unused(frame[~inside])
+        for outcome, full in fits.items():
+            refit = fit_severity(kept, outcome, full.predictors)
+            base = odds_ratios(full).set_index(["predictor", "level"])
+            other = odds_ratios(refit).set_index(["predictor", "level"])
+            for (predictor, level), row in base.iterrows():
+                if predictor == "year":
+                    continue
+                got = other.loc[(predictor, level)] if (predictor, level) in other.index else None
+                coefficients.append(
+                    {
+                        "regime": key,
+                        "regime_label": regime.label,
+                        "outcome": outcome,
+                        "predictor": predictor,
+                        "predictor_label": row.predictor_label,
+                        "level": level,
+                        "is_nuisance": features.is_nuisance(level),
+                        "odds_ratio": float(row.odds_ratio),
+                        "or_low": float(row.or_low),
+                        "or_high": float(row.or_high),
+                        "odds_ratio_without": np.nan if got is None else float(got.odds_ratio),
+                        "or_low_without": np.nan if got is None else float(got.or_low),
+                        "or_high_without": np.nan if got is None else float(got.or_high),
+                        "crashes": int((frame[predictor] == level).sum()),
+                        "crashes_without": int((kept[predictor] == level).sum()),
+                        "n": full.n,
+                        "n_without": refit.n,
+                    }
+                )
+            if not {"zone", "road"} <= set(full.predictors):
+                continue
+            full_contrasts = location_contrasts(frame, full).set_index(["zone", "road"])
+            refit_contrasts = location_contrasts(kept, refit).set_index(["zone", "road"])
+            cells = frame[inside].groupby(["zone", "road"], observed=True).size()
+            for (zone, road), row in full_contrasts.iterrows():
+                if bool(row.is_reference):
+                    continue
+                got = (
+                    refit_contrasts.loc[(zone, road)]
+                    if (zone, road) in refit_contrasts.index
+                    else None
+                )
+                locations.append(
+                    {
+                        "regime": key,
+                        "regime_label": regime.label,
+                        "outcome": outcome,
+                        "zone": zone,
+                        "road": road,
+                        "crashes": int(row.crashes),
+                        "crashes_in_regime": int(cells.get((zone, road), 0)),
+                        "odds_ratio": float(row.odds_ratio),
+                        "or_low": float(row.or_low),
+                        "or_high": float(row.or_high),
+                        "odds_ratio_without": np.nan if got is None else float(got.odds_ratio),
+                        "or_low_without": np.nan if got is None else float(got.or_low),
+                        "or_high_without": np.nan if got is None else float(got.or_high),
+                    }
+                )
+    out = []
+    for table in (pd.DataFrame.from_records(coefficients), pd.DataFrame.from_records(locations)):
+        if table.empty:
+            out.append(table)
+            continue
+        table["ratio_without_to_full"] = table.odds_ratio_without / table.odds_ratio
+        table["within_full_interval"] = (table.odds_ratio_without >= table.or_low) & (
+            table.odds_ratio_without <= table.or_high
+        )
+        out.append(table)
+    return out[0], out[1]
+
+
 def regime_sensitivity(
     frame: pd.DataFrame,
     fits: dict[str, Fit],
-    provinces: tuple[str, ...] = features.CATALAN_PROVINCES,
+    regimes: dict[str, Regime] | None = None,
 ) -> pd.DataFrame:
-    """Every odds ratio of the full models beside the same model refitted without ``provinces``.
-
-    Cataluña's forces record most of the missing states (:func:`recording_regime`), so a recording
-    regime that goes with the outcome could be leaning on the other coefficients through them. The
-    refit drops those provinces' crashes and keeps the specification, so each ratio
-    ``odds_ratio_without / odds_ratio`` says how much a coefficient moves when that regime is out
-    of the data. Year terms and reference rows are left out; nuisance levels are kept and flagged.
-    """
-    kept = _drop_unused(frame[~frame.province.isin(provinces)])
-    records = []
-    for outcome, full in fits.items():
-        refit = fit_severity(kept, outcome, full.predictors)
-        base = odds_ratios(full).set_index(["predictor", "level"])
-        other = odds_ratios(refit).set_index(["predictor", "level"])
-        for (predictor, level), row in base.iterrows():
-            if predictor == "year":
-                continue
-            got = other.loc[(predictor, level)] if (predictor, level) in other.index else None
-            records.append(
-                {
-                    "outcome": outcome,
-                    "predictor": predictor,
-                    "predictor_label": row.predictor_label,
-                    "level": level,
-                    "is_nuisance": features.is_nuisance(level),
-                    "odds_ratio": float(row.odds_ratio),
-                    "or_low": float(row.or_low),
-                    "or_high": float(row.or_high),
-                    "odds_ratio_without": np.nan if got is None else float(got.odds_ratio),
-                    "or_low_without": np.nan if got is None else float(got.or_low),
-                    "or_high_without": np.nan if got is None else float(got.or_high),
-                    "crashes": int((frame[predictor] == level).sum()),
-                    "crashes_without": int((kept[predictor] == level).sum()),
-                    "n": full.n,
-                    "n_without": refit.n,
-                    "excluded_provinces": ", ".join(provinces),
-                }
-            )
-    out = pd.DataFrame.from_records(records)
-    out["ratio_without_to_full"] = out.odds_ratio_without / out.odds_ratio
-    out["within_full_interval"] = (out.odds_ratio_without >= out.or_low) & (
-        out.odds_ratio_without <= out.or_high
-    )
-    return out
+    """The odds ratios of :func:`regime_refits` alone."""
+    return regime_refits(frame, fits, regimes)[0]
