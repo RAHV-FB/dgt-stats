@@ -137,6 +137,16 @@ def test_sources_date_the_mobility_survey_by_its_microdata(built: Path) -> None:
     assert f"Barcelona area, working days, {years[0]}–{years[-1]}" in text
 
 
+def test_sources_give_the_census_tables_car_licence_holders_from_2015(built: Path) -> None:
+    # The tables give them in two layouts, combinations of the classes held to 2020 and the census
+    # total less the drivers without a B permit from 2021 (tests/test_exposure.py checks both).
+    text = (built / "sources.html").read_text(encoding="utf-8")
+    assert (
+        "holders of a car licence (B permit) by age and sex in the tables for 2015–2023 (to 2020 "
+        "as combinations of the classes held) and in the text files from 2023." in text
+    )
+
+
 def test_referenced_assets_exist(built: Path) -> None:
     for page in built.glob("*.html"):
         text = page.read_text(encoding="utf-8")

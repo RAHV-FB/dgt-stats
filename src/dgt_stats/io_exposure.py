@@ -30,11 +30,16 @@ CENSUS_AGE_ENCODINGS = {2023: "latin-1", 2024: "latin-1", 2025: "utf-8-sig"}
 CENSUS_AGE_TABLE_YEARS = tuple(range(2014, 2024))
 CENSUS_AGE_SHEETS = {"P_6_1_1_7": "total", "P_6_1_2_7": "male", "P_6_1_3_7": "female"}
 CENSUS_TOTAL_ROWS = {"TOTAL GENERAL", "TOTAL CENSO"}
-# The published class × age tables that give holders of a B (car) permit by sex and age: from
-# 2021 their "Permisos B" block has a row of drivers without one ("Sin permiso grupo B"). They
-# are read up to the last year whose licence holders of any class also come from the tables
-# (:data:`CENSUS_AGE_TABLE_YEARS`, :func:`licence_holders_by_age`); later years, from the text
-# files.
+# The published class × age tables give the holders of a car licence (B, or a class that
+# requires it) by sex and age in two layouts. In the years of CENSUS_CLASS_COMBINATION_YEARS each
+# row is one combination of licence classes held, and the rows add up to the row TOTAL; 2014's
+# tables put some combinations together as "Otras". From 2021 each permit group is one block of
+# rows that counts every driver once, and the "Permisos B" block has a row of drivers without a
+# B permit ("Sin permiso grupo B"), so the holders are the census total less that row
+# (:func:`read_b_permit_tables`). That layout is read for the years up to the last whose licence
+# holders of any class also come from the tables (:data:`CENSUS_AGE_TABLE_YEARS`,
+# :func:`licence_holders_by_age`); later years come from the text files.
+CENSUS_CLASS_COMBINATION_YEARS = tuple(range(2015, 2021))
 CENSUS_B_TABLE_YEARS = (2021, 2022, 2023)
 WITHOUT_B_ROW = "Sin permiso grupo B"
 
@@ -284,7 +289,10 @@ def read_b_permit_tables(year: int) -> pd.DataFrame:
     Columns as :func:`b_permit_holders_by_age`.
     """
     if year not in CENSUS_B_TABLE_YEARS:
-        raise ValueError(f"B-permit holders by age: no census table by B permit for {year}")
+        raise ValueError(
+            "B-permit holders by age: the census tables are read by their row "
+            f"{WITHOUT_B_ROW!r} for {', '.join(map(str, CENSUS_B_TABLE_YEARS))}, not {year}"
+        )
     workbook = openpyxl.load_workbook(census_tables_raw_path(year), read_only=True, data_only=True)
     records: list[dict[str, object]] = []
     try:

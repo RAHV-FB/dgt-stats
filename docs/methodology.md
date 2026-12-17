@@ -71,9 +71,11 @@ Smaller sources are covered by unit tests of their internal totals.
 
 Where two publications of the same quantity differ, one is kept for as long as it exists rather
 than mixing them. Licence holders by age, and the holders of a car (B) licence among them, come from
-the published class-by-age tables to 2023 (the car-licence holders from 2021, the first year the
-tables give them) and the text files from 2024. 24-hour and 30-day deaths are never combined.
-Provisional figures are not used.
+the published class-by-age tables to 2023 and the text files from 2024. In the tables of 2015-2020
+each row is one combination of licence classes held, and the car-licence holders are the rows whose
+combination includes B or a class that requires it; in those of 2021-2023 they are the census total
+less the row of drivers without a B permit (`Sin permiso grupo B`). 24-hour and 30-day deaths are
+never combined. Provisional figures are not used.
 
 ## Definitions
 
