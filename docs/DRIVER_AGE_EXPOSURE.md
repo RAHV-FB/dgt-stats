@@ -167,7 +167,7 @@ The EMEF's public files group everyone aged 65 and over (earlier editions of the
 65-74 and 75 and over as separate strata, but no public file separates them). The split of its
 65-and-over kilometres between 65-74 and 75 and over is taken from the Madrid survey's ratio of
 kilometres per resident, which makes the estimate for 75 and over a *conditional* estimate: it holds
-if drivers aged 75 and over in Spain in 2024 drive as much less than those aged 65-74 as in Madrid
+if people aged 75 and over in Spain in 2024 drive as much less than those aged 65-74 as in Madrid
 in 2018. Four other splits are tried (`risk_older_split`). Madrid's kilometres per licence holder
 applied to Spain's licence holders stay close to the central split, because licence holding falls
 from 65-74 to 75 and over about as much in the province of Madrid as in Spain; equal kilometres per

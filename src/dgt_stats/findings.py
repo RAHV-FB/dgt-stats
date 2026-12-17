@@ -35,7 +35,7 @@ from dgt_stats.site import (
     vehicles,
 )
 from dgt_stats.site.components import _fmt_int, _fmt_pct, _join, read_table
-from dgt_stats.site.numbers import per_km_ratio
+from dgt_stats.site.numbers import INCLUDES, REACHES, per_km_ratio, side_of_one
 from dgt_stats.site.regional_common import _year_label
 
 DOCUMENT = PROJECT_ROOT / "docs" / "FINDINGS.md"
@@ -445,9 +445,11 @@ def _drivers() -> list[str]:
             "drivers aged 30-44 are only modestly above: under 1.5 times, and under twice the "
             "45-64 rate on every assumption": float(ranges.loc["30-44", "ratio"]) < 1.5
             and float(ranges.loc["30-44", "range_max"]) < 2,
-            "65-74 cannot be told apart from 45-64": float(older.ratio_low)
-            <= 1
-            <= float(older.ratio_high)
+            "65-74 cannot be told apart from 45-64: its sampling interval includes 1, or reaches "
+            "it within Monte Carlo error": side_of_one(
+                older.ratio_low, older.ratio_high, older.mc_se_low, older.mc_se_high
+            )
+            in (INCLUDES, REACHES)
             and float(ranges.loc["65-74", "range_min"])
             < 1
             < float(ranges.loc["65-74", "range_max"]),
@@ -489,7 +491,8 @@ def _drivers() -> list[str]:
             f"{per_km_ratio(numbers, '65-74')['range']}), and the 75-and-over result "
             f"(range {per_km_ratio(numbers, '75+')['range']}) rests on Madrid's "
             f"{edm2018.SURVEY_YEAR} split of the 65-and-over kilometres at 75, which the "
-            "Barcelona-area survey's public files cannot check.",
+            "Barcelona-area survey's public files cannot check. The figure for 65–74 rests on the "
+            "same split.",
         ),
         _claim(
             "Strong",

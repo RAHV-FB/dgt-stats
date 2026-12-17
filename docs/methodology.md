@@ -134,9 +134,12 @@ deadly they are once they happen (severity).
   fatal share in the crash explorer, carry a Wilson interval. Shares taken entirely within one
   source's own counts are population counts and carry no interval.
 - Involvement per kilometre by driver age uses survey-based kilometres. Its interval comes from
-  paired bootstrap replicates of both surveys (EMEF respondents within strata, Madrid households)
-  crossed with draws of the crash counts. As the interval of an average of two surveys it is
-  narrower than either survey's own, and it says nothing of how far either region stands for Spain.
+  bootstrap replicates of both surveys (EMEF respondents within strata, Madrid households) crossed
+  with draws of the crash counts. As the interval of an average of two surveys it is narrower than
+  either survey's own, and it says nothing of how far either region stands for Spain. The two
+  surveys' replicates are paired one to one for 18-29, 30-44 and 65 and over; for 65-74 and 75 and
+  over, whose split at 75 also comes from the Madrid survey, every replicate of one survey is
+  crossed with every replicate of the other.
 - A sampling interval is not a range across assumptions. Where the denominator rests on a choice
   (how far older drivers drive, how the survey regions stand for Spain), the results carry a range
   across the alternatives beside the interval, and the text reports the range.
