@@ -672,22 +672,30 @@ TABLES: dict[str, Table] = {
     "longrun_km_coverage": Table(
         "How many interurban deaths within 30 days are on roads the measured kilometres leave "
         "out: those run by municipalities and other bodies. From DGT's crash records, which "
-        "record the road's owner. One row per year.",
+        "record the road's owner and its name. One row per year.",
         ("dgt",),
         {
             "year": "Calendar year.",
             "deaths_microdata": "Interurban deaths in the crash records.",
-            "deaths_counted_network": "Of them, on roads of the State, the regions and the "
+            "deaths_placeholder": "Of them, the deaths of the Catalan records whose road and "
+            "circumstances are placeholders (dgt_coding.placeholder_records), counted in neither "
+            "of the two groups below.",
+            "deaths_counted_network": "Of the others, on roads of the State, the regions and the "
             "provincial councils, whose kilometres the Ministry counts: by the owner code, and in "
             "the four Catalan provinces, whose records code the owner by the outcome, also by the "
             "road's name.",
             "deaths_named_in": "Of deaths_counted_network, the Catalan deaths that the road's "
             "name puts on those networks although their owner code does not.",
-            "deaths_municipal": "On roads run by municipalities.",
-            "deaths_other_owner": "On roads of other owners.",
-            "deaths_outside": "deaths_microdata − deaths_counted_network: on roads the "
-            "kilometres leave out, unspecified owners included.",
-            "outside_share": "deaths_outside ÷ deaths_microdata (0 to 1).",
+            "deaths_municipal": "Of deaths_outside, on roads coded as run by municipalities.",
+            "deaths_other_owner": "Of deaths_outside, on roads coded as other owners'.",
+            "deaths_outside": "deaths_microdata − deaths_placeholder − deaths_counted_network: on "
+            "roads the kilometres leave out, unspecified owners included.",
+            "deaths_rest": "deaths_counted_network + deaths_outside outside the four Catalan "
+            "provinces, whose owner codes change with the outcome and the year.",
+            "deaths_outside_rest": "Of deaths_rest, those on roads the kilometres leave out.",
+            "outside_share": "deaths_outside ÷ (deaths_counted_network + deaths_outside) (0 to 1).",
+            "outside_share_rest": "deaths_outside_rest ÷ deaths_rest (0 to 1): the same share "
+            "without the Catalan provinces.",
             "deaths_series": "DGT's yearbook count of interurban deaths, against which the "
             "records are checked.",
         },
@@ -2769,18 +2777,28 @@ TABLES: dict[str, Table] = {
         },
     ),
     "validation": Table(
-        "The reconciliation checks of DGT's crash records against DGT's published totals. One "
-        "row per check, year and unit.",
+        "The checks on the data: DGT's crash records, yearbook tables and driver census "
+        "reconciled with DGT's published totals, and DGT's files checked against one another "
+        "(series_road_users: the columns of the yearbook series for each kind of driver and "
+        "occupant against its total; km_table_6_release: the mean kilometres in table 6 of an "
+        "earlier kilometre release against the latest release's). One row per check, year and "
+        "unit.",
         ("dgt",),
         {
-            "check": "The check.",
+            "check": "The check. series_road_users and km_table_6_release compare DGT's files "
+            "with one another; the others reconcile with DGT's published totals.",
             "year": "The year checked (empty for a check of every year).",
             "unit": "What is compared: a count, a count in one part (crashes:01 is January's "
-            "crashes, crashes:madrid Madrid's), or the field whose codes are checked.",
-            "expected": "The published value.",
-            "actual": "The value computed from the records.",
+            "crashes, crashes:madrid Madrid's), the field whose codes are checked, one total of "
+            "the yearbook series (drivers:deaths_30d:all) or one vehicle category's mean "
+            "kilometres in two releases (car:2024 against 2025).",
+            "expected": "The published value; for series_road_users the series' total, for "
+            "km_table_6_release the earlier release's value.",
+            "actual": "The value computed from the records; for series_road_users the sum of "
+            "the series' columns, for km_table_6_release the latest release's value.",
             "passed": "True when the check passed.",
-            "note": "The tolerance or a remark.",
+            "note": "The tolerance or a remark: for series_road_users, the cyclists the "
+            "series' bicycle column leaves out, which a year's shortfall must equal to pass.",
         },
     ),
     "missingness_by_year": Table(

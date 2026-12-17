@@ -1217,6 +1217,15 @@ def technical_notes(captions: dict[str, str]) -> str:
         "crashes.</p>"
     )
 
+    # The city's working days follow its own calendar of regional and local holidays; Spain's,
+    # above, take fourteen holidays a year on weekdays (``national.working_days``).
+    city_days = day_calendar.days_in_year(CITY_YEAR)[day_calendar.WORKING_DAY]
+    spain_days = national.working_days(CITY_YEAR)[0]
+    city_calendar = (
+        f" in the city's own calendar of holidays ({spain_days} for Spain, above)"
+        if CITY_YEAR == YEAR and city_days != spain_days
+        else ""
+    )
     body += (
         "<h3>A separate comparison inside Barcelona on working days</h3>"
         "<p>Inside Barcelona on working days, involvement per kilometre can be compared without "
@@ -1224,8 +1233,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{CITY_YEAR} records give the age of most of the car drivers involved in injury crashes "
         "in the city, uninjured drivers included, and the EMEF gives the kilometres the survey "
         f"area's residents drove inside the city on a working day, counted over the "
-        f"{day_calendar.days_in_year(CITY_YEAR)[day_calendar.WORKING_DAY]} working days of "
-        f"{CITY_YEAR}. It is separate evidence about a different population (the streets of one "
+        f"{city_days} working days of {CITY_YEAR}{city_calendar}. It is separate evidence about a different population (the streets of one "
         "city, casualties who refused medical care counted as injured, drivers in the crashes "
         "whose kilometres the survey does not count), so it cannot confirm or bound the national "
         "ratios. The part of a trip into or out of the city that lies inside it cannot be "
@@ -1288,8 +1296,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{float(f.involved_sex.ratio_men_to_women):.2f}, so the central estimate more likely "
         "understates men's involvement per kilometre than overstates it.</p>"
         "<p>Car drivers are counted against holders of a car (B) licence, from the census "
-        f"tables for {_join(table_years)} and the census text file for "
-        f"{_join(text_years)}, and all motor-vehicle drivers, which adds motorcyclists, "
+        f"tables for {_join(table_years)} and the census text "
+        f"file{'s' if len(text_years) > 1 else ''} for {_join(text_years)}, and all "
+        "motor-vehicle drivers, which adds motorcyclists, "
         "moped riders and the drivers of vans, trucks and buses, against holders of a licence of "
         "any class. Across all motor-vehicle drivers the gaps per licence holder are wider: men "
         f"were killed {float(f.motor.ratio):.2f} times as often as women per licence holder "

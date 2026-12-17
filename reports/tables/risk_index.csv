@@ -1,4 +1,4 @@
-outcome,outcome_label,denominator,denominator_label,year,count,exposure,rate,rate_low,rate_high,ratio_to_base,ratio_low,ratio_high,ratio_low_yty,ratio_high_yty,p_value,index
+outcome,outcome_label,denominator,denominator_label,year,count,exposure,rate,rate_poisson_low,rate_poisson_high,ratio_to_base,ratio_poisson_low,ratio_poisson_high,ratio_low_yty,ratio_high_yty,p_value,index
 deaths_30d,Deaths within 30 days,count,"Count, no denominator",2019,1755,,1755,1673.842996,1839.074623,1,0.9359769556,1.068402372,0.9007771034,1.110152552,1,100
 deaths_30d,Deaths within 30 days,count,"Count, no denominator",2020,1370,,1370,1298.4066,1444.51408,0.7806267806,0.7273712884,0.8377814472,0.6981956936,0.8727899301,0.002311245479,78.06267806
 deaths_30d,Deaths within 30 days,count,"Count, no denominator",2021,1533,,1533,1457.211964,1611.70728,0.8735042735,0.8156579372,0.9354530632,0.7839133695,0.9733342299,0.02365968596,87.35042735

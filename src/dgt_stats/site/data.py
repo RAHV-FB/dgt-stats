@@ -682,8 +682,14 @@ def _coding_breaks() -> str:
         + (
             f". In {_runs(range(int(after.first_year.min()), int(after.last_year.max()) + 1))} "
             "they code their urban streets as streets again "
-            f"({_fmt_int(back.after.iloc[0])} crashes in {int(back.year.iloc[0])}, when their "
-            f"urban crashes in the group fall from {_fmt_int(back.partner_before.iloc[0])} to "
+            f"({_fmt_int(back.after.iloc[0])} crashes"
+            + (
+                ""
+                if int(after.first_year.min()) == int(after.last_year.max())
+                else f" in {int(back.year.iloc[0])}"
+            )
+            + ", while their urban crashes in the group fall from "
+            f"{_fmt_int(back.partner_before.iloc[0])} to "
             f"{_fmt_int(back.partner_after.iloc[0])}), and across Spain "
             f"{_pct_range(after.street_share)} of the group's crashes are on urban streets"
             if not after.empty

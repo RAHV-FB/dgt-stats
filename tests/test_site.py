@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import edm2018, policy, risk_trends, site, summaries
+from dgt_stats import driver_risk, edm2018, policy, risk_trends, site, summaries
 from dgt_stats.exposure_risk import barcelona as city_design
 from dgt_stats.exposure_risk import national
 from dgt_stats.exposure_risk.ranges import end_text, span_text
@@ -717,8 +717,9 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert f"({fatality_men.low:.2f}–{fatality_men.high:.2f})" in sexes
     assert f"{fatality_men.ratio_age_adjusted:.2f} times at equal age" in sexes
     involved_men = sex.loc[("car", "18+", "involved_per_1000_licences")]
+    pooled = f"{min(driver_risk.SEX_POOL_YEARS)}–{max(driver_risk.SEX_POOL_YEARS)}"
     assert (
-        f"Per car-licence holder, pooling 2022–2024, men were involved {involved_men.ratio:.2f} "
+        f"Per car-licence holder, pooling {pooled}, men were involved {involved_men.ratio:.2f} "
         f"times as often as women ({involved_men.low:.2f}–{involved_men.high:.2f})"
     ) in sexes
     assert f"{involved_men.ratio_age_adjusted:.2f} times at equal age" in sexes
@@ -755,7 +756,7 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     )
     assert f"but their ranges ({spans}) include 1" in sexes
     assert "On the central estimate of the kilometres" in sexes
-    assert "Per kilometre in 2024" in sexes
+    assert f"Per kilometre in {national.YEAR}" in sexes
     assert 'src="figures/a3_sex_ratios.svg"' in sexes
     # About a dozen tables are offered for download, among them the ones behind the comparison of
     # men and women: the rates the figure counts and the per-kilometre ratio the text quotes.
@@ -956,7 +957,8 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         assert f"{adult[name]:.2f}" in per_km, name
     assert "more likely understates men's involvement per kilometre" in per_km
     assert "holders of a car (B) licence" in per_km
-    assert "census tables for 2022 and 2023 and the census text file for 2024" in per_km
+    # The pooled years' car-licence holders: the census tables to 2023, the text files after.
+    assert "census tables for 2023 and the census text files for 2024 and 2025" in per_km
     classes = pd.read_csv(TABLES_DIR / "drivers_sex_licence_class.csv")
     classes = classes[classes.measure == "involved_per_1000_licences"]
     oldest = classes[classes.band == "75+"].set_index("denominator").ratio
@@ -968,11 +970,12 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     )
     motor = motor.loc[("motor", "18+", "deaths_per_million_licences")]
     assert (
-        f"{motor.ratio:.2f} times as often as women per licence holder (2022–2024; 95% interval "
+        f"{motor.ratio:.2f} times as often as women per licence holder "
+        f"({min(driver_risk.SEX_POOL_YEARS)}–{max(driver_risk.SEX_POOL_YEARS)}; 95% interval "
         f"{motor.low:.2f}–{motor.high:.2f})"
     ) in per_km
     # Ages 75 and over: the conditional estimate with its place and years, its four other splits
-    # (women given men's fall, which sets the top, and licence holding moved to 2024, lower) and
+    # (women given men's fall, which sets the top, and licence holding moved to 2025, lower) and
     # the range that includes 1; it is the survey's public files that group 65 and over.
     row = involved.loc["75+"]
     assert f"({span_text(row.range_min, row.range_max)}) includes 1" in section
@@ -1684,13 +1687,28 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     month = unclear.iloc[0]
     name = pd.Timestamp(2001, int(month.name), 1).month_name()
     assert "Allowing for the twelve months compared (Holm's method)" in seasons
-    assert f"{name}'s shortfall is no longer clear, with an adjusted p of {month.p_holm:.2f}" in (
-        seasons
-    )
+
+    def p_text(value: float) -> str:
+        """Two decimals, or three where two would print the 0.05 threshold itself."""
+        return f"{value:.3f}" if f"{value:.2f}" == "0.05" else f"{value:.2f}"
+
+    assert (
+        f"{name}'s shortfall is no longer clear, with an adjusted p of {p_text(month.p_holm)}"
+    ) in seasons
+    # Whether its interval also reaches 1 when a pooled year is left out, as the windows say; no
+    # other month set apart loses its side that way.
+    windows = pd.read_csv(TABLES_DIR / "season_month_windows.csv")
+    dropped = windows[windows.left_out_year.notna() & windows.month.isin(apart.index)]
+    crossing = dropped[(dropped.low <= 1) & (dropped.high >= 1)]
+    assert set(crossing.month) <= {int(month.name)}
+    if crossing.empty:
+        assert "though its interval stays below 1 whichever pooled year is left out" in seasons
+    else:
+        assert "and its interval includes 1 when" in seasons
     kept = apart[apart.p_holm < 0.05]
     closest = kept.loc[kept.p_holm.idxmax()]
     closest_name = pd.Timestamp(2001, int(closest.name), 1).month_name()
-    assert f"{closest_name}'s the highest at {closest.p_holm:.2f}" in seasons
+    assert f"{closest_name}'s the highest at {p_text(closest.p_holm)}" in seasons
     assert "on the normal scale the intervals use" in notes
     assert "adjusted by Holm's method for the twelve months compared" in notes
     # The window's start is a choice, and a longer window sets the same months apart.
@@ -2058,9 +2076,11 @@ def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
     explorer = (built / "crash-explorer.html").read_text(encoding="utf-8")
     explorer = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", explorer)).split())
     assert "names the moves a selection includes" not in explorer
+    changed = int(pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").year.max())
     assert (
         "The methodology lists the moves found by a rule under coding breaks and says what the "
-        "rule can miss; a note under the result names the listed moves that a selection includes."
+        "rule can miss; a note under the result names the listed moves that a selection includes, "
+        f"and the changes in the records of {changed} that touch its counts."
     ) in explorer
     names = {key: label.lower() for key, label in crash_cells.ROAD_TYPES.items()}
     elsewhere = moves[moves.community != "Catalonia"]
@@ -2084,6 +2104,17 @@ def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
     explored = pd.read_csv(TABLES_DIR / f"{crash_cells.NAME}.csv")
     catalan = explored[(explored.community == "Catalonia") & (explored.year == year)]
     assert "Urban streets" not in set(catalan.road_type)
+    # Where the records code their streets as streets again, the rule flags that move back too,
+    # and the page names it with its counts.
+    back = streets[streets.year > year]
+    if not back.empty:
+        assert "the move back out of it, and no other year" in block
+        assert (
+            f"they code their urban streets as streets again ({fmt(back.after.iloc[0])} crashes"
+        ) in block
+        assert (
+            f"fall from {fmt(back.partner_before.iloc[0])} to {fmt(back.partner_after.iloc[0])})"
+        ) in block
 
 
 def test_dual_carriageways_are_the_autovias_on_every_page(built: Path) -> None:
@@ -2403,8 +2434,9 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     assert "Table 6 of DGT's 2025 kilometre release repeats the 2024 release's" in checks
     findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
     findings = re.sub(r"\s+", " ", findings)
-    assert f"all {components._fmt_int((~consistency).sum())} reconciliation checks pass" in (
-        findings
+    assert (
+        f"All {components._fmt_int((~consistency).sum())} checks against DGT's published totals "
+        f"pass, and all {components._fmt_int(consistency.sum())} between its files." in findings
     )
 
 

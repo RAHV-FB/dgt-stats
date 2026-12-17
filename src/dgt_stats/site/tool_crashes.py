@@ -214,6 +214,8 @@ def _tool() -> str:
 def page_crash_explorer(captions: dict[str, str]) -> str:
     del captions
     first, last = _years(_table())
+    # The year of the latest records' changes the data page lists apart from the moves.
+    changed = int(read_table("dgt_audit_recodings").year.max())
     notes = (
         "<p>The counts are the injury crashes the police recorded in DGT's crash records, "
         f"{first}–{last}: crashes in which at least one person was killed or injured "
@@ -232,7 +234,9 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "regions' records move crashes from one road type to another from one year to the "
         "next. The methodology lists the moves found by a rule under "
         '<a href="data.html#coding-breaks">coding breaks</a> and says what the rule can miss; a '
-        "note under the result names the listed moves that a selection includes.</p>"
+        "note under the result names the listed moves that a selection includes, and the "
+        f'<a href="data.html#coding-{changed}">changes in the records of {changed}</a> that touch '
+        "its counts.</p>"
         f'<p>The <a href="tables/{TABLE}">full table (CSV)</a> has one row per year, region, '
         "road type and crash type with at least one recorded crash. Its crashes and deaths of "
         "each year add up to DGT's published yearly totals, which the records are checked "

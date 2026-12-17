@@ -206,7 +206,7 @@ def test_the_definitions_name_the_traps_of_each_file() -> None:
     assert "not a confidence interval" in columns["risk_sex_per_km"]["range_low"]
     # The seasonal profile holds indices, with the years they average.
     assert "average month = 100" in columns["season_profile"]["deaths_all"]
-    assert "2014–2019 and 2022–2024" in dictionary.TABLES["season_profile"].about
+    assert "2014–2019 and 2022–2025" in dictionary.TABLES["season_profile"].about
     assert "2017–2019" in columns["season_lockdown"]["deaths_baseline"]
     # Calibration groups have edges, not intervals; observed shares have Wilson intervals.
     assert "not an interval" in columns["sev_calibration"]["predicted_min"]

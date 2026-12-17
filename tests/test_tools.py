@@ -288,8 +288,8 @@ def test_men_and_women_come_from_the_sex_tables(drivers: dict) -> None:
     for band, shown in observed.items():
         row = ratios.loc[(band, "deaths_per_1000_involved")]
         assert shown["ratio"] == pytest.approx([row.ratio, row.low, row.high])
-    # Per car-licence holder in both views: the age view's B-licence holders of 2024, and the
-    # sex view's car-licence holders of 2022-2024.
+    # Per car-licence holder in both views: the age view's B-licence holders of the latest year,
+    # and the sex view's car-licence holders of the pooled years.
     labels = {m["id"]: m["scale"] for m in drivers["age"] if "scale" in m}
     assert labels["involved_per_licence"] == "per 1,000 car-licence holders"
     assert labels["killed_per_licence"] == "per million car-licence holders"

@@ -85,6 +85,13 @@ def _years(years: tuple[int, ...]) -> str:
     return _join([str(year) for year in years])
 
 
+def _p(value: float) -> str:
+    """An adjusted p-value to two decimals, or to three where two would print it as the threshold
+    it is compared with, so that a value on either side of it reads as such."""
+    text = f"{value:.2f}"
+    return f"{value:.3f}" if float(text) == ALPHA else text
+
+
 def _either(items: list[str]) -> str:
     """'a', 'a or b', 'a, b or c'."""
     return _join(items).replace(" and ", " or ") if len(items) > 1 else _join(items)
@@ -329,8 +336,10 @@ def _facts() -> SimpleNamespace:
         "one month set apart per tonne of fuel, a shortfall, is unclear for twelve comparisons": (
             len(unclear) == 1 and unclear[0] in below
         ),
-        "the same month alone loses its side when a pooled year is left out": list(fragile)
-        == unclear,
+        "no month set apart but that one loses its side when a pooled year is left out": set(
+            fragile
+        )
+        <= set(unclear),
         "the published window of the windows table is the month model's": all(
             abs(float(published.loc[m, "rate_ratio"]) - float(effect(FUEL, m).rate_ratio)) < 1e-9
             for m in range(1, 13)
@@ -415,13 +424,20 @@ def page_seasons(captions: dict[str, str]) -> str:
         + ". The intervals of the other months include the average month.</p>"
     )
     unclear = f.unclear[0]
+    # Whether the month that loses its place for the twelve comparisons also loses its side when a
+    # pooled year is left out; no other month does (the checks).
+    left_out = (
+        f", and its interval includes 1 when "
+        f"{_either([str(year) for year in f.fragile[unclear]])} is left out of the pooled years"
+        if unclear in f.fragile
+        else ", though its interval stays below 1 whichever pooled year is left out"
+    )
     body += (
         "<p>Each interval is for its month taken alone. Allowing for the twelve months compared "
         f"(Holm's method), {MONTHS[unclear - 1]}'s shortfall is no longer clear, with an adjusted "
-        f"p of {float(effect(FUEL, unclear).p_holm):.2f}, and its interval includes 1 when "
-        f"{_either([str(year) for year in f.fragile[unclear]])} is left out of the pooled years. "
+        f"p of {_p(float(effect(FUEL, unclear).p_holm))}{left_out}. "
         f"The other {_count_word(len(f.kept))} months keep adjusted p-values below {ALPHA}, "
-        f"{MONTHS[f.closest - 1]}'s the highest at {float(effect(FUEL, f.closest).p_holm):.2f}, "
+        f"{MONTHS[f.closest - 1]}'s the highest at {_p(float(effect(FUEL, f.closest).p_holm))}, "
         "and stay on their side of the average month whichever year is left out.</p>"
     )
 

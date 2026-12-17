@@ -751,5 +751,7 @@ def test_the_not_found_page_works_at_any_depth(browser, pages_server, address: s
     assert pages_server + "index.html#the-pages" in inside
     page.focus(".skip-link")
     page.keyboard.press("Enter")
+    # The key press does not wait for the jump to the fragment, which a loaded machine can delay.
+    page.wait_for_url(pages_server + address + "#content")
     assert page.url == pages_server + address + "#content"
     page.close()

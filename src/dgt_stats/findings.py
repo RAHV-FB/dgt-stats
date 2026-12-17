@@ -876,9 +876,8 @@ def _data() -> list[str]:
     claims = [
         _claim(
             "Strong",
-            f"The national files reconcile with DGT's published totals: all "
-            f"{_fmt_int((~consistency).sum())} reconciliation checks pass, and so do the "
-            f"{_fmt_int(consistency.sum())} checks of DGT's files against one another.",
+            f"All {_fmt_int((~consistency).sum())} checks against DGT's published totals pass, "
+            f"and all {_fmt_int(consistency.sum())} between its files.",
         ),
     ]
     return _section(
