@@ -57,10 +57,6 @@ def _ci(low: float, high: float, decimals: int = 1) -> str:
     return f"{float(low):.{decimals}f}–{float(high):.{decimals}f}"
 
 
-def _pct_ci(low: float, high: float, decimals: int = 1) -> str:
-    return f"{_fmt_pct(low, decimals)} to {_fmt_pct(high, decimals)}"
-
-
 def _dash(text: object) -> str:
     return str(text).replace("-", "–")
 
@@ -166,19 +162,14 @@ def _long_run() -> list[str]:
     claims = [
         _claim(
             "Strong",
-            f"Deaths within 30 days fell by about three quarters between {first} and {end}, "
-            f"from {_fmt_int(deaths.loc[first])} to {_fmt_int(deaths.loc[end])}. The steepest "
-            f"fall was {f.steep.start}–{end}, {_signed(f.steep.annual_change)} a year "
+            "Deaths within 30 days fell by about three quarters, from "
+            f"{_fmt_int(deaths.loc[first])} in {first} to {_fmt_int(deaths.loc[end])} in {end}, "
+            f"most steeply in {f.steep.start}–{end}: {_signed(f.steep.annual_change)} a year "
             f"(95% interval {_signed(f.steep.low)} to {_signed(f.steep.high)}, taking the turning "
-            "points as known).",
-        ),
-        _claim(
-            "Strong",
-            f"The steep fall ended in {end}: fitted alone, the count of {f.flat.start}–"
-            f"{f.flat.end} changes {_signed(alone.annual_change)} a year (95% interval "
-            f"{_signed(alone.annual_change_low)} to {_signed(alone.annual_change_high)}), against "
-            f"{_signed(f.steep.annual_change)} a year before. A rise since is not established; "
-            f"{last} had {_fmt_int(deaths.loc[last])} deaths.",
+            "points as known). The steep fall then ended: fitted alone, the count of "
+            f"{f.flat.start}–{f.flat.end} changes {_signed(alone.annual_change)} a year (95% "
+            f"interval {_signed(alone.annual_change_low)} to {_signed(alone.annual_change_high)}). "
+            f"A rise since is not established; {last} had {_fmt_int(deaths.loc[last])} deaths.",
         ),
         _claim(
             "Moderate",
@@ -214,28 +205,28 @@ def _long_run() -> list[str]:
         ),
         _claim(
             "Weak",
-            f"Hospital admissions per tonne of road fuel in {last} are "
+            f"Hospital admissions per tonne of fuel in {last} are "
             f"{_fmt_pct(hosp_fuel.ratio_to_base - 1, 0)} above {f.base_year}, just beyond "
-            "ordinary year-to-year variation (95% interval of the change "
+            "ordinary year-to-year variation (95% interval "
             f"{_signed(hosp_fuel.ratio_low_yty - 1)} to {_signed(hosp_fuel.ratio_high_yty - 1)}), "
             f"and {_fmt_pct(f.hosp_trend.ratio_to_trend - 1, 0)} above their falling "
             f"{int(f.hosp_trend.first_year)}–{int(f.hosp_trend.last_year)} trend "
             f"({_signed(f.hosp_trend.ratio_to_trend_low - 1, 0)} to "
             f"{_signed(f.hosp_trend.ratio_to_trend_high - 1, 0)}). Without riders of personal "
-            "mobility vehicles, which burn no road fuel, and of other vehicles, admissions per "
-            f"tonne are {_fmt_pct(f.without.ratio_to_base - 1, 1)} above {f.base_year} "
+            "mobility vehicles, which burn no road fuel, and of other vehicles, they are "
+            f"{_fmt_pct(f.without.ratio_to_base - 1, 1)} above {f.base_year} "
             f"({_signed(f.without.ratio_low_yty - 1)} to {_signed(f.without.ratio_high_yty - 1)}), "
             "within that variation, but still "
             f"{_fmt_pct(f.without_trend.ratio_to_trend - 1, 0)} above their own trend "
             f"({_signed(f.without_trend.ratio_to_trend_low - 1, 0)} to "
             f"{_signed(f.without_trend.ratio_to_trend_high - 1, 0)}). Admissions depend on how "
-            "completely they are recorded, and fuel sold is not kilometres driven.",
+            "completely they are recorded.",
         ),
         _claim(
             "Not established",
             f"A change in deaths since {f.base_year}. Deaths in {last} are "
             f"{_fmt_pct(count_ratio.ratio_to_base - 1, 1)} above {f.base_year} (95% interval of "
-            "the change, allowing for ordinary year-to-year variation, "
+            "the change "
             f"{_signed(count_ratio.ratio_low_yty - 1)} to {_signed(count_ratio.ratio_high_yty - 1)}"
             f"); a real rise of {_fmt_pct(f.detectable, 0)} would be found {long_run.TIMES[long_run.POWER]}.",
         ),
@@ -306,9 +297,8 @@ def _seasons() -> list[str]:
         ),
         _claim(
             "Moderate",
-            f"In April {f.lockdown_year}, deaths fell {_fmt_pct(-f.deaths_fall, 0)} against the "
-            f"{f.baseline} average for the month and road fuel sold fell "
-            f"{_fmt_pct(-f.fuel_fall, 0)}.",
+            f"In April {f.lockdown_year} deaths were {_fmt_pct(-f.deaths_fall, 0)} and road fuel "
+            f"sold {_fmt_pct(-f.fuel_fall, 0)} below the {f.baseline} April mean.",
         ),
     ]
     return _section(
@@ -395,8 +385,8 @@ def _policy() -> list[str]:
     return _section(
         4,
         f"Did the {f.it.date.year} points licence cut deaths?",
-        "Deaths fell around its introduction, but the series cannot show that the licence caused "
-        "the fall or whether it lasted.",
+        "Deaths fell around its introduction; the series cannot show it caused the fall or "
+        "whether it lasted.",
         claims,
         "one national monthly series, a long downward trend and no comparison group.",
     )
@@ -486,13 +476,12 @@ def _drivers() -> list[str]:
         ),
         _claim(
             "Not established",
-            f"Drivers aged 65–74 cannot be told apart from 45–64 per kilometre (about "
-            f"{per_km_ratio(numbers, '65-74')['ratio']} times; range "
-            f"{per_km_ratio(numbers, '65-74')['range']}), and the 75-and-over result "
-            f"(range {per_km_ratio(numbers, '75+')['range']}) rests on Madrid's "
+            f"Drivers aged 65–74 cannot be told apart from 45–64 per kilometre "
+            f"({per_km_ratio(numbers, '65-74')['ratio']} times; range "
+            f"{per_km_ratio(numbers, '65-74')['range']}); this and the 75-and-over result "
+            f"(range {per_km_ratio(numbers, '75+')['range']}) rest on Madrid's "
             f"{edm2018.SURVEY_YEAR} split of the 65-and-over kilometres at 75, which the "
-            "Barcelona-area survey's public files cannot check. The figure for 65–74 rests on the "
-            "same split.",
+            "Barcelona-area survey's public files cannot check.",
         ),
         _claim(
             "Strong",
@@ -512,8 +501,8 @@ def _drivers() -> list[str]:
         5,
         "Which drivers are at higher risk?",
         "Older drivers are the most likely to die once in a crash. Per kilometre, drivers aged "
-        "18–29 are clearly more often in one than drivers aged 45–64; the comparison with "
-        "drivers aged 75 and over is not established.",
+        "18–29 are clearly more often in one than drivers aged 45–64; the comparison at 75 and "
+        "over is not established.",
         claims,
         "no national source counts kilometres by the driver's age, so the per-kilometre "
         "results rest on regional surveys (the EMEF in the Barcelona area and Madrid's "
@@ -792,8 +781,8 @@ def _catalonia() -> list[str]:
         "Those on interurban roads, involving heavy vehicles and in head-on collisions.",
         claims,
         "the model was tested only within Catalonia; its inputs are recorded in no other "
-        "source, and a fatal crash there means a death within 24 hours, which misses more of "
-        "the later deaths after urban and pedestrian crashes.",
+        "source, and its 24-hour fatal crashes miss more of the later deaths after urban and "
+        "pedestrian crashes.",
     )
 
 
@@ -821,17 +810,17 @@ def _barcelona() -> list[str]:
     claims = [
         _claim(
             "Strong",
-            f"Of {_fmt_int(b.labelled)} people with a recorded outcome in {b.year}, "
-            f"{_fmt_pct(b.severe_people / b.labelled)} were seriously injured or killed. "
-            f"Pedestrians ({_fmt_pct(b.pedestrian.share)}) and motorcyclists "
-            f"({_fmt_pct(b.motorcycle.share)}) were far more often so than car drivers "
+            f"Of {_fmt_int(b.labelled)} people with a recorded outcome, "
+            f"{_fmt_pct(b.severe_people / b.labelled)} were seriously injured or killed; "
+            f"pedestrians ({_fmt_pct(b.pedestrian.share)}) and motorcyclists "
+            f"({_fmt_pct(b.motorcycle.share)}) far more often than car drivers "
             f"({_fmt_int(b.car_driver.events)} of {_fmt_int(b.car_driver.n)}, "
             f"{_fmt_pct(b.car_driver.share, 2)}).",
         ),
         _claim(
             "Moderate",
             f"People aged 75 and over had the highest share by age ({_fmt_pct(b.oldest.share)}, "
-            f"95% interval {_pct_ci(b.oldest.ci_low, b.oldest.ci_high)}).",
+            f"95% interval {regional._interval(b.oldest.ci_low, b.oldest.ci_high)}).",
         ),
     ]
     return _section(
@@ -852,14 +841,14 @@ def _data() -> list[str]:
         _claim(
             "Strong",
             f"The national files reconcile with DGT's published totals: all "
-            f"{_fmt_int(len(validation))} reconciliation checks pass.",
+            f"{_fmt_int(len(validation))} checks pass.",
         ),
     ]
     return _section(
         11,
         "How far can the data be trusted?",
-        "As counts, well; as measures of causes or of kilometres by age, only as far as the "
-        "limits above allow.",
+        "As counts, well; as measures of causes or of kilometres by age, only within the limits "
+        "above.",
         claims,
         "the police records code circumstances unevenly across years and regions (the "
         f"[methodology]({SITE_URL}/data.html#coding-breaks) lists the coding breaks). The study "

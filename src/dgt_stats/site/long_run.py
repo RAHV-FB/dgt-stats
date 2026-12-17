@@ -293,7 +293,7 @@ def _facts() -> SimpleNamespace:
     trend_outcomes = set(trend.index.get_level_values("outcome"))
     # For deaths as a count the trend reading continues the projection's trend with the same
     # variance; its range is symmetric on the logarithmic scale, the projection's on the count's.
-    # The tables hold six decimals, hence the tolerance.
+    # The tables hold ten significant digits, hence the tolerance.
     deaths_trend = {year: trend.loc[("deaths_30d", "count", year)] for year in after}
     same_trend = all(
         math.isclose(float(deaths_trend[year].expected), float(count[year].expected), rel_tol=1e-6)

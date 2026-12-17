@@ -60,8 +60,12 @@ jobs:
             data-${{ hashFiles('data/raw/manifest.csv', 'requirements.lock',
             'scripts/ingest.py', 'scripts/build_tables.py', 'src/dgt_stats/__init__.py',
             'src/dgt_stats/io_*.py', 'src/dgt_stats/agebands.py', 'src/dgt_stats/codes.py',
-            'src/dgt_stats/derive.py', 'src/dgt_stats/labels.py', 'src/dgt_stats/paths.py',
-            'src/dgt_stats/rates.py', 'src/dgt_stats/validate.py', 'src/dgt_stats/vehicles.py') }}
+            'src/dgt_stats/derive.py', 'src/dgt_stats/dgt_coding.py', 'src/dgt_stats/labels.py',
+            'src/dgt_stats/paths.py', 'src/dgt_stats/rates.py', 'src/dgt_stats/regions.py',
+            'src/dgt_stats/risk_trends.py', 'src/dgt_stats/road_class.py',
+            'src/dgt_stats/validate.py', 'src/dgt_stats/vehicles.py',
+            'src/dgt_stats/microdata/__init__.py', 'src/dgt_stats/microdata/catalonia.py',
+            'src/dgt_stats/microdata/common.py', 'src/dgt_stats/microdata/sources.py') }}
 
       - name: Build the staging layer and reconcile against DGT's published totals
         run: python scripts/ingest.py all
