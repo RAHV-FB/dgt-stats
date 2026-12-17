@@ -34,13 +34,16 @@ State, Generalitat or Diputació road (:data:`NUMBERED_ROAD`); Barcelona's ronde
 municipal within the city, and roads without a number keep the owner code. In the records for the
 three Basque provinces the code follows the year, not the road (:func:`basque_owner_coding`): the
 N- roads are coded to a provincial council until 2020 and to another body from 2021, and in
-2017-2020 about a tenth of the crashes on numbered roads are coded municipal. The yearbook counts
-the traffic of the Basque provincial councils' networks with the regional networks' (note (2) of
-table 1.2.13), so there too a crash is also covered when its road's name is that of a numbered road
-(:data:`BASQUE_NUMBERED_ROAD`), and roads without a number keep the owner code. One mismatch is
-left: crashes on these kinds of road recorded in the urban zone (urban crossings) are in neither
-numerator, while whether their kilometres are in the table is not stated; they are a few dozen
-deaths a year, almost all on conventional roads.
+2017-2020 about a tenth of the interurban crashes on numbered roads are coded municipal. The
+yearbook counts the traffic of the Basque provincial councils' networks with the regional
+networks' (note (2) of table 1.2.13), so there too a crash is also covered when its road's name is
+that of a numbered road (:data:`BASQUE_NUMBERED_ROAD`), and a crash on a road the records do not
+name ("No inventariada") keeps the owner code. In 2016 the records for Álava and Gipuzkoa leave
+most of their roads unnamed, so there the owner code alone decides, and it puts almost all of those
+crashes on a provincial council's road. One mismatch is left: crashes on these kinds of road
+recorded in the urban zone (urban crossings) are in neither numerator, while whether their
+kilometres are in the table is not stated; they are a few dozen deaths a year, almost all on
+conventional roads.
 
 The interval of a ratio of two classes' death rates needs the variance of each death count. One
 crash can kill several people, so a count of deaths varies more than a Poisson count of the same
@@ -80,14 +83,18 @@ REGIONS = {True: "Catalonia", False: "Spain outside Catalonia"}
 BASQUE_COUNTRY = "Basque Country"
 BASQUE_PROVINCES = regions.COMMUNITIES[BASQUE_COUNTRY]
 # A numbered road as the Basque records name it: A-, AP- and N- roads, and the provincial councils'
-# roads of Bizkaia (BI-) and Gipuzkoa (GI-); Álava's are A- roads. Roads without a number ("No
-# inventariada") do not match.
+# roads of Bizkaia (BI-) and Gipuzkoa (GI-); Álava's are A- roads. Roads the records do not name
+# ("No inventariada") do not match: a few per cent of the interurban crashes in 2017-2024, but in
+# 2016 most of Álava's and Gipuzkoa's, whose records that year name no GI- road and no A- road but
+# the A-1.
 BASQUE_NUMBERED_ROAD = r"^(?:A|AP|N|BI|GI)-[0-9IVX]"
-# The groups of Basque road in :func:`basque_owner_coding`, in the table's order.
+# The groups of Basque road in :func:`basque_owner_coding`, in the table's order. The third is
+# what the records say, not what the road is: in 2016 it holds crashes on numbered roads that the
+# records leave unnamed.
 BASQUE_ROAD_GROUPS = {
     "N": "N- roads",
     "numbered": "A-, AP-, BI- and GI- roads",
-    "unnumbered": "roads without a number",
+    "unnumbered": "roads the records do not name (No inventariada)",
 }
 # The owner codes by the names of their columns in :func:`basque_owner_coding`.
 OWNER_COLUMNS = {
@@ -332,8 +339,9 @@ def basque_owner_coding() -> pd.DataFrame:
     and road.
 
     One row per year and group of road (``road_group``, :data:`BASQUE_ROAD_GROUPS`: the N- roads,
-    the other numbered roads and the roads without a number): interurban injury crashes and their
-    deaths, the crashes coded to each owner (:data:`OWNER_COLUMNS`: the State, the autonomous
+    the other numbered roads, and the roads the records do not name, which in 2016 hold most of
+    Álava's and Gipuzkoa's crashes, those on numbered roads included): interurban injury crashes and
+    their deaths, the crashes coded to each owner (:data:`OWNER_COLUMNS`: the State, the autonomous
     community, a provincial council, a municipality, another body) or to none
     (``owner_not_specified``), and the crashes and deaths :func:`km_coverage` counts as on the
     measured networks (``in_km_coverage``, ``deaths_in_km_coverage``). The same roads carry

@@ -218,7 +218,11 @@ year and province by province.
   2021. The Ministry's yearbook counts the Basque provincial councils' networks with the regional
   ones (note (2) of its table 1.2.13), so `road_class.km_coverage` counts a crash on a numbered
   Basque road (A-, AP-, N-, BI-, GI-) as on the measured networks whatever its code
-  (`road_class_basque_owner_coding`).
+  (`road_class_basque_owner_coding`). In 2016 the Álava and Gipuzkoa records leave most of their
+  roads unnamed: no crash is on a GI- road (480 in 2017) and, in Álava, none on an A- road but the
+  A-1, while "No inventariada" holds 871 of the two provinces' 1,239 interurban crashes (20 in
+  2017). For those crashes the owner code alone decides: 863 are coded 3 and counted, and 8, with
+  1 death, are coded 5 and left out.
 - `CONDICION_VIENTO = 1` jumps from 0.2-1.2% in every other year to 24.6% in 2021 alone, nearly all
   of it the Catalan provinces' crashes, a reporting artefact to keep out of cross-year comparisons.
 - `KM` is null in about 62% of rows in most years but 46-48% in 2019, 2020 and 2022, where a
