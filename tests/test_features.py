@@ -29,6 +29,7 @@ def _crashes() -> pd.DataFrame:
     ]
     frame = pd.DataFrame(rows, columns=["COD_PROVINCIA", "NUDO", "NUDO_INFO", "PRIORI_NORMA"])
     frame["ANYO"] = 2023
+    frame[features.MUNICIPALITY] = "00000"
     for column in codes.PRIORI_COLUMNS[1:]:
         frame[column] = frame.PRIORI_NORMA
     return frame.astype({"NUDO": "Int16", "NUDO_INFO": "Int16", "COD_PROVINCIA": "Int16"})
@@ -79,6 +80,7 @@ def _plain_crashes(provinces: list[int], year: int = 2024) -> pd.DataFrame:
         {
             "ANYO": [year] * n,
             "COD_PROVINCIA": provinces,
+            features.MUNICIPALITY: ["00000"] * n,
             "fatal": [False] * n,
             "serious": [False] * n,
             "ZONA": [1] * n,
@@ -350,3 +352,55 @@ def test_the_catalan_records_code_crashes_with_the_outcome_in_daylight_at_night(
     assert {str(p) for p in enough[enough.daylight_severe > enough.daylight_other].province} == set(
         features.CATALAN_PROVINCES
     )
+
+
+def test_barcelona_city_records_give_no_crash_type_the_model_reads() -> None:
+    # Barcelona city's records give the crash type according to the outcome; the rest of the
+    # province, the other Catalan provinces and Madrid city are read as recorded.
+    crashes = _plain_crashes([8, 8, 17, 28])
+    crashes[features.MUNICIPALITY] = [features.BARCELONA_CITY, "08015", "17079", "28079"]
+    frame = features.model_frame(crashes)
+    assert list(frame.crash_type) == [features.NOT_READ] + ["side or front-side collision"] * 3
+    assert list(frame.municipality) == [features.BARCELONA_CITY, "08015", "17079", "28079"]
+    assert frame.attrs["city_not_read_crashes"] == 1
+    assert features.CITY_NOT_READ_FIELDS == ("crash_type",)
+    assert features.NOT_READ in features.levels("crash_type")
+    # The city's other fields are read like every Catalan record's: only the four fields are not.
+    assert frame.zone.iloc[0] == "interurban road" and frame.lighting.iloc[0] == features.NOT_READ
+    recorded = features.model_frame(crashes, city_not_read=())
+    assert list(recorded.crash_type) == ["side or front-side collision"] * 4
+    with pytest.raises(ValueError):
+        features.model_frame(crashes, city_not_read=("zone",))
+
+
+def test_the_catalan_overturn_code_is_read_as_a_fall() -> None:
+    # The Catalan provinces' records give falls code 9 (an overturn on the carriageway) and never
+    # code 10; elsewhere code 9 is an overturn.
+    crashes = _plain_crashes([8, 25, 28, 8])
+    crashes["TIPO_ACCIDENTE"] = [features.CATALAN_FALL_CODE] * 3 + [10]
+    codes_read = features.crash_type_codes(crashes)
+    fall = features._codes("crash_type", "fall")[0]
+    assert list(codes_read) == [fall, fall, features.CATALAN_FALL_CODE, fall]
+    frame = features.model_frame(crashes)
+    assert list(frame.crash_type) == ["fall", "fall", "run-off or overturn", "fall"]
+    assert frame.attrs["falls_recoded_crashes"] == 2
+
+
+def test_every_crash_type_holds_crashes_from_every_large_community() -> None:
+    # A level that a community's records never give stands for how they code, not for crashes of
+    # that type: before the Catalan overturn code was read as a fall, Catalonia had no fall.
+    if not DGT_PROCESSED_CRASHES.exists():
+        pytest.skip("run `python scripts/build_tables.py` first (processed crashes missing)")
+    from dgt_stats import regions
+
+    frame = features.model_frame()
+    read = frame.crash_type != features.NOT_READ
+    community = regions.community(frame.province[read].astype(int))
+    counts = pd.crosstab(community, frame.crash_type[read].astype(str))
+    large = counts.index[counts.sum(axis=1) > 10_000]
+    assert "Catalonia" in large and "Basque Country" in large
+    levels = [
+        str(level) for level in frame.crash_type.cat.categories if not features.is_nuisance(level)
+    ]
+    empty = [(c, level) for c in large for level in levels if counts.loc[c].get(level, 0) == 0]
+    assert empty == []

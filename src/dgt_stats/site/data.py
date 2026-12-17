@@ -463,7 +463,9 @@ def _coding_breaks() -> str:
     return (
         '<h3 id="coding-breaks">Coding breaks in DGT\'s records</h3>'
         "<p>Four changes in DGT's coding affect series by road type and junction, and all four "
-        "come from the records for the four Catalan provinces.</p>"
+        "come from the records for the four Catalan provinces. Some records, the Catalan "
+        "provinces' among them, also code the crash type, the zone or some missing values their "
+        "own way in some years; they are listed below.</p>"
         f"<ul><li>Until {switch - 1} those records code almost every crash on a conventional "
         "road as a conventional road with a dual carriageway "
         f"({_fmt_int(cat_before.road_type_5_dual_carriageway)} such crashes in {switch - 1}, "
@@ -534,7 +536,110 @@ def _coding_breaks() -> str:
         f"{_fmt_int(mixed.away_with_junction_type)} of the {_fmt_int(mixed.away_from_junction)} "
         "coded away from one carry a junction type, while in the province's other years the two "
         "always agree. That is below the share that marks a flag as inverted, and the "
-        "association analysis reads the flag there as published.</p>" + _presence_breaks()
+        "association analysis reads the flag there as published.</p>"
+        + _presence_breaks()
+        + _regional_breaks()
+    )
+
+
+def _regional_breaks() -> str:
+    """The crash type, the urban-motorway zone and the missing values where some records code
+    them their own way, from the DGT microdata audit's place and fall tables
+    (``dgt_coding.regional_break_checks``)."""
+    places = read_table("dgt_audit_place_coding")
+    falls = read_table("dgt_audit_fall_coding")
+    _require(dgt_coding.regional_break_checks(places, falls))
+    t = places.set_index(["place", "year"]).sort_index()
+    first, last = int(places.year.min()), int(places.year.max())
+    early_last = dgt_coding.EARLY_LAST_YEAR
+    settled = dgt_coding.BARCELONA_SETTLED
+    other_year = dgt_coding.BASQUE_OTHER_YEAR
+
+    def count(place: str, code: str) -> pd.Series:
+        return t.loc[place, code]
+
+    def share(place: str, code: str) -> pd.Series:
+        return t.loc[place, code] / t.loc[place, "crashes"]
+
+    def span(values: pd.Series) -> str:
+        low, high = _words(int(values.min())), _words(int(values.max()))
+        return low if low == high else f"{low} to {high}"
+
+    catalan = places[places.place.isin(["Barcelona city", "Catalonia outside Barcelona city"])]
+    animal_from = int(catalan[catalan[f"code_{dgt_coding.ANIMAL_CODE}"] > 0].year.min())
+    compared = falls.dropna(subset=["cat_file_falls"])
+    bcn, madrid = "Barcelona city", "Madrid city"
+    basque, andalusia = "Basque Country", "Andalusia"
+    rear, other = f"code_{dgt_coding.REAR_END_CODE}", f"code_{dgt_coding.OTHER_TYPE_CODE}"
+    overturn = f"code_{dgt_coding.OVERTURN_CODE}"
+    run_off = f"code_{dgt_coding.RUN_OFF_RIGHT_OTHER_CODE}"
+    head_on, side = f"code_{dgt_coding.HEAD_ON_CODE}", f"code_{dgt_coding.SIDE_CODE}"
+    fall = f"code_{dgt_coding.FALL_CODE}"
+    early = slice(first, early_last)
+    late = slice(early_last + 1, last)
+    zone_total = int(places.zone_4.sum())
+    madrid_zone = count(madrid, "zone_4")
+    unknown = ("weather_unknown", "surface_unknown", "alignment_unknown")
+    severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
+    return (
+        "<p>The crash type, the urban-motorway zone and some missing values are coded their own "
+        "way in the records of some places and years. The association analysis reads the "
+        "overturn code of the Catalan "
+        "records as a fall and no crash type in Barcelona city's records, keeps those missing "
+        "values as levels of their own, and is refitted without each of the sets of records "
+        f"below ({severity}).</p><ul>"
+        "<li>The four Catalan provinces' records never use DGT's codes for a fall or a chain "
+        f"collision, and use the code for an animal struck only from {animal_from}. They give "
+        "falls the code for an overturn on the carriageway: in every province and year from "
+        f"{int(compared.year.min())} to {int(compared.year.max())}, as many of their crashes "
+        "with a death or a hospital admission within 24 hours carry it as the Servei Català de "
+        "Trànsit's file counts falls on the road "
+        '(<a href="tables/dgt_audit_fall_coding.csv">falls by province and year</a>).</li>'
+        "<li>Barcelona city's records move most rear-end collisions to “other crash type” "
+        f"between {first} and {settled}: rear-end collisions go from "
+        f"{_fmt_int(int(count(bcn, rear).loc[first]))} in {first} to "
+        f"{_fmt_int(int(count(bcn, rear).loc[first + 1]))} in {first + 1} and at most "
+        f"{_fmt_int(int(count(bcn, rear).loc[settled:].max()))} a year after, while “other "
+        f"crash type” goes from {_fmt_pct(float(share(bcn, other).loc[first]), 0)} of the "
+        f"city's crashes to {_fmt_pct(float(share(bcn, other).loc[first + 1]), 0)} and then at "
+        f"least {_fmt_pct(float(share(bcn, other).loc[settled:].min()), 0)}. The overturn code "
+        f"goes from {_fmt_int(int(count(bcn, overturn).loc[first]))} crashes in {first} to "
+        f"{_fmt_int(int(count(bcn, overturn).loc[first + 1]))} in {first + 1}, and the code for "
+        f"other run-offs to the right from {_fmt_int(int(count(bcn, run_off).loc[first]))} to "
+        f"{_fmt_int(int(count(bcn, run_off).loc[first + 1]))}.</li>"
+        "<li>Madrid city's records code almost no head-on or side collision in "
+        f"{first}–{early_last}: {span(count(madrid, head_on).loc[early])} head-on and "
+        f"{span(count(madrid, side).loc[early])} side collisions a year, against "
+        f"{span(count(madrid, head_on).loc[late])} and {span(count(madrid, side).loc[late])} "
+        f"from {early_last + 1}. In the same years they give the urban-motorway zone to "
+        + _join([_fmt_int(int(v)) for v in madrid_zone.loc[early]])
+        + " crashes, "
+        f"{_fmt_pct(float(madrid_zone.loc[early].sum()) / zone_total, 0)} of all the crashes "
+        f"with that zone in {first}–{last}, and to {_words(int(madrid_zone.loc[late].sum()))} "
+        "after. They also give the weather “not specified” to "
+        f"{_pct_range(share(madrid, 'weather_not_specified').loc[early])} of their crashes a "
+        "year in those years, and to none after.</li>"
+        f"<li>The Basque Country's records give no crash the fall code in {first}, against "
+        f"{span(count(basque, fall).loc[first + 1 :])} a year after, and give the weather, road "
+        "surface and alignment “unknown” to "
+        + _join([_fmt_pct(float(share(basque, c).loc[first]), 0) for c in unknown])
+        + " of their crashes that year, against at most "
+        + _join([_fmt_pct(float(share(basque, c).loc[first + 1 :].max()), 0) for c in unknown])
+        + f" later. In {other_year} they give "
+        f"{_fmt_pct(float(share(basque, other).loc[other_year]), 0)} of their crashes “other "
+        f"crash type”, against {_fmt_pct(float(share(basque, other).loc[other_year - 1]), 0)} "
+        f"in {other_year - 1} and {_fmt_pct(float(share(basque, other).loc[other_year + 1]), 0)}"
+        f" in {other_year + 1}, and in {last} they give lighting, weather and surface “not "
+        f"specified” to {_fmt_int(int(count(basque, 'lighting_not_specified').loc[last]))} "
+        "crashes each.</li>"
+        "<li>Andalusia's records give the weather “unknown” to "
+        f"{_pct_range(share(andalusia, 'weather_unknown').loc[early])} of their crashes a year "
+        f"in {first}–{early_last} and the road surface to "
+        f"{_pct_range(share(andalusia, 'surface_unknown').loc[early])}, against at most "
+        f"{_fmt_pct(float(share(andalusia, 'weather_unknown').loc[late].max()), 0)} and "
+        f"{_fmt_pct(float(share(andalusia, 'surface_unknown').loc[late].max()), 0)} a year from "
+        f"{early_last + 1} "
+        '(<a href="tables/dgt_audit_place_coding.csv">codes by place and year</a>).</li></ul>'
     )
 
 

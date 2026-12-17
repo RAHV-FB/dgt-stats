@@ -176,6 +176,18 @@ year, `CONDICION_ILUMINACION` is `1` (daylight) for 19.5% of the crashes with su
 those records: the association analysis does not read them, nor the weather, there
 (`features.NOT_READ_FIELDS`; counts by province in `reports/tables/q3_outcome_recording.csv`).
 
+Elsewhere the outcome shows in which crashes are left unrecorded. Outside the Catalan provinces the
+crashes with a death within 30 days leave the weather unrecorded in 2.9% of cases against 8.4% of
+the others, and the road surface in 1.3% against 2.9%. Most of that gap comes from where crashes
+happen: deaths are more common on interurban roads, whose crashes are recorded more fully, and on
+urban streets alone the shares are 8.1% and 12.4% for the weather and 3.5% and 4.5% for the
+surface. Nine fields pass the recording rule (a factor of 1.5 between the two groups, counting a
+field only where at least 1% of the crashes without a death leave it unrecorded) in the Catalan
+provinces or the rest of Spain (`dgt_coding.outcome_recording`;
+`reports/tables/dgt_audit_outcome_recording.csv`, by region and zone). Outside the Catalan
+provinces the association analysis keeps missing values as levels of their own (merging those with
+fewer than 500 crashes into the reference level), which it reports but does not read.
+
 ### Coding breaks between years
 
 Never read a share in these fields as a trend across the years named without checking it year by
@@ -188,7 +200,9 @@ year and province by province.
   from about 32% to 10% in 2017, `CONDICION_FIRME = 9` falls, and fog flags rise from under 1% to
   several percent, a rise that is Barcelona's alone (its records code fog in 33-45% of crashes a
   year from 2017). Treat 2016 as not comparable to later years.
-- `CONDICION_METEO = 999` falls from about 10% in 2016-2018 to under 0.5% from 2019.
+- `CONDICION_METEO = 999` falls from about 10% in 2016-2018 to under 0.5% from 2019: Madrid city's
+  records (municipality `28079`) give it to 94% of their crashes a year in 2016-2018 and to none
+  after.
 - `TIPO_VIA = 14` ("Otro") rises from 2.9% to 17.2% and `TITULARIDAD_VIA = 5` ("Otra") from 1.6% to
   22.0% between 2016 and 2024, while `TIPO_VIA = 9` ("Calle") falls from 59.9% to 47.5%: a coding
   change in the four Catalan provinces, which record no crash as a street in 2024. Use a collapsed
@@ -202,7 +216,43 @@ year and province by province.
   dual/single carriageway split is not comparable across 2020-2021, so conventional roads are
   taken as codes 4 to 6 together.
 - `ZONA = 4` (urban motorway or dual carriageway) falls from 0.6-0.7% of crashes in 2016-2018 to
-  0.1% or less from 2019; the grouped zone is unaffected.
+  0.1% or less a year from 2019, except 0.4% in 2021. Madrid city's records give it to 617, 580 and
+  601 crashes in 2016-2018 and to eight from 2019: 65% of all the crashes with that zone in
+  2016-2024 are Madrid city's of 2016-2018. The grouped zone is unaffected. The association
+  analysis keeps the zone and reports its odds ratios with and without Madrid city's 2016-2018
+  records (`reports/tables/q3_regime_sensitivity.csv` and `reports/tables/q3_regime_locations.csv`).
+- `TIPO_ACCIDENTE`, the crash type, is coded differently in some places and years (counts by place,
+  year and code in `reports/tables/dgt_audit_place_coding.csv`, from `dgt_coding.place_coding`):
+  - The four Catalan provinces never use code 10 (fall) or 5 (chain collision), and use 8 (animal
+    struck) only from 2023. Their falls carry code 9 (overturn on the carriageway): in every
+    province and year 2016-2023, as many of their crashes with a death or a hospital admission
+    within 24 hours carry code 9 as the Servei Català de Trànsit file counts falls on the road
+    ("Caiguda en la via"; `reports/tables/dgt_audit_fall_coding.csv`). The association analysis
+    reads code 9 in those provinces as a fall (`features.CATALAN_FALL_CODE`), which also moves
+    their few true overturns there.
+  - Barcelona city's records (municipality `08019`) move most rear-end collisions (4) to "other"
+    (20) between 2016 and 2018: 2,400 rear-end collisions in 2016, 690 in 2017 and at most 106 a
+    year after, while "other" goes from 5% of the city's crashes to 24% and then at least 29%.
+    Code 9 goes from 25 crashes in 2016 to 715 in 2017, and code 19 (other run-offs to the right)
+    from 807 to 199. The city's records also give the crash type according to the outcome: "other"
+    is 0.5% of their crashes with a death or a hospital admission within 24 hours and 27% of the
+    others, and rear-end and chain collisions 10.3% and 5.0%. Every other city and province with at
+    least 300 such crashes gives "other" at least 0.3 times as large a share of them as of the
+    others, and rear-end and chain collisions a smaller share. The association analysis does not
+    read the crash type there (`features.CITY_NOT_READ_FIELDS`;
+    `reports/tables/q3_crash_type_recording.csv`).
+  - Madrid city's records code two to five head-on (1) and 62 to 66 side collisions (3) a year in
+    2016-2018, against 162 to 212 and 551 to 965 from 2019.
+  - The Basque Country's records give no crash code 10 (fall) in 2016, against 307 to 654 a year
+    after, and give "other" to 32% of their crashes in 2021, against 14% in 2020 and 4% in 2022.
+- Some records code missing values their own way in some years. The Basque Country's give the
+  weather, road surface and alignment "unknown" to 60%, 49% and 13% of their 2016 crashes, against
+  at most 24%, 25% and 2% later, and give lighting, weather and surface "not specified" to 463
+  crashes each in 2024. Andalusia's give the weather "unknown" to 9-20% and the road surface to
+  9-19% of their crashes a year in 2016-2018, against at most 3% and 2% from 2019. The association
+  analysis keeps these missing values as levels of their own, and is refitted without the Catalan
+  provinces' records, the Basque Country's, Madrid city's of 2016-2018 and Andalusia's of 2016-2018
+  in turn (`models.REGIMES`; `reports/tables/q3_regime_sensitivity.csv`).
 - `NUDO = 1` (at a junction) rises from 38-40% of crashes in 2016-2022 to 43.5-43.7% in 2023-2024, and
   `NUDO_INFO = 999` from under 1% to about 15%. From 2023 the four Catalan provinces code `NUDO` the
   wrong way round (their at-junction share goes from 35-42% to 62-63%, elsewhere it stays at

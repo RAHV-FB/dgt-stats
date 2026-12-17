@@ -459,6 +459,60 @@ def _audit() -> str:
         "the Catalan provinces' national records fill road alignment, road surface and lighting "
         "in according to the outcome, and the rest of Spain's do not",
     )
+    # The crash type, the urban-motorway zone and some missing values, coded their own way by some
+    # records in some years (data.html's coding breaks).
+    _check(
+        all(
+            dgt_coding.regional_break_checks(
+                read_table("dgt_audit_place_coding"), read_table("dgt_audit_fall_coding")
+            ).values()
+        ),
+        "sources",
+        "Barcelona city's, Madrid city's, the Basque Country's, Andalusia's and the Catalan "
+        "provinces' records code the crash type, the zone or some missing values their own way "
+        "in some years",
+    )
+    # The fields whose unrecorded share differs between crashes with a death and the others by the
+    # recording rule's factor, in the Catalan records or the rest of Spain's; and, outside
+    # Catalonia, how many still do within the street or the interurban zone, where the place is
+    # held fixed.
+    outcome = read_table("dgt_audit_outcome_recording")
+    dependent = dgt_coding.outcome_dependent_fields(outcome)
+    marked = outcome[outcome.zone.eq("all zones") & outcome.outcome_dependent.astype(bool)]
+    lower = marked.groupby("field_group").ratio_fatal_to_not_fatal.max() < 1
+    _check(
+        set(lower.index) == set(dependent) and lower.sum() > len(lower) / 2,
+        "sources",
+        "in most fields recorded according to the outcome, crashes with a death are unrecorded "
+        "less often",
+    )
+    rest = "rest of Spain"
+    rest_dependent = dgt_coding.outcome_dependent_fields(outcome, region=rest)
+    rest_within = sorted(
+        set(dgt_coding.outcome_dependent_fields(outcome, "urban streets", rest))
+        | set(dgt_coding.outcome_dependent_fields(outcome, "interurban roads", rest))
+    )
+    rest_rows = outcome[outcome.region.eq(rest) & outcome.field_group.isin(rest_dependent)]
+    by_zone = rest_rows.pivot_table(
+        index="field",
+        columns="zone",
+        values=["unrecorded_share_fatal", "unrecorded_share_not_fatal"],
+    ).dropna()
+    _check(
+        0 < len(rest_within) < len(rest_dependent)
+        and set(rest_within) <= set(rest_dependent)
+        and all(
+            (by_zone[(share, "interurban roads")] < by_zone[(share, "urban streets")]).all()
+            for share in ("unrecorded_share_fatal", "unrecorded_share_not_fatal")
+        )
+        and all(
+            dgt_coding.zone_mix(outcome, field) for field in dgt_coding.OUTCOME_GAP_FIELDS.values()
+        ),
+        "sources",
+        "outside Catalonia interurban crashes are recorded more fully in every field that passes "
+        "the test, most of the weather and surface gap comes from the mix of zones, and fewer "
+        "fields pass the test within one zone",
+    )
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     return (
         "<h2>Uneven recording in the national crash records</h2>"
@@ -466,7 +520,8 @@ def _audit() -> str:
         '(<a href="data.html#checks">checks on the data</a>), which makes it the source for '
         "national counts and trends. Comparing provinces also needs each field to mean the same "
         "everywhere, and two things differ: provinces leave fields unrecorded at very different "
-        "rates, and the records for the Catalan provinces code some fields their own way. A "
+        "rates, and some records code some fields their own way, the four Catalan provinces' "
+        "most of all. A "
         "field counts as unrecorded when it is “not specified”, “unknown” or left blank in a "
         "crash it applies to. The junction type and the fields that record who had right of way "
         "apply only to a crash at a junction, and DGT fills in the fog and wind fields only when "
@@ -489,18 +544,35 @@ def _audit() -> str:
         "differently: the records for the four Catalan provinces code conventional roads as "
         f"dual carriageways until {switch - 1}, and from {inverted_from} code the junction flag "
         "the wrong way round, recording crashes between junctions as at a junction and crashes "
-        "at a junction as away from one, while the rest of Spain does neither "
-        '(<a href="data.html#coding-breaks">coding breaks</a>).</p>'
+        "at a junction as away from one, while the rest of Spain does neither. The crash type, "
+        "the urban-motorway zone and some missing values are coded differently in some places "
+        "too: the Catalan provinces' records give falls the code for an overturn, and Barcelona "
+        "city's, Madrid city's, the Basque Country's and Andalusia's change codes from one year "
+        'to another (<a href="data.html#coding-breaks">coding breaks</a>).</p>'
         "<p>How a field is filled in can also depend on the outcome. The Catalan file shows it "
-        '(<a href="data.html#records">reading police crash records</a>), and so do DGT\'s '
-        "records for the four Catalan provinces, which fill road alignment, road surface and "
-        "lighting in according to whether someone died or was admitted to hospital within 24 "
-        "hours; the association analysis leaves those fields, and the weather, unread there "
-        '(<a href="data.html#severity-missing">missing values and regional recording</a>). The '
-        "national file's other fields were not checked for it.</p>"
+        '(<a href="data.html#records">reading police crash records</a>), and so does DGT\'s. In '
+        f"{_words(len(dependent))} of its fields the unrecorded share differs by a factor of "
+        f"{dgt_coding.OUTCOME_RATIO_LIMIT:.1f} or more between the crashes with a death within "
+        "30 days and the others, in the four Catalan provinces' records or in the rest of "
+        "Spain's (counting a field only where at least "
+        f"{dgt_coding.OUTCOME_MIN_SHARE * 100:.0f}% of the others leave it unrecorded), and in "
+        f"{_words(int(lower.sum()))} of them it is lower when someone died. Outside Catalonia "
+        "part of that is where crashes happen: deaths are more common on interurban roads, whose "
+        "crashes are recorded more fully there, and most of the gap in the weather and the road "
+        "surface comes from that. Within the urban streets or the interurban roads alone, "
+        f"{_words(len(rest_within))} of the {_words(len(rest_dependent))} fields that pass the "
+        "test outside Catalonia still do "
+        '(<a href="tables/dgt_audit_outcome_recording.csv">unrecorded shares by outcome</a>).</p>'
+        "<p>The records for the four Catalan provinces go further and fill road alignment, road "
+        "surface and lighting in according to whether someone died or was admitted to hospital "
+        "within 24 hours, and Barcelona city's records fill the crash type in the same way; the "
+        "association analysis "
+        "leaves those fields, and the weather, unread there, and elsewhere keeps missing values "
+        "as levels of their own, which it reports but does not read "
+        '(<a href="data.html#severity-missing">missing values and regional recording</a>).</p>'
         "<p>The national records are therefore used to describe Spain, including the "
-        f"associations reported under {severity}, and not to compare how completely provinces "
-        "record a field.</p>"
+        f"associations reported under {severity}, and not to compare provinces with one "
+        "another, since they record fields so differently.</p>"
     )
 
 
@@ -586,6 +658,8 @@ def page_sources(captions: dict[str, str]) -> str:
             ("source_comparison", "source comparison"),
             ("dgt_audit_regional", "unrecorded shares by field and province"),
             ("dgt_audit_junction_coding", "junction coding by province and year"),
+            ("dgt_audit_place_coding", "crash type, zone and missing codes by place and year"),
+            ("dgt_audit_outcome_recording", "unrecorded shares by outcome"),
         ],
         method=("data.html#records", "reading police crash records"),
     )

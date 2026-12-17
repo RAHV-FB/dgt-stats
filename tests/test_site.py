@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import site, summaries
+from dgt_stats import dgt_coding, features, site, summaries
 from dgt_stats.exposure_risk import national
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components
@@ -166,12 +166,21 @@ def test_full_result_tables_are_published_as_csv(built: Path) -> None:
         "q3_adverse_conditions.csv",
         "q3_junction_sensitivity.csv",
         "q3_regime_sensitivity.csv",
+        "q3_regime_locations.csv",
         "q3_holdout_summary.csv",
+        "q3_calibration.csv",
         "q3_outcome_recording.csv",
+        "q3_crash_type_recording.csv",
         "q3_road_coding.csv",
     }
     assert {f"{name}.csv" for name in summaries.MODEL_TABLES} >= severity_tables
     assert severity_tables <= published
+    # So do the audit tables behind the coding breaks and the outcome recording.
+    assert {
+        "dgt_audit_place_coding.csv",
+        "dgt_audit_fall_coding.csv",
+        "dgt_audit_outcome_recording.csv",
+    } <= published
     assert "validation.csv" in published
     # Every page that shows a headline number also links the table it came from.
     for slug in ANALYSIS_PAGES + ("severity", "policy"):
@@ -292,14 +301,29 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     )
     assert "recorded there as elsewhere" not in notes
     regime = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv")
-    unread = regime[regime.level == "not read"]
-    assert set(unread.predictor) == {"lighting", "weather", "surface", "alignment"}
+    unread = regime[regime.level == "not read"].set_index("predictor")
+    assert set(unread.index) == {"lighting", "weather", "surface", "alignment", "crash_type"}
     assert (unread.catalan_share_of_level == 1).all()
-    assert (unread.share_of_catalan_crashes == 1).all()
+    catalan_unread = unread.drop(index="crash_type")
+    assert (catalan_unread.share_of_catalan_crashes == 1).all()
+    # The crash type is not read in Barcelona city's records alone, which give it according to
+    # the outcome.
+    city = unread.loc["crash_type"]
+    assert 0 < city.share_of_catalan_crashes < 1
+    assert city.crashes == int(
+        pd.read_csv(TABLES_DIR / "q3_crash_type_recording.csv")
+        .query("municipality == 8019")
+        .groupby("crash_type")[["severe", "other"]]
+        .sum()
+        .to_numpy()
+        .sum()
+    )
     unread_odds = coefficients[
         (coefficients.outcome == "fatal") & (coefficients.level == "not read")
-    ].odds_ratio
-    assert unread_odds.notna().sum() == 1
+    ].set_index("predictor")
+    # One coefficient for the four Catalan levels, reported under lighting, and the city's own.
+    assert set(unread_odds.odds_ratio.dropna().index) == {"lighting", "crash_type"}
+    assert 'href="tables/q3_crash_type_recording.csv"' in notes
     # Read as recorded, the four fields would inflate the location contrasts; the page gives the
     # inflated values beside the model's and ranks no contrast as the largest.
     location_fits = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
@@ -328,28 +352,75 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     assert 'href="tables/q3_regime_sensitivity.csv"' in text
     sensitivity = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
     sensitivity = sensitivity[sensitivity.outcome == "fatal"]
-    wet_row = sensitivity[sensitivity.level == "wet"].iloc[0]
-    assert f"moves from {wet_row.odds_ratio:.2f} to {wet_row.odds_ratio_without:.2f}" in notes
+    assert set(sensitivity.regime) == set(features.REGIME_RECORDS)
+    catalonia = sensitivity[sensitivity.regime == "catalonia"]
+    wet_row = catalonia[catalonia.level == "wet"].iloc[0]
+    assert f"Without Catalonia the wet-surface odds ratio is {wet_row.odds_ratio_without:.2f}" in (
+        notes
+    )
     # The robustness statement compares in both directions: how many full-model estimates lie
     # inside the without-Catalonia interval, and the largest moves by name.
-    kept = sensitivity[~sensitivity.is_nuisance.astype(bool)]
+    kept = catalonia[~catalonia.is_nuisance.astype(bool)]
     inside = int(
         ((kept.odds_ratio >= kept.or_low_without) & (kept.odds_ratio <= kept.or_high_without)).sum()
     )
     assert (
-        f"The full model's odds ratio lies inside the interval of the refit for {inside} "
-        f"of the {len(kept)} terms" in notes
+        f"Without Catalonia the full model's odds ratio lies inside the interval of the refit "
+        f"for {inside} of the {len(kept)} terms" in notes
     )
     moves = kept.loc[(kept.ratio_without_to_full - 1).abs().sort_values(ascending=False).index]
     biggest = moves.iloc[0]
     assert f"({biggest.odds_ratio:.2f} to {biggest.odds_ratio_without:.2f})" in notes
-    assert "stay inside the full model's interval" not in notes
+    # Without Catalonia one term leaves the full model's interval; without each of the other
+    # sets none does, and the notes say so only of those.
+    left = kept[~kept.within_full_interval.astype(bool)]
+    assert len(left) == 1 and "the only one to leave the full model's interval" in notes
+    others = sensitivity[
+        (sensitivity.regime != "catalonia") & ~sensitivity.is_nuisance.astype(bool)
+    ]
+    assert others.within_full_interval.astype(bool).all()
+    assert (
+        "Without each of the other three sets the odds ratio of every recorded circumstance in "
+        "the regression for a death stays inside the full model's interval" in notes
+    )
+    # The missing-value levels are not among them, so no refit claim covers every odds ratio.
+    assert "keeps every odds ratio" not in text and "sets every odds ratio" not in notes
+    # The missing-value levels do not all stay inside, and the notes say which do not.
+    nuisance = sensitivity[
+        (sensitivity.regime != "catalonia")
+        & sensitivity.is_nuisance.astype(bool)
+        & ~sensitivity.within_full_interval.astype(bool)
+    ]
+    assert not nuisance.empty
+    assert "The missing-value levels, which the regressions report but do not read, are less " in (
+        notes
+    )
+    for row in nuisance.itertuples():
+        named = f"the {row.predictor_label.lower()} “{row.level}”"
+        if np.isnan(row.odds_ratio_without):
+            assert f"{named} is not estimated" in notes, row
+        else:
+            assert f"{named} ({row.odds_ratio:.2f} to {row.odds_ratio_without:.2f})" in notes, row
+    assert 'href="tables/q3_regime_locations.csv"' in notes
     # The later-years check gives the AUC and the calibration beside the Brier skill, and says
     # the regressions are not used for prediction as a matter of purpose.
     holdout = pd.read_csv(TABLES_DIR / "q3_holdout_summary.csv").set_index("outcome")
     assert components._fmt_pct(float(holdout.loc["fatal", "brier_skill"])) in notes
     assert f"in {holdout.loc['fatal', 'auc']:.2f} of pairs" in notes
-    assert "calibrated" in notes and "not used for prediction, as a matter of purpose" in notes
+    assert "not used for prediction, as a matter of purpose" in notes
+    # The calibration is described as the tenths show it, not called calibrated; the table of
+    # tenths is linked.
+    assert "calibrated" not in notes and "The probabilities are also" not in notes
+    assert 'href="tables/q3_calibration.csv"' in notes
+    calibration = pd.read_csv(TABLES_DIR / "q3_calibration.csv")
+    calibration = calibration.assign(miss=calibration.observed / calibration.predicted - 1)
+    for outcome, rows in calibration.groupby("outcome"):
+        worst = rows[rows.decile < rows.decile.max()].miss.abs().idxmax()
+        row = calibration.loc[worst]
+        observed = re.escape(components._fmt_pct(float(row.observed)))
+        predicted = re.escape(components._fmt_pct(float(row.predicted)))
+        assert re.search(rf"{observed}( observed)? against {predicted}", notes), outcome
+    assert "every tenth's observed share is within half of its fitted share" in notes
     assert "improve little" not in text + notes
     # The full coefficient table is linked, not printed, and the download list stays short.
     assert 'href="tables/q3_model_coefficients.csv"' in text
@@ -1123,3 +1194,149 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     if conclusions:
         assert text.rfind("</table>") < text.find('<div class="conclusion">')
     assert "Interpretation" not in text
+
+
+def _mutated_table(monkeypatch: pytest.MonkeyPatch, module, name: str, change) -> None:
+    """Make ``module`` read table ``name`` through ``change``."""
+    original = module.read_table
+
+    def read(table: str) -> pd.DataFrame:
+        frame = original(table)
+        return change(frame.copy()) if table == name else frame
+
+    monkeypatch.setattr(module, "read_table", read)
+
+
+def test_a_calibration_miss_in_a_middle_tenth_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    severity._facts()  # the committed tables pass
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The fifth tenth of the regression for a death or a hospitalisation observed at 1.6
+        # times its fitted share.
+        row = (table.outcome == "serious") & (table.decile == 5)
+        table.loc[row, "observed"] = table.loc[row, "predicted"] * 1.6
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_calibration", change)
+    with pytest.raises(ValueError, match="within half of its fitted share"):
+        severity._facts()
+
+
+def test_every_table_1_row_from_one_set_of_records_carries_its_refit(built: Path) -> None:
+    text = (built / "severity.html").read_text(encoding="utf-8")
+    locations = pd.read_csv(TABLES_DIR / "q3_location_contrasts.csv")
+    shown = locations[(locations.outcome == "fatal") & ~locations.is_reference.astype(bool)]
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_locations.csv")
+    refits = refits[refits.outcome == "fatal"]
+    held = refits[refits.crashes_in_regime / refits.crashes > 0.5]
+    # A row with most of its crashes in one province has most of them in one set of records the
+    # regressions are refitted without.
+    one_province = shown[shown.largest_province_share > 0.5]
+    assert set(zip(one_province.zone, one_province.road, strict=True)) <= set(
+        zip(held.zone, held.road, strict=True)
+    )
+    # The tables keep DGT's Spanish name for a dual carriageway; the page gives the English one.
+    assert ("urban motorway or dual carriageway", "autovía") in set(
+        zip(held.zone, held.road, strict=True)
+    )
+    for row in held.itertuples():
+        share = round(100 * row.crashes_in_regime / row.crashes)
+        road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        assert f"“{row.zone}, {road}” ({share}%)" in text, (row.zone, row.road)
+        if not np.isnan(row.odds_ratio_without):
+            assert (
+                f"{row.odds_ratio_without:.2f} ({row.or_low_without:.2f}–"
+                f"{row.or_high_without:.2f})" in text
+            ), (row.zone, row.road)
+
+
+def test_a_table_1_row_from_one_province_without_a_refit_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The conventional interurban road, which no set of records holds most of, now with 80%
+        # of its crashes in one province.
+        row = (table.zone == "interurban road") & (table.road == "conventional")
+        table.loc[row, "largest_province_share"] = 0.8
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_location_contrasts", change)
+    with pytest.raises(ValueError, match="most of its crashes in one province"):
+        severity._facts()
+
+
+def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None:
+    captions = site.read_captions()
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
+    fatal = refits[(refits.outcome == "fatal") & ~refits.is_nuisance.astype(bool)]
+    held = fatal[1 - fatal.crashes_without / fatal.crashes > 0.5]
+    assert ("madrid_city_2016_2018", "urban motorway or dual carriageway") in set(
+        zip(held.regime, held.level, strict=True)
+    )
+    caption = captions["s1_forest_fatal"]
+    for row in held.itertuples():
+        assert f"most “{row.level}”" in caption, row.level
+        assert f"without them, {row.odds_ratio_without:.2f}" in caption or (
+            f"{row.odds_ratio_without:.2f}." in caption
+        ), row.level
+    assert "Barcelona city's crash type are not read" in caption
+    assert "the Catalan records' lighting, weather, road surface and alignment" in caption
+
+
+def test_the_coding_breaks_name_the_records_outside_catalonia(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    breaks = data[data.index('id="coding-breaks"') :]
+    breaks = breaks[: breaks.index("<h2", 1)]
+    for place in ("Barcelona city", "Madrid city", "Basque Country", "Andalusia"):
+        assert place in breaks, place
+    assert 'href="tables/dgt_audit_place_coding.csv"' in breaks
+    assert 'href="tables/dgt_audit_fall_coding.csv"' in breaks
+    places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
+    madrid = places[places.place.eq("Madrid city")].set_index("year").zone_4
+    early = madrid.loc[: dgt_coding.EARLY_LAST_YEAR]
+    assert (
+        "they give the urban-motorway zone to "
+        + components._join([f"{int(v):,}" for v in early])
+        + " crashes"
+    ) in breaks
+    falls = pd.read_csv(TABLES_DIR / "dgt_audit_fall_coding.csv").dropna(subset=["cat_file_falls"])
+    assert falls.falls_match.astype(bool).all()
+    # Every crash type in the methodology's own words: the Catalan code read as a fall.
+    assert "reads the overturn code of the Catalan records as a fall" in breaks
+
+
+def test_the_sources_page_measures_the_national_outcome_recording(built: Path) -> None:
+    from dgt_stats.site import sources as sources_page
+
+    text = (built / "sources.html").read_text(encoding="utf-8")
+    assert "not checked" not in text
+    table = pd.read_csv(TABLES_DIR / "dgt_audit_outcome_recording.csv")
+    dependent = dgt_coding.outcome_dependent_fields(table)
+    rest = dgt_coding.outcome_dependent_fields(table, region="rest of Spain")
+    within = set(
+        dgt_coding.outcome_dependent_fields(table, "urban streets", "rest of Spain")
+    ) | set(dgt_coding.outcome_dependent_fields(table, "interurban roads", "rest of Spain"))
+    words = sources_page._words
+    assert (
+        f"In {words(len(dependent))} of its fields the unrecorded share differs by a factor of "
+        f"{dgt_coding.OUTCOME_RATIO_LIMIT:.1f} or more" in text
+    )
+    assert f"{words(len(within))} of the {words(len(rest))} fields that pass the test" in text
+    assert 'href="tables/dgt_audit_outcome_recording.csv"' in text
+    # Outside Catalonia most of the weather and surface gap is where crashes happen.
+    assert all(
+        dgt_coding.zone_mix(table, field) for field in dgt_coding.OUTCOME_GAP_FIELDS.values()
+    )
+    assert "most of the gap in the weather and the road surface comes from that" in text
+    # The page names the other records that code fields their own way, and keeps to describing
+    # Spain.
+    for place in ("Barcelona city", "Madrid city", "the Basque Country", "Andalusia"):
+        assert place in text, place
+    assert "and not to compare provinces with one another" in text
+    assert "how completely provinces record a field" not in text
