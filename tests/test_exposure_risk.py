@@ -16,7 +16,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import edm2018, io_tables
+from dgt_stats import edm2018, io_exposure, io_tables
+from dgt_stats.emef import exposure, publication
 from dgt_stats.exposure_risk import barcelona, calendar, coverage, national, ranges
 from dgt_stats.paths import STAGING_DATA_DIR
 
@@ -84,6 +85,9 @@ def test_shares_add_up_and_rates_follow_from_them() -> None:
     shares = national.shares()
     by_method = shares.groupby("method").share_of_km.sum()
     assert np.allclose(by_method, 1.0)
+    # Only shares: the central average and the Madrid survey's straight-line distances are not
+    # road kilometres, and DGT's kilometres are in the rates.
+    assert [c for c in shares.columns if "km_per" in c] == []
     rates = national.rates()
     for _, method in rates.groupby("method"):
         method = method.set_index("group")
@@ -142,6 +146,15 @@ def test_barcelona_numerator_and_denominators() -> None:
     assert counts.is_monotonic_decreasing
 
 
+def test_the_barcelona_denominators_rest_on_twenty_respondents() -> None:
+    # The survey's rule for the city's working-day kilometres: each age group's smallest
+    # denominator (trips inside the city only) rests on 20 or more respondents who drove there.
+    frame = barcelona.city_person_day()
+    drove_inside = frame[frame.internal_km > 0].groupby("age4").size()
+    groups = [label for _, _, label in barcelona.AGE_GROUPS]
+    assert (drove_inside.reindex(groups, fill_value=0) >= publication.MIN_SAMPLE_OBSERVATIONS).all()
+
+
 def test_licence_calibration_scales_by_prevalence_only() -> None:
     profile = national.emef_profile()
     calibrated = national.licence_calibrated(profile)
@@ -149,16 +162,75 @@ def test_licence_calibration_scales_by_prevalence_only() -> None:
     province = national.licence_prevalence("08").set_index(["sex", "group"]).prevalence
     for key, (point, _) in profile.items():
         assert calibrated[key][0] == pytest.approx(point * spain[key] / province[key])
+    # The Madrid profile per licence holder: its cells at 65-74 and 75 and over take the 65+
+    # factor, so its split at 75 is unchanged.
+    madrid = national.edm_profile()
+    on_holders = national.licence_calibrated(madrid, national.MADRID_PROVINCE)
+    province = national.licence_prevalence("28").set_index(["sex", "group"]).prevalence
+    for (sex, group), (point, _) in madrid.items():
+        key = (sex, "65+" if group in national.OLDER else group)
+        assert on_holders[(sex, group)][0] == pytest.approx(point * spain[key] / province[key])
+    for sex in national.SEXES:
+        assert on_holders[(sex, "75+")][0] / on_holders[(sex, "65-74")][0] == pytest.approx(
+            madrid[(sex, "75+")][0] / madrid[(sex, "65-74")][0]
+        )
+
+
+def test_the_surveys_provinces_have_spains_lowest_young_licence_holding() -> None:
+    table = national.young_licence_prevalence().set_index("place")
+    assert len(table) == 53  # Spain and its 52 provinces
+    assert table.loc["08", "rank"] == 1 and table.loc["28", "rank"] == 2
+    assert table.loc["08", "ratio_18_29_to_45_64"] < table.loc["Spain", "ratio_18_29_to_45_64"]
+    # Carried per licence holder, the two surveys give drivers aged 18-29 more of the kilometres,
+    # so a lower ratio than the central estimate.
+    rates = national.rates()
+    young = rates[rates.group == "16-29"].set_index("method").involved_ratio
+    assert young[national.AVERAGE_LICENCE_METHOD] < young[national.CENTRAL_METHOD]
+    assert young[national.MADRID_LICENCE_METHOD] < young[national.MADRID_METHOD]
+
+
+def test_an_emef_profile_cell_below_twenty_drivers_is_refused(monkeypatch) -> None:
+    # The survey's rule: no estimate on fewer than 20 sample observations. Every cell of every
+    # published profile has more; a stricter threshold makes the profile refuse.
+    national.emef_profile("Barcelona city")
+    monkeypatch.setattr(publication, "MIN_SAMPLE_OBSERVATIONS", 10_000)
+    with pytest.raises(ValueError, match="respondents who drove"):
+        national.emef_profile("Barcelona city")
+
+
+def test_fled_drivers_add_up_to_table_4_4() -> None:
+    fled = national.fled_drivers().set_index("band")
+    # DGT table 4.4, 2024, interurban and urban: 5,132 drivers of unrecorded age, 1,395 of them
+    # fled; 261 of the 166,056 of recorded age.
+    assert fled.loc["unknown", ["involved", "fled"]].tolist() == [5132, 1395]
+    recorded = fled.drop(index="unknown")
+    assert recorded.involved.sum() == 166_056 and recorded.fled.sum() == 261
+    assert recorded.share_of_recorded_fled.sum() == pytest.approx(1.0)
+    assert pd.isna(fled.loc["unknown", "share_of_recorded_fled"])
 
 
 def test_spanish_calendar_and_non_working_shares() -> None:
-    # 2024: 262 weekdays less the fourteen public holidays the law allows; 366 days.
-    assert national.working_days(2024) == (248, 118)
+    # 2024: 262 weekdays less the fourteen public holidays the law allows, two of which (6 January
+    # and 12 October) fell on a Saturday and took no weekday; 366 days.
+    assert dt.date(2024, 1, 6).weekday() == dt.date(2024, 10, 12).weekday() == 5
+    assert national.working_days(2024) == (250, 116)
+    # 2023: only 1 January fell on a weekend, a Sunday, which moves to the Monday.
+    assert national.working_days(2023) == (260 - 14, 365 - 246)
     assert national.NON_WORKING_RATIOS == (0.6, 1.0)
 
 
 def test_coverage_components_add_up_to_dgt_total() -> None:
     parts = coverage.components().set_index("component")
+    # A mix share on fewer than 20 respondents is left empty, its count kept: the professionals'
+    # work driving at 65 and over rests on a handful.
+    for share, sample in (
+        ("mix_share_18_29", "mix_sample_18_29"),
+        ("mix_share_65_plus", "mix_sample_65_plus"),
+    ):
+        mixed = parts[parts[sample].notna()]
+        small = mixed[sample] < publication.MIN_SAMPLE_OBSERVATIONS
+        assert mixed.loc[small, share].isna().all() and mixed.loc[~small, share].notna().all()
+    assert parts.loc["professionals' work driving", "mix_sample_65_plus"] < 20
     total = national.dgt_car_km()
     additive = parts[parts.additive]
     for setting in ("least_explained", "most_explained"):
@@ -334,6 +406,33 @@ def test_licence_split_counts_licence_holders_one_way() -> None:
         assert ratios[national.LICENCE_SPLIT][sex] / spain[sex] == pytest.approx(
             like.loc[sex, "ratio_per_dgt_holder"]
         )
+    # Women given men's fall: per licence holder, both sexes take Madrid men's ratio.
+    men_pattern = national._split_replicates(national.MEN_PATTERN_SPLIT)
+    per_holder = {sex: ratios[national.MEN_PATTERN_SPLIT][sex] / spain[sex] for sex in spain}
+    assert per_holder["female"] == pytest.approx(per_holder["male"])
+    assert per_holder["male"] == pytest.approx(like.loc["male", "ratio_per_dgt_holder"])
+    assert np.allclose(men_pattern["female"] / spain["female"], men_pattern["male"] / spain["male"])
+
+
+def test_licence_holding_moved_from_2018_to_2024() -> None:
+    # Car-licence holders in 2018: every class combination with a car class in the census tables.
+    holders = io_exposure.car_licence_holders_from_tables(2018).set_index(["sex", "band"])
+    assert holders.loc[("male", "75+"), "n_car_licence_holders"] == 914_045
+    assert holders.loc[("female", "75+"), "n_car_licence_holders"] == 185_493
+    with pytest.raises(ValueError):
+        io_exposure.car_licence_holders_from_tables(2021)  # permit groups, not combinations
+    # Holding at 75 and over grew faster than at 65-74, women's much faster.
+    change = national.older_licence_change()
+    assert change["male"] == pytest.approx(1.125, abs=0.001)
+    assert change["female"] == pytest.approx(1.347, abs=0.001)
+    ratios = national._older_ratios()
+    replicates = national._split_replicates(national.COHORT_SPLIT)
+    survey = edm2018.older_ratio_replicates()
+    for sex in national.SEXES:
+        assert ratios[national.COHORT_SPLIT][sex] == pytest.approx(
+            ratios[national.REFERENCE_SPLIT][sex] * change[sex]
+        )
+        assert np.allclose(replicates[sex], survey[sex]["per_resident"][1] * change[sex])
 
 
 def test_rate_intervals_cross_count_draws_with_the_replicates() -> None:
@@ -421,10 +520,13 @@ def test_ranges_surround_the_published_estimate(
 def test_the_grid_of_alternatives_contains_the_central_combination_once() -> None:
     grid = ranges.alternatives()
     assert (grid.label == "central").sum() == 2  # involved and killed
-    assert set(grid.how) == {"combination", "unrecorded age"}
-    # Three splits, three weekend mixes and four remainder mixes for each of eight profiles.
+    assert set(grid.how) == {"combination", "distance treatment", "unrecorded age"}
+    # Five splits, three weekend mixes and four remainder mixes for each of ten profiles.
     combos = grid[(grid.how == "combination") & (grid.measure == "involved per km")]
-    assert len(combos) == 8 * len(national.SPLITS) * 3 * 4
+    assert len(combos) == 10 * len(national.SPLITS) * 3 * 4
+    # Each treatment of trip distances once, around the central estimate.
+    distance = grid[(grid.how == "distance treatment") & (grid.measure == "involved per km")]
+    assert len(distance) == len(exposure.trip_variant_names())
     # Assigning all unrecorded ages to a group raises that group's ratio and leaves the others'.
     unrecorded = grid[(grid.how == "unrecorded age") & (grid.measure == "involved per km")]
     assert len(unrecorded) == len(national.GROUPS)

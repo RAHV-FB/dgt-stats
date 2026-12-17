@@ -98,12 +98,15 @@ No record is linked across sources and there is no merged crash database.
   that fail when the tables stop supporting them.
 - Published studies may define a method but never supply an observation, a coefficient or an effect
   size.
-- A few values are typed in. One comes from a document that is not archived here: the EMEF 2021
+- A few values are typed in. Some come from documents that are not archived here: the EMEF 2021
   distance report's ratio of road distance to straight-line distance for driving trips (1.45) and
-  its 2021 benchmarks, which the tests use. A few come from documents archived in `data/raw`:
-  Idescat's count of employed people aged 65 and over, and the EMEF 2024 executive summary's
-  published figures, which only check the survey processing. Definitions such as the public-holiday
-  calendars are typed too.
+  its 2021 benchmarks, which the tests use; the EMEF's samples of 2019-2023, which equal the
+  archived files' row counts; and the year DGT began counting 30-day deaths (2011). The others
+  come from documents archived in `data/raw`, and the tests check the EMEF's against them:
+  Idescat's count of employed people aged 65 and over; the EMEF's yearly universe and sample
+  sizes; the EMEF 2024 executive summary's published figures, which check the survey processing;
+  and its 2024 fieldwork dates, which set the seasonal part of the kilometre-coverage ranges.
+  Definitions such as the public-holiday calendars are typed too.
 
 The full account is in [`docs/methodology.md`](docs/methodology.md).
 

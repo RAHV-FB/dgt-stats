@@ -697,6 +697,72 @@ def read_table_4_2(year: int) -> pd.DataFrame:
     return _driver_frame(pd.concat(frames, ignore_index=True))
 
 
+def read_table_4_4_fled(year: int) -> pd.DataFrame:
+    """Table 4.4 (I and U): drivers involved in injury crashes, of every vehicle type, by age group
+    (both sexes), and how many of them left the scene ("Fugado"). One row per zone and age group.
+
+    The sheet holds three blocks over the same drivers: by the age of their licence ("Total
+    Antigüedad" is every driver), by whether they fled, and by whether they held a licence. Its age
+    groups are coarser than table 4.2's (0-13, 14-17, 18-24, 25-44, 45-64, 65-74, 75 and over,
+    unrecorded). Each block's total row must match the published row total, and the fled and
+    not-fled drivers must add up to every driver. Read from the raw workbook; no staging."""
+    records: list[dict[str, object]] = []
+    for suffix, zone in DRIVER_ZONES.items():
+        sheet = f"4.4.{suffix}"
+        rows = _rows_any(_driver_table_path(year), sheet)
+        header = next(
+            i
+            for i, row in enumerate(rows)
+            if len(row) > 3 and _text(row[2]).lower().startswith("de 0 a")
+        )
+        ages = [
+            (column, _text(label))
+            for column, label in enumerate(rows[header])
+            if column >= 2 and _text(label) and _text(label).lower() not in DRIVER_TOTAL_LABELS
+        ]
+        published_total = next(
+            column
+            for column, label in enumerate(rows[header])
+            if _text(label).lower() in DRIVER_TOTAL_LABELS
+        )
+
+        def block_total(label: str) -> tuple:
+            """The 'Total' row (both sexes) of the block whose first row is labelled ``label``."""
+            start = next(i for i, row in enumerate(rows) if _text(row[0]) == label)
+            for row in rows[start : start + 4]:
+                if _text(row[1]).lower() in DRIVER_TOTAL_LABELS:
+                    return row
+            raise ValueError(f"table 4.4 {year} {zone}: no total row in block {label!r}")
+
+        every, fled, stayed = (
+            block_total(label) for label in ("Total Antigüedad", "Fugado", "No fugado")
+        )
+        for row in (every, fled, stayed):
+            parsed = sum(_number(row[column]) or 0.0 for column, _ in ages)
+            if parsed != _number(row[published_total]):
+                raise ValueError(f"table 4.4 {year} {zone}: age groups do not add up")
+        for column, label in ages:
+            involved = _number(every[column]) or 0.0
+            if (_number(fled[column]) or 0.0) + (_number(stayed[column]) or 0.0) != involved:
+                raise ValueError(f"table 4.4 {year} {zone}: fled and not fled differ from {label}")
+            parsed = agebands.parse_age_label(label)
+            records.append(
+                {
+                    "year": year,
+                    "zone": zone,
+                    "band": agebands.UNKNOWN
+                    if parsed is None
+                    else f"{parsed[0]}+"
+                    if parsed[1] is None
+                    else f"{parsed[0]}-{parsed[1]}",
+                    "involved": involved,
+                    "fled": _number(fled[column]) or 0.0,
+                    "source_sheet": sheet,
+                }
+            )
+    return pd.DataFrame.from_records(records)
+
+
 def _driver_table_path(year: int) -> Path:
     return tables_raw_path(year, 4)
 

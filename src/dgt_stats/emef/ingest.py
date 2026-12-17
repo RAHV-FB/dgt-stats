@@ -16,7 +16,9 @@ One harmonised table per unit, all years stacked:
 survey universe over respondents, so a weighted count of trips is a number of trips per working
 day and a weighted count of respondents is a number of residents. ``PESMOS`` is the same weight
 rescaled to the sample size and is not used. Every check in :func:`validate` must pass before any
-estimate is made.
+estimate is made: :func:`persons` and :func:`trips`, which every estimate reads, run them first
+(:func:`checked`) and raise if one fails. :func:`build` writes the same two tables to
+``data/processed`` as an export; the estimates read the raw files through the same functions.
 """
 
 from __future__ import annotations
@@ -201,7 +203,9 @@ def trips_year(year: int) -> pd.DataFrame:
 
 @cache
 def persons() -> pd.DataFrame:
-    """Every respondent, 2014–2024, with the reference day's car driving from the trip file."""
+    """Every respondent, 2014–2024, with the reference day's car driving from the trip file,
+    once every check of :func:`validate` has passed."""
+    checked()
     frame = pd.concat([persons_year(year) for year in v.YEARS], ignore_index=True)
     trip = trips()
     keys = ["year", "person_id"]
@@ -224,12 +228,29 @@ def persons() -> pd.DataFrame:
     return out
 
 
-@cache
 def trips() -> pd.DataFrame:
+    """Every trip, 2014–2024, once every check of :func:`validate` has passed."""
+    checked()
+    return _all_trips()
+
+
+@cache
+def _all_trips() -> pd.DataFrame:
     return pd.concat([trips_year(year) for year in v.YEARS], ignore_index=True)
 
 
 # --------------------------------------------------------------------------- checks
+
+
+@cache
+def checked() -> pd.DataFrame:
+    """:func:`validate`, run once; raises if any check fails, so that no estimate is made from
+    files that fail one."""
+    checks = validate()
+    failed = checks[~checks.passed]
+    if not failed.empty:
+        raise ValueError(f"EMEF checks failed:\n{failed.to_string()}")
+    return checks
 
 
 def validate() -> pd.DataFrame:
@@ -240,7 +261,7 @@ def validate() -> pd.DataFrame:
         rows.append({"year": year, "check": name, "passed": bool(passed), "detail": detail})
 
     people = pd.concat([persons_year(year) for year in v.YEARS], ignore_index=True)
-    trip = trips()
+    trip = _all_trips()
     for year in v.YEARS:
         p = people[people.year == year]
         t = trip[trip.year == year]
@@ -316,11 +337,8 @@ def validate() -> pd.DataFrame:
 
 
 def build() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Write the two harmonised tables after every check has passed."""
-    checks = validate()
-    failed = checks[~checks.passed]
-    if not failed.empty:
-        raise ValueError(f"EMEF checks failed:\n{failed.to_string()}")
+    """Write the two harmonised tables after every check has passed (:func:`checked`)."""
+    checked()
     PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
     people, trip = persons(), trips()
     people.to_parquet(PERSONS_PATH, index=False)
@@ -330,26 +348,29 @@ def build() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 # --------------------------------------------------------------------------- reproduction
 
-# Published EMEF 2024 results (Principals resultats and Publicació, ATM 2025), reproduced from the
-# microdata as a check on the files, the weights and the codes: trips per working day in
-# thousands, by sex; main-mode shares; and the share of residents who never drive a car, drive
-# at least monthly ("habitual") or less often ("esporàdic"), by area.
+# Published EMEF 2024 results, reproduced from the microdata as a check on the files, the weights
+# and the codes: trips per working day in thousands, by sex; main-mode shares; and the share of
+# residents who never drive a car, drive at least monthly ("habitual") or less often
+# ("esporàdic"), by area. Each is read from a page of the archived executive summary
+# (data/raw/emef/2024/emef_2024_executive_summary.pdf, Institut Metròpoli for the AMB, April 2025),
+# whose number is the third field; tests/test_emef.py checks each value against that page.
+SUMMARY_2024 = "EMEF 2024 executive summary"
 PUBLISHED_2024: tuple[tuple[str, float, str], ...] = (
-    ("trips, thousands", 19_819.6, "Principals resultats 2024, mode table: Total SIMMB"),
-    ("trips by men, thousands", 9_713.3, "Principals resultats 2024, mode table"),
-    ("trips by women, thousands", 10_106.4, "Principals resultats 2024, mode table"),
-    ("walking trips, thousands", 9_152.4, "Principals resultats 2024, mode table"),
-    ("main mode private vehicle, %", 33.5, "Principals resultats 2024, p. 6"),
-    ("main mode public transport, %", 18.2, "Principals resultats 2024, p. 6"),
-    ("main mode active, %", 48.3, "Principals resultats 2024, p. 6"),
-    ("car among private vehicle, %", 85.7, "Principals resultats 2024, p. 6"),
-    ("habitual car drivers, SIMMB, %", 53.7, "Publicació 2024, table 21"),
-    ("habitual car drivers, Barcelona, %", 37.4, "Publicació 2024, table 21"),
-    ("habitual car drivers, rest of AMB, %", 50.2, "Publicació 2024, table 21"),
-    ("habitual car drivers, rest of RMB, %", 66.0, "Publicació 2024, table 21"),
-    ("habitual car drivers, rest of SIMMB, %", 73.9, "Publicació 2024, table 21"),
-    ("non-users of the car as driver, SIMMB, %", 40.8, "Publicació 2024, table 21"),
-    ("non-users of the car as driver, Barcelona, %", 54.4, "Publicació 2024, table 21"),
+    ("trips, thousands", 19_819.6, f"{SUMMARY_2024}, p. 29, mode table: Total SIMMB"),
+    ("trips by men, thousands", 9_713.3, f"{SUMMARY_2024}, p. 29, mode table"),
+    ("trips by women, thousands", 10_106.4, f"{SUMMARY_2024}, p. 29, mode table"),
+    ("walking trips, thousands", 9_152.4, f"{SUMMARY_2024}, p. 29, mode table"),
+    ("main mode private vehicle, %", 33.5, f"{SUMMARY_2024}, p. 28"),
+    ("main mode public transport, %", 18.2, f"{SUMMARY_2024}, p. 28"),
+    ("main mode active, %", 48.3, f"{SUMMARY_2024}, p. 28"),
+    ("car among private vehicle, %", 85.7, f"{SUMMARY_2024}, p. 28"),
+    ("habitual car drivers, SIMMB, %", 53.7, f"{SUMMARY_2024}, p. 57, section 4.2"),
+    ("habitual car drivers, Barcelona, %", 37.4, f"{SUMMARY_2024}, p. 57, section 4.2"),
+    ("habitual car drivers, rest of AMB, %", 50.2, f"{SUMMARY_2024}, p. 57, section 4.2"),
+    ("habitual car drivers, rest of RMB, %", 66.0, f"{SUMMARY_2024}, p. 57, section 4.2"),
+    ("habitual car drivers, rest of SIMMB, %", 73.9, f"{SUMMARY_2024}, p. 57, section 4.2"),
+    ("non-users of the car as driver, SIMMB, %", 40.8, f"{SUMMARY_2024}, p. 57, section 4.2"),
+    ("non-users of the car as driver, Barcelona, %", 54.4, f"{SUMMARY_2024}, p. 57, section 4.2"),
 )
 AREA_OF_ZONE = {
     1: "Barcelona",

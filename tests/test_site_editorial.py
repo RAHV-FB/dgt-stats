@@ -287,7 +287,9 @@ def test_the_conditional_75_plus_estimate_is_never_read_alone(built: dict[str, s
     madrid = split[(split.assumption == national.REFERENCE_SPLIT) & (split.group == "75+")].iloc[0]
     table = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
     older = table[(table.measure == "involved per km") & (table.group == "75+")].iloc[0]
-    ranges = (f"{older.range_min:.1f}–{older.range_max:.1f}",)
+    from dgt_stats.exposure_risk.ranges import span_text
+
+    ranges = (span_text(older.range_min, older.range_max),)
     values = [f"{madrid.ratio_to_45_64:.1f}"]
     # The value as a quoted figure, not as one end of another interval or range printed at one
     # decimal ("2.1–3.4", "1.9 to 2.4"); the conditional estimate's own interval is checked
@@ -301,6 +303,10 @@ def test_the_conditional_75_plus_estimate_is_never_read_alone(built: dict[str, s
         prose += _blocks(built[slug], "figcaption")
         for block in prose:
             for sentence in re.split(r"(?<=[.;:])\s+(?=[A-Z])", block):
+                # A sentence about drivers aged 18-29 alone quotes another ratio, whatever its
+                # value (both surveys per licence holder put that group at 2.4 too).
+                if "18–29" in sentence and "75" not in sentence:
+                    continue
                 if value.search(sentence):
                     # (a) in a sentence that says it is conditional on Madrid's split, not
                     # established, or a range, in a block with the full range.

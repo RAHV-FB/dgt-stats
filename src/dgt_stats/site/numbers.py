@@ -137,12 +137,15 @@ def _driver_numbers() -> dict[str, object]:
 
 def per_km_ratio(numbers: dict[str, object], group: str) -> dict[str, float | str]:
     """One group's involvement per km against drivers aged 45-64: the central ratio, its 95%
-    sampling interval and the range across the alternative assumptions, all to one decimal."""
+    sampling interval and the range across the alternative assumptions, all to one decimal, but
+    an end that one decimal would print as 1.0 to two (:func:`ranges.end_text`)."""
+    from dgt_stats.exposure_risk import ranges
+
     row = numbers["involved_ranges"].loc[group]
     return {
         "ratio": f"{row.ratio:.1f}",
-        "interval": f"{row.ratio_low:.1f}–{row.ratio_high:.1f}",
-        "range": f"{row.range_min:.1f}–{row.range_max:.1f}",
+        "interval": ranges.span_text(row.ratio_low, row.ratio_high),
+        "range": ranges.span_text(row.range_min, row.range_max),
         "low": float(row.range_min),
         "high": float(row.range_max),
     }

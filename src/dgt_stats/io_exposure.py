@@ -249,6 +249,89 @@ def read_census_age_tables(year: int) -> pd.DataFrame:
     )
 
 
+# Licence classes that entitle their holder to drive a car: B and every class that requires it.
+# The other classes in the census tables are for mopeds and motorcycles (A, A1, A2, AM) and the
+# LCM and LVA licences.
+CAR_LICENCE_CLASSES = frozenset(
+    {"B", "B+E", "BTP", "C1", "C1+E", "C", "C+E", "D1", "D1+E", "D", "D+E"}
+)
+_CENSUS_CLASSES = CAR_LICENCE_CLASSES | {"A", "A1", "A2", "AM", "LCM", "LVA"}
+
+
+def car_licence_holders_from_tables(year: int) -> pd.DataFrame:
+    """Holders of a car licence by sex (male, female) and fine age band, national, from the
+    published census tables of a year that lists every combination of licence classes held, one
+    row each (sheets P.6.1.2.7 and P.6.1.3.7, 2015-2020): the rows above ``TOTAL`` whose
+    combination includes a class of :data:`CAR_LICENCE_CLASSES`. The rows must add up to
+    ``TOTAL``, otherwise the reader raises; so does a year whose sheets group the classes
+    (2014's "Otras", the permit groups from 2021)."""
+    workbook = openpyxl.load_workbook(census_tables_raw_path(year), read_only=True, data_only=True)
+    records: list[dict[str, object]] = []
+    try:
+        for sheet, sex in CENSUS_AGE_SHEETS.items():
+            if sex == "total":
+                continue
+            rows = [tuple(row) for row in workbook[sheet].iter_rows(values_only=True)]
+            texts = [
+                [" ".join(str(cell).split()) if cell is not None else "" for cell in row]
+                for row in rows
+            ]
+            header_index = next(
+                i for i, row in enumerate(texts) if any(cell.startswith("15 a 17") for cell in row)
+            )
+            total_index = next(
+                (
+                    i
+                    for i, row in enumerate(texts)
+                    if i > header_index and row and row[0].upper() == "TOTAL"
+                ),
+                None,
+            )
+            if total_index is None:
+                raise ValueError(f"census tables {year} {sheet}: no TOTAL row of class rows")
+            header = texts[header_index]
+            classes = [texts[i] for i in range(header_index + 1, total_index) if texts[i][0]]
+            for row in classes:
+                if not set(row[0].split(",")) <= _CENSUS_CLASSES:
+                    raise ValueError(
+                        f"census tables {year} {sheet}: {row[0]!r} is not a combination of "
+                        "licence classes"
+                    )
+            car = [row for row in classes if set(row[0].split(",")) & CAR_LICENCE_CLASSES]
+            for column, label in enumerate(header):
+                if column == 0 or not label or label.lower().startswith("total"):
+                    continue
+                parsed = agebands.parse_age_label(label)
+                if sum(_count(row, column) for row in classes) != _count(
+                    texts[total_index], column
+                ):
+                    raise ValueError(
+                        f"census tables {year} {sheet}: class rows do not add up to TOTAL at "
+                        f"{label}"
+                    )
+                records.append(
+                    {
+                        "year": year,
+                        "sex": sex,
+                        "band": agebands.UNKNOWN if parsed is None else _fine_band(*parsed),
+                        "n_car_licence_holders": sum(_count(row, column) for row in car),
+                    }
+                )
+    finally:
+        workbook.close()
+    return pd.DataFrame.from_records(records).astype(
+        {"year": "int16", "sex": "string", "band": "string", "n_car_licence_holders": "int64"}
+    )
+
+
+def _count(row: list[str], column: int) -> int:
+    """A count cell of a census table row read as text. An empty cell is 0, and so is ".", which the
+    women's sheets print for a class combination no one of that age holds: the rows add up to
+    ``TOTAL`` only if it is read so, which :func:`car_licence_holders_from_tables` checks."""
+    text = row[column] if column < len(row) else ""
+    return 0 if text in ("", ".") else int(float(text))
+
+
 def read_census_age_tables_all(
     years: tuple[int, ...] = CENSUS_AGE_TABLE_YEARS,
 ) -> pd.DataFrame:

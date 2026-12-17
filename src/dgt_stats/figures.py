@@ -631,9 +631,11 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
         reference_row=GROUP_LABELS["45-64"],
         log=True,
     )
+    from dgt_stats.exposure_risk.ranges import span_text
+
     shown = "; ".join(
         f"{GROUP_LABELS[group]} {ranges.loc[group, 'ratio']:.1f} "
-        f"(range {ranges.loc[group, 'range_min']:.1f}–{ranges.loc[group, 'range_max']:.1f})"
+        f"(range {span_text(ranges.loc[group, 'range_min'], ranges.loc[group, 'range_max'])})"
         for group in ("18-29", "30-44", "65-74", "75+")
     )
     captions["dr1_involved_per_km"] = _caption(

@@ -5,9 +5,10 @@ Usage:
     python scripts/exposure_risk.py national    # Spain: shares, rates, 65-74/75+, coverage, ranges
     python scripts/exposure_risk.py all
 
-Needs the EMEF tables (``scripts/emef.py build``), the Barcelona crash layer
-(``scripts/microdata.py``) and the DGT table layer (``scripts/ingest.py``). Writes
-``reports/tables/risk_*.csv``; ``all`` takes about 1-2 minutes.
+Reads the EMEF raw files through ``dgt_stats.emef``, which runs the survey's checks first and stops
+if one fails, and needs the Barcelona crash layer (``scripts/microdata.py``) and the DGT table
+layer (``scripts/ingest.py``). Writes ``reports/tables/risk_*.csv``; ``all`` takes about 1-2
+minutes.
 """
 
 from __future__ import annotations
@@ -65,6 +66,8 @@ def run_national() -> None:
         "public_service_drivers_left_out"
     ]
     write(numerator, "risk_national_numerator")
+    write(national.fled_drivers(), "risk_fled_drivers")
+    write(national.young_licence_prevalence(), "risk_licence_18_29")
     write(national.severity_and_licences(), "risk_severity_and_licences")
     older_split = national.older_split()
     write(older_split, "risk_older_split")
