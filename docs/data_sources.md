@@ -217,6 +217,13 @@ year and province by province.
   years, `CONDICION_NIVEL_CIRCULA = 999` about 10% against 32-34%), concentrated in the four Catalan
   provinces. `TITULARIDAD_VIA = 999` appears in 14.8% of 2021 rows (all urban `ZONA 3`). Never run
   complete-case trend comparisons on these fields.
+- In the four Catalan provinces `TITULARIDAD_VIA` depends on the outcome and its codes 4
+  (municipal) and 5 ("Otra") take turns. Over 2016-2024, 70% of their non-fatal interurban crashes
+  are coded 4 or 5, against 24% of fatal ones; elsewhere 8% of both. Code 4 is used in 2016-2020
+  and 2022 and code 5 in 2021, 2023 and 2024 (3,660 crashes coded 4 and 151 coded 5 in 2020; 56
+  and 4,865 in 2021). Never read the Catalan owner code as the road's network:
+  `road_class.km_coverage` reads it from the road's name for numbered State, Generalitat and
+  Diputació roads (`road_class_owner_coding`).
 - `CONDICION_VIENTO = 1` jumps from 0.2-1.2% in every other year to 24.6% in 2021 alone, nearly all
   of it the Catalan provinces' crashes, a reporting artefact to keep out of cross-year comparisons.
 - `KM` is null in about 62% of rows in most years but 46-48% in 2019, 2020 and 2022, where a
@@ -300,7 +307,7 @@ figure from them.
 | `ine/ine_poblacion_edad_simple_sexo.csv` | 2002-2025 | INE table 56934 extract: residents of Spain by single year of age (0-104 and "105 y más", plus the overlapping aggregates "85 y más" and "100 y más") x sex; rebuilt by `scripts/fetch_ine.py --table single_age` |
 | `cores/cores_consumos_pp.xlsx` | 1996-2026, monthly | CORES consumption of petroleum products in tonnes. The `Gasolinas` and `Gasoleos` sheets carry the automotive subtotals, whose sum is national road fuel, complete monthly from January 1996. Each subtotal is the sum of the product columns before it (biofuels included, checked to one part in a million) and each sheet gives the mass share of biofuel. It measures fuel sold, not distance |
 | `transportes/peaje_trafico_total.xls` | 1990-2026, monthly | Boletín Estadístico Online: average daily intensity and vehicle-kilometres on the whole state toll-motorway network. The `LONGITUD` column records the network length in service, which falls as concessions expire, so the series is a traffic index, never a denominator |
-| `transportes/anuario_carreteras_2023.pdf` | 2004-2023, annual | Anuario Estadístico 2023, roads chapter. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total (one part in ten thousand: 2009 is 0.002% short). Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 8.7%-11.2% of interurban deaths in the crash microdata (2016-2024) are on roads of municipal, other or unspecified owners |
+| `transportes/anuario_carreteras_2023.pdf` | 2004-2023, annual | Anuario Estadístico 2023, roads chapter. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total (one part in ten thousand: 2009 is 0.002% short). Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 7.0%-9.1% of interurban deaths in the crash microdata (2016-2024) are on roads of municipal, other or unspecified owners, the owner of a numbered Catalan road being read from its name. The 2023 figures are partly estimated: the regional and provincial networks keep their 2022 lengths, and the traffic of the regions that sent no counts (Catalonia, Cantabria) is extrapolated |
 | `transportes/movilia_2006.xls` | 2006 | MOVILIA 2006 daily-mobility tables, of which the code reads residents by province (table 9) and trips by main mode on an average working day and an average weekend day, by province (table 61) and by sex and age (table 64); the mode is "coche o moto", with no driver/passenger split |
 | `transportes/movilia_2007.xls` | 2007 | MOVILIA 2007 long-distance tables, of which the code reads journeys over 50 km by sex, age and main mode (table 13); journeys of drivers and passengers, not kilometres |
 

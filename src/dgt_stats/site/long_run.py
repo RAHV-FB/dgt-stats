@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from dgt_stats import risk_trends
+from dgt_stats import regions, risk_trends, road_class
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -40,8 +40,14 @@ MEASURE_SHORT = {
 COVERAGE_TOLERANCE = 0.01
 # A projected year this close to its trend is described as on it.
 ON_TREND = 0.01
-# A year inside its range by less than this is described as at the edge of it.
+# A year inside its range by less than this is described as at the edge of it, and a year outside
+# it by less than this as just outside it.
 EDGE = 0.01
+# The kinds of road outside the two road classes that the technical notes name, by DGT road-type
+# code: service roads, slip roads, local tracks, cycle paths and tracks, and DGT's "other".
+NAMED_OTHER_KINDS = (7, 8, 10, 12, 13, road_class.OTHER_ROAD_TYPE)
+# The community whose records hold most of the deaths coded "other" on numbered roads.
+BASQUE_COUNTRY = "Basque Country"
 WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
 TITLES = dict(ALL_PAGES)
 # The section of the methodology page that holds this page's technical notes.
@@ -71,12 +77,23 @@ def _against(ratio: float, what: str = "the trend") -> str:
     return f"{_off(ratio)} {'above' if float(ratio) > 1 else 'below'} {what}"
 
 
-def _where(row: pd.Series) -> str:
-    """Where a projected year lies against the trend's range, in words."""
+def _where(row: pd.Series, what: str = "the range") -> str:
+    """Where a projected year lies against the trend's range, in words: within it, at the edge of
+    it or just outside it (by less than ``EDGE``), or outside it."""
+    ratio, low, high = float(row.ratio), float(row.range_low), float(row.range_high)
     if bool(row.outside_interval):
-        return "outside the range"
-    margin = min(float(row.range_high) - float(row.ratio), float(row.ratio) - float(row.range_low))
-    return "at the edge of the range" if margin < EDGE else "within the range"
+        return (
+            f"just outside {what}" if max(ratio - high, low - ratio) < EDGE else f"outside {what}"
+        )
+    return f"at the edge of {what}" if min(high - ratio, ratio - low) < EDGE else f"within {what}"
+
+
+def _wheres(rows: list[pd.Series], years: list[int], what: str = "the range") -> str:
+    """Where each of two projected years lies against its trend's range, in words."""
+    places = [_where(row, what) for row in rows]
+    if places[0] == places[1]:
+        return f"{places[0]} in both years"
+    return f"{places[0]} in {years[0]} and {places[1]} in {years[1]}"
 
 
 def _cell(row: pd.Series) -> str:
@@ -182,6 +199,20 @@ def _facts() -> SimpleNamespace:
     other_start = f"start_{plateau_start}"
     fuel_later = [at("road_fuel", year, other_start) for year in recent]
     later_slope = float(fuel_later[0].annual_change)
+    # The per-fuel trend started a year after and a year before its own turning point.
+    fuel_next = [at("road_fuel", year, f"start_{fuel_start + 1}") for year in recent]
+    fuel_previous = [at("road_fuel", year, f"start_{fuel_start - 1}") for year in recent]
+    # The per-fuel trend's turning points, where its course changed before the pandemic.
+    fuel_turns = [int(year) for year in fuel_segments.start.iloc[1:]]
+    # How the projection's ranges fared before the pandemic, as far ahead as the last two years
+    # lie from the end of the fit.
+    backtest = read_table("longrun_projection_backtest")
+    horizons = [year - fit_end for year in recent]
+    backtest_far = backtest[backtest.horizon.isin(horizons)]
+    backtest_misses = int(backtest_far.outside_interval.astype(bool).sum())
+    backtest_years = len(backtest_far)
+    backtest_first, backtest_last = int(backtest.origin.min()), int(backtest.origin.max())
+    backtest_expected = round((1 - risk_trends.COVERAGE) * backtest_years)
     per_tonne_rate = panel.deaths_30d / panel.road_fuel_tonnes
     early_fall = 1 - float(per_tonne_rate.loc[plateau_start] / per_tonne_rate.loc[fuel_start])
     count_alone = at("count", pandemic)
@@ -326,9 +357,14 @@ def _facts() -> SimpleNamespace:
     km_pandemic = km_check.loc[("per_km", pandemic)]
     km_projected = [km_check.loc[("per_km", year)] for year in range(pandemic, km_last + 1)]
     fuel_km_row = km_check.loc[("per_fuel", km_last)]
+    # How far the per-fuel check lies above the top of its range.
+    fuel_km_beyond = float(fuel_km_row.ratio) - float(fuel_km_row.range_high)
     km_base = int(km_row.projection_start)
     share = coverage.outside_share
     share_shift = (1 - float(share.loc[km_last])) / (1 - float(share.loc[fit_end])) - 1
+    # The Catalan deaths whose road's name puts them on the measured networks against their owner
+    # code.
+    named_in = coverage.deaths_named_in
     per_tonne = km_panel.km_per_tonne
     vehicle_km = km_panel.vehicle_km
     km_fall = 1 - float(vehicle_km.loc[pandemic]) / float(vehicle_km.loc[fit_end])
@@ -338,8 +374,10 @@ def _facts() -> SimpleNamespace:
         return (float(per_tonne.loc[b]) / float(per_tonne.loc[a])) ** (1 / (b - a)) - 1
 
     drift_before, drift_after = drift(fuel_start, fit_end), drift(fit_end, km_last)
-    # How much faster a year measured interurban km per tonne grew after the fit than before.
+    # How much faster a year measured interurban km per tonne grew after the fit than before: to
+    # the last year of kilometres, which the yearbook partly estimates, and to the year before it.
     drift_extra = (1 + drift_after) / (1 + drift_before) - 1
+    drift_extra_earlier = (1 + drift(fit_end, km_last - 1)) / (1 + drift_before) - 1
 
     # The extra annual growth of km per tonne of fuel from the first projected year that would
     # bring a year's per-fuel excess down to the top of the trend's range.
@@ -356,12 +394,33 @@ def _facts() -> SimpleNamespace:
     road_deaths = float(conventional.deaths_per_bn_km / motorway.deaths_per_bn_km)
     road_crashes = float(conventional.injury_crashes_per_bn_km / motorway.injury_crashes_per_bn_km)
     road_deadly = road_deaths / road_crashes
-    # Kilometres are taken as exact; the interval allows for Poisson error in the two death counts.
-    road_log_se = math.sqrt(1 / float(conventional.deaths) + 1 / float(motorway.deaths))
+    # Kilometres are taken as exact. Each death count varies as the sum of its crashes' deaths
+    # squared, which allows for crashes that kill several people; a Poisson count would have
+    # variance equal to the deaths themselves.
+    road_log_se = math.sqrt(
+        float(conventional.deaths_squared_sum) / float(conventional.deaths) ** 2
+        + float(motorway.deaths_squared_sum) / float(motorway.deaths) ** 2
+    )
+    road_poisson_se = math.sqrt(1 / float(conventional.deaths) + 1 / float(motorway.deaths))
     road_low = road_deaths * math.exp(-risk_trends.NORMAL_QUANTILE * road_log_se)
     road_high = road_deaths * math.exp(risk_trends.NORMAL_QUANTILE * road_log_se)
     all_roads = roads.pivot(index="year", columns="road_class", values="deaths_per_bn_km")
     road_years = all_roads.conventional / all_roads.motorway
+    # Deaths on the measured networks' other kinds of road, in neither class, over the same years.
+    other_roads = roads[roads.road_class == road_class.OTHER_CLASS].set_index("year").deaths
+    other_roads = other_roads.reindex(road_years.index)
+    class_deaths = roads[roads.road_class.isin(road_class.RISK_CLASSES)].groupby("year").deaths
+    other_share = float((other_roads / class_deaths.sum()).max())
+    # The same deaths by DGT road-type code and community. Most of those DGT codes only as
+    # "other" are on numbered roads.
+    other_kinds = read_table("road_class_other_roads")
+    other_kinds = other_kinds[other_kinds.year.isin(road_years.index)]
+    coded_other = other_kinds[other_kinds.road_type == road_class.OTHER_ROAD_TYPE]
+    coded_other_deaths = int(coded_other.deaths.sum())
+    coded_other_numbered = int(coded_other.deaths_numbered_road.sum())
+    coded_other_basque = int(
+        coded_other[coded_other.community == BASQUE_COUNTRY].deaths_numbered_road.sum()
+    )
     # DGT's inspection-based kilometres, the other source: separate yearly estimation exercises,
     # compared only across a step within one approach.
     exercises = read_table("risk_km_crosscheck").set_index("year")
@@ -493,6 +552,41 @@ def _facts() -> SimpleNamespace:
         "the road-type comparison uses the last year of measured kilometres": road_year == km_last,
         "conventional roads have more crashes per km, more of them deadly, crashes the larger "
         "factor": road_crashes > road_deadly > 1,
+        "crashes with several deaths widen the interval of the road-type ratio": road_log_se
+        >= road_poisson_se,
+        "the measured networks' other kinds of road carry few deaths beside the two classes": bool(
+            other_roads.notna().all()
+        )
+        and other_share < 0.05,
+        "the kinds of road outside the two classes add up to the road-type table's row of them": (
+            other_kinds.groupby("year").deaths.sum().reindex(road_years.index).eq(other_roads).all()
+        ),
+        "the notes name every kind of road outside the two classes that had deaths": set(
+            other_kinds[other_kinds.deaths > 0].road_type.astype(int)
+        )
+        <= set(NAMED_OTHER_KINDS),
+        "most deaths coded 'other' are on numbered roads, most of those in the Basque Country": (
+            BASQUE_COUNTRY in regions.COMMUNITIES
+            and coded_other_numbered > coded_other_deaths / 2
+            and coded_other_basque > coded_other_numbered / 2
+        ),
+        "the name puts some Catalan deaths on the measured networks in every year": bool(
+            (named_in > 0).all()
+        ),
+        "measured interurban km per tonne already grew faster up to the year before the last, "
+        "but by less than to the last year": 0 < drift_extra_earlier < drift_extra,
+        "the per-fuel projection's ranges missed far more pre-pandemic years at the last two "
+        "years' horizons than a 95% range would": sorted(set(backtest_far.horizon)) == horizons
+        and backtest_misses > 0.25 * backtest_years > backtest_expected,
+        "the per-fuel trend changed course at two turning points before the pandemic": len(
+            fuel_turns
+        )
+        == 2
+        and fuel_turns[-1] == fuel_start,
+        "per fuel above trend in the last two years with the last segment a year either side "
+        "of its turning point": all(float(row.ratio) > 1 for row in (*fuel_next, *fuel_previous))
+        and all(int(row.segment_start) == fuel_start + 1 for row in fuel_next)
+        and all(int(row.segment_start) == fuel_start - 1 for row in fuel_previous),
         # The answer to 'has it got worse?' on the last year against the base year.
         "the base year is the fit's last year and the index runs to the last year": (
             base_year == fit_end and risk["last"] == last
@@ -802,6 +896,13 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"because fuel sales fell too, and were {_off(fuel[last - 1].ratio)} and "
         f"{_off(fuel[last].ratio)} above the trend in {last - 1} and {last}, outside its "
         "range.</p>"
+        "<p>The range of deaths per tonne of fuel assumes that their decline of "
+        f"{f.fuel_start}–{fit_end} went on; it does not allow for the trend changing course, as "
+        f"it did around {_year_list(f.fuel_turns)}. Ranges built the same way from the data up "
+        f"to each year from {f.backtest_first} to {f.backtest_last} missed {f.backtest_misses} "
+        f"of the {f.backtest_years} years {WORDS[f.horizons[0]]} and "
+        f"{WORDS[f.horizons[1]]} years ahead, where a 95% range would miss about "
+        f"{WORDS[f.backtest_expected]}.</p>"
     )
     yearly = []
     for year in range(plateau_start, last + 1):
@@ -841,7 +942,12 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"<p>Started in {plateau_start}, where the count turned, instead of {f.fuel_start}, the "
         f"trend leaves smaller excesses: {_off(f.fuel_later[0].ratio)} and "
         f"{_off(f.fuel_later[1].ratio)}, {_where(f.fuel_later[0])} in {last - 1} and "
-        f"{_where(f.fuel_later[1])} in {last}. Had the kilometres a tonne of fuel represents "
+        f"{_where(f.fuel_later[1])} in {last}. Started a year later than {f.fuel_start}, in "
+        f"{f.fuel_start + 1}, it leaves excesses of {_off(f.fuel_next[0].ratio)} and "
+        f"{_off(f.fuel_next[1].ratio)}, {_wheres(f.fuel_next, list(f.recent))}; started a year "
+        f"earlier, in {f.fuel_start - 1}, excesses of {_off(f.fuel_previous[0].ratio)} and "
+        f"{_off(f.fuel_previous[1].ratio)}, {_wheres(f.fuel_previous, list(f.recent))}.</p>"
+        "<p>Had the kilometres a tonne of fuel represents "
         f"grown {_points_up(f.needed(last - 1))} percentage points a year faster from "
         f"{f.pandemic} than before, the {last - 1} excess would also fall within the range; for "
         f"{last}, {_points_up(f.needed(last))} points would be enough. The projections under "
@@ -857,7 +963,10 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"±{_off(f.km_row.range_high)}. Roads run by municipalities and other bodies, where "
         f"{_fmt_pct(float(f.share.min()))} to {_fmt_pct(float(f.share.max()))} of interurban "
         f"deaths occurred each year from {f.cov_first} to {f.cov_last}, are not measured; that "
-        f"moves the comparison by less than {_fmt_pct(COVERAGE_TOLERANCE, 0)}.</p>"
+        f"moves the comparison by less than {_fmt_pct(COVERAGE_TOLERANCE, 0)}. In the four "
+        "Catalan provinces, where the owner code depends on whether a crash was fatal, a "
+        "numbered road's owner is read from its name "
+        '(<a href="data.html#coding-breaks">coding breaks</a>).</p>'
     )
     body += (
         '<h2 id="road-fuel">Road fuel stands in for kilometres driven, which no source counts '
@@ -867,12 +976,15 @@ def page_long_run(captions: dict[str, str]) -> str:
         "elsewhere, so a change per tonne cannot be read as a change per kilometre. Divided by "
         "national road fuel instead, as a check on road fuel as a measure of traffic, the "
         "interurban deaths were "
-        f"{_against(f.fuel_km_row.ratio, 'their trend')} in {f.km_last}, outside its range.</p>"
+        f"{_against(f.fuel_km_row.ratio, 'their trend')} in {f.km_last}, "
+        f"{_where(f.fuel_km_row, 'its range')} of ±{_off(f.fuel_km_row.range_high)}.</p>"
         "<p>The measures part because measured kilometres per tonne of fuel grew "
-        f"{f.drift_extra * 100:.1f} percentage points a year faster after {fit_end} than "
-        f"before; had kilometres per tonne grown that much faster on all roads, the {f.km_last} "
-        "excess in deaths per tonne of fuel would fall within its range. Whether they did is "
-        "unknown, so the excess of deaths per tonne of fuel stays unresolved.</p>"
+        f"{f.drift_extra * 100:.1f} percentage points a year faster from {fit_end} to "
+        f"{f.km_last} than before; to {f.km_last - 1}, before the partly estimated kilometres "
+        f"of {f.km_last}, they grew {f.drift_extra_earlier * 100:.1f} points faster. Had "
+        f"kilometres per tonne grown {f.drift_extra * 100:.1f} points faster on all roads, the "
+        f"{f.km_last} excess in deaths per tonne of fuel would fall within its range. Whether "
+        "they did is unknown, so the excess of deaths per tonne of fuel stays unresolved.</p>"
     )
 
     body += _since_2019(f)
@@ -892,14 +1004,15 @@ def page_long_run(captions: dict[str, str]) -> str:
 
     body += (
         f'<h2 id="road-types">Conventional roads have {f.road_years.min():.0f} to '
-        f"{f.road_years.max():.0f} times the deaths per kilometre of motorways</h2>"
+        f"{f.road_years.max():.0f} times the deaths per vehicle-kilometre of motorways</h2>"
         "<p>On the networks whose traffic is measured, conventional roads, single and dual "
         f"carriageway, had {_fmt_dec(f.conventional.deaths_per_bn_km, 2)} deaths per billion "
         f"vehicle-kilometres in {f.road_year} and motorways (autopistas and autovías) "
         f"{_fmt_dec(f.motorway.deaths_per_bn_km, 2)}: {f.road_deaths:.2f} times as many (95% "
-        f"interval {f.road_low:.2f}–{f.road_high:.2f}). Over "
-        f"{int(f.road_years.index.min())}–{int(f.road_years.index.max())} the ratio ran from "
-        f"{f.road_years.min():.2f} to {f.road_years.max():.2f}.</p>"
+        f"interval {f.road_low:.2f}–{f.road_high:.2f}, which allows for crashes with several "
+        f"deaths but takes the kilometres as exact; those of {f.road_year} are partly "
+        f"estimated). Over {int(f.road_years.index.min())}–{int(f.road_years.index.max())} the "
+        f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}.</p>"
     )
 
     body += limitation(
@@ -914,6 +1027,7 @@ def page_long_run(captions: dict[str, str]) -> str:
             ("longrun_series", "deaths against trend"),
             ("longrun_segments", "trend segments"),
             ("longrun_projection_sensitivity", "the projection under other choices"),
+            ("longrun_projection_backtest", f"the projection's ranges tried before {f.pandemic}"),
             ("longrun_efficiency", "hypothetical fuel drifts"),
             ("longrun_km_check", "trend per measured kilometre, with the fuel check"),
             ("risk_index", f"{f.base_year} to {last} under each denominator"),
@@ -998,7 +1112,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         "Two panels of interurban deaths as a ratio to their pre-pandemic trend, with the "
         f"trend's range shaded from {pandemic}. Per measured kilometre the ratio stays within "
         "the range every year; over national road fuel, shown as a check on fuel as a measure "
-        f"of traffic, it rises above the range in {f.km_last}.",
+        f"of traffic, it rises {'just ' if f.fuel_km_beyond < EDGE else ''}above the range in "
+        f"{f.km_last}.",
         captions,
     )
     # DGT's kilometres per tonne of fuel on the like-for-like step and on the step across the
@@ -1038,8 +1153,27 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{f.step_year - 1} to {f.step_year}, and urban ones {_fmt_pct(f.urban_step, 0)} between "
         f"{f.urban_from} and {f.urban_to} while interurban ones fell "
         f"{_fmt_pct(-f.interurban_then, 0)}. On the measured networks in {f.road_year}, "
-        f"conventional roads had {f.road_crashes:.2f} times the injury crashes per kilometre of "
-        f"motorways and {f.road_deadly:.2f} times the deaths per injury crash.</p>"
+        f"conventional roads had {f.road_crashes:.2f} times the injury crashes per "
+        f"vehicle-kilometre of motorways and {f.road_deadly:.2f} times the deaths per injury "
+        "crash.</p>"
+        "<p>Whether a crash lies on the measured networks, for the share of interurban deaths "
+        "outside them and for the road-type comparison, is read from the owner code of its "
+        "road. In the records for the four Catalan provinces that code depends on whether a "
+        'crash was fatal (<a href="#coding-breaks">coding breaks</a>), so there a crash on a '
+        "numbered State, Generalitat or Diputació road counts as on the measured networks "
+        "whatever its owner code, except on Barcelona's rondes, which are municipal within the "
+        f"city; that adds {_fmt_int(f.named_in.min())} to {_fmt_int(f.named_in.max())} Catalan "
+        "deaths a year.</p>"
+        "<p>Deaths on the measured networks' service roads, slip roads, local tracks and cycle "
+        "paths, and on roads whose kind DGT records only as “other”, are in neither class of the "
+        'road-type comparison (<a href="tables/road_class_other_roads.csv">kinds of road '
+        f"outside the classes</a>): {_fmt_int(f.other_roads.min())} to "
+        f"{_fmt_int(f.other_roads.max())} a year in "
+        f"{int(f.road_years.index.min())}–{int(f.road_years.index.max())}, never more than "
+        f"{_fmt_pct(f.other_share)} of the deaths in the two classes. Of the "
+        f"{_fmt_int(f.coded_other_deaths)} deaths coded “other” in those years, "
+        f"{_fmt_int(f.coded_other_numbered)} were on numbered roads, "
+        f"{_fmt_int(f.coded_other_basque)} of them in the {BASQUE_COUNTRY}.</p>"
         f"<p>DGT estimated the 30-day deaths of {first} to "
         f"{risk_trends.DEATHS_30D_COUNTED_FROM - 1} from deaths within 24 hours, with "
         f"correction factors, and has counted them since {risk_trends.DEATHS_30D_COUNTED_FROM} "

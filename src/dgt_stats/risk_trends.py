@@ -13,7 +13,8 @@ Two questions share this module because they share the denominators.
   number and position of its turning points chosen by the data, and its last segment, refitted on
   its own years, is projected through 2020–2024: for the count and for deaths over road fuel.
   ``long_run_projection_sensitivity`` shows how the reading of those years moves with the choices
-  behind the projection.
+  behind the projection, and ``long_run_projection_backtest`` how ranges built the same way fared
+  before the pandemic.
 
 Denominators:
 
@@ -41,8 +42,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import optimize, stats
 
-from dgt_stats import io_exposure, io_population, io_tables, io_traffic, rates
-from dgt_stats.paths import DGT_PROCESSED_CRASHES
+from dgt_stats import io_exposure, io_population, io_tables, io_traffic, rates, road_class
 
 BASE_YEAR = 2019
 FIRST_YEAR = 1993
@@ -703,6 +703,12 @@ def joinpoint_search(
     return best[chosen], table
 
 
+def last_segment_start(fit: Joinpoint) -> int:
+    """The first year of a joinpoint fit's last segment: its last turning point, or the first year
+    of the fit when the search chose none (a straight line is one segment)."""
+    return int(fit.breaks[-1]) if fit.breaks else int(fit.years[0])
+
+
 def segment_changes(fit: Joinpoint) -> pd.DataFrame:
     """Annual percentage change in each segment, with a 95 % interval from the scaled covariance.
 
@@ -947,7 +953,7 @@ def long_run_series() -> pd.DataFrame:
         fitted_window = panel.loc[start:BASE_YEAR]
         fitted = project(fit, fitted_window.index.to_numpy(), _offset(fitted_window, column))
         fitted["observed"] = fitted_window[numerator].to_numpy(dtype=float)
-        trend, projected = _segment_projection(panel, key, fit.breaks[-1])
+        trend, projected = _segment_projection(panel, key, last_segment_start(fit))
         both = pd.concat([fitted, projected], ignore_index=True)
         both = _read_against_trend(both)
         years = both.year.to_numpy()
@@ -979,7 +985,8 @@ def long_run_projection_sensitivity() -> pd.DataFrame:
 
     * ``main``: the projection of ``long_run_series``;
     * ``start_<year>``: the last segment taken to start in a year where the other measure puts its
-      last turning point, refitted and projected the same way;
+      last turning point, or a year before or after the measure's own, refitted and projected the
+      same way;
     * ``deaths_24h``: deaths within 24 hours instead of 30 days, with the joinpoint search re-run
       on them and its last segment projected as in ``main``.
 
@@ -989,7 +996,7 @@ def long_run_projection_sensitivity() -> pd.DataFrame:
     """
     panel, fits = _long_run_fits()
     _, fits_24h = _long_run_fits(deaths=DEATHS_24H)
-    last_starts = sorted({int(fit.breaks[-1]) for fit, *_ in fits.values()})
+    last_starts = sorted({last_segment_start(fit) for fit, *_ in fits.values()})
     records = []
 
     def add(key, variant, label, deaths, breaks, trend_values, projected):
@@ -1024,13 +1031,19 @@ def long_run_projection_sensitivity() -> pd.DataFrame:
             )
 
     for key, (fit, *_) in fits.items():
-        own = int(fit.breaks[-1])
+        own = last_segment_start(fit)
         trend, projected = _segment_projection(panel, key, own)
         values = (own, trend.slope(), trend.dispersion, trend.df, t_quantile(trend.df))
         add(key, "main", "Main projection", DEATHS_30D, fit.breaks, values, projected)
-        for start in last_starts:
-            if start == own:
-                continue
+        # A turning point a year either side of the chosen one, where the search found one, and
+        # each segment long enough to fit.
+        shifted = {own - 1, own + 1} if fit.breaks else set()
+        starts = {
+            start
+            for start in {*last_starts, *shifted} - {own}
+            if int(fit.years[0]) <= start <= BASE_YEAR - MIN_SEGMENT_YEARS + 1
+        }
+        for start in sorted(starts):
             trend, projected = _segment_projection(panel, key, start)
             add(
                 key,
@@ -1042,7 +1055,7 @@ def long_run_projection_sensitivity() -> pd.DataFrame:
                 projected,
             )
         fit_24h = fits_24h[key][0]
-        start = int(fit_24h.breaks[-1])
+        start = last_segment_start(fit_24h)
         trend, projected = _segment_projection(panel, key, start, deaths=DEATHS_24H)
         add(
             key,
@@ -1053,6 +1066,63 @@ def long_run_projection_sensitivity() -> pd.DataFrame:
             (start, trend.slope(), trend.dispersion, trend.df, t_quantile(trend.df)),
             projected,
         )
+    return pd.DataFrame.from_records(records)
+
+
+# How many years ahead the projection backtest reads each trend: as far as the last projected year
+# lies from the end of the fit on the long-run page.
+BACKTEST_HORIZON = 5
+
+
+def long_run_projection_backtest(key: str = "road_fuel") -> pd.DataFrame:
+    """How the long-run projection's ranges fared before the pandemic.
+
+    The projection of ``long_run_series`` is rebuilt with the data up to each origin year ``T``
+    alone: the joinpoint search on the measure's years up to ``T``, its last segment refitted on
+    its own years and projected one to ``BACKTEST_HORIZON`` years ahead with the same 95%
+    prediction interval. The origins run from the first whose window leaves room for a turning
+    point, with a segment of ``MIN_SEGMENT_YEARS`` on each side, to the last whose projected years
+    all fall before 2020. ``outside_interval`` says whether the observed year fell outside the
+    range. The range assumes that the last segment goes on; the share of years outside it at each
+    ``horizon`` shows how often that failed before 2020, when the trend changed course.
+    """
+    panel = annual_panel().set_index("year")
+    column, label, first, numerator, _ = LONG_RUN_MEASURES[key]
+    origins = range(first + 2 * (MIN_SEGMENT_YEARS - 1), BASE_YEAR - BACKTEST_HORIZON + 1)
+    records = []
+    for origin in origins:
+        window = panel.loc[first:origin]
+        fit, _ = joinpoint_search(
+            window.index.to_numpy(),
+            window[numerator].to_numpy(dtype=float),
+            _offset(window, column),
+        )
+        start = last_segment_start(fit)
+        trend, projected = _segment_projection(panel, key, start, last_pre_year=origin)
+        projected = _read_against_trend(projected[projected.year <= origin + BACKTEST_HORIZON])
+        for row in projected.itertuples(index=False):
+            records.append(
+                {
+                    "measure": key,
+                    "measure_label": label,
+                    "origin": origin,
+                    "breaks": " ".join(str(b) for b in fit.breaks),
+                    "segment_start": start,
+                    "annual_change": trend.annual_change,
+                    "dispersion": trend.dispersion,
+                    "df": trend.df,
+                    "year": int(row.year),
+                    "horizon": int(row.year) - origin,
+                    "observed": float(row.observed),
+                    "expected": float(row.expected),
+                    "low": float(row.low),
+                    "high": float(row.high),
+                    "ratio": float(row.ratio),
+                    "range_low": float(row.range_low),
+                    "range_high": float(row.range_high),
+                    "outside_interval": bool(row.outside_interval),
+                }
+            )
     return pd.DataFrame.from_records(records)
 
 
@@ -1106,9 +1176,6 @@ KM_MEASURES = {
         "Interurban deaths over national road fuel (scopes differ; fuel-proxy diagnostic)",
     ),
 }
-# Road owners in the microdata (``TITULARIDAD_VIA``) whose roads table 1.2.14 counts: State,
-# regions, and provincial councils, cabildos and consells.
-KM_NETWORK_OWNERS = (1, 2, 3)
 
 
 def interurban_km_panel() -> pd.DataFrame:
@@ -1170,7 +1237,7 @@ def km_trend_check(last_pre_year: int = BASE_YEAR) -> pd.DataFrame:
             np.log(window[column].to_numpy(dtype=float)),
         )
         fitted = project(fit, years, np.log(window[column].to_numpy(dtype=float)))
-        segment = window.loc[fit.breaks[-1] :]
+        segment = window.loc[last_segment_start(fit) :]
         trend = fit_segment(
             segment.index.to_numpy(),
             segment.deaths_interurban.to_numpy(dtype=float),
@@ -1215,26 +1282,37 @@ def interurban_network_coverage() -> pd.DataFrame:
 
     Table 1.2.14 counts vehicle-km on the roads of the State, the regions and the provincial
     councils; the yearbook's interurban deaths also include roads run by municipalities and other
-    bodies. The microdata (2016 onwards) record the road's owner (``TITULARIDAD_VIA``), so the
-    share of interurban deaths outside the counted networks can be measured year by year:
-    ``deaths_outside`` sums municipal (4), other (5) and unspecified owners. ``deaths_series`` is
-    the yearbook's interurban count for the same year, against which the microdata total is
-    checked.
+    bodies. The microdata (2016 onwards) record the road's owner (``TITULARIDAD_VIA``) and name, so
+    the share of interurban deaths outside the counted networks can be measured year by year, with
+    the coverage of the road-type comparison (``road_class.km_coverage``): the owner code, and in
+    the four Catalan provinces, whose records code the owner by the outcome, also the road's name.
+    ``deaths_counted_network`` are the deaths inside it and ``deaths_outside`` the rest;
+    ``deaths_named_in`` are the Catalan deaths the road's name puts inside although their owner
+    code does not, and ``deaths_municipal`` and ``deaths_other_owner`` the deaths outside coded
+    municipal (4) and other (5). ``deaths_series`` is the yearbook's interurban count for the same
+    year, against which the microdata total is checked.
     """
-    crashes = pd.read_parquet(
-        DGT_PROCESSED_CRASHES, columns=["ANYO", "zone", "TITULARIDAD_VIA", "n_deaths"]
-    )
+    crashes = road_class.crashes()
     crashes = crashes[crashes.zone == "interurban"]
-    owner = crashes.TITULARIDAD_VIA.astype("float").fillna(-1).astype(int)
-    deaths = crashes.n_deaths.astype(int)
+    owner = pd.to_numeric(crashes.TITULARIDAD_VIA, errors="coerce")
+    deaths = crashes.TOTAL_MU30DF.astype(int)
+    inside = crashes.in_km_coverage.to_numpy(dtype=bool)
+    by_owner = owner.isin(road_class.KM_COVERAGE_OWNERS).to_numpy(dtype=bool)
+    municipal = owner.eq(road_class.MUNICIPAL_OWNER).fillna(False).to_numpy(dtype=bool)
+    other = owner.eq(road_class.OTHER_OWNER).fillna(False).to_numpy(dtype=bool)
+    year = crashes.ANYO
+
+    def total(mask: np.ndarray | None = None) -> pd.Series:
+        kept = deaths if mask is None else deaths.where(mask, 0)
+        return kept.groupby(year).sum()
+
     by_year = pd.DataFrame(
         {
-            "deaths_microdata": deaths.groupby(crashes.ANYO).sum(),
-            "deaths_counted_network": deaths.where(owner.isin(KM_NETWORK_OWNERS), 0)
-            .groupby(crashes.ANYO)
-            .sum(),
-            "deaths_municipal": deaths.where(owner == 4, 0).groupby(crashes.ANYO).sum(),
-            "deaths_other_owner": deaths.where(owner == 5, 0).groupby(crashes.ANYO).sum(),
+            "deaths_microdata": total(),
+            "deaths_counted_network": total(inside),
+            "deaths_named_in": total(inside & ~by_owner),
+            "deaths_municipal": total(~inside & municipal),
+            "deaths_other_owner": total(~inside & other),
         }
     )
     by_year.index = by_year.index.astype(int)
@@ -1253,6 +1331,7 @@ def interurban_network_coverage() -> pd.DataFrame:
         {
             "deaths_microdata": int,
             "deaths_counted_network": int,
+            "deaths_named_in": int,
             "deaths_municipal": int,
             "deaths_other_owner": int,
             "deaths_outside": int,

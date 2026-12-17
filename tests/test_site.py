@@ -1457,7 +1457,7 @@ def test_coding_breaks_describe_the_inverted_catalan_junction_flag(built: Path) 
     from dgt_stats import dgt_coding
 
     data = (built / "data.html").read_text(encoding="utf-8")
-    # The four changes and how the series are read, up to the fog and strong-wind fields.
+    # The six changes and how the series are read, up to the fog and strong-wind fields.
     block = data[data.index('id="coding-breaks"') :]
     block = components.html.unescape(block[: block.index("<p>The fog and strong-wind fields")])
     assert "the junction flag the wrong way round" in block
@@ -1468,8 +1468,10 @@ def test_coding_breaks_describe_the_inverted_catalan_junction_flag(built: Path) 
     first = matched[matched.junction_flag_inverted].iloc[0]
     assert components._fmt_pct(first.dgt_share_at_junction) in block
     assert components._fmt_pct(first.cat_share_between_junctions) in block
-    # The "other" road group and code 14 are named apart.
+    # The "other" road group and code 14 are named apart. Code 14 names no kind of road, so the
+    # group is not called minor roads.
     assert "“other” road group" in block and "code 14" in block
+    assert "roads DGT records only as “other”" in block and "minor" not in block
     # How the association analysis treats the inverted years, from the table it reads.
     assert "reads the flag the other way round in those province-years" in block
     assert "read from the years before it" not in block
@@ -1674,3 +1676,113 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     if conclusions:
         assert text.rfind("</table>") < text.find('<div class="conclusion">')
     assert "Interpretation" not in text
+
+
+def _section(page: str, anchor: str) -> str:
+    """The text of one h2 section of a built page, from its heading to the next."""
+    start = page.index(f'id="{anchor}"')
+    end = page.find("<h2", start + 1)
+    return components.html.unescape(page[start : end if end > 0 else len(page)])
+
+
+def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built: Path) -> None:
+    long_run = (built / "long-run.html").read_text(encoding="utf-8")
+    # The road-type comparison is per vehicle-kilometre, in the heading and the contents too;
+    # per kilometre of road it would run the other way.
+    assert "times the deaths per vehicle-kilometre of motorways" in long_run
+    assert "deaths per kilometre of motorways" not in long_run
+    roads = pd.read_csv(TABLES_DIR / "road_class_risk.csv")
+    last = roads[roads.year == roads.year.max()].set_index("road_class")
+    conventional, motorway = last.loc["conventional"], last.loc["motorway"]
+    ratio = conventional.deaths_per_bn_km / motorway.deaths_per_bn_km
+    # The interval allows for crashes with several deaths: each count's variance is its sum of
+    # squared deaths per crash.
+    se = np.sqrt(
+        conventional.deaths_squared_sum / conventional.deaths**2
+        + motorway.deaths_squared_sum / motorway.deaths**2
+    )
+    low, high = ratio * np.exp(-1.959964 * se), ratio * np.exp(1.959964 * se)
+    road_types = _section(long_run, "road-types")
+    assert f"{ratio:.2f} times as many (95% interval {low:.2f}–{high:.2f}" in road_types
+    assert "allows for crashes with several deaths but takes the kilometres as exact" in road_types
+    assert f"those of {int(roads.year.max())} are partly estimated" in road_types
+    # The Catalan owner code depends on the outcome, so the coverage reads the road's name there.
+    interurban = _section(long_run, "interurban")
+    assert "a numbered road's owner is read from its name" in interurban
+    coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv")
+    assert components._fmt_pct(float(coverage.outside_share.min())) in interurban
+    # The per-fuel check lies outside its range by less than a point: just outside it.
+    check = pd.read_csv(TABLES_DIR / "longrun_km_check.csv")
+    per_fuel = check[check.measure == "per_fuel"].set_index("year")
+    row = per_fuel.loc[per_fuel.index.max()]
+    assert row.outside_interval and 0 < row.ratio - row.range_high < 0.01
+    road_fuel = _section(long_run, "road-fuel")
+    assert (
+        f"just outside its range of ±{components._fmt_pct(float(row.range_high) - 1, 0)}"
+        in road_fuel
+    )
+    # The faster drift in kilometres per tonne is given to the year before the partly estimated
+    # one as well.
+    assert "before the partly estimated kilometres of" in road_fuel
+    # The per-fuel range assumes the 2011-2019 decline went on; how such ranges fared before 2020.
+    backtest = pd.read_csv(TABLES_DIR / "longrun_projection_backtest.csv")
+    far = backtest[backtest.horizon.isin([4, 5])]
+    recent = _section(long_run, "recent-years")
+    assert "does not allow for the trend changing course" in recent
+    assert (
+        f"missed {int(far.outside_interval.sum())} of the {len(far)} years four and five years "
+        "ahead" in recent
+    )
+    assert 'href="tables/longrun_projection_backtest.csv"' in long_run
+    # A year either side of the per-fuel turning point, read from the sensitivity table.
+    sensitivity = pd.read_csv(TABLES_DIR / "longrun_projection_sensitivity.csv")
+    shifted = sensitivity[(sensitivity.measure == "road_fuel") & (sensitivity.year >= 2023)]
+    for variant in ("start_2010", "start_2012"):
+        for value in shifted[shifted.variant == variant].ratio:
+            assert f"{components._fmt_pct(value - 1, 0)}" in recent, variant
+    assert "outside the range in 2023 and at the edge of the range in 2024" in recent
+    # The technical notes name the deaths in neither road class and the Catalan coverage rule.
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = _section(data, "long-run-method")
+    other = roads[roads.road_class == "other"].deaths
+    assert f"{int(other.min())} to {int(other.max())} a year" in notes
+    # DGT's "other" is not called a minor kind of road: the notes say how many of its deaths were
+    # on numbered roads, from the table that splits the row by kind of road and community.
+    outside = next(block for block in notes.split("<p>") if "neither class" in block)
+    assert "minor" not in outside
+    assert 'href="tables/road_class_other_roads.csv"' in outside
+    kinds = pd.read_csv(TABLES_DIR / "road_class_other_roads.csv")
+    coded = kinds[kinds.year.isin(roads.year) & (kinds.road_type == 14)]
+    basque = coded[coded.community == "Basque Country"]
+    assert (
+        f"Of the {int(coded.deaths.sum())} deaths coded “other” in those years, "
+        f"{int(coded.deaths_numbered_road.sum())} were on numbered roads, "
+        f"{int(basque.deaths_numbered_road.sum())} of them in the Basque Country." in outside
+    )
+    named = coverage.deaths_named_in
+    assert f"adds {int(named.min())} to {int(named.max())} Catalan deaths a year" in notes
+
+
+def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    start = data.index('id="coding-breaks"')
+    block = components.html.unescape(data[start : data.index("<h2", start)])
+    # The list covers the Catalan records' changes and the Servei Català de Trànsit file's own
+    # break, so the opening sentences name those records and that file and count the items
+    # listed; they do not say that every change in DGT's coding is Catalan (the Basque records
+    # also recode the owner and road type of numbered roads).
+    assert (
+        "Five changes in the coding of DGT's records for the four Catalan provinces affect series "
+        "by road type, junction and road owner. A sixth, in the Servei Català de Trànsit's own "
+        "file, affects that file's series by road type." in block
+    )
+    assert "all five come from" not in block and "all four come from" not in block
+    assert block[block.index("<ul>") : block.index("</ul>")].count("<li>") == 6
+    owners = pd.read_csv(TABLES_DIR / "road_class_owner_coding.csv")
+    catalan = owners[owners.region == "Catalonia"]
+    pooled = catalan.groupby("fatal")[["crashes", "owner_municipal", "owner_other"]].sum()
+    away = (pooled.owner_municipal + pooled.owner_other) / pooled.crashes
+    assert f"{components._fmt_pct(away.loc[False], 0)} of their non-fatal crashes" in block
+    assert f"against {components._fmt_pct(away.loc[True], 0)} of fatal ones" in block
+    assert "the code for another body in 2021 and 2023–2024" in block
+    assert 'href="tables/road_class_owner_coding.csv"' in data

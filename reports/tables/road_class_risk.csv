@@ -1,17 +1,25 @@
-year,road_class,road_class_label,billion_vehicle_km,deaths,injury_crashes,deaths_per_bn_km,injury_crashes_per_bn_km
-2016,conventional,Conventional roads,106.935,825,17011,7.714967036,159.0779445
-2016,motorway,Autopistas and autovías,132.417,313,9924,2.363744836,74.94505992
-2017,conventional,Conventional roads,109.083,891,18332,8.168092187,168.0555174
-2017,motorway,Autopistas and autovías,135.577,292,10381,2.153757643,76.56903457
-2018,conventional,Conventional roads,110.248,859,18261,7.791524563,165.6356578
-2018,motorway,Autopistas and autovías,139.945,308,10819,2.200864625,77.3089428
-2019,conventional,Conventional roads,109.091,779,18317,7.140827383,167.9056934
-2019,motorway,Autopistas and autovías,142.964,318,10332,2.224336197,72.26994208
-2020,conventional,Conventional roads,86.468,644,13978,7.447841976,161.6551788
-2020,motorway,Autopistas and autovías,109.219,212,6595,1.941054212,60.38326665
-2021,conventional,Conventional roads,100.413,683,15322,6.801908119,152.5898041
-2021,motorway,Autopistas and autovías,139.534,302,8586,2.164347041,61.53338971
-2022,conventional,Conventional roads,112.778,809,15846,7.17338488,140.5061271
-2022,motorway,Autopistas and autovías,141.68,334,9293,2.357425184,65.59147374
-2023,conventional,Conventional roads,109.979,815,16463,7.410505642,149.692214
-2023,motorway,Autopistas and autovías,150.32,323,9874,2.148749335,65.68653539
+year,road_class,road_class_label,billion_vehicle_km,deaths,deaths_squared_sum,injury_crashes,deaths_per_bn_km,injury_crashes_per_bn_km
+2016,conventional,Conventional roads,106.935,843,1053,20462,7.88329359,191.3498854
+2016,motorway,Autopistas and autovías,132.417,322,576,11473,2.43171194,86.6429537
+2016,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,30,36,1541,,
+2017,conventional,Conventional roads,109.083,911,1171,21973,8.351438813,201.4337706
+2017,motorway,Autopistas and autovías,135.577,301,395,11815,2.220140584,87.14604985
+2017,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,9,11,498,,
+2018,conventional,Conventional roads,110.248,892,1114,21871,8.090849721,198.380016
+2018,motorway,Autopistas and autovías,139.945,318,378,12377,2.272321269,88.44188788
+2018,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,7,7,535,,
+2019,conventional,Conventional roads,109.091,803,993,21748,7.360827199,199.3565005
+2019,motorway,Autopistas and autovías,142.964,331,383,11659,2.315268179,81.5519991
+2019,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,14,14,635,,
+2020,conventional,Conventional roads,86.468,656,814,16240,7.58662164,187.8151455
+2020,motorway,Autopistas and autovías,109.219,220,256,7477,2.014301541,68.45878464
+2020,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,10,10,488,,
+2021,conventional,Conventional roads,100.413,699,835,18330,6.961250037,182.5460847
+2021,motorway,Autopistas and autovías,139.534,311,381,9710,2.228847449,69.58877406
+2021,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,18,18,947,,
+2022,conventional,Conventional roads,112.778,823,1031,18956,7.297522566,168.0824274
+2022,motorway,Autopistas and autovías,141.68,342,428,10647,2.413890457,75.14822134
+2022,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,19,21,915,,
+2023,conventional,Conventional roads,109.979,830,1036,19582,7.546895316,178.0521736
+2023,motorway,Autopistas and autovías,150.32,334,386,11154,2.221926557,74.20170303
+2023,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,25,33,1290,,

@@ -141,12 +141,15 @@ SUMMARIES = {
     "longrun_series": risk_trends.long_run_series,
     "longrun_segments": risk_trends.long_run_segments,
     "longrun_projection_sensitivity": risk_trends.long_run_projection_sensitivity,
+    "longrun_projection_backtest": risk_trends.long_run_projection_backtest,
     "longrun_efficiency": risk_trends.long_run_efficiency_sensitivity,
     "longrun_km_panel": risk_trends.interurban_km_panel,
     "longrun_km_check": risk_trends.km_trend_check,
     "longrun_km_coverage": risk_trends.interurban_network_coverage,
     # Casualties by road class, and deaths per measured vehicle-km on interurban roads
     "road_class_risk": road_class.class_risk,
+    "road_class_other_roads": road_class.other_roads,
+    "road_class_owner_coding": road_class.owner_coding,
     # Seasonality and mobility
     "season_profile": seasonality.seasonal_profile,
     "season_month_effects": seasonality.month_effects,

@@ -12,7 +12,15 @@ import re
 
 import pandas as pd
 
-from dgt_stats import codes, dgt_coding, features, io_exposure, risk_trends, severity_model
+from dgt_stats import (
+    codes,
+    dgt_coding,
+    features,
+    io_exposure,
+    risk_trends,
+    road_class,
+    severity_model,
+)
 from dgt_stats import figures as figure_data
 from dgt_stats.derive import ROAD_GROUP_BY_TYPE
 from dgt_stats.edm2018 import SURVEY_YEAR as MADRID_SURVEY_YEAR
@@ -328,11 +336,19 @@ def _coding_breaks() -> str:
             )
             > 2 * float(earlier.street_crashes) / earlier_count,
             "the later road-type period is a single year": str(later.period).isdigit(),
-            "the group's last code is DGT's 'other' and its first two service and slip roads": [
-                road_types.get(str(code)) for code in (*other_codes[:2], other_codes[-1])
+            "the group's codes are DGT's service and slip roads, local tracks, enclosed areas, "
+            "cycle paths and tracks, and 'other', in that order": [
+                road_types.get(str(code)) for code in other_codes
             ]
-            == ["Vía de servicio", "Ramal de enlace", "Otro"]
-            and any("ciclista" in road_types.get(str(code), "") for code in other_codes),
+            == [
+                "Vía de servicio",
+                "Ramal de enlace",
+                "Camino vecinal",
+                "Recinto delimitado",
+                "Vía ciclista",
+                "Senda ciclable",
+                "Otro",
+            ],
             "most of the group's crashes in the later year carry code 14": all_other
             > 0.5 * float(later.crashes),
             "until the switch the Catalan records use the dual-carriageway code for conventional "
@@ -468,9 +484,9 @@ def _coding_breaks() -> str:
     road = _road_type_facts(read_table("cat_fatal_share"))
     return (
         '<h3 id="coding-breaks">Coding breaks in the police records</h3>'
-        "<p>Five changes in coding affect series by road type and junction. Four are in DGT's "
-        "coding, and all four come from the records for the four Catalan provinces; the fifth "
-        "is in the Servei Català de Trànsit's own file.</p>"
+        "<p>Five changes in the coding of DGT's records for the four Catalan provinces affect "
+        "series by road type, junction and road owner. A sixth, in the Servei Català de "
+        "Trànsit's own file, affects that file's series by road type.</p>"
         f"<ul><li>Until {switch - 1} DGT's records for the Catalan provinces code almost every "
         "crash on a conventional road as a conventional road with a dual carriageway "
         f"({_fmt_int(cat_before.road_type_5_dual_carriageway)} such crashes in {switch - 1}, "
@@ -479,7 +495,7 @@ def _coding_breaks() -> str:
         f"code holds between {_fmt_int(rest_dual.min())} and {_fmt_int(rest_dual.max())} crashes "
         f"a year.</li><li>In {later.period} many crashes on urban streets begin to be coded in "
         f"the “other” road group (codes {_code_list(other_codes)}, service roads, slip roads, "
-        "cycle paths and other minor roads): "
+        "local tracks, enclosed areas, cycle paths and roads DGT records only as “other”): "
         f"{_fmt_pct(later.street_share, 0)} of that year's crashes in the group are on urban "
         f"streets, against {_fmt_pct(earlier.street_share, 0)} in "
         f"{str(earlier.period).replace('-', '–')}. Most of them carry code {other_codes[-1]}, "
@@ -518,7 +534,9 @@ def _coding_breaks() -> str:
         f"flag, against {_fmt_int(near_others.sum())} in all the other years before {flip}; "
         "counted at a junction, they bring that year's share to "
         + _join([_fmt_pct(narrow_with_near.loc[y], 0) for y in narrow_years])
-        + ".</li><li>The Servei Català de Trànsit's file codes motorways and dual carriageways "
+        + ".</li>"
+        + _owner_break()
+        + "<li>The Servei Català de Trànsit's file codes motorways and dual carriageways "
         f"as such almost only in {road.coded_period}: {_fmt_int(road.motorways[True])} of the "
         f"{_fmt_int(road.motorways.sum())} crashes it codes as on a motorway are from those "
         f"years, and {_fmt_int(road.duals[True])} of the {_fmt_int(road.duals.sum())} on a dual "
@@ -556,6 +574,65 @@ def _coding_breaks() -> str:
         "coded away from one carry a junction type, while in the province's other years the two "
         "always agree. That is below the share that marks a flag as inverted, and the "
         "association analysis reads the flag there as published.</p>" + _presence_breaks()
+    )
+
+
+def _owner_break() -> str:
+    """The road's owner in the Catalan records, coded by whether a crash was fatal and under two
+    codes that take turns, from the owner-coding table of the road-type comparison."""
+    owners = read_table("road_class_owner_coding")
+    owners = owners.assign(municipal_or_other=owners.owner_municipal + owners.owner_other)
+    pooled = owners.groupby(["region", "fatal"])[["crashes", "municipal_or_other"]].sum()
+    share = pooled.municipal_or_other / pooled.crashes
+    cat, rest = road_class.REGIONS[True], road_class.REGIONS[False]
+    yearly = owners.groupby(["region", "year"])[["owner_municipal", "owner_other"]].sum()
+    cat_years, rest_years = yearly.loc[cat], yearly.loc[rest]
+    municipal_years = cat_years.index[cat_years.owner_municipal > cat_years.owner_other]
+    other_years = cat_years.index[cat_years.owner_other > cat_years.owner_municipal]
+    swap = int(other_years.min())
+    before, after = cat_years.loc[swap - 1], cat_years.loc[swap]
+    first, last = int(owners.year.min()), int(owners.year.max())
+    rest_shares = [_fmt_pct(share.loc[(rest, fatal)], 0) for fatal in (False, True)]
+    _require(
+        {
+            "the Catalan records code far more non-fatal than fatal interurban crashes as on "
+            "roads of a municipality or another body": float(share.loc[(cat, False)])
+            - float(share.loc[(cat, True)])
+            > 0.3,
+            "elsewhere the two shares are close": abs(
+                float(share.loc[(rest, False)]) - float(share.loc[(rest, True)])
+            )
+            < 0.01,
+            "in the Catalan records the two codes take turns, each the larger in some years, "
+            "and the year before the first turn uses the municipal code": len(municipal_years) > 0
+            and set(municipal_years) | set(other_years) == set(cat_years.index)
+            and swap - 1 in set(municipal_years)
+            and float(after.owner_other) > 10 * float(after.owner_municipal)
+            and float(before.owner_municipal) > 10 * float(before.owner_other),
+            "elsewhere the municipal code holds steady": float(
+                rest_years.owner_municipal.max() / rest_years.owner_municipal.min()
+            )
+            < 1.5,
+        }
+    )
+    elsewhere = (
+        f"{rest_shares[0]} of both"
+        if rest_shares[0] == rest_shares[1]
+        else f"{rest_shares[0]} and {rest_shares[1]}"
+    )
+    return (
+        "<li>The road's owner in those records depends on whether a crash was fatal: over "
+        f"{first}–{last}, {_fmt_pct(share.loc[(cat, False)], 0)} of their non-fatal crashes on "
+        "interurban roads are coded as on a road of a municipality or of another body, against "
+        f"{_fmt_pct(share.loc[(cat, True)], 0)} of fatal ones; elsewhere {elsewhere}. The two "
+        f"codes also take turns: the municipal code is used in {_runs(municipal_years)} and "
+        f"the code for another body in {_runs(other_years)} "
+        f"({_fmt_int(before.owner_municipal)} crashes coded municipal and "
+        f"{_fmt_int(before.owner_other)} coded to another body in {swap - 1}; "
+        f"{_fmt_int(after.owner_municipal)} and {_fmt_int(after.owner_other)} in {swap}). The "
+        "comparisons per measured kilometre on "
+        f'<a href="long-run.html#interurban">{TITLES["long-run"]}</a> therefore read the owner '
+        "of a numbered Catalan road from its name.</li>"
     )
 
 
@@ -1102,6 +1179,7 @@ def page_data(captions: dict[str, str]) -> str:
             ("validation", "reconciliation checks"),
             ("missingness_by_year", "missing values by field and year"),
             ("dgt_audit_presence_coding", "fog and wind coding by province and year"),
+            ("road_class_owner_coding", "road owner coding by region, year and outcome"),
         ]
     )
     return render_page(

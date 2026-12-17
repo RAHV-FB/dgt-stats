@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import io_exposure, io_tables, risk_trends
-from dgt_stats.paths import CORES_FUEL_PATH, DGT_PROCESSED_CRASHES
+from dgt_stats.paths import CORES_FUEL_PATH, DGT_PROCESSED_CRASHES, ROAD_TRAFFIC_PATH
 
 
 def test_joinpoint_search_recovers_known_turning_points() -> None:
@@ -22,6 +22,19 @@ def test_joinpoint_search_recovers_known_turning_points() -> None:
     segments = risk_trends.segment_changes(fit)
     assert segments.annual_change.iloc[1] == pytest.approx(np.exp(-0.12) - 1, abs=0.02)
     assert segments.low.iloc[1] < segments.annual_change.iloc[1] < segments.high.iloc[1]
+
+
+def test_a_straight_line_is_one_segment_from_its_first_year() -> None:
+    # Seven years of a steady fall leave room for one turning point, and the search chooses none:
+    # the last segment is then the whole window.
+    rng = np.random.default_rng(5)
+    years = np.arange(2008, 2015)
+    counts = rng.poisson(1200 * np.exp(-0.02 * (years - 2008))).astype(float)
+    fit, table = risk_trends.joinpoint_search(years, counts)
+    assert fit.breaks == () and table.n_breaks.max() == 1
+    assert risk_trends.last_segment_start(fit) == 2008
+    with_break = risk_trends._fit(years, counts, None, (2011,))
+    assert risk_trends.last_segment_start(with_break) == 2011
 
 
 def test_projection_interval_widens_away_from_the_fitted_years() -> None:
@@ -132,6 +145,16 @@ def test_network_coverage_reproduces_the_series_and_measures_the_gap() -> None:
     ).all()
     # Roads outside the networks table 1.2.14 counts carry a real but minority share.
     assert ((coverage.outside_share > 0.02) & (coverage.outside_share < 0.25)).all()
+    # Inside: the owners the kilometres cover, and the Catalan deaths on numbered roads that the
+    # road's name puts there against an owner code that depends on the outcome.
+    crashes = pd.read_parquet(
+        DGT_PROCESSED_CRASHES, columns=["ANYO", "zone", "TITULARIDAD_VIA", "n_deaths"]
+    )
+    interurban = crashes[crashes.zone == "interurban"]
+    by_owner = interurban[interurban.TITULARIDAD_VIA.isin([1, 2, 3])].groupby("ANYO").n_deaths.sum()
+    named = coverage.deaths_counted_network - coverage.deaths_named_in
+    assert (named == by_owner.reindex(coverage.index)).all()
+    assert (coverage.deaths_named_in > 0).all()
     # The per-fuel arm of the kilometre check is labelled as a diagnostic, not a rate.
     assert "diagnostic" in risk_trends.KM_MEASURES["per_fuel"][1]
 
@@ -287,7 +310,67 @@ def test_the_projection_continues_the_last_segment_refitted_on_its_own_years() -
     assert main.ratio.to_numpy() == pytest.approx(shown.loc[main.index].ratio.to_numpy())
     within_day = sensitivity[sensitivity.variant == "deaths_24h"]
     assert set(within_day.measure) == {"count", "road_fuel"}
-    assert set(sensitivity.variant) == {"main", "start_2013", "start_2011", "deaths_24h"}
+    # Each measure's last segment also starts where the other measure turns, and a year either
+    # side of its own turning point.
+    for measure, block in sensitivity.groupby("measure"):
+        own = int(segments[segments.measure == measure].start.iloc[-1])
+        other = {int(s) for s in segments[segments.measure != measure].start.iloc[-1:]}
+        starts = {int(v.removeprefix("start_")) for v in block.variant if v.startswith("start_")}
+        assert starts == ({own - 1, own + 1} | other) - {own}
+        for variant, rows in block[block.variant.str.startswith("start_")].groupby("variant"):
+            assert (rows.segment_start == int(variant.removeprefix("start_"))).all()
+    assert set(sensitivity.variant) == {
+        "main",
+        "start_2010",
+        "start_2011",
+        "start_2012",
+        "start_2013",
+        "start_2014",
+        "deaths_24h",
+    }
+
+
+@pytestmark_data
+def test_the_backtest_rebuilds_the_per_fuel_projection_from_each_earlier_year() -> None:
+    backtest = risk_trends.long_run_projection_backtest()
+    first = risk_trends.LONG_RUN_MEASURES["road_fuel"][2]
+    horizon = risk_trends.BACKTEST_HORIZON
+    # From the first window with room for a turning point to the last whose projected years all
+    # fall before 2020, each origin projected one to five years ahead.
+    origins = range(first + 2 * (risk_trends.MIN_SEGMENT_YEARS - 1), 2019 - horizon + 1)
+    assert sorted(backtest.origin.unique()) == list(origins)
+    assert len(backtest) == len(origins) * horizon
+    assert (backtest.year == backtest.origin + backtest.horizon).all()
+    assert set(backtest.horizon) == set(range(1, horizon + 1))
+    assert backtest.year.max() == risk_trends.BASE_YEAR
+    outside = (backtest.ratio < backtest.range_low) | (backtest.ratio > backtest.range_high)
+    assert (outside == backtest.outside_interval).all()
+    # The last origin finds the turning points of the full fit, and an origin whose window has no
+    # turning point projects the whole window.
+    last = backtest[backtest.origin == origins[-1]].iloc[0]
+    assert last.breaks == "2002 2011" and last.segment_start == 2011
+    straight = backtest[backtest.breaks.isna() | (backtest.breaks.astype(str) == "")]
+    assert (straight.segment_start == first).all()
+    # Before the pandemic these ranges missed most years four and five years ahead, against the
+    # one in twenty a 95% range allows.
+    far = backtest[backtest.horizon >= 4]
+    assert far.outside_interval.mean() > 0.5
+    pd.testing.assert_frame_equal(backtest, risk_trends.long_run_projection_backtest())
+
+
+@pytest.mark.skipif(
+    not (ROAD_TRAFFIC_PATH.exists() and io_tables.staging_path("series_monthly").exists()),
+    reason="run `python scripts/ingest.py all` first",
+)
+@pytestmark_data
+def test_the_kilometre_check_runs_when_the_search_finds_no_turning_point() -> None:
+    # Fitted to 2008-2014 alone, neither measure has a turning point: the projection continues
+    # the whole window.
+    check = risk_trends.km_trend_check(last_pre_year=2014)
+    assert set(check.measure) == {"per_km", "per_fuel"}
+    assert (check.breaks == "").all()
+    assert (check.projection_start == risk_trends.KM_FIRST_YEAR).all()
+    assert check.projected.any() and check.year.max() > 2014
 
 
 @pytest.mark.skipif(
