@@ -802,8 +802,9 @@ def _records(captions: dict[str, str]) -> str:
         f"fatal ones. In the Catalan file, {_words(levels)} placeholder levels in "
         f"{_words(fields)} fields (“not specified” or an unexplained blank) are recorded at "
         f"least {_fmt_dec(limit)} times as often in non-fatal crashes as in fatal ones; these "
-        "fields are left out of the severity model. The road owner is the reverse case, "
-        "blank far more often on fatal records, and the model leaves out the crashes it "
+        "fields are left out of the severity model. The road owner on conventional roads is "
+        "the reverse case, blank far more often on fatal records, and the model leaves out the "
+        "crashes it "
         f'affects (<a href="{DOCS_URL}/SEVERITY_MODEL.md">model note</a>).</p>' + _coding_breaks()
     )
 

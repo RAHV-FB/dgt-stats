@@ -635,6 +635,14 @@ def _catalonia() -> list[str]:
             "the Catalan fatal crashes equal DGT's in every province-year": c.equal_fatal_24h
             == len(c.dgt),
             "the model ranks better than the road-by-crash-type table": float(gap.high) < 0,
+            "and, by less, better than the table that also splits by heavy vehicle": float(
+                m.heavy_gap.high
+            )
+            < 0
+            and float(m.heavy_gap.low) > float(gap.low),
+            "averaged over the crashes, a heavy vehicle goes with about twice the fatal share": 1.7
+            < float(m.average_heavy.ratio)
+            < 2.3,
             "on roads through towns the model ranks no better than the table": through_model
             <= through_table,
         },
@@ -651,11 +659,18 @@ def _catalonia() -> list[str]:
         ),
         _claim(
             "Moderate",
-            f"With the other recorded circumstances held equal, the model puts the fatal share "
-            f"{_times(heavy_ratio.ratio)} times as high with a heavy vehicle involved "
-            f"(95% interval {_ci(heavy_ratio.ratio_low, heavy_ratio.ratio_high)}). The interval "
-            "covers coefficient uncertainty only, and the model was tested only within "
-            "Catalonia.",
+            "With the other recorded circumstances held equal and averaged over the recorded "
+            f"crashes, the model puts the fatal share {_times(m.average_heavy.ratio)} times as "
+            "high with a heavy vehicle involved (95% interval "
+            f"{_ci(m.average_heavy.ratio_low, m.average_heavy.ratio_high)}), and "
+            f"{_times(heavy_ratio.ratio)} times "
+            f"({_ci(heavy_ratio.ratio_low, heavy_ratio.ratio_high)}) for a side collision between "
+            "two cars on a regional road. The intervals cover "
+            "coefficient uncertainty only; under another form of the model, with the crashes "
+            "left out for their road-owner field kept, or with a term for a heavy vehicle "
+            "together with a pedestrian or rider, the ratio for that collision is "
+            f"{_times(m.variant_heavy.ratio.min())} to {_times(m.variant_heavy.ratio.max())}. "
+            "The model was tested only within Catalonia.",
         ),
         _claim(
             "Strong",
@@ -665,10 +680,12 @@ def _catalonia() -> list[str]:
         _claim(
             "Moderate",
             f"On the crashes of {_dash(m.span)}, each predicted from earlier years, the model ranks "
-            f"fatal crashes better than a table of fatal shares by road and crash type "
+            f"fatal crashes better than a two-way table of fatal shares by road and crash type "
             f"(ROC-AUC {_times(pooled.loc['model'].roc_auc, 2)} against "
-            f"{_times(pooled.loc['road_x_crash_table'].roc_auc, 2)}), but not on roads through "
-            f"towns ({_times(through_model, 2)} against {_times(through_table, 2)}).",
+            f"{_times(pooled.loc['road_x_crash_table'].roc_auc, 2)}) and, by less, than one that "
+            "also splits by whether a heavy vehicle was involved "
+            f"({_times(pooled.loc['road_x_crash_x_heavy_table'].roc_auc, 2)}), but not on roads "
+            f"through towns ({_times(through_model, 2)} against {_times(through_table, 2)}).",
         ),
     ]
     return _section(
@@ -677,7 +694,8 @@ def _catalonia() -> list[str]:
         "Those on interurban roads, involving heavy vehicles and in head-on collisions.",
         claims,
         "the model was tested only within Catalonia; its inputs are recorded in no other "
-        "source, and a fatal crash there means a death within 24 hours.",
+        "source, and a fatal crash there means a death within 24 hours, which misses more of "
+        "the later deaths after urban and pedestrian crashes.",
     )
 
 

@@ -398,6 +398,23 @@ def _catalonia_facts() -> SimpleNamespace:
         "serious and fatal counts match DGT's 24-hour counts to within one crash in every "
         "province-year",
     )
+    # What the 24-hour definition leaves out, in DGT's records for the same provinces and years.
+    late = read_table("cat_dgt_late_deaths").set_index(["dimension", "level"])
+    late_interurban = late.loc[("zone", "interurban road")]
+    late_street = late.loc[("zone", "urban street")]
+    late_town = late.loc[("zone", "road through a town")]
+    late_pedestrian = late.loc[("crash type", "pedestrian struck")]
+    late_other = late.loc[("crash type", "other")]
+    zone_ratio_24h = float(late_interurban.fatal_share_24h / late_street.fatal_share_24h)
+    zone_ratio_30d = float(late_interurban.fatal_share_30d / late_street.fatal_share_30d)
+    _check(
+        float(late_street.share_fatal_within_24h) < float(late_interurban.share_fatal_within_24h)
+        and float(late_pedestrian.share_fatal_within_24h) < float(late_other.share_fatal_within_24h)
+        and zone_ratio_30d < zone_ratio_24h,
+        "catalonia",
+        "deaths after the first 24 hours are commoner after urban and pedestrian crashes, so a "
+        "30-day count narrows the gap between interurban roads and urban streets",
+    )
     overlap = f"{int(dgt.year.min())}–{int(dgt.year.max())}"
     ratio30 = dgt.ratio_fatal_30d
 
@@ -555,7 +572,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
         "an unlit interurban road involving a heavy vehicle belongs to all three, so no share "
         "isolates the part one circumstance plays. The "
         '<a href="severity-models.html">crash severity model</a>, built on this file, estimates '
-        "the fatal share for a combination of circumstances, each adjusted for the others.</p>"
+        "how the fatal share changes when one circumstance changes and the other recorded "
+        "circumstances are held equal.</p>"
     )
     road = f.road
     example = road.example
@@ -666,7 +684,11 @@ def page_catalonia(captions: dict[str, str]) -> str:
         '<p id="dgt-agreement">These counts agree with DGT\'s national records, compared by '
         f"province and year: in all {len(f.dgt)} province-years of {f.overlap} the file's fatal "
         "crashes equal DGT's crashes with a death within 24 hours. The file does not state its "
-        "definition of a fatal crash; this agreement shows it.</p>"
+        "definition of a fatal crash; this agreement shows it. Counted within 30 days, the gap "
+        "between zones would be narrower: in DGT's records of the same provinces and years the "
+        f"interurban share is {_fmt_dec(f.zone_ratio_24h)} times the urban one counting deaths "
+        f"within 24 hours and {_fmt_dec(f.zone_ratio_30d)} times counting deaths within 30 days, "
+        "as later deaths are commoner after urban crashes.</p>"
         "<p>Relative to population, such crashes were most frequent in the province of "
         f"{esc(f.pooled.index[0])} in every year, though in {f.narrow_year} only narrowly "
         f"({_fmt_dec(f.narrow_rate)} per 100,000 residents against {_fmt_dec(f.narrow_next_rate)} "
@@ -784,6 +806,23 @@ def _catalonia_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(f.ratio30.max(), 0)} of DGT's count of crashes with a death within 30 days. "
         "The file does not state its definition; the counts show that it is the 24-hour "
         "one.</p>"
+        "<p>Deaths after the first 24 hours are commoner after urban crashes and after crashes "
+        f"in which a pedestrian was struck. In DGT's records for the four provinces in "
+        f"{_dash(f.late_street.years)}, {_fmt_pct(f.late_interurban.share_fatal_within_24h, 0)} "
+        "of interurban crashes with a death within 30 days had one within 24 hours, against "
+        f"{_fmt_pct(f.late_street.share_fatal_within_24h, 0)} of those on urban streets and "
+        f"{_fmt_pct(f.late_town.share_fatal_within_24h, 0)} on roads through towns, and "
+        f"{_fmt_pct(f.late_pedestrian.share_fatal_within_24h, 0)} of crashes in which a "
+        f"pedestrian was struck against {_fmt_pct(f.late_other.share_fatal_within_24h, 0)} of "
+        "the others. Among their crashes with a death or serious injury within 24 hours, the "
+        "crashes the file holds, the fatal share was "
+        f"{_fmt_pct(f.late_interurban.fatal_share_24h)} on interurban roads and "
+        f"{_fmt_pct(f.late_street.fatal_share_24h)} on urban streets counting deaths within 24 "
+        f"hours ({_fmt_dec(f.zone_ratio_24h)} times), and "
+        f"{_fmt_pct(f.late_interurban.fatal_share_30d)} and "
+        f"{_fmt_pct(f.late_street.fatal_share_30d)} counting deaths within 30 days "
+        f"({_fmt_dec(f.zone_ratio_30d)} times). The counts are in the "
+        '<a href="tables/cat_dgt_late_deaths.csv">table of late deaths</a>.</p>'
         '<h3 id="catalonia-recording">Fields left blank more often in non-fatal crashes</h3>'
         f"<p>The recording check, run on the crashes of {f.checked}, finds "
         f"{_count_word(len(set(f.outcome_dependent.column)))} fields that are left blank or "

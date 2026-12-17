@@ -1063,16 +1063,19 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
         f"{components._fmt_int(counts.loc[first])} people died in {first}, "
         f"{components._fmt_int(counts.loc[steep_end])} in {steep_end}"
     ) in sections["Main findings"]
+    # The heavy-vehicle ratio is the model's average over the recorded crashes, with the scope
+    # of its interval, not the ratio of one reference crash presented as general.
     heavy = (
         pd.read_csv(TABLES_DIR / "sev_contrasts.csv")
-        .query("base == 'interurban'")
+        .query("base == 'every fitted crash'")
         .set_index(["input", "level"])
         .loc[("users", "heavy_vehicle")]
     )
     assert (
-        f"{heavy.ratio:.1f} times as high with a lorry or bus involved (95% interval "
-        f"{heavy.ratio_low:.1f}–{heavy.ratio_high:.1f})"
-    ) in sections["Main findings"]
+        f"{heavy.ratio:.1f} times as high with a lorry or bus involved, averaged over the "
+        "recorded crashes with their other recorded circumstances held equal (95% interval "
+        f"{heavy.ratio_low:.1f}–{heavy.ratio_high:.1f}, coefficient uncertainty only)"
+    ) in components.html.unescape(sections["Main findings"])
     rates = pd.read_csv(TABLES_DIR / "q6_summary_2022.csv").set_index("group")
     bike_ratio = (
         rates.loc["motorcycle", "fatal_involvement_per_bn_km"]
@@ -1144,6 +1147,19 @@ def test_no_page_uses_an_em_dash(built: Path) -> None:
         text = page.read_text(encoding="utf-8")
         assert "\u2014" not in text, page.name
         assert "&mdash;" not in text, page.name
+
+
+def test_no_prose_paragraph_repeats_a_word(built: Path) -> None:
+    # Prose is assembled from fragments, so a fragment that starts with the word its caller ends
+    # with prints it twice ("On on urban streets"). Checked on every paragraph of every page;
+    # tables, navigation and numbers are left out.
+    for page in sorted(built.glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        main = text[text.find("<main") : text.find("</main>")]
+        for paragraph in re.findall(r"<p\b[^>]*>(.*?)</p>", main, re.S):
+            words = components.html.unescape(re.sub(r"<[^>]+>", " ", paragraph))
+            repeated = re.search(r"\b([A-Za-z]+)\s+\1\b", words, re.I)
+            assert repeated is None, (page.name, repeated and repeated.group(0))
 
 
 def test_the_use_of_ai_assistants_is_disclosed_on_the_methodology_page(built: Path) -> None:

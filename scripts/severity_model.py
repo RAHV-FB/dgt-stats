@@ -24,6 +24,9 @@ from dgt_stats import metrics, severity_model, severity_tests  # noqa: E402
 from dgt_stats.paths import TABLES_DIR  # noqa: E402
 
 log = logging.getLogger("severity_model")
+# The base of the sev_contrasts row that averages over the fitted crashes instead of starting from
+# a reference crash.
+AVERAGE_BASE = "every fitted crash"
 
 
 def write(frame: pd.DataFrame, name: str) -> None:
@@ -42,6 +45,9 @@ def _subsets(rolling: pd.DataFrame) -> dict[str, pd.Series]:
     subsets |= {f"zone: {zone}": rolling.zone == zone for zone in severity_model.ZONES}
     subsets["Barcelona city, urban streets"] = urban & rolling.barcelona_city
     subsets["urban streets outside Barcelona city"] = urban & ~rolling.barcelona_city
+    subsets["urban streets in the province of Barcelona outside the city"] = (
+        urban & (rolling.province == "Barcelona") & ~rolling.barcelona_city
+    )
     subsets |= {
         f"province: {province}": rolling.province == province
         for province in severity_model.PROVINCES
@@ -72,12 +78,16 @@ def _scores(rolling: pd.DataFrame, estimators: list[str]) -> pd.DataFrame:
 
 def _population(rec: severity_model.Records) -> pd.DataFrame:
     """The crashes the model describes against all the file's crashes: the excluded roads are
-    those whose owner network is not named, and they change the fatal share."""
+    those whose owner network is not named, and they change the fatal share. Every row covers
+    all provinces and years, except the interurban rows by province and period, which show how
+    the left-out crashes move each province's interurban fatal share."""
     everything = severity_model.load_all()
     roads = severity_model.road_of(everything)
     fatal = everything.fatal.to_numpy().astype(int)
     zone = roads.map({key: zone for key, (_, zone) in severity_model.ROADS.items()})
     zone = zone.fillna("interurban").to_numpy()
+    province = everything.demarcation.astype(str).to_numpy()
+    year = everything.year.astype(int).to_numpy()
     groups = {
         "fitted (named owner network or not a conventional road)": ~roads.isin(
             severity_model.EXCLUDED_ROADS
@@ -87,27 +97,45 @@ def _population(rec: severity_model.Records) -> pd.DataFrame:
         "excluded: both": roads.isin(severity_model.EXCLUDED_ROADS).to_numpy(),
         "all crashes in the file": np.ones(len(roads), dtype=bool),
     }
+    interurban = zone == "interurban"
+    # The years before the rolling test and the test years, between which the crashes left out
+    # for their owner field became far commoner.
+    first_test = severity_model.ROLLING_TEST_YEARS[0]
+    periods = {
+        f"{year.min()}-{first_test - 1}": year < first_test,
+        f"{first_test}-{year.max()}": year >= first_test,
+    }
+    every = np.ones(len(roads), dtype=bool)
+    scopes = [
+        [("all zones", "all", "all", every), ("interurban roads", "all", "all", interurban)],
+        [
+            ("interurban roads", name, period, interurban & (province == name) & within)
+            for name in severity_model.PROVINCES
+            for period, within in periods.items()
+        ],
+    ]
     rows = []
-    for label, mask in groups.items():
-        for scope, scoped in (
-            ("all zones", mask),
-            ("interurban roads", mask & (zone == "interurban")),
-        ):
-            n, k = int(scoped.sum()), int(fatal[scoped].sum())
-            low, high = metrics.wilson(k, n)
-            rows.append(
-                {
-                    "population": label,
-                    "zone": scope,
-                    "crashes": n,
-                    "fatal": k,
-                    "fatal_share": k / n if n else np.nan,
-                    "fatal_share_low": low,
-                    "fatal_share_high": high,
-                }
-            )
+    for part in scopes:
+        for label, mask in groups.items():
+            for scope, name, period, scoped in part:
+                selected = mask & scoped
+                n, k = int(selected.sum()), int(fatal[selected].sum())
+                low, high = metrics.wilson(k, n)
+                rows.append(
+                    {
+                        "population": label,
+                        "zone": scope,
+                        "province": name,
+                        "period": period,
+                        "crashes": n,
+                        "fatal": k,
+                        "fatal_share": k / n if n else np.nan,
+                        "fatal_share_low": low,
+                        "fatal_share_high": high,
+                    }
+                )
     out = pd.DataFrame(rows)
-    fitted = out[out.population.str.startswith("fitted")]
+    fitted = out[out.population.str.startswith("fitted") & (out.province == "all")]
     assert int(fitted[fitted.zone == "all zones"].crashes.iloc[0]) == len(rec.y)
     return out
 
@@ -128,8 +156,13 @@ def main() -> None:
     write(choices, "sev_choices")
 
     rolling = nested.predictions
-    estimators = ["model", "boosted_trees", "road_x_crash_table"]
-    write(_scores(rolling, estimators), "sev_rolling_scores")
+    estimators = ["model", "boosted_trees", "road_x_crash_table", "road_x_crash_x_heavy_table"]
+    # Scored beside the others but not compared with them: the model chosen without the option of
+    # province intercepts, a check on an option set after earlier results had been seen.
+    write(_scores(rolling, [*estimators, "model_without_province_option"]), "sev_rolling_scores")
+    # The same yearly fits scored on the crashes left out for their owner field as well.
+    everything = pd.concat([rolling, nested.left_out], ignore_index=True)
+    write(_scores(everything, ["model"]), "sev_left_out_scores")
     y = rolling.fatal.to_numpy()
     comparison = metrics.bootstrap_intervals(
         y, {name: rolling[name].to_numpy() for name in estimators}, reference="model"
@@ -150,7 +183,9 @@ def main() -> None:
     covariance = np.cov(draws, rowvar=False)
     contrasts = pd.concat(
         [
-            severity_model.scenario_contrasts(fitted, covariance, base).assign(base=label)
+            severity_model.scenario_contrasts(fitted, covariance, base, rec.scenarios).assign(
+                base=label
+            )
             for label, base in (
                 ("interurban", severity_model.REFERENCE_SCENARIO),
                 ("urban", severity_model.URBAN_REFERENCE),
@@ -158,7 +193,24 @@ def main() -> None:
         ],
         ignore_index=True,
     )
+    # A heavy vehicle involved against none, averaged over every fitted crash as recorded.
+    average = severity_model.standardised_contrast(
+        fitted, covariance, rec.scenarios, "heavy_vehicle"
+    )
+    contrasts = pd.concat(
+        [
+            contrasts,
+            pd.DataFrame(
+                [{"input": "users", "level": "heavy_vehicle", "base": AVERAGE_BASE} | average]
+            ),
+        ],
+        ignore_index=True,
+    )
     write(contrasts, "sev_contrasts")
+    write(severity_model.additivity(final, rec), "sev_additivity")
+    best = final_grid[final_grid.best_for_specification].set_index("specification").c
+    other = next(s for s in severity_model.SPECIFICATIONS if s != final.specification)
+    write(severity_model.sensitivity(final, float(best[other]), rec), "sev_sensitivity")
     write(severity_model.stability(final, rec), "sev_stability")
     # The file codes motorways and dual carriageways as such almost only in 2013-2015: the road
     # levels by year, and the contrasts refitted with one coding for every year.

@@ -222,6 +222,44 @@ def test_the_severity_model_can_read_every_year_as_the_file_codes_most_of_them()
     ]
 
 
+def test_crashes_left_out_for_their_owner_field_can_be_placed_by_the_road_s_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats import severity_model
+
+    frame = pd.DataFrame(
+        {
+            "D_SUBZONA": ["Carretera"] * 6,
+            "D_TIPUS_VIA": ["Carretera convencional"] * 6,
+            "D_TITULARITAT_VIA": ["Estatal", "Estatal", "Autonòmica", None, "Altres", None],
+        }
+    )
+    names = pd.Series(["N-II", "N-II", "N-II", "N-II", "C-99", "X-1"])
+    monkeypatch.setattr(severity_model, "road_names", lambda _: names)
+    # Named owners stay; a blank or "other" owner takes the network named most often on the
+    # road's other crashes, or the regional network where none of them names one.
+    assert severity_model.road_of_left_out_by_name(frame).tolist() == [
+        "conventional_state",
+        "conventional_state",
+        "conventional_regional",
+        "conventional_state",
+        "conventional_regional",
+        "conventional_regional",
+    ]
+
+
+def test_a_choice_s_margin_holds_zero_only_when_the_options_are_close() -> None:
+    from dgt_stats import severity_model
+
+    rng = np.random.default_rng(0)
+    chosen = rng.uniform(0.2, 0.4, 500)
+    low, high = severity_model._margin(chosen + 0.05, chosen)
+    assert 0 < low <= 0.05 <= high
+    low, high = severity_model._margin(chosen + rng.normal(0, 0.05, 500), chosen)
+    assert low < 0 < high
+    assert all(np.isnan(severity_model._margin(chosen[:0], chosen[:0])))
+
+
 @needs_catalonia
 def test_the_catalan_file_codes_motorways_only_in_2013_2015() -> None:
     from dgt_stats.microdata import descriptive

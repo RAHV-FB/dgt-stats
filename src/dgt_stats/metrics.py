@@ -122,6 +122,3 @@ def calibration_groups(y: np.ndarray, p: np.ndarray, n_groups: int = 10) -> pd.D
     out["observed_low"] = [low for low, _ in limits]
     out["observed_high"] = [high for _, high in limits]
     return out.reset_index()
-
-
-# --------------------------------------------------------------------------- Catalonia

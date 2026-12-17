@@ -188,6 +188,171 @@ def test_model_scores_come_from_the_tables(pages: dict[str, str]) -> None:
     assert f"rated most likely to have been fatal, {_fmt_pct(top, 0)} were" in text
 
 
+def _outside(row: pd.Series) -> bool:
+    return not row.observed_low <= row.mean_predicted <= row.observed_high
+
+
+def test_model_page_says_where_its_estimates_miss_and_what_moves_them(
+    pages: dict[str, str],
+) -> None:
+    text = _main(pages["severity-models"])
+    assert "On on" not in text
+    scores = _table("sev_rolling_scores")
+    by_subset = scores.set_index(["subset", "estimator"])
+    # The urban miss in the province of Barcelona is placed outside the city, with the city's
+    # own result beside it; the Catalonia-wide figure is no longer put next to the province's.
+    city = by_subset.loc[("Barcelona city, urban streets", "model")]
+    rest = by_subset.loc[("urban streets in the province of Barcelona outside the city", "model")]
+    assert not _outside(city) and _outside(rest)
+    assert (
+        f"on Barcelona city's streets the estimates were close ({_fmt_pct(city.mean_predicted)} "
+        f"estimated and {_fmt_pct(city.prevalence)} observed" in text
+    )
+    assert (
+        f"they ran high ({_fmt_pct(rest.mean_predicted)} estimated and "
+        f"{_fmt_pct(rest.prevalence)} observed" in text
+    )
+    assert "On urban streets outside Barcelona city the estimates ran high" not in text
+    # A group inside its interval by less than 0.1 points is named as just inside it.
+    cells = scores[scores.subset.str.startswith("province and zone: ")]
+    model_cells = cells[cells.estimator == "model"]
+    edge = model_cells[
+        ~model_cells.apply(_outside, axis=1)
+        & (
+            model_cells[["mean_predicted", "observed_high"]].diff(axis=1).observed_high.abs()
+            < 0.001
+        )
+    ]
+    assert len(edge) == 1 and "the mean estimate lay just inside the interval" in text
+    # The misses without the option of a level for each province, counted from the table.
+    misses = int(model_cells.apply(_outside, axis=1).sum())
+    flat = cells[cells.estimator == "model_without_province_option"]
+    words = {3: "three", 5: "five", 12: "twelve"}
+    assert (
+        f"its estimates miss in {words[int(flat.apply(_outside, axis=1).sum())]} of the "
+        f"{words[len(model_cells)]} province-and-road groups instead of {words[misses]}" in text
+    )
+    # Scored with the crashes left out for their owner field, Barcelona's interurban estimate
+    # falls below its interval.
+    left = _table("sev_left_out_scores").set_index(["subset", "estimator"])
+    barcelona = left.loc[("province and zone: Barcelona|interurban", "model")]
+    assert barcelona.mean_predicted < barcelona.observed_low
+    assert (
+        f"below it in the province of Barcelona ({_fmt_pct(barcelona.mean_predicted)} estimated "
+        f"and {_fmt_pct(barcelona.prevalence)} observed" in text
+    )
+    # The options the rule chose from are not said to be untouched by the test years.
+    assert "were set after earlier results on these years had been seen" in text
+
+
+def test_model_page_gives_the_contrasts_under_other_choices(pages: dict[str, str]) -> None:
+    text = _main(pages["severity-models"])
+    contrasts = _table("sev_contrasts")
+    average = contrasts[contrasts.base == "every fitted crash"].iloc[0]
+    assert (
+        f"is {average.ratio:.2f} times its estimate without one ({average.ratio_low:.2f}–"
+        f"{average.ratio_high:.2f})" in text
+    )
+    assert "for the form and penalty the model was chosen with" in text
+    variants = _table("sev_sensitivity")
+    heavy = variants[(variants.input == "users") & (variants.level == "heavy_vehicle")]
+    heavy = heavy.set_index("variant")
+    kept = heavy.loc["kept, network read from the road's name"]
+    assert (
+        f"they would put the reference crash at {_fmt_pct(kept.base_probability)} and the same "
+        f"crash with a heavy vehicle at {_fmt_pct(kept.probability)} (ratio {kept.ratio:.2f})"
+        in text
+    )
+    other = heavy.loc["the other specification at its own best penalty"]
+    assert f"it puts the reference crash at {_fmt_pct(other.base_probability)}" in text
+    assert "a choice made after results on every year had been seen" in text
+    assert (
+        f"from {heavy.ratio.min():.2f} to {heavy.ratio.max():.2f} times" in text
+        and 1.75 <= heavy.ratio.min() <= heavy.ratio.max() <= 2.25
+    )
+    additive = _table("sev_additivity").set_index(["zone", "vulnerable_user"])
+    urban = additive.loc[("urban", True)]
+    assert (
+        f"{_fmt_pct(urban.share_with_heavy_vehicle)} of crashes with a lorry or bus were fatal "
+        f"against {_fmt_pct(urban.share_without_heavy_vehicle)}" in text
+    )
+    # The heavy-rain example, recorded with the reference crash's daylight and hours almost
+    # never, says so.
+    rows = contrasts[contrasts.base == "interurban"].set_index(["input", "level"])
+    rain = rows.loc[("weather", "heavy_rain_snow")]
+    assert (
+        f"Of the {_fmt_int(rain.crashes_with_level)} interurban crashes recorded in heavy rain"
+        in text
+    )
+    # The second benchmark table, which also splits by heavy vehicle.
+    gap = _table("sev_comparison").set_index(["estimator", "metric"])
+    gap = gap.loc[("road_x_crash_x_heavy_table", "roc_auc_minus_model")]
+    assert f"the lead is smaller, {-gap.high:.2f}–{-gap.low:.2f} (95% interval)" in text
+    assert 'href="tables/sev_sensitivity.csv"' in pages["severity-models"]
+    assert 'href="tables/sev_additivity.csv"' in pages["severity-models"]
+
+
+def test_the_24_hour_definition_is_set_beside_the_30_day_one(pages: dict[str, str]) -> None:
+    late = _table("cat_dgt_late_deaths").set_index(["dimension", "level"])
+    interurban, street = late.loc[("zone", "interurban road")], late.loc[("zone", "urban street")]
+    at_24h = interurban.fatal_share_24h / street.fatal_share_24h
+    at_30d = interurban.fatal_share_30d / street.fatal_share_30d
+    assert at_30d < at_24h
+    import html
+
+    agreement = html.unescape(
+        re.search(r'<p id="dgt-agreement">(.*?)</p>', pages["catalonia"], re.S).group(1)
+    )
+    assert (
+        f"interurban share is {at_24h:.1f} times the urban one counting deaths within 24 hours "
+        f"and {at_30d:.1f} times counting deaths within 30 days" in agreement
+    )
+    # The Catalonia page no longer promises a combination of circumstances the model page lacks.
+    assert "for a combination of circumstances" not in pages["catalonia"]
+    notes = html.unescape(_notes(pages["data"], "catalonia-method"))
+    assert (
+        f"{_fmt_pct(interurban.share_fatal_within_24h, 0)} of interurban crashes with a death "
+        f"within 30 days had one within 24 hours, against "
+        f"{_fmt_pct(street.share_fatal_within_24h, 0)} of those on urban streets" in notes
+    )
+    model = _main(pages["severity-models"])
+    assert "Later deaths are commoner after urban and pedestrian crashes" in model
+
+
+def test_the_model_notes_say_how_clearly_each_choice_won(pages: dict[str, str]) -> None:
+    notes = _main(pages["data"])
+    notes = notes[notes.index("How the Catalan severity model was built") :]
+    published = _table("sev_choices").set_index("fit").loc["published model"]
+
+    def chance(name: str) -> str:
+        within = published[f"{name}_margin_low"] <= 0 <= published[f"{name}_margin_high"]
+        return "a difference within chance" if within else "a difference beyond chance"
+
+    chosen, rejected = (
+        ("average", "model") if published.through_town == "average" else ("model", "average")
+    )
+    assert (
+        f"(log loss {published[f'through_town_log_loss_{chosen}']:.3f} against "
+        f"{published[f'through_town_log_loss_{rejected}']:.3f} on "
+        f"{_fmt_int(published.through_town_validation_crashes)} crashes, "
+        f"{chance('through_town')})" in notes
+    )
+    assert f"{chance('specification')}), with a penalty setting C" in notes
+    assert f"{chance('provinces')}). The options the rule chooses from" in notes
+    # The exclusion is named as a choice made on every year, with its effect by province.
+    assert "The choice to leave them out was made after results on every year" in notes
+    population = _table("sev_population")
+    barcelona = population[
+        (population.province == "Barcelona") & (population.period == "2016-2023")
+    ]
+    barcelona = barcelona.set_index("population")
+    assert (
+        f"from {_fmt_pct(barcelona.loc['all crashes in the file'].fatal_share)} to "
+        f"{_fmt_pct(barcelona.loc[barcelona.index.str.startswith('fitted')].fatal_share.iloc[0])}"
+        in notes
+    )
+
+
 def test_the_held_out_tests_come_from_the_table(pages: dict[str, str]) -> None:
     text = pages["severity-models"]
     tests = _table("sev_tests")

@@ -273,3 +273,64 @@ def test_the_severity_tests_sit_beside_a_reference_and_the_table() -> None:
     assert (tests.roc_auc_low <= tests.roc_auc).all() and (
         tests.roc_auc <= tests.roc_auc_high
     ).all()
+
+
+def test_the_severity_contrasts_count_their_support_and_keep_to_what_the_model_can_say() -> None:
+    contrasts = _table("sev_contrasts")
+    one_at_a_time = contrasts[contrasts.base.isin(["interurban", "urban"])]
+    # Each row counts the fitted crashes with its changed level, and of those the ones with the
+    # reference crash's lighting and time of day.
+    assert one_at_a_time.crashes_with_level.notna().all()
+    assert (one_at_a_time.crashes_like_scenario <= one_at_a_time.crashes_with_level).all()
+    rain = one_at_a_time[
+        (one_at_a_time.base == "interurban") & (one_at_a_time.level == "heavy_rain_snow")
+    ].iloc[0]
+    assert rain.crashes_like_scenario < 20 <= rain.crashes_with_level
+    # The road users add up in the model, which urban streets reject for heavy vehicles, so no
+    # road-user contrast is written from the urban reference crash.
+    for name in ("sev_contrasts", "sev_stability"):
+        table = _table(name)
+        assert table[(table.base == "urban") & (table.input == "users")].empty, name
+    additive = _table("sev_additivity").set_index(["zone", "vulnerable_user"])
+    urban = additive.loc[("urban", True)]
+    assert urban.p_value < 0.001 and urban.ratio > additive.loc[("urban", False)].ratio
+    # The heavy vehicle averaged over every fitted crash, with its interval.
+    average = contrasts[contrasts.base == "every fitted crash"].iloc[0]
+    assert average.ratio_low < average.ratio < average.ratio_high
+    # The sensitivity refits start from the published model.
+    variants = _table("sev_sensitivity")
+    published = variants[variants.variant == "published"].set_index(["input", "level"])
+    reference = one_at_a_time[one_at_a_time.base == "interurban"].set_index(["input", "level"])
+    assert np.allclose(published.ratio, reference.loc[published.index].ratio, rtol=0, atol=1e-9)
+    assert (
+        variants.groupby("variant").crashes.first().max()
+        == _table("sev_population")
+        .query(
+            "population == 'all crashes in the file' and zone == 'all zones' and province == 'all'"
+        )
+        .crashes.iloc[0]
+    )
+
+
+def test_the_severity_choices_carry_how_clearly_each_option_won() -> None:
+    choices = _table("sev_choices")
+    for name in ("specification", "through_town", "provinces"):
+        low, high = choices[f"{name}_margin_low"], choices[f"{name}_margin_high"]
+        assert (low <= high).all(), name
+    # The chosen specification has the lower validation loss, so its margin's interval cannot
+    # lie wholly below zero.
+    assert (choices.specification_margin_high > 0).all()
+    published = choices.set_index("fit").loc["published model"]
+    assert published.provinces_margin_low > 0
+    assert published.specification_margin_low <= 0 <= published.specification_margin_high
+
+
+def test_the_late_deaths_table_compares_the_two_definitions_on_the_same_crashes() -> None:
+    late = _table("cat_dgt_late_deaths").set_index(["dimension", "level"])
+    assert (late.of_which_fatal_24h <= late.crashes_fatal_30d).all()
+    # A death within 24 hours is a death within 30 days: the 30-day share is never lower.
+    assert (late.fatal_share_30d >= late.fatal_share_24h).all()
+    zones = late.loc["zone"]
+    everything = late.loc[("all crashes", "all")]
+    assert zones.crashes_fatal_30d.sum() == everything.crashes_fatal_30d
+    assert set(late.years) == {"2016-2023"}
