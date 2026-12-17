@@ -121,6 +121,11 @@ def _definitions() -> str:
     )
     later = 1 - victims.deaths_24h.sum() / victims.deaths_30d.sum()
     _require({"some deaths within 30 days occur after the first day": later > 0})
+    # The records' urban zone codes: crossings (2), streets (3), urban motorways and autovías (4).
+    urban_parts = sorted(int(code) for code in read_table("speed_urban_parts").code)
+    _require(
+        {"the urban zone holds streets, crossings and urban motorways": urban_parts == [2, 3, 4]}
+    )
     items = [
         (
             "Injury crash",
@@ -156,9 +161,10 @@ def _definitions() -> str:
         ),
         (
             "Zone",
-            "DGT's grouping of roads into interurban roads, and urban streets and crossings. The "
-            "Catalan file also distinguishes through-town roads, which count as urban in "
-            "comparisons with DGT's records.",
+            "DGT's grouping of roads into interurban roads and urban roads. Its urban roads are "
+            "streets, crossings (stretches of interurban roads through towns) and urban "
+            'motorways and <span lang="es">autovías</span>. The Catalan file also distinguishes '
+            "through-town roads, which count as urban in comparisons with DGT's records.",
         ),
         ("Driver involved", "The driver of a vehicle in an injury crash, injured or not."),
         (

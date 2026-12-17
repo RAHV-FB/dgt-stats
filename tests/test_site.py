@@ -977,7 +977,7 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
 
     text = (built / "factors.html").read_text(encoding="utf-8")
     plain = words(text)
-    home = words((built / "index.html").read_text(encoding="utf-8"))
+    home = (built / "index.html").read_text(encoding="utf-8")
     data = (built / "data.html").read_text(encoding="utf-8")
     notes = data[data.index('id="factors-method"') :]
     notes = words(notes[: notes.index("<h2", 1)])
@@ -992,7 +992,10 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
         "smallest on dual carriageways, where it is not clearly above one (95% interval "
         f"{dual.ratio_low:.2f}–{dual.ratio_high:.2f})"
     ) in plain
-    assert "times on dual carriageways, where the difference is not clear" in home
+    assert (
+        'times on dual carriageways (<span lang="es">autovías</span>), where the difference is not '
+        "clear"
+    ) in home
     assert "Student's t" in notes
     # The summary's interval holds for its weighting, not as a range for one road type.
     assert "its interval holds for that weighting, not for any one road type" in plain
@@ -1049,11 +1052,28 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
     )
     step = crashes.loc[2015, "urban"] / crashes.loc[2014, "urban"] - 1
     assert f"in 2015, when recorded urban injury crashes rose {step * 100:.0f}%" in plain
+    # That year the urban share of each of the four factors the page follows fell, each by less
+    # than the rule's 20%; the report's fifth factor, drugs, is not followed (its urban share rose).
+    assert "the urban shares of all four factors the page follows fell" in plain
+    assert "the share of every factor recorded on urban streets fell" not in plain
+    urban = shares[shares.zone == "urban"].pivot(index="year", columns="factor", values="share")
+    falls = 1 - urban.loc[2015] / urban.loc[2014]
+    assert len(falls) == 4 and (falls > 0).all() and falls.max() < 0.2
+    assert (
+        "each by less than its threshold: in 2015 the four urban shares fell by "
+        f"{falls.min() * 100:.0f}% to {falls.max() * 100:.0f}%, against the rule's 20%"
+    ) in plain
+    assert "a little in the same year" not in plain + notes
+    assert (
+        "the injury crashes with each of five factors recorded, four of which the page follows"
+        in notes
+    )
     mix = crashes.interurban / crashes["all"]
     in_step = (mix[2014] - mix[2015]) / (mix[2014] - mix[2023])
     assert f"Of that move, {in_step * 100:.0f}% came in 2015" in plain
     assert "because crashes shifted to urban streets" not in plain
     assert "The rule also misses a change that moves every series" in plain
+    assert "each by less than the threshold, breaks none of them, as in 2015" in notes
     # The interurban alcohol rise in 2019 and the knife-edge of the manoeuvres run.
     share = shares.set_index(["zone", "factor", "year"]).share
     alcohol = share.loc[("interurban", "Alcohol")]
@@ -1067,12 +1087,30 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
     # The notes publish the range of thresholds that leave the runs as they are, and the
     # scatter around each run's trend.
     assert "from a rise of 22.4% to one of 57.4%" in notes
+    # The crash records reproduce the report's totals in the years they cover, not before.
+    scope = pd.read_csv(TABLES_DIR / "validation.csv")
+    scope = scope[scope.check == "speed_report_scope"]
+    assert scope.passed.all() and (int(scope.year.min()), int(scope.year.max())) == (2016, 2023)
+    assert "reproduce the report's totals exactly in every year from 2016 to 2023" in notes
+    assert "in every year from 2014 to 2023" not in notes
     trends = pd.read_csv(TABLES_DIR / "factor_trends.csv")
     by_road = trends[trends.zone != "all"]
     assert (
         f"{by_road.pearson_dispersion.min():.1f} to {by_road.pearson_dispersion.max():.0f} times "
         "as much as chance"
     ) in notes
+    # Each stated direction is that of its run's trend, with an interval on one side of zero.
+    assert (
+        "and that trend's 95% interval lies wholly above zero for each rise and wholly below zero "
+        "for each fall"
+    ) in notes
+    assert "excludes no change" not in notes
+    # The glossary's zone holds every part of the urban zone, urban motorways included.
+    glossary = words(data[data.index('id="definitions"') :])
+    assert (
+        "Its urban roads are streets, crossings (stretches of interurban roads through towns) and "
+        "urban motorways and autovías"
+    ) in glossary
     for name in ("speed_time_of_week", "speed_urban_parts", "factor_trends"):
         assert f'href="tables/{name}.csv"' in text, name
 
