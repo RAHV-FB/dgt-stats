@@ -996,6 +996,47 @@ def test_coding_breaks_describe_the_inverted_catalan_junction_flag(built: Path) 
     assert "under the narrower definition below" in block
 
 
+def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
+    from dgt_stats import crash_cells, dgt_coding, regions
+
+    data = (built / "data.html").read_text(encoding="utf-8")
+    block = data[data.index('id="coding-breaks"') :]
+    block = components.html.unescape(block[: block.index("<p>Road-type series are therefore")])
+    # Not every road-type break is Catalan: each other region whose records move crashes between
+    # road groups is named, with the year and the counts of the groups that moved most, and the
+    # rule that flags them is stated with its thresholds.
+    assert "all four come from" not in block and "many crashes on urban streets" not in block
+    assert 'href="tables/dgt_audit_road_breaks.csv"' in block
+    assert (
+        f"a road group changes by at least {dgt_coding.MIN_BREAK_CRASHES} crashes and "
+        f"{components._fmt_pct(dgt_coding.MIN_BREAK_SHARE, 0)} of its crashes the year before, "
+        "while the zone's total changes by less than half as much"
+    ) in block
+    moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
+    names = {key: label.lower() for key, label in crash_cells.ROAD_TYPES.items()}
+    elsewhere = moves[moves.community != "Catalonia"]
+    assert set(elsewhere.community) >= {"Basque Country", "Madrid", "Murcia"}
+    for (community, year), rows in elsewhere.groupby(["community", "year"]):
+        assert regions.possessive(community) in block, community
+        shown = [
+            f"{year} ({names[row.road_group]} {components._fmt_int(row.before)} to "
+            f"{components._fmt_int(row.after)}, {names[row.partner]}"
+            for row in rows.itertuples()
+        ]
+        assert any(text in block for text in shown), (community, year)
+    # In the Catalan records the move into the "other" group: no urban street at all in its
+    # second year, which the explorer's own table confirms.
+    streets = moves[(moves.community == "Catalonia") & (moves.road_group == "urban_street")]
+    year = int(streets.year.iloc[0])
+    assert (
+        f"In {year} they code no crash as an urban street, against "
+        f"{components._fmt_int(streets.before.iloc[0])} the year before"
+    ) in block
+    explored = pd.read_csv(TABLES_DIR / f"{crash_cells.NAME}.csv")
+    catalan = explored[(explored.community == "Catalonia") & (explored.year == year)]
+    assert "Urban streets" not in set(catalan.road_type)
+
+
 def test_coding_breaks_name_the_fog_and_wind_fields_coded_another_way(built: Path) -> None:
     from dgt_stats import dgt_coding
 

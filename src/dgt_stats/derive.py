@@ -10,12 +10,17 @@ import pandas as pd
 
 from dgt_stats import labels
 
+# DGT's road-type codes in the road groups the crash explorer shows. Conventional roads are codes 4
+# to 6 together: the records for the four Catalan provinces code almost every conventional road as
+# one with a dual carriageway (5) until 2020 and as a single carriageway (6) from 2021, so the two
+# kinds are not comparable across those years (docs/data_sources.md). Dual carriageways are the
+# autovías (3).
 ROAD_GROUP_BY_TYPE: dict[int, str] = {
     1: "motorway",
     2: "motorway",
     3: "dual_carriageway",
-    5: "dual_carriageway",
     4: "conventional",
+    5: "conventional",
     6: "conventional",
     9: "urban_street",
     7: "other",

@@ -341,7 +341,7 @@ def test_the_crash_explorer_loads_and_every_control_changes_the_result(explorer)
     changes = [
         ("from", "2"),
         ("to", str(len(data["years"]) - 2)),
-        ("region", str(data["catalonia"])),
+        ("region", str(data["regions"].index("Catalonia"))),
         ("road", "0"),
         ("type", "0"),
         ("outcome", "fatal_share"),
@@ -367,21 +367,72 @@ def test_the_crash_explorer_loads_and_every_control_changes_the_result(explorer)
 
 
 def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
-    def caveats() -> str:
-        return explorer.text_content("[data-caveats]")
+    import pandas as pd
 
+    from dgt_stats import crash_cells, regions
+
+    def caveats() -> str:
+        return re.sub(r"\s+", " ", explorer.text_content("[data-caveats]"))
+
+    def involving(group: str) -> pd.DataFrame:
+        return moves[(moves.road_group == group) | (moves.partner == group)]
+
+    data = _explorer_data()
+    moves = pd.read_csv(REPORTS_DIR / "tables" / "dgt_audit_road_breaks.csv")
+    region = {name: str(index) for index, name in enumerate(data["regions"])}
+    road = {name: str(index) for index, name in enumerate(data["roads"])}
     assert "recorded by the police" in caveats()
     assert "30 days" not in caveats() and "coding breaks" not in caveats()
     explorer.select_option('[name="outcome"]', "fatal_share")
     assert "30 days" in caveats() and "not rates per person" in caveats()
-    explorer.select_option('[name="road"]', "0")
-    assert "Catalonia's records" in caveats()
+    # Spain's urban streets: every region whose records move crashes to or from them is named.
+    explorer.select_option('[name="road"]', road["Urban streets"])
+    streets = involving("urban_street")
+    assert "Some regions' records move crashes from one road type to another" in caveats()
+    for community in set(streets.community):
+        assert regions.possessive(community) in caveats(), community
     assert explorer.query_selector('[data-caveats] a[href="data.html#coding-breaks"]')
-    # A region other than Catalonia leaves Catalonia's coding out of it.
-    madrid = _explorer_data()["regions"].index("Madrid")
-    explorer.select_option('[name="region"]', str(madrid))
-    assert "Catalonia's records" not in caveats()
+    # One region: its own moves and their years, and no other region's.
+    explorer.select_option('[name="region"]', region["Madrid"])
+    year = int(streets[streets.community == "Madrid"].year.iloc[0])
+    assert (
+        f"Madrid's records move crashes between urban streets and dual carriageways in {year}"
+    ) in caveats()
+    assert "Catalonia's" not in caveats()
+    explorer.select_option('[name="region"]', region["Catalonia"])
+    assert "when they record none on urban streets" in caveats()
+    # The Basque Country's other roads, both of its years; then Spain's, every region named.
+    explorer.select_option('[name="region"]', region["Basque Country"])
+    explorer.select_option('[name="road"]', road["Other roads"])
+    years = sorted(set(moves[moves.community == "Basque Country"].year))
+    assert (
+        "The Basque Country's records move crashes between conventional roads and other roads in "
+        + " and ".join(str(year) for year in years)
+    ) in caveats()
+    explorer.select_option('[name="region"]', "all")
+    for group in ("other", "conventional"):
+        explorer.select_option('[name="road"]', road[crash_cells.ROAD_TYPES[group]])
+        years_by_region = involving(group).groupby("community").year.unique()
+        named = [
+            f"{regions.possessive(community)} in {' and '.join(str(y) for y in sorted(years))}"
+            for community, years in years_by_region.items()
+        ]
+        # A list whose items hold an "and" of their own takes a comma before its last "and".
+        assert len(named) > 1 and any(" and " in item for item in named), group
+        listed = ", ".join(named[:-1]) + ", and " + named[-1]
+        assert f"to the next: {listed} (coding breaks)." in caveats(), group
+    # A road type no region's records move crashes to or from carries no such line.
+    still = [
+        label
+        for key, label in crash_cells.ROAD_TYPES.items()
+        if key not in {*moves.road_group, *moves.partner}
+    ]
+    for label in still:
+        explorer.select_option('[name="road"]', road[label])
+        assert "coding breaks" not in caveats(), label
     # Small cells are flagged in the table and named once below it.
+    explorer.select_option('[name="region"]', region["Madrid"])
+    explorer.select_option('[name="road"]', road["Urban streets"])
     explorer.select_option('[name="by"]', "type")
     flagged = [row for row in _explorer_rows(explorer) if "low support" in row[0]]
     assert flagged and all(0 < _value(row[1]) < _explorer_data()["minSupport"] for row in flagged)

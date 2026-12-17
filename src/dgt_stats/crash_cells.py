@@ -10,7 +10,9 @@ recorded crash has no row.
 The groupings:
 
 * region: the province's autonomous community (:mod:`dgt_stats.regions`);
-* road type: ``derive.road_group``, the grouping the data page's coding breaks describe;
+* road type: ``derive.road_group``, with both kinds of conventional road (codes 5 and 6, which the
+  Catalan records swap in 2021) in one group, as the data page's coding breaks describe; the moves
+  between groups that some regions' records make from one year to the next are listed there;
 * crash type: DGT's ``TIPO_ACCIDENTE`` as labelled, except that its nine run-off-road codes
   (11-19, by side and outcome) form one type, so the list stays readable;
 * road user: DGT's twelve per-crash death counts in eight groups. Personal mobility vehicles
