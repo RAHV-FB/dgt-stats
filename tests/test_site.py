@@ -1339,17 +1339,17 @@ def test_coding_breaks_name_the_fog_and_wind_fields_coded_another_way(built: Pat
 
 def test_the_missing_values_figure_leaves_not_applicable_out(built: Path) -> None:
     """The records section's figure and its text judge each field where it applies, read a blank
-    fog or wind field as the recorded "no", and leave the junction-only fields out."""
+    fog or wind field as the recorded "no", and leave the junction fields out."""
     data = (built / "data.html").read_text(encoding="utf-8")
     block = data[data.index('id="records"') : data.index('id="coding-breaks"')]
     block = components.html.unescape(block)
     assert "figure leaves “not applicable” out of each field's share" in block
     assert "In the figure an empty fog or strong-wind field counts as recorded" in block
-    assert "so they are not drawn" in block
+    assert "so the three fields are not drawn" in block
     captions = json.loads((FIGURES_DIR / "captions.json").read_text(encoding="utf-8"))
     caption = captions["d1_missingness"]
     assert "fog or strong wind field counts as recorded" in caption
-    assert "and are not drawn" in caption
+    assert "so the three fields are not drawn" in caption
     assert "kilometre post field" in caption
     assert "the flag is read the other way round" not in caption
     assert "recorded less often" not in caption

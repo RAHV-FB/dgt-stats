@@ -2,7 +2,7 @@
 compared only within runs of years without an abrupt jump in the series. How the speed report
 and the crash records are combined, the model behind the adjusted ratio and the break rule are
 technical notes on the methodology page (``technical_notes``). Every number is read from the
-factor and speed tables and every qualitative sentence is checked against them."""
+factor and speed tables, and many qualitative sentences are checked against them."""
 
 from __future__ import annotations
 
@@ -80,7 +80,8 @@ def _facts() -> SimpleNamespace:
         and set(rows.unit)
         == {f"{zone}:{metric}" for zone in factors.ZONE_LABELS for metric in ("crashes", "deaths")}
     }
-    # The factors the report records: the four the page reads and the one it leaves out.
+    # The factors the report records: the four the page reads and the one it leaves out. The
+    # tables step stops if the report's labels differ from these (``factors.factor_shares``).
     report_factors = len(factors.FACTOR_LABELS) + len(factors.OMITTED_FACTORS)
     crude, rate = float(adjusted.crude_ratio), float(adjusted.rate_ratio)
     adjusted_ci = f"{float(adjusted.ratio_low):.2f}–{float(adjusted.ratio_high):.2f}"

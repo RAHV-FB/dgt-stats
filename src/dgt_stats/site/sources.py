@@ -396,16 +396,18 @@ def _audit() -> str:
     junctions = read_table("dgt_audit_junction_coding")
     # What counts as unrecorded: blank fog and wind fields are the recorded "no", and the junction
     # fields apply at a junction and, away from one, only where a value is recorded
-    # (``dgt_coding.statuses``): more crashes than those flagged at a junction, not all of them.
+    # (``dgt_coding.statuses``): some crashes flagged away from a junction, not all of them. The
+    # few crashes with no flag keep their junction fields, so fields that applied only at a
+    # junction would apply to every crash not flagged away from one, and to no other.
     shares = regional.set_index("field")
-    at_junction = float(junctions.at_junction.sum() / junctions.crashes.sum())
+    not_away = 1 - float(junctions.away_from_junction.sum() / junctions.crashes.sum())
     _check(
         all(dgt_coding.presence_field(f) for f in ("CONDICION_NIEBLA", "CONDICION_VIENTO"))
         and float(shares.loc[["CONDICION_NIEBLA", "CONDICION_VIENTO"]].unrecorded_share.max()) == 0
         and {"NUDO_INFO", *codes.PRIORI_COLUMNS} == set(dgt_coding.JUNCTION_FIELDS)
         and bool(
             shares.loc[list(dgt_coding.JUNCTION_FIELDS)]
-            .applies_share.between(at_junction, 1, inclusive="neither")
+            .applies_share.between(not_away, 1, inclusive="neither")
             .all()
         ),
         "sources",

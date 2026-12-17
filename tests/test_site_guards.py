@@ -3,8 +3,9 @@
 Each test changes one result table in memory, as the page reads it, and builds the section that
 describes it: either the section's check stops the build, or the sentence follows the table. No
 file is written. The sentences are the methodology page's on the checks on the data, the rates and
-their denominators, the speed report, the long-run trends and the drivers of unrecorded age, and
-the sources page's on unrecorded fields in DGT's records.
+their denominators, the speed report, the long-run trends, the drivers of unrecorded age and the
+fields the missing-values figure leaves out, and the sources page's on unrecorded fields in DGT's
+records.
 """
 
 from __future__ import annotations
@@ -30,6 +31,10 @@ NEEDED = (
     "q6_rates_2022",
     "dgt_audit_regional",
     "dgt_audit_junction_coding",
+    "missingness_by_year",
+    "ml_recording_artefacts",
+    "ml_recording_levels",
+    "mq_bcn_count_semantics",
     "source_comparison",
 )
 
@@ -164,11 +169,14 @@ def test_the_unrecorded_age_shares_follow_the_involved_and_the_killed(
     killed = float(numerator.loc["unknown", "killed"])
     involved = share("involved", float(numerator.loc["unknown", "involved"]))
     notes = _text(drivers.technical_notes(captions))
+    # The death rates the share applies to are those per kilometre: leaving the drivers out of
+    # both counts changes the deaths per 1,000 involved by another amount.
     assert (
         f"They are {involved} of the drivers involved and {share('killed', killed)} of those "
-        f"killed, and are left out of every rate, which lowers each rate of involvement by about "
-        f"{involved} and each death rate by about {share('killed', killed)}."
+        f"killed, and leaving them out lowers each rate of involvement by about {involved} and "
+        f"of deaths per kilometre by about {share('killed', killed)}."
     ) in notes
+    assert "each death rate" not in notes
     # With forty killed drivers of unrecorded age, the death rates' share is theirs.
     more = 40.0
     mutate(
@@ -177,7 +185,7 @@ def test_the_unrecorded_age_shares_follow_the_involved_and_the_killed(
     )
     notes = _text(drivers.technical_notes(captions))
     assert f"{share('killed', more)} of those killed" in notes
-    assert f"each death rate by about {share('killed', more)}" in notes
+    assert f"of deaths per kilometre by about {share('killed', more)}" in notes
 
 
 def test_the_first_long_run_segments_are_each_measures_own(
@@ -207,28 +215,53 @@ def test_the_first_long_run_segments_are_each_measures_own(
 
 
 def test_the_right_of_way_shares_describe_the_crashes_the_fields_apply_to(
-    mutate: Callable[[str, Change], None],
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
 ) -> None:
     text = _text(sources._audit())
     assert "Among crashes recorded at a junction" not in text
     assert "Among the crashes the right-of-way fields apply to" in text
     assert "and to one away from a junction only where a value is recorded" in text
-    # The fields apply to more crashes than those flagged at a junction: away from one, those
-    # with a value recorded. Applied to the junction crashes alone, the sentence stops the build.
+    # The methodology page gives the same rule where it says why the missing-values figure leaves
+    # the junction fields out: in its text, the figure's caption and the figure's alt text.
+    records = html.unescape(data._records(captions))
+    caption = captions["d1_missingness"]
+    rule = "the first two away from one only where a value is recorded"
+    for where in (records, caption):
+        assert "apply only at a junction" not in where
+        assert rule in " ".join(where.split())
+    assert "The junction type, the right-of-way flags and the crossing road are not drawn." in (
+        records
+    )
+    # A caption that still confines the fields to junctions stops the build.
+    stale = caption.replace(
+        "apply at a junction, and the first two away from one only where a value is recorded",
+        "apply only at a junction",
+    )
+    assert stale != caption
+    with pytest.raises(ValueError, match="its caption says where they apply"):
+        data._records({**captions, "d1_missingness": stale})
+    # The fields apply to more crashes than those not flagged away from a junction: away from
+    # one, those with a value recorded. Fields that applied only at a junction would apply to
+    # exactly those crashes (the few with no flag keep their fields, so a bound at the junction
+    # crashes alone would miss it), and both pages' checks stop the build.
     junctions = _table("dgt_audit_junction_coding")
     at_junction = float(junctions.at_junction.sum() / junctions.crashes.sum())
+    not_away = 1 - float(junctions.away_from_junction.sum() / junctions.crashes.sum())
+    assert at_junction < not_away
     regional_audit = _table("dgt_audit_regional").set_index("field")
-    assert (regional_audit.loc[["NUDO_INFO", "PRIORI_NORMA"]].applies_share > at_junction).all()
+    assert (regional_audit.loc[["NUDO_INFO", "PRIORI_NORMA"]].applies_share > not_away).all()
     mutate(
         "dgt_audit_regional",
         lambda r: r.assign(
             applies_share=r.applies_share.where(
-                ~r.field.str.startswith(("PRIORI_", "NUDO_INFO")), at_junction
+                ~r.field.str.startswith(("PRIORI_", "NUDO_INFO")), not_away
             )
         ),
     )
     with pytest.raises(ValueError, match="away from one, only where a value is recorded"):
         sources._audit()
+    with pytest.raises(ValueError, match="away from one, only where a value is recorded"):
+        data._records(captions)
 
 
 def test_the_source_comparison_counts_the_right_of_way_flags_as_one_field() -> None:

@@ -683,8 +683,8 @@ def _missingness_alt(missing: pd.DataFrame) -> str:
         f"to, by field and year, {_span(years)}, from the most completely recorded field down. "
         f"The {_join(list(CORE_FIELDS.values()))} are recorded in nearly every crash. "
         "Fields that apply only to some crashes, such as the pavement and island fields, are "
-        "recorded in most of the crashes they apply to. The fields that apply only at a "
-        "junction are not drawn."
+        "recorded in most of the crashes they apply to. The junction type, the right-of-way "
+        "flags and the crossing road are not drawn."
     )
 
 
@@ -693,6 +693,11 @@ def _records(captions: dict[str, str]) -> str:
     artefacts = read_table("ml_recording_artefacts")
     semantics = read_table("mq_bcn_count_semantics").set_index("check").value
     missing = read_table("missingness_by_year")
+    # The share of crashes not flagged away from a junction: those at one and the few with no flag,
+    # which keep their junction fields as recorded (``dgt_coding.statuses``). Fields that applied
+    # only at a junction would apply to exactly this share.
+    junctions = read_table("dgt_audit_junction_coding")
+    not_away = 1 - float(junctions.away_from_junction.sum() / junctions.crashes.sum())
     limit = recording.RATIO_LIMIT
     catalan = artefacts[artefacts.verdict == "outcome-dependent recording"]
     in_main = [
@@ -790,6 +795,20 @@ def _records(captions: dict[str, str]) -> str:
             .lower()
             == "no aplica"
             and island_empty > 0.5,
+            "the junction type and the right-of-way flags apply at a junction and, away from one, "
+            "only where a value is recorded": set(dgt_coding.JUNCTION_FIELDS)
+            == {"NUDO_INFO", *codes.PRIORI_COLUMNS}
+            and bool(
+                regional.set_index("field")
+                .loc[list(dgt_coding.JUNCTION_FIELDS)]
+                .applies_share.between(not_away, 1, inclusive="neither")
+                .all()
+            ),
+            "the figure leaves out the junction type, the right-of-way flags and the crossing "
+            "road, and its caption says where they apply": figure_data.JUNCTION_DETAIL
+            == {*dgt_coding.JUNCTION_FIELDS, "CARRETERA_CRUCE"}
+            and "the first two away from one only where a value is recorded"
+            in captions.get("d1_missingness", ""),
         }
     )
     sources = f'<a href="sources.html">{TITLES["sources"]}</a>'
@@ -833,7 +852,9 @@ def _records(captions: dict[str, str]) -> str:
         "empty, which DGT's dictionary defines as not applicable, in "
         f"{_fmt_pct(island_empty, 0)}. In the figure an empty fog or strong-wind field counts "
         "as recorded. The junction type, the right-of-way flags and the crossing road apply "
-        "only at a junction, which this table cannot identify, so they are not drawn.</p>"
+        "at a junction, and the first two away from one only where a value is recorded. The "
+        "table of missing values by field and year cannot identify those crashes, so the three "
+        "fields are not drawn.</p>"
         + figure("d1_missingness", _missingness_alt(missing), captions)
         + "<p>Recording can also depend on the outcome. Fatal crashes may be investigated more "
         "fully, so fields left unspecified in non-fatal crashes are more often filled in for "

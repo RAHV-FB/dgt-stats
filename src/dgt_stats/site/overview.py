@@ -5,7 +5,7 @@ interactive tools follows. Each main finding is one sentence: its answer, then t
 it and, where the number rests on assumptions or a model, what kind of result it is, with links to
 the page that sets it out. The detail behind each finding and the analyses' own checks are on
 those pages; the list of pages follows the navigation's groups. Every number is read from a
-committed result table, and every qualitative sentence is checked against the tables before the
+committed result table, and many qualitative sentences are checked against the tables before the
 page is written.
 """
 

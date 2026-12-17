@@ -6,7 +6,7 @@ most of the people killed in heavy-truck crashes were outside the truck. Beside 
 ratios to cars it gives the same ratios over every year of the yearbook tables, on the same
 kilometres, so a reader can see how far 2022 stands for the other years. ``technical_notes``
 gives the methodology page the fleet and kilometres behind the rates and how the crash counts and
-the kilometres are matched. Every sentence is checked against the tables (``_facts``) before
+the kilometres are matched. Many sentences are checked against the tables (``_facts``) before
 either is written.
 """
 
