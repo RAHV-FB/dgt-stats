@@ -398,6 +398,23 @@ def test_intervals_are_printed_at_the_precision_their_monte_carlo_error_supports
     assert site_numbers.rate_interval(rate, "involved_ratio") == "1.0–1.4"
 
 
+def test_where_an_interval_lies_against_1_is_read_at_monte_carlo_precision() -> None:
+    # An end that stands three Monte Carlo errors or more from 1 lies where it is printed; an end
+    # nearer than that only reaches 1, and no wording may say on which side of it.
+    side = site_numbers.side_of_one
+    assert side(2.48, 2.86, 0.011, 0.014) == site_numbers.ABOVE
+    assert side(0.86, 0.98, 0.0061, 0.0036) == site_numbers.BELOW
+    assert side(0.83, 1.34, 0.0039, 0.0062) == site_numbers.INCLUDES
+    # 65-74 against 45-64: the lower end, 0.996, is 0.74 errors below 1.
+    assert side(0.9960, 1.2420, 0.0054, 0.0062) == site_numbers.REACHES
+    assert side(1.0040, 1.2420, 0.0054, 0.0062) == site_numbers.REACHES
+    assert side(0.80, 0.9990, 0.004, 0.0036) == site_numbers.REACHES
+    # Just over three errors from 1 is clear of it, on either side.
+    assert side(1.0170, 1.2420, 0.0054, 0.0062) == site_numbers.ABOVE
+    assert side(0.9830, 1.2420, 0.0054, 0.0062) == site_numbers.INCLUDES
+    assert side(1.0150, 1.2420, 0.0054, 0.0062) == site_numbers.REACHES
+
+
 def _sections(body: str) -> dict[str, str]:
     """A page's sections by the id of their heading, each up to the next heading."""
     anchors = re.findall(r'<h2 id="([^"]+)"', body)
@@ -438,6 +455,11 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     oldest = involved.loc["75+"]
     assert f"not established (range {oldest.range_min:.1f}–{oldest.range_max:.1f})" in opening
     assert f"{oldest.ratio:.1f} times" not in opening
+    # The 65-74 figure it does quote rests on the same split at 75, and it says so.
+    assert (
+        "the estimates at both ages rest on the Madrid survey's split of the 65-and-over "
+        "kilometres at 75" in opening
+    )
     assert 'class="key-result"' not in body
     # Three sections whose headings state the findings.
     sections = _sections(body)
@@ -472,12 +494,18 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
         f"above it under every alternative (range {young_row.range_min:.1f}–"
         f"{young_row.range_max:.1f})" in per_km
     )
-    # The estimate for 75 and over, with the condition it holds on: the place and the years.
+    # The estimate for 75 and over, with the condition it holds on: the place and the years. The
+    # Madrid split is a ratio of kilometres per resident, so the condition is about people of
+    # those ages, not about licence holders (another split, among the alternatives).
     assert "is a <a" in per_km and "conditional estimate</a>: it holds only if" in per_km
     assert (
-        f"drivers aged 75 and over in Spain in {national.YEAR} drive as much less than those "
+        f"people aged 75 and over in Spain in {national.YEAR} drive as much less than those "
         f"aged 65–74 as in Madrid in {edm2018.SURVEY_YEAR}" in per_km
     )
+    # 65-74 rests on the same split, and its bullet says so.
+    middle_bullet = re.search(r"<li><strong>65–74</strong>(.*?)</li>", per_km, re.S).group(1)
+    assert "an interval that reaches 1" in middle_bullet
+    assert "rests on the Madrid survey's split of the 65-and-over kilometres at 75" in middle_bullet
     assert "survey cannot supply" not in per_km
     assert 'src="figures/dr1_involved_per_km.svg"' in per_km
     alt = re.search(r'src="figures/dr1_involved_per_km.svg" alt="([^"]*)"', body).group(1)
@@ -582,7 +610,7 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     assert f"({row.range_min:.1f}–{row.range_max:.1f}) includes 1" in section
     assert "conditional estimate" in section
     assert (
-        f"drivers aged 75 and over in Spain in {national.YEAR} drive as much less than those "
+        f"people aged 75 and over in Spain in {national.YEAR} drive as much less than those "
         f"aged 65–74 as in Madrid in {edm2018.SURVEY_YEAR}" in section
     )
     assert "no public file separates them" in section

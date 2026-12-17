@@ -94,20 +94,79 @@ def test_per_km_estimates_are_the_central_rates_with_their_ranges(drivers: dict)
 
 
 def test_what_a_ratio_per_km_establishes() -> None:
-    # A ratio cannot be told apart from 1 when its sampling interval includes 1; it is higher or
-    # lower when the interval and the range lie on one side of 1; otherwise, the interval
+    # A ratio cannot be told apart from 1 when its sampling interval includes 1 or reaches it: an
+    # end within three Monte Carlo errors of 1 may lie on either side of it. It is higher or lower
+    # when the interval, clear of 1, and the range lie on one side of 1; otherwise, the interval
     # excluding 1 and the range not, the difference is not established.
+    verdict = tool_driver_risk.verdict
+    indistinct, unsettled = tool_driver_risk.INDISTINCT, tool_driver_risk.UNSETTLED
+
     def row(low: float, high: float, range_min: float, range_max: float) -> pd.Series:
         return pd.Series(
             {"ratio_low": low, "ratio_high": high, "range_min": range_min, "range_max": range_max}
         )
 
-    assert tool_driver_risk.verdict(row(0.99, 1.24, 0.65, 1.65)) == tool_driver_risk.INDISTINCT
-    assert tool_driver_risk.verdict(row(0.99, 1.24, 1.05, 1.65)) == tool_driver_risk.INDISTINCT
-    assert tool_driver_risk.verdict(row(2.48, 2.86, 1.48, 3.63)) == tool_driver_risk.HIGHER
-    assert tool_driver_risk.verdict(row(0.52, 0.81, 0.40, 0.95)) == tool_driver_risk.LOWER
-    assert tool_driver_risk.verdict(row(1.96, 3.04, 0.95, 3.10)) == tool_driver_risk.UNSETTLED
-    assert tool_driver_risk.verdict(row(0.70, 0.90, 0.60, 1.20)) == tool_driver_risk.UNSETTLED
+    assert verdict(row(0.90, 1.24, 0.65, 1.65), 0.005, 0.006) == indistinct
+    assert verdict(row(0.90, 1.24, 1.05, 1.65), 0.005, 0.006) == indistinct
+    assert verdict(row(2.48, 2.86, 1.48, 3.63), 0.011, 0.014) == tool_driver_risk.HIGHER
+    assert verdict(row(0.52, 0.81, 0.40, 0.95), 0.004, 0.005) == tool_driver_risk.LOWER
+    assert verdict(row(1.96, 3.04, 0.95, 3.10), 0.025, 0.044) == unsettled
+    assert verdict(row(0.70, 0.90, 0.60, 1.20), 0.004, 0.005) == unsettled
+    # 65-74 against 45-64: its lower end, 0.996, lies 0.74 errors below 1, so it reaches 1 on
+    # either side of it, and a range above 1 changes nothing.
+    assert verdict(row(0.996, 1.242, 0.65, 1.65), 0.0054, 0.0062) == indistinct
+    assert verdict(row(1.004, 1.242, 0.65, 1.65), 0.0054, 0.0062) == indistinct
+    assert verdict(row(1.004, 1.242, 1.002, 1.65), 0.0054, 0.0062) == indistinct
+    assert verdict(row(0.80, 0.996, 0.70, 0.999), 0.004, 0.0054) == indistinct
+    # Three errors clear of 1 or more, the end lies where it is printed.
+    assert verdict(row(1.017, 1.242, 0.65, 1.65), 0.0054, 0.0062) == unsettled
+    assert verdict(row(1.017, 1.242, 1.002, 1.65), 0.0054, 0.0062) == tool_driver_risk.HIGHER
+
+
+def test_each_per_km_interval_is_read_with_its_monte_carlo_errors(drivers: dict) -> None:
+    # Recomputed from the tables: an interval said to include 1 has both ends at least three Monte
+    # Carlo errors from 1, on either side; one said to reach 1 has an end nearer than that; and an
+    # interval read as lying above or below 1 has its nearer end that far clear of it.
+    rates = _table("risk_national_rates")
+    rates = rates[rates.method == national.CENTRAL_METHOD].set_index("group")
+    split = _table("risk_older_split")
+    split = split[
+        (split.profile == national.CENTRAL_METHOD) & (split.assumption == national.REFERENCE_SPLIT)
+    ].set_index("group")
+    margin = 3
+    readings = []
+    for measure_id, column in (
+        ("involved_per_km", "involved_ratio"),
+        ("killed_per_km", "killed_ratio"),
+    ):
+        measure = next(m for m in drivers["age"] if m["id"] == measure_id)
+        for group, shown in measure["groups"].items():
+            if group == "45-64":
+                continue
+            if group in ("65-74", "75+"):
+                source, prefix, error = split.loc[group], "ratio", "mc_se"
+            else:
+                source, prefix, error = rates.loc[group], column, f"{column}_mc_se"
+            low, high = float(source[f"{prefix}_low"]), float(source[f"{prefix}_high"])
+            assert (shown["low"], shown["high"]) == pytest.approx((low, high))
+            gaps = (
+                abs(low - 1) / float(source[f"{error}_low"]),
+                abs(high - 1) / float(source[f"{error}_high"]),
+            )
+            sampling = f"95% sampling interval {shown['interval']}"
+            if shown["verdict"] == tool_driver_risk.INDISTINCT:
+                clear = low < 1 < high and min(gaps) >= margin
+                assert (
+                    f"{sampling}, which {'includes' if clear else 'reaches'} 1" in shown["detail"]
+                )
+                readings.append((measure_id, group, "includes" if clear else "reaches"))
+            else:
+                assert (low > 1 and gaps[0] >= margin) or (high < 1 and gaps[1] >= margin), group
+                assert f"{sampling};" in shown["detail"]
+    # 65-74's lower end lies within three errors of 1: its interval reaches 1, as the drivers page
+    # says; deaths per km at 30-44 have an interval that plainly includes 1.
+    assert ("involved_per_km", "65-74", "reaches") in readings
+    assert ("killed_per_km", "30-44", "includes") in readings
 
 
 def test_the_older_estimates_follow_the_madrid_split_and_say_so(drivers: dict) -> None:
@@ -134,6 +193,9 @@ def test_the_older_estimates_follow_the_madrid_split_and_say_so(drivers: dict) -
         assert shown["conditional"]
     condition = measure["condition"]
     assert "hold only if" in condition and "Madrid" in condition
+    # The Madrid split is a ratio of kilometres per resident, so the condition is about people of
+    # those ages; per licence holder it would be another split, one of the alternatives.
+    assert "people aged 75 and over" in condition and "drivers aged 75" not in condition
     assert f"in Spain in {national.YEAR}" in condition
     assert f"as in Madrid in {edm2018.SURVEY_YEAR}" in condition
     assert "public files group everyone aged 65 and over" in condition

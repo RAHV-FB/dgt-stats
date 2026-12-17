@@ -42,7 +42,14 @@ from dgt_stats.site.components import (
     summary,
     table,
 )
-from dgt_stats.site.numbers import _driver_numbers, _sex_numbers, per_km_ratio
+from dgt_stats.site.numbers import (
+    INCLUDES,
+    REACHES,
+    _driver_numbers,
+    _sex_numbers,
+    per_km_ratio,
+    side_of_one,
+)
 
 REFERENCE = "45-64"
 YEAR = national.YEAR
@@ -142,8 +149,17 @@ def _facts() -> SimpleNamespace:
         "the direction holds under every alternative at 18-29 and 30-44, and at 65 and over "
         "every range includes 1",
     )
+    # The interval reaches 1 when it includes 1 or an end lies within Monte Carlo error of 1: the
+    # rule by which the driver risk comparison reads the same figure.
+    split_65_74 = older.loc["65-74"]
     _check(
-        float(older.loc["65-74", "ratio_low"]) < 1.05
+        side_of_one(
+            split_65_74.ratio_low,
+            split_65_74.ratio_high,
+            split_65_74.mc_se_low,
+            split_65_74.mc_se_high,
+        )
+        in (INCLUDES, REACHES)
         and float(involved.loc["65-74", "range_min"])
         < 1
         < float(involved.loc["65-74", "range_max"]),
@@ -370,8 +386,9 @@ def page_drivers(captions: dict[str, str]) -> str:
         f"as often {_detail(middle)}. Drivers aged 65–74 cannot be told apart from drivers aged "
         f"45–64 ({f.per_km['65-74']['ratio']} times; interval {f.per_km['65-74']['interval']}; "
         f"range {f.per_km['65-74']['range']}), and whether drivers aged 75 and over differ is "
-        f"not established (range {f.per_km['75+']['range']}). Involvement counts every driver in "
-        "a crash, whoever caused it."
+        f"not established (range {f.per_km['75+']['range']}); the estimates at both ages rest on "
+        "the Madrid survey's split of the 65-and-over kilometres at 75. Involvement counts every "
+        "driver in a crash, whoever caused it."
     )
 
     # ------------------------------------------------------------------- per kilometre
@@ -400,10 +417,11 @@ def page_drivers(captions: dict[str, str]) -> str:
         "under every alternative.</li>"
         f"<li><strong>65–74</strong>: cannot be told apart from the 45–64 rate "
         f"({f.per_km['65-74']['ratio']} times, with an interval that reaches 1 and a range of "
-        f"{f.per_km['65-74']['range']}).</li>"
+        f"{f.per_km['65-74']['range']}); the estimate, like the one for 75 and over, rests on "
+        "the Madrid survey's split of the 65-and-over kilometres at 75.</li>"
         f"<li><strong>75 and over</strong>: not established. The estimate, {f.per_km['75+']['ratio']} "
         f"times, is a {definition_link('Conditional estimate', 'conditional estimate')}: it "
-        f"holds only if drivers aged 75 and over in Spain in {YEAR} drive as much less than "
+        f"holds only if people aged 75 and over in Spain in {YEAR} drive as much less than "
         f"those aged 65–74 as in Madrid in {edm2018.SURVEY_YEAR}, because the Barcelona-area "
         "survey's public files group everyone aged 65 and over; and the range "
         f"({f.per_km['75+']['range']}) includes 1 "
@@ -752,7 +770,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         "them), so this study can measure their driving only as one group. The split between "
         f"65–74 and 75 and over comes from Madrid's {edm2018.SURVEY_YEAR} survey, which has exact "
         "ages: the estimate for 75 and over is a "
-        f"{definition_link('Conditional estimate', 'conditional estimate')}, true if drivers aged "
+        f"{definition_link('Conditional estimate', 'conditional estimate')}, true if people aged "
         f"75 and over in Spain in {YEAR} drive as much less than those aged 65–74 as in Madrid in "
         f"{edm2018.SURVEY_YEAR}. Two other "
         "splits are tried in the range: Madrid's kilometres per licence holder applied to Spain's "
