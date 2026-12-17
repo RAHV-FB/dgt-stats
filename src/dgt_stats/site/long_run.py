@@ -362,9 +362,14 @@ def _facts() -> SimpleNamespace:
     km_base = int(km_row.projection_start)
     share = coverage.outside_share
     share_shift = (1 - float(share.loc[km_last])) / (1 - float(share.loc[fit_end])) - 1
-    # The Catalan deaths whose road's name puts them on the measured networks against their owner
-    # code.
-    named_in = coverage.deaths_named_in
+    # The deaths whose road's name puts them on the measured networks against their owner code:
+    # Catalan, where the code depends on the outcome, and Basque, where it follows the year.
+    named_in_basque = coverage.deaths_named_in_basque
+    named_in = coverage.deaths_named_in - named_in_basque
+    # The owner codes of the Basque N- roads year by year: the same roads change code.
+    basque_codes = read_table("road_class_basque_owner_coding")
+    basque_n = basque_codes[basque_codes.road_group == "N"].set_index("year")
+    basque_n_codes = basque_n[list(road_class.OWNER_COLUMNS)].idxmax(axis=1)
     per_tonne = km_panel.km_per_tonne
     vehicle_km = km_panel.vehicle_km
     km_fall = 1 - float(vehicle_km.loc[pandemic]) / float(vehicle_km.loc[fit_end])
@@ -572,6 +577,12 @@ def _facts() -> SimpleNamespace:
         ),
         "the name puts some Catalan deaths on the measured networks in every year": bool(
             (named_in > 0).all()
+        ),
+        "the name puts some Basque deaths on the measured networks in every year": bool(
+            (named_in_basque > 0).all()
+        ),
+        "the Basque records code the same N- roads to different owners in different years": (
+            basque_n_codes.nunique() > 1
         ),
         "measured interurban km per tonne already grew faster up to the year before the last, "
         "but by less than to the last year": 0 < drift_extra_earlier < drift_extra,
@@ -963,9 +974,9 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"±{_off(f.km_row.range_high)}. Roads run by municipalities and other bodies, where "
         f"{_fmt_pct(float(f.share.min()))} to {_fmt_pct(float(f.share.max()))} of interurban "
         f"deaths occurred each year from {f.cov_first} to {f.cov_last}, are not measured; that "
-        f"moves the comparison by less than {_fmt_pct(COVERAGE_TOLERANCE, 0)}. In the four "
-        "Catalan provinces, where the owner code depends on whether a crash was fatal, a "
-        "numbered road's owner is read from its name "
+        f"moves the comparison by less than {_fmt_pct(COVERAGE_TOLERANCE, 0)}. Where the owner "
+        "code depends on whether a crash was fatal (Catalan provinces) or on the year (Basque "
+        "provinces), a numbered road's owner is read from its name "
         '(<a href="data.html#coding-breaks">coding breaks</a>).</p>'
     )
     body += (
@@ -1167,6 +1178,12 @@ def technical_notes(captions: dict[str, str]) -> str:
         "numbered State, Generalitat or Diputació road counts as on the measured networks "
         "whatever its owner code, except on Barcelona's rondes, which are municipal within the "
         f"city; that adds {_fmt_int(f.named_in.min())} to {_fmt_int(f.named_in.max())} Catalan "
+        "deaths a year. In the records for the three Basque provinces the owner code of the same "
+        'road changes from year to year (<a href="#coding-breaks">coding breaks</a>), and the '
+        "Ministerio de Transportes counts the Basque provincial councils' roads with the regional "
+        "networks, so there too a crash on a numbered road (A-, AP-, N-, BI- or GI-) counts as on "
+        "the measured networks whatever its owner code; that adds "
+        f"{_fmt_int(f.named_in_basque.min())} to {_fmt_int(f.named_in_basque.max())} Basque "
         "deaths a year.</p>"
         "<p>Deaths on the measured networks' service roads, slip roads, local tracks and cycle "
         "paths, and on roads whose kind DGT records only as “other”, are in neither class of the "

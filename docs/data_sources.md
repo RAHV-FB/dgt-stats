@@ -209,12 +209,13 @@ year and province by province.
 - `CONDICION_METEO = 999` falls from about 10% in 2016-2018 to 0.5% or less from 2019.
 - `TIPO_VIA = 14` ("Otro") rises from 2.9% to 17.2% and `TITULARIDAD_VIA = 5` ("Otra") from 1.6% to
   22.0% between 2016 and 2024, while `TIPO_VIA = 9` ("Calle") falls from 59.9% to 47.5%: a coding
-  change in the four Catalan provinces, which record no crash as a street in 2024. Use a collapsed
-  road grouping; the street/other split is not comparable across 2023-2024. The association
-  analysis reads code 14 in those provinces' 2024 street zone as a street (`features.road_codes`;
-  `reports/tables/q3_road_coding.csv`). The toll/free
-  motorway distinction (`TIPO_VIA` 1 and 2) is unusable (the toll share falls from about 2% to 0.4%
-  in 2022 and 2024), so the two are always pooled.
+  change in the four Catalan provinces, which record no crash as a street in 2024. The three Basque
+  provinces add 609-659 crashes a year with `TITULARIDAD_VIA = 5` from 2021, most of them on N-
+  roads (see below). Use a collapsed road grouping; the street/other split is not comparable across
+  2023-2024. The association analysis reads code 14 in those provinces' 2024 street zone as a street
+  (`features.road_codes`; `reports/tables/q3_road_coding.csv`). The toll/free motorway distinction
+  (`TIPO_VIA` 1 and 2) is unusable (the toll share falls from about 2% to 0.4% in 2022 and 2024), so
+  the two are always pooled.
 - Within one region's records, crashes also move from one road group (`derive.ROAD_GROUP_BY_TYPE`,
   the crash explorer's road types) to another within a zone from one year to the next, while the
   zone's total changes by less than half as much (`dgt_coding.road_group_breaks`,
@@ -256,6 +257,19 @@ year and province by province.
   and 4,865 in 2021). Never read the Catalan owner code as the road's network:
   `road_class.km_coverage` reads it from the road's name for numbered State, Generalitat and
   Diputació roads (`road_class_owner_coding`).
+- In the three Basque provinces `TITULARIDAD_VIA` follows the year, not the road. The N- roads are
+  coded 3 (provincial council) in 2016-2020 and 5 ("Otra") from 2021 (348-457 interurban crashes a
+  year coded 3, then 392-491 coded 5); in 2017-2020, 8-11% of the interurban crashes on numbered
+  roads are coded 4 (municipal), against at most 0.2% in the other years; the A-8 in Bizkaia is
+  coded 5 in 2016, and the AP- roads, coded 1 or 3 until 2020 (857 of 862 crashes), are coded 2 from
+  2021. The Ministry's yearbook counts the Basque provincial councils' networks with the regional
+  ones (note (2) of its table 1.2.13), so `road_class.km_coverage` counts a crash on a numbered
+  Basque road (A-, AP-, N-, BI-, GI-) as on the measured networks whatever its code
+  (`road_class_basque_owner_coding`). In 2016 the Álava and Gipuzkoa records leave most of their
+  roads unnamed: no crash is on a GI- road (480 in 2017) and, in Álava, none on an A- road but the
+  A-1, while "No inventariada" holds 871 of the two provinces' 1,239 interurban crashes (20 in
+  2017). For those crashes the owner code alone decides: 863 are coded 3 and counted, and 8, with
+  1 death, are coded 5 and left out.
 - `CONDICION_VIENTO = 1` jumps from 0.2-1.2% in every other year to 24.6% in 2021 alone, nearly all
   of it the Catalan provinces' crashes, a reporting artefact to keep out of cross-year comparisons.
 - `KM` is null in about 62% of rows in most years but 46-48% in 2019, 2020 and 2022, where a
@@ -339,7 +353,7 @@ figure from them.
 | `ine/ine_poblacion_edad_simple_sexo.csv` | 2002-2025 | INE table 56934 extract: residents of Spain by single year of age (0-104 and "105 y más", plus the overlapping aggregates "85 y más" and "100 y más") x sex; rebuilt by `scripts/fetch_ine.py --table single_age` |
 | `cores/cores_consumos_pp.xlsx` | 1996-2026, monthly | CORES consumption of petroleum products in tonnes. The `Gasolinas` and `Gasoleos` sheets carry the automotive subtotals, whose sum is national road fuel, complete monthly from January 1996. Each subtotal is the sum of the product columns before it (biofuels included, checked to one part in a million) and each sheet gives the mass share of biofuel. It measures fuel sold, not distance |
 | `transportes/peaje_trafico_total.xls` | 1990-2026, monthly | Boletín Estadístico Online: average daily intensity and vehicle-kilometres on the whole state toll-motorway network. The `LONGITUD` column records the network length in service, which falls as concessions expire, so the series is a traffic index, never a denominator |
-| `transportes/anuario_carreteras_2023.pdf` | 2004-2023, annual | Anuario Estadístico 2023, roads chapter. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total (one part in ten thousand: 2009 is 0.002% short). Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 7.0%-9.1% of interurban deaths in the crash microdata (2016-2024) are on roads of municipal, other or unspecified owners, the owner of a numbered Catalan road being read from its name. The 2023 figures are partly estimated: the regional and provincial networks keep their 2022 lengths, and the traffic of the regions that sent no counts (Catalonia, Cantabria) is extrapolated |
+| `transportes/anuario_carreteras_2023.pdf` | 2004-2023, annual | Anuario Estadístico 2023, roads chapter. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total (one part in ten thousand: 2009 is 0.002% short). Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 6.3%-8.9% of interurban deaths in the crash microdata (2016-2024) are on roads of municipal, other or unspecified owners, the owner of a numbered Catalan or Basque road being read from its name. The 2023 figures are partly estimated: the regional and provincial networks keep their 2022 lengths, and the traffic of the regions that sent no counts (Catalonia, Cantabria) is extrapolated |
 | `transportes/movilia_2006.xls` | 2006 | MOVILIA 2006 daily-mobility tables, of which the code reads residents by province (table 9) and trips by main mode on an average working day and an average weekend day, by province (table 61) and by sex and age (table 64); the mode is "coche o moto", with no driver/passenger split |
 | `transportes/movilia_2007.xls` | 2007 | MOVILIA 2007 long-distance tables, of which the code reads journeys over 50 km by sex, age and main mode (table 13); journeys of drivers and passengers, not kilometres |
 

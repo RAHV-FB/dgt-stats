@@ -149,16 +149,27 @@ def test_network_coverage_reproduces_the_series_and_measures_the_gap() -> None:
     ).all()
     # Roads outside the networks table 1.2.14 counts carry a real but minority share.
     assert ((coverage.outside_share > 0.02) & (coverage.outside_share < 0.25)).all()
-    # Inside: the owners the kilometres cover, and the Catalan deaths on numbered roads that the
-    # road's name puts there against an owner code that depends on the outcome.
+    # Inside: the owners the kilometres cover, and the deaths on numbered roads that the road's
+    # name puts there against an owner code that depends on the outcome (in the Catalan records) or
+    # follows the year (in the Basque records).
     crashes = pd.read_parquet(
-        DGT_PROCESSED_CRASHES, columns=["ANYO", "zone", "TITULARIDAD_VIA", "n_deaths"]
+        DGT_PROCESSED_CRASHES,
+        columns=["ANYO", "zone", "TITULARIDAD_VIA", "n_deaths", "COD_PROVINCIA", "CARRETERA"],
     )
     interurban = crashes[crashes.zone == "interurban"]
-    by_owner = interurban[interurban.TITULARIDAD_VIA.isin([1, 2, 3])].groupby("ANYO").n_deaths.sum()
+    measured_owner = interurban.TITULARIDAD_VIA.isin([1, 2, 3])
+    by_owner = interurban[measured_owner].groupby("ANYO").n_deaths.sum()
     named = coverage.deaths_counted_network - coverage.deaths_named_in
     assert (named == by_owner.reindex(coverage.index)).all()
-    assert (coverage.deaths_named_in > 0).all()
+    assert (coverage.deaths_named_in > coverage.deaths_named_in_basque).all()
+    assert (coverage.deaths_named_in_basque > 0).all()
+    # The Basque part: deaths on numbered Basque roads coded to none of the measured owners.
+    road = interurban.CARRETERA.astype("string").str.strip().str.upper()
+    basque_numbered = interurban.COD_PROVINCIA.isin([1, 20, 48]) & road.str.match(
+        r"^(?:A|AP|N|BI|GI)-\d"
+    ).fillna(False).astype(bool)
+    basque = interurban[basque_numbered & ~measured_owner].groupby("ANYO").n_deaths.sum()
+    assert (coverage.deaths_named_in_basque == basque.reindex(coverage.index, fill_value=0)).all()
     # The per-fuel arm of the kilometre check is labelled as a diagnostic, not a rate.
     assert "diagnostic" in risk_trends.KM_MEASURES["per_fuel"][1]
 

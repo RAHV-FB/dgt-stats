@@ -38,11 +38,12 @@ def test_catalan_coverage_reads_a_numbered_road_from_its_name() -> None:
             (8, "B-20", 1, True),
             (8, "No inventariada", 5, False),
             (8, "S/D", 2, True),
-            # Elsewhere the owner code alone decides, whatever the road's name.
+            # Outside the Catalan and Basque provinces the owner code alone decides, whatever the
+            # road's name.
             (28, "M-30", 4, False),
             (46, "CV-35", 5, False),
             (3, "N-332", 1, True),
-            (48, "BI-631", 3, True),
+            (31, "N-121-A", 5, False),
         ],
         columns=["COD_PROVINCIA", "CARRETERA", "TITULARIDAD_VIA", "covered"],
     )
@@ -51,6 +52,35 @@ def test_catalan_coverage_reads_a_numbered_road_from_its_name() -> None:
     unnumbered = pd.Series(["B-10", "B-20Z", "CV-35", "No inventariada", "S/D"])
     assert road_class.numbered_road(numbered).all()
     assert not road_class.numbered_road(unnumbered).any()
+
+
+def test_basque_coverage_reads_a_numbered_road_from_its_name() -> None:
+    assert road_class.BASQUE_PROVINCES == (1, 20, 48)
+    roads = pd.DataFrame(
+        [
+            # Basque crashes on numbered roads count whatever the owner code: the N- roads coded
+            # to another body from 2021, the roads coded municipal in 2017-2020.
+            (48, "N-634", 5, True),
+            (20, "N-1", 5, True),
+            (48, "A-8", 4, True),
+            (20, "GI-636", 4, True),
+            (1, "A-2124", 4, True),
+            (48, "BI-631", 3, True),
+            (1, "AP-68", 2, True),
+            # Roads the records do not name keep the owner code.
+            (48, "No inventariada", 5, False),
+            (20, "NO INVENTARIADA", 3, True),
+            # The same names outside the Basque provinces keep the owner code.
+            (9, "AP-1", 4, False),
+            (39, "N-634", 5, False),
+        ],
+        columns=["COD_PROVINCIA", "CARRETERA", "TITULARIDAD_VIA", "covered"],
+    )
+    assert road_class.km_coverage(roads).tolist() == roads.covered.tolist()
+    numbered = pd.Series(["N-634", " a-8", "AP-68", "BI-3651", "GI-2632", "A-2625", "N-121-A"])
+    unnumbered = pd.Series(["NO INVENTARIADA", "S/D", "C-17", "BU-556", "NA-1", "LR-123", None])
+    assert road_class.basque_numbered_road(numbered).all()
+    assert not road_class.basque_numbered_road(unnumbered).any()
 
 
 def test_numbered_names_anywhere_carry_a_number() -> None:
@@ -197,3 +227,96 @@ def test_the_catalan_owner_code_depends_on_the_outcome_and_the_coverage_does_not
     turns = yearly.loc[catalonia].owner_other > yearly.loc[catalonia].owner_municipal
     assert [int(year) for year in turns[turns].index] == [2021, 2023, 2024]
     assert not (yearly.loc[rest].owner_other > 2 * yearly.loc[rest].owner_municipal).any()
+
+
+@processed
+def test_no_numbered_basque_or_catalan_road_falls_outside_the_coverage() -> None:
+    frame = road_class.crashes()
+    interurban = frame[frame.zone == "interurban"]
+    catalan = interurban[road_class.catalan(interurban)]
+    assert catalan[road_class.numbered_road(catalan.CARRETERA)].in_km_coverage.all()
+    basque = interurban[road_class.basque(interurban)]
+    numbered = road_class.basque_numbered_road(basque.CARRETERA)
+    # Most Basque interurban crashes are on numbered roads, and none of those falls outside.
+    assert numbered.mean() > 0.9
+    assert basque[numbered].in_km_coverage.all()
+    # Read from the owner code alone, the share of Basque crashes covered falls when the N- roads
+    # change code; read from the name as well, it stays put.
+    owner = pd.to_numeric(basque.TITULARIDAD_VIA, errors="coerce")
+    by_owner = owner.isin(road_class.KM_COVERAGE_OWNERS).groupby(basque.ANYO).mean()
+    covered = basque.groupby("ANYO").in_km_coverage.mean()
+    assert by_owner.max() - by_owner.min() > 0.1
+    assert covered.max() - covered.min() < 0.02
+
+
+@processed
+def test_the_basque_owner_code_follows_the_year_and_the_coverage_does_not() -> None:
+    coding = road_class.basque_owner_coding()
+    assert list(dict.fromkeys(coding.road_group)) == list(road_class.BASQUE_ROAD_GROUPS)
+    assert (
+        coding.road_group_label.tolist()
+        == coding.road_group.map(road_class.BASQUE_ROAD_GROUPS).tolist()
+    )
+    owners = [*road_class.OWNER_COLUMNS, "owner_not_specified"]
+    assert (coding[owners].sum(axis=1) == coding.crashes).all()
+    frame = road_class.crashes()
+    basque = frame[(frame.zone == "interurban") & road_class.basque(frame)]
+    by_year = coding.groupby("year")[["crashes", "deaths"]].sum()
+    assert by_year.crashes.tolist() == basque.groupby("ANYO").size().tolist()
+    assert by_year.deaths.tolist() == basque.groupby("ANYO").TOTAL_MU30DF.sum().tolist()
+    # The N- roads: the provincial councils' code up to 2020, another body's from 2021.
+    n_roads = coding[coding.road_group == "N"].set_index("year")
+    before, after = n_roads.loc[:2020], n_roads.loc[2021:]
+    assert (before.owner_provincial > 0.85 * before.crashes).all()
+    assert (before.owner_other == 0).all()
+    assert (after.owner_other > 0.99 * after.crashes).all()
+    # The municipal code: about a tenth of the interurban crashes on numbered roads in 2017-2020,
+    # almost none in the other years.
+    numbered = (
+        coding[coding.road_group != "unnumbered"]
+        .groupby("year")[["crashes", "owner_municipal", "in_km_coverage"]]
+        .sum()
+    )
+    municipal = numbered.owner_municipal / numbered.crashes
+    assert municipal.loc[2017:2020].between(0.05, 0.15).all()
+    assert (municipal.drop(index=range(2017, 2021)) < 0.01).all()
+    # Every crash on a numbered road is covered; roads the records do not name keep the owner code.
+    assert (numbered.in_km_coverage == numbered.crashes).all()
+    unnumbered = coding[coding.road_group == "unnumbered"]
+    measured = unnumbered[["owner_state", "owner_region", "owner_provincial"]].sum(axis=1)
+    assert (unnumbered.in_km_coverage == measured).all()
+    assert (coding.deaths_in_km_coverage <= coding.deaths).all()
+
+
+@processed
+def test_the_2016_alava_and_gipuzkoa_records_leave_most_roads_unnamed() -> None:
+    # The third group is what the records say, not what the road is: in 2016 it holds crashes on
+    # numbered roads the records leave unnamed.
+    label = road_class.BASQUE_ROAD_GROUPS["unnumbered"]
+    assert "do not name" in label and "without a number" not in label
+    frame = road_class.crashes()
+    basque = frame[(frame.zone == "interurban") & road_class.basque(frame)]
+    province = pd.to_numeric(basque.COD_PROVINCIA, errors="coerce")
+    name = basque.CARRETERA.astype("string").str.strip().str.upper()
+    unnamed = ~road_class.basque_numbered_road(basque.CARRETERA)
+    # In Álava and Gipuzkoa most crashes are on unnamed roads in 2016 and few in the other years:
+    # no crash is on a GI- road that year, and in Álava none on an A- road but the A-1.
+    for code in (1, 20):
+        share = unnamed[province == code].groupby(basque.ANYO[province == code]).mean()
+        assert share.loc[2016] > 0.5
+        assert (share.drop(index=2016) < 0.1).all()
+    gi_roads = name.str.startswith("GI-").fillna(False).groupby(basque.ANYO).sum()
+    assert gi_roads.loc[2016] == 0 and (gi_roads.drop(index=2016) > 300).all()
+    alava_2016 = name[(province == 1) & (basque.ANYO == 2016)]
+    assert set(alava_2016[alava_2016.str.startswith("A-").fillna(False)]) == {"A-1"}
+    # There the owner code alone decides, and it puts almost all of them on a provincial council's
+    # road: the numbers docs/data_sources.md gives.
+    those = basque[province.isin([1, 20]) & unnamed & (basque.ANYO == 2016)]
+    owner = pd.to_numeric(those.TITULARIDAD_VIA, errors="coerce")
+    assert (those.in_km_coverage == owner.isin(road_class.KM_COVERAGE_OWNERS)).all()
+    assert len(those) == 871 and int(those.in_km_coverage.sum()) == 863
+    assert int(owner.eq(3).sum()) == 863 and int(owner.eq(road_class.OTHER_OWNER).sum()) == 8
+    assert int(those[~those.in_km_coverage].TOTAL_MU30DF.sum()) == 1
+    two_provinces = basque[province.isin([1, 20])].groupby("ANYO").size()
+    assert int(two_provinces.loc[2016]) == 1239
+    assert int((unnamed & province.isin([1, 20]) & (basque.ANYO == 2017)).sum()) == 20

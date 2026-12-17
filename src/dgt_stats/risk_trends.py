@@ -1293,12 +1293,14 @@ def interurban_network_coverage() -> pd.DataFrame:
     bodies. The microdata (2016 onwards) record the road's owner (``TITULARIDAD_VIA``) and name, so
     the share of interurban deaths outside the counted networks can be measured year by year, with
     the coverage of the road-type comparison (``road_class.km_coverage``): the owner code, and in
-    the four Catalan provinces, whose records code the owner by the outcome, also the road's name.
-    ``deaths_counted_network`` are the deaths inside it and ``deaths_outside`` the rest;
-    ``deaths_named_in`` are the Catalan deaths the road's name puts inside although their owner
-    code does not, and ``deaths_municipal`` and ``deaths_other_owner`` the deaths outside coded
-    municipal (4) and other (5). ``deaths_series`` is the yearbook's interurban count for the same
-    year, against which the microdata total is checked.
+    the four Catalan provinces, whose records code the owner by the outcome, and the three Basque
+    provinces, whose records code the same road's owner differently from year to year, also the
+    road's name. ``deaths_counted_network`` are the deaths inside it and ``deaths_outside`` the
+    rest; ``deaths_named_in`` are the deaths the road's name puts inside although their owner code
+    does not, ``deaths_named_in_basque`` the Basque ones among them (the rest are Catalan), and
+    ``deaths_municipal`` and ``deaths_other_owner`` the deaths outside coded municipal (4) and
+    other (5). ``deaths_series`` is the yearbook's interurban count for the same year, against
+    which the microdata total is checked.
     """
     crashes = road_class.crashes()
     crashes = crashes[crashes.zone == "interurban"]
@@ -1308,6 +1310,7 @@ def interurban_network_coverage() -> pd.DataFrame:
     by_owner = owner.isin(road_class.KM_COVERAGE_OWNERS).to_numpy(dtype=bool)
     municipal = owner.eq(road_class.MUNICIPAL_OWNER).fillna(False).to_numpy(dtype=bool)
     other = owner.eq(road_class.OTHER_OWNER).fillna(False).to_numpy(dtype=bool)
+    basque = road_class.basque(crashes).to_numpy(dtype=bool)
     year = crashes.ANYO
 
     def total(mask: np.ndarray | None = None) -> pd.Series:
@@ -1319,6 +1322,7 @@ def interurban_network_coverage() -> pd.DataFrame:
             "deaths_microdata": total(),
             "deaths_counted_network": total(inside),
             "deaths_named_in": total(inside & ~by_owner),
+            "deaths_named_in_basque": total(inside & ~by_owner & basque),
             "deaths_municipal": total(~inside & municipal),
             "deaths_other_owner": total(~inside & other),
         }
@@ -1340,6 +1344,7 @@ def interurban_network_coverage() -> pd.DataFrame:
             "deaths_microdata": int,
             "deaths_counted_network": int,
             "deaths_named_in": int,
+            "deaths_named_in_basque": int,
             "deaths_municipal": int,
             "deaths_other_owner": int,
             "deaths_outside": int,

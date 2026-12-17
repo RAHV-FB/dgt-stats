@@ -1,7 +1,7 @@
 year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_road
 2016,7,service road,Andalusia,31,1,1
 2016,7,service road,Aragon,3,0,0
-2016,7,service road,Basque Country,7,0,0
+2016,7,service road,Basque Country,8,0,0
 2016,7,service road,Canary Islands,8,0,0
 2016,7,service road,Castile and León,10,0,0
 2016,7,service road,Castile-La Mancha,9,1,1
@@ -14,7 +14,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2016,8,slip road,Andalusia,36,0,0
 2016,8,slip road,Aragon,1,0,0
 2016,8,slip road,Asturias,6,0,0
-2016,8,slip road,Basque Country,116,0,0
+2016,8,slip road,Basque Country,122,0,0
 2016,8,slip road,Canary Islands,12,0,0
 2016,8,slip road,Cantabria,6,0,0
 2016,8,slip road,Castile and León,11,0,0
@@ -41,7 +41,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2016,12,cycle path,Madrid,2,0,0
 2016,12,cycle path,Valencian Community,5,0,0
 2016,14,other,Andalusia,1,0,0
-2016,14,other,Basque Country,1121,22,12
+2016,14,other,Basque Country,1198,22,12
 2016,14,other,Castile and León,1,0,0
 2016,14,other,Extremadura,1,0,0
 2016,14,other,Galicia,2,0,0
@@ -49,7 +49,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2017,7,service road,Andalusia,44,0,0
 2017,7,service road,Aragon,2,0,0
 2017,7,service road,Asturias,1,0,0
-2017,7,service road,Basque Country,8,0,0
+2017,7,service road,Basque Country,9,0,0
 2017,7,service road,Canary Islands,13,0,0
 2017,7,service road,Castile and León,4,0,0
 2017,7,service road,Castile-La Mancha,16,0,0
@@ -62,7 +62,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2017,8,slip road,Aragon,12,1,1
 2017,8,slip road,Asturias,9,0,0
 2017,8,slip road,Balearic Islands,2,0,0
-2017,8,slip road,Basque Country,97,0,0
+2017,8,slip road,Basque Country,105,0,0
 2017,8,slip road,Canary Islands,12,0,0
 2017,8,slip road,Cantabria,2,0,0
 2017,8,slip road,Castile and León,9,2,2
@@ -74,7 +74,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2017,10,local track,Andalusia,6,1,1
 2017,10,local track,Aragon,2,0,0
 2017,10,local track,Balearic Islands,2,0,0
-2017,10,local track,Basque Country,15,1,0
+2017,10,local track,Basque Country,17,1,0
 2017,10,local track,Canary Islands,2,0,0
 2017,10,local track,Castile-La Mancha,10,1,0
 2017,10,local track,Extremadura,1,0,0
@@ -86,12 +86,12 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2017,13,cycle track,Castile-La Mancha,1,0,0
 2017,13,cycle track,Valencian Community,3,0,0
 2017,14,other,Andalusia,3,0,0
-2017,14,other,Basque Country,53,0,0
+2017,14,other,Basque Country,77,0,0
 2017,14,other,Extremadura,1,0,0
 2017,14,other,Valencian Community,2,0,0
 2018,7,service road,Andalusia,37,0,0
 2018,7,service road,Aragon,1,0,0
-2018,7,service road,Basque Country,5,0,0
+2018,7,service road,Basque Country,6,1,1
 2018,7,service road,Canary Islands,10,0,0
 2018,7,service road,Cantabria,1,0,0
 2018,7,service road,Castile and León,7,0,0
@@ -107,7 +107,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2018,8,slip road,Aragon,8,0,0
 2018,8,slip road,Asturias,6,0,0
 2018,8,slip road,Balearic Islands,1,0,0
-2018,8,slip road,Basque Country,114,0,0
+2018,8,slip road,Basque Country,129,0,0
 2018,8,slip road,Canary Islands,11,0,0
 2018,8,slip road,Cantabria,3,0,0
 2018,8,slip road,Castile and León,12,0,0
@@ -134,7 +134,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2018,13,cycle track,Asturias,1,0,0
 2018,13,cycle track,Basque Country,6,0,0
 2018,14,other,Andalusia,3,0,0
-2018,14,other,Basque Country,75,0,0
+2018,14,other,Basque Country,95,0,0
 2018,14,other,Canary Islands,2,0,0
 2018,14,other,Castile-La Mancha,1,0,0
 2018,14,other,Extremadura,4,0,0
@@ -157,7 +157,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2019,8,slip road,Aragon,6,0,0
 2019,8,slip road,Asturias,4,0,0
 2019,8,slip road,Balearic Islands,2,0,0
-2019,8,slip road,Basque Country,122,0,0
+2019,8,slip road,Basque Country,135,0,0
 2019,8,slip road,Canary Islands,11,0,0
 2019,8,slip road,Cantabria,1,0,0
 2019,8,slip road,Castile and León,10,1,1
@@ -183,7 +183,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2019,11,enclosed area,Basque Country,1,0,0
 2019,12,cycle path,Andalusia,2,0,0
 2019,12,cycle path,Aragon,2,0,0
-2019,12,cycle path,Basque Country,3,0,0
+2019,12,cycle path,Basque Country,4,0,0
 2019,12,cycle path,Madrid,3,0,0
 2019,12,cycle path,Valencian Community,1,0,0
 2019,13,cycle track,Aragon,1,0,0
@@ -192,7 +192,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2019,13,cycle track,Castile-La Mancha,1,0,0
 2019,14,other,Andalusia,1,0,0
 2019,14,other,Aragon,4,0,0
-2019,14,other,Basque Country,56,2,2
+2019,14,other,Basque Country,78,2,2
 2019,14,other,Castile and León,2,0,0
 2019,14,other,Extremadura,5,0,0
 2019,14,other,Galicia,2,0,0
@@ -200,7 +200,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2019,14,other,Murcia,3,0,0
 2019,14,other,Valencian Community,4,0,0
 2020,7,service road,Andalusia,35,1,1
-2020,7,service road,Basque Country,7,0,0
+2020,7,service road,Basque Country,11,0,0
 2020,7,service road,Canary Islands,4,0,0
 2020,7,service road,Castile and León,8,0,0
 2020,7,service road,Castile-La Mancha,8,0,0
@@ -212,7 +212,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2020,8,slip road,Andalusia,17,0,0
 2020,8,slip road,Aragon,9,0,0
 2020,8,slip road,Asturias,7,0,0
-2020,8,slip road,Basque Country,78,0,0
+2020,8,slip road,Basque Country,87,0,0
 2020,8,slip road,Canary Islands,15,0,0
 2020,8,slip road,Cantabria,3,0,0
 2020,8,slip road,Castile and León,12,0,0
@@ -253,7 +253,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2020,14,other,Andalusia,3,0,0
 2020,14,other,Aragon,3,0,0
 2020,14,other,Asturias,3,0,0
-2020,14,other,Basque Country,54,0,0
+2020,14,other,Basque Country,71,0,0
 2020,14,other,Canary Islands,4,0,0
 2020,14,other,Castile-La Mancha,1,0,0
 2020,14,other,Catalonia,13,1,0
@@ -263,7 +263,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2021,7,service road,Aragon,2,0,0
 2021,7,service road,Asturias,1,0,0
 2021,7,service road,Balearic Islands,3,0,0
-2021,7,service road,Basque Country,6,0,0
+2021,7,service road,Basque Country,7,0,0
 2021,7,service road,Castile and León,12,0,0
 2021,7,service road,Castile-La Mancha,16,1,1
 2021,7,service road,Extremadura,3,0,0
@@ -276,7 +276,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2021,8,slip road,Aragon,16,0,0
 2021,8,slip road,Asturias,5,0,0
 2021,8,slip road,Balearic Islands,4,0,0
-2021,8,slip road,Basque Country,71,2,2
+2021,8,slip road,Basque Country,94,2,2
 2021,8,slip road,Canary Islands,23,0,0
 2021,8,slip road,Cantabria,2,0,0
 2021,8,slip road,Castile and León,22,1,1
@@ -321,7 +321,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2021,14,other,Aragon,6,0,0
 2021,14,other,Asturias,1,0,0
 2021,14,other,Balearic Islands,3,0,0
-2021,14,other,Basque Country,360,7,7
+2021,14,other,Basque Country,462,9,9
 2021,14,other,Canary Islands,6,0,0
 2021,14,other,Cantabria,2,0,0
 2021,14,other,Castile and León,10,0,0
@@ -334,7 +334,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2022,7,service road,Andalusia,26,1,1
 2022,7,service road,Aragon,2,0,0
 2022,7,service road,Balearic Islands,3,0,0
-2022,7,service road,Basque Country,8,0,0
+2022,7,service road,Basque Country,11,0,0
 2022,7,service road,Canary Islands,2,0,0
 2022,7,service road,Castile and León,8,0,0
 2022,7,service road,Castile-La Mancha,21,1,1
@@ -347,7 +347,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2022,8,slip road,Aragon,18,0,0
 2022,8,slip road,Asturias,7,0,0
 2022,8,slip road,Balearic Islands,7,0,0
-2022,8,slip road,Basque Country,89,0,0
+2022,8,slip road,Basque Country,127,1,1
 2022,8,slip road,Canary Islands,33,1,1
 2022,8,slip road,Cantabria,2,0,0
 2022,8,slip road,Castile and León,18,2,2
@@ -387,7 +387,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2022,13,cycle track,Valencian Community,1,0,0
 2022,14,other,Andalusia,8,0,0
 2022,14,other,Asturias,1,0,0
-2022,14,other,Basque Country,324,6,6
+2022,14,other,Basque Country,435,11,11
 2022,14,other,Castile and León,2,0,0
 2022,14,other,Castile-La Mancha,1,0,0
 2022,14,other,Extremadura,1,0,0
@@ -398,7 +398,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2023,7,service road,Andalusia,32,1,1
 2023,7,service road,Aragon,3,1,1
 2023,7,service road,Balearic Islands,4,0,0
-2023,7,service road,Basque Country,13,0,0
+2023,7,service road,Basque Country,15,0,0
 2023,7,service road,Canary Islands,3,0,0
 2023,7,service road,Cantabria,1,0,0
 2023,7,service road,Castile and León,6,0,0
@@ -413,7 +413,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2023,8,slip road,Aragon,17,0,0
 2023,8,slip road,Asturias,7,0,0
 2023,8,slip road,Balearic Islands,8,0,0
-2023,8,slip road,Basque Country,78,0,0
+2023,8,slip road,Basque Country,97,0,0
 2023,8,slip road,Canary Islands,22,0,0
 2023,8,slip road,Cantabria,3,0,0
 2023,8,slip road,Castile and León,19,2,2
@@ -457,7 +457,7 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2023,13,cycle track,Valencian Community,1,0,0
 2023,14,other,Andalusia,2,0,0
 2023,14,other,Aragon,1,0,0
-2023,14,other,Basque Country,330,3,3
+2023,14,other,Basque Country,451,5,5
 2023,14,other,Canary Islands,21,0,0
 2023,14,other,Castile and León,5,0,0
 2023,14,other,Castile-La Mancha,1,0,0
