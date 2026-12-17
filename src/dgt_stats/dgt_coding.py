@@ -642,6 +642,12 @@ REAR_END_CODE = 4
 OTHER_TYPE_CODE = 20
 HEAD_ON_CODE = 1
 SIDE_CODE = 3
+# DGT's code for a collision with an obstacle on the carriageway, and its run-off codes (11-19: off
+# the road to the left or right, with or without a collision or an overturn). The Basque Country's
+# records give the first to far more crashes, and the second to far fewer, in 2017-2020 than in
+# 2016 or from 2021; Madrid city's give the run-off codes to few crashes before 2019.
+OBSTACLE_CODE = 6
+RUN_OFF_CODES = tuple(range(11, 20))
 # DGT's code for a run-off to the right of another kind, which Barcelona city's records used for
 # many crashes in 2016 and almost none from 2018.
 RUN_OFF_RIGHT_OTHER_CODE = 19
@@ -650,6 +656,13 @@ RUN_OFF_RIGHT_OTHER_CODE = 19
 EARLY_LAST_YEAR = features.EARLY_REGIME_LAST_YEAR
 BARCELONA_SETTLED = 2018
 BASQUE_OTHER_YEAR = 2021
+
+
+def run_off_share(places: pd.DataFrame, place: str) -> pd.Series:
+    """The share of a place's crashes each year with one of the run-off codes (``RUN_OFF_CODES``),
+    from :func:`place_coding`'s table."""
+    rows = places[places.place.eq(place)].set_index("year").sort_index()
+    return rows[[f"code_{code}" for code in RUN_OFF_CODES]].sum(axis=1) / rows.crashes
 
 
 def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str, bool]:
@@ -674,6 +687,14 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
     early, late = slice(first, EARLY_LAST_YEAR), slice(EARLY_LAST_YEAR + 1, last)
     rear, other = f"code_{REAR_END_CODE}", f"code_{OTHER_TYPE_CODE}"
     basque_years = count(basque, "crashes").index
+    # The Basque Country's middle years, between its first year and its year of "other", in which
+    # its records give the obstacle code where the other years give the run-off codes.
+    middle = slice(first + 1, BASQUE_OTHER_YEAR - 1)
+    middle_years = basque_years[(basque_years > first) & (basque_years < BASQUE_OTHER_YEAR)]
+    outer_years = basque_years.difference(middle_years)
+    obstacle = share(basque, f"code_{OBSTACLE_CODE}")
+    basque_run_off = run_off_share(places, basque)
+    rest = "rest of Spain"
     return {
         "the Catalan records never use the fall code or the chain-collision code": int(
             catalan[f"code_{FALL_CODE}"].sum()
@@ -714,9 +735,28 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
         )
         > 0.9
         and int(count(madrid, "weather_not_specified").loc[late].sum()) == 0,
+        "Madrid city's records give the run-off codes to a far smaller share of their crashes "
+        f"until {EARLY_LAST_YEAR} than in any later year": float(
+            run_off_share(places, madrid).loc[early].max()
+        )
+        < float(run_off_share(places, madrid).loc[late].min()) / 3,
         "the Basque Country's records give no crash the fall code in the first year and some "
         "in every later one": int(count(basque, f"code_{FALL_CODE}").loc[first]) == 0
         and bool((count(basque, f"code_{FALL_CODE}").loc[first + 1 :] > 0).all()),
+        "in the first year they give the chain-collision code to several times the share of "
+        "any later year": float(share(basque, f"code_{CHAIN_CODE}").loc[first])
+        > 3 * float(share(basque, f"code_{CHAIN_CODE}").loc[first + 1 :].max()),
+        f"between the first year and {BASQUE_OTHER_YEAR} they give the obstacle code to several "
+        "times the share of their other years, and the run-off codes to a fraction of it, while "
+        "the rest of Spain's records hold both steady": len(middle_years) > 1
+        and len(outer_years) > 1
+        and float(obstacle.loc[middle].min()) > 3 * float(obstacle.loc[outer_years].max())
+        and float(basque_run_off.loc[middle].max())
+        < float(basque_run_off.loc[outer_years].min()) / 3
+        and all(
+            float(values.max()) < 1.5 * float(values.min())
+            for values in (share(rest, f"code_{OBSTACLE_CODE}"), run_off_share(places, rest))
+        ),
         f"in {BASQUE_OTHER_YEAR} they give 'other crash type' to more than twice the share of "
         "either neighbouring year": BASQUE_OTHER_YEAR - 1 in basque_years
         and BASQUE_OTHER_YEAR + 1 in basque_years

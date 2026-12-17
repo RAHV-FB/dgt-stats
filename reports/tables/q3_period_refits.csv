@@ -1,9 +1,9 @@
 outcome,outcome_label,period,first_year,last_year,scope,predictor,predictor_label,level,n,n_level,share_at_level,share_at_level_inside,odds_ratio,or_low,or_high
-fatal,death within 30 days,before,2016,2022,all provinces,junction,Junction,at a junction,671711,261015,0.388582,0.395886,0.699118,0.66143,0.738954
-fatal,death within 30 days,before,2016,2022,outside Catalonia,junction,Junction,at a junction,501450,193611,0.386102,0.395886,0.693219,0.653162,0.735733
-fatal,death within 30 days,from,2023,2024,all provinces,junction,Junction,at a junction,203302,76462,0.376101,0.372204,0.725662,0.655499,0.803335
-fatal,death within 30 days,from,2023,2024,outside Catalonia,junction,Junction,at a junction,155597,58706,0.377295,0.372204,0.742542,0.662277,0.832533
-serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,junction,Junction,at a junction,671711,261015,0.388582,0.395886,0.874911,0.820733,0.932665
-serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,junction,Junction,at a junction,501450,193611,0.386102,0.395886,0.875867,0.815853,0.940297
-serious,death or hospitalisation within 30 days,from,2023,2024,all provinces,junction,Junction,at a junction,203302,76462,0.376101,0.372204,0.896457,0.84768,0.94804
-serious,death or hospitalisation within 30 days,from,2023,2024,outside Catalonia,junction,Junction,at a junction,155597,58706,0.377295,0.372204,0.914826,0.859798,0.973375
+fatal,death within 30 days,before,2016,2022,all provinces,junction,Junction,at a junction,671711,261015,0.388582,0.395886,0.699286,0.661954,0.738722
+fatal,death within 30 days,before,2016,2022,outside Catalonia,junction,Junction,at a junction,501450,193611,0.386102,0.395886,0.693571,0.65382,0.735739
+fatal,death within 30 days,from,2023,2024,all provinces,junction,Junction,at a junction,203302,76462,0.376101,0.372204,0.72488,0.654746,0.802527
+fatal,death within 30 days,from,2023,2024,outside Catalonia,junction,Junction,at a junction,155597,58706,0.377295,0.372204,0.741872,0.661581,0.831907
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,junction,Junction,at a junction,671711,261015,0.388582,0.395886,0.875484,0.821865,0.932602
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,junction,Junction,at a junction,501450,193611,0.386102,0.395886,0.876874,0.817342,0.940742
+serious,death or hospitalisation within 30 days,from,2023,2024,all provinces,junction,Junction,at a junction,203302,76462,0.376101,0.372204,0.900473,0.852361,0.9513
+serious,death or hospitalisation within 30 days,from,2023,2024,outside Catalonia,junction,Junction,at a junction,155597,58706,0.377295,0.372204,0.920112,0.866574,0.976957

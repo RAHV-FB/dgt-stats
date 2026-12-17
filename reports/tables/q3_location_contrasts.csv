@@ -1,21 +1,21 @@
 outcome,outcome_label,zone,road,is_reference,crashes,observed_share,events,largest_province,largest_province_share,term,term_events,term_provinces_with_events,term_largest_province,term_largest_province_share,log_odds,se,odds_ratio,or_low,or_high
 fatal,death within 30 days,street,urban street,True,531759,0.00677939,3605,8,0.218864,,,,,,0,0,1,1,1
-fatal,death within 30 days,interurban road,autovía,False,72359,0.0267417,1935,8,0.162371,road=autovía,1961,50,28,0.16608,1.60417,0.0956162,4.97373,4.12376,5.9989
-fatal,death within 30 days,interurban road,conventional,False,189921,0.0360782,6852,8,0.100589,zone=interurban road,10093,51,8,0.141498,1.60189,0.103013,4.9624,4.05515,6.07262
-fatal,death within 30 days,interurban road,motorway,False,30791,0.0218895,674,8,0.387094,road=motorway,674,35,8,0.385935,1.51796,0.128373,4.5629,3.54789,5.8683
-fatal,death within 30 days,urban crossing,conventional,False,11168,0.0271311,303,8,0.415831,zone=urban crossing,326,47,8,0.435668,1.4834,0.184053,4.40789,3.07301,6.32261
-fatal,death within 30 days,interurban road,other road,False,19167,0.0329733,632,48,0.111702,zone=interurban road,10093,51,8,0.141498,1.4652,0.12756,4.32841,3.37093,5.55786
-fatal,death within 30 days,urban crossing,other road,False,1210,0.0107438,13,8,0.609091,zone=urban crossing,326,47,8,0.435668,1.34671,0.206414,3.84474,2.56547,5.76191
-fatal,death within 30 days,urban motorway or dual carriageway,autovía,False,2593,0.00925569,24,28,0.69919,zone=urban motorway or dual carriageway,24,9,28,0.66315,0.958452,0.429803,2.60766,1.12306,6.0548
-fatal,death within 30 days,street,other road,False,14860,0.019179,285,48,0.104576,road=other road,930,51,48,0.106104,0.81873,0.114718,2.26762,1.81101,2.83934
-fatal,death within 30 days,urban crossing,urban street,False,952,0.00840336,8,8,0.483193,zone=urban crossing,326,47,8,0.435668,0.527975,0.180864,1.6955,1.18945,2.41684
+fatal,death within 30 days,interurban road,autovía,False,72359,0.0267417,1935,8,0.162371,road=autovía,1961,50,28,0.16608,1.59746,0.094932,4.94048,4.10169,5.9508
+fatal,death within 30 days,interurban road,conventional,False,189921,0.0360782,6852,8,0.100589,zone=interurban road,10093,51,8,0.141498,1.59535,0.101002,4.93005,4.04462,6.00932
+fatal,death within 30 days,interurban road,motorway,False,30791,0.0218895,674,8,0.387094,road=motorway,674,35,8,0.385935,1.51175,0.125988,4.53467,3.54246,5.80479
+fatal,death within 30 days,urban crossing,conventional,False,11168,0.0271311,303,8,0.415831,zone=urban crossing,326,47,8,0.435668,1.47762,0.183343,4.38248,3.05955,6.27744
+fatal,death within 30 days,interurban road,other road,False,19167,0.0329733,632,48,0.111702,zone=interurban road,10093,51,8,0.141498,1.45897,0.125433,4.30152,3.36398,5.50035
+fatal,death within 30 days,urban crossing,other road,False,1210,0.0107438,13,8,0.609091,zone=urban crossing,326,47,8,0.435668,1.34123,0.205463,3.82376,2.55623,5.7198
+fatal,death within 30 days,urban motorway or dual carriageway,autovía,False,2593,0.00925569,24,28,0.69919,zone=urban motorway or dual carriageway,24,9,28,0.66315,0.949405,0.428769,2.58417,1.1152,5.98811
+fatal,death within 30 days,street,other road,False,14860,0.019179,285,48,0.104576,road=other road,930,51,48,0.106104,0.814446,0.114482,2.25792,1.80411,2.8259
+fatal,death within 30 days,urban crossing,urban street,False,952,0.00840336,8,8,0.483193,zone=urban crossing,326,47,8,0.435668,0.526788,0.181111,1.69348,1.18746,2.41514
 serious,death or hospitalisation within 30 days,street,urban street,True,531759,0.0729259,38779,8,0.218864,,,,,,0,0,1,1,1
-serious,death or hospitalisation within 30 days,interurban road,other road,False,19167,0.154797,2967,48,0.111702,zone=interurban road,40635,51,8,0.141498,0.734288,0.0985247,2.084,1.71804,2.52791
-serious,death or hospitalisation within 30 days,interurban road,conventional,False,189921,0.149752,28441,8,0.100589,zone=interurban road,40635,51,8,0.141498,0.712413,0.0734575,2.0389,1.76551,2.35464
-serious,death or hospitalisation within 30 days,urban crossing,other road,False,1210,0.114876,139,8,0.609091,zone=urban crossing,1577,50,8,0.435668,0.650796,0.128122,1.91707,1.49135,2.4643
-serious,death or hospitalisation within 30 days,urban crossing,conventional,False,11168,0.119448,1334,8,0.415831,zone=urban crossing,1577,50,8,0.435668,0.62892,0.116729,1.87558,1.49203,2.35774
-serious,death or hospitalisation within 30 days,interurban road,autovía,False,72359,0.0922346,6674,8,0.162371,road=autovía,6820,50,28,0.16608,0.47003,0.0765157,1.60004,1.37721,1.85892
-serious,death or hospitalisation within 30 days,interurban road,motorway,False,30791,0.0829138,2553,8,0.387094,road=motorway,2562,35,8,0.385935,0.422129,0.0864782,1.52521,1.28741,1.80692
-serious,death or hospitalisation within 30 days,street,other road,False,14860,0.120592,1792,48,0.104576,road=other road,4898,52,48,0.106104,0.377058,0.0798467,1.45799,1.24678,1.70498
-serious,death or hospitalisation within 30 days,urban crossing,urban street,False,952,0.101891,97,8,0.483193,zone=urban crossing,1577,50,8,0.435668,0.273738,0.0982663,1.31487,1.08452,1.59414
-serious,death or hospitalisation within 30 days,urban motorway or dual carriageway,autovía,False,2593,0.0536059,139,28,0.69919,zone=urban motorway or dual carriageway,149,19,28,0.66315,-0.176968,0.204205,0.837807,0.561466,1.25015
+serious,death or hospitalisation within 30 days,interurban road,other road,False,19167,0.154797,2967,48,0.111702,zone=interurban road,40635,51,8,0.141498,0.72779,0.0960466,2.0705,1.71522,2.49937
+serious,death or hospitalisation within 30 days,interurban road,conventional,False,189921,0.149752,28441,8,0.100589,zone=interurban road,40635,51,8,0.141498,0.705216,0.0710975,2.02428,1.76098,2.32697
+serious,death or hospitalisation within 30 days,urban crossing,other road,False,1210,0.114876,139,8,0.609091,zone=urban crossing,1577,50,8,0.435668,0.645549,0.126275,1.90703,1.48892,2.44255
+serious,death or hospitalisation within 30 days,urban crossing,conventional,False,11168,0.119448,1334,8,0.415831,zone=urban crossing,1577,50,8,0.435668,0.622975,0.115179,1.86447,1.48769,2.33666
+serious,death or hospitalisation within 30 days,interurban road,autovía,False,72359,0.0922346,6674,8,0.162371,road=autovía,6820,50,28,0.16608,0.462533,0.0763577,1.58809,1.36735,1.84447
+serious,death or hospitalisation within 30 days,interurban road,motorway,False,30791,0.0829138,2553,8,0.387094,road=motorway,2562,35,8,0.385935,0.415769,0.0851957,1.51554,1.28247,1.79096
+serious,death or hospitalisation within 30 days,street,other road,False,14860,0.120592,1792,48,0.104576,road=other road,4898,52,48,0.106104,0.37117,0.0786246,1.44943,1.24243,1.69092
+serious,death or hospitalisation within 30 days,urban crossing,urban street,False,952,0.101891,97,8,0.483193,zone=urban crossing,1577,50,8,0.435668,0.274379,0.0974744,1.31571,1.0869,1.59269
+serious,death or hospitalisation within 30 days,urban motorway or dual carriageway,autovía,False,2593,0.0536059,139,28,0.69919,zone=urban motorway or dual carriageway,149,19,28,0.66315,-0.178012,0.203818,0.836932,0.561307,1.2479

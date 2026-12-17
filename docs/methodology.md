@@ -187,19 +187,22 @@ They are main-effects fits with a cluster-robust covariance by province, reporte
 with intervals and predicted probabilities for named crash profiles; zone and road type are read
 together as one location. With main effects only, each crash type has one odds ratio for every
 place, an average weighted towards interurban roads, where most deaths occur, so urban streets and
-interurban roads are also fitted apart. Their checks are a holdout (fit on 2016-2022, scored on
-2023-2024), refits before and from 2023, separation, and refits without each set of records that
-codes fields its own way: the Catalan provinces', the Basque Country's, and Madrid city's and
-Andalusia's of 2016-2018. Without each of the last three, the odds ratio of every recorded
-circumstance stays inside the full model's interval, in both regressions; the largest move is the
-urban-motorway zone's without Madrid city's records of 2016-2018, which hold 65% of all the crashes
-given that zone (the city's records give it to eight crashes from 2019). That zone on a dual
-carriageway is also the one contrast of zone and road type to leave its interval, in the
-regression for a death or a hospitalisation. Some missing-value levels, which are reported but not
-read, leave their intervals or cannot be estimated without one of those sets. The page notes the
-refit wherever most of a row's crashes come from one of these sets. The tables name each outcome
-in an `outcome_label` column: "serious" is a death or a hospitalisation within 30 days, the deaths
-included.
+interurban roads are also fitted apart. Two crash types are compared by the ratio of their odds
+ratios, with its interval from the fit's covariance (`q3_level_ratios`), never by whether their
+intervals overlap: a run-off goes with a death less strongly than a pedestrian struck over all
+zones, and more strongly on urban streets alone. The regressions' checks are a holdout (fit on
+2016-2022, scored on 2023-2024), refits before and from 2023, separation, and refits without each
+set of records that codes fields its own way: the Catalan provinces', the Basque Country's, and
+Madrid city's and Andalusia's of 2016-2018. Without each of the last three, the odds ratio of every
+recorded circumstance stays inside the full model's interval, in both regressions; the largest move
+is the urban-motorway zone's without Madrid city's records of 2016-2018, which hold 65% of all the
+crashes given that zone (the city's records give it to eight crashes from 2019). That zone on a
+dual carriageway is also the one contrast of zone and road type to leave its interval, in the
+regression for a death or a hospitalisation. Some missing-value levels, which are fitted but never
+read as an effect, leave their intervals or cannot be estimated without one of those sets. The
+page notes the refit wherever most of a row's crashes come from one of these sets. The tables name
+each outcome in an `outcome_label` column: "serious" is a death or a hospitalisation within 30
+days, the deaths included.
 
 A missing value is a level of its own, and no level may stand in for the outcome. In the four
 Catalan provinces' records, road alignment off urban streets is unknown for 99.8% of the crashes
@@ -228,12 +231,22 @@ which the regressions read as a fall: in every province and year from 2016 to 20
 coded with a death or a hospital admission within 24 hours match the Servei Català de Trànsit
 file's falls. Barcelona city's records give the crash type according to the outcome ("other crash
 type" is 0.5% of the crashes with a death or a hospital admission within 24 hours and 27% of the
-others), so the regressions do not read the crash type there. Outside Catalonia the other
-missing-value levels sit in a few places and years (the weather "not specified" almost all in
-Madrid city's records of 2016-2018; the weather and surface "unknown" mostly in the Basque
-Country's and Andalusia's), and the crashes with a death leave the weather and the road surface
-unrecorded less often than the others, mostly because deaths are more common on interurban roads,
-whose crashes are recorded more fully. Those levels are reported, not read. These are
+others), so the regressions do not read the crash type there. Outside Catalonia the same rule,
+applied to the crashes of each municipality, year and zone with at least 30 crashes with a death or
+a hospital admission within 24 hours, finds seven city-years whose records fill the lighting, the
+weather or the road surface in according to the outcome on the city's streets, with at least 150
+crashes leaving the field unrecorded (Málaga's of 2018 and 2019, Donostia/San Sebastián's of 2023
+and 2024, Santa Cruz de Tenerife's, Vitoria-Gasteiz's and Madrid's of one year each). The
+regressions do not read those fields there either: each crash of the cell takes a level "not read
+(city-year)" of its own. Read as recorded, those fields move no recorded circumstance's odds ratio
+by as much as 1%, but they make up most of the lighting's "not specified" level, which then has an
+odds ratio of a death of 0.42; left unread, too few crashes remain at that level for one of its own.
+Outside Catalonia the other missing-value levels sit in a few places and years (the weather "not
+specified" almost all in Madrid city's records of 2016-2018; the weather and surface "unknown"
+mostly in the Basque Country's and Andalusia's), and the crashes with a death leave the weather and
+the road surface unrecorded less often than the others, mostly because deaths are more common on
+interurban roads, whose crashes are recorded more fully. Those levels are fitted and reported but
+never read as an effect. These are
 associations, not a prediction tool: the national microdata hold no driver, vehicle or speed
 fields.
 

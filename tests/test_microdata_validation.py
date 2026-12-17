@@ -348,10 +348,20 @@ def test_the_regional_coding_breaks_hold_in_the_audit_tables() -> None:
     unmatched = falls.copy()
     unmatched.loc[unmatched.cat_file_falls.notna().idxmax(), "falls_match"] = False
     assert not all(dgt_coding.regional_break_checks(places, unmatched).values())
+    # The Basque Country's records giving the obstacle code in their middle years no more often
+    # than in the others.
+    flat = places.copy()
+    middle = flat.place.eq("Basque Country") & flat.year.between(
+        int(places.year.min()) + 1, dgt_coding.BASQUE_OTHER_YEAR - 1
+    )
+    flat.loc[middle, f"code_{dgt_coding.OBSTACLE_CODE}"] = 60
+    checks = dgt_coding.regional_break_checks(flat, falls)
+    failed = [claim for claim, holds in checks.items() if not holds]
+    assert len(failed) == 1 and "obstacle code" in failed[0]
 
 
 def test_the_dgt_artefacts_name_the_outcome_recording_and_the_coding_breaks() -> None:
-    from dgt_stats import dgt_coding, source_profile
+    from dgt_stats import dgt_coding, features, source_profile
 
     comparison = _table("source_comparison")
     row = comparison[
@@ -370,3 +380,9 @@ def test_the_dgt_artefacts_name_the_outcome_recording_and_the_coding_breaks() ->
     for name in ("dgt_audit_outcome_recording", "dgt_audit_place_coding", "dgt_audit_fall_coding"):
         assert f"`{name}`" in answer, name
     assert "the Catalan provinces code falls as overturns" in answer
+    # The Basque Country's middle years differ from both sides, and the city-years that fill a
+    # field in according to the outcome are named.
+    assert "collisions with an obstacle where their other years code run-offs" in answer
+    assert "`q3_city_year_recording`" in answer
+    city_years = _table("q3_city_year_recording")
+    assert features.city_years_in_text(city_years, with_fields=False) in answer

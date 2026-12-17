@@ -249,6 +249,8 @@ def test_model_frame_levels() -> None:
             "hour_band": ["10-13", "00-06", "20-23"],
             "weekend": [False, True, False],
             "TOTAL_VEHICULOS": [2, 1, 5],
+            "TOTAL_MU24H": [0, 1, 0],
+            "TOTAL_HG24H": [1, 0, 0],
         }
     )
     frame = features.model_frame(raw)
@@ -320,6 +322,8 @@ def test_small_levels_merge_into_the_reference() -> None:
             "hour_band": ["10-13"] * n,
             "weekend": [False] * n,
             "TOTAL_VEHICULOS": [2] * n,
+            "TOTAL_MU24H": [0] * n,
+            "TOTAL_HG24H": [0] * n,
         }
     )
     frame = features.model_frame(raw)
@@ -501,6 +505,53 @@ def test_holdout_merges_are_decided_on_the_training_years() -> None:
     assert list(new_test.x1.cat.categories) == ["a", "b"]
     assert (new_test.x1 == "a").sum() == (test.x1.isin(["a", "c"])).sum()
     assert len(new_train) == len(train) and len(new_test) == len(test)
+
+
+def test_a_level_marking_a_field_not_read_is_never_merged_on_the_training_years(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _synthetic(6_000)
+    # A not-read level held by few training crashes stays a level of its own in both parts:
+    # merged, its crashes would be read as recorded at the reference.
+    late = frame.crash_year >= 2023
+    values = frame.x2.astype(str).to_numpy()
+    values = np.where((frame.index % 40 == 0), features.NOT_READ_CITY_YEAR, values)
+    frame["x2"] = pd.Categorical(
+        values, categories=["p", "q", features.NOT_READ_CITY_YEAR], ordered=True
+    )
+    train, test = frame[~late], frame[late]
+    assert (train.x2 == features.NOT_READ_CITY_YEAR).sum() < features.MIN_LEVEL_CRASHES
+    new_train, new_test, merged = models._merge_small_levels(train, test, ("x1", "x2"))
+    assert "x2" not in merged
+    assert features.NOT_READ_CITY_YEAR in list(new_test.x2.cat.categories)
+    # Folding the other missing levels keeps it too.
+    monkeypatch.setattr(features, "PREDICTORS", {"x1": {}, "x2": {}})
+    folded = models._fold_missing(frame)
+    assert (folded.x2[frame.x2 == features.NOT_READ_CITY_YEAR] == features.NOT_READ_CITY_YEAR).all()
+
+
+def test_the_ratio_of_two_levels_takes_its_interval_from_the_covariance() -> None:
+    frame = _synthetic()
+    fit = models.fit_severity(frame, "fatal", ("x1", "x2"))
+    out = models.level_ratio(fit, "x1", "b", "c")
+    b, c = fit.params["x1=b"], fit.params["x1=c"]
+    variance = (
+        fit.cov.loc["x1=b", "x1=b"] + fit.cov.loc["x1=c", "x1=c"] - 2 * fit.cov.loc["x1=b", "x1=c"]
+    )
+    assert out["ratio"] == pytest.approx(float(np.exp(b - c)))
+    assert out["ratio_low"] == pytest.approx(float(np.exp(b - c - 1.959964 * np.sqrt(variance))))
+    assert out["ratio_high"] == pytest.approx(float(np.exp(b - c + 1.959964 * np.sqrt(variance))))
+    # b doubles the odds and c halves them: four times apart, clearly.
+    assert out["ratio"] == pytest.approx(4.0, rel=0.25) and out["ratio_low"] > 1
+    # Against the reference level the ratio is the level's own odds ratio.
+    against_reference = models.level_ratio(fit, "x1", "b", "a")
+    table = models.odds_ratios(fit).set_index("level")
+    assert against_reference["ratio"] == pytest.approx(table.loc["b", "odds_ratio"])
+    assert against_reference["ratio_low"] == pytest.approx(table.loc["b", "or_low"])
+    ratios = models.level_ratios({"all zones": fit}, (("x1", "b", "c"),)).iloc[0]
+    assert ratios.stratum == "all zones" and ratios.against == "c"
+    assert ratios.odds_ratio_level == pytest.approx(table.loc["b", "odds_ratio"])
+    assert ratios.ratio == pytest.approx(out["ratio"])
 
 
 def test_a_regime_selects_its_records() -> None:

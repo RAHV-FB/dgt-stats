@@ -583,11 +583,12 @@ def _circumstances() -> list[str]:
         "the records hold only crashes with victims and the circumstances the police code, so "
         "the odds ratios are associations conditional on a crash, with recording that differs "
         "by region: DGT's records for the Catalan provinces fill road alignment, road surface "
-        "and lighting in according to the outcome, and Barcelona city's records fill in the "
-        "crash type the same way, so the regressions do not read those fields there, nor the "
-        "Catalan records' weather. Other records code the crash type, the urban-motorway zone or "
-        "missing values their own way in some years, and the regressions are refitted without "
-        "each set of them.",
+        "and lighting in according to the outcome, Barcelona city's records fill in the crash "
+        f"type the same way, and {severity._count(f.cells.city.nunique())} cities' records "
+        f"{severity._fields_or(f.cell_fields)} on their streets in a year or two, so the "
+        "regressions do not read those fields there, nor the Catalan records' "
+        "weather. Other records code the crash type, the urban-motorway zone or missing values "
+        "their own way in some years, and the regressions are refitted without each set of them.",
     )
 
 

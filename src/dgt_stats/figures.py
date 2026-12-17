@@ -68,6 +68,12 @@ def _year_runs(years: list[int]) -> list[str]:
     return [str(run[0]) if len(run) == 1 else f"{run[0]}–{run[-1]}" for run in runs]
 
 
+def _number_word(value: int) -> str:
+    """A count below ten in words, as running prose writes it."""
+    words = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+    return words[value] if 0 <= value < len(words) else f"{value:,}"
+
+
 def _join_words(items: list[str]) -> str:
     """'a', 'a and b', 'a, b and c'."""
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
@@ -551,11 +557,28 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     )
     if not_read - set(unread) - set(city_unread):
         raise ValueError(f"s1 forest plot: unexplained not-read fields: {sorted(not_read)}")
+    # And the city-years outside Catalonia whose records fill some fields in according to the
+    # outcome, which it does not read there (``features.city_year_rows``).
+    in_cells = nuisance.level == features.NOT_READ_CITY_YEAR
+    city_years = summaries.read_model_table("q3_city_year_recording")
+    cells = features.city_years_not_read(city_years)
+    if bool(in_cells.any()) != (len(cells) > 0) or set(nuisance.predictor[in_cells]) != {
+        field for fields in cells.fields for field in fields
+    }:
+        raise ValueError("s1 forest plot: the city-years left unread are not the table's")
+    filled = tuple(name for name in unread if name in features.OUTCOME_FILLED_FIELDS)
     others = tuple(name for name in unread if name not in features.OUTCOME_FILLED_FIELDS)
-    unread_parts = [f"the Catalan records' {features.labels_in_text(unread)}"] if unread else []
+    unread_parts = [f"the Catalan records' {features.labels_in_text(filled)}"] if filled else []
     if city_unread:
         unread_parts.append(f"Barcelona city's {features.labels_in_text(city_unread)}")
-    filled = f"all but the {features.labels_in_text(others)}" if others else "all"
+    if len(cells):
+        unread_parts.append(f"some fields of {_number_word(len(cells))} city-years")
+    unread_note = (
+        f"; fields recorded according to the outcome are not read ({_join_words(unread_parts)})"
+        + (f", nor the Catalan {features.labels_in_text(others)}" if others else "")
+        if unread_parts
+        else ""
+    )
     # The levels with most of their crashes in one recording regime's records, beside their odds
     # ratio refitted without those records.
     refits = summaries.read_model_table("q3_regime_sensitivity")
@@ -586,16 +609,10 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     captions["s1_forest_fatal"] = _caption(
         "Odds ratios for at least one death in an injury crash, by crash circumstance, from a "
         "logistic regression with the year, against reference levels (hollow markers), with 95% "
-        f"intervals, Spain, {years.min()}–{years.max()}; zone and road type are read together, "
-        "as one location"
+        f"intervals, Spain, {years.min()}–{years.max()}; zone and road type are read together"
         + note
         + ("; missing-value levels are fitted but not drawn" if len(nuisance) else "")
-        + (
-            f"; {_join_words(unread_parts)} are not read: {filled} are recorded according to the "
-            "outcome"
-            if unread_parts
-            else ""
-        )
+        + unread_note
         + held_note,
         MICRODATA_SOURCE,
         f"{n_model:,} crashes",

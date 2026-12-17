@@ -55,6 +55,15 @@ def main() -> int:
         "crash type 9 read as a fall in the Catalan records: %s crashes",
         f"{frame.attrs['falls_recoded_crashes']:,}",
     )
+    city_years = features.city_year_recording_table(crashes)
+    log.info(
+        "not read in the city-years that fill them in according to the outcome: %s",
+        ", ".join(
+            f"{name} ({count:,} crashes)"
+            for name, count in frame.attrs["city_years_not_read"].items()
+        )
+        or "none",
+    )
 
     fits: dict[str, models.Fit] = {}
     coefficients, calibrations, summaries, periods, locations = [], [], [], [], []
@@ -77,10 +86,16 @@ def main() -> int:
         ignore_index=True,
     )
     log.info("adverse conditions: %d variant estimates", len(adverse))
-    strata = pd.concat(
-        [models.zone_strata(frame, outcome) for outcome in features.OUTCOMES], ignore_index=True
-    )
+    strata_parts, ratio_parts = [], []
+    for outcome in features.OUTCOMES:
+        stratum_fits = {models.ALL_ZONES: fits[outcome]}
+        strata_parts.append(models.zone_strata(frame, outcome, stratum_fits))
+        ratio_parts.append(models.level_ratios(stratum_fits))
+    strata = pd.concat(strata_parts, ignore_index=True)
+    level_ratios = pd.concat(ratio_parts, ignore_index=True)
     log.info("zone strata: urban streets and interurban roads fitted apart")
+    city_year_fits = models.city_year_sensitivity(crashes, frame, fits)
+    log.info("city-years: refitted with their unread fields read as recorded")
     location_fits = models.location_sensitivity(crashes, frame, fits)
     log.info("locations: %d specifications", location_fits.specification.nunique())
     regime = models.recording_regime(frame)
@@ -97,10 +112,13 @@ def main() -> int:
         "q3_location_contrasts": pd.concat(locations, ignore_index=True),
         "q3_location_sensitivity": location_fits,
         "q3_zone_strata": strata,
+        "q3_level_ratios": level_ratios,
         "q3_profiles": models.profiles(frame, fits),
         "q3_adverse_conditions": adverse,
         "q3_outcome_recording": features.outcome_recording_table(crashes),
         "q3_crash_type_recording": features.crash_type_recording_table(crashes),
+        "q3_city_year_recording": city_years,
+        "q3_city_year_sensitivity": city_year_fits,
         "q3_recording_regime": regime,
         "q3_regime_sensitivity": regime_fits,
         "q3_regime_locations": regime_locations,

@@ -373,6 +373,7 @@ def _merge_small_levels(
     :func:`features.model_frame` decides its merges on all years; a level small over all years is
     smaller still in the training years, so repeating the rule on the training counts alone gives
     exactly the merges the training years would have chosen, and the held-out years decide nothing.
+    A level that marks a field not read is never merged, as in the model frame.
     """
     train, test = train.copy(), test.copy()
     merged: dict[str, list[str]] = {}
@@ -382,7 +383,9 @@ def _merge_small_levels(
         small = [
             str(level)
             for level, count in counts.items()
-            if count < features.MIN_LEVEL_CRASHES and str(level) != reference
+            if count < features.MIN_LEVEL_CRASHES
+            and str(level) != reference
+            and str(level) not in features.NOT_READ_LEVELS
         ]
         if not small:
             continue
@@ -724,8 +727,10 @@ LOCATION_SPECIFICATIONS: dict[str, str] = {
 PROVINCE_TERM = "province_term"
 
 
-def _fold_missing(frame: pd.DataFrame, keep: tuple[str, ...] = (features.NOT_READ,)):
-    """Every missing-value level but those in ``keep`` folded into its predictor's reference."""
+def _fold_missing(frame: pd.DataFrame, keep: tuple[str, ...] = features.NOT_READ_LEVELS):
+    """Every missing-value level but those in ``keep`` folded into its predictor's reference: by
+    default the levels that mark a field not read stay, since folded they would read the field as
+    recorded at the reference."""
     out = frame.copy()
     for name in features.PREDICTORS:
         column = out[name]
@@ -802,14 +807,87 @@ ZONE_STRATA: dict[str, tuple[str, ...]] = {
 }
 
 
-def zone_strata(frame: pd.DataFrame, outcome: str = "fatal") -> pd.DataFrame:
+# The pairs of levels whose odds ratios the severity page sets against each other, in the full model
+# and in each zone fitted apart: (predictor, level, against).
+LEVEL_PAIRS: tuple[tuple[str, str, str], ...] = (
+    ("crash_type", "run-off or overturn", "pedestrian struck"),
+)
+# The full model's rows in :func:`level_ratios`.
+ALL_ZONES = "all zones"
+
+
+def level_ratio(fit: Fit, predictor: str, level: str, against: str) -> dict[str, float]:
+    """The ratio of two levels' odds ratios in one fit, with its 95% interval from the fit's
+    covariance: ``exp(b_level - b_against)``, with variance ``var(a) + var(b) - 2 cov(a, b)``. A
+    reference level counts as 0 on the log scale."""
+    from scipy import stats
+
+    z = float(stats.norm.ppf(0.975))
+    columns = [f"{predictor}={name}" for name in (level, against)]
+    present = [column for column in columns if column in fit.params.index]
+    weights = pd.Series(
+        [1.0 if column == columns[0] else -1.0 for column in present], index=present, dtype=float
+    )
+    estimate = float(weights @ fit.params[present]) if present else 0.0
+    se = float(np.sqrt(weights @ fit.cov.loc[present, present] @ weights)) if present else 0.0
+    return {
+        "ratio": float(np.exp(estimate)),
+        "ratio_low": float(np.exp(estimate - z * se)),
+        "ratio_high": float(np.exp(estimate + z * se)),
+        "p_value": float(2 * stats.norm.sf(abs(estimate / se))) if se > 0 else np.nan,
+    }
+
+
+def level_ratios(
+    fits: dict[str, Fit], pairs: tuple[tuple[str, str, str], ...] = LEVEL_PAIRS
+) -> pd.DataFrame:
+    """For each fit in ``fits`` (keyed by stratum: the full model as ``ALL_ZONES``, each zone fitted
+    apart by its name) and each pair of ``pairs``, the two odds ratios and the ratio of the first
+    to the second (:func:`level_ratio`). An interval of that ratio that includes 1 means the data
+    cannot tell the two levels apart in that fit."""
+    records = []
+    for stratum, fit in fits.items():
+        table = odds_ratios(fit).set_index(["predictor", "level"])
+        for predictor, level, against in pairs:
+            # A level the fit left out (no events, or repeating another column) has no odds ratio.
+            if any(
+                f"{predictor}={name}" in [*fit.separated, *fit.aliased] for name in (level, against)
+            ):
+                continue
+            odds = {
+                name: float(table.loc[(predictor, name), "odds_ratio"])
+                if (predictor, name) in table.index
+                else 1.0
+                for name in (level, against)
+            }
+            records.append(
+                {
+                    "outcome": fit.outcome,
+                    "stratum": stratum,
+                    "predictor": predictor,
+                    "level": level,
+                    "against": against,
+                    "odds_ratio_level": odds[level],
+                    "odds_ratio_against": odds[against],
+                    **level_ratio(fit, predictor, level, against),
+                    "n": fit.n,
+                    "events": fit.events,
+                }
+            )
+    return pd.DataFrame.from_records(records)
+
+
+def zone_strata(
+    frame: pd.DataFrame, outcome: str = "fatal", fits: dict[str, Fit] | None = None
+) -> pd.DataFrame:
     """The full model fitted on urban streets alone and on interurban roads alone.
 
     The model has main effects only, so each crash type has one odds ratio for every location,
     an average over the zones weighted by where the outcome falls. Fitted apart, each zone has
     its own. One row per stratum and non-reference level (year aside), with the stratum's crashes
     (``n``), its crashes with the outcome (``events``) and their share of all such crashes in
-    ``frame`` (``share_of_events``).
+    ``frame`` (``share_of_events``). Each stratum's fit is stored in ``fits`` when one is passed,
+    for :func:`level_ratios`.
     """
     total = int(frame[outcome].sum())
     parts = []
@@ -817,6 +895,8 @@ def zone_strata(frame: pd.DataFrame, outcome: str = "fatal") -> pd.DataFrame:
         rows = _drop_unused(frame[frame.zone == stratum])
         predictors = tuple(name for name in features.PREDICTORS if name not in drop)
         fit = fit_severity(rows, outcome, predictors)
+        if fits is not None:
+            fits[stratum] = fit
         table = odds_ratios(fit)
         table = table[table.predictor != "year"].copy()
         table.insert(1, "stratum", stratum)
@@ -1179,3 +1259,56 @@ def regime_sensitivity(
 ) -> pd.DataFrame:
     """The odds ratios of :func:`regime_refits` alone."""
     return regime_refits(frame, fits, regimes)[0]
+
+
+def city_year_sensitivity(
+    crashes: pd.DataFrame, frame: pd.DataFrame, fits: dict[str, Fit]
+) -> pd.DataFrame:
+    """Every odds ratio of the full models beside the same models with the fields left unread in
+    some municipality-year-zone cells (``features.city_year_rows``) read as recorded there instead.
+
+    Reading them lets the outcome in through those cells' records, so the comparison shows what
+    leaving them unread changes. One row per outcome and level of either fit (year terms and
+    reference rows aside): the model's odds ratio and interval, the one read as recorded, their
+    ratio, and whether it lies inside the model's interval; a level only one of the two fits has
+    is kept with the other side empty.
+    """
+    recorded = features.model_frame(crashes, city_years=False)
+    records = []
+    for outcome, fit in fits.items():
+        refit = fit_severity(recorded, outcome, fit.predictors)
+        model = odds_ratios(fit).set_index(["predictor", "level"])
+        other = odds_ratios(refit).set_index(["predictor", "level"])
+        keys = list(dict.fromkeys([*model.index, *other.index]))
+        for predictor, level in keys:
+            if predictor == "year":
+                continue
+            row = model.loc[(predictor, level)] if (predictor, level) in model.index else None
+            got = other.loc[(predictor, level)] if (predictor, level) in other.index else None
+
+            def value(source: pd.Series | None, column: str) -> float:
+                return np.nan if source is None else float(source[column])
+
+            records.append(
+                {
+                    "outcome": outcome,
+                    "predictor": predictor,
+                    "predictor_label": features.PREDICTOR_LABELS.get(predictor, predictor),
+                    "level": level,
+                    "is_nuisance": features.is_nuisance(level),
+                    "odds_ratio": value(row, "odds_ratio"),
+                    "or_low": value(row, "or_low"),
+                    "or_high": value(row, "or_high"),
+                    "odds_ratio_as_recorded": value(got, "odds_ratio"),
+                    "or_low_as_recorded": value(got, "or_low"),
+                    "or_high_as_recorded": value(got, "or_high"),
+                    "crashes": int((frame[predictor] == level).sum()),
+                    "crashes_as_recorded": int((recorded[predictor] == level).sum()),
+                }
+            )
+    out = pd.DataFrame.from_records(records)
+    out["ratio_as_recorded_to_model"] = out.odds_ratio_as_recorded / out.odds_ratio
+    out["within_model_interval"] = (out.odds_ratio_as_recorded >= out.or_low) & (
+        out.odds_ratio_as_recorded <= out.or_high
+    )
+    return out

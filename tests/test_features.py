@@ -30,6 +30,8 @@ def _crashes() -> pd.DataFrame:
     frame = pd.DataFrame(rows, columns=["COD_PROVINCIA", "NUDO", "NUDO_INFO", "PRIORI_NORMA"])
     frame["ANYO"] = 2023
     frame[features.MUNICIPALITY] = "00000"
+    for column in features.RECORDING_OUTCOME:
+        frame[column] = 0
     for column in codes.PRIORI_COLUMNS[1:]:
         frame[column] = frame.PRIORI_NORMA
     return frame.astype({"NUDO": "Int16", "NUDO_INFO": "Int16", "COD_PROVINCIA": "Int16"})
@@ -96,6 +98,8 @@ def _plain_crashes(provinces: list[int], year: int = 2024) -> pd.DataFrame:
             "hour_band": ["20-23"] * n,
             "weekend": [False] * n,
             "TOTAL_VEHICULOS": [2] * n,
+            "TOTAL_MU24H": [0] * n,
+            "TOTAL_HG24H": [0] * n,
         }
     )
     for column in codes.PRIORI_COLUMNS:
@@ -257,7 +261,8 @@ def test_corrected_catalan_severe_crashes_at_a_junction_match_the_catalan_file()
     if not path.exists():
         pytest.skip("run `python scripts/microdata.py analyse` first")
     audit = pd.read_csv(path)
-    crashes = _processed([*features.MODEL_COLUMNS, "TOTAL_MU24H", "TOTAL_HG24H"])
+    crashes = _processed(features.MODEL_COLUMNS)
+    assert set(features.RECORDING_OUTCOME) <= set(features.MODEL_COLUMNS)
     corrected = features.junction_codes(crashes)
     severe = (crashes.TOTAL_MU24H.fillna(0) + crashes.TOTAL_HG24H.fillna(0)) > 0
     catalan = crashes.COD_PROVINCIA.astype(str).isin(features.CATALAN_PROVINCES)
@@ -371,6 +376,104 @@ def test_barcelona_city_records_give_no_crash_type_the_model_reads() -> None:
     assert list(recorded.crash_type) == ["side or front-side collision"] * 4
     with pytest.raises(ValueError):
         features.model_frame(crashes, city_not_read=("zone",))
+
+
+def _cell(
+    province: int,
+    municipality: str,
+    zone: int,
+    severe: int,
+    other: int,
+    unknown_other: int,
+    unknown_severe: int = 0,
+) -> pd.DataFrame:
+    """One municipality-year-zone cell of 2023: ``severe`` crashes with a hospital admission within
+    24 hours and ``other`` without, the first ``unknown_severe`` and ``unknown_other`` of each with
+    the weather "unknown" (7), the rest clear."""
+    crashes = _plain_crashes([province] * (severe + other), year=2023)
+    crashes[features.MUNICIPALITY] = municipality
+    crashes["ZONA"] = zone
+    crashes["TOTAL_HG24H"] = [1] * severe + [0] * other
+    crashes["CONDICION_METEO"] = (
+        [7] * unknown_severe
+        + [1] * (severe - unknown_severe)
+        + [7] * unknown_other
+        + [1] * (other - unknown_other)
+    )
+    return crashes
+
+
+def _city_year_crashes() -> pd.DataFrame:
+    """Five cells: a city's streets that leave the weather unrecorded for the crashes without the
+    outcome only (A); the same city's interurban crashes, too few with the outcome to judge (B);
+    another city's streets doing the same on too few crashes (C); a Catalan city's streets doing
+    the same (D); and a city whose streets leave the weather unrecorded for every crash, with the
+    outcome or without (E)."""
+    cells = [
+        _cell(20, "20069", 3, severe=40, other=200, unknown_other=200),
+        _cell(20, "20069", 1, severe=10, other=30, unknown_other=30),
+        _cell(28, "28079", 3, severe=40, other=200, unknown_other=100),
+        _cell(8, "08019", 3, severe=40, other=200, unknown_other=200),
+        _cell(48, "48020", 3, severe=40, other=200, unknown_other=200, unknown_severe=40),
+    ]
+    return pd.concat(cells, ignore_index=True)
+
+
+def test_the_city_year_rule_finds_the_cells_that_fill_a_field_in_with_the_outcome() -> None:
+    crashes = _city_year_crashes()
+    table = features.city_year_recording_table(crashes)
+    # Only the cells outside Catalonia with enough crashes with the outcome are judged.
+    assert set(zip(table.municipality, table.zone)) == {
+        ("20069", "street"),
+        ("28079", "street"),
+        ("48020", "street"),
+    }
+    weather = table[table.field == "weather"].set_index("municipality")
+    assert weather.loc["20069"].unrecorded_share_other == 1.0
+    assert weather.loc["20069"].unrecorded_share_severe == 0.0
+    # The rule: outcome-dependent in A and C, not in E, where every crash leaves it unrecorded.
+    assert list(weather.outcome_dependent) == [True, True, False]
+    # Left unread only where enough crashes leave the field unrecorded.
+    assert weather.loc["20069"].unrecorded >= features.MIN_CELL_UNRECORDED
+    assert weather.loc["28079"].unrecorded < features.MIN_CELL_UNRECORDED
+    assert list(weather.not_read) == [True, False, False]
+    assert not table[table.field != "weather"].not_read.any()
+    assert weather.loc["20069"].city == features.CITY_NAMES["20069"]
+    assert (
+        features.city_years_in_text(table) == "Donostia/San Sebastián's records of 2023 (weather)"
+    )
+
+
+def test_the_model_frame_leaves_those_fields_unread_in_every_crash_of_the_cell() -> None:
+    crashes = _city_year_crashes()
+    frame = features.model_frame(crashes)
+    in_a = (frame.municipality == "20069") & (crashes.ZONA == 3)
+    # Every crash of the cell, with the outcome or without, takes the level; nothing else does.
+    assert (frame.weather[in_a] == features.NOT_READ_CITY_YEAR).all()
+    assert not (frame.weather[~in_a] == features.NOT_READ_CITY_YEAR).any()
+    assert (frame.surface[in_a] == "wet").all() and (frame.lighting[in_a] != "not read").all()
+    assert frame.attrs["city_years_not_read"] == {"weather": int(in_a.sum())}
+    # The level marks a field not read: a nuisance level, apart from the Catalan "not read", and
+    # never merged into the reference, although it holds fewer crashes than a level needs.
+    assert features.is_nuisance(features.NOT_READ_CITY_YEAR)
+    assert features.NOT_READ_CITY_YEAR in features.levels("weather")
+    assert int(in_a.sum()) < features.MIN_LEVEL_CRASHES <= len(crashes)
+    assert features.NOT_READ_CITY_YEAR in list(frame.weather.cat.categories)
+    catalan = frame.province == "8"
+    assert (frame.weather[catalan] == features.NOT_READ).all()
+    # The weather "unknown" of the other cells is an ordinary missing level, merged when small.
+    assert "weather" in frame.attrs["merged_levels"]
+    assert set(frame.attrs["merged_levels"]["weather"]) == {features.UNKNOWN}
+    # Read as recorded, for comparison only.
+    recorded = features.model_frame(crashes, city_years=False)
+    assert not (recorded.weather == features.NOT_READ_CITY_YEAR).any()
+    assert recorded.attrs["city_years_not_read"] == {}
+
+
+def test_the_rule_needs_the_24_hour_counts() -> None:
+    crashes = _city_year_crashes().drop(columns=list(features.RECORDING_OUTCOME))
+    with pytest.raises(KeyError, match="24-hour counts"):
+        features.model_frame(crashes)
 
 
 def test_the_catalan_overturn_code_is_read_as_a_fall() -> None:

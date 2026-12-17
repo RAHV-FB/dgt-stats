@@ -581,12 +581,61 @@ def _regional_breaks() -> str:
     madrid_zone = count(madrid, "zone_4")
     unknown = ("weather_unknown", "surface_unknown", "alignment_unknown")
     severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
+    chain, obstacle = f"code_{dgt_coding.CHAIN_CODE}", f"code_{dgt_coding.OBSTACLE_CODE}"
+    madrid_run_off = dgt_coding.run_off_share(places, madrid)
+    basque_run_off = dgt_coding.run_off_share(places, basque)
+    middle = slice(first + 1, other_year - 1)
+    after = slice(other_year, last)
+    # The city-years outside Catalonia whose records fill a field in according to the outcome
+    # (``features.city_year_rows``), and the Basque Country's later peak in the weather and surface
+    # "unknown", which one of them makes.
+    city_years = read_table("q3_city_year_recording")
+    cells = features.city_years_not_read(city_years)
+    flagged = city_years[city_years.not_read.astype(bool)]
+    peak_columns = ("weather_unknown", "surface_unknown")
+    peak_years = {int(share(basque, c).loc[first + 1 :].idxmax()) for c in peak_columns}
+    peak_year = min(peak_years)
+    in_basque = flagged.province.astype(str).isin(features.BASQUE_PROVINCES)
+    peak_cells = flagged[in_basque & flagged.year.eq(peak_year)]
+    peak_fields = {"weather_unknown": "weather", "surface_unknown": "surface"}
+    without_peak = {
+        column: (
+            float(count(basque, column).loc[peak_year])
+            - float(peak_cells[peak_cells.field.eq(peak_fields[column])].unrecorded.sum())
+        )
+        / float(count(basque, "crashes").loc[peak_year])
+        for column in peak_columns
+    }
+    peak_city = peak_cells.city.fillna("").drop_duplicates()
+    _require(
+        {
+            "the city-years left unread are named cities' urban streets, where the crashes without "
+            "a death or a hospital admission within 24 hours leave the field unrecorded at least "
+            "the rule's factor as often as those with one": not flagged.empty
+            and bool(flagged.city.fillna("").ne("").all())
+            and bool((flagged.zone == "street").all())
+            and bool(flagged.outcome_dependent.astype(bool).all())
+            and bool((flagged.ratio_severe_to_other <= 1 / features.CELL_RATIO_LIMIT + 1e-12).all())
+            and bool((flagged.severe_crashes >= features.MIN_CELL_SEVERE).all())
+            and bool((flagged.unrecorded >= features.MIN_CELL_UNRECORDED).all()),
+            "the Basque Country's highest later shares of the weather and surface 'unknown' are "
+            "in one year, which one city's block of records left unread makes: without it, that "
+            "year's shares are below another later year's": len(peak_years) == 1
+            and len(peak_city) == 1
+            and set(peak_cells.field) >= set(peak_fields.values())
+            and all(
+                without_peak[c] < float(share(basque, c).loc[first + 1 :].drop(peak_year).max())
+                for c in peak_columns
+            ),
+        }
+    )
     return (
         "<p>The crash type, the urban-motorway zone and some missing values are coded their own "
         "way in the records of some places and years. The association analysis reads the "
         "overturn code of the Catalan "
         "records as a fall and no crash type in Barcelona city's records, keeps those missing "
-        "values as levels of their own, and is refitted without each of the sets of records "
+        "values as levels of their own, leaves unread the fields that some cities' records fill "
+        "in according to the outcome, and is refitted without each of the sets of records "
         f"below ({severity}).</p><ul>"
         "<li>The four Catalan provinces' records never use DGT's codes for a fall or a chain "
         f"collision, and use the code for an animal struck only from {animal_from}. They give "
@@ -611,21 +660,35 @@ def _regional_breaks() -> str:
         f"{first}–{early_last}: {span(count(madrid, head_on).loc[early])} head-on and "
         f"{span(count(madrid, side).loc[early])} side collisions a year, against "
         f"{span(count(madrid, head_on).loc[late])} and {span(count(madrid, side).loc[late])} "
-        f"from {early_last + 1}. In the same years they give the urban-motorway zone to "
-        + _join([_fmt_int(int(v)) for v in madrid_zone.loc[early]])
-        + " crashes, "
+        f"from {early_last + 1}, and give the run-off codes (11 to 19) to "
+        f"{_pct_range(madrid_run_off.loc[early])} of their crashes a year, against "
+        f"{_pct_range(madrid_run_off.loc[late])} after. In the same years they give the "
+        "urban-motorway "
+        "zone to " + _join([_fmt_int(int(v)) for v in madrid_zone.loc[early]]) + " crashes, "
         f"{_fmt_pct(float(madrid_zone.loc[early].sum()) / zone_total, 0)} of all the crashes "
         f"with that zone in {first}–{last}, and to {_words(int(madrid_zone.loc[late].sum()))} "
         "after. They also give the weather “not specified” to "
         f"{_pct_range(share(madrid, 'weather_not_specified').loc[early])} of their crashes a "
         "year in those years, and to none after.</li>"
         f"<li>The Basque Country's records give no crash the fall code in {first}, against "
-        f"{span(count(basque, fall).loc[first + 1 :])} a year after, and give the weather, road "
-        "surface and alignment “unknown” to "
+        f"{span(count(basque, fall).loc[first + 1 :])} a year after, and give the "
+        f"chain-collision code to {_fmt_pct(float(share(basque, chain).loc[first]), 0)} of their "
+        f"crashes that year, against at most "
+        f"{_fmt_pct(float(share(basque, chain).loc[first + 1 :].max()), 0)} later. In "
+        f"{first + 1}–{other_year - 1} they give the code for a collision with an obstacle to "
+        f"{_pct_range(share(basque, obstacle).loc[middle])} of their crashes a year and the "
+        f"run-off codes to {_pct_range(basque_run_off.loc[middle])}, against "
+        f"{_fmt_pct(float(share(basque, obstacle).loc[first]), 0)} and "
+        f"{_fmt_pct(float(basque_run_off.loc[first]), 0)} in {first} and "
+        f"{_pct_range(share(basque, obstacle).loc[after])} and "
+        f"{_pct_range(basque_run_off.loc[after])} from {other_year}, where the rest of Spain's "
+        "records hold both shares steady. In "
+        f"{first} they also give the weather, road surface and alignment “unknown” to "
         + _join([_fmt_pct(float(share(basque, c).loc[first]), 0) for c in unknown])
-        + " of their crashes that year, against at most "
+        + " of their crashes, against at most "
         + _join([_fmt_pct(float(share(basque, c).loc[first + 1 :].max()), 0) for c in unknown])
-        + f" later. In {other_year} they give "
+        + f" later; the later peak of the first two, in {peak_year}, comes from "
+        f"{peak_city.iloc[0]}'s street crashes, listed below. In {other_year} they give "
         f"{_fmt_pct(float(share(basque, other).loc[other_year]), 0)} of their crashes “other "
         f"crash type”, against {_fmt_pct(float(share(basque, other).loc[other_year - 1]), 0)} "
         f"in {other_year - 1} and {_fmt_pct(float(share(basque, other).loc[other_year + 1]), 0)}"
@@ -639,7 +702,17 @@ def _regional_breaks() -> str:
         f"{_fmt_pct(float(share(andalusia, 'weather_unknown').loc[late].max()), 0)} and "
         f"{_fmt_pct(float(share(andalusia, 'surface_unknown').loc[late].max()), 0)} a year from "
         f"{early_last + 1} "
-        '(<a href="tables/dgt_audit_place_coding.csv">codes by place and year</a>).</li></ul>'
+        '(<a href="tables/dgt_audit_place_coding.csv">codes by place and year</a>).</li>'
+        f"<li>On their urban streets, {features.city_years_in_text(city_years)} fill these "
+        "fields in according to the outcome: the crashes without a death or a hospital "
+        "admission within 24 hours leave them unrecorded at least "
+        f"{features.CELL_RATIO_LIMIT:.1f} times as often as those with one, with at least "
+        f"{_words(features.MIN_CELL_SEVERE)} crashes with such an outcome and "
+        f"{_fmt_int(features.MIN_CELL_UNRECORDED)} with the field unrecorded "
+        '(<a href="tables/q3_city_year_recording.csv">unrecorded shares by municipality, year and '
+        "zone</a>). These "
+        f"{_words(len(cells))} city-years hold {_fmt_int(int(cells.crashes.sum()))} crashes."
+        "</li></ul>"
     )
 
 

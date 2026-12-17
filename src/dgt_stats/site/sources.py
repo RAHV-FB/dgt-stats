@@ -513,6 +513,28 @@ def _audit() -> str:
         "the test, most of the weather and surface gap comes from the mix of zones, and fewer "
         "fields pass the test within one zone",
     )
+    # The cities whose records fill the lighting, the weather or the road surface in according to
+    # the outcome on their streets in a year or two, which the association analysis leaves unread
+    # there (``features.city_year_rows``).
+    city_years = read_table("q3_city_year_recording")
+    flagged = city_years[city_years.not_read.astype(bool)]
+    cells = features.city_years_not_read(city_years)
+    cell_fields = [name for name in features.PREDICTORS if name in set(flagged.field)]
+    _check(
+        not flagged.empty
+        and bool(flagged.city.fillna("").ne("").all())
+        and bool((flagged.zone == "street").all())
+        and bool((flagged.ratio_severe_to_other < 1).all())
+        and set(cell_fields) <= set(features.NOT_READ_FIELDS)
+        and cells.year.groupby(cells.city).nunique().max() <= 2,
+        "sources",
+        "some cities' records fill the lighting, the weather or the road surface in according to "
+        "the outcome on their streets, in a year or two each",
+    )
+    fields_or = [f"the {features.PREDICTOR_LABELS[name].lower()}" for name in cell_fields]
+    fields_or_text = (
+        fields_or[0] if len(fields_or) == 1 else ", ".join(fields_or[:-1]) + " or " + fields_or[-1]
+    )
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     return (
         "<h2>Uneven recording in the national crash records</h2>"
@@ -565,10 +587,13 @@ def _audit() -> str:
         '(<a href="tables/dgt_audit_outcome_recording.csv">unrecorded shares by outcome</a>).</p>'
         "<p>The records for the four Catalan provinces go further and fill road alignment, road "
         "surface and lighting in according to whether someone died or was admitted to hospital "
-        "within 24 hours, and Barcelona city's records fill the crash type in the same way; the "
-        "association analysis "
-        "leaves those fields, and the weather, unread there, and elsewhere keeps missing values "
-        "as levels of their own, which it reports but does not read "
+        "within 24 hours, and Barcelona city's records fill the crash type in the same way. So "
+        f"do the records of {_words(cells.city.nunique())} cities for {fields_or_text} on "
+        "their streets in a year or two: "
+        f"{esc(features.city_years_in_text(city_years, with_fields=False))}. The association "
+        "analysis leaves those fields unread there, and the Catalan records' weather too, and "
+        "elsewhere keeps missing values as levels of their own, which it fits but never reads as "
+        "an effect "
         '(<a href="data.html#severity-missing">missing values and regional recording</a>).</p>'
         "<p>The national records are therefore used to describe Spain, including the "
         f"associations reported under {severity}, and not to compare provinces with one "

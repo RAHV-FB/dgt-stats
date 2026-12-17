@@ -24,12 +24,19 @@ force. The same rule leaves crash type unread in Barcelona city's records (``CIT
 nobody died or was admitted to hospital within 24 hours, and a rear-end or chain collision to
 twice as large a share of the crashes in which someone did as of the others, where every other
 place gives it to a smaller share, so there the crash type records the outcome. Every Barcelona
-city crash takes "not read" in crash type, a level of its own.
+city crash takes "not read" in crash type, a level of its own. Outside the Catalan provinces the
+same rule is applied to the crashes of each municipality, year and zone, which one police force
+mostly records (:func:`city_year_recording_table`): where it finds a field filled in according to
+the outcome, on enough crashes to matter, every crash of that municipality, year and zone takes
+"not read (city-year)" in the field, a level of its own (:func:`city_year_rows`). The rule reads
+every year's records, the held-out years' included, as the Catalan one does: a recording practice
+that carries the outcome is not read in any year.
 
 Levels with fewer than ``MIN_LEVEL_CRASHES`` crashes are merged into the reference on the counts of
-the frame passed in, all years together; the counts are of predictors only, never of outcomes.
-``models.holdout_check`` repeats the merge on the training years alone, so the held-out years
-decide nothing about the model scored on them.
+the frame passed in, all years together; the counts are of predictors only, never of outcomes. A
+level that marks a field not read is never merged, since that would read its crashes as recorded
+at the reference. ``models.holdout_check`` repeats the merge on the training years alone, so the
+held-out years decide nothing about the model scored on them.
 
 Three predictors correct DGT's coding rather than reading it. In the province-years whose junction
 flag is the wrong way round (:func:`inverted_junction_rows`, the DGT microdata audit's rule: the
@@ -50,6 +57,7 @@ from __future__ import annotations
 import pandas as pd
 
 from dgt_stats import codes
+from dgt_stats.microdata.ml import recording as catalan_recording
 from dgt_stats.paths import DGT_PROCESSED_CRASHES
 
 PROCESSED_CRASHES = DGT_PROCESSED_CRASHES
@@ -75,8 +83,13 @@ NOT_APPLICABLE = "not applicable"
 UNKNOWN = "unknown"
 # The level of a field the model does not read in a force's records (``NOT_READ_FIELDS``).
 NOT_READ = "not read"
+# The level of a field the model does not read in the crashes of one municipality, year and zone
+# whose records fill it in according to the outcome (:func:`city_year_rows`), apart from the Catalan
+# provinces' "not read" so that each keeps its own coefficient.
+NOT_READ_CITY_YEAR = "not read (city-year)"
+NOT_READ_LEVELS = (NOT_READ, NOT_READ_CITY_YEAR)
 # The missing states together: levels that record what the form says, not what happened.
-MISSING_LEVELS = frozenset({NOT_SPECIFIED, NOT_APPLICABLE, UNKNOWN, NOT_READ})
+MISSING_LEVELS = frozenset({NOT_SPECIFIED, NOT_APPLICABLE, UNKNOWN, *NOT_READ_LEVELS})
 # Cataluña's four provinces (Barcelona, Girona, Lleida, Tarragona; INE codes). Their records fill
 # lighting, road surface and road alignment in according to the outcome
 # (:func:`outcome_recording_table`), so the model does not read those fields there, and is
@@ -123,6 +136,29 @@ CITY_UNIT_CRASHES = 15_000
 # The 24-hour counts the police know when they fill in the form: a crash with a death or a hospital
 # admission within 24 hours is "severe at recording" in :func:`outcome_recording_table`.
 RECORDING_OUTCOME = ("TOTAL_MU24H", "TOTAL_HG24H")
+# Outside the Catalan provinces the Catalan severity model's rule (``microdata.ml.recording``) is
+# applied to the crashes of each municipality, year and zone (:func:`city_year_recording_table`): a
+# field is filled in according to the outcome there when at least ``MIN_RATE`` of the crashes
+# without a death or a hospital admission within 24 hours leave it unrecorded and the share among
+# those with one is apart from that by a factor of ``RATIO_LIMIT`` or more. The rule is read only
+# where it can be: at least ``MIN_CELL_SEVERE`` crashes with such an outcome, as fewer give shares
+# too unstable for a factor; and the model leaves the field unread only where at least
+# ``MIN_CELL_UNRECORDED`` crashes leave it unrecorded, enough to move a missing-value level of the
+# regressions (the smallest they keep holds ``MIN_LEVEL_CRASHES``).
+CELL_RATIO_LIMIT = catalan_recording.RATIO_LIMIT
+CELL_MIN_SHARE = catalan_recording.MIN_RATE
+MIN_CELL_SEVERE = 30
+MIN_CELL_UNRECORDED = 150
+# The municipalities the pages name, by their INE code: the cities whose records code a field their
+# own way (Barcelona and Madrid) or fill one in according to the outcome in some years.
+CITY_NAMES = {
+    "01059": "Vitoria-Gasteiz",
+    "08019": "Barcelona",
+    "20069": "Donostia/San Sebastián",
+    "28079": "Madrid",
+    "29067": "Málaga",
+    "38038": "Santa Cruz de Tenerife",
+}
 # The hour of the crash (0-23), and the hours that are dark all year everywhere in Spain, 01:00 to
 # 04:59 (the earliest civil dawn, in the north-east in June, is after 05:30): a crash in them coded
 # in daylight is coded wrongly, so the share so coded shows how a force fills the lighting in.
@@ -331,19 +367,20 @@ def labels_in_text(predictors: tuple[str, ...]) -> str:
 # The junction type: DGT records it for a crash at a junction and leaves it empty otherwise, so it
 # shows where the junction flag is the wrong way round (:func:`inverted_junction_rows`).
 JUNCTION_TYPE = "NUDO_INFO"
+# The 24-hour counts are read too: :func:`city_year_rows` decides from them which municipality-years
+# leave a field unread.
 MODEL_COLUMNS = list(
     dict.fromkeys(
         ["ANYO", "COD_PROVINCIA", MUNICIPALITY, "fatal", "serious"]
         + [str(spec["source"]) for spec in PREDICTORS.values()]
-        + [JUNCTION_TYPE]
+        + [JUNCTION_TYPE, *RECORDING_OUTCOME]
     )
 )
 # With the right-of-way flags, which describe how priority was regulated at the junction: the
 # columns :func:`junction_coding_table` reads.
 JUNCTION_COLUMNS = [*MODEL_COLUMNS, *codes.PRIORI_COLUMNS]
-# With the 24-hour counts and the hour: the columns ``scripts/model.py`` reads,
-# :func:`outcome_recording_table` included.
-RECORDING_COLUMNS = [*JUNCTION_COLUMNS, *RECORDING_OUTCOME, HOUR]
+# With the hour: the columns ``scripts/model.py`` reads, :func:`outcome_recording_table` included.
+RECORDING_COLUMNS = list(dict.fromkeys([*JUNCTION_COLUMNS, *RECORDING_OUTCOME, HOUR]))
 
 # Road type 14, "other", is DGT's code for a road of no other type. A province-year in which more
 # than this share of the street-zone crashes carry it codes its urban streets that way (the four
@@ -483,6 +520,198 @@ def crash_type_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     )
     counts = ("severe", "other", "severe_crashes", "other_crashes")
     return out.drop(columns="_order").astype(dict.fromkeys(counts, int)).reset_index(drop=True)
+
+
+def _severe_at_recording(crashes: pd.DataFrame) -> pd.Series:
+    """A death or a hospital admission within 24 hours (``RECORDING_OUTCOME``)."""
+    missing = [column for column in RECORDING_OUTCOME if column not in crashes]
+    if missing:
+        raise KeyError(f"the city-year rule needs the 24-hour counts: {missing}")
+    counts = sum(pd.to_numeric(crashes[c], errors="coerce").fillna(0) for c in RECORDING_OUTCOME)
+    return counts.gt(0)
+
+
+def _unrecorded(crashes: pd.DataFrame, field: str) -> pd.Series:
+    """A field left unrecorded: its "unknown" or "not specified" level, as the model reads the
+    codes; never the structural "not applicable" (alignment on an urban street)."""
+    spec = PREDICTORS[field]
+    return _level_series(crashes[str(spec["source"])], spec).isin([UNKNOWN, NOT_SPECIFIED])
+
+
+def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
+    """How the records of each municipality, year and zone outside the Catalan provinces fill in
+    the fields ``NOT_READ_FIELDS``, among the crashes with a death or a hospital admission within 24
+    hours ("severe") and the others.
+
+    A cell is the crashes of one municipality as DGT codes it (its placeholder codes for small towns
+    included), one year and one zone; one police force mostly records each. One row per cell with
+    at least ``MIN_CELL_SEVERE`` severe crashes, and per field: the cell's crashes in each group,
+    those that leave the field unrecorded (:func:`_unrecorded`), their shares and the ratio of the
+    first share to the second. ``outcome_dependent`` applies the Catalan severity model's rule
+    (``CELL_MIN_SHARE``, ``CELL_RATIO_LIMIT``); ``not_read`` marks the outcome-dependent rows with
+    at least ``MIN_CELL_UNRECORDED`` crashes unrecorded, whose field the model does not read in that
+    cell (:func:`city_year_rows`). The Catalan provinces' records are left out: the model reads none
+    of these fields there."""
+    severe = _severe_at_recording(crashes)
+    province = crashes["COD_PROVINCIA"].astype(int)
+    outside = ~crashes["COD_PROVINCIA"].astype("Int16").astype(str).isin(CATALAN_PROVINCES)
+    parts = pd.DataFrame(
+        {
+            "province": province,
+            "municipality": crashes[MUNICIPALITY].astype("string").fillna("").astype(str),
+            "year": crashes["ANYO"].astype(int),
+            "zone": _level_series(crashes["ZONA"], PREDICTORS["zone"]),
+            "severe": severe,
+            **{field: _unrecorded(crashes, field) for field in NOT_READ_FIELDS},
+        }
+    )[outside.to_numpy()]
+    keys = ["province", "municipality", "year", "zone"]
+    grouped = parts.groupby([*keys, "severe"])
+    counts = (
+        grouped.size().unstack("severe", fill_value=0).reindex(columns=[True, False], fill_value=0)
+    )
+    counts.columns = ["severe_crashes", "other_crashes"]
+    counts = counts[counts.severe_crashes >= MIN_CELL_SEVERE]
+    unrecorded = (
+        grouped[list(NOT_READ_FIELDS)]
+        .sum()
+        .unstack("severe", fill_value=0)
+        .reindex(columns=pd.MultiIndex.from_product([NOT_READ_FIELDS, [True, False]]), fill_value=0)
+    )
+    names = codes.labels_for("COD_PROVINCIA")
+    rows = []
+    for field in NOT_READ_FIELDS:
+        part = counts.copy()
+        part["severe_unrecorded"] = unrecorded[(field, True)].reindex(part.index, fill_value=0)
+        part["other_unrecorded"] = unrecorded[(field, False)].reindex(part.index, fill_value=0)
+        part.insert(0, "field", field)
+        rows.append(part.reset_index())
+    out = pd.concat(rows, ignore_index=True)
+    out["unrecorded"] = out.severe_unrecorded + out.other_unrecorded
+    out["unrecorded_share_severe"] = out.severe_unrecorded / out.severe_crashes
+    out["unrecorded_share_other"] = out.other_unrecorded / out.other_crashes.where(
+        out.other_crashes > 0
+    )
+    out["ratio_severe_to_other"] = out.unrecorded_share_severe / out.unrecorded_share_other.where(
+        out.unrecorded_share_other > 0
+    )
+    ratio = out.ratio_severe_to_other
+    out["outcome_dependent"] = (out.unrecorded_share_other >= CELL_MIN_SHARE) & (
+        (ratio <= 1 / CELL_RATIO_LIMIT) | (ratio >= CELL_RATIO_LIMIT)
+    )
+    out["not_read"] = out.outcome_dependent & (out.unrecorded >= MIN_CELL_UNRECORDED)
+    out["province_name"] = [names.get(str(p), str(p)) for p in out.province]
+    out["city"] = out.municipality.map(CITY_NAMES).fillna("")
+    out["field_label"] = out.field.map(PREDICTOR_LABELS)
+    order = {field: i for i, field in enumerate(NOT_READ_FIELDS)}
+    out = out.assign(_order=out.field.map(order)).sort_values(
+        ["province", "municipality", "year", "zone", "_order"]
+    )
+    counts_columns = [
+        "severe_crashes",
+        "other_crashes",
+        "severe_unrecorded",
+        "other_unrecorded",
+        "unrecorded",
+    ]
+    columns = [
+        "province",
+        "province_name",
+        "municipality",
+        "city",
+        "year",
+        "zone",
+        "field",
+        "field_label",
+        *counts_columns,
+        "unrecorded_share_severe",
+        "unrecorded_share_other",
+        "ratio_severe_to_other",
+        "outcome_dependent",
+        "not_read",
+    ]
+    out = out[columns].astype(dict.fromkeys(counts_columns, int))
+    return out.reset_index(drop=True)
+
+
+def city_years_not_read(table: pd.DataFrame) -> pd.DataFrame:
+    """The cells of :func:`city_year_recording_table` (as written or read back from its CSV) whose
+    fields the model leaves unread: one row per cell, with its city's name, its fields in predictor
+    order (``fields``) and the crashes that leave them unrecorded (``unrecorded``, the most of any
+    of its fields), largest city first."""
+    rows = table[table.not_read.astype(bool)].copy()
+    rows["city"] = rows.city.fillna("").astype(str)
+    order = {field: i for i, field in enumerate(NOT_READ_FIELDS)}
+    rows["_order"] = rows.field.map(order)
+    keys = ["city", "province", "year", "zone"]
+    cells = (
+        rows.sort_values([*keys, "_order"])
+        .groupby(keys, sort=False)
+        .agg(
+            fields=("field", tuple),
+            unrecorded=("unrecorded", "max"),
+            crashes=("severe_crashes", "first"),
+            other_crashes=("other_crashes", "first"),
+        )
+        .reset_index()
+    )
+    cells["crashes"] = cells.crashes + cells.other_crashes
+    size = cells.groupby("city").unrecorded.transform("sum")
+    cells = cells.assign(_size=size).sort_values(
+        ["_size", "city", "year"], ascending=[False, True, True]
+    )
+    return cells.drop(columns=["_size", "other_crashes"]).reset_index(drop=True)
+
+
+def city_years_in_text(table: pd.DataFrame, with_fields: bool = True) -> str:
+    """The cells the model leaves unread, in words: "Málaga's records of 2018 (weather and road
+    surface) and 2019 (road surface), Donostia/San Sebastián's of 2023 (...)", or without the
+    fields "Málaga's records of 2018 and 2019, ..."."""
+    cells = city_years_not_read(table)
+    parts = []
+    for i, (city, rows) in enumerate(cells.groupby("city", sort=False)):
+        years = _join_words(
+            [
+                f"{int(row.year)} ({labels_in_text(tuple(row.fields))})"
+                if with_fields
+                else str(int(row.year))
+                for row in rows.itertuples()
+            ]
+        )
+        parts.append(f"{city}'s {'records ' if i == 0 else ''}of {years}")
+    return _join_words(parts)
+
+
+def _join_words(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def city_year_rows(
+    crashes: pd.DataFrame, table: pd.DataFrame | None = None
+) -> dict[str, pd.Series]:
+    """For each field of ``NOT_READ_FIELDS``, the crashes of the municipality-year-zone cells whose
+    records fill it in according to the outcome (``not_read`` in
+    :func:`city_year_recording_table`): every crash of such a cell, with the outcome or without,
+    so that the level they take in the field carries nothing about which of them had it."""
+    table = city_year_recording_table(crashes) if table is None else table
+    keys = pd.MultiIndex.from_arrays(
+        [
+            crashes["COD_PROVINCIA"].astype(int),
+            crashes[MUNICIPALITY].astype("string").fillna("").astype(str),
+            crashes["ANYO"].astype(int),
+            _level_series(crashes["ZONA"], PREDICTORS["zone"]),
+        ]
+    )
+    out = {}
+    for field in NOT_READ_FIELDS:
+        cells = table[table.field.eq(field) & table.not_read.astype(bool)]
+        index = pd.MultiIndex.from_frame(
+            cells[["province", "municipality", "year", "zone"]].astype(
+                {"province": int, "municipality": str, "year": int, "zone": str}
+            )
+        )
+        out[field] = pd.Series(keys.isin(index), index=crashes.index, name=field)
+    return out
 
 
 def road_coding_table(crashes: pd.DataFrame) -> pd.DataFrame:
@@ -716,6 +945,8 @@ def levels(predictor: str) -> list[str]:
     extra = [str(spec["fallback"]), NOT_SPECIFIED, NOT_APPLICABLE]
     if predictor in NOT_READ_FIELDS or predictor in CITY_NOT_READ_FIELDS:
         extra.append(NOT_READ)
+    if predictor in NOT_READ_FIELDS:
+        extra.append(NOT_READ_CITY_YEAR)
     return base + [level for level in dict.fromkeys(extra) if level not in base]
 
 
@@ -724,6 +955,7 @@ def model_frame(
     junction: str = JUNCTION_TREATMENT,
     not_read: tuple[str, ...] = NOT_READ_FIELDS,
     city_not_read: tuple[str, ...] = CITY_NOT_READ_FIELDS,
+    city_years: bool = True,
 ) -> pd.DataFrame:
     """One row per crash: outcomes, province, municipality, numeric ``crash_year`` and every
     predictor as an ordered categorical (``year`` is the categorical predictor).
@@ -733,7 +965,10 @@ def model_frame(
     :func:`road_codes` and the crash type through :func:`crash_type_codes`. Every crash in the
     Catalan provinces' records takes ``NOT_READ`` in the fields of ``not_read``, and every crash in
     Barcelona city's in those of ``city_not_read``; ``models.location_sensitivity`` passes an empty
-    ``not_read`` to read the Catalan fields as recorded, for comparison only."""
+    ``not_read`` to read the Catalan fields as recorded, for comparison only. With ``city_years``,
+    every crash of a municipality-year-zone cell whose records fill a field in according to the
+    outcome takes ``NOT_READ_CITY_YEAR`` in that field (:func:`city_year_rows`); ``False`` reads
+    those fields as recorded, for comparison only (``models.city_year_sensitivity``)."""
     if crashes is None:
         crashes = pd.read_parquet(PROCESSED_CRASHES, columns=MODEL_COLUMNS)
     unknown_fields = (set(not_read) - set(NOT_READ_FIELDS)) | (
@@ -741,6 +976,8 @@ def model_frame(
     )
     if unknown_fields:
         raise ValueError(f"fields the model always reads: {sorted(unknown_fields)}")
+    cells = city_year_recording_table(crashes) if city_years else None
+    unread_cells = city_year_rows(crashes, cells) if cells is not None else {}
     out = pd.DataFrame(index=crashes.index)
     out["crash_year"] = crashes["ANYO"].astype("int16")
     out["province"] = crashes["COD_PROVINCIA"].astype("Int16").astype(str)
@@ -770,11 +1007,15 @@ def model_frame(
             mapped[catalan] = NOT_READ
         if name in city_not_read:
             mapped[city] = NOT_READ
+        if name in unread_cells:
+            mapped[unread_cells[name].to_numpy()] = NOT_READ_CITY_YEAR
         counts = mapped.value_counts()
+        # A level that marks a field not read is never merged: its crashes would be read as
+        # recorded at the reference.
         small = {
             str(level): int(count)
             for level, count in counts.items()
-            if count < MIN_LEVEL_CRASHES and level != reference
+            if count < MIN_LEVEL_CRASHES and level != reference and level not in NOT_READ_LEVELS
         }
         if small and len(crashes) >= MIN_LEVEL_CRASHES:
             mapped[mapped.isin(list(small))] = reference
@@ -798,6 +1039,10 @@ def model_frame(
     out.attrs["not_read"] = tuple(not_read)
     out.attrs["city_not_read"] = tuple(city_not_read)
     out.attrs["city_not_read_crashes"] = int(city.sum()) if city_not_read else 0
+    # The crashes of the municipality-year-zone cells left unread, field by field.
+    out.attrs["city_years_not_read"] = {
+        name: int(rows.sum()) for name, rows in unread_cells.items() if rows.any()
+    }
     # The Catalan crashes coded 9 that the model reads as falls (Barcelona city's included only
     # when its crash type is read).
     falls = crash_type_codes(crashes).ne(

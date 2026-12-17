@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from dgt_stats import dgt_coding, io_population
+from dgt_stats import dgt_coding, features, io_population
 from dgt_stats.microdata import sources
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROCESSED_DATA_DIR, TABLES_DIR
 
@@ -191,14 +191,30 @@ def _dgt_artefacts() -> str:
     catalan = places[places.place.isin(["Barcelona city", "Catalonia outside Barcelona city"])]
     animal = catalan.groupby("year")[f"code_{dgt_coding.ANIMAL_CODE}"].sum()
     early = dgt_coding.EARLY_LAST_YEAR
-    return text + (
+    other_year = dgt_coding.BASQUE_OTHER_YEAR
+    text += (
         "; the Catalan provinces code falls as overturns, have no chain-collision code and code "
         f"animal strikes only from {int(animal.index[animal > 0].min())}; Barcelona city's crash "
         f"type changes between {first} and {dgt_coding.BARCELONA_SETTLED}; Madrid city's zone, "
-        f"weather and head-on and side collisions, and Andalusia's weather and surface, change "
-        f"after {early}; the Basque Country's falls, crash types and missing values differ in "
-        f"{first}, {dgt_coding.BASQUE_OTHER_YEAR} and {last} from its other years "
+        "weather, run-offs and head-on and side collisions, and Andalusia's weather and surface, "
+        f"change after {early}; the Basque Country's records code no falls and more chain "
+        f"collisions in {first}, collisions with an obstacle where their other years code "
+        f"run-offs in {first + 1}-{other_year - 1}, far more crashes as other crash types in "
+        f"{other_year}, and more missing values in {first} and {last} "
         "(`dgt_audit_place_coding` and `dgt_audit_fall_coding`)"
+    )
+    city_years = _table("q3_city_year_recording")
+    if city_years is None:
+        return text + "; run `scripts/model.py` for the city-years recorded by the outcome"
+    cells = features.city_years_not_read(city_years)
+    flagged = set(city_years.field[city_years.not_read.astype(bool)])
+    fields = [features.PREDICTOR_LABELS[name].lower() for name in features.PREDICTORS]
+    fields = [label for name, label in zip(features.PREDICTORS, fields) if name in flagged]
+    named = fields[0] if len(fields) == 1 else ", ".join(fields[:-1]) + " or " + fields[-1]
+    return text + (
+        f"; on their urban streets, {features.city_years_in_text(city_years, with_fields=False)} "
+        f"fill the {named} in according to the outcome, {_count(len(cells))} city-years outside "
+        "Catalonia (`q3_city_year_recording`)"
     )
 
 
