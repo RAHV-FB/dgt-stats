@@ -4,9 +4,11 @@ The source register: who publishes each file under `data/raw/`, what it holds, i
 known coding breaks and the terms on which it may be reused. Paths are relative to `data/raw/`,
 where files are grouped by publisher (`dgt/`, `ine/`, `transportes/`, `cores/`, `catalonia/`,
 `barcelona/2025/`, `emef/`, `crtm/`, `idescat/`). `data/raw/manifest.csv` lists every file with
-size, SHA-256, source URL, description, the date added and, for files filed under a new name, the
-name it was downloaded as. Only files the code reads, or a published document a check compares
-against, are kept. What each dataset may be joined to is in [`DATA_CONTRACT.md`](DATA_CONTRACT.md).
+size, SHA-256, source URL, description, the date added and, for a file filed under a new name whose
+URL does not end in its original name (a member of a zip archive, a portal's download link, a
+browser's generic name), the name it was downloaded as. Only files the code reads, or a published
+document a check compares against, are kept. What each dataset may be joined to is in
+[`DATA_CONTRACT.md`](DATA_CONTRACT.md).
 
 The DGT, INE, Ministerio de Transportes and CORES files are the national context: trends,
 denominators, exposure, rates and aggregate comparisons. The EMEF and EDM2018 travel surveys
@@ -78,7 +80,7 @@ published; the manifest gives each workbook's checksum).
 
 | Provider | Files | Terms as published | Notice |
 |---|---|---|---|
-| DGT, catalogued on datos.gob.es | crash microdata and dictionary (`dgt/microdata/`) | free, non-exclusive licence for commercial and non-commercial reuse: name the origin of the data, do not distort its meaning, keep the date of last update, do not suggest that the publisher endorses the reuse, keep the metadata | <https://datos.gob.es/avisolegal>, the licence named in the catalogue record of the 2024 microdata |
+| DGT, catalogued on datos.gob.es | crash microdata and dictionary (`dgt/microdata/`) | free, non-exclusive licence for commercial and non-commercial reuse: name the origin of the data, do not distort its meaning, keep the date of last update, do not suggest that the publisher endorses the reuse, keep the metadata | <https://datos.gob.es/avisolegal>, the licence named in the catalogue record of the 2024 microdata (<https://datos.gob.es/catalogo/e00130502-ficheros-de-microdatos-de-accidentes-con-victimas-2024>, not archived here) |
 | DGT, from dgt.es | series, statistical tables, driver census, kilometre estimates and the speed-factor report (`dgt/tables/`, `dgt/census/`, `dgt/km_itv_2022/`, `dgt/km_itv_2024/`, `dgt/reports/`) | public-sector information within the scope of Ley 37/2007. DGT's legal notice claims the intellectual property of the portal, its graphic design and its code, states that unauthorised reproduction, distribution, commercialisation or transformation of those works other than for personal and private use is an infringement, and warns that unauthorised placement of the information the portal contains may lead to legal action; it grants no reuse licence for the statistics and names no licence at all. Redistribution of these files here therefore rests on the Ley 37/2007 regime for public-sector information, applying the datos.gob.es conditions above to every DGT file by this project's own choice; no permission has been requested from DGT | <https://www.dgt.es/contenido/aviso-legal/> |
 | INE | population (`ine/ine_poblacion_provincias_edad_sexo.csv`, `ine/ine_poblacion_edad_simple_sexo.csv`) | [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) unless a product says otherwise; processed data are cited as "Elaboración propia con datos extraídos del sitio web del INE: www.ine.es"; keep the date of last update; do not suggest that INE endorses the reuse | <https://www.ine.es/aviso_legal/> |
 | Ministerio de Transportes y Movilidad Sostenible | MOVILIA 2006 and 2007 workbooks (`transportes/movilia_2006.xls`, `transportes/movilia_2007.xls`); the toll-motorway traffic series (`transportes/peaje_trafico_total.xls`); the roads chapter of the Anuario Estadístico 2023 (`transportes/anuario_carreteras_2023.pdf`) | reusable for commercial and non-commercial purposes: cite "Origen de los datos: Ministerio de Transportes y Movilidad Sostenible", keep the date of last update, do not distort the content, do not suggest endorsement, keep the metadata | <https://www.transportes.gob.es/ministerio/aviso-legal> |
@@ -188,7 +190,7 @@ year and province by province.
   from about 32% to 10% in 2017, `CONDICION_FIRME = 9` falls, and fog flags rise from under 1% to
   several percent, a rise that is Barcelona's alone (its records code fog in 33-45% of crashes a
   year from 2017). Treat 2016 as not comparable to later years.
-- `CONDICION_METEO = 999` falls from about 10% in 2016-2018 to under 0.5% from 2019.
+- `CONDICION_METEO = 999` falls from about 10% in 2016-2018 to 0.5% or less from 2019.
 - `TIPO_VIA = 14` ("Otro") rises from 2.9% to 17.2% and `TITULARIDAD_VIA = 5` ("Otra") from 1.6% to
   22.0% between 2016 and 2024, while `TIPO_VIA = 9` ("Calle") falls from 59.9% to 47.5%: a coding
   change in the four Catalan provinces, which record no crash as a street in 2024. Use a collapsed
@@ -202,7 +204,8 @@ year and province by province.
   dual/single carriageway split is not comparable across 2020-2021, so conventional roads are
   taken as codes 4 to 6 together.
 - `ZONA = 4` (urban motorway or dual carriageway) falls from 0.6-0.7% of crashes in 2016-2018 to
-  0.1% or less from 2019; the grouped zone is unaffected.
+  0.1% or less from 2019, except 0.4% in 2021 (390 crashes, none of them in the four Catalan
+  provinces); the grouped zone is unaffected.
 - `NUDO = 1` (at a junction) rises from 38-40% of crashes in 2016-2022 to 43.5-43.7% in 2023-2024, and
   `NUDO_INFO = 999` from under 1% to about 15%. From 2023 the four Catalan provinces code `NUDO` the
   wrong way round (their at-junction share goes from 35-42% to 62-63%, elsewhere it stays at
@@ -239,9 +242,9 @@ year and province by province.
 |---|---|---|
 | `dgt/census/censo_conductores_<2023..2025>.txt` | 2023-2025 | pipe-delimited: province x sex x licence class x year of issue -> drivers. Classes are each driver's single highest class and sum to the number of drivers; the 2025 workbook counts permits, a different question. 2025 is UTF-8 with a byte-order mark |
 | `dgt/census/censo_conductores_edad_<2023..2025>.txt` | 2023-2025 | province x sex x age band (15-17, 18-20, 21-24, then five-year bands to 70-74, "Más de 74", "Se desconoce") -> permits and licences by class, including `NUM_PERMISOS_B`. 2023 and 2024 are Latin-1, 2025 UTF-8 with a byte-order mark |
-| `dgt/census/censo_tablas_<2014..2025>.xlsx` | 2014-2025 | published census tables; 2014-2023 include drivers by licence class x age band (plus men and women sheets), 2024 has only the province tables. Province totals are read from the 2025 workbook only, so `censo_tablas_2024.xlsx` is archived but not read |
+| `dgt/census/censo_tablas_<2014..2023>.xlsx`, `dgt/census/censo_tablas_2025.xlsx` | 2014-2023, 2025 | published census tables; 2014-2023 include drivers by licence class x age band (plus men and women sheets), which are read for licence holders by age, and from the 2025 workbook only the province totals are read (sheet `P_6_1_1_10`). The 2024 workbook holds only province tables, which nothing reads, so it is not kept |
 | `dgt/km_itv_2022/media_km_antiguedad_tipo_2022.xlsx` | 2022 | circulating fleet ("parque circulante": vehicles with an ITV, insurance, ownership-change, re-registration or fine record in the previous ten years) and mean annual km by vehicle type (7) and age band (5); multiplied, total vehicle-km by type. The means are the models' estimates for every vehicle (the 2022 report's table 11, "Valor Estimado"), not the version of that table in which observed inspection readings replace most of them. Heavy trucks and tractor units are one type |
-| `dgt/km_itv_2024/km_edad_propietario_2024.xlsx` | 2024 | vehicle category x age band of the **registered owner** (and a row for vehicles in a company's name) -> vehicles, total and mean annual km. Summed over the bands it reproduces the release's own fleet and kilometres per category to within 0.1%; the reader enforces 0.5%. The owner's age is not the driver's: there are about 0.23 cars per B-permit holder at 18-24 and about 1.1 at 75 and over |
+| `dgt/km_itv_2024/km_edad_propietario_2024.xlsx` | 2024 | vehicle category x age band of the **registered owner** (and a row for vehicles in a company's name) -> vehicles, total and mean annual km. Summed over the bands it falls short of the release's own fleet and kilometres per category by at most 0.13% (cars' kilometres); the reader allows 0.5%. The owner's age is not the driver's: there are about 0.23 cars per B-permit holder at 18-24 and about 1.1 at 75 and over |
 | `dgt/km_itv_2024/km_medios_tipo_2024.xlsx` | 2022-2024 | table 6 of the release: mean annual km by category from DGT's three estimation exercises, 2022, 2023 and 2024, side by side (its 2022 row equals the 2022 release's means and its 2023 row the 2023 report's table 10; the 2024 exercise used a different method, below), and a 2024 detail sheet of vehicles and total km |
 | `dgt/km_itv_2024/km_servicio_2024.xlsx` | 2024 | vehicle category x class of service (private; public: taxi, car hire with and without driver, driving school...) -> vehicles, total and mean annual km; the national car-km total, less taxis and ride-hailing cars |
 | `dgt/km_itv_2024/km_comunidades_2024.xlsx` | 2024 | table 9: mean annual km by category and the owner's autonomous community, with a 2024 detail sheet of vehicles and total km |
@@ -298,8 +301,8 @@ figure from them.
 | `cores/cores_consumos_pp.xlsx` | 1996-2026, monthly | CORES consumption of petroleum products in tonnes. The `Gasolinas` and `Gasoleos` sheets carry the automotive subtotals, whose sum is national road fuel, complete monthly from January 1996. Each subtotal is the sum of the product columns before it (biofuels included, checked to one part in a million) and each sheet gives the mass share of biofuel. It measures fuel sold, not distance |
 | `transportes/peaje_trafico_total.xls` | 1990-2026, monthly | Boletín Estadístico Online: average daily intensity and vehicle-kilometres on the whole state toll-motorway network. The `LONGITUD` column records the network length in service, which falls as concessions expire, so the series is a traffic index, never a denominator |
 | `transportes/anuario_carreteras_2023.pdf` | 2004-2023, annual | Anuario Estadístico 2023, roads chapter. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total (one part in ten thousand: 2009 is 0.002% short). Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 8.7%-11.2% of interurban deaths in the crash microdata (2016-2024) are on roads of municipal, other or unspecified owners |
-| `transportes/movilia_2006.xls` | 2006 | MOVILIA 2006 daily-mobility tables: trips by main mode x sex x age (the mode is "coche o moto" with no driver/passenger split), and car trips and their duration on a weekend against a working day, by province |
-| `transportes/movilia_2007.xls` | 2007 | MOVILIA 2007 long-distance tables: journeys over 50 km by age and mode (tables 13 and 18); journeys of drivers and passengers, not kilometres |
+| `transportes/movilia_2006.xls` | 2006 | MOVILIA 2006 daily-mobility tables, of which the code reads residents by province (table 9) and trips by main mode on an average working day and an average weekend day, by province (table 61) and by sex and age (table 64); the mode is "coche o moto", with no driver/passenger split |
+| `transportes/movilia_2007.xls` | 2007 | MOVILIA 2007 long-distance tables, of which the code reads journeys over 50 km by sex, age and main mode (table 13); journeys of drivers and passengers, not kilometres |
 
 ## Regional crash microdata (`catalonia/`, `barcelona/2025/`)
 
@@ -313,7 +316,7 @@ the DGT microdata.
 | `catalonia/accidents_morts_ferits_greus_catalunya_2010_2023.csv` (`export.csv`) | 2010-2023, Catalonia | one row per crash with at least one death or serious injury, with place, road, conditions, victims and units involved; no slight-injury crashes and no identifier |
 | `barcelona/2025/accidents_gu_bcn_2025.csv` (`download.csv`) | 2025, Barcelona city | one row per crash the Guàrdia Urbana attended: place, time, victim counts by severity and vehicles involved |
 | `barcelona/2025/accidents_persones_gu_bcn_2025.csv` (`download(1).csv`) | 2025 | the people the police recorded (drivers, passengers, pedestrians, injured or not) with age, sex, role, vehicle type and victimisation |
-| `barcelona/2025/accidents_vehicles_gu_bcn_2025.csv` (`download(2).csv`) | 2025 | vehicle records (type, make, model, colour, licence class and age of licence); not shown to be one row per vehicle and with no vehicle key, so only the presence of a vehicle type in a crash is used |
+| `barcelona/2025/accidents_vehicles_gu_bcn_2025.csv` (`download(2).csv`) | 2025 | vehicle records (type, make, model, colour, licence class and age of licence); not shown to be one row per vehicle and with no vehicle key, so its rows are only counted, never read as vehicles |
 | `barcelona/2025/accidents_causes_mediates_gu_bcn_2025.csv` (`download(3).csv`) | 2025 | mediate causes recorded for each crash (alcohol, speed, drugs, road surface, signals, weather, objects or animals); a single blank row means none was recorded |
 | `barcelona/2025/accidents_causa_conductor_gu_bcn_2025.csv` (`download(4).csv`) | 2025 | driver-related causes recorded for each crash, with no key to the person or vehicle concerned |
 | `barcelona/2025/accidents_tipus_gu_bcn_2025.csv` (`download(5).csv`) | 2025 | the type of each crash (collision, run-over, fall...), one row per crash; "Encalç", the Catalan file's term for a rear-end collision, marks mostly serious crashes |

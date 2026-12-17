@@ -97,12 +97,6 @@ def presence_field(column: str) -> bool:
 # regulated there. For a crash NUDO places away from a junction DGT leaves the junction type empty
 # and, having no "not applicable" code for the right-of-way flags, mostly writes 999 in them.
 JUNCTION_FIELDS = ("NUDO_INFO", *codes.PRIORI_COLUMNS)
-# The number of the road met at the junction. It is not a candidate (a road number, not a coded
-# circumstance), but it describes the junction too: DGT fills it in only for crashes at one (99.9%
-# of its filled cells), so where it is read (the data page's missing-values chart) the junction
-# rule applies to it as well.
-CROSSING_ROAD = "CARRETERA_CRUCE"
-AT_JUNCTION_ONLY = (*JUNCTION_FIELDS, CROSSING_ROAD)
 
 
 def junction_code() -> int:
@@ -124,10 +118,9 @@ def statuses(frame: pd.DataFrame, columns: tuple[str, ...] = CANDIDATES) -> pd.D
     A cell where the field does not apply is "not applicable", whether DGT's dictionary says so
     with a code (998, as in the pavement field) or the field's own logic does: an empty presence
     field (:func:`presence_field`) is the recorded "no", and an empty or "not specified" junction
-    field (:data:`JUNCTION_FIELDS`, and the crossing road where it is read) in a crash NUDO places
-    away from a junction does not apply. A junction field with a recorded value stays observed
-    wherever NUDO places the crash, and a crash with no NUDO value keeps its junction fields as
-    they are. NUDO is read as ``frame`` holds it.
+    field (:data:`JUNCTION_FIELDS`) in a crash NUDO places away from a junction does not apply. A
+    junction field with a recorded value stays observed wherever NUDO places the crash, and a crash
+    with no NUDO value keeps its junction fields as they are. NUDO is read as ``frame`` holds it.
     """
     nudo = pd.to_numeric(frame["NUDO"], errors="coerce")
     away = nudo.notna() & nudo.ne(junction_code())
@@ -136,48 +129,10 @@ def statuses(frame: pd.DataFrame, columns: tuple[str, ...] = CANDIDATES) -> pd.D
         status = codes.status(column, frame[column]).astype(str)
         if presence_field(column):
             status = status.replace("empty", "observed")
-        if column in AT_JUNCTION_ONLY:
+        if column in JUNCTION_FIELDS:
             status = status.mask(away & status.isin(["empty", "not_specified"]), "not_applicable")
         out[column] = status
     return pd.DataFrame(out, index=frame.index)
-
-
-def recording_by_year(
-    frame: pd.DataFrame | None = None,
-    status: pd.DataFrame | None = None,
-    columns: tuple[str, ...] = CANDIDATES,
-) -> pd.DataFrame:
-    """Per year and field of ``columns``: the crashes, those the field applies to (every status of
-    :func:`statuses` but "not applicable") and those with a value recorded ("observed").
-
-    The missing-values chart on the data page draws these fields from this table, so it judges
-    each field on the crashes it applies to by the same rule as checks 6 and 7.
-    """
-    frame = read() if frame is None else frame
-    status = statuses(frame, columns) if status is None else status
-    year = pd.to_numeric(frame.ANYO, errors="coerce").astype(int)
-    parts = []
-    for column in columns:
-        counts = (
-            pd.DataFrame(
-                {
-                    "year": year,
-                    "rows": True,
-                    "applies": status[column].ne("not_applicable"),
-                    "recorded": status[column].eq("observed"),
-                }
-            )
-            .groupby("year")
-            .sum()
-            .astype(int)
-            .reset_index()
-        )
-        counts.insert(1, "column", column)
-        parts.append(counts)
-    out = pd.concat(parts, ignore_index=True)
-    out["share_applies"] = out.applies / out.rows
-    out["share_recorded_where_applies"] = out.recorded / out.applies
-    return out
 
 
 # A presence field read as one records its condition in few crashes: elsewhere fog or strong wind

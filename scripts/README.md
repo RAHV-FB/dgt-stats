@@ -1,23 +1,25 @@
 # Scripts
 
-The command-line entry points. They run in this order. `fetch_ine.py` and `fetch_edm.py` stand
-outside the build.
+The command-line entry points. They run in this order, except that `analyse.py figures` runs after
+`exposure_risk.py`. `fetch_ine.py`, `fetch_edm.py` and `build_fonts.py` stand outside the build.
 
-- `ingest.py {microdata,tables,exposure,reports,validate,all} [--years Y ...] [--force] [-v]`: the
-  DGT, INE, traffic and fuel files under `data/raw/` parsed into `data/staging/dgt/`, and the
-  reconciliation against DGT's published totals (about 4-5 minutes for `all`).
+- `ingest.py {microdata,tables,exposure,reports,validate,all} [--years Y ...] [--force] [-v]`: DGT's
+  files under `data/raw/` parsed into `data/staging/dgt/`, and the reconciliation against DGT's
+  published totals (about 4-5 minutes for `all`). The INE, fuel and traffic files are read from
+  `data/raw/` by the steps that use them.
 - `build_tables.py [--force]`: `data/staging/dgt/` to `data/processed/dgt_accidentes.parquet`
-  (derived fields and labels).
+  (derived fields: outcome flags, zone, road group, hour band, night and weekend).
 - `model.py`: the associations between recorded circumstances and crash severity in DGT's crash
   records, with their sensitivity fits and holdout (`q3_*` tables; about four minutes).
 - `analyse.py {tables,figures,all}`: the national result tables, including the crash explorer's
   table (`explore_dgt_crashes`; about a minute), and the SVG figures with their captions (under a
-  minute). `tables` needs only the processed layer; `figures` also needs the regional tables from
-  `microdata.py` and `severity_model.py`.
+  minute). `tables` needs the staging and processed layers. `figures` reads the tables of every
+  other step, `exposure_risk.py`'s included, so it runs after them.
 - `microdata.py {build,quality,features,analyse,sources}`: the Catalan and Barcelona layers. `build`
   makes staging and processed tables from the raw files, `quality` the data-quality checks,
-  `features` the model matrices, `analyse` the descriptive tables and DGT's coding tables, and `sources` the comparison of the
-  Catalan file with DGT's counts (the steps take under a minute together).
+  `features` the model matrices, `analyse` the descriptive tables, DGT's coding tables and the
+  reconciliation of the Catalan file with DGT's counts, and `sources` the comparison of how each
+  source is recorded (`source_comparison.csv`; the steps take under a minute together).
 - `severity_model.py`: the Catalan penalised logistic model, its nested rolling-origin evaluation
   against a simple table, and the tests within Catalonia (`sev_*` tables; about five minutes).
 - `emef.py {build,exposure,all}`: the EMEF 2014-2024 survey read and harmonised, and working-day
@@ -37,6 +39,10 @@ outside the build.
   population extracts in `data/raw/ine/`, or filters an already downloaded copy.
 - `fetch_edm.py [--from-dir DIR]`: rebuilds the committed extracts of the Madrid household travel
   survey 2018 in `data/raw/crtm/edm2018/` from the CRTM's workbooks.
+- `build_fonts.py DIR`: cuts the committed font subsets (the site's Nunito Sans and the charts'
+  STIX Two Text) from the open fonts in `DIR`, taken from the google/fonts repository, to the
+  character set the site's stylesheet declares. Needed only to change the character set or update
+  a font; it needs `fonttools` with Brotli.
 
 Scripts are thin. Reusable logic is in `src/dgt_stats/` and covered by tests. Set `OMP_NUM_THREADS=1`,
 `OPENBLAS_NUM_THREADS=1` and `MKL_NUM_THREADS=1` for the fitting steps.

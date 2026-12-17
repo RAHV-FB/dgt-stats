@@ -62,7 +62,7 @@ def test_the_two_series_agree_on_the_shape_of_a_spanish_year() -> None:
     assert seasonal_fuel.corr(seasonal_toll) > 0.7
     assert seasonal_fuel.idxmax() == 7 and seasonal_toll.idxmax() == 8
     # The toll network is holiday traffic and swings far harder than national fuel sales, which
-    # is why the policy page treats the two as different measurements rather than one exposure.
+    # is why the seasons page treats the two as different measurements rather than one exposure.
     assert seasonal_toll.max() - seasonal_toll.min() > 3 * (
         seasonal_fuel.max() - seasonal_fuel.min()
     )
@@ -85,11 +85,30 @@ def test_measured_interurban_kilometres_parse_every_year_and_add_up() -> None:
     assert km[shares].stack().between(0.03, 0.25).all()
 
 
-def test_road_fuel_carries_its_published_biofuel_share() -> None:
+def test_road_fuel_does_not_depend_on_the_columns_it_does_not_read(tmp_path, monkeypatch) -> None:
+    """The reader takes the two automotive subtotals and nothing else: a CORES release that
+    relabels the biofuel shares beside them, which no analysis reads, gives the same series."""
+    import openpyxl
+
     fuel = io_traffic.read_cores_fuel()
-    shares = fuel[["petrol_bio_share", "diesel_bio_share"]]
-    # CORES reports the share from 2007; it is a fraction of each subtotal by mass.
-    assert shares[fuel.year < 2005].isna().all().all()
-    reported = shares[fuel.year >= 2008]
-    assert reported.notna().all().all()
-    assert ((reported >= 0) & (reported < 0.2)).all().all()
+    assert list(fuel.columns) == [
+        "period",
+        "year",
+        "month",
+        "petrol_tonnes",
+        "diesel_tonnes",
+        "road_fuel_tonnes",
+    ]
+    workbook = openpyxl.load_workbook(CORES_FUEL_PATH)
+    relabelled = 0
+    for sheet in io_traffic.CORES_SHEETS:
+        for row in workbook[sheet].iter_rows():
+            for cell in row:
+                if isinstance(cell.value, str) and cell.value.strip().startswith("% biocomb."):
+                    cell.value = "share of biofuel"
+                    relabelled += 1
+    assert relabelled == 2
+    copy = tmp_path / "cores.xlsx"
+    workbook.save(copy)
+    monkeypatch.setattr(io_traffic, "CORES_FUEL_PATH", copy)
+    pd.testing.assert_frame_equal(io_traffic.read_cores_fuel(), fuel)

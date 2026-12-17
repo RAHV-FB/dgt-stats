@@ -8,23 +8,23 @@ for, and what it may never be joined to, is in [`docs/DATA_CONTRACT.md`](../docs
 
 | Layer | Contents | Written by | In Git |
 |---|---|---|---|
-| `raw/<source>/` | source files byte for byte, listed in `raw/manifest.csv` (path, size, SHA-256, source URL, description, date added, name it was downloaded as) | download | yes |
+| `raw/<source>/` | source files byte for byte, apart from four extracts written by `scripts/fetch_ine.py` and `scripts/fetch_edm.py`, listed in `raw/manifest.csv` (path, size, SHA-256, source URL, description, date added and, where the URL does not end in it, the name a file was downloaded as) | download | yes |
 | `staging/<source>/` | parsed files: harmonised column names and types, values unchanged | `scripts/ingest.py` (`staging/dgt`), `scripts/microdata.py build` (`staging/barcelona`, `staging/catalonia`) | no |
-| `processed/` | validated tables at one documented unit of observation | `scripts/build_tables.py`, `scripts/microdata.py build` | no |
+| `processed/` | validated tables at one documented unit of observation | `scripts/build_tables.py`, `scripts/microdata.py build`, `scripts/emef.py build` | no |
 | `features/` | model matrices: id, target, grouping key, features and a provenance record | `scripts/microdata.py features` | no |
 
 The raw sources:
 
 | Folder | Publisher | Files |
 |---|---|---|
-| `raw/dgt/microdata/` | Dirección General de Tráfico | crash microdata 2016–2024 (one row per crash with victims), code dictionary, catalogue record |
+| `raw/dgt/microdata/` | Dirección General de Tráfico | crash microdata 2016–2024 (one row per crash with victims) and code dictionary |
 | `raw/dgt/tables/` | DGT | yearbook historical series 1993–2024; statistical tables as 2020–2024 workbooks plus the 2014–2019 chapters |
 | `raw/dgt/tables/chapters/<year>/` | DGT | for 2014–2019 only the statistical tables of group 4 and group 6 |
-| `raw/dgt/census/` | DGT | driver census by class and by age (text extracts 2023–2025) and published census tables 2014–2025 |
+| `raw/dgt/census/` | DGT | driver census by class and by age (text extracts 2023–2025) and published census tables 2014–2023 and 2025 (the 2024 workbook is not read, so it is not kept) |
 | `raw/dgt/km_itv_2022/`, `raw/dgt/km_itv_2024/` | DGT | kilometre estimates from ITV inspections |
-| `raw/dgt/reports/` | DGT | thematic reports and yearbook errata (PDF) |
+| `raw/dgt/reports/` | DGT | the speed-factor thematic report (PDF) |
 | `raw/ine/` | INE | residents by province, age and sex, and of Spain by single year of age and sex, 2002–2025 (extracts written by `scripts/fetch_ine.py`) |
-| `raw/crtm/edm2018/` | Consorcio Regional de Transportes de Madrid (CRTM) | Madrid household travel survey 2018: respondents, car-driver trips and codebook (extracts written by `scripts/fetch_edm.py`; CRTM open-data licence, "Powered by CRTM") |
+| `raw/crtm/edm2018/` | Consorcio Regional de Transportes de Madrid (CRTM) | Madrid household travel survey 2018: respondents and car-driver trips (extracts written by `scripts/fetch_edm.py`; CRTM open-data licence, "Powered by CRTM") |
 | `raw/transportes/` | Ministerio de Transportes | yearbook roads chapter 2023 (vehicle-km by road type), toll-motorway traffic, MOVILIA 2006–2007 |
 | `raw/cores/` | CORES | monthly road fuel by product |
 | `raw/idescat/` | Idescat | the release on the 2024 census and economic activity (employed people aged 65 and over in Catalonia) |
@@ -32,7 +32,7 @@ The raw sources:
 | `raw/barcelona/2025/` | Ajuntament de Barcelona, Guàrdia Urbana | six crash tables for 2025 sharing `Numero_expedient` (downloaded as `download.csv` … `download(5).csv`) |
 | `raw/emef/2024/emef_2024_executive_summary.pdf` | AMB, Institut Metròpoli | the EMEF 2024 executive summary: published figures that check the survey processing, the 2019–2024 universes, and the 2024 sample and fieldwork dates |
 | `raw/emef/docs/` | IERMB (now Institut Metròpoli) | the EMEF methodology report 2003–2018 (universes, samples and sampling strata by year) |
-| `raw/emef/<year>/` | Autoritat del Transport Metropolità (ATM), Idescat and Institut Metròpoli, published on the Observatori de la Mobilitat de Catalunya (omc.cat) | EMEF working-day mobility survey, public-use microdata 2014–2024: one trip file, one respondent file (published as `Individus` or, in 2018–2020 and 2023, `Opinió`) and one dictionary per year; the 2022 dictionary in its first and revised releases |
+| `raw/emef/<year>/` | Autoritat del Transport Metropolità (ATM), Idescat and Institut Metròpoli, published on the Observatori de la Mobilitat de Catalunya (omc.cat) | EMEF working-day mobility survey, public-use microdata 2014–2024: one trip file, one respondent file (published as `Individus` or, in 2018–2020 and 2023, `Opinió`) and one dictionary per year |
 
 The EMEF files were downloaded from the survey's page on omc.cat and renamed `emef_<year>_trips.csv`,
 `emef_<year>_persons.csv` and `emef_<year>_dictionary.xlsx`; every one is byte-identical to the file
@@ -47,23 +47,26 @@ same table and year.
 ## Building the layers
 
 ```bash
-python scripts/ingest.py all          # raw/dgt etc. -> staging/dgt, reconciliation checks (about 5 minutes)
+python scripts/ingest.py all          # raw/dgt -> staging/dgt, reconciliation checks (about 5 minutes)
 python scripts/build_tables.py        # processed/dgt_accidentes.parquet: national crashes + derived fields
 python scripts/microdata.py build     # Catalonia and Barcelona: staging and processed tables
 python scripts/microdata.py features  # model matrices (after `quality`)
+python scripts/emef.py build          # raw/emef -> processed/emef_persons.parquet and emef_trips.parquet
 ```
 
 The data layers have separate roles (`docs/DATA_CONTRACT.md`): DGT and INE are
 the national context; the Catalan file is the crash microdata the severity model is fitted to; the
-Barcelona files are the person-level microdata. Records are never merged across sources.
+Barcelona files are the person-level microdata; the EMEF survey gives car-driving kilometres by
+age. Records are never merged across sources.
 
 | Output | Unit | Notes |
 |---|---|---|
-| `processed/dgt_accidentes.parquet` | one DGT crash with victims, 2016–2024 | outcome flags, zone, road group, hour band, status companions and English labels added beside the codes |
+| `processed/dgt_accidentes.parquet` | one DGT crash with victims, 2016–2024 | outcome flags (fatal, serious, deaths, vulnerable road users' deaths), zone, road group, hour band, night and weekend added beside the codes |
 | `processed/catalonia_severe_crashes.parquet` | one Catalan crash with a death or serious injury | surrogate `cat_crash_id`; all 58 source columns kept; parsed hour, posted speed limit only where signposted, unit-type flags |
-| `processed/barcelona_accidents.parquet` | one Barcelona crash | crash table + accident type (one-to-one) + aggregated causes, vehicle-type presence and person-role counts; corrected UTM beside the source columns |
+| `processed/barcelona_accidents.parquet` | one Barcelona crash | crash table + accident type (one-to-one) + aggregated causes and person-role counts |
 | `processed/barcelona_people.parquet` | one person record | raw victimisation kept; `serious_or_fatal` target with blanks and natural deaths left missing |
-| `processed/barcelona_crash_*.parquet` | one crash | the cause and vehicle-type aggregates on their own |
+| `processed/barcelona_crash_*.parquet` | one crash | the mediate-cause and driver-cause aggregates on their own |
+| `processed/emef_persons.parquet`, `processed/emef_trips.parquet` | one EMEF respondent; one trip | 2014–2024 harmonised across the editions, written only after every check of `emef/ingest.py` passes |
 | `features/*.parquet` | one observation per model | each file has a `.json` provenance record beside it |
 
 Existing outputs of the national layer are skipped unless `--force` is given; the microdata

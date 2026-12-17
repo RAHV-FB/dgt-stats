@@ -1,9 +1,11 @@
 """Shared project paths and file-location helpers.
 
-The data directory has four layers, each produced only from the one before it:
+The data directory has four layers, each produced only from the ones before it:
 
-``data/raw/<source>/``  source files byte for byte, grouped by publisher and listed with their
-                         SHA-256 in ``data/raw/manifest.csv``; never edited
+``data/raw/<source>/``  source files byte for byte (and four extracts written by
+                         ``scripts/fetch_ine.py`` and ``scripts/fetch_edm.py``), grouped by
+                         publisher and listed with their SHA-256 in ``data/raw/manifest.csv``;
+                         never edited
 ``data/staging/<source>/`` parsed copies with harmonised column names and types; raw values kept
 ``data/processed/``     validated tables at a documented unit of observation
 ``data/features/``      the model matrices, one row per observation, with id, target and group
@@ -63,7 +65,10 @@ ROAD_TRAFFIC_PATH = RAW_TRANSPORTES_DIR / "anuario_carreteras_2023.pdf"
 
 MICRODATA_YEARS = tuple(range(2016, 2025))
 CENSUS_YEARS = (2023, 2024, 2025)
-CENSUS_TABLE_YEARS = tuple(range(2014, 2026))
+# Years whose published census tables are kept, the ones the code reads: the class-by-age tables
+# of 2014-2023 (``io_exposure.CENSUS_AGE_TABLE_YEARS``) and the 2025 province totals
+# (``CENSUS_TABLES_2025_PATH``). The 2024 workbook has only province tables and is not kept.
+CENSUS_TABLE_YEARS = (*range(2014, 2024), 2025)
 TABLE_YEARS = tuple(range(2014, 2025))
 # Years whose statistical tables are published as one workbook per chapter (grupo_N); only the
 # chapters the code reads are kept: 4 (drivers) and 6 (infractions).

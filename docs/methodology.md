@@ -45,11 +45,14 @@ aggregate yearly tables, which count drivers by age, sex, vehicle and recorded i
 cannot be linked to crashes. Person records exist only in the Barcelona files.
 
 Raw files are never edited. They are listed in `data/raw/manifest.csv` with a SHA-256 checksum, the
-source URL where one was recorded and the name each file was downloaded as. `ingest.py` parses the
-national files into typed tables (`data/staging/dgt/`), `build_tables.py` adds derived fields
-(`data/processed/`), and `model.py`, `analyse.py` and the other scripts write the result tables.
-`microdata.py` builds the Catalan and Barcelona layers. The site reads only the committed result
-tables.
+source URL where one was recorded and, where the URL does not end in it, the name the file was
+downloaded as. `ingest.py` parses DGT's files into typed tables (`data/staging/dgt/`); the INE
+population, CORES fuel and Ministry traffic files are read from `data/raw/` where they are used.
+`build_tables.py` adds derived fields (`data/processed/`), and `model.py`, `analyse.py` and the
+other scripts write the result tables. `microdata.py` builds the Catalan and Barcelona layers. The
+site reads the committed result tables and figures, and a few tracked raw files for coverage years,
+file dates and code labels (the manifest, DGT's dictionary, the INE population files and the
+toll-motorway series).
 
 ## Reconciliation with DGT's published totals
 
@@ -64,8 +67,10 @@ with DGT's own totals (`validate.py`, enforced by `tests/test_validate.py`). The
 - the driver census text files with the published census tables, and the blocks of table 6.1 that
   publish a total with table 4.2;
 - the speed report's own crashes and deaths with the microdata restricted to its provinces;
-- that each crash has one identifier per year and that every code is in the dictionary or is a
-  documented missing state.
+- that every code is in the dictionary or is a documented missing state.
+
+The tests also check, on the staging layer, that each crash has one identifier per year
+(`tests/test_microdata.py`).
 
 Some inputs have no separate total to check against, so their readers check them instead. The
 kilometres by category in the 2024 estimates must add up to the same release's published totals,
@@ -140,13 +145,15 @@ deadly they are once they happen (severity).
 
 **Long-run trends** ([Long-run trends](https://rahv-fb.github.io/dgt-stats/long-run.html),
 `risk_trends.py`). A segmented log-linear (joinpoint) trend is fitted to 30-day deaths, 1993-2019,
-in three forms: the count, occupant deaths per registered vehicle, and the count with road fuel as
-offset. The number of turning points is chosen by a quasi-likelihood information criterion, taking
-the simplest model within two points of the best. Segment slopes are annual percentage changes. From
-2020 each measure is projected from its last segment with a prediction interval, and later years
-are read against it. The since-2019 section compares recent years with the projections and with
-deaths per measured kilometre on interurban roads (`road_class.py`). Because the choice of last
-segment moves the projection, the page shows more than one.
+in two forms: the count, and the count with road fuel as offset (from 1996). The number of turning
+points is chosen by a quasi-likelihood information criterion, taking the simplest model within two
+points of the best. Segment slopes are annual percentage changes. From 2020 each measure is
+projected from its last segment with a prediction interval, and later years are read against it.
+Because the choice of last segment moves the projection, the page shows more than one. Interurban
+deaths are fitted the same way from 2008 against the vehicle-kilometres the Ministry measures on
+interurban roads (`risk_trends.km_trend_check`), as a check on road fuel as a measure of traffic.
+The page also compares the latest year with 2019 under each denominator, and the types of road by
+deaths per measured kilometre (`road_class.py`).
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over 2014-2019 and 2022-2024,
@@ -251,12 +258,13 @@ tool: the national microdata hold no driver, vehicle or speed fields.
 `scripts/microdata.py`). The Catalan file holds crashes with a death or serious injury, so it
 supports the frequency of serious crashes and severity among them, never the chance of a crash. Its
 fatal counts equal DGT's 24-hour counts province by province and year (2016-2023), so its severity is
-read on the 24-hour definition. The Barcelona files are six tables sharing a case number. Aggregates
-of causes and vehicle types are built to one row per crash before any join. Files are identified by
+read on the 24-hour definition. The Barcelona files are six tables sharing a case number. The two
+cause tables are aggregated to one row per crash before any join, and the vehicle table, which has
+no vehicle key, is only counted. Files are identified by
 their columns and de-duplicated by checksum and content, and two different files claiming the same
 table and year stop the build. Cleaning rules that interpret a value (blank Barcelona counts are
-zeros, the crash file's UTM labels are exchanged, the Catalan speed field is a code where the generic
-limit applies) are checked on every build. The Catalan file codes motorways and dual carriageways as
+zeros, the Catalan speed field is a code where the generic limit applies) are checked on every
+build. The Catalan file codes motorways and dual carriageways as
 such almost only in 2013-2015 and nearly every crash on the same roads as a crash on a conventional
 road in the other years (`cat_road_type_by_year`, which sets DGT's coding of the same crashes beside
 the file's, and `cat_road_type_by_road`). Road types are therefore compared only within 2013-2015,
@@ -269,7 +277,8 @@ A penalised logistic model of whether a Catalan severe crash was fatal. It is ev
 rolling origin: each year's penalty and specification are chosen on earlier years only. It is
 compared on unseen later years with a simple table of outcome shares by crash type and place, and
 its calibration and ranking (area under the curve) are reported with the table's. Within-Catalonia
-tests vary the year, the province and the road. The model has not been tested outside Catalonia.
+tests hold out the last year, each province in turn and Barcelona city. The model has not been
+tested outside Catalonia.
 
 ## Reproducibility
 
@@ -284,17 +293,19 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   modules that draw random numbers (the severity model, the survey bootstraps). Result tables are
   written with a fixed number of significant digits so that last-bit differences between library
   versions do not reach the committed files.
-- CI rebuilds every table, figure and document from the raw files. A document must match the
-  committed copy byte for byte. In a table every count, year and other whole number must match
-  exactly and every other number to within one part in a thousand (the last digits of the fitted
-  results move with the processor's numerical kernels). A figure must print exactly the same
-  labels, numbers and titles, and draw the same elements, each within a point of where the
-  committed copy has it. CI then builds the site and compares it with the committed pages.
+- CI rebuilds every table and figure from the raw files. In a table every count, year and other
+  whole number must match the committed copy exactly and every other number to within one part in
+  a thousand (the last digits of the fitted results move with the processor's numerical kernels). A
+  figure must print exactly the same labels, numbers and titles, and draw the same elements, each
+  within a point of where the committed copy has it. In a separate job CI builds the site and
+  `FINDINGS.md` from the committed tables and requires both to match the committed copies byte for
+  byte. No step writes the hand-written documents, and nothing checks them against the code.
 - `pytest` runs the reconciliation, the data-contract, analysis and site tests. `pytest -m slow`
   checks every raw file against its checksum in `data/raw/manifest.csv`; CI runs it before the
   pipeline. In CI a test that skips because a layer or table is missing fails instead
   (`REQUIRE_DATA`).
-- Numbers on the site and in `FINDINGS.md` are computed from the committed tables. Tests guard the
+- Numbers on the site and in `FINDINGS.md` are computed from the committed tables, apart from the
+  coverage years and file dates the site reads from the tracked raw files. Tests guard the
   qualitative claims, so a sentence that the tables stop supporting fails the build.
 
 ## Limits

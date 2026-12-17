@@ -95,8 +95,9 @@ No record is linked across sources and there is no merged crash database.
 - Every rate names its denominator, and the denominator is stated with what it misses.
 - A model is compared with a simple table on later records it has not seen, and is kept only if it
   does better. Negative results are reported.
-- Numbers on the site are computed from committed tables. Qualitative claims are guarded by tests
-  that fail when the tables stop supporting them.
+- Numbers on the site are computed from the committed tables, and coverage years and file dates
+  from the tracked raw files. Qualitative claims are guarded by tests that fail when the tables stop
+  supporting them.
 - Published studies may define a method but never supply an observation, a coefficient or an effect
   size.
 - A few values are typed in. Some come from documents that are not archived here: the EMEF 2021
@@ -138,6 +139,10 @@ python scripts/build_site.py          # site/ and docs/FINDINGS.md
 
 pytest                                # tests, including the reconciliation checks
 pytest -m slow                        # raw-file checksums against data/raw/manifest.csv
+
+# The tests of the built site in a browser, which CI runs; without Playwright and Chromium they skip
+python -m pip install "playwright==1.56.0" && python -m playwright install chromium
+REQUIRE_BROWSER=1 pytest tests/test_site_browser.py tests/test_tools_browser.py
 ```
 
 CI checks every raw file against its checksum and runs the whole pipeline. It fails if a committed
@@ -154,10 +159,10 @@ build. Details of each script are in [`scripts/README.md`](scripts/README.md).
 |---|---|
 | `src/dgt_stats/` | the package: readers, derived fields, rates, analyses, models and the site builder (`site/`) |
 | `scripts/` | command-line entry points ([`scripts/README.md`](scripts/README.md)) |
-| `data/raw/` | source files byte for byte, listed with checksums in `data/raw/manifest.csv` ([`data/README.md`](data/README.md)) |
+| `data/raw/` | source files byte for byte, apart from four extracts written by `scripts/fetch_ine.py` and `scripts/fetch_edm.py`, listed with checksums in `data/raw/manifest.csv` ([`data/README.md`](data/README.md)) |
 | `data/staging/`, `data/processed/`, `data/features/` | rebuilt layers, not committed |
 | `reports/tables/`, `reports/figures/` | committed result tables and SVG figures ([`reports/README.md`](reports/README.md)) |
-| `site/` | the static site, built from the committed tables and figures |
+| `site/` | the static site, built from the committed tables and figures and a few tracked raw files |
 | `docs/` | `FINDINGS.md` (generated), `methodology.md`, `data_sources.md`, `DATA_CONTRACT.md`, `DRIVER_AGE_EXPOSURE.md`, `SEVERITY_MODEL.md` |
 | `tests/` | tests of the readers, the reconciliation, the analyses and the site |
 
@@ -187,8 +192,10 @@ Every published figure is an aggregate and nothing on the site identifies a pers
 
 The fonts are not covered by the MIT licence. Nunito Sans and STIX Two Text, in
 `src/dgt_stats/site/fonts` and `src/dgt_stats/fonts`, and the subsets of STIX Two Text embedded in
-the SVG figures, are under the SIL Open Font License 1.1, whose text ships beside them. Avenir Next
-is not distributed: pages ask for it by name and use it where the reader's system has it.
+the SVG figures, are under the SIL Open Font License 1.1, whose text ships beside them. The files in
+those two folders are subsets of the open fonts in the google/fonts repository, cut by
+`scripts/build_fonts.py`, which stands outside the build. Avenir Next is not distributed: pages ask
+for it by name and use it where the reader's system has it.
 
 ## AI assistance
 

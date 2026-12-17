@@ -58,11 +58,12 @@ def read_crashes(columns: list[str] | None = None) -> pd.DataFrame:
 
 
 def other_road_by_period() -> pd.DataFrame:
-    """The "other" road group before and from 2024, when Barcelona starts coding streets as "other".
+    """The "other" road group before and from 2024, when the records of the four Catalan provinces
+    start coding urban streets as "other".
 
-    One row per period (``2016-2023`` and ``2024``): crashes, their share of the pooled row, the share
-    on urban streets (``ZONA`` 3) and the fatal share. The timing page reads it beside the pooled
-    hour-band table, whose "other" row mixes the two.
+    One row per period (``2016-2023`` and ``2024``): crashes, their share of the pooled row, the
+    share on urban streets (``ZONA`` 3) and the fatal share. The data page's account of the coding
+    breaks and the crash explorer's caveats read it (``site/data.py``, ``site/tool_crashes.py``).
     """
     crashes = read_crashes(["ANYO", "road_group", "ZONA", "fatal"])
     other = crashes[crashes.road_group == "other"].copy()
@@ -80,12 +81,6 @@ def other_road_by_period() -> pd.DataFrame:
     out["street_share"] = (out.street_crashes / out.crashes).round(4)
     out["fatal_share"] = (out.fatal_crashes / out.crashes).round(4)
     return out
-
-
-# --------------------------------------------------------------------------- Q5 road users
-
-
-# ------------------------------------------------------------------- licence holders by age
 
 
 # Written by scripts/model.py (the fits take several minutes); analyse.py and the site only

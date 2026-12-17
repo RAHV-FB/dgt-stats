@@ -862,15 +862,22 @@ def _checks() -> str:
 # ----------------------------------------------------------------------------- reproduction
 def _reproduce() -> str:
     steps = (
-        ("ingest.py all", "reads data/raw into data/staging and runs the reconciliation checks"),
+        (
+            "ingest.py all",
+            "reads DGT's raw files into data/staging and runs the reconciliation checks",
+        ),
         ("build_tables.py", "builds the processed table of DGT crash records"),
         ("model.py", "fits the associations in DGT's crash records"),
         ("analyse.py tables", "writes the national result tables, including the explorer's"),
         ("microdata.py build", "builds the Catalan and Barcelona tables"),
         ("microdata.py quality", "checks the Catalan and Barcelona files"),
         ("microdata.py features", "builds the model's features"),
-        ("microdata.py analyse", "writes the Catalan and Barcelona result tables"),
-        ("microdata.py sources", "compares the Catalan file with DGT's"),
+        (
+            "microdata.py analyse",
+            "writes the Catalan and Barcelona result tables, DGT's coding tables and the "
+            "comparison of the Catalan file with DGT's records",
+        ),
+        ("microdata.py sources", "compares how each source is recorded"),
         ("severity_model.py", "fits and evaluates the Catalan severity model"),
         ("emef.py all", "estimates car-driving distance by age from the EMEF survey"),
         ("exposure_risk.py all", "computes involvement per kilometre by driver age and its ranges"),

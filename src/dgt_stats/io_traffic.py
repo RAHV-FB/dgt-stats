@@ -1,7 +1,8 @@
 """Monthly road-traffic exposure series: CORES fuel consumption and state toll-motorway traffic.
 
-The death series the policy case study fits is monthly, so an exposure control for it has to be
-monthly too. Two published Spanish series are monthly and reach back past 2006:
+The seasons page sets deaths beside traffic month by month, and the long-run trends divide deaths
+by the road fuel sold each year. Two published Spanish series are monthly and reach back to the
+1990s:
 
 * **CORES** (*Corporación de Reservas Estratégicas de Productos Petrolíferos*, the body that keeps
   Spain's compulsory oil stocks and publishes the official petroleum statistics under Ley 34/1998)
@@ -9,8 +10,8 @@ monthly too. Two published Spanish series are monthly and reach back past 2006:
   subtotals, ``Subtotal gasolinas auto`` and ``Subtotal gasóleos auto``, gives national road-fuel
   consumption, which covers all roads and all vehicles. Each subtotal is the sum of its products,
   the bioethanol, biodiesel and blends among them, which the reader checks; the biofuel blended
-  into ordinary petrol and diesel is inside those products, and CORES publishes its share of each
-  subtotal by mass.
+  into ordinary petrol and diesel is inside those products. CORES also publishes the biofuel's
+  share of each subtotal by mass, which nothing here reads.
 * The **Ministerio de Transportes** publishes monthly average daily intensity and
   vehicle-kilometres on the network of state toll motorways from January 1990. That is a direct
   measurement of traffic, but on 1,400-2,500 km of motorway rather than on the roads where most
@@ -24,8 +25,9 @@ vehicle-kilometres on the whole interurban network of the State, the regions and
 councils, by type of road, from 2004, built from the traffic-count plans of each network. It
 leaves out interurban roads run by municipalities, which the Ministry puts at up to a tenth of
 traffic, and it is not comparable across 2007–2008, when the road inventory was redone. It is
-used in §5 (interurban deaths per measured kilometre) and by ``road_class`` (deaths per measured
-kilometre on motorways and conventional roads).
+used by ``risk_trends`` (interurban deaths per measured kilometre, the long-run page's check of
+road fuel as a measure of traffic) and by ``road_class`` (deaths per measured kilometre on
+motorways and conventional roads).
 """
 
 from __future__ import annotations
@@ -71,8 +73,6 @@ CORES_SHEETS = {
     "Gasoleos": "Subtotal gasóleos auto",
 }
 CORES_COLUMNS = {"Gasolinas": "petrol_tonnes", "Gasoleos": "diesel_tonnes"}
-CORES_BIO_LABELS = {"Gasolinas": "% biocomb. en gasolinas", "Gasoleos": "% biocomb. en gasóleos"}
-CORES_BIO_COLUMNS = {"Gasolinas": "petrol_bio_share", "Gasoleos": "diesel_bio_share"}
 
 
 def _text(value: object) -> str:
@@ -80,7 +80,7 @@ def _text(value: object) -> str:
 
 
 def _cores_sheet(sheet: str) -> pd.DataFrame:
-    """One CORES sheet as ``year``, ``month``, tonnes of the automotive subtotal, and bio share.
+    """One CORES sheet as ``year``, ``month`` and the tonnes of the automotive subtotal.
 
     The subtotal must equal the sum of the product columns before it (biofuels included) in every
     month, to one part in a million.
@@ -95,10 +95,6 @@ def _cores_sheet(sheet: str) -> pd.DataFrame:
     if wanted not in labels:
         raise ValueError(f"CORES {sheet}: column {wanted!r} not found in {labels}")
     column = labels.index(wanted)
-    above = [_text(value) for value in frame.iloc[header - 1]]
-    if CORES_BIO_LABELS[sheet] not in above:
-        raise ValueError(f"CORES {sheet}: column {CORES_BIO_LABELS[sheet]!r} not found")
-    bio = above.index(CORES_BIO_LABELS[sheet])
     body = frame.iloc[header + 1 :].copy()
     body["month"] = body[1].map(lambda value: SPANISH_MONTHS.get(_text(value).lower()))
     body = body[body.month.notna() & body[0].notna()]
@@ -112,7 +108,6 @@ def _cores_sheet(sheet: str) -> pd.DataFrame:
             "year": pd.to_numeric(body[0], errors="coerce").astype("Int64"),
             "month": body.month.astype("int8"),
             CORES_COLUMNS[sheet]: subtotal,
-            CORES_BIO_COLUMNS[sheet]: pd.to_numeric(body[bio], errors="coerce"),
         }
     )
     out = out[out.year.notna()]
@@ -122,11 +117,9 @@ def _cores_sheet(sheet: str) -> pd.DataFrame:
 def read_cores_fuel() -> pd.DataFrame:
     """Monthly Spanish road-fuel consumption in tonnes, from January 1996.
 
-    Columns: ``year``, ``month``, ``period``, ``petrol_tonnes``, ``diesel_tonnes``,
-    ``road_fuel_tonnes``, and ``petrol_bio_share`` and ``diesel_bio_share``, the published mass
-    share of biofuel in each subtotal (empty before CORES reports it). Months with an empty cell in
-    either subtotal (the most recent month of one product before the other is published) are
-    dropped, so the series ends where both do.
+    Columns: ``period``, ``year``, ``month``, ``petrol_tonnes``, ``diesel_tonnes`` and
+    ``road_fuel_tonnes``. Months with an empty cell in either subtotal (the most recent month of one
+    product before the other is published) are dropped, so the series ends where both do.
     """
     petrol = _cores_sheet("Gasolinas")
     diesel = _cores_sheet("Gasoleos")
@@ -146,8 +139,6 @@ def read_cores_fuel() -> pd.DataFrame:
             "petrol_tonnes",
             "diesel_tonnes",
             "road_fuel_tonnes",
-            "petrol_bio_share",
-            "diesel_bio_share",
         ]
     ]
 

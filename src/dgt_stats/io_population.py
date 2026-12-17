@@ -80,30 +80,14 @@ def population(
     return rows[["age_group", "age_low", "age_high", "population"]].reset_index(drop=True)
 
 
-def population_by_band(
-    year: int,
-    bands: dict[str, agebands.Band] = agebands.ANALYSIS_BANDS,
-    reference: str = "1 July",
-    sex: str = "total",
-    province_code: str = NATIONAL_CODE,
-) -> pd.DataFrame:
-    """Residents per analysis band (``band, population``); groups outside the bands are dropped."""
-    groups = population(year, reference, sex, province_code)
-    keys = [
-        agebands.band_for(int(low), None if pd.isna(high) else int(high), bands)
-        for low, high in zip(groups.age_low, groups.age_high)
-    ]
-    groups = groups.assign(band=pd.Series(keys, dtype="string")).dropna(subset=["band"])
-    out = groups.groupby("band", sort=False).population.sum().reindex(list(bands)).reset_index()
-    return out.astype({"band": "string", "population": "int64"})
-
-
 def population_by_province(
     year: int, reference: str = "1 July", sex: str = "total", ages: str = "all"
 ) -> pd.DataFrame:
     """Residents per province (``province_code, province, population``), plus the national row.
 
-    ``ages`` is ``"all"`` or an analysis-band key such as ``"65-74"`` / ``"75+"``.
+    ``ages`` is ``"all"`` or an analysis-band key such as ``"65-74"`` / ``"75+"``. The analyses read
+    the population through their own selections; the tests use this table to check the residents
+    behind the committed per-resident rates (``tests/test_population_reference.py``).
     """
     rows = _select(year, reference, sex, None)
     if ages == "all":
