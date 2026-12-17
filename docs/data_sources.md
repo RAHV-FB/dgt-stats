@@ -224,29 +224,28 @@ year and province by province.
   2% to 0.4% in 2022, 2024 and 2025), so the two are always pooled.
 - `TITULARIDAD_VIA = 5` ("Otra") rises from 1.6% of crashes in 2016 to 22.0% in 2024 and 24.2% in
   2025, most of it in the four Catalan provinces, whose records code most of their crashes so from
-  2023 (and many in 2021). Those records code the owner by the outcome in every year: over
-  2016-2024 they code 67% of their non-fatal interurban crashes on numbered roads as on a
-  municipality's or another body's road (`TITULARIDAD_VIA` 4, 5 or 999), against 19% of the fatal
-  ones (4% and 3% elsewhere). In 2025 they also code nearly every crash on the State's roads as
-  "Otra". Of their interurban crashes on roads named A-, AP- or N-, 80-87% a year are coded
-  `TITULARIDAD_VIA = 1` in 2016-2024 and 6% in 2025 (126 of 2,088), and in 2025 the records keep
-  that code almost only for crashes with a death or a hospital admission within 30 days: 122 of the
-  126, or 57% of the crashes with such an outcome and 0.2% of the others, against 79-86% and
-  80-88% a year before. The State's roads with other names change the same way: the B-23, B-30, T-11, B-40,
-  B-24, B-22 and LL-11, coded the State's in 78-100% of their interurban crashes over 2016-2024 and
-  in 0-3% in 2025, and the B-10 and B-20 outside Barcelona city, 121 of 174 in 2024 and 3 of 206 in
-  2025. So do the deaths on the Generalitat's C- roads: 53-78% a year are coded
-  `TITULARIDAD_VIA = 2` in 2016-2024 and 15 of 53 (28%) in 2025, and those coded municipal or
-  other rise from 12-28 a year to 38. Not every road named A-, AP- or N- is the State's: the
-  records code no crash on the N-150 as the State's, and few on the N-141, the N-152 or the old
-  sections with a letter after the number (N-340A). The analyses that need the owner, those of the
-  kilometres the Ministry measures on the networks of the State, the regions and the provincial
-  councils, read a Catalan crash on a numbered road of the State, the Generalitat or a Diputació
-  (A-, AP-, N-, LL-, C-, B-, BV-, BP-, GI-, GIV-, GIP-, L-, LV-, LP-, T-, TV- and TP-) as on those
-  networks in every year, whatever its owner code; Barcelona's rondes inside the city, which the
-  city runs, and roads without a number keep the code (`dgt_coding.on_measured_network`;
-  `reports/tables/dgt_audit_recodings.csv`). Never read the owner as a trend from 2021, nor the
-  Catalan owner in any year.
+  2023 (and many in 2021). Those records code the owner by the outcome in every year: over 2016-2024
+  they code 67% of their non-fatal interurban crashes on numbered roads as on a municipality's or
+  another body's road (`TITULARIDAD_VIA` 4, 5 or 999), against 19% of the fatal ones (4% and 3%
+  elsewhere). In 2025 they also code nearly every crash on the State's roads as "Otra". Of their
+  interurban crashes on roads named A-, AP- or N-, 80-87% a year are coded `TITULARIDAD_VIA = 1` in
+  2016-2024 and 6% in 2025 (126 of 2,088), and in 2025 the records keep that code almost only for
+  crashes with a death or a hospital admission within 30 days: 122 of the 126, or 57% of the crashes
+  with such an outcome and 0.2% of the others, against 79-86% and 80-88% a year before. The State's
+  roads with other names change the same way: the B-23, B-30, T-11, B-40, B-24, B-22 and LL-11,
+  coded the State's in 78-100% of their interurban crashes over 2016-2024 and in 0-3% in 2025, and
+  the B-10 and B-20 outside Barcelona city, 121 of their 174 crashes in 2024 and 3 of 206 in 2025.
+  So do the deaths on the Generalitat's C- roads: 53-78% a year are coded `TITULARIDAD_VIA = 2` in
+  2016-2024 and 15 of 53 (28%) in 2025, and those coded municipal or other rise from 12-28 a year to
+  38 in 2025. Not every road named A-, AP- or N- is the State's: the records code no crash on the
+  N-150 as the State's, and few on the N-141, the N-152 or the old sections with a letter after the
+  number (N-340A). The analyses that need the owner, those of the kilometres the Ministry measures
+  on the networks of the State, the regions and the provincial councils, read a Catalan crash on a
+  numbered road of the State, the Generalitat or a Diputació (A-, AP-, N-, LL-, C-, B-, BV-, BP-,
+  GI-, GIV-, GIP-, L-, LV-, LP-, T-, TV- and TP-) as on those networks in every year, whatever its
+  owner code; Barcelona's rondes inside the city, which the city runs, and roads without a number
+  keep the code (`dgt_coding.on_measured_network`; `reports/tables/dgt_audit_recodings.csv`). Never
+  read the owner as a trend from 2021, nor the Catalan owner in any year.
 - `TIPO_VIA = 5` (dual-carriageway conventional road) falls from 6.8% to 1.8% of crashes between 2020
   and 2021 while `TIPO_VIA = 6` rises from 17.9% to 21.4% and their sum stays near 23%: the
   dual/single carriageway split is not comparable across 2020-2021, so conventional roads are
@@ -272,16 +271,15 @@ year and province by province.
   placeholder stands in the empty cell (1000 in 2019, 9999 in 2020 and 2022); counting the
   placeholder, the kilometre post is unrecorded in about 62% of crashes every year. The validation
   profile counts it as not observed.
-- `ISLA = 0`, absent from the dictionary (DGT's 2025 dictionary, a re-save of the same content,
-  does not list it either), appears from 2018 and grows to several hundred rows a year by 2024,
-  almost only in the Balearic and Canary provinces, where it is treated as "island not specified"
+- `ISLA = 0`, absent from the dictionary (DGT's 2025 dictionary, a re-save of the same content, does
+  not list it either), appears from 2018 and grows to several hundred rows a year by 2024, almost
+  only in the Balearic and Canary provinces, where it is treated as "island not specified"
   (`codes.UNDOCUMENTED_NOT_SPECIFIED`). In 2025 it is on 23,371 of the 97,183 crashes outside the
-  island provinces (24%): a few hundred in January and February (425, 3%), then over a quarter
-  from March (28%), nearly all of them urban, in 25 provinces (none in Catalonia or the Basque
-  Country). No island applies there, so outside the island provinces the code is read
-  as "not applicable", as an empty island field is (`codes.status`, `codes.ISLAND_PROVINCES`). An
-  empty island field is not evidence of a mainland crash: many empty rows are in the Balearic and
-  Canary provinces themselves.
+  island provinces (24%): a few hundred in January and February (425, 3%), then over a quarter from
+  March (28%), nearly all of them urban, in 25 provinces (none in Catalonia or the Basque Country).
+  No island applies there, so outside the island provinces the code is read as "not applicable", as
+  an empty island field is (`codes.status`, `codes.ISLAND_PROVINCES`). An empty island field is not
+  evidence of a mainland crash: many empty rows are in the Balearic and Canary provinces themselves.
 - Barcelona's rondes, the B-10 and B-20, are coded as interurban roads (`ZONA = 1`) in every crash
   of 2016-2024 inside the city and in all but two outside it. In 2025 the records code 276 of the
   281 named crashes inside the city as urban crossings (`ZONA = 2`) with the road type of a street

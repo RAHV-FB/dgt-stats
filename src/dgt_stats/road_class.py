@@ -19,11 +19,11 @@ roads run by municipalities and other bodies. The crash records carry the owner 
 4 municipal, 5 other, 999 not specified), so the numerator is restricted to the crashes on the
 roads the kilometres cover (:func:`km_coverage`): those of the owners in
 :data:`KM_COVERAGE_OWNERS`, and in the four Catalan provinces, whose records code the owner by the
-outcome in every year and in 2025 code most State and Generalitat roads as another body's, also
-those on a numbered road of the State, the Generalitat or a Diputació, read from the road's name
-(:func:`dgt_coding.on_measured_network`). That removes about one death in twenty-five in each class
-but about one injury crash in ten, so it matters little for deaths per kilometre and more for
-injury crashes per kilometre.
+outcome in every year and in 2025 code nearly every crash on the State's roads as another body's,
+also those on a numbered road of the State, the Generalitat or a Diputació, read from the road's
+name (:func:`dgt_coding.on_measured_network`). Over 2016-2025 that removes 4% of the conventional
+roads' deaths and 6% of their injury crashes, and 2% and 4% of the motorways', so it matters
+little for deaths per kilometre and somewhat more for injury crashes per kilometre.
 
 **Which crashes are interurban.** DGT's zone, except that the crashes on Barcelona's B-10 and B-20
 that the 2025 records code as on urban crossings or urban motorways are read as on interurban
