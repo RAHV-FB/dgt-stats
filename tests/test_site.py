@@ -254,6 +254,7 @@ def test_full_result_tables_are_published_as_csv(built: Path) -> None:
     assert {
         "dgt_audit_place_coding.csv",
         "dgt_audit_fall_coding.csv",
+        "dgt_audit_city_coding.csv",
         "dgt_audit_outcome_recording.csv",
     } <= published
     assert "validation.csv" in published
@@ -2634,6 +2635,56 @@ def test_the_coding_breaks_name_the_records_outside_catalonia(built: Path) -> No
     assert falls.falls_match.astype(bool).all()
     # Every crash type in the methodology's own words: the Catalan code read as a fall.
     assert "reads the overturn code of the Catalan records as a fall" in breaks
+    # The Catalan records give falls that code except Barcelona city's of the first year, which
+    # give it only to those with a death or a hospital admission within 24 hours, as the city
+    # table shows.
+    city = pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").set_index("year")
+    first = int(city.index.min())
+    text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", breaks)).split())
+    assert (
+        "They give falls the code for an overturn on the carriageway, except Barcelona city's "
+        f"records of {first} (below)"
+    ) in text
+    assert (
+        f"In {first} the city's records give the overturn code only to the falls with a death or "
+        "a hospital admission within 24 hours, and most of the others the code for other run-offs "
+        f"to the right: {int(city.loc[first, 'severe_code_9'])} of the "
+        f"{int(city.loc[first, 'code_9'])} crashes coded as overturns had such an outcome, as many "
+        "as the Servei Català de Trànsit's file counts falls in the city"
+    ) in text
+    assert 'href="tables/dgt_audit_city_coding.csv"' in breaks
+
+
+def test_the_explorer_reads_the_catalan_overturn_code_as_the_analysis_does(built: Path) -> None:
+    # The explorer's notes say how it reads the Catalan overturn code and that a note names the
+    # records coding the crash type their own way; the methodology says the same of the explorer.
+    explorer = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "crash-explorer.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    # Barcelona city's records of the first year are left out of the Catalan coding of falls, and
+    # what they do instead is said.
+    first = int(pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").year.min())
+    assert (
+        "The four Catalan provinces' records never use DGT's code for a fall and give falls the "
+        f"code for an overturn on the carriageway, except Barcelona city's records of {first}, "
+        "which give it only to the falls with a death or a hospital admission within 24 hours and "
+        "most of the others the code for other run-offs to the right, counted as a run-off. The "
+        "overturn code counts as a fall in the Catalan records, as the analysis of crash "
+        "circumstances reads it"
+    ) in explorer
+    assert (
+        "Some records also code the crash type their own way in some years, and Barcelona city's "
+        "give it according to the outcome"
+    ) in explorer
+    data = (built / "data.html").read_text(encoding="utf-8")
+    breaks = data[data.index('id="coding-breaks"') :]
+    breaks = breaks[: breaks.index("<h2", 1)]
+    assert "The crash explorer reads that code as a fall too" in breaks
+    assert 'href="crash-explorer.html"' in breaks
+    # Both read the same code in the same provinces.
+    assert features.CATALAN_FALL_CODE == dgt_coding.OVERTURN_CODE
 
 
 def test_the_sources_page_measures_the_national_outcome_recording(built: Path) -> None:

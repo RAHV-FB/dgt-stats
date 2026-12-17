@@ -286,20 +286,28 @@ year and province by province.
 - `TIPO_ACCIDENTE`, the crash type, is coded differently in some places and years (counts by place,
   year and code in `reports/tables/dgt_audit_place_coding.csv`, from `dgt_coding.place_coding`):
   - The four Catalan provinces never use code 10 (fall) or 5 (chain collision), and use 8 (animal
-    struck) only from 2023. Their falls carry code 9 (overturn on the carriageway): in every
-    province and year 2016-2023, as many of their crashes with a death or a hospital admission
-    within 24 hours carry code 9 as the Servei Català de Trànsit file counts falls on the road
-    ("Caiguda en la via"; `reports/tables/dgt_audit_fall_coding.csv`). The association analysis
-    reads code 9 in those provinces as a fall (`features.CATALAN_FALL_CODE`), which also moves
-    their few true overturns there.
+    struck) only from 2023. Their falls carry code 9 (overturn on the carriageway), except most of
+    Barcelona city's in 2016 (below): in every province and year 2016-2023, as many of their crashes
+    with a death or a hospital admission within 24 hours carry code 9 as the Servei Català de
+    Trànsit file counts falls on the road ("Caiguda en la via";
+    `reports/tables/dgt_audit_fall_coding.csv`). The association analysis reads code 9 in those
+    provinces as a fall (`features.CATALAN_FALL_CODE`), which also moves their few true overturns
+    there.
   - Barcelona city's records (municipality `08019`) move most rear-end collisions (4) to "other"
     (20) between 2016 and 2018: 2,400 rear-end collisions in 2016, 690 in 2017 and at most 106 a
-    year after, while "other" goes from 5% of the city's crashes to 24% and then at least 29%.
-    Code 9 goes from 25 crashes in 2016 to 715 in 2017, and code 19 (other run-offs to the right)
-    from 807 to 199. The city's records also give the crash type according to the outcome: "other"
-    is 0.5% of their crashes with a death or a hospital admission within 24 hours and 27% of the
-    others, and rear-end and chain collisions 10.3% and 5.0%. Every other city and province with at
-    least 300 such crashes gives "other" at least 0.3 times as large a share of them as of the
+    year after, while "other" goes from 5% of the city's crashes to 24% and then at least 29%. Code
+    9 goes from 25 crashes in 2016 to 715 in 2017, and code 19 (other run-offs to the right) from
+    807 to 199. In 2016 the city's records give code 9 only to the falls with a death or a hospital
+    admission within 24 hours, and code 19 to most of the others: 16 of the 25 crashes coded 9 had
+    such an outcome, as many as the Servei Català de Trànsit file counts falls in the city that
+    year, against 2 of the 807 coded 19 and 2-6% of those coded 9 in each later year, while codes 9
+    and 19 together hold 832 to 914 crashes a year in 2016-2018; from 2017 they give "other" to at
+    most 1.1% of their crashes with such an outcome a year and to 25-34% of the others
+    (`reports/tables/dgt_audit_city_coding.csv`, from `dgt_coding.city_coding`; the checks are
+    `dgt_coding.city_checks`). The city's records also give the crash type according to the outcome:
+    "other" is 0.5% of their crashes with a death or a hospital admission within 24 hours and 27% of
+    the others, and rear-end and chain collisions 10.3% and 5.0%. Every other city and province with
+    at least 300 such crashes gives "other" at least 0.3 times as large a share of them as of the
     others, and rear-end and chain collisions a smaller share. The association analysis does not
     read the crash type there (`features.CITY_NOT_READ_FIELDS`;
     `reports/tables/q3_crash_type_recording.csv`).
@@ -321,6 +329,22 @@ year and province by province.
     or overturn; refitted without the Basque Country's records, no crash type's odds ratio moves
     by more than 6% (for a death, a run-off or overturn from 2.17 to 2.16 and a fall from 0.78 to
     0.81; `reports/tables/q3_regime_sensitivity.csv`).
+  - The crash explorer reads code 9 in the four Catalan provinces as a fall too (`crash_cells`,
+    through `features.crash_type_codes`), so it counts no Catalan overturn; Barcelona city's crashes
+    coded 19 in 2016, most of them falls without a death or a hospital admission within 24 hours,
+    count as run-offs there. Wherever a selection picks a crash type or breaks crashes down by it, a
+    note names each set of records above whose region and years the selection includes, and for one
+    region says what those records do in the years selected: the Catalan provinces' in every year;
+    Barcelona city's in every year, by the outcome (codes 9 and 19 in 2016, "other" from 2017);
+    Madrid city's in 2016-2018, with their head-on and side collisions and their run-off codes (11
+    to 19), which they give to 1-2% of their crashes a year against 7-9% from 2019; and the Basque
+    Country's in every year: no code 10 and 8% code 5 in 2016, code 6 (collision with an obstacle)
+    for 9-10% of their crashes a year and the run-off codes for 4-5% in 2017-2020, against 1-3% and
+    17-26% in their other years, "other" for 12-32% in 2016-2021 and code 9 for 4.0-8.4% in
+    2016-2022, against 2% and 0.6-0.8% in the rest of Spain's records and 3-4% and 1.8% in their own
+    later years, and code 10 for 13-15% from 2022, against at most 10% in their earlier years and in
+    the rest of Spain's records (`dgt_coding.crash_type_codings`, which takes those years from the
+    checks on the place table, `regional_break_checks`).
 - Some records code missing values their own way in some years. The Basque Country's give the
   weather, road surface and alignment "unknown" to 60%, 49% and 13% of their 2016 crashes, against
   at most 24%, 25% and 2% later, and give lighting, weather and surface "not specified" to 463

@@ -444,6 +444,179 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     assert caveats().count("low support") == 1
 
 
+def _regime_line(entry: dict, first: int, last: int) -> str:
+    """The note for one set of records that codes the crash type its own way, as the page script
+    writes it for one region and the years ``first`` to ``last``: a sentence for each part those
+    years include, the first naming the records, each with the exceptions those years include."""
+
+    def during(item: dict) -> bool:
+        return any(first <= year <= last for year in item["years"])
+
+    def clause(item: dict) -> str:
+        exceptions = [e["text"] for e in item.get("exceptions", []) if during(e)]
+        return ", ".join([item["text"], *exceptions]) + item.get("tail", "")
+
+    sentences = []
+    for index, part in enumerate(part for part in entry["parts"] if during(part)):
+        subject = f"{entry['name']} records" if index == 0 else "they"
+        opening = f"{part['lead']} {subject}" if part["lead"] else subject
+        sentences.append(f"{opening[0].upper()}{opening[1:]} {clause(part)}")
+    return ". ".join(sentences) + " (coding breaks)."
+
+
+def _regime_reading(entry: dict, first: int, last: int) -> str:
+    """A set of records' reading in the line for Spain or by region, for those years."""
+    reading = entry["reading"]
+    exceptions = [
+        e["text"]
+        for e in reading.get("exceptions", [])
+        if any(first <= y <= last for y in e["years"])
+    ]
+    return ", ".join([reading["text"], *exceptions]) + reading.get("tail", "") + "."
+
+
+def test_the_crash_explorer_warns_where_records_code_the_crash_type_their_own_way(
+    explorer,
+) -> None:
+    import pandas as pd
+
+    from dgt_stats import crash_cells, dgt_coding
+
+    def caveats() -> str:
+        return re.sub(r"\s+", " ", explorer.text_content("[data-caveats]"))
+
+    def show(**choice: str) -> None:
+        for name, value in choice.items():
+            explorer.select_option(f'[name="{name}"]', value)
+
+    def selected() -> tuple[int, int]:
+        years = data["years"]
+        return (
+            years[int(explorer.input_value('[name="from"]'))],
+            years[int(explorer.input_value('[name="to"]'))],
+        )
+
+    def own(key: str) -> str:
+        """The line for one set of records, as a single region's selection shows it."""
+        return _regime_line(entries[key], *selected())
+
+    def rows() -> dict[str, list[str]]:
+        return {row[0].replace(" low support", ""): row for row in _explorer_rows(explorer)}
+
+    data = _explorer_data()
+    position = {year: str(index) for index, year in enumerate(data["years"])}
+    region = {name: str(index) for index, name in enumerate(data["regions"])}
+    kind = {name: str(index) for index, name in enumerate(data["types"])}
+    entries = {entry["key"]: entry for entry in data["typeRegimes"]}
+    tables = REPORTS_DIR / "tables"
+    places = pd.read_csv(tables / "dgt_audit_place_coding.csv")
+    falls = pd.read_csv(tables / "dgt_audit_fall_coding.csv")
+    regimes = dgt_coding.crash_type_regimes(places, falls)
+    codings = dgt_coding.crash_type_codings(places, falls)
+    assert {key: entry["years"] for key, entry in entries.items()} == regimes
+    first, last = data["years"][0], data["years"][-1]
+    spain = "Some records in this selection code the crash type their own way"
+    fall = crash_cells.CRASH_TYPE_BY_CODE[dgt_coding.FALL_CODE]
+    overturn = crash_cells.CRASH_TYPE_BY_CODE[dgt_coding.OVERTURN_CODE]
+
+    # With every crash type together, how the crash type is coded does not change the figures.
+    assert spain not in caveats()
+    assert not any(entry["name"] in caveats() for entry in entries.values())
+    # The Basque Country's "other crash type", year by year: its line, with each of its codings.
+    show(region=region["Basque Country"], type=kind["Other crash type"])
+    assert own("basque_country") in caveats()
+    assert explorer.query_selector('[data-caveats] a[href="data.html#coding-breaks"]')
+    basque = codings["basque_country"]
+    for part in entries["basque_country"]["parts"]:
+        assert part["text"] in caveats()
+    # The years between its first year and its year of "other crash type", where its records give
+    # the obstacle code in place of the run-off codes, carry the line too, with those years' parts.
+    middle = basque["obstacles_for_run_offs"]
+    show(**{"from": position[middle[0]], "to": position[middle[-1]]})
+    line = own("basque_country")
+    assert line in caveats()
+    assert line.startswith(
+        f"In {middle[0]}–{middle[-1]} the Basque Country's records give the code for a collision "
+        "with an obstacle"
+    )
+    assert "give no crash the fall code" not in caveats()
+    # Its overturns of the last year of their own share carry the line with that part; the later
+    # years carry it with the falls part only, from the first year of more falls.
+    show(type=kind[overturn])
+    last_overturn = basque["overturns"][-1]
+    show(**{"from": position[last_overturn], "to": position[last]})
+    assert own("basque_country") in caveats()
+    assert own("basque_country").startswith(
+        f"In {first}–{last_overturn} the Basque Country's records give the code for an overturn"
+    )
+    show(**{"from": position[last_overturn + 1]})
+    assert own("basque_country") in caveats()
+    assert own("basque_country").startswith(
+        f"From {basque['more_falls'][0]} the Basque Country's records give the fall code"
+    )
+    assert "code for an overturn to" not in caveats()
+    # Madrid city's head-on collisions: none of its own years, no line; a span into them, its line,
+    # with its run-off codes.
+    early = dgt_coding.EARLY_LAST_YEAR
+    show(region=region["Madrid"], type=kind["Head-on collision"], **{"from": position[early + 1]})
+    assert entries["madrid_city"]["name"] not in caveats()
+    show(**{"from": position[early]})
+    assert own("madrid_city") in caveats() and "give the run-off codes to" in own("madrid_city")
+    # Catalonia's crash types in the first year: the Catalan provinces' line leaves out Barcelona
+    # city's records of that year, whose own line says what they do with the falls; later years
+    # leave that out.
+    show(region=region["Catalonia"], by="type")
+    show(**{"from": position[first], "to": position[first]})
+    exception = f"except Barcelona city's records of {first}"
+    assert own("catalan_provinces") in caveats() and exception in own("catalan_provinces")
+    assert own("barcelona_city") in caveats()
+    assert f"In {first} they give the code for an overturn on the carriageway" in caveats()
+    assert "the code for other run-offs to the right, which counts as a run-off here" in caveats()
+    show(**{"from": position[first + 1], "to": position[last]})
+    assert own("catalan_provinces") in caveats() and exception not in caveats()
+    assert own("barcelona_city") in caveats()
+    assert "give the crash type according to the outcome" in caveats()
+    moved = codings["barcelona_city"]["rear_ends_as_other"]
+    assert f"From {moved[0]} they give most falls" in caveats()
+    # Falls by region in the first year: every set of records the years include is named with
+    # its years, Barcelona city's among them, and the reading of the Catalan overturn code leaves
+    # out Barcelona city's records of that year.
+    show(by="year")
+    show(region="all", type=kind[fall], by="region")
+    show(**{"from": position[first], "to": position[first]})
+    named = [f"{entry['name']} {entry['when']}" for entry in data["typeRegimes"]]
+    serial = any(" and " in item for item in named)
+    listed = ", ".join(named[:-1]) + (", and " if serial else " and ") + named[-1]
+    readings = " ".join(
+        _regime_reading(entry, first, first) for entry in data["typeRegimes"] if "reading" in entry
+    )
+    assert f"{spain}: {listed} (coding breaks). {readings}" in caveats()
+    assert exception in caveats() and "Barcelona city's in every year" in caveats()
+    # Over every year, Catalonia's row holds the crashes its records code as overturns or falls,
+    # and it has no overturn.
+    show(**{"to": position[last]})
+    catalan = places[places.place.isin(["Barcelona city", "Catalonia outside Barcelona city"])]
+    codes = [f"code_{dgt_coding.OVERTURN_CODE}", f"code_{dgt_coding.FALL_CODE}"]
+    assert _value(rows()["Catalonia"][1]) == int(catalan[codes].sum().sum())
+    show(type=kind[overturn])
+    assert _value(rows()["Catalonia"][1]) == 0 and f"{spain}:" in caveats()
+    # Overturns by region in the years between the Basque Country's breaks name its records, the
+    # most overturns of any region, and leave the exception out of the reading; years after Madrid
+    # city's own coding leave Madrid out.
+    show(**{"from": position[middle[0]], "to": position[middle[-1]]})
+    assert entries["basque_country"]["name"] in caveats()
+    assert max(rows().items(), key=lambda item: _value(item[1][1]) or 0)[0] == "Basque Country"
+    assert entries["catalan_provinces"]["name"] in caveats() and exception not in caveats()
+    show(**{"from": position[early + 1]})
+    assert entries["madrid_city"]["name"] not in caveats()
+    assert entries["basque_country"]["name"] in caveats()
+    # A region whose records code the crash type as DGT publishes it carries no such line.
+    show(by="year")
+    show(region=region["Andalusia"])
+    assert spain not in caveats()
+    assert not any(entry["name"] in caveats() for entry in entries.values())
+
+
 def test_the_crash_explorer_says_when_nothing_was_recorded(explorer) -> None:
     data = _explorer_data()
     explorer.select_option('[name="region"]', str(data["regions"].index("Ceuta")))

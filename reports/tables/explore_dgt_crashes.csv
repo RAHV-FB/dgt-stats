@@ -423,7 +423,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2016,Catalonia,Urban streets,Rear-end collision,3338,2,2,0,1,0,1,0,0,0,0
 2016,Catalonia,Urban streets,Collision with obstacle or road element,477,5,5,0,0,0,4,1,0,0,0
 2016,Catalonia,Urban streets,Pedestrian struck,3146,45,46,44,0,0,1,1,0,0,0
-2016,Catalonia,Urban streets,Overturn,1127,4,4,0,1,1,2,0,0,0,0
+2016,Catalonia,Urban streets,Fall (rider or occupant),1127,4,4,0,1,1,2,0,0,0,0
 2016,Catalonia,Urban streets,Run-off road,1183,2,2,0,0,0,1,0,0,0,1
 2016,Catalonia,Urban streets,Other crash type,575,8,8,0,0,1,4,3,0,0,0
 2016,Catalonia,Conventional roads,Head-on collision,419,35,37,0,1,0,9,23,4,0,0
@@ -432,7 +432,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2016,Catalonia,Conventional roads,Rear-end collision,1159,10,10,0,5,0,0,4,0,0,1
 2016,Catalonia,Conventional roads,Collision with obstacle or road element,142,2,2,0,0,0,2,0,0,0,0
 2016,Catalonia,Conventional roads,Pedestrian struck,213,15,15,15,0,0,0,0,0,0,0
-2016,Catalonia,Conventional roads,Overturn,578,2,2,0,0,0,2,0,0,0,0
+2016,Catalonia,Conventional roads,Fall (rider or occupant),578,2,2,0,0,0,2,0,0,0,0
 2016,Catalonia,Conventional roads,Run-off road,1693,28,32,0,0,0,6,23,0,2,1
 2016,Catalonia,Conventional roads,Other crash type,314,4,4,0,1,1,1,1,0,0,0
 2016,Catalonia,Dual carriageways,Head-on collision,11,0,0,0,0,0,0,0,0,0,0
@@ -441,7 +441,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2016,Catalonia,Dual carriageways,Rear-end collision,844,10,11,0,1,0,3,7,0,0,0
 2016,Catalonia,Dual carriageways,Collision with obstacle or road element,108,1,1,0,0,0,0,1,0,0,0
 2016,Catalonia,Dual carriageways,Pedestrian struck,10,1,1,1,0,0,0,0,0,0,0
-2016,Catalonia,Dual carriageways,Overturn,134,1,1,0,0,0,1,0,0,0,0
+2016,Catalonia,Dual carriageways,Fall (rider or occupant),134,1,1,0,0,0,1,0,0,0,0
 2016,Catalonia,Dual carriageways,Run-off road,483,5,5,0,0,0,2,2,0,1,0
 2016,Catalonia,Dual carriageways,Other crash type,92,0,0,0,0,0,0,0,0,0,0
 2016,Catalonia,Motorways,Head-on collision,7,1,1,0,0,0,0,1,0,0,0
@@ -450,7 +450,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2016,Catalonia,Motorways,Rear-end collision,866,3,4,0,0,0,0,4,0,0,0
 2016,Catalonia,Motorways,Collision with obstacle or road element,95,0,0,0,0,0,0,0,0,0,0
 2016,Catalonia,Motorways,Pedestrian struck,12,3,3,3,0,0,0,0,0,0,0
-2016,Catalonia,Motorways,Overturn,114,3,3,0,0,0,3,0,0,0,0
+2016,Catalonia,Motorways,Fall (rider or occupant),114,3,3,0,0,0,3,0,0,0,0
 2016,Catalonia,Motorways,Run-off road,255,7,20,0,0,0,3,3,0,14,0
 2016,Catalonia,Motorways,Other crash type,96,3,3,0,0,0,2,1,0,0,0
 2016,Catalonia,Other roads,Head-on collision,3,0,0,0,0,0,0,0,0,0,0
@@ -459,7 +459,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2016,Catalonia,Other roads,Rear-end collision,2,0,0,0,0,0,0,0,0,0,0
 2016,Catalonia,Other roads,Collision with obstacle or road element,1,1,1,0,0,0,1,0,0,0,0
 2016,Catalonia,Other roads,Pedestrian struck,1,0,0,0,0,0,0,0,0,0,0
-2016,Catalonia,Other roads,Overturn,8,1,1,0,1,0,0,0,0,0,0
+2016,Catalonia,Other roads,Fall (rider or occupant),8,1,1,0,1,0,0,0,0,0,0
 2016,Catalonia,Other roads,Run-off road,7,0,0,0,0,0,0,0,0,0,0
 2016,Catalonia,Other roads,Other crash type,4,1,1,0,0,0,0,0,0,0,1
 2016,Valencian Community,Urban streets,Head-on collision,76,2,2,0,0,0,2,0,0,0,0
@@ -1314,7 +1314,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2017,Catalonia,Urban streets,Rear-end collision,1970,1,1,0,0,0,0,1,0,0,0
 2017,Catalonia,Urban streets,Collision with obstacle or road element,546,7,7,0,0,0,2,3,1,0,1
 2017,Catalonia,Urban streets,Pedestrian struck,2966,34,34,32,1,0,0,1,0,0,0
-2017,Catalonia,Urban streets,Overturn,1762,1,1,0,0,0,1,0,0,0,0
+2017,Catalonia,Urban streets,Fall (rider or occupant),1762,1,1,0,0,0,1,0,0,0,0
 2017,Catalonia,Urban streets,Run-off road,585,6,6,0,0,0,3,3,0,0,0
 2017,Catalonia,Urban streets,Other crash type,2100,8,8,2,0,0,4,2,0,0,0
 2017,Catalonia,Conventional roads,Head-on collision,440,51,62,0,1,0,14,41,6,0,0
@@ -1323,7 +1323,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2017,Catalonia,Conventional roads,Rear-end collision,1303,9,9,0,2,1,5,0,1,0,0
 2017,Catalonia,Conventional roads,Collision with obstacle or road element,169,3,3,0,0,0,3,0,0,0,0
 2017,Catalonia,Conventional roads,Pedestrian struck,186,8,8,8,0,0,0,0,0,0,0
-2017,Catalonia,Conventional roads,Overturn,621,5,5,1,1,0,3,0,0,0,0
+2017,Catalonia,Conventional roads,Fall (rider or occupant),621,5,5,1,1,0,3,0,0,0,0
 2017,Catalonia,Conventional roads,Run-off road,1781,35,40,0,0,0,3,30,1,2,4
 2017,Catalonia,Conventional roads,Other crash type,344,4,5,0,0,0,1,4,0,0,0
 2017,Catalonia,Dual carriageways,Head-on collision,8,1,2,0,0,0,0,2,0,0,0
@@ -1332,7 +1332,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2017,Catalonia,Dual carriageways,Rear-end collision,705,6,7,0,1,0,0,2,4,0,0
 2017,Catalonia,Dual carriageways,Collision with obstacle or road element,109,1,1,0,0,0,0,1,0,0,0
 2017,Catalonia,Dual carriageways,Pedestrian struck,18,1,1,1,0,0,0,0,0,0,0
-2017,Catalonia,Dual carriageways,Overturn,135,1,1,0,0,0,1,0,0,0,0
+2017,Catalonia,Dual carriageways,Fall (rider or occupant),135,1,1,0,0,0,1,0,0,0,0
 2017,Catalonia,Dual carriageways,Run-off road,373,4,4,0,0,0,1,2,1,0,0
 2017,Catalonia,Dual carriageways,Other crash type,237,4,4,0,0,0,2,1,0,1,0
 2017,Catalonia,Motorways,Head-on collision,6,0,0,0,0,0,0,0,0,0,0
@@ -1341,7 +1341,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2017,Catalonia,Motorways,Rear-end collision,711,13,15,0,0,0,7,6,1,1,0
 2017,Catalonia,Motorways,Collision with obstacle or road element,60,1,1,0,0,0,0,1,0,0,0
 2017,Catalonia,Motorways,Pedestrian struck,3,2,2,2,0,0,0,0,0,0,0
-2017,Catalonia,Motorways,Overturn,121,1,1,0,0,0,1,0,0,0,0
+2017,Catalonia,Motorways,Fall (rider or occupant),121,1,1,0,0,0,1,0,0,0,0
 2017,Catalonia,Motorways,Run-off road,256,2,2,0,0,0,2,0,0,0,0
 2017,Catalonia,Motorways,Other crash type,228,3,4,0,0,0,2,2,0,0,0
 2017,Catalonia,Other roads,Head-on collision,3,0,0,0,0,0,0,0,0,0,0
@@ -2228,7 +2228,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2018,Catalonia,Urban streets,Rear-end collision,1422,3,3,0,1,0,1,1,0,0,0
 2018,Catalonia,Urban streets,Collision with obstacle or road element,539,10,10,0,0,2,6,2,0,0,0
 2018,Catalonia,Urban streets,Pedestrian struck,2905,41,43,38,0,0,2,3,0,0,0
-2018,Catalonia,Urban streets,Overturn,1867,5,5,1,0,2,1,1,0,0,0
+2018,Catalonia,Urban streets,Fall (rider or occupant),1867,5,5,1,0,2,1,1,0,0,0
 2018,Catalonia,Urban streets,Run-off road,412,5,5,0,0,1,1,2,0,0,1
 2018,Catalonia,Urban streets,Other crash type,2562,14,14,3,0,0,5,5,1,0,0
 2018,Catalonia,Conventional roads,Head-on collision,413,39,46,0,0,0,9,31,5,1,0
@@ -2237,7 +2237,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2018,Catalonia,Conventional roads,Rear-end collision,1244,6,7,0,0,0,1,4,1,0,1
 2018,Catalonia,Conventional roads,Collision with obstacle or road element,145,4,4,0,0,1,1,2,0,0,0
 2018,Catalonia,Conventional roads,Pedestrian struck,225,11,11,11,0,0,0,0,0,0,0
-2018,Catalonia,Conventional roads,Overturn,635,5,5,0,1,0,4,0,0,0,0
+2018,Catalonia,Conventional roads,Fall (rider or occupant),635,5,5,0,1,0,4,0,0,0,0
 2018,Catalonia,Conventional roads,Run-off road,1710,46,52,0,0,2,9,30,3,2,6
 2018,Catalonia,Conventional roads,Other crash type,359,6,7,0,0,0,1,5,0,0,1
 2018,Catalonia,Dual carriageways,Head-on collision,14,1,1,0,0,0,0,1,0,0,0
@@ -2246,7 +2246,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2018,Catalonia,Dual carriageways,Rear-end collision,646,5,5,0,0,0,0,2,2,0,1
 2018,Catalonia,Dual carriageways,Collision with obstacle or road element,97,3,4,0,0,0,1,3,0,0,0
 2018,Catalonia,Dual carriageways,Pedestrian struck,14,8,9,9,0,0,0,0,0,0,0
-2018,Catalonia,Dual carriageways,Overturn,162,4,4,0,0,0,4,0,0,0,0
+2018,Catalonia,Dual carriageways,Fall (rider or occupant),162,4,4,0,0,0,4,0,0,0,0
 2018,Catalonia,Dual carriageways,Run-off road,413,8,10,0,0,0,2,7,1,0,0
 2018,Catalonia,Dual carriageways,Other crash type,420,4,4,0,0,0,0,4,0,0,0
 2018,Catalonia,Motorways,Head-on collision,6,2,3,0,0,0,0,3,0,0,0
@@ -2255,11 +2255,11 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2018,Catalonia,Motorways,Rear-end collision,675,5,7,0,0,0,1,5,1,0,0
 2018,Catalonia,Motorways,Collision with obstacle or road element,88,1,1,0,0,0,1,0,0,0,0
 2018,Catalonia,Motorways,Pedestrian struck,8,4,4,4,0,0,0,0,0,0,0
-2018,Catalonia,Motorways,Overturn,112,0,0,0,0,0,0,0,0,0,0
+2018,Catalonia,Motorways,Fall (rider or occupant),112,0,0,0,0,0,0,0,0,0,0
 2018,Catalonia,Motorways,Run-off road,296,8,9,0,0,0,1,3,0,5,0
 2018,Catalonia,Motorways,Other crash type,113,3,3,0,0,0,0,3,0,0,0
 2018,Catalonia,Other roads,Head-on collision,1,0,0,0,0,0,0,0,0,0,0
-2018,Catalonia,Other roads,Overturn,5,0,0,0,0,0,0,0,0,0,0
+2018,Catalonia,Other roads,Fall (rider or occupant),5,0,0,0,0,0,0,0,0,0,0
 2018,Catalonia,Other roads,Run-off road,3,0,0,0,0,0,0,0,0,0,0
 2018,Valencian Community,Urban streets,Head-on collision,98,0,0,0,0,0,0,0,0,0,0
 2018,Valencian Community,Urban streets,Head-on/side collision,1253,4,4,0,0,1,3,0,0,0,0
@@ -3149,7 +3149,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2019,Catalonia,Urban streets,Rear-end collision,1285,4,4,0,1,0,3,0,0,0,0
 2019,Catalonia,Urban streets,Collision with obstacle or road element,512,7,7,0,1,1,4,1,0,0,0
 2019,Catalonia,Urban streets,Pedestrian struck,3047,39,39,36,0,1,0,1,0,1,0
-2019,Catalonia,Urban streets,Overturn,1945,7,7,1,2,1,3,0,0,0,0
+2019,Catalonia,Urban streets,Fall (rider or occupant),1945,7,7,1,2,1,3,0,0,0,0
 2019,Catalonia,Urban streets,Run-off road,433,9,9,0,1,1,4,2,0,0,1
 2019,Catalonia,Urban streets,Other crash type,2476,8,8,3,0,1,2,2,0,0,0
 2019,Catalonia,Conventional roads,Head-on collision,410,37,46,0,2,0,7,36,1,0,0
@@ -3158,7 +3158,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2019,Catalonia,Conventional roads,Rear-end collision,1237,4,5,0,1,2,1,0,1,0,0
 2019,Catalonia,Conventional roads,Collision with obstacle or road element,129,1,1,0,0,0,0,1,0,0,0
 2019,Catalonia,Conventional roads,Pedestrian struck,213,14,14,14,0,0,0,0,0,0,0
-2019,Catalonia,Conventional roads,Overturn,593,9,9,0,1,1,7,0,0,0,0
+2019,Catalonia,Conventional roads,Fall (rider or occupant),593,9,9,0,1,1,7,0,0,0,0
 2019,Catalonia,Conventional roads,Run-off road,1639,36,38,0,1,0,14,16,2,3,2
 2019,Catalonia,Conventional roads,Other crash type,358,3,3,1,1,0,0,1,0,0,0
 2019,Catalonia,Dual carriageways,Head-on collision,11,2,2,0,0,0,1,1,0,0,0
@@ -3167,7 +3167,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2019,Catalonia,Dual carriageways,Rear-end collision,637,11,11,0,2,0,4,5,0,0,0
 2019,Catalonia,Dual carriageways,Collision with obstacle or road element,84,1,1,0,0,0,1,0,0,0,0
 2019,Catalonia,Dual carriageways,Pedestrian struck,13,4,4,4,0,0,0,0,0,0,0
-2019,Catalonia,Dual carriageways,Overturn,124,1,1,0,0,0,1,0,0,0,0
+2019,Catalonia,Dual carriageways,Fall (rider or occupant),124,1,1,0,0,0,1,0,0,0,0
 2019,Catalonia,Dual carriageways,Run-off road,352,12,12,0,0,0,4,7,1,0,0
 2019,Catalonia,Dual carriageways,Other crash type,466,2,2,0,0,0,0,2,0,0,0
 2019,Catalonia,Motorways,Head-on collision,11,3,3,0,0,0,0,2,1,0,0
@@ -3176,12 +3176,12 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2019,Catalonia,Motorways,Rear-end collision,641,5,6,0,0,0,1,2,1,2,0
 2019,Catalonia,Motorways,Collision with obstacle or road element,83,0,0,0,0,0,0,0,0,0,0
 2019,Catalonia,Motorways,Pedestrian struck,4,3,3,3,0,0,0,0,0,0,0
-2019,Catalonia,Motorways,Overturn,91,0,0,0,0,0,0,0,0,0,0
+2019,Catalonia,Motorways,Fall (rider or occupant),91,0,0,0,0,0,0,0,0,0,0
 2019,Catalonia,Motorways,Run-off road,215,12,12,0,0,0,0,6,2,4,0
 2019,Catalonia,Motorways,Other crash type,100,4,5,0,0,0,1,4,0,0,0
 2019,Catalonia,Other roads,Head-on collision,1,0,0,0,0,0,0,0,0,0,0
 2019,Catalonia,Other roads,Side collision,1,0,0,0,0,0,0,0,0,0,0
-2019,Catalonia,Other roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2019,Catalonia,Other roads,Fall (rider or occupant),1,0,0,0,0,0,0,0,0,0,0
 2019,Catalonia,Other roads,Run-off road,1,0,0,0,0,0,0,0,0,0,0
 2019,Catalonia,Other roads,Other crash type,1,0,0,0,0,0,0,0,0,0,0
 2019,Valencian Community,Urban streets,Head-on collision,100,5,5,0,0,0,2,1,1,0,1
@@ -4050,7 +4050,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2020,Catalonia,Urban streets,Rear-end collision,928,4,4,0,1,0,2,1,0,0,0
 2020,Catalonia,Urban streets,Collision with obstacle or road element,411,7,7,0,0,0,3,3,0,0,1
 2020,Catalonia,Urban streets,Pedestrian struck,1815,21,21,21,0,0,0,0,0,0,0
-2020,Catalonia,Urban streets,Overturn,1555,9,9,0,1,3,5,0,0,0,0
+2020,Catalonia,Urban streets,Fall (rider or occupant),1555,9,9,0,1,3,5,0,0,0,0
 2020,Catalonia,Urban streets,Run-off road,330,11,11,0,1,1,3,5,1,0,0
 2020,Catalonia,Urban streets,Other crash type,1667,8,8,0,1,1,3,1,0,1,1
 2020,Catalonia,Conventional roads,Head-on collision,236,22,24,0,4,0,4,10,6,0,0
@@ -4059,7 +4059,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2020,Catalonia,Conventional roads,Rear-end collision,698,2,4,0,1,0,0,2,0,1,0
 2020,Catalonia,Conventional roads,Collision with obstacle or road element,110,2,2,0,0,0,1,1,0,0,0
 2020,Catalonia,Conventional roads,Pedestrian struck,106,12,12,12,0,0,0,0,0,0,0
-2020,Catalonia,Conventional roads,Overturn,470,6,6,0,1,0,3,1,0,0,1
+2020,Catalonia,Conventional roads,Fall (rider or occupant),470,6,6,0,1,0,3,1,0,0,1
 2020,Catalonia,Conventional roads,Run-off road,1055,19,20,0,0,0,5,13,1,0,1
 2020,Catalonia,Conventional roads,Other crash type,258,5,5,0,1,0,1,1,0,1,1
 2020,Catalonia,Dual carriageways,Head-on collision,10,1,1,0,0,0,0,1,0,0,0
@@ -4068,7 +4068,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2020,Catalonia,Dual carriageways,Rear-end collision,392,6,6,0,0,0,3,3,0,0,0
 2020,Catalonia,Dual carriageways,Collision with obstacle or road element,69,2,2,0,0,0,1,0,0,1,0
 2020,Catalonia,Dual carriageways,Pedestrian struck,8,2,2,2,0,0,0,0,0,0,0
-2020,Catalonia,Dual carriageways,Overturn,93,2,2,0,0,0,2,0,0,0,0
+2020,Catalonia,Dual carriageways,Fall (rider or occupant),93,2,2,0,0,0,2,0,0,0,0
 2020,Catalonia,Dual carriageways,Run-off road,241,6,8,0,0,0,2,6,0,0,0
 2020,Catalonia,Dual carriageways,Other crash type,249,0,0,0,0,0,0,0,0,0,0
 2020,Catalonia,Motorways,Head-on collision,4,2,3,0,0,0,1,0,2,0,0
@@ -4077,7 +4077,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2020,Catalonia,Motorways,Rear-end collision,340,2,2,0,0,0,1,1,0,0,0
 2020,Catalonia,Motorways,Collision with obstacle or road element,53,0,0,0,0,0,0,0,0,0,0
 2020,Catalonia,Motorways,Pedestrian struck,7,2,2,2,0,0,0,0,0,0,0
-2020,Catalonia,Motorways,Overturn,72,0,0,0,0,0,0,0,0,0,0
+2020,Catalonia,Motorways,Fall (rider or occupant),72,0,0,0,0,0,0,0,0,0,0
 2020,Catalonia,Motorways,Run-off road,174,5,5,0,0,0,1,3,0,1,0
 2020,Catalonia,Motorways,Other crash type,53,1,1,0,0,0,1,0,0,0,0
 2020,Catalonia,Other roads,Head-on collision,13,0,0,0,0,0,0,0,0,0,0
@@ -4086,7 +4086,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2020,Catalonia,Other roads,Rear-end collision,4,0,0,0,0,0,0,0,0,0,0
 2020,Catalonia,Other roads,Collision with obstacle or road element,5,0,0,0,0,0,0,0,0,0,0
 2020,Catalonia,Other roads,Pedestrian struck,5,0,0,0,0,0,0,0,0,0,0
-2020,Catalonia,Other roads,Overturn,58,1,1,0,0,0,1,0,0,0,0
+2020,Catalonia,Other roads,Fall (rider or occupant),58,1,1,0,0,0,1,0,0,0,0
 2020,Catalonia,Other roads,Run-off road,110,8,8,0,1,0,0,3,2,1,1
 2020,Catalonia,Other roads,Other crash type,11,0,0,0,0,0,0,0,0,0,0
 2020,Valencian Community,Urban streets,Head-on collision,87,1,1,0,1,0,0,0,0,0,0
@@ -4943,7 +4943,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2021,Catalonia,Urban streets,Rear-end collision,1043,4,4,0,0,0,2,1,0,1,0
 2021,Catalonia,Urban streets,Collision with obstacle or road element,483,7,7,0,0,0,3,3,0,0,1
 2021,Catalonia,Urban streets,Pedestrian struck,2150,33,34,34,0,0,0,0,0,0,0
-2021,Catalonia,Urban streets,Overturn,1990,6,6,0,2,1,2,0,0,0,1
+2021,Catalonia,Urban streets,Fall (rider or occupant),1990,6,6,0,2,1,2,0,0,0,1
 2021,Catalonia,Urban streets,Run-off road,388,4,4,0,1,0,1,2,0,0,0
 2021,Catalonia,Urban streets,Other crash type,2054,5,6,0,1,0,1,3,0,1,0
 2021,Catalonia,Conventional roads,Head-on collision,379,35,39,0,0,0,3,31,5,0,0
@@ -4952,7 +4952,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2021,Catalonia,Conventional roads,Rear-end collision,915,5,5,0,1,0,3,1,0,0,0
 2021,Catalonia,Conventional roads,Collision with obstacle or road element,108,5,5,0,0,0,4,1,0,0,0
 2021,Catalonia,Conventional roads,Pedestrian struck,145,12,12,12,0,0,0,0,0,0,0
-2021,Catalonia,Conventional roads,Overturn,673,7,7,0,1,1,3,0,0,1,1
+2021,Catalonia,Conventional roads,Fall (rider or occupant),673,7,7,0,1,1,3,0,0,1,1
 2021,Catalonia,Conventional roads,Run-off road,1391,26,26,0,0,0,7,14,2,0,3
 2021,Catalonia,Conventional roads,Other crash type,376,2,2,0,0,0,0,2,0,0,0
 2021,Catalonia,Dual carriageways,Head-on collision,4,1,1,0,0,0,0,1,0,0,0
@@ -4961,7 +4961,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2021,Catalonia,Dual carriageways,Rear-end collision,467,10,10,0,1,0,2,5,1,1,0
 2021,Catalonia,Dual carriageways,Collision with obstacle or road element,68,2,2,0,0,0,2,0,0,0,0
 2021,Catalonia,Dual carriageways,Pedestrian struck,7,3,3,3,0,0,0,0,0,0,0
-2021,Catalonia,Dual carriageways,Overturn,130,0,0,0,0,0,0,0,0,0,0
+2021,Catalonia,Dual carriageways,Fall (rider or occupant),130,0,0,0,0,0,0,0,0,0,0
 2021,Catalonia,Dual carriageways,Run-off road,240,4,5,0,0,0,3,2,0,0,0
 2021,Catalonia,Dual carriageways,Other crash type,351,1,1,0,0,0,1,0,0,0,0
 2021,Catalonia,Motorways,Head-on collision,4,2,2,0,0,0,1,1,0,0,0
@@ -4970,7 +4970,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2021,Catalonia,Motorways,Rear-end collision,572,9,12,0,0,0,2,9,0,1,0
 2021,Catalonia,Motorways,Collision with obstacle or road element,52,1,1,0,0,0,1,0,0,0,0
 2021,Catalonia,Motorways,Pedestrian struck,4,4,4,4,0,0,0,0,0,0,0
-2021,Catalonia,Motorways,Overturn,97,4,4,0,0,0,4,0,0,0,0
+2021,Catalonia,Motorways,Fall (rider or occupant),97,4,4,0,0,0,4,0,0,0,0
 2021,Catalonia,Motorways,Run-off road,195,2,2,0,0,0,1,1,0,0,0
 2021,Catalonia,Motorways,Other crash type,116,2,2,0,0,0,2,0,0,0,0
 2021,Catalonia,Other roads,Rear-end collision,1,0,0,0,0,0,0,0,0,0,0
@@ -5832,7 +5832,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2022,Catalonia,Urban streets,Rear-end collision,1058,2,2,0,0,0,2,0,0,0,0
 2022,Catalonia,Urban streets,Collision with obstacle or road element,519,9,9,0,0,1,4,3,0,0,1
 2022,Catalonia,Urban streets,Pedestrian struck,2346,21,21,21,0,0,0,0,0,0,0
-2022,Catalonia,Urban streets,Overturn,2045,3,3,0,0,0,3,0,0,0,0
+2022,Catalonia,Urban streets,Fall (rider or occupant),2045,3,3,0,0,0,3,0,0,0,0
 2022,Catalonia,Urban streets,Run-off road,395,8,8,0,0,0,5,3,0,0,0
 2022,Catalonia,Urban streets,Other crash type,2217,7,7,2,0,0,3,0,1,0,1
 2022,Catalonia,Conventional roads,Head-on collision,361,48,59,0,1,3,9,43,3,0,0
@@ -5841,7 +5841,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2022,Catalonia,Conventional roads,Rear-end collision,923,7,7,0,2,2,2,0,0,0,1
 2022,Catalonia,Conventional roads,Collision with obstacle or road element,120,2,2,0,0,0,1,1,0,0,0
 2022,Catalonia,Conventional roads,Pedestrian struck,141,6,6,6,0,0,0,0,0,0,0
-2022,Catalonia,Conventional roads,Overturn,676,6,6,0,2,0,4,0,0,0,0
+2022,Catalonia,Conventional roads,Fall (rider or occupant),676,6,6,0,2,0,4,0,0,0,0
 2022,Catalonia,Conventional roads,Run-off road,1371,25,26,0,0,0,6,18,1,0,1
 2022,Catalonia,Conventional roads,Other crash type,406,5,5,0,2,0,3,0,0,0,0
 2022,Catalonia,Dual carriageways,Head-on collision,12,2,2,0,0,0,0,2,0,0,0
@@ -5850,7 +5850,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2022,Catalonia,Dual carriageways,Rear-end collision,513,3,3,0,1,1,0,1,0,0,0
 2022,Catalonia,Dual carriageways,Collision with obstacle or road element,73,2,2,0,0,0,2,0,0,0,0
 2022,Catalonia,Dual carriageways,Pedestrian struck,9,3,3,3,0,0,0,0,0,0,0
-2022,Catalonia,Dual carriageways,Overturn,132,2,2,0,0,0,2,0,0,0,0
+2022,Catalonia,Dual carriageways,Fall (rider or occupant),132,2,2,0,0,0,2,0,0,0,0
 2022,Catalonia,Dual carriageways,Run-off road,268,6,6,0,0,0,3,3,0,0,0
 2022,Catalonia,Dual carriageways,Other crash type,389,0,0,0,0,0,0,0,0,0,0
 2022,Catalonia,Motorways,Head-on collision,6,0,0,0,0,0,0,0,0,0,0
@@ -5859,10 +5859,10 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2022,Catalonia,Motorways,Rear-end collision,772,9,11,0,0,0,2,5,1,3,0
 2022,Catalonia,Motorways,Collision with obstacle or road element,61,1,1,0,0,0,1,0,0,0,0
 2022,Catalonia,Motorways,Pedestrian struck,21,11,12,11,0,0,0,1,0,0,0
-2022,Catalonia,Motorways,Overturn,110,3,3,0,0,0,3,0,0,0,0
+2022,Catalonia,Motorways,Fall (rider or occupant),110,3,3,0,0,0,3,0,0,0,0
 2022,Catalonia,Motorways,Run-off road,247,6,6,0,0,0,4,1,0,1,0
 2022,Catalonia,Motorways,Other crash type,131,3,3,0,0,0,1,2,0,0,0
-2022,Catalonia,Other roads,Overturn,1,0,0,0,0,0,0,0,0,0,0
+2022,Catalonia,Other roads,Fall (rider or occupant),1,0,0,0,0,0,0,0,0,0,0
 2022,Valencian Community,Urban streets,Head-on collision,158,3,3,1,0,0,1,1,0,0,0
 2022,Valencian Community,Urban streets,Head-on/side collision,1818,4,4,0,1,0,2,1,0,0,0
 2022,Valencian Community,Urban streets,Side collision,471,1,1,0,1,0,0,0,0,0,0
@@ -6722,7 +6722,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2023,Catalonia,Urban streets,Collision with obstacle or road element,516,8,8,1,0,0,4,2,0,0,1
 2023,Catalonia,Urban streets,Pedestrian struck,2402,34,35,33,0,0,1,1,0,0,0
 2023,Catalonia,Urban streets,Animal struck,22,0,0,0,0,0,0,0,0,0,0
-2023,Catalonia,Urban streets,Overturn,2098,6,6,0,0,0,3,0,0,1,2
+2023,Catalonia,Urban streets,Fall (rider or occupant),2098,6,6,0,0,0,3,0,0,1,2
 2023,Catalonia,Urban streets,Run-off road,415,4,4,0,0,1,1,2,0,0,0
 2023,Catalonia,Urban streets,Other crash type,2112,11,11,3,0,0,3,4,0,1,0
 2023,Catalonia,Conventional roads,Head-on collision,311,34,35,0,0,0,8,26,1,0,0
@@ -6732,7 +6732,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2023,Catalonia,Conventional roads,Collision with obstacle or road element,119,1,1,0,1,0,0,0,0,0,0
 2023,Catalonia,Conventional roads,Pedestrian struck,74,8,9,9,0,0,0,0,0,0,0
 2023,Catalonia,Conventional roads,Animal struck,139,0,0,0,0,0,0,0,0,0,0
-2023,Catalonia,Conventional roads,Overturn,617,8,8,0,1,1,6,0,0,0,0
+2023,Catalonia,Conventional roads,Fall (rider or occupant),617,8,8,0,1,1,6,0,0,0,0
 2023,Catalonia,Conventional roads,Run-off road,1208,29,36,0,0,0,12,24,0,0,0
 2023,Catalonia,Conventional roads,Other crash type,158,2,2,0,0,0,2,0,0,0,0
 2023,Catalonia,Dual carriageways,Head-on collision,8,1,2,0,0,0,0,2,0,0,0
@@ -6742,7 +6742,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2023,Catalonia,Dual carriageways,Collision with obstacle or road element,69,0,0,0,0,0,0,0,0,0,0
 2023,Catalonia,Dual carriageways,Pedestrian struck,9,3,3,3,0,0,0,0,0,0,0
 2023,Catalonia,Dual carriageways,Animal struck,19,0,0,0,0,0,0,0,0,0,0
-2023,Catalonia,Dual carriageways,Overturn,106,0,0,0,0,0,0,0,0,0,0
+2023,Catalonia,Dual carriageways,Fall (rider or occupant),106,0,0,0,0,0,0,0,0,0,0
 2023,Catalonia,Dual carriageways,Run-off road,251,6,7,0,0,0,3,3,0,1,0
 2023,Catalonia,Dual carriageways,Other crash type,90,3,3,0,0,0,0,2,0,1,0
 2023,Catalonia,Motorways,Head-on collision,4,2,2,0,0,0,0,2,0,0,0
@@ -6752,7 +6752,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2023,Catalonia,Motorways,Collision with obstacle or road element,79,1,1,0,0,0,1,0,0,0,0
 2023,Catalonia,Motorways,Pedestrian struck,7,3,3,3,0,0,0,0,0,0,0
 2023,Catalonia,Motorways,Animal struck,25,0,0,0,0,0,0,0,0,0,0
-2023,Catalonia,Motorways,Overturn,97,0,0,0,0,0,0,0,0,0,0
+2023,Catalonia,Motorways,Fall (rider or occupant),97,0,0,0,0,0,0,0,0,0,0
 2023,Catalonia,Motorways,Run-off road,268,7,7,0,0,0,3,4,0,0,0
 2023,Catalonia,Motorways,Other crash type,81,4,4,0,0,0,2,2,0,0,0
 2023,Catalonia,Other roads,Head-on collision,80,2,2,0,0,0,1,1,0,0,0
@@ -6762,7 +6762,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2023,Catalonia,Other roads,Collision with obstacle or road element,33,0,0,0,0,0,0,0,0,0,0
 2023,Catalonia,Other roads,Pedestrian struck,69,3,3,3,0,0,0,0,0,0,0
 2023,Catalonia,Other roads,Animal struck,15,0,0,0,0,0,0,0,0,0,0
-2023,Catalonia,Other roads,Overturn,200,2,2,0,1,0,1,0,0,0,0
+2023,Catalonia,Other roads,Fall (rider or occupant),200,2,2,0,1,0,1,0,0,0,0
 2023,Catalonia,Other roads,Run-off road,259,5,6,0,0,0,1,3,0,0,2
 2023,Catalonia,Other roads,Other crash type,316,1,1,0,0,0,0,1,0,0,0
 2023,Valencian Community,Urban streets,Head-on collision,165,3,3,0,0,0,2,1,0,0,0
@@ -7650,7 +7650,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2024,Catalonia,Conventional roads,Collision with obstacle or road element,138,2,2,0,0,0,2,0,0,0,0
 2024,Catalonia,Conventional roads,Pedestrian struck,61,8,8,8,0,0,0,0,0,0,0
 2024,Catalonia,Conventional roads,Animal struck,150,1,1,0,0,0,0,1,0,0,0
-2024,Catalonia,Conventional roads,Overturn,764,6,6,0,1,0,5,0,0,0,0
+2024,Catalonia,Conventional roads,Fall (rider or occupant),764,6,6,0,1,0,5,0,0,0,0
 2024,Catalonia,Conventional roads,Run-off road,1501,35,36,0,1,0,10,21,1,2,1
 2024,Catalonia,Conventional roads,Other crash type,206,4,5,0,1,0,1,3,0,0,0
 2024,Catalonia,Dual carriageways,Head-on collision,9,1,2,0,0,0,0,2,0,0,0
@@ -7660,7 +7660,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2024,Catalonia,Dual carriageways,Collision with obstacle or road element,78,4,4,0,0,0,2,2,0,0,0
 2024,Catalonia,Dual carriageways,Pedestrian struck,10,2,2,2,0,0,0,0,0,0,0
 2024,Catalonia,Dual carriageways,Animal struck,29,0,0,0,0,0,0,0,0,0,0
-2024,Catalonia,Dual carriageways,Overturn,127,2,2,0,0,0,2,0,0,0,0
+2024,Catalonia,Dual carriageways,Fall (rider or occupant),127,2,2,0,0,0,2,0,0,0,0
 2024,Catalonia,Dual carriageways,Run-off road,268,3,3,0,0,0,2,1,0,0,0
 2024,Catalonia,Dual carriageways,Other crash type,132,2,2,0,0,0,2,0,0,0,0
 2024,Catalonia,Motorways,Head-on collision,7,1,1,0,0,0,0,1,0,0,0
@@ -7670,7 +7670,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2024,Catalonia,Motorways,Collision with obstacle or road element,105,1,1,0,0,0,0,1,0,0,0
 2024,Catalonia,Motorways,Pedestrian struck,11,1,1,1,0,0,0,0,0,0,0
 2024,Catalonia,Motorways,Animal struck,23,0,0,0,0,0,0,0,0,0,0
-2024,Catalonia,Motorways,Overturn,128,1,1,0,0,0,1,0,0,0,0
+2024,Catalonia,Motorways,Fall (rider or occupant),128,1,1,0,0,0,1,0,0,0,0
 2024,Catalonia,Motorways,Run-off road,272,3,3,0,0,0,2,0,1,0,0
 2024,Catalonia,Motorways,Other crash type,115,3,3,0,0,0,3,0,0,0,0
 2024,Catalonia,Other roads,Head-on collision,340,0,0,0,0,0,0,0,0,0,0
@@ -7680,7 +7680,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2024,Catalonia,Other roads,Collision with obstacle or road element,550,7,7,0,0,0,4,1,1,1,0
 2024,Catalonia,Other roads,Pedestrian struck,2519,32,32,28,1,0,2,0,0,0,1
 2024,Catalonia,Other roads,Animal struck,23,0,0,0,0,0,0,0,0,0,0
-2024,Catalonia,Other roads,Overturn,2104,10,10,0,3,0,2,0,0,2,3
+2024,Catalonia,Other roads,Fall (rider or occupant),2104,10,10,0,3,0,2,0,0,2,3
 2024,Catalonia,Other roads,Run-off road,395,4,4,0,0,0,2,2,0,0,0
 2024,Catalonia,Other roads,Other crash type,2492,10,10,3,1,0,3,3,0,0,0
 2024,Valencian Community,Urban streets,Head-on collision,180,1,1,0,0,0,0,1,0,0,0
