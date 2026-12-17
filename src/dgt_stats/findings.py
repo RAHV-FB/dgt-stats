@@ -412,7 +412,7 @@ def _drivers() -> list[str]:
             "Not established",
             f"Drivers aged 65–74 cannot be told apart from 45–64 per kilometre (about "
             f"{per_km_ratio(numbers, '65-74')['ratio']} times; range "
-            f"{per_km_ratio(numbers, '65-74')['range']}), and the result for 75 and over "
+            f"{per_km_ratio(numbers, '65-74')['range']}), and the 75-and-over result "
             f"(range {per_km_ratio(numbers, '75+')['range']}) rests on Madrid's "
             f"{edm2018.SURVEY_YEAR} split of the 65-and-over kilometres at 75, which the "
             "Barcelona-area survey's public files cannot check.",
@@ -438,9 +438,9 @@ def _drivers() -> list[str]:
         "18–29 are clearly more often in one than drivers aged 45–64; the comparison with "
         "drivers aged 75 and over is not established.",
         claims,
-        "no national source counts kilometres by the driver's age, so the kilometres are "
-        "estimated from regional surveys (the EMEF in the Barcelona area and Madrid's 2018 "
-        "survey) and the per-kilometre results rest on them.",
+        "no national source counts kilometres by the driver's age, so the per-kilometre "
+        "results rest on regional surveys (the EMEF in the Barcelona area and Madrid's "
+        f"{edm2018.SURVEY_YEAR} survey).",
     )
 
 
@@ -475,8 +475,7 @@ def _vehicles() -> list[str]:
             f"Per kilometre in {f.year}, motorcycles were in fatal crashes "
             f"{_times(f.bike_per_km)} times as often as cars ({_ci(bike.per_billion_km_low, bike.per_billion_km_high)} "
             f"against {_ci(car.per_billion_km_low, car.per_billion_km_high)} per billion km, "
-            "95% intervals; the intervals cover the crash counts only, and the rate rests on DGT's "
-            "modelled kilometres), mostly because they are in more crashes; "
+            "95% intervals), mostly because they are in more crashes; "
             f"{_times(bike_pooled)} times over {years} on the same kilometres.",
         ),
         _claim(
@@ -692,8 +691,7 @@ def _catalonia() -> list[str]:
             "coefficient uncertainty only; under another form of the model, with the crashes "
             "left out for their road-owner field kept, or with a term for a heavy vehicle "
             "together with a pedestrian or rider, the ratio for that collision is "
-            f"{_times(m.variant_heavy.ratio.min())} to {_times(m.variant_heavy.ratio.max())}. "
-            "The model was tested only within Catalonia.",
+            f"{_times(m.variant_heavy.ratio.min())} to {_times(m.variant_heavy.ratio.max())}.",
         ),
         _claim(
             "Strong",
