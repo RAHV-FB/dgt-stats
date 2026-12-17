@@ -12,7 +12,7 @@ import pytest
 
 from dgt_stats import site, summaries
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
-from dgt_stats.site import components
+from dgt_stats.site import components, retired
 from dgt_stats.site.style import FIGURE_SWITCH_REMS, STYLE
 
 pytestmark = pytest.mark.skipif(
@@ -34,7 +34,12 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def pages(built: Path) -> dict[str, str]:
-    return {page.stem: page.read_text(encoding="utf-8") for page in built.glob("*.html")}
+    # The not-found page writes its links from the site's root, so that they work at any depth;
+    # read here as the other pages write them.
+    return {
+        page.stem: page.read_text(encoding="utf-8").replace(f'="{retired.SITE_PATH}', '="')
+        for page in built.glob("*.html")
+    }
 
 
 def _main(text: str) -> str:

@@ -17,6 +17,10 @@ from dgt_stats.site.style import FIGURE_SWITCH_REMS
 REPO_URL = "https://github.com/RAHV-FB/dgt-stats"
 
 
+# Where the site is published (GitHub Pages).
+SITE_URL = "https://rahv-fb.github.io/dgt-stats"
+
+
 PROFILE_URL = "https://github.com/RAHV-FB"
 
 

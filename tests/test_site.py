@@ -9,13 +9,24 @@ import pytest
 from dgt_stats import site, summaries
 from dgt_stats.exposure_risk import national
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
-from dgt_stats.site import components
+from dgt_stats.site import components, retired
 from dgt_stats.site import numbers as site_numbers
 from dgt_stats.site.script import JS_FLAG
 
 # The national analysis pages in navigation order; then the regional, model and sources pages.
 ANALYSIS_PAGES = tuple(slug for slug, _ in components.SPAIN_PAGES)
 REGIONAL_PAGES = ("catalonia", "barcelona", "severity-models", "sources")
+# Every page the site has published, with the old addresses that keep a notice, and the page for
+# any other missing address.
+PUBLISHED = {slug for slug, _ in site.ALL_PAGES} | set(retired.RETIRED)
+WRITTEN = PUBLISHED | {retired.NOT_FOUND}
+
+
+def _local(text: str) -> str:
+    """A page's links as the other pages write them: the not-found page writes its own from the
+    site's root, so that they work at any depth."""
+    return text.replace(f'="{retired.SITE_PATH}', '="')
+
 
 pytestmark = pytest.mark.skipif(
     not (FIGURES_DIR / "captions.json").exists()
@@ -62,7 +73,7 @@ def test_every_page_is_written_with_one_heading(built: Path) -> None:
         "barcelona",
         "severity-models",
     ]
-    assert {slug for slug, _ in site.ALL_PAGES} == {p.stem for p in built.glob("*.html")}
+    assert WRITTEN == {p.stem for p in built.glob("*.html")}
     # The site's one site-wide script is its own reading aid. The tools' scripts and data live
     # apart in tools/, and only the tool pages load them.
     assert [p.name for p in built.glob("*.js")] == ["site.js"]
@@ -89,7 +100,56 @@ def test_the_build_removes_a_page_no_builder_writes(tmp_path: Path) -> None:
     (tmp_path / "old-page.html").write_text("<p>stale</p>", encoding="utf-8")
     site.build(tmp_path)
     assert not (tmp_path / "old-page.html").exists()
-    assert {slug for slug, _ in site.ALL_PAGES} == {p.stem for p in tmp_path.glob("*.html")}
+    assert WRITTEN == {p.stem for p in tmp_path.glob("*.html")}
+
+
+def test_every_address_the_site_published_still_leads_somewhere(built: Path) -> None:
+    # The pages live at e593b6b, before six were folded into others or withdrawn. Removing a page
+    # must leave a notice at its address, so this list only grows.
+    published_once = {
+        "index", "long-run", "seasons", "policy", "drivers", "vehicles", "factors", "severity",
+        "catalonia", "barcelona", "severity-models", "driver-risk", "crash-explorer", "sources",
+        "data", "trends", "speed", "validation", "explore", "calculator", "trends-explorer",
+    }  # fmt: skip
+    assert published_once <= PUBLISHED
+    pages = {p.stem: p.read_text(encoding="utf-8") for p in built.glob("*.html")}
+    ids = {slug: set(re.findall(r'\sid="([^"]+)"', text)) for slug, text in pages.items()}
+    live = {slug for slug, _ in site.ALL_PAGES}
+    for slug, page in retired.RETIRED.items():
+        text = pages[slug]
+        # Kept out of search results, and out of the navigation of every page.
+        assert '<meta name="robots" content="noindex">' in text, slug
+        assert not any(f'href="{slug}.html' in pages[other] for other in pages), slug
+        # Its notice leads to a live page and a section that exist.
+        target, _, anchor = page.target.partition("#")
+        assert target.removesuffix(".html") in live, slug
+        assert not anchor or anchor in ids[target.removesuffix(".html")], slug
+        assert f'href="{page.target}"' in text, slug
+        refresh = f'<meta http-equiv="refresh" content="0; url={page.target}">'
+        canonical = f'<link rel="canonical" href="{components.SITE_URL}/{target}">'
+        if page.moved:
+            assert refresh in text and canonical in text, slug
+        else:
+            # A withdrawn tool says so, and stays rather than sending the reader on.
+            assert "was withdrawn" in page.title and 'http-equiv="refresh"' not in text, slug
+    assert not (live & set(retired.RETIRED))
+
+
+def test_the_not_found_page_works_at_any_depth(built: Path) -> None:
+    # GitHub Pages serves it for any missing address under the site, so every link and file is
+    # written from the site's root, and only the skip link stays within the page.
+    text = (built / "404.html").read_text(encoding="utf-8")
+    assert retired.SITE_PATH == "/dgt-stats/"
+    assert '<meta name="robots" content="noindex">' in text
+    assert "<h1>Page not found</h1>" in text
+    for attribute, value in re.findall(r'\b(href|src)="([^"]*)"', text):
+        if value.startswith(("https://", "data:", "#")):
+            assert value == "#content" or not value.startswith("#"), value
+            continue
+        assert value.startswith(retired.SITE_PATH), (attribute, value)
+        path = value.removeprefix(retired.SITE_PATH).partition("#")[0]
+        assert (built / path).exists(), value
+    assert f'href="{retired.SITE_PATH}index.html#the-pages"' in text
 
 
 def test_reuse_names_each_provider_its_terms_and_its_dates(built: Path) -> None:
@@ -139,7 +199,7 @@ def test_sources_date_the_mobility_survey_by_its_microdata(built: Path) -> None:
 
 def test_referenced_assets_exist(built: Path) -> None:
     for page in built.glob("*.html"):
-        text = page.read_text(encoding="utf-8")
+        text = _local(page.read_text(encoding="utf-8"))
         for src in re.findall(r'src="([^"]+)"', text):
             assert (built / src).exists(), (page.name, src)
         for href in re.findall(r'href="([^"]+\.(?:css|csv))"', text):
@@ -734,7 +794,7 @@ def test_every_internal_link_and_anchor_resolves(built: Path) -> None:
         for p in built.glob("*.html")
     }
     for page in sorted(built.glob("*.html")):
-        text = page.read_text(encoding="utf-8")
+        text = _local(page.read_text(encoding="utf-8"))
         for href in re.findall(r'href="([^"]+)"', text):
             if href.startswith(("http://", "https://", "mailto:", "data:")):
                 continue
@@ -749,7 +809,7 @@ def test_every_internal_link_and_anchor_resolves(built: Path) -> None:
 
 def test_every_page_has_a_description_and_every_image_an_alt(built: Path) -> None:
     for page in sorted(built.glob("*.html")):
-        text = page.read_text(encoding="utf-8")
+        text = _local(page.read_text(encoding="utf-8"))
         description = re.search(r'<meta name="description" content="([^"]*)"', text)
         assert description and len(description.group(1)) > 40, page.name
         if page.name == "index.html":

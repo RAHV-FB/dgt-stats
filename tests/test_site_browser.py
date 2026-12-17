@@ -10,6 +10,8 @@ What they check:
 
 * the crash explorer shows what its table holds, names the caveats that apply, and every control
   is reachable and operable from the keyboard;
+* an old address sends the reader on to where its content is now, and the not-found page works
+  at any depth under the site's path;
 * at a phone's width no page scrolls sideways;
 * at a phone's width every figure loads the chart drawn for a phone, fits its column without
   scrolling and shows its smallest text at 11 px or more, while a desktop loads the full chart.
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import functools
 import http.server
+import io
 import json
 import os
 import re
@@ -28,6 +31,7 @@ from pathlib import Path
 import pytest
 
 from dgt_stats.paths import PROJECT_ROOT, REPORTS_DIR
+from dgt_stats.site import retired
 from dgt_stats.site.components import FIGURE_SCALE
 
 # With REQUIRE_BROWSER set (as in CI), a missing browser library or an unbuilt site is an error,
@@ -88,7 +92,14 @@ def browser():
         launched.close()
 
 
-PAGES = sorted(path.stem for path in SITE.glob("*.html"))
+# Every page a reader stays on. An old address that sends the reader on, and the not-found page,
+# which is served under the site's path, are checked on their own below.
+PAGES = sorted(
+    path.stem
+    for path in SITE.glob("*.html")
+    if path.stem != retired.NOT_FOUND
+    and not (path.stem in retired.RETIRED and retired.RETIRED[path.stem].moved)
+)
 CONTRAST = """() => {
   const rgb = (value) => value.match(/[0-9.]+/g).slice(0, 3).map(Number);
   const luminance = ([r, g, b]) => {
@@ -564,3 +575,88 @@ def test_the_crash_explorer_labels_only_the_years_it_shows(explorer) -> None:
         explorer.select_option('[name="from"]', str(index))
         explorer.select_option('[name="to"]', str(index))
         assert year_labels() == [years[index]], index
+
+
+# ------------------------------------------------------- old addresses and the not-found page
+
+
+def test_an_old_address_leads_to_where_its_content_is(browser, server) -> None:
+    for slug, old in retired.RETIRED.items():
+        page = browser.new_page()
+        page.goto(f"{server}/{slug}.html")
+        if old.moved:
+            # Sent on at once, to the page and section that hold the content now.
+            page.wait_for_url(f"{server}/{old.target}")
+        else:
+            # A withdrawn tool's notice stays, and links to where its subject is covered.
+            page.wait_for_load_state("networkidle")
+            assert page.url == f"{server}/{slug}.html"
+            assert "was withdrawn" in page.text_content("h1")
+            assert page.query_selector(f'main a[href="{old.target}"]')
+        page.close()
+
+
+class _Pages(http.server.SimpleHTTPRequestHandler):
+    """The site as GitHub Pages serves it: under the site's path, with ``404.html`` and a 404
+    status for any address there that holds no file."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, directory=str(SITE), **kwargs)
+
+    def log_message(self, *args) -> None:
+        pass
+
+    def send_head(self):
+        path = self.path.split("?")[0].split("#")[0]
+        if not path.startswith(retired.SITE_PATH):
+            self.send_error(404)
+            return None
+        local = path.removeprefix(retired.SITE_PATH) or "index.html"
+        if not (SITE / local).is_file():
+            body = (SITE / f"{retired.NOT_FOUND}.html").read_bytes()
+            self.send_response(404)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return io.BytesIO(body)
+        self.path = "/" + local
+        return super().send_head()
+
+
+@pytest.fixture(scope="module")
+def pages_server():
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Pages)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{httpd.server_address[1]}{retired.SITE_PATH}"
+    httpd.shutdown()
+
+
+@pytest.mark.parametrize(
+    "address", ["no-such-page.html", "tables/a_table_no_longer_published.csv", "a/b/c/"]
+)
+def test_the_not_found_page_works_at_any_depth(browser, pages_server, address: str) -> None:
+    page = browser.new_page(viewport=PHONE)
+    failed: list[str] = []
+    errors: list[str] = []
+    page.on("response", lambda r: failed.append(r.url) if r.status >= 400 else None)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    response = page.goto(pages_server + address, wait_until="networkidle")
+    assert response.status == 404 and page.text_content("h1") == "Page not found"
+    # Its stylesheet, font and script load from the site's root wherever it is served.
+    assert failed == [pages_server + address] and errors == []
+    assert "Nunito Sans" in page.evaluate("getComputedStyle(document.body).fontFamily")
+    assert page.evaluate("!document.querySelector('.theme-toggle').hidden")
+    overflow = page.evaluate(
+        "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+    )
+    assert overflow <= 1
+    # Its links lead into the site, and the skip link stays on the page.
+    links = page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
+    inside = [link for link in links if not link.startswith("https://")]
+    assert inside and all(link.startswith(pages_server) for link in inside)
+    assert pages_server + "index.html#the-pages" in inside
+    page.focus(".skip-link")
+    page.keyboard.press("Enter")
+    assert page.url == pages_server + address + "#content"
+    page.close()
