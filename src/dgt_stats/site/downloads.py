@@ -33,7 +33,8 @@ SLUG = "downloads"
 # the marker.
 SECTION_PREFIX = "tables-on-"
 TABLE_LINK = re.compile(r'href="tables/([^"/]+)\.csv"')
-FIGURE_LINK = re.compile(r'<img class="figure-wide" src="figures/([^"/]+)\.svg"')
+# Any image of a figure, wide or narrow, whatever its class.
+FIGURE_LINK = re.compile(r'<img\b[^>]*\bsrc="figures/(?:narrow/)?([^"/]+)\.svg"')
 # The encoding of the published copies (site.publish_tables) and how a script reads them.
 ENCODING = "UTF-8 with a byte-order mark"
 
@@ -72,6 +73,25 @@ def check(pages: Mapping[str, str]) -> None:
         raise ValueError("downloads page: " + "; ".join(found))
 
 
+def _unlicensed() -> str:
+    """The sentence that names the data with no licence of their own, from the sources' entries,
+    and the build check that the other sources are still the larger number."""
+    parts = [source.unlicensed for source in dictionary.SOURCES.values() if source.unlicensed]
+    if not parts or 2 * len(parts) >= len(dictionary.SOURCES):
+        raise ValueError(
+            "downloads page: the terms say that most sources' published terms allow reuse and "
+            f"name the data that carry no licence; {len(parts)} of {len(dictionary.SOURCES)} "
+            "sources now have such data, and the sentence no longer holds"
+        )
+    # The commas set each part off, as a part can itself end in a qualification ("other than").
+    named = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + ", and " + parts[-1] + ","
+    return (
+        f"{named[0].upper()}{named[1:]} carry no licence: they are reused as public-sector "
+        f"information under {dictionary.REUSE_LAW}, and this study applies to them the "
+        "conditions of the datos.gob.es legal notice."
+    )
+
+
 def _terms() -> str:
     rows = "".join(
         f'<div><dt id="terms-{key}">{esc(source.name)}</dt><dd>{esc(source.terms)} '
@@ -87,9 +107,10 @@ def _terms() -> str:
         "<p>The tables are this study's own calculations from published data. They are not "
         "official statistics, and no body whose data they use has endorsed them. Each table may "
         "be reused on the terms of the sources it is computed from, which are named under the "
-        "table below. Every one of those sources allows its data to be transformed and results "
-        "computed from them to be published and reused, commercially or not, on conditions. "
-        "Whoever reuses a table must meet the conditions of each of its sources:</p>"
+        "table below. The published terms of most of those sources allow their data to be "
+        "transformed and the results to be published and reused, commercially or not, on "
+        f"conditions. {esc(_unlicensed())} Whoever reuses a table must meet the conditions of "
+        "each of its sources:</p>"
         f'<dl class="facts terms" aria-label="Conditions of reuse by source">{rows}</dl>'
         "<p>Each figure is drawn from tables its page links, and the data files of the two "
         "tools (<code>tools/driver-risk.json</code> and <code>tools/crash-explorer.json</code>) "
@@ -112,20 +133,21 @@ def _format() -> str:
         "<p>Each file is a comma-separated table in "
         f"{ENCODING}, so that a spreadsheet opened with a double click reads accented letters "
         "correctly. In Python, open it with the encoding <code>utf-8-sig</code>; pandas does so "
-        "by itself. The first row names the columns. Numbers use a point for the decimal and "
-        "are not rounded for display: they keep six to ten significant figures, and the pages "
-        "round them. <code>True</code> and <code>False</code> mark yes-or-no columns. The "
-        "copies of the files in the repository's <code>reports/tables</code> folder hold the "
-        "same data without the byte-order mark.</p>"
+        "by itself. The first row names the columns. Numbers use a point for the decimal. Most "
+        "are written to six or ten significant figures, more than the pages show, and the "
+        "pages round them; a column that this study rounds further says so in its definition. "
+        "<code>True</code> and <code>False</code> mark yes-or-no columns. The copies of the "
+        "files in the repository's <code>reports/tables</code> folder hold the same data "
+        "without the byte-order mark.</p>"
         "<p>An empty cell holds a value that does not apply to the row or cannot be computed, "
         "such as a ratio whose reference count is zero. In the tables built from the EMEF "
         "travel survey it can also be an estimate the survey's rule withholds: the survey's "
         f"dictionaries allow an estimate to be published only if it rests on at least "
         f"{publication.MIN_SAMPLE_OBSERVATIONS} sample observations, and a table only if at "
-        f"least {_fmt_pct(publication.MIN_VALID_CELL_SHARE, 0)} of its cells do. Where the "
-        "survey's own "
-        "tables print “..” in such a cell, these files leave it empty and give beside it the "
-        "count of respondents it would rest on.</p>"
+        f"least {_fmt_pct(publication.MIN_VALID_CELL_SHARE, 0)} of its cells do, and they ask "
+        "that a cell that may not be published be marked “..”. These files leave such a cell "
+        "empty instead, so that the column stays numeric, and give beside it the count of "
+        "respondents it would rest on.</p>"
         "<p>A column whose name ends in <code>_low</code> or <code>_high</code> is one end of "
         "an interval, and the definitions say which kind for each file: the same name is a "
         "sampling interval in one file and a prediction interval read against a trend in "

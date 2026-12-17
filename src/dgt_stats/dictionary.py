@@ -59,14 +59,25 @@ def _span(first: int, last: int) -> str:
 
 # --------------------------------------------------------------------------- sources and terms
 
+# The EMEF edition the citation form is shown for: the latest the tables read.
+_CITED_EMEF_YEAR = max(exposure.CONTEMPORARY_YEARS)
+# Spain's law on the reuse of public-sector information, under which data that carry no licence of
+# their own are reused.
+REUSE_LAW = "Ley 37/2007"
+
 
 @dataclass(frozen=True)
 class Source:
-    """A body whose data a table is computed from, and what a reuser of the table must do."""
+    """A body whose data a table is computed from, and what a reuser of the table must do.
+
+    ``unlicensed`` names, as a plural noun phrase, the part of the body's data that carries no
+    licence of its own and is reused as public-sector information under ``REUSE_LAW``; it is empty
+    where the body's published terms allow its data to be reused."""
 
     name: str
     terms: str
     link: str
+    unlicensed: str = ""
 
 
 SOURCES: dict[str, Source] = {
@@ -78,8 +89,9 @@ SOURCES: dict[str, Source] = {
         "conditions of the datos.gob.es legal notice, under which DGT's crash microdata are "
         "catalogued and which allows reuse, commercial or not, including transformation. DGT's "
         "other statistics name no licence: they are public-sector information reusable under "
-        "Ley 37/2007, and this study applies the same conditions to them.",
+        f"{REUSE_LAW}, and this study applies the same conditions to them.",
         "https://datos.gob.es/avisolegal",
+        unlicensed="DGT's statistics other than its crash microdata",
     ),
     "ine": Source(
         "Instituto Nacional de Estadística (INE)",
@@ -99,10 +111,11 @@ SOURCES: dict[str, Source] = {
     "cores": Source(
         "Corporación de Reservas Estratégicas de Productos Petrolíferos (CORES)",
         "CORES names no licence for its statistics, which are public-sector information reusable "
-        "under Ley 37/2007; this study applies the datos.gob.es conditions to them: name CORES as "
+        f"under {REUSE_LAW}; this study applies the datos.gob.es conditions to them: name CORES as "
         "the source, keep the date of update the file states, do not distort the meaning and do "
         "not suggest endorsement.",
         "https://www.cores.es/es/estadisticas",
+        unlicensed="the CORES fuel statistics",
     ),
     "sct": Source(
         "Servei Català de Trànsit (Generalitat de Catalunya)",
@@ -128,11 +141,15 @@ SOURCES: dict[str, Source] = {
         "allows reproduction, distribution and transformation: cite the rights holder (Consorci "
         "de l'Autoritat del Transport Metropolità de l'àrea de Barcelona) and the source, give "
         "the date of last update and do not distort the meaning. Results computed from the "
-        "public-use files are the user's, not official statistics, and are cited as “ATM, "
-        "Idescat i Institut Metròpoli. Enquesta de mobilitat en dia feiner” with the year. A "
-        "table made from them may publish an estimate only if it rests on at least "
-        f"{publication.MIN_SAMPLE_OBSERVATIONS} sample observations, and only if at least "
-        f"{publication.MIN_VALID_CELL_SHARE:.0%} of its cells do.",
+        "public-use files are the user's, not official statistics, and the survey's "
+        "dictionaries ask that they be cited as “ATM, Idescat i Institut Metròpoli, "
+        f"{_CITED_EMEF_YEAR}. Enquesta de mobilitat en dia feiner {_CITED_EMEF_YEAR}. Autoritat "
+        f"del Transport Metropolità” for the {_CITED_EMEF_YEAR} edition, and likewise for each "
+        "edition used. The dictionaries allow a table made from them to publish an estimate only "
+        f"if it rests on at least {publication.MIN_SAMPLE_OBSERVATIONS} sample observations, "
+        f"and only if at least {publication.MIN_VALID_CELL_SHARE:.0%} of its cells do, and ask "
+        "that a cell that may not be published be marked “..”. The files here leave such a cell "
+        "empty instead, with the count of respondents it would rest on beside it.",
         "https://www.omc.cat/ca/avis-legal",
     ),
     "idescat": Source(
@@ -147,10 +164,12 @@ SOURCES: dict[str, Source] = {
         "The CRTM's open-data licence allows reuse, commercial or not. Cite the CRTM as the "
         "source of processed data (“datos explotados”), show “Powered by CRTM” with a link to "
         "www.crtm.es on any website or app that uses them, keep the date of update and the "
-        "reuse conditions, do not distort the information and do not suggest that the CRTM "
-        "takes part in or supports the reuse. The CRTM's own data are shared under the same "
-        "type of licence; derived works that add value, such as these tables, may be offered "
-        "under other terms.",
+        "reuse conditions, and keep the information shown up to date. Do not distort the "
+        "information, do not use it to harm the public image of the CRTM or of public "
+        "transport, or where it could be linked to illegal acts, and do not suggest that the "
+        "CRTM takes part in or supports the reuse. The CRTM's own data are shared under the "
+        "same type of licence; derived works that add value, such as these tables, may be "
+        "offered under other terms.",
         "https://www.crtm.es/licencia-de-uso",
     ),
 }
@@ -288,8 +307,8 @@ _CONTRAST_COLUMNS = {
 
 # The DGT association model's odds ratios.
 _ODDS_COLUMNS = {
-    "outcome": "fatal (a death within 30 days) or serious (a death or a hospital admission "
-    "within 30 days).",
+    "outcome": "fatal (a death within 30 days) or serious (a death, or an admission to "
+    "hospital for more than 24 hours, within 30 days).",
     "predictor": "The model's predictor.",
     "predictor_label": "The predictor in words.",
     "level": "The predictor's level.",
@@ -525,8 +544,9 @@ TABLES: dict[str, Table] = {
         },
     ),
     "risk_index": Table(
-        "Deaths within 30 days, people admitted to hospital and injury crashes, each as a count, "
-        "per 100,000 residents and per million tonnes of road fuel, every year from "
+        "Deaths within 30 days, people admitted to hospital for more than 24 hours (counted at "
+        "30 days) and injury crashes, each as a count, per 100,000 residents and per million "
+        "tonnes of road fuel, every year from "
         f"{risk_trends.BASE_YEAR}, with the change against {risk_trends.BASE_YEAR}. One row per "
         "outcome, denominator and year. The pages judge a change by the interval that allows "
         "for an ordinary year's variation (ratio_low_yty, ratio_high_yty); the Poisson intervals "
@@ -574,16 +594,18 @@ TABLES: dict[str, Table] = {
         },
     ),
     "risk_frequency_severity": Table(
-        "Deaths per tonne of road fuel split two ways, into a frequency and a severity: injury "
-        "crashes per tonne × deaths per crash, and people admitted to hospital per tonne × "
-        f"deaths per admission. Indices with {risk_trends.FREQUENCY_SEVERITY_BASE} = 100. One "
-        "row per year. Deaths and admissions are within 30 days.",
+        "Deaths per unit of road fuel split two ways, into a frequency and a severity: injury "
+        "crashes per unit of fuel × deaths per crash, and people admitted to hospital per unit "
+        f"of fuel × deaths per admission. Indices with {risk_trends.FREQUENCY_SEVERITY_BASE} = "
+        "100. One row per year. Deaths and admissions are counted at 30 days; an admission is a "
+        "stay in hospital of more than 24 hours.",
         ("dgt", "cores"),
         {
             "year": "Calendar year.",
             "crashes": "Injury crashes.",
             "deaths_30d": "Deaths within 30 days.",
-            "hospitalised_30d": "People admitted to hospital (within 30 days).",
+            "hospitalised_30d": "People admitted to hospital for more than 24 hours, counted "
+            "at 30 days.",
             "road_fuel_tonnes": "Petrol and diesel for road use sold in Spain, tonnes.",
             "crashes_per_kt_fuel": "Injury crashes per thousand tonnes of road fuel.",
             "deaths_per_100_crashes": "Deaths per 100 injury crashes.",
@@ -1005,8 +1027,8 @@ TABLES: dict[str, Table] = {
             "under that mix (0 to 1); empty where the part has no mix or the share is withheld.",
             "mix_share_65_plus": "The same at 65 and over. Empty where the share rests on fewer "
             f"than {publication.MIN_SAMPLE_OBSERVATIONS} respondents (its count is in "
-            "mix_sample_65_plus): the EMEF's rule withholds it, and the survey's own tables mark "
-            "such a cell '..'.",
+            "mix_sample_65_plus): the EMEF's rule withholds it. The survey's dictionaries ask "
+            "that such a cell be marked '..'; this file leaves it empty instead.",
             "mix_sample_18_29": "Respondents aged 16-29 the share rests on: who drove on the "
             "reference day, or who reported professional work trips.",
             "mix_sample_65_plus": "Respondents aged 65 and over the share rests on.",
@@ -1270,8 +1292,9 @@ TABLES: dict[str, Table] = {
             "label": "The type in words.",
             "age_band": "Age of the vehicle.",
             "n_vehicles": "Circulating fleet.",
-            "mean_km_year": "Mean kilometres per vehicle in the year.",
-            "vehicle_km": "Vehicle-kilometres in the year.",
+            "mean_km_year": "Mean kilometres per vehicle in the year, to two decimals as DGT "
+            "publishes it.",
+            "vehicle_km": "Vehicle-kilometres in the year: n_vehicles × mean_km_year.",
             "km_share_within_group": "Share of the type's kilometres (0 to 1, four decimals).",
         },
     ),
@@ -1559,14 +1582,15 @@ TABLES: dict[str, Table] = {
     ),
     "q3_outcome_recording": Table(
         "How each province's records fill in alignment, road surface, weather and lighting, "
-        "among crashes with a death or a hospital admission within 24 hours (severe) and the "
-        f"others, {_DGT_YEARS}. Counts. One row per province.",
+        "among severe crashes (a death, or an admission to hospital for more than 24 hours, "
+        f"counted at 24 hours) and the others, {_DGT_YEARS}. Counts. One row per province.",
         ("dgt",),
         {
             "province": "INE province code.",
             "province_name": "The province.",
             "catalan": "True for the four Catalan provinces.",
-            "severe_crashes": "Severe crashes: with a death or hospital admission within 24 hours.",
+            "severe_crashes": "Severe crashes: with a death, or an admission to hospital for "
+            "more than 24 hours, counted at 24 hours.",
             "other_crashes": "Other crashes: the rest.",
             **{
                 f"{group}_{name}": text.format(group=group.capitalize())
@@ -1608,7 +1632,8 @@ TABLES: dict[str, Table] = {
         {
             "profile": "The crash profile.",
             "fatal": "Predicted probability of a death within 30 days (0 to 1).",
-            "serious": "Predicted probability of a death or hospital admission within 30 days.",
+            "serious": "Predicted probability of a death, or an admission to hospital for more "
+            "than 24 hours, within 30 days (0 to 1).",
         },
     ),
     # ------------------------------------------------------------------ Catalonia
@@ -1687,11 +1712,11 @@ TABLES: dict[str, Table] = {
             "cat_crashes_fatal_or_serious": "Crashes in the Catalan file.",
             "cat_crashes_fatal": "Of them, fatal.",
             "dgt_crashes_fatal_30d": "DGT: crashes with a death within 30 days.",
-            "dgt_crashes_fatal_or_serious_30d": "DGT: crashes with a death or hospital admission "
-            "within 30 days.",
+            "dgt_crashes_fatal_or_serious_30d": "DGT: crashes with a death, or an admission to "
+            "hospital for more than 24 hours, counted at 30 days.",
             "dgt_crashes_fatal_24h": "DGT: crashes with a death within 24 hours.",
-            "dgt_crashes_fatal_or_serious_24h": "DGT: crashes with a death or hospital admission "
-            "within 24 hours.",
+            "dgt_crashes_fatal_or_serious_24h": "DGT: crashes with a death, or an admission to "
+            "hospital for more than 24 hours, counted at 24 hours.",
             "ratio_fatal_or_serious_30d": "cat_crashes_fatal_or_serious ÷ "
             "dgt_crashes_fatal_or_serious_30d.",
             "ratio_fatal_30d": "cat_crashes_fatal ÷ dgt_crashes_fatal_30d.",
@@ -2257,17 +2282,19 @@ TABLES: dict[str, Table] = {
     ),
     "missingness_by_year": Table(
         "The share of each field of DGT's crash records that is empty, not specified, not "
-        "applicable, unknown or observed, by year. One row per year and field.",
+        "applicable, unknown or observed, by year. Each share is rounded to four decimals on "
+        "its own, so a row's five shares need not add up to exactly 1. One row per year and "
+        "field.",
         ("dgt",),
         {
             "year": "Calendar year.",
             "column": "The field.",
             "rows": "Crashes in the year.",
-            "share_empty": "Share left blank.",
-            "share_not_specified": "Share coded not specified.",
-            "share_not_applicable": "Share coded not applicable.",
-            "share_unknown": "Share coded unknown.",
-            "share_observed": "The rest: a recorded value.",
+            "share_empty": "Share left blank (0 to 1, four decimals).",
+            "share_not_specified": "Share coded not specified (0 to 1, four decimals).",
+            "share_not_applicable": "Share coded not applicable (0 to 1, four decimals).",
+            "share_unknown": "Share coded unknown (0 to 1, four decimals).",
+            "share_observed": "The rest: a recorded value (0 to 1, four decimals).",
         },
     ),
     # ------------------------------------------------------------------ the crash explorer

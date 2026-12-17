@@ -1,8 +1,11 @@
 """Every table the site offers for download is described column by column, with the terms on
 which it may be reused, and its copy on the site opens in a spreadsheet with its accents intact."""
 
+import dataclasses
+import html
 import json
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
@@ -38,9 +41,56 @@ def _pages(built: Path) -> dict[str, str]:
     }
 
 
-def _reuse(text: str) -> str:
-    start = text.find('id="reuse"')
+def _section(text: str, anchor: str) -> str:
+    start = text.find(f'id="{anchor}"')
     return text[start : text.find("<h2", start + 1)]
+
+
+def _reuse(text: str) -> str:
+    return _section(text, "reuse")
+
+
+def _flat(text: str) -> str:
+    return " ".join(html.unescape(text).split())
+
+
+# The CRTM licence asks for the same type of licence when the CRTM's own data are shared, and lets
+# derived works that add value carry other terms. These are the ways it was stated the other way
+# round, written so that this file does not match them.
+CRTM_MISSTATEMENTS = (
+    re.compile(
+        r"derived\s+(?:data|tables|works|files)\b[^.;]{0,40}\bunder\s+the\s+same\s+"
+        r"(?:type\s+of\s+)?licen[cs]e",
+        re.I,
+    ),
+    re.compile(
+        r"(?:tables|data)\s+derived\s+from\s+(?:them|it|the\s+extracts)\s+are\s+distributed",
+        re.I,
+    ),
+    re.compile(r"licen[cs]e,?\s+as\s+it\s+requires", re.I),
+)
+
+
+def _hand_written_files() -> list[Path]:
+    """The project's Python and Markdown files and the manifest: everywhere a statement of a
+    source's terms can be written by hand. This file is left out, as it holds the misstatements
+    as test cases."""
+    files = sorted(PROJECT_ROOT.glob("*.md"))
+    files += [PROJECT_ROOT / "data" / "README.md", PROJECT_ROOT / "reports" / "README.md"]
+    files.append(PROJECT_ROOT / "data" / "raw" / "manifest.csv")
+    for folder in ("src", "scripts", "tests", "docs"):
+        files += sorted(
+            path
+            for path in (PROJECT_ROOT / folder).rglob("*")
+            if path.suffix in (".py", ".md") and path.is_file()
+        )
+    return [path for path in files if path.resolve() != Path(__file__).resolve()]
+
+
+def _joined(text: str) -> str:
+    """Text with Python's implicit concatenation of string literals across lines undone and
+    whitespace collapsed, so that a sentence split over several literals reads as one."""
+    return " ".join(re.sub(r"[\"']\s*\n\s*[rbfuRBFU]*[\"']", "", text).split())
 
 
 def test_every_linked_table_and_every_column_is_described(built: Path) -> None:
@@ -91,6 +141,10 @@ def test_a_figure_shown_without_its_tables_stops_the_build() -> None:
     page = '<img class="figure-wide" src="figures/l1_trend_projection.svg" alt="">'
     with pytest.raises(ValueError, match="l1_trend_projection is drawn from longrun_series"):
         downloads.check({"long-run": page})
+    # A figure is seen whatever the class of its image, in its narrow form too.
+    narrow = '<img alt="" class="figure-narrow" src="figures/narrow/m1_season_profile.svg">'
+    with pytest.raises(ValueError, match="m1_season_profile is drawn from season_profile"):
+        downloads.check({"seasons": narrow})
 
 
 def test_the_tables_a_page_shows_are_linked_beside_them(built: Path) -> None:
@@ -221,31 +275,135 @@ def test_the_terms_of_reuse_are_stated_for_every_source_and_file(built: Path) ->
         for key in entry.sources:
             assert f'href="#terms-{key}"' in block, (name, key)
     # The Catalan licence forbids sublicensing, and the CRTM's lets derived works carry other
-    # terms: neither is stated the other way round anywhere.
+    # terms: neither is stated the other way round in any document, docstring, comment, the
+    # manifest or a page.
     assert "does not allow the data to be sublicensed" in dictionary.SOURCES["sct"].terms
     readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
     register = (PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8")
     data = _reuse((built / "data.html").read_text(encoding="utf-8"))
     for document in (readme, register, data):
         assert "covers the code only" in document
-        flat = " ".join(document.split())
-        assert "derived data be distributed under the same licence" not in flat
-        assert "as it requires" not in flat
-        assert "distribute derived data under the same licence" not in flat
+    scanned = [(path.relative_to(PROJECT_ROOT).as_posix(), path) for path in _hand_written_files()]
+    scanned += [(f"site/{page.name}", page) for page in sorted(built.glob("*.html"))]
+    names = {name for name, _ in scanned}
+    assert {"scripts/fetch_edm.py", "src/dgt_stats/edm2018.py", "data/raw/manifest.csv"} <= names
+    for name, path in scanned:
+        text = _joined(html.unescape(path.read_text(encoding="utf-8")))
+        for pattern in CRTM_MISSTATEMENTS:
+            assert not pattern.search(text), (name, pattern.search(text).group(0))
     assert "processed data" in data and "27 February 2020" in data
     assert "explotados" in register and "27 February 2020" in register
 
 
+def test_the_crtm_misstatements_are_caught() -> None:
+    # The guard above finds each of the ways the licence was misstated, however the sentence is
+    # wrapped or split between string literals.
+    for old in (
+        "and derived data are distributed under the same licence.",
+        "asks that derived data be distributed\nunder the same licence",
+        'show "Powered by CRTM", distribute derived data under the same licence",',
+        '"the tables derived from them are "\n    "distributed under the CRTM\'s licence, as it "\n'
+        '    "requires"',
+    ):
+        assert any(pattern.search(_joined(old)) for pattern in CRTM_MISSTATEMENTS), old
+    for current in (
+        dictionary.SOURCES["crtm"].terms,
+        "The CRTM's own data, such as these extracts, are shared under the same type of licence; "
+        "derived works that add value may be offered under other licences.",
+    ):
+        assert not any(pattern.search(current) for pattern in CRTM_MISSTATEMENTS), current
+
+
+def test_the_terms_name_the_data_that_carry_no_licence(built: Path) -> None:
+    terms = _flat(_reuse((built / "downloads.html").read_text(encoding="utf-8")))
+    # Most sources' published terms allow reuse; the page says so, and names the exceptions
+    # rather than claiming every source does.
+    assert "Every one of those sources" not in terms
+    assert "The published terms of most of those sources allow their data" in terms
+    unlicensed = {key for key, source in dictionary.SOURCES.items() if source.unlicensed}
+    assert unlicensed == {"dgt", "cores"}
+    for key, source in dictionary.SOURCES.items():
+        names_none = re.search(r"names? no licence", source.terms)
+        if key in unlicensed:
+            assert names_none and "Ley 37/2007" in source.terms, key
+            assert source.unlicensed in terms, key
+        else:
+            assert not names_none, key
+    assert (
+        "DGT's statistics other than its crash microdata, and the CORES fuel statistics, carry no "
+        "licence: they are reused as public-sector information under Ley 37/2007" in terms
+    )
+    # The register says the same, and sets the executive summary of the EMEF 2024 apart: its
+    # licence allows neither derived works nor commercial use.
+    register = " ".join((PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8").split())
+    assert "Every source below allows" not in register
+    assert "The published terms of most sources below allow their data" in register
+    assert "DGT's statistics other than the crash microdata, and the CORES file, carry" in register
+    assert "allows neither derived works nor commercial use (CC BY-NC-ND 4.0)" in register
+
+
+def test_the_terms_stop_the_build_if_most_sources_carry_no_licence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sources = {
+        key: dataclasses.replace(source, unlicensed=source.unlicensed or f"the {key} data")
+        for key, source in dictionary.SOURCES.items()
+    }
+    monkeypatch.setattr(dictionary, "SOURCES", sources)
+    with pytest.raises(ValueError, match="most sources"):
+        downloads._terms()
+
+
 def test_the_survey_rule_is_stated_in_full(built: Path) -> None:
+    downloads_page = (built / "downloads.html").read_text(encoding="utf-8")
     documents = {
         "README.md": (PROJECT_ROOT / "README.md").read_text(encoding="utf-8"),
         "reports/README.md": (PROJECT_ROOT / "reports/README.md").read_text(encoding="utf-8"),
         "docs/data_sources.md": (PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8"),
         "data.html": _reuse((built / "data.html").read_text(encoding="utf-8")),
+        "downloads.html#format": _section(downloads_page, "format"),
+        "the EMEF's terms on downloads.html": dictionary.SOURCES["emef"].terms,
     }
     for name, text in documents.items():
-        flat = " ".join(text.split())
+        flat = _flat(text)
         assert f"at least {publication.MIN_SAMPLE_OBSERVATIONS} sample observations" in flat, name
         assert f"{publication.MIN_VALID_CELL_SHARE:.0%} of its cells" in flat, name
-        assert '".."' in flat or "“..”" in flat, name
-        assert "left empty" in flat, name
+        # The dictionaries ask whoever publishes to mark a withheld cell ".."; these files leave
+        # it empty instead, and every statement says both.
+        assert re.search(r"marked [\"“]\.\.[\"”]", flat), name
+        assert re.search(r"(?:left|leaves?) (?:such a cell )?empty", flat), name
+        assert "survey's own tables" not in flat, name
+    coverage = dictionary.TABLES["risk_coverage"].columns["mix_share_65_plus"]
+    assert "dictionaries ask that such a cell be marked '..'" in coverage
+    assert "leaves it empty instead" in coverage and "own tables" not in coverage
+    # The citation the dictionaries give, with the body that publishes the survey.
+    assert "Enquesta de mobilitat en dia feiner 2024. Autoritat del Transport Metropolità" in (
+        dictionary.SOURCES["emef"].terms
+    )
+
+
+def test_the_format_says_which_columns_are_rounded(built: Path) -> None:
+    text = _flat(_section((built / "downloads.html").read_text(encoding="utf-8"), "format"))
+    assert "not rounded" not in text
+    assert "says so in its definition" in text
+    # A numeric column whose values all carry five significant figures or fewer, across at least
+    # five different values, was rounded where it was computed: its definition says so.
+    number = re.compile(r"^-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$")
+    rounded = []
+    for name, entry in dictionary.TABLES.items():
+        frame = pd.read_csv(TABLES_DIR / f"{name}.csv", dtype=str, keep_default_na=False)
+        for column in frame.columns:
+            values = [value for value in frame[column] if value != ""]
+            if not values or not all(number.match(value) for value in values):
+                continue
+            fractions = {value for value in values if Decimal(value) % 1 != 0}
+            if len(fractions) < 5:
+                continue
+            figures = max(len(Decimal(value).normalize().as_tuple().digits) for value in fractions)
+            if figures <= 5:
+                rounded.append((name, column))
+                assert "decimals" in entry.columns[column], (name, column)
+    assert ("missingness_by_year", "share_observed") in rounded
+    assert ("q6_vehicle_km_2022", "km_share") in rounded
+    mean_km = dictionary.TABLES["q6_km_by_age_2022"].columns["mean_km_year"]
+    assert "two decimals as DGT publishes it" in mean_km
