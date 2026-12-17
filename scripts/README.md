@@ -27,7 +27,8 @@ outside the build.
   per kilometre by driver age, with the ranges across assumptions (`risk_*` tables).
 - `build_site.py`: `site/` and `docs/FINDINGS.md`, from the committed tables and figures.
 - `compare_reports.py`: after the pipeline, checks the rebuilt tables and figures against the
-  committed ones: no file new or missing; in a table every whole number identical and every other
+  committed ones: no file new or missing; in a table every number written whole in both copies
+  identical, no fraction larger than a millionth in a column of whole numbers, and every other
   number within one part in a thousand; in a figure everything it prints identical and everything
   it draws within a point (CI runs it; documents are compared byte for byte).
   `--rebuilt-after FILE` also fails for every tracked generated file under `reports/` (`.csv`,
