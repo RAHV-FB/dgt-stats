@@ -62,6 +62,7 @@ import pandas as pd
 from dgt_stats import agebands, edm2018, io_exposure, io_population, io_tables, regions
 from dgt_stats.emef import exposure, publication
 from dgt_stats.paths import RAW_DATA_DIR
+from dgt_stats.rates import mh_rate_ratio
 
 YEAR = 2024
 REFERENCE_DATE = "1 July"
@@ -695,8 +696,16 @@ def severity_and_licences() -> pd.DataFrame:
     involved per 1,000 B-licence holders, by group. ``killed_ratio_to_45_64`` is each group's
     deaths once involved over drivers aged 45-64's, with a 95% interval from the log-normal
     approximation to a ratio of two Poisson rates (the variance of the log ratio is the sum of
-    the reciprocals of the two death counts)."""
+    the reciprocals of the two death counts).
+
+    Men are a larger share of the older drivers involved (``men_share_of_involved``, of those
+    whose sex is recorded), and men die more often once involved, so the ratio also compares
+    groups of different sex mix. ``killed_ratio_same_sex`` compares drivers of the same sex: the
+    Mantel-Haenszel ratio over men and women (:func:`dgt_stats.rates.mh_rate_ratio`, drivers
+    involved as the exposure, which gives the interval above with one stratum), leaving out
+    drivers of unrecorded sex."""
     counts = drivers_involved().set_index("group")
+    by_sex = _sex_counts()
     licences = licence_holders()
     rng = np.random.default_rng(SEED)
     rows = []
@@ -710,6 +719,22 @@ def severity_and_licences() -> pd.DataFrame:
         interval = _interval(1000 * draws)
         ratio = (killed / involved) / reference_rate
         spread = 1.96 * np.sqrt(1 / killed + 1 / float(counts.loc[REFERENCE, "killed"]))
+        same_sex = (
+            (1.0, 1.0, 1.0)
+            if group == REFERENCE
+            else mh_rate_ratio(
+                [
+                    (
+                        float(by_sex.loc[(sex, group), "killed"]),
+                        float(by_sex.loc[(sex, group), "involved"]),
+                        float(by_sex.loc[(sex, REFERENCE), "killed"]),
+                        float(by_sex.loc[(sex, REFERENCE), "involved"]),
+                    )
+                    for sex in SEXES
+                ]
+            )
+        )
+        men = float(by_sex.loc[("male", group), "involved"])
         rows.append(
             {
                 "group": group,
@@ -725,6 +750,11 @@ def severity_and_licences() -> pd.DataFrame:
                 "killed_ratio_high": ratio * np.exp(spread) if group != REFERENCE else 1.0,
                 "b_licence_holders": float(licences[group]),
                 "involved_per_1000_licence_holders": 1000 * involved / float(licences[group]),
+                "men_share_of_involved": men
+                / (men + float(by_sex.loc[("female", group), "involved"])),
+                "killed_ratio_same_sex": same_sex[0],
+                "killed_ratio_same_sex_low": same_sex[1],
+                "killed_ratio_same_sex_high": same_sex[2],
             }
         )
     return pd.DataFrame(rows)
@@ -1187,27 +1217,211 @@ def movilia_weekend_weights() -> pd.Series:
     return ratio / overall
 
 
-# ----------------------------------------------------------------------------- sensitivity
+# ----------------------------------------------------------------------------- men and women
+
+# Men against women per km: drivers aged 18 and over together (``ADULT``) and each age group.
+ADULT = "18+"
+SEX_PER_KM_COLUMNS = [
+    "profile",
+    "measure",
+    "group",
+    "men",
+    "women",
+    "men_share_of_km",
+    "ratio_men_to_women",
+    "ratio_low",
+    "ratio_high",
+    "mc_se_low",
+    "mc_se_high",
+    "range_low",
+    "range_high",
+    "ratio_age_adjusted",
+    "age_adjusted_low",
+    "age_adjusted_high",
+    "age_adjusted_mc_se_low",
+    "age_adjusted_mc_se_high",
+    "age_adjusted_range_low",
+    "age_adjusted_range_high",
+]
+
+
+def sex_profiles() -> dict[str, dict]:
+    """The profiles men and women are compared on: the central average, then the regional
+    alternatives whose spread is the range. Only the regional profile varies: the kilometres
+    outside the surveys' working days keep the working-day split by sex. Both surveys carried per
+    licence holder are among the alternatives, because both come from metropolitan areas in
+    which licence holding differs by sex from Spain's."""
+    return {
+        CENTRAL_METHOD: average_profile(),
+        BARCELONA_METHOD: emef_profile(),
+        LICENCE_METHOD: licence_calibrated(emef_profile()),
+        **{f"C: EMEF, {area}": emef_profile(area) for area in exposure.AREAS},
+        MADRID_METHOD: edm_profile(),
+        MADRID_LICENCE_METHOD: licence_calibrated(edm_profile(), MADRID_PROVINCE),
+    }
+
+
+@cache
+def sex_per_km_by_age() -> pd.DataFrame:
+    """Men against women per km, private-car drivers, under every profile of
+    :func:`sex_profiles`: at 18 and over (:func:`_sex_per_km`) and in each age group
+    (:func:`_sex_per_km_by_group`), with the 18-and-over ratio at equal age beside the crude one.
+    The rows of the central profile carry the range: the lowest and highest ratio of the same
+    measure and group under the other profiles, and at 18 and over the same for the ratio at equal
+    age. The result is cached: callers must not change it."""
+    frames = []
+    for name, profile in sex_profiles().items():
+        groups, adjusted = _sex_per_km_by_group(profile)
+        adult = _sex_per_km(profile).assign(group=ADULT)
+        for column in (
+            "ratio_age_adjusted",
+            "age_adjusted_low",
+            "age_adjusted_high",
+            "age_adjusted_mc_se_low",
+            "age_adjusted_mc_se_high",
+        ):
+            adult[column] = adult.measure.map({m: values[column] for m, values in adjusted.items()})
+        frames.append(pd.concat([groups, adult], ignore_index=True).assign(profile=name))
+    out = pd.concat(frames, ignore_index=True)
+    central = out.profile == CENTRAL_METHOD
+    spread = out[~central].groupby(["measure", "group"]).ratio_men_to_women.agg(["min", "max"])
+    keys = pd.MultiIndex.from_frame(out[["measure", "group"]])
+    out["range_low"] = np.where(central, spread["min"].reindex(keys).to_numpy(), np.nan)
+    out["range_high"] = np.where(central, spread["max"].reindex(keys).to_numpy(), np.nan)
+    adults = out.group == ADULT
+    spread = out[~central & adults].groupby("measure").ratio_age_adjusted.agg(["min", "max"])
+    for column, end in (("age_adjusted_range_low", "min"), ("age_adjusted_range_high", "max")):
+        out[column] = np.where(central & adults, out.measure.map(spread[end]), np.nan)
+    shown, shown_adult = out[central], out[central & adults]
+    if (
+        not (
+            (shown.range_low <= shown.ratio_men_to_women)
+            & (shown.ratio_men_to_women <= shown.range_high)
+        ).all()
+        or not (
+            (shown_adult.age_adjusted_range_low <= shown_adult.ratio_age_adjusted)
+            & (shown_adult.ratio_age_adjusted <= shown_adult.age_adjusted_range_high)
+        ).all()
+    ):
+        raise ValueError("men against women per km: a central ratio lies outside its range")
+    return out[SEX_PER_KM_COLUMNS]
 
 
 def sex_per_km() -> pd.DataFrame:
     """Men against women aged 18 and over: private-car drivers involved and killed per km, with
-    the km split by sex from the central average profile (the same transfer as for age), and the
-    ratio under each other profile as a sensitivity range."""
-    out = _sex_per_km(average_profile()).assign(profile=CENTRAL_METHOD)
-    others = {
-        BARCELONA_METHOD: emef_profile(),
-        LICENCE_METHOD: licence_calibrated(emef_profile()),
-        **{f"C: EMEF, {area}": emef_profile(area) for area in exposure.AREAS},
-        "C: Madrid survey 2018": edm_profile(),
-    }
-    spread = pd.concat(
-        [_sex_per_km(profile).assign(profile=name) for name, profile in others.items()]
-    )
-    ranges = spread.groupby("measure").ratio_men_to_women.agg(["min", "max"])
-    out["range_low"] = out.measure.map(ranges["min"])
-    out["range_high"] = out.measure.map(ranges["max"])
-    return out
+    the km split by sex from the central average profile (the same transfer as for age), the
+    ratio under each other regional profile as a range, and the ratio at equal age
+    (:func:`sex_per_km_by_age`)."""
+    table = sex_per_km_by_age()
+    out = table[(table.profile == CENTRAL_METHOD) & (table.group == ADULT)]
+    return out[
+        [
+            "measure",
+            "men_share_of_km",
+            "men",
+            "women",
+            "ratio_men_to_women",
+            "ratio_low",
+            "ratio_high",
+            "mc_se_low",
+            "mc_se_high",
+            "profile",
+            "range_low",
+            "range_high",
+            "ratio_age_adjusted",
+            "age_adjusted_low",
+            "age_adjusted_high",
+            "age_adjusted_mc_se_low",
+            "age_adjusted_mc_se_high",
+            "age_adjusted_range_low",
+            "age_adjusted_range_high",
+        ]
+    ].reset_index(drop=True)
+
+
+@cache
+def _sex_counts(year: int = YEAR) -> pd.DataFrame:
+    """Private-car drivers involved and killed in ``year``, by sex and group (every group of
+    :data:`NUMERATOR_BANDS`), indexed by (sex, group). Drivers of unrecorded sex are left out."""
+    involved = io_tables.read_table("tables_drivers_involved")
+    victims = io_tables.read_table("tables_driver_victims")
+    involved = involved[(involved.year == year) & involved.vehicle_type.isin(PRIVATE_CARS)]
+    victims = victims[
+        (victims.year == year)
+        & victims.vehicle_type.isin(PRIVATE_CARS)
+        & (victims.severity == "deaths_30d")
+    ]
+    rows = []
+    for sex in SEXES:
+        for group, bands in NUMERATOR_BANDS.items():
+            rows.append(
+                {
+                    "sex": sex,
+                    "group": group,
+                    "involved": float(
+                        involved[(involved.sex == sex) & involved.band.isin(bands)].value.sum()
+                    ),
+                    "killed": float(
+                        victims[(victims.sex == sex) & victims.band.isin(bands)].value.sum()
+                    ),
+                }
+            )
+    return pd.DataFrame(rows).set_index(["sex", "group"])
+
+
+def _sex_per_km_by_group(profile: dict) -> tuple[pd.DataFrame, dict[str, dict[str, float]]]:
+    """Men against women per km in each age group of ``profile``, with intervals over the survey's
+    replicates crossed with :data:`COUNT_DRAWS` gamma draws of each count, as for 18 and over;
+    and, by measure, the Mantel-Haenszel ratio over the groups (men and women at equal age, each
+    group weighted by its kilometres), with an interval from the same draws. The draws have a
+    stream of their own, so that those of :func:`_sex_per_km` do not change."""
+    population = population_by_group().set_index(["sex", "group"]).population
+    counts = _sex_counts()
+    km = {(s, g): profile[(s, g)][0] * population[(s, g)] for s in SEXES for g in GROUPS}
+    km_rep = {(s, g): profile[(s, g)][1] * population[(s, g)] for s in SEXES for g in GROUPS}
+    n_rep = len(km_rep[("male", GROUPS[0])])
+    rng = np.random.default_rng([SEED, 1])
+    rows = []
+    adjusted = {}
+    for measure in ("involved", "killed"):
+        n = {key: float(counts.loc[key, measure]) for key in km}
+        draws = {key: _count_draws(rng, n[key], n_rep) for key in km}
+        numerator = denominator = 0.0
+        numerator_draws = denominator_draws = 0.0
+        for g in GROUPS:
+            men, women = ("male", g), ("female", g)
+            point = (n[men] / km[men]) / (n[women] / km[women])
+            interval = _interval(
+                (draws[men] / km_rep[men][:, None]) / (draws[women] / km_rep[women][:, None])
+            )
+            rows.append(
+                {
+                    "measure": f"{measure} per km",
+                    "group": g,
+                    "men": n[men],
+                    "women": n[women],
+                    "men_share_of_km": km[men] / (km[men] + km[women]),
+                    "ratio_men_to_women": point,
+                    "ratio_low": interval["low"],
+                    "ratio_high": interval["high"],
+                    "mc_se_low": interval["mc_se_low"],
+                    "mc_se_high": interval["mc_se_high"],
+                }
+            )
+            total, total_rep = km[men] + km[women], (km_rep[men] + km_rep[women])[:, None]
+            numerator += n[men] * km[women] / total
+            denominator += n[women] * km[men] / total
+            numerator_draws = numerator_draws + draws[men] * km_rep[women][:, None] / total_rep
+            denominator_draws = denominator_draws + draws[women] * km_rep[men][:, None] / total_rep
+        interval = _interval(numerator_draws / denominator_draws)
+        adjusted[f"{measure} per km"] = {
+            "ratio_age_adjusted": numerator / denominator,
+            "age_adjusted_low": interval["low"],
+            "age_adjusted_high": interval["high"],
+            "age_adjusted_mc_se_low": interval["mc_se_low"],
+            "age_adjusted_mc_se_high": interval["mc_se_high"],
+        }
+    return pd.DataFrame(rows), adjusted
 
 
 def _sex_per_km(profile: dict) -> pd.DataFrame:

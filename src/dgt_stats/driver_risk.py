@@ -1,12 +1,17 @@
 """Car-driver crashes and deaths by sex, against licence holders.
 
 DGT's driver tables give, by sex and the driver's age band, drivers involved in injury crashes
-(table 4.2) and drivers killed within 30 days (table 4.1.1). Against holders of a licence from the
+(table 4.2) and drivers killed within 30 days (table 4.1.1). Against licence holders from the
 driver census, three rates follow for 2022-2024 pooled: drivers involved and drivers killed per
-licence holder, and drivers killed per driver involved (which needs no exposure at all). No file
-in the repository measures driving by sex, so these rates are per licence holder and per driver
-involved; the per-kilometre comparison of men and women is
-:func:`dgt_stats.exposure_risk.national.sex_per_km`.
+licence holder, and drivers killed per driver involved (which needs no exposure at all). Car
+drivers are counted against holders of a car (B) licence, all motor-vehicle drivers against
+holders of a licence of any class. No national source measures driving by sex: these rates are
+per licence holder and per driver involved, and the per-kilometre comparison of men and women,
+on the survey kilometres split by sex, is :func:`dgt_stats.exposure_risk.national.sex_per_km`.
+
+Men's rates are compared with women's in each age band and at 18 and over, both crude and at
+equal age (:func:`sex_ratios`): men licence holders and men involved are older than women, so
+the crude ratio at 18 and over mixes the sex difference with the difference in age.
 
 The bands are ``agebands.EXPOSURE_BANDS``: 18-24 and 25-34 apart, 35-54, then 55-64, 65-74 and 75
 and over.
@@ -14,6 +19,7 @@ and over.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from dgt_stats import agebands, io_exposure, io_tables, rates
@@ -52,6 +58,14 @@ VEHICLE_SCOPES = {
     "motor": "Drivers of motor vehicles",
     "car": "Drivers of private cars (taxis and ride-hailing cars excluded)",
 }
+# The licence holders each scope is counted against: a car needs a B licence; motorcycles, vans,
+# trucks and buses need other classes.
+LICENCE_HOLDERS = {
+    "motor": "licence holders of any class",
+    "car": "car-licence holders",
+}
+CAR_LICENCE = "car-licence holders"
+ANY_LICENCE = "licence holders of any class"
 # Rows of DGT's driver tables that are not a licensed motor vehicle: cyclists and personal
 # mobility vehicles need no licence, and the rest are not vehicles or not known.
 NOT_MOTOR = frozenset(
@@ -73,11 +87,17 @@ SEX_MEASURES = {
     "deaths_per_million_licences": ("driver_deaths", "licence_holder_years", 1e6),
     "deaths_per_1000_involved": ("driver_deaths", "drivers_involved", 1000),
 }
-SEX_MEASURE_LABELS = {
-    "involved_per_1000_licences": "Involved in an injury crash, per 1,000 licence holders",
-    "deaths_per_million_licences": "Killed, per million licence holders",
-    "deaths_per_1000_involved": "Killed, per 1,000 drivers involved",
-}
+PER_LICENCE_MEASURES = ("involved_per_1000_licences", "deaths_per_million_licences")
+
+
+def measure_label(measure: str, scope: str) -> str:
+    """What a measure counts, with the licence holders of ``scope``."""
+    holders = LICENCE_HOLDERS[scope]
+    return {
+        "involved_per_1000_licences": f"Involved in an injury crash, per 1,000 {holders}",
+        "deaths_per_million_licences": f"Killed, per million {holders}",
+        "deaths_per_1000_involved": "Killed, per 1,000 drivers involved",
+    }[measure]
 
 
 def _in_scope(vehicle_type: pd.Series, scope: str) -> pd.Series:
@@ -86,28 +106,44 @@ def _in_scope(vehicle_type: pd.Series, scope: str) -> pd.Series:
     return ~vehicle_type.str.casefold().isin(NOT_MOTOR)
 
 
-def driver_counts_by_sex(years: tuple[int, ...], scope: str) -> pd.DataFrame:
+def licence_holders(years: tuple[int, ...], holders: str) -> pd.DataFrame:
+    """Licence holders by year, sex (male, female) and fine age band: holders of a car (B) licence
+    (:data:`CAR_LICENCE`; :func:`io_exposure.b_permit_holders_by_age`) or of a licence of any
+    class (:data:`ANY_LICENCE`; the census total, ``conductores_por_edad``). Both come from the
+    published census tables to 2023 and from the census text files from 2024."""
+    if holders == CAR_LICENCE:
+        frame = pd.concat([io_exposure.b_permit_holders_by_age(year) for year in years])
+        frame = frame.rename(columns={"n_b_permit_holders": "n_drivers"})
+    elif holders == ANY_LICENCE:
+        frame = io_exposure.read_exposure("conductores_por_edad")
+        frame = frame[frame.year.isin(years)]
+    else:
+        raise ValueError(f"licence holders: unknown kind {holders!r}")
+    frame = frame[frame.sex.isin(SEX_LABELS)]
+    return frame[["year", "sex", "band", "n_drivers"]].reset_index(drop=True)
+
+
+def driver_counts_by_sex(
+    years: tuple[int, ...], scope: str, holders: str | None = None
+) -> pd.DataFrame:
     """Drivers involved and killed, and licence holders, by sex and exposure band, summed over years.
 
     Licence holders summed over the years are licence-holder-years, the denominator for a pooled
-    rate. They are holders of a licence of any class (the census total) in both scopes: the
-    published tables give B-permit holders by sex and age as combinations of classes for
-    2015–2020 (:func:`io_exposure.car_licence_holders_from_tables`) and as one group from 2021, and
-    the text files from 2023, so no one count covers the 2014–2024 series. The numerator counts
-    every driver involved, including unlicensed and foreign drivers. Drivers whose sex or age the
-    tables do not record are left out (in 2022–2024, under 1 % and about 2 % of car drivers
-    involved).
+    rate: holders of a car (B) licence for car drivers, of a licence of any class for all
+    motor-vehicle drivers (:data:`LICENCE_HOLDERS`), unless ``holders`` names the other kind. The
+    numerator counts every driver involved, including unlicensed and foreign drivers. Drivers
+    whose sex or age the tables do not record are left out (in 2022–2024, under 1 % and about 2 %
+    of car drivers involved).
     """
     victims = io_tables.read_table("tables_driver_victims")
     involved = io_tables.read_table("tables_drivers_involved")
-    licences = io_exposure.read_exposure("conductores_por_edad")
+    licences = licence_holders(years, holders or LICENCE_HOLDERS[scope])
     victims = victims[
         victims.year.isin(years)
         & (victims.severity == "deaths_30d")
         & _in_scope(victims.vehicle_type, scope)
     ]
     involved = involved[involved.year.isin(years) & _in_scope(involved.vehicle_type, scope)]
-    licences = licences[licences.year.isin(years)]
     frames = {}
     for name, frame, value in (
         ("driver_deaths", victims, "value"),
@@ -139,85 +175,102 @@ def sex_age_rates(years: tuple[int, ...] = SEX_POOL_YEARS) -> pd.DataFrame:
             for band in counts.band
         ]
         counts["years"] = f"{min(years)}-{max(years)}"
+        counts["licence_holders"] = LICENCE_HOLDERS[scope]
         frames.append(counts)
     return pd.concat(frames, ignore_index=True)
 
 
+def _men_against_women(
+    table: pd.DataFrame, band: str, count: str, exposure: str
+) -> tuple[float, float, float]:
+    men, women = table.loc[(band, "male")], table.loc[(band, "female")]
+    return rates.rate_ratio(
+        float(men[count]), float(men[exposure]), float(women[count]), float(women[exposure])
+    )
+
+
+def age_adjusted_ratio(
+    table: pd.DataFrame, count: str, exposure: str
+) -> tuple[float, float, float]:
+    """Men against women at 18 and over at equal age: the Mantel-Haenszel ratio over
+    :data:`SEX_BANDS` (:func:`rates.mh_rate_ratio`), each band's comparison weighted by its
+    exposure. ``table`` is indexed by (band, sex) and holds ``count`` and ``exposure``."""
+    strata = [
+        (
+            float(table.loc[(band, "male"), count]),
+            float(table.loc[(band, "male"), exposure]),
+            float(table.loc[(band, "female"), count]),
+            float(table.loc[(band, "female"), exposure]),
+        )
+        for band in SEX_BANDS
+    ]
+    return rates.mh_rate_ratio(strata)
+
+
 def sex_ratios(years: tuple[int, ...] = SEX_POOL_YEARS) -> pd.DataFrame:
-    """Men against women on each measure, by band, with 95 % log-normal intervals."""
+    """Men against women on each measure, by band, with 95 % log-normal intervals.
+
+    The 18-and-over rows also carry the ratio at equal age (``ratio_age_adjusted``, with
+    ``age_adjusted_low`` and ``age_adjusted_high``; :func:`age_adjusted_ratio`): the crude ratio
+    sums over bands in which men and women are of different ages. The band rows leave them empty.
+    """
     table = sex_age_rates(years).set_index(["scope", "band", "sex"])
     records = []
     for scope, scope_label in VEHICLE_SCOPES.items():
+        part = table.xs(scope, level="scope")
         for band in (*SEX_BANDS, ADULT_BAND):
-            men, women = table.loc[(scope, band, "male")], table.loc[(scope, band, "female")]
             for measure, (count, exposure, _) in SEX_MEASURES.items():
-                ratio, low, high = rates.rate_ratio(
-                    float(men[count]),
-                    float(men[exposure]),
-                    float(women[count]),
-                    float(women[exposure]),
+                ratio, low, high = _men_against_women(part, band, count, exposure)
+                adjusted = (
+                    age_adjusted_ratio(part, count, exposure)
+                    if band == ADULT_BAND
+                    else (np.nan, np.nan, np.nan)
                 )
                 records.append(
                     {
                         "scope": scope,
                         "scope_label": scope_label,
                         "band": band,
-                        "band_label": men.band_label,
+                        "band_label": part.loc[(band, "male")].band_label,
                         "measure": measure,
-                        "measure_label": SEX_MEASURE_LABELS[measure],
+                        "measure_label": measure_label(measure, scope),
                         "ratio": ratio,
                         "low": low,
                         "high": high,
+                        "ratio_age_adjusted": adjusted[0],
+                        "age_adjusted_low": adjusted[1],
+                        "age_adjusted_high": adjusted[2],
                     }
                 )
     return pd.DataFrame.from_records(records)
 
 
-def sex_b_licence(years: tuple[int, ...] = (2023, 2024)) -> pd.DataFrame:
-    """Private-car drivers aged 18 and over killed per million licence holders, men against
-    women, with licence holders of any class (the page's measure) and with B (car) licence
-    holders only, read from the census text files (:func:`io_exposure.b_permit_holders_by_age`);
-    the published census tables also give them by sex and age, from 2015."""
-    victims = io_tables.read_table("tables_driver_victims")
-    victims = victims[
-        victims.year.isin(years)
-        & (victims.severity == "deaths_30d")
-        & _in_scope(victims.vehicle_type, "car")
-    ]
-    victims = victims.assign(exposure_band=victims.band.map(_exposure_band_key))
-    deaths = victims[victims.exposure_band.isin(SEX_BANDS)].groupby("sex").value.sum()
-    every = io_exposure.read_exposure("conductores_por_edad")
-    every = every[every.year.isin(years)].assign(
-        exposure_band=lambda f: f.band.map(_exposure_band_key)
-    )
-    every = every[every.exposure_band.isin(SEX_BANDS)].groupby("sex").n_drivers.sum()
-    b_holders = pd.concat([io_exposure.b_permit_holders_by_age(year) for year in years])
-    b_holders = b_holders.assign(exposure_band=b_holders.band.map(_exposure_band_key))
-    b_holders = (
-        b_holders[b_holders.exposure_band.isin(SEX_BANDS)].groupby("sex").n_b_permit_holders.sum()
-    )
+def sex_licence_class(years: tuple[int, ...] = SEX_POOL_YEARS) -> pd.DataFrame:
+    """Private-car drivers, men against women per licence holder, by band and at 18 and over,
+    with the two kinds of licence holder: holders of a car (B) licence, the published measure,
+    and holders of a licence of any class, which adds people whose licences are all for other
+    vehicles (a moped, a motorcycle, the LCM and LVA licences)."""
     rows = []
-    for label, holders in (
-        ("licence holders of any class", every),
-        ("B-licence holders", b_holders),
-    ):
-        ratio, low, high = rates.rate_ratio(
-            float(deaths["male"]),
-            float(holders["male"]),
-            float(deaths["female"]),
-            float(holders["female"]),
-        )
-        rows.append(
-            {
-                "years": f"{min(years)}-{max(years)}",
-                "denominator": label,
-                "deaths_men": float(deaths["male"]),
-                "deaths_women": float(deaths["female"]),
-                "holder_years_men": float(holders["male"]),
-                "holder_years_women": float(holders["female"]),
-                "ratio": ratio,
-                "low": low,
-                "high": high,
-            }
-        )
+    for holders in (CAR_LICENCE, ANY_LICENCE):
+        table = driver_counts_by_sex(years, "car", holders).set_index(["band", "sex"])
+        for band in (*SEX_BANDS, ADULT_BAND):
+            men, women = table.loc[(band, "male")], table.loc[(band, "female")]
+            for measure in PER_LICENCE_MEASURES:
+                count, exposure, _ = SEX_MEASURES[measure]
+                ratio, low, high = _men_against_women(table, band, count, exposure)
+                rows.append(
+                    {
+                        "years": f"{min(years)}-{max(years)}",
+                        "denominator": holders,
+                        "band": band,
+                        "measure": measure,
+                        "count_men": float(men[count]),
+                        "count_women": float(women[count]),
+                        "holder_years_men": float(men[exposure]),
+                        "holder_years_women": float(women[exposure]),
+                        "ratio": ratio,
+                        "low": low,
+                        "high": high,
+                    }
+                )
     return pd.DataFrame(rows)

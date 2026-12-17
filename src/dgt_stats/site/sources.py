@@ -10,7 +10,15 @@ import re
 
 import pandas as pd
 
-from dgt_stats import codes, dgt_coding, features, io_population, io_traffic, risk_trends
+from dgt_stats import (
+    codes,
+    dgt_coding,
+    features,
+    io_exposure,
+    io_population,
+    io_traffic,
+    risk_trends,
+)
 from dgt_stats.exposure_risk import coverage
 from dgt_stats.microdata import sources as microdata_sources
 from dgt_stats.paths import RAW_DATA_DIR
@@ -110,6 +118,10 @@ def _source_table(numbers: dict[str, str]) -> str:
     stats_years = _raw_years("dgt/tables/chapters/") + _raw_years("dgt/tables/tablas_estadisticas")
     census_years = _raw_years("dgt/census/")
     census_text = min(_raw_years("dgt/census/censo_conductores"))
+    # The census tables give car-licence holders by age and sex as combinations of licence
+    # classes, then as the census total less the drivers without a B permit (io_exposure).
+    combinations = io_exposure.CENSUS_CLASS_COMBINATION_YEARS
+    car_tables = _span([*combinations, *io_exposure.CENSUS_B_TABLE_YEARS])
     km_years = _raw_years("dgt/km_itv_")
     km_owner = _span(_raw_years("dgt/km_itv_", "edad_propietario"))
     km_type = _span_of(read_table("q6_rates_2022").year)
@@ -193,8 +205,10 @@ def _source_table(numbers: dict[str, str]) -> str:
             "DGT",
             f"Spain by province, {_span(census_years)}",
             "Licence holders by province, sex and age band; holders of a car licence (B permit) "
-            f"by age and sex in the text files from {census_text}.",
-            "Rates per licence holder; car-licence holders by age for the analysis of drivers.",
+            f"by age and sex in the tables for {car_tables} (to {max(combinations)} as "
+            f"combinations of the classes held) and in the text files from {census_text}.",
+            "Rates per licence holder; car-licence holders by age and sex for the analysis of "
+            "car drivers.",
         ),
         (
             "Kilometre estimates",

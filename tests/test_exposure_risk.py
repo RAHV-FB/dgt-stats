@@ -606,3 +606,78 @@ def test_the_grid_of_alternatives_contains_the_central_combination_once() -> Non
     assert young["65+"] == pytest.approx(centre["65+"])
     older = unrecorded[unrecorded.label.str.endswith("65+")].iloc[0]
     assert older["65+"] > centre["65+"] and older["75+"] > centre["75+"]
+
+
+def test_men_and_women_per_km_by_age_and_profile() -> None:
+    table = national.sex_per_km_by_age()
+    adult = national.sex_per_km()
+    central = table[table.profile == national.CENTRAL_METHOD].set_index(["measure", "group"])
+    # The 18-and-over rows of the central profile are the published comparison.
+    for row in adult.itertuples():
+        shown = central.loc[(row.measure, national.ADULT)]
+        assert shown.ratio_men_to_women == row.ratio_men_to_women
+        assert (shown.range_low, shown.range_high) == (row.range_low, row.range_high)
+        assert shown.ratio_age_adjusted == row.ratio_age_adjusted
+    # Every interval brackets its ratio, and each central range is the spread of the other
+    # profiles, which cover the regional alternatives only.
+    assert (table.ratio_low <= table.ratio_men_to_women).all()
+    assert (table.ratio_men_to_women <= table.ratio_high).all()
+    others = table[table.profile != national.CENTRAL_METHOD]
+    assert set(others.profile) == set(national.sex_profiles()) - {national.CENTRAL_METHOD}
+    spread = others.groupby(["measure", "group"]).ratio_men_to_women.agg(["min", "max"])
+    assert np.allclose(central.range_low, spread["min"].reindex(central.index))
+    assert np.allclose(central.range_high, spread["max"].reindex(central.index))
+    assert others.range_low.isna().all()
+    # The ratio at equal age lies between the age groups' ratios, inside its own interval.
+    for measure in ("involved per km", "killed per km"):
+        groups = central.loc[measure].drop(index=national.ADULT)
+        row = central.loc[(measure, national.ADULT)]
+        assert groups.ratio_men_to_women.min() < row.ratio_age_adjusted
+        assert row.ratio_age_adjusted < groups.ratio_men_to_women.max()
+        assert row.age_adjusted_low < row.ratio_age_adjusted < row.age_adjusted_high
+        # The groups' counts add up to the 18-and-over counts.
+        assert groups.men.sum() == row.men and groups.women.sum() == row.women
+        # The ratio at equal age has a range of its own, over the same other profiles.
+        adjusted = others[(others.measure == measure) & (others.group == national.ADULT)]
+        assert row.age_adjusted_range_low == adjusted.ratio_age_adjusted.min()
+        assert row.age_adjusted_range_high == adjusted.ratio_age_adjusted.max()
+    assert table[table.group != national.ADULT].age_adjusted_range_low.isna().all()
+    assert others.age_adjusted_range_low.isna().all()
+
+
+def test_madrid_per_licence_holder_scales_by_prevalence_only() -> None:
+    spain = national.licence_prevalence().set_index(["sex", "group"]).prevalence
+    madrid = national.licence_prevalence(national.MADRID_PROVINCE).set_index(["sex", "group"])
+    base = national.edm_profile()
+    calibrated = national.licence_calibrated(base, national.MADRID_PROVINCE)
+    assert set(calibrated) == set(base)
+    for (sex, group), (point, replicates) in calibrated.items():
+        key = (sex, group if group in national.GROUPS else "65+")
+        factor = spain[key] / madrid.prevalence[key]
+        assert point == pytest.approx(base[(sex, group)][0] * factor)
+        assert np.allclose(replicates, base[(sex, group)][1] * factor)
+
+
+def test_deaths_once_involved_between_drivers_of_the_same_sex() -> None:
+    table = national.severity_and_licences().set_index("group")
+    counts = national._sex_counts()
+    for group in ("65-74", "75+"):
+        row = table.loc[group]
+        within = [
+            (counts.loc[(sex, group), "killed"] / counts.loc[(sex, group), "involved"])
+            / (counts.loc[(sex, "45-64"), "killed"] / counts.loc[(sex, "45-64"), "involved"])
+            for sex in national.SEXES
+        ]
+        assert min(within) < row.killed_ratio_same_sex < max(within)
+        assert row.killed_ratio_same_sex_low < row.killed_ratio_same_sex
+        assert row.killed_ratio_same_sex < row.killed_ratio_same_sex_high
+        men = counts.loc[("male", group), "involved"]
+        assert row.men_share_of_involved == pytest.approx(
+            men / (men + counts.loc[("female", group), "involved"])
+        )
+    assert table.loc["45-64", "killed_ratio_same_sex"] == 1
+    # Drivers of unrecorded sex are the only ones the counts by sex leave out.
+    totals = national.drivers_involved().set_index("group")
+    for group in national.GROUPS:
+        by_sex = sum(counts.loc[(sex, group), "involved"] for sex in national.SEXES)
+        assert 0.99 * totals.loc[group, "involved"] <= by_sex <= totals.loc[group, "involved"]

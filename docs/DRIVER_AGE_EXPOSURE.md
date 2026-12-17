@@ -15,8 +15,9 @@ carry no age), so it is not used for driver age. Without kilometres the crash co
 about risk per distance, so the kilometres by age are estimated from travel surveys.
 
 Two results do not depend on that estimate and are the firmest: how often a crash kills the driver
-once the driver is involved, by age (`risk_severity_and_licences`), and men against women per
-licence holder and once involved (`drivers_sex_ratios`). The per-kilometre results depend on it.
+once the driver is involved, by age (`risk_severity_and_licences`, also between drivers of the same
+sex, since more of the older drivers involved are men), and men against women per car-licence
+holder and once involved (`drivers_sex_ratios`). The per-kilometre results depend on it.
 
 ## The data
 
@@ -227,10 +228,28 @@ older drivers' rate inside the city from that of drivers aged 45-64.
 
 ## Men and women
 
-The survey's kilometres are split by sex and carried to Spain in the same way
-(`risk_sex_per_km`). Per kilometre, neither sex is shown to be involved more often (the range spans
-1), while men are killed far more often; per licence holder, men are involved more often, which on
-the estimated kilometres comes from their driving further (`drivers_sex_ratios`).
+The survey's kilometres are split by sex and carried to Spain in the same way (`risk_sex_per_km`;
+by age group and under every profile, `risk_sex_per_km_by_age`). The range for men against women
+varies only the regional profile, each survey also carried per licence holder; in every profile the
+kilometres outside the surveys' working days keep the working-day split by sex. At 18 and over,
+neither sex is shown to be involved more often per kilometre (the range spans 1), crude or at equal
+age, while men are killed far more often. The overall ratio hides a difference by age: men aged
+18-29 are involved more often than women per kilometre under every regional profile, while men aged
+30-64 are involved less often on the central estimate but not under every regional profile.
+
+Both surveys describe metropolitan areas. Within the Barcelona-area survey men drive a smaller share
+of the car kilometres the farther from the city, and the ratio of men's involvement per kilometre to
+women's rises with it; carried per licence holder instead of per resident, both surveys give a
+higher ratio than the central estimate. The central estimate is therefore more likely to understate
+men's involvement per kilometre than to overstate it.
+
+Per licence holder, car drivers are counted against holders of a car (B) licence and all
+motor-vehicle drivers against holders of a licence of any class (`drivers_sex_ratios`;
+`drivers_sex_licence_class` compares the two denominators for car drivers). Men are involved more
+often per car-licence holder; on the central estimate of the kilometres that is accounted for by
+their driving further at 30-64, while at 18-29 men are also involved more often per kilometre. Men
+licence holders and men involved are older than women, so every ratio at 18 and over is given crude
+and at equal age (the Mantel-Haenszel ratio over age bands).
 
 ## Limitations
 

@@ -104,3 +104,17 @@ def test_every_link_in_the_document_resolves() -> None:
     html, anchor = page_and_anchor(cited.group(1))
     heading = re.search(rf'<h[2-4] id="{anchor}">([^<]*)<', html)
     assert heading and heading.group(1).lower().startswith("coding breaks"), cited.group(1)
+
+
+def test_every_driver_result_names_car_drivers() -> None:
+    # Every number in the drivers section is for private-car drivers: per B-licence holder, men
+    # among all motor-vehicle drivers (motorcyclists included) die far more often relative to
+    # women than among car drivers, so a claim that drops the scope misleads.
+    section = next(
+        part for part in re.split(r"^## ", findings.render(), flags=re.M) if "drivers" in part[:40]
+    )
+    claims = section.split("\nMain limit:")[0].split("\n- ")[1:]
+    assert len(claims) >= 4
+    for claim in claims:
+        assert "car drivers" in claim.lower() or "car-licence" in claim, claim
+    assert "private-car drivers" in section.split("\nMain limit:")[1]

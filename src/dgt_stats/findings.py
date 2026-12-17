@@ -422,11 +422,11 @@ def _drivers() -> list[str]:
     middle = per_km_ratio(numbers, "30-44")
     ranges = numbers["involved_ranges"]
     older = f.older.loc["65-74"]
-    b_licence = (
-        read_table("drivers_sex_b_licence").set_index("denominator").loc["B-licence holders"]
-    )
-    per_km = read_table("risk_sex_per_km").set_index("measure")
-    involved_sex, killed_sex = per_km.loc["involved per km"], per_km.loc["killed per km"]
+    # Men against women: car drivers per car-licence holder (2022-2024 pooled, as on the drivers
+    # page and in the driver risk tool), all motor-vehicle drivers for scale, and per km.
+    killed_licence = f.adult.loc["deaths_per_million_licences"]
+    motor = f.motor
+    involved_sex, killed_sex, young_sex = f.involved_sex, f.killed_sex, f.young_sex
     _require(
         "drivers",
         {
@@ -434,6 +434,7 @@ def _drivers() -> list[str]:
                 oldest.killed_ratio_low
             )
             > 2,
+            "and between drivers of the same sex": float(oldest.killed_ratio_same_sex_low) > 2,
             "drivers aged 75 and over have the highest ratio of deaths once involved": float(
                 oldest.killed_ratio_to_45_64
             )
@@ -466,11 +467,20 @@ def _drivers() -> list[str]:
             < float(ranges.loc["65-74", "range_max"]),
             "75 and over: the range includes no difference": float(ranges.loc["75+", "range_min"])
             < 1,
-            "men die clearly more often per B-licence holder": float(b_licence.low) > 1,
-            "per km men are not shown to be involved more often": float(involved_sex.range_low)
+            "male car drivers die clearly more often per car-licence holder, also at equal age": (
+                float(killed_licence.low) > 1 and float(killed_licence.age_adjusted_low) > 1
+            ),
+            "across all motor-vehicle drivers the ratio is higher": float(motor.low)
+            > float(killed_licence.high),
+            "per km neither sex is shown to be involved more often": float(involved_sex.range_low)
             < 1
             < float(involved_sex.range_high),
-            "per km men are killed clearly more often on every assumption": float(
+            "per km men aged 18-29 are involved more often on every regional profile": float(
+                young_sex.ratio_low
+            )
+            > 1
+            and float(young_sex.range_low) > 1,
+            "per km men are killed clearly more often on every regional profile": float(
                 killed_sex.range_low
             )
             > 1,
@@ -482,12 +492,14 @@ def _drivers() -> list[str]:
             f"Once in an injury crash, car drivers aged 75 and over died "
             f"{_times(oldest.killed_ratio_to_45_64)} times as often as drivers aged 45–64 in "
             f"{national_rates.YEAR} "
-            f"(95% interval {_ci(oldest.killed_ratio_low, oldest.killed_ratio_high)}). This is "
-            "counted, not estimated.",
+            f"(95% interval {_ci(oldest.killed_ratio_low, oldest.killed_ratio_high)}), and "
+            f"{_times(oldest.killed_ratio_same_sex)} times as often "
+            f"({_ci(oldest.killed_ratio_same_sex_low, oldest.killed_ratio_same_sex_high)}) between "
+            "drivers of the same sex. This is counted, not estimated.",
         ),
         _claim(
             "Moderate",
-            f"Per kilometre driven, drivers aged 18–29 were involved in injury crashes about "
+            f"Per kilometre driven, car drivers aged 18–29 were involved in injury crashes about "
             f"{young['ratio']} times as often as drivers aged 45–64 (sampling interval "
             f"{young['interval']}; range across assumptions {young['range']}); both surveys come "
             "from the provinces where young adults hold car licences least often relative to "
@@ -497,7 +509,7 @@ def _drivers() -> list[str]:
         ),
         _claim(
             "Not established",
-            f"Drivers aged 65–74 cannot be told apart from 45–64 per kilometre "
+            f"Car drivers aged 65–74 cannot be told apart from 45–64 per kilometre "
             f"({per_km_ratio(numbers, '65-74')['ratio']} times; range "
             f"{per_km_ratio(numbers, '65-74')['range']}); this and the 75-and-over result "
             f"(range {per_km_ratio(numbers, '75+')['range']}) rest on Madrid's "
@@ -506,27 +518,37 @@ def _drivers() -> list[str]:
         ),
         _claim(
             "Strong",
-            f"Men were killed {_times(b_licence.ratio)} times as often as women per B-licence "
-            f"holder ({_dash(b_licence.years)}; 95% interval {_ci(b_licence.low, b_licence.high)}).",
+            f"Male car drivers were killed {_times(killed_licence.ratio)} times as often as "
+            f"female ones per car-licence holder ({f.sex_years}; 95% interval "
+            f"{_ci(killed_licence.low, killed_licence.high)}), "
+            f"{_times(killed_licence.ratio_age_adjusted)} times at equal age "
+            f"({_ci(killed_licence.age_adjusted_low, killed_licence.age_adjusted_high)}). For all "
+            "motor-vehicle drivers, motorcyclists included, the ratio per holder of a licence of "
+            f"any class is {_times(motor.ratio)} ({_ci(motor.low, motor.high)}).",
         ),
         _claim(
             "Moderate",
-            f"Per kilometre, men are not shown to be involved in injury crashes more often "
-            f"({_times(involved_sex.ratio_men_to_women, 2)} times women's; range "
-            f"{_ci(involved_sex.range_low, involved_sex.range_high, 2)}), but are killed "
-            f"{_times(killed_sex.ratio_men_to_women)} times as often (range "
+            f"Per kilometre in {national_rates.YEAR}, neither male nor female car drivers aged 18 "
+            "and over are shown to be involved in injury crashes more often (men "
+            f"{_times(involved_sex.ratio_men_to_women, 2)} times as often as women; range across "
+            f"regional profiles {_ci(involved_sex.range_low, involved_sex.range_high, 2)}), but "
+            f"men aged 18–29 are ({_times(young_sex.ratio_men_to_women)} times; range "
+            f"{_ci(young_sex.range_low, young_sex.range_high)}). Men were killed "
+            f"{_times(killed_sex.ratio_men_to_women)} times as often per kilometre (range "
             f"{_ci(killed_sex.range_low, killed_sex.range_high)}).",
         ),
     ]
     return _section(
         5,
         "Which drivers are at higher risk?",
-        "Older drivers are the most likely to die once in a crash. Per kilometre, drivers aged "
-        "18–29 are clearly more often in one than drivers aged 45–64; the comparison at 75 and "
-        "over is not established.",
+        "Older car drivers are the most likely to die once in a crash. Per kilometre, car "
+        "drivers aged 18–29 are clearly more often in one than drivers aged 45–64; the "
+        "comparison at 75 and over is not established.",
         claims,
-        "no national source counts kilometres by the driver's age, so the per-kilometre "
-        "results rest on regional surveys (the EMEF in the Barcelona area and Madrid's "
+        "except for the one figure for all motor-vehicle drivers, every result here is for "
+        "private-car drivers (taxis and ride-hailing cars excluded). No national source counts "
+        "kilometres by the driver's age or sex, so the per-kilometre results rest on regional "
+        "surveys (the EMEF in the Barcelona area and Madrid's "
         f"{edm2018.SURVEY_YEAR} survey).",
     )
 

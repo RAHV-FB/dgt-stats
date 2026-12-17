@@ -169,7 +169,9 @@ def _definitions() -> str:
         ("Driver involved", "The driver of a vehicle in an injury crash, injured or not."),
         (
             "Licence holder",
-            "A holder of any driving permit in DGT's census; the B permit is the car licence.",
+            "A holder of a driving permit in DGT's census. Rates for car drivers count holders "
+            "of a car (B) licence; those for all motor-vehicle drivers, holders of a licence of "
+            "any class.",
         ),
         (
             "Crash frequency",
