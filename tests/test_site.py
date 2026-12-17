@@ -956,12 +956,14 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     transitions = pd.read_csv(TABLES_DIR / "q8_points_transitions.csv")
     assert set(transitions[transitions.excluded].year) == {2019, 2020, 2021, 2022}
     transition = transitions[transitions.year == 2006].iloc[0]
+    ranked = transitions[transitions["rank"].notna()]
     assert (
         f"the {components._ordinal(int(transition['rank']))} largest fall of the "
-        f"{int(transition.n_ranked)} Julys from 1994 to 2023 whose twenty-four months avoid the "
-        "pandemic"
+        f"{int(transition.n_ranked)} Julys from {int(ranked.year.min())} to "
+        f"{int(ranked.year.max())} whose twenty-four months avoid the pandemic"
     ) in notes
-    assert int(transition.n_ranked) == 26
+    # With the series to December 2025: 1994 to 2024, less the four.
+    assert int(transition.n_ranked) == 27 and int(ranked.year.max()) == 2024
     assert "Newey" not in text
 
 
@@ -1828,9 +1830,9 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     assert "it compares crash counts across years, not DGT's kilometre estimates" in notes
     # The intervals over the years rest on a dispersion estimated from those years: Student's t.
     n_years = by_year.loc[~by_year.pooled, "period"].nunique()
-    assert int(pooled.df) == n_years - 1 == 4
+    assert int(pooled.df) == n_years - 1 == 5
     assert (
-        "estimated from the five years alone, on four degrees of freedom, so these intervals use "
+        "estimated from the six years alone, on five degrees of freedom, so these intervals use "
         "Student's t on those degrees of freedom rather than the normal quantile"
     ) in notes
     # At most one closing synthesis, and only after the evidence; no generic heading.
@@ -2007,36 +2009,47 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     assert "a numbered road's owner is read from its name" in interurban
     coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv")
     assert components._fmt_pct(float(coverage.outside_share.min())) in interurban
-    # The per-fuel check lies outside its range by less than a point: just outside it.
+    # The per-fuel check lies within its range in the last measured year, 2025; in 2023 it lay
+    # outside it, above and by less than a point: just above it.
     check = pd.read_csv(TABLES_DIR / "longrun_km_check.csv")
     per_fuel = check[check.measure == "per_fuel"].set_index("year")
     row = per_fuel.loc[per_fuel.index.max()]
-    assert row.outside_interval and 0 < row.ratio - row.range_high < 0.01
+    assert not row.outside_interval
+    out = per_fuel[per_fuel.outside_interval.astype(bool)]
+    assert [int(year) for year in out.index] == [2023]
+    assert ((out.ratio - out.range_high) > 0).all() and ((out.ratio - out.range_high) < 0.01).all()
     road_fuel = _section(long_run, "road-fuel")
     assert (
-        f"just outside its range of ±{components._fmt_pct(float(row.range_high) - 1, 0)}"
-        in road_fuel
+        f"within its range of ±{components._fmt_pct(float(row.range_high) - 1, 0)}; they were "
+        "just above it in 2023, when deaths per measured kilometre were not" in road_fuel
     )
     # The faster drift in kilometres per tonne is given to the year before the partly estimated
     # one as well.
     assert "before the partly estimated kilometres of" in road_fuel
-    # The per-fuel range assumes the 2011-2019 decline went on; how such ranges fared before 2020.
+    # The per-fuel range assumes the 2011-2019 decline went on; how such ranges fared before 2020,
+    # as far ahead as the last two years lie from the end of the fit.
     backtest = pd.read_csv(TABLES_DIR / "longrun_projection_backtest.csv")
-    far = backtest[backtest.horizon.isin([4, 5])]
+    horizon = int(backtest.horizon.max())
+    far = backtest[backtest.horizon >= horizon - 1]
     recent = _section(long_run, "recent-years")
     assert "does not allow for the trend changing course" in recent
+    from dgt_stats.site.long_run import WORDS
+
     assert (
-        f"missed {int(far.outside_interval.sum())} of the {len(far)} years four and five years "
-        "ahead" in recent
+        f"missed {int(far.outside_interval.sum())} of the {len(far)} years "
+        f"{WORDS[horizon - 1]} and {WORDS[horizon]} years ahead" in recent
     )
+    assert horizon == 6
     assert 'href="tables/longrun_projection_backtest.csv"' in long_run
     # A year either side of the per-fuel turning point, read from the sensitivity table.
     sensitivity = pd.read_csv(TABLES_DIR / "longrun_projection_sensitivity.csv")
-    shifted = sensitivity[(sensitivity.measure == "road_fuel") & (sensitivity.year >= 2023)]
+    last = int(sensitivity.year.max())
+    shifted = sensitivity[(sensitivity.measure == "road_fuel") & (sensitivity.year >= last - 1)]
     for variant in ("start_2010", "start_2012"):
         for value in shifted[shifted.variant == variant].ratio:
             assert f"{components._fmt_pct(value - 1, 0)}" in recent, variant
-    assert "outside the range in 2023 and at the edge of the range in 2024" in recent
+    assert "at the edge of the range in 2024 and within the range in 2025" in recent
+    assert "outside the range in both years" in recent
     # The technical notes name the deaths in neither road class and the Catalan coverage rule.
     data = (built / "data.html").read_text(encoding="utf-8")
     notes = _section(data, "long-run-method")
@@ -2080,5 +2093,5 @@ def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
     away = (pooled.owner_municipal + pooled.owner_other) / pooled.crashes
     assert f"{components._fmt_pct(away.loc[False], 0)} of their non-fatal crashes" in block
     assert f"against {components._fmt_pct(away.loc[True], 0)} of fatal ones" in block
-    assert "the code for another body in 2021 and 2023–2024" in block
+    assert "the code for another body in 2021 and 2023–2025" in block
     assert 'href="tables/road_class_owner_coding.csv"' in data

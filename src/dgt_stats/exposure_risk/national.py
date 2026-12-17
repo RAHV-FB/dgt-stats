@@ -834,7 +834,7 @@ def _licence_transfer() -> dict[str, float]:
 def older_per_licence_holder() -> pd.DataFrame:
     """By sex, the Madrid survey's car-driver km per licence holder at 75 and over against 65-74:
     its ratio of km per resident over the province of Madrid's ratio of DGT licence holders per
-    resident (2024), with the survey's household-bootstrap 95% interval
+    resident (:data:`YEAR`), with the survey's household-bootstrap 95% interval
     (:func:`edm2018.like_for_like_per_holder`), and the respondents of each age who drove on the
     survey day, on whom the ratio rests. The licence split is this ratio carried to Spain's licence
     holders; the men's-pattern split gives both sexes men's ratio."""

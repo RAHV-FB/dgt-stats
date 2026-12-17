@@ -382,9 +382,11 @@ def test_seasonal_transitions_cancel_seasonality_and_rank_2006() -> None:
         touches = first <= policy.EXCLUDED_WINDOW[1] and last >= policy.EXCLUDED_WINDOW[0]
         assert row.excluded == touches, row.year
     assert transitions[transitions.excluded]["rank"].isna().all()
+    # Every other year with twelve months on each side is ranked: 1994 to 2024 with the series
+    # to December 2025, less the four.
     ranked = transitions[transitions["rank"].notna()]
-    assert len(ranked) == int(transitions.n_ranked.iloc[0]) == 26
-    assert ranked.year.min() == 1994 and ranked.year.max() == 2023
+    assert len(ranked) == int(transitions.n_ranked.iloc[0]) == 27
+    assert ranked.year.min() == 1994 and ranked.year.max() == 2024
     row = transitions[transitions.year == 2006].iloc[0]
     values = series.set_index("period").deaths
     after = values["2006-07-01":"2007-06-01"].sum()

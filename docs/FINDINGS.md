@@ -12,39 +12,44 @@ suggestive. **Not established** means the data cannot tell.
 
 ## 1. How have road deaths changed since 1993?
 
-Deaths fell steeply to 2013 and have not clearly changed since.
+Deaths fell steeply to 2013 and have not fallen since.
 
-- **Strong.** Deaths within 30 days fell by about three quarters between 1993 and 2013, from 6,378
-  to 1,680. The steepest fall was 2003–2013, −10.9% a year (95% interval −11.6% to −10.3%).
-- **Strong.** There is no clear trend after 2013: fitted alone, the change for 2013–2019 is +1.2% a
-  year (−0.2% to +2.7%), and 2025 had 1,775 deaths.
-- **Moderate.** Deaths per tonne of road fuel sold fell by 77% between 1996 and 2025. Whether
-  crashes became rarer or less deadly depends on the denominator: per injury crash the fall is
-  mostly in deaths per crash (crashes per tonne fell 14%); per person admitted to hospital,
-  admissions per tonne fell to 21% while deaths per admission did not fall.
+- **Strong.** Deaths within 30 days fell by about three quarters, from 6,378 in 1993 to 1,680 in
+  2013, most steeply in 2003–2013: −10.9% a year (95% interval −11.6% to −10.3%, taking the turning
+  points as known). The steep fall then ended: fitted alone, the count of 2013–2019 changes +1.2% a
+  year (95% interval −0.2% to +2.7%). A rise since is not established; 2025 had 1,775 deaths.
+- **Moderate.** Deaths per tonne of road fuel sold fell by 77% between 1996 and 2025.
+- **Not established.** How that fall divides between fewer crashes and less deadly ones. Per injury
+  crash, recorded crashes per tonne fell 14% and deaths per crash 73%, but recorded injury crashes
+  rose 13% from 1997 to 1998 and urban ones 26% over 2013–2016; per person admitted to hospital,
+  admissions per tonne fell 79% and deaths per admission rose 11%. Each split depends on how
+  completely the lesser casualties are recorded.
 - **Not established.** A post-pandemic rise in risk. Per tonne of fuel, 2024 and 2025 are 14% and
-  13% above the trend of 2011–2019, outside its range, but 6% above a trend started in 2013 and
-  inside its range. Deaths per measured interurban kilometre in 2025 are 4% above trend, inside its
-  range.
-- **Weak.** Hospital admissions per tonne of road fuel in 2025 are 14% above 2019, beyond ordinary
-  year-to-year variation (interval +2.5% to +26.5%). This depends on how completely admissions are
-  recorded, and fuel sold is not kilometres driven.
-- **Not established.** A change since 2019. Deaths in 2025 are 1.1% above 2019, within the variation
-  between ordinary years (0.91–1.12 as a ratio).
+  13% above the trend of 2011–2019, outside a range that assumes that trend went on (built the same
+  way before 2020, such ranges missed 16 of 24 years five and six years ahead), but 8% and 6% above
+  a trend started in 2013, within its range in both years. Deaths per measured interurban kilometre
+  in 2025 are 4% above trend, inside its range.
+- **Weak.** Hospital admissions per tonne of fuel in 2025 are 14% above 2019, just beyond ordinary
+  year-to-year variation (95% interval +2.5% to +26.5%), and 48% above their falling 2013–2019 trend
+  (+27% to +73%). Without riders of personal mobility vehicles, which burn no road fuel, and of
+  other vehicles, they are 9.4% above 2019 (−1.9% to +22.1%), within that variation, but still 42%
+  above their own trend (+21% to +67%). Admissions depend on how completely they are recorded.
+- **Not established.** A change in deaths since 2019. Deaths in 2025 are 1.1% above 2019 (95%
+  interval of the change −8.9% to +12.2%); a real rise of 15% would be found four times in five.
 
 Main limit: traffic is measured by fuel sold and, from 2008, by kilometres on the measured
 interurban roads; neither measures all travel.
 
-## 2. Which roads are deadliest per kilometre?
+## 2. Which roads are deadliest per kilometre driven?
 
 Conventional roads, much more than motorways and autovías.
 
-- **Strong.** Per measured kilometre, deaths on conventional interurban roads were 3.02 to 3.77
-  times those on motorways and autovías in each year of 2016–2025; in 2025, 3.43 times (95% interval
-  3.01–3.89).
+- **Strong.** Per measured vehicle-kilometre, deaths on conventional interurban roads were 3.02 to
+  3.77 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.43 times (95%
+  interval 2.98–3.94, taking the kilometres as exact).
 
-Main limit: the measured network covers the state and regional interurban roads only, so urban
-streets and local roads are not compared.
+Main limit: the measured network covers the State, regional and provincial interurban roads only, so
+urban streets and municipal roads are not compared.
 
 ## 3. When in the year are deaths highest?
 
@@ -52,45 +57,45 @@ In summer, and not only because more fuel is sold then.
 
 - **Moderate.** Deaths in July, August and September exceed the average month even per tonne of road
   fuel sold: July 1.11 times (95% interval 1.06–1.17), August 1.09 (1.04–1.15).
-- **Moderate.** In April 2020, deaths fell 68% against the 2017–2019 average for the month and road
-  fuel sold fell 58%.
+- **Moderate.** In April 2020 deaths were 68% and road fuel sold 58% below the 2017–2019 April mean.
 
 Main limit: road fuel sold is the only traffic series available by month, so whether summer is
 riskier per kilometre driven cannot be told.
 
 ## 4. Did the 2006 points licence cut deaths?
 
-Deaths fell around its introduction, but the series cannot show that the licence caused the fall or
-that it lasted.
+Deaths fell around its introduction; the series cannot show it caused the fall or whether it lasted.
 
-- **Weak.** Under the preferred trend, which bends once, the model puts a step at July 2006 at −7.1%
-  (95% interval −13.2% to −0.5%); averaged over the 17 months from it the change is −2.5% (−7.8% to
-  +3.2%).
-- **Weak.** A straight-line trend gives a larger step, −12%, and a lasting fall, −9.5% on average
-  (−14.3% to −4.5%), but fits the earlier months worse, by about 7 points of QAIC.
-- **Not established.** That the licence caused the fall. The placebo count and the recalibrated
-  interval are for the straight-line specification, whose July 2006 step is −9.8%: 6 of 14 placebo
-  Julys with no policy change also have an interval that excludes zero, so the model's intervals are
-  too narrow; the interval recalibrated on the placebos runs from −21.2% to +3.2%, which includes no
-  change.
+- **Weak.** Under every trend tried for the earlier months the model puts a step at July 2006 of
+  −7.1% to −12.6%; weighted by how well each trend fits those months, −10.5% (95% interval −18.2% to
+  −2.0%). Refitted the same way on the 60 months before and 17 after each of 15 Julys, July 2006 has
+  the largest step, −9.8%, with July 2004 next at −7.1%.
+- **Not established.** That the fall lasted. Averaged over the 17 months from July 2006 the change
+  runs from −1.8% to −11.5% across the trends: a drop in level in January 2004 gives a fall that
+  lasts, −11.5% (−16.0% to −6.8%), a bend in August 2003 one that wears off by about July 2007,
+  −2.5% (−9.1% to +4.6%). Weighted, it is −8.2% (−16.5% to +0.9%).
+- **Not established.** That the licence caused the fall. Deaths had already fallen by about as much
+  in 2004. The two best-fitting trends place that fall in January 2004, a drop of 7.9% or 9.7%. The
+  refit at July 2004 cannot place a change in the 18 months before that July, so it counts that
+  fall, or part of it, after that July: in the same refits, the 17 months after July 2004 fell
+  further than those after July 2006 (−9.5% against −7.4%).
 
 Main limit: one national monthly series, a long downward trend and no comparison group.
 
 ## 5. Which drivers are at higher risk?
 
 Older drivers are the most likely to die once in a crash. Per kilometre, drivers aged 18–29 are
-clearly more often in one than drivers aged 45–64; the comparison with drivers aged 75 and over is
-not established.
+clearly more often in one than drivers aged 45–64; the comparison at 75 and over is not established.
 
 - **Strong.** Once in an injury crash, car drivers aged 75 and over died 3.3 times as often as
   drivers aged 45–64 in 2025 (95% interval 2.5–4.4). This is counted, not estimated.
 - **Moderate.** Per kilometre driven, drivers aged 18–29 were involved in injury crashes about 2.6
   times as often as drivers aged 45–64 (sampling interval 2.4–2.8; range across assumptions
-  1.5–3.6); both surveys come from two of the three provinces where young adults hold car licences
-  least often, so the estimate more likely errs high than low. Drivers aged 30–44 were modestly
-  above (about 1.2 times; range 1.1–1.7).
-- **Not established.** Drivers aged 65–74 cannot be told apart from 45–64 per kilometre (about 1.1
-  times; range 0.6–1.7), and the 75-and-over result (range 0.97–3.4) rests on Madrid's 2018 split of
+  1.5–3.6); both surveys come from the two provinces where young adults hold car licences least
+  often relative to those aged 45–64, so the estimate more likely errs high than low. Drivers aged
+  30–44 were modestly above (about 1.2 times; range 1.1–1.7).
+- **Not established.** Drivers aged 65–74 cannot be told apart from 45–64 per kilometre (1.1 times;
+  range 0.6–1.7); this and the 75-and-over result (range 0.97–3.4) rest on Madrid's 2018 split of
   the 65-and-over kilometres at 75, which the Barcelona-area survey's public files cannot check.
 - **Strong.** Men were killed 3.6 times as often as women per B-licence holder (2023–2025; 95%
   interval 3.2–4.2).
@@ -170,26 +175,21 @@ Those on interurban roads, involving heavy vehicles and in head-on collisions.
   (0.72), but not on roads through towns (0.55 against 0.58).
 
 Main limit: the model was tested only within Catalonia; its inputs are recorded in no other source,
-and a fatal crash there means a death within 24 hours, which misses more of the later deaths after
-urban and pedestrian crashes.
+and its 24-hour fatal crashes miss more of the later deaths after urban and pedestrian crashes.
 
 ## 10. Who is seriously hurt in Barcelona's crashes (2025)?
 
 Pedestrians, motorcyclists and the oldest.
 
-- **Strong.** Of 15,848 people with a recorded outcome in 2025, 1.6% were seriously injured or
-  killed. Pedestrians (6.5%) and motorcyclists (3.3%) were far more often so than car drivers (3 of
-  4,671, 0.06%).
-- **Moderate.** People aged 75 and over had the highest share by age (5.3%, 95% interval 3.8% to
-  7.5%).
+- **Strong.** Of 15,848 people with a recorded outcome, 1.6% were seriously injured or killed;
+  pedestrians (6.5%) and motorcyclists (3.3%) far more often than car drivers (3 of 4,671, 0.06%).
+- **Moderate.** People aged 75 and over had the highest share by age (5.3%, 95% interval 3.8–7.5%).
 
-Main limit: one year, shares of people in the crashes the city police attended, not rates per
-journey or per kilometre.
+Main limit: one year, shares of people in crashes the city police attended, not travel-based rates.
 
 ## 11. How far can the data be trusted?
 
-As counts, well; as measures of causes or of kilometres by age, only as far as the limits above
-allow.
+As counts, well; as measures of causes or of kilometres by age, only within the limits above.
 
 - **Strong.** The national files reconcile with DGT's published totals: all 1,139 reconciliation
   checks pass, and so do the 618 checks of DGT's files against one another.

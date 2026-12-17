@@ -82,6 +82,9 @@ TREND_OUTCOMES = ("deaths_30d", "hospitalised_30d", "hospitalised_without_pmv_ot
 PMV = "VMP"
 OTHER_VEHICLES = "Otros"
 MOTORCYCLES = "Motocicletas"
+# The series' column for cyclists and TABLA 2.2's row for them.
+SERIES_BICYCLES = "Bicicletas"
+TABLE_BICYCLES = "Bicicleta"
 # Denominator key -> (exposure column, label, rate per this many units of exposure).
 DENOMINATORS: dict[str, tuple[str | None, str, float]] = {
     "count": (None, "Count, no denominator", 1.0),
@@ -143,7 +146,19 @@ def annual_outcomes() -> pd.DataFrame:
     ].pivot_table(index="year", columns="vehicle_type", values="value", aggfunc="first")
     # A personal mobility vehicle has no count before its column starts.
     parts = users.drop(columns="TOTAL").fillna({PMV: 0.0})
-    if not np.allclose(parts.sum(axis=1), users.TOTAL):
+    # The vehicle types add up to TOTAL, or fall short of it by exactly the cyclists that the 2025
+    # edition's bicycle column leaves out from 2024 and TABLA 2.2 counts as cyclists
+    # (``validate.check_series_road_users``): cyclists, so none of the riders counted apart below.
+    victims = io_tables.read_table("tables_victims_by_mode")
+    cyclists = victims[
+        (victims.unit_type == TABLE_BICYCLES)
+        & ~victims.is_total
+        & victims.role.isin(["driver", "passenger"])
+        & (victims.metric == "hospitalised_30d")
+    ]
+    left_out = (cyclists.groupby("year").value.sum() - parts[SERIES_BICYCLES]).reindex(users.index)
+    shortfall = users.TOTAL - parts.sum(axis=1)
+    if not (np.isclose(shortfall, 0) | np.isclose(shortfall, left_out.fillna(np.inf))).all():
         raise ValueError("hospitalised drivers and passengers: the vehicle types do not add up")
     out["hospitalised_pmv"] = users[PMV]
     out["hospitalised_pmv_other"] = parts[PMV] + parts[OTHER_VEHICLES]
@@ -1066,9 +1081,10 @@ def long_run_projection_sensitivity() -> pd.DataFrame:
     return pd.DataFrame.from_records(records)
 
 
-# How many years ahead the projection backtest reads each trend: as far as the last projected year
-# lies from the end of the fit on the long-run page.
-BACKTEST_HORIZON = 5
+def backtest_horizon() -> int:
+    """How many years ahead the projection backtest reads each trend: as far as the last projected
+    year of ``long_run_series``, the last year with deaths, lies from the end of its fit."""
+    return int(annual_panel().year.max()) - BASE_YEAR
 
 
 def long_run_projection_backtest(key: str = "road_fuel") -> pd.DataFrame:
@@ -1076,7 +1092,7 @@ def long_run_projection_backtest(key: str = "road_fuel") -> pd.DataFrame:
 
     The projection of ``long_run_series`` is rebuilt with the data up to each origin year ``T``
     alone: the joinpoint search on the measure's years up to ``T``, its last segment refitted on
-    its own years and projected one to ``BACKTEST_HORIZON`` years ahead with the same 95%
+    its own years and projected one to ``backtest_horizon()`` years ahead with the same 95%
     prediction interval. The origins run from the first whose window leaves room for a turning
     point, with a segment of ``MIN_SEGMENT_YEARS`` on each side, to the last whose projected years
     all fall before 2020. ``outside_interval`` says whether the observed year fell outside the
@@ -1085,7 +1101,8 @@ def long_run_projection_backtest(key: str = "road_fuel") -> pd.DataFrame:
     """
     panel = annual_panel().set_index("year")
     column, label, first, numerator, _ = LONG_RUN_MEASURES[key]
-    origins = range(first + 2 * (MIN_SEGMENT_YEARS - 1), BASE_YEAR - BACKTEST_HORIZON + 1)
+    horizon = backtest_horizon()
+    origins = range(first + 2 * (MIN_SEGMENT_YEARS - 1), BASE_YEAR - horizon + 1)
     records = []
     for origin in origins:
         window = panel.loc[first:origin]
@@ -1096,7 +1113,7 @@ def long_run_projection_backtest(key: str = "road_fuel") -> pd.DataFrame:
         )
         start = last_segment_start(fit)
         trend, projected = _segment_projection(panel, key, start, last_pre_year=origin)
-        projected = _read_against_trend(projected[projected.year <= origin + BACKTEST_HORIZON])
+        projected = _read_against_trend(projected[projected.year <= origin + horizon])
         for row in projected.itertuples(index=False):
             records.append(
                 {

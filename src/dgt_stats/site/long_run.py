@@ -632,7 +632,8 @@ def _facts() -> SimpleNamespace:
             (named_in > 0).all()
         ),
         "measured interurban km per tonne already grew faster up to the year before the last, "
-        "but by less than to the last year": 0 < drift_extra_earlier < drift_extra,
+        "before its partly estimated kilometres, by a drift that prints": 0 < drift_extra_earlier
+        and f"{drift_extra_earlier * 100:.1f}" != f"{0:.1f}",
         "the per-fuel projection's ranges missed far more pre-pandemic years at the last two "
         "years' horizons than a 95% range would": sorted(set(backtest_far.horizon)) == horizons
         and backtest_misses > 0.25 * backtest_years > backtest_expected,
@@ -870,11 +871,10 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"{WORDS[len(SINCE_ROWS)]} comparisons are allowed for (p = {_p(f.hosp_p)}, or "
         f"{_p(f.hosp_p_together)} allowing for them), and the rise would fall within that "
         f"variation had kilometres per tonne of fuel grown {_points_up(f.hosp_drift)}% a year "
-        f"since {base}. On the interurban roads whose traffic is measured, kilometres per tonne "
-        "of fuel grew "
-        f"{_fmt_pct(f.drift_after)} a year from {f.fit_end} to {f.km_last}, after almost no "
-        f"growth over {f.scatter_first}–{f.fit_end}. Admissions, unlike deaths, depend on how "
-        "completely the lesser casualties are recorded.</p>"
+        f"since {base}.</p><p>On the interurban roads whose traffic is measured, kilometres per "
+        f"tonne of fuel grew {_fmt_pct(f.drift_after)} a year from {f.fit_end} to {f.km_last}, "
+        f"after almost no growth over {f.scatter_first}–{f.fit_end}. Admissions, unlike deaths, "
+        "depend on how completely the lesser casualties are recorded.</p>"
         f"<p>Of the {_fmt_int(rise['hospitalised_30d'])} more people admitted in {last} than in "
         f"{base}, {_fmt_int(rise['hospitalised_urban'])} were hurt on urban streets. Riders of "
         "personal mobility vehicles, such as electric scooters, and of other vehicles account for "
@@ -1041,9 +1041,9 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"{_fmt_pct(float(f.share.min()))} to {_fmt_pct(float(f.share.max()))} of interurban "
         f"deaths occurred each year from {f.cov_first} to {f.cov_last}, are not measured; "
         f"counting only the deaths on the measured roads would move the {f.km_last} comparison "
-        f"{_higher_or_lower(f.share_shift)}, still inside the range. In the four Catalan "
-        "provinces, where the owner code depends on whether a crash was fatal, a numbered road's "
-        'owner is read from its name (<a href="data.html#coding-breaks">coding breaks</a>).</p>'
+        f"{_higher_or_lower(f.share_shift)}, still inside the range. The Catalan records code the "
+        "owner by the outcome, so there a numbered road's owner is read from its name "
+        '(<a href="data.html#coding-breaks">coding breaks</a>).</p>'
     )
     body += (
         '<h2 id="road-fuel">Road fuel stands in for kilometres driven, which no source counts '
@@ -1249,16 +1249,16 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(-f.interurban_then, 0)}. On the measured networks in {f.road_year}, "
         f"conventional roads had {f.road_crashes:.2f} times the injury crashes per "
         f"vehicle-kilometre of motorways and {f.road_deadly:.2f} times the deaths per injury "
-        "crash. The road types count the interurban crashes on those networks by the rule of "
-        "the coverage share, and read the crashes on Barcelona's rondes that the "
-        f"{f.road_year} records code as urban as interurban, as every other year codes them. The "
+        f"crash. The road types read the crashes on Barcelona's rondes that the {f.road_year} "
+        "records code as urban as interurban, as every other year codes them. The "
         f"{f.road_year} records also code as interurban roads many Catalan crashes on urban "
         "crossings, which no rule can pick out, so that year's conventional roads include some "
         f'of them (<a href="data.html#coding-{f.road_year}">changes of {f.road_year}</a>).</p>'
         "<p>Whether a crash lies on the measured networks, for the share of interurban deaths "
         "outside them and for the road-type comparison, is read from the owner code of its "
         "road. In the records for the four Catalan provinces that code depends on whether a "
-        'crash was fatal (<a href="#coding-breaks">coding breaks</a>), so there a crash on a '
+        f"crash was fatal, and in {f.km_last} it names another body for nearly every crash on the "
+        'State\'s roads (<a href="#coding-breaks">coding breaks</a>), so there a crash on a '
         "numbered State, Generalitat or Diputació road counts as on the measured networks "
         "whatever its owner code, except on Barcelona's rondes within the city, which are "
         f"municipal there; that adds {_fmt_int(f.named_in.min())} to "

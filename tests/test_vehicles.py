@@ -130,29 +130,29 @@ def test_ratios_by_year_hold_the_2022_kilometres_and_pool_the_years() -> None:
             pooled["count"] / pooled.car_count * km_ratio.iloc[0]
         )
         # Every interval holds its ratio; the pooled one is the Poisson interval widened by the
-        # square root of the dispersion, floored at 1, with Student's t on the dispersion's four
-        # degrees of freedom (the five years less one), since it rests on those years alone.
+        # square root of the dispersion, floored at 1, with Student's t on the dispersion's five
+        # degrees of freedom (the six years less one), since it rests on those years alone.
         for column in ("ratio_per_bn_km", "ratio_per_100k_vehicles"):
             assert (block[f"{column}_low"] < block[column]).all()
             assert (block[column] < block[f"{column}_high"]).all()
         assert pooled.dispersion >= 1 and years_only.dispersion.isna().all()
-        assert pooled.df == len(years) - 1 == 4 and years_only.df.isna().all()
+        assert pooled.df == len(years) - 1 == 5 and years_only.df.isna().all()
         se = np.sqrt(pooled.dispersion * (1 / pooled["count"] + 1 / pooled.car_count))
         for column in ("ratio_per_bn_km", "ratio_per_100k_vehicles"):
             for bound in (
                 pooled[f"{column}_high"] / pooled[column],
                 pooled[column] / pooled[f"{column}_low"],
             ):
-                assert np.log(bound) == pytest.approx(risk_trends.t_quantile(4) * se, rel=1e-5)
+                assert np.log(bound) == pytest.approx(risk_trends.t_quantile(5) * se, rel=1e-5)
     # The dispersion is the Pearson chi-square of the type's and the cars' counts by year over
     # its degrees of freedom: 9.82 on 5 for heavy trucks in fatal crashes.
     pooled_trucks = trucks.loc[span]
     assert pooled_trucks.dispersion == pytest.approx(9.822 / 5, rel=1e-3)
     assert 0.05 < pooled_trucks.homogeneity_p < 0.1
-    # With t on 4 degrees of freedom the pooled interval per km is 1.915-2.462 (1.987-2.373 with
-    # the normal quantile).
-    assert pooled_trucks.ratio_per_bn_km_low == pytest.approx(1.915, abs=5e-4)
-    assert pooled_trucks.ratio_per_bn_km_high == pytest.approx(2.462, abs=5e-4)
+    # With t on 5 degrees of freedom the pooled interval per km over 2020-2025 is 1.933-2.371
+    # (1.980-2.314 with the normal quantile).
+    assert pooled_trucks.ratio_per_bn_km_low == pytest.approx(1.933, abs=5e-4)
+    assert pooled_trucks.ratio_per_bn_km_high == pytest.approx(2.371, abs=5e-4)
     # 2022 is the heavy trucks' highest year against cars; the pooled ratio is lower.
     assert trucks.loc[years, "ratio_per_bn_km"].idxmax() == "2022"
     assert pooled_trucks.ratio_per_bn_km < trucks.loc["2022", "ratio_per_bn_km"]

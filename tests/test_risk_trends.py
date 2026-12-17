@@ -341,9 +341,12 @@ def test_the_projection_continues_the_last_segment_refitted_on_its_own_years() -
 def test_the_backtest_rebuilds_the_per_fuel_projection_from_each_earlier_year() -> None:
     backtest = risk_trends.long_run_projection_backtest()
     first = risk_trends.LONG_RUN_MEASURES["road_fuel"][2]
-    horizon = risk_trends.BACKTEST_HORIZON
+    # As far ahead as the last year with deaths lies from the end of the fit.
+    horizon = risk_trends.backtest_horizon()
+    panel = risk_trends.annual_panel()
+    assert horizon == int(panel.year.max()) - risk_trends.BASE_YEAR
     # From the first window with room for a turning point to the last whose projected years all
-    # fall before 2020, each origin projected one to five years ahead.
+    # fall before 2020, each origin projected one to ``horizon`` years ahead.
     origins = range(first + 2 * (risk_trends.MIN_SEGMENT_YEARS - 1), 2019 - horizon + 1)
     assert sorted(backtest.origin.unique()) == list(origins)
     assert len(backtest) == len(origins) * horizon
@@ -352,15 +355,25 @@ def test_the_backtest_rebuilds_the_per_fuel_projection_from_each_earlier_year() 
     assert backtest.year.max() == risk_trends.BASE_YEAR
     outside = (backtest.ratio < backtest.range_low) | (backtest.ratio > backtest.range_high)
     assert (outside == backtest.outside_interval).all()
-    # The last origin finds the turning points of the full fit, and an origin whose window has no
-    # turning point projects the whole window.
+    # Each origin runs the joinpoint search on the years up to it alone: the last one, 2013, finds
+    # 2003 and 2009, not the full fit's 2002 and 2011, whose last segment its window is too short
+    # to hold. An origin whose window has no turning point projects the whole window.
     last = backtest[backtest.origin == origins[-1]].iloc[0]
-    assert last.breaks == "2002 2011" and last.segment_start == 2011
+    column, _, start, numerator, _ = risk_trends.LONG_RUN_MEASURES["road_fuel"]
+    window = panel.set_index("year").loc[start : origins[-1]]
+    fit, _ = risk_trends.joinpoint_search(
+        window.index.to_numpy(),
+        window[numerator].to_numpy(dtype=float),
+        np.log(window[column].to_numpy(dtype=float)),
+    )
+    assert last.breaks == " ".join(str(b) for b in fit.breaks)
+    assert last.segment_start == risk_trends.last_segment_start(fit)
+    assert origins[-1] == 2013 and last.breaks == "2003 2009" and last.segment_start == 2009
     straight = backtest[backtest.breaks.isna() | (backtest.breaks.astype(str) == "")]
     assert (straight.segment_start == first).all()
-    # Before the pandemic these ranges missed most years four and five years ahead, against the
-    # one in twenty a 95% range allows.
-    far = backtest[backtest.horizon >= 4]
+    # Before the pandemic these ranges missed most years at the two farthest horizons, those of
+    # the long-run page's last two years, against the one in twenty a 95% range allows.
+    far = backtest[backtest.horizon >= horizon - 1]
     assert far.outside_interval.mean() > 0.5
     pd.testing.assert_frame_equal(backtest, risk_trends.long_run_projection_backtest())
 

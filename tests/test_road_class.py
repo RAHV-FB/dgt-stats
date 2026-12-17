@@ -165,8 +165,8 @@ def test_conventional_roads_carry_the_most_risk_per_kilometre() -> None:
 
 @processed
 def test_owner_codes_inside_the_coverage_are_stable_across_the_recodings() -> None:
-    # In the Catalan records codes 4 (municipal) and 5 (other) take turns: code 5 in 2021, 2023
-    # and 2024, code 4 in the other years. The coverage does not move with them.
+    # In the Catalan records codes 4 (municipal) and 5 (other) take turns: code 5 in 2021 and
+    # 2023-2025, code 4 in the other years. The coverage does not move with them.
     frame = road_class.crashes()
     interurban = frame[frame.zone == "interurban"]
     covered = interurban[interurban.in_km_coverage].groupby("ANYO").size()
@@ -201,7 +201,7 @@ def test_the_catalan_owner_code_depends_on_the_outcome_and_the_coverage_does_not
     # from 2021).
     yearly = coding.groupby(["region", "year"])[["owner_municipal", "owner_other"]].sum()
     turns = yearly.loc[catalonia].owner_other > yearly.loc[catalonia].owner_municipal
-    assert [int(year) for year in turns[turns].index] == [2021, 2023, 2024]
+    assert [int(year) for year in turns[turns].index] == [2021, 2023, 2024, 2025]
     assert not (yearly.loc[rest].owner_other > 2 * yearly.loc[rest].owner_municipal).any()
 
 

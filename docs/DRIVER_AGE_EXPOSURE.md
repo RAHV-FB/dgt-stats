@@ -99,10 +99,11 @@ group's share of the car kilometres (`risk_national_shares`). This assumes that 
 of a given age and sex drive in the same proportion to one another as the survey's residents.
 Neither the province of Barcelona nor the Madrid region stands for Spain, and the two disagree most
 at 65 and over, so the central estimate takes the average of the two shares. Both are also
-untypical of Spain's young drivers: of Spain's 52 provinces they are two of the three with the
-lowest car-licence holding at 18-29 relative to 45-64 (`risk_licence_18_29`). Carried per licence
-holder instead of per resident, the two surveys give a lower ratio at 18-29 ("per licence holder"
-in `risk_national_rates`), so the transfer more likely overstates that ratio than understates it.
+untypical of Spain's young drivers: of Spain's 52 provinces they have the lowest car-licence holding
+at 18-29 relative to 45-64, each counted over the residents of those ages (`risk_licence_18_29`).
+Carried per licence holder instead of per resident, the two surveys give a lower ratio at 18-29
+("per licence holder" in `risk_national_rates`), so the transfer more likely overstates that ratio
+than understates it.
 Until October 2026 the published estimates used the Barcelona-area profile alone; its estimates
 remain in the tables (`risk_national_rates`, `risk_older_split`) and lie inside the ranges. The
 shares are applied to DGT's 2025 car kilometres from inspection odometer readings, less taxis and
@@ -219,6 +220,6 @@ the estimated kilometres comes from their driving further (`drivers_sex_ratios`)
 * The sampling intervals are probably too narrow, and the ranges are not bounds.
 * The 75-and-over estimate rests on a split taken from another region and another year; licence
   growth since 2018 points lower, and women's driving falling with age as men's does points higher.
-* The two surveys come from two of the three provinces with Spain's lowest licence holding at
-  18-29 relative to 45-64, so the 18-29 ratio more likely errs high than low.
+* The two surveys come from the provinces with Spain's lowest licence holding at 18-29 relative to
+  45-64, so the 18-29 ratio more likely errs high than low.
 * DGT describes its kilometre totals as valid only in aggregate.

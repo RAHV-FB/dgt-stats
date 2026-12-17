@@ -461,9 +461,132 @@ year,road_type,road_type_label,community,injury_crashes,deaths,deaths_numbered_r
 2023,14,other,Canary Islands,21,0,0
 2023,14,other,Castile and León,5,0,0
 2023,14,other,Castile-La Mancha,1,0,0
-2023,14,other,Catalonia,288,9,7
+2023,14,other,Catalonia,342,10,8
 2023,14,other,Extremadura,2,0,0
 2023,14,other,La Rioja,3,0,0
 2023,14,other,Madrid,11,0,0
 2023,14,other,Murcia,2,0,0
 2023,14,other,Valencian Community,5,0,0
+2024,7,service road,Andalusia,39,0,0
+2024,7,service road,Aragon,5,0,0
+2024,7,service road,Balearic Islands,4,0,0
+2024,7,service road,Basque Country,8,0,0
+2024,7,service road,Cantabria,1,0,0
+2024,7,service road,Castile and León,11,0,0
+2024,7,service road,Castile-La Mancha,16,2,2
+2024,7,service road,Extremadura,2,0,0
+2024,7,service road,Galicia,1,1,1
+2024,7,service road,La Rioja,3,0,0
+2024,7,service road,Madrid,39,0,0
+2024,7,service road,Murcia,11,1,1
+2024,7,service road,Valencian Community,22,1,1
+2024,8,slip road,Andalusia,52,1,1
+2024,8,slip road,Aragon,14,0,0
+2024,8,slip road,Asturias,11,0,0
+2024,8,slip road,Balearic Islands,11,0,0
+2024,8,slip road,Basque Country,70,0,0
+2024,8,slip road,Canary Islands,4,0,0
+2024,8,slip road,Cantabria,2,0,0
+2024,8,slip road,Castile and León,14,0,0
+2024,8,slip road,Castile-La Mancha,14,0,0
+2024,8,slip road,Extremadura,3,0,0
+2024,8,slip road,Galicia,5,0,0
+2024,8,slip road,La Rioja,2,0,0
+2024,8,slip road,Madrid,39,2,2
+2024,8,slip road,Murcia,6,0,0
+2024,8,slip road,Valencian Community,38,2,2
+2024,10,local track,Andalusia,9,1,0
+2024,10,local track,Aragon,1,0,0
+2024,10,local track,Basque Country,1,0,0
+2024,10,local track,Cantabria,1,0,0
+2024,10,local track,Castile and León,1,0,0
+2024,10,local track,Castile-La Mancha,4,0,0
+2024,10,local track,Galicia,2,0,0
+2024,10,local track,Madrid,1,0,0
+2024,10,local track,Murcia,6,0,0
+2024,10,local track,Valencian Community,14,0,0
+2024,12,cycle path,Andalusia,1,0,0
+2024,12,cycle path,Basque Country,5,0,0
+2024,12,cycle path,Castile-La Mancha,1,0,0
+2024,12,cycle path,Madrid,4,0,0
+2024,12,cycle path,Valencian Community,13,0,0
+2024,13,cycle track,Basque Country,2,0,0
+2024,13,cycle track,Murcia,1,0,0
+2024,14,other,Andalusia,2,0,0
+2024,14,other,Aragon,2,0,0
+2024,14,other,Asturias,1,0,0
+2024,14,other,Basque Country,317,4,4
+2024,14,other,Canary Islands,1,0,0
+2024,14,other,Cantabria,1,0,0
+2024,14,other,Castile and León,2,0,0
+2024,14,other,Catalonia,66,0,0
+2024,14,other,Madrid,13,0,0
+2024,14,other,Valencian Community,13,0,0
+2025,7,service road,Andalusia,30,1,1
+2025,7,service road,Aragon,5,0,0
+2025,7,service road,Balearic Islands,2,0,0
+2025,7,service road,Basque Country,5,1,1
+2025,7,service road,Canary Islands,3,0,0
+2025,7,service road,Castile and León,4,1,1
+2025,7,service road,Castile-La Mancha,12,0,0
+2025,7,service road,Extremadura,1,0,0
+2025,7,service road,Galicia,4,0,0
+2025,7,service road,La Rioja,2,0,0
+2025,7,service road,Madrid,38,0,0
+2025,7,service road,Murcia,4,0,0
+2025,7,service road,Valencian Community,20,0,0
+2025,8,slip road,Andalusia,56,1,1
+2025,8,slip road,Aragon,20,0,0
+2025,8,slip road,Asturias,9,0,0
+2025,8,slip road,Balearic Islands,7,0,0
+2025,8,slip road,Basque Country,58,0,0
+2025,8,slip road,Canary Islands,36,1,1
+2025,8,slip road,Cantabria,6,0,0
+2025,8,slip road,Castile and León,23,0,0
+2025,8,slip road,Castile-La Mancha,21,1,1
+2025,8,slip road,Extremadura,1,0,0
+2025,8,slip road,Galicia,8,0,0
+2025,8,slip road,La Rioja,1,0,0
+2025,8,slip road,Madrid,39,0,0
+2025,8,slip road,Murcia,7,1,1
+2025,8,slip road,Valencian Community,56,1,1
+2025,10,local track,Andalusia,7,0,0
+2025,10,local track,Aragon,2,0,0
+2025,10,local track,Asturias,2,0,0
+2025,10,local track,Balearic Islands,1,0,0
+2025,10,local track,Basque Country,3,0,0
+2025,10,local track,Canary Islands,4,0,0
+2025,10,local track,Cantabria,4,0,0
+2025,10,local track,Castile and León,2,0,0
+2025,10,local track,Castile-La Mancha,2,0,0
+2025,10,local track,Catalonia,1,0,0
+2025,10,local track,Extremadura,1,0,0
+2025,10,local track,Galicia,4,0,0
+2025,10,local track,La Rioja,1,0,0
+2025,10,local track,Madrid,4,0,0
+2025,10,local track,Murcia,6,0,0
+2025,10,local track,Valencian Community,11,1,0
+2025,11,enclosed area,Andalusia,2,0,0
+2025,11,enclosed area,Basque Country,1,0,0
+2025,11,enclosed area,Cantabria,1,0,0
+2025,11,enclosed area,Madrid,1,0,0
+2025,12,cycle path,Basque Country,2,0,0
+2025,12,cycle path,Madrid,3,0,0
+2025,12,cycle path,Valencian Community,14,0,0
+2025,13,cycle track,Basque Country,1,0,0
+2025,13,cycle track,Cantabria,1,0,0
+2025,13,cycle track,La Rioja,1,0,0
+2025,14,other,Andalusia,11,0,0
+2025,14,other,Aragon,2,0,0
+2025,14,other,Asturias,4,0,0
+2025,14,other,Balearic Islands,1,0,0
+2025,14,other,Basque Country,338,7,6
+2025,14,other,Canary Islands,16,1,1
+2025,14,other,Castile-La Mancha,1,0,0
+2025,14,other,Catalonia,39,1,1
+2025,14,other,Extremadura,1,1,1
+2025,14,other,Galicia,1,0,0
+2025,14,other,La Rioja,1,0,0
+2025,14,other,Madrid,12,0,0
+2025,14,other,Murcia,2,0,0
+2025,14,other,Valencian Community,5,0,0

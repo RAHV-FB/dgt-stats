@@ -828,8 +828,7 @@ def _barcelona() -> list[str]:
         f"Who is seriously hurt in Barcelona's crashes ({b.year})?",
         "Pedestrians, motorcyclists and the oldest.",
         claims,
-        "one year, shares of people in the crashes the city police attended, not rates per "
-        "journey or per kilometre.",
+        "one year, shares of people in crashes the city police attended, not travel-based rates.",
     )
 
 

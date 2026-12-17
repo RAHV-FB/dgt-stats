@@ -179,9 +179,10 @@ def test_licence_calibration_scales_by_prevalence_only() -> None:
 def test_the_surveys_provinces_are_among_spains_lowest_in_young_licence_holding() -> None:
     table = national.young_licence_prevalence().set_index("place")
     assert len(table) == 53  # Spain and its 52 provinces
-    # With the census and residents of 2025, Araba/Álava's ratio falls just below theirs.
-    assert table.loc["01", "rank"] == 1
-    assert table.loc["08", "rank"] == 2 and table.loc["28", "rank"] == 3
+    # With the census and residents of 2025, the two surveys' provinces are the lowest, Araba/Álava
+    # just above them.
+    assert table.loc["08", "rank"] == 1 and table.loc["28", "rank"] == 2
+    assert table.loc["01", "rank"] == 3
     assert table.loc["28", "ratio_18_29_to_45_64"] < table.loc["Spain", "ratio_18_29_to_45_64"]
     # Licence holding at 18-29 is over the residents aged 18-29, not 15-29: no one under 18
     # holds a car licence. Two-fifths of the provinces' group aged 15-19 stand for those aged 18
@@ -193,9 +194,9 @@ def test_the_surveys_provinces_are_among_spains_lowest_in_young_licence_holding(
     assert table.loc["Spain", "prevalence_18_29"] == pytest.approx(
         holders["16-29"] / national.residents_18_29()
     )
-    assert table.loc["Spain", "ratio_18_29_to_45_64"] == pytest.approx(0.689, abs=0.001)
-    assert table.loc["08", "ratio_18_29_to_45_64"] == pytest.approx(0.606, abs=0.001)
-    assert table.loc["28", "ratio_18_29_to_45_64"] == pytest.approx(0.608, abs=0.001)
+    assert table.loc["Spain", "ratio_18_29_to_45_64"] == pytest.approx(0.680, abs=0.001)
+    assert table.loc["08", "ratio_18_29_to_45_64"] == pytest.approx(0.602, abs=0.001)
+    assert table.loc["28", "ratio_18_29_to_45_64"] == pytest.approx(0.604, abs=0.001)
     # Only relative to 45-64: on licence holding at 18-29 alone, another province is lower.
     assert table.prevalence_18_29.drop(index="Spain").idxmin() not in ("08", "28")
     # Carried per licence holder, the two surveys give drivers aged 18-29 more of the kilometres,
