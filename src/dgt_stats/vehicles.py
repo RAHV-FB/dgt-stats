@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from dgt_stats import io_exposure, io_tables, rates
+from dgt_stats import io_exposure, io_tables, rates, risk_trends
 
 KM_YEAR = 2022
 BILLION = 1_000_000_000
@@ -364,9 +364,13 @@ def summary_2022() -> pd.DataFrame:
 REFERENCE_GROUP = "car"
 
 
-def _widen(ratio: float, bound: float, dispersion: float) -> float:
-    """A log-normal bound moved away from its ratio by the square root of ``dispersion``."""
-    return float(ratio * (bound / ratio) ** np.sqrt(dispersion))
+def _pooled_interval(
+    ratio: float, count: float, car_count: float, dispersion: float, df: int
+) -> tuple[float, float, float]:
+    """A pooled ratio with its log-normal interval: the Poisson standard error of the log ratio
+    widened by the square root of ``dispersion``, with Student's t on the dispersion's ``df``."""
+    half = risk_trends.t_quantile(df) * np.sqrt(dispersion * (1 / count + 1 / car_count))
+    return (ratio, float(ratio * np.exp(-half)), float(ratio * np.exp(half)))
 
 
 def ratios_by_year() -> pd.DataFrame:
@@ -381,9 +385,11 @@ def ratios_by_year() -> pd.DataFrame:
 
     The intervals are log-normal (95%). A year's interval is Poisson. The pooled interval is
     widened by the square root of ``dispersion``: the Pearson chi-square of the type's and the
-    cars' counts by year, divided by its degrees of freedom and floored at 1, so it allows for the
-    ratio varying from year to year by more than chance. ``homogeneity_p`` is that chi-square's
-    test of one ratio for every year.
+    cars' counts by year, divided by its degrees of freedom (``df``, the number of years less one)
+    and floored at 1, so it allows for the ratio varying from year to year by more than chance.
+    That dispersion is estimated from the same few years, so the pooled interval uses Student's t
+    on ``df`` (:func:`risk_trends.t_quantile`) rather than the normal quantile. ``homogeneity_p``
+    is that chi-square's test of one ratio for every year.
     """
     units = io_tables.read_table("tables_units_by_type")
     years = sorted(int(year) for year in units.year.unique())
@@ -411,11 +417,8 @@ def ratios_by_year() -> pd.DataFrame:
                 )
                 dispersion = max(1.0, chi2 / df) if pooled else np.nan
                 if pooled:
-                    per_km = (per_km[0], *(_widen(per_km[0], b, dispersion) for b in per_km[1:]))
-                    per_vehicle = (
-                        per_vehicle[0],
-                        *(_widen(per_vehicle[0], b, dispersion) for b in per_vehicle[1:]),
-                    )
+                    per_km = _pooled_interval(per_km[0], count, car_count, dispersion, df)
+                    per_vehicle = _pooled_interval(per_vehicle[0], count, car_count, dispersion, df)
                 records.append(
                     {
                         "period": period,
@@ -433,6 +436,7 @@ def ratios_by_year() -> pd.DataFrame:
                         "ratio_per_100k_vehicles_low": per_vehicle[1],
                         "ratio_per_100k_vehicles_high": per_vehicle[2],
                         "dispersion": dispersion,
+                        "df": df if pooled else np.nan,
                         "homogeneity_p": float(stats.chi2.sf(chi2, df)) if pooled else np.nan,
                         "denominator": DENOMINATOR,
                     }

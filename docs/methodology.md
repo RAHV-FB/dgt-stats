@@ -202,8 +202,9 @@ stands for other years, each type's ratio to cars is also computed from the cras
 year from 2020 to 2024 set against the 2022 fleet and kilometres (`q6_ratios_by_year.csv`), which
 assumes that each type's share of travel did not change. The ratios carry log-normal intervals;
 over the years together, the interval is widened by the square root of the Pearson dispersion of
-the counts across years, floored at 1. These intervals treat each vehicle as independent, although
-several vehicles of one type can be in the same crash, so they understate the uncertainty.
+the counts across years, floored at 1, and uses Student's t on the dispersion's 4 degrees of
+freedom. These intervals treat each vehicle as independent, although several vehicles of one type
+can be in the same crash, so they understate the uncertainty.
 
 **Speed and other recorded factors** ([factors](https://rahv-fb.github.io/dgt-stats/factors.html),
 `factors.py`, `speed.py`). From DGT's speed-factor report and yearly tables: the share of crashes
