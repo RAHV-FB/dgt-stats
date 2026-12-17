@@ -383,8 +383,8 @@ def _season_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
 def _sex_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
     ratios = summary("drivers_sex_ratios")
     short = {
-        "involved_per_1000_licences": "Involved, per licence holder",
-        "deaths_per_million_licences": "Killed, per licence holder",
+        "involved_per_1000_licences": "Involved, per car-licence holder",
+        "deaths_per_million_licences": "Killed, per car-licence holder",
         "deaths_per_1000_involved": "Killed, once involved",
     }
     cars = ratios[ratios.scope == "car"].assign(panel=lambda f: f.measure.map(short))
