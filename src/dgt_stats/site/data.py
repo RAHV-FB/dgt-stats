@@ -624,14 +624,16 @@ def _basque_owner_break() -> str:
             "networks": bool((numbered.in_km_coverage == numbered.crashes).all()),
         }
     )
+    # Every count is of interurban crashes, the only ones the table holds: counting urban crossings
+    # as well, more crashes on numbered roads are coded municipal from 2021.
     return (
         "<li>In the records for the three Basque provinces the owner code of the same road "
-        "changes from year to year. The N- roads are coded to a provincial council in "
-        f"{_runs(provincial_years)} ({_fmt_int(provincial.min())} to "
-        f"{_fmt_int(provincial.max())} crashes a year) and to another body in {_runs(other_years)} "
+        "changes from year to year. The interurban crashes on N- roads are coded to a provincial "
+        f"council in {_runs(provincial_years)} ({_fmt_int(provincial.min())} to "
+        f"{_fmt_int(provincial.max())} a year) and to another body in {_runs(other_years)} "
         f"({_fmt_int(other.min())} to {_fmt_int(other.max())} a year); in "
         f"{_runs(municipal_years)}, {_pct_range(municipal_share.loc[municipal_years])} of the "
-        "crashes on numbered roads are coded municipal, against at most "
+        "interurban crashes on numbered roads are coded municipal, against at most "
         f"{_fmt_pct(municipal_share.loc[rest_years].max())} in the other years. The Ministerio de "
         "Transportes counts the Basque provincial councils' roads with the regional networks, so "
         'the comparisons per measured kilometre on <a href="long-run.html#interurban">'

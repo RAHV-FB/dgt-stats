@@ -1181,17 +1181,26 @@ def test_coding_breaks_name_the_basque_owner_code(built: Path) -> None:
     n_roads = coding[coding.road_group == "N"].set_index("year")
     provincial = n_roads[n_roads.owner_provincial > n_roads.owner_other].owner_provincial
     other = n_roads[n_roads.owner_other > n_roads.owner_provincial].owner_other
-    fmt = components._fmt_int
-    assert f"provincial council in {int(provincial.index.min())}–{int(provincial.index.max())}" in (
-        basque
-    )
-    assert f"({fmt(provincial.min())} to {fmt(provincial.max())} crashes a year)" in basque
-    assert f"another body in {int(other.index.min())}–{int(other.index.max())}" in basque
-    assert f"({fmt(other.min())} to {fmt(other.max())} a year)" in basque
+    fmt, pct = components._fmt_int, components._fmt_pct
+    # The table holds interurban crashes only, and the bullet says so: counting urban crossings
+    # too, more crashes on numbered roads are coded municipal from 2021.
+    assert (
+        "The interurban crashes on N- roads are coded to a provincial council in "
+        f"{int(provincial.index.min())}–{int(provincial.index.max())} "
+        f"({fmt(provincial.min())} to {fmt(provincial.max())} a year)"
+    ) in basque
+    assert (
+        f"another body in {int(other.index.min())}–{int(other.index.max())} "
+        f"({fmt(other.min())} to {fmt(other.max())} a year)"
+    ) in basque
     numbered = coding[coding.road_group != "unnumbered"].groupby("year").sum(numeric_only=True)
     municipal = numbered.owner_municipal / numbered.crashes
     years = municipal[municipal > 0.05]
-    assert f"in {int(years.index.min())}–{int(years.index.max())}, " in basque
-    assert f"{components._fmt_pct(years.min(), 0)}–{components._fmt_pct(years.max(), 0)}" in basque
+    assert (
+        f"in {int(years.index.min())}–{int(years.index.max())}, "
+        f"{pct(years.min(), 0)}–{pct(years.max(), 0)} of the interurban crashes on numbered roads "
+        f"are coded municipal, against at most {pct(municipal.drop(years.index).max())} in the "
+        "other years"
+    ) in basque
     assert "whatever its owner code" in basque
     assert 'href="tables/road_class_basque_owner_coding.csv"' in data
