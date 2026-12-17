@@ -16,10 +16,10 @@ distance benchmarks, from the EMEF 2021 distance report, which measured them on 
 trips; the EMEF's samples of 2019-2023, which equal the archived files' row counts; and the year
 DGT began counting 30-day deaths (2011). A few values are typed from documents archived in
 `data/raw`, and the tests check the EMEF's against them: Idescat's count of employed people aged 65
-and over; the EMEF's yearly universe and sample sizes; the EMEF 2024 executive summary's published
-figures, used to check the survey processing; and its 2024 fieldwork dates, which set the seasonal
-part of the kilometre-coverage ranges. Definitions such as the public-holiday calendars are typed
-too.
+and over; the EMEF's yearly universes and its other samples; the EMEF 2024 executive summary's
+published figures, used to check the survey processing; and its 2024 fieldwork dates, which set the
+seasonal part of the kilometre-coverage ranges. Definitions such as the public-holiday calendars are
+typed too.
 
 ## Units and records
 
@@ -140,9 +140,12 @@ deadly they are once they happen (severity).
   fatal share in the crash explorer, carry a Wilson interval. Shares taken entirely within one
   source's own counts are population counts and carry no interval.
 - Involvement per kilometre by driver age uses survey-based kilometres. Its interval comes from
-  paired bootstrap replicates of both surveys (EMEF respondents within strata, Madrid households)
-  crossed with draws of the crash counts. As the interval of an average of two surveys it is
-  narrower than either survey's own, and it says nothing of how far either region stands for Spain.
+  bootstrap replicates of both surveys (EMEF respondents within strata, Madrid households) crossed
+  with draws of the crash counts. As the interval of an average of two surveys it is narrower than
+  either survey's own, and it says nothing of how far either region stands for Spain. The two
+  surveys' replicates are paired one to one for 18-29, 30-44 and 65 and over; for 65-74 and 75 and
+  over, whose split at 75 also comes from the Madrid survey, every replicate of one survey is
+  crossed with every replicate of the other.
 - A sampling interval is not a range across assumptions. Where the denominator rests on a choice
   (how far older drivers drive, how the survey regions stand for Spain), the results carry a range
   across the alternatives beside the interval, and the text reports the range.
@@ -183,10 +186,17 @@ not distance, so the page cannot say whether summer is riskier per kilometre.
 **The 2006 points licence** ([policy](https://rahv-fb.github.io/dgt-stats/policy.html),
 `policy.py`). A segmented Poisson regression of monthly deaths on a pre-trend, month-of-year terms,
 a level change at July 2006 and a slope change, fitted to January 2000 to November 2007 with
-Newey-West standard errors. The pre-trend is chosen on the months before the intervention only.
-Calendar-matched placebos refit the same model with the break at July of every other year. Deaths
-usually peak in summer, so a fall after one July is compared with falls after other Julys. The
-estimate is read together with its sensitivity to the pre-trend. No causal claim is made.
+quasi-Poisson standard errors; its residuals show no serial correlation, so no correction for it
+is made. How the earlier trend would have continued is not known, so the model is fitted under six
+forms of pre-trend: a straight line, a curve, one bend, two bends, a change of level, and a change
+of level with a bend. Each is placed by QAIC on the months before the intervention only. The forms
+that fit those months about as well disagree on whether the fall lasted, so the estimate is
+reported under each form and as their QAIC-weighted average, whose interval allows for not knowing
+which form is right, and again with the window opened in each January from 1993, where the series
+begins, to 2002, the last that leaves room for every form. Calendar-matched placebos apply the same
+procedure on a shorter window, the 60 months before a July and the 17 after, at July 2006 and at
+July of each other year whose window avoids July 2006 and the pandemic. Deaths usually peak in
+summer, so a fall after one July is compared with falls after other Julys. No causal claim is made.
 
 **Drivers** ([Drivers](https://rahv-fb.github.io/dgt-stats/drivers.html),
 `driver_risk.py`, `exposure_risk/`, `emef/`, `edm2018.py`). Three measures are kept apart. Deaths
@@ -214,7 +224,8 @@ stands for other years, each type's ratio to cars is also computed from the cras
 year from 2020 to 2025 set against the 2022 fleet and kilometres (`q6_ratios_by_year.csv`), which
 assumes that each type's share of travel did not change. The ratios carry log-normal intervals;
 over the years together, the interval is widened by the square root of the Pearson dispersion of
-the counts across years, floored at 1. These intervals treat each vehicle as independent, although
+the counts across years, floored at 1, and uses Student's t on the dispersion's degrees of
+freedom, the number of years less one. These intervals treat each vehicle as independent, although
 several vehicles of one type can be in the same crash, so they understate the uncertainty.
 
 **Speed and other recorded factors** ([factors](https://rahv-fb.github.io/dgt-stats/factors.html),
@@ -291,9 +302,9 @@ supports the frequency of serious crashes and severity among them, never the cha
 fatal counts equal DGT's 24-hour counts province by province and year (2016-2023), so its severity is
 read on the 24-hour definition. The Barcelona files are six tables sharing a case number. The two
 cause tables are aggregated to one row per crash before any join, and the vehicle table, which has
-no vehicle key, is only counted. Files are identified by
-their columns and de-duplicated by checksum and content, and two different files claiming the same
-table and year stop the build. Cleaning rules that interpret a value (blank Barcelona counts are
+no vehicle key, is only counted. Each table is read from a fixed file named in
+`microdata/sources.py` and listed with its checksum in the manifest, and on reading only the
+column names are normalised. Cleaning rules that interpret a value (blank Barcelona counts are
 zeros, the Catalan speed field is a code where the generic limit applies) are checked on every
 build. The Catalan file codes motorways and dual carriageways as
 such almost only in 2013-2015 and nearly every crash on the same roads as a crash on a conventional
@@ -324,13 +335,17 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   modules that draw random numbers (the severity model, the survey bootstraps). Result tables are
   written with a fixed number of significant digits so that last-bit differences between library
   versions do not reach the committed files.
-- CI rebuilds every table and figure from the raw files. In a table every count, year and other
-  whole number must match the committed copy exactly and every other number to within one part in
-  a thousand (the last digits of the fitted results move with the processor's numerical kernels). A
-  figure must print exactly the same labels, numbers and titles, and draw the same elements, each
-  within a point of where the committed copy has it. In a separate job CI builds the site and
-  `FINDINGS.md` from the committed tables and requires both to match the committed copies byte for
-  byte. No step writes the hand-written documents, and nothing checks them against the code.
+- CI rebuilds every table and figure from the raw files. In a table a number written whole in both
+  copies must match exactly, and a number in a column of whole numbers (counts, years, codes) may
+  not gain a fraction larger than a millionth, the size of rounding noise at zero. Every other
+  number must match to within one part in a thousand: the last digits of the fitted results move
+  with the processor's numerical kernels, and a fitted value can be written whole on one machine
+  only because it rounded to a whole number at the digits written, so a whole number in a column
+  that also holds fractions is held to the same tolerance. A figure must print exactly the same
+  labels, numbers and titles, and draw the same elements, each within a point of where the committed
+  copy has it. In a separate job CI builds the site and `FINDINGS.md` from the committed tables and
+  requires both to match the committed copies byte for byte. No step writes the hand-written
+  documents, and nothing checks them against the code.
 - `pytest` runs the reconciliation, the data-contract, analysis and site tests. `pytest -m slow`
   checks every raw file against its checksum in `data/raw/manifest.csv`; CI runs it before the
   pipeline. In CI a test that skips because a layer or table is missing fails instead
@@ -347,7 +362,8 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   changed in several years, in DGT's records and in the Catalan file, which separates motorways and
   dual carriageways almost only in 2013-2015.
 - All model results are associations. The 2006 analysis describes a fall that coincides in time with
-  a policy change, and its placebo tests show that similar falls occur without one.
+  a policy change, and falls nearly as large follow other Julys, including July 2004, two years
+  before the licence.
 - Vehicle-kilometres by vehicle type exist in detail for 2022 only. DGT's kilometre estimates for
   2022, 2023, 2024 and 2025 are four separate exercises: DGT says the 2024 one used a different
   method, which changed some values, and the 2025 one adds variables to that method and fits its

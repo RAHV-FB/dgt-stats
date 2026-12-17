@@ -102,8 +102,8 @@ CAT_UNIT_FLAGS = {
 # The Guàrdia Urbana codes a rear-end collision with its own two terms, "Abast" and, for several
 # vehicles, "Abast multiple", but some crashes carry "Encalç", the Servei Català de Trànsit's term
 # for one. In the 2025 records that term marks mostly serious crashes and the force's own two
-# codes almost none, with much the same mix of vehicles, so it records the outcome rather than a
-# kind of crash. It was used for collisions of two vehicles and of several alike, so a split by
+# codes almost none, with much the same mix of vehicles, so it may record the outcome rather than
+# a kind of crash. It was used for collisions of two vehicles and of several alike, so a split by
 # the force's two codes would depend on the outcome too: the descriptive tables count all three
 # as one rear-end group. The codes as recorded stay visible (dimensions "crash-type code as
 # recorded" and "rear-end code by vehicles involved").
@@ -111,10 +111,22 @@ BCN_REAR_END_TYPES = {
     "rear collision while catching up": "rear-end collision",
     "multiple rear-end collision": "rear-end collision",
 }
-# The three rear-end codes as recorded, and the two vehicle bands their crashes are shown in.
+# The three rear-end codes as recorded, and the vehicle bands their crashes are shown in; a blank
+# or zero count of vehicles joins neither band.
 BCN_REAR_END_CODES = ("Abast", "Abast multiple", "Encalç")
 BCN_REAR_END_BANDS = {1: "1 or 2 vehicles", 2: "1 or 2 vehicles"}
 BCN_SEVERAL_VEHICLES = "3 or more vehicles"
+BCN_VEHICLES_NOT_RECORDED = "vehicles not recorded"
+
+
+def rear_end_band(n_vehicles: pd.Series) -> pd.Series:
+    """The vehicle band a rear-end crash is shown in: up to two vehicles, three or more, or not
+    recorded."""
+    return (
+        n_vehicles.map(BCN_REAR_END_BANDS)
+        .mask(n_vehicles.ge(3).fillna(False).astype(bool), BCN_SEVERAL_VEHICLES)
+        .fillna(BCN_VEHICLES_NOT_RECORDED)
+    )
 
 
 def _bcn_crash_type(accident_type: pd.Series) -> pd.Series:
@@ -392,7 +404,7 @@ def barcelona_crash_severity() -> pd.DataFrame:
     )
     # Each rear-end code as recorded, for collisions of up to two vehicles and of more.
     rear_end = crashes[crashes.Descripcio_tipus_accident.isin(BCN_REAR_END_CODES)].copy()
-    vehicles = rear_end.n_vehicles.map(BCN_REAR_END_BANDS).fillna(BCN_SEVERAL_VEHICLES)
+    vehicles = rear_end_band(rear_end.n_vehicles)
     rear_end["code_by_vehicles"] = rear_end.Descripcio_tipus_accident + ", " + vehicles
     by_vehicles = shares(
         rear_end,

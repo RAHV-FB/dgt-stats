@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from dgt_stats.rates import rate_ratio
+from dgt_stats.risk_trends import t_quantile
 from dgt_stats.site.components import (
     _fmt_int,
     _fmt_pct,
@@ -130,6 +131,13 @@ def _facts() -> SimpleNamespace:
     truck_fatal = ratios("heavy_truck", "fatal_involvement")
     truck_years = truck_fatal.loc[~truck_fatal.pooled, "ratio_per_bn_km"]
     n_years = len(truck_years)
+    # The intervals over all the years: Poisson, widened by the dispersion, with Student's t on
+    # the dispersion's degrees of freedom, since it is estimated from those few years.
+    pooled_rows = by_year[by_year.pooled]
+    pooled_df = int(pooled_rows.df.iloc[0])
+    pooled_half = t_quantile(pooled_df) * np.sqrt(
+        pooled_rows.dispersion * (1 / pooled_rows["count"] + 1 / pooled_rows.car_count)
+    )
     truck_this_year, truck_pooled = truck_fatal.loc[str(year)], truck_fatal.loc[span]
     # The share of injury-crash involvements that were fatal, against a car's: the kilometres
     # cancel, so it rests on the crash counts alone.
@@ -174,6 +182,18 @@ def _facts() -> SimpleNamespace:
         "pooled over the years, heavy trucks still exceed cars both ways, by less per kilometre, "
         "clearly": float(truck_pooled.ratio_per_100k_vehicles) > float(truck_pooled.ratio_per_bn_km)
         and float(truck_pooled.ratio_per_bn_km_low) > 1,
+        "the intervals over the years are the Poisson ones widened by the dispersion, floored at "
+        "1, with Student's t on its degrees of freedom, the years less one": bool(
+            (pooled_rows.df == n_years - 1).all()
+            and (pooled_rows.dispersion >= 1).all()
+            and all(
+                np.allclose(np.log(pooled_rows[f"{ratio}_high"] / pooled_rows[ratio]), pooled_half)
+                and np.allclose(
+                    np.log(pooled_rows[ratio] / pooled_rows[f"{ratio}_low"]), pooled_half
+                )
+                for ratio in ("ratio_per_bn_km", "ratio_per_100k_vehicles")
+            )
+        ),
         "the heavy truck's fatal share against a car's is highest in the year compared here and "
         "still a severity excess over the years": truck_fatal_shares.drop(span).idxmax()
         == str(year)
@@ -424,7 +444,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"that each type's share of the fleet and of the kilometres stayed as in {year}. The "
         "intervals of the ratios over all the years together are widened by the square root of "
         "the counts' year-to-year scatter beyond Poisson chance (the Pearson dispersion, floored "
-        "at 1). Every interval covers chance in the crash counts only: it treats each vehicle "
+        f"at 1). That scatter is estimated from the {WORDS[f.n_years]} years alone, on "
+        f"{WORDS[f.pooled_df]} degrees of freedom, so these intervals use Student's t on those "
+        "degrees of freedom rather than the normal quantile. Every interval covers chance in the "
+        "crash counts only: it treats each vehicle "
         "as independent, although several vehicles of one type can be in the same crash, which "
         "makes the true uncertainty larger, and it takes DGT's kilometres as exact.</p>"
     )

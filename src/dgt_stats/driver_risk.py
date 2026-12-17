@@ -95,11 +95,13 @@ def driver_counts_by_sex(years: tuple[int, ...], scope: str) -> pd.DataFrame:
     """Drivers involved and killed, and licence holders, by sex and exposure band, summed over years.
 
     Licence holders summed over the years are licence-holder-years, the denominator for a pooled
-    rate. They are holders of a licence of any class (the census total) in both scopes: B-permit
-    holders by sex and age exist only from 2021 (published tables) and 2023 (text files), so the
-    series from 2014 cannot use them. The numerator counts every driver involved, including
-    unlicensed and foreign drivers. Drivers whose sex or age the tables do not record are left
-    out (under 1 % and about 2 % of car drivers involved in the pooled years).
+    rate. They are holders of a licence of any class (the census total) in both scopes: the
+    published tables give B-permit holders by sex and age as combinations of classes for
+    2015–2020 (:func:`io_exposure.car_licence_holders_from_tables`) and as one group from 2021, and
+    the text files from 2023, so no one count covers the series from 2014. The numerator counts
+    every driver involved, including unlicensed and foreign drivers. Drivers whose sex or age the
+    tables do not record are left out (under 1 % and about 2 % of car drivers involved in the
+    pooled years).
     """
     victims = io_tables.read_table("tables_driver_victims")
     involved = io_tables.read_table("tables_drivers_involved")
@@ -179,7 +181,8 @@ def sex_ratios(years: tuple[int, ...] = SEX_POOL_YEARS) -> pd.DataFrame:
 def sex_b_licence(years: tuple[int, ...] = SEX_B_LICENCE_YEARS) -> pd.DataFrame:
     """Private-car drivers aged 18 and over killed per million licence holders, men against
     women, with licence holders of any class (the page's measure) and with B (car) licence
-    holders only, which the census gives by sex and age only for the text-file years."""
+    holders only, read from the census text files (:func:`io_exposure.b_permit_holders_by_age`);
+    the published census tables also give them by sex and age, from 2015."""
     victims = io_tables.read_table("tables_driver_victims")
     victims = victims[
         victims.year.isin(years)

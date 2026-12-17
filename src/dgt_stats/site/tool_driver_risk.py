@@ -11,9 +11,11 @@ estimates: DGT records no distance by the driver's age, so the kilometres come f
 surveys (the average of the Barcelona and Madrid age profiles). Each is shown as the drivers page
 shows it (``risk_national_ranges``, formatted by :func:`dgt_stats.site.numbers.per_km_ratio`):
 with its 95% sampling interval, the range across the alternative assumptions, and what the two
-together establish against drivers aged 45-64 (:func:`verdict`). The figures for 65-74 and 75
-and over also carry the condition they rest on, the Madrid survey's split of the 65-and-over
-kilometres at 75. The tool offers no choice of assumptions; the methodology page sets them out.
+together establish against drivers aged 45-64 (:func:`verdict`), the interval read at the
+precision its Monte Carlo errors allow (:func:`dgt_stats.site.numbers.side_of_one`). The figures
+for 65-74 and 75 and over also carry the condition they rest on, the Madrid survey's split of
+the 65-and-over kilometres at 75. The tool offers no choice of assumptions; the methodology page
+sets them out.
 Involvement counts every driver in a crash, whoever caused it; it does not measure
 responsibility.
 """
@@ -28,7 +30,16 @@ from scipy import stats
 from dgt_stats import edm2018
 from dgt_stats.exposure_risk import national
 from dgt_stats.site.components import read_table
-from dgt_stats.site.numbers import _driver_numbers, mc_interval, per_km_ratio
+from dgt_stats.site.numbers import (
+    ABOVE,
+    BELOW,
+    INCLUDES,
+    REACHES,
+    _driver_numbers,
+    mc_interval,
+    per_km_ratio,
+    side_of_one,
+)
 from dgt_stats.site.tool_frame import tool_page
 
 Z = stats.norm.ppf(0.975)
@@ -46,10 +57,11 @@ PROFILE_GROUPS = ("18-29", "30-44", "45-64", "65+")
 SPLIT_GROUPS = ("65-74", "75+")
 # Groups made of others: 65 and over is the drivers aged 65-74 and 75 and over together.
 PARTS = {"65+": SPLIT_GROUPS}
-# The per-km measures: the measure's name in ``risk_national_ranges`` and what the drivers did.
+# The per-km measures: the measure's name in ``risk_national_ranges``, its ratio's columns in
+# ``risk_national_rates`` and what the drivers did.
 PER_KM = {
-    "involved_per_km": ("involved per km", "were involved in injury crashes"),
-    "killed_per_km": ("killed per km", "were killed"),
+    "involved_per_km": ("involved per km", "involved_ratio", "were involved in injury crashes"),
+    "killed_per_km": ("killed per km", "killed_ratio", "were killed"),
 }
 # What a per-km ratio to drivers aged 45-64 establishes (:func:`verdict`).
 HIGHER, LOWER = "higher under every assumption", "lower under every assumption"
@@ -61,17 +73,20 @@ def _check(holds: bool, claim: str) -> None:
         raise ValueError(f"driver risk comparison: the tables no longer support: {claim}")
 
 
-def verdict(row: pd.Series) -> str:
-    """What a row of ``risk_national_ranges`` establishes against drivers aged 45-64: the group
-    cannot be told apart from them when its 95% sampling interval includes 1; it is higher (or
-    lower) when the interval and the range under every other assumption lie above (or below) 1;
-    otherwise the difference is not established, since the interval excludes 1 but the range
-    does not."""
-    if float(row.ratio_low) <= 1 <= float(row.ratio_high):
+def verdict(row: pd.Series, se_low: float, se_high: float) -> str:
+    """What a row of ``risk_national_ranges`` establishes against drivers aged 45-64, given the
+    Monte Carlo errors of its sampling interval's ends (``se_low``, ``se_high``): the group cannot
+    be told apart from them when the interval includes 1 or reaches it, an end lying within
+    :data:`~dgt_stats.site.numbers.MC_MARGIN` errors of 1 (:func:`side_of_one`); it is higher (or
+    lower) when the interval lies clear above (or below) 1 and so does the range under every
+    other assumption; otherwise the difference is not established, since the interval excludes 1
+    but the range does not."""
+    side = side_of_one(row.ratio_low, row.ratio_high, se_low, se_high)
+    if side in (INCLUDES, REACHES):
         return INDISTINCT
-    if float(row.range_min) > 1:
+    if side == ABOVE and float(row.range_min) > 1:
         return HIGHER
-    if float(row.range_max) < 1:
+    if side == BELOW and float(row.range_max) < 1:
         return LOWER
     return UNSETTLED
 
@@ -95,11 +110,13 @@ def _sentence(group: str, value: float, ratio: str, verb: str, reading: str) -> 
     )
 
 
-def _detail(group: str, shown: dict[str, object], reading: str) -> str:
-    """The interval and the range of one group's ratio per km, and which of them includes 1."""
+def _detail(group: str, shown: dict[str, object], reading: str, side: str) -> str:
+    """The interval and the range of one group's ratio per km, and which of them includes 1. An
+    interval with an end within Monte Carlo error of 1 (``side``, :func:`side_of_one`) is said
+    only to reach 1: which side of 1 that end lies on is not settled."""
     sampling = f"95% sampling interval {shown['interval']}"
     if reading == INDISTINCT:
-        sampling += ", which includes 1"
+        sampling += ", which includes 1" if side == INCLUDES else ", which reaches 1"
     spread = f"range under other assumptions {shown['range']}"
     if reading == UNSETTLED:
         spread += ", which includes 1"
@@ -110,9 +127,11 @@ def _detail(group: str, shown: dict[str, object], reading: str) -> str:
 
 
 def _condition() -> str:
-    """The assumption that the figures for 65-74 and 75 and over rest on."""
+    """The assumption that the figures for 65-74 and 75 and over rest on: the Madrid survey's
+    ratio of kilometres per resident at 75 and over to 65-74 (``national.REFERENCE_SPLIT``), so
+    it is about people of those ages, not about licence holders."""
     return (
-        f"The figures for {AGE_LABELS['65-74']} and {AGE_LABELS['75+']} hold only if drivers aged "
+        f"The figures for {AGE_LABELS['65-74']} and {AGE_LABELS['75+']} hold only if people aged "
         f"75 and over in Spain in {national.YEAR} drive as much less than those aged 65–74 as in "
         f"Madrid in {edm2018.SURVEY_YEAR}: the Barcelona-area survey's public files group "
         "everyone aged 65 and over, so the split at 75 comes from Madrid's survey."
@@ -132,12 +151,37 @@ def _ratio(a: float, b: float, se: float) -> list[float]:
     return [value, value * math.exp(-Z * se), value * math.exp(Z * se)]
 
 
+def _errors(
+    numbers: dict[str, object], measure_id: str, group: str, row: pd.Series
+) -> tuple[float, float]:
+    """The Monte Carlo errors of the ends of one group's sampling interval per km: from
+    ``risk_older_split`` (the Madrid split) for 65-74 and 75 and over, from
+    ``risk_national_rates`` for the other groups. The interval they come with must be the one
+    ``risk_national_ranges`` gives (``row``)."""
+    measure, rates_column, _ = PER_KM[measure_id]
+    if group in SPLIT_GROUPS:
+        source, column, error = numbers["older"].loc[group], "ratio", "mc_se"
+    else:
+        source, column = numbers["central"].loc[group], rates_column
+        error = f"{rates_column}_mc_se"
+    _check(
+        all(
+            math.isclose(float(source[f"{column}_{end}"]), float(row[f"ratio_{end}"]), rel_tol=1e-6)
+            for end in ("low", "high")
+        ),
+        f"the sampling interval of {AGE_LABELS[group]} ({measure}) in the ranges is the one its "
+        "Monte Carlo errors are read with",
+    )
+    return float(source[f"{error}_low"]), float(source[f"{error}_high"])
+
+
 def _per_km(numbers: dict[str, object], measure_id: str, groups: tuple[str, ...]) -> dict:
     """One per-km measure for ``groups``: each group's central estimate (the average of the
     Barcelona and Madrid age profiles; for 65-74 and 75 and over with the Madrid split), its 95%
     sampling interval and its range across the alternative assumptions, printed as the drivers
-    page prints them, with the sentences that say what they establish."""
-    measure, verb = PER_KM[measure_id]
+    page prints them, with the sentences that say what they establish (:func:`verdict`, the
+    interval read with its Monte Carlo errors, :func:`_errors`)."""
+    measure, _, verb = PER_KM[measure_id]
     ranges = numbers["ranges"]
     ranges = ranges[ranges.measure == measure].set_index("group")
     out: dict[str, dict] = {}
@@ -147,7 +191,9 @@ def _per_km(numbers: dict[str, object], measure_id: str, groups: tuple[str, ...]
             continue
         row = ranges.loc[group]
         shown = per_km_ratio(numbers, group, measure)
-        reading = verdict(row)
+        se_low, se_high = _errors(numbers, measure_id, group, row)
+        side = side_of_one(row.ratio_low, row.ratio_high, se_low, se_high)
+        reading = verdict(row, se_low, se_high)
         out[group] = {
             "label": AGE_LABELS[group],
             "value": float(row.ratio),
@@ -160,7 +206,7 @@ def _per_km(numbers: dict[str, object], measure_id: str, groups: tuple[str, ...]
             "range": shown["range"],
             "verdict": reading,
             "sentence": _sentence(group, float(row.ratio), str(shown["ratio"]), verb, reading),
-            "detail": _detail(group, shown, reading),
+            "detail": _detail(group, shown, reading, side),
             "conditional": group in SPLIT_GROUPS,
         }
     return out
@@ -393,10 +439,11 @@ def page_driver_risk(captions: dict[str, str]) -> str:
         "intervals for chance variation; 65 and over includes 65–74 and 75 and over, and the "
         "intervals of its comparisons with them allow for the drivers counted in both. Rates per "
         "kilometre are estimates: the kilometres driven by each age come from travel surveys. "
-        "Each is shown with its 95% sampling interval, which allows only for chance, and its "
-        "range under other assumptions, the lowest and highest value when the kilometres are "
-        "estimated in the other ways tested; the figures for 65–74 and 75 and over also rest on "
-        "the Madrid survey's split of the 65-and-over kilometres at 75. The "
+        "Each age group's rate per kilometre, as a ratio to that of drivers aged 45–64, is shown "
+        "with its 95% sampling interval, which allows only for chance, and its range under other "
+        "assumptions, the lowest and highest ratio when the kilometres are estimated in the other "
+        "ways tested; the figures for 65–74 and 75 and over also rest on the Madrid survey's "
+        "split of the 65-and-over kilometres at 75. The "
         '<a href="drivers.html">drivers page</a> sets out what they show, and the '
         '<a href="data.html">methodology page</a> the method.</p>'
     )

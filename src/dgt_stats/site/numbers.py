@@ -26,22 +26,21 @@ def _severity_numbers() -> dict[str, object]:
 
 
 def _policy_numbers() -> dict[str, object]:
-    sensitivity = read_table("q8_points_sensitivity").set_index("variant")
-    calendar = read_table("q8_points_calendar_placebo")
-    forecast = read_table("q8_points_forecast")
-    transitions = read_table("q8_points_transitions")
-    trend = read_table("q8_points_trend_choice")
+    """The 2006 case study's tables. ``pretrends`` holds the best fit of each form of pre-trend,
+    best first, and ``weighted`` their weighted average."""
+    pretrends = read_table("q8_points_pretrends")
+    is_weighted = pretrends.form == "weighted"
     return {
-        "sensitivity": sensitivity,
-        "calendar": calendar,
-        "calibration": read_table("q8_points_calibration").iloc[0],
-        "forecast": forecast,
-        "transitions": transitions,
-        "trend": trend,
-        "main": sensitivity.loc["main"],
-        "linear": sensitivity.loc["linear_trend"],
-        "true_calendar": calendar[calendar.is_true].iloc[0],
-        "true_forecast": forecast[forecast.is_true].iloc[0],
+        "pretrends": pretrends[~is_weighted].reset_index(drop=True),
+        "weighted": pretrends[is_weighted].iloc[0],
+        "sensitivity": read_table("q8_points_sensitivity").set_index("variant"),
+        "starts": read_table("q8_points_window_starts"),
+        "trend": read_table("q8_points_trend_choice"),
+        "calendar": read_table("q8_points_calendar_placebo"),
+        "calibration": read_table("q8_points_calibration").set_index(["design", "measure"]),
+        "forecast": read_table("q8_points_forecast"),
+        "transitions": read_table("q8_points_transitions"),
+        "series": read_table("q8_points_series"),
     }
 
 
@@ -195,6 +194,29 @@ def _clear_of_one(value: float, se: float, digits: int) -> int:
     ):
         digits += 1
     return digits
+
+
+# Where a joint sampling interval lies against 1, the rate it is a ratio to (:func:`side_of_one`).
+ABOVE, BELOW, INCLUDES, REACHES = "above", "below", "includes", "reaches"
+
+
+def side_of_one(low: float, high: float, se_low: float, se_high: float) -> str:
+    """Where a joint sampling interval (``low``, ``high``) lies against 1, read at the precision
+    the Monte Carlo errors of its ends (``se_low``, ``se_high``) allow: :data:`ABOVE` or
+    :data:`BELOW` when it lies wholly on one side of 1 with its nearer end :data:`MC_MARGIN`
+    errors clear of 1; :data:`INCLUDES` when its ends lie on either side of 1, each as far clear;
+    otherwise :data:`REACHES`: an end lies within MC_MARGIN errors of 1, so a wording may say the
+    interval reaches 1 but not on which side of 1 that end lies."""
+    low, high = float(low), float(high)
+    clear_low = abs(low - 1) >= MC_MARGIN * float(se_low)
+    clear_high = abs(high - 1) >= MC_MARGIN * float(se_high)
+    if low > 1 and clear_low:
+        return ABOVE
+    if high < 1 and clear_high:
+        return BELOW
+    if low < 1 < high and clear_low and clear_high:
+        return INCLUDES
+    return REACHES
 
 
 def mc_interval(

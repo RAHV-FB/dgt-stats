@@ -20,16 +20,16 @@ tables.
 Nothing below is causal. The national data reconcile with DGT's published totals.
 
 1. **Has road safety improved over the long run?** Road deaths fell steeply until 2013 and have
-   shown no clear trend since. A post-pandemic rise in risk is not established: it depends on
-   which pre-pandemic trend deaths per tonne of fuel are compared with, and deaths per measured
-   kilometre on interurban roads stayed within trend.
+   not fallen since, though a rise is not statistically clear. A post-pandemic rise in risk is not
+   established: it depends on which pre-pandemic trend deaths per tonne of fuel are compared with,
+   and deaths per measured kilometre on interurban roads stayed within trend.
    [Long-run trends](https://rahv-fb.github.io/dgt-stats/long-run.html).
 2. **Is summer riskier?** Deaths peak in July to September, even per tonne of fuel sold. Whether
    summer is riskier per kilometre cannot be told.
    [Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html).
 3. **Did the 2006 points licence save lives?** Deaths fell around its introduction. Whether the
-   fall lasted depends on the trend assumed before it, and placebo Julys with no policy change
-   show that the series cannot attribute a fall to the licence.
+   fall lasted depends on the trend assumed before it, and falls nearly as large after other
+   Julys mean that the series cannot attribute the fall to the licence.
    [The 2006 points licence](https://rahv-fb.github.io/dgt-stats/policy.html).
 4. **Which drivers are at higher risk?** Older drivers are the most likely to die once in an injury
    crash (counted). Per kilometre, drivers aged 18-29 are involved in injury crashes clearly more
@@ -105,8 +105,8 @@ No record is linked across sources and there is no merged crash database.
   its 2021 benchmarks, which the tests use; the EMEF's samples of 2019-2023, which equal the
   archived files' row counts; and the year DGT began counting 30-day deaths (2011). The others
   come from documents archived in `data/raw`, and the tests check the EMEF's against them:
-  Idescat's count of employed people aged 65 and over; the EMEF's yearly universe and sample
-  sizes; the EMEF 2024 executive summary's published figures, which check the survey processing;
+  Idescat's count of employed people aged 65 and over; the EMEF's yearly universes and its other
+  samples; the EMEF 2024 executive summary's published figures, which check the survey processing;
   and its 2024 fieldwork dates, which set the seasonal part of the kilometre-coverage ranges.
   Definitions such as the public-holiday calendars are typed too.
 
@@ -141,15 +141,17 @@ pytest                                # tests, including the reconciliation chec
 pytest -m slow                        # raw-file checksums against data/raw/manifest.csv
 
 # The tests of the built site in a browser, which CI runs; without Playwright and Chromium they skip
+# (on Linux, add --with-deps, as CI does, to install the system libraries Chromium needs)
 python -m pip install "playwright==1.56.0" && python -m playwright install chromium
 REQUIRE_BROWSER=1 pytest tests/test_site_browser.py tests/test_tools_browser.py
 ```
 
 CI checks every raw file against its checksum and runs the whole pipeline. It fails if a committed
-document or page changes, if a count, year or other whole number in a table changes, if any other
-number moves by more than one part in a thousand, if a figure prints anything different or draws
-anything more than a point from where it was, or if a test skips for want of a file the pipeline
-should have written.
+document or page changes; if, in a table, a number written whole in both copies changes, or a
+number in a column of whole numbers (counts, years, codes) gains a fraction larger than a
+millionth; if any other number moves by more than one part in a thousand; if a figure prints
+anything different or draws anything more than a point from where it was; or if a test skips for
+want of a file the pipeline should have written.
 `scripts/fetch_ine.py` and `scripts/fetch_edm.py` rebuild committed extracts and stand outside the
 build. Details of each script are in [`scripts/README.md`](scripts/README.md).
 
@@ -192,8 +194,8 @@ Every published figure is an aggregate and nothing on the site identifies a pers
 
 The fonts are not covered by the MIT licence. Nunito Sans and STIX Two Text, in
 `src/dgt_stats/site/fonts` and `src/dgt_stats/fonts`, and the subsets of STIX Two Text embedded in
-the SVG figures, are under the SIL Open Font License 1.1, whose text ships beside them. The files in
-those two folders are subsets of the open fonts in the google/fonts repository, cut by
+the SVG figures, are under the SIL Open Font License 1.1, whose text ships beside them. The font
+files in those two folders are subsets of the open fonts in the google/fonts repository, cut by
 `scripts/build_fonts.py`, which stands outside the build. Avenir Next is not distributed: pages ask
 for it by name and use it where the reader's system has it.
 

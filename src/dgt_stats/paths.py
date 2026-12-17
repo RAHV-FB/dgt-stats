@@ -131,7 +131,8 @@ def census_age_raw_path(year: int) -> Path:
 
 
 def census_tables_raw_path(year: int) -> Path:
-    """Published driver-census tables workbook for one year (2014-2025)."""
+    """Published driver-census tables workbook for one year (2014-2023 and 2025; the 2024 workbook
+    is not kept)."""
     return RAW_CENSUS_DIR / f"censo_tablas_{year}.xlsx"
 
 

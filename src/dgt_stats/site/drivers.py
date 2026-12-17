@@ -44,7 +44,14 @@ from dgt_stats.site.components import (
     summary,
     table,
 )
-from dgt_stats.site.numbers import _driver_numbers, _sex_numbers, per_km_ratio
+from dgt_stats.site.numbers import (
+    INCLUDES,
+    REACHES,
+    _driver_numbers,
+    _sex_numbers,
+    per_km_ratio,
+    side_of_one,
+)
 
 # The drivers of recorded age who left the scene are compared with the others on their share under
 # this age, with Fisher's exact test, two-sided; they are said to be younger when the test passes
@@ -134,7 +141,8 @@ def _facts() -> SimpleNamespace:
         and float(per_licence.involved_ratio) < float(central.loc["18-29", "involved_ratio"])
         and float(per_licence.involved_ratio_high) < float(central.loc["18-29", "involved_ratio"]),
         "the two surveys' provinces are among Spain's two or three provinces with the lowest young "
-        "licence holding, and carried per licence holder the surveys put the 18-29 ratio below "
+        "licence holding relative to 45-64, and carried per licence holder the surveys put the "
+        "18-29 ratio below "
         "the estimate",
     )
     # Drivers of unrecorded age: many left the scene, and those of recorded age who did were
@@ -197,8 +205,9 @@ def _facts() -> SimpleNamespace:
         - 1
         for sex in ("male", "female")
     }
-    # Madrid's km per licence holder at 75 and over against 65-74: the licence split's ratio over
-    # licence holding's (the equal split's), by sex.
+    # Madrid's km per licence holder at 75 and over against 65-74, by sex, with its interval and the
+    # drivers it rests on; the licence split's ratio over licence holding's (the equal split's).
+    holder = read_table("risk_older_per_licence_holder").set_index("sex")
     licence_split, equal_split = (
         split_table[(split_table.assumption == split) & (split_table.group == "75+")].iloc[0]
         for split in (national.LICENCE_SPLIT, national.EQUAL_SPLIT)
@@ -209,10 +218,18 @@ def _facts() -> SimpleNamespace:
         )
         for sex in ("male", "female")
     }
+    men_holder, women_holder = holder.loc["male"], holder.loc["female"]
     _check(
-        0.4 < per_holder["male"] < 0.6 and 0.85 < per_holder["female"] < 1.15,
+        all(
+            abs(per_holder[sex] / float(holder.loc[sex, "ratio_per_dgt_holder"]) - 1) < 1e-6
+            for sex in per_holder
+        )
+        and 0.4 < per_holder["male"] < 0.6
+        and float(men_holder.ratio_high) < 1
+        and float(women_holder.ratio_low) < 1 < float(women_holder.ratio_high),
         "per licence holder, Madrid's men aged 75 and over drive about half as far as those aged "
-        "65-74, and its women about as far",
+        "65-74, clearly less, while its women's interval includes 1, so the survey cannot tell "
+        "whether their driving falls at all",
     )
     _check(
         float(men_pattern.ratio_to_45_64) > float(older.loc["75+", "ratio_to_45_64"])
@@ -261,8 +278,17 @@ def _facts() -> SimpleNamespace:
         "the direction holds under every alternative at 18-29 and 30-44, and at 65 and over "
         "every range includes 1",
     )
+    # The interval reaches 1 when it includes 1 or an end lies within Monte Carlo error of 1: the
+    # rule by which the driver risk comparison reads the same figure.
+    split_65_74 = older.loc["65-74"]
     _check(
-        float(older.loc["65-74", "ratio_low"]) < 1.05
+        side_of_one(
+            split_65_74.ratio_low,
+            split_65_74.ratio_high,
+            split_65_74.mc_se_low,
+            split_65_74.mc_se_high,
+        )
+        in (INCLUDES, REACHES)
         and float(involved.loc["65-74", "range_min"])
         < 1
         < float(involved.loc["65-74", "range_max"]),
@@ -448,8 +474,8 @@ def lowest_licence_provinces(f: SimpleNamespace) -> str:
 
 
 def _young_licence(f: SimpleNamespace) -> str:
-    """'0.49 times as often in both, against 0.55 in Spain': licence holding at 18-29 over 45-64 in
-    the two surveys' provinces and in Spain."""
+    """'0.61 times as often in both, against 0.69 in Spain': licence holding at 18-29 over 45-64 in
+    the two surveys' provinces and in Spain, each over the residents of those ages."""
     ratios = [
         f"{float(f.licence.loc[code, 'ratio_18_29_to_45_64']):.2f}"
         for code in (national.BARCELONA_PROVINCE, national.MADRID_PROVINCE)
@@ -533,8 +559,9 @@ def page_drivers(captions: dict[str, str]) -> str:
         f"as often {_detail(middle)}. Drivers aged 65–74 cannot be told apart from drivers aged "
         f"45–64 ({f.per_km['65-74']['ratio']} times; interval {f.per_km['65-74']['interval']}; "
         f"range {f.per_km['65-74']['range']}), and whether drivers aged 75 and over differ is "
-        f"not established (range {f.per_km['75+']['range']}). Involvement counts every driver in "
-        "a crash, whoever caused it."
+        f"not established (range {f.per_km['75+']['range']}); the estimates at both ages rest on "
+        "the Madrid survey's split of the 65-and-over kilometres at 75. Involvement counts every "
+        "driver in a crash, whoever caused it."
     )
 
     # ------------------------------------------------------------------- per kilometre
@@ -559,17 +586,18 @@ def page_drivers(captions: dict[str, str]) -> str:
         "<ul>"
         f"<li><strong>18–29</strong>: clearly above the 45–64 rate, {young['ratio']} times, and "
         f"above it under every alternative (range {young['range']}). Both surveys come from "
-        f"{lowest_licence_provinces(f)} where young adults hold car licences least often, so the "
-        "estimate more likely errs high than low "
+        f"{lowest_licence_provinces(f)} where young adults hold car licences least often relative "
+        "to those aged 45–64, so the estimate more likely errs high than low "
         f'(<a href="data.html#{NOTES_ANCHOR}">why</a>).</li>'
         f"<li><strong>30–44</strong>: modestly above, {middle['ratio']} times, and above 1 "
         "under every alternative.</li>"
         f"<li><strong>65–74</strong>: cannot be told apart from the 45–64 rate "
         f"({f.per_km['65-74']['ratio']} times, with an interval that reaches 1 and a range of "
-        f"{f.per_km['65-74']['range']}).</li>"
+        f"{f.per_km['65-74']['range']}); the estimate, like the one for 75 and over, rests on "
+        "the Madrid survey's split of the 65-and-over kilometres at 75.</li>"
         f"<li><strong>75 and over</strong>: not established. The estimate, {f.per_km['75+']['ratio']} "
         f"times, is a {definition_link('Conditional estimate', 'conditional estimate')}: it "
-        f"holds only if drivers aged 75 and over in Spain in {YEAR} drive as much less than "
+        f"holds only if people aged 75 and over in Spain in {YEAR} drive as much less than "
         f"those aged 65–74 as in Madrid in {edm2018.SURVEY_YEAR}, because the Barcelona-area "
         "survey's public files group everyone aged 65 and over; and the range "
         f"({f.per_km['75+']['range']}) includes 1 "
@@ -925,10 +953,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"age; on that estimate men drove {_fmt_pct(float(f.men_share))} of car "
         f"kilometres in {YEAR}. Across all motor-vehicle drivers, which adds motorcyclists, "
         "moped riders and the drivers of vans, trucks and buses, the gaps per licence holder "
-        "are wider. The licence holders are holders of any class of licence; the census gives "
-        f"car-licence holders by sex and age for {str(f.b_licence.years.iloc[0]).replace('-', '–')} "
-        "only, and counting only them raises the ratio of men's to women's deaths per licence "
-        f"holder in those years from {float(f.b_licence.loc['licence holders of any class', 'ratio']):.2f} "
+        "are wider. The licence holders are holders of any class of licence; counted against "
+        f"car-licence holders instead, in {str(f.b_licence.years.iloc[0]).replace('-', '–')}, "
+        "the ratio of men's to women's deaths per licence holder rises from "
+        f"{float(f.b_licence.loc['licence holders of any class', 'ratio']):.2f} "
         f"to {float(f.b_licence.loc['B-licence holders', 'ratio']):.2f}.</p>"
         "<h3>Drivers whose age is not recorded</h3>"
         f"<p>They are {_fmt_pct(f.unknown_share)} of the drivers involved and are left out of "
@@ -951,17 +979,20 @@ def technical_notes(captions: dict[str, str]) -> str:
         "them), so this study can measure their driving only as one group. The split between "
         f"65–74 and 75 and over comes from Madrid's {edm2018.SURVEY_YEAR} survey, which has exact "
         "ages: the estimate for 75 and over is a "
-        f"{definition_link('Conditional estimate', 'conditional estimate')}, true if drivers aged "
+        f"{definition_link('Conditional estimate', 'conditional estimate')}, true if people aged "
         f"75 and over in Spain in {YEAR} drive as much less than those aged 65–74 as in Madrid in "
         f"{edm2018.SURVEY_YEAR}. Four other "
         "splits are tried in the range. Madrid's kilometres per licence holder applied to "
         "Spain's licence holders change the estimate little, because licence holding falls from "
         "65–74 to 75 and over about as much in the province of Madrid as in Spain; equal "
-        "kilometres per licence holder at 65–74 and 75 and over give the lowest ratios. Per "
-        "licence holder, "
-        "Madrid's men aged 75 and over drive about half as far as those aged 65–74 and its women "
-        "about as far; if women's driving fell as men's does, the estimate would be "
-        f"{float(f.men_pattern.ratio_to_45_64):.1f}, and this split sets the top of the range. "
+        "kilometres per licence holder at both ages give the lowest ratios. Per licence holder, "
+        "Madrid's men aged 75 and over drive about half as far as those aged 65–74 (95% interval "
+        f"{_pair(f.men_holder.ratio_low, f.men_holder.ratio_high, 2)}); its women's ratio, from "
+        f"{int(f.women_holder.drivers_75_plus)} drivers aged 75 and over, has a 95% interval of "
+        f"{_pair(f.women_holder.ratio_low, f.women_holder.ratio_high, 2)}, so the survey cannot "
+        "tell whether their driving falls at all. If it fell as men's does, the "
+        f"estimate would be {float(f.men_pattern.ratio_to_45_64):.1f}, and this split sets the "
+        "top of the range. "
         "Car-licence holding at 75 and over has grown faster than at 65–74 since "
         f"{edm2018.SURVEY_YEAR} (relative to 65–74, by {_fmt_pct(f.licence_growth['male'], 0)} "
         f"for men and {_fmt_pct(f.licence_growth['female'], 0)} for women); if driving per "

@@ -183,6 +183,21 @@ def test_the_surveys_provinces_are_among_spains_lowest_in_young_licence_holding(
     assert table.loc["01", "rank"] == 1
     assert table.loc["08", "rank"] == 2 and table.loc["28", "rank"] == 3
     assert table.loc["28", "ratio_18_29_to_45_64"] < table.loc["Spain", "ratio_18_29_to_45_64"]
+    # Licence holding at 18-29 is over the residents aged 18-29, not 15-29: no one under 18
+    # holds a car licence. Two-fifths of the provinces' group aged 15-19 stand for those aged 18
+    # and 19; for Spain that is within 0.1% of its single years of age.
+    people = national.single_age_population()
+    exact = float(people[people.age.between(18, 29)].population.sum())
+    assert national.residents_18_29() == pytest.approx(exact, rel=1e-3)
+    holders = national.licence_prevalence().groupby("group").b_licence_holders.sum()
+    assert table.loc["Spain", "prevalence_18_29"] == pytest.approx(
+        holders["16-29"] / national.residents_18_29()
+    )
+    assert table.loc["Spain", "ratio_18_29_to_45_64"] == pytest.approx(0.689, abs=0.001)
+    assert table.loc["08", "ratio_18_29_to_45_64"] == pytest.approx(0.606, abs=0.001)
+    assert table.loc["28", "ratio_18_29_to_45_64"] == pytest.approx(0.608, abs=0.001)
+    # Only relative to 45-64: on licence holding at 18-29 alone, another province is lower.
+    assert table.prevalence_18_29.drop(index="Spain").idxmin() not in ("08", "28")
     # Carried per licence holder, the two surveys give drivers aged 18-29 more of the kilometres,
     # so a lower ratio than the central estimate.
     rates = national.rates()
@@ -413,6 +428,19 @@ def test_licence_split_counts_licence_holders_one_way() -> None:
         assert ratios[national.LICENCE_SPLIT][sex] / spain[sex] == pytest.approx(
             like.loc[sex, "ratio_per_dgt_holder"]
         )
+    # The table the drivers page reads the ratios from, with the drivers they rest on: men's fall
+    # is clear, women's interval includes 1.
+    holder = national.older_per_licence_holder().set_index("sex")
+    people = edm2018.person_day()
+    for sex in national.SEXES:
+        assert holder.loc[sex, "ratio_per_dgt_holder"] == pytest.approx(
+            like.loc[sex, "ratio_per_dgt_holder"]
+        )
+        older = people[(people.sex == sex) & people.drove.astype(bool) & (people.EDAD_FIN >= 75)]
+        assert holder.loc[sex, "drivers_75_plus"] == len(older)
+    assert holder.loc["female", "drivers_75_plus"] == 103
+    assert holder.loc["male", "ratio_high"] < 1
+    assert holder.loc["female", "ratio_low"] < 1 < holder.loc["female", "ratio_high"]
     # Women given men's fall: per licence holder, both sexes take Madrid men's ratio.
     men_pattern = national._split_replicates(national.MEN_PATTERN_SPLIT)
     per_holder = {sex: ratios[national.MEN_PATTERN_SPLIT][sex] / spain[sex] for sex in spain}

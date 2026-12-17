@@ -156,18 +156,22 @@ SUMMARIES = {
     "risk_annual_panel": risk_trends.annual_panel,
     "risk_index": risk_trends.risk_index,
     "risk_dispersion": risk_trends.year_to_year_dispersion,
+    "risk_trend_reading": risk_trends.trend_reading,
     "risk_frequency_severity": risk_trends.frequency_severity,
     "risk_km_crosscheck": risk_trends.km_crosscheck,
     # The long run and the pandemic
     "longrun_series": risk_trends.long_run_series,
     "longrun_segments": risk_trends.long_run_segments,
     "longrun_projection_sensitivity": risk_trends.long_run_projection_sensitivity,
+    "longrun_projection_backtest": risk_trends.long_run_projection_backtest,
     "longrun_efficiency": risk_trends.long_run_efficiency_sensitivity,
     "longrun_km_panel": risk_trends.interurban_km_panel,
     "longrun_km_check": risk_trends.km_trend_check,
     "longrun_km_coverage": risk_trends.interurban_network_coverage,
     # Casualties by road class, and deaths per measured vehicle-km on interurban roads
     "road_class_risk": road_class.class_risk,
+    "road_class_other_roads": road_class.other_roads,
+    "road_class_owner_coding": road_class.owner_coding,
     # Seasonality and mobility
     "season_profile": seasonality.seasonal_profile,
     "season_month_effects": seasonality.month_effects,
@@ -200,6 +204,7 @@ SUMMARIES = {
         for name in (
             "q8_points_fit",
             "q8_points_series",
+            "q8_points_pretrends",
             "q8_points_sensitivity",
             "q8_points_trend_choice",
             "q8_points_calendar_placebo",
@@ -208,4 +213,6 @@ SUMMARIES = {
             "q8_points_forecast",
         )
     },
+    # The same estimate with the fitting window opened in other years (about a minute).
+    "q8_points_window_starts": policy.window_start_fits,
 }

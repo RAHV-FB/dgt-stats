@@ -1,0 +1,37 @@
+year,region,fatal,crashes,owner_measured,owner_municipal,owner_other,owner_not_specified,in_km_coverage
+2016,Catalonia,False,8623,2573,5851,199,0,7548
+2016,Catalonia,True,152,113,33,6,0,138
+2016,Spain outside Catalonia,False,26941,24860,1260,821,0,24860
+2016,Spain outside Catalonia,True,1005,930,53,22,0,930
+2017,Catalonia,False,8791,2702,5905,184,0,7751
+2017,Catalonia,True,164,127,27,10,0,153
+2017,Spain outside Catalonia,False,27529,25451,1481,597,0,25451
+2017,Spain outside Catalonia,True,1009,931,58,20,0,931
+2018,Catalonia,False,8663,2577,5879,207,0,7707
+2018,Catalonia,True,192,139,46,7,0,177
+2018,Spain outside Catalonia,False,28034,25974,1532,528,0,25974
+2018,Spain outside Catalonia,True,1003,925,64,14,0,925
+2019,Catalonia,False,8240,2578,5452,210,0,7300
+2019,Catalonia,True,180,130,36,14,0,166
+2019,Spain outside Catalonia,False,27964,25691,1427,846,0,25691
+2019,Spain outside Catalonia,True,955,885,49,21,0,885
+2020,Catalonia,False,5319,1539,3633,147,0,4674
+2020,Catalonia,True,113,82,27,4,0,101
+2020,Spain outside Catalonia,False,20398,18720,1228,450,0,18720
+2020,Spain outside Catalonia,True,781,710,52,19,0,710
+2021,Catalonia,False,6810,1927,47,4836,0,6034
+2021,Catalonia,True,148,110,9,29,0,135
+2021,Spain outside Catalonia,False,23941,22008,1102,831,0,22008
+2021,Spain outside Catalonia,True,881,810,48,23,0,810
+2022,Catalonia,False,7387,2256,4948,183,0,6701
+2022,Catalonia,True,163,135,23,5,0,154
+2022,Spain outside Catalonia,False,24752,22743,1076,933,0,22743
+2022,Spain outside Catalonia,True,998,920,53,25,0,920
+2023,Catalonia,False,7915,2372,39,5504,0,6974
+2023,Catalonia,True,162,127,1,34,0,154
+2023,Spain outside Catalonia,False,26239,23970,1078,1191,0,23970
+2023,Spain outside Catalonia,True,1014,928,46,40,0,928
+2024,Catalonia,False,8606,2636,33,5937,0,7533
+2024,Catalonia,True,148,112,11,25,0,133
+2024,Spain outside Catalonia,False,25993,23895,1213,885,0,23895
+2024,Spain outside Catalonia,True,1025,934,59,32,0,934

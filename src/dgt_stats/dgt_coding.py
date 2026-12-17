@@ -1,8 +1,8 @@
 """How the DGT crash microdata record circumstances: unrecorded values, junction and presence coding.
 
 The DGT microdata (one row per police-recorded crash with victims, all of Spain, from 2016) are
-the national layer. This module measures three things about how its circumstance fields are
-filled in, and the tables it writes are read by the models, the figures and the pages:
+the national layer. This module measures how its circumstance fields are filled in, and the tables
+it writes are read by the pages and the source comparison (:mod:`dgt_stats.source_profile`):
 
 * **unrecorded shares** by field and province (:func:`regional_recording`,
   ``dgt_audit_regional``): the share of values "not specified", "unknown" or blank, among the
@@ -487,22 +487,34 @@ def numbered_network_road(frame: pd.DataFrame) -> pd.Series:
     return (numbered & ~city_rondes(frame)).rename("numbered_network_road")
 
 
+# The rules that put a crash on the measured networks by its road's name, each for the records of
+# one region whose owner code does not follow the road: the Catalan provinces' records
+# (:func:`numbered_network_road`). A rule for another region's records is added here, and nowhere
+# else, so that the comparison of road types (``road_class.km_coverage``) and the share of
+# interurban deaths outside the networks (``risk_trends.interurban_network_coverage``) keep reading
+# one rule.
+NAME_RULES = (numbered_network_road,)
+
+
 def on_measured_network(frame: pd.DataFrame) -> pd.Series:
     """Whether each crash is on a road of the networks whose kilometres table 1.2.14 measures, those
     of the State, the autonomous communities and the provincial councils.
 
-    By the owner code (:data:`NETWORK_OWNERS`), and in the four Catalan provinces also by the road's
-    name (:func:`numbered_network_road`), in every year. Their records code the owner by the
-    outcome: in 2016-2024 they code two thirds of the non-fatal interurban crashes on numbered
-    roads as on a municipality's or another body's road, against a fifth of the fatal ones (a few
-    per cent of both elsewhere), and in 2025 they code nearly every crash on the State's roads, and
-    most deaths on the Generalitat's C- roads, as another body's, keeping the State's code almost
-    only for crashes with a death or a hospital admission. Read by its code, the owner would take most
-    non-fatal crashes, and in 2025 many deaths, off networks whose kilometres are counted. Roads
-    without a number, and Barcelona's rondes inside the city, keep the owner code."""
+    By the owner code (:data:`NETWORK_OWNERS`), and by the road's name where a rule of
+    :data:`NAME_RULES` reads it: in the four Catalan provinces (:func:`numbered_network_road`), in
+    every year. Their records code the owner by the outcome: in 2016-2024 they code two thirds of
+    the non-fatal interurban crashes on numbered roads as on a municipality's or another body's
+    road, against a fifth of the fatal ones (a few per cent of both elsewhere), and in 2025 they
+    code nearly every crash on the State's roads, and most deaths on the Generalitat's C- roads, as
+    another body's, keeping the State's code almost only for crashes with a death or a hospital
+    admission. Read by its code, the owner would take most non-fatal crashes, and in 2025 many
+    deaths, off networks whose kilometres are counted. Roads without a number, and Barcelona's
+    rondes inside the city, keep the owner code."""
     owner = pd.to_numeric(frame.TITULARIDAD_VIA, errors="coerce")
-    coded = owner.isin(NETWORK_OWNERS).fillna(False).astype(bool)
-    return (coded | numbered_network_road(frame)).rename("on_measured_network")
+    inside = owner.isin(NETWORK_OWNERS).fillna(False).astype(bool)
+    for rule in NAME_RULES:
+        inside = inside | rule(frame).to_numpy(dtype=bool)
+    return inside.rename("on_measured_network")
 
 
 # ----------------------------------------------------------------------------- 2025 recodings

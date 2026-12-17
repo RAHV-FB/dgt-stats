@@ -226,7 +226,9 @@ def emef_profile(
 
 
 # Licence prevalence by group is read on five-year population groups, so 16-29 is measured as
-# licence holders over residents aged 15-29 in both places; only the ratio of the two is used.
+# licence holders over residents aged 15-29 in both places; only the ratio of the two is used, to
+# carry the survey's km per resident aged 16-29 to Spain. How often young adults hold a licence is
+# measured over residents aged 18-29 instead (:func:`young_licence_prevalence`).
 PREVALENCE_AGES: dict[str, tuple[int, int]] = {
     "16-29": (15, 29),
     "30-44": (30, 44),
@@ -277,22 +279,43 @@ def licence_calibrated(profile: dict, province_code: str = BARCELONA_PROVINCE) -
     return out
 
 
+def residents_18_29(province_code: str | None = None) -> float:
+    """Residents aged 18-29 on 1 July of :data:`YEAR`, both sexes, in Spain or one province: those
+    aged 20-29 and two-fifths of those aged 15-19, since the provinces' population is published in
+    five-year groups. Spain is counted the same way, so that every place is measured alike; its
+    single years of age give a count within 0.1% of this."""
+    total = 0.0
+    for sex in SEXES:
+        people = io_population.population(
+            YEAR, REFERENCE_DATE, sex, province_code or io_population.NATIONAL_CODE
+        )
+        groups = {
+            (int(row.age_low), int(row.age_high)): float(row.population)
+            for row in people.dropna(subset=["age_high"]).itertuples()
+        }
+        total += 0.4 * groups[(15, 19)] + groups[(20, 24)] + groups[(25, 29)]
+    return total
+
+
 def young_licence_prevalence() -> pd.DataFrame:
     """Each province's and Spain's B-licence holding at 18-29 (holders aged 18-29 over residents
-    aged 15-29, as :func:`licence_prevalence` reads it) against 45-64, both sexes, ranked from the
-    lowest ratio (``rank`` 1). The two surveys' provinces stand for Spain's young drivers only as
-    far as their licence holding does."""
+    aged 18-29, :func:`residents_18_29`) against 45-64 (holders over residents of those ages), both
+    sexes, ranked from the lowest ratio (``rank`` 1). The ratio is ranked, not the holding at
+    18-29 alone, which also differs between provinces with how often adults of every age hold a
+    licence: the pages say "relative to those aged 45-64". The two surveys' provinces stand for
+    Spain's young drivers only as far as their licence holding does."""
     rows = []
     for code in (None, *(f"{p:02d}" for p in sorted(regions.COMMUNITY_BY_PROVINCE))):
         table = licence_prevalence(code)
         totals = table.groupby("group")[["b_licence_holders", "residents"]].sum()
-        prevalence = totals.b_licence_holders / totals.residents
+        young = float(totals.loc["16-29", "b_licence_holders"]) / residents_18_29(code)
+        middle = float(totals.loc["45-64", "b_licence_holders"] / totals.loc["45-64", "residents"])
         rows.append(
             {
                 "place": code or "Spain",
-                "prevalence_18_29": float(prevalence["16-29"]),
-                "prevalence_45_64": float(prevalence["45-64"]),
-                "ratio_18_29_to_45_64": float(prevalence["16-29"] / prevalence["45-64"]),
+                "prevalence_18_29": young,
+                "prevalence_45_64": middle,
+                "ratio_18_29_to_45_64": young / middle,
             }
         )
     out = pd.DataFrame(rows)
@@ -806,6 +829,28 @@ def _licence_transfer() -> dict[str, float]:
     spain = older_prevalence_ratio()
     madrid = older_prevalence_ratio(MADRID_PROVINCE)
     return {sex: spain[sex] / madrid[sex] for sex in SEXES}
+
+
+def older_per_licence_holder() -> pd.DataFrame:
+    """By sex, the Madrid survey's car-driver km per licence holder at 75 and over against 65-74:
+    its ratio of km per resident over the province of Madrid's ratio of DGT licence holders per
+    resident (2024), with the survey's household-bootstrap 95% interval
+    (:func:`edm2018.like_for_like_per_holder`), and the respondents of each age who drove on the
+    survey day, on whom the ratio rests. The licence split is this ratio carried to Spain's licence
+    holders; the men's-pattern split gives both sexes men's ratio."""
+    ratios = edm2018.like_for_like_per_holder(older_prevalence_ratio(MADRID_PROVINCE))
+    people = edm2018.person_day()
+    rows = []
+    for sex in SEXES:
+        drove = people[(people.sex == sex) & people.drove.astype(bool)]
+        rows.append(
+            {
+                "sex": sex,
+                "drivers_65_74": int(drove.EDAD_FIN.between(65, 74).sum()),
+                "drivers_75_plus": int((drove.EDAD_FIN >= 75).sum()),
+            }
+        )
+    return pd.DataFrame(rows).merge(ratios, on="sex", validate="one_to_one")
 
 
 @cache

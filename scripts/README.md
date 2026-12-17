@@ -13,8 +13,10 @@ The command-line entry points. They run in this order, except that `analyse.py f
   records, with their sensitivity fits and holdout (`q3_*` tables; about four minutes).
 - `analyse.py {tables,figures,all}`: the national result tables, including the crash explorer's
   table (`explore_dgt_crashes`; about a minute), and the SVG figures with their captions (under a
-  minute). `tables` needs the staging and processed layers. `figures` reads the tables of every
-  other step, `exposure_risk.py`'s included, so it runs after them.
+  minute). `tables` needs the staging and processed layers. `figures` draws the national charts
+  from the same layers and reads the tables written by `ingest.py` (`missingness_by_year`),
+  `model.py`, `microdata.py analyse`, `severity_model.py` and `exposure_risk.py`, so it runs after
+  them.
 - `microdata.py {build,quality,features,analyse,sources}`: the Catalan and Barcelona layers. `build`
   makes staging and processed tables from the raw files, `quality` the data-quality checks,
   `features` the model matrices, `analyse` the descriptive tables, DGT's coding tables and the
@@ -29,7 +31,8 @@ The command-line entry points. They run in this order, except that `analyse.py f
   per kilometre by driver age, with the ranges across assumptions (`risk_*` tables).
 - `build_site.py`: `site/` and `docs/FINDINGS.md`, from the committed tables and figures.
 - `compare_reports.py`: after the pipeline, checks the rebuilt tables and figures against the
-  committed ones: no file new or missing; in a table every whole number identical and every other
+  committed ones: no file new or missing; in a table every number written whole in both copies
+  identical, no fraction larger than a millionth in a column of whole numbers, and every other
   number within one part in a thousand; in a figure everything it prints identical and everything
   it draws within a point (CI runs it; documents are compared byte for byte).
   `--rebuilt-after FILE` also fails for every tracked generated file under `reports/` (`.csv`,

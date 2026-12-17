@@ -115,7 +115,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # Re-running this job on its own deploys the site the run's first attempt uploaded, which may
-      # no longer be the tip of main.
+      # no longer be the tip of main. The check fails the job rather than skipping the deployment:
+      # the github-pages environment records a deployment of this commit with the job's outcome,
+      # so a job that passed without deploying would record a deployment that never happened.
+      # (When main moves on between the build and this check, the run fails although nothing is
+      # wrong; the newer commit publishes itself once its own checks pass.)
       - name: Check the commit is still the tip of main
         env:
           GH_TOKEN: ${{ github.token }}

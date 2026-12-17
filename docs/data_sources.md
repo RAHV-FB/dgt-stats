@@ -227,25 +227,30 @@ year and province by province.
   2023 (and many in 2021). Those records code the owner by the outcome in every year: over 2016-2024
   they code 67% of their non-fatal interurban crashes on numbered roads as on a municipality's or
   another body's road (`TITULARIDAD_VIA` 4, 5 or 999), against 19% of the fatal ones (4% and 3%
-  elsewhere). In 2025 they also code nearly every crash on the State's roads as "Otra". Of their
-  interurban crashes on roads named A-, AP- or N-, 80-87% a year are coded `TITULARIDAD_VIA = 1` in
-  2016-2024 and 6% in 2025 (126 of 2,088), and in 2025 the records keep that code almost only for
-  crashes with a death or a hospital admission within 30 days: 122 of the 126, or 57% of the crashes
-  with such an outcome and 0.2% of the others, against 79-86% and 80-88% a year before. The State's
-  roads with other names change the same way: the B-23, B-30, T-11, B-40, B-24, B-22 and LL-11,
-  coded the State's in 78-100% of their interurban crashes over 2016-2024 and in 0-3% in 2025, and
-  the B-10 and B-20 outside Barcelona city, 121 of their 174 crashes in 2024 and 3 of 206 in 2025.
-  So do the deaths on the Generalitat's C- roads: 53-78% a year are coded `TITULARIDAD_VIA = 2` in
-  2016-2024 and 15 of 53 (28%) in 2025, and those coded municipal or other rise from 12-28 a year to
-  38 in 2025. Not every road named A-, AP- or N- is the State's: the records code no crash on the
-  N-150 as the State's, and few on the N-141, the N-152 or the old sections with a letter after the
-  number (N-340A). The analyses that need the owner, those of the kilometres the Ministry measures
-  on the networks of the State, the regions and the provincial councils, read a Catalan crash on a
-  numbered road of the State, the Generalitat or a Diputació (A-, AP-, N-, LL-, C-, B-, BV-, BP-,
-  GI-, GIV-, GIP-, L-, LV-, LP-, T-, TV- and TP-) as on those networks in every year, whatever its
-  owner code; Barcelona's rondes inside the city, which the city runs, and roads without a number
-  keep the code (`dgt_coding.on_measured_network`; `reports/tables/dgt_audit_recodings.csv`). Never
-  read the owner as a trend from 2021, nor the Catalan owner in any year.
+  elsewhere), and over 2016-2025 73% of all their non-fatal interurban crashes as 4 or 5, against
+  27% of the fatal ones (8% of both elsewhere). The two codes take turns: 4 in 2016-2020 and 2022, 5
+  in 2021 and 2023-2025 (3,660 crashes coded 4 and 151 coded 5 in 2020; 56 and 4,865 in 2021;
+  `reports/tables/road_class_owner_coding.csv`). In 2025 they also code nearly every crash on the
+  State's roads as "Otra". Of their interurban crashes on roads named A-, AP- or N-, 80-87% a year
+  are coded `TITULARIDAD_VIA = 1` in 2016-2024 and 6% in 2025 (126 of 2,088), and in 2025 the
+  records keep that code almost only for crashes with a death or a hospital admission within 30
+  days: 122 of the 126, or 57% of the crashes with such an outcome and 0.2% of the others, against
+  79-86% and 80-88% a year before. The State's roads with other names change the same way: the B-23,
+  B-30, T-11, B-40, B-24, B-22 and LL-11, coded the State's in 78-100% of their interurban crashes
+  over 2016-2024 and in 0-3% in 2025, and the B-10 and B-20 outside Barcelona city, 121 of their 174
+  crashes in 2024 and 3 of 206 in 2025. So do the deaths on the Generalitat's C- roads: 53-78% a
+  year are coded `TITULARIDAD_VIA = 2` in 2016-2024 and 15 of 53 (28%) in 2025, and those coded
+  municipal or other rise from 12-28 a year to 38 in 2025. Not every road named A-, AP- or N- is the
+  State's: the records code no crash on the N-150 as the State's, and few on the N-141, the N-152 or
+  the old sections with a letter after the number (N-340A). The analyses that need the owner, those
+  of the kilometres the Ministry measures on the networks of the State, the regions and the
+  provincial councils, read a Catalan crash on a numbered road of the State, the Generalitat or a
+  Diputació (A-, AP-, N-, LL-, C-, B-, BV-, BP-, GI-, GIV-, GIP-, L-, LV-, LP-, T-, TV- and TP-) as
+  on those networks in every year, whatever its owner code; Barcelona's rondes inside the city,
+  which the city runs, and roads without a number keep the code (`dgt_coding.on_measured_network`,
+  which the road-type comparison, `road_class.km_coverage`, and the coverage share both read;
+  `reports/tables/dgt_audit_recodings.csv`). Never read the owner as a trend from 2021, nor the
+  Catalan owner in any year as the road's network.
 - `TIPO_VIA = 5` (dual-carriageway conventional road) falls from 6.8% to 1.8% of crashes between 2020
   and 2021 while `TIPO_VIA = 6` rises from 17.9% to 21.4% and their sum stays near 23%: the
   dual/single carriageway split is not comparable across 2020-2021, so conventional roads are
@@ -322,7 +327,7 @@ year and province by province.
 | File | Coverage | Content |
 |---|---|---|
 | `series_historicas_2025.xlsx` | 1993-2025 | annual series: crashes, victims (24 hours and 30 days), by month, province, sex, age, pedestrians, driver deaths by vehicle type, rates per fleet and population (originally `Series-Historicas-Anuario-Accidentes-2025.xlsx`, last updated on 3 December 2026, as DGT's page states; it replaced the 2024 edition, which nothing reads any more) |
-| `tablas_estadisticas_2020.xlsx` ... `_2025.xlsx` | one workbook per year | the yearbook's statistical tables with the same sheet names: province and month totals (1.1, 3.1), vehicles involved by type (2.3), victims by mode (2.2), drivers by age and sex (4.1.1, 4.2), driver infractions (6.1). The 2025 workbook changes the layout only of sheets the study does not read (7.4, 8.1, 8.3) |
+| `tablas_estadisticas_2020.xlsx` ... `_2025.xlsx` | one workbook per year | the yearbook's statistical tables with the same sheet names: province and month totals (1.1, 3.1), vehicles involved by type (2.3), victims by mode (2.2), drivers by age and sex (4.1.1, 4.2), drivers who left the scene by age group (4.4, read for the driver-age year, 2025: `io_tables.read_table_4_4_fled`), driver infractions (6.1). The 2025 workbook changes the layout only of sheets the study does not read (7.4, 8.1, 8.3) |
 | `chapters/<2014..2019>/grupo_4`, `grupo_6` | 2014-2019 | the same tables 4.1.1, 4.2 and 6.1 for the earlier years, from the chapter workbooks of those years (chapter 4: drivers; chapter 6: infractions). 2014 is `.xls`; 2015 uses upper-case titles without the year |
 
 Each edition of the series repeats every year from 1993. The 2025 edition revises 38 cells of the
@@ -427,15 +432,15 @@ figure from them.
 | `ine/ine_poblacion_edad_simple_sexo.csv` | 1 January 2002 to 1 January 2026 | INE table 56934 extract: residents of Spain by single year of age (0-104 and "105 y más", plus the overlapping aggregates "85 y más" and "100 y más") x sex; rebuilt by `scripts/fetch_ine.py --table single_age` |
 | `cores/cores_consumos_pp.xlsx` | 1996-2026, monthly | CORES consumption of petroleum products in tonnes. The `Gasolinas` and `Gasoleos` sheets carry the automotive subtotals, whose sum is national road fuel, complete monthly from January 1996. Each subtotal is the sum of the product columns before it (biofuels included, checked to one part in a million) and each sheet gives the mass share of biofuel. It measures fuel sold, not distance |
 | `transportes/peaje_trafico_total.xls` | 1990-2026, monthly | Boletín Estadístico Online: average daily intensity and vehicle-kilometres on the whole state toll-motorway network. The `LONGITUD` column records the network length in service, which falls as concessions expire, so the series is a traffic index, never a denominator |
-| `transportes/carreteras_2025.pdf` | 2004-2025, annual | The road-traffic series of the yearbook *Los transportes y las infraestructuras 2025* (tables 1.2.13 to 1.2.17, published by the Dirección General de Carreteras on 4 December 2026; downloaded under its own name). Each edition repeats every year: this one revises 2021, by 1.3% (239,946 to 243,041 million vehicle-km, most of it on autovías and free motorways), and no other year, without a note saying why, and the regional and provincial road lengths of its 2025 figures are those of 2024. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total (one part in ten thousand: 2009 is 0.002% short). Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 7.0%-9.1% of interurban deaths in the crash microdata (2016-2025) are on roads of municipal, other or unspecified owners, the Catalan crashes on numbered roads being read by the road's name (`dgt_coding.on_measured_network`) and the 2025 deaths recorded with placeholders left out |
+| `transportes/carreteras_2025.pdf` | 2004-2025, annual | The road-traffic series of the yearbook *Los transportes y las infraestructuras 2025* (tables 1.2.13 to 1.2.17, published by the Dirección General de Carreteras on 4 December 2026; downloaded under its own name). Each edition repeats every year: this one revises 2021, by 1.3% (239,946 to 243,041 million vehicle-km, most of it on autovías and free motorways), and no other year, without a note saying why. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total (one part in ten thousand: 2009 is 0.002% short). Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 7.0%-9.1% of interurban deaths in the crash microdata (2016-2025) are on roads of municipal, other or unspecified owners, the Catalan crashes on numbered roads being read by the road's name (`dgt_coding.on_measured_network`) and the 2025 deaths recorded with placeholders left out. The 2025 figures are partly estimated: the regional and provincial networks keep their 2024 lengths, and the traffic of the regions that sent no counts for 2025 (Álava, Andalusia, Aragon, Cantabria, Catalonia and La Rioja) is extrapolated from the others' growth |
 | `transportes/movilia_2006.xls` | 2006 | MOVILIA 2006 daily-mobility tables, of which the code reads residents by province (table 9) and trips by main mode on an average working day and an average weekend day, by province (table 61) and by sex and age (table 64); the mode is "coche o moto", with no driver/passenger split |
 | `transportes/movilia_2007.xls` | 2007 | MOVILIA 2007 long-distance tables, of which the code reads journeys over 50 km by sex, age and main mode (table 13); journeys of drivers and passengers, not kilometres |
 
 ## Regional crash microdata (`catalonia/`, `barcelona/2025/`)
 
 The regional files arrived under generic download names, kept in the manifest's `downloaded_as`
-column; each was identified by its columns and filed under a descriptive name
-(`src/dgt_stats/microdata/sources.py`). No record of one is linked to a record of another or of
+column, and were filed under the descriptive names below. `src/dgt_stats/microdata/sources.py`
+names the file each table is read from. No record of one is linked to a record of another or of
 the DGT microdata.
 
 | File (downloaded as) | Coverage | Content |

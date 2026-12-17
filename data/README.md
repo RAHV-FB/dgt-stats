@@ -39,10 +39,10 @@ The EMEF files were downloaded from the survey's page on omc.cat and renamed `em
 the page served on 7 October 2026, and its original name is in `downloaded_as`.
 
 The regional files were renamed from their browser download names to names that say what they
-hold; the original names are kept in the manifest's `downloaded_as` column. The pipeline never
-relies on a file name: `src/dgt_stats/microdata/sources.py` identifies each file by its columns,
-processes byte-identical or same-content copies once, and stops if two different files claim the
-same table and year.
+hold; the original names are kept in the manifest's `downloaded_as` column. Each table is read
+from a fixed file named in `src/dgt_stats/microdata/sources.py` and listed with its checksum in
+the manifest. On reading, only the column names are normalised; every cell keeps its published
+text.
 
 ## Building the layers
 

@@ -243,6 +243,10 @@ def _series_style(index: int) -> dict[str, object]:
 
 
 def apply_style() -> None:
+    # Start from matplotlib's own defaults, so that no matplotlibrc on the machine changes what is
+    # drawn: a system-wide one that turns off text hinting, for example, changes how wide every
+    # label measures, and with it where a narrow chart's constrained layout puts the axes.
+    plt.rcdefaults()
     plt.rcParams.update(
         {
             "figure.facecolor": SURFACE,
