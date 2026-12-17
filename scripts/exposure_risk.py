@@ -1,7 +1,7 @@
 """Crash involvement per kilometre driven, by driver age.
 
 Usage:
-    python scripts/exposure_risk.py barcelona   # the working-day check in Barcelona city
+    python scripts/exposure_risk.py barcelona   # the working-day comparison in Barcelona city
     python scripts/exposure_risk.py national    # Spain: shares, rates, 65-74/75+, coverage, ranges
     python scripts/exposure_risk.py all
 
@@ -74,6 +74,7 @@ def run_national() -> None:
     write(national.older_per_licence_holder(), "risk_older_per_licence_holder")
     sex = national.sex_per_km()
     write(sex, "risk_sex_per_km")
+    write(national.sex_per_km_by_age(), "risk_sex_per_km_by_age")
     write(coverage.components(), "risk_coverage")
     write(ranges.ranges(rates, older_split, sex), "risk_national_ranges")
 

@@ -1109,6 +1109,7 @@ def page_long_run(captions: dict[str, str]) -> str:
             ("longrun_projection_backtest", f"the projection's ranges tried before {f.pandemic}"),
             ("longrun_efficiency", "hypothetical fuel drifts"),
             ("longrun_km_check", "trend per measured kilometre, with the fuel check"),
+            ("longrun_km_coverage", "interurban deaths on roads the kilometres leave out"),
             ("risk_index", f"{f.base_year} to {last} under each denominator"),
             ("risk_dispersion", "the year-to-year scatter of each count"),
             (
@@ -1137,12 +1138,12 @@ def technical_notes(captions: dict[str, str]) -> str:
     last, fit_end, first = f.last, f.fit_end, f.first
     pandemic = f.pandemic
     projection = f.projection
-    document = f'<a href="{DOCS_URL}/methodology.md">methods document</a>'
+    document = f'<a href="{DOCS_URL}/methodology.md#the-analyses">methods document</a>'
 
     body = (
         f'<h2 id="{NOTES}">{TITLES["long-run"]}: fitting, projections and checks</h2>'
         f'<p>These notes support <a href="long-run.html">{TITLES["long-run"]}</a>; the '
-        f"{document} gives the full account.</p>"
+        f"{document} summarises the method, and these notes give the detail.</p>"
         "<p>Each series is a segmented log-linear Poisson regression (a joinpoint model) with "
         "up to "
         f"{WORDS[risk_trends.MAX_BREAKS]} turning points, which describe the series and say "
@@ -1152,12 +1153,15 @@ def technical_notes(captions: dict[str, str]) -> str:
         "fuel use the logarithm of fuel as an offset. Segments are at least "
         f"{WORDS[risk_trends.MIN_SEGMENT_YEARS]} years long, and the number of turning points is "
         "chosen by QBIC, taking the simplest model within "
-        f"{_fmt_dec(risk_trends.QBIC_TOLERANCE, 0)} points of the lowest. Both measures fall "
-        f"slowly to {_years(f.first_breaks)} ({_fmt_pct(-f.opening['count'])} a year as a "
-        f"count), then {_fmt_pct(-max(f.middle))} to {_fmt_pct(-min(f.middle))} a year for "
-        f"{_years(f.decade)} years; deaths per tonne of fuel then kept falling, "
-        f"{_fmt_pct(-float(f.fuel_flat.annual_change))} a year from {f.fuel_start} to "
-        f"{fit_end}. Segment intervals use Student's t and take the turning points as known "
+        f"{_fmt_dec(risk_trends.QBIC_TOLERANCE, 0)} points of the lowest. The count falls "
+        f"{_fmt_pct(-f.opening['count'])} a year to {int(f.count_segments.end.iloc[0])} and "
+        f"deaths per tonne of fuel {_fmt_pct(-f.opening['road_fuel'])} a year from "
+        f"{f.fuel_first} to {int(f.fuel_segments.end.iloc[0])}; both then fall "
+        f"{_fmt_pct(-max(f.middle))} to {_fmt_pct(-min(f.middle))} a year for "
+        f"{_years(f.decade)} years, after which deaths "
+        f"per tonne of fuel kept falling, {_fmt_pct(-float(f.fuel_flat.annual_change))} a year "
+        f"from {f.fuel_start} to {fit_end}. Segment intervals use Student's t and take the "
+        "turning points as known "
         '(<a href="tables/longrun_segments.csv">segments</a>).</p>'
         "<p>The projection continues the last segment, refitted on its own years, so it "
         "carries the scatter of those years: "
@@ -1223,7 +1227,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f'the road (<a href="data.html#coding-{f.km_last}">changes of {f.km_last}</a>). Measured '
         "interurban kilometres per tonne of "
         f"national fuel grew {_fmt_pct(f.drift_before)} a year over {f.fuel_start}–{fit_end} "
-        f"and {_fmt_pct(f.drift_after)} over {fit_end}–{f.km_last}.</p>"
+        f"and {_fmt_pct(f.drift_after)} a year over {fit_end}–{f.km_last}.</p>"
         "<p>DGT's inspection-based kilometres cover every road but cannot extend that check. Its "
         f"{f.exercise_years[-1]} release sets side by side the mean kilometres of "
         f"{WORDS[len(f.exercise_years)]} separate estimation exercises, for "

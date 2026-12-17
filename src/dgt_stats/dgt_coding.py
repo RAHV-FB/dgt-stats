@@ -14,7 +14,10 @@ it writes are read by the pages and the source comparison (:mod:`dgt_stats.sourc
   condition only when it was present, so an empty cell is a recorded "no"; some province-years
   code them the other way;
 * **road type** (:func:`coding_by_region`, ``gen_coding_by_region``): the use of road-type codes 5,
-  6 and 14 by year, for Catalonia and the rest of Spain.
+  6 and 14 by year, for Catalonia and the rest of Spain;
+* **road groups** (:func:`road_group_breaks`, ``dgt_audit_road_breaks``): the years in which one
+  region's records move crashes from one road group to another while the total of the zone
+  changes much less.
 
 A cell where the field does not apply is not unrecorded (:func:`statuses`): a 998 "No aplica"
 code, an empty fog or wind field, and an empty or 999 junction type or right-of-way flag in a
@@ -37,7 +40,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from dgt_stats import codes
+from dgt_stats import codes, derive, regions
 from dgt_stats.microdata import catalonia
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
@@ -741,10 +744,100 @@ def coding_by_region() -> pd.DataFrame:
     return out.reset_index().astype({c: int for c in out.columns})
 
 
+# A road group whose crashes in one region and zone change sharply from one year to the next while
+# the zone's total moves much less, and the zone's other groups move the other way, has had
+# crashes moved into it or out of it by the coding. The thresholds: a change of at least this many
+# crashes and this share of the group's crashes the year before; the zone's total changing by
+# less than half as much; and the other groups changing the other way by at least half as much
+# together.
+MIN_BREAK_CRASHES = 150
+MIN_BREAK_SHARE = 0.4
+
+
+def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
+    """The years in which a region's records move crashes from one road group to another.
+
+    Crashes are counted by autonomous community (:mod:`dgt_stats.regions`), zone
+    (``ZONA_AGRUPADA``), road group (``derive.ROAD_GROUP_BY_TYPE``, the crash explorer's road
+    types) and year; a crash with no road type is left out. Within one community and zone, a
+    group's change between two consecutive years is flagged by the rule of
+    :data:`MIN_BREAK_CRASHES` and :data:`MIN_BREAK_SHARE`. Comparing groups within a zone keeps a
+    move between groups apart from a change in the zone's crashes as a whole.
+
+    One row per flagged group and year: the community, the zone, the year, the group with its
+    crashes the year before and that year, the group that moved most the other way (the partner)
+    with its crashes, and the zone's crashes.
+    """
+    if frame is None:
+        frame = pd.read_parquet(
+            DGT_PROCESSED_CRASHES, columns=["ANYO", "COD_PROVINCIA", "ZONA_AGRUPADA", "TIPO_VIA"]
+        )
+    counted = pd.DataFrame(
+        {
+            "community": regions.community(frame.COD_PROVINCIA).astype(str),
+            "zone": pd.to_numeric(frame.ZONA_AGRUPADA, errors="coerce").map(derive.ZONE_BY_CODE),
+            "road_group": derive.road_group(frame.TIPO_VIA),
+            "year": pd.to_numeric(frame.ANYO, errors="coerce").astype(int),
+        }
+    ).dropna()
+    counts = (
+        counted.groupby(["community", "zone", "road_group", "year"])
+        .size()
+        .unstack("year", fill_value=0)
+    )
+    years = sorted(counts.columns)
+    rows = []
+    for (community, zone), part in counts.groupby(level=["community", "zone"]):
+        part = part.droplevel(["community", "zone"])
+        total = part.sum()
+        for before, after in zip(years, years[1:]):
+            change = part[after] - part[before]
+            zone_change = abs(int(total[after] - total[before]))
+            for group, moved in change.items():
+                size = abs(int(moved))
+                if size < max(MIN_BREAK_CRASHES, MIN_BREAK_SHARE * part.at[group, before]):
+                    continue
+                others = change.drop(index=group)
+                opposite = others[others * moved < 0].abs()
+                if zone_change >= size / 2 or opposite.sum() < size / 2:
+                    continue
+                partner = str(opposite.idxmax())
+                rows.append(
+                    {
+                        "community": community,
+                        "zone": zone,
+                        "year": int(after),
+                        "road_group": group,
+                        "before": int(part.at[group, before]),
+                        "after": int(part.at[group, after]),
+                        "partner": partner,
+                        "partner_before": int(part.at[partner, before]),
+                        "partner_after": int(part.at[partner, after]),
+                        "zone_before": int(total[before]),
+                        "zone_after": int(total[after]),
+                    }
+                )
+    columns = [
+        "community",
+        "zone",
+        "year",
+        "road_group",
+        "before",
+        "after",
+        "partner",
+        "partner_before",
+        "partner_after",
+        "zone_before",
+        "zone_after",
+    ]
+    out = pd.DataFrame(rows, columns=columns)
+    return out.sort_values(["community", "year", "zone", "road_group"]).reset_index(drop=True)
+
+
 def write() -> dict[str, pd.DataFrame]:
     """Write ``dgt_audit_regional``, ``dgt_audit_junction_coding``,
-    ``dgt_audit_presence_coding``, ``dgt_audit_recodings`` and ``gen_coding_by_region`` to
-    ``reports/tables``."""
+    ``dgt_audit_presence_coding``, ``dgt_audit_recodings``, ``dgt_audit_road_breaks`` and
+    ``gen_coding_by_region`` to ``reports/tables``."""
     frame = read()
     status = statuses(frame)
     coding = junction_coding(frame, status)
@@ -753,6 +846,7 @@ def write() -> dict[str, pd.DataFrame]:
         "dgt_audit_junction_coding": coding,
         "dgt_audit_presence_coding": presence_coding(frame),
         "dgt_audit_recodings": recodings_by_year(),
+        "dgt_audit_road_breaks": road_group_breaks(),
         "gen_coding_by_region": coding_by_region(),
     }
     TABLES_DIR.mkdir(parents=True, exist_ok=True)

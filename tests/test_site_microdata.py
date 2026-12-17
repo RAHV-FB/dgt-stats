@@ -1,5 +1,6 @@
 """The microdata pages: numbers come from the result tables, never from the page code."""
 
+import math
 import re
 
 import numpy as np
@@ -319,12 +320,13 @@ def test_model_scores_come_from_the_tables(pages: dict[str, str]) -> None:
     pooled = scores[scores.subset.str.fullmatch(r"\d{4}-\d{4}")].set_index("estimator")
     calc, table = pooled.loc["model"], pooled.loc["road_x_crash_table"]
     trees = pooled.loc["boosted_trees"]
-    # Ranking is given as ROC-AUC to two decimals.
+    # Ranking is given as ROC-AUC to two decimals, and a difference of two to three, so that
+    # rounding does not move a small lead's ends.
     assert f"is {calc.roc_auc:.2f} and the table's {table.roc_auc:.2f}" in text
     assert f"({trees.roc_auc:.2f}) but gives no interval" in notes
     gap = _table("sev_comparison").set_index(["estimator", "metric"])
     lead = gap.loc[("road_x_crash_table", "roc_auc_minus_model")]
-    assert f"lead is {-lead.high:.2f}–{-lead.low:.2f} (95% interval)" in text
+    assert f"lead is {-lead.high:.3f}–{-lead.low:.3f} (95% interval)" in text
     assert _fmt_pct(calc.mean_predicted) in text and _fmt_pct(calc.prevalence) in text
     # The contrasts lead, predicted against observed follows the ranking, and no score box.
     body = text[text.find("<main>") : text.find("</main>")]
@@ -381,14 +383,29 @@ def test_model_page_says_where_its_estimates_miss_and_what_moves_them(
         f"{words[len(model_cells)]} province-and-road groups instead of {words[misses]}" in text
     )
     # Scored with the crashes left out for their owner field, Barcelona's interurban estimate
-    # falls below its interval.
-    left = _table("sev_left_out_scores").set_index(["subset", "estimator"])
-    barcelona = left.loc[("province and zone: Barcelona|interurban", "model")]
-    assert barcelona.mean_predicted < barcelona.observed_low
+    # falls below its interval with their network read from the road's name and just inside it
+    # with all of them on the regional network: the verdict depends on the rule, and the page
+    # gives both.
+    left = _table("sev_left_out_scores").set_index(["network", "subset", "estimator"])
+    cell = ("province and zone: Barcelona|interurban", "model")
+    by_name = left.loc[("read from the road's name", *cell)]
+    regional = left.loc[("all on the regional network", *cell)]
+    assert by_name.mean_predicted < by_name.observed_low
+    assert regional.observed_low <= regional.mean_predicted < regional.observed_low + 0.001
+    assert "whether their network is read from the road's name or all of them are put" in text
     assert (
-        f"below it in the province of Barcelona ({_fmt_pct(barcelona.mean_predicted)} estimated "
-        f"and {_fmt_pct(barcelona.prevalence)} observed" in text
+        "In the province of Barcelona they fall below it under the first rule "
+        f"({_fmt_pct(by_name.mean_predicted)} estimated and {_fmt_pct(by_name.prevalence)} "
+        "observed" in text
     )
+    assert f"just inside it under the second ({_fmt_pct(regional.mean_predicted)})" in text
+    # The rules differ only in how the left-out crashes are placed: the same crashes, outcomes
+    # and kept crashes' estimates under both.
+    by_rule = left.reset_index().groupby("network")
+    assert by_rule.n.apply(tuple).nunique() == 1 and by_rule.prevalence.apply(tuple).nunique() == 1
+    urban = left.reset_index()
+    urban = urban[urban.subset.str.endswith("|urban")].groupby("network").mean_predicted
+    assert urban.apply(tuple).nunique() == 1
     # The options the rule chose from are not said to be untouched by the test years.
     assert "were set after earlier results on these years had been seen" in text
 
@@ -432,10 +449,18 @@ def test_model_page_gives_the_contrasts_under_other_choices(pages: dict[str, str
         f"Of the {_fmt_int(rain.crashes_with_level)} interurban crashes recorded in heavy rain"
         in text
     )
-    # The second benchmark table, which also splits by heavy vehicle.
+    # The second benchmark table, which also splits by heavy vehicle: the largest contrast of
+    # any input the two-way table leaves out, though not of every input (the road's is larger).
+    # The lead is given to three decimals, as two would print its lower end 0.006 as 0.01.
+    assert "the input with the largest contrast" not in text
+    assert "the largest contrast of any input the two-way table leaves out" in text
+    contrast = rows.ratio.astype(float).map(lambda r: abs(math.log(r)))
+    assert contrast.idxmax() != ("users", "heavy_vehicle")
+    untabled = contrast.drop(index=["road", "crash_type"], level="input")
+    assert untabled.idxmax() == ("users", "heavy_vehicle")
     gap = _table("sev_comparison").set_index(["estimator", "metric"])
     gap = gap.loc[("road_x_crash_x_heavy_table", "roc_auc_minus_model")]
-    assert f"the lead is smaller, {-gap.high:.2f}–{-gap.low:.2f} (95% interval)" in text
+    assert f"the lead is smaller, {-gap.high:.3f}–{-gap.low:.3f} (95% interval)" in text
     assert 'href="tables/sev_sensitivity.csv"' in pages["severity-models"]
     assert 'href="tables/sev_additivity.csv"' in pages["severity-models"]
 
@@ -455,6 +480,26 @@ def test_the_24_hour_definition_is_set_beside_the_30_day_one(pages: dict[str, st
         f"interurban share is {at_24h:.1f} times the urban one counting deaths within 24 hours "
         f"and {at_30d:.1f} times counting deaths within 30 days" in agreement
     )
+    # The 30-day count lowers the ratio between the zones, not necessarily the gap in percentage
+    # points (which in these records it does not narrow), and the page says ratio.
+    assert "the ratio between zones would be smaller" in agreement
+    assert "the gap between zones would be narrower" not in agreement
+    # The pedestrian shortfall is set beside the 24-hour definition, which lowers it: the four
+    # shares come from the table, and the 30-day difference is within chance.
+    pedestrian = late.loc[("crash type", "pedestrian struck")]
+    other = late.loc[("crash type", "other")]
+    assert pedestrian.fatal_share_24h < other.fatal_share_24h
+    assert (
+        pedestrian.fatal_share_30d / other.fatal_share_30d
+        > pedestrian.fatal_share_24h / other.fatal_share_24h
+    )
+    catalonia = _main(pages["catalonia"])
+    assert (
+        f"{_fmt_pct(pedestrian.fatal_share_24h)} of crashes in which a pedestrian was struck "
+        f"were fatal within 24 hours against {_fmt_pct(other.fatal_share_24h)} of the others, "
+        f"and within 30 days {_fmt_pct(pedestrian.fatal_share_30d)} against "
+        f"{_fmt_pct(other.fatal_share_30d)}, a difference within chance" in catalonia
+    )
     # The Catalonia page no longer promises a combination of circumstances the model page lacks.
     assert "for a combination of circumstances" not in pages["catalonia"]
     notes = html.unescape(_notes(pages["data"], "catalonia-method"))
@@ -465,6 +510,19 @@ def test_the_24_hour_definition_is_set_beside_the_30_day_one(pages: dict[str, st
     )
     model = _main(pages["severity-models"])
     assert "Later deaths are commoner after urban and pedestrian crashes" in model
+    # A 30-day count raises the urban and pedestrian shares proportionally more, not by more
+    # percentage points: the page says so and gives each ratio from the table.
+    rise = {
+        name: row.fatal_share_30d / row.fatal_share_24h
+        for name, row in (("street", street), ("pedestrian", pedestrian), ("road", interurban))
+    }
+    assert min(rise["street"], rise["pedestrian"]) > rise["road"]
+    assert (
+        "pedestrian crashes proportionally more than that of interurban ones: in those records "
+        f"it is {rise['street']:.2f} times the 24-hour share on urban streets and "
+        f"{rise['pedestrian']:.2f} times for crashes in which a pedestrian was struck, against "
+        f"{rise['road']:.2f} times on interurban roads" in model
+    )
 
 
 def test_the_model_notes_say_how_clearly_each_choice_won(pages: dict[str, str]) -> None:

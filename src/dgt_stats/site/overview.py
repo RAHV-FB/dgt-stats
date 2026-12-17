@@ -5,7 +5,7 @@ interactive tools follows. Each main finding is one sentence: its answer, then t
 it and, where the number rests on assumptions or a model, what kind of result it is, with links to
 the page that sets it out. The detail behind each finding and the analyses' own checks are on
 those pages; the list of pages follows the navigation's groups. Every number is read from a
-committed result table, and every qualitative sentence is checked against the tables before the
+committed result table, and many qualitative sentences are checked against the tables before the
 page is written.
 """
 
@@ -156,6 +156,7 @@ def _drivers() -> str:
                 oldest.killed_ratio_low
             )
             > 2,
+            "and between drivers of the same sex": float(oldest.killed_ratio_same_sex_low) > 2,
         },
     )
     per_km = _finding(
@@ -172,7 +173,10 @@ def _drivers() -> str:
         f"car drivers aged 75 and over involved in an injury crash died "
         f"{float(oldest.killed_ratio_to_45_64):.1f} times as often as those aged 45–64 in "
         f"{national_rates.YEAR} (95% interval {float(oldest.killed_ratio_low):.1f}–"
-        f"{float(oldest.killed_ratio_high):.1f}).",
+        f"{float(oldest.killed_ratio_high):.1f}), and "
+        f"{float(oldest.killed_ratio_same_sex):.1f} times as often "
+        f"({float(oldest.killed_ratio_same_sex_low):.1f}–"
+        f"{float(oldest.killed_ratio_same_sex_high):.1f}) between drivers of the same sex.",
         [("drivers#deaths-once-a-crash-has-happened", "Drivers: deaths once in a crash")],
     )
     return per_km + deaths
@@ -235,8 +239,9 @@ def _speed() -> str:
         f"in Spain outside Catalonia and the Basque Country over {first_year}–{last_year}, those "
         f"crashes had {float(adjusted.rate_ratio):.1f} times as many deaths per crash as other "
         "crashes on the same kind of road, from "
-        f"{float(lowest.rate_ratio):.1f} times on dual carriageways, where the difference is not "
-        f"clear, to {float(highest.rate_ratio):.1f} times on urban streets.",
+        f"{float(lowest.rate_ratio):.1f} times on dual carriageways "
+        '(<span lang="es">autovías</span>), where the difference is not clear, to '
+        f"{float(highest.rate_ratio):.1f} times on urban streets.",
         [("factors#road-types", "")],
     )
 

@@ -12,14 +12,17 @@ result tables stay in the repository, unpublished.
 
 One module per page: ``overview``, ``long_run``, ``seasons``, ``drivers``,
 ``vehicles``, ``factors``, the supporting ``severity`` and ``policy``,
-``regional`` (Catalonia and Barcelona), ``models``, ``sources`` and ``data``. The
+``regional`` (Catalonia and Barcelona), ``models``, ``sources``, ``data`` and ``downloads``, which
+describes every linked table from :mod:`dgt_stats.dictionary` and is built after the others. The
 shared furniture is in ``components``, the stylesheet in ``style``, the script in ``script``, the result tables several
 pages quote in ``numbers`` and the helpers of the regional and model pages in
 ``regional_common``.
 
 The interactive tools (the ``tool_*`` modules) are pages like the others; their
-scripts and the data they read are published in ``site/tools``. A page no builder writes any
-more is removed from ``site``.
+scripts and the data they read are published in ``site/tools``. The addresses of the pages the
+site no longer publishes keep a short notice that leads to where their content is now, and
+``404.html`` answers any other missing address (``retired``). Any other page no builder writes is
+removed from ``site``.
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ import shutil
 from pathlib import Path
 
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
-from dgt_stats.site import tool_crashes, tool_driver_risk
+from dgt_stats.site import retired, tool_crashes, tool_driver_risk
 from dgt_stats.site.components import (
     ALL_PAGES,
     NAV_GROUPS,
@@ -45,6 +48,7 @@ from dgt_stats.site.components import (
     table,
 )
 from dgt_stats.site.data import page_data
+from dgt_stats.site.downloads import page_downloads
 from dgt_stats.site.drivers import page_drivers
 from dgt_stats.site.factors import page_factors
 from dgt_stats.site.long_run import page_long_run
@@ -159,10 +163,23 @@ def build(site_dir: Path = SITE_DIR) -> list[Path]:
         target = site_dir / f"{slug}.html"
         target.write_text(builder(captions), encoding="utf-8")
         written.append(target)
+    # The downloads page describes the tables the other pages link, so it is built from them; it
+    # stops the build if one of those tables, or a column of one, is not described.
+    built = {
+        path.stem: path.read_text(encoding="utf-8") for path in written if path.suffix == ".html"
+    }
+    target = site_dir / "downloads.html"
+    target.write_text(page_downloads(built), encoding="utf-8")
+    written.append(target)
+    # The old addresses' notices and the not-found page.
+    for slug, text in retired.pages().items():
+        target = site_dir / f"{slug}.html"
+        target.write_text(text, encoding="utf-8")
+        written.append(target)
     pages = [path for path in written if path.suffix == ".html"]
     written.extend(publish_figures(site_dir, pages))
     written.extend(publish_tables(site_dir, pages))
-    # A page no builder wrote any more is dead: remove it rather than leave it published.
+    # Any other page is dead: remove it rather than leave it published.
     for stale in set(site_dir.glob("*.html")) - set(written):
         stale.unlink()
     return written
@@ -170,13 +187,19 @@ def build(site_dir: Path = SITE_DIR) -> list[Path]:
 
 # A result table as a page links it for download.
 TABLE_REFERENCE = re.compile(r'href="tables/([^"/]+\.csv)"')
+# The UTF-8 byte-order mark every published table starts with, so that a spreadsheet opened with a
+# double click reads its accented letters as UTF-8 rather than in the system's code page.
+BYTE_ORDER_MARK = "\ufeff".encode()
 
 
 def publish_tables(site_dir: Path, pages: list[Path], source_dir: Path = TABLES_DIR) -> list[Path]:
     """Copy into ``site_dir/tables`` the result tables that ``pages`` link, and nothing else: a
     table no page links (one that a figure, a test or the generated findings read) stays
     in the repository and is not published. A page that links a table the reports do not hold
-    fails the build."""
+    fails the build.
+
+    Each copy is the committed table with a UTF-8 byte-order mark in front (``BYTE_ORDER_MARK``),
+    the same for every file; the committed tables in ``reports/tables`` carry none."""
     target_dir = site_dir / "tables"
     if target_dir.exists():
         shutil.rmtree(target_dir)
@@ -190,7 +213,10 @@ def publish_tables(site_dir: Path, pages: list[Path], source_dir: Path = TABLES_
         if not source.exists():
             raise FileNotFoundError(f"a page links tables/{name}, which no step wrote")
         target = target_dir / name
-        shutil.copyfile(source, target)
+        content = source.read_bytes()
+        if not content.startswith(BYTE_ORDER_MARK):
+            content = BYTE_ORDER_MARK + content
+        target.write_bytes(content)
         written.append(target)
     return written
 

@@ -9,9 +9,12 @@ workbooks hold about 31 MB; the extracts keep what the exposure analysis reads (
 * ``edm2018_viajes_conductor.csv``: every trip whose main mode is car driver (codes 11-13:
   private, company or rental car), with its distance and trip weight.
 
-Licence: CRTM open-data licence (https://www.crtm.es/licencia-de-uso): reuse, commercial or not,
-is allowed if the CRTM is cited as the source, "Powered by CRTM" is shown with a link to
-www.crtm.es on digital platforms, and derived data are distributed under the same licence.
+Licence: CRTM open-data licence (https://www.crtm.es/licencia-de-uso). Reuse, commercial or not,
+is allowed on conditions, among them: cite the CRTM as the source, saying whether the data are raw
+or processed; show "Powered by CRTM" with a link to www.crtm.es on digital platforms; and keep the
+metadata on the date of update and the reuse conditions. The CRTM's own data, such as these
+extracts, are shared under the same type of licence; derived works that add value may be offered
+under other licences. docs/data_sources.md gives every condition.
 
 Usage:
     python scripts/fetch_edm.py                  # download, extract

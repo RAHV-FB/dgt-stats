@@ -160,9 +160,21 @@ def main() -> None:
     # Scored beside the others but not compared with them: the model chosen without the option of
     # province intercepts, a check on an option set after earlier results had been seen.
     write(_scores(rolling, [*estimators, "model_without_province_option"]), "sev_rolling_scores")
-    # The same yearly fits scored on the crashes left out for their owner field as well.
-    everything = pd.concat([rolling, nested.left_out], ignore_index=True)
-    write(_scores(everything, ["model"]), "sev_left_out_scores")
+    # The same yearly fits scored on the crashes left out for their owner field as well, under
+    # each rule for placing them on a network.
+    left_out = nested.left_out
+    with_left_out = [
+        _scores(
+            pd.concat(
+                [rolling, left_out[left_out.network == network].drop(columns="network")],
+                ignore_index=True,
+            ),
+            ["model"],
+        ).assign(network=network)
+        for network in severity_model.LEFT_OUT_NETWORKS
+    ]
+    with_left_out = pd.concat(with_left_out, ignore_index=True)
+    write(with_left_out[["network", *with_left_out.columns[:-1]]], "sev_left_out_scores")
     y = rolling.fatal.to_numpy()
     comparison = metrics.bootstrap_intervals(
         y, {name: rolling[name].to_numpy() for name in estimators}, reference="model"

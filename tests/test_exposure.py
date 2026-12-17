@@ -1,6 +1,13 @@
+import openpyxl
+
 from dgt_stats import io_exposure as exposure
+from dgt_stats.paths import census_tables_raw_path
 
 CENSUS_TOTALS = {2023: 27_914_572, 2024: 28_142_470, 2025: 28_472_636}
+# The classes of the census tables; those that entitle their holder to drive a car are B and every
+# class that requires it.
+CAR_CLASSES = {"B", "B+E", "BTP", "C1", "C1+E", "C", "C+E", "D1", "D1+E", "D", "D+E"}
+LICENCE_CLASSES = CAR_CLASSES | {"A", "A1", "A2", "AM", "LCM", "LVA"}
 
 
 def test_census_years_match_published_totals() -> None:
@@ -100,3 +107,79 @@ def test_km_releases_are_read_by_year_from_their_own_detail_sheets() -> None:
     assert abs(by_year[2023] - 409.717e9) < 1e6
     owners = exposure.read_km_by_owner_age(2025)
     assert set(owners.year) == {2025} and owners.is_company.any()
+
+
+def _class_age_sheet(year: int, sheet: str) -> tuple[list[str], list[list[str]], list[str]]:
+    """A class × age sheet of the census tables as text: the age header, the labelled rows below it
+    up to the first row ``TOTAL`` (to the end where there is none), and that row."""
+    workbook = openpyxl.load_workbook(census_tables_raw_path(year), read_only=True, data_only=True)
+    try:
+        rows = [
+            [" ".join(str(cell).split()) if cell is not None else "" for cell in row]
+            for row in workbook[sheet].iter_rows(values_only=True)
+        ]
+    finally:
+        workbook.close()
+    header = next(i for i, row in enumerate(rows) if any(c.startswith("15 a 17") for c in row))
+    total = next(
+        (i for i, row in enumerate(rows) if i > header and row and row[0].upper() == "TOTAL"),
+        len(rows),
+    )
+    labelled = [row for row in rows[header + 1 : total] if row and row[0]]
+    return rows[header], labelled, rows[total] if total < len(rows) else []
+
+
+def _count(cell: str) -> int:
+    """A count cell: empty, or "." where no one of that age holds the combination, is 0."""
+    return 0 if cell in ("", ".") else int(float(cell))
+
+
+def test_census_tables_give_car_licence_holders_in_two_layouts() -> None:
+    # In 2015-2020 each row is one combination of licence classes held, and the rows add up to TOTAL
+    # in every age column of the three sheets; the car-licence holders are the rows with a car class.
+    adults: dict[tuple[int, str], int] = {}
+    for year in exposure.CENSUS_CLASS_COMBINATION_YEARS:
+        for sheet, sex in exposure.CENSUS_AGE_SHEETS.items():
+            header, rows, total = _class_age_sheet(year, sheet)
+            assert all(set(row[0].split(",")) <= LICENCE_CLASSES for row in rows), (year, sheet)
+            ages = [
+                column
+                for column, label in enumerate(header)
+                if column and label and not label.lower().startswith("total")
+            ]
+            for column in ages:
+                assert sum(_count(row[column]) for row in rows) == _count(total[column]), (
+                    year,
+                    sheet,
+                    header[column],
+                )
+            car = [row for row in rows if set(row[0].split(",")) & CAR_CLASSES]
+            adults[(year, sex)] = sum(
+                _count(row[column])
+                for row in car
+                for column in ages
+                if not header[column].startswith("15 a 17")
+            )
+    # The 2014 tables put some combinations together as "Otras", so their rows are no full list.
+    _, rows, _ = _class_age_sheet(2014, "P_6_1_2_7")
+    assert "Otras" in [row[0] for row in rows]
+    # From 2021 the rows are one block per permit group, with no combinations, and the B block
+    # starts with the drivers who hold no B permit.
+    for year in exposure.CENSUS_B_TABLE_YEARS:
+        for sheet in exposure.CENSUS_AGE_SHEETS:
+            _, rows, _ = _class_age_sheet(year, sheet)
+            assert not any(set(row[0].split(",")) <= LICENCE_CLASSES for row in rows), (year, sheet)
+            assert ["Permisos B", exposure.WITHOUT_B_ROW] in [row[:2] for row in rows], (
+                year,
+                sheet,
+            )
+    # The two layouts count the same people: from the last year of combinations to the first year
+    # of blocks, the car-licence holders aged 18 and over change by no more than in the largest
+    # step between two years of combinations.
+    last = max(exposure.CENSUS_CLASS_COMBINATION_YEARS)
+    blocks = exposure.read_b_permit_tables(last + 1)
+    for sex in ("male", "female"):
+        series = [adults[(year, sex)] for year in exposure.CENSUS_CLASS_COMBINATION_YEARS]
+        largest = max(abs(after / before - 1) for before, after in zip(series, series[1:]))
+        holders = blocks[(blocks.sex == sex) & (blocks.band != "15-17")].n_b_permit_holders.sum()
+        assert abs(int(holders) / adults[(last, sex)] - 1) <= largest, sex

@@ -15,8 +15,9 @@ carry no age), so it is not used for driver age. Without kilometres the crash co
 about risk per distance, so the kilometres by age are estimated from travel surveys.
 
 Two results do not depend on that estimate and are the firmest: how often a crash kills the driver
-once the driver is involved, by age (`risk_severity_and_licences`), and men against women per
-licence holder and once involved (`drivers_sex_ratios`). The per-kilometre results depend on it.
+once the driver is involved, by age (`risk_severity_and_licences`, also between drivers of the same
+sex, since more of the older drivers involved are men), and men against women per car-licence
+holder and once involved (`drivers_sex_ratios`). The per-kilometre results depend on it.
 
 ## The data
 
@@ -55,15 +56,17 @@ pass, that the typed universes, samples and published 2024 figures are in the ar
 that the published 2024 figures of the survey are reproduced from the microdata, and that the
 distance model reproduces the benchmarks of the survey's own reports. None of this writes a table.
 Following the survey's own rule, no EMEF estimate resting on fewer than 20 sample observations is
-published: the tables leave such a cell empty and keep its count, and a profile carried to Spain
-with such a cell is not computed at all.
+published, and no table with fewer than 60% of its cells publishable: the tables leave such a cell
+empty and keep its count beside it, where the survey's own tables print "..", and a profile carried
+to Spain with such a cell is not computed at all.
 
 **EDM2018.** The Encuesta Domiciliaria de Movilidad of the Consorcio Regional de Transportes de
 Madrid gives respondents with *exact* age and their trips as car drivers with distance
 (`src/dgt_stats/edm2018.py`; `scripts/fetch_edm.py` extracts the public workbooks). It is used for
 the split of driving between 65-74 and 75 and over, which the EMEF's public files do not give, and
 as the second regional age profile of the central estimate. Madrid survey data are (c) Consorcio
-Regional de Transportes de Madrid, reused under its open-data licence; Powered by CRTM
+Regional de Transportes de Madrid, reused under its open-data licence and used here as processed
+data; Powered by CRTM
 (<https://www.crtm.es>).
 
 ## From distance bands to kilometres
@@ -191,23 +194,67 @@ The EMEF's respondents aged 65 and over are in work more often in 2022-2024 than
 for Catalonia (`emef_employment_benchmark`); setting the share to the census lowers the 65-and-over
 kilometres per resident slightly (`emef_sensitivity`).
 
-## The check in Barcelona
+## A separate comparison inside Barcelona
 
 Inside Barcelona on working days, involvement per kilometre can be compared without carrying the
-survey to Spain: the Guardia Urbana's 2025 records give the age of most of the car drivers involved
+survey to Spain: the Guàrdia Urbana's 2025 records give the age of most of the car drivers involved
 in injury crashes in the city, uninjured drivers included, and the EMEF gives the kilometres the
 survey area's residents drove inside the city on a working day, over the working days of 2025
-(`exposure_risk/barcelona.py`, `risk_barcelona_rates`). The part of a trip into or out of the city
-that lies inside it cannot be measured, so three versions of the kilometres are given. The crashes
-include drivers whose kilometres the survey does not count, mostly of working age, so older drivers'
-ratio is more likely biased down than up.
+(`exposure_risk/barcelona.py`, `risk_barcelona_rates`). It is separate evidence about a different
+population (the streets of one city, casualties who refused medical care counted as injured, and
+drivers in the crashes whose kilometres the survey does not count), so it cannot confirm or bound
+the national ratios.
+
+The part of a trip into or out of the city that lies inside it cannot be measured. Each version of
+the kilometres takes that part to be the trip's road length up to a set number of kilometres: none,
+3 km, the mean length of a trip inside the city, 10 km, or the whole trip (`crossing_cap_km`). The
+first and the last are extremes, since a crossing trip lies partly, and never wholly, inside the
+city. They bound the residents' kilometres inside the city but not the ratios between ages: drivers
+aged 45-64 make more of their city driving on crossing trips, and drivers aged 65 and over make
+longer ones, so both extremes give the older drivers a lower ratio than the three versions between
+them. The methodology page tabulates the two extremes and the middle version and gives the other two
+in its text. The intervals treat respondents as independent although the survey samples them in
+clusters, so they are probably too narrow, and the inside-city kilometres of the youngest group
+rest on few respondents (`respondents_with_km`).
+
+The crashes include drivers whose kilometres the survey does not count, mostly of working age, so
+the older drivers' ratio is more likely biased down than up. Two variants of the count, each applied
+on its own, test parts of this and of the definition of an injury crash. Leaving out the drivers
+recorded as on duty raises the older drivers' ratio. It can leave out only the drivers at work whose
+motive was recorded, and the police record no motive for about half of the drivers
+(`motive_not_recorded_share`). It may also leave out drivers whose kilometres are counted, because
+the survey records residents' trips on work errands and leaves undescribed only the trips at work of
+people who drive for a living. Leaving out the crashes whose only casualties refused medical care,
+which DGT would not count as injury crashes, lowers the older drivers' ratio. Every 95% interval at
+65 and over, under each count and version, includes 1, except with on-duty drivers left out and at
+most 10 km of each crossing trip counted, where the lower end lies just above 1, by less than its
+Monte Carlo error. Every interval is also probably too narrow, so the comparison cannot tell the
+older drivers' rate inside the city from that of drivers aged 45-64.
 
 ## Men and women
 
-The survey's kilometres are split by sex and carried to Spain in the same way
-(`risk_sex_per_km`). Per kilometre, neither sex is shown to be involved more often (the range spans
-1), while men are killed far more often; per licence holder, men are involved more often, which on
-the estimated kilometres comes from their driving further (`drivers_sex_ratios`).
+The survey's kilometres are split by sex and carried to Spain in the same way (`risk_sex_per_km`;
+by age group and under every profile, `risk_sex_per_km_by_age`). The range for men against women
+varies only the regional profile, each survey also carried per licence holder; in every profile the
+kilometres outside the surveys' working days keep the working-day split by sex. At 18 and over,
+neither sex is shown to be involved more often per kilometre (the range spans 1), crude or at equal
+age, while men are killed far more often. The overall ratio hides a difference by age: men aged
+18-29 are involved more often than women per kilometre under every regional profile, while men aged
+30-64 are involved less often on the central estimate but not under every regional profile.
+
+Both surveys describe metropolitan areas. Within the Barcelona-area survey men drive a smaller share
+of the car kilometres the farther from the city, and the ratio of men's involvement per kilometre to
+women's rises with it; carried per licence holder instead of per resident, both surveys give a
+higher ratio than the central estimate. The central estimate is therefore more likely to understate
+men's involvement per kilometre than to overstate it.
+
+Per licence holder, car drivers are counted against holders of a car (B) licence and all
+motor-vehicle drivers against holders of a licence of any class (`drivers_sex_ratios`;
+`drivers_sex_licence_class` compares the two denominators for car drivers). Men are involved more
+often per car-licence holder; on the central estimate of the kilometres that is accounted for by
+their driving further at 30-64, while at 18-29 men are also involved more often per kilometre. Men
+licence holders and men involved are older than women, so every ratio at 18 and over is given crude
+and at equal age (the Mantel-Haenszel ratio over age bands).
 
 ## Limitations
 

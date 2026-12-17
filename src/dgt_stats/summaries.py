@@ -175,11 +175,13 @@ SUMMARIES = {
     # Seasonality and mobility
     "season_profile": seasonality.seasonal_profile,
     "season_month_effects": seasonality.month_effects,
+    "season_month_windows": seasonality.month_effect_windows,
     "season_lockdown": seasonality.lockdown_months,
+    "season_lockdown_baselines": seasonality.lockdown_baselines,
     # Drivers by sex
     "drivers_sex_rates": driver_risk.sex_age_rates,
     "drivers_sex_ratios": driver_risk.sex_ratios,
-    "drivers_sex_b_licence": driver_risk.sex_b_licence,
+    "drivers_sex_licence_class": driver_risk.sex_licence_class,
     # Speed as a severity factor, and the other concurrent factors
     "speed_severity": factors.speed_severity,
     "speed_severity_pooled": factors.speed_severity_pooled,

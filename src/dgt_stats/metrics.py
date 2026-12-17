@@ -105,7 +105,9 @@ def wilson(k: float, n: float, z: float = 1.96) -> tuple[float, float]:
 
 def calibration_groups(y: np.ndarray, p: np.ndarray, n_groups: int = 10) -> pd.DataFrame:
     """Predicted against observed in ``n_groups`` equal-sized groups of predicted probability
-    (tenths by default), with Wilson 95% intervals for the observed share."""
+    (tenths by default), with Wilson 95% intervals for the observed share. ``predicted_min`` and
+    ``predicted_max`` are the smallest and largest prediction in a group, its edges: not an
+    interval."""
     order = np.argsort(p, kind="stable")
     group = np.empty(len(p), dtype=int)
     group[order] = np.arange(len(p)) * n_groups // len(p)
@@ -114,8 +116,8 @@ def calibration_groups(y: np.ndarray, p: np.ndarray, n_groups: int = 10) -> pd.D
         n=("y", "size"),
         positives=("y", "sum"),
         mean_predicted=("p", "mean"),
-        predicted_low=("p", "min"),
-        predicted_high=("p", "max"),
+        predicted_min=("p", "min"),
+        predicted_max=("p", "max"),
     )
     out["observed"] = out.positives / out.n
     limits = [wilson(k, n) for k, n in zip(out.positives, out.n)]

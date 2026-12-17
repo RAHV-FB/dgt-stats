@@ -112,7 +112,7 @@ def _driver_numbers() -> dict[str, object]:
     (the average of the Barcelona and Madrid profiles; ``central`` for the four age groups,
     ``older`` for 65-74 and 75 and over under the Madrid split), the ranges across alternative
     assumptions (``ranges``, a table by measure and group), deaths once involved (``severity``)
-    and the working-day check in Barcelona (``city``)."""
+    and the working-day comparison inside Barcelona (``city``)."""
     from dgt_stats.exposure_risk import national
 
     rates = read_table("risk_national_rates")

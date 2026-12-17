@@ -2,16 +2,16 @@
 
 Fonts and tokens first (colour, type, spacing, widths), then the frame (header, navigation, theme
 switch, page grid, local contents, footer), then the components an article is built from (summary,
-figure, table, technical details, limitation, data and method, pager), then the home
-page, the dark theme, print and reduced motion. The text column is narrower than the figures and
-tables, which break out of it; most elements have no box, no radius and no shadow, and hierarchy
-comes from type size, weight and spacing, with thin rules where a separator is needed.
+figure, table, limitation, data and method, pager), then the home page, the dark theme, print and
+reduced motion. The text column is narrower than the figures and tables, which break out of it;
+most elements have no box, no radius and no shadow, and hierarchy comes from type size, weight and
+spacing, with thin rules where a separator is needed.
 
-One typeface sets every HTML text: Avenir Next, or Nunito Sans where it is not installed. Tables,
-captions and technical details are a step smaller, with tabular figures. The charts carry their
-own embedded subset of STIX Two Text. The type scale is 13, 15, 16, 18, 20, 24 and 36 px. The
-colours are defined once for each theme (``LIGHT``, ``DARK``): the dark theme follows the system
-unless the reader picks one with the switch in the header.
+One typeface sets every HTML text: Avenir Next, or Nunito Sans where it is not installed. Tables
+and captions are a step smaller, with tabular figures. The charts carry their own embedded subset
+of STIX Two Text. The type scale is 13, 15, 16, 18, 20, 24 and 36 px. The colours are defined once
+for each theme (``LIGHT``, ``DARK``): the dark theme follows the system unless the reader picks one
+with the switch in the header.
 """
 
 from __future__ import annotations
@@ -244,8 +244,9 @@ html:not(.js) .nav-group:focus-within > .nav-menu { display: block; }
 .theme-toggle:hover { color: var(--text); border-color: var(--rule-strong); }
 .theme-toggle svg { width: 1rem; height: 1rem; }
 
-/* The sections stay in one row only where the whole header fits beside them (about 66rem with the
-   Explore section); below that they open from the Menu button. */
+/* The sections stay in one row only where the whole header fits beside them: the title, the six
+   sections and the theme switch take about 63rem, and below 68rem the sections open from the Menu
+   button. */
 @media (max-width: 67.99rem) {
   .site-header-inner { flex-wrap: wrap; gap: 0 var(--space-2); }
   .nav-toggle:not([hidden]) { display: inline-flex; order: 1; margin-left: auto; }
@@ -308,12 +309,12 @@ main { padding: var(--space-7) 0 var(--space-7); min-width: 0; }
 }
 .toc-inline > summary { cursor: pointer; padding: var(--space-3) 0; list-style: none; }
 .toc-inline > summary::-webkit-details-marker { display: none; }
-.toc-inline > summary::before, details.technical > summary::before {
+.toc-inline > summary::before {
   content: ""; display: inline-block; width: 0.42em; height: 0.42em; margin: 0 0.6em 0.12em 0.1em;
   border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
 }
-.toc-inline[open] > summary::before, details.technical[open] > summary::before {
+.toc-inline[open] > summary::before {
   transform: rotate(45deg); margin-bottom: 0.25em;
 }
 .toc-inline ol { margin: 0 0 var(--space-4); padding-left: 1.4em; font-size: var(--text-sm); }
@@ -397,6 +398,14 @@ main { padding: var(--space-7) 0 var(--space-7); min-width: 0; }
 .facts dt, .facts dd { margin: 0; padding: var(--space-2) 0; border-bottom: 1px solid var(--rule); }
 .facts dt { color: var(--text-muted); padding-right: var(--space-5); }
 .facts dd { font-variant-numeric: tabular-nums; }
+/* The downloads page: each table's columns, and each source's terms of reuse. A column's name
+   can be longer than its track, so it may break anywhere. */
+.facts.columns, .facts.terms { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); }
+.facts.columns dt, .file-name, .table-meta { overflow-wrap: anywhere; }
+.table-meta { font-size: var(--text-small); color: var(--text-muted); }
+@media (max-width: 40rem) {
+  .facts.columns, .facts.terms { grid-template-columns: 1fr; }
+}
 
 /* ------------------------------------------------------------------ figures */
 figure { margin: var(--space-6) 0 var(--space-7); max-width: var(--wide); }
@@ -441,6 +450,7 @@ figcaption p { margin: 0; }
   font-size: var(--text-sm); line-height: 1.5; color: var(--text-muted);
 }
 .table-tools { margin: 0 0 var(--space-2); font-size: var(--text-xs); color: var(--text-muted); }
+.table-data { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--text-muted); }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; font-size: var(--text-sm); line-height: 1.45; font-variant-numeric: tabular-nums lining-nums; }
 th, td {
@@ -475,24 +485,6 @@ tr.is-reference > th { font-weight: 600; }
     color: var(--text-muted);
   }
 }
-
-/* ------------------------------------------------------------------ technical detail */
-details.technical {
-  margin: var(--space-5) 0; max-width: var(--wide);
-  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
-}
-details.technical + details.technical { margin-top: calc(-1 * var(--space-5) - 1px); }
-details.technical > summary {
-  list-style: none; cursor: pointer; padding: var(--space-3) 0 var(--space-3) 1.15em; text-indent: -1.15em;
-  font-size: var(--text-sm); font-weight: 500; color: var(--text); max-width: var(--measure);
-}
-details.technical > summary::-webkit-details-marker { display: none; }
-details.technical > summary:hover { color: var(--accent); }
-.technical-body { padding: 0 0 var(--space-5); font-size: var(--text-small); line-height: 1.55; }
-.technical-body table, .technical-body figcaption { font-size: var(--text-sm); }
-.technical-body > p { max-width: var(--measure); }
-.technical-body figure { margin: var(--space-4) 0; }
-.technical-body .table-block { margin: var(--space-4) 0; }
 
 /* ------------------------------------------------------------------ limitation, notes */
 /* Limitations and evidence notes are ordinary paragraphs: they are what a reader most needs to
@@ -662,7 +654,6 @@ nav.pager a[rel="next"] .pager-title::after { transform: rotate(-45deg); margin-
   .table-wrap { overflow: visible; }
   table { font-size: 8.5pt; }
   th, td { white-space: normal; }
-  details.technical { border: 0; }
   .site-footer { margin-top: 12pt; }
   .site-footer-inner { padding: 6pt 0 0; font-size: 8.5pt; }
 }

@@ -31,12 +31,12 @@ Nothing below is causal. The national data reconcile with DGT's published totals
    fall lasted depends on the trend assumed before it, and falls nearly as large after other
    Julys mean that the series cannot attribute the fall to the licence.
    [The 2006 points licence](https://rahv-fb.github.io/dgt-stats/policy.html).
-4. **Which drivers are at higher risk?** Older drivers are the most likely to die once in an injury
-   crash (counted). Per kilometre, drivers aged 18-29 are involved in injury crashes clearly more
-   often than drivers aged 45-64; the comparison with the oldest drivers is not established, and
-   all per-kilometre results rest on estimated distances. Men die more often than women per
-   licence holder. [Drivers](https://rahv-fb.github.io/dgt-stats/drivers.html),
-   [method](docs/DRIVER_AGE_EXPOSURE.md).
+4. **Which drivers are at higher risk?** Older car drivers are the most likely to die once in an
+   injury crash (counted). Per kilometre, car drivers aged 18-29 are involved in injury crashes
+   clearly more often than drivers aged 45-64; the comparison with the oldest drivers is not
+   established, and all per-kilometre results rest on estimated distances. Male car drivers die more
+   often than female ones per car-licence holder.
+   [Drivers](https://rahv-fb.github.io/dgt-stats/drivers.html), [method](docs/DRIVER_AGE_EXPOSURE.md).
 5. **Which vehicles?** Per kilometre, motorcyclists are in fatal crashes far more often than car
    drivers, on DGT's modelled kilometres.
    [Vehicles](https://rahv-fb.github.io/dgt-stats/vehicles.html).
@@ -72,14 +72,14 @@ No record is linked across sources and there is no merged crash database.
 |---|---|---|
 | **National** | DGT crash microdata, yearbook series and tables, driver census, kilometre estimates; INE residents; traffic and fuel series | trends, denominators and rates, province and year comparisons, the association analysis of crash severity |
 | **Catalonia** | Servei Català de Trànsit, crashes with a death or serious injury, 2010-2023 | crash circumstances and the severity model |
-| **Barcelona** | Guàrdia Urbana crash, person, vehicle and cause tables, 2025 | who is hurt, by road-user type; a check of involvement per kilometre by age |
+| **Barcelona** | Guàrdia Urbana crash, person, vehicle and cause tables, 2025 | who is hurt, by road-user type; a separate comparison of involvement per kilometre by age |
 | **Travel surveys** | EMEF working-day mobility survey of the Barcelona area, 2014-2024; Madrid household travel survey 2018; MOVILIA 2006 and 2007 | car-driving kilometres by driver age, the denominator of involvement per kilometre |
 
 ## What the data cannot do
 
 - The regional crash records carry no measure of travel, so the Catalan and Barcelona analyses
   describe severity among recorded crashes, not rates per journey or kilometre. The one exception
-  is the working-day check of involvement per kilometre in Barcelona.
+  is the working-day comparison of involvement per kilometre in Barcelona.
 - No crash file records vehicle speeds. The Catalan speed field is the road's posted limit.
 - No national source measures kilometres by the driver's age. They are estimated from two regional
   working-day surveys, the Barcelona area's (EMEF) and Madrid's (2018), whose age profiles are
@@ -96,8 +96,8 @@ No record is linked across sources and there is no merged crash database.
 - A model is compared with a simple table on later records it has not seen, and is kept only if it
   does better. Negative results are reported.
 - Numbers on the site are computed from the committed tables, and coverage years and file dates
-  from the tracked raw files. Qualitative claims are guarded by tests that fail when the tables stop
-  supporting them.
+  from the tracked raw files. Many qualitative claims are guarded by checks that stop the site build
+  when the tables stop supporting them; not every sentence has such a check.
 - Published studies may define a method but never supply an observation, a coefficient or an effect
   size.
 - A few values are typed in. Some come from documents that are not archived here: the EMEF 2021
@@ -110,7 +110,8 @@ No record is linked across sources and there is no merged crash database.
   and its 2024 fieldwork dates, which set the seasonal part of the kilometre-coverage ranges.
   Definitions such as the public-holiday calendars are typed too.
 
-The full account is in [`docs/methodology.md`](docs/methodology.md).
+[`docs/methodology.md`](docs/methodology.md) summarises the methods. The notes on the site's
+[methodology page](https://rahv-fb.github.io/dgt-stats/data.html) give each analysis in detail.
 
 ## Reproduce
 
@@ -170,10 +171,19 @@ build. Details of each script are in [`scripts/README.md`](scripts/README.md).
 
 ## Licence and data reuse
 
-The code is released under the [MIT licence](LICENSE), which allows commercial use. The data files
-under `data/raw/` are not covered by it. Each keeps the terms of the body that publishes it, listed
-by provider in [`docs/data_sources.md`](docs/data_sources.md), and each file's source URL is in
-`data/raw/manifest.csv`.
+The code is released under the [MIT licence](LICENSE), which allows commercial use. The licence
+covers the code only: the code in `src/`, `scripts/` and `tests/`, and the site's scripts and
+stylesheet. It does not cover the fonts (below), the data files under `data/raw/`, nor the results
+the code computes from them: the result tables in `reports/tables/` (the site's CSV downloads), the
+figures, and the tools' data files in `site/tools/`.
+
+Each data file keeps the terms of the body that publishes it, listed by provider in
+[`docs/data_sources.md`](docs/data_sources.md), and each file's source URL is in
+`data/raw/manifest.csv`. Each result table may be reused on the terms of the sources it is computed
+from. The site's [downloads page](https://rahv-fb.github.io/dgt-stats/downloads.html) names those
+sources for every published table, sets out the conditions each one attaches, and says what every
+column holds; it is built from `src/dgt_stats/dictionary.py`, and the site build stops if a linked
+table or column is not described there.
 
 - DGT's crash microdata are catalogued on datos.gob.es under its legal notice. DGT's other
   statistics carry no reuse licence of their own and are redistributed as public-sector information
@@ -182,13 +192,22 @@ by provider in [`docs/data_sources.md`](docs/data_sources.md), and each file's s
 - The Ministerio de Transportes' files are reused under its legal notice, and the CORES series as
   public-sector information on the datos.gob.es conditions.
 - The Catalan file is published on the Generalitat's open-data portal under the Llicència oberta
-  d'ús d'informació - Catalunya. The Barcelona files are on Open Data BCN under CC BY 4.0.
+  d'ús d'informació - Catalunya, which allows derived works but not sublicensing: the file, and the
+  data in the tables computed from it, stay under that licence. The Barcelona files are on Open Data
+  BCN under CC BY 4.0.
 - The EMEF microdata are reused under the open-data clause of the Observatori de la Mobilitat de
-  Catalunya. No estimate resting on fewer than 20 sample observations is published, as the survey
-  requires. The EMEF 2024 executive summary is kept unchanged under its CC BY-NC-ND 4.0 licence,
+  Catalunya. The survey's dictionaries allow an estimate to be published only if it rests on at
+  least 20 sample observations, and a table only if at least 60% of its cells do, and ask that a
+  cell that may not be published be marked "..". Every published table built from the survey meets
+  both conditions; a withheld cell is left empty, with the count of respondents it would rest on
+  beside it. The EMEF 2024 executive summary is kept unchanged under its CC BY-NC-ND 4.0 licence,
   and Idescat's census release under Idescat's legal notice.
-- The Madrid household survey extracts are reused under the CRTM's licence ("Powered by CRTM"), which asks that derived
-  data be distributed under the same licence.
+- The Madrid household survey extracts are the CRTM's own data, reused and shared under the CRTM's
+  open-data licence, which asks that the CRTM be cited as the source, saying whether the data are
+  raw or processed, that "Powered by CRTM" be shown with a link to its website, and that the date of
+  update and the reuse conditions be kept (the workbooks were last updated on 27 February 2020).
+  The licence lets derived works that add value, such as the tables computed from the extracts,
+  carry other terms.
 
 Every published figure is an aggregate and nothing on the site identifies a person.
 

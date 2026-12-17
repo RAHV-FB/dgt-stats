@@ -301,15 +301,25 @@ def test_men_and_women_side_by_side(browser, server) -> None:
     page.select_option("[name='mode']", "sex")
     assert page.is_hidden("[data-field='a']") and page.is_hidden("[data-field='b']")
     km = data["sex"]["per_km"]["involved_per_km"]
-    assert (
-        f"men were involved in injury crashes {km['ratio']:.2f} times as often as women"
-        in _text(page, "[data-headline]")
-    )
+    # The headline says what the ratio establishes.
+    assert _text(page, "[data-headline]") == km["sentence"]
+    assert "is not established" in km["sentence"]
+    # The interval, the range across the regional profiles and the difference by age, with a
+    # dot for 18 and over and one for each age group, each with its range drawn behind it.
+    detail = _text(page, "[data-detail]")
+    assert f"95% sampling interval {km['interval']}" in detail
+    assert f"range across the regional profiles {km['range']}, which includes 1" in detail
+    assert km["by_age"] in detail
+    assert page.locator("[data-chart] circle.dot").count() == 1 + len(km["groups"])
+    assert page.locator("[data-chart] rect.range").count() == 1 + len(km["groups"])
     page.select_option("[name='measure']", "killed_per_involved")
     assert page.is_visible("[data-field='band']")
     band = data["sex"]["observed"]["killed_per_involved"]["75+"]
     page.select_option("[name='band']", "75+")
     assert f"{band['ratio'][0]:.2f} times" in _text(page, "[data-detail]")
+    # Per licence holder, the tool says which licence holders.
+    page.select_option("[name='measure']", "involved_per_licence")
+    assert "per 1,000 car-licence holders" in _text(page, "[data-headline]")
     page.close()
 
 

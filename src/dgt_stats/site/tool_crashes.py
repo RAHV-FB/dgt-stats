@@ -6,16 +6,18 @@ are the non-empty cells of year x autonomous community x road type x crash type,
 compactly as ``tools/crash-explorer.json``: one label list per dimension and each row as the
 positions of its labels followed by its counts. The page script (``assets/crash-explorer.js``)
 adds up the rows the reader selects; the interval of a fatal share is the Wilson interval of
-``Tools.wilson`` with the normal quantile published here. The years of the Catalan coding breaks
-it names come from the tables that document them on the methodology page.
+``Tools.wilson`` with the normal quantile published here. The moves between road types it names
+come from the table that lists them under coding breaks on the methodology page
+(``dgt_audit_road_breaks``), and the other changes of the latest records it names from the table
+of those changes (``dgt_audit_recodings``).
 """
 
 from __future__ import annotations
 
 from scipy import stats
 
-from dgt_stats import crash_cells, regions
-from dgt_stats.site.components import DOCS_URL, esc, read_table
+from dgt_stats import crash_cells, derive, regions
+from dgt_stats.site.components import DOCS_URL, DOWNLOADS_MARKER, _join, esc, read_table
 from dgt_stats.site.tool_frame import tool_page
 
 DATA_FILE = "crash-explorer.json"
@@ -69,30 +71,63 @@ def _basque_falls(recodings) -> list[dict[str, int]]:
     return [{"year": int(year), "fall": round(-float(urban.loc[year]) * 100)} for year in years]
 
 
-def _coding_breaks() -> dict[str, object]:
-    """The years of the coding breaks the data page describes (``data._coding_breaks`` and
-    ``data._recodings``): in Catalonia's records the dual-carriageway code, the urban streets coded
-    "other", the inverted junction flag and Barcelona's rondes coded as urban roads; in the Basque
-    Country's, the years with far fewer crashes in towns that are not read as a change in
-    safety."""
-    coding = read_table("gen_coding_by_region")
-    catalonia = coding[coding.region == "Catalonia"].set_index("year")
-    switch = int(catalonia[catalonia.road_type_5_dual_carriageway.eq(0)].index.min())
-    other = read_table("q2_other_road_by_period")
-    (other_year,) = (int(period) for period in other[other.recoded.astype(bool)].period)
-    junctions = read_table("dgt_audit_junction_coding")
-    inverted = sorted(
-        int(year) for year in junctions[junctions.junction_flag_inverted.astype(bool)].year.unique()
-    )
+def _coding_breaks(table, dimensions: dict[str, list]) -> list[dict[str, object]]:
+    """The years in which a region's records move crashes from one road type to another, as the
+    data page's coding breaks list them (``dgt_coding.road_group_breaks``).
+
+    One entry per region and year: the region's position and its name as an owner ("the Basque
+    Country's"), the year, the road types between which crashes move (positions in the road
+    list), and those of them on which the region's records hold no crash that year though they
+    did the year before.
+    """
+    moves = read_table("dgt_audit_road_breaks")
+    label = crash_cells.ROAD_TYPES
+    counts = table.groupby(["community", "road_type", "year"]).injury_crashes.sum()
+    out = []
+    for (community, year), part in moves.groupby(["community", "year"], sort=True):
+        roads = sorted(
+            dimensions["roads"].index(label[group]) for group in {*part.road_group, *part.partner}
+        )
+        none = [
+            road
+            for road in roads
+            if counts.get((community, dimensions["roads"][road], int(year)), 0) == 0
+            and counts.get((community, dimensions["roads"][road], int(year) - 1), 0) > 0
+        ]
+        out.append(
+            {
+                "region": dimensions["regions"].index(community),
+                "name": regions.possessive(community),
+                "year": int(year),
+                "roads": roads,
+                "none": none,
+            }
+        )
+    return out
+
+
+def _codes(group: str) -> str:
+    """DGT's road-type codes of one road group, as runs: "code 9", "codes 7, 8 and 10–14"."""
+    numbers = sorted(code for code, name in derive.ROAD_GROUP_BY_TYPE.items() if name == group)
+    runs: list[list[int]] = []
+    for number in numbers:
+        if runs and number == runs[-1][-1] + 1:
+            runs[-1].append(number)
+        else:
+            runs.append([number])
+    items = [item for r in runs for item in ([f"{r[0]}–{r[-1]}"] if len(r) > 2 else map(str, r))]
+    return f"code{'s' if len(numbers) > 1 else ''} {_join(items)}"
+
+
+def _recodings() -> dict[str, object]:
+    """The changes of DGT's latest records that the data page lists apart from the moves between
+    road groups (``data._recodings``) and that touch the explorer's counts: the years whose records
+    code Barcelona's rondes as urban roads, the crashes on them inside the city with the road type
+    of an urban street, and the years whose Basque records hold far fewer crashes in towns while
+    their interurban crashes hold steady."""
     recodings = read_table("dgt_audit_recodings")
     rondes = sorted(int(year) for year in recodings[recodings.rondes_read_interurban > 0].year)
-    return {
-        "dualUntil": switch - 1,
-        "otherFrom": other_year,
-        "junction": [inverted[0], inverted[-1]],
-        "rondes": rondes,
-        "basque": _basque_falls(recodings),
-    }
+    return {"rondes": rondes, "basque": _basque_falls(recodings)}
 
 
 def data_files() -> dict[str, object]:
@@ -125,7 +160,8 @@ def data_files() -> dict[str, object]:
             "notRecorded": crash_cells.NOT_RECORDED,
             "catalonia": dimensions["regions"].index("Catalonia"),
             "basque": dimensions["regions"].index("Basque Country"),
-            "breaks": _coding_breaks(),
+            "breaks": _coding_breaks(table, dimensions),
+            "recodings": _recodings(),
             "minSupport": MIN_SUPPORT,
             "z": float(stats.norm.ppf(0.975)),
             "rows": rows,
@@ -186,15 +222,24 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         'person, vehicle or kilometre driven; the <a href="long-run.html">long-run trends</a> '
         "set deaths against vehicles and distance driven.</p>"
         "<p>Region is the autonomous community of the province where the crash happened. Road "
-        "types group DGT's road codes as the methodology defines road groups, and DGT's "
-        "run-off-road crash types (by side and outcome) count as one. Deaths of riders of "
-        "personal mobility vehicles count under others and not specified. Changes in how some "
-        'records are coded are listed under <a href="data.html#coding-breaks">coding '
-        "breaks</a>.</p>"
+        f"types group DGT's road codes: urban streets are {_codes('urban_street')}, "
+        f"conventional roads {_codes('conventional')}, whether they have one carriageway or "
+        f'two, dual carriageways (<span lang="es">autovías</span>) {_codes("dual_carriageway")}, '
+        f"motorways {_codes('motorway')}, and other roads {_codes('other')} (service roads, "
+        "slip roads, local tracks, enclosed areas, cycle paths and roads DGT records only as "
+        "“other”). DGT's run-off-road crash types (by side and outcome) count as one. Deaths "
+        "of riders of personal mobility vehicles count under others and not specified. Some "
+        "regions' records move crashes from one road type to another from one year to the "
+        "next. The methodology lists the moves found by a rule under "
+        '<a href="data.html#coding-breaks">coding breaks</a> and says what the rule can miss; a '
+        "note under the result names the listed moves that a selection includes.</p>"
         f'<p>The <a href="tables/{TABLE}">full table (CSV)</a> has one row per year, region, '
-        "road type and crash type with at least one recorded crash. How it is built, and its "
-        f'check against DGT\'s published yearly totals: <a href="{DOCS_URL}/methodology.md">'
-        "methodology</a>.</p>"
+        "road type and crash type with at least one recorded crash. Its crashes and deaths of "
+        "each year add up to DGT's published yearly totals, which the records are checked "
+        f'against (<a href="{DOCS_URL}/methodology.md#reconciliation-with-dgts-published-totals">'
+        f'methods document</a>). The <a href="{DOWNLOADS_MARKER}">downloads page</a> says what '
+        "each of its columns holds and on what terms it and the explorer's data may be "
+        "reused.</p>"
     )
     return tool_page(
         "crash-explorer",

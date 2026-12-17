@@ -2,7 +2,7 @@
 compared only within runs of years without an abrupt jump in the series. How the speed report
 and the crash records are combined, the model behind the adjusted ratio and the break rule are
 technical notes on the methodology page (``technical_notes``). Every number is read from the
-factor and speed tables and every qualitative sentence is checked against them."""
+factor and speed tables, and many qualitative sentences are checked against them."""
 
 from __future__ import annotations
 
@@ -69,6 +69,18 @@ def _facts() -> SimpleNamespace:
     yearly = speed["yearly"]
     by_type = yearly[yearly.totals_source == "microdata"]
     types_span = f"{int(by_type.year.min())}–{int(by_type.year.max())}"
+    # The years in which the crash records reproduce the report's totals: every zone, crashes and
+    # deaths, checked by ``validate.check_speed_report_scope``.
+    scope = read_table("validation")
+    scope = scope[scope.check == "speed_report_scope"]
+    scope_years = sorted({int(year) for year in scope.year})
+    reconciled = {
+        int(year)
+        for year, rows in scope.groupby("year")
+        if rows.passed.astype(bool).all()
+        and set(rows.unit)
+        == {f"{zone}:{metric}" for zone in factors.ZONE_LABELS for metric in ("crashes", "deaths")}
+    }
     crude, rate = float(adjusted.crude_ratio), float(adjusted.rate_ratio)
     adjusted_ci = f"{float(adjusted.ratio_low):.2f}–{float(adjusted.ratio_high):.2f}"
     where_share = 1 - math.log(rate) / math.log(crude)
@@ -210,7 +222,8 @@ def _facts() -> SimpleNamespace:
     robust_high_rise = math.floor(round((robust["ratio_high"] - 1) * 1000, 6)) / 1000
     robust_low, robust_high = _fmt_pct(robust_low_rise), _fmt_pct(robust_high_rise)
     # The step in recorded urban crashes in 2015: the urban shares' denominator rose while urban
-    # deaths and interurban crashes did not, and every urban factor's share fell that year.
+    # deaths and interurban crashes did not, and the urban share of every factor the page follows
+    # fell that year, each by less than the break rule's threshold.
     step_to = first + 1
     zone_crashes = crashes.xs("Inappropriate speed", level="factor")
     urban_step = (
@@ -224,6 +237,12 @@ def _facts() -> SimpleNamespace:
     urban_deaths = urban_yearly.speed_deaths + urban_yearly.other_deaths
     urban_deaths_step = float(urban_deaths.loc[step_to] / urban_deaths.loc[first]) - 1
     urban_step_ratios = changes[(changes.zone == "urban") & (changes.to_year == step_to)]
+    # The report gives five factors and the page follows four: the drug series is left out
+    # (factors.OMITTED_FACTORS), and its urban share rose that year, so only the four fell. The
+    # tables step stops if the report's labels differ from these (``factors.factor_shares``).
+    followed = int(shares.index.get_level_values("factor").nunique())
+    report_factors = len(factors.FACTOR_LABELS) + len(factors.OMITTED_FACTORS)
+    urban_step_falls = 1 - urban_step_ratios.share_ratio
     urban_speed_series = shares.xs(("urban", "Inappropriate speed"))
     urban_speed_in_step = math.log(
         urban_speed_series.loc[step_to] / urban_speed_series.loc[first]
@@ -262,6 +281,11 @@ def _facts() -> SimpleNamespace:
     n_type_years = int(by_type.year.nunique())
     type_df = int(types.df.iloc[0])
     checks = {
+        "the crash records reproduce the report's totals in every year of the road-type "
+        "comparison, and only in those": reconciled == {int(year) for year in by_type.year},
+        "the report records five factors and the page reads the four it labels": report_factors == 5
+        and set(numbers["shares"].index.get_level_values("factor"))
+        == set(factors.FACTOR_LABELS.values()),
         "speed crashes are a larger share of deaths than of crashes": float(latest.share_of_deaths)
         > float(latest.share_of_crashes),
         "the adjusted ratio is above one and below the crude one": 1 < rate < crude,
@@ -280,6 +304,11 @@ def _facts() -> SimpleNamespace:
             and float(dual.ratio_low) <= 1 < float(dual.rate_ratio)
         )
         and len(clear_types) == 3,
+        "the crash records reproduce the report's totals in every year of the road-type ratios": (
+            bool(scope.passed.all())
+            and scope_years == sorted(int(year) for year in by_type.year.unique())
+            and {unit.split(":")[0] for unit in scope.unit} == {"all", "urban", "interurban"}
+        ),
         "each road type's dispersion rests on one degree of freedom fewer than its years": bool(
             (types.df == n_type_years - 1).all()
         ),
@@ -435,8 +464,14 @@ def _facts() -> SimpleNamespace:
         "interurban crashes fell that year, and urban deaths rose much less than urban crashes": (
             inter_step < 0 and urban_deaths_step < urban_step / 3
         ),
-        "every urban factor's share fell that year": bool(
-            len(urban_step_ratios) == 4 and (urban_step_ratios.share_ratio < 1).all()
+        "the report gives five factors and the page follows four of them": report_factors == 5
+        and followed == len(factors.FACTOR_LABELS) == 4,
+        "the urban share of each of the four factors the page follows fell that year": bool(
+            len(urban_step_ratios) == followed and (urban_step_ratios.share_ratio < 1).all()
+        ),
+        "each of those falls is smaller than the rule's, so none breaks it": bool(
+            not urban_step_ratios.is_break.any()
+            and urban_step_falls.max() < 1 - 1 / factors.BREAK_RATIO
         ),
         "about half of the urban speed fall came that year": 0.4 <= urban_speed_in_step <= 0.6,
         "urban speed fell again after the step": urban_speed_after < -0.1,
@@ -447,10 +482,10 @@ def _facts() -> SimpleNamespace:
         "that rise is about half of the interurban alcohol rise after the first breaks": 0.4
         <= alcohol_peak_part
         <= 0.6,
-        "every rise the page states is that of the run's trend, clearly": all(
+        "every rise the page states is that of the run's trend, its interval wholly above zero": all(
             float(row.trend_low) > 0 for row in stated_rises
         ),
-        "every fall the page states is that of the run's trend, clearly": all(
+        "every fall the page states is that of the run's trend, its interval wholly below zero": all(
             float(row.trend_high) < 0 for row in stated_falls
         ),
         "the shares scatter around their trends more than chance would": bool(
@@ -611,7 +646,7 @@ def page_factors(captions: dict[str, str]) -> str:
         f"{_share(speed_urban.share_first)} to {_share(speed_urban.share_last)}, but about half "
         f"of that came in {f.step_to}, when recorded urban injury crashes rose "
         f"{_fmt_pct(f.urban_step, 0)} and urban deaths {_fmt_pct(f.urban_deaths_step, 0)}, and "
-        "the share of every factor recorded on urban streets fell; from "
+        "the urban shares of all four factors the page follows fell; from "
         f"{f.step_to + 1} to {f.last} it fell {_fmt_pct(-f.urban_speed_after, 0)}. A fall in "
         "recorded speed can reflect less speeding, a change in how officers record it, or both; "
         "these data cannot separate them.</p>"
@@ -656,9 +691,11 @@ def page_factors(captions: dict[str, str]) -> str:
         f"series is compared only within the runs of years between its breaks ({notes}). The "
         "rule finds discontinuities; it cannot say whether a break, or a trend within a run, "
         "comes from behaviour, from recording or from both.</p>"
-        "<p>The rule also misses a change that moves every series of a kind of road a little in "
-        f"the same year, as in {f.step_to} on urban streets. Recorded distraction on urban "
-        "streets rose "
+        "<p>The rule also misses a change that moves every series of a kind of road in the same "
+        f"year, each by less than its threshold: in {f.step_to} the four urban shares fell by "
+        f"{_fmt_pct(f.urban_step_falls.min(), 0)} to {_fmt_pct(f.urban_step_falls.max(), 0)}, "
+        f"against the rule's {_fmt_pct(1 - 1 / factors.BREAK_RATIO, 0)}. Recorded distraction "
+        "on urban streets rose "
         f"{_fmt_pct(float(rise.share_ratio) - 1, 0)} in {int(rise.to_year)} and fell "
         f"{_fmt_pct(1 - float(fall.share_ratio), 0)} in {int(fall.to_year)} while the "
         "interurban series moved smoothly, so it is compared only within "
@@ -702,18 +739,20 @@ def technical_notes(captions: dict[str, str]) -> str:
     f = _facts()
     adjusted = f.adjusted
     page = f'<a href="factors.html">{TITLES["factors"]}</a>'
-    document = f'<a href="{DOCS_URL}/methodology.md">methods document</a>'
+    document = f'<a href="{DOCS_URL}/methodology.md#the-analyses">methods document</a>'
     return (
         f'<h2 id="{NOTES}">{TITLES["factors"]}: the speed report, the adjusted ratio and the '
         "break rule</h2>"
-        f"<p>These notes support {page}; the {document} gives the full account. The data are "
+        f"<p>These notes support {page}; the {document} summarises the method, and these notes "
+        "give the detail. The data are "
         'DGT\'s <span lang="es">Informe temático Factor Velocidad</span>, which leaves out '
         "Catalonia and the Basque Country and gives crashes and deaths with speed recorded by "
-        "road type, and the injury crashes with each of four factors recorded. Totals of all "
-        "crashes by road type come from DGT's crash records for the same provinces, which "
-        f"reproduce the report's totals exactly in every year from {f.first} to {f.last}; the "
-        "report's interurban categories are matched to the records' road types by name, a match "
-        "checked only through the interurban total.</p>"
+        "road type, and the injury crashes with each of five factors recorded, four of which "
+        "the page follows. Totals of all crashes on each interurban road type come from DGT's "
+        "crash records for the same provinces, which reproduce the report's totals exactly in "
+        f"every year both cover, {f.scope_years[0]} to {f.scope_years[-1]}, the years of the "
+        "comparison by road type; the report's interurban categories are matched to the records' "
+        "road types by name, a match checked only through the interurban total.</p>"
         "<p>The report's <span lang=\"es\">autopistas</span>, the page's motorways, are the "
         "records' road codes 1 and 2, and its <span lang=\"es\">autovías</span>, the page's dual "
         "carriageways, code 3; conventional roads with a dual carriageway (code 5) count among "
@@ -727,7 +766,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"({float(f.through_town.deaths_per_100):.2f} per 100 crashes, against "
         f"{float(f.parts.loc[3, 'deaths_per_100']):.2f} on streets). The report gives no speed "
         "counts by these parts. The crash statistics explorer groups crashes by road code alone, "
-        "whatever the zone: its dual carriageways are codes "
+        "whatever the zone: its dual carriageways are "
+        f"code{'s' if len(f.explorer_dual) > 1 else ''} "
         f"{_join([str(code) for code in f.explorer_dual])} and its urban streets "
         f"code{'s' if len(f.explorer_streets) > 1 else ''} "
         f"{_join([str(code) for code in f.explorer_streets])}.</p>"
@@ -777,9 +817,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"the {len(f.changes)} year-to-year changes are breaks or too small to test. The "
         "threshold is a convention, and an unbroken run is not proof that recording stayed the "
         "same: the rule rules out only single-year jumps in one series, and a change that moves "
-        f"every series of a kind of road a little in the same year, as in {f.step_to} on urban "
-        "streets, breaks none of them. The drug series is left out because every change in it "
-        "breaks the rule.</p>"
+        "every series of a kind of road in the same year, each by less than the threshold, "
+        f"breaks none of them, as in {f.step_to} on urban streets. The drug series is left out "
+        "because every change in it breaks the rule.</p>"
         "<p>The thresholds were set with the shares already in view, so the range over which "
         "the runs stay the same matters. Every run by kind of road is the same under any "
         f"threshold from a rise of {f.robust_low} to one of {f.robust_high} (with the matching "
@@ -793,8 +833,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{float(f.road_trends.pearson_dispersion.max()):.0f} times as much as chance alone "
         "would make them, so a change between two single years says little on its own. Each "
         "rise or fall the page states within a run is also the direction of a trend fitted to "
-        "every year of the run (quasi-Poisson, with Student's t), whose 95% interval excludes no "
-        "change. For interurban alcohol the trend gives "
+        "every year of the run (quasi-Poisson, with Student's t), and that trend's 95% interval "
+        "lies wholly above zero for each rise and wholly below zero for each fall. For "
+        "interurban alcohol the trend gives "
         f"{_trend(f.stated_rises[0])} against "
         f"{_signed_pct(float(f.stated_rises[0].change_in_share))} between the end years; for "
         f"interurban illegal manoeuvres, {_trend(f.stated_rises[2], label=False)} against "

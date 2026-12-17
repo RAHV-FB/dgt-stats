@@ -37,6 +37,18 @@ COMMUNITY_BY_PROVINCE: dict[int, str] = {
 }
 
 
+# The communities whose English name takes the article.
+WITH_ARTICLE = ("Balearic Islands", "Canary Islands", "Valencian Community", "Basque Country")
+
+
+def possessive(name: str) -> str:
+    """A community's name as an owner in running text: "the Basque Country's", "Catalonia's",
+    "the Balearic Islands'"."""
+    article = "the " if name in WITH_ARTICLE else ""
+    ending = "'" if name.endswith("Islands") else "'s"
+    return f"{article}{name}{ending}"
+
+
 def community(province: pd.Series) -> pd.Series:
     """The community of each province code; a code outside 1-52 raises, so none goes missing."""
     codes = pd.to_numeric(province, errors="coerce")

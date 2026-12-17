@@ -98,9 +98,13 @@ def test_risk_index_is_relative_to_the_base_year_under_every_denominator() -> No
     assert fuel.ratio_to_base == pytest.approx(count.ratio_to_base / ratio("road_fuel_tonnes"))
     residents = last.loc[("deaths_30d", "residents")]
     assert residents.ratio_to_base == pytest.approx(count.ratio_to_base / ratio("residents"))
-    assert (
-        (index.ratio_low <= index.ratio_to_base) & (index.ratio_to_base <= index.ratio_high)
-    ).all()
+    # Both intervals hold the ratio; the one allowing for an ordinary year's variation, which the
+    # pages read, holds the chance-only one, which is named for what it allows for.
+    poisson = index.ratio_poisson_low, index.ratio_poisson_high
+    yearly = index.ratio_low_yty, index.ratio_high_yty
+    assert ((poisson[0] <= index.ratio_to_base) & (index.ratio_to_base <= poisson[1])).all()
+    assert ((yearly[0] <= poisson[0] + 1e-12) & (poisson[1] <= yearly[1] + 1e-12)).all()
+    assert not {"ratio_low", "ratio_high", "rate_low", "rate_high"} & set(index.columns)
 
 
 @pytestmark_data

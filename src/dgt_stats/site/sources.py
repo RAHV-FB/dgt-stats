@@ -10,7 +10,15 @@ import re
 
 import pandas as pd
 
-from dgt_stats import codes, dgt_coding, features, io_population, io_traffic, risk_trends
+from dgt_stats import (
+    codes,
+    dgt_coding,
+    features,
+    io_exposure,
+    io_population,
+    io_traffic,
+    risk_trends,
+)
 from dgt_stats.exposure_risk import coverage
 from dgt_stats.microdata import sources as microdata_sources
 from dgt_stats.paths import RAW_DATA_DIR
@@ -110,6 +118,10 @@ def _source_table(numbers: dict[str, str]) -> str:
     stats_years = _raw_years("dgt/tables/chapters/") + _raw_years("dgt/tables/tablas_estadisticas")
     census_years = _raw_years("dgt/census/")
     census_text = min(_raw_years("dgt/census/censo_conductores"))
+    # The census tables give car-licence holders by age and sex as combinations of licence
+    # classes, then as the census total less the drivers without a B permit (io_exposure).
+    combinations = io_exposure.CENSUS_CLASS_COMBINATION_YEARS
+    car_tables = _span([*combinations, *io_exposure.CENSUS_B_TABLE_YEARS])
     km_years = _raw_years("dgt/km_itv_")
     km_owner = _span(_raw_years("dgt/km_itv_", "edad_propietario"))
     km_type = _span_of(read_table("q6_rates_2022").year)
@@ -194,8 +206,10 @@ def _source_table(numbers: dict[str, str]) -> str:
             "DGT",
             f"Spain by province, {_span(census_years)}",
             "Licence holders by province, sex and age band; holders of a car licence (B permit) "
-            f"by age and sex in the text files from {census_text}.",
-            "Rates per licence holder; car-licence holders by age for the analysis of drivers.",
+            f"by age and sex in the tables for {car_tables} (to {max(combinations)} as "
+            f"combinations of the classes held) and in the text files from {census_text}.",
+            "Rates per licence holder; car-licence holders by age and sex for the analysis of "
+            "car drivers.",
         ),
         (
             "Kilometre estimates",
@@ -409,16 +423,24 @@ def _audit() -> str:
     regional = read_table("dgt_audit_regional")
     junctions = read_table("dgt_audit_junction_coding")
     # What counts as unrecorded: blank fog and wind fields are the recorded "no", and the junction
-    # fields do not apply away from a junction.
+    # fields apply at a junction and, away from one, only where a value is recorded
+    # (``dgt_coding.statuses``): some crashes flagged away from a junction, not all of them. The
+    # few crashes with no flag keep their junction fields, so fields that applied only at a
+    # junction would apply to every crash not flagged away from one, and to no other.
     shares = regional.set_index("field")
+    not_away = 1 - float(junctions.away_from_junction.sum() / junctions.crashes.sum())
     _check(
         all(dgt_coding.presence_field(f) for f in ("CONDICION_NIEBLA", "CONDICION_VIENTO"))
         and float(shares.loc[["CONDICION_NIEBLA", "CONDICION_VIENTO"]].unrecorded_share.max()) == 0
         and {"NUDO_INFO", *codes.PRIORI_COLUMNS} == set(dgt_coding.JUNCTION_FIELDS)
-        and bool((shares.loc[list(dgt_coding.JUNCTION_FIELDS)].applies_share < 1).all()),
+        and bool(
+            shares.loc[list(dgt_coding.JUNCTION_FIELDS)]
+            .applies_share.between(not_away, 1, inclusive="neither")
+            .all()
+        ),
         "sources",
         "the fog and wind fields are filled in only when present; the junction fields apply "
-        "only at a junction",
+        "at a junction and, away from one, only where a value is recorded",
     )
     priority = regional[regional.field.str.startswith("PRIORI_")]
     others = regional[~regional.field.str.startswith("PRIORI_")]
@@ -551,7 +573,8 @@ def _audit() -> str:
         "rates, and the records for the Catalan provinces code some fields their own way. A "
         "field counts as unrecorded when it is “not specified”, “unknown” or left blank in a "
         "crash it applies to. The junction type and the fields that record who had right of way "
-        "apply only to a crash at a junction, and DGT fills in the fog and wind fields only when "
+        "apply to a crash at a junction, and to one away from a junction only where a value is "
+        "recorded. DGT fills in the fog and wind fields only when "
         "there was fog or strong wind, so a blank there means there was none, except in a few "
         'province-years that code them another way (<a href="data.html#coding-breaks">coding '
         "breaks</a>).</p>"
@@ -562,14 +585,15 @@ def _audit() -> str:
         f"{_fmt_int(dgt_coding.MIN_PROVINCE_CRASHES)} crashes, counting only the crashes each "
         "field applies to. The junction type is among them only because of the Catalan "
         f"provinces' records from {inverted_from}: without them its unrecorded "
-        f"share varies by {junction_without * 100:.0f} points. Among crashes recorded at a "
-        "junction, the share with the right-of-way "
-        f"fields unrecorded runs from {_fmt_pct(priority.province_min.min(), 0)} in one province "
+        f"share varies by {junction_without * 100:.0f} points. Among the crashes the "
+        "right-of-way fields apply to, the share with them "
+        f"unrecorded runs from {_fmt_pct(priority.province_min.min(), 0)} in one province "
         f"to {_fmt_pct(priority.province_max.max(), 0)} in another, and reaches "
         f"{_fmt_pct(worst_without, 0)} without the Catalan provinces' records from "
         f"{inverted_from}, described next. Fields that are always filled in can still be coded "
-        "differently: the records for the four Catalan provinces code conventional roads as "
-        f"dual carriageways until {switch - 1}, and from {inverted_from} code the junction flag "
+        "differently: the records for the four Catalan provinces code almost every crash on a "
+        "conventional road as one on a conventional road with a dual carriageway (DGT's code 5) "
+        f"until {switch - 1}, and from {inverted_from} code the junction flag "
         "the wrong way round, recording crashes between junctions as at a junction and crashes "
         "at a junction as away from one, while the rest of Spain does neither "
         '(<a href="data.html#coding-breaks">coding breaks</a>). In '

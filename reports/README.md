@@ -15,8 +15,10 @@ committed copy.
 | `scripts/emef.py` | `emef_*` (car-driving distance by age) |
 | `scripts/exposure_risk.py` | `risk_national_*`, `risk_barcelona_*`, `risk_older_*` and the other driver-age `risk_*` tables; `risk_national_ranges` holds the ranges across assumptions |
 
-Tables that rest on fewer than 20 survey observations are not published, as the EMEF survey
-requires.
+The EMEF survey's dictionaries allow an estimate to be published only if it rests on at least 20
+sample observations, and a table only if at least 60% of its cells do, and ask that a cell that may
+not be published be marked "..". The tables built from the survey meet both conditions; a cell the
+rule withholds is left empty, with the count of respondents it would rest on beside it.
 
 ## Figures (`figures/`)
 
@@ -29,6 +31,21 @@ record the source, period and metric of each figure. They are written by
 The site reads these files and, for coverage years, file dates and code labels, a few tracked raw
 files (the manifest, DGT's dictionary, the INE population files and the toll-motorway series); it
 needs none of the data layers. `scripts/build_site.py` copies the SVGs a page shows into
-`site/figures/` and the tables a page links into `site/tables/`, so a reader can get the full
-result behind a figure. A page that links a missing table stops the build. Neither copy is
-committed. Every committed table is read by a page, a figure, the findings document or a test.
+`site/figures/` and the tables a page links into `site/tables/`, each with a UTF-8 byte-order mark
+in front so that a spreadsheet reads its accented letters; the copies here carry none. A page that
+links a missing table stops the build. Neither copy is committed. Every committed table is read by
+a page, a figure, the findings document or a test.
+
+The site's downloads page (`site/downloads.html`) describes every table a page links: what one row
+is, which sources it is computed from, and what each column holds, with its unit, death window and
+the kind of each interval. The descriptions are in `src/dgt_stats/dictionary.py`. The build stops
+if a linked table, or a column of one, has no description, if a description names a column the
+table no longer has, or if a page shows a figure without linking the tables the figure is drawn
+from (`dictionary.FIGURE_TABLES`), so that the result behind every figure can be downloaded from
+the page that shows it.
+
+## Reuse
+
+The tables are not covered by the code's MIT licence. They are the study's calculations from the
+sources in `data/raw/`, and each may be reused on the terms of the sources it is computed from,
+which the downloads page names for every table and sets out source by source.

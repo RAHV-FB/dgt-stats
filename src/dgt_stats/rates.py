@@ -75,6 +75,33 @@ def rate_ratio(
     return (ratio, ratio * np.exp(-z * se), ratio * np.exp(z * se))
 
 
+def mh_rate_ratio(
+    strata: list[tuple[float, float, float, float]], alpha: float = 0.05
+) -> tuple[float, float, float]:
+    """Mantel-Haenszel ratio of two Poisson rates over strata, with a log-normal interval.
+
+    Each stratum is ``(count_1, exposure_1, count_2, exposure_2)``. The ratio compares the two
+    groups stratum by stratum and weights the comparisons by the strata's exposures, so it
+    compares the groups as if they had the same mix of strata (of age bands, say). The variance
+    of its logarithm is Greenland and Robins's for person-time (1985, *Biometrics* 41:55-68). With
+    one stratum the ratio and its interval are :func:`rate_ratio`'s.
+    """
+    numerator = denominator = variance = 0.0
+    for count_1, exposure_1, count_2, exposure_2 in strata:
+        total = exposure_1 + exposure_2
+        if total <= 0:
+            continue
+        numerator += count_1 * exposure_2 / total
+        denominator += count_2 * exposure_1 / total
+        variance += (count_1 + count_2) * exposure_1 * exposure_2 / total**2
+    if numerator <= 0 or denominator <= 0:
+        return (np.nan, np.nan, np.nan)
+    ratio = numerator / denominator
+    z = stats.norm.ppf(1 - alpha / 2)
+    se = np.sqrt(variance / (numerator * denominator))
+    return (ratio, ratio * np.exp(-z * se), ratio * np.exp(z * se))
+
+
 def wilson_interval(share: float, n: float, alpha: float = 0.05) -> tuple[float, float]:
     """Wilson score interval for a share of ``n`` observations.
 

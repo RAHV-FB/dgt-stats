@@ -52,7 +52,11 @@ population, CORES fuel and Ministry traffic files are read from `data/raw/` wher
 other scripts write the result tables. `microdata.py` builds the Catalan and Barcelona layers. The
 site reads the committed result tables and figures, and a few tracked raw files for coverage years,
 file dates and code labels (the manifest, DGT's dictionary, the INE population files and the
-toll-motorway series).
+toll-motorway series). Every table a page links is offered as a CSV file, and the site's downloads
+page says what each of its columns holds, with its unit, its death window and the kind of each
+interval, and on what terms it may be reused (`src/dgt_stats/dictionary.py`); the site build stops
+if a linked table or column is not described there, or if a page shows a figure without linking the
+tables it is drawn from.
 
 ## Reconciliation with DGT's published totals
 
@@ -85,9 +89,12 @@ columns, and the Ministry's annual kilometres by road type must add up to the pu
 Smaller sources are covered by unit tests of their internal totals.
 
 Where two publications of the same quantity differ, one is kept for as long as it exists rather
-than mixing them. Licence holders by age come from the published class-by-age tables to 2023 and
-the text files from 2024. 24-hour and 30-day deaths are never combined. Provisional figures are not
-used.
+than mixing them. Licence holders by age, and the holders of a car (B) licence among them, come from
+the published class-by-age tables to 2023 and the text files from 2024. In the tables of 2015-2020
+each row is one combination of licence classes held, and the car-licence holders are the rows whose
+combination includes B or a class that requires it; in those of 2021-2023 they are the census total
+less the row of drivers without a B permit (`Sin permiso grupo B`). 24-hour and 30-day deaths are
+never combined. Provisional figures are not used.
 
 ## Definitions
 
@@ -180,8 +187,13 @@ technical notes say so.
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over 2014-2019 and 2022-2025,
 leaving out the pandemic years. Month effects come from quasi-Poisson models with year effects.
-Deaths per tonne of road fuel show whether the summer peak survives a traffic denominator. Fuel is
-not distance, so the page cannot say whether summer is riskier per kilometre.
+Their 95% intervals are for each month alone; p-values adjusted by Holm's method allow for the
+twelve months compared, and refits leaving out one year at a time, or pooling every year from
+2011, show how far the pattern rests on the years pooled. Deaths per tonne of road fuel show
+whether the summer peak survives a traffic denominator. Fuel sold is not distance, and monthly
+sales also move with when fuel is bought, so the page cannot say whether summer is riskier per
+kilometre. The 2020 lockdown months are compared per day with the same months of 2017-2019, with
+a 95% interval for the change in deaths per tonne of fuel and the change against other baselines.
 
 **The 2006 points licence** ([policy](https://rahv-fb.github.io/dgt-stats/policy.html),
 `policy.py`). A segmented Poisson regression of monthly deaths on a pre-trend, month-of-year terms,
@@ -209,10 +221,15 @@ survey's ratio. The ranges replace that choice with each survey alone, parts of 
 or a transfer per licence holder; give the kilometres the surveys do not cover other age mixes (the
 EMEF's weekend stays, MOVILIA 2006's weekend trips and MOVILIA 2007's long journeys); split the
 65-and-over kilometres at 75 in other ways; and place the drivers of unrecorded age in one group. A
-working-day comparison inside Barcelona is reported separately. The estimates, their bootstrap
-intervals and the ranges across assumptions are described in
+working-day comparison inside Barcelona is separate evidence about a different population and cannot
+confirm or bound the national ratios. The estimates, their bootstrap intervals and the ranges across
+assumptions are described in
 [`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md). The one table of ranges is
-`risk_national_ranges.csv`. Sex rates are per licence holder, by sex and licence class.
+`risk_national_ranges.csv`. Rates by sex are per holder of a car (B) licence for car drivers and per
+holder of a licence of any class for all motor-vehicle drivers; men are compared with women both
+crude and at equal age (Mantel-Haenszel over age bands). Per kilometre, the survey's kilometres are
+split by sex, and the range for men against women varies only the regional profile. Deaths once
+involved by age are also compared between drivers of the same sex.
 
 **Vehicles** ([Vehicles](https://rahv-fb.github.io/dgt-stats/vehicles.html), `vehicles.py`). A 2022
 cross-section. Vehicles involved in injury and fatal crashes by type are divided by vehicle-kilometres
@@ -230,22 +247,23 @@ several vehicles of one type can be in the same crash, so they understate the un
 
 **Speed and other recorded factors** ([factors](https://rahv-fb.github.io/dgt-stats/factors.html),
 `factors.py`, `speed.py`). From DGT's speed-factor report and yearly tables: the share of crashes
-and deaths with each factor recorded, and deaths per 100 crashes with and without inappropriate
-speed on the same kind of road. The report covers all regions except two. Police-recorded factors
-are judgements, and how often they are recorded varies by year and by severity, so these are
-associations open to recording bias. The report's road types are matched to the crash records: its
-autovías (the site's dual carriageways) are road code 3, and its urban roads (the site's urban
-streets) are the records' whole urban zone, through-town stretches and urban motorways and autovías
-included. Each road type's ratio pools 2016-2023; its interval is widened by that road type's
-year-to-year dispersion and uses Student's t on the dispersion's 7 degrees of freedom. The summary
-across road types is a weighted summary of unequal ratios: its interval holds for that weighting,
-not for any one road type. Comparing crashes only within the same hour and day of the week shows how
-much of each ratio night-time and weekend driving carry. A factor's share is compared only within
+with each factor recorded, the share of deaths in crashes with speed recorded, and deaths per 100
+crashes with and without inappropriate speed on the same kind of road. The report covers all
+regions except two. Police-recorded factors are judgements, and how often they are recorded varies
+by year and by severity, so these are associations open to recording bias. The report's road types
+are matched to the crash records: its autovías (the site's dual carriageways) are road code 3, and
+its urban roads (the site's urban streets) are the records' whole urban zone, through-town
+stretches and urban motorways and autovías included. Each road type's ratio pools 2016-2023; its
+interval is widened by that road type's year-to-year dispersion and uses Student's t on the
+dispersion's 7 degrees of freedom. The summary across road types is a weighted summary of unequal
+ratios: its interval holds for that weighting, not for any one road type. Comparing crashes only
+within the same hour and day of the week, for urban and for interurban roads over 2014-2023, shows
+how much of those two ratios the hour and the day carry. A factor's share is compared only within
 runs of years without an abrupt one-year jump in it. The rule's thresholds are a convention, so the
 range of thresholds over which the runs stay the same is published with them, and the direction of
 each run is checked against a trend fitted with an interval. A change that moves every series of a
-zone a little in the same year, such as the 2015 step in recorded urban crashes, is not a jump in
-any of them.
+zone in the same year, each by less than the rule's threshold, such as the 2015 step in recorded
+urban crashes, is not a jump in any of them.
 
 **Crash circumstances in Spain** ([severity](https://rahv-fb.github.io/dgt-stats/severity.html),
 `features.py`, `models.py`, `scripts/model.py`). Logistic regressions on all injury crashes in the
@@ -351,8 +369,9 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   pipeline. In CI a test that skips because a layer or table is missing fails instead
   (`REQUIRE_DATA`).
 - Numbers on the site and in `FINDINGS.md` are computed from the committed tables, apart from the
-  coverage years and file dates the site reads from the tracked raw files. Tests guard the
-  qualitative claims, so a sentence that the tables stop supporting fails the build.
+  coverage years and file dates the site reads from the tracked raw files. Checks in the page
+  builders guard many of the qualitative claims, so a guarded sentence that the tables stop
+  supporting fails the build; not every sentence has such a check.
 
 ## Limits
 

@@ -10,6 +10,7 @@ on the pages and in the methodology.
 
 from __future__ import annotations
 
+import calendar
 import json
 import logging
 import re
@@ -350,11 +351,20 @@ def _season_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
     )
     captions["m2_month_effects"] = _caption(
         "Deaths within 30 days in each month against the average month of the same year, per "
-        f"day of the month and per tonne of road fuel sold, Spain, {years}, with 95% intervals",
+        f"day of the month and per tonne of road fuel sold, Spain, {years}, with 95% intervals, "
+        "each for its month taken alone",
         f"{SERIES_SOURCE}; {FUEL_SOURCE}",
     )
 
     changes = summary("season_lockdown")
+    year = seasonality.LOCKDOWN_YEAR
+    before = seasonality.LOCKDOWN_BASELINE
+    baseline = f"{min(before)}–{max(before)}"
+    # The leap day: each month is compared per day, and the caption says which one had 29 days.
+    leap = changes[changes.days == 29]
+    if len(leap) != 1:
+        raise ValueError(f"season charts: expected one month of 29 days, got {len(leap)}")
+    leap_month = calendar.month_name[int(leap.month.iloc[0])]
     lockdown = changes.melt(
         id_vars=["month", "month_label"],
         value_vars=["deaths_change", "road_fuel_tonnes_change"],
@@ -372,7 +382,7 @@ def _season_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         "series_label",
         "change",
         figures_dir / "m3_lockdown.svg",
-        "2020 against the same month of 2017–2019: deaths and road fuel sold",
+        f"{year} against the same month of {baseline}, per day: deaths and road fuel sold",
         order=list(dict.fromkeys(lockdown.series_label)),
         reference=0,
         percent=True,
@@ -380,9 +390,10 @@ def _season_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         styles=_season_styles(lockdown),
     )
     captions["m3_lockdown"] = _caption(
-        "Change in deaths within 30 days and in road fuel sold (petrol plus diesel) in each month "
-        "of 2020 against the mean of the same month in 2017–2019, Spain; the state of alarm "
-        "began on 14 March 2020",
+        "Change per day in deaths within 30 days and in road fuel sold (petrol plus diesel) in "
+        f"each month of {year} against the mean of the same month in {baseline}, Spain "
+        f"({leap_month} {year} had {int(leap.days.iloc[0])} days); the state of alarm began on "
+        f"14 March {year}",
         f"{SERIES_SOURCE}; {FUEL_SOURCE}",
     )
 
@@ -390,14 +401,22 @@ def _season_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
 def _sex_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
     ratios = summary("drivers_sex_ratios")
     short = {
-        "involved_per_1000_licences": "Involved, per licence holder",
-        "deaths_per_million_licences": "Killed, per licence holder",
+        "involved_per_1000_licences": "Involved, per car-licence holder",
+        "deaths_per_million_licences": "Killed, per car-licence holder",
         "deaths_per_1000_involved": "Killed, once involved",
     }
     cars = ratios[ratios.scope == "car"].assign(panel=lambda f: f.measure.map(short))
     rates_table = summary("drivers_sex_rates")
     (pooled,) = rates_table.years.unique()
     pooled = str(pooled).replace("-", "–")
+    # Beside the crude ratio at 18 and over, the ratio at equal age (Mantel-Haenszel over bands).
+    adjusted = cars[cars.band == "18+"].assign(
+        band_label="18 and over, at equal age",
+        ratio=lambda f: f.ratio_age_adjusted,
+        low=lambda f: f.age_adjusted_low,
+        high=lambda f: f.age_adjusted_high,
+    )
+    cars = pd.concat([cars, adjusted], ignore_index=True)
     plots.dot_interval_panels(
         cars,
         "panel",
@@ -419,9 +438,10 @@ def _sex_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
     adults = rates_table[(rates_table.scope == "car") & (rates_table.band == "18+")]
     captions["a3_sex_ratios"] = _caption(
         "Men's rates divided by women's among private-car drivers (taxis and ride-hailing cars "
-        "excluded), by age: involvement in injury crashes and death within 30 days per licence "
-        f"holder, and death per driver involved, Spain, {pooled} pooled, with 95% intervals. "
-        "The estimates per kilometre are given in the text",
+        "excluded), by age band and at 18 and over, crude and at equal age (men and women "
+        "compared within each band): involvement in injury crashes and death within 30 days per "
+        f"holder of a car (B) licence, and death per driver involved, Spain, {pooled} pooled, "
+        "with 95% intervals. The estimates per kilometre are given in the text",
         f"{TABLES_SOURCE}; {CENSUS_SOURCE}",
         f"{int(adults.drivers_involved.sum()):,} drivers involved",
     )
@@ -918,9 +938,11 @@ MISSINGNESS_FIELDS = {
     "ACERA": "Pavement",
     "TRAZADO_PLANTA": "Road alignment",
 }
-# The fields that apply only at a junction (junction type, right-of-way flags, crossing road): the
-# missing-values table cannot say which crashes they apply to, so the chart leaves them out.
-JUNCTION_ONLY = {"NUDO_INFO", "CARRETERA_CRUCE", *codes.PRIORI_COLUMNS}
+# The fields that describe a junction: its type and the right-of-way flags, which apply at a
+# junction and, away from one, only where a value is recorded (``dgt_coding.statuses``), and the
+# crossing road, which applies only at a junction. The missing-values table counts every crash and
+# cannot say which crashes those are, so the chart leaves the three out.
+JUNCTION_DETAIL = {"NUDO_INFO", "CARRETERA_CRUCE", *codes.PRIORI_COLUMNS}
 # Fields DGT fills in only when the condition was present: an empty cell is the recorded "no".
 PRESENCE_FIELDS = ("CONDICION_NIEBLA", "CONDICION_VIENTO")
 # Optional fields whose empty cells DGT's dictionary does not define, named in the caption as
@@ -949,11 +971,11 @@ def recorded_where_applicable(profile: pd.DataFrame) -> pd.DataFrame:
     applicable" placeholder (both in ``share_not_applicable``) or when the cell is empty in a
     field whose dictionary defines an empty cell as not applicable (the island field). An empty
     fog or strong-wind cell is the recorded "no". Every other empty cell, 999, an explicit
-    unknown code and the placeholders count as missing. The fields that apply only at a junction
-    are left out (:data:`JUNCTION_ONLY`), and the rows run from the most completely recorded
-    down.
+    unknown code and the placeholders count as missing. The junction type, the right-of-way flags
+    and the crossing road are left out (:data:`JUNCTION_DETAIL`), and the rows run from the most
+    completely recorded down.
     """
-    rest = profile[~profile.column.isin(JUNCTION_ONLY)]
+    rest = profile[~profile.column.isin(JUNCTION_DETAIL)]
     meaning = rest.column.map(empty_means)
     not_applicable = rest.share_not_applicable + rest.share_empty.where(
         meaning.eq("not applicable"), 0.0
@@ -979,7 +1001,7 @@ def _data_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         figures_dir / "d1_missingness.svg",
         "Share of crashes with a value recorded where the field applies, by field and year",
     )
-    columns = sorted(set(profile.column) - JUNCTION_ONLY)
+    columns = sorted(set(profile.column) - JUNCTION_DETAIL)
     meaning = {column: empty_means(column) for column in columns}
     empty_na = [MISSINGNESS_FIELDS[c].lower() for c in columns if meaning[c] == "not applicable"]
     optional = profile[profile.column.isin(OPTIONAL_FIELDS)].groupby("column").share_empty.mean()
@@ -1013,8 +1035,9 @@ def _data_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         "specified), an explicit unknown code, a placeholder (kilometre post 9999, and 1000 in "
         "2019; municipality 00000) or any other empty cell, although in the "
         f"{optional_names} field an empty cell may also mean there was nothing to record. The "
-        "junction type, the right-of-way flags and the crossing road apply only at a junction "
-        "and are not drawn",
+        "junction type, the right-of-way flags and the crossing road apply at a junction, and "
+        "the first two away from one only where a value is recorded; the table this figure is "
+        "drawn from cannot identify those crashes, so the three fields are not drawn",
         MICRODATA_SOURCE,
         f"{int(profile.groupby('year').rows.first().sum()):,} crashes",
     )
