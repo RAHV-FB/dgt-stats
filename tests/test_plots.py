@@ -105,7 +105,7 @@ def test_the_missing_values_chart_leaves_not_applicable_out() -> None:
             ("ACERA", {"not_applicable": 0.8, "not_specified": 0.05}),
             # A presence field: every crash is recorded, a blank being the recorded "no".
             ("CONDICION_NIEBLA", {"empty": 0.9}),
-            # The fields that apply only at a junction are not drawn.
+            # The junction type, the right-of-way flags and the crossing road are not drawn.
             ("NUDO_INFO", {"empty": 0.6}),
             ("CARRETERA_CRUCE", {"empty": 0.97}),
             *[(column, {"not_specified": 0.6}) for column in codes.PRIORI_COLUMNS],

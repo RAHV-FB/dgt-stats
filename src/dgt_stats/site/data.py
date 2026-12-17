@@ -232,7 +232,18 @@ def _rates() -> str:
             ),
         }
     )
-    vehicles = "motorcycles, cars, vans, trucks and buses"
+    # The rates per vehicle on the road are the vehicles page's: vehicles involved in crashes,
+    # whoever was killed or hurt, and their own occupants killed, over the circulating fleet.
+    per_vehicle = read_table("q6_rates_2022")
+    _require(
+        {
+            "the rates per vehicle count vehicles involved in crashes, or their occupants killed, "
+            "over the circulating fleet": set(per_vehicle.measure)
+            == {"injury_involvement", "fatal_involvement", "occupant_deaths"}
+            and per_vehicle.per_100k_vehicles.notna().all()
+            and bool(per_vehicle.denominator.str.startswith("circulating fleet").all()),
+        }
+    )
     denominators = [
         (
             "Per resident",
@@ -244,10 +255,15 @@ def _rates() -> str:
             "Counts only drivers: on the drivers page, car drivers involved in injury crashes, "
             "injured or not.",
         ),
-        ("Per registered vehicle", f"Counts only the occupants of {vehicles}."),
+        (
+            "Per vehicle on the road",
+            "Counts the vehicles of each type involved in crashes, whoever was killed or hurt, "
+            "or, where stated, their own occupants killed, against DGT's circulating fleet of "
+            "that type.",
+        ),
         (
             "Per tonne of road fuel",
-            "Tonnes of petrol and diesel sold: the only annual measure of traffic that covers "
+            "Tonnes of petrol and diesel sold: the only yearly series of traffic that covers "
             "every road.",
         ),
         (
@@ -270,13 +286,15 @@ def _rates() -> str:
         "<p>Each rate pairs a count with a denominator meant to contain it:</p>"
         + facts(denominators, "Denominators")
         + "<p>Pedestrians and cyclists hold no licence for the trip in which they are hurt and "
-        "travel in no registered vehicle, so they are counted against residents and road fuel "
-        "only. Road fuel stands in for the kilometres driven on all roads, and the kilometres "
+        "travel in no registered vehicle, so the rates per licence holder and per vehicle do not "
+        "count them; the rates per resident, per tonne of road fuel and per kilometre measured "
+        "on interurban roads count their deaths with everyone else's. Road fuel stands in for "
+        "the kilometres driven on all roads, and the kilometres "
         "by driver age carry two regional surveys to Spain; neither can be tested for Spain as "
         "a whole. Some rates do not fully meet the rule, and each page says "
         "so: rates per resident count visitors' deaths, rates per licence holder (by sex) "
-        "count unlicensed and foreign drivers, rates per registered vehicle and "
-        "by vehicle type count foreign vehicles, the kilometres by vehicle type include "
+        "count unlicensed and foreign drivers, rates by vehicle type count foreign vehicles, "
+        "the kilometres by vehicle type include "
         "Spanish vehicles' driving abroad, and interurban deaths are compared with "
         "national road fuel only as a check.</p>"
         "<h3>How often crashes happen and how deadly they are</h3>"
@@ -748,8 +766,8 @@ def _missingness_alt(missing: pd.DataFrame) -> str:
         f"to, by field and year, {_span(years)}, from the most completely recorded field down. "
         f"The {_join(list(CORE_FIELDS.values()))} are recorded in nearly every crash. "
         "Fields that apply only to some crashes, such as the pavement and island fields, are "
-        "recorded in most of the crashes they apply to. The fields that apply only at a "
-        "junction are not drawn."
+        "recorded in most of the crashes they apply to. The junction type, the right-of-way "
+        "flags and the crossing road are not drawn."
     )
 
 
@@ -758,6 +776,11 @@ def _records(captions: dict[str, str]) -> str:
     artefacts = read_table("ml_recording_artefacts")
     semantics = read_table("mq_bcn_count_semantics").set_index("check").value
     missing = read_table("missingness_by_year")
+    # The share of crashes not flagged away from a junction: those at one and the few with no flag,
+    # which keep their junction fields as recorded (``dgt_coding.statuses``). Fields that applied
+    # only at a junction would apply to exactly this share.
+    junctions = read_table("dgt_audit_junction_coding")
+    not_away = 1 - float(junctions.away_from_junction.sum() / junctions.crashes.sum())
     limit = recording.RATIO_LIMIT
     catalan = artefacts[artefacts.verdict == "outcome-dependent recording"]
     in_main = [
@@ -855,6 +878,20 @@ def _records(captions: dict[str, str]) -> str:
             .lower()
             == "no aplica"
             and island_empty > 0.5,
+            "the junction type and the right-of-way flags apply at a junction and, away from one, "
+            "only where a value is recorded": set(dgt_coding.JUNCTION_FIELDS)
+            == {"NUDO_INFO", *codes.PRIORI_COLUMNS}
+            and bool(
+                regional.set_index("field")
+                .loc[list(dgt_coding.JUNCTION_FIELDS)]
+                .applies_share.between(not_away, 1, inclusive="neither")
+                .all()
+            ),
+            "the figure leaves out the junction type, the right-of-way flags and the crossing "
+            "road, and its caption says where they apply": figure_data.JUNCTION_DETAIL
+            == {*dgt_coding.JUNCTION_FIELDS, "CARRETERA_CRUCE"}
+            and "the first two away from one only where a value is recorded"
+            in captions.get("d1_missingness", ""),
         }
     )
     sources = f'<a href="sources.html">{TITLES["sources"]}</a>'
@@ -880,7 +917,8 @@ def _records(captions: dict[str, str]) -> str:
         "zero the victims add up in every crash.</p>"
         "<p>The audit of DGT's records counts a field as unrecorded when it is “not specified”, "
         "“unknown” or empty in a crash it applies to: the junction type and the right-of-way "
-        "flags, for instance, do not apply to a crash away from a junction. Of the "
+        "flags, for instance, do not apply to a crash away from a junction unless a value is "
+        "recorded there. Of the "
         f"{_fmt_int(len(questions))} fields it examines (the "
         f"{_fmt_int(int(priority.sum()))} right-of-way flags counted as one), "
         f"{_words(mostly_blank)} are unrecorded in more than {_fmt_pct(MOSTLY_BLANK, 0)} of "
@@ -897,7 +935,9 @@ def _records(captions: dict[str, str]) -> str:
         "empty, which DGT's dictionary defines as not applicable, in "
         f"{_fmt_pct(island_empty, 0)}. In the figure an empty fog or strong-wind field counts "
         "as recorded. The junction type, the right-of-way flags and the crossing road apply "
-        "only at a junction, which this table cannot identify, so they are not drawn.</p>"
+        "at a junction, and the first two away from one only where a value is recorded. The "
+        "table of missing values by field and year cannot identify those crashes, so the three "
+        "fields are not drawn.</p>"
         + figure("d1_missingness", _missingness_alt(missing), captions)
         + "<p>Recording can also depend on the outcome. Fatal crashes may be investigated more "
         "fully, so fields left unspecified in non-fatal crashes are more often filled in for "
@@ -926,14 +966,48 @@ def _checks() -> str:
     validation = read_table("validation")
     failing = validation[~validation.passed.astype(bool)]
     _require({"every reconciliation check passes": failing.empty})
+    # The years each check of the crash records covers (``validate.run_checks``), and what it
+    # counts: the part of each unit before the province, month, zone or metric it is split by.
+    checks = dict(tuple(validation.groupby("check")))
+    years = {check: _runs(rows.year.dropna()) for check, rows in checks.items()}
+    units = {
+        check: {str(unit).split(":")[0] for unit in rows.unit} for check, rows in checks.items()
+    }
+    victims = {"deaths_24h", "deaths_30d", "hospitalised_30d", "victims_30d"}
+    _require(
+        {
+            "every code of the crash records is checked against the dictionary": (
+                "code_domain" in checks
+            ),
+            "crashes and victims by severity are checked per year over the same years": (
+                years["row_count"] == years["victim_total"] and units["victim_total"] >= victims
+            ),
+            "crashes and deaths are checked by province and by month in the same years": (
+                years["table_1_1_province"] == years["table_3_1_month"]
+                and units["table_1_1_province"]
+                == units["table_3_1_month"]
+                == {"crashes", "deaths_30d"}
+            ),
+            "deaths by road-user type and the vehicles involved are checked in the same years": (
+                years["table_2_2_deaths"] == years["table_2_3_vehicles"]
+                and units["table_2_3_vehicles"] == {"vehicles"}
+            ),
+            "the speed report's crashes and deaths are checked in all its zones": (
+                units["speed_report_scope"] == {"all", "urban", "interurban"}
+            ),
+        }
+    )
     return (
         '<h2 id="checks">Checks on the data</h2>'
         "<p>Before any analysis, reconciliation checks tie DGT's crash records, yearbook tables "
         "and driver census to DGT's published totals. Every check passes. On the crash records "
         "they confirm that every code is in DGT's dictionary and compare crashes, victims and "
-        "deaths by year, province, month and vehicle type with the yearbook and DGT's "
-        "statistical tables, and the crashes and deaths of the speed report's provinces with "
-        "that report. The other checks compare the driver census and the yearbook's driver "
+        f"deaths per year with the yearbook ({years['row_count']}). Against DGT's statistical "
+        "tables they compare crashes and deaths by province and by month for "
+        f"{years['table_1_1_province']}, and deaths by road-user type and the total of vehicles "
+        f"involved for {years['table_2_2_deaths']}; against the speed report, the crashes and "
+        f"deaths of its provinces for {years['speed_report_scope']}. The other checks compare "
+        "the driver census and the yearbook's driver "
         "tables with DGT's published totals. The kilometre table by owner's age reconciles with "
         "the same release's published fleet to within "
         f"{_fmt_pct(io_exposure.KM_OWNER_TOLERANCE)}, the margin left by owners DGT could not "
@@ -979,8 +1053,9 @@ def _reproduce() -> str:
         "archived files, and the road-to-straight-line ratio and benchmarks of the EMEF's 2021 "
         "distance report. Run in this order, from the repository root:</p>"
         f"<ol>{rows}</ol>"
-        "<p>Each page reads its numbers from the result tables, and the build stops if a table "
-        "no longer supports a sentence that describes it. Automated tests rerun the checks on "
+        "<p>Each page reads its numbers from the result tables and checks many of its "
+        "statements against them: the build stops if a table no longer supports a checked "
+        "statement. Not every sentence has such a check. Automated tests rerun the checks on "
         f'every change. The <a href="{REPO_URL}#reproduce">README</a> gives the set-up and the '
         f'running times; the <a href="{DOCS_URL}/methodology.md">implementation notes</a> name '
         f'the module behind each method and the <a href="{DOCS_URL}/data_sources.md">source '

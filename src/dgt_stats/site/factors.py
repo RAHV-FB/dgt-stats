@@ -2,7 +2,7 @@
 compared only within runs of years without an abrupt jump in the series. How the speed report
 and the crash records are combined, the model behind the adjusted ratio and the break rule are
 technical notes on the methodology page (``technical_notes``). Every number is read from the
-factor and speed tables and every qualitative sentence is checked against them."""
+factor and speed tables, and many qualitative sentences are checked against them."""
 
 from __future__ import annotations
 
@@ -69,10 +69,18 @@ def _facts() -> SimpleNamespace:
     yearly = speed["yearly"]
     by_type = yearly[yearly.totals_source == "microdata"]
     types_span = f"{int(by_type.year.min())}–{int(by_type.year.max())}"
-    # The years in which the crash records reproduce the report's totals by zone (validate.py).
+    # The years in which the crash records reproduce the report's totals: every zone, crashes and
+    # deaths, checked by ``validate.check_speed_report_scope``.
     scope = read_table("validation")
     scope = scope[scope.check == "speed_report_scope"]
     scope_years = sorted({int(year) for year in scope.year})
+    reconciled = {
+        int(year)
+        for year, rows in scope.groupby("year")
+        if rows.passed.astype(bool).all()
+        and set(rows.unit)
+        == {f"{zone}:{metric}" for zone in factors.ZONE_LABELS for metric in ("crashes", "deaths")}
+    }
     crude, rate = float(adjusted.crude_ratio), float(adjusted.rate_ratio)
     adjusted_ci = f"{float(adjusted.ratio_low):.2f}–{float(adjusted.ratio_high):.2f}"
     where_share = 1 - math.log(rate) / math.log(crude)
@@ -230,7 +238,8 @@ def _facts() -> SimpleNamespace:
     urban_deaths_step = float(urban_deaths.loc[step_to] / urban_deaths.loc[first]) - 1
     urban_step_ratios = changes[(changes.zone == "urban") & (changes.to_year == step_to)]
     # The report gives five factors and the page follows four: the drug series is left out
-    # (factors.OMITTED_FACTORS), and its urban share rose that year, so only the four fell.
+    # (factors.OMITTED_FACTORS), and its urban share rose that year, so only the four fell. The
+    # tables step stops if the report's labels differ from these (``factors.factor_shares``).
     followed = int(shares.index.get_level_values("factor").nunique())
     report_factors = len(factors.FACTOR_LABELS) + len(factors.OMITTED_FACTORS)
     urban_step_falls = 1 - urban_step_ratios.share_ratio
@@ -272,6 +281,11 @@ def _facts() -> SimpleNamespace:
     n_type_years = int(by_type.year.nunique())
     type_df = int(types.df.iloc[0])
     checks = {
+        "the crash records reproduce the report's totals in every year of the road-type "
+        "comparison, and only in those": reconciled == {int(year) for year in by_type.year},
+        "the report records five factors and the page reads the four it labels": report_factors == 5
+        and set(numbers["shares"].index.get_level_values("factor"))
+        == set(factors.FACTOR_LABELS.values()),
         "speed crashes are a larger share of deaths than of crashes": float(latest.share_of_deaths)
         > float(latest.share_of_crashes),
         "the adjusted ratio is above one and below the crude one": 1 < rate < crude,
@@ -735,9 +749,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         "road type, and the injury crashes with each of five factors recorded, four of which "
         "the page follows. Totals of all crashes on each interurban road type come from DGT's "
         "crash records for the same provinces, which reproduce the report's totals exactly in "
-        f"every year from {f.scope_years[0]} to {f.scope_years[-1]}; the report's interurban "
-        "categories are matched to the records' road types by name, a match checked only through "
-        "the interurban total.</p>"
+        f"every year both cover, {f.scope_years[0]} to {f.scope_years[-1]}, the years of the "
+        "comparison by road type; the report's interurban categories are matched to the records' "
+        "road types by name, a match checked only through the interurban total.</p>"
         "<p>The report's <span lang=\"es\">autopistas</span>, the page's motorways, are the "
         "records' road codes 1 and 2, and its <span lang=\"es\">autovías</span>, the page's dual "
         "carriageways, code 3; conventional roads with a dual carriageway (code 5) count among "

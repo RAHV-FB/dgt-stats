@@ -18,6 +18,7 @@ Writes ``reports/tables/source_comparison.csv`` (one row per source and question
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from dgt_stats import io_population
@@ -72,14 +73,28 @@ def dgt_microdata() -> list[tuple[str, str, str]]:
     duplicates = int(frame.duplicated(["ANYO", "ID_ACCIDENTE"]).sum())
     regional = _table("dgt_audit_regional")
     if regional is not None:
+        # The right-of-way flags answer one question in several columns, unrecorded together, so
+        # they count as one field, as on the pages (``site.sources``, ``site.data``).
+        priority = regional.field.str.startswith("PRIORI_")
+        if float(np.ptp(regional[priority].unrecorded_share)) >= 0.01 or bool(
+            regional[priority].comparable_across_provinces.astype(bool).nunique() != 1
+        ):
+            raise ValueError("the right-of-way flags are no longer recorded together")
+        fields = pd.concat(
+            [
+                regional[~priority],
+                regional[priority].nlargest(1, "unrecorded_share").assign(field="right of way"),
+            ]
+        ).set_index("field")
+        uneven = int((~fields.comparable_across_provinces.astype(bool)).sum())
         missing = (
             f"median share unrecorded (not specified, unknown or blank, among the crashes each "
-            f"field applies to) over {len(regional)} circumstance fields "
-            f"{regional.unrecorded_share.median():.1%}, "
-            f"highest {regional.unrecorded_share.max():.0%} "
-            f"({regional.loc[regional.unrecorded_share.idxmax(), 'field']}); "
-            f"{int((~regional.comparable_across_provinces).sum())} fields vary by more than 10 "
-            "points between provinces"
+            f"field applies to) over {len(fields)} circumstance fields (the "
+            f"{int(priority.sum())} right-of-way flags counted as one) "
+            f"{fields.unrecorded_share.median():.1%}, "
+            f"highest {fields.unrecorded_share.max():.0%} "
+            f"({fields.unrecorded_share.idxmax()}); "
+            f"{uneven} fields vary by more than 10 points between provinces"
         )
     else:
         missing = "run `scripts/microdata.py analyse` for the measured shares"
@@ -227,8 +242,8 @@ def dgt_aggregates() -> list[tuple[str, str, str]]:
         ),
         (
             "never used for",
-            "rates for individual crashes; per-km rates by driver age (the "
-            "kilometres are by owner age)",
+            "rates for individual crashes; the age split of DGT's kilometres, which is by "
+            "owner age (only the car-kilometre total is used for the rates per km by driver age)",
             "documentation",
         ),
     ]
@@ -356,8 +371,9 @@ def catalonia_file() -> list[tuple[str, str, str]]:
         ("known recording artefacts", f"{artefact_text}; {_road_type_break(frame)}", "measured"),
         (
             "used for",
-            "the model of whether a severe crash was fatal and its tests on held-out years "
-            "and places",
+            "the fatal shares by circumstance, and the crashes with a death or serious injury "
+            "by year and per resident by province (Catalonia page); the model of whether a "
+            "severe crash was fatal and its tests on held-out years and places",
             "documentation",
         ),
         (

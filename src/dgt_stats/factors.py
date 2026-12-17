@@ -501,11 +501,14 @@ def factor_shares() -> pd.DataFrame:
     """Injury crashes with each concurrent factor recorded, and their share, per year and zone."""
     report = _report()
     rows = report[(report.breakdown == "factors") & (report.metric == "crashes")]
+    # In every zone the report's factors are those read and the one left out, which the pages
+    # count: a label added or dropped stops the build.
+    expected = {*FACTOR_LABELS, *OMITTED_FACTORS}
+    found = {zone: set(labels) for zone, labels in rows.groupby("zone").category}
+    if not found or any(labels != expected for labels in found.values()):
+        raise ValueError(f"speed report: factor labels {found}, expected {sorted(expected)}")
     rows = rows[~rows.category.isin(OMITTED_FACTORS)]
     rows = rows.assign(year=rows.column.astype(int), factor=rows.category.map(FACTOR_LABELS))
-    if rows.factor.isna().any():
-        unknown = sorted(rows.loc[rows.factor.isna(), "category"].unique())
-        raise ValueError(f"speed report: unexpected factor labels {unknown}")
     totals = report_totals().set_index(["year", "zone"]).crashes
     out = rows[["year", "zone", "factor", "value"]].rename(columns={"value": "crashes"})
     out["all_crashes"] = [totals.loc[(y, z)] for y, z in zip(out.year, out.zone)]

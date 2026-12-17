@@ -96,8 +96,8 @@ No record is linked across sources and there is no merged crash database.
 - A model is compared with a simple table on later records it has not seen, and is kept only if it
   does better. Negative results are reported.
 - Numbers on the site are computed from the committed tables, and coverage years and file dates
-  from the tracked raw files. Qualitative claims are guarded by tests that fail when the tables stop
-  supporting them.
+  from the tracked raw files. Many qualitative claims are guarded by checks that stop the site build
+  when the tables stop supporting them; not every sentence has such a check.
 - Published studies may define a method but never supply an observation, a coefficient or an effect
   size.
 - A few values are typed in. Some come from documents that are not archived here: the EMEF 2021

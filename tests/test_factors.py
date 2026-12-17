@@ -65,6 +65,24 @@ def test_scoped_microdata_reproduce_the_report_totals() -> None:
 
 
 @pytestmark_data
+def test_the_report_records_the_five_factors_the_pages_count(monkeypatch) -> None:
+    report = factors._report()
+    shares = factors.factor_shares()
+    assert set(shares.factor) == set(factors.FACTOR_LABELS.values())
+    assert len(factors.FACTOR_LABELS) + len(factors.OMITTED_FACTORS) == 5
+    factor_rows = report.breakdown == "factors"
+    # A report without the drug series, or with a factor the pages do not know, stops the build.
+    dropped = report[~(factor_rows & report.category.isin(factors.OMITTED_FACTORS))]
+    added = pd.concat(
+        [report, report[factor_rows & (report.category == "Alcohol")].assign(category="Sueño")]
+    )
+    for changed in (dropped, added):
+        monkeypatch.setattr(factors, "_report", lambda changed=changed: changed)
+        with pytest.raises(ValueError, match="speed report: factor labels"):
+            factors.factor_shares()
+
+
+@pytestmark_data
 def test_speed_severity_is_higher_everywhere_and_adjustment_shrinks_it() -> None:
     pooled = factors.speed_severity_pooled().set_index("road_type")
     detail = pooled.drop(index="adjusted")

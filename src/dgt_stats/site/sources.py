@@ -395,16 +395,24 @@ def _audit() -> str:
     regional = read_table("dgt_audit_regional")
     junctions = read_table("dgt_audit_junction_coding")
     # What counts as unrecorded: blank fog and wind fields are the recorded "no", and the junction
-    # fields do not apply away from a junction.
+    # fields apply at a junction and, away from one, only where a value is recorded
+    # (``dgt_coding.statuses``): some crashes flagged away from a junction, not all of them. The
+    # few crashes with no flag keep their junction fields, so fields that applied only at a
+    # junction would apply to every crash not flagged away from one, and to no other.
     shares = regional.set_index("field")
+    not_away = 1 - float(junctions.away_from_junction.sum() / junctions.crashes.sum())
     _check(
         all(dgt_coding.presence_field(f) for f in ("CONDICION_NIEBLA", "CONDICION_VIENTO"))
         and float(shares.loc[["CONDICION_NIEBLA", "CONDICION_VIENTO"]].unrecorded_share.max()) == 0
         and {"NUDO_INFO", *codes.PRIORI_COLUMNS} == set(dgt_coding.JUNCTION_FIELDS)
-        and bool((shares.loc[list(dgt_coding.JUNCTION_FIELDS)].applies_share < 1).all()),
+        and bool(
+            shares.loc[list(dgt_coding.JUNCTION_FIELDS)]
+            .applies_share.between(not_away, 1, inclusive="neither")
+            .all()
+        ),
         "sources",
         "the fog and wind fields are filled in only when present; the junction fields apply "
-        "only at a junction",
+        "at a junction and, away from one, only where a value is recorded",
     )
     priority = regional[regional.field.str.startswith("PRIORI_")]
     others = regional[~regional.field.str.startswith("PRIORI_")]
@@ -511,7 +519,8 @@ def _audit() -> str:
         "rates, and the records for the Catalan provinces code some fields their own way. A "
         "field counts as unrecorded when it is “not specified”, “unknown” or left blank in a "
         "crash it applies to. The junction type and the fields that record who had right of way "
-        "apply only to a crash at a junction, and DGT fills in the fog and wind fields only when "
+        "apply to a crash at a junction, and to one away from a junction only where a value is "
+        "recorded. DGT fills in the fog and wind fields only when "
         "there was fog or strong wind, so a blank there means there was none, except in a few "
         'province-years that code them another way (<a href="data.html#coding-breaks">coding '
         "breaks</a>).</p>"
@@ -522,9 +531,9 @@ def _audit() -> str:
         f"{_fmt_int(dgt_coding.MIN_PROVINCE_CRASHES)} crashes, counting only the crashes each "
         "field applies to. The junction type is among them only because of the Catalan "
         f"provinces' records from {inverted_from}: without them its unrecorded "
-        f"share varies by {junction_without * 100:.0f} points. Among crashes recorded at a "
-        "junction, the share with the right-of-way "
-        f"fields unrecorded runs from {_fmt_pct(priority.province_min.min(), 0)} in one province "
+        f"share varies by {junction_without * 100:.0f} points. Among the crashes the "
+        "right-of-way fields apply to, the share with them "
+        f"unrecorded runs from {_fmt_pct(priority.province_min.min(), 0)} in one province "
         f"to {_fmt_pct(priority.province_max.max(), 0)} in another, and reaches "
         f"{_fmt_pct(worst_without, 0)} without the Catalan provinces' records from "
         f"{inverted_from}, described next. Fields that are always filled in can still be coded "

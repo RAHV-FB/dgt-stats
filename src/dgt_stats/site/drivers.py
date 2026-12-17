@@ -12,8 +12,8 @@ age were estimated from the EMEF working-day survey and the Madrid household sur
 (``scripts/exposure_risk.py``; ``docs/DRIVER_AGE_EXPOSURE.md``), what DGT's kilometres are made of,
 what the ranges span, the check in Barcelona and the caveat on drivers aged 75 and over.
 
-Every number is read from the ``risk_*``, ``emef_*`` and ``drivers_sex_*`` tables, and every
-sentence of the page and its notes is checked against them (``_facts``) before either is written.
+Every number is read from the ``risk_*``, ``emef_*`` and ``drivers_sex_*`` tables, and many
+sentences of the page and its notes are checked against them (``_facts``) before either is written.
 """
 
 from __future__ import annotations
@@ -115,6 +115,16 @@ def _facts() -> SimpleNamespace:
     men_share = float(read_table("risk_sex_per_km").men_share_of_km.iloc[0])
     killed = {g: float(severity.loc[g, "killed_per_1000_involved"]) for g in severity.index}
     unknown_share = float(numerator.unknown_share.iloc[0])
+    # The rates leave the drivers of unrecorded age out of the involved and the killed alike, so
+    # each count's own share is what its rates lose.
+    known, unrecorded = numerator.loc[list(GROUPS)].sum(), numerator.loc["unknown"]
+    unknown_killed_share = float(unrecorded.killed / (known.killed + unrecorded.killed))
+    # Within the table's precision; a share over other groups would differ by far more.
+    _check(
+        abs(float(unrecorded.involved / (known.involved + unrecorded.involved)) - unknown_share)
+        < 1e-6,
+        "the share of drivers of unrecorded age is taken over the same groups as the rates",
+    )
     working, non_working = national.working_days(YEAR)
     # The two surveys' provinces and Spain's young licence holding, and both surveys carried per
     # licence holder.
@@ -895,8 +905,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{float(f.b_licence.loc['licence holders of any class', 'ratio']):.2f} "
         f"to {float(f.b_licence.loc['B-licence holders', 'ratio']):.2f}.</p>"
         "<h3>Drivers whose age is not recorded</h3>"
-        f"<p>They are {_fmt_pct(f.unknown_share)} of the drivers involved and are left out of "
-        "every rate, which lowers each absolute rate by that share. The ratios assume their "
+        f"<p>They are {_fmt_pct(f.unknown_share)} of the drivers involved and "
+        f"{_fmt_pct(f.unknown_killed_share)} of those killed, and leaving them out lowers each "
+        f"rate of involvement by about {_fmt_pct(f.unknown_share)} and of deaths per kilometre "
+        f"by about {_fmt_pct(f.unknown_killed_share)}. The ratios assume their "
         "ages follow the recorded mix. That is doubtful: across all vehicle types, "
         f"{_fmt_pct(float(f.fled.loc['unknown', 'fled_share']), 0)} of the drivers whose age is "
         f"not recorded left the scene, against {_fmt_pct(f.fled_recorded_share)} of the others, "

@@ -913,9 +913,11 @@ MISSINGNESS_FIELDS = {
     "ACERA": "Pavement",
     "TRAZADO_PLANTA": "Road alignment",
 }
-# The fields that apply only at a junction (junction type, right-of-way flags, crossing road): the
-# missing-values table cannot say which crashes they apply to, so the chart leaves them out.
-JUNCTION_ONLY = {"NUDO_INFO", "CARRETERA_CRUCE", *codes.PRIORI_COLUMNS}
+# The fields that describe a junction: its type and the right-of-way flags, which apply at a
+# junction and, away from one, only where a value is recorded (``dgt_coding.statuses``), and the
+# crossing road, which applies only at a junction. The missing-values table counts every crash and
+# cannot say which crashes those are, so the chart leaves the three out.
+JUNCTION_DETAIL = {"NUDO_INFO", "CARRETERA_CRUCE", *codes.PRIORI_COLUMNS}
 # Fields DGT fills in only when the condition was present: an empty cell is the recorded "no".
 PRESENCE_FIELDS = ("CONDICION_NIEBLA", "CONDICION_VIENTO")
 # Optional fields whose empty cells DGT's dictionary does not define, named in the caption as
@@ -944,11 +946,11 @@ def recorded_where_applicable(profile: pd.DataFrame) -> pd.DataFrame:
     applicable" placeholder (both in ``share_not_applicable``) or when the cell is empty in a
     field whose dictionary defines an empty cell as not applicable (the island field). An empty
     fog or strong-wind cell is the recorded "no". Every other empty cell, 999, an explicit
-    unknown code and the placeholders count as missing. The fields that apply only at a junction
-    are left out (:data:`JUNCTION_ONLY`), and the rows run from the most completely recorded
-    down.
+    unknown code and the placeholders count as missing. The junction type, the right-of-way flags
+    and the crossing road are left out (:data:`JUNCTION_DETAIL`), and the rows run from the most
+    completely recorded down.
     """
-    rest = profile[~profile.column.isin(JUNCTION_ONLY)]
+    rest = profile[~profile.column.isin(JUNCTION_DETAIL)]
     meaning = rest.column.map(empty_means)
     not_applicable = rest.share_not_applicable + rest.share_empty.where(
         meaning.eq("not applicable"), 0.0
@@ -974,7 +976,7 @@ def _data_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         figures_dir / "d1_missingness.svg",
         "Share of crashes with a value recorded where the field applies, by field and year",
     )
-    columns = sorted(set(profile.column) - JUNCTION_ONLY)
+    columns = sorted(set(profile.column) - JUNCTION_DETAIL)
     meaning = {column: empty_means(column) for column in columns}
     empty_na = [MISSINGNESS_FIELDS[c].lower() for c in columns if meaning[c] == "not applicable"]
     optional = profile[profile.column.isin(OPTIONAL_FIELDS)].groupby("column").share_empty.mean()
@@ -999,8 +1001,9 @@ def _data_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         "specified), an explicit unknown code, a placeholder (kilometre post 9999, and 1000 in "
         "2019; municipality 00000) or any other empty cell, although in the "
         f"{optional_names} field an empty cell may also mean there was nothing to record. The "
-        "junction type, the right-of-way flags and the crossing road apply only at a junction "
-        "and are not drawn",
+        "junction type, the right-of-way flags and the crossing road apply at a junction, and "
+        "the first two away from one only where a value is recorded; the table this figure is "
+        "drawn from cannot identify those crashes, so the three fields are not drawn",
         MICRODATA_SOURCE,
         f"{int(profile.groupby('year').rows.first().sum()):,} crashes",
     )

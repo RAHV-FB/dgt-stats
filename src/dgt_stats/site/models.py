@@ -5,7 +5,7 @@ against a table of fatal shares by road and crash type, its calibration, where i
 the tests on years and places left out of its fitting, all within Catalonia. ``technical_notes``
 says how the model was built, for the methodology page.
 
-Every number is read from the ``sev_*`` tables and every qualitative sentence is checked against
+Every number is read from the ``sev_*`` tables, and many qualitative sentences are checked against
 them. The method is in ``docs/SEVERITY_MODEL.md``.
 """
 
