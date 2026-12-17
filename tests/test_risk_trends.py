@@ -233,8 +233,8 @@ def test_admissions_split_by_zone_and_by_vehicle_add_up() -> None:
 def test_the_trend_reading_continues_the_scatter_windows_trend() -> None:
     reading = risk_trends.trend_reading()
     # Deaths and admissions under every denominator. Injury crashes are left out: over the
-    # scatter window their count rose mainly through a step in the recording of urban crashes,
-    # which their trend would carry on as if it were a change on the roads.
+    # scatter window their count rose mainly through a step in recorded urban crashes, while
+    # interurban ones fell, which their trend would carry on into later years.
     assert set(zip(reading.outcome, reading.denominator)) == {
         (o, d) for o in risk_trends.TREND_OUTCOMES for d in risk_trends.DENOMINATORS
     }

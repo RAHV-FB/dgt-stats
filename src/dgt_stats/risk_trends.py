@@ -101,7 +101,7 @@ def t_quantile(df: float) -> float:
 def annual_outcomes() -> pd.DataFrame:
     """Injury crashes, 30-day deaths and hospitalised injured per year, national, 1993 onwards.
 
-    With injury crashes on interurban roads and in towns (``crashes_interurban``, ``crashes_urban``: the recording of
+    With injury crashes on interurban roads and in towns (``crashes_interurban``, ``crashes_urban``: recorded
     urban crashes rose in steps that the national count inherits), and deaths within 24 hours
     (``deaths_24h``: counted directly by the police in every year, whereas DGT estimated the 30-day
     deaths of 1993–2010 from them with correction factors).

@@ -129,7 +129,7 @@ def _long_run() -> list[str]:
             and float(f.frequency) < 1,
             "per admission the fall is all frequency": float(f.admitted) < float(f.per_fuel)
             and float(f.per_admission) > 1,
-            "both recording steps of the injury-crash series lie inside the split's years": int(
+            "both steps in the recorded injury-crash series lie inside the split's years": int(
                 f.split_first
             )
             <= int(f.step_year) - 1

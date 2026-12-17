@@ -273,7 +273,7 @@ def _facts() -> SimpleNamespace:
     per_fuel = float(end.deaths_per_fuel_index) / 100
     admitted = float(end.hospitalised_per_fuel_index) / 100
     per_admission = float(end.deaths_per_hospitalised_index) / 100
-    # The two recording steps of the injury-crash series inside the split's years.
+    # The two steps in the recorded injury-crash series inside the split's years.
     step_year = int(
         (panel.crashes_interurban / panel.crashes_interurban.shift()).loc[split_first:].idxmax()
     )
@@ -537,8 +537,8 @@ def _facts() -> SimpleNamespace:
         and int(hosp_trend.first_year) == scatter_first
         and int(hosp_trend.last_year) == base_year,
         "the trend reading gives deaths and admissions under every denominator and leaves out "
-        "injury crashes, whose step in urban recording lies inside the scatter window while "
-        "interurban ones fell": trend_outcomes
+        "injury crashes, whose trend over the scatter window carries the step in recorded urban "
+        "crashes while interurban ones fell": trend_outcomes
         == {"deaths_30d", "hospitalised_30d", "hospitalised_without_pmv_other"}
         and set(trend.index.get_level_values("denominator")) == set(risk_trends.DENOMINATORS)
         and scatter_first <= urban_from < urban_to <= scatter_last

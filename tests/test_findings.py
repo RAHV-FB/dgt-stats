@@ -33,7 +33,7 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
     assert f"Deaths fell steeply to {end} and have not fallen since." in section
     assert f"in Spain from {first} to {last}," in flat
     # How the long-run fall divides between crashes and deaths per crash is labelled as something
-    # the data cannot tell, apart from the fall itself, and names both recording steps of the
+    # the data cannot tell, apart from the fall itself, and names both steps in the recorded
     # injury-crash series.
     step = components._fmt_pct(f.step_all, 0)
     assert f"rose {step} from {f.step_year - 1} to {f.step_year}" in section
