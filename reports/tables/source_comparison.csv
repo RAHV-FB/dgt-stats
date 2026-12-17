@@ -1,5 +1,5 @@
 source,question,answer,basis
-DGT crash microdata,who records,compiled and published by the Dirección General de Tráfico (catalogue record); the recording police force is not a column of the file,documentation
+DGT crash microdata,who records,compiled and published by the Dirección General de Tráfico on DGT en Cifras and catalogued on datos.gob.es; the recording police force is not a column of the file,documentation
 DGT crash microdata,unit of observation,"one crash with victims; 875,013 rows, 0 duplicate keys (year, ID_ACCIDENTE)",measured
 DGT crash microdata,inclusion rule,"every crash with at least one victim on a public road, urban or interurban; rows reproduce the yearbook's annual crash totals",reconciled
 DGT crash microdata,severity definition,"deaths within 24 hours and within 30 days, hospitalised over 24 hours, slight injuries, as separate counts; 14.2% of 30-day deaths occur after the first 24 hours",measured
@@ -13,7 +13,7 @@ DGT crash microdata,known recording artefacts,"unrecorded shares differ between 
 DGT crash microdata,used for,"national trends, province and year comparisons, shares by zone and road",documentation
 DGT crash microdata,never used for,linking records to the Catalan or Barcelona files; denominators for individual crashes,documentation
 DGT and INE published aggregates,who records,"DGT (yearbook series, statistical tables, driver census, kilometre estimates from vehicle inspections); INE (resident population)",documentation
-DGT and INE published aggregates,unit of observation,"published aggregates: a count for a year (and province, age, sex or vehicle type); 41 DGT files; INE residents by province, age and sex (149,460 rows)",measured
+DGT and INE published aggregates,unit of observation,"published aggregates: a count for a year (and province, age, sex or vehicle type); 40 DGT files; INE residents by province, age and sex (149,460 rows)",measured
 DGT and INE published aggregates,inclusion rule,as published; the crash series reconcile with the crash microdata year by year,reconciled
 DGT and INE published aggregates,severity definition,deaths within 30 days (the monthly series is also published with deaths within 24 hours); hospitalised injuries,documentation
 DGT and INE published aggregates,geography,Spain and its 52 provinces,measured
@@ -48,6 +48,6 @@ DGT and INE published aggregates,never used for,rates for individual crashes; pe
 "Barcelona, Guàrdia Urbana",observed or coded afterwards,"causes are the police's coding: a mediate cause is recorded for 6.1% of crashes, a pedestrian cause for 6.7%",measured
 "Barcelona, Guàrdia Urbana",missing and not specified,blank count cells mean zero (no explicit zero appears and the counts add up in every crash); blank cause rows mean none recorded,measured
 "Barcelona, Guàrdia Urbana",identifiers,"Numero_expedient links the six tables one crash to many rows; no person or vehicle key; 16,536 vehicle rows against 14,350 vehicles the crash table reports, so vehicle rows are not unique vehicles",measured
-"Barcelona, Guàrdia Urbana",known recording artefacts,driver causes have no key to the driver concerned; the rear-end code 'Encalc' is far more often serious and may record the outcome,measured
+"Barcelona, Guàrdia Urbana",known recording artefacts,"driver causes have no key to the driver concerned; the Catalan rear-end term 'Encalç' marks 43 crashes, 26 of them serious or fatal, against 2 of the 1,865 under the force's own two rear-end codes, so it may record the outcome; the crash table counts 46 more slightly injured people than the person table holds, in 12 crashes; deaths and serious injuries match in every crash",measured
 "Barcelona, Guàrdia Urbana",used for,"person and crash severity shares, road users, recorded causes",documentation
 "Barcelona, Guàrdia Urbana",never used for,trends (one year); unique-vehicle analysis; linking to Catalan or DGT records,documentation
