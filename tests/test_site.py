@@ -1101,6 +1101,13 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     assert f"{share * 100:.0f}% of the mopeds in it were 15 or more years old" in notes
     assert 'href="tables/q6_ratios_by_year.csv"' in notes
     assert "it compares crash counts across years, not DGT's kilometre estimates" in notes
+    # The intervals over the years rest on a dispersion estimated from those years: Student's t.
+    n_years = by_year.loc[~by_year.pooled, "period"].nunique()
+    assert int(pooled.df) == n_years - 1 == 4
+    assert (
+        "estimated from the five years alone, on four degrees of freedom, so these intervals use "
+        "Student's t on those degrees of freedom rather than the normal quantile"
+    ) in notes
     # At most one closing synthesis, and only after the evidence; no generic heading.
     conclusions = text.count('<div class="conclusion">')
     assert conclusions <= 1
