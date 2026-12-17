@@ -174,22 +174,23 @@ not per kilometre. The kilometres describe a normal year imputed from inspection
 
 **Speed and other recorded factors** ([factors](https://rahv-fb.github.io/dgt-stats/factors.html),
 `factors.py`, `speed.py`). From DGT's speed-factor report and yearly tables: the share of crashes
-and deaths with each factor recorded, and deaths per 100 crashes with and without inappropriate
-speed on the same kind of road. The report covers all regions except two. Police-recorded factors
-are judgements, and how often they are recorded varies by year and by severity, so these are
-associations open to recording bias. The report's road types are matched to the crash records: its
-autovías (the site's dual carriageways) are road code 3, and its urban roads (the site's urban
-streets) are the records' whole urban zone, through-town stretches and urban motorways and autovías
-included. Each road type's ratio pools 2016-2023; its interval is widened by that road type's
-year-to-year dispersion and uses Student's t on the dispersion's 7 degrees of freedom. The summary
-across road types is a weighted summary of unequal ratios: its interval holds for that weighting,
-not for any one road type. Comparing crashes only within the same hour and day of the week shows how
-much of each ratio night-time and weekend driving carry. A factor's share is compared only within
+with each factor recorded, the share of deaths in crashes with speed recorded, and deaths per 100
+crashes with and without inappropriate speed on the same kind of road. The report covers all
+regions except two. Police-recorded factors are judgements, and how often they are recorded varies
+by year and by severity, so these are associations open to recording bias. The report's road types
+are matched to the crash records: its autovías (the site's dual carriageways) are road code 3, and
+its urban roads (the site's urban streets) are the records' whole urban zone, through-town
+stretches and urban motorways and autovías included. Each road type's ratio pools 2016-2023; its
+interval is widened by that road type's year-to-year dispersion and uses Student's t on the
+dispersion's 7 degrees of freedom. The summary across road types is a weighted summary of unequal
+ratios: its interval holds for that weighting, not for any one road type. Comparing crashes only
+within the same hour and day of the week, for urban and for interurban roads over 2014-2023, shows
+how much of those two ratios the hour and the day carry. A factor's share is compared only within
 runs of years without an abrupt one-year jump in it. The rule's thresholds are a convention, so the
 range of thresholds over which the runs stay the same is published with them, and the direction of
 each run is checked against a trend fitted with an interval. A change that moves every series of a
-zone a little in the same year, such as the 2015 step in recorded urban crashes, is not a jump in
-any of them.
+zone in the same year, each by less than the rule's threshold, such as the 2015 step in recorded
+urban crashes, is not a jump in any of them.
 
 **Crash circumstances in Spain** ([severity](https://rahv-fb.github.io/dgt-stats/severity.html),
 `features.py`, `models.py`, `scripts/model.py`). Logistic regressions on all injury crashes in the

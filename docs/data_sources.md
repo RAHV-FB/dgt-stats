@@ -305,8 +305,12 @@ Extracts of the CRTM's `EDM2018INDIVIDUOS.xlsx` and `EDM2018VIAJES.xlsx` written
 `dgt_factor_velocidad_2023.pdf` covers 2014-2023 without Cataluña and País Vasco. Sixty-one of its
 sixty-four tables (all but the three year-on-year variation tables) are transcribed by
 `io_reports.py`. Its scope totals are reconciled against the microdata by year and zone
-(`speed_report_scope` in `validation.csv`), not by road type; none of its breakdowns is
-republished.
+(`speed_report_scope` in `validation.csv`), not by road type. Two of its breakdowns are republished
+by year: the injury crashes with each factor recorded, by zone, for four of its five factors
+(`factor_shares.csv`), and the crashes and deaths with speed recorded, by road type, the
+interurban road types from 2016 only (`speed_severity.csv`). Its tables by hour and day of the
+week are published only as statistics for each zone, not cell by cell (`speed_time_of_week.csv`);
+its other breakdowns are not republished.
 
 ## Not available
 
