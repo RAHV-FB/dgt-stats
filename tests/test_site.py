@@ -1062,6 +1062,26 @@ def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
     assert "Urban streets" not in set(catalan.road_type)
 
 
+def test_dual_carriageways_are_the_autovias_on_every_page(built: Path) -> None:
+    from dgt_stats import derive
+
+    # On the site, as in the crash explorer, dual carriageways are the autovías (code 3). Until
+    # 2020 the Catalan records coded their conventional roads with code 5, a conventional road
+    # with a dual carriageway, which the site counts as a conventional road, so no page says they
+    # coded conventional roads as dual carriageways.
+    assert [c for c, g in derive.ROAD_GROUP_BY_TYPE.items() if g == "dual_carriageway"] == [3]
+    assert derive.ROAD_GROUP_BY_TYPE[5] == "conventional"
+    for page in sorted(built.glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+        assert "conventional roads as dual carriageways" not in text, page.name
+        if page.name == "sources.html":
+            assert (
+                "code almost every crash on a conventional road as one on a conventional road "
+                "with a dual carriageway (DGT's code 5) until"
+            ) in text
+
+
 def test_links_into_the_documents_name_sections_that_exist(built: Path) -> None:
     # A link to a section of a document in docs/ names one of its headings (as GitHub makes the
     # anchor: lower case, punctuation dropped, spaces as hyphens).

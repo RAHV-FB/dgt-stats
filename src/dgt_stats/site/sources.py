@@ -460,8 +460,9 @@ def _audit() -> str:
         f"to {_fmt_pct(priority.province_max.max(), 0)} in another, and reaches "
         f"{_fmt_pct(worst_without, 0)} without the Catalan provinces' records from "
         f"{inverted_from}, described next. Fields that are always filled in can still be coded "
-        "differently: the records for the four Catalan provinces code conventional roads as "
-        f"dual carriageways until {switch - 1}, and from {inverted_from} code the junction flag "
+        "differently: the records for the four Catalan provinces code almost every crash on a "
+        "conventional road as one on a conventional road with a dual carriageway (DGT's code 5) "
+        f"until {switch - 1}, and from {inverted_from} code the junction flag "
         "the wrong way round, recording crashes between junctions as at a junction and crashes "
         "at a junction as away from one, while the rest of Spain does neither "
         '(<a href="data.html#coding-breaks">coding breaks</a>).</p>'
