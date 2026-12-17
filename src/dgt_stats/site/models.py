@@ -13,9 +13,10 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 
-from dgt_stats.severity_model import C_LIMITS
+from dgt_stats.severity_model import C_LIMITS, LEFT_OUT_NETWORKS, TABLE_KEYS
 from dgt_stats.site.components import (
     DOCS_URL,
     _fmt_dec,
@@ -88,8 +89,14 @@ def _check(holds: bool, claim: str) -> None:
 
 
 def _auc(value: float) -> str:
-    """A ROC-AUC, or a difference of two, to two decimals."""
+    """A ROC-AUC to two decimals."""
     return _fmt_dec(value, 2)
+
+
+def _auc_gap(value: float) -> str:
+    """A difference of two ROC-AUCs to three decimals: at two, a lead of 0.006 would print as
+    0.01."""
+    return _fmt_dec(value, 3)
 
 
 def _range(low: float, high: float) -> str:
@@ -177,15 +184,31 @@ def _capitalised(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def _estimate_text(row: pd.Series, between: str = " (") -> str:
-    """'x% estimated and y% observed (interval)', with a second decimal where one decimal would
-    print the estimate at an end of the interval; ``between`` opens the interval."""
+def _digits(row: pd.Series) -> int:
+    """Decimals for a percentage estimate and its observed interval: one, or two or three where
+    fewer would print the estimate at an end of the interval."""
     digits = 1
-    if round(100 * float(row.mean_predicted), 1) in (
-        round(100 * float(row.observed_low), 1),
-        round(100 * float(row.observed_high), 1),
+    while digits < 3 and round(100 * float(row.mean_predicted), digits) in (
+        round(100 * float(row.observed_low), digits),
+        round(100 * float(row.observed_high), digits),
     ):
-        digits = 2
+        digits += 1
+    return digits
+
+
+def _position(row: pd.Series) -> str:
+    """Where the mean estimate lies against the 95% interval of the observed share."""
+    if float(row.mean_predicted) < float(row.observed_low):
+        return "below it"
+    if float(row.mean_predicted) > float(row.observed_high):
+        return "above it"
+    return "just inside it" if _inside_by(row) < EDGE else "inside it"
+
+
+def _estimate_text(row: pd.Series, between: str = " (") -> str:
+    """'x% estimated and y% observed (interval)', with as many decimals as :func:`_digits`
+    gives; ``between`` opens the interval."""
+    digits = _digits(row)
     return (
         f"{_fmt_pct(row.mean_predicted, digits)} "
         f"estimated and {_fmt_pct(row.prevalence, digits)} observed{between}"
@@ -360,32 +383,36 @@ def _facts() -> SimpleNamespace:
         "without the option of a level for each province the model ranks as well but misses in "
         "more groups",
     )
-    with_left_out = _cells(read_table("sev_left_out_scores")).set_index(["province", "zone"])
+    # The left-out crashes scored too, under each rule for placing them on a network: read from
+    # the road's name, and all on the regional network.
+    left_scores = read_table("sev_left_out_scores")
+    with_left_out = {
+        rule: _cells(left_scores[left_scores.network == rule]).set_index(["province", "zone"])
+        for rule in LEFT_OUT_NETWORKS
+    }
+    by_name_rule, regional_rule = LEFT_OUT_NETWORKS
     kept_cells = cells.set_index(["province", "zone"])
-    interurban_misses = [
-        p for p, z in kept_cells.index if z == "interurban" and _outside(kept_cells.loc[(p, z)])
-    ]
-    newly_outside = [
-        p
-        for p, z in kept_cells.index
-        if z == "interurban"
-        and not _outside(kept_cells.loc[(p, z)])
-        and _outside(with_left_out.loc[(p, z)])
-    ]
+    interurban_cells = [p for p, z in kept_cells.index if z == "interurban"]
+    interurban_misses = [p for p in interurban_cells if _outside(kept_cells.loc[(p, "interurban")])]
+    outside_with = {
+        rule: [p for p in interurban_cells if _outside(frame.loc[(p, "interurban")])]
+        for rule, frame in with_left_out.items()
+    }
+    newly_outside = outside_with[by_name_rule]
     _check(
         bool(interurban_misses)
-        and not any(_outside(with_left_out.loc[(p, "interurban")]) for p in interurban_misses)
+        and not set(interurban_misses) & {p for found in outside_with.values() for p in found}
         and len(newly_outside) == 1
-        and float(with_left_out.loc[(newly_outside[0], "interurban")].mean_predicted)
-        < float(with_left_out.loc[(newly_outside[0], "interurban")].observed_low),
-        "with the left-out crashes scored, the interurban misses fall inside the observed "
-        "interval and one other province's interurban estimate falls below it",
+        and set(outside_with[regional_rule]) <= set(newly_outside)
+        and float(with_left_out[by_name_rule].loc[(newly_outside[0], "interurban")].mean_predicted)
+        < float(with_left_out[by_name_rule].loc[(newly_outside[0], "interurban")].observed_low),
+        "with the left-out crashes scored under either network rule, the interurban misses fall "
+        "inside the observed interval, and with the network read from the road's name one other "
+        "province's interurban estimate falls below it",
     )
-    newly_low = pd.concat(
-        [
-            with_left_out.loc[(newly_outside[0], "interurban")],
-            pd.Series({"province": newly_outside[0], "zone": "interurban"}),
-        ]
+    newly_low, newly_regional = (
+        with_left_out[rule].loc[(newly_outside[0], "interurban")]
+        for rule in (by_name_rule, regional_rule)
     )
     # Where the left-out crashes are and how they move each province's interurban fatal share.
     by_province = population_rows[population_rows.province != "all"]
@@ -430,11 +457,23 @@ def _facts() -> SimpleNamespace:
     late_street = late.loc[("zone", "urban street")]
     late_pedestrian = late.loc[("crash type", "pedestrian struck")]
     late_other = late.loc[("crash type", "other")]
+    # How many times the 24-hour fatal share the 30-day one is. The page compares these
+    # proportional rises: in percentage points the interurban share can rise as much as the
+    # urban one.
+    rise = {
+        name: float(row.fatal_share_30d) / float(row.fatal_share_24h)
+        for name, row in (
+            ("street", late_street),
+            ("pedestrian", late_pedestrian),
+            ("interurban", late_interurban),
+        )
+    }
     _check(
         float(late_street.share_fatal_within_24h) < float(late_interurban.share_fatal_within_24h)
-        and float(late_pedestrian.share_fatal_within_24h)
-        < float(late_other.share_fatal_within_24h),
-        "deaths after the first 24 hours are commoner after urban and pedestrian crashes",
+        and float(late_pedestrian.share_fatal_within_24h) < float(late_other.share_fatal_within_24h)
+        and min(rise["street"], rise["pedestrian"]) > rise["interurban"],
+        "deaths after the first 24 hours are commoner after urban and pedestrian crashes, so a "
+        "30-day count raises their fatal share proportionally more than the interurban one",
     )
     # How clearly each of the published model's choices beat the option it rejected.
     clear = {
@@ -472,6 +511,15 @@ def _facts() -> SimpleNamespace:
         float(heavy_gap.high) < 0 and float(heavy_gap.low) > float(gap.low),
         "the model ranks crashes better than the table that also splits by heavy vehicle, by "
         "less than it beats the two-way table",
+    )
+    # The second table adds the input with the largest contrast, in either direction, of those
+    # the two-way table does not split by (the road's contrast, for one, is larger).
+    untabled = contrasts[
+        (contrasts.base == "interurban") & ~contrasts.input.isin(TABLE_KEYS)
+    ].set_index(["input", "level"])
+    _check(
+        np.log(untabled.ratio.astype(float)).abs().idxmax() == ("users", "heavy_vehicle"),
+        "a heavy vehicle has the largest contrast of any input the two-way table leaves out",
     )
     _check(
         float(zone["interurban"].roc_auc) > float(zone["urban"].roc_auc) > 0.6,
@@ -763,10 +811,11 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"{_fmt_int(f.calc.n)} crashes of {f.first_test}–{f.last_test} the model's ROC-AUC, the "
         "chance that it rates a fatal crash above a non-fatal one, is "
         f"{_auc(f.calc.roc_auc)} and the table's {_auc(f.tab.roc_auc)}; the model's lead is "
-        f"{_auc(-f.gap.high)}–{_auc(-f.gap.low)} (95% interval), {f.ahead_text}. Against a "
-        "table that also splits by whether a heavy vehicle was involved, the input with the "
-        f"largest contrast, the lead is smaller, {_auc(-f.heavy_gap.high)}–"
-        f"{_auc(-f.heavy_gap.low)} (95% interval), {f.ahead_heavy_text}. On roads "
+        f"{_auc_gap(-f.gap.high)}–{_auc_gap(-f.gap.low)} (95% interval), {f.ahead_text}. "
+        "Against a table that also splits by whether a heavy vehicle was involved, the largest "
+        "contrast of any input the two-way table leaves out, the lead is smaller, "
+        f"{_auc_gap(-f.heavy_gap.high)}–{_auc_gap(-f.heavy_gap.low)} (95% interval), "
+        f"{f.ahead_heavy_text}. On roads "
         f"through towns it does not beat the table ({_auc(f.zone['through_town'].roc_auc)} "
         f"against {_auc(f.zone_table['through_town'].roc_auc)}). Within one kind of road the "
         "ranking is harder, because the kind of road alone separates many fatal crashes from "
@@ -831,11 +880,14 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "<p>On interurban roads these results depend on the crashes left out for their owner "
         "field. They were far commoner in the test years than before, and in those years more "
         f"often fatal than the crashes kept in the province of {f.newly_outside[0]} but less "
-        f"often in the other {_words(len(f.test_all) - 1)}. Scored with them too, the same "
-        "yearly estimates fall inside the observed interval on interurban roads in the "
-        f"province{'s' if len(resolved) > 1 else ''} of {_join(resolved)}, and below it in the "
-        f"province of {f.newly_outside[0]} ({_estimate_text(f.newly_low, ', ')}). Offered no "
-        "starting level for each province, the same rule ranks crashes as well (ROC-AUC "
+        f"often in the other {_words(len(f.test_all) - 1)}. Scored with them too, whether their "
+        "network is read from the road's name or all of them are put on the regional network, "
+        "the same yearly estimates fall inside the observed interval on interurban roads in the "
+        f"province{'s' if len(resolved) > 1 else ''} of {_join(resolved)}. In the province of "
+        f"{f.newly_outside[0]} they fall {_position(f.newly_low)} under the first rule "
+        f"({_estimate_text(f.newly_low, ', ')}) and {_position(f.newly_regional)} under the "
+        f"second ({_fmt_pct(f.newly_regional.mean_predicted, _digits(f.newly_regional))}). "
+        "Offered no starting level for each province, the same rule ranks crashes as well (ROC-AUC "
         f"{_auc(f.flat.roc_auc)}) but its estimates miss in {_words(len(f.flat_misses))} of the "
         f"{_words(len(f.cells))} province-and-road groups instead of {_words(len(f.misses))}."
         "</p>"
@@ -874,8 +926,12 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"{_fmt_pct(f.late_pedestrian.share_fatal_within_24h, 0)} of those in which a pedestrian "
         f"was struck, against {_fmt_pct(f.late_interurban.share_fatal_within_24h, 0)} on "
         "interurban roads. A count within 30 days would therefore raise the fatal share of urban "
-        "and pedestrian crashes more than that of interurban ones. The estimates are shares of "
-        "recorded severe crashes, not the chance that a person in a crash dies."
+        "and pedestrian crashes proportionally more than that of interurban ones: in those "
+        f"records it is {_fmt_dec(f.rise['street'], 2)} times the 24-hour share on urban "
+        f"streets and {_fmt_dec(f.rise['pedestrian'], 2)} times for crashes in which a "
+        f"pedestrian was struck, against {_fmt_dec(f.rise['interurban'], 2)} times on "
+        "interurban roads. The estimates are shares of recorded severe crashes, not the chance "
+        "that a person in a crash dies."
     )
     body += downloads(
         [
@@ -888,12 +944,15 @@ def page_severity_models(captions: dict[str, str]) -> str:
             ("sev_stability", "the contrasts on earlier and later years"),
             ("sev_coefficients", "coefficients and bootstrap standard errors"),
             ("sev_rolling_scores", "scores by year, zone, province and Barcelona city"),
-            ("sev_comparison", "differences between the model, the trees and the table"),
+            ("sev_comparison", "differences between the model, the trees and the two tables"),
             ("sev_calibration", "predicted against observed, by tenth"),
             ("sev_tests", "years and places left out of the fitting"),
             ("sev_geography", "provinces and Barcelona city's urban streets left out"),
             ("sev_population", "the crashes left out and the fatal share"),
-            ("sev_left_out_scores", "scores with the crashes left out scored too"),
+            (
+                "sev_left_out_scores",
+                "scores with the crashes left out scored too, under two rules for their network",
+            ),
             ("sev_choices", "the settings chosen for each test year and for the model"),
         ],
         method=("data.html#how-the-model-was-built", "how the model was built"),

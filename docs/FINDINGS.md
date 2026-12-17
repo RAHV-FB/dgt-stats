@@ -164,8 +164,9 @@ Those on interurban roads, involving heavy vehicles and in head-on collisions.
   (0.72), but not on roads through towns (0.55 against 0.58).
 
 Main limit: the model was tested only within Catalonia; its inputs are recorded in no other source,
-and a fatal crash there means a death within 24 hours, which misses more of the later deaths after
-urban and pedestrian crashes.
+and a fatal crash there means a death within 24 hours, which in DGT's records counts 67% of the
+crashes with a death within 30 days on urban streets and 69% of those in which a pedestrian was
+struck, against 87% on interurban roads.
 
 ## 10. Who is seriously hurt in Barcelona's crashes (2025)?
 

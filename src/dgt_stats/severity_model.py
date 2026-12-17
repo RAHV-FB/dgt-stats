@@ -537,6 +537,12 @@ LEFT_OUT_HANDLINGS: dict[str, tuple[tuple[str, ...], str]] = {
         "name",
     ),
 }
+# The rules for placing the left-out crashes on a network when the nested test scores them too,
+# as the ``network`` column of ``sev_left_out_scores`` names them.
+LEFT_OUT_NETWORKS: dict[str, str] = {
+    "read from the road's name": "name",
+    "all on the regional network": "regional",
+}
 
 
 def road_names(frame: pd.DataFrame) -> pd.Series:
@@ -903,9 +909,9 @@ def predict_chosen(
 
 ROLLING_TEST_YEARS: tuple[int, ...] = tuple(range(2016, 2024))
 # The benchmark table, declared before the test: fatal shares by road and crash type. A second
-# table also splits by whether a heavy vehicle was involved, the input with the largest contrast,
-# which was picked after results on every year had been seen: it shows how much of the model's lead
-# a single further column takes.
+# table also splits by whether a heavy vehicle was involved, the largest contrast of any input the
+# first leaves out, which was picked after results on every year had been seen: it shows how much
+# of the model's lead a single further column takes.
 TABLE_KEYS = ("road", "crash_type")
 HEAVY_TABLE_KEYS = (*TABLE_KEYS, "heavy_vehicle")
 
@@ -956,8 +962,9 @@ def _table(
 class Nested:
     predictions: pd.DataFrame  # one row per test crash, one column per estimator
     choices: pd.DataFrame  # sev_choices: one row per test year
-    # The crashes left out for their owner field, scored by the same yearly fits with their
-    # network read from the road's name (:func:`road_of_left_out_by_name`).
+    # The crashes left out for their owner field, scored by the same yearly fits under each rule
+    # of ``LEFT_OUT_NETWORKS`` (the ``network`` column): their network read from the road's name
+    # (:func:`road_of_left_out_by_name`), or all on the regional network.
     left_out: pd.DataFrame = field(default_factory=pd.DataFrame)
 
 
@@ -983,9 +990,17 @@ def nested_rolling(rec: Records | None = None, comparators: bool = True) -> Nest
     ``comparators``, also the table that splits by heavy vehicle as well, gradient-boosted trees
     on the same inputs (fixed settings, fitted on the same years), the model chosen by the same
     rule without the option of province intercepts, and the crashes left out for their owner
-    field, scored by each year's fit."""
+    field, scored by each year's fit under each rule of ``LEFT_OUT_NETWORKS`` for placing them on
+    a network."""
     rec = rec or records()
-    left = records_keeping(only_left_out=True) if comparators else None
+    lefts = (
+        {
+            label: records_keeping(network=rule, only_left_out=True)
+            for label, rule in LEFT_OUT_NETWORKS.items()
+        }
+        if comparators
+        else {}
+    )
     pieces, choices, left_pieces = [], [], []
     for year in ROLLING_TEST_YEARS:
         train, test = rec.years < year, rec.years == year
@@ -1005,17 +1020,19 @@ def nested_rolling(rec: Records | None = None, comparators: bool = True) -> Nest
             frame["model_without_province_option"] = predict_chosen(
                 rec, without_provinces, train, test
             )
-            scored = left.years == year
-            left_pieces.append(
-                pd.DataFrame(
-                    _test_frame(left, scored, year)
-                    | {
-                        "model": expit(
-                            design_matrix(left.scenarios[scored], fitted.columns) @ fitted.coef
-                        )
-                    }
+            for label, left in lefts.items():
+                scored = left.years == year
+                left_pieces.append(
+                    pd.DataFrame(
+                        _test_frame(left, scored, year)
+                        | {
+                            "model": expit(
+                                design_matrix(left.scenarios[scored], fitted.columns) @ fitted.coef
+                            ),
+                            "network": label,
+                        }
+                    )
                 )
-            )
         pieces.append(pd.DataFrame(frame))
     return Nested(
         predictions=pd.concat(pieces, ignore_index=True),
@@ -1242,7 +1259,9 @@ def standardised_contrast(
     """The model's estimates averaged over the recorded crashes with ``user`` involved and without,
     every other input as recorded, and the ratio of the two averages with a 95% interval from the
     delta method on the coefficient covariance. An average of associations over the crashes as
-    recorded, not the effect of adding or removing a vehicle."""
+    recorded, not the effect of adding or removing a vehicle. Every crash enters at the
+    regression's estimate, those on roads through towns too, even where the published model gives
+    them the provincial average of such roads."""
     x1 = design_matrix(scenarios.assign(**{user: 1}), fitted.columns)
     x0 = design_matrix(scenarios.assign(**{user: 0}), fitted.columns)
     p1, p0 = expit(x1 @ fitted.coef), expit(x0 @ fitted.coef)

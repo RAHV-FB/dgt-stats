@@ -127,6 +127,27 @@ def _pooled_share(rows: pd.DataFrame) -> SimpleNamespace:
     return SimpleNamespace(n=n, events=events, share=events / n, ci_low=low, ci_high=high)
 
 
+def _share_difference(
+    first: pd.Series, second: pd.Series, column: str
+) -> tuple[float, float, float]:
+    """The difference between two groups' fatal shares in ``column`` of ``cat_dgt_late_deaths``,
+    each over its crashes with a death or serious injury within 24 hours, with Newcombe's 95%
+    interval (from the two Wilson intervals): (difference, low, high)."""
+    shares, bounds = [], []
+    for row in (first, second):
+        n = int(row.crashes_fatal_or_serious_24h)
+        events = round(float(row[column]) * n)
+        shares.append(events / n)
+        bounds.append(wilson(events, n))
+    (p1, p2), ((low1, high1), (low2, high2)) = shares, bounds
+    difference = p1 - p2
+    return (
+        difference,
+        difference - ((p1 - low1) ** 2 + (high2 - p2) ** 2) ** 0.5,
+        difference + ((high1 - p1) ** 2 + (p2 - low2) ** 2) ** 0.5,
+    )
+
+
 def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
     """The road-type coding break and the comparisons that stand despite it: the file's road
     types within the years that code them, and DGT's coding of the same crashes."""
@@ -373,7 +394,22 @@ def _catalonia_facts() -> SimpleNamespace:
         and zone_ratio_30d < zone_ratio_24h,
         "catalonia",
         "deaths after the first 24 hours are commoner after urban and pedestrian crashes, so a "
-        "30-day count narrows the gap between interurban roads and urban streets",
+        "30-day count lowers the ratio of the interurban fatal share to the urban-street one",
+    )
+    # Crashes in which a pedestrian was struck against the others: the difference in fatal share
+    # (95% interval) counting deaths within 24 hours and within 30 days.
+    pedestrian_gap_24h, pedestrian_gap_30d = (
+        _share_difference(late_pedestrian, late_other, column)
+        for column in ("fatal_share_24h", "fatal_share_30d")
+    )
+    _check(
+        pedestrian_gap_24h[2] < 0
+        and float(late_pedestrian.fatal_share_30d / late_other.fatal_share_30d)
+        > float(late_pedestrian.fatal_share_24h / late_other.fatal_share_24h),
+        "catalonia",
+        "counting deaths within 24 hours, crashes in which a pedestrian was struck are fatal "
+        "less often than the others, and counting deaths within 30 days their share rises "
+        "further relative to the others'",
     )
     overlap = f"{int(dgt.year.min())}–{int(dgt.year.max())}"
     ratio30 = dgt.ratio_fatal_30d
@@ -569,7 +605,19 @@ def page_catalonia(captions: dict[str, str]) -> str:
         "crashes are fatal. Within a zone the order reverses: on interurban roads "
         f"{_fmt_pct(f.ped_interurban.share)} of crashes involving a pedestrian were fatal, "
         f"against {_fmt_pct(f.rest_interurban.share)} of the others, and on urban streets "
-        f"{_fmt_pct(f.ped_urban.share)} against {_fmt_pct(f.rest_urban.share)}.</p>"
+        f"{_fmt_pct(f.ped_urban.share)} against {_fmt_pct(f.rest_urban.share)}. The 24-hour "
+        f"definition also lowers their share: in DGT's records for Catalonia in "
+        f"{_dash(f.late_pedestrian.years)}, {_fmt_pct(f.late_pedestrian.fatal_share_24h)} of "
+        "crashes in which a pedestrian was struck were fatal within 24 hours against "
+        f"{_fmt_pct(f.late_other.fatal_share_24h)} of the others, and within 30 days "
+        f"{_fmt_pct(f.late_pedestrian.fatal_share_30d)} against "
+        f"{_fmt_pct(f.late_other.fatal_share_30d)}, a difference "
+        + (
+            "within chance"
+            if f.pedestrian_gap_30d[1] <= 0 <= f.pedestrian_gap_30d[2]
+            else "beyond chance"
+        )
+        + ".</p>"
     )
     body += (
         "<p>At night, crashes on roads without street lighting were fatal in "
@@ -613,8 +661,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
         '<p id="dgt-agreement">These counts agree with DGT\'s national records, compared by '
         f"province and year: in all {len(f.dgt)} province-years of {f.overlap} the file's fatal "
         "crashes equal DGT's crashes with a death within 24 hours. The file does not state its "
-        "definition of a fatal crash; this agreement shows it. Counted within 30 days, the gap "
-        "between zones would be narrower: in DGT's records of the same provinces and years the "
+        "definition of a fatal crash; this agreement shows it. Counted within 30 days, the ratio "
+        "between zones would be smaller: in DGT's records of the same provinces and years the "
         f"interurban share is {_fmt_dec(f.zone_ratio_24h)} times the urban one counting deaths "
         f"within 24 hours and {_fmt_dec(f.zone_ratio_30d)} times counting deaths within 30 days, "
         "as later deaths are commoner after urban crashes.</p>"
