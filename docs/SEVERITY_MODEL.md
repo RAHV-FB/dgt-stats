@@ -34,10 +34,10 @@ the feature table `data/features/catalonia_crash_severity.parquet` by `scripts/m
 (1,410 crashes, 3% fatal) or left blank (430 crashes, 53% fatal) are not used: 1,840 crashes in all.
 The named networks have fatal shares of 13-26% (local 13%, provincial 15%, regional 21%, State 26%;
 `sev_road_levels`). On conventional roads a blank owner is far commoner on fatal records and "other"
-on non-fatal ones, so the field records how a crash was documented, not the road (`sev_population`).
-The model and its tests therefore describe 22,638 crashes (2,822 fatal) on roads with a named owning
-network or of another type. With the 1,840 crashes the overall fatal share would be 12.6% instead of
-12.5%, and the interurban share 19.2% instead of 20.0%.
+on non-fatal ones, so the field records how a crash was documented, not the road
+(`ml_recording_levels`, `sev_population`). The model and its tests therefore describe 22,638 crashes
+(2,822 fatal) on roads with a named owning network or of another type. With the 1,840 crashes the
+overall fatal share would be 12.6% instead of 12.5%, and the interurban share 19.2% instead of 20.0%.
 
 The choice to leave them out was made after earlier results on every year, the test years included,
 had been seen. The crashes left out were 6-12% of each province's interurban crashes in 2010-2015

@@ -99,19 +99,27 @@ CAT_UNIT_FLAGS = {
     flag: flag.replace("involves_", "").replace("_", " ") for flag in catalonia.UNIT_FLAGS.values()
 }
 
-# "Encalç" is the Servei Català de Trànsit's term for a rear-end collision, not one of the Guàrdia
-# Urbana's own codes ("Abast", "Abast multiple"). In the 2025 records it marks 43 crashes, 26 of
-# them serious or fatal, against 2 of the 1,865 crashes under the force's own rear-end codes, with
-# the same mix of vehicles: the term is used when a crash is serious, so it records the outcome
-# rather than a kind of crash. The descriptive tables count it with rear-end collisions; the code
-# as recorded stays visible (dimension "crash-type code as recorded"). The source models, fitted
-# earlier, used the field as recorded.
-BCN_OUTCOME_DEPENDENT_TYPES = {"rear collision while catching up": "rear-end collision"}
+# The Guàrdia Urbana codes a rear-end collision with its own two terms, "Abast" and, for several
+# vehicles, "Abast multiple", but some crashes carry "Encalç", the Servei Català de Trànsit's term
+# for one. In the 2025 records that term marks mostly serious crashes and the force's own two
+# codes almost none, with much the same mix of vehicles, so it records the outcome rather than a
+# kind of crash. It was used for collisions of two vehicles and of several alike, so a split by
+# the force's two codes would depend on the outcome too: the descriptive tables count all three
+# as one rear-end group. The codes as recorded stay visible (dimensions "crash-type code as
+# recorded" and "rear-end code by vehicles involved").
+BCN_REAR_END_TYPES = {
+    "rear collision while catching up": "rear-end collision",
+    "multiple rear-end collision": "rear-end collision",
+}
+# The three rear-end codes as recorded, and the two vehicle bands their crashes are shown in.
+BCN_REAR_END_CODES = ("Abast", "Abast multiple", "Encalç")
+BCN_REAR_END_BANDS = {1: "1 or 2 vehicles", 2: "1 or 2 vehicles"}
+BCN_SEVERAL_VEHICLES = "3 or more vehicles"
 
 
 def _bcn_crash_type(accident_type: pd.Series) -> pd.Series:
-    """The crash type of the descriptive tables: as recorded, outcome-dependent terms merged."""
-    return accident_type.astype("string").replace(BCN_OUTCOME_DEPENDENT_TYPES)
+    """The crash type of the descriptive tables: as recorded, the three rear-end codes merged."""
+    return accident_type.astype("string").replace(BCN_REAR_END_TYPES)
 
 
 BCN_PERSON_DIMENSIONS = {
@@ -330,24 +338,42 @@ def road_user(people: pd.DataFrame) -> pd.Series:
 
 
 def barcelona_person_severity() -> pd.DataFrame:
+    """Shares of people seriously or fatally injured, among the people whose outcome was recorded.
+
+    Two more columns count in the people whose outcome was not recorded, as not seriously hurt:
+    ``n_incl_unrecorded`` and ``share_incl_unrecorded``. The crash table's deaths and serious
+    injuries match the people recorded with those outcomes in every crash
+    (``mq_bcn_count_semantics``), so none of them is among the people without a recorded outcome.
+    A death the police recorded as natural stays out of both.
+    """
     people = barcelona.read_people()
     crashes = barcelona.read_crashes()[[barcelona.KEY, "accident_type", "shift", "district"]]
     crashes = crashes.assign(accident_type=_bcn_crash_type(crashes.accident_type))
-    labelled = (
-        people[people.serious_or_fatal.notna()]
+    everyone = (
+        people[people.injury_severity.ne("excluded_natural_death")]
         .drop(columns=["shift", "district"], errors="ignore")
         .merge(crashes, on=barcelona.KEY, how="left", validate="many_to_one")
     )
-    labelled["road_user"] = road_user(labelled)
+    everyone["road_user"] = road_user(everyone)
+    labelled = everyone[everyone.serious_or_fatal.notna()].copy()
     labelled["serious_or_fatal"] = labelled.serious_or_fatal.astype(int)
-    return shares(
-        labelled,
-        "serious_or_fatal",
+    everyone["serious_or_fatal"] = everyone.serious_or_fatal.fillna(0).astype(int)
+    args = (
         BCN_PERSON_DIMENSIONS,
         _barcelona_label(people),
         "serious or fatal injury",
         "person record with a recorded victimisation",
     )
+    out = shares(labelled, "serious_or_fatal", *args)
+    counted_in = shares(everyone, "serious_or_fatal", *args)[["dimension", "level", "n", "events"]]
+    out = out.merge(
+        counted_in, on=["dimension", "level"], how="left", suffixes=("", "_all"), validate="1:1"
+    )
+    if not (out.events_all == out.events).all():
+        raise ValueError("a person without a recorded outcome was counted as seriously hurt")
+    out["n_incl_unrecorded"] = out.pop("n_all").astype(int)
+    out["share_incl_unrecorded"] = out.pop("events_all") / out.n_incl_unrecorded
+    return out
 
 
 def barcelona_crash_severity() -> pd.DataFrame:
@@ -364,6 +390,18 @@ def barcelona_crash_severity() -> pd.DataFrame:
         "serious or fatal injury",
         "crash",
     )
+    # Each rear-end code as recorded, for collisions of up to two vehicles and of more.
+    rear_end = crashes[crashes.Descripcio_tipus_accident.isin(BCN_REAR_END_CODES)].copy()
+    vehicles = rear_end.n_vehicles.map(BCN_REAR_END_BANDS).fillna(BCN_SEVERAL_VEHICLES)
+    rear_end["code_by_vehicles"] = rear_end.Descripcio_tipus_accident + ", " + vehicles
+    by_vehicles = shares(
+        rear_end,
+        "serious_or_fatal_crash",
+        {"rear-end code by vehicles involved": "code_by_vehicles"},
+        _barcelona_label(crashes),
+        "serious or fatal injury",
+        "crash",
+    )
     mediate = {
         f"mediate_{code}_recorded": f"{label} (mediate)"
         for code, label in barcelona.MEDIATE_CAUSES.values()
@@ -374,6 +412,7 @@ def barcelona_crash_severity() -> pd.DataFrame:
     }
     parts = [
         out,
+        by_vehicles,
         flag_shares(
             crashes,
             "serious_or_fatal_crash",

@@ -702,6 +702,23 @@ def _records(captions: dict[str, str]) -> str:
         }
     )
     levels, fields = len(catalan), catalan.column.nunique()
+    # The scan of every level the model reads: it flags only the road owner "other", whose
+    # conventional roads the model leaves out.
+    scanned = read_table("ml_recording_levels")
+    flagged = scanned[scanned.verdict == "outcome-dependent recording"]
+    _require(
+        {
+            "the level scan flags a level at three times the expected fatal crashes or a third "
+            "of them": recording.LEVEL_RATIO_LIMIT == 3,
+            "the level scan flags only the road owner “other”": list(
+                zip(flagged.column, flagged.level, strict=True)
+            )
+            == [("D_TITULARITAT_VIA", "Altres")],
+            "the model leaves out conventional roads with that owner": "conventional_owner_other"
+            in severity_model.EXCLUDED_ROADS,
+        }
+    )
+    owner_other = flagged.iloc[0]
     # The right-of-way flags answer one question (who had priority) in 13 columns that are
     # unrecorded together, so they count as one question here.
     priority = regional.field.str.startswith("PRIORI_")
@@ -805,7 +822,17 @@ def _records(captions: dict[str, str]) -> str:
         "fields are left out of the severity model. The road owner on conventional roads is "
         "the reverse case, blank far more often on fatal records, and the model leaves out the "
         "crashes it "
-        f'affects (<a href="{DOCS_URL}/SEVERITY_MODEL.md">model note</a>).</p>' + _coding_breaks()
+        f'affects (<a href="{DOCS_URL}/SEVERITY_MODEL.md">model note</a>).</p>'
+        "<p>An ordinary level can record the outcome too, as one of Barcelona's crash-type codes "
+        f"does. A scan of every level with at least {_fmt_int(recording.LEVEL_MIN_ROWS)} crashes "
+        "in the fields the model reads compares the level's fatal crashes with the number "
+        "expected from the other crashes in its zone. It flags a level with three times that "
+        "number or more, or a third or less, unless chance over the "
+        f"{_fmt_int(len(scanned))} levels scanned could account for the difference "
+        '(<a href="tables/ml_recording_levels.csv">scan of every level</a>). It flags one: the '
+        f"road owner “other”, at {_fmt_dec(owner_other.ratio_to_expected, 2)} times the "
+        "expected number, and the model leaves out conventional roads with that owner as "
+        "well.</p>" + _coding_breaks()
     )
 
 

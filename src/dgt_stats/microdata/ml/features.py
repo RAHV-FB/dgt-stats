@@ -9,7 +9,9 @@ The table has one row per crash with a death or serious injury, a stable identif
 ``direct_leakage``  encodes the target (a casualty count, the severity label); never in the table
 ``excluded``        not used for another reason (identifier, duplicate, too granular, constant)
 
-Categorical gaps become an explicit "not recorded" category; numeric gaps stay missing.
+Categorical gaps become an explicit "not recorded" category; numeric gaps stay missing. Whether a
+field's recording follows the outcome is checked in :mod:`dgt_stats.microdata.ml.recording`, for
+every placeholder and for every level of the fields the severity model reads.
 """
 
 from __future__ import annotations

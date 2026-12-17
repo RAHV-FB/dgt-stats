@@ -312,11 +312,11 @@ the DGT microdata.
 |---|---|---|
 | `catalonia/accidents_morts_ferits_greus_catalunya_2010_2023.csv` (`export.csv`) | 2010-2023, Catalonia | one row per crash with at least one death or serious injury, with place, road, conditions, victims and units involved; no slight-injury crashes and no identifier |
 | `barcelona/2025/accidents_gu_bcn_2025.csv` (`download.csv`) | 2025, Barcelona city | one row per crash the Guàrdia Urbana attended: place, time, victim counts by severity and vehicles involved |
-| `barcelona/2025/accidents_persones_gu_bcn_2025.csv` (`download(1).csv`) | 2025 | the people involved (drivers, passengers, pedestrians, injured or not) with age, sex, role, vehicle type and victimisation |
+| `barcelona/2025/accidents_persones_gu_bcn_2025.csv` (`download(1).csv`) | 2025 | the people the police recorded (drivers, passengers, pedestrians, injured or not) with age, sex, role, vehicle type and victimisation |
 | `barcelona/2025/accidents_vehicles_gu_bcn_2025.csv` (`download(2).csv`) | 2025 | vehicle records (type, make, model, colour, licence class and age of licence); not shown to be one row per vehicle and with no vehicle key, so only the presence of a vehicle type in a crash is used |
 | `barcelona/2025/accidents_causes_mediates_gu_bcn_2025.csv` (`download(3).csv`) | 2025 | mediate causes recorded for each crash (alcohol, speed, drugs, road surface, signals, weather, objects or animals); a single blank row means none was recorded |
 | `barcelona/2025/accidents_causa_conductor_gu_bcn_2025.csv` (`download(4).csv`) | 2025 | driver-related causes recorded for each crash, with no key to the person or vehicle concerned |
-| `barcelona/2025/accidents_tipus_gu_bcn_2025.csv` (`download(5).csv`) | 2025 | the type of each crash (collision, run-over, fall...), one row per crash; "Encalç", the Catalan file's term for a rear-end collision, marks almost only serious crashes |
+| `barcelona/2025/accidents_tipus_gu_bcn_2025.csv` (`download(5).csv`) | 2025 | the type of each crash (collision, run-over, fall...), one row per crash; "Encalç", the Catalan file's term for a rear-end collision, marks mostly serious crashes |
 
 The Catalan file holds no slight-injury crashes, so it describes severity among serious crashes,
 not crash frequency; its speed field is the road's limit, not a driving speed. Its road-type field

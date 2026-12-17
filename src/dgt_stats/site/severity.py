@@ -741,10 +741,12 @@ def page_severity(captions: dict[str, str]) -> str:
         "in wet conditions or at junctions are less often fatal is also untested, since the "
         "file has no data on speed or on the drivers.</p>"
         "<p>The two regressions, one for a death within 30 days and one for a death or a "
-        "hospitalisation, describe associations only. The file's fields are recorded too "
-        'unevenly between provinces to train a predictive model (<a href="sources.html">data '
-        "sources and scope</a>), and the regressions are not used to predict, as a matter of "
-        f"purpose. How they are specified and checked is set out in the {notes}.</p>"
+        "hospitalisation, describe associations and are not used to predict. Provinces record "
+        "some of the file's fields unevenly, and the records for the Catalan provinces code "
+        'some fields their own way (<a href="sources.html">data sources and scope</a>); no '
+        "predictive model, even one restricted to the evenly recorded fields, was built from "
+        "these records. How the regressions are specified and checked is set out in the "
+        f"{notes}.</p>"
     )
     body += downloads(
         [

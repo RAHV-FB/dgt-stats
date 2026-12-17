@@ -2,6 +2,7 @@
 
 import re
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -38,9 +39,11 @@ def pages(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
 
     target = tmp_path_factory.mktemp("site")
     site.build(target)
-    # The methodology page too, which holds the regional pages' technical notes.
+    # The methodology page too, which holds the regional pages' technical notes, and the national
+    # severity page, which cites the sources page on how DGT's records are recorded.
     return {
-        slug: (target / f"{slug}.html").read_text(encoding="utf-8") for slug in (*PAGES, "data")
+        slug: (target / f"{slug}.html").read_text(encoding="utf-8")
+        for slug in (*PAGES, "data", "severity")
     }
 
 
@@ -69,7 +72,7 @@ def test_page_code_types_no_year_and_no_result() -> None:
 
 def test_microdata_pages_open_with_a_summary_and_link_their_tables(pages: dict[str, str]) -> None:
     for slug, text in pages.items():
-        if slug == "data":
+        if slug not in PAGES:
             continue
         # The old furniture is gone: no source block, no layer line. (A model's description
         # may say in prose what one row is; the old per-page "unit" block is what is banned.)
@@ -163,6 +166,102 @@ def test_barcelona_headline_numbers_come_from_the_tables(pages: dict[str, str]) 
     assert _fmt_pct(float(pedestrian.share.iloc[0])) in pages["barcelona"]
     structure = _table("mq_bcn_structure").set_index("table")
     assert _fmt_int(structure.loc["bcn_accidents", "rows"]) in pages["barcelona"]
+    # The person table holds the people the police recorded, not every person involved: the
+    # notes give the slight injuries the crash table counts beyond it.
+    text = pages["barcelona"]
+    assert "every person involved" not in text and "each person involved" not in text
+    checks = _table("mq_bcn_count_semantics").set_index("check").value
+    missing = int(checks["minor injuries in the crash table (Numero_lesionats_lleus)"]) - int(
+        checks["persons with a minor injury"]
+    )
+    notes = _notes(pages["data"], "barcelona-method")
+    assert f"counts {_fmt_int(missing)} more slightly injured people than the person table" in notes
+
+
+def _fisher(a: pd.Series, b: pd.Series) -> float:
+    from scipy import stats
+
+    table = [[int(a.events), int(a.n - a.events)], [int(b.events), int(b.n - b.events)]]
+    return float(stats.fisher_exact(table)[1])
+
+
+def test_barcelona_ranks_only_what_a_test_of_the_difference_supports(
+    pages: dict[str, str],
+) -> None:
+    text = pages["barcelona"]
+    crashes = _table("bcn_crash_severity_share")
+    # Crash types: a plain "most often" only when the first is told apart from the second.
+    types = crashes[(crashes.dimension == "crash type") & (crashes.n >= 30)]
+    types = types.sort_values("share", ascending=False)
+    first, second = types.iloc[0], types.iloc[1]
+    plain = "Crashes in which a pedestrian was struck were most often serious"
+    if _fisher(first, second) < 0.05:
+        assert plain in text
+    else:
+        assert plain not in text and "were among the most often serious" in text
+        assert f"({_fmt_pct(second.share)} of {_fmt_int(second.n)})" in text
+    assert "more than twice the average" not in text
+    # Recorded causes: the highest share is quoted with the interval that allows for its being
+    # the highest, and beside the next when a test cannot tell the two apart.
+    causes = crashes[
+        (crashes.dimension == "cause recorded")
+        & (crashes.level != "all")
+        & (crashes.n >= 30)
+        & ~crashes.level.str.startswith("not determined")
+    ].sort_values("share", ascending=False)
+    top, runner_up = causes.iloc[0], causes.iloc[1]
+    assert "a serious or fatal injury was most often recorded where" not in text
+    assert f"allowing for its being the highest of {len(causes)} causes" in text
+    if _fisher(top, runner_up) >= 0.05:
+        assert "cannot be told apart from the next" in text
+        assert f"({_fmt_pct(runner_up.share)} of {_fmt_int(runner_up.n)})" in text
+    # Shares whose difference a test cannot establish are not said to differ, or to be alike.
+    assert "differ little" not in text
+    assert "for women" in text and "cannot be told apart: their ratio is" in text
+    assert "which reflects which drivers were tested" not in text
+    assert "a difference the data cannot tell from chance" in text
+
+
+def test_barcelona_rear_end_group_takes_in_all_three_codes(pages: dict[str, str]) -> None:
+    crashes = _table("bcn_crash_severity_share")
+    types = crashes[crashes.dimension == "crash type"].set_index("level")
+    codes = crashes[crashes.dimension == "crash-type code as recorded"].set_index("level")
+    three = codes.loc[["Abast", "Abast multiple", "Encalç"]]
+    rear_end = types.loc["rear-end collision"]
+    assert rear_end.n == three.n.sum() and rear_end.events == three.events.sum()
+    assert "multiple rear-end collision" not in types.index
+    assert f"{_fmt_pct(rear_end.share)} of {_fmt_int(rear_end.n)} crashes" in pages["barcelona"]
+    notes = _notes(pages["data"], "barcelona-method")
+    assert "a crash type of their own" not in notes
+    assert "The rear-end group joins three codes" in notes
+
+
+def test_barcelona_shares_with_the_unrecorded_people_counted_in() -> None:
+    people = _table("bcn_person_severity_share")
+    # Counted in as not seriously hurt, the people without a recorded outcome add to each
+    # group's people and to none of its serious injuries.
+    assert (people.n_incl_unrecorded >= people.n).all()
+    recomputed = people.events / people.n_incl_unrecorded
+    assert np.allclose(people.share_incl_unrecorded, recomputed, rtol=1e-5)
+
+
+def test_catalonia_notes_count_the_rows_that_probably_record_a_crash_twice(
+    pages: dict[str, str],
+) -> None:
+    notes = _notes(pages["data"], "catalonia-method")
+    checks = _table("mq_cat_checks").set_index("check").value
+    same = _fmt_int(checks["pairs of rows sharing them at the same minute"])
+    apart = _fmt_int(checks["pairs of rows sharing them one minute apart"])
+    assert "no row is an exact copy of another" in notes
+    assert f"{same} pairs of rows match that way at the same minute, against {apart} pairs" in notes
+
+
+def test_severity_page_does_not_say_uneven_recording_rules_out_a_predictive_model(
+    pages: dict[str, str],
+) -> None:
+    text = pages["severity"]
+    assert "too unevenly between provinces to train a predictive model" not in text
+    assert "no predictive model, even one restricted to the evenly recorded fields" in text
 
 
 def test_model_scores_come_from_the_tables(pages: dict[str, str]) -> None:
