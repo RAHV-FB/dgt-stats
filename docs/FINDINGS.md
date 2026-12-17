@@ -59,7 +59,8 @@ In summer, and not only because more fuel is sold then.
 
 Main limit: road fuel sold is the only monthly stand-in for traffic that covers all roads, and it is
 fuel sold, not kilometres driven; petrol sold and toll-motorway traffic, which peak in August,
-disagree with it about August, so whether summer is riskier per kilometre driven cannot be told.
+disagree with it about August, and toll-motorway traffic about July, so whether summer is riskier
+per kilometre driven cannot be told.
 
 ## 4. Did the 2006 points licence cut deaths?
 

@@ -248,6 +248,9 @@ def _seasons() -> list[str]:
                 and f.daily_ratio(8, series) < 1
                 for series in seasons.OTHER_TRAFFIC
             ),
+            "toll traffic alone of the other two measures puts July's deaths below traffic, where "
+            "road fuel puts them above it": f.ratio(7, seasons.FUEL) > 1
+            and f.against(7, f.ratio) == f.against(7, f.daily_ratio) == ["toll_intensity"],
         },
     )
     claims = [
@@ -276,8 +279,8 @@ def _seasons() -> list[str]:
         claims,
         "road fuel sold is the only monthly stand-in for traffic that covers all roads, and it is "
         "fuel sold, not kilometres driven; petrol sold and toll-motorway traffic, which peak in "
-        "August, disagree with it about August, so whether summer is riskier per kilometre driven "
-        "cannot be told.",
+        "August, disagree with it about August, and toll-motorway traffic about July, so whether "
+        "summer is riskier per kilometre driven cannot be told.",
     )
 
 

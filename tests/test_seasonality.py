@@ -167,9 +167,11 @@ def test_lockdown_intervals_hold_ordinary_changes_about_as_often_as_they_should(
 
 
 def test_monthly_fuel_sales_moved_with_the_2022_discount() -> None:
-    # The notes say monthly sales move with when fuel is bought: road fuel sold per day rose more
-    # from March to April 2022, when the general discount began, and fell more from December 2022
-    # to January 2023, after it ended, than between the same months of any ordinary pooled year.
+    # The notes say monthly sales move with when fuel is bought: road fuel sold per day fell more
+    # from December 2022 to January 2023, after the general discount ended, than between the same
+    # months of any ordinary pooled year. It also rose more from March to April 2022, when the
+    # discount began, but a hauliers' strike in the second half of March 2022 held March down too,
+    # so the April step is consistent with the claim without showing it on its own.
     panel = seasonality.monthly_panel()
     days = [calendar.monthrange(y, m)[1] for y, m in zip(panel.year, panel.month)]
     per_day = (panel.road_fuel_tonnes / np.asarray(days, dtype=float)).to_numpy()

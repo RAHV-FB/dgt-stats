@@ -755,8 +755,41 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     assert "adjusted by Holm's method for the twelve months compared" in notes
     # The window's start is a choice, and a longer window sets the same months apart.
     assert "Starting in 2014 is a choice" in notes
-    # February is qualified like August: the other measures of traffic disagree about both.
-    assert "The measures of traffic disagree about February and August" in seasons
+    # The section on the measures of traffic names every month set apart per tonne of fuel that
+    # road fuel, petrol sold or toll traffic puts on the other side of the average month on the
+    # index, not February and August alone, and the lead names July as well as August.
+    profile = pd.read_csv(TABLES_DIR / "season_profile.csv").set_index("month")
+    measures = ("road_fuel_tonnes", "petrol_tonnes", "toll_intensity")
+
+    def others(m: int) -> list[str]:
+        """The measures that put month m on the other side from the model per tonne of fuel."""
+        return [s for s in measures if (profile.deaths_all[m] > profile[s][m]) != (fuel.low[m] > 1)]
+
+    disputed = [int(m) for m in apart.index if others(int(m))]
+    names = [pd.Timestamp(2001, m, 1).month_name() for m in disputed]
+    assert len(names) > 2
+    heading = ", ".join(names[:-1]) + " and " + names[-1]
+    assert f"The measures of traffic disagree about {heading}, so the pattern per kilometre" in (
+        seasons
+    )
+    assert "disagree about February and August" not in seasons
+    assert others(8) == ["petrol_tonnes", "toll_intensity"]
+    assert others(7) == ["toll_intensity"]
+    assert (
+        "but other measures of traffic disagree about August, and toll-motorway traffic about "
+        "July." in seasons
+    )
+    assert "disagree about August. In the April" not in seasons
+    assert all(others(m) == ["toll_intensity"] for m in (3, 7))
+    shown = {
+        (m, s): f"{profile[s][m]:.0f}" for m in (3, 7) for s in ("deaths_all", "toll_intensity")
+    }
+    assert (
+        "Toll-motorway traffic disagrees about March and July too, though petrol sold does not: "
+        f"in the average March deaths stand at {shown[3, 'deaths_all']} and toll-motorway "
+        f"traffic at {shown[3, 'toll_intensity']}, and in the average July at "
+        f"{shown[7, 'deaths_all']} and {shown[7, 'toll_intensity']}" in seasons
+    )
     assert "only monthly measure of traffic" not in seasons
     assert "the only monthly stand-in for traffic that covers all roads" in seasons
     assert "On this index, of the months set apart per tonne of fuel only" in seasons
@@ -790,12 +823,12 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     for table in ("season_month_windows", "season_lockdown_baselines"):
         assert f"tables/{table}.csv" in (built / "seasons.html").read_text(encoding="utf-8")
     # The findings keep the page's limits: fuel is not the only monthly traffic series, the other
-    # two disagree with it about August, and a fall per unit of traffic in the lockdown is not
-    # established.
+    # two disagree with it about August and toll traffic about July, and a fall per unit of traffic
+    # in the lockdown is not established.
     document = " ".join((PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8").split())
     assert "only traffic series available by month" not in document
     assert "the only monthly stand-in for traffic that covers all roads" in document
-    assert "disagree with it about August" in document
+    assert "disagree with it about August, and toll-motorway traffic about July" in document
     assert "**Not established.** A fall in deaths per unit of traffic in the April 2020" in document
 
 

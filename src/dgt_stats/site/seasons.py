@@ -231,6 +231,23 @@ def _facts() -> SimpleNamespace:
         )
 
     robust_below, robust_above = robust(set_apart, ratio)
+
+    def against(month: int, measure) -> list[str]:
+        """The other measures of traffic that put a month set apart per tonne of fuel on the other
+        side of the average month."""
+        return [s for s in OTHER_TRAFFIC if (measure(month, s) > 1) != (month in above)]
+
+    # The months set apart per tonne of fuel that do not keep their side against every measure,
+    # which the heading of section 2 names, and the measures that disagree about each. The lead
+    # names the summer months among them; section 2 sets out February and August, then the rest.
+    disputed = [m for m in set_apart if m not in robust_below + robust_above]
+    disagree = {m: against(m, ratio) for m in disputed}
+    also_disputed = [m for m in disputed if m not in (2, 8)]
+
+    def shown(month: int, series: str) -> int:
+        """A month's value on the index as the page prints it."""
+        return int(f"{float(profile.loc[month, series]):.0f}")
+
     february_gap = 1 - ratio(2, FUEL)
     # The page and the notes state each of these; stop if the tables stop supporting them.
     checks = {
@@ -284,6 +301,30 @@ def _facts() -> SimpleNamespace:
             and bool(robust_above)
             and robust(set_apart, daily_ratio) == (robust_below, robust_above)
         ),
+        "the index per tonne of fuel puts each month set apart on the model's side": all(
+            (ratio(m, FUEL) > 1) == (m in above) for m in set_apart
+        ),
+        "another measure disagrees about each month that does not keep its side, also per day": all(
+            disagree[m] and against(m, daily_ratio) == disagree[m] for m in disputed
+        ),
+        # The lead: of the summer months above the average month per tonne of fuel, the other two
+        # measures disagree about August, and toll traffic alone about July.
+        "the summer months the lead calls disputed are the months above the average month per "
+        "tonne of fuel that do not keep their side": [m for m in above if m not in robust_above]
+        == [7, 8],
+        "petrol sold and toll traffic disagree about August, toll traffic alone about July": (
+            disagree.get(8) == list(OTHER_TRAFFIC) and disagree.get(7) == ["toll_intensity"]
+        ),
+        # Section 2 after February and August: toll traffic alone disagrees about March, whose
+        # shortfall per tonne it removes, and July, whose excess it turns into a shortfall.
+        "toll traffic alone disagrees about March and July, and the printed index shows it": (
+            also_disputed == [3, 7]
+            and 3 in below
+            and 7 in above
+            and all(disagree[m] == ["toll_intensity"] for m in also_disputed)
+            and shown(3, "deaths_all") > shown(3, "toll_intensity")
+            and shown(7, "deaths_all") < shown(7, "toll_intensity")
+        ),
         # Section 1: the months compared, and the years pooled.
         "one month set apart per tonne of fuel, a shortfall, is unclear for twelve comparisons": (
             len(unclear) == 1 and unclear[0] in below
@@ -328,7 +369,7 @@ def _facts() -> SimpleNamespace:
 def page_seasons(captions: dict[str, str]) -> str:
     f = _facts()
     above, below, others_above, effect = f.above, f.below, f.others_above, f.effect
-    profile, lockdown_year = f.profile, f.lockdown_year
+    lockdown_year = f.lockdown_year
     fuel_link = '<a href="long-run.html#road-fuel">road fuel as a measure of traffic</a>'
 
     body = summary(
@@ -337,7 +378,8 @@ def page_seasons(captions: dict[str, str]) -> str:
         f"{_times(f.august.rate_ratio)}. Per tonne of road fuel sold, the only monthly stand-in "
         "for traffic that covers all roads, July and August stand at "
         f"{_times(f.july_fuel.rate_ratio)} and {_times(f.august_fuel.rate_ratio)} the average "
-        "month, but other measures of traffic disagree about August. In the April "
+        "month, but other measures of traffic disagree about August, and toll-motorway traffic "
+        "about July. In the April "
         f"{lockdown_year} lockdown, deaths fell {_fall(f.deaths_fall)} and road fuel sold "
         f"{_fall(f.fuel_fall)}, a difference the data cannot tell from chance."
     )
@@ -384,8 +426,8 @@ def page_seasons(captions: dict[str, str]) -> str:
     )
 
     body += (
-        "<h2>The measures of traffic disagree about February and August, so the pattern per "
-        "kilometre is unknown</h2>"
+        f"<h2>The measures of traffic disagree about {_month_run(f.disputed)}, so the pattern "
+        "per kilometre is unknown</h2>"
     )
     body += figure(
         "m1_season_profile",
@@ -397,7 +439,7 @@ def page_seasons(captions: dict[str, str]) -> str:
     )
 
     def index(month: int, series: str) -> str:
-        return f"{float(profile.loc[month, series]):.0f}"
+        return str(f.shown(month, series))
 
     body += (
         "<p>No series counts the kilometres driven on all Spanish roads month by month, so road "
@@ -412,6 +454,12 @@ def page_seasons(captions: dict[str, str]) -> str:
         f"{index(2, 'petrol_tonnes')} and toll-motorway traffic at "
         f"{index(2, 'toll_intensity')}, so the shortfall February shows per tonne of fuel is "
         "barely there against petrol sold and gone against toll traffic.</p>"
+        "<p>Toll-motorway traffic disagrees about March and July too, though petrol sold does "
+        "not: in the average March "
+        f"deaths stand at {index(3, 'deaths_all')} and toll-motorway traffic at "
+        f"{index(3, 'toll_intensity')}, and in the average July at {index(7, 'deaths_all')} and "
+        f"{index(7, 'toll_intensity')}, so against toll traffic March's shortfall per tonne of "
+        "fuel is gone and July's excess becomes a shortfall.</p>"
         "<p>On this index, of the months set apart per tonne of fuel only "
         f"{_join([MONTHS[m - 1] for m in f.robust_below])}, below the average month, and "
         f"{_join([MONTHS[m - 1] for m in f.robust_above])}, above it, stay on the same side "

@@ -52,8 +52,10 @@ LOCKDOWN_BASELINE = (2017, 2018, 2019)
 # April 2020, the one full month under the strictest restrictions.
 LOCKDOWN_MONTH = 4
 # The year of Spain's general fuel discount, which ran from April to December: road fuel sold per
-# day rose more from March to April 2022, when it began, and fell more from December 2022 to January
-# 2023, after it ended, than in any ordinary year, so monthly sales moved with when fuel was bought.
+# day fell more from December 2022 to January 2023, after it ended, than in any ordinary year, so
+# monthly sales moved with when fuel was bought. Sales also rose more from March to April 2022, when
+# it began, but a hauliers' strike in the second half of March 2022 held March down as well, so that
+# step alone does not show it.
 FUEL_DISCOUNT_YEAR = 2022
 # The quantile of the 95% intervals, on the normal scale.
 Z95 = 1.96
