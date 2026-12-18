@@ -47,11 +47,12 @@ across sources and there is no merged database.
   equalled the portal's, whose rows were last updated on 5 December 2024. On 17 December 2026 the
   portal's dataset still ended in 2023 (24,478 rows, the same date of last update), so no open
   record file covers 2024 or 2025 and the Catalan analyses stay at 2010-2023. The Servei Català de
-  Trànsit's yearly report, the *Anuari estadístic d'accidents de trànsit a Catalunya*, has a 2025
-  edition (December 2026) with the year's Catalan totals. It is context only and is not
-  archived: its PDF reserves all rights ("Tots els drets reservats"), although the record of it
-  in the Generalitat's repository names CC BY-NC 4.0, so it is neither redistributed under
-  `data/raw/` nor used for a check, and it supplies no number to the study.
+  Trànsit's yearly report has a 2025 edition with the year's Catalan totals: Servei Català de
+  Trànsit, *Anuari estadístic d'accidents de trànsit a Catalunya 2025*, 10 December 2026:
+  <https://hdl.handle.net/20.500.14007/6850>. It is context only and is not archived: its PDF
+  reserves all rights ("Tots els drets reservats"), although the record of it in the
+  Generalitat's repository names CC BY-NC 4.0, so it is neither redistributed under `data/raw/`
+  nor used for a check, and it supplies no number to the study.
 - **Ajuntament de Barcelona** (the crashes are recorded by the Guàrdia Urbana, the city police):
   six tables of the crashes the Guàrdia Urbana attended in Barcelona in 2025, with the people,
   vehicle records, crash types and recorded causes, downloaded as `download.csv` to
