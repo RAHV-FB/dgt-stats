@@ -291,3 +291,7 @@ and at equal age (the Mantel-Haenszel ratio over age bands).
 * DGT describes its kilometre totals as valid only in aggregate.
 * The distance model's estimates are too high for trips over 100 km in a straight line, against the
   distance the 2025 files give (`emef_band_validation`); few trips are that long.
+* Every per-kilometre result takes distance as the measure of exposure and depends on that choice.
+  Time behind the wheel is an alternative: in one insurer's telematics records, models of at-fault
+  crash frequency performed better with it than with distance when the share of urban driving was
+  unknown ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).

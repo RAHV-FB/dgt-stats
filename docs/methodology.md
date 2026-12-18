@@ -388,6 +388,9 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   models to the 2025 inspections. They are not one series: only 2022 to 2023 compares estimates
   made by the same approach ([`data_sources.md`](data_sources.md)). Kilometres by driver
   age are estimated from regional travel surveys and carried to Spain, and the public EMEF files
-  stop at 65 and over.
+  stop at 65 and over. Rates per kilometre also take distance as the measure of exposure; time
+  behind the wheel is an alternative, and in one insurer's telematics records models of at-fault
+  crash frequency performed better with it than with distance when the share of urban driving was
+  unknown ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).
 - The regional crash records have no measure of travel. The Catalan file holds only serious crashes.
 - No record is linked across sources.
