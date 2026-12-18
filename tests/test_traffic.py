@@ -78,16 +78,25 @@ def test_measured_interurban_kilometres_parse_every_year_and_add_up() -> None:
     km = io_traffic.read_road_traffic().set_index("year")
     assert list(km.index) == list(range(2004, 2026))
     parts = km[list(io_traffic.ROAD_TRAFFIC_COLUMNS)].sum(axis=1)
-    assert ((parts - km.total).abs() / km.total <= 1e-4).all()
+    # The four types add up to the published total within 5 million vehicle-km in every year: the
+    # 2009 row is 5 short, as in the 2023 edition, and no other year is more than 1 apart.
+    gap = parts - km.total
+    assert io_traffic.ROAD_TRAFFIC_SUM_TOLERANCE == 5
+    assert gap.loc[2009] == -5 and (gap.drop(2009).abs() <= 1).all()
     # Two rows pinned to the printed table, so a shifted column cannot pass.
     assert km.loc[2023, "autovia_free_motorway"] == 140_043
     assert km.loc[2023, "conventional_heavy_share"] == pytest.approx(0.086)
     assert km.loc[2004, "total"] == 241_715
-    # The 2025 edition adds 2024 and 2025 and revises 2021, most of it on autovías.
+    # The 2025 edition adds 2024 and 2025 and revises 2021, most of it on autovías, with the
+    # heavy-vehicle shares of conventional roads and of the whole network; toll motorways keep
+    # the 2023 edition's figure.
     assert km.loc[2025, "total"] == 271_353
     assert km.loc[2024, "total"] == 262_020
     assert km.loc[2021, "total"] == 243_041
     assert km.loc[2021, "autovia_free_motorway"] == 128_712
+    assert km.loc[2021, "toll_motorway"] == 13_563
+    assert km.loc[2021, "conventional_heavy_share"] == pytest.approx(0.084)
+    assert km.loc[2021, "heavy_share"] == pytest.approx(0.123)
     shares = [f"{name}_heavy_share" for name in io_traffic.ROAD_TRAFFIC_COLUMNS]
     assert km[shares].stack().between(0.03, 0.25).all()
 
@@ -105,6 +114,56 @@ def test_the_latest_year_of_measured_kilometres_is_partly_estimated() -> None:
     text = " ".join(" ".join(page.get_text().split()) for page in pymupdf.open(ROAD_TRAFFIC_PATH))
     assert re.search(rf"No se ha recibido datos de [^.]+ en {latest}\. Se ha estimado", text)
     assert f"Se ha estimado el tráfico {latest}" in text
+    # The notes say the regional and provincial networks keep the year before's lengths, the
+    # latest published: table 1.2.14's note (1).
+    assert (
+        f"el dato de longitud considerado corresponde al año {latest - 1} "
+        "(último dato oficial publicado)"
+    ) in text
+
+
+def test_the_current_edition_records_what_it_revised() -> None:
+    """The long-run notes state which years the current edition of the Ministry's series revised
+    against the edition it replaced, which is no longer kept: the record must name the current
+    edition and years that both editions hold."""
+    from dgt_stats import labels
+    from dgt_stats.paths import ROAD_TRAFFIC_PATH
+
+    if not ROAD_TRAFFIC_PATH.exists():
+        pytest.skip("the Ministry's road-traffic series is not in data/raw")
+    replaced, years = io_traffic.ROAD_TRAFFIC_REVISIONS[labels.ROAD_TRAFFIC_YEAR]
+    km = io_traffic.read_road_traffic()
+    assert int(km.year.max()) == labels.ROAD_TRAFFIC_YEAR > replaced
+    assert years and all(int(km.year.min()) <= year <= replaced for year in years)
+
+
+def test_the_road_traffic_reader_requires_the_types_to_add_up(monkeypatch) -> None:
+    """A row whose four types fall 5 million vehicle-km short of the published total, as the 2009
+    row does, is read; one 6 short stops the reader."""
+
+    class Page:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+        def get_text(self) -> str:
+            return self.text
+
+    def table(short: int) -> list[Page]:
+        # Printed as the table prints them: thousands with a point, decimals with a comma.
+        lines = [io_traffic.ROAD_TRAFFIC_TABLE, io_traffic.ROAD_TRAFFIC_TITLE]
+        for year, total in ((2004, 10_000), (2005, 11_000)):
+            parts = (1_000, 5_000, 1_000, total - 7_000 - (short if year == 2005 else 0))
+            cells = (cell for part in parts for cell in (f"{part:,}".replace(",", "."), "10,0"))
+            lines += [str(year), *cells, f"{total:,}".replace(",", "."), "12,5"]
+        return [Page("\n".join(lines))]
+
+    monkeypatch.setattr(io_traffic.pymupdf, "open", lambda path: table(5))
+    km = io_traffic.read_road_traffic().set_index("year")
+    assert list(km.index) == [2004, 2005] and km.loc[2005, "conventional"] == 3_995
+    assert km.loc[2005, "conventional_heavy_share"] == pytest.approx(0.1)
+    monkeypatch.setattr(io_traffic.pymupdf, "open", lambda path: table(6))
+    with pytest.raises(ValueError, match=r"do not add up to the total in \[2005\]"):
+        io_traffic.read_road_traffic()
 
 
 def test_road_fuel_does_not_depend_on_the_columns_it_does_not_read(tmp_path, monkeypatch) -> None:

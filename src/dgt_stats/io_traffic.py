@@ -24,8 +24,10 @@ A third series is annual and measured: table 1.2.14 of the Ministerio de Transpo
 transportes y las infraestructuras, which its Dirección General de Carreteras publishes as a
 "Serie histórica" (``carreteras_<year>.pdf``), gives vehicle-kilometres on the whole interurban
 network of the State, the regions and the provincial councils, by type of road, from 2004, built
-from the traffic-count plans of each network. Each edition repeats every year; the 2025 edition
-revises 2021 and no other year. It
+from the traffic-count plans of each network. Each edition repeats every year and may revise
+earlier ones (``ROAD_TRAFFIC_REVISIONS``), and its latest year is partly estimated: in the 2025
+edition the regional and provincial networks keep their 2024 lengths, the latest published, and
+the traffic of the regions that sent no counts is estimated from the others' growth. It
 leaves out interurban roads run by municipalities, which the Ministry puts at up to a tenth of
 traffic, and it is not comparable across 2007–2008, when the road inventory was redone. It is
 used by ``risk_trends`` (interurban deaths per measured kilometre, the long-run page's check of
@@ -204,6 +206,17 @@ ROAD_TRAFFIC_COLUMNS = (
 # The yearbook's footnote (3): the 2008 figures follow a new road inventory and are not
 # comparable with the years before.
 ROAD_TRAFFIC_BREAK_YEAR = 2008
+# How far the four types may fall short of, or exceed, the published total, in millions of
+# vehicle-km. Five figures rounded to the million differ by at most 2 from their own rounded sum;
+# the published 2009 row, in the 2023 and 2025 editions alike, is 5 short (249,366 against
+# 249,371), and no other year is more than 1 apart.
+ROAD_TRAFFIC_SUM_TOLERANCE = 5
+# What each archived edition revised against the edition it replaced, found by comparing table
+# 1.2.14 cell by cell when the new edition was archived (docs/data_sources.md): edition -> (the
+# edition replaced, whose years ran to its own year, and the years whose figures changed). The
+# replaced edition is not kept, so each new edition is compared with the current one before that
+# one is retired, and recorded here; the long-run notes read the entry of the current edition.
+ROAD_TRAFFIC_REVISIONS = {2025: (2023, (2021,))}
 _ROW = re.compile(r"^(\d{4})(?: \(3\))?$")
 
 
@@ -217,9 +230,9 @@ def read_road_traffic() -> pd.DataFrame:
     Columns: ``year``, one column per road type in millions of vehicle-km (toll motorways;
     autovías and free motorways; multi-lane roads; conventional roads), the share of heavy
     vehicles on each type (``<type>_heavy_share``), ``total`` and the heavy share of the whole
-    network. Every year from the first to the last must be present,
-    and the four types must add up to the published total within one part in ten thousand: more
-    than the table's rounding, because the published 2009 row is itself 5 million short.
+    network. Every year from the first to the last must be present, and the four types must add
+    up to the published total within ``ROAD_TRAFFIC_SUM_TOLERANCE`` million vehicle-km: more than
+    the table's rounding, because the published 2009 row is itself 5 million short.
     """
     document = pymupdf.open(ROAD_TRAFFIC_PATH)
     lines: list[str] | None = None
@@ -257,8 +270,8 @@ def read_road_traffic() -> pd.DataFrame:
         raise ValueError("road traffic: no rows parsed")
     if list(out.year) != list(range(int(out.year.min()), int(out.year.max()) + 1)):
         raise ValueError("road traffic: the annual series has gaps")
-    gap = (out[list(ROAD_TRAFFIC_COLUMNS)].sum(axis=1) - out.total).abs() / out.total
-    if (gap > 1e-4).any():
-        bad = list(out.year[gap > 1e-4])
+    gap = (out[list(ROAD_TRAFFIC_COLUMNS)].sum(axis=1) - out.total).abs()
+    if (gap > ROAD_TRAFFIC_SUM_TOLERANCE).any():
+        bad = list(out.year[gap > ROAD_TRAFFIC_SUM_TOLERANCE])
         raise ValueError(f"road traffic: types do not add up to the total in {bad}")
     return out.reset_index(drop=True)

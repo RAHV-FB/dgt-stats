@@ -85,7 +85,8 @@ Some inputs have no separate total to check against, so their readers check them
 kilometres by category and owner's age in the 2025 estimates must add up to the same release's
 published totals, its vehicle-kilometres to each release's own figure for its own year,
 the monthly traffic series must be complete, each CORES subtotal must equal the sum of its product
-columns, and the Ministry's annual kilometres by road type must add up to the published total.
+columns, and the Ministry's annual kilometres by road type must add up to the published total
+to within 5 million vehicle-kilometres, the amount by which the published 2009 row falls short.
 Smaller sources are covered by unit tests of their internal totals.
 
 Where two publications of the same quantity differ, one is kept for as long as it exists rather
