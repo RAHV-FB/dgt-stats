@@ -20,9 +20,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from dgt_stats import edm2018, risk_trends, validate
+from dgt_stats import edm2018, validate
 from dgt_stats.exposure_risk import national as national_rates
 from dgt_stats.paths import PROJECT_ROOT
+from dgt_stats.risk_trends import COVERAGE
 from dgt_stats.site import (
     drivers,
     factors,
@@ -127,10 +128,7 @@ def _long_run() -> list[str]:
             and float(f.hosp_trend.trend_annual_change) < 0
             and float(f.hosp_trend.ratio_to_trend) > 1
             and float(f.without_trend.ratio_to_trend) > 1
-            and all(
-                far >= (1 - risk_trends.COVERAGE) * years
-                for far, years in f.far_admissions.values()
-            ),
+            and all(far >= (1 - COVERAGE) * years for far, years in f.far_admissions.values()),
             "deaths fell by about three quarters to the end of the steep fall": 0.7 < fall < 0.8,
             "the steepest fall is the fall to the last segment": int(f.steep.end)
             == int(f.flat.start),
