@@ -1092,35 +1092,28 @@ ZONE_STRATA: dict[str, tuple[str, ...]] = {
     "street": ("zone", "road"),
     "interurban road": ("zone",),
 }
-# The level a zone fitted apart sets a predictor's other levels against, where it is not the full
-# model's reference. On interurban roads the road type is almost never the urban street, and those
-# few crashes can hold no death, which leaves no road type there a finite odds ratio against them
-# (:func:`fit_severity` refuses such a reference): there the road types are set against conventional
-# roads, the most common.
-ZONE_REFERENCES: dict[str, dict[str, str]] = {"interurban road": {"road": "conventional"}}
-
-
-def _set_references(frame: pd.DataFrame, references: dict[str, str]) -> pd.DataFrame:
-    """``frame`` with each predictor named in ``references`` set against the level given: that
-    level becomes its first category, the reference of :func:`design_matrix`. A predictor the
-    frame does not carry is passed over."""
-    changed = {}
-    for name, level in references.items():
-        if name not in frame:
-            continue
-        categories = [str(category) for category in frame[name].cat.categories]
-        if level not in categories:
-            raise ValueError(f"{name}: no crash at the reference level {level!r}")
-        changed[name] = frame[name].cat.reorder_categories(
-            [level, *(category for category in categories if category != level)]
-        )
-    return frame.assign(**changed) if changed else frame
+# The crashes a zone fitted apart leaves out, by predictor and level. On interurban roads: the
+# crashes with the road type of an urban street, which are the crashes on Barcelona's rondes whose
+# zone the study reads as interurban (``dgt_coding.rondes_coded_urban``) where DGT's records code
+# them as urban crossings with a street's road type. With no death among them, every road type
+# there would run to an infinite odds ratio against them (:func:`fit_severity` refuses such a
+# reference), and with all of them in one province the sandwich covariance cannot measure their
+# own variance. Left out, the road types are set against conventional roads, the zone's most
+# common. The full model keeps them, at DGT's road type.
+ZONE_LEAVE_OUT: dict[str, dict[str, tuple[str, ...]]] = {
+    "interurban road": {"road": ("urban street",)},
+}
 
 
 def zone_rows(frame: pd.DataFrame, zone: str) -> pd.DataFrame:
-    """The crashes of one zone, fitted apart: unused levels dropped and each predictor set
-    against its reference there (``ZONE_REFERENCES``)."""
-    return _set_references(_drop_unused(frame[frame.zone == zone]), ZONE_REFERENCES.get(zone, {}))
+    """The crashes of one zone, fitted apart: those at a level ``ZONE_LEAVE_OUT`` names for the
+    zone left out and the levels with no crash left dropped, so that each predictor is set against
+    its first level left. A predictor the frame does not carry is passed over."""
+    rows = frame[frame.zone == zone]
+    for name, levels in ZONE_LEAVE_OUT.get(zone, {}).items():
+        if name in rows:
+            rows = rows[~rows[name].isin(levels)]
+    return _drop_unused(rows)
 
 
 # The pairs of levels whose odds ratios the severity page sets against each other, in the full model
@@ -1200,11 +1193,12 @@ def zone_strata(
 
     The model has main effects only, so each crash type has one odds ratio for every location,
     an average over the zones weighted by where the outcome falls. Fitted apart, each zone has
-    its own. Each predictor is set against the full model's reference level, except where
-    ``ZONE_REFERENCES`` names another (``reference`` gives the level for every row). One row per
-    stratum and non-reference level (year aside), with the stratum's crashes
-    (``n``), its crashes with the outcome (``events``) and their share of all such crashes in
-    ``frame`` (``share_of_events``). Each stratum's fit is stored in ``fits`` when one is passed,
+    its own. Each zone's fit leaves out the crashes ``ZONE_LEAVE_OUT`` names (:func:`zone_rows`),
+    and each predictor is set against its first level left there (``reference`` gives it for every
+    row): the full model's reference, except the road types on interurban roads, set against
+    conventional roads. One row per stratum and non-reference level (year aside), with the
+    crashes fitted (``n``), those with the outcome (``events``) and their share of all such
+    crashes in ``frame`` (``share_of_events``). Each stratum's fit is stored in ``fits`` when one is passed,
     for :func:`level_ratios`.
     """
     total = int(frame[outcome].sum())
@@ -1342,7 +1336,8 @@ def adverse_conditions(frame: pd.DataFrame, outcome: str = "fatal") -> pd.DataFr
         if subset is not None:
             column, level = subset  # type: ignore[misc]
             if column == "zone":
-                # A zone fitted apart, with its own references, as in :func:`zone_strata`.
+                # A zone fitted apart, leaving out what :func:`zone_rows` leaves out, as in
+                # :func:`zone_strata`.
                 rows = zone_rows(frame, str(level))
             else:
                 rows = _drop_unused(frame[frame[column] == level])
@@ -1384,8 +1379,10 @@ def _refuse_one_outcome_reference(
     Every other level of that predictor is set against it, so none has a finite odds ratio: the
     iterations stop where the likelihood flattens, at log odds ratios of about 12 whose standard
     errors differ from one machine to another. The crashes at the reference include those
-    of the levels left out as separated, which count as the reference. The caller sets the levels
-    against another (``ZONE_REFERENCES`` does this for the zones fitted apart)."""
+    of the levels left out as separated, which count as the reference; the message names every
+    level whose crashes are there. The caller must leave those crashes out or set the levels
+    against another (``ZONE_LEAVE_OUT`` does the first for the zones fitted apart). A predictor
+    with no column left drops out of the fit and is passed over."""
     columns = list(design.columns)
     for name in predictors:
         own = [column for column in columns if column.startswith(f"{name}=")]
@@ -1395,12 +1392,14 @@ def _refuse_one_outcome_reference(
         crashes = int(at_reference.sum())
         events = int(y[at_reference].sum())
         if crashes and events in (0, crashes):
-            reference = str(frame[name].cat.categories[0])
+            present = set(frame[name].to_numpy()[at_reference])
+            levels = [str(level) for level in frame[name].cat.categories if level in present]
             share = "none" if events == 0 else "all"
             raise ValueError(
-                f"{outcome}: {share} of the {crashes:,} crashes at the reference level of {name} "
-                f"({reference!r}) have the outcome, so its other levels have no finite odds ratio "
-                "against it: set them against another level"
+                f"{outcome}: {share} of the {crashes:,} crashes at the reference of {name} "
+                f"({', '.join(repr(level) for level in levels)}) have the outcome, so its other "
+                "levels have no finite odds ratio against them: leave those crashes out or set "
+                "the levels against another"
             )
 
 

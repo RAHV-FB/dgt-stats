@@ -2170,10 +2170,12 @@ TABLES: dict[str, Table] = {
     ),
     "q3_zone_strata": Table(
         "The association model fitted on urban streets alone and on interurban roads alone. One "
-        "row per outcome, stratum and non-reference level (year terms left out). Each level is "
-        "set against the full model's reference level, except the road types on interurban "
-        "roads, set against conventional roads: the few interurban crashes coded on an urban "
-        "street can hold no death.",
+        "row per outcome, stratum and non-reference level (year terms left out). The "
+        "interurban fits leave out the crashes on Barcelona's rondes whose zone the study reads "
+        "as interurban where DGT's records code them as urban crossings with the road type of a "
+        "street: the only interurban crashes with that road type, none of them with a death. "
+        "Each level is set against the level in reference: the full model's reference level, "
+        "except the road types on interurban roads, set against conventional roads.",
         ("dgt",),
         {
             **_ODDS_COLUMNS,
@@ -2181,9 +2183,9 @@ TABLES: dict[str, Table] = {
             "reference": "The level of the predictor that the odds ratio is set against.",
             "is_reference": "Always False: the reference levels are left out.",
             "p_value": "Two-sided p-value of log_odds (clustered).",
-            "crashes": "Crashes of the stratum at the level.",
+            "crashes": "Crashes of the stratum's fit at the level.",
             "is_nuisance": "True for a level that records a missing value.",
-            "n": "Crashes of the stratum.",
+            "n": "Crashes of the stratum's fit: the stratum's crashes less those left out.",
             "events": "Of them, crashes with the outcome.",
             "share_of_events": "events ÷ all crashes with the outcome.",
         },
