@@ -1587,7 +1587,7 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     # The notes say why the range widens so little, citing the method paper, and how far ahead it
     # was read; and they state what the Ministry's current edition revised and that its last
     # year's regional and provincial lengths are the year before's.
-    paper = site.long_run.CHO_KIM_HAZLETT_2026_URL
+    paper = risk_trends.CHO_KIM_HAZLETT_2026_URL
     assert f'href="{paper}">Cho, Kim and Hazlett, 2026</a>' in notes
     assert "an exact binomial test" in notes
     assert 'href="tables/longrun_projection_backtest.csv"' in notes

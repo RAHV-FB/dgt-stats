@@ -55,6 +55,12 @@ BASE_YEAR = 2019
 FIRST_YEAR = 1993
 # Two-sided coverage of every interval in this module.
 COVERAGE = 0.95
+# The method paper the long-run notes cite on projected ranges, as it is cited and its DOI link; it
+# supplies no number. An interval from one chosen trend leaves out the trends that fit the same
+# years about as well but diverge when projected, and intervals that keep them widen where
+# extrapolating makes them diverge, which is why ``held_horizon`` is measured on a backtest.
+CHO_KIM_HAZLETT_2026_CITATION = "Cho, Kim and Hazlett, 2026"
+CHO_KIM_HAZLETT_2026_URL = "https://doi.org/10.1017/pan.2026.10032"
 NORMAL_QUANTILE = float(stats.norm.ppf(0.5 + COVERAGE / 2))
 # The joinpoint search: segments at least this many years long, at most this many turning points.
 MIN_SEGMENT_YEARS = 4

@@ -53,10 +53,6 @@ WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "sev
 TITLES = dict(ALL_PAGES)
 # The section of the methodology page that holds this page's technical notes.
 NOTES = "long-run-method"
-# The method paper the notes cite on projected ranges: an interval from one chosen trend leaves out
-# the trends that fit the same years about as well but diverge when projected, and intervals that
-# keep them widen where extrapolating makes them diverge.
-CHO_KIM_HAZLETT_2026_URL = "https://doi.org/10.1017/pan.2026.10032"
 
 
 def _years(values: list[int]) -> str:
@@ -1289,12 +1285,14 @@ def technical_notes(captions: dict[str, str]) -> str:
         "slope: it assumes the segment went on and leaves out the trends that fit the same years "
         "about as well but diverge when projected, whereas intervals that keep such trends widen "
         "where extrapolating makes them diverge "
-        f'(<a href="{CHO_KIM_HAZLETT_2026_URL}">Cho, Kim and Hazlett, 2026</a>). How far ahead '
+        f'(<a href="{risk_trends.CHO_KIM_HAZLETT_2026_URL}">'
+        f"{risk_trends.CHO_KIM_HAZLETT_2026_CITATION}</a>). How far ahead "
         "it can be read is measured instead: each projection is rebuilt from the data up to "
         f"every earlier year from {f.count_first} (the count) or {f.backtest_first} (per tonne "
         f"of fuel) to {f.backtest_last} and read {WORDS[f.backtest_horizon]} years ahead, and the "
         "ranges of a horizon count as holding where they missed no more years than chance would "
-        "leave a 95% range to miss, by an exact binomial test at the 5% level, approximate "
+        "leave a 95% range to miss, by an exact binomial test at the "
+        f"{_fmt_pct(1 - risk_trends.COVERAGE, 0)} level, approximate "
         "because neighbouring origins share projected years "
         '(<a href="tables/longrun_projection_backtest.csv">ranges tried before '
         f"{pandemic}</a>). They held {WORDS[f.held['count']]} year ahead for both measures and "
