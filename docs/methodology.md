@@ -86,7 +86,8 @@ Some inputs have no separate total to check against, so their readers check them
 kilometres by category and owner's age in the 2025 estimates must add up to the same release's
 published totals, the monthly traffic series must be complete, each CORES subtotal must equal the
 sum of its product columns, and the Ministry's annual kilometres by road type must add up to the
-published total. Smaller sources are covered by unit tests of their internal totals.
+published total to within 5 million vehicle-kilometres, the amount by which the published 2009 row
+falls short. Smaller sources are covered by unit tests of their internal totals.
 
 Where two publications of the same quantity differ, one is kept for as long as it exists rather
 than mixing them. Licence holders by age, and the holders of a car (B) licence among them, come from
@@ -101,6 +102,13 @@ never combined. Provisional figures are not used.
 - **Injury crash**: at least one person killed or injured. **Fatal crash**: at least one death.
 - **Death**: within 30 days of the crash, DGT's definition from the yearbook. The 24-hour count,
   which the microdata and the Catalan file use, is lower. The two are never mixed.
+- **Hospital admission**: a person injured in a crash whom the police records count as admitted
+  to hospital for more than 24 hours, counted at 30 days (DGT's *heridos hospitalizados*). It is
+  not the seriously injured casualty of DGT's MAIS3+ definition, a person whose most severe injury
+  scores 3 or more on the Abbreviated Injury Scale, which DGT derives from the diagnoses in the
+  hospital discharge records
+  ([DGT, *Las principales cifras de la siniestralidad vial 2025*, section 6.1](https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Principales_Cifras_Siniestralidad/INF_ANUAL_2025_v2_FINAL.pdf)).
+  The study uses the police count only and takes no figure from the MAIS3+ series.
 - **Serious crash**: at least one death or one person admitted to hospital for more than 24 hours.
 - **Zone**: interurban road, or urban street and crossing. **Road group**: motorway, dual
   carriageway, conventional road, urban street, other, from DGT's road-type code.
@@ -168,10 +176,35 @@ deadly they are once they happen (severity).
 in two forms: the count, and the count with road fuel as offset (from 1996). The number of turning
 points is chosen by a quasi-likelihood information criterion, taking the simplest model within two
 points of the best. Segment slopes are annual percentage changes. From 2020 each measure is
-projected from its last segment with a prediction interval, and later years are read against it.
-Because the choice of last segment moves the projection, the page shows more than one. Interurban
-deaths are fitted the same way from 2008 against the vehicle-kilometres the Ministry measures on
-interurban roads (`risk_trends.km_trend_check`), as a check on road fuel as a measure of traffic.
+projected from its last segment with a 95% prediction interval, its range. The range allows for
+the scatter of the segment's years and for the uncertainty of its slope, so it widens with the
+distance from 2019, but not for the trend changing course, nor for the other trends that fit the
+same years about as well and diverge when projected; intervals that keep such fits widen where
+extrapolating makes them diverge
+([Cho, Kim and Hazlett, 2026](https://doi.org/10.1017/pan.2026.10032)). How far ahead the range
+can be read is measured instead (`risk_trends.long_run_projection_backtest`): each projection is
+rebuilt from the data up to every earlier year that leaves room for a turning point and read from
+one year ahead to as many as the latest year lies from 2019, and the ranges of a horizon hold if
+they missed no more years than chance leaves a 95% range (an exact binomial test at 5%). At one
+horizon each origin reads a different year, but neighbouring origins are fitted to nearly the same
+years and consecutive years depart from a trend together, so their misses are correlated and the
+test is approximate. Before the pandemic the ranges held one year ahead only, so a later year is
+read by its distance from the trend, and by how often the rebuilt projections were at least as far
+off at the same horizon, never as outside its range. The rebuilt ranges carry the scatter of their
+own years and were mostly wider than the published ones, so a year read against its range is also
+set against how far the rebuilt projections strayed as far ahead (`risk_trends.as_far_off`,
+`risk_trends.outside_ranges`). Because the choice of last segment moves the projection, the page
+shows more than one. Interurban deaths are fitted the same way from 2008 against the
+vehicle-kilometres the Ministry measures on interurban roads (`risk_trends.km_trend_check`), as a
+check on road fuel as a measure of traffic; that series starts too late for a backtest of its own,
+and its years are read only as inside their range. Admissions to hospital per tonne of fuel are also
+set against their own 2013-2019 trend continued (`risk_trends.trend_reading`), with the scatter of
+the count. Rebuilt over every earlier stretch of seven years (`risk_trends.trend_reading_backtest`),
+such readings' own ranges missed few years, but admissions scattered far more around those
+stretches' trends than over 2013-2019, so those ranges were far wider than the published one; read
+against the published ranges instead, the same years would have missed more than chance allows
+beyond one year ahead. The latest year is therefore read by its distance from the trend and by how
+many rebuilt readings were at least as far off at the same horizon, not against its range.
 The page also compares the latest year with 2019 under each denominator, and the types of road by
 deaths per measured kilometre (`road_class.py`). The measured kilometres are those of the networks
 of the State, the regions and the provincial councils, so the deaths and crashes on them are found

@@ -9,6 +9,9 @@ Two questions share this module because they share the denominators.
   are also set against their own 2013–2019 trend continued (``trend_reading``): the first asks
   whether the rate rose, the second whether it kept to the course it was on. Injury crashes are
   not, because over those years their rise is almost all a step in recorded urban crashes.
+  ``trend_reading_backtest`` rebuilds that reading over earlier stretches, to show how far off
+  such readings were before the pandemic; its ranges carry each stretch's own scatter, so where a
+  stretch scattered more they are wider than the published reading's.
 * **1993 to the latest year.** Which of the changes in the long series are structural and which
   are the pandemic? A segmented (joinpoint) log-linear trend is fitted to the deaths of 1993–2019,
   with the number and position of its turning points chosen by the data, and its last segment,
@@ -16,7 +19,12 @@ Two questions share this module because they share the denominators.
   deaths over road fuel.
   ``long_run_projection_sensitivity`` shows how the reading of those years moves with the choices
   behind the projection, and ``long_run_projection_backtest`` how ranges built the same way fared
-  before the pandemic.
+  before the pandemic: ``projection_coverage`` and ``held_horizon`` say how many years ahead they
+  held. A projected year is read against its range only that far ahead; the range assumes the
+  last segment went on, and further ahead it misses far more years than a 95% range would.
+  ``as_far_off`` counts the rebuilt projections at least as far off as a year, and
+  ``outside_ranges`` reads them against the published ranges, which are narrower where the
+  rebuilt ones were fitted to years that scattered more.
 
 Denominators:
 
@@ -51,6 +59,12 @@ BASE_YEAR = 2019
 FIRST_YEAR = 1993
 # Two-sided coverage of every interval in this module.
 COVERAGE = 0.95
+# The method paper the long-run notes cite on projected ranges, as it is cited and its DOI link; it
+# supplies no number. An interval from one chosen trend leaves out the trends that fit the same
+# years about as well but diverge when projected, and intervals that keep them widen where
+# extrapolating makes them diverge, which is why ``held_horizon`` is measured on a backtest.
+CHO_KIM_HAZLETT_2026_CITATION = "Cho, Kim and Hazlett, 2026"
+CHO_KIM_HAZLETT_2026_URL = "https://doi.org/10.1017/pan.2026.10032"
 NORMAL_QUANTILE = float(stats.norm.ppf(0.5 + COVERAGE / 2))
 # The joinpoint search: segments at least this many years long, at most this many turning points.
 MIN_SEGMENT_YEARS = 4
@@ -366,9 +380,13 @@ def against_trend(
     return pd.DataFrame.from_records(records)
 
 
-def trend_reading(years: tuple[int, int] = SCATTER_YEARS) -> pd.DataFrame:
+def trend_reading(
+    years: tuple[int, int] = SCATTER_YEARS,
+    ahead: int | None = None,
+    denominators: tuple[str, ...] = tuple(DENOMINATORS),
+) -> pd.DataFrame:
     """Deaths and the hospitalised (``TREND_OUTCOMES``) under each denominator against their own
-    trend over ``years``, continued.
+    trend over ``years``, continued to every later year, or to ``ahead`` years after the trend.
 
     ``risk_index`` sets each later year against the base year: did the rate rise? This sets it
     against the trend the rate was on (``against_trend``): did it keep to that course? The two
@@ -379,16 +397,20 @@ def trend_reading(years: tuple[int, int] = SCATTER_YEARS) -> pd.DataFrame:
     crashes are left out (see ``TREND_OUTCOMES``). The intervals are on the log scale, centred on
     the ratio as in ``risk_index``; the long-run projection (``project_segment``) puts the same
     variance on the count scale, so for deaths as a count its ranges differ slightly from these.
+    ``denominators`` limits the reading to some of ``DENOMINATORS``, for stretches before a
+    denominator's first year (``trend_reading_backtest``).
     """
     panel = annual_panel().set_index("year")
     scatter = year_to_year_dispersion(years).set_index("outcome")
-    window, later = panel.loc[years[0] : years[1]], panel.loc[years[1] + 1 :]
+    last = None if ahead is None else years[1] + ahead
+    window, later = panel.loc[years[0] : years[1]], panel.loc[years[1] + 1 : last]
     frames = []
     for outcome in TREND_OUTCOMES:
         outcome_label = OUTCOMES[outcome]
         dispersion = float(scatter.loc[outcome, "dispersion"])
         df = int(scatter.loc[outcome, "df_resid"])
-        for key, (column, label, _) in DENOMINATORS.items():
+        for key in denominators:
+            column, label, _ = DENOMINATORS[key]
             frame = against_trend(window, later, outcome, column, dispersion, df)
             frame.insert(0, "outcome", outcome)
             frame.insert(1, "outcome_label", outcome_label)
@@ -399,6 +421,48 @@ def trend_reading(years: tuple[int, int] = SCATTER_YEARS) -> pd.DataFrame:
             frame.insert(6, "dispersion", dispersion)
             frame.insert(7, "df_resid", df)
             frames.append(frame)
+    return pd.concat(frames, ignore_index=True)
+
+
+def trend_reading_backtest() -> pd.DataFrame:
+    """How the ranges of ``trend_reading`` fared before the pandemic.
+
+    The reading is rebuilt by ``trend_reading`` itself over every earlier stretch as long as
+    ``SCATTER_YEARS``, each with its own scatter factor and degrees of freedom, from the first
+    stretch of the series to the last whose projected years all fall before 2020, and read one to
+    ``backtest_horizon`` years ahead: as far as the latest year lies from the end of the trend. A
+    denominator enters from the first stretch whose years, and the years read, all have it.
+    ``horizon`` is the year less the stretch's last year, and ``outside_interval`` says whether
+    the year fell outside its range; ``projection_coverage`` with ``by=("outcome",
+    "denominator")`` counts how often. One row per outcome, denominator, stretch and projected
+    year.
+
+    Each stretch's ranges carry the scatter of its own years. Where a stretch scattered more than
+    ``SCATTER_YEARS``, as the hospitalised did before 2013, its ranges are wider than the
+    published reading's, so ranges that held here do not show that the published ones hold:
+    ``outside_ranges`` reads the rebuilt ratios against the published ranges instead, and
+    ``as_far_off`` counts the rebuilt readings at least as far off as a published one.
+    """
+    panel = annual_panel().set_index("year")
+    horizon = backtest_horizon()
+    span = SCATTER_YEARS[1] - SCATTER_YEARS[0]
+    frames = []
+    for end in range(int(panel.index.min()) + span, BASE_YEAR - horizon + 1):
+        years = (end - span, end)
+        stretch = panel.loc[years[0] : end + horizon]
+        if stretch[list(TREND_OUTCOMES)].isna().any().any():
+            raise ValueError(f"trend reading backtest: an outcome has missing years in {years}")
+        keys = tuple(
+            key
+            for key, (column, _, _) in DENOMINATORS.items()
+            if column is None or bool(stretch[column].notna().all())
+        )
+        frame = trend_reading(years, ahead=horizon, denominators=keys)
+        frame.insert(frame.columns.get_loc("year") + 1, "horizon", frame.year - end)
+        frame["outside_interval"] = (frame.ratio_to_trend < frame.range_low) | (
+            frame.ratio_to_trend > frame.range_high
+        )
+        frames.append(frame)
     return pd.concat(frames, ignore_index=True)
 
 
@@ -544,9 +608,10 @@ KM_REPORT_2025_URL = (
 )
 
 # The 2022 release's types whose fleet-weighted mean table 6 repeats to the kilometre. Light trucks
-# are left out: the 2022 workbook counts 936 vehicles as light trucks that the 2022 report's
-# table 11, and so table 6, count among the heavy ones, which puts its light-truck mean about 20 km
-# above table 6's. Heavy trucks and tractor units are one type in the 2022 workbook.
+# are left out: the archived 2022 workbook gives them about 53 million vehicle-km more than table
+# 5's 2022 row does, and its heavy trucks and tractor units about as many fewer, so the two do not
+# class the same vehicles as light trucks, and the workbook's light-truck mean is about 20 km above
+# table 6's. Heavy trucks and tractor units are one type in the 2022 workbook.
 KM_SERIES_SAME_TYPES = {
     "Ciclomotor": "moped",
     "Motocicleta": "motorcycle",
@@ -569,12 +634,13 @@ def km_crosscheck() -> pd.DataFrame:
     Tables 5 and 6 of DGT's latest kilometre release set side by side the vehicle-kilometres and
     the mean annual kilometres per vehicle of every estimation exercise, each a separate one
     (``KM_METHODS``): DGT says the 2024 one used a different method, which changed some values,
-    and the 2025 one adds variables to the 2024 method and fits its models to another year's
-    inspections. The years are not one series: ``comparable_with_year_before`` is true only for a
-    year estimated by the same approach as the year before, and a step that crosses a change mixes
-    any change in travel with the change of method. Table 6's 2022 means are checked against the
-    2022 release type by type, and table 5's totals against each release's own figure for its own
-    year; the checks show where the rows come from, not that the years can be compared.
+    and the 2025 one follows the 2024 method with other variables in the model of every vehicle
+    type but cars, fitted to another year's inspections. The years are not one series:
+    ``comparable_with_year_before`` is true only for a year estimated by the same approach as the
+    year before, and a step that crosses a change mixes any change in travel with the change of
+    method. Table 6's 2022 means are checked against the 2022 release type by type, and table 5's
+    totals against each release's own figure for its own year; the checks show where the rows
+    come from, not that the years can be compared.
 
     ``car_mean_km`` is table 6's mean for cars and ``car_mean_change`` its change from the year
     before; ``billion_km`` is table 5's total and ``km_per_tonne_change`` the change from the year
@@ -966,9 +1032,20 @@ def long_run_series() -> pd.DataFrame:
     ``range_high`` are the interval over the expected count. ``observed_rate`` and
     ``expected_rate`` give the same two as a rate, in the unit ``rate_unit`` names: deaths for the
     count, deaths per million tonnes of road fuel for the per-fuel measure (``DENOMINATORS``).
+
+    The interval allows for the scatter of the segment's years and for the uncertainty of its
+    slope, which is why it widens with the distance from the fit; it does not allow for the trend
+    changing course. ``horizon`` is the year less the fit's last year (zero or less for the fitted
+    years), and ``held_horizon`` how many years ahead ranges built the same way held before the
+    pandemic (:func:`held_horizon` on :func:`long_run_projection_backtest`): beyond it a year
+    outside its range is not read as unusual. Those rebuilt ranges carry the scatter of their own
+    years, which can make them wider than the published ones, so a year read against its range
+    within that horizon is also set against how far the rebuilt projections strayed
+    (:func:`as_far_off`, :func:`outside_ranges`).
     """
     panel, fits = _long_run_fits()
     last_year = int(panel.index.max())
+    coverage = projection_coverage(long_run_projection_backtest())
     frames = []
     for key, (fit, _, label, column, start) in fits.items():
         numerator, denominator = LONG_RUN_MEASURES[key][3:]
@@ -980,6 +1057,8 @@ def long_run_series() -> pd.DataFrame:
         both = _read_against_trend(both)
         years = both.year.to_numpy()
         both["period"] = np.where(years <= BASE_YEAR, "fitted", "projected")
+        both["horizon"] = years - BASE_YEAR
+        both["held_horizon"] = held_horizon(coverage, key)
         both["projection_start"] = trend.first
         both["projection_annual_change"] = trend.annual_change
         both["projection_dispersion"] = trend.dispersion
@@ -1099,8 +1178,9 @@ def backtest_horizon() -> int:
     return int(annual_panel().year.max()) - BASE_YEAR
 
 
-def long_run_projection_backtest(key: str = "road_fuel") -> pd.DataFrame:
-    """How the long-run projection's ranges fared before the pandemic.
+def long_run_projection_backtest(key: str | None = None) -> pd.DataFrame:
+    """How the long-run projection's ranges fared before the pandemic, for every measure of
+    ``LONG_RUN_MEASURES`` (or ``key`` alone).
 
     The projection of ``long_run_series`` is rebuilt with the data up to each origin year ``T``
     alone: the joinpoint search on the measure's years up to ``T``, its last segment refitted on
@@ -1109,8 +1189,103 @@ def long_run_projection_backtest(key: str = "road_fuel") -> pd.DataFrame:
     point, with a segment of ``MIN_SEGMENT_YEARS`` on each side, to the last whose projected years
     all fall before 2020. ``outside_interval`` says whether the observed year fell outside the
     range. The range assumes that the last segment goes on; the share of years outside it at each
-    ``horizon`` shows how often that failed before 2020, when the trend changed course.
+    ``horizon`` shows how often that failed before 2020, when the trend changed course
+    (:func:`projection_coverage`).
     """
+    keys = tuple(LONG_RUN_MEASURES) if key is None else (key,)
+    return pd.concat([_projection_backtest(name) for name in keys], ignore_index=True)
+
+
+def projection_coverage(backtest: pd.DataFrame, by: tuple[str, ...] = ("measure",)) -> pd.DataFrame:
+    """How often the backtest's ranges missed, by measure (the columns ``by``) and horizon, against
+    a 95% range.
+
+    One row per measure and horizon: ``years`` read at that horizon, ``outside`` the years outside
+    their range, ``expected_outside`` the number a range of ``COVERAGE`` misses on average, and
+    ``p_value`` the chance that such a range misses at least ``outside`` of ``years`` (an exact
+    binomial test). ``held`` is true where that chance is at least 1 − ``COVERAGE``: the range
+    missed no more years than chance allows. At one horizon every origin reads a different year,
+    but neighbouring origins are fitted to nearly the same years and consecutive years depart from
+    a trend together, so their misses are correlated and the test is approximate. ``by`` is
+    ``("outcome", "denominator")`` for ``trend_reading_backtest``.
+    """
+    miss = 1 - COVERAGE
+    records = []
+    for keys, rows in backtest.groupby([*by, "horizon"]):
+        years = len(rows)
+        outside = int(rows.outside_interval.astype(bool).sum())
+        p_value = float(stats.binom.sf(outside - 1, years, miss))
+        records.append(
+            {
+                **dict(zip(by, keys[:-1])),
+                "horizon": int(keys[-1]),
+                "years": years,
+                "outside": outside,
+                "expected_outside": miss * years,
+                "p_value": p_value,
+                "held": p_value >= miss,
+            }
+        )
+    return pd.DataFrame.from_records(records)
+
+
+def held_horizon(coverage: pd.DataFrame, measure: str | None = None) -> int:
+    """How many years ahead the ranges of ``measure`` held before the pandemic: the last horizon
+    up to which they held at every horizon from one year ahead (:func:`projection_coverage`), or 0
+    when they did not hold one year ahead. Without ``measure``, ``coverage`` holds the rows of one
+    measure only."""
+    rows = coverage if measure is None else coverage[coverage.measure == measure]
+    rows = rows.sort_values("horizon")
+    if rows.empty or list(rows.horizon) != list(range(1, len(rows) + 1)):
+        raise ValueError(f"projection coverage: no run of horizons from one year for {measure}")
+    failed = rows.horizon[~rows.held.astype(bool)]
+    return int(failed.min()) - 1 if len(failed) else int(rows.horizon.max())
+
+
+def as_far_off(
+    backtest: pd.DataFrame,
+    measure: str,
+    horizon: int,
+    ratio: float,
+    key: str = "measure",
+    column: str = "ratio",
+) -> tuple[int, int]:
+    """How common a gap of ``ratio`` from its projection was before the pandemic that far ahead:
+    the number of the backtest's years at ``horizon`` that lay at least as far from their own
+    projection, either way on the logarithmic scale, and the number of years read there.
+
+    The years are the rows whose ``key`` is ``measure``, with their ratios in ``column``: the
+    defaults suit :func:`long_run_projection_backtest`; for :func:`trend_reading_backtest`, pass
+    one denominator's rows with ``key="outcome"`` and ``column="ratio_to_trend"``."""
+    rows = backtest[(backtest[key] == measure) & (backtest.horizon == horizon)]
+    if rows.empty:
+        raise ValueError(f"backtest: no {measure} years {horizon} years ahead")
+    gaps = np.log(rows[column].to_numpy(dtype=float))
+    return int((np.abs(gaps) >= abs(np.log(float(ratio)))).sum()), len(rows)
+
+
+def outside_ranges(
+    backtest: pd.DataFrame, ranges: pd.DataFrame, column: str = "ratio"
+) -> pd.Series:
+    """Whether each backtest year's ratio to its own projection (``column``) lay outside the range
+    that ``ranges`` gives at its horizon: ``ranges`` holds ``range_low`` and ``range_high``
+    indexed by horizon, as the published projection or reading has them.
+
+    The backtest's own ranges carry the scatter of the years each was fitted to; read against the
+    published ranges instead, the same years show how ranges as narrow as the published ones would
+    have fared. :func:`projection_coverage` counts them, given these flags as
+    ``outside_interval``."""
+    low = backtest.horizon.map(ranges.range_low)
+    high = backtest.horizon.map(ranges.range_high)
+    if low.isna().any() or high.isna().any():
+        raise ValueError("backtest: a horizon has no published range to read it against")
+    return (backtest[column] < low) | (backtest[column] > high)
+
+
+@cache
+def _projection_backtest(key: str) -> pd.DataFrame:
+    """The backtest of one measure (:func:`long_run_projection_backtest`). Its joinpoint searches
+    are the slowest step of the long-run tables, so each measure's is run once."""
     panel = annual_panel().set_index("year")
     column, label, first, numerator, _ = LONG_RUN_MEASURES[key]
     horizon = backtest_horizon()
@@ -1250,6 +1425,11 @@ def km_trend_check(last_pre_year: int = BASE_YEAR) -> pd.DataFrame:
     deaths are also fitted with national road fuel as exposure (``per_fuel``): its scope does not
     match the numerator, so its ratios describe how the fuel proxy behaves beside the measured
     kilometres, not a rate.
+
+    The ranges are built as the long-run projection's and, like them, assume the last segment
+    went on. The series starts too late for their own backtest (no origin leaves room for a
+    turning point and as many projected years before 2020), so a year is read only as inside its
+    range: a range too narrow that far ahead, as the long-run backtest finds, would still hold it.
     """
     panel = interurban_km_panel().set_index("year")
     panel = panel[panel.comparable]

@@ -1004,6 +1004,39 @@ def test_the_season_series_differ_in_colour_and_marker() -> None:
 
 
 @pytest.mark.skipif(not _TABLES_PRESENT, reason="run `python scripts/analyse.py tables` first")
+def test_the_long_run_captions_say_how_far_ahead_the_ranges_held(tmp_path: Path) -> None:
+    """The bands of l1 and l4 are shaded for every projected year, so their captions say, from
+    the table, how far ahead ranges built this way held before the pandemic: further ahead a year
+    outside a band is not read as unusual. A table without a single held horizon stops the
+    figures instead."""
+    from dgt_stats import dictionary
+
+    frames = {name: pd.read_csv(TABLES_DIR / f"{name}.csv") for name in summaries.SUMMARIES}
+
+    def summary(name: str) -> pd.DataFrame:
+        return frames[name].copy()
+
+    captions: dict[str, str] = {}
+    figures._long_run_figures(tmp_path, captions, summary)
+    assert set(frames["longrun_series"].held_horizon) == {1}
+    clause = (
+        "(before 2020, ranges built this way held only one year ahead, so further ahead a year "
+        "outside the band is not read as unusual)"
+    )
+    for name in ("l1_trend_projection", "l4_km_against_fuel"):
+        assert clause in captions[name], name
+    # The l4 caption reads longrun_series, so the page that shows l4 must link it.
+    assert "longrun_series" in dictionary.FIGURE_TABLES["l4_km_against_fuel"]
+    # The clause follows the table: held two years ahead, the captions say so.
+    frames["longrun_series"] = frames["longrun_series"].assign(held_horizon=2)
+    figures._long_run_figures(tmp_path, captions, summary)
+    assert "held only two years ahead" in captions["l1_trend_projection"]
+    frames["longrun_series"].loc[0, "held_horizon"] = 3
+    with pytest.raises(ValueError, match="not one horizon"):
+        figures._long_run_figures(tmp_path, captions, summary)
+
+
+@pytest.mark.skipif(not _TABLES_PRESENT, reason="run `python scripts/analyse.py tables` first")
 def test_season_long_run_and_sex_ratio_charts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

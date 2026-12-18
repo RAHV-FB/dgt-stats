@@ -193,6 +193,17 @@ def _long_run_figures(figures_dir: Path, captions: dict[str, str], summary) -> N
         raise ValueError(f"l1 panel titles: untitled {untitled} or a panel that is not a count")
     fit_end = int(raw[raw.period == "fitted"].year.max())
     first_projected = fit_end + 1
+    # How far ahead ranges built this way held before the pandemic (``held_horizon``, one value
+    # for both measures, which the kilometre check's ranges are built as): further ahead a year
+    # outside the band is not read as unusual, and the captions say so.
+    held = sorted(set(raw.held_horizon.astype(int)))
+    if len(held) != 1 or held[0] < 1:
+        raise ValueError(f"l1 and l4 captions: ranges held {held} years ahead, not one horizon")
+    held_years = f"{_number_word(held[0])} year{'s' if held[0] > 1 else ''}"
+    held_note = (
+        f"before {first_projected}, ranges built this way held only {held_years} ahead, so "
+        "further ahead a year outside the band is not read as unusual"
+    )
     series = raw.assign(measure_label=raw.measure_label.replace(LONG_RUN_PANELS))
     order = list(dict.fromkeys(series.measure_label))
     plots.trend_projection(
@@ -216,8 +227,8 @@ def _long_run_figures(figures_dir: Path, captions: dict[str, str], summary) -> N
     captions["l1_trend_projection"] = _caption(
         f"Deaths within 30 days, Spain, {int(raw.year.min())}–{int(raw.year.max())}"
         f"{fuel_note}, against segmented trends fitted up to {fit_end} and projected from "
-        f"{first_projected} with 95% prediction intervals; the trend per tonne of fuel is "
-        "converted back into deaths",
+        f"{first_projected} with 95% prediction intervals, which assume the trend went on "
+        f"({held_note}); the trend per tonne of fuel is converted back into deaths",
         sources,
     )
 
@@ -251,7 +262,8 @@ def _long_run_figures(figures_dir: Path, captions: dict[str, str], summary) -> N
         f"Interurban deaths within 30 days as a ratio to a trend fitted to {fit_first}–{fit_end} "
         f"and projected from {first_projected}, per measured vehicle-kilometre and, as a check "
         "on fuel as a measure of traffic, over the road fuel sold for every road in Spain, towns "
-        "included, with the trend's 95% prediction range shaded, Spain, "
+        "included, with the trend's 95% prediction range shaded, which assumes the trend went "
+        f"on ({held_note}), Spain, "
         f"{int(check.year.min())}–{int(check.year.max())}; the kilometres leave out roads run "
         f"by municipalities and other bodies, which account for {outside} of interurban deaths "
         f"({covered})",

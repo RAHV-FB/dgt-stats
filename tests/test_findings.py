@@ -48,14 +48,65 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
     # variation of the base year but still above their own falling trend: both readings, as on
     # the page, so the subset is not read as explaining the excess.
     without, trend = f.without, f.without_trend
-    assert without.ratio_low_yty < 1 < without.ratio_to_base and trend.ratio_to_trend_low > 1
+    assert without.ratio_low_yty < 1 < without.ratio_to_base and trend.ratio_to_trend > 1
     assert f"are {components._fmt_pct(without.ratio_to_base - 1, 1)} above {f.base_year}" in section
-    assert f"{components._fmt_pct(trend.ratio_to_trend - 1, 0)} above their own trend" in section
+    gaps = (
+        f"The two are {components._fmt_pct(f.hosp_trend.ratio_to_trend - 1, 0)} and "
+        f"{components._fmt_pct(trend.ratio_to_trend - 1, 0)} above their falling "
+        f"{int(trend.first_year)}–{int(trend.last_year)} trends continued;"
+    )
+    assert gaps in section
+    # The gaps to the trend are not given intervals that would hold that far ahead: they are set
+    # beside how many trends fitted to earlier stretches were at least as far off as far ahead.
+    for row in (f.hosp_trend, trend):
+        low = components._fmt_pct(float(row.ratio_to_trend_low) - 1, 0)
+        assert f"(+{low} to" not in section
+    (far_all, stretches), (far_without, _) = (
+        f.far_admissions["hospitalised_30d"],
+        f.far_admissions["hospitalised_without_pmv_other"],
+    )
+    assert (
+        f"trends fitted to {stretches} earlier stretches were at least as far off "
+        f"{long_run.WORDS[f.read_ahead]} years ahead in {far_all} and {far_without}."
+    ) in section
+    assert "**Weak.** Hospital admissions per tonne of fuel" in section
+    # The per-fuel gaps of the last two years are not read against a range that, that far ahead,
+    # missed most pre-pandemic years: the section says how often the projections rebuilt before
+    # the pandemic were at least as far off, and the label stays Not established.
+    ahead = f"{long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead"
+    assert f"at least as far off {ahead} in {f.further} of {f.backtest_years} years." in section
+    assert "outside a range" not in section and "outside its range" not in section
+    assert "**Not established.** A post-pandemic rise in risk." in section
+    # The Ministry's latest edition estimates part of its last year's kilometres, so the rate per
+    # measured kilometre of that year says so.
+    assert (
+        f"Deaths per measured interurban kilometre, partly estimated in {f.km_last}, are "
+        f"{components._fmt_pct(float(f.km_row.ratio) - 1, 0)} above trend, inside its range."
+    ) in section
+    # Admissions are the police records' count, not the hospital-coded MAIS3+ definition.
+    assert "police-recorded admissions, not DGT's hospital-coded serious injuries (MAIS3+)" in (
+        section
+    )
     # No claim labelled Strong rests on the absence of a clear result.
     for bullet in re.findall(r"^- (.*(?:\n  .*)*)", text, flags=re.M):
         if bullet.startswith("**Strong.**"):
             words = " ".join(bullet.split())
             assert "no clear" not in words and "not shown" not in words, words
+
+
+def test_the_road_types_say_that_the_last_years_kilometres_are_partly_estimated() -> None:
+    from dgt_stats.site import long_run
+
+    f = long_run._facts()
+    flat = " ".join(findings.render().split())
+    section = flat[flat.index("## 2. ") : flat.index("## 3. ")]
+    # The comparison's last year is the Ministry edition's latest, part of whose kilometres the
+    # edition estimates: the regional and provincial networks keep the year before's lengths.
+    assert f.road_year == f.km_last
+    assert (
+        f"in {f.road_year}, {f.road_deaths:.2f} times ({f.road_low:.2f}–{f.road_high:.2f}, taking "
+        f"the kilometres as exact; those of {f.road_year} are partly estimated)."
+    ) in section
 
 
 def test_the_document_is_short_plain_markdown() -> None:

@@ -36,6 +36,11 @@ NEEDED = (
     "validation",
     "speed_severity",
     "longrun_segments",
+    "longrun_series",
+    "longrun_projection_backtest",
+    "longrun_km_check",
+    "longrun_km_panel",
+    "risk_trend_reading_backtest",
     "risk_national_numerator",
     "risk_coverage",
     "q6_rates_2022",
@@ -285,6 +290,148 @@ def test_the_first_long_run_segments_are_each_measures_own(
     )
     with pytest.raises(ValueError, match="first segment is a slower fall"):
         long_run.technical_notes(captions)
+
+
+def test_the_projection_is_read_against_its_range_only_as_far_ahead_as_ranges_held(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """The long-run page reads a projected year as outside its range only one year ahead, the one
+    horizon at which ranges built the same way held before the pandemic. Tables in which the ranges
+    held further ahead, or the per-fuel years outside their range fell within that horizon, stop
+    the build instead of printing that reading."""
+    page = _text(long_run.page_long_run(captions))
+    assert "So a year is read against its range only one year ahead" in page
+    mutate("longrun_series", lambda s: s.assign(held_horizon=6))
+    with pytest.raises(ValueError, match="held one year ahead and not two"):
+        long_run.page_long_run(captions)
+    # A backtest whose ranges missed no year two years ahead holds there too.
+    mutate("longrun_series", lambda s: s)
+    mutate(
+        "longrun_projection_backtest",
+        lambda b: b.assign(outside_interval=b.outside_interval & (b.horizon != 2)),
+    )
+    with pytest.raises(ValueError, match="held one year ahead and not two"):
+        long_run.page_long_run(captions)
+
+
+def test_admissions_are_read_against_their_trend_by_the_gap_not_the_range(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """The page reads admissions per tonne of fuel against their trend by the size of the gap and
+    by how many trends fitted the same way to earlier stretches were at least as far off as far
+    ahead, because the rebuilt readings' ranges, which held, were far wider than the published
+    ones, which would have missed more years than chance allows. A backtest in which no rebuilt
+    reading was as far off, or whose stretches scattered no more than the published reading's
+    years, stops the build instead of printing that reading."""
+    notes = _text(long_run.technical_notes(captions))
+    assert "So the backtest does not show that the published ranges hold six years ahead" in notes
+    page = _text(long_run.page_long_run(captions))
+    assert "so these gaps do not by themselves show a change after the pandemic" in page
+
+    def close_to_trend(backtest: pd.DataFrame) -> pd.DataFrame:
+        backtest = backtest.copy()
+        rows = (backtest.denominator == "road_fuel") & (backtest.horizon == backtest.horizon.max())
+        backtest.loc[rows, "ratio_to_trend"] = 1.0
+        return backtest
+
+    mutate("risk_trend_reading_backtest", close_to_trend)
+    with pytest.raises(ValueError, match="were at least as far off their trend"):
+        long_run.page_long_run(captions)
+
+    def scatter_less(backtest: pd.DataFrame) -> pd.DataFrame:
+        return backtest.assign(dispersion=1.0)
+
+    mutate("risk_trend_reading_backtest", scatter_less)
+    with pytest.raises(ValueError, match="admissions scattered far more around every earlier"):
+        long_run.page_long_run(captions)
+
+
+def test_the_one_year_read_against_its_range_was_further_off_than_any_rebuilt_projection(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """The rebuilt projections' ranges were mostly wider than the published ones, so the one year
+    the page reads against its range must also have left a larger gap than any projection rebuilt
+    before the pandemic as far ahead. A backtest with a gap as large stops the build."""
+    page = _text(long_run.page_long_run(captions))
+    assert "a gap larger than any of the 15 projections rebuilt before 2020 left one year" in page
+
+    def as_far_off(backtest: pd.DataFrame) -> pd.DataFrame:
+        backtest = backtest.copy()
+        first = backtest.index[(backtest.measure == "count") & (backtest.horizon == 1)][0]
+        backtest.loc[first, "ratio"] = 0.5
+        return backtest
+
+    mutate("longrun_projection_backtest", as_far_off)
+    with pytest.raises(ValueError, match="further from the trend than every rebuilt projection"):
+        long_run.page_long_run(captions)
+
+
+def test_the_fuel_check_says_from_when_both_ratios_stand_above_their_trends(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """Over national road fuel the same interurban deaths stand higher relative to their trend
+    than per measured kilometre from one year, but both stand above their trends only from a later
+    one: in the first of those years both are below. The sentence takes both years from the table,
+    and a table in which both stand above their trends from the first year, or in which one falls
+    below its trend after the fuel ratio's highest year, stops the build."""
+    page = _text(long_run.page_long_run(captions))
+    assert "in every year from 2021, and both stand above their trends from 2022:" in page
+
+    def set_ratios(ratios: dict[tuple[str, int], float]) -> Change:
+        def change(check: pd.DataFrame) -> pd.DataFrame:
+            check = check.copy()
+            for (measure, year), value in ratios.items():
+                check.loc[(check.measure == measure) & (check.year == year), "ratio"] = value
+            return check
+
+        return change
+
+    # Per measured kilometre below its trend in 2022 as well: both stand above theirs from 2023.
+    mutate("longrun_km_check", set_ratios({("per_fuel", 2022): 1.02, ("per_km", 2022): 0.99}))
+    page = _text(long_run.page_long_run(captions))
+    assert "in every year from 2021, and both stand above their trends from 2023:" in page
+    # Both above their trends from the first year the fuel ratio is the higher.
+    mutate("longrun_km_check", set_ratios({("per_fuel", 2021): 1.03, ("per_km", 2021): 1.01}))
+    with pytest.raises(ValueError, match="both stand above their trends in every year"):
+        long_run.page_long_run(captions)
+    # Per measured kilometre below its trend after the fuel ratio's highest year.
+    mutate("longrun_km_check", set_ratios({("per_km", 2024): 0.99}))
+    with pytest.raises(ValueError, match="both stand above their trends in every year"):
+        long_run.page_long_run(captions)
+
+
+def test_the_growth_in_kilometres_per_tonne_is_also_given_before_the_estimated_year(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """Against 2019 the page sets the yearly growth in kilometres per tonne of fuel that would
+    bring the admissions rise within ordinary variation beside the growth on the measured
+    interurban roads, to the last year and to the year before, leaving out the last year's partly
+    estimated kilometres. The second growth is read from the table, and a table in which
+    kilometres per tonne grew to that year by less than the first stops the build."""
+    page = _text(long_run.page_long_run(captions))
+    assert (
+        "after almost no growth over 2013–2019; to 2024, before the partly estimated kilometres of "
+        "2025, they grew 1.1% a year." in page
+    )
+    panel = _table("longrun_km_panel").set_index("year")
+
+    def grown(rate: float) -> Change:
+        def change(table: pd.DataFrame) -> pd.DataFrame:
+            table = table.copy()
+            value = float(panel.loc[2019, "km_per_tonne"]) * (1 + rate) ** 5
+            table.loc[table.year == 2024, "km_per_tonne"] = value
+            return table
+
+        return change
+
+    mutate("longrun_km_panel", grown(0.009))
+    page = _text(long_run.page_long_run(captions))
+    assert (
+        "; to 2024, before the partly estimated kilometres of 2025, they grew 0.9% a year." in page
+    )
+    mutate("longrun_km_panel", grown(0.003))
+    with pytest.raises(ValueError, match="to the last year and to the year before its partly"):
+        long_run.page_long_run(captions)
 
 
 def test_the_right_of_way_shares_describe_the_crashes_the_fields_apply_to(
