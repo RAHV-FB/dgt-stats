@@ -667,11 +667,11 @@ def _factors() -> list[str]:
         "How do speed and the other recorded factors relate to deaths?",
         "Crashes recorded with inappropriate speed are deadlier.",
         claims,
-        "the factor is a police judgement, recorded more or less often over time and by "
-        "place, so the association is open to recording bias: if speed made no difference, "
+        "the factor is a police judgement, recorded more or less often by year and place, so "
+        "the association is open to recording bias: if speed made no difference, "
         f"recording it {float(f.needed_interurban.min()):.1f} to "
-        f"{float(f.needed_interurban.max()):.1f} times as often in fatal crashes would alone "
-        "give the interurban ratios, and "
+        f"{float(f.needed_interurban.max()):.1f} times as often in fatal crashes as in others "
+        "would alone give the interurban ratios, and "
         f"{float(f.needed.loc['urban']):.1f} times the urban one. The report excludes Catalonia "
         f"and the Basque Country and ends in {f.last}, and DGT's provisional "
         f"{factors.PROVISIONAL_SPEED_YEAR} report on conventional roads, with many deaths' speed "

@@ -133,11 +133,11 @@ Crashes recorded with inappropriate speed are deadlier.
   where speed is rarely recorded, mostly in 2015, when recorded urban crashes rose 16%. A change in
   recording practice is not excluded, so the series is not read as a change in behaviour.
 
-Main limit: the factor is a police judgement, recorded more or less often over time and by place, so
-the association is open to recording bias: if speed made no difference, recording it 1.2 to 1.8
-times as often in fatal crashes would alone give the interurban ratios, and 5.3 times the urban one.
-The report excludes Catalonia and the Basque Country and ends in 2023, and DGT's provisional 2025
-report on conventional roads, with many deaths' speed infraction pending, does not extend it.
+Main limit: the factor is a police judgement, recorded more or less often by year and place, so the
+association is open to recording bias: if speed made no difference, recording it 1.2 to 1.8 times as
+often in fatal crashes as in others would alone give the interurban ratios, and 5.3 times the urban
+one. The report excludes Catalonia and the Basque Country and ends in 2023, and DGT's provisional
+2025 report on conventional roads, with many deaths' speed infraction pending, does not extend it.
 
 ## 8. What goes with a death in Spain's injury crashes?
 

@@ -1372,6 +1372,8 @@ def test_the_factors_page_says_why_the_speed_series_stop(built: Path) -> None:
         section
     )
     assert "many deaths' speed infraction pending, does not extend it" in section
+    # The recording ratio the limit gives is a comparison: fatal crashes against the others.
+    assert "times as often in fatal crashes as in others would alone give" in section
     for page in (text, section):
         sentence = page[page.index("DGT's provisional") :][:200]
         assert not re.search(r"\d+(?:\.\d+)?%", sentence), sentence
