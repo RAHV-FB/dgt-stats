@@ -1368,10 +1368,10 @@ def test_the_factors_page_says_why_the_speed_series_stop(built: Path) -> None:
     )
     findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
     section = " ".join(findings[findings.index("## 7.") : findings.index("## 8.")].split())
-    assert f"ends in {last}, and DGT's provisional {provisional} report on conventional roads" in (
-        section
+    assert (
+        f"ends in {last}, and is not extended with DGT's provisional {provisional} report on "
+        "conventional roads, with many deaths' speed infraction pending." in section
     )
-    assert "many deaths' speed infraction pending, does not extend it" in section
     # The recording ratio the limit gives is a comparison: fatal crashes against the others.
     assert "times as often in fatal crashes as in others would alone give" in section
     for page in (text, section):

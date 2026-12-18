@@ -673,9 +673,9 @@ def _factors() -> list[str]:
         f"{float(f.needed_interurban.max()):.1f} times as often in fatal crashes as in others "
         "would alone give the interurban ratios, and "
         f"{float(f.needed.loc['urban']):.1f} times the urban one. The report excludes Catalonia "
-        f"and the Basque Country and ends in {f.last}, and DGT's provisional "
+        f"and the Basque Country and ends in {f.last}, and is not extended with DGT's provisional "
         f"{factors.PROVISIONAL_SPEED_YEAR} report on conventional roads, with many deaths' speed "
-        "infraction pending, does not extend it.",
+        "infraction pending.",
     )
 
 
