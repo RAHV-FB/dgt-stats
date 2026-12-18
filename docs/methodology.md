@@ -125,7 +125,11 @@ Every rate names its denominator and what it misses.
   the net effect is unknown.
 - **Road fuel sold** (CORES): covers every road, matching deaths on all roads. It is tonnes sold,
   not kilometres. It leaves out electric and gas vehicles and mixes freight with private travel,
-  so deaths per tonne are a proxy rate and are labelled so.
+  so deaths per tonne are a proxy rate and are labelled so. Deaths per tonne can also move with
+  the mix of vehicles, not only with risk: in Spain, dearer fuel has gone with fewer car crashes
+  and more motorcycle crashes, consistent with, but not proof of, a shift from cars to motorcycles
+  ([Moreno González and Labeaga, 2026](https://doi.org/10.1016/j.aap.2026.108895), who observed
+  counts of crashes, not kilometres).
 - **Measured kilometres** (Ministerio de Transportes): vehicle-kilometres on the state, regional
   and provincial interurban networks only. Urban streets and some interurban roads are outside
   them.
@@ -188,15 +192,18 @@ records code as urban as interurban; the Catalan crashes on urban crossings that
 code as interurban cannot be picked out, and the technical notes say so.
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
-deaths are divided by the mean month of their own year and averaged over 2014-2019 and 2022-2025,
-leaving out the pandemic years. Month effects come from quasi-Poisson models with year effects.
-Their 95% intervals are for each month alone; p-values adjusted by Holm's method allow for the
-twelve months compared, and refits leaving out one year at a time, or pooling every year from
-2011, show how far the pattern rests on the years pooled. Deaths per tonne of road fuel show
-whether the summer peak survives a traffic denominator. Fuel sold is not distance, and monthly
-sales also move with when fuel is bought, so the page cannot say whether summer is riskier per
-kilometre. The 2020 lockdown months are compared per day with the same months of 2017-2019, with
-a 95% interval for the change in deaths per tonne of fuel and the change against other baselines.
+deaths are divided by the mean month of their own year and averaged over every year from 2014 to
+the last year of the yearbook series except the pandemic years 2020 and 2021 (with the 2025
+edition, 2014-2019 and 2022-2025). A pooled year without all twelve months of deaths and of each
+traffic series stops the analysis rather than entering as part of a year. Month effects come from
+quasi-Poisson models with year effects. Their 95% intervals are for each month alone; p-values
+adjusted by Holm's method allow for the twelve months compared, and refits leaving out one year at
+a time, or pooling every year from 2011, show how far the pattern rests on the years pooled.
+Deaths per tonne of road fuel show whether the summer peak survives a traffic denominator. Fuel
+sold is not distance, and monthly sales also move with when fuel is bought, so the page cannot say
+whether summer is riskier per kilometre. The 2020 lockdown months are compared per day with the
+same months of 2017-2019, with a 95% interval for the change in deaths per tonne of fuel and the
+change against other baselines.
 
 **The 2006 points licence** ([policy](https://rahv-fb.github.io/dgt-stats/policy.html),
 `policy.py`). A segmented Poisson regression of monthly deaths on a pre-trend, month-of-year terms,
@@ -208,10 +215,21 @@ of level with a bend. Each is placed by QAIC on the months before the interventi
 that fit those months about as well disagree on whether the fall lasted, so the estimate is
 reported under each form and as their QAIC-weighted average, whose interval allows for not knowing
 which form is right, and again with the window opened in each January from 1993, where the series
-begins, to 2002, the last that leaves room for every form. Calendar-matched placebos apply the same
-procedure on a shorter window, the 60 months before a July and the 17 after, at July 2006 and at
-July of each other year whose window avoids July 2006 and the pandemic. Deaths usually peak in
-summer, so a fall after one July is compared with falls after other Julys. No causal claim is made.
+begins, to 2002, the last that leaves room for every form. For the choice of trend, that interval
+allows only for the spread across the six forms; Gaussian-process regression is another way to
+allow for not knowing the trend, its intervals widening where a counterfactual is extrapolated
+beyond the data
+([Cho, Kim and Hazlett, 2026](https://doi.org/10.1017/pan.2026.10032)), and is not used here.
+Calendar-matched placebos apply the same procedure on a shorter window, the 60 months before a July
+and the 17 after, at July 2006 and at July of each other year whose window avoids July 2006 and the
+pandemic. Deaths usually peak in summer, so a fall after one July is compared with falls after other
+Julys. The placebos also size the intervals from the data: at Julys where no change is known to
+have been made they count how often an interval excludes no change, and the spread of their
+estimates sets an interval of its own. A correction such as Newey-West's is not relied on for
+this: in simulated interrupted time series with autocorrelated errors, Newey-West standard errors
+found a change where there was none too often and gave intervals that missed the true change too
+often ([Linden, 2026](https://doi.org/10.1080/00949655.2026.2697351), for least-squares fits with a
+comparison group). No causal claim is made.
 
 **Drivers** ([Drivers](https://rahv-fb.github.io/dgt-stats/drivers.html),
 `driver_risk.py`, `exposure_risk/`, `emef/`, `edm2018.py`). Three measures are kept apart. Deaths

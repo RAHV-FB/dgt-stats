@@ -187,6 +187,9 @@ def _facts() -> SimpleNamespace:
             pd.Timestamp(year=int(year) + 1, month=6, day=1),
         )
     ]
+    # The month with most deaths in each year of the series: the placebos sit at other Julys
+    # because it is usually July or August.
+    peaks = transitions.peak_month.dropna().astype(int)
     segments = _long_run_numbers()["segments"].query("measure == 'count'")
     steep = segments[(segments.start <= it.date.year) & (segments.end > it.date.year)].iloc[0]
     # DGT estimated 30-day deaths from 24-hour deaths before this year.
@@ -389,6 +392,8 @@ def _facts() -> SimpleNamespace:
             len(larger) >= 1 and (larger.year > it.date.year).all()
         ),
         "deaths fell across the July of the change": float(true_transition.twelve_month_ratio) < 0,
+        "deaths peak in July or August in most years of the series": len(peaks) == len(transitions)
+        and int(peaks.isin((7, 8)).sum()) > len(peaks) / 2,
         "the fitted window lies before the year DGT began to count 30-day deaths": it.post_end.year
         < counted_from,
         "the change falls inside the steep segment of the long-run count, and the fall across "
@@ -625,9 +630,14 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"lies between {_fmt_dec(lag1.min(), 2)} and "
         f"{'+' if lag1.max() > 0 else ''}{_fmt_dec(lag1.max(), 2)}, and Ljung–Box tests at lags "
         f"1 to 24 give p-values of {_floor(float(chosen.ljung_box_min_p.min()))} or more. No "
-        "allowance for autocorrelation is made; a Newey–West correction with 12 lags would be "
+        "allowance for autocorrelation is made. A Newey–West correction with 12 lags would be "
         f"biased towards intervals that are too narrow in a series of {int(weighted.n_months)} "
-        "months.</p>"
+        "months. In simulated interrupted time series with a comparison group and "
+        "autocorrelated errors, least-squares fits with Newey–West standard errors also found a "
+        "change where there was none too often, and their intervals missed the true change too "
+        f'often (<a href="{policy.LINDEN_2026_URL}">{policy.LINDEN_2026_CITATION}</a>). The '
+        "intervals are checked against the July placebos instead, and the spread of the placebo "
+        "estimates sets an interval of its own (below).</p>"
         "<p>The pre-trend takes one of six forms: a straight line; a quadratic curve; one bend, "
         f"where the slope changes; two bends at least {policy.MIN_BEND_GAP} months apart; a "
         "one-off change of level; and a change of level with a bend in the same month, the form "
@@ -641,7 +651,12 @@ def technical_notes(captions: dict[str, str]) -> str:
         "as a parameter. The best position of each form is kept and the forms are weighted by "
         "exp(−ΔQAIC/2). The weighted estimate averages theirs on the log scale, and its interval "
         "adds the spread between them to their own variances (Burnham and Anderson's "
-        "unconditional variance).</p>"
+        "unconditional variance). Forms that fit the months before the change about as well can "
+        "project very different paths after it. Gaussian-process regression widens its "
+        "intervals where extrapolation makes such fits diverge ("
+        f'<a href="{policy.CHO_KIM_HAZLETT_2026_URL}">{policy.CHO_KIM_HAZLETT_2026_CITATION}</a>, '
+        "with interrupted time series among their examples); for the choice of trend, the "
+        "weighted interval here allows only for the spread across the six forms.</p>"
         f"<p>The window opens in {_month(it.pre_start)}, {f.main_pre_months} months before the "
         "change. That is a judgement, so the weighted estimate is also given with the window "
         f"opening in every January from {f.first_start}, where the series begins, to "

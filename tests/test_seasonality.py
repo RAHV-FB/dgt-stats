@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import io_tables, seasonality
-from dgt_stats.paths import CORES_FUEL_PATH, TOLL_TRAFFIC_PATH
+from dgt_stats.paths import CORES_FUEL_PATH, SERIES_YEAR, TOLL_TRAFFIC_PATH
 
 pytestmark = pytest.mark.skipif(
     not (
@@ -25,6 +25,39 @@ def test_monthly_panel_lines_up_deaths_and_traffic() -> None:
     assert recent[columns].notna().all().all()
     # Zones add up to the national series.
     assert (recent.deaths_interurban + recent.deaths_urban == recent.deaths_all).all()
+    # The pooled years run from 2014 to the year of the series' edition, which is the last year
+    # the series holds in full, and leave out the pandemic years alone.
+    full = panel.groupby("year").deaths_all.count()
+    assert max(seasonality.PROFILE_YEARS) == SERIES_YEAR == int(full[full == 12].index.max())
+    span = range(seasonality.PROFILE_FIRST_YEAR, SERIES_YEAR + 1)
+    assert set(span) - set(seasonality.PROFILE_YEARS) == set(seasonality.PANDEMIC_YEARS)
+
+
+def test_a_pooled_year_must_hold_all_twelve_months(monkeypatch) -> None:
+    # The pooled years are derived from the series' edition, so a year that the deaths or a
+    # traffic series does not cover in full stops the analysis rather than entering as part of a
+    # year; each function asks only for the series it reads.
+    rng = np.random.default_rng(5)
+    years = np.repeat([2017, 2018, 2019], 12)
+    months = np.tile(np.arange(1, 13), 3)
+    panel = pd.DataFrame(
+        {
+            "year": years,
+            "month": months,
+            **{
+                column: rng.poisson(100, len(years)).astype(float)
+                for column in (*seasonality.OUTCOMES, *seasonality.TRAFFIC_SERIES)
+            },
+        }
+    )
+    panel.loc[(panel.year == 2019) & (panel.month == 12), "toll_intensity"] = np.nan
+    monkeypatch.setattr(seasonality, "monthly_panel", lambda: panel)
+    with pytest.raises(ValueError, match="2019: .*toll_intensity 11"):
+        seasonality.seasonal_profile(years=(2017, 2018, 2019))
+    # The month model reads deaths and road fuel alone, which are complete.
+    assert len(seasonality.month_effects(years=(2017, 2018, 2019))) == 24
+    with pytest.raises(ValueError, match="2020: deaths_all 0"):
+        seasonality.month_effects(years=(2018, 2019, 2020))
 
 
 def test_seasonal_indices_average_to_one_hundred() -> None:
@@ -95,9 +128,11 @@ def test_lockdown_compares_each_month_with_the_same_month_before() -> None:
 
 def test_lockdown_compares_per_day_so_the_leap_day_is_no_rise(monkeypatch) -> None:
     # Deaths and fuel proportional to the days in the month: per day nothing changes, and February
-    # 2020, which had 29 days, is not a twenty-eighth above the Februaries of 2017-2019.
-    years = np.repeat([2017, 2018, 2019, 2020], 12)
-    months = np.tile(np.arange(1, 13), 4)
+    # 2020, which had 29 days, is not a twenty-eighth above the Februaries of 2017-2019. The panel
+    # runs over every pooled year, whose month model gives the intervals their dispersion.
+    span = np.arange(min(seasonality.PROFILE_YEARS), max(seasonality.PROFILE_YEARS) + 1)
+    years = np.repeat(span, 12)
+    months = np.tile(np.arange(1, 13), len(span))
     days = np.array([calendar.monthrange(y, m)[1] for y, m in zip(years, months)], dtype=float)
     panel = pd.DataFrame(
         {

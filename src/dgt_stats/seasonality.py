@@ -26,9 +26,12 @@ March 2020 and the toll network shrank; the changes in petrol and diesel sold ar
 only to describe the mix of the fuel sold, since diesel carries most freight.
 
 The seasonal profile is computed from every year from 2014 to the last of the yearbook series,
-leaving out the two pandemic years, 2020 and 2021; each month's value is divided by the mean month of
-its own year, so the trend does not leak into the season. ``deaths_per_road_fuel_tonnes`` in the profile is the deaths index divided by the road-fuel
-index: 100 means that month's deaths are what its share of the year's fuel sales would predict.
+leaving out the two pandemic years, 2020 and 2021; each month's value is divided by the mean month
+of its own year, so the trend does not leak into the season. A pooled year must hold all twelve
+months of every series read, so a year that a traffic series does not yet cover in full stops the
+analysis instead of entering it as part of a year. ``deaths_per_road_fuel_tonnes`` in the profile
+is the deaths index divided by the road-fuel index: 100 means that month's deaths are what its
+share of the year's fuel sales would predict.
 """
 
 from __future__ import annotations
@@ -128,15 +131,32 @@ def _days(year: int, month: int) -> int:
     return calendar.monthrange(int(year), int(month))[1]
 
 
+def _pooled(years: tuple[int, ...], columns: list[str]) -> pd.DataFrame:
+    """The months of ``years`` in :func:`monthly_panel`, each year with all twelve months of every
+    one of ``columns``. ``PROFILE_YEARS`` runs to the year of the series' edition, so a year that
+    the deaths or a traffic series does not cover in full raises an error rather than being
+    pooled as part of a year."""
+    panel = monthly_panel()
+    panel = panel[panel.year.isin(years)].copy()
+    months = panel.groupby("year")[columns].count().reindex(sorted(set(years)), fill_value=0)
+    short = months[(months < 12).any(axis=1)]
+    if len(short):
+        detail = "; ".join(
+            f"{int(year)}: " + ", ".join(f"{column} {int(n)}" for column, n in row.items())
+            for year, row in short.iterrows()
+        )
+        raise ValueError(f"pooled years without twelve months of every series: {detail}")
+    return panel
+
+
 def seasonal_profile(years: tuple[int, ...] = PROFILE_YEARS) -> pd.DataFrame:
     """Mean month index (the average month of each year = 100) for deaths and traffic.
 
     One row per month: the deaths indices, the three traffic indices, and for each exposure in
     ``EXPOSURES`` the deaths index divided by its index (``deaths_per_<exposure>``).
     """
-    panel = monthly_panel()
-    panel = panel[panel.year.isin(years)].copy()
     series = [*OUTCOMES, *TRAFFIC_SERIES]
+    panel = _pooled(years, series)
     for column in series:
         panel[column] = panel[column] / panel.groupby("year")[column].transform("mean") * 100
     profile = panel.groupby("month")[series].mean()
@@ -167,8 +187,7 @@ def month_effects(years: tuple[int, ...] = PROFILE_YEARS) -> pd.DataFrame:
     adjusted by Holm's method for the twelve months compared under the same exposure.
     ``first_year``, ``last_year``, ``n_years`` and ``years`` describe the pooled years.
     """
-    panel = monthly_panel()
-    panel = panel[panel.year.isin(years)].copy()
+    panel = _pooled(years, ["deaths_all", *EXPOSURES])
     variants = {"none": None, **{key: key for key in EXPOSURES}}
     labels = {"none": "Deaths per day", **EXPOSURES}
     records = []
