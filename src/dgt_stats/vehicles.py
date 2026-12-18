@@ -5,7 +5,9 @@ the microdata 12 death columns. One dictionary maps all four onto the same group
 numerator and denominator always describe the same vehicles. The rates combine the 2022 yearbook
 tables (vehicles involved, occupant deaths) with the 2022 kilometre estimates (fleet × mean km).
 Each type's ratio to cars is also given for every year of the yearbook tables, with the 2022 fleet
-and kilometres held fixed, to show how far 2022 stands for the other years.
+and kilometres held fixed, to show how far 2022 stands for the other years; and for every year DGT
+estimated the kilometres for, on that year's own kilometres, each marked by the method of DGT's
+estimation exercise (``ratios_by_exercise``).
 """
 
 from __future__ import annotations
@@ -439,6 +441,134 @@ def ratios_by_year() -> pd.DataFrame:
                         "df": df if pooled else np.nan,
                         "homogeneity_p": float(stats.chi2.sf(chi2, df)) if pooled else np.nan,
                         "denominator": DENOMINATOR,
+                    }
+                )
+    return pd.DataFrame.from_records(records)
+
+
+# --------------------------------------------------------------------------- each year's own km
+
+# The eight categories of DGT's later kilometre tables (tables 5 and 6,
+# ``io_exposure.KM_SERIES_CATEGORIES``) as rate groups. Heavy trucks take the tractor units, as the
+# 2022 release's heavy trucks do and as the crash tables' heavy trucks count tractor units and
+# articulated vehicles; vans and light trucks are one group, as in the rates.
+EXERCISE_RATE_GROUPS = {
+    "moped": "moped",
+    "motorcycle": "motorcycle",
+    "car": "car",
+    "van": MERGED_GROUP,
+    "light_truck": MERGED_GROUP,
+    "heavy_truck": "heavy_truck",
+    "tractor_unit": "heavy_truck",
+    "bus": "bus",
+}
+
+
+def km_by_exercise() -> pd.DataFrame:
+    """Vehicle-kilometres by rate group in every year DGT estimated them for.
+
+    Table 5 of DGT's latest kilometre release sets the vehicle-kilometres of every estimation
+    exercise side by side (``io_exposure.read_km_vehicle_km``), by its eight categories, which
+    :data:`EXERCISE_RATE_GROUPS` sums into the rate groups. One row per year and group, with the
+    release the row is read from.
+    """
+    table = io_exposure.read_exposure("km_vehiculos_km")
+    release = int(table.release.max())
+    table = table[table.release == release]
+    if set(table.vehicle_group) != set(EXERCISE_RATE_GROUPS):
+        raise ValueError(
+            f"km table 5: categories {sorted(set(table.vehicle_group))} are not "
+            f"{sorted(EXERCISE_RATE_GROUPS)}"
+        )
+    years = sorted(int(year) for year in table.year.unique())
+    if not set(years) <= set(risk_trends.KM_METHODS):
+        raise ValueError(f"km table 5: years {years} are not all exercises in KM_METHODS")
+    out = (
+        table.assign(group=table.vehicle_group.map(EXERCISE_RATE_GROUPS))
+        .groupby(["year", "group"])
+        .vehicle_km.sum()
+        .reset_index()
+    )
+    out["year"] = out.year.astype(int)
+    out["release"] = release
+    return out[["release", "year", "group", "vehicle_km"]]
+
+
+def ratios_by_exercise() -> pd.DataFrame:
+    """Each group's rate per kilometre against cars' in every year DGT estimated the kilometres
+    for, on that year's own kilometres, each year marked by the method of its exercise.
+
+    Long table: year × measure × group. A year's counts (the yearbook tables, as in
+    :func:`ratios_by_year`) are set against the same year's vehicle-kilometres from table 5 of DGT's
+    latest kilometre release (:func:`km_by_exercise`). The years are separate estimation exercises
+    (``method``, from ``risk_trends.KM_METHODS``): ``same_approach_as_base`` is true for a year
+    estimated by the approach of the ``KM_YEAR`` exercise, whose kilometres the main rates use. Only
+    such a year is set against ``KM_YEAR``: ``change_from_base`` is its ratio ÷ ``KM_YEAR``'s, with
+    a log-normal interval from the four counts that takes the kilometres as exact. A year estimated
+    by another method is given on its own kilometres and compared with no other year, since a
+    difference would mix any change in travel with the change of method.
+
+    Table 5's ``KM_YEAR`` row is the ``KM_YEAR`` release's kilometres but for a few vehicles it
+    counts among the heavy trucks rather than the light ones (``validate.check_km_table_5``), so its
+    ratios equal those of :func:`rates_2022` to the precision the page prints, not exactly.
+    """
+    km = km_by_exercise()
+    release = int(km.release.iloc[0])
+    km = km.set_index(["year", "group"]).vehicle_km
+    tables = {int(year) for year in io_tables.read_table("tables_units_by_type").year.unique()}
+    years = sorted({int(year) for year in km.index.get_level_values("year")} & tables)
+    if KM_YEAR not in years:
+        raise ValueError(f"km table 5 and the yearbook tables share no {KM_YEAR}")
+    counts = pd.concat([_counts(year) for year in years], ignore_index=True)
+    counts = counts.set_index(["year", "group"])
+    methods = risk_trends.KM_METHODS
+    denominator = (
+        f"vehicle-km on all roads in the same year, table 5 of DGT's {release} kilometre release"
+    )
+    records = []
+    for measure in MEASURES:
+        for group in RATE_GROUPS:
+            if group == REFERENCE_GROUP:
+                continue
+            base_count = float(counts.loc[(KM_YEAR, group), measure])
+            base_cars = float(counts.loc[(KM_YEAR, REFERENCE_GROUP), measure])
+            base_ratio = rates.rate_ratio(
+                base_count, km[(KM_YEAR, group)], base_cars, km[(KM_YEAR, REFERENCE_GROUP)]
+            )[0]
+            for year in years:
+                count = float(counts.loc[(year, group), measure])
+                car_count = float(counts.loc[(year, REFERENCE_GROUP), measure])
+                ratio = rates.rate_ratio(
+                    count, km[(year, group)], car_count, km[(year, REFERENCE_GROUP)]
+                )
+                same = methods[year] == methods[KM_YEAR]
+                change = (np.nan, np.nan, np.nan)
+                if same and year != KM_YEAR:
+                    value = ratio[0] / base_ratio
+                    half = risk_trends.NORMAL_QUANTILE * np.sqrt(
+                        1 / count + 1 / car_count + 1 / base_count + 1 / base_cars
+                    )
+                    change = (value, value * np.exp(-half), value * np.exp(half))
+                records.append(
+                    {
+                        "year": year,
+                        "method": methods[year],
+                        "same_approach_as_base": same,
+                        "group": group,
+                        "label": label(group),
+                        "measure": measure,
+                        "measure_label": MEASURES[measure],
+                        "count": int(count),
+                        "car_count": int(car_count),
+                        "vehicle_km": float(km[(year, group)]),
+                        "car_vehicle_km": float(km[(year, REFERENCE_GROUP)]),
+                        "ratio_per_bn_km": ratio[0],
+                        "ratio_per_bn_km_low": ratio[1],
+                        "ratio_per_bn_km_high": ratio[2],
+                        "change_from_base": change[0],
+                        "change_from_base_low": change[1],
+                        "change_from_base_high": change[2],
+                        "denominator": denominator,
                     }
                 )
     return pd.DataFrame.from_records(records)

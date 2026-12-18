@@ -1626,20 +1626,28 @@ def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: P
     with pytest.raises(ValueError):
         long_run._higher_or_lower(-0.0004)
     # The vehicles notes: the later exercises, the first by the same approach and the others by
-    # another method, and no comparison.
+    # another method, the last one's models changed for every type but cars.
     vehicle_notes = notes["vehicle-kilometres"]
     assert (
         f"for {like_year}, by the same approach, and for {changed_year} and {later_year}"
         in vehicle_notes
     )
     assert (
-        f"by a different method that DGT says changed some values, extended in {later_year}"
-        in vehicle_notes
-    )
-    # The vehicles page sets every year's crashes against the first exercise's kilometres, so the
-    # comparison it rules out is between rates built on different exercises.
-    assert f"uses the kilometres for {first} only" in vehicle_notes
-    assert "does not compare rates built on different years" in vehicle_notes
+        f"by a different method that DGT says changed some values; its {later_year} exercise "
+        "followed that method with the variables of the model of every vehicle type but cars "
+        "changed"
+    ) in vehicle_notes
+    # The vehicles page's rates use the first exercise's kilometres; its table on each year's own
+    # kilometres sets only the year made by the same approach against the first, since a change
+    # across a change of method could not be told apart from it.
+    assert f"The vehicles page's rates use the kilometres for {first}" in vehicle_notes
+    assert (
+        f"sets a year against {first} only if DGT estimated it by the {first} approach, which "
+        f"leaves {like_year}: a change from {first} to {changed_year} or {later_year} could not "
+        "be told apart from the change of method"
+    ) in vehicle_notes
+    assert 'href="tables/q6_ratios_by_exercise.csv"' in vehicle_notes
+    assert "uses the kilometres for" not in vehicle_notes
     assert 'href="sources.html#kilometre-estimates"' in vehicle_notes
     # The drivers notes: the level of the latest exercise and the step in its car mean, made by
     # the method of the first changed exercise with variables added.
@@ -2357,6 +2365,53 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     if conclusions:
         assert text.rfind("</table>") < text.find('<div class="conclusion">')
     assert "Interpretation" not in text
+
+
+def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None:
+    """Each year DGT estimated the kilometres for is set on its own kilometres, marked by its
+    exercise's method; only the year made by the first exercise's approach is set against it, by
+    the ratio of the two ratios, and the others are shown on their own."""
+    page = (built / "vehicles.html").read_text(encoding="utf-8")
+    text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+    table = pd.read_csv(TABLES_DIR / "q6_ratios_by_exercise.csv")
+    fatal = table[table.measure == "fatal_involvement"]
+    bike = fatal[fatal.group == "motorcycle"].set_index("year")
+    truck = fatal[fatal.group == "heavy_truck"].set_index("year")
+    assert list(bike.index) == [2022, 2023, 2024, 2025]
+    assert bike.same_approach_as_base.tolist() == [True, True, False, False]
+    assert 'id="own-kilometres"' in page
+    assert 'href="tables/q6_ratios_by_exercise.csv"' in page
+    # The table marks each year by its exercise's method, with the ratios and their intervals.
+    for year, row in bike.iterrows():
+        method = str(row.method)
+        assert method[:1].upper() + method[1:] in text
+        low, high = row.ratio_per_bn_km_low, row.ratio_per_bn_km_high
+        cell = f"{row.ratio_per_bn_km:.1f} ({low:.1f}–{high:.1f})"
+        assert cell in text, year
+    # Only 2023 is set against 2022, as a change with its interval; the counts cannot tell it
+    # from chance for motorcycles, and heavy trucks' lower ratio is mostly in the crash counts.
+    then = bike.loc[2023]
+    assert (
+        f"motorcycles were in fatal crashes {then.ratio_per_bn_km:.1f} times as often as cars per "
+        f"kilometre (95% interval {then.ratio_per_bn_km_low:.1f}–{then.ratio_per_bn_km_high:.1f}), "
+        f"{components._change(then.change_from_base, 0)} on the 2022 ratio (95% interval "
+        f"{components._change(then.change_from_base_low, 0)} to "
+        f"{components._change(then.change_from_base_high, 0)}), a change the counts cannot tell "
+        "from chance"
+    ) in text
+    assert then.change_from_base_low < 1 < then.change_from_base_high
+    assert truck.loc[2023, "change_from_base_high"] < 1
+    assert "so most of the difference is in the crash counts" in text
+    # The exercises made by another method are shown, not compared.
+    share = bike.vehicle_km / bike.car_vehicle_km
+    shift = share / share[2022] - 1
+    assert (
+        f"They give motorcycles {components._fmt_pct(shift[2024], 0)} and "
+        f"{components._fmt_pct(shift[2025], 0)} more kilometres per car kilometre than the 2022 "
+        "exercise does"
+    ) in text
+    assert "so these ratios are not compared with 2022's or with each other" in text
+    assert bike.loc[[2024, 2025], "change_from_base"].isna().all()
 
 
 def _visible(html_text: str) -> str:

@@ -20,7 +20,16 @@ import pytest
 
 from dgt_stats import summaries
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
-from dgt_stats.site import components, data, drivers, factors, long_run, regional, sources
+from dgt_stats.site import (
+    components,
+    data,
+    drivers,
+    factors,
+    long_run,
+    regional,
+    sources,
+    vehicles,
+)
 
 NEEDED = (
     "validation",
@@ -29,6 +38,7 @@ NEEDED = (
     "risk_national_numerator",
     "risk_coverage",
     "q6_rates_2022",
+    "q6_ratios_by_exercise",
     "dgt_audit_regional",
     "dgt_audit_junction_coding",
     "missingness_by_year",
@@ -149,6 +159,30 @@ def test_the_rates_name_only_the_denominators_the_pages_use(
     mutate("q6_rates_2022", lambda r: r[r.measure != "occupant_deaths"])
     with pytest.raises(ValueError, match="rates per vehicle"):
         data._rates()
+
+
+def test_the_vehicles_page_sets_only_a_year_of_the_same_approach_against_the_first(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    assert vehicles._facts().later == [2023]
+    # Were 2023 marked as made by another method, no later year would share the first one's
+    # approach, and the sentences that set it against 2022 would not hold: the build stops.
+    mutate("q6_ratios_by_exercise", lambda t: t.assign(same_approach_as_base=t.year == 2022))
+    with pytest.raises(ValueError, match="the one later year made by its approach"):
+        vehicles._facts()
+
+
+def test_the_vehicles_page_says_the_counts_cannot_tell_2023_from_2022_only_if_so(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    # A 2023 motorcycle ratio clearly below 2022's would make "cannot tell from chance" false.
+    def clear_fall(table: pd.DataFrame) -> pd.DataFrame:
+        rows = (table.year == 2023) & (table.group == "motorcycle")
+        return table.assign(change_from_base_high=table.change_from_base_high.where(~rows, 0.95))
+
+    mutate("q6_ratios_by_exercise", clear_fall)
+    with pytest.raises(ValueError, match="cannot be told"):
+        vehicles._facts()
 
 
 def test_the_build_claims_only_the_checks_it_makes() -> None:

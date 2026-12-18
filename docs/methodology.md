@@ -28,7 +28,7 @@ typed too.
 | DGT crash microdata | injury crash | 2016-2025 | associations with severity, the crash explorer, deaths per measured kilometre by road class |
 | DGT yearbook series | year, month or province totals | 1993-2025 | long-run trends, seasons, the 2006 licence, reference totals |
 | DGT yearly statistical tables | aggregate cells | 2014-2025 | vehicles involved by type, driver deaths and involvements by age and vehicle |
-| DGT kilometre estimates (ITV) | fleet and mean kilometres by vehicle type and age; vehicles and kilometres by category | 2022, 2025 (and the 2024 release's table 6 as a check) | vehicle rates per kilometre (2022); the national car-kilometre total for driver age (2025); kilometres per tonne of fuel, compared from 2022 to 2023 only (the steps to 2024 and to 2025 cross changes of method) |
+| DGT kilometre estimates (ITV) | fleet and mean kilometres by vehicle type and age; vehicles and kilometres by category; vehicle-kilometres by category of every exercise (table 5) | 2022, 2025 (and the 2024 release's tables as checks); table 5: 2022-2025 | vehicle rates per kilometre (2022), and the ratios to cars on each year's own kilometres (2022-2025, compared from 2022 to 2023 only); the national car-kilometre total for driver age (2025); kilometres per tonne of fuel, compared from 2022 to 2023 only (the steps to 2024 and to 2025 cross changes of method) |
 | DGT driver census | licence holders by province, sex and age | 2014-2025 | casualties per licence holder |
 | DGT speed-factor report | year, factor, road type | 2014-2023 | speed and other recorded factors |
 | INE population | residents by province, age and sex | 2002-2026 | rates per resident |
@@ -239,7 +239,12 @@ Kilometres by vehicle type exist for all roads only, so every rate covers all ro
 describe a normal year imputed from inspection readings, not 2022 travel. To show how far 2022
 stands for other years, each type's ratio to cars is also computed from the crash counts of every
 year from 2020 to 2025 set against the 2022 fleet and kilometres (`q6_ratios_by_year.csv`), which
-assumes that each type's share of travel did not change. The ratios carry log-normal intervals;
+assumes that each type's share of travel did not change. Each year DGT estimated the kilometres for
+is also set against its own: the vehicle-kilometres by type of every exercise in table 5 of DGT's
+latest release, each year marked by its exercise's method (`q6_ratios_by_exercise.csv`). A year is
+set against 2022 only if DGT estimated it by the 2022 approach, which leaves 2023, as the ratio of
+the two years' ratios with a log-normal interval from the four counts; the 2024 and 2025 rows are
+shown on their own. The ratios carry log-normal intervals;
 over the years together, the interval is widened by the square root of the Pearson dispersion of
 the counts across years, floored at 1, and uses Student's t on the dispersion's degrees of
 freedom, the number of years less one. These intervals treat each vehicle as independent, although
@@ -383,11 +388,12 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
 - All model results are associations. The 2006 analysis describes a fall that coincides in time with
   a policy change, and falls nearly as large follow other Julys, including July 2004, two years
   before the licence.
-- Vehicle-kilometres by vehicle type exist in detail for 2022 only. DGT's kilometre estimates for
-  2022, 2023, 2024 and 2025 are four separate exercises: DGT says the 2024 one used a different
-  method, which changed some values, and the 2025 one adds variables to that method and fits its
-  models to the 2025 inspections. They are not one series: only 2022 to 2023 compares estimates
-  made by the same approach ([`data_sources.md`](data_sources.md)). Kilometres by driver
+- Vehicle-kilometres by vehicle type and age are held for 2022 only, and by type alone for
+  2022-2025. DGT's kilometre estimates for 2022, 2023, 2024 and 2025 are four separate exercises:
+  DGT says the 2024 one used a different method, which changed some values, and the 2025 one
+  changes the variables of that method's models for every category but cars and fits them to the
+  2025 inspections. They are not one series: only 2022 to 2023 compares estimates made by the same
+  approach ([`data_sources.md`](data_sources.md)). Kilometres by driver
   age are estimated from regional travel surveys and carried to Spain, and the public EMEF files
   stop at 65 and over.
 - The regional crash records have no measure of travel. The Catalan file holds only serious crashes.

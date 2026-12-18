@@ -391,7 +391,7 @@ column: in 2025, 79 cyclists were killed, not the series' 75.
 | `dgt/km_itv_2022/media_km_antiguedad_tipo_2022.xlsx` | 2022 | circulating fleet ("parque circulante": vehicles with an ITV, insurance, ownership-change, re-registration or fine record in the previous ten years) and mean annual km by vehicle type (7) and age band (5); multiplied, total vehicle-km by type. The means are the models' estimates for every vehicle (the 2022 report's table 11, "Valor Estimado"), not the version of that table in which observed inspection readings replace most of them. Heavy trucks and tractor units are one type |
 | `dgt/km_itv_2024/km_medios_tipo_2024.xlsx` | 2022-2024 | table 6 of the 2024 release: mean annual km by category from DGT's three estimation exercises of 2022, 2023 and 2024, side by side (its 2022 row equals the 2022 release's means and its 2023 row the 2023 report's table 10; the 2024 exercise used a different method, below), and a 2024 detail sheet of vehicles and total km. It is kept for the check that the 2025 release repeats it unchanged (`validate.check_km_releases`) and for the 2024 detail sheet |
 | `dgt/km_itv_2025/km_medios_tipo_2025.xlsx` | 2022-2025 | table 6 of the 2025 release: the mean annual km of the four exercises, 2022 to 2025, with a 2025 detail sheet of vehicles and total km |
-| `dgt/km_itv_2025/km_vehiculos_km_2025.xlsx` | 2022-2025 | table 5 of the 2025 release: vehicle-km by category for the four exercises, in tens of millions (rounded to one decimal, but for 2023); it gives the 2023 total, 409.7 billion, for which the study holds no fleet |
+| `dgt/km_itv_2025/km_vehiculos_km_2025.xlsx` | 2022-2025 | table 5 of the 2025 release: vehicle-km by category for the four exercises, in tens of millions (rounded to one decimal, but for 2023). It gives the 2023 total, 409.7 billion, for which the study holds no fleet, and the vehicle-km by category against which the vehicles page sets each year's crashes (`vehicles.ratios_by_exercise`) |
 | `dgt/km_itv_2025/km_edad_propietario_2025.xlsx` | 2025 | vehicle category x age band of the **registered owner** (and a row for vehicles in a company's name) -> vehicles, total and mean annual km. Summed over the bands it falls short of the release's own fleet and kilometres per category by at most 0.12%; the reader allows 0.5%. The owner's age is not the driver's: there are about 0.24 cars per B-permit holder at 18-24 and about 1.1 at 75 and over |
 | `dgt/km_itv_2025/km_servicio_2025.xlsx` | 2025 | vehicle category x class of service (private; public: taxi, car hire with and without driver, driving school...) -> vehicles, total and mean annual km; the national car-km total, less taxis and ride-hailing cars |
 | `dgt/km_itv_2025/km_comunidades_2025.xlsx` | 2025 | table 9: mean annual km by category and the owner's autonomous community, with a 2025 detail sheet of vehicles and total km |
@@ -412,14 +412,17 @@ estimación", 2025 report, p. 14). They are not one series:
   vehicle's observed 2024 reading where a valid one exists, with the model's estimate elsewhere. DGT
   says the changes produced differences in some values.
 - 2025, by Applus IDIADA for DGT: "siguiendo la metodología introducida en la publicación del
-  parque circulante de 2024", with the inspections of 2025 only and variables added for some
-  vehicle types (seats, standing places and maximum authorised mass), the observed reading kept
-  where a valid one exists (2025 report, pp. 4 and 14). Its filter is described as dropping records
-  above the 99.5th or below the 0.5th percentile and filling missing values with the category mean
-  (p. 7), and the report says it is the same filter as in 2024, which described only the upper cut;
-  the minima of its own table 3 equal the fixed lower bounds, which suggests the lower cut was not
-  applied to the kilometres. Its claim of comparability is for the cleaned inspection statistics,
-  not for the modelled kilometres.
+  parque circulante de 2024", with the inspections of 2025 only and the observed reading kept
+  where a valid one exists (2025 report, pp. 4 and 14). Where the 2024 models all had the same
+  variables, each category's model now has its own (p. 12): the number of seats in every model but
+  the car's, standing places in the bus model, the maximum authorised mass in the truck models,
+  and the class of service only in the car, van, motorcycle and bus models. Only the car model
+  keeps the 2024 list. Its filter is described as dropping records above the 99.5th or below the
+  0.5th percentile and filling missing values with the category mean (p. 7), and the report says
+  it is the same filter as in 2024, which described only the upper cut; the minima of its own
+  table 3 equal the fixed lower bounds, or exceed them by 2 km for buses and tractor units, which
+  suggests the lower cut was not applied to the kilometres. Its claim of comparability is for the
+  cleaned inspection statistics, not for the modelled kilometres.
 
 A step to 2024, or from 2024 to 2025, therefore mixes any change in travel with a change of method,
 and only 2022 to 2023 compares estimates made by the same approach. From 2024 to 2025 DGT's total
@@ -427,13 +430,22 @@ falls 1.0% while the Ministry's measured interurban traffic rises 3.6% and road 
 2025 release revises nothing: its tables 5 and 6 repeat the 2024 release's cells
 for 2022-2024 exactly. `risk_trends.km_crosscheck` marks each step; its checks that table 6's 2022
 row equals the 2022 release, and that table 5 equals each release's own figure for its own year,
-show where the rows come from, not that the years compare. The repository holds one of the 2022
-release's two workbooks, table 6 of the 2024 release and five of the 2025 release's seventeen
-tables. Table 5 gives the 2023 total (409.7 billion vehicle-km), for which the study holds no fleet,
-so the step from 2022 to 2023 is a point value; until the 2025 release was added it was bounded
-with each category's fleet between its 2022 and 2024 counts. The study uses the 2025 kilometres
-only as a 2025 cross-section (car kilometres for the driver-age rates of 2025), never as a change
-from 2024.
+show where the rows come from, not that the years compare. The same comparisons are reconciliation
+checks between DGT's files (`validate.check_km_releases`, `validate.check_km_table_5`): table 6 of
+the 2025 release against that of 2024 for 2022-2024, and table 5 against each release's own
+vehicle-km, by category for 2024 and 2025 (the detail sheets) and for 2022 in total and for the
+five types the 2022 workbook shares with it. That workbook puts heavy trucks and tractor units
+together and counts 936 vehicles as light trucks that DGT's later tables count as heavy ones, so its
+trucks are checked only within the total. The repository holds one of the 2022 release's two
+workbooks, table 6 of the 2024 release and five of the 2025 release's seventeen tables. Table 5
+gives the 2023 total (409.7 billion vehicle-km), for which the study holds no fleet, so the step
+from 2022 to 2023 is a point value; until the 2025 release was added it was bounded with each
+category's fleet between its 2022 and 2024 counts, 401.6-414.4 billion, and the published total
+lies inside that bound. The study uses the later exercises' kilometres in two places. The driver-age
+rates use the 2025 car kilometres as a 2025 cross-section, never as a change from 2024. The vehicles
+page sets each year's crashes against that year's vehicle-km by type in table 5, each year marked by
+its exercise's method, and sets only 2023 against 2022; the 2024 and 2025 rows are shown on their
+own, as each mixes any change in travel with a change of method.
 
 DGT's reports on the four exercises are not archived. They describe the methods; the study takes no
 figure from them.
@@ -441,8 +453,9 @@ figure from them.
 - DGT, *Estimación de la distancia recorrida anualmente por el parque móvil para el año 2025*,
   prepared by Applus IDIADA, 2026:
   <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/parque-de-vehiculos/KM-Parque-Movil-2025.pdf>.
-  The 2024 method followed with new variables, p. 4; the filter, p. 7; table 6 as four exercises,
-  p. 14.
+  The 2024 method followed with new variables, p. 4; the filter, p. 7; each category's variables,
+  pp. 11-12; observed readings and model estimates combined, and tables 5 and 6 as four exercises,
+  pp. 14-15. Cited for the method and the definition of the kilometres (`risk_trends.KM_METHODS`).
 - DGT, *Estimación de la distancia recorrida anualmente por el parque móvil para el año 2024*,
   prepared by Applus IDIADA, 2025:
   <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/parque-de-vehiculos/KM_Estimados_Publicacion_Parque2024.pdf>.

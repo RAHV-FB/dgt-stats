@@ -496,12 +496,16 @@ HYPOTHETICAL_GAINS = (0.0, 0.01, 0.02)
 #   where a valid one exists and the model's estimate elsewhere (p. 14). DGT says the changes
 #   produced differences in some values (p. 4).
 # - 2025, by Applus IDIADA (KM_REPORT_2025_URL): "siguiendo la metodología introducida en la
-#   publicación del parque circulante de 2024", with the inspections of 2025 only, the observed
-#   reading where a valid one exists and the model's estimate elsewhere, and new variables for some
-#   categories: seats, standing places and maximum authorised mass (p. 4). Its models are fitted
-#   to another year's inspections with other variables, and the report claims comparability only
-#   for its cleaned inspection statistics, not for the model-based kilometres, so 2025 is an
-#   exercise of its own and a step from 2024 is not read as a change in travel.
+#   publicación del parque circulante de 2024", with the inspections of 2025 only (p. 4) and the
+#   observed reading where a valid one exists, the model's estimate elsewhere (p. 14). Where 2024
+#   gave every category's model the same variables, each model now has its own (pp. 4 and 12):
+#   the number of seats in every model but the car's, standing places in the bus model, the
+#   maximum authorised mass in the truck models, and the class of service only in the car, van,
+#   motorcycle and bus models, so only the car model keeps the 2024 list. Its models are fitted to
+#   another year's inspections, those of every category but cars with other variables, and the
+#   report claims comparability only for its cleaned inspection statistics (p. 7), not for the
+#   model-based kilometres, so 2025 is an exercise of its own and a step from 2024 is not read as
+#   a change in travel.
 # Two consecutive years with the same label were estimated by the same approach, though with
 # refitted models; a step between different labels mixes any change in travel with the change of
 # method. The labels describe the approach; no figure is taken from the reports.
@@ -513,8 +517,8 @@ KM_METHODS = {
         "reading where a valid one exists"
     ),
     2025: (
-        "models fitted to 2025 inspections, with variables added for some categories; the "
-        "observed reading where a valid one exists"
+        "models fitted to 2025 inspections, with variables changed for every category but cars; "
+        "the observed reading where a valid one exists"
     ),
 }
 KM_REPORT_2023_TITLE = (

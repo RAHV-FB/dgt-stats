@@ -338,12 +338,13 @@ def _source_table(numbers: dict[str, str]) -> str:
         "each DGT kilometre report is cited for the exercise it describes",
     )
     later_text = "".join(
-        f" The {year} exercise followed the {year - 1} method with model variables added for "
-        "some vehicle types (seats, standing places and maximum authorised mass), on the "
-        f"inspections of {year} only; its report claims comparability with {year - 1} for its "
-        "cleaned inspection readings, not for the modelled kilometres, so it is an exercise of "
-        f'its own (DGT, <a href="{getattr(risk_trends, f"KM_REPORT_{year}_URL")}">'
-        f"{getattr(risk_trends, f'KM_REPORT_{year}_TITLE')}</a>, pp. 4 and 7)."
+        f" The {year} exercise followed the {year - 1} method with the variables of every vehicle "
+        "type's model but the car's changed (seats, standing places and maximum authorised mass "
+        f"added), on the inspections of {year} only; its report claims comparability with "
+        f"{year - 1} for its cleaned inspection readings, not for the modelled kilometres, so it "
+        "is an exercise of its own "
+        f'(DGT, <a href="{getattr(risk_trends, f"KM_REPORT_{year}_URL")}">'
+        f"{getattr(risk_trends, f'KM_REPORT_{year}_TITLE')}</a>, pp. 4, 7 and 12)."
         for year in later
     )
     return (
@@ -367,8 +368,10 @@ def _source_table(numbers: dict[str, str]) -> str:
         f"pp. 4, 7 and 14; the {earlier[0]} report is cited in the "
         f'<a href="{SOURCE_REGISTER}">source register</a>).{later_text} The study therefore '
         f'compares only {earlier[0]} with {earlier[1]} (<a href="data.html#long-run-method">'
-        "long-run notes</a>) and uses one exercise for each rate per kilometre: "
-        f"{km_type} by vehicle type and {km_owner} by driver age.</p>"
+        'long-run notes</a>, <a href="vehicles.html#own-kilometres">vehicles page</a>) and uses '
+        "one exercise for each rate per kilometre: "
+        f"{km_type} by vehicle type, with each later year's ratios to cars on that year's own, "
+        f"and {km_owner} by driver age.</p>"
     )
 
 

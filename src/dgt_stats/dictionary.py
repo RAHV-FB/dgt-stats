@@ -1748,6 +1748,41 @@ TABLES: dict[str, Table] = {
             "denominator": "The denominators in words.",
         },
     ),
+    "q6_ratios_by_exercise": Table(
+        "Each vehicle group's rate per kilometre against cars' in every year DGT estimated the "
+        "kilometres for, with each year's crashes set against the same year's vehicle-kilometres "
+        "from table 5 of DGT's latest kilometre release, and each year marked by the method of "
+        "its estimation exercise. Ratios from exercises made by different methods are not "
+        "compared. One row per year, measure and group.",
+        ("dgt",),
+        {
+            "year": "The year of the crashes and of DGT's estimation exercise for its kilometres.",
+            "method": "How DGT estimated that year's kilometres, from its reports; years with "
+            "the same words were estimated by the same approach.",
+            "same_approach_as_base": f"True for a year estimated by the approach of the "
+            f"{_KM_YEAR} exercise, whose kilometres the main rates use.",
+            "group": "Vehicle group key (heavy trucks with tractor units, vans with trucks up to "
+            "3,500 kg).",
+            "label": "The group in words.",
+            "measure": "injury_involvement, fatal_involvement or occupant_deaths.",
+            "measure_label": "The measure in words.",
+            "count": "The group's count in the year.",
+            "car_count": "Cars' count in the year.",
+            "vehicle_km": "The group's vehicle-kilometres in the year, from table 5 (published "
+            "in tens of millions).",
+            "car_vehicle_km": "Cars' vehicle-kilometres in the year.",
+            "ratio_per_bn_km": "The group's rate per billion vehicle-km ÷ cars'.",
+            **_bounds("ratio_per_bn_km", "ratio_per_bn_km", LOG_POISSON),
+            "change_from_base": f"ratio_per_bn_km ÷ the {_KM_YEAR} row's, given only for a later "
+            "year with same_approach_as_base true.",
+            **_bounds(
+                "change_from_base",
+                "change_from_base, from the four counts, the kilometres taken as exact",
+                LOG_POISSON,
+            ),
+            "denominator": "The denominators in words.",
+        },
+    ),
     "q6_vehicle_km_2022": Table(
         f"Circulating fleet and vehicle-kilometres by vehicle type in {_KM_YEAR}, with a total "
         "row. One row per type.",
