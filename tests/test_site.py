@@ -3452,29 +3452,37 @@ def test_the_holdout_scores_every_year_from_the_junction_break(built: Path) -> N
 
 
 def test_the_notes_give_the_odds_ratios_fitted_on_each_period(built: Path) -> None:
+    from statsmodels.stats.multitest import multipletests
+
     from dgt_stats import models
+    from dgt_stats.site import severity
 
     periods = pd.read_csv(TABLES_DIR / "q3_period_refits.csv")
     # Every term but the year's in both periods and both scopes, and the locations both periods
-    # report; the change between the periods on the later period's rows only.
+    # hold enough crashes of; the change between the periods on the later period's rows only.
     assert set(periods.period) == set(models.PERIODS)
     assert "year" not in set(periods.predictor)
     assert models.LOCATION in set(periods.predictor)
+    assert models.OTHER_LOCATION not in set(periods.level)
     earlier = periods[periods.period == models.PERIODS[0]]
     assert earlier.ratio_to_before.isna().all()
     later = periods[(periods.period == models.PERIODS[1]) & ~periods.is_nuisance.astype(bool)]
     assert later.ratio_to_before.notna().all()
     assert (later.ratio_to_before_low < later.ratio_to_before).all()
     assert (later.ratio_to_before < later.ratio_to_before_high).all()
-    # Read together, zone and road type stay put where their terms trade places: the
-    # conventional interurban location's change equals the sum of its two terms' changes.
+    # Each location comes from the periods refitted with zone and road type as one factor, so it
+    # rests on its own crashes: none repeats a zone or road-type term of its period and scope, as
+    # one on the reference zone or road type would if read off the main-effects fits, and each
+    # has at least MIN_LEVEL_CRASHES crashes in each period of its scope.
+    for _, part in periods.groupby(["outcome", "period", "scope"]):
+        terms = part[part.predictor.isin(["zone", "road"])].odds_ratio.to_numpy()
+        places = part[part.predictor == models.LOCATION].odds_ratio.to_numpy()
+        assert len(places) and len(terms)
+        assert not np.isclose(places[:, None], terms[None, :], rtol=1e-9, atol=0).any()
+    locations = periods[periods.predictor == models.LOCATION]
+    assert (locations.n_level >= features.MIN_LEVEL_CRASHES).all()
     fatal = periods[(periods.outcome == "fatal") & (periods.scope == "all provinces")]
     by_key = fatal.set_index(["period", "predictor", "level"]).odds_ratio
-    for period in models.PERIODS:
-        assert by_key[(period, models.LOCATION, "interurban road, conventional")] == pytest.approx(
-            by_key[(period, "zone", "interurban road")] * by_key[(period, "road", "conventional")],
-            rel=1e-4,
-        )
     data = (built / "data.html").read_text(encoding="utf-8")
     notes = data[data.index('id="severity-method"') :]
     notes = _visible(components.html.unescape(notes[: notes.index("<h2", 1)]))
@@ -3504,8 +3512,62 @@ def test_the_notes_give_the_odds_ratios_fitted_on_each_period(built: Path) -> No
             f"{row.ratio_to_before_high:.2f})" in notes
         ), level
         assert row.ratio_to_before_low <= 1 <= row.ratio_to_before_high, level
+    assert (
+        "Refitted with zone and road type as one factor, so that each location rests on its own "
+        "crashes" in notes
+    )
     assert "the data cannot tell the two periods apart for any of the three" in notes
-    assert "(Holm's method)" in notes
+    # Holm's method over every recorded circumstance and location compared, from the table.
+    moved = fatal[
+        (fatal.period == "from")
+        & ~fatal.is_nuisance.astype(bool)
+        & ~fatal.predictor.isin(["zone", "road"])
+        & fatal.p_value_change.notna()
+    ].copy()
+    moved["p_holm"] = multipletests(moved.p_value_change.to_numpy(), method="holm")[1]
+    assert (
+        f"Allowing for the {len(moved)} recorded circumstances and locations compared "
+        "(Holm's method)" in notes
+    )
+    beyond = moved[moved.p_holm < severity.PERIOD_ALPHA]
+    if beyond.empty:
+        nearest = moved.sort_values("p_value_change").iloc[0]
+        before = by_key[("before", nearest.predictor, nearest.level)]
+        assert "none changes between the periods beyond chance" in notes
+        assert (
+            f"from {before:.2f} to {nearest.odds_ratio:.2f}, has p = "
+            f"{nearest.p_value_change:.2g}, {nearest.p_holm:.2f} once corrected" in notes
+        )
+    else:
+        for row in beyond.itertuples():
+            before = by_key[("before", row.predictor, row.level)]
+            assert f"from {before:.2f} to {row.odds_ratio:.2f}" in notes, row.level
+
+
+def test_a_period_location_read_off_the_main_effects_fits_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats import models
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # A location on the reference zone given its road type's term, as the sum of a zone term
+        # and a road-type term from the main-effects fits would give it.
+        for (outcome, period, scope), part in table.groupby(["outcome", "period", "scope"]):
+            term = part[(part.predictor == "road") & (part.level == "other road")]
+            place = (
+                (table.outcome == outcome)
+                & (table.period == period)
+                & (table.scope == scope)
+                & (table.predictor == models.LOCATION)
+                & (table.level == "street, other road")
+            )
+            table.loc[place, "odds_ratio"] = float(term.odds_ratio.iloc[0])
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_period_refits", change)
+    with pytest.raises(ValueError, match="no location row repeats a zone or road-type term"):
+        severity._facts()
 
 
 def test_a_holdout_that_starts_before_the_junction_break_stops_the_build(

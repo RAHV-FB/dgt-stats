@@ -210,6 +210,108 @@ def test_period_refits_give_each_change_with_its_interval(monkeypatch: pytest.Mo
     assert models.LOCATION not in set(out.predictor)
 
 
+def _locations(n: int = 60_000, seed: int = 5) -> pd.DataFrame:
+    """Crashes in seven combinations of zone and road type over two periods. Each combination has
+    log odds of its own, not the sum of a zone term and a road term, and only a street-zone crash
+    on another road changes between the periods; one rare combination stands for those pooled."""
+    rng = np.random.default_rng(seed)
+    cells = {
+        ("street", "urban street"): (0.40, -4.0, -4.0),
+        ("street", "other road"): (0.10, -3.3, -2.6),
+        ("interurban road", "conventional"): (0.25, -2.4, -2.4),
+        ("interurban road", "other road"): (0.10, -2.6, -2.6),
+        ("urban crossing", "conventional"): (0.10, -2.7, -2.7),
+        ("urban crossing", "urban street"): (0.045, -3.5, -3.5),
+        ("interurban road", "urban street"): (0.005, -3.0, -3.0),
+    }
+    keys = list(cells)
+    pick = rng.choice(len(keys), size=n, p=[share for share, _, _ in cells.values()])
+    year = rng.choice([2016, 2017, 2023, 2024], size=n)
+    late = year >= 2023
+    log_odds = np.array([cells[keys[i]][2 if later else 1] for i, later in zip(pick, late)])
+    return pd.DataFrame(
+        {
+            "crash_year": year,
+            "province": rng.choice([str(i) for i in range(1, 21)], size=n),
+            "fatal": rng.random(n) < 1 / (1 + np.exp(-log_odds)),
+            "zone": pd.Categorical(
+                [keys[i][0] for i in pick],
+                categories=["street", "interurban road", "urban crossing"],
+                ordered=True,
+            ),
+            "road": pd.Categorical(
+                [keys[i][1] for i in pick],
+                categories=["urban street", "conventional", "other road"],
+                ordered=True,
+            ),
+        }
+    )
+
+
+def test_the_location_factor_gives_each_combination_with_enough_crashes_a_level() -> None:
+    frame = _locations()
+    late = frame.crash_year >= 2023
+    location = models.location_factor(frame, [~late, late], min_crashes=500)
+    assert list(location.cat.categories) == [
+        "street, urban street",
+        "street, other road",
+        "interurban road, conventional",
+        "interurban road, other road",
+        "urban crossing, urban street",
+        "urban crossing, conventional",
+        models.OTHER_LOCATION,
+    ]
+    # The rare combination, under 500 crashes in each period, is pooled; nothing else is.
+    rare = (frame.zone == "interurban road") & (frame.road == "urban street")
+    assert (location[rare] == models.OTHER_LOCATION).all()
+    assert (location[~rare] != models.OTHER_LOCATION).all()
+    # A combination needs the crashes in every part: one period alone is not enough.
+    assert (
+        "urban crossing, urban street"
+        not in models.location_factor(
+            frame, [~late, late & (frame.zone != "urban crossing")], min_crashes=500
+        ).cat.categories
+    )
+
+
+def test_period_refits_read_each_location_on_its_own_crashes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _locations()
+    monkeypatch.setattr(features, "PREDICTORS", {"zone": {}, "road": {}})
+    monkeypatch.setattr(features, "PREDICTOR_LABELS", {"zone": "Zone", "road": "Road type"})
+    out = models.period_refits(frame, "fatal", break_year=2023, terms=None, provinces=("1",))
+    rows = out[(out.scope == "all provinces") & (out.period == "from")].set_index(
+        ["predictor", "level"]
+    )
+    places = rows.loc[models.LOCATION]
+    assert set(places.index) == {
+        "street, other road",
+        "interurban road, conventional",
+        "interurban road, other road",
+        "urban crossing, urban street",
+        "urban crossing, conventional",
+    }
+    # The one location whose odds change is found, with about its true change ...
+    moved = places.loc["street, other road"]
+    assert moved.ratio_to_before == pytest.approx(np.exp(0.7), rel=0.2)
+    assert moved.ratio_to_before_low > 1 and moved.p_value_change < 0.05
+    # ... and a location on the reference road type keeps its own odds, although the zone term it
+    # would be read off in the main-effects fits takes up the other change.
+    kept = places.loc["urban crossing, urban street"]
+    assert kept.ratio_to_before_low < 1 < kept.ratio_to_before_high
+    zone = rows.loc[("zone", "urban crossing")]
+    assert zone.ratio_to_before_high < 1
+    assert kept.odds_ratio != pytest.approx(zone.odds_ratio, rel=1e-6)
+    earlier = out[(out.scope == "all provinces") & (out.period == "before")]
+    earlier = earlier.set_index(["predictor", "level"]).odds_ratio
+    assert earlier[(models.LOCATION, "urban crossing, urban street")] == pytest.approx(
+        np.exp(-3.5 + 4.0), rel=0.3
+    )
+    # The pooled combinations are fitted but never reported.
+    assert models.OTHER_LOCATION not in set(out.level)
+
+
 def test_location_contrasts_add_zone_and_road_with_their_covariance() -> None:
     rng = np.random.default_rng(4)
     n = 40_000

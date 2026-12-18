@@ -284,11 +284,13 @@ zones, and more strongly on urban streets alone. The regressions' checks are a h
 regressions read the other way round is held out, so the regressions scored never see such a flag,
 and a new year joins the years scored), refits on 2016-2022 and on 2023-2025 apart, with each odds
 ratio's change between them and its interval from the two fits' covariances and the covariance
-between them (zone and road type read together as one location, since their two terms can trade
-places between fits), separation, and refits without each set of records that codes fields its own
-way: the Catalan provinces', the Basque Country's, and Madrid city's and Andalusia's of 2016-2018.
-Without each of the last three, the odds ratio of every recorded circumstance stays inside the full
-model's interval, in both regressions; the largest move is the urban-motorway zone's without Madrid
+between them (each location from the two periods refitted with zone and road type as one factor, so
+that it rests on its own crashes: the two terms can trade places between fits, and a location on
+the reference zone or road type is one term alone), separation, and refits without each set of
+records that codes fields its own way: the Catalan provinces', the Basque Country's, and Madrid
+city's and Andalusia's of 2016-2018. Without each of the last three, the odds ratio of every
+recorded circumstance stays inside the full model's interval, in both regressions; the largest
+move is the urban-motorway zone's without Madrid
 city's records of 2016-2018, which hold 64% of all the crashes the regressions give that zone (the
 city's records give it to eight crashes from 2019). That zone on a dual carriageway is also the one
 contrast of zone and road type to leave its interval, in the regression for a death or a

@@ -2078,7 +2078,7 @@ TABLES: dict[str, Table] = {
         f"{models.JUNCTION_RECODING_YEAR}, the first year whose Catalan junction flag the model "
         "reads the other way round, and on the years from it, on all provinces and without the "
         "four Catalan provinces, with how each odds ratio moves from the first period to the "
-        "second. One row per outcome, scope, term (year terms left out) and period.",
+        "second. One row per outcome, scope, term (year terms left out) or location, and period.",
         ("dgt",),
         {
             "outcome": _OUTCOME,
@@ -2088,7 +2088,11 @@ TABLES: dict[str, Table] = {
             "last_year": "Last year fitted.",
             "scope": "all provinces, or outside Catalonia (the four Catalan provinces left out).",
             "predictor": "The model's predictor, or location for a zone and road type read "
-            "together (as in q3_location_contrasts), for each combination both periods report.",
+            "together: each combination with at least "
+            f"{features.MIN_LEVEL_CRASHES:,} crashes in each period of the scope, from the "
+            "periods refitted with zone and road type entered as one factor in place of their two "
+            "terms (a level for each such combination; the others pooled in one level, fitted but "
+            "not reported), every other predictor as in the main-effects refits.",
             "predictor_label": "The predictor in words.",
             "level": "The predictor's level; for a location, its zone and its road type.",
             "is_nuisance": "True for a level that records a missing value or a field left "
@@ -2098,8 +2102,11 @@ TABLES: dict[str, Table] = {
             "share_at_level": "n_level ÷ n.",
             "share_at_level_inside": "The same share among the period's crashes in the four "
             "Catalan provinces.",
-            "odds_ratio": f"{_ODDS_RATIO} For a location, against a crash on an urban street, "
-            "the sum of its zone's and its road type's terms.",
+            "odds_ratio": f"{_ODDS_RATIO} For a location, against a crash on an urban street in "
+            "the street zone, its own level's odds ratio in the refit with zone and road type as "
+            "one factor, which rests on the location's own crashes (in the main-effects refits a "
+            "location is the sum of a zone term and a road-type term, which can trade places "
+            "between the two periods).",
             "or_low": CLUSTERED.low("odds_ratio"),
             "or_high": CLUSTERED.high("odds_ratio"),
             "ratio_to_before": "On the rows of the later period: odds_ratio ÷ the same level's "

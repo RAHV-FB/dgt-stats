@@ -563,9 +563,47 @@ def holdout_check(
 
 
 PERIODS = ("before", "from")
-# The rows of :func:`period_refits` that read zone and road type together, as one location.
+# The rows of :func:`period_refits` that read zone and road type together, as one location: the
+# predictor :func:`location_factor` makes of the two.
 LOCATION = "location"
 LOCATION_LABEL = "Zone and road type"
+# The level of :func:`location_factor` that pools every combination of zone and road type with too
+# few crashes to stand alone: fitted, never reported.
+OTHER_LOCATION = "other combinations"
+
+
+def location_factor(
+    frame: pd.DataFrame,
+    parts: list[pd.Series],
+    min_crashes: int = features.MIN_LEVEL_CRASHES,
+) -> pd.Series:
+    """Zone and road type as one factor, each combination ``"zone, road"`` a level of its own.
+
+    In a main-effects fit a location's log odds ratio is the sum of its zone's and its road type's
+    terms, each estimated from every location that shares it, so a location rests partly on other
+    locations' crashes, and one on the reference zone or the reference road type is a single term.
+    As levels of one factor, the locations kept each rest on their own crashes. The reference is
+    the two references together (an urban street in the street zone); a level is kept for every
+    other combination with at least ``min_crashes`` crashes in each of ``parts`` (masks of
+    ``frame``, such as two periods) and no missing-value level, in the model's order of zones and
+    road types; the others are pooled in ``OTHER_LOCATION``, fitted but never reported.
+    """
+    combination = frame.zone.astype(str) + ", " + frame.road.astype(str)
+    reference = f"{frame.zone.cat.categories[0]}, {frame.road.cat.categories[0]}"
+    counts = [combination[part].value_counts() for part in parts]
+    kept = [
+        f"{zone}, {road}"
+        for zone in frame.zone.cat.categories
+        for road in frame.road.cat.categories
+        if not (features.is_nuisance(zone) or features.is_nuisance(road))
+        and f"{zone}, {road}" != reference
+        and all(int(count.get(f"{zone}, {road}", 0)) >= min_crashes for count in counts)
+    ]
+    levels = [reference, *kept, OTHER_LOCATION]
+    values = combination.where(combination.isin(levels[:-1]), OTHER_LOCATION)
+    return pd.Series(
+        pd.Categorical(values, categories=levels, ordered=True), index=frame.index, name=LOCATION
+    )
 
 
 def period_refits(
@@ -595,10 +633,14 @@ def period_refits(
     between them (:func:`cross_covariance`): the periods' crashes are disjoint, but each
     province's records of both periods share what their province-clustered errors allow for.
 
-    Zone and road type describe one location between them, so their terms can trade places
-    between two fits while the location they add up to stays put. Rows with ``predictor``
-    ``LOCATION`` give each combination of zone and road type that :func:`location_contrasts`
-    reports in both periods, its joint odds ratio against an urban street and how it moves.
+    Zone and road type describe one location between them, and in the main-effects fits each
+    location is the sum of a zone term and a road-type term, which can trade places between two
+    fits; a location on the reference zone or the reference road type is one of them alone and
+    moves with it, whatever its own crashes do. Rows with ``predictor`` ``LOCATION`` therefore come
+    from each period refitted with zone and road type as one factor (:func:`location_factor`, a
+    level for every combination with at least ``MIN_LEVEL_CRASHES`` crashes in each period of the
+    scope, the others pooled), every other predictor as before: each such location's odds ratio
+    against an urban street in the street zone, and how it moves, rests on its own crashes.
     """
     from scipy import stats
 
@@ -688,34 +730,49 @@ def period_refits(
                 )
         if terms is not None or not {"zone", "road"} <= set(before.predictors):
             continue
-        # Zone and road type read together: every location that both periods report, its
-        # change the sum of its two terms' changes.
-        contrasts = {period: location_contrasts(rows, fit) for period, (rows, fit) in fits.items()}
-        shared = set.intersection(
-            *(set(zip(part.zone, part.road, strict=True)) for part in contrasts.values())
+        # Zone and road type read together: each period refitted with the two as one factor, a
+        # level for every combination with enough crashes in both periods of the scope, so that
+        # each location and its change rest on its own crashes rather than on the two terms the
+        # main-effects fits add up.
+        scoped = frame[in_scope]
+        located = scoped.assign(
+            **{LOCATION: location_factor(scoped, [mask[in_scope] for mask in periods.values()])}
         )
-        references = {
-            name: str(fits["before"][0][name].cat.categories[0]) for name in ("zone", "road")
+        predictors = (
+            *(name for name in before.predictors if name not in ("zone", "road")),
+            LOCATION,
+        )
+        location_fits = {
+            period: fit_severity(_drop_unused(located[mask[in_scope]]), outcome, predictors)
+            for period, mask in periods.items()
         }
-        for period, (rows, _) in fits.items():
-            for row in contrasts[period].itertuples():
-                if row.is_reference or (row.zone, row.road) not in shared:
+        first, second = (location_fits[period] for period in PERIODS)
+        location_cross = cross_covariance(first, second)
+        combination = frame.zone.astype(str) + ", " + frame.road.astype(str)
+        for period, fit in location_fits.items():
+            rows = fits[period][0]
+            for row in odds_ratios(fit).itertuples():
+                column = f"{LOCATION}={row.level}"
+                if (
+                    row.predictor != LOCATION
+                    or row.level == OTHER_LOCATION
+                    or any(column not in part.params.index for part in (first, second))
+                ):
                     continue
-                at_level = ((frame.zone == row.zone) & (frame.road == row.road))[periods[period]]
-                columns = [
-                    f"{name}={level}"
-                    for name, level in (("zone", row.zone), ("road", row.road))
-                    if level != references[name]
-                ]
+                at_level = (combination == row.level)[periods[period]]
                 records.append(
                     {
                         "predictor": LOCATION,
                         "predictor_label": LOCATION_LABEL,
-                        "level": f"{row.zone}, {row.road}",
+                        "level": row.level,
                         "is_nuisance": False,
                         **record(period, rows, at_level, row),
                         **empty,
-                        **(change(before, after, cross, columns) if period == "from" else {}),
+                        **(
+                            change(first, second, location_cross, [column])
+                            if period == "from"
+                            else {}
+                        ),
                     }
                 )
     out = pd.DataFrame.from_records(records)
@@ -823,13 +880,18 @@ def location_contrasts(
 ) -> pd.DataFrame:
     """The odds ratio of each zone and road-type combination against a street-zone urban street.
 
-    Zone and road type describe one location between them (no interurban crash is on an urban
-    street, and the urban-street road type lies almost entirely in the street zone), so each of
-    their odds ratios is read against the other's reference and neither describes a location on
-    its own. The joint contrast adds the two log odds ratios and takes its standard error from
-    their covariance in the full model, ``var(a) + var(b) + 2 cov(a, b)``. Only combinations
-    with at least ``min_crashes`` crashes are reported, and none with a missing-value level; the
-    reference combination is the first row, at 1.
+    Zone and road type describe one location between them (the urban-street road type lies almost
+    entirely in the street zone, and the only interurban crashes on it are the 2025 crashes on
+    Barcelona's rondes inside the city, whose zone ``features.zone_codes`` reads as in every
+    other year while their road type stays as published, a combination too small to report), so
+    each of their odds ratios is read against the other's reference and neither describes a
+    location on its own. The joint contrast adds the two log odds ratios and takes its standard
+    error from their covariance in the full model, ``var(a) + var(b) + 2 cov(a, b)``. Only
+    combinations with at least ``min_crashes`` crashes are reported, and none with a
+    missing-value level; the reference combination is the first row, at 1. A combination on the
+    reference zone or the reference road type is a single term, estimated from every location
+    that shares it; :func:`period_refits` reads the locations of two periods from refits with
+    zone and road type as one factor instead (:func:`location_factor`).
 
     The intervals are clustered by province, which is reliable when many provinces contribute to
     the terms a contrast adds. ``events`` counts the combination's own crashes with the outcome;

@@ -546,9 +546,11 @@ def _facts() -> SimpleNamespace:
     junction_from_outside = periods.loc[("from", "outside Catalonia", *junction_key)]
     junction_before_outside = periods.loc[("before", "outside Catalonia", *junction_key)]
     # The two periods fitted apart: how each recorded circumstance of the regression for a death
-    # moves from the first to the second, zone and road type read together as one location, as
-    # Table 1 reads them (their terms can trade places between two fits). A change is beyond
-    # chance when Holm's method, allowing for all of them, puts it below ``PERIOD_ALPHA``.
+    # moves from the first to the second, zone and road type read together as one location from
+    # the periods refitted with the two as one factor (``models.location_factor``), since their
+    # two terms can trade places between fits and a location on a reference level is one term
+    # alone. A change is beyond chance when Holm's method, allowing for all of them, puts it below
+    # ``PERIOD_ALPHA``; with none, the notes name the one with the smallest p-value.
     moved = periods.reset_index()
     moved = moved[
         (moved.period == models.PERIODS[1])
@@ -560,6 +562,23 @@ def _facts() -> SimpleNamespace:
     moved["p_holm"] = multipletests(moved.p_value_change.to_numpy(), method="holm")[1]
     moved = moved.set_index(["predictor", "level"])
     period_moves = moved[moved.p_holm < PERIOD_ALPHA]
+    period_nearest = moved.sort_values("p_value_change").iloc[:1]
+    # A location row that gives the very odds ratio of a zone or road-type term of its own period
+    # and scope was read off the main-effects fits, where it is that term alone.
+    period_rows = read_table("q3_period_refits")
+    period_terms_repeated = [
+        f"{row.outcome} {row.period} {row.scope}: {row.level}"
+        for row in period_rows[period_rows.predictor == models.LOCATION].itertuples()
+        if any(
+            math.isclose(float(row.odds_ratio), float(term), rel_tol=1e-9)
+            for term in period_rows[
+                (period_rows.outcome == row.outcome)
+                & (period_rows.period == row.period)
+                & (period_rows.scope == row.scope)
+                & period_rows.predictor.isin(["zone", "road"])
+            ].odds_ratio
+        )
+    ]
     period_headlines = moved.loc[list(PERIOD_HEADLINES)]
     period_earlier = periods.xs((models.PERIODS[0], "all provinces"), level=["period", "scope"])
     period_spans = {
@@ -1213,6 +1232,10 @@ def _facts() -> SimpleNamespace:
             ).all()
         )
         and set(period_spans) == set(models.PERIODS),
+        "each location fitted on each period rests on its own crashes: no location row repeats "
+        "a zone or road-type term of its fit": not period_terms_repeated
+        and bool((period_rows.predictor == models.LOCATION).any())
+        and models.OTHER_LOCATION not in set(period_rows.level),
     }
     failed = [claim for claim, holds in checks.items() if not holds]
     if failed:
@@ -1466,8 +1489,10 @@ def _city_years_read(f: SimpleNamespace) -> str:
 
 def _period_note(f: SimpleNamespace) -> str:
     """The regression for a death fitted on the years before the junction break and on those from
-    it: the page's two crash types and its conventional interurban location in each period, and
-    the changes beyond chance once every recorded circumstance compared is allowed for."""
+    it: the page's two crash types and its conventional interurban location in each period (the
+    location from the refits with zone and road type as one factor), and the changes beyond chance
+    once every recorded circumstance and location compared is allowed for, or, with none, the one
+    with the smallest p-value."""
     earlier, later = (f.period_spans[name] for name in models.PERIODS)
 
     def name(key: tuple[str, str]) -> str:
@@ -1492,32 +1517,42 @@ def _period_note(f: SimpleNamespace) -> str:
         (str(row.zone), str(row.road)): features.REGIME_RECORDS[str(row.regime)]
         for row in f.held_rows.itertuples()
     }
-    moves = []
-    for key, row in f.period_moves.iterrows():
+
+    def move(key: tuple[str, str], row: pd.Series) -> str:
         text = f"{name(key)}, from {float(f.period_earlier.loc[key].odds_ratio):.2f} to "
         text += f"{float(row.odds_ratio):.2f}"
         cell = tuple(str(key[1]).split(", ", 1)) if key[0] == models.LOCATION else None
         if cell in held:
             text += f", most of whose crashes are in {held[cell]}"
-        moves.append(text)
+        return text
+
+    moves = [move(key, row) for key, row in f.period_moves.iterrows()]
     count = len(f.moved)
     allowed = (
         f"Allowing for the {_fmt_int(count)} recorded circumstances and locations compared "
         "(Holm's method), "
     )
     if not moves:
-        allowed += "none changes between the periods beyond chance"
+        key, row = next(f.period_nearest.iterrows())
+        raw = float(row.p_value_change)
+        allowed += (
+            "none changes between the periods beyond chance: the change with the smallest "
+            f"p-value, {move(key, row)}, has p = {raw:.2g}, {float(row.p_holm):.2f} once corrected"
+        )
     else:
         verb = "changes" if len(moves) == 1 else "change"
         allowed += f"{_count(len(moves))} {verb} between the periods beyond chance: {_join(moves)}"
     return (
         f"<p>Fitted on {earlier} and on {later} apart, each with every predictor, the regression "
-        f"for a death gives a pedestrian struck an odds ratio of {values[0]}, a head-on "
-        f"collision {values[1]} and a crash on a conventional interurban road, against one on an "
-        f"urban street, {values[2]}. The later odds ratio is {ratios[0]} times the earlier for "
-        f"the first, {ratios[1]} for the second and {ratios[2]} for the third, with 95% intervals "
-        "from the two fits' covariances clustered by province and the covariance between them: "
-        f"the data cannot tell the two periods apart for any of the three. {allowed} "
+        f"for a death gives a pedestrian struck an odds ratio of {values[0]} and a head-on "
+        f"collision {values[1]}. Refitted with zone and road type as one factor, so that each "
+        "location rests on its own crashes rather than on a zone term and a road-type term that "
+        "can trade places between the fits, it gives a crash on a conventional interurban road, "
+        f"against one on an urban street, {values[2]}. The later odds ratio is {ratios[0]} times "
+        f"the earlier for the pedestrian struck, {ratios[1]} for the head-on collision and "
+        f"{ratios[2]} for the conventional interurban road, with 95% intervals from the two "
+        "fits' covariances clustered by province and the covariance between them: the data "
+        f"cannot tell the two periods apart for any of the three. {allowed} "
         '(<a href="tables/q3_period_refits.csv">every odds ratio fitted on each period</a>).</p>'
     )
 
