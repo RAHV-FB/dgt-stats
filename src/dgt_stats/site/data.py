@@ -31,7 +31,7 @@ from dgt_stats.derive import ROAD_GROUP_BY_TYPE
 from dgt_stats.edm2018 import SURVEY_YEAR as MADRID_SURVEY_YEAR
 from dgt_stats.microdata.ml import features as catalan_features
 from dgt_stats.microdata.ml import recording
-from dgt_stats.paths import MICRODATA_YEARS, RAW_DATA_DIR
+from dgt_stats.paths import KM_RELEASE_YEARS, MICRODATA_YEARS, RAW_DATA_DIR
 from dgt_stats.site.components import (
     ALL_PAGES,
     DEFINITION_IDS,
@@ -1847,6 +1847,14 @@ def _checks() -> str:
         {pair for unit in releases.unit for pair in re.findall(r"(\d{4}) against (\d{4})", unit)}
     )
     release_years = sorted({int(y) for y in releases.year})
+    # The latest release's table 5 against each release's own vehicle-kilometres for its year: by
+    # category where the release has table 5's categories, and in total.
+    table_5 = validation[validation.check == "km_table_5_release"]
+    table_5_total = table_5.unit.str.startswith("total:")
+    table_5_years = sorted({int(y) for y in table_5.year})
+    table_5_groups = table_5[~table_5_total].groupby("year").size()
+    table_5_full = [y for y in table_5_years if table_5_groups.get(y, 0) == table_5_groups.max()]
+    table_5_partial = [y for y in table_5_years if y not in table_5_full]
     # The years each check of the crash records covers (``validate.run_checks``), and what it
     # counts: the part of each unit before the province, month, zone or metric it is split by.
     checks = dict(tuple(validation.groupby("check")))
@@ -1886,6 +1894,12 @@ def _checks() -> str:
                 len(pairs) == 1
                 and release_years == list(range(release_years[0], release_years[-1] + 1))
             ),
+            "the latest release's table 5 is checked against every release the study holds, in "
+            "total and by category, in full for the releases with its categories and in part for "
+            "the first": table_5_years == sorted(KM_RELEASE_YEARS)
+            and int(table_5_total.sum()) == len(table_5_years)
+            and table_5_partial == table_5_years[:1]
+            and table_5_full == table_5_years[1:],
         }
     )
     (earlier_release, latest_release) = pairs[0]
@@ -1916,7 +1930,12 @@ def _checks() -> str:
         "where the shortfall equals TABLA 2.2's cyclists less the column, and the study counts "
         "cyclists from the crash records or TABLA 2.2. Table 6 of DGT's "
         f"{latest_release} kilometre release repeats the {earlier_release} release's mean "
-        f"kilometres for {release_years[0]}–{release_years[-1]}. The "
+        f"kilometres for {release_years[0]}–{release_years[-1]}, and its table 5 each release's "
+        "own vehicle-kilometres for its year, to table 5's rounding: for "
+        f"{_join([str(y) for y in table_5_full])} in every category, and for "
+        f"{_join([str(y) for y in table_5_partial])} in total and in the "
+        f"{_words(int(table_5_groups[table_5_partial].max()))} vehicle types the "
+        f"{_join([str(y) for y in table_5_partial])} release shares with it. The "
         '<a href="tables/validation.csv">full list of checks</a> is published as a table.</p>'
     )
 

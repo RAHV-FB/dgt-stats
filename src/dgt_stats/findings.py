@@ -556,6 +556,9 @@ def _vehicles() -> list[str]:
     bike_pooled = float(f.bike_fatal.loc[f.span, "ratio_per_bn_km"])
     fatal_shares = f.truck_fatal_shares
     years = f"{f.first_year}–{f.last_year}"
+    # The one later year whose kilometres DGT estimated by the approach of the year compared.
+    (later,) = f.later
+    bike_later = f.bike_own.loc[later]
     _require(
         "vehicles",
         {
@@ -563,6 +566,13 @@ def _vehicles() -> list[str]:
                 f.bike_per_km > 5 and bike_pooled > 5
             )
             and float(bike.per_billion_km_low) > float(car.per_billion_km_high),
+            "on the kilometres of the one later year estimated by the same approach, motorcycles "
+            "still lead by far, and the year cannot be told from the year compared": (
+                float(bike_later.ratio_per_bn_km_low) > 5
+                and float(bike_later.change_from_base_low)
+                < 1
+                < float(bike_later.change_from_base_high)
+            ),
             "heavy trucks are in fewer injury crashes per km but more of them are fatal": (
                 f.truck_crashes < 1 and f.truck_fatal_share > 2
             ),
@@ -580,7 +590,9 @@ def _vehicles() -> list[str]:
             f"{_times(f.bike_per_km)} times as often as cars ({_ci(bike.per_billion_km_low, bike.per_billion_km_high)} "
             f"against {_ci(car.per_billion_km_low, car.per_billion_km_high)} per billion km), "
             "mostly because they are in more crashes; "
-            f"{_times(bike_pooled)} times over {years} on the same kilometres.",
+            f"{_times(bike_pooled)} over {years} on the same kilometres, "
+            f"{_times(bike_later.ratio_per_bn_km)} in {later} on {later}'s (same approach, some "
+            "variables changed).",
         ),
         _claim(
             "Moderate",
@@ -596,9 +608,8 @@ def _vehicles() -> list[str]:
         "Which vehicles are in the most fatal crashes?",
         "Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.",
         claims,
-        "the kilometres are DGT's modelled estimates for one year, valid for groups of "
-        "vehicles, and the intervals cover chance in the crash counts only, treating each "
-        "vehicle as independent.",
+        "the kilometres are DGT's modelled estimates, valid for groups of vehicles, and the "
+        "intervals cover chance in the crash counts only, treating each vehicle as independent.",
     )
 
 

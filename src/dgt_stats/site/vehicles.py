@@ -4,7 +4,9 @@ The page gives the three results: the ranking of vehicle types depends on the de
 motorcycle's excess per kilometre is one of frequency and the heavy truck's one of severity; and
 most of the people killed in heavy-truck crashes were outside the truck. Beside its main 2022
 ratios to cars it gives the same ratios over every year of the yearbook tables, on the same
-kilometres, so a reader can see how far 2022 stands for the other years. ``technical_notes``
+kilometres, so a reader can see how far 2022 stands for the other years; and the ratios of every
+year DGT estimated the kilometres for, on that year's own kilometres, each marked by the method of
+DGT's estimation exercise, so a reader can see which years share a method. ``technical_notes``
 gives the methodology page the fleet and kilometres behind the rates and how the crash counts and
 the kilometres are matched. Many sentences are checked against the tables (``_facts``) before
 either is written.
@@ -17,13 +19,16 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
+from dgt_stats.io_exposure import KM_SERIES_CATEGORIES, KM_TABLE_5_UNIT
 from dgt_stats.rates import rate_ratio
 from dgt_stats.risk_trends import t_quantile
 from dgt_stats.site.components import (
+    _change,
     _fmt_int,
     _fmt_pct,
     _join,
     downloads,
+    esc,
     figure,
     limitation,
     read_table,
@@ -31,6 +36,15 @@ from dgt_stats.site.components import (
     summary,
     table,
 )
+from dgt_stats.validate import KM_TABLE_5_DECIMALS
+from dgt_stats.vehicles import (
+    MERGED_GROUP,
+    MORENO_GONZALEZ_LABEAGA_2026_CITATION,
+    MORENO_GONZALEZ_LABEAGA_2026_URL,
+    RATE_GROUPS,
+    REFERENCE_GROUP,
+)
+from dgt_stats.vehicles import label as group_label
 
 # The section of the methodology page that holds this page's technical notes.
 NOTES_ANCHOR = "vehicle-kilometres"
@@ -56,6 +70,34 @@ def _label(text: object) -> str:
 def _interval(row: pd.Series) -> str:
     """The 95% interval of a ratio to cars per kilometre, to the precision of ``_x``."""
     return f"95% interval {row.ratio_per_bn_km_low:.1f}–{row.ratio_per_bn_km_high:.1f}"
+
+
+def _or(items: list[str]) -> str:
+    """'a', 'a or b', 'a, b or c'."""
+    return items[0] if len(items) < 2 else ", ".join(items[:-1]) + " or " + items[-1]
+
+
+def _with_interval(row: pd.Series) -> str:
+    """A ratio to cars per kilometre with its 95% interval in brackets, for a table cell."""
+    return (
+        f"{row.ratio_per_bn_km:.1f} ({row.ratio_per_bn_km_low:.1f}–{row.ratio_per_bn_km_high:.1f})"
+    )
+
+
+def _change_interval(row: pd.Series) -> str:
+    """The 95% interval of a year's ratio against the base year's, as signed changes."""
+    return (
+        f"95% interval {_change(row.change_from_base_low, 0)} to "
+        f"{_change(row.change_from_base_high, 0)}"
+    )
+
+
+def _fuel_price_study() -> str:
+    """The citation of the study of fuel prices and crashes by vehicle type, as context."""
+    return (
+        f'<a href="{MORENO_GONZALEZ_LABEAGA_2026_URL}">'
+        f"{esc(MORENO_GONZALEZ_LABEAGA_2026_CITATION)}</a>"
+    )
 
 
 # The notes call a vehicle old from this age on: the kilometre table's two oldest bands.
@@ -159,6 +201,82 @@ def _facts() -> SimpleNamespace:
         by_age.vehicle_km.where(old, 0).groupby(by_age.group).sum()
         / by_age.groupby("group").vehicle_km.sum()
     )
+    # Each year's crashes against the kilometres DGT estimated for that year, marked by the method
+    # of each estimation exercise; only a year estimated by the approach of the year compared here
+    # is set against it.
+    by_exercise = read_table("q6_ratios_by_exercise")
+    own_fatal = by_exercise[by_exercise.measure == "fatal_involvement"]
+
+    def own_km(group: str) -> pd.DataFrame:
+        return own_fatal[own_fatal.group == group].set_index("year")
+
+    bike_own, truck_own = own_km("motorcycle"), own_km("heavy_truck")
+    exercise_years = [int(y) for y in bike_own.index]
+    # The release whose table 5 gives every exercise's kilometres.
+    releases = {int(r) for r in by_exercise.release.unique()}
+    release = min(releases)
+    same_years = [int(y) for y in bike_own.index[bike_own.same_approach_as_base.astype(bool)]]
+    other_years = [y for y in exercise_years if y not in same_years]
+    later = [y for y in same_years if y != year]
+    # A later year set against the year compared here: the change's interval is the Poisson one
+    # from the four counts widened by the ratio's year-to-year scatter on the kilometres of the
+    # year compared here, the dispersion of the pooled rows by year, with Student's t on its
+    # degrees of freedom; so a change is read against an ordinary year's variation.
+    compared_rows = by_exercise[by_exercise.change_from_base.notna()]
+    base_rows = by_exercise[by_exercise.year == year].set_index(["group", "measure"])
+    scatter = pooled_rows.set_index(["group", "measure"])
+
+    def change_half(row: pd.Series) -> float:
+        key = (row.group, row.measure)
+        counts = (row["count"], row.car_count, *base_rows.loc[key, ["count", "car_count"]])
+        dispersion, df = float(scatter.loc[key, "dispersion"]), int(scatter.loc[key, "df"])
+        return float(t_quantile(df) * np.sqrt(dispersion * sum(1 / float(c) for c in counts)))
+
+    changes_widened = len(compared_rows) > 0 and all(
+        np.isclose(
+            float(row.dispersion), float(scatter.loc[(row.group, row.measure), "dispersion"])
+        )
+        and int(row.df) == int(scatter.loc[(row.group, row.measure), "df"])
+        and np.isclose(np.log(row.change_from_base_high / row.change_from_base), change_half(row))
+        and np.isclose(np.log(row.change_from_base / row.change_from_base_low), change_half(row))
+        for _, row in compared_rows.iterrows()
+    )
+    # Motorcycles' kilometres per car kilometre in each exercise, against the year compared here,
+    # and their ratio to cars in the exercises made by another method, on those exercises' own
+    # kilometres and on the year compared here's.
+    bike_km_share = bike_own.vehicle_km / bike_own.car_vehicle_km
+    bike_km_shift = bike_km_share / bike_km_share[year] - 1
+    bike_other_own = [float(bike_own.loc[y, "ratio_per_bn_km"]) for y in other_years]
+    bike_other_fixed = [float(bike_years[str(y)]) for y in other_years]
+    # Table 5's row for the year compared here against the kilometres of the main rates: the same
+    # total and the same kilometres for every group but the trucks, of which table 5 counts a little
+    # more among the heavy ones (to its rounding, a million km a category).
+    main_km = read_table("q6_vehicle_km_2022").set_index("group").vehicle_km
+    first_rows = by_exercise[by_exercise.year == year]
+    first_km = first_rows.drop_duplicates("group").set_index("group").vehicle_km
+    first_km[REFERENCE_GROUP] = float(first_rows.car_vehicle_km.iloc[0])
+    half_unit = 0.5 * 10.0**-KM_TABLE_5_DECIMALS * KM_TABLE_5_UNIT
+    same_km = [
+        g for g in RATE_GROUPS if g in first_km.index and g not in ("heavy_truck", MERGED_GROUP)
+    ]
+    first_km_agrees = (
+        abs(float(first_km.sum()) - float(main_km["total"]))
+        <= half_unit * len(KM_SERIES_CATEGORIES)
+        and all(abs(float(first_km[g]) - float(main_km[g])) <= half_unit for g in same_km)
+        and float(first_km["heavy_truck"]) > float(main_km["heavy_truck"])
+        and float(first_km[MERGED_GROUP]) < float(main_km[["van", "light_truck"]].sum())
+    )
+    # Its ratios are the main rates' to the precision the page prints.
+    main_ratio = {
+        (group, measure): float(rates.loc[group, f"{measure}_per_bn_km"])
+        / float(car[f"{measure}_per_bn_km"])
+        for group in rates.index
+        for measure in ("injury_involvement", "fatal_involvement", "occupant_deaths")
+    }
+    first_ratios_agree = all(
+        f"{row.ratio_per_bn_km:.1f}" == f"{main_ratio[(row.group, row.measure)]:.1f}"
+        for row in first_rows.itertuples()
+    )
 
     # Each sentence of the page and its notes describes one of these directions; stop if the
     # tables no longer show it.
@@ -236,6 +354,47 @@ def _facts() -> SimpleNamespace:
         and float(occupants_this_year.ratio_per_bn_km_high)
         < float(truck_this_year.ratio_per_bn_km_low)
         and float(occupants_pooled.ratio_per_bn_km_high) < float(truck_pooled.ratio_per_bn_km_low),
+        "the table on each year's own kilometres has DGT's exercises, marked as the crosscheck "
+        "marks them: the year compared here, the one later year made by its approach, and the "
+        "years made by another method": exercise_years == km_years
+        and same_years == [year, *same_approach]
+        and later == same_approach
+        and other_years == new_method,
+        "table 5's row for the year compared here has its release's kilometres but for the "
+        "trucks, of which it counts a little more among the heavy ones, and its ratios to the "
+        "precision printed": first_km_agrees and first_ratios_agree,
+        "every year's kilometres are read from the table 5 of one release": len(releases) == 1,
+        "a later year's change on the year compared here is read against the ratio's ordinary "
+        "variation from year to year: the interval from the four counts widened by the "
+        "dispersion of the ratio over the years on the year compared here's kilometres, with "
+        "Student's t on its degrees of freedom": changes_widened
+        and sorted({int(y) for y in compared_rows.year}) == later,
+        "on the later year made by the same approach, motorcycles' ratio to cars cannot be told "
+        "from the year compared here's": all(
+            float(bike_own.loc[y, "change_from_base_low"])
+            < 1
+            < float(bike_own.loc[y, "change_from_base_high"])
+            for y in later
+        ),
+        # The comparison of heavy trucks starts from their highest year on the year compared
+        # here's kilometres (the guard on the table by year above), and the crash counts alone
+        # give it a lower ratio on those kilometres too.
+        "nor can heavy trucks', which were at their highest in the year compared here and whose "
+        "later year's crashes alone give a lower ratio on its kilometres": all(
+            float(truck_own.loc[y, "change_from_base_low"])
+            < 1
+            < float(truck_own.loc[y, "change_from_base_high"])
+            and float(truck_years[str(y)]) < float(truck_years[str(year)])
+            for y in later
+        )
+        and truck_years.idxmax() == str(year),
+        "the exercises made by another method give motorcycles more kilometres per car "
+        "kilometre than the year compared here's, and lower ratios to cars than the same crashes "
+        "on the kilometres of the year compared here": bool((bike_km_shift[other_years] > 0).all())
+        and all(own < fixed for own, fixed in zip(bike_other_own, bike_other_fixed)),
+        "the latest exercise changed the models' variables of every vehicle type but cars": (
+            str(bike_own.loc[other_years[-1], "method"]).find("every category but cars") > 0
+        ),
         "DGT's first kilometre exercise is the year compared here; of the later ones, the first "
         "followed the same approach and each one after it used another method": km_years[0] == year
         and same_approach == [km_years[1]]
@@ -275,7 +434,11 @@ def page_vehicles(captions: dict[str, str]) -> str:
         f"car's per vehicle to {_x(f.bike_per_km)} per kilometre, and its 95% interval is clear "
         "of every other type's. Against the same kilometres, the crashes of each year from "
         f"{f.first_year} to {f.last_year} give it {f.bike_years.min():.1f} to "
-        f"{f.bike_years.max():.1f} times a car's rate. Mopeds and buses come next, but "
+        f"{f.bike_years.max():.1f} times a car's rate. A study of Spain's provinces found higher "
+        "fuel prices going with fewer car crashes and more motorcycle crashes, consistent with, "
+        f"though not proof of, a shift of travel between the two ({_fuel_price_study()}), so a "
+        "change in this ratio from one year to the next can reflect the mix of travel as well as "
+        "risk. Mopeds and buses come next, but "
         f"their rates rest on few vehicles in fatal crashes ({_fmt_int(f.next_two['moped'])} and "
         f"{_fmt_int(f.next_two['bus'])}): the rate for {str(f.order.label[f.second]).lower()} is "
         f"{f.next_ratio:.1f} times that for {str(f.order.label[f.third]).lower()} (95% interval "
@@ -364,18 +527,80 @@ def page_vehicles(captions: dict[str, str]) -> str:
         "heavy vehicles, by year, region, road type and crash type in the "
         '<a href="crash-explorer.html">crash statistics explorer</a>.</p>'
     )
+
+    # Each year on the kilometres DGT estimated for it, the exercises marked by their method.
+    compared = f.later[0]
+    bike_then, truck_then = f.bike_own.loc[compared], f.truck_own.loc[compared]
+    truck_counts = f.truck_years[str(compared)] / f.truck_years[str(year)]
+    others = f.other_years
+    body += '<h2 id="own-kilometres">Each year on its own kilometres</h2>'
+    body += (
+        f"<p>DGT has estimated the kilometres of {_join([str(y) for y in f.exercise_years[1:]])} "
+        f"in exercises of their own, and table 5 of its {f.release} release gives every "
+        "exercise's vehicle-kilometres by vehicle type. The table below sets each year's crashes "
+        f"against the kilometres estimated for that year. Only the {compared} exercise followed the "
+        f"approach of the {year} one "
+        '(<a href="sources.html#kilometre-estimates">kilometre estimates</a>), so '
+        f"{compared} is the only year set against {year}. On its own kilometres, motorcycles were "
+        f"in fatal crashes {_x(bike_then.ratio_per_bn_km)} as often as cars per kilometre "
+        f"({_interval(bike_then)}), {_change(bike_then.change_from_base, 0)} on the {year} "
+        f"ratio ({_change_interval(bike_then)}). Heavy trucks' ratio was "
+        f"{truck_then.ratio_per_bn_km:.1f} ({_interval(truck_then)}), "
+        f"{_change(truck_then.change_from_base, 0)} on the {year} ratio "
+        f"({_change_interval(truck_then)}); on the {year} kilometres, their {year} ratio was the "
+        f"highest of {f.first_year}–{f.last_year}, and the {compared} crashes alone give "
+        f"{_change(truck_counts, 0)}. The intervals of the two changes allow for each ratio's "
+        f"ordinary variation from year to year, measured over {f.first_year}–{f.last_year} on "
+        f"the {year} kilometres, and neither change can be told apart from that variation.</p>"
+    )
+    body += table(
+        pd.DataFrame(
+            {
+                "Year": f.exercise_years,
+                "How DGT estimated the kilometres": [
+                    str(method)[:1].upper() + str(method)[1:] for method in f.bike_own.method
+                ],
+                "Motorcycles": [_with_interval(row) for _, row in f.bike_own.iterrows()],
+                _label(truck.label): [_with_interval(row) for _, row in f.truck_own.iterrows()],
+            }
+        ),
+        "Ratio to cars of involvement in fatal crashes per kilometre, with each year's crashes "
+        "set against the kilometres DGT estimated for that year, Spain, "
+        f"{f.exercise_years[0]}–{f.exercise_years[-1]}. Ratios to cars with their 95% intervals. "
+        f"The {_join([str(y) for y in f.same_years])} exercises followed one approach, the "
+        f"{_join([str(y) for y in f.later])} one with its models refitted and some variables "
+        "changed; the others were each made by another method.",
+        {"Year": "year"},
+        data=("q6_ratios_by_exercise", "ratios to cars on each year's kilometres"),
+    )
+    body += (
+        f"<p>The {_join([str(y) for y in others])} exercises used another method, and the "
+        f"{others[-1]} one changed the variables of the model of every vehicle type but cars. "
+        f"They give motorcycles {_join([_fmt_pct(f.bike_km_shift[y], 0) for y in others])} "
+        f"more kilometres per car kilometre than the {year} exercise does, so on those "
+        "kilometres motorcycles' ratio to cars is "
+        f"{_join([f'{value:.1f}' for value in f.bike_other_own])}, against "
+        f"{_join([f'{value:.1f}' for value in f.bike_other_fixed])} for the same crashes on the "
+        f"{year} kilometres. The difference mixes any change in travel with the change of "
+        f"method, so these ratios are not compared with {year}'s or with each other.</p>"
+    )
     body += limitation(
-        f"The kilometres are DGT's modelled estimates for {year} for its circulating fleet, which "
-        "counts every vehicle with a record such as an inspection, insurance or a change of "
-        "owner in the previous ten years and so can include vehicles no longer driven. They are "
+        "The kilometres are DGT's modelled estimates for its circulating fleet, those for "
+        f"{year} except in the table of each year on its own kilometres. The fleet counts every "
+        "vehicle with a record such as an inspection, insurance or a change of owner in the "
+        "previous ten years and so can include vehicles no longer driven. The kilometres are "
         "valid for aggregates rather than for individual vehicles and cover all roads, so rates "
         "per kilometre cannot be split between urban and interurban roads. The crash counts "
         "include foreign-registered vehicles, and the kilometres include Spanish vehicles' "
         "driving abroad: the two partly offset, the direction of the net effect is unknown, and "
         f"both bear most on heavy trucks and buses. The figures for {f.first_year}–{f.last_year} "
         f"keep the {year} fleet and kilometres for every year, so they assume that each type's "
-        "share of travel did not change. The 95% intervals cover chance in the crash counts "
-        "only: they treat each vehicle as independent, although several vehicles of one type "
+        "share of travel did not change; on each year's own kilometres only "
+        f"{_join([str(y) for y in f.later])} is set against {year}, the "
+        f"{'only year' if len(f.later) == 1 else 'years'} DGT estimated by the {year} approach, "
+        "though with the models refitted and some variables changed. "
+        "The 95% intervals cover only the variation of the crash counts: they treat each "
+        "vehicle as independent, although several vehicles of one type "
         "can be in the same crash, and take the modelled kilometres as exact "
         f'(<a href="data.html#{NOTES_ANCHOR}">how counts and kilometres are matched</a>).'
     )
@@ -384,6 +609,7 @@ def page_vehicles(captions: dict[str, str]) -> str:
             ("q6_summary_2022", "rates by vehicle type"),
             ("q6_rates_2022", "rates with 95% intervals"),
             ("q6_ratios_by_year", "ratios to cars by year"),
+            ("q6_ratios_by_exercise", "ratios to cars on each year's kilometres"),
             ("q6_vehicle_km_2022", "fleet and kilometres"),
             ("q6_km_by_age_2022", "fleet and kilometres by vehicle age"),
         ],
@@ -417,14 +643,40 @@ def technical_notes(captions: dict[str, str]) -> str:
         "vehicle register divide them differently; quadricycles count with mopeds and "
         "motorcycles in the kilometres but among other vehicles in the crash tables.</p>"
         "<p>DGT has since estimated the kilometres for "
-        f"{_join([str(y) for y in f.same_approach])}, by the same approach, and for "
+        f"{_join([str(y) for y in f.same_approach])}, by the same approach with the models "
+        "refitted and some variables changed, and for "
         f"{_join([str(y) for y in f.new_method])}, by a different method that DGT says changed "
         "some values"
-        + (f", extended in {_join([str(y) for y in f.new_method[1:]])}" if f.new_method[1:] else "")
-        + ' (<a href="sources.html#kilometre-estimates">kilometre estimates</a>). The '
-        f"vehicles page uses the kilometres for {year} only and does not compare rates built on "
-        f"different years' kilometre estimates: a change from {year} to {f.new_method[-1]} could "
-        "not be told apart from the change of method. The crash counts include "
+        + (
+            f"; its {_join([str(y) for y in f.new_method[1:]])} exercise followed that method with "
+            "the variables of the model of every vehicle type but cars changed"
+            if f.new_method[1:]
+            else ""
+        )
+        + ' (<a href="sources.html#kilometre-estimates">kilometre estimates</a>). Table 5 of '
+        f"its {f.release} release gives the vehicle-kilometres of all "
+        f"{WORDS[len(f.exercise_years)]} exercises by vehicle type, in tens of millions; its "
+        f"tractor units count here among heavy trucks, as in the {year} release, and its vans "
+        f"together with its trucks up to 3,500{NBSP}kg. The vehicles page's rates use the "
+        "kilometres for "
+        f"{year}. Its table of each year on its own kilometres "
+        '(<a href="tables/q6_ratios_by_exercise.csv">ratios to cars on each year\'s '
+        "kilometres</a>) sets every year's crashes against table 5's kilometres for the same "
+        f"year, and sets a year against {year} only if DGT estimated it by the {year} approach, "
+        f"which leaves {_join([str(y) for y in f.later])}: a change from {year} to "
+        f"{_or([str(y) for y in f.new_method])} could not be told apart from the change "
+        "of method, nor a change between those years from the change in the models of the "
+        "types set against cars. The change is the ratio of the two years' ratios. Its "
+        "log-normal interval from the four counts is widened, as the intervals over all the "
+        "years below are, by the square root of the ratio's dispersion over "
+        f"{f.first_year}–{f.last_year} on the {year} kilometres, with Student's t on its "
+        "degrees of freedom, so that the change is read against an ordinary year's variation. "
+        "Table 5's "
+        f"{year} row has the {year} release's kilometres for "
+        f"{_join([group_label(g).lower() for g in f.same_km])} and in total "
+        '(<a href="#checks">checks on the data</a>), and counts a little '
+        "more of the trucks' kilometres among the heavy ones, which leaves the "
+        f"{year} ratios unchanged to the precision the page prints. The crash counts include "
         "foreign-registered vehicles while the kilometres are those of Spanish-registered vehicles, a "
         "mismatch that runs both ways, since those kilometres include their driving abroad. Its "
         "size cannot be measured from these sources and the direction of its net effect is "
@@ -446,8 +698,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         "the counts' year-to-year scatter beyond Poisson chance (the Pearson dispersion, floored "
         f"at 1). That scatter is estimated from the {WORDS[f.n_years]} years alone, on "
         f"{WORDS[f.pooled_df]} degrees of freedom, so these intervals use Student's t on those "
-        "degrees of freedom rather than the normal quantile. Every interval covers chance in the "
-        "crash counts only: it treats each vehicle "
+        "degrees of freedom rather than the normal quantile. Every interval covers only the "
+        "variation of the crash counts: it treats each vehicle "
         "as independent, although several vehicles of one type can be in the same crash, which "
         "makes the true uncertainty larger, and it takes DGT's kilometres as exact.</p>"
     )

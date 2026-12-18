@@ -738,7 +738,8 @@ def read_km_vehicle_km(release: int) -> pd.DataFrame:
     """Vehicle-kilometres by vehicle category for each year a release covers (its table 5, sheet
     ``Tabla 5``), in kilometres. DGT publishes them in tens of millions; the 2025 release rounds
     them to one decimal, a million kilometres, except for 2023. ``release`` is the year of the
-    release."""
+    release. Each year's row is checked against that year's own release where the study holds it
+    (``validate.check_km_table_5``)."""
     out = _km_year_table(km_raw_path("km_vehiculos_km", release), "Tabla 5", "vehicle_km")
     out["vehicle_km"] = out.vehicle_km * KM_TABLE_5_UNIT
     out.insert(0, "release", release)

@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from dgt_stats import io_microdata, validate
+from dgt_stats import io_exposure, io_microdata, validate
 from dgt_stats.paths import MICRODATA_YEARS, TABLE_YEARS
 
 pytestmark = pytest.mark.skipif(
@@ -20,6 +20,7 @@ FAMILIES = {
     "census_age_2023",
     "code_domain",
     "driver_deaths",
+    "km_table_5_release",
     "km_table_6_release",
     "row_count",
     "series_road_users",
@@ -134,6 +135,48 @@ def test_km_releases_repeat_the_earlier_table_6(results: pd.DataFrame) -> None:
     rows = results[results.check == "km_table_6_release"]
     assert sorted(rows.year.unique()) == [2022, 2023, 2024]
     assert len(rows) == 3 * 8 and rows.passed.all()
+
+
+def test_km_table_5_repeats_each_releases_own_vehicle_km(results: pd.DataFrame) -> None:
+    # Every release the study holds is checked in its own year: in total, and by category where
+    # it has table 5's (the detail sheets of 2024 and 2025) or shares one (five 2022 types).
+    rows = results[results.check == "km_table_5_release"]
+    assert rows.passed.all()
+    totals = rows[rows.unit.str.startswith("total:")]
+    assert sorted(totals.year) == [2022, 2024, 2025]
+    by_year = rows[~rows.unit.str.startswith("total:")].groupby("year").size()
+    assert by_year.to_dict() == {2022: 5, 2024: 8, 2025: 8}
+    assert set(rows.unit.str.split(":").str[1]) == {
+        "2022 release against 2025",
+        "2024 release against 2025",
+        "2025 release against 2025",
+    }
+    # In tens of millions of km: 2022's total, 406.449 bn in table 5 and 406.4494 bn in the 2022
+    # release; 2025's cars, 28,914.4 against 289,143,794,419 km in the detail sheet.
+    total_2022 = totals.set_index("year").loc[2022]
+    assert total_2022.actual == pytest.approx(40_644.9)
+    assert total_2022.expected == pytest.approx(40_644.939, abs=1e-3)
+    cars = rows.set_index("unit").loc["car:2025 release against 2025"]
+    assert cars.actual == pytest.approx(28_914.4)
+    assert cars.expected == pytest.approx(28_914.3794419)
+
+
+def test_km_table_5_fails_a_revised_category_or_a_missing_year() -> None:
+    vehicle_km = io_exposure.read_exposure("km_vehiculos_km")
+    detail = io_exposure.read_exposure("km_medios_tipo")
+    first = io_exposure.read_exposure("km_medios_2022")
+    assert all(r.passed for r in validate.check_km_table_5(vehicle_km, detail, first))
+    # A category revised by more than table 5's rounding fails, and so does its year's total.
+    cars_2024 = (vehicle_km.year == 2024) & (vehicle_km.vehicle_group == "car")
+    revised = vehicle_km.assign(
+        vehicle_km=vehicle_km.vehicle_km.where(~cars_2024, vehicle_km.vehicle_km + 0.5e7)
+    )
+    failed = {r.unit for r in validate.check_km_table_5(revised, detail, first) if not r.passed}
+    assert failed == {"car:2024 release against 2025", "total:2024 release against 2025"}
+    # A year the study holds a release for but table 5 lacks fails.
+    missing = vehicle_km[vehicle_km.year != 2024]
+    failed = [r.unit for r in validate.check_km_table_5(missing, detail, first) if not r.passed]
+    assert failed == ["total:2024 release against 2025"]
 
 
 def test_the_consistency_checks_are_named_apart_from_the_reconciliations(

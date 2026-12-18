@@ -206,6 +206,7 @@ SUMMARIES = {
     "q6_rates_2022": vehicles.rates_2022,
     "q6_summary_2022": vehicles.summary_2022,
     "q6_ratios_by_year": vehicles.ratios_by_year,
+    "q6_ratios_by_exercise": vehicles.ratios_by_exercise,
     # Policy
     **{
         name: _policy_table(name)

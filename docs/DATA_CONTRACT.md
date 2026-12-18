@@ -78,12 +78,19 @@ and year; not for passengers or pedestrians. The 2025 file's year of issue is no
 Vehicle-kilometres from ITV odometer readings, by vehicle type, class of service, autonomous
 community and the registered owner's age band. Valid in aggregate, not per vehicle. The owner's age
 is not the driver's, so it is never the denominator of a rate by driver age. The years come from
-separate estimation exercises: the 2024 one used a different method, and the 2025 one adds
-variables to it and fits its models to the 2025 inspections. So a change from 2022 or 2023 to 2024,
-or from 2024 to 2025, is never read as a change in travel; only 2022 and 2023 are compared. A
-year's kilometres are a rate for that year (each vehicle's annualised reading at its inspections
-of the year, or a model's estimate) and are paired with crashes and licence holders of the same
-year, nationally, by matching vehicle categories. One exception is allowed and labelled: the
+four separate estimation exercises, for 2022, 2023, 2024 and 2025, whose vehicle-kilometres by
+category and mean kilometres tables 5 and 6 of the 2025 release set side by side: the 2023 one
+followed the approach of 2022, with the models refitted and some variables changed (DGT's 2023
+report, pp. 4, 11 and 12); the 2024 one used a different method; and the 2025 one followed that
+method with other variables in the model of every category but cars, fitted to the 2025
+inspections (DGT's 2025 report, pp. 4, 12 and 14, cited for the method). So a change from 2022 or
+2023 to 2024, or from 2024 to 2025, is never read as a change in travel; only 2022 and 2023 are
+compared. A year's kilometres are a rate for that year (each vehicle's annualised reading at its
+inspections of the year, or a model's estimate) and are paired with crashes and licence holders of
+the same year, nationally, by matching vehicle categories: table 5's vehicle-kilometres of a year
+go with the vehicles in that year's crashes, its tractor units summed with heavy trucks and its
+vans with light trucks as the crash tables' groups require, and each such row carries its
+exercise's method. One exception is allowed and labelled: the
 vehicle-type ratios by year hold the 2022 fleet and kilometres fixed for the crashes of every year
 from 2020, and the page that shows them says that they assume each type's share of the fleet and
 of travel did not change. The owner's community is never a geography of where crashes happen.

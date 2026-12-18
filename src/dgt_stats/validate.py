@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from dgt_stats import codes, io_exposure, io_microdata, io_reports, io_tables, vehicles
+from dgt_stats import codes, io_exposure, io_microdata, io_reports, io_tables, risk_trends, vehicles
 from dgt_stats.paths import MICRODATA_YEARS, TABLES_DIR
 
 log = logging.getLogger(__name__)
@@ -254,9 +254,10 @@ def check_census(census: pd.DataFrame, province_table: pd.DataFrame) -> list[Res
 
 
 # The checks that compare DGT's files with one another rather than with its published totals: the
-# yearbook series' road-user columns against its own TOTAL column, and one kilometre release's
-# table 6 against another's. The rest are reconciliation checks.
-CONSISTENCY_CHECKS = ("series_road_users", "km_table_6_release")
+# yearbook series' road-user columns against its own TOTAL column, one kilometre release's table 6
+# against another's, and the latest release's table 5 against each release's own vehicle-kilometres.
+# The rest are reconciliation checks.
+CONSISTENCY_CHECKS = ("series_road_users", "km_table_6_release", "km_table_5_release")
 # The words of the note on a series row whose bicycle column leaves out cyclists.
 LEFT_OUT_NOTE = "column leaves out"
 # The series' column for cyclists and TABLA 2.2's row for them.
@@ -622,6 +623,86 @@ def check_km_releases(series: pd.DataFrame) -> list[Result]:
     return results
 
 
+# Table 5 gives each category's vehicle-kilometres in tens of millions to this many decimals (all
+# but the years a release repeats from an exercise the study holds no release of).
+KM_TABLE_5_DECIMALS = 1
+
+
+def check_km_table_5(
+    vehicle_km: pd.DataFrame, detail: pd.DataFrame, first_release: pd.DataFrame
+) -> list[Result]:
+    """the latest kilometre release's table 5 repeats each release's own vehicle-kilometres.
+
+    ``vehicle_km`` is table 5 of every archived release (``io_exposure.read_km_vehicle_km_all``):
+    the vehicle-kilometres by category of every estimation exercise. A release's own figures for
+    its own year are its detail sheet (``detail``, ``io_exposure.read_km_means_all``: vehicles and
+    total km by the same eight categories) or, for the first release, its fleet and mean km by
+    vehicle type and age (``first_release``, ``io_exposure.read_km_mean_2022``). That release's
+    types match table 5's categories only for the five of ``risk_trends.KM_SERIES_SAME_TYPES``: it
+    puts heavy trucks and tractor units together, and table 5 counts a little more of the trucks'
+    kilometres among the heavy ones and as much less among the light ones than it does, so its
+    trucks are checked only within its total.
+
+    Values are in table 5's unit, tens of millions of km. One row per year and category that both
+    give, with the release's own figure as ``expected`` and table 5's as ``actual``, which must be
+    that figure rounded to table 5's decimal (within half of it); and one row per year for the
+    total, which may differ by that rounding in every category. A year the study holds a release
+    for but table 5 lacks fails.
+    """
+    latest = int(vehicle_km.release.max())
+    unit = io_exposure.KM_TABLE_5_UNIT
+    half = 0.5 * 10.0**-KM_TABLE_5_DECIMALS
+    table = vehicle_km[vehicle_km.release == latest].set_index(["year", "vehicle_group"]).vehicle_km
+    first = first_release.groupby("vehicle_type").vehicle_km.sum()
+    own = {
+        int(first_release.year.iloc[0]): (
+            {group: float(first[name]) for name, group in risk_trends.KM_SERIES_SAME_TYPES.items()},
+            float(first.sum()),
+        )
+    }
+    # The categories in table 5's order.
+    order = list(io_exposure.KM_SERIES_CATEGORIES.values())
+    for year, part in detail.groupby("year"):
+        by_group = part.set_index("vehicle_group").total_km.astype(float)
+        by_group = by_group.reindex(sorted(by_group.index, key=order.index))
+        own[int(year)] = (by_group.to_dict(), float(by_group.sum()))
+    results: list[Result] = []
+    for year, (by_group, total) in sorted(own.items()):
+        unit_name = f"{year} release against {latest}"
+        if year not in table.index.get_level_values("year"):
+            results.append(
+                Result("km_table_5_release", year, f"total:{unit_name}", total / unit, None, False)
+            )
+            continue
+        row = table.loc[year] / unit
+        for group, value in by_group.items():
+            got = row.get(group)
+            results.append(
+                Result(
+                    "km_table_5_release",
+                    year,
+                    f"{group}:{unit_name}",
+                    value / unit,
+                    None if got is None else float(got),
+                    got is not None and abs(float(got) - value / unit) <= half,
+                    f"vehicle-km in tens of millions, table 5's rounding ±{half:g}",
+                )
+            )
+        allowed = half * len(row)
+        results.append(
+            Result(
+                "km_table_5_release",
+                year,
+                f"total:{unit_name}",
+                total / unit,
+                float(row.sum()),
+                abs(float(row.sum()) - total / unit) <= allowed,
+                f"vehicle-km in tens of millions, table 5's rounding ±{allowed:g}",
+            )
+        )
+    return results
+
+
 # --------------------------------------------------------------------------- runner
 
 
@@ -644,6 +725,9 @@ def run_checks(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
     drivers_involved = io_tables.read_table("tables_drivers_involved")
     speed_report = io_reports.read_report()
     km_series = io_exposure.read_exposure("km_medios_serie")
+    km_vehicle_km = io_exposure.read_exposure("km_vehiculos_km")
+    km_detail = io_exposure.read_exposure("km_medios_tipo")
+    km_first = io_exposure.read_exposure("km_medios_2022")
 
     results: list[Result] = []
     results += check_row_counts(crashes, annual)
@@ -658,6 +742,7 @@ def run_checks(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
     results += check_driver_infractions(infractions, drivers_involved)
     results += check_speed_report_scope(crashes, speed_report)
     results += check_km_releases(km_series)
+    results += check_km_table_5(km_vehicle_km, km_detail, km_first)
     return pd.DataFrame([asdict(result) for result in results])
 
 
