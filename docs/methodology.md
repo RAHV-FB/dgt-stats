@@ -242,14 +242,15 @@ year from 2020 to 2025 set against the 2022 fleet and kilometres (`q6_ratios_by_
 assumes that each type's share of travel did not change. Each year DGT estimated the kilometres for
 is also set against its own: the vehicle-kilometres by type of every exercise in table 5 of DGT's
 latest release, each year marked by its exercise's method (`q6_ratios_by_exercise.csv`). A year is
-set against 2022 only if DGT estimated it by the 2022 approach, which leaves 2023, as the ratio of
-the two years' ratios; the 2024 and 2025 rows are shown on their own. The ratios carry log-normal
-intervals. Over the years together, and for the change from 2022 to 2023, the interval is widened
-by the square root of the Pearson dispersion of the counts across 2020-2025 on the 2022
-kilometres, floored at 1, and uses Student's t on the dispersion's degrees of freedom, the number
-of years less one, so that a change between years is read against the ratio's ordinary variation
-from year to year. These intervals treat each vehicle as independent, although several vehicles of
-one type can be in the same crash, so they understate the uncertainty.
+set against 2022 only if DGT estimated it by the 2022 approach. That leaves 2023, whose exercise
+refitted the models with some variables changed ([`data_sources.md`](data_sources.md)); it is set
+against 2022 as the ratio of the two years' ratios, and the 2024 and 2025 rows are shown on their
+own. The ratios carry log-normal intervals. Over the years together, and for the change from 2022 to
+2023, the interval is widened by the square root of the Pearson dispersion of the counts across
+2020-2025 on the 2022 kilometres, floored at 1, and uses Student's t on the dispersion's degrees of
+freedom, the number of years less one, so that a change between years is read against the ratio's
+ordinary variation from year to year. These intervals treat each vehicle as independent, although
+several vehicles of one type can be in the same crash, so they understate the uncertainty.
 
 **Speed and other recorded factors** ([factors](https://rahv-fb.github.io/dgt-stats/factors.html),
 `factors.py`, `speed.py`). From DGT's speed-factor report and yearly tables: the share of crashes

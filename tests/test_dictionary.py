@@ -216,6 +216,12 @@ def test_the_definitions_name_the_traps_of_each_file() -> None:
         "within 30 days" in dictionary.TABLES["risk_index"].about
     )
     assert "24 hours" in dictionary.TABLES["cat_fatal_share"].about
+    # The years marked as made by the approach of DGT's first kilometre exercise are not one
+    # unchanged model: the later exercise refitted the models and changed some of their variables.
+    exercise = columns["q6_ratios_by_exercise"]
+    method, same = exercise["method"], exercise["same_approach_as_base"]
+    assert "the later of them with the models refitted and some variables changed" in method
+    assert "refitted the models and changed some of their variables" in same
 
 
 def test_the_renamed_columns_say_what_they_hold() -> None:

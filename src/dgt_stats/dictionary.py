@@ -1759,9 +1759,11 @@ TABLES: dict[str, Table] = {
             "year": "The year of the crashes and of DGT's estimation exercise for its kilometres.",
             "release": "The year of DGT's kilometre release whose table 5 gives the kilometres.",
             "method": "How DGT estimated that year's kilometres, from its reports; years with "
-            "the same words were estimated by the same approach.",
+            "the same words were estimated by the same approach, the later of them with the "
+            "models refitted and some variables changed.",
             "same_approach_as_base": f"True for a year estimated by the approach of the "
-            f"{_KM_YEAR} exercise, whose kilometres the main rates use.",
+            f"{_KM_YEAR} exercise, whose kilometres the main rates use; the later exercise made "
+            "by that approach refitted the models and changed some of their variables.",
             "group": "Vehicle group key (heavy trucks with tractor units, vans with trucks up to "
             "3,500 kg).",
             "label": "The group in words.",

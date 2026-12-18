@@ -590,9 +590,9 @@ def _vehicles() -> list[str]:
             f"{_times(f.bike_per_km)} times as often as cars ({_ci(bike.per_billion_km_low, bike.per_billion_km_high)} "
             f"against {_ci(car.per_billion_km_low, car.per_billion_km_high)} per billion km), "
             "mostly because they are in more crashes; "
-            f"{_times(bike_pooled)} times over {years} on the same kilometres, "
-            f"{_times(bike_later.ratio_per_bn_km)} in {later} on {later}'s (estimated by the same "
-            "approach).",
+            f"{_times(bike_pooled)} over {years} on the same kilometres, "
+            f"{_times(bike_later.ratio_per_bn_km)} in {later} on {later}'s (same approach, some "
+            "variables changed).",
         ),
         _claim(
             "Moderate",

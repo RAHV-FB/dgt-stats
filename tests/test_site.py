@@ -1626,13 +1626,14 @@ def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: P
     assert long_run._higher_or_lower(-0.028) == "2.8% lower"
     with pytest.raises(ValueError):
         long_run._higher_or_lower(-0.0004)
-    # The vehicles notes: the later exercises, the first by the same approach and the others by
-    # another method, the last one's models changed for every type but cars.
+    # The vehicles notes: the later exercises, the first by the same approach with its models
+    # refitted and some variables changed, as its report says, and the others by another method,
+    # the last one's models changed for every type but cars.
     vehicle_notes = notes["vehicle-kilometres"]
     assert (
-        f"for {like_year}, by the same approach, and for {changed_year} and {later_year}"
-        in vehicle_notes
-    )
+        f"for {like_year}, by the same approach with the models refitted and some variables "
+        f"changed, and for {changed_year} and {later_year}"
+    ) in vehicle_notes
     assert (
         f"by a different method that DGT says changed some values; its {later_year} exercise "
         "followed that method with the variables of the model of every vehicle type but cars "
@@ -2396,6 +2397,15 @@ def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None
         low, high = row.ratio_per_bn_km_low, row.ratio_per_bn_km_high
         cell = f"{row.ratio_per_bn_km:.1f} ({low:.1f}–{high:.1f})"
         assert cell in text, year
+    # The method column gives 2022 and 2023 the same words, for the approach both followed; the
+    # table's note says that the 2023 exercise refitted the models and changed some variables, as
+    # DGT's 2023 report does (p. 11, note 4), so the two years are not read as one unchanged model.
+    assert bike.loc[2022, "method"] == bike.loc[2023, "method"]
+    assert (
+        "The 2022 and 2023 exercises followed one approach, the 2023 one with its models refitted "
+        "and some variables changed; the others were each made by another method."
+    ) in text
+    assert "followed one approach; the others" not in text
     # Only 2023 is set against 2022, as a change with its interval. The intervals allow for each
     # ratio's ordinary variation from year to year on the 2022 kilometres, and neither change can
     # be told apart from it: motorcycles -4% (-21% to +17%), heavy trucks -21% (-43% to +11%),
@@ -2445,6 +2455,11 @@ def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None
     assert (
         "The kilometres are DGT's modelled estimates for its circulating fleet, those for 2022 "
         "except in the table of each year on its own kilometres"
+    ) in text
+    # It names the one year set against 2022 and says that its exercise changed the models.
+    assert (
+        "on each year's own kilometres only 2023 is set against 2022, the only year DGT estimated "
+        "by the 2022 approach, though with the models refitted and some variables changed."
     ) in text
 
 

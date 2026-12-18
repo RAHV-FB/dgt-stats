@@ -80,7 +80,8 @@ community and the registered owner's age band. Valid in aggregate, not per vehic
 is not the driver's, so it is never the denominator of a rate by driver age. The years come from
 four separate estimation exercises, for 2022, 2023, 2024 and 2025, whose vehicle-kilometres by
 category and mean kilometres tables 5 and 6 of the 2025 release set side by side: the 2023 one
-followed the approach of 2022, the 2024 one used a different method, and the 2025 one followed that
+followed the approach of 2022, with the models refitted and some variables changed (DGT's 2023
+report, pp. 4, 11 and 12); the 2024 one used a different method; and the 2025 one followed that
 method with other variables in the model of every category but cars, fitted to the 2025
 inspections (DGT's 2025 report, pp. 4, 12 and 14, cited for the method). So a change from 2022 or
 2023 to 2024, or from 2024 to 2025, is never read as a change in travel; only 2022 and 2023 are

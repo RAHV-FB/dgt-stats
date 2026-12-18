@@ -567,8 +567,9 @@ def page_vehicles(captions: dict[str, str]) -> str:
         "Ratio to cars of involvement in fatal crashes per kilometre, with each year's crashes "
         "set against the kilometres DGT estimated for that year, Spain, "
         f"{f.exercise_years[0]}–{f.exercise_years[-1]}. Ratios to cars with their 95% intervals. "
-        f"The {_join([str(y) for y in f.same_years])} exercises followed one approach; the "
-        f"others were each made by another method.",
+        f"The {_join([str(y) for y in f.same_years])} exercises followed one approach, the "
+        f"{_join([str(y) for y in f.later])} one with its models refitted and some variables "
+        "changed; the others were each made by another method.",
         {"Year": "year"},
         data=("q6_ratios_by_exercise", "ratios to cars on each year's kilometres"),
     )
@@ -596,7 +597,8 @@ def page_vehicles(captions: dict[str, str]) -> str:
         f"keep the {year} fleet and kilometres for every year, so they assume that each type's "
         "share of travel did not change; on each year's own kilometres only "
         f"{_join([str(y) for y in f.later])} is set against {year}, the "
-        f"{'only year' if len(f.later) == 1 else 'years'} DGT estimated by the {year} approach. "
+        f"{'only year' if len(f.later) == 1 else 'years'} DGT estimated by the {year} approach, "
+        "though with the models refitted and some variables changed. "
         "The 95% intervals cover only the variation of the crash counts: they treat each "
         "vehicle as independent, although several vehicles of one type "
         "can be in the same crash, and take the modelled kilometres as exact "
@@ -641,7 +643,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         "vehicle register divide them differently; quadricycles count with mopeds and "
         "motorcycles in the kilometres but among other vehicles in the crash tables.</p>"
         "<p>DGT has since estimated the kilometres for "
-        f"{_join([str(y) for y in f.same_approach])}, by the same approach, and for "
+        f"{_join([str(y) for y in f.same_approach])}, by the same approach with the models "
+        "refitted and some variables changed, and for "
         f"{_join([str(y) for y in f.new_method])}, by a different method that DGT says changed "
         "some values"
         + (

@@ -521,7 +521,8 @@ def ratios_by_exercise() -> pd.DataFrame:
     :func:`ratios_by_year`) are set against the same year's vehicle-kilometres from table 5 of DGT's
     latest kilometre release (:func:`km_by_exercise`). The years are separate estimation exercises
     (``method``, from ``risk_trends.KM_METHODS``): ``same_approach_as_base`` is true for a year
-    estimated by the approach of the ``KM_YEAR`` exercise, whose kilometres the main rates use. Only
+    estimated by the approach of the ``KM_YEAR`` exercise, whose kilometres the main rates use (the
+    2023 exercise followed it with the models refitted and some variables changed). Only
     such a year is set against ``KM_YEAR``: ``change_from_base`` is its ratio ÷ ``KM_YEAR``'s. A
     change between years is read against the ratio's ordinary variation from year to year, as the
     pooled ratios of :func:`ratios_by_year` are: its log-normal interval from the four counts, which

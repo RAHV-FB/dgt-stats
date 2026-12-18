@@ -118,3 +118,18 @@ def test_every_driver_result_names_car_drivers() -> None:
     for claim in claims:
         assert "car drivers" in claim.lower() or "car-licence" in claim, claim
     assert "private-car drivers" in section.split("\nMain limit:")[1]
+
+
+def test_the_vehicles_section_says_how_the_later_kilometres_were_estimated() -> None:
+    # The 2023 ratio is on 2023's own kilometres, which DGT estimated by the approach of 2022 with
+    # its models refitted and some variables changed (its 2023 report, p. 11, note 4): the bullet
+    # says both, so the two years are not read as made by one unchanged model.
+    from dgt_stats.site import vehicles
+
+    f = vehicles._facts()
+    (later,) = f.later
+    flat = " ".join(findings.render().split())
+    section = flat[flat.index("## 6. ") : flat.index("## 7. ")]
+    ratio = findings._times(f.bike_own.loc[later, "ratio_per_bn_km"])
+    assert f"{ratio} in {later} on {later}'s (same approach, some variables changed)." in section
+    assert "(estimated by the same approach)" not in section
