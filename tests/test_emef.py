@@ -303,6 +303,55 @@ def test_truncated_mean_stays_inside_its_band() -> None:
         assert (mean >= low).all() and (mean <= high).all()
 
 
+def test_the_distance_likelihoods_gradient_is_its_own_derivative() -> None:
+    # Synthetic interval-censored trips with both open edges (the first band starts at zero, the
+    # last has no upper edge): the analytic gradient must match central finite differences.
+    rng = np.random.default_rng(7)
+    n = 400
+    x = np.column_stack([np.ones(n), rng.normal(size=n), rng.integers(0, 2, n)])
+    log_duration = rng.normal(2.5, 0.5, n)
+    log_km = x @ np.array([2.0, 1.5, -0.3]) + np.exp(-0.7 + 0.1 * log_duration) * rng.normal(size=n)
+    edges = np.log([0.5, 2.0, 5.0, 10.0, 50.0, 100.0])
+    band = np.searchsorted(edges, log_km)
+    log_low = np.concatenate([[-np.inf], edges])[band]
+    log_high = np.concatenate([edges, [np.inf]])[band]
+    assert np.isinf(log_low).any() and np.isinf(log_high).any()
+    theta = np.array([1.8, 1.2, -0.1, -0.5, 0.05])
+    _, gradient = distance.negative_log_likelihood(theta, x, log_duration, log_low, log_high)
+    step = 1e-6
+    numeric = np.array(
+        [
+            (
+                distance.negative_log_likelihood(theta + e, x, log_duration, log_low, log_high)[0]
+                - distance.negative_log_likelihood(theta - e, x, log_duration, log_low, log_high)[0]
+            )
+            / (2 * step)
+            for e in np.eye(len(theta)) * step
+        ]
+    )
+    np.testing.assert_allclose(gradient, numeric, rtol=1e-6, atol=1e-6)
+
+
+def test_the_distance_model_is_fitted_to_its_optimum(trips: pd.DataFrame) -> None:
+    # At the optimum the likelihood's gradient vanishes. A fit that stops short (as one with
+    # finite-difference gradients and default tolerances did, at a point that depended on the
+    # processor) leaves a gradient of order one per hundred thousand per trip.
+    model = exposure.driving_model()
+    measured = trips[trips.year >= v.DISTANCE_FROM]
+    driving = measured[distance.mode_group(measured) == "driving"]
+    driving = driving[driving.distance_band.notna()]
+    low, high = distance._band_limits(driving.distance_band)
+    _, gradient = distance.negative_log_likelihood(
+        np.concatenate([model.beta, model.gamma]),
+        distance.design(driving, model.columns),
+        distance._log_duration(driving),
+        np.where(low > 0, np.log(np.maximum(low, 1e-12)), -np.inf),
+        np.where(np.isinf(high), np.inf, np.log(high)),
+    )
+    assert len(driving) == model.n
+    assert np.abs(gradient).max() / model.n < 1e-6
+
+
 def test_distance_model_reproduces_the_report_for_driving() -> None:
     table = distance.validate_against_report().set_index("measure")
     driving = table.loc["mean straight-line km per trip: driving"]

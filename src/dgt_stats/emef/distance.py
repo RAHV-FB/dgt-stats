@@ -296,8 +296,54 @@ def _log_diff_cdf(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return out
 
 
+_HALF_LOG_2PI = 0.5 * np.log(2 * np.pi)
+
+# How far the fit is pushed. With the likelihood's own gradient, L-BFGS-B stops when an iteration
+# lowers the negative log-likelihood by less than this share of it, which at 1e-15 is at the
+# optimum to within rounding, whatever the processor's floating-point paths. With gradients by
+# finite differences and the default tolerances, the fit stopped short of the optimum, at a point
+# that depended on the processor: the tables built on it moved by up to about a thousandth from
+# one machine to another.
+FIT_FTOL = 1e-15
+FIT_GTOL = 1e-6
+
+
+def negative_log_likelihood(
+    theta: np.ndarray,
+    x: np.ndarray,
+    log_duration: np.ndarray,
+    log_low: np.ndarray,
+    log_high: np.ndarray,
+) -> tuple[float, np.ndarray]:
+    """The interval-censored log-normal model's negative log-likelihood and its gradient.
+
+    ``theta`` holds the location coefficients (one per column of ``x``) and then the two scale
+    coefficients (log sigma = g0 + g1 log duration). Each trip contributes
+    -log(Phi(b) - Phi(a)) with a = (log low - mu) / sigma and b = (log high - mu) / sigma, whose
+    derivatives are -(phi(a) - phi(b)) / (sigma P) in mu and -(a phi(a) - b phi(b)) / P in
+    log sigma, with P = Phi(b) - Phi(a) and an infinite edge contributing nothing."""
+    k = x.shape[1]
+    beta, gamma = theta[:k], theta[k:]
+    mu = x @ beta
+    sigma = np.exp(gamma[0] + gamma[1] * log_duration)
+    a = (log_low - mu) / sigma
+    b = (log_high - mu) / sigma
+    log_p = _log_diff_cdf(a, b)
+    # phi(z) / P in log space; an infinite edge gives exp(-inf) = 0.
+    density_a = np.exp(-0.5 * a * a - _HALF_LOG_2PI - log_p)
+    density_b = np.exp(-0.5 * b * b - _HALF_LOG_2PI - log_p)
+    edge_a = np.where(np.isfinite(a), a * density_a, 0.0)
+    edge_b = np.where(np.isfinite(b), b * density_b, 0.0)
+    d_mu = (density_a - density_b) / sigma
+    d_log_sigma = edge_a - edge_b
+    gradient = -np.concatenate([x.T @ d_mu, [d_log_sigma.sum(), d_log_sigma @ log_duration]])
+    return -float(np.sum(log_p)), gradient
+
+
 def fit(trips: pd.DataFrame, columns: tuple[str, ...] | None = None) -> IntervalModel:
-    """Maximum-likelihood fit on trips with a known band (unweighted: a model of the trip)."""
+    """Maximum-likelihood fit on trips with a known band (unweighted: a model of the trip), with
+    the likelihood's analytic gradient and tolerances tight enough (``FIT_FTOL``, ``FIT_GTOL``)
+    that the fit does not depend on the machine's floating-point arithmetic."""
     trips = trips[trips.distance_band.notna()]
     columns = columns or design_columns(trips)
     x = design(trips, columns)
@@ -315,14 +361,13 @@ def fit(trips: pd.DataFrame, columns: tuple[str, ...] | None = None) -> Interval
     start_beta = np.linalg.lstsq(x, middle, rcond=None)[0]
     start = np.concatenate([start_beta, [np.log(0.5), 0.0]])
 
-    def negative_log_likelihood(theta: np.ndarray) -> float:
-        beta, gamma = theta[:k], theta[k:]
-        mu = x @ beta
-        sigma = np.exp(gamma[0] + gamma[1] * log_duration)
-        return -float(np.sum(_log_diff_cdf((log_low - mu) / sigma, (log_high - mu) / sigma)))
-
     result = optimize.minimize(
-        negative_log_likelihood, start, method="L-BFGS-B", options={"maxiter": 2000}
+        negative_log_likelihood,
+        start,
+        args=(x, log_duration, log_low, log_high),
+        jac=True,
+        method="L-BFGS-B",
+        options={"maxiter": 20000, "maxfun": 40000, "ftol": FIT_FTOL, "gtol": FIT_GTOL},
     )
     if not result.success:
         raise RuntimeError(f"distance model did not converge: {result.message}")
