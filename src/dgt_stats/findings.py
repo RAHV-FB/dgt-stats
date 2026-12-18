@@ -22,6 +22,7 @@ import pandas as pd
 
 from dgt_stats import validate
 from dgt_stats.exposure_risk import national as national_rates
+from dgt_stats.factors import PROVISIONAL_SPEED_YEAR
 from dgt_stats.paths import PROJECT_ROOT
 from dgt_stats.risk_trends import COVERAGE
 from dgt_stats.site import (
@@ -698,7 +699,7 @@ def _factors() -> list[str]:
         "would alone give the interurban ratios, and "
         f"{float(f.needed.loc['urban']):.1f} times the urban one. The report excludes Catalonia "
         f"and the Basque Country and ends in {f.last}, and is not extended with DGT's provisional "
-        f"{factors.PROVISIONAL_SPEED_YEAR} report on conventional roads, with many deaths' speed "
+        f"{PROVISIONAL_SPEED_YEAR} report on conventional roads, with many deaths' speed "
         "infraction pending.",
     )
 

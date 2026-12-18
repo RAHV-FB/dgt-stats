@@ -889,7 +889,7 @@ infraction recorded, and for 2025 it lists the infraction of many of them as pen
 ("Pendiente de confirmación"), a category with no deaths in the earlier years it shows (2016, 2019
 and 2024), while its "Se desconoce" (unknown) category holds deaths in each of those years and
 none in 2025. The 2025 split is therefore not comparable with the earlier years', and the series
-are not extended with it (`site/factors.py`, `PROVISIONAL_SPEED_YEAR`).
+are not extended with it (`factors.py`, `PROVISIONAL_SPEED_YEAR`).
 
 - DGT, Observatorio Nacional de Seguridad Vial, *Informe rápido: siniestralidad en carreteras
   convencionales (v10). Vías interurbanas (datos provisionales a 24 horas, 2025)*, December 2026:

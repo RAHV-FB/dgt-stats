@@ -71,6 +71,13 @@ FACTOR_LABELS = {
 # The drug series is not published: every year-to-year change in it breaks the rule below, so it
 # supports no comparison.
 OMITTED_FACTORS = ("Drogas",)
+# The year of DGT's provisional report on conventional roads (its "Informe rápido" on them, v10,
+# Table 10; docs/data_sources.md), cited as context only: it lists the speed infraction of many of
+# that year's deaths as pending confirmation, so the speed series stop at the definitive report's
+# last year rather than being extended with it. The factors page holds it after that year and
+# within the crash records (``site.factors._facts``), so a definitive report for it stops the
+# build until the sentence is revisited.
+PROVISIONAL_SPEED_YEAR = 2025
 ZONE_LABELS = {"all": "All roads", "interurban": "Interurban roads", "urban": "Urban streets"}
 # A single-year change in a factor's share beyond this ratio (either way) is a recording break.
 BREAK_RATIO = 1.25

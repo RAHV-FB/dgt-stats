@@ -1573,10 +1573,10 @@ def test_the_factors_page_says_why_the_speed_series_stop(built: Path) -> None:
     # The speed report ends before the crash records do; the page and FINDINGS say the series
     # are not extended with DGT's provisional report, whose speed infractions are partly pending,
     # and quote no figure from it.
-    from dgt_stats.site import factors as factors_page
+    from dgt_stats import factors
 
     last = int(pd.read_csv(TABLES_DIR / "factor_shares.csv").year.max())
-    provisional = factors_page.PROVISIONAL_SPEED_YEAR
+    provisional = factors.PROVISIONAL_SPEED_YEAR
     text = _visible(components.html.unescape((built / "factors.html").read_text("utf-8")))
     assert f"The series also stop at {last}, the speed report's last year" in text
     assert (
@@ -1605,7 +1605,7 @@ def test_a_speed_report_reaching_the_provisional_year_stops_the_build(
 
     factors_page._facts()  # the committed tables pass
     last = int(pd.read_csv(TABLES_DIR / "factor_shares.csv").year.max())
-    monkeypatch.setattr(factors_page, "PROVISIONAL_SPEED_YEAR", last)
+    monkeypatch.setattr("dgt_stats.factors.PROVISIONAL_SPEED_YEAR", last)
     with pytest.raises(ValueError, match="before the provisional report's"):
         factors_page._facts()
 
