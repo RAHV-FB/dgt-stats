@@ -14,14 +14,14 @@ the national files against the published statistics is `reports/tables/validatio
    driving trips, 1.45, and its 2021 benchmarks, from the EMEF 2021 distance report
    (`src/dgt_stats/emef/distance.py`); and the year DGT began counting 30-day deaths (2011), from
    its 2014 yearbook (`risk_trends.py`). Other typed values come from documents archived in
-   `data/raw`, and `tests/test_emef.py` checks the EMEF's against them: Idescat's count of employed
-   people aged 65 and over (`emef/exposure.py`); the EMEF's yearly universes and final samples, from
-   Table 1 of the survey's technical document of May 2026, which the respondent files must
-   reproduce (`emef/variables.py`); the EMEF 2024 and 2025 executive summaries' published figures,
-   which check the survey processing (`emef/ingest.py`, `emef/distance.py`); and the 2025
-   fieldwork dates from the 2025 summary's technical sheet, which set the seasonal part of the
-   kilometre-coverage ranges (`exposure_risk/coverage.py`). Definitions such as the public-holiday
-   calendars are typed too.
+   `data/raw`, and the tests check the EMEF's against them (`tests/test_emef.py`; the fieldwork
+   dates, `tests/test_exposure_risk.py`): Idescat's count of employed people aged 65 and over
+   (`emef/exposure.py`); the EMEF's yearly universes and final samples, from Table 1 of the survey's
+   technical document of May 2026, which the respondent files must reproduce (`emef/variables.py`);
+   the EMEF 2024 and 2025 executive summaries' published figures, which check the survey processing
+   (`emef/ingest.py`, `emef/distance.py`); and the 2025 fieldwork dates from the 2025 summary's
+   technical sheet, which set the seasonal part of the kilometre-coverage ranges
+   (`exposure_risk/coverage.py`). Definitions such as the public-holiday calendars are typed too.
 2. **Raw files are immutable.** `data/raw/<source>/` holds files byte for byte, apart from four
    extracts written by `scripts/fetch_ine.py` and `scripts/fetch_edm.py`, each listed in
    `data/raw/manifest.csv` with its SHA-256 (checked by `tests/test_paths.py`). Only files the

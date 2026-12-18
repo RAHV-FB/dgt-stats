@@ -13,8 +13,9 @@ files; where the two disagree the file wins and the disagreement is noted:
   the car-driving frequency is ``OG_02_4`` (``V08_4`` before), on the same eight-point scale. The
   respondent file's employment, ``V01A``, takes a new scheme of codes (pre-retired apart, so home
   duties, student and other move up one), while the trip file's ``V01D1`` keeps the six codes of
-  2024 (:data:`EMPLOYMENT_LABELS_BY_YEAR`). The trip file adds ``DISTANCIA``, the straight-line
-  distance in metres, beside its band.
+  2024 (:data:`EMPLOYMENT_LABELS_BY_YEAR`). The car-licence question, asked before only in 2016
+  (``V21A``), returns as ``S05B`` (:data:`LICENCE_COLUMN`). The trip file adds ``DISTANCIA``, the
+  straight-line distance in metres, beside its band.
 
 Age is published only in groups: 16–29, 30–64 and 65 and over in 2014–2018, and 16–29, 30–44,
 45–64 and 65 and over from 2019. No public file separates 65–74 from 75 and over.
@@ -199,8 +200,10 @@ CAR_DRIVER_FREQUENCY: dict[int, tuple[str, str]] = {
     2025: ("OG_02_4", "eight_point"),
 }
 
-# Holds a car driving licence: asked only in 2016 (V21A: 1 yes, 2 no, 9 no answer).
-LICENCE_COLUMN: dict[int, str] = {2016: "V21A"}
+# Holds a car driving licence, asked in 2016 (V21A: 1 yes, 2 no, 9 no answer) and 2025 (S05B: 1
+# yes, 2 no; blank for 303 respondents, all aged 16-29, which the dictionary does not explain). No
+# other edition asks it: V21 is another question in 2017-2024. No table reads it.
+LICENCE_COLUMN: dict[int, str] = {2016: "V21A", 2025: "S05B"}
 
 # Trip purpose in three groups (V03A_R1); identical codes in every year.
 PURPOSE3_LABELS: dict[int, str] = {1: "return home", 2: "work or study", 3: "personal"}

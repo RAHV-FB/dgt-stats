@@ -75,6 +75,13 @@ def test_typed_survey_figures_are_in_the_archived_documents() -> None:
             number = int(re.search(r"p\. (\d+)", source).group(1))
             assert _spanish(value, 1) in page(summaries[year], number), (year, name, source)
     summary = summaries[2024]
+    # The 2024 summary's distances that check the distance model (``emef/distance.py``): the mean
+    # straight-line trip (p. 41) and the daily straight-line km per person by age (p. 52).
+    mean_trip = _spanish(distance.REPORT_2024_STRAIGHT_LINE_KM, 1)
+    assert f"és de {mean_trip} km" in page(summary, 41)
+    daily = page(summary, 52)
+    for age, value in distance.REPORT_2024_DAILY_STRAIGHT_KM.items():
+        assert f"{_spanish(value, 1)} km" in daily, age
     # The universes of 2019-2024 and the 2024 sample.
     universes = page(summary, 10)
     for year in range(2019, 2025):
@@ -172,6 +179,24 @@ def test_2025_codes_read_as_the_2025_dictionary_gives_them() -> None:
     assert employment[4].startswith("Pre-jubilat") and employment[6] == "Estudiant"
     assert set(employment) == set(v.EMPLOYMENT_LABELS_2025) | {v.EMPLOYMENT_MISSING[2025]}
     assert _dictionary_labels(2024, "IND", "V01A")[4] == "Tasques de la llar"
+
+
+def test_the_car_licence_is_read_where_an_edition_asks_it(people: pd.DataFrame) -> None:
+    # The car-licence question is asked in 2016 (V21A) and again in 2025 (S05B, 1 yes, 2 no);
+    # V21 is another question in the editions between. The 2025 blanks, all aged 16-29, stay
+    # missing.
+    assert v.LICENCE_COLUMN == {2016: "V21A", 2025: "S05B"}
+    assert _dictionary_labels(2025, "IND", "S05B") == {1: "Sí", 2: "No"}
+    latest = people[people.year == 2025]
+    counts = latest.car_licence.value_counts(dropna=False)
+    assert (int(counts[True]), int(counts[False]), int(latest.car_licence.isna().sum())) == (
+        7_618,
+        2_188,
+        303,
+    )
+    assert set(latest[latest.car_licence.isna()].age4) == {"16-29"}
+    asked = set(v.LICENCE_COLUMN)
+    assert people[~people.year.isin(asked)].car_licence.isna().all()
 
 
 def test_2025_respondent_columns_match_the_trip_file() -> None:

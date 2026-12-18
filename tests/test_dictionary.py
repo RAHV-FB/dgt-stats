@@ -295,6 +295,38 @@ def test_the_terms_of_reuse_are_stated_for_every_source_and_file(built: Path) ->
     assert "explotados" in register and "27 February 2020" in register
 
 
+def test_the_emef_summaries_are_reused_on_their_own_terms(built: Path) -> None:
+    # The EMEF 2024 executive summary, from the AMB's repository under CC BY-NC-ND 4.0, only
+    # checks the processing and the distances; the 2025 summary and the technical document, from
+    # omc.cat with no notice of their own, come under the OMC's open-data clause, and the 2025
+    # summary gives the fieldwork dates of the kilometre coverage. The page says each.
+    from dgt_stats.exposure_risk import coverage
+
+    terms = _flat(_reuse((built / "downloads.html").read_text(encoding="utf-8")))
+    assert (
+        "The EMEF survey's 2024 executive summary, published by the Àrea Metropolitana de "
+        "Barcelona under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0, is used "
+        "only to check the survey's processing and its distances."
+    ) in terms
+    assert (
+        "Its 2025 executive summary and its technical document, published on the Observatori de "
+        "la Mobilitat de Catalunya with no notice of their own and so under the open-data clause "
+        "of its legal notice, are used to check the processing, the universes and the samples, "
+        "and the 2025 summary for the dates of its fieldwork. No file here reproduces any of "
+        "them."
+    ) in terms
+    manifest = pd.read_csv(PROJECT_ROOT / "data" / "raw" / "manifest.csv").set_index("path")
+    url = manifest.source_url
+    assert "recam.amb.cat" in url["emef/2024/emef_2024_executive_summary.pdf"]
+    assert "omc.cat" in url["emef/docs/emef_technical_document_2025.pdf"]
+    # The fieldwork dates come only from summaries published on omc.cat: the 2025 one. The page
+    # reads each summary's year and host from the manifest, and stops where they disagree.
+    assert list(coverage.FIELDWORK) == [2025]
+    for year in coverage.FIELDWORK:
+        assert "omc.cat" in url[f"emef/{year}/emef_{year}_executive_summary.pdf"], year
+    assert "omc.cat" in url[downloads.EMEF_TECHNICAL_DOCUMENT]
+
+
 def test_the_crtm_misstatements_are_caught() -> None:
     # The guard above finds each of the ways the licence was misstated, however the sentence is
     # wrapped or split between string literals.
