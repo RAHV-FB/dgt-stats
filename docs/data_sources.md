@@ -420,7 +420,7 @@ estimación", 2025 report, p. 14). They are not one series:
   keeps the 2024 list. Its filter is described as dropping records above the 99.5th or below the
   0.5th percentile and filling missing values with the category mean (p. 7), and the report says
   it is the same filter as in 2024, which described only the upper cut; the minima of its own
-  table 3 equal the fixed lower bounds, or exceed them by 2 km for buses and tractor units, which
+  table 3 equal the fixed lower bounds, or lie just above them for buses and tractor units, which
   suggests the lower cut was not applied to the kilometres. Its claim of comparability is for the
   cleaned inspection statistics, not for the modelled kilometres.
 
