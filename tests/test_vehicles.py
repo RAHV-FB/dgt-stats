@@ -214,12 +214,22 @@ def test_ratios_by_exercise_set_each_year_against_its_own_kilometres() -> None:
     assert len(merged) == len(table)
     assert (merged["count"] == merged.count_fixed).all()
     assert (merged.car_count == merged.car_count_fixed).all()
-    # Only 2023 is set against 2022: the ratio of the two ratios, with a log-normal interval from
-    # the four counts. Motorcycles in fatal crashes: 9.76 against 10.15, a change of -4%
-    # (-17% to +12%).
+    # Every row names the release whose table 5 gives its kilometres.
+    assert set(table.release) == {2025}
+    # Only 2023 is set against 2022: the ratio of the two ratios. Its log-normal interval from
+    # the four counts is widened, as the pooled ratios' are, by the ratio's year-to-year scatter on
+    # the 2022 kilometres (the dispersion of the pooled row by year), with Student's t on its five
+    # degrees of freedom, so a change is read against an ordinary year's variation.
     compared = table[table.change_from_base.notna()]
     assert set(compared.year) == {2023}
+    assert table.dispersion.notna().equals(table.change_from_base.notna())
+    pooled = by_year[by_year.pooled].set_index(["group", "measure"])
+    for row in compared.itertuples():
+        assert row.dispersion == pooled.loc[(row.group, row.measure), "dispersion"]
+        assert row.df == pooled.loc[(row.group, row.measure), "df"] == 5
     rows = table.set_index(["group", "measure", "year"]).sort_index()
+    # Motorcycles in fatal crashes: 9.76 against 10.15, a change of -4% (-21% to +17%); their
+    # ratio scatters no more than chance from year to year, so the dispersion is the floor of 1.
     bike = rows.loc[("motorcycle", "fatal_involvement")]
     assert bike.loc[2022, "ratio_per_bn_km"] == pytest.approx(10.147, abs=5e-4)
     assert bike.loc[2023, "ratio_per_bn_km"] == pytest.approx(9.763, abs=5e-4)
@@ -227,8 +237,26 @@ def test_ratios_by_exercise_set_each_year_against_its_own_kilometres() -> None:
     assert change.change_from_base == pytest.approx(
         change.ratio_per_bn_km / bike.loc[2022, "ratio_per_bn_km"]
     )
-    half = risk_trends.NORMAL_QUANTILE * np.sqrt(1 / 486 + 1 / 1_481 + 1 / 432 + 1 / 1_299)
+    assert change.dispersion == 1
+    half = risk_trends.t_quantile(5) * np.sqrt(1 / 486 + 1 / 1_481 + 1 / 432 + 1 / 1_299)
     assert np.log(change.change_from_base_high / change.change_from_base) == pytest.approx(half)
+    assert np.log(change.change_from_base / change.change_from_base_low) == pytest.approx(half)
+    assert change.change_from_base_low == pytest.approx(0.7908, abs=5e-4)
+    assert change.change_from_base_high == pytest.approx(1.1705, abs=5e-4)
+    # Heavy trucks: 1.98 against 2.50, -21%. The Poisson interval alone, -34% to -5%, would leave
+    # out no change, but their ratio scatters about twice as much as chance from year to year
+    # (dispersion 9.822 / 5), and widened by it the interval, -43% to +11%, does not.
+    trucks = rows.loc[("heavy_truck", "fatal_involvement")]
+    change = trucks.loc[2023]
+    assert change.change_from_base == pytest.approx(0.7945, abs=5e-5)
+    assert change.dispersion == pytest.approx(9.822 / 5, rel=1e-3)
+    counts = (263, 1_481, trucks.loc[2022, "count"], trucks.loc[2022, "car_count"])
+    poisson = risk_trends.NORMAL_QUANTILE * np.sqrt(sum(1 / c for c in counts))
+    assert change.change_from_base * np.exp(poisson) < 1
+    half = risk_trends.t_quantile(5) * np.sqrt(change.dispersion * sum(1 / c for c in counts))
+    assert np.log(change.change_from_base_high / change.change_from_base) == pytest.approx(half)
+    assert change.change_from_base_low == pytest.approx(0.5670, abs=5e-4)
+    assert change.change_from_base_high == pytest.approx(1.1133, abs=5e-4)
     assert change.change_from_base_low < 1 < change.change_from_base_high
     # In the exercises made by another method motorcycles have more kilometres per car kilometre,
     # so their ratios are lower; they are not set against 2022.

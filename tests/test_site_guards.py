@@ -15,10 +15,11 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import summaries
+from dgt_stats import risk_trends, summaries
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
 from dgt_stats.site import (
     components,
@@ -182,6 +183,44 @@ def test_the_vehicles_page_says_the_counts_cannot_tell_2023_from_2022_only_if_so
 
     mutate("q6_ratios_by_exercise", clear_fall)
     with pytest.raises(ValueError, match="cannot be told"):
+        vehicles._facts()
+
+
+def test_the_vehicles_page_says_neither_change_stands_out_only_if_so(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    # A 2023 heavy-truck ratio clearly below 2022's, even against an ordinary year's variation,
+    # would make "neither change can be told apart from that variation" false.
+    def clear_fall(table: pd.DataFrame) -> pd.DataFrame:
+        rows = (table.year == 2023) & (table.group == "heavy_truck")
+        return table.assign(change_from_base_high=table.change_from_base_high.where(~rows, 0.95))
+
+    mutate("q6_ratios_by_exercise", clear_fall)
+    with pytest.raises(ValueError, match="nor can heavy trucks'"):
+        vehicles._facts()
+
+
+def test_the_vehicles_page_reads_a_change_against_an_ordinary_year_only_if_so(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    # Were the change's interval the Poisson one from the four counts, as before, it would not
+    # allow for the ratio's ordinary variation from year to year, as the page says it does.
+    def poisson(table: pd.DataFrame) -> pd.DataFrame:
+        base = table[table.year == 2022].set_index(["group", "measure"])
+        rows = table.change_from_base.notna()
+        counts = table[rows].join(
+            base[["count", "car_count"]], on=["group", "measure"], rsuffix="_0"
+        )
+        half = risk_trends.NORMAL_QUANTILE * np.sqrt(
+            1 / counts["count"] + 1 / counts.car_count + 1 / counts.count_0 + 1 / counts.car_count_0
+        )
+        out = table.copy()
+        out.loc[rows, "change_from_base_low"] = counts.change_from_base * np.exp(-half)
+        out.loc[rows, "change_from_base_high"] = counts.change_from_base * np.exp(half)
+        return out
+
+    mutate("q6_ratios_by_exercise", poisson)
+    with pytest.raises(ValueError, match="read against the ratio's ordinary variation"):
         vehicles._facts()
 
 

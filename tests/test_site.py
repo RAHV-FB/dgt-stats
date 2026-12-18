@@ -2395,20 +2395,41 @@ def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None
         low, high = row.ratio_per_bn_km_low, row.ratio_per_bn_km_high
         cell = f"{row.ratio_per_bn_km:.1f} ({low:.1f}–{high:.1f})"
         assert cell in text, year
-    # Only 2023 is set against 2022, as a change with its interval; the counts cannot tell it
-    # from chance for motorcycles, and heavy trucks' lower ratio is mostly in the crash counts.
+    # Only 2023 is set against 2022, as a change with its interval. The intervals allow for each
+    # ratio's ordinary variation from year to year on the 2022 kilometres, and neither change can
+    # be told apart from it: motorcycles -4% (-21% to +17%), heavy trucks -21% (-43% to +11%),
+    # whose 2022 ratio was their highest of 2020-2025.
     then = bike.loc[2023]
     assert (
         f"motorcycles were in fatal crashes {then.ratio_per_bn_km:.1f} times as often as cars per "
         f"kilometre (95% interval {then.ratio_per_bn_km_low:.1f}–{then.ratio_per_bn_km_high:.1f}), "
         f"{components._change(then.change_from_base, 0)} on the 2022 ratio (95% interval "
         f"{components._change(then.change_from_base_low, 0)} to "
-        f"{components._change(then.change_from_base_high, 0)}), a change the counts cannot tell "
-        "from chance"
+        f"{components._change(then.change_from_base_high, 0)})."
     ) in text
-    assert then.change_from_base_low < 1 < then.change_from_base_high
-    assert truck.loc[2023, "change_from_base_high"] < 1
-    assert "so most of the difference is in the crash counts" in text
+    trucks = truck.loc[2023]
+    fixed = pd.read_csv(TABLES_DIR / "q6_ratios_by_year.csv").astype({"period": str})
+    fixed = fixed[(fixed.group == "heavy_truck") & (fixed.measure == "fatal_involvement")]
+    fixed = fixed.set_index("period").ratio_per_bn_km
+    assert (
+        f"Heavy trucks' ratio was {trucks.ratio_per_bn_km:.1f} (95% interval "
+        f"{trucks.ratio_per_bn_km_low:.1f}–{trucks.ratio_per_bn_km_high:.1f}), "
+        f"{components._change(trucks.change_from_base, 0)} on the 2022 ratio (95% interval "
+        f"{components._change(trucks.change_from_base_low, 0)} to "
+        f"{components._change(trucks.change_from_base_high, 0)}); on the 2022 kilometres, their "
+        "2022 ratio was the highest of 2020–2025, and the 2023 crashes alone give "
+        f"{components._change(fixed['2023'] / fixed['2022'], 0)}."
+    ) in text
+    assert (
+        "The intervals of the two changes allow for each ratio's ordinary variation from year to "
+        "year, measured over 2020–2025 on the 2022 kilometres, and neither change can be told "
+        "apart from that variation."
+    ) in text
+    for row in (then, trucks):
+        assert row.change_from_base_low < 1 < row.change_from_base_high
+    assert fixed.drop("2020-2025").idxmax() == "2022"
+    assert "most of the difference is in the crash counts" not in text
+    assert "cannot tell from chance" not in text
     # The exercises made by another method are shown, not compared.
     share = bike.vehicle_km / bike.car_vehicle_km
     shift = share / share[2022] - 1

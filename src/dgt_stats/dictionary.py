@@ -1757,6 +1757,7 @@ TABLES: dict[str, Table] = {
         ("dgt",),
         {
             "year": "The year of the crashes and of DGT's estimation exercise for its kilometres.",
+            "release": "The year of DGT's kilometre release whose table 5 gives the kilometres.",
             "method": "How DGT estimated that year's kilometres, from its reports; years with "
             "the same words were estimated by the same approach.",
             "same_approach_as_base": f"True for a year estimated by the approach of the "
@@ -1777,9 +1778,20 @@ TABLES: dict[str, Table] = {
             "year with same_approach_as_base true.",
             **_bounds(
                 "change_from_base",
-                "change_from_base, from the four counts, the kilometres taken as exact",
-                LOG_POISSON,
+                "change_from_base",
+                Interval(
+                    "95% log-normal interval",
+                    "from the four counts, the kilometres taken as exact, widened by the square "
+                    "root of dispersion with Student's t on df, so that it allows for the ratio's "
+                    "ordinary variation from year to year as well as for chance",
+                ),
             ),
+            "dispersion": "Rows with change_from_base: the chi-square of the group's and cars' "
+            "counts by year over the yearbook years ÷ its degrees of freedom, at least 1, the "
+            f"ratio's year-to-year scatter beyond Poisson chance on the {_KM_YEAR} kilometres "
+            "(the pooled row of q6_ratios_by_year for the same group and measure).",
+            "df": "Rows with change_from_base: those degrees of freedom, the number of years less "
+            "one, on which the interval's Student's t rests.",
             "denominator": "The denominators in words.",
         },
     ),

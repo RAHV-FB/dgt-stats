@@ -380,12 +380,21 @@ FUEL_PRICE_STUDY = {
 }
 
 
+def _widened_half(dispersion: float, df: int, *counts: float) -> float:
+    """Half the width, on the log scale, of the 95% log-normal interval of a ratio of the Poisson
+    ``counts``: their standard error widened by the square root of ``dispersion``, with Student's
+    t on the dispersion's ``df``."""
+    return float(
+        risk_trends.t_quantile(df) * np.sqrt(dispersion * sum(1 / count for count in counts))
+    )
+
+
 def _pooled_interval(
     ratio: float, count: float, car_count: float, dispersion: float, df: int
 ) -> tuple[float, float, float]:
     """A pooled ratio with its log-normal interval: the Poisson standard error of the log ratio
     widened by the square root of ``dispersion``, with Student's t on the dispersion's ``df``."""
-    half = risk_trends.t_quantile(df) * np.sqrt(dispersion * (1 / count + 1 / car_count))
+    half = _widened_half(dispersion, df, count, car_count)
     return (ratio, float(ratio * np.exp(-half)), float(ratio * np.exp(half)))
 
 
@@ -517,10 +526,14 @@ def ratios_by_exercise() -> pd.DataFrame:
     latest kilometre release (:func:`km_by_exercise`). The years are separate estimation exercises
     (``method``, from ``risk_trends.KM_METHODS``): ``same_approach_as_base`` is true for a year
     estimated by the approach of the ``KM_YEAR`` exercise, whose kilometres the main rates use. Only
-    such a year is set against ``KM_YEAR``: ``change_from_base`` is its ratio ÷ ``KM_YEAR``'s, with
-    a log-normal interval from the four counts that takes the kilometres as exact. A year estimated
-    by another method is given on its own kilometres and compared with no other year, since a
-    difference would mix any change in travel with the change of method.
+    such a year is set against ``KM_YEAR``: ``change_from_base`` is its ratio ÷ ``KM_YEAR``'s. A
+    change between years is read against the ratio's ordinary variation from year to year, as the
+    pooled ratios of :func:`ratios_by_year` are: its log-normal interval from the four counts, which
+    takes the kilometres as exact, is widened by the square root of that table's ``dispersion`` of
+    the same group and measure, the ratio's year-to-year scatter beyond Poisson chance on the
+    ``KM_YEAR`` kilometres, with Student's t on its ``df``; both are given on the row. A year
+    estimated by another method is given on its own kilometres and compared with no other year,
+    since a difference would mix any change in travel with the change of method.
 
     Table 5's ``KM_YEAR`` row is the ``KM_YEAR`` release's kilometres but for a few vehicles it
     counts among the heavy trucks rather than the light ones (``validate.check_km_table_5``), so its
@@ -535,6 +548,9 @@ def ratios_by_exercise() -> pd.DataFrame:
         raise ValueError(f"km table 5 and the yearbook tables share no {KM_YEAR}")
     counts = pd.concat([_counts(year) for year in years], ignore_index=True)
     counts = counts.set_index(["year", "group"])
+    # Each ratio's year-to-year scatter on the KM_YEAR kilometres, from the pooled rows.
+    by_year = ratios_by_year()
+    scatter = by_year[by_year.pooled].set_index(["group", "measure"])
     methods = risk_trends.KM_METHODS
     denominator = (
         f"vehicle-km on all roads in the same year, table 5 of DGT's {release} kilometre release"
@@ -557,15 +573,17 @@ def ratios_by_exercise() -> pd.DataFrame:
                 )
                 same = methods[year] == methods[KM_YEAR]
                 change = (np.nan, np.nan, np.nan)
+                dispersion, df = np.nan, np.nan
                 if same and year != KM_YEAR:
                     value = ratio[0] / base_ratio
-                    half = risk_trends.NORMAL_QUANTILE * np.sqrt(
-                        1 / count + 1 / car_count + 1 / base_count + 1 / base_cars
-                    )
+                    dispersion = float(scatter.loc[(group, measure), "dispersion"])
+                    df = int(scatter.loc[(group, measure), "df"])
+                    half = _widened_half(dispersion, df, count, car_count, base_count, base_cars)
                     change = (value, value * np.exp(-half), value * np.exp(half))
                 records.append(
                     {
                         "year": year,
+                        "release": release,
                         "method": methods[year],
                         "same_approach_as_base": same,
                         "group": group,
@@ -582,6 +600,8 @@ def ratios_by_exercise() -> pd.DataFrame:
                         "change_from_base": change[0],
                         "change_from_base_low": change[1],
                         "change_from_base_high": change[2],
+                        "dispersion": dispersion,
+                        "df": df,
                         "denominator": denominator,
                     }
                 )
