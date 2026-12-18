@@ -445,6 +445,9 @@ def _facts() -> SimpleNamespace:
     # urban roads: inside the city those records name none after the month below, so the later
     # crashes on them stay in towns (``dgt_coding.read_as_interurban``).
     rondes_now = int(recodings.loc[crossing_year, "barcelona_rondes_crashes"])
+    # The placeholder records' deaths the shares leave out, and those on roads the records do not
+    # name (``dgt_coding.recodings_by_year``).
+    placeholder_unnamed = int(recodings.placeholder_deaths_interurban_unnamed.sum())
     rondes_before = int(recodings.loc[crossing_year - 1, "barcelona_rondes_crashes"])
     rondes_month = calendar.month_name[
         int(recodings.loc[crossing_year, "barcelona_rondes_last_month"])
@@ -619,6 +622,13 @@ def _facts() -> SimpleNamespace:
         )
         and placeholder_deaths > 0
         and [int(y) for y in coverage.index[coverage.deaths_placeholder > 0]] == [km_last],
+        "the placeholder deaths the shares leave out are those the recodings table reads as "
+        "interurban, most of them on roads the records do not name": bool(
+            recodings.placeholder_deaths_interurban.reindex(coverage.index)
+            .eq(coverage.deaths_placeholder)
+            .all()
+        )
+        and placeholder_deaths / 2 < placeholder_unnamed <= placeholder_deaths,
         "interurban km per tonne grew, and faster after the fit than before": 0
         < drift_before
         < drift_after,
@@ -1255,7 +1265,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{WORDS[round(COVERAGE_TOLERANCE * 100)]} percentage point of it. The shares read the "
         "Catalan and Basque records' owners as described below, and leave out the "
         f"{_fmt_int(f.placeholder_deaths)} deaths recorded in {f.km_last} with placeholders for "
-        f'the road (<a href="data.html#coding-{f.km_last}">changes of {f.km_last}</a>). Measured '
+        "the crash's circumstances, "
+        f"{WORDS.get(f.placeholder_unnamed, _fmt_int(f.placeholder_unnamed))} of them naming no "
+        f'road (<a href="data.html#coding-{f.km_last}">changes of {f.km_last}</a>). Measured '
         "interurban kilometres per tonne of "
         f"national fuel grew {_fmt_pct(f.drift_before)} a year over {f.fuel_start}–{fit_end} "
         f"and {_fmt_pct(f.drift_after)} a year over {fit_end}–{f.km_last}.</p>"

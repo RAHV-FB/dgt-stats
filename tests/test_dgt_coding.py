@@ -151,6 +151,12 @@ def test_the_recodings_are_those_of_2025_alone() -> None:
     rest = table.rest_named_urban_crossing / table.rest_named_crashes
     assert rest.loc[2020:2024].min() <= rest.loc[2025] <= rest.loc[2020:2024].max()
     assert latest.placeholder_records == latest.placeholder_deaths == 14
+    # Ten of them are read as interurban, and the share of interurban deaths outside the
+    # measured networks leaves their deaths out; seven name no road, the others the C-25, the
+    # AP-7 and the A-2.
+    assert latest.placeholder_deaths_interurban == 10
+    assert latest.placeholder_deaths_interurban_unnamed == 7
+    assert before.placeholder_deaths_interurban.sum() == 0
     assert latest.island_zero_mainland == 23_371
     assert before.island_zero_mainland.max() == 70
     assert latest.basque_urban_crashes == 1_629 and table.loc[2024, "basque_urban_crashes"] == 2_043

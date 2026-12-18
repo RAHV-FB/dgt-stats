@@ -458,10 +458,15 @@ year and province by province.
   year coded 3, then 392-491 coded 5); in 2017-2020, 8-11% of the interurban crashes on numbered
   roads are coded 4 (municipal), against at most 0.2% in the other years; the A-8 in Bizkaia is
   coded 5 in 2016, and the AP- roads, coded 1 or 3 until 2020 (857 of 862 crashes), are coded 2 from
-  2021. The Ministry's yearbook counts the Basque provincial councils' networks with the regional
-  ones (note (2) of its table 1.2.13), so `dgt_coding.on_measured_network` counts a crash on a
-  numbered Basque road (A-, AP-, N-, BI-, GI-) as on the measured networks whatever its code
-  (`road_class_basque_owner_coding`). In 2016 the Álava and Gipuzkoa records leave most of their
+  2021. The rule for the State's roads (above) finds the N- roads' change only where it leaves more
+  than half of a province's interurban crashes on roads named A-, AP- or N- off the measured
+  networks: in Gipuzkoa from 2021 and Bizkaia from 2022, not in Bizkaia in 2021 (48%) or in Álava in
+  any year (at most 19%, its N- roads carrying fewer of those crashes than its A- roads, coded 3).
+  No rule finds the municipal codes. The Ministry's yearbook counts the Basque provincial councils'
+  networks with the regional ones (note (2) of its table 1.2.13), so
+  `dgt_coding.on_measured_network` counts a crash on a numbered Basque road (A-, AP-, N-, BI-, GI-)
+  as on the measured networks whatever its code (`road_class_basque_owner_coding`). In 2016 the
+  Álava and Gipuzkoa records leave most of their
   roads unnamed: no crash is on a GI- road (480 in 2017) and, in Álava, none on an A- road but the
   A-1, while "No inventariada" holds 871 of the two provinces' 1,239 interurban crashes (20 in
   2017). For those crashes the owner code alone decides: 863 are coded 3 and counted, and 8, with

@@ -757,7 +757,10 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
       measured networks counts outside them (read as interurban, :func:`read_as_interurban`, and
       off the networks, :func:`on_measured_network`), ``catalan_deaths_outside_unnamed`` those on a
       road the records do not name;
-    * ``placeholder_records`` and ``placeholder_deaths`` (:func:`placeholder_records`);
+    * ``placeholder_records`` and ``placeholder_deaths`` (:func:`placeholder_records`), and
+      ``placeholder_deaths_interurban``, the deaths among them read as interurban, which the share
+      of interurban deaths outside the measured networks counts in neither group, and
+      ``placeholder_deaths_interurban_unnamed`` those on a road the records do not name;
     * ``basque_interurban_crashes``, ``basque_urban_crashes`` and ``basque_deaths``, the Basque
       provinces' crashes by DGT's zone and their deaths within 30 days, ``basque_urban_<capital>``
       the urban crashes of each of the three capitals (:data:`BASQUE_CAPITALS`), and
@@ -855,6 +858,10 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             ),
             "placeholder_records": placeholders,
             "placeholder_deaths": deaths.where(placeholders, 0),
+            "placeholder_deaths_interurban": deaths.where(placeholders & read_interurban, 0),
+            "placeholder_deaths_interurban_unnamed": deaths.where(
+                placeholders & read_interurban & no_road, 0
+            ),
             "basque_interurban_crashes": basque & interurban,
             "basque_urban_crashes": basque & ~interurban,
             "basque_deaths": deaths.where(basque, 0),
@@ -1249,8 +1256,8 @@ def detector_checks(
             state.name_rule.astype(bool).all()
         )
         and bool((state.state_road_on_networks == state.state_road_crashes).all()),
-        "the four Catalan provinces' records code those roads so together, from one year to the "
-        "last": set(catalan_state.province) == catalan
+        "the four Catalan provinces' records code the roads named A-, AP- or N- off the networks "
+        "together, from one year to the last": set(catalan_state.province) == catalan
         and len(catalan_state) == len(catalan) * len(catalan_state_years)
         and _run_to_last(catalan_state_years, last),
         "outside the provinces a name rule reads, a region's records recode their numbered roads' "
