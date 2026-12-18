@@ -119,8 +119,8 @@ Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.
   share is 5.9 times a car's in 2022, the highest of 2020–2025, and 5.0 times over those years.
   Their occupants average 0.18 deaths per truck in a fatal crash, so most who died were outside it.
 
-Main limit: the kilometres are DGT's modelled estimates for groups of vehicles, 2024's and 2025's by
-other methods; the intervals cover chance in crash counts only, treating vehicles as independent.
+Main limit: the kilometres are DGT's modelled estimates, valid for groups of vehicles, and the
+intervals cover chance in the crash counts only, treating each vehicle as independent.
 
 ## 7. How do speed and the other recorded factors relate to deaths?
 
