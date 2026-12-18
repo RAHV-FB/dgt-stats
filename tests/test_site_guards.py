@@ -29,6 +29,7 @@ NEEDED = (
     "longrun_series",
     "longrun_projection_backtest",
     "longrun_km_check",
+    "longrun_km_panel",
     "risk_trend_reading_backtest",
     "risk_national_numerator",
     "risk_coverage",
@@ -323,6 +324,40 @@ def test_the_fuel_check_says_from_when_both_ratios_stand_above_their_trends(
     # Per measured kilometre below its trend after the fuel ratio's highest year.
     mutate("longrun_km_check", set_ratios({("per_km", 2024): 0.99}))
     with pytest.raises(ValueError, match="both stand above their trends in every year"):
+        long_run.page_long_run(captions)
+
+
+def test_the_growth_in_kilometres_per_tonne_is_also_given_before_the_estimated_year(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """Against 2019 the page sets the yearly growth in kilometres per tonne of fuel that would
+    bring the admissions rise within ordinary variation beside the growth on the measured
+    interurban roads, to the last year and to the year before, leaving out the last year's partly
+    estimated kilometres. The second growth is read from the table, and a table in which
+    kilometres per tonne grew to that year by less than the first stops the build."""
+    page = _text(long_run.page_long_run(captions))
+    assert (
+        "after almost no growth over 2013–2019; to 2024, before the partly estimated kilometres of "
+        "2025, they grew 1.1% a year." in page
+    )
+    panel = _table("longrun_km_panel").set_index("year")
+
+    def grown(rate: float) -> Change:
+        def change(table: pd.DataFrame) -> pd.DataFrame:
+            table = table.copy()
+            value = float(panel.loc[2019, "km_per_tonne"]) * (1 + rate) ** 5
+            table.loc[table.year == 2024, "km_per_tonne"] = value
+            return table
+
+        return change
+
+    mutate("longrun_km_panel", grown(0.009))
+    page = _text(long_run.page_long_run(captions))
+    assert (
+        "; to 2024, before the partly estimated kilometres of 2025, they grew 0.9% a year." in page
+    )
+    mutate("longrun_km_panel", grown(0.003))
+    with pytest.raises(ValueError, match="to the last year and to the year before its partly"):
         long_run.page_long_run(captions)
 
 

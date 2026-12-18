@@ -2554,6 +2554,30 @@ def test_since_2019_says_how_far_each_denominator_moved(built: Path) -> None:
         f"road fuel sold grew {components._fmt_pct(fuel)}, less than deaths" in since
     )
     assert "fuel sales fell" not in since
+    # The growth in measured kilometres per tonne since 2019 is given to the last year and to the
+    # year before its partly estimated kilometres, each faster than the drift that would bring
+    # the admissions rise per tonne within ordinary variation.
+    per_tonne = pd.read_csv(TABLES_DIR / "longrun_km_panel.csv").set_index("year").km_per_tonne
+    km_last = int(per_tonne.index.max())
+
+    def growth(end: int) -> float:
+        return float(per_tonne[end] / per_tonne[2019]) ** (1 / (end - 2019)) - 1
+
+    assert km_last == last
+    assert (
+        f"kilometres per tonne of fuel grew {components._fmt_pct(growth(km_last))} a year from "
+        f"2019 to {km_last}, after almost no growth over 2013–2019; to {km_last - 1}, before the "
+        f"partly estimated kilometres of {km_last}, they grew "
+        f"{components._fmt_pct(growth(km_last - 1))} a year."
+    ) in since
+    index = pd.read_csv(TABLES_DIR / "risk_index.csv")
+    hosp = index[
+        (index.year == last)
+        & (index.outcome == "hospitalised_30d")
+        & (index.denominator == "road_fuel")
+    ]
+    threshold = float(hosp.ratio_low_yty.iloc[0]) ** (1 / (last - 2019)) - 1
+    assert 0 < threshold < min(growth(km_last), growth(km_last - 1))
 
 
 def test_the_coverage_shift_is_read_by_road_name_and_holds_without_catalonia(

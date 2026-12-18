@@ -535,10 +535,13 @@ def _facts() -> SimpleNamespace:
         return (float(per_tonne.loc[b]) / float(per_tonne.loc[a])) ** (1 / (b - a)) - 1
 
     drift_before, drift_after = drift(fuel_start, fit_end), drift(fit_end, km_last)
+    # The same growth after the fit to the year before the last, leaving out the last year's
+    # kilometres, which the yearbook partly estimates.
+    drift_earlier = drift(fit_end, km_last - 1)
     # How much faster a year measured interurban km per tonne grew after the fit than before: to
-    # the last year of kilometres, which the yearbook partly estimates, and to the year before it.
+    # the last year of kilometres and to the year before it.
     drift_extra = (1 + drift_after) / (1 + drift_before) - 1
-    drift_extra_earlier = (1 + drift(fit_end, km_last - 1)) / (1 + drift_before) - 1
+    drift_extra_earlier = (1 + drift_earlier) / (1 + drift_before) - 1
 
     # The extra annual growth of km per tonne of fuel from the first projected year that would
     # close a year's gap to the per-fuel trend. Beyond one year ahead the trend's range is too
@@ -967,10 +970,14 @@ def _facts() -> SimpleNamespace:
             same_trend
         ),
         "measured interurban kilometres per tonne grew faster after the base year than the "
-        "admissions threshold against it, after almost no growth over the scatter window, and "
-        "less than would close the gap to the trend": hosp_drift < drift_after
-        and abs(drift(scatter_first, fit_end)) < 0.001
-        and (1 + drift_after) / (1 + drift(scatter_first, fit_end)) - 1 < hosp_trend_drift,
+        "admissions threshold against it, to the last year and to the year before its partly "
+        "estimated kilometres, after almost no growth over the scatter window, and less than "
+        "would close the gap to the trend": all(
+            hosp_drift < growth
+            and (1 + growth) / (1 + drift(scatter_first, fit_end)) - 1 < hosp_trend_drift
+            for growth in (drift_after, drift_earlier)
+        )
+        and abs(drift(scatter_first, fit_end)) < 0.001,
         "annual counts scatter more than Poisson chance": all(
             float(scatter.loc[o, "dispersion"]) > 1 for o in ("deaths_30d", "hospitalised_30d")
         ),
@@ -1110,8 +1117,10 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"variation had kilometres per tonne of fuel grown {_points_up(f.hosp_drift)}% a year "
         f"since {base}.</p><p>On the interurban roads whose traffic is measured, kilometres per "
         f"tonne of fuel grew {_fmt_pct(f.drift_after)} a year from {f.fit_end} to {f.km_last}, "
-        f"after almost no growth over {f.scatter_first}–{f.fit_end}. Admissions, unlike deaths, "
-        "depend on how completely the lesser casualties are recorded.</p>"
+        f"after almost no growth over {f.scatter_first}–{f.fit_end}; to {f.km_last - 1}, before "
+        f"the partly estimated kilometres of {f.km_last}, they grew {_fmt_pct(f.drift_earlier)} "
+        "a year. Admissions, unlike deaths, depend on how completely the lesser casualties are "
+        "recorded.</p>"
         f"<p>Of the {_fmt_int(rise['hospitalised_30d'])} more people admitted in {last} than in "
         f"{base}, {_fmt_int(rise['hospitalised_urban'])} were hurt on urban streets. Riders of "
         "personal mobility vehicles, such as electric scooters, and of other vehicles account for "
