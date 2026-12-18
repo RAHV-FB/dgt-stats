@@ -556,11 +556,9 @@ def _vehicles() -> list[str]:
     bike_pooled = float(f.bike_fatal.loc[f.span, "ratio_per_bn_km"])
     fatal_shares = f.truck_fatal_shares
     years = f"{f.first_year}–{f.last_year}"
-    # The one later year whose kilometres DGT estimated by the approach of the year compared, and
-    # the years it estimated by other methods.
+    # The one later year whose kilometres DGT estimated by the approach of the year compared.
     (later,) = f.later
     bike_later = f.bike_own.loc[later]
-    other_methods = _join([f"{year}'s" for year in f.other_years])
     _require(
         "vehicles",
         {
@@ -610,9 +608,8 @@ def _vehicles() -> list[str]:
         "Which vehicles are in the most fatal crashes?",
         "Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.",
         claims,
-        "the kilometres are DGT's modelled estimates for groups of vehicles, "
-        f"{other_methods} by other methods; the intervals cover chance in crash counts only, "
-        "treating vehicles as independent.",
+        "the kilometres are DGT's modelled estimates, valid for groups of vehicles, and the "
+        "intervals cover chance in the crash counts only, treating each vehicle as independent.",
     )
 
 
