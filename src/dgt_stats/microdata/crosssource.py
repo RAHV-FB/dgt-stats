@@ -3,7 +3,8 @@
 No crash in one source is matched to a crash in another. Catalonia's file has no identifier,
 Barcelona's identifier exists only in Barcelona's tables, and the DGT microdata's identifier only
 in the DGT file; date, place or casualty matching would be a guess and is forbidden by the data
-contract. Three comparisons are legitimate because both sides share a real key:
+contract. The comparisons below are legitimate because both sides share a real key (the fourth
+reads DGT's records alone):
 
 1. **Catalonia against the DGT microdata, by province and year.** Key: the four Catalan
    demarcations, which are the provinces with INE codes 08, 17, 25 and 43, and the calendar
@@ -25,10 +26,20 @@ contract. Three comparisons are legitimate because both sides share a real key:
    by zone and for pedestrians struck, and the fatal share of the crashes with a death or serious
    injury within 24 hours under each definition. It shows how far the Catalan file's 24-hour
    definition changes a comparison between zones; no Catalan crash is matched.
+5. **Barcelona against DGT's records of the city, by month** (``barcelona_vs_dgt``). Key: the
+   municipality (DGT's ``COD_MUNICIPIO`` 08019, INE's code for Barcelona; the Guàrdia Urbana's
+   files hold the crashes it attended in the city) and the year and month of the crash. Unit
+   before: one crash in each source. Unit after: one month with each source's counts side by side,
+   each under its own definitions. The Guàrdia Urbana's crash table holds every crash it attended,
+   with or without a victim, and counts at 24 hours: deaths within 24 hours, serious injuries (more
+   than 24 hours in hospital, with the people who died later) and slight injuries, among them the
+   people who refused medical care. DGT's records hold injury crashes, count their victims at 24
+   hours and at 30 days, and count a person injured but not hospitalised only if the health
+   services attended them (Orden INT/2223/2014, annex II.B). Close totals are not agreement of the
+   records: with no shared identifier, the counts cannot show that the two files hold the same
+   crashes, nor which crashes either leaves out.
 
-Barcelona 2025 is compared with nothing. DGT's records from 2025 hold the city's crashes too, but
-the Guàrdia Urbana's table holds more crashes than DGT's records of the city and neither file says
-which crashes the other leaves out; INE's table is by province rather than municipality, and
+Nothing else meets Barcelona's files: INE's table is by province rather than municipality, and
 Catalonia's file ends in 2023.
 """
 
@@ -36,8 +47,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from dgt_stats import io_population, road_class
-from dgt_stats.microdata import catalonia
+from dgt_stats import dgt_coding, io_population, road_class
+from dgt_stats.microdata import barcelona, catalonia
 from dgt_stats.microdata.descriptive import CATALAN_LABELS
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
@@ -254,12 +265,138 @@ def late_deaths() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# DGT's counts of a city's crash records, at 24 hours and at 30 days (``TOTAL_*``), under the
+# names of the comparison with the Guàrdia Urbana's files.
+DGT_CITY_COUNTS = {
+    "dgt_victims_24h": "TOTAL_VICTIMAS_24H",
+    "dgt_hospitalised_24h": "TOTAL_HG24H",
+    "dgt_not_hospitalised_24h": "TOTAL_HL24H",
+    "dgt_deaths_24h": "TOTAL_MU24H",
+    "dgt_deaths_30d": "TOTAL_MU30DF",
+}
+BCN_VS_DGT_COLUMNS = [
+    "year",
+    "month",
+    "gu_crashes",
+    "gu_crashes_with_victim",
+    "dgt_crashes",
+    "dgt_crashes_with_victim_24h",
+    "gu_victims",
+    "dgt_victims_24h",
+    "gu_serious_injuries",
+    "dgt_hospitalised_24h",
+    "gu_slight_injuries",
+    "gu_refused_care",
+    "gu_crashes_refused_care_only",
+    "dgt_not_hospitalised_24h",
+    "gu_deaths_24h",
+    "dgt_deaths_24h",
+    "gu_deaths_after_24h",
+    "dgt_deaths_30d",
+]
+
+
+def dgt_city_months(years: list[int]) -> pd.DataFrame:
+    """DGT's crash records of Barcelona city (``dgt_coding.BARCELONA_CITY``) by year and month:
+    the records, those with a victim within 24 hours (a record without one counts only a death
+    after the first day), and their victims at 24 hours with the deaths within 30 days."""
+    columns = ["ANYO", "MES", "COD_MUNICIPIO", *DGT_CITY_COUNTS.values()]
+    dgt = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=columns)
+    city = dgt.COD_MUNICIPIO.astype("string").str.strip().eq(dgt_coding.BARCELONA_CITY)
+    dgt = dgt[city.fillna(False).to_numpy(dtype=bool)]
+    counts = pd.DataFrame(
+        {
+            name: pd.to_numeric(dgt[column], errors="coerce").fillna(0).astype(int).to_numpy()
+            for name, column in DGT_CITY_COUNTS.items()
+        }
+    )
+    counts["year"] = pd.to_numeric(dgt.ANYO, errors="coerce").astype(int).to_numpy()
+    counts["month"] = pd.to_numeric(dgt.MES, errors="coerce").astype(int).to_numpy()
+    counts = counts[counts.year.isin(years)]
+    counts["dgt_crashes"] = 1
+    counts["dgt_crashes_with_victim_24h"] = counts.dgt_victims_24h.gt(0).astype(int)
+    return counts.groupby(["year", "month"]).sum().reset_index()
+
+
+def guardia_urbana_months() -> pd.DataFrame:
+    """The Guàrdia Urbana's crash and person tables by year and month of the crash: the crashes
+    it attended and those with a victim, the victims by severity as its crash table counts them,
+    and from its person table the deaths after the first 24 hours, the slightly injured who
+    refused medical care and the crashes whose casualties in that table all refused it."""
+    crashes = barcelona.read_crashes()
+    people = barcelona.read_people()
+    key = barcelona.KEY
+    # The person table's dates are the crash table's (one source, one key); the month is read
+    # from the crash.
+    people = people[[key, "victimisation", "injury_severity"]].merge(
+        crashes[[key, "year", "month"]], on=key, how="left", validate="many_to_one"
+    )
+    casualties = people[people.injury_severity.isin(barcelona.CASUALTY_SEVERITIES)]
+    with_victim = crashes.loc[crashes.n_victims.gt(0), key]
+    casualties = casualties[casualties[key].isin(with_victim)]
+    refused_only = casualties.groupby(key).victimisation.agg(
+        lambda v: bool((v == barcelona.REFUSED_CARE).all())
+    )
+    frame = crashes.assign(
+        gu_crashes=1,
+        gu_crashes_with_victim=crashes.n_victims.gt(0).astype(int),
+        gu_crashes_refused_care_only=crashes[key].map(refused_only).fillna(False).astype(int),
+    ).rename(
+        columns={
+            "n_victims": "gu_victims",
+            "n_serious_injuries": "gu_serious_injuries",
+            "n_minor_injuries": "gu_slight_injuries",
+            "n_deaths": "gu_deaths_24h",
+        }
+    )
+    sums = [
+        "gu_crashes",
+        "gu_crashes_with_victim",
+        "gu_victims",
+        "gu_serious_injuries",
+        "gu_slight_injuries",
+        "gu_crashes_refused_care_only",
+        "gu_deaths_24h",
+    ]
+    out = frame.groupby(["year", "month"])[sums].sum()
+    people = people.assign(
+        gu_refused_care=people.victimisation.eq(barcelona.REFUSED_CARE).astype(int),
+        gu_deaths_after_24h=people.victimisation.eq(barcelona.DIED_AFTER_24H).astype(int),
+    )
+    out = out.join(
+        people.groupby(["year", "month"])[["gu_refused_care", "gu_deaths_after_24h"]].sum()
+    )
+    return out.fillna(0).astype(int).reset_index()
+
+
+def barcelona_vs_dgt() -> pd.DataFrame:
+    """The Guàrdia Urbana's counts beside DGT's records of the city, one row per month of the years
+    the Guàrdia Urbana's files cover; every DGT count is zero in a month DGT's records lack."""
+    gu = guardia_urbana_months()
+    years = sorted(int(year) for year in gu.year.unique())
+    dgt = dgt_city_months(years)
+    missing = sorted(set(years) - set(dgt.year))
+    if missing:
+        raise ValueError(f"DGT's records hold no crash of Barcelona city in {missing}")
+    grid = pd.MultiIndex.from_product([years, range(1, 13)], names=["year", "month"])
+    out = (
+        gu.set_index(["year", "month"])
+        .join(dgt.set_index(["year", "month"]), how="outer")
+        .reindex(grid)
+        .fillna(0)
+        .astype(int)
+        .reset_index()
+    )
+    return out[BCN_VS_DGT_COLUMNS]
+
+
 def write() -> dict[str, pd.DataFrame]:
     tables = {
         "cat_vs_dgt_province_year": catalonia_vs_dgt(),
         "cat_per_resident_province_year": catalonia_per_resident(),
         "cat_road_type_by_year": road_type_by_year(),
         "cat_dgt_late_deaths": late_deaths(),
+        "bcn_vs_dgt_month": barcelona_vs_dgt(),
     }
     for name, frame in tables.items():
         frame.to_csv(TABLES_DIR / f"{name}.csv", index=False, float_format="%.6g")

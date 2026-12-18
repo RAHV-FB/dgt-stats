@@ -503,7 +503,8 @@ def barcelona_files() -> list[tuple[str, str, str]]:
         ("known recording artefacts", "; ".join(artefacts), "measured"),
         (
             "used for",
-            "person and crash severity shares, road users, recorded causes",
+            "person and crash severity shares, road users, recorded causes; monthly totals "
+            "beside DGT's records of the city",
             "documentation",
         ),
         (

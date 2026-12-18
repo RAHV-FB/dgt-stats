@@ -95,6 +95,12 @@ VICTIMISATION: dict[str, tuple[str, str]] = {
     "": ("not_recorded", "not_recorded"),
 }
 SEVERITY_TARGET = {"uninjured": 0, "minor": 0, "serious": 1, "fatal": 1}
+# A casualty is a person record with an injury, slight to fatal; the two categories DGT's
+# definitions treat apart: a slight injury the person refused care for, and a death after the
+# first 24 hours (which the crash table counts as a serious injury).
+CASUALTY_SEVERITIES = ("minor", "serious", "fatal")
+REFUSED_CARE = VICTIMISATION["Ferit lleu: Rebutja assistència sanitària"][0]
+DIED_AFTER_24H = VICTIMISATION["Mort (després de 24h posteriors accident)"][0]
 
 MEDIATE_CAUSES = {
     "Alcoholèmia": ("alcohol", "alcohol"),

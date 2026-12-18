@@ -410,7 +410,9 @@ def _meeting(cat_dgt: pd.DataFrame) -> str:
         "<p>The files share no identifier, and crashes are not matched on date or place. The "
         "Catalan file's fatal crashes equal DGT's crashes with a death within 24 hours in every "
         f"province and year of {period} "
-        '(<a href="catalonia.html#dgt-agreement">Catalonia</a>). The Catalan severity model\'s '
+        '(<a href="catalonia.html#dgt-agreement">Catalonia</a>). Barcelona\'s crash and person '
+        "tables are set beside DGT's records of the city in totals by month only "
+        '(<a href="data.html#barcelona-dgt">methodology</a>). The Catalan severity model\'s '
         "inputs are recorded in no other source, so it is tested only within the Catalan file "
         '(<a href="severity-models.html">Severity models</a>). The rates per kilometre by '
         "driver age divide counts of drivers by age by the travel surveys' kilometres by age, "
