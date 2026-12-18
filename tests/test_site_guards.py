@@ -3,9 +3,9 @@
 Each test changes one result table in memory, as the page reads it, and builds the section that
 describes it: either the section's check stops the build, or the sentence follows the table. No
 file is written. The sentences are the methodology page's on the checks on the data, the rates and
-their denominators, the speed report, the long-run trends, the drivers of unrecorded age and the
-fields the missing-values figure leaves out, and the sources page's on unrecorded fields in DGT's
-records.
+their denominators, the speed report, the long-run trends, the drivers of unrecorded age, the
+fields the missing-values figure leaves out and Barcelona's records against DGT's, and the sources
+page's on unrecorded fields in DGT's records.
 """
 
 from __future__ import annotations
@@ -316,3 +316,69 @@ def test_the_catalonia_notes_have_no_doubled_article(captions: dict[str, str]) -
     notes = _text(regional._catalonia_notes(captions))
     assert "repository's the" not in notes
     assert "the consistency checks on the file are in the downloads of that page" in notes
+
+
+def _month_row(frame: pd.DataFrame, month: int) -> pd.Series:
+    return frame.month.eq(month)
+
+
+def test_the_barcelona_comparison_names_the_month_the_table_sets_apart(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    import calendar
+
+    months = _table("bcn_vs_dgt_month")
+    gap = (months.gu_crashes_with_victim - months.dgt_crashes_with_victim_24h).abs()
+    apart = int(months.month[(gap / months.dgt_crashes_with_victim_24h).idxmax()])
+    # Another month takes its gap, and it the other month's: the sentence follows the month the
+    # table now sets apart.
+    other = 1 if apart != 1 else 2
+
+    def move(frame: pd.DataFrame) -> pd.DataFrame:
+        gaps = frame.gu_crashes_with_victim - frame.dgt_crashes_with_victim_24h
+        first, second = _month_row(frame, apart), _month_row(frame, other)
+        frame.loc[first, "gu_crashes_with_victim"] = (
+            frame.loc[first, "dgt_crashes_with_victim_24h"] + gaps[second].iloc[0]
+        )
+        frame.loc[second, "gu_crashes_with_victim"] = (
+            frame.loc[second, "dgt_crashes_with_victim_24h"] + gaps[first].iloc[0]
+        )
+        return frame
+
+    mutate("bcn_vs_dgt_month", move)
+    notes = _text(regional._barcelona_dgt_notes())
+    assert f"except in {calendar.month_name[other]}, when the force recorded" in notes
+
+
+def test_the_barcelona_comparison_stops_when_no_month_or_two_months_stand_apart(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    def close_every_month(frame: pd.DataFrame) -> pd.DataFrame:
+        frame["gu_crashes_with_victim"] = frame.dgt_crashes_with_victim_24h
+        return frame
+
+    mutate("bcn_vs_dgt_month", close_every_month)
+    with pytest.raises(ValueError, match="in one month only"):
+        regional._barcelona_dgt_facts()
+
+    def two_months_apart(frame: pd.DataFrame) -> pd.DataFrame:
+        frame["gu_crashes_with_victim"] = (frame.dgt_crashes_with_victim_24h * 1.2).round()
+        return frame
+
+    mutate("bcn_vs_dgt_month", two_months_apart)
+    with pytest.raises(ValueError, match="in one month only"):
+        regional._barcelona_dgt_facts()
+
+
+def test_the_slight_injuries_sentence_needs_dgt_s_count_near_the_force_s(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    # Were DGT's records of the city short of the people who refused medical care, the sentence
+    # that DGT's records hold about as many slightly injured people would no longer hold.
+    def short_of_refusals(frame: pd.DataFrame) -> pd.DataFrame:
+        frame["dgt_not_hospitalised_24h"] = frame.gu_slight_injuries - frame.gu_refused_care
+        return frame
+
+    mutate("bcn_vs_dgt_month", short_of_refusals)
+    with pytest.raises(ValueError, match="about as many injured people not in hospital"):
+        regional._barcelona_dgt_facts()

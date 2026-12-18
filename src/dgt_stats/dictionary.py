@@ -2585,6 +2585,47 @@ TABLES: dict[str, Table] = {
             "crashes_with_more_than_one_row": "Crashes with more than one row.",
         },
     ),
+    "bcn_vs_dgt_month": Table(
+        "The Guàrdia Urbana's crash and person tables for Barcelona beside DGT's crash records of "
+        "the city (municipality code 08019), by month, each source under its own definitions. A "
+        "comparison of totals: no crash is matched, and close totals do not show that the two "
+        "hold the same crashes. One row per month.",
+        ("bcn", "dgt"),
+        {
+            "year": "Calendar year.",
+            "month": "Month of the crash (1 to 12).",
+            "gu_crashes": "Crashes the Guàrdia Urbana attended, with or without a victim.",
+            "gu_crashes_with_victim": "Of them, crashes with at least one victim in its crash "
+            "table.",
+            "dgt_crashes": "DGT's crash records in the municipality, each an injury crash.",
+            "dgt_crashes_with_victim_24h": "Of them, records with a victim within 24 hours (a "
+            "record without one counts only a death after the first day).",
+            "gu_victims": "Victims in the Guàrdia Urbana's crash table: deaths within 24 hours "
+            "and serious and slight injuries.",
+            "dgt_victims_24h": "DGT: victims counted at 24 hours (deaths, people in hospital for "
+            "more than 24 hours and other injured people).",
+            "gu_serious_injuries": "Seriously injured in the Guàrdia Urbana's crash table: people "
+            "in hospital for more than 24 hours, with the people who died after the first 24 "
+            "hours.",
+            "dgt_hospitalised_24h": "DGT: people in hospital for more than 24 hours, counted at "
+            "24 hours.",
+            "gu_slight_injuries": "Slightly injured in the Guàrdia Urbana's crash table, people "
+            "who refused medical care among them.",
+            "gu_refused_care": "Person records of slightly injured people who refused medical "
+            "care.",
+            "gu_crashes_refused_care_only": "Crashes with a victim whose casualties in the person "
+            "table all refused medical care.",
+            "dgt_not_hospitalised_24h": "DGT: injured people not in hospital for more than 24 "
+            "hours, counted at 24 hours; DGT's definition counts them only if the health "
+            "services attended them.",
+            "gu_deaths_24h": "Deaths within 24 hours in the Guàrdia Urbana's crash table.",
+            "dgt_deaths_24h": "DGT: deaths within 24 hours.",
+            "gu_deaths_after_24h": "Person records of people who died after the first 24 hours "
+            "(the category states no upper limit); the crash table counts them among the "
+            "seriously injured.",
+            "dgt_deaths_30d": "DGT: deaths within 30 days.",
+        },
+    ),
     # ------------------------------------------------------------------ the Catalan severity model
     "sev_contrasts": Table(
         "The Catalan severity model's predicted fatal share for a reference crash and for each "

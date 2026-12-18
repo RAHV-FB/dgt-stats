@@ -377,9 +377,11 @@ associations, not a prediction tool: the national microdata hold no driver, vehi
 `scripts/microdata.py`). The Catalan file holds crashes with a death or serious injury, so it
 supports the frequency of serious crashes and severity among them, never the chance of a crash. Its
 fatal counts equal DGT's 24-hour counts province by province and year (2016-2023), so its severity is
-read on the 24-hour definition. The Barcelona files are six tables sharing a case number. The two
-cause tables are aggregated to one row per crash before any join, and the vehicle table, which has
-no vehicle key, is only counted. Each table is read from a fixed file named in
+read on the 24-hour definition. The Barcelona files are six tables sharing a case number; they
+meet DGT's records of the city only in monthly totals, each source under its own definitions
+(`bcn_vs_dgt_month`), which are close over the year but not in every month. The two cause tables
+are aggregated to one row per crash before any join, and the vehicle table, which has no vehicle
+key, is only counted. Each table is read from a fixed file named in
 `microdata/sources.py` and listed with its checksum in the manifest, and on reading only the
 column names are normalised. Cleaning rules that interpret a value (blank Barcelona counts are
 zeros, the Catalan speed field is a code where the generic limit applies) are checked on every

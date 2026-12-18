@@ -1,5 +1,7 @@
 """The microdata pages: numbers come from the result tables, never from the page code."""
 
+import calendar
+import html
 import math
 import re
 
@@ -177,6 +179,86 @@ def test_barcelona_headline_numbers_come_from_the_tables(pages: dict[str, str]) 
     )
     notes = _notes(pages["data"], "barcelona-method")
     assert f"counts {_fmt_int(missing)} more slightly injured people than the person table" in notes
+
+
+def _plain(text: str) -> str:
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+
+
+def test_barcelona_counts_are_set_beside_dgt_s_records_of_the_city(
+    pages: dict[str, str],
+) -> None:
+    from dgt_stats.microdata import crosssource
+
+    months = _table("bcn_vs_dgt_month")
+    total = months.drop(columns=["year", "month"]).sum()
+    notes = _notes(pages["data"], "barcelona-method")
+    text = _plain(notes)
+    assert 'href="tables/bcn_vs_dgt_month.csv"' in notes
+    # The year's totals under each source's own definitions, and the definitions that differ.
+    assert (
+        f"the force recorded {_fmt_int(total.gu_crashes_with_victim)} crashes with a victim, and "
+        f"DGT's records hold {_fmt_int(total.dgt_crashes_with_victim_24h)} with a victim within "
+        "24 hours" in text
+    )
+    assert (
+        f"the victims number {_fmt_int(total.gu_victims)} against "
+        f"{_fmt_int(total.dgt_victims_24h)}" in text
+    )
+    assert (
+        f"counts as slightly injured {_fmt_int(total.gu_refused_care)} people who refused medical "
+        f"care, the only casualties its person table records in "
+        f"{_fmt_int(total.gu_crashes_refused_care_only)} crashes" in text
+    )
+    assert f"DGT also counts deaths within 30 days, {_fmt_int(total.dgt_deaths_30d)}" in text
+    # The attendance rule is DGT's definition, not a description of DGT's records: the totals
+    # leave open whether the records count the people who refused care. The definitions the note
+    # links to say the same.
+    assert (
+        "DGT's definition counts an injured person who was not in hospital for more than 24 "
+        "hours only if the health services attended them" in text
+    )
+    assert "DGT counts an injured person" not in text
+    assert (
+        f"DGT's records hold {_fmt_int(total.dgt_not_hospitalised_24h)} injured people who were "
+        "not in hospital for more than 24 hours against the force's "
+        f"{_fmt_int(total.gu_slight_injuries)} slightly injured" in text
+    )
+    assert "or some of each; the totals cannot tell which" in text
+    assert "by DGT's definition a slight injury needs medical care" in _plain(pages["data"])
+    # The month that differs most is named with its counts; agreement of the totals is not read
+    # as agreement of the records.
+    gap = months.gu_crashes_with_victim - months.dgt_crashes_with_victim_24h
+    worst = months.loc[(gap.abs() / months.dgt_crashes_with_victim_24h).idxmax()]
+    month = calendar.month_name[int(worst.month)]
+    assert (
+        f"except in {month}, when the force recorded {_fmt_int(worst.gu_crashes_with_victim)} "
+        f"and DGT's records hold {_fmt_int(worst.dgt_crashes_with_victim_24h)}" in text
+    )
+    assert "Close totals do not show that the two files hold the same crashes" in text
+    # The Barcelona page says what the comparison does and does not show beside its limits, and
+    # the sources page names it among the places where sources meet.
+    page = _plain(pages["barcelona"])
+    assert (
+        f"DGT's records of the city hold {_fmt_int(total.dgt_crashes_with_victim_24h)} crashes "
+        f"with a victim within 24 hours against the force's "
+        f"{_fmt_int(total.gu_crashes_with_victim)}" in page
+    )
+    assert "close totals do not show that the two hold the same crashes" in page
+    assert 'href="data.html#barcelona-dgt"' in pages["barcelona"]
+    # Spain's figures come from DGT's records, which hold the city's crashes too (and Catalonia's):
+    # each regional summary says the other sources cover different sets of crashes, not other ones.
+    for slug in ("barcelona", "catalonia"):
+        summary = _plain(re.search(r'<p class="summary">(.*?)</p>', pages[slug], re.S).group(1))
+        assert "cover different sets of crashes" in summary, slug
+        assert "cover other crashes" not in summary, slug
+    assert "set beside DGT's records of the city in totals by month only" in _plain(
+        pages["sources"]
+    )
+    # The module that builds it no longer says Barcelona is compared with nothing.
+    assert "compared with nothing" not in crosssource.__doc__
+    assert "barcelona_vs_dgt" in crosssource.__doc__
+    assert "DGT's definition (Orden INT/2223/2014, annex II.B, 1.c)" in crosssource.__doc__
 
 
 def _fisher(a: pd.Series, b: pd.Series) -> float:

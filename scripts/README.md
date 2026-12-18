@@ -20,9 +20,10 @@ The command-line entry points. They run in this order, except that `analyse.py f
   them.
 - `microdata.py {build,quality,features,analyse,sources}`: the Catalan and Barcelona layers. `build`
   makes staging and processed tables from the raw files, `quality` the data-quality checks,
-  `features` the model matrices, `analyse` the descriptive tables, DGT's coding tables and the
-  reconciliation of the Catalan file with DGT's counts, and `sources` the comparison of how each
-  source is recorded (`source_comparison.csv`; the steps take under a minute together).
+  `features` the model matrices, `analyse` the descriptive tables, DGT's coding tables, the
+  reconciliation of the Catalan file with DGT's counts and the monthly comparison of the Barcelona
+  tables with DGT's records of the city (`bcn_vs_dgt_month`), and `sources` the comparison of how
+  each source is recorded (`source_comparison.csv`; the steps take under a minute together).
 - `severity_model.py`: the Catalan penalised logistic model, its nested rolling-origin evaluation
   against a simple table, and the tests within Catalonia (`sev_*` tables; about five minutes).
 - `emef.py {build,exposure,all}`: the EMEF 2014-2024 survey read and harmonised, and working-day

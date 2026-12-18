@@ -138,14 +138,16 @@ many-to-one. The vehicle table is staged and its rows counted; nothing else read
 Count cells leave zero blank. A cause flag says the cause was recorded; mediate causes have no
 explicit "none", so `False` means not recorded. Driver causes have no person or vehicle key and
 can never be attached to either. The vehicle table has more rows than reported vehicles and no
-vehicle identifier, so counting vehicles and per-vehicle rates are out of scope. Forbidden: any record-level link to Catalonia or
-the DGT microdata; any rate per resident (no municipal population denominator is held); any
-person-level use of the cause tables.
+vehicle identifier, so counting vehicles and per-vehicle rates are out of scope. Allowed: monthly
+totals beside DGT's records of the city (municipality `08019`), each source under its own
+definitions. Forbidden: any record-level link to Catalonia or the DGT microdata; any rate per
+resident (no municipal population denominator is held); any person-level use of the cause tables.
 
 ## Where sources meet
 
-Aggregates only: the Catalan file against the DGT microdata by province and year (2016-2023;
-counts compared, 24-hour definition validated) and by year and road type (each source in its own
-coding); the Catalan file per resident (a rate per resident, not risk); DGT drivers against two
+Aggregates only: the Catalan file against the DGT microdata by province and year (2016-2023; counts
+compared, 24-hour definition validated) and by year and road type (each source in its own coding);
+the Barcelona crash and person tables against DGT's records of the city by month (each source's own
+definitions); the Catalan file per resident (a rate per resident, not risk); DGT drivers against two
 regional surveys' working-day kilometres by age group (ratios between ages, with a sensitivity
 range). No record is matched in any of them.

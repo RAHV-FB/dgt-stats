@@ -44,7 +44,15 @@ across sources and there is no merged database.
   `rmgc-ncpb`, "Accidents de trànsit amb morts o ferits greus a Catalunya"
   (<https://analisi.transparenciacatalunya.cat/d/rmgc-ncpb>). The URL was not kept at download;
   on 8 October 2026 the file's row count and its yearly totals of deaths and serious injuries
-  equalled the portal's, whose rows were last updated on 5 December 2024.
+  equalled the portal's, whose rows were last updated on 5 December 2024. On 17 December 2026 the
+  portal's dataset still ended in 2023 (24,478 rows, the same date of last update), so no open
+  record file covers 2024 or 2025 and the Catalan analyses stay at 2010-2023. The Servei Català de
+  Trànsit's yearly report has a 2025 edition with the year's Catalan totals: Servei Català de
+  Trànsit, *Anuari estadístic d'accidents de trànsit a Catalunya 2025*, 10 December 2026:
+  <https://hdl.handle.net/20.500.14007/6850>. It is context only and is not archived: its PDF
+  reserves all rights ("Tots els drets reservats"), although the record of it in the
+  Generalitat's repository names CC BY-NC 4.0, so it is neither redistributed under `data/raw/`
+  nor used for a check, and it supplies no number to the study.
 - **Ajuntament de Barcelona** (the crashes are recorded by the Guàrdia Urbana, the city police):
   six tables of the crashes the Guàrdia Urbana attended in Barcelona in 2025, with the people,
   vehicle records, crash types and recorded causes, downloaded as `download.csv` to
@@ -622,7 +630,8 @@ figure from them.
 The regional files arrived under generic download names, kept in the manifest's `downloaded_as`
 column, and were filed under the descriptive names below. `src/dgt_stats/microdata/sources.py`
 names the file each table is read from. No record of one is linked to a record of another or of
-the DGT microdata.
+the DGT microdata; each meets DGT's records only in totals, the Catalan file by province and year
+and the Barcelona tables by month.
 
 | File (downloaded as) | Coverage | Content |
 |---|---|---|
@@ -642,6 +651,28 @@ those years. In the other years crashes on the same roads are coded `Carretera c
 AP-7 is a motorway in 108 of its 108 crashes of 2013-2015 and a conventional road in 413 of its 422
 crashes of the other years (`cat_road_type_by_year`, `cat_road_type_by_road`). Compare road types
 only within 2013-2015; the zone fields (`zona`, `D_SUBZONA`) do not change with it.
+
+The Barcelona tables are set beside DGT's records of the city, municipality `08019` in
+`COD_MUNICIPIO`, in totals by month, each source under its own definitions (`bcn_vs_dgt_month`,
+written by `microdata.crosssource.barcelona_vs_dgt`). The field descriptions on Open Data BCN name
+the crash table's counts and no more ("Nombre de morts", "Número de lesionats greus", "Número de
+víctimes implicades"); the person table's categories and the checks of `mq_bcn_count_semantics` show
+what they hold. `Numero_morts` counts the deaths within 24 hours; `Numero_lesionats_greus` the
+people in hospital for more than 24 hours and those who died after the first 24 hours ("Mort
+(després de 24h posteriors accident)", which states no upper limit); and `Numero_lesionats_lleus`
+the slight injuries, among them the people who refused medical care ("Ferit lleu: Rebutja
+assistència sanitària"). DGT's records count at 24 hours and at 30 days. DGT's definition (Orden
+INT/2223/2014, annex II.B, 1.c) counts an injured person who was not in hospital for more than 24
+hours only if "atendido por los servicios sanitarios correspondientes". In 2025 the force's crashes
+with a victim number 6,851, of the 7,741 it attended, and DGT's records with a victim within 24
+hours 6,827; the victims 8,636 and 8,622; the seriously injured 249 and the people in hospital for
+more than 24 hours 251; the deaths within 24 hours 11 and 13, and DGT's within 30 days 19. Month by
+month the crashes differ by at most 15, except in July (689 against 619). The force counts as
+slightly injured 762 people who refused medical care, the only casualties its person table records
+in 459 crashes, yet DGT's records hold 8,358 injured people who were not in hospital for more than
+24 hours against the force's 8,376 slightly injured: either DGT's records count those people too,
+or they hold about as many other casualties that the force's file lacks, or some of each. Close
+totals are not agreement of the records, and no crash is matched.
 
 ## Working-day mobility survey (`emef/`)
 
@@ -711,3 +742,5 @@ its other breakdowns are not republished.
   and EDM2018 for Madrid (weekdays, exact age). MOVILIA counts trips and travel time, not
   kilometres, and does not separate drivers from passengers.
 - Car-driving distance at 75 and over in the EMEF: the public files merge 65-74 and 75+.
+- Catalan crash records after 2023: the open file ends in 2023, and the Servei Català de Trànsit's
+  yearbook for 2025 is a report whose PDF reserves all rights (see Providers).

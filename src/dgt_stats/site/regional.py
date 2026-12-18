@@ -5,6 +5,7 @@ methodology page (``technical_notes``)."""
 
 from __future__ import annotations
 
+import calendar
 import math
 import re
 from types import SimpleNamespace
@@ -42,6 +43,8 @@ TITLES = dict(ALL_PAGES)
 # The sections of the methodology page that hold each page's technical notes.
 CAT_NOTES = "catalonia-method"
 BCN_NOTES = "barcelona-method"
+# The note on the Barcelona records against DGT's records of the city, within its section.
+BCN_DGT_NOTES = "barcelona-dgt"
 
 # How the Catalan breakdowns are named in tables, and the few category labels that read better
 # in another form. Only labels are changed; every number comes from the result table.
@@ -102,6 +105,11 @@ BCN_CRASH_TYPES = {
 }
 # Two groups' shares are told apart when a two-sided test of their difference passes at this level.
 APART = 0.05
+# The Guàrdia Urbana's and DGT's monthly counts of crashes with a victim are read as close where
+# they differ by at most this share of DGT's count; a month beyond it is named. The year's totals
+# are close within the smaller share.
+MONTH_GAP = 0.05
+YEAR_GAP = 0.01
 
 
 def _count_word(value: int) -> str:
@@ -640,8 +648,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
         "when a heavy vehicle was involved. These shares measure how often serious crashes were "
         "fatal, not how often crashes happen. "
         '<a href="severity.html">Spain\'s injury crashes</a> (deaths within 30 days) and '
-        '<a href="barcelona.html">Barcelona\'s records</a> cover other crashes, so their shares '
-        "differ."
+        '<a href="barcelona.html">Barcelona\'s records</a> cover different sets of crashes, so '
+        "their shares differ."
     )
 
     body += (
@@ -1249,6 +1257,163 @@ def _barcelona_facts() -> SimpleNamespace:
     return SimpleNamespace(**locals())
 
 
+def _barcelona_dgt_facts() -> SimpleNamespace:
+    """The Guàrdia Urbana's counts beside DGT's records of the city, by month, each under its own
+    definitions, with the checks that the sentences built on them still hold. No crash is
+    matched: the comparison is of totals (``crosssource.barcelona_vs_dgt``)."""
+    months = read_table("bcn_vs_dgt_month")
+    years = sorted(int(value) for value in months.year.unique())
+    _check(
+        len(years) == 1 and sorted(months.month) == list(range(1, 13)),
+        "barcelona",
+        "the comparison with DGT's records covers the twelve months of one year",
+    )
+    year = years[0]
+    total = months.drop(columns=["year", "month"]).sum().astype(int)
+    crash_gap = months.gu_crashes_with_victim - months.dgt_crashes_with_victim_24h
+    victim_gap = months.gu_victims - months.dgt_victims_24h
+    gap_share = crash_gap.abs() / months.dgt_crashes_with_victim_24h
+    close = gap_share <= MONTH_GAP
+    apart = months[~close]
+    _check(
+        len(apart) == 1 and int(crash_gap[~close].iloc[0]) > 0,
+        "barcelona",
+        "in one month only the force's crashes with a victim exceed DGT's by more than "
+        "the close months' margin, and in none do they fall short by as much",
+    )
+    exception = apart.iloc[0]
+    exception_month = calendar.month_name[int(exception.month)]
+    exception_excess = int(exception.gu_crashes_with_victim) / int(
+        exception.dgt_crashes_with_victim_24h
+    )
+    # The widest gap among the close months, in crashes and as a share of DGT's count that month:
+    # the same month by both measures.
+    widest = crash_gap[close].abs().idxmax()
+    widest_gap, widest_share = int(abs(crash_gap[widest])), float(gap_share[widest])
+    _check(
+        gap_share[close].idxmax() == widest,
+        "barcelona",
+        "the close month with the widest gap in crashes also has the widest gap as a share",
+    )
+    widest_victim_gap = int(victim_gap[close].abs().max())
+    _check(
+        widest_victim_gap > widest_gap,
+        "barcelona",
+        "the victims differ more from month to month than the crashes with a victim",
+    )
+    _check(
+        abs(int(crash_gap.sum())) < int(crash_gap.abs().sum()) / 4
+        and abs(int(victim_gap.sum())) < int(victim_gap.abs().sum()) / 4,
+        "barcelona",
+        "the monthly differences offset over the year",
+    )
+    _check(
+        abs(int(total.gu_crashes_with_victim) - int(total.dgt_crashes_with_victim_24h))
+        < YEAR_GAP * int(total.dgt_crashes_with_victim_24h)
+        and abs(int(total.gu_victims) - int(total.dgt_victims_24h))
+        < YEAR_GAP * int(total.dgt_victims_24h),
+        "barcelona",
+        "the year's crashes with a victim and victims are close in the two sources",
+    )
+    # Were DGT's records to leave out every slightly injured person who refused medical care, and
+    # hold no other casualty the force's file lacks, they would count that many fewer.
+    _check(
+        int(total.gu_refused_care) > 0
+        and int(total.gu_crashes_refused_care_only) > 0
+        and abs(int(total.dgt_not_hospitalised_24h) - int(total.gu_slight_injuries))
+        < int(total.gu_refused_care) / 10,
+        "barcelona",
+        "DGT's records hold about as many injured people not in hospital as the force counts "
+        "slightly injured with the people who refused medical care, not that many fewer",
+    )
+    _check(
+        int(total.dgt_deaths_30d) > int(total.dgt_deaths_24h)
+        and int(total.gu_deaths_after_24h) > 0
+        and int(total.gu_crashes) > int(total.gu_crashes_with_victim)
+        and int(total.dgt_crashes) >= int(total.dgt_crashes_with_victim_24h),
+        "barcelona",
+        "both sources record deaths after the first 24 hours, and the force's crash table "
+        "holds crashes without a victim",
+    )
+    return SimpleNamespace(**locals())
+
+
+def _barcelona_dgt_notes() -> str:
+    """The technical note on the Guàrdia Urbana's counts against DGT's records of the city."""
+    d = _barcelona_dgt_facts()
+    t, months = d.total, d.months
+    later = int(t.gu_deaths_after_24h)
+    rows = pd.DataFrame(
+        {
+            "Month": [calendar.month_name[int(month)] for month in months.month]
+            + [f"All of {d.year}"],
+            "Crashes with a victim: Guàrdia Urbana": [
+                *months.gu_crashes_with_victim,
+                t.gu_crashes_with_victim,
+            ],
+            "Crashes with a victim: DGT": [
+                *months.dgt_crashes_with_victim_24h,
+                t.dgt_crashes_with_victim_24h,
+            ],
+            "Victims: Guàrdia Urbana": [*months.gu_victims, t.gu_victims],
+            "Victims: DGT": [*months.dgt_victims_24h, t.dgt_victims_24h],
+        }
+    )
+    return (
+        f'<h3 id="{BCN_DGT_NOTES}">The counts against DGT\'s records of the city</h3>'
+        "<p>DGT's national records hold Barcelona's crashes too, under the city's municipality "
+        "code, but they share no identifier with the Guàrdia Urbana's tables, so the two are "
+        "compared only in totals by month, each under its own definitions. In "
+        f"{d.year} the force recorded {_fmt_int(t.gu_crashes_with_victim)} crashes with a "
+        f"victim, and DGT's records hold {_fmt_int(t.dgt_crashes_with_victim_24h)} with a "
+        f"victim within 24 hours; the victims number {_fmt_int(t.gu_victims)} against "
+        f"{_fmt_int(t.dgt_victims_24h)}, the seriously injured "
+        f"{_fmt_int(t.gu_serious_injuries)} against {_fmt_int(t.dgt_hospitalised_24h)} people "
+        "in hospital for more than 24 hours, and the deaths within 24 hours "
+        f"{_fmt_int(t.gu_deaths_24h)} against {_fmt_int(t.dgt_deaths_24h)}.</p>"
+        "<p>The definitions differ in what they count as an injury and when they stop counting "
+        "deaths. DGT's definition counts an injured person who was not in hospital for more "
+        "than 24 hours only if the health services attended them "
+        '(<a href="#definitions">definitions</a>), while the force counts as slightly injured '
+        f"{_fmt_int(t.gu_refused_care)} people who refused medical care, the only casualties "
+        f"its person table records in {_fmt_int(t.gu_crashes_refused_care_only)} crashes. Yet "
+        f"DGT's records hold {_fmt_int(t.dgt_not_hospitalised_24h)} injured people who were "
+        "not in hospital for more than 24 hours against the force's "
+        f"{_fmt_int(t.gu_slight_injuries)} slightly injured, so either they count those people "
+        "too, or they hold about as many other casualties that the force's file lacks, or some "
+        "of each; the totals cannot tell which. DGT also counts deaths within 30 days, "
+        f"{_fmt_int(t.dgt_deaths_30d)} in the city. The force's person table records "
+        f"{_count_word(later)} death{'s' if later != 1 else ''} after the first 24 hours, "
+        "without saying how long after, and its crash table counts "
+        f"{'them' if later != 1 else 'it'} among the seriously injured.</p>"
+        "<p>Month by month the counts of crashes with a victim differ by at most "
+        f"{_fmt_int(d.widest_gap)} ({_fmt_pct(d.widest_share)} of DGT's count), except in "
+        f"{d.exception_month}, when the force recorded "
+        f"{_fmt_int(d.exception.gu_crashes_with_victim)} and DGT's records hold "
+        f"{_fmt_int(d.exception.dgt_crashes_with_victim_24h)}, "
+        f"{_fmt_pct(d.exception_excess - 1)} more; neither file says why. The counts of "
+        "victims differ more from month to month, by up to "
+        f"{_fmt_int(d.widest_victim_gap)} outside {d.exception_month}, and the differences "
+        "offset over the year. Close totals do not show that the two files hold the same "
+        "crashes: with no shared identifier, crashes that one holds and the other lacks could "
+        "offset one another, and the slight injuries above leave that open.</p>"
+        + table(
+            rows,
+            f"Crashes with a victim and victims by month, Barcelona city, {d.year}: the Guàrdia "
+            "Urbana's records and DGT's. Both sources count victims at 24 hours, and DGT's "
+            "crashes are those with a victim within 24 hours; the force's victims include people "
+            "who refused medical care.",
+            {
+                "Crashes with a victim: Guàrdia Urbana": "int",
+                "Crashes with a victim: DGT": "int",
+                "Victims: Guàrdia Urbana": "int",
+                "Victims: DGT": "int",
+            },
+            data=("bcn_vs_dgt_month", "the two sources by month"),
+        )
+    )
+
+
 def page_barcelona(captions: dict[str, str]) -> str:
     f = _barcelona_facts()
     crash_all, rear_end, catching_up = f.crash_all, f.rear_end, f.catching_up
@@ -1264,7 +1429,7 @@ def page_barcelona(captions: dict[str, str]) -> str:
         f"{_fmt_pct(f.car_driver.share, 2)}). These are shares of people in recorded crashes, "
         'not rates per journey. <a href="severity.html">Spain\'s '
         'figures</a> (deaths within 30 days) and <a href="catalonia.html">Catalonia\'s</a> '
-        "(deaths within 24 hours) cover other crashes."
+        "(deaths within 24 hours) cover different sets of crashes."
     )
 
     # A plain superlative only where a test tells the first group apart from every other one (for
@@ -1394,9 +1559,17 @@ def page_barcelona(captions: dict[str, str]) -> str:
         f"tell from chance (ratio {alc_ratio}, 95% interval {alc_low}–{alc_high}). Every "
         f"recorded cause is listed in the {notes}.</p>"
     )
+    d = _barcelona_dgt_facts()
     body += limitation(
         "The records cover one year in one city, so they show no change over time, and they "
-        "share no identifier with the Catalan file or DGT's records."
+        "share no identifier with the Catalan file or DGT's records. Over the year DGT's "
+        f"records of the city hold {_fmt_int(d.total.dgt_crashes_with_victim_24h)} crashes "
+        f"with a victim within 24 hours against the force's "
+        f"{_fmt_int(d.total.gu_crashes_with_victim)}, but "
+        f"{_fmt_int(d.exception.dgt_crashes_with_victim_24h)} against "
+        f"{_fmt_int(d.exception.gu_crashes_with_victim)} in {d.exception_month}, and close "
+        "totals do not show that the two hold the same crashes "
+        f'(<a href="data.html#{BCN_DGT_NOTES}">technical notes</a>).'
     )
     body += downloads(
         [
@@ -1405,8 +1578,12 @@ def page_barcelona(captions: dict[str, str]) -> str:
             ("bcn_crash_severity_share", "crashes with a serious or fatal injury"),
             ("bcn_cause_profiles", "alcohol- and speed-recorded crashes"),
             ("mq_bcn_structure", "record counts by table"),
+            ("bcn_vs_dgt_month", "counts beside DGT's records of the city, by month"),
         ],
-        method=(f"data.html#{BCN_NOTES}", "people left out, rear-end codes and recorded causes"),
+        method=(
+            f"data.html#{BCN_NOTES}",
+            "people left out, rear-end codes, DGT's records and recorded causes",
+        ),
     )
     return render_page(
         "barcelona",
@@ -1420,7 +1597,8 @@ def page_barcelona(captions: dict[str, str]) -> str:
 
 def _barcelona_notes() -> str:
     """The people the shares leave out, the counts by road user, age and sex, the crashes
-    without a victim, the three rear-end codes and every recorded cause."""
+    without a victim, the three rear-end codes, the counts against DGT's records of the city and
+    every recorded cause."""
     f = _barcelona_facts()
     page = f'<a href="barcelona.html">{TITLES["barcelona"]}</a>'
     left_out = f"the {_fmt_int(f.not_recorded)} people whose outcome was not recorded" + (
@@ -1442,8 +1620,8 @@ def _barcelona_notes() -> str:
         ]
     )
     return (
-        f'<h2 id="{BCN_NOTES}">{TITLES["barcelona"]}: the people left out, the rear-end codes '
-        "and every recorded cause</h2>"
+        f'<h2 id="{BCN_NOTES}">{TITLES["barcelona"]}: the people left out, the rear-end codes, '
+        "DGT's records of the city and every recorded cause</h2>"
         f"<p>These notes support {page}. How the records' blank counts and recorded causes are "
         'read is set out under <a href="#records">Reading police crash records</a>. The Guàrdia '
         "Urbana's crash, person, vehicle and cause tables are linked by a crash number; the "
@@ -1484,7 +1662,8 @@ def _barcelona_notes() -> str:
         f"or more vehicles too ({_fmt_int(f.catching_up_several.n)} crashes, "
         f"{_fmt_int(f.catching_up_several.events)} of them serious or fatal), so the force's "
         "code for a multiple collision belongs in the group as well.</p>"
-        '<h3 id="barcelona-causes">Every recorded cause</h3>'
+        + _barcelona_dgt_notes()
+        + '<h3 id="barcelona-causes">Every recorded cause</h3>'
         f"<p>No driver cause is recorded for {_fmt_int(driver_status.get('blank', 0))} crashes "
         f"and only “not determined” for {_fmt_int(driver_status.get('not_determined', 0))}; "
         f"contributing factors are recorded for {_fmt_int(mediate_status.get('recorded', 0))}. "
