@@ -1664,6 +1664,12 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     )
     km_years = pd.read_csv(TABLES_DIR / "longrun_km_panel.csv").year
     assert f"keep their {int(km_years.max()) - 1} lengths, the latest published" in notes
+    # Table 1.2.15 estimates the traffic of those that sent no counts from the others' growth or,
+    # for some provincial councils, from a curve fitted to the counts received.
+    assert (
+        "the traffic of the administrations that sent no counts is estimated from the others' "
+        "growth or counts."
+    ) in " ".join(notes.split())
     # The trend reading of admissions per tonne of fuel, rebuilt over earlier stretches, missed
     # few years against its own ranges, but those ranges were far wider than the published ones:
     # read against the published ranges, the same years miss more than chance allows. So the

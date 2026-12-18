@@ -123,6 +123,69 @@ def test_the_latest_year_of_measured_kilometres_is_partly_estimated() -> None:
     ) in text
 
 
+def test_the_register_names_whose_traffic_the_latest_year_estimates() -> None:
+    """docs/data_sources.md says whose traffic in the latest year table 1.2.15's notes estimate:
+    the administrations of note (3), which sent no counts, grown with the regions' growth; the
+    Balearic island councils whose latest counts are older, grown the same way (note 7); and other
+    provincial councils, estimated from the councils' growth or from a curve fitted to the counts
+    received (notes 4 and 5)."""
+    import pymupdf
+
+    from dgt_stats.paths import PROJECT_ROOT, ROAD_TRAFFIC_PATH
+
+    if not ROAD_TRAFFIC_PATH.exists():
+        pytest.skip("the Ministry's road-traffic series is not in data/raw")
+    latest = int(io_traffic.read_road_traffic().year.max())
+    text = " ".join(" ".join(page.get_text().split()) for page in pymupdf.open(ROAD_TRAFFIC_PATH))
+    register = (PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8")
+    row = next(
+        line
+        for line in register.splitlines()
+        if line.startswith(f"| `transportes/{ROAD_TRAFFIC_PATH.name}`")
+    )
+    row = row[row.index(f"The {latest} figures are partly estimated") :]
+    # Note (3): every administration it names is named, in English where the name differs.
+    named = re.search(rf"No se ha recibido datos de ([^.]+) en {latest}\.", text)
+    assert named
+    names = re.split(r", | y ", named.group(1))
+    english = {"Andalucía": "Andalusia", "Aragón": "Aragon", "Cataluña": "Catalonia"}
+    assert len(names) == 6 and "Álava" in names
+    for name in names:
+        assert english.get(name, name) in row, name
+    assert f"the regions' growth from {latest - 1} to {latest} (note 3)" in row
+    assert (
+        "aplicando el crecimiento producido por el tráfico de las CCAA comparando el año "
+        f"{latest - 1} y el año {latest}"
+    ) in text
+    # Note (7): the island councils whose latest counts are older, grown as in note (3).
+    islands = re.search(
+        r"Los datos de (\w+) y (\w+) son del año (\d{4}) y de (\w+) (\d{4}), incrementado como en "
+        r"el punto 3\.",
+        text,
+    )
+    assert islands
+    first, second, year, third, third_year = islands.groups()
+    assert (
+        f"three Balearic island councils, {first}'s and {second}'s of {year} and {third}'s of "
+        f"{third_year} (note 7)"
+    ) in row
+    # Notes (4) and (5): other provincial councils, by the growth of those that had counts or by
+    # a curve fitted to the counts received; the register gives neither the growth nor the curve.
+    assert (
+        f"resultado del crecimiento {latest - 1}-{latest} de las diputaciones que disponían de "
+        "datos"
+    ) in text
+    assert (
+        f"Se ha estimado el tráfico {latest} mediante la curva polinómica" in text
+        and f"basada en los datos de comunidades y diputaciones recibidos en {latest}" in text
+    )
+    assert (
+        "other provincial councils is estimated from the growth of the councils that sent counts "
+        "or from a curve fitted to the counts received (notes 4 and 5)"
+    ) in row
+    assert "1.68" not in row and "0.0066" not in row
+
+
 def test_the_current_edition_records_what_it_revised() -> None:
     """The long-run notes state which years the current edition of the Ministry's series revised
     against the edition it replaced, which is no longer kept: the record must name the current
