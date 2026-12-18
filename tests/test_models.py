@@ -182,8 +182,7 @@ def test_location_contrasts_add_zone_and_road_with_their_covariance() -> None:
     assert row.largest_province_share == pytest.approx(biggest.iloc[0] / len(cell))
 
 
-def test_zone_strata_fit_each_zone_apart(monkeypatch: pytest.MonkeyPatch) -> None:
-    frame = _road_frame()
+def _zone_setup(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(features, "PREDICTORS", {"road": {}, "zone": {}, "lighting": {}})
     monkeypatch.setattr(
         features,
@@ -193,32 +192,81 @@ def test_zone_strata_fit_each_zone_apart(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(
         models, "ZONE_STRATA", {"urban street": ("zone", "road"), "interurban road": ("zone",)}
     )
+
+
+def test_zone_strata_fit_each_zone_apart(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = _road_frame()
+    _zone_setup(monkeypatch)
     out = models.zone_strata(frame, "fatal").set_index(["stratum", "predictor", "level"])
-    for stratum, rows in frame.groupby("zone", observed=True):
+    # Each stratum's fit holds the zone's crashes less those ZONE_LEAVE_OUT names: on interurban
+    # roads, those with the road type of an urban street.
+    interurban_street = (frame.zone == "interurban road") & (frame.road == "urban street")
+    assert interurban_street.any()
+    kept = frame[~interurban_street]
+    for stratum, rows in kept.groupby("zone", observed=True):
         part = out.loc[str(stratum)]
         assert set(part.n) == {len(rows)} and set(part.events) == {int(rows.fatal.sum())}
         assert part.share_of_events.iloc[0] == pytest.approx(rows.fatal.sum() / frame.fatal.sum())
     # The left-out predictors have no rows in the stratum that drops them.
     assert ("urban street", "road", "conventional") not in out.index
     assert ("urban street", "road", "urban street") not in out.index
-    # On interurban roads the road types are set against conventional roads (ZONE_REFERENCES);
-    # every other predictor keeps the full model's reference.
+    # On interurban roads the urban street is left out, so the road types are set against
+    # conventional roads; every other predictor keeps the full model's reference.
     interurban = out.loc["interurban road"]
     assert set(interurban.loc["road"].reference) == {"conventional"}
-    assert ("interurban road", "road", "urban street") in out.index
+    assert ("interurban road", "road", "urban street") not in out.index
     assert ("interurban road", "road", "conventional") not in out.index
+    assert ("interurban road", "road", "motorway") in out.index
     assert set(interurban.loc["lighting"].reference) == {"daylight"}
     assert set(out.loc["urban street"].reference) == {"daylight"}
-    # Each stratum's odds ratio is that of a fit on its own rows, whatever the road's reference.
-    rows = frame[frame.zone == "interurban road"]
+    # Each stratum's odds ratio is that of a fit on the crashes it keeps.
+    rows = kept[kept.zone == "interurban road"]
     alone = models.fit_severity(models._drop_unused(rows), "fatal", ("road", "lighting"))
-    assert out.loc[("interurban road", "lighting", "dark, no lighting"), "odds_ratio"] == (
-        pytest.approx(float(np.exp(alone.params["lighting=dark, no lighting"])))
-    )
-    # The road type's contrast against conventional roads is the same fit's, read the other way.
-    urban_street = out.loc[("interurban road", "road", "urban street")]
-    assert urban_street.log_odds == pytest.approx(-float(alone.params["road=conventional"]))
+    for predictor, level in (("lighting", "dark, no lighting"), ("road", "motorway")):
+        assert out.loc[("interurban road", predictor, level), "odds_ratio"] == pytest.approx(
+            float(np.exp(alone.params[f"{predictor}={level}"]))
+        )
+        assert out.loc[("interurban road", predictor, level), "crashes"] == int(
+            (rows[predictor] == level).sum()
+        )
     assert out.loc[("urban street", "lighting", "dark, no lighting"), "odds_ratio"] > 1
+
+
+def test_the_zone_fits_stand_where_the_left_out_crashes_hold_no_death(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The interurban crashes on an urban street hold no death, as the 2025 rondes crashes do: kept,
+    # they would be the road's reference with every crash sharing one outcome, which the fit
+    # refuses. The zone fits and the adverse-conditions variant fitted on interurban roads alone
+    # both leave them out (zone_rows) and stand.
+    frame = _road_frame()
+    _zone_setup(monkeypatch)
+    interurban_street = (frame.zone == "interurban road") & (frame.road == "urban street")
+    frame.loc[interurban_street, "fatal"] = False
+    rows = frame[frame.zone == "interurban road"]
+    with pytest.raises(ValueError, match="none of the .* crashes at the reference of road"):
+        models.fit_severity(models._drop_unused(rows), "fatal", ("road", "lighting"))
+    strata = models.zone_strata(frame, "fatal").set_index(["stratum", "predictor", "level"])
+    assert np.isfinite(strata.odds_ratio).all()
+    monkeypatch.setattr(
+        models,
+        "ADVERSE_VARIANTS",
+        {
+            "interurban": {
+                "label": "Interurban roads only",
+                "drop": ("zone",),
+                "subset": ("zone", "interurban road"),
+                "levels": (("lighting", "dark, no lighting"), ("road", "motorway")),
+            }
+        },
+    )
+    adverse = models.adverse_conditions(frame, "fatal").set_index(["predictor", "level"])
+    kept = frame[~interurban_street & (frame.zone == "interurban road")]
+    assert set(adverse.n_crashes) == {len(kept)}
+    for key in (("lighting", "dark, no lighting"), ("road", "motorway")):
+        assert adverse.loc[key, "odds_ratio"] == pytest.approx(
+            strata.loc[("interurban road", *key), "odds_ratio"]
+        )
 
 
 def test_a_reference_level_whose_crashes_share_one_outcome_is_refused() -> None:
@@ -226,20 +274,31 @@ def test_a_reference_level_whose_crashes_share_one_outcome_is_refused() -> None:
     # run to an infinite odds ratio against it.
     frame = _road_frame()
     frame.loc[frame.road == "urban street", "fatal"] = False
-    with pytest.raises(ValueError, match="none of the .* crashes at the reference level of road"):
+    with pytest.raises(ValueError, match="none of the .* crashes at the reference of road"):
         models.fit_severity(frame, "fatal", ("road", "lighting"))
     # Or every one of them is fatal.
     frame.loc[frame.road == "urban street", "fatal"] = True
-    with pytest.raises(ValueError, match="all of the .* crashes at the reference level of road"):
+    with pytest.raises(ValueError, match="all of the .* crashes at the reference of road"):
         models.fit_severity(frame, "fatal", ("road", "lighting"))
-    # Set against conventional roads, the same crashes fit: the urban street is then a level of
-    # its own, left out as separated, and its crashes count as the reference.
-    rebased = models._set_references(frame, {"road": "conventional"})
-    fit = models.fit_severity(rebased, "fatal", ("road", "lighting"))
-    assert fit.separated == ["road=urban street"]
+
+
+def test_the_reference_cell_holds_the_separated_levels_crashes() -> None:
+    frame = _road_frame()
+    # A reference with no death beside a separated level whose every crash is fatal: the
+    # separated crashes count as the reference, which then holds both outcomes, and the fit stands.
+    frame.loc[frame.road == "urban street", "fatal"] = False
+    frame.loc[frame.road == "motorway", "fatal"] = True
+    fit = models.fit_severity(frame, "fatal", ("road", "lighting"))
+    assert fit.separated == ["road=motorway"]
     assert np.isfinite(fit.params).all()
-    with pytest.raises(ValueError, match="no crash at the reference level"):
-        models._set_references(frame, {"road": "no such road"})
+    # A first level with no crash, and a separated level with no death: the reference's crashes
+    # are the separated level's, all without the outcome, and the message names that level.
+    frame = _road_frame()
+    frame = frame[frame.road != "urban street"].copy()
+    frame.loc[frame.road == "conventional", "fatal"] = False
+    assert list(frame.road.cat.categories)[0] == "urban street"
+    with pytest.raises(ValueError, match=r"crashes at the reference of road \('conventional'\)"):
+        models.fit_severity(frame, "fatal", ("road", "lighting"))
 
 
 def test_folding_the_missing_levels_keeps_the_not_read_level(
