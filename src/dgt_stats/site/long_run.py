@@ -1165,15 +1165,18 @@ def page_long_run(captions: dict[str, str]) -> str:
     notes_link = f'<a href="data.html#{NOTES}">technical notes</a>'
 
     body = summary(
-        f"Road deaths in Spain fell {_fmt_pct(-float(steep.annual_change))} a year from "
-        f"{int(steep.start)} to {int(steep.end)} and have not fallen since: "
-        f"{_fmt_int(f.count_observed.loc[plateau_start])} people died in {plateau_start} and "
+        f"Road deaths in Spain fell {_fmt_pct(-float(steep.annual_change))} a year over "
+        f"{int(steep.start)}–{int(steep.end)} and have not fallen since: "
+        f"{_fmt_int(f.count_observed.loc[plateau_start])} died in {plateau_start} and "
         f"{_fmt_int(f.count_observed.loc[last])} in {last}. Deaths per tonne of road fuel sold, "
         f"which stands in for traffic, were {_off(fuel[last - 1].ratio)} and "
         f"{_off(fuel[last].ratio)} above their pre-pandemic trend in {last - 1} and {last}: "
         "gaps smaller than most such projections left that far ahead before the pandemic, and "
         "dependent on where the trend starts and on the kilometres a tonne of fuel represents. "
-        "Per measured interurban kilometre, deaths stayed within their trend's range."
+        # The latest measured kilometres are partly estimated (table 1.2.15's notes), as the
+        # interurban section and the notes say.
+        f"Per measured interurban kilometre, partly estimated for {f.km_last}, deaths stayed "
+        "within their trend's range."
     )
 
     headline = f.panel.deaths_30d

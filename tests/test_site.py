@@ -3002,6 +3002,13 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
         f"interurban deaths in {km_last}, whose kilometres are partly estimated, were"
         in " ".join(interurban.split())
     )
+    # The page's summary reads the same comparison over every projected year, the last
+    # included, so it carries the same caveat.
+    opening = re.search(r'<p class="summary">(.*?)</p>', long_run, re.S).group(1)
+    assert (
+        f"Per measured interurban kilometre, partly estimated for {km_last}, deaths stayed "
+        "within their trend's range." in " ".join(opening.split())
+    )
     assert "a numbered road's owner is read from its name" in interurban
     assert "on whether a crash was fatal (Catalan provinces) or on the year (Basque" in interurban
     coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv")
