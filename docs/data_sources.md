@@ -336,11 +336,16 @@ year and province by province.
   dual/single carriageway split is not comparable across 2020-2021, so conventional roads are
   taken as codes 4 to 6 together.
 - `ZONA = 4` (urban motorway or dual carriageway) falls from 0.6-0.7% of crashes in 2016-2018 to
-  0.1% or less a year from 2019, except 0.4% in 2021 (390 crashes, none of them in the four Catalan
-  provinces). Madrid city's records give it to 617, 580 and 601 crashes in 2016-2018 and to eight
-  from 2019: 62% of all the crashes with that zone in 2016-2025 are Madrid city's of 2016-2018. The
-  grouped zone is unaffected. The association analysis keeps the zone and reports its odds ratios
-  with and without Madrid city's 2016-2018 records (`reports/tables/q3_regime_sensitivity.csv` and
+  0.1% or less a year in 2019-2024, except 0.4% in 2021 (390 crashes, none of them in the four
+  Catalan provinces), and is 0.15% in 2025, when 90 of the 154 are crashes on the B-10 and B-20
+  outside Barcelona city that the 2025 records code as urban motorways (below), which the
+  association analysis and the road-type comparison read as interurban; without them it is 0.06%.
+  Madrid city's records give it to 617, 580 and 601 crashes in 2016-2018 and to eight from 2019:
+  62% of all the crashes with that zone in 2016-2025 are Madrid city's of 2016-2018, and 64% of the
+  2,813 that the association analysis reads in it. Madrid city's fall from 2019 leaves the grouped
+  zone unaffected, while the 2025 rondes move from its interurban group to its urban one (below).
+  The association analysis keeps the zone and reports its odds ratios with and without Madrid
+  city's 2016-2018 records (`reports/tables/q3_regime_sensitivity.csv` and
   `reports/tables/q3_regime_locations.csv`).
 - `TIPO_ACCIDENTE`, the crash type, is coded differently in some places and years (counts by place,
   year and code in `reports/tables/dgt_audit_place_coding.csv`, from `dgt_coding.place_coding`):
@@ -419,11 +424,14 @@ year and province by province.
   the Catalan provinces' records, the Basque Country's, Madrid city's of 2016-2018 and Andalusia's
   of 2016-2018 in turn (`models.REGIMES`; `reports/tables/q3_regime_sensitivity.csv`).
 - `NUDO = 1` (at a junction) rises from 38-40% of crashes in 2016-2022 to 43.5-43.7% in
-  2023-2025, and `NUDO_INFO = 999` from under 1% to about 15%. From 2023 the four Catalan provinces
-  code `NUDO` the wrong way round (their at-junction share goes from 35-42% to 62-64%, elsewhere it
+  2023-2025, and `NUDO_INFO = 999` (junction type not specified) from 1-2% of crashes a year in
+  2016-2022, except 7% in 2018, to 28-29% in 2023-2025. From 2023 the four Catalan provinces code
+  `NUDO` the wrong way round (their at-junction share goes from 35-42% to 62-64%, elsewhere it
   stays at 37-40%; on the crashes both files hold, DGT's 2023 Catalan crashes coded at a junction
-  match the Servei Català de Trànsit file's crashes between junctions). Never read the junction
-  share as a trend across 2022-2023, and flip Catalan junction codes from 2023 before using them.
+  match the Servei Català de Trànsit file's crashes between junctions), and every crash they code
+  at a junction carries `NUDO_INFO = 999`: 99.5% of the crashes with that code in 2023-2025 are
+  theirs. Never read the junction share as a trend across 2022-2023, and flip Catalan junction
+  codes from 2023 before using them.
 - `VISIB_RESTRINGIDA_POR` and `CONDICION_NIVEL_CIRCULA` swap between their explicit unknown code and
   999 in 2021 and 2023-2025 (`VISIB_RESTRINGIDA_POR = 999` is 0.3% in 2019 but about 14-15% in those
   years, `CONDICION_NIVEL_CIRCULA = 999` about 10% against 32-34%), concentrated in the four Catalan
