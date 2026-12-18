@@ -434,8 +434,20 @@ def _zone_setup(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+def _with_left_out_facts(frame: pd.DataFrame) -> pd.DataFrame:
+    """``frame`` with what the zone fits check of the crashes they leave out (the interurban
+    crashes on an urban street): inside Barcelona city, from the ``LEFT_OUT_YEAR`` records, none
+    with a death. The other crashes are elsewhere and earlier."""
+    out = frame.assign(municipality="01059", crash_year=models.LEFT_OUT_YEAR - 1)
+    left = (out.zone == "interurban road") & (out.road == "urban street")
+    out.loc[left, "municipality"] = features.BARCELONA_CITY
+    out.loc[left, "crash_year"] = models.LEFT_OUT_YEAR
+    out.loc[left, "fatal"] = False
+    return out
+
+
 def test_zone_strata_fit_each_zone_apart(monkeypatch: pytest.MonkeyPatch) -> None:
-    frame = _road_frame()
+    frame = _with_left_out_facts(_road_frame())
     _zone_setup(monkeypatch)
     out = models.zone_strata(frame, "fatal").set_index(["stratum", "predictor", "level"])
     # Each stratum's fit holds the zone's crashes less those ZONE_LEAVE_OUT names: on interurban
@@ -479,10 +491,9 @@ def test_the_zone_fits_stand_where_the_left_out_crashes_hold_no_death(
     # they would be the road's reference with every crash sharing one outcome, which the fit
     # refuses. The zone fits and the adverse-conditions variant fitted on interurban roads alone
     # both leave them out (zone_rows) and stand.
-    frame = _road_frame()
+    frame = _with_left_out_facts(_road_frame())
     _zone_setup(monkeypatch)
     interurban_street = (frame.zone == "interurban road") & (frame.road == "urban street")
-    frame.loc[interurban_street, "fatal"] = False
     rows = frame[frame.zone == "interurban road"]
     with pytest.raises(ValueError, match="none of the .* crashes at the reference of road"):
         models.fit_severity(models._drop_unused(rows), "fatal", ("road", "lighting"))
@@ -507,6 +518,33 @@ def test_the_zone_fits_stand_where_the_left_out_crashes_hold_no_death(
         assert adverse.loc[key, "odds_ratio"] == pytest.approx(
             strata.loc[("interurban road", *key), "odds_ratio"]
         )
+
+
+@pytest.mark.parametrize(
+    ("change", "fact"),
+    [
+        ("death", "without a death"),
+        ("municipality", "inside Barcelona city"),
+        ("year", "from the"),
+    ],
+)
+def test_the_zone_fits_stop_when_the_crashes_left_out_change(
+    monkeypatch: pytest.MonkeyPatch, change: str, fact: str
+) -> None:
+    # What the q3_zone_strata entry says of the crashes the interurban fits leave out must hold
+    # of the records fitted, or the build stops until the entry is read again.
+    frame = _with_left_out_facts(_road_frame())
+    _zone_setup(monkeypatch)
+    models.zone_strata(frame, "fatal")  # as the entry says: the fits stand
+    left = frame.index[(frame.zone == "interurban road") & (frame.road == "urban street")]
+    if change == "death":
+        frame.loc[left[0], "fatal"] = True
+    elif change == "municipality":
+        frame.loc[left[0], "municipality"] = "08015"
+    else:
+        frame.loc[left[0], "crash_year"] = models.LEFT_OUT_YEAR + 1
+    with pytest.raises(ValueError, match=f"no longer all {fact}"):
+        models.zone_strata(frame, "fatal")
 
 
 def test_a_reference_level_whose_crashes_share_one_outcome_is_refused() -> None:
