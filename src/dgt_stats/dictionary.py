@@ -442,6 +442,32 @@ _POINTS_CHANGE_COLUMNS = {
     "if it does not.",
 }
 _SCATTER = _span(*risk_trends.SCATTER_YEARS)
+# The columns of the trend reading and of its backtest.
+_TREND_READING_COLUMNS = {
+    "outcome": "deaths_30d, hospitalised_30d or hospitalised_without_pmv_other (see risk_index).",
+    "outcome_label": "The outcome in words.",
+    "denominator": "count (none), residents or road_fuel.",
+    "denominator_label": "The denominator and its scale in words.",
+    "first_year": "First year of the trend's fit.",
+    "last_year": "Last year of the trend's fit.",
+    "dispersion": "The outcome's Pearson dispersion over those years, at least 1 "
+    "(risk_dispersion), at which the trend's scale is fixed.",
+    "df_resid": "Its residual degrees of freedom: the Student's t of the intervals.",
+    "year": "Calendar year.",
+    "count": "The outcome's count in the year.",
+    "exposure": "Residents on 1 July (INE), or road fuel sold in tonnes (CORES); empty "
+    "for the count.",
+    "expected": "The count the trend expects for the year, at the year's own exposure.",
+    "ratio_to_trend": "count ÷ expected.",
+    "ratio_to_trend_low": "Lower end of the 95% interval of ratio_to_trend, centred on it: "
+    "the trend's own uncertainty plus an ordinary year's scatter around it (dispersion ÷ "
+    "expected) on the log scale, with Student's t on df_resid.",
+    "ratio_to_trend_high": "Upper end of that interval.",
+    "range_low": "The same spread around 1: where a year on the trend would fall (lower "
+    "end). It is not a range across assumptions.",
+    "range_high": "Upper end of that range.",
+    "trend_annual_change": "The trend's change per year (−0.02 = −2% a year).",
+}
 _SEX_YEARS = _span(min(driver_risk.SEX_POOL_YEARS), max(driver_risk.SEX_POOL_YEARS))
 _PROFILE_YEARS = _years(seasonality.PROFILE_YEARS)
 _LOCKDOWN_BASE = _years(seasonality.LOCKDOWN_BASELINE)
@@ -537,7 +563,9 @@ TABLES: dict[str, Table] = {
         "Deaths within 30 days each year against the pre-pandemic trend, for two measures: the "
         "count, and deaths per tonne of road fuel, whose trend is converted back into deaths. "
         f"The trend is fitted to {_FIT_YEARS} (fuel from {_FUEL_FROM}) and its last segment "
-        "projected from the year after. One row per measure and year.",
+        "projected from the year after. A projected year's prediction interval allows for the "
+        "scatter of the segment's years and the uncertainty of its slope, not for the trend "
+        "changing course. One row per measure and year.",
         ("dgt", "cores"),
         {
             "measure": "count, or road_fuel (deaths per tonne of road fuel sold).",
@@ -547,6 +575,13 @@ TABLES: dict[str, Table] = {
             "year": "Calendar year.",
             **_TREND_COLUMNS,
             "period": "fitted (on the trend's own years) or projected.",
+            "horizon": "Years after the last fitted year: 1 for the first projected year, zero "
+            "or less for the fitted years.",
+            "held_horizon": "How many years ahead the measure's ranges, built the same way, held "
+            "before the pandemic (longrun_projection_backtest): at every horizon up to it they "
+            "missed no more years than a 95% range leaves to chance (an exact binomial test at "
+            "5%). Beyond it outside_interval does not mark an unusual year: the interval assumes "
+            "the trend went on, and before the pandemic trends changed course that far ahead.",
             "projection_start": "First year of the last segment, refitted on its own years and "
             "projected.",
             "projection_annual_change": "Annual change of that refitted segment (0.01 = 1% a "
@@ -604,15 +639,15 @@ TABLES: dict[str, Table] = {
         },
     ),
     "longrun_projection_backtest": Table(
-        "How the long-run projection's ranges fared before the pandemic, for deaths per tonne of "
-        "road fuel: the projection rebuilt with the data up to each origin year alone (the "
+        "How the long-run projection's ranges fared before the pandemic, for each measure: the "
+        "projection rebuilt with the data up to each origin year alone (the "
         "turning points searched on those years, the last segment refitted and projected as many "
         "years ahead as longrun_series projects past the end of its fit, with the same 95% "
         "prediction interval), and each projected year's observed deaths read against it. Values "
-        "are in deaths, as in longrun_series. One row per origin and projected year.",
+        "are in deaths, as in longrun_series. One row per measure, origin and projected year.",
         ("dgt", "cores"),
         {
-            "measure": "road_fuel (deaths per tonne of road fuel sold).",
+            "measure": "count, or road_fuel (deaths per tonne of road fuel sold).",
             "measure_label": "The measure in words.",
             "origin": "The last year of the data the projection is built from.",
             "breaks": "Turning points the joinpoint search chose on the years up to origin.",
@@ -741,34 +776,32 @@ TABLES: dict[str, Table] = {
         f"{risk_trends.SCATTER_YEARS[1]} against a log-linear Poisson trend fitted over "
         f"{_SCATTER} and continued: did "
         "the rate keep to the course it was on? Injury crashes are left out, because their "
-        "rise over those years is almost all a step in recorded urban crashes. One row per "
-        "outcome, denominator and year.",
+        "rise over those years is almost all a step in recorded urban crashes. How far ahead "
+        "each reading's ranges held before the pandemic is in risk_trend_reading_backtest. One "
+        "row per outcome, denominator and year.",
+        ("dgt", "ine", "cores"),
+        _TREND_READING_COLUMNS,
+    ),
+    "risk_trend_reading_backtest": Table(
+        "How the ranges of risk_trend_reading fared before the pandemic: the same reading rebuilt "
+        f"over every earlier stretch as long as {_SCATTER}, each with its own scatter factor, from "
+        "the first stretch of the series (of the denominator's years, for residents and road "
+        "fuel) to the last whose projected years all fall before "
+        f"{risk_trends.BASE_YEAR + 1}, and read as many years ahead as risk_trend_reading's last "
+        "year lies from the end of its trend. At a horizon, the ranges hold where they missed no "
+        "more years than a 95% range leaves to chance (an exact binomial test at 5%). One row per "
+        "outcome, denominator, stretch and projected year.",
         ("dgt", "ine", "cores"),
         {
-            "outcome": "deaths_30d, hospitalised_30d or hospitalised_without_pmv_other (see "
-            "risk_index).",
-            "outcome_label": "The outcome in words.",
-            "denominator": "count (none), residents or road_fuel.",
-            "denominator_label": "The denominator and its scale in words.",
-            "first_year": "First year of the trend's fit.",
-            "last_year": "Last year of the trend's fit.",
-            "dispersion": "The outcome's Pearson dispersion over those years, at least 1 "
-            "(risk_dispersion), at which the trend's scale is fixed.",
-            "df_resid": "Its residual degrees of freedom: the Student's t of the intervals.",
-            "year": "Calendar year.",
-            "count": "The outcome's count in the year.",
-            "exposure": "Residents on 1 July (INE), or road fuel sold in tonnes (CORES); empty "
-            "for the count.",
-            "expected": "The count the trend expects for the year, at the year's own exposure.",
-            "ratio_to_trend": "count ÷ expected.",
-            "ratio_to_trend_low": "Lower end of the 95% interval of ratio_to_trend, centred on it: "
-            "the trend's own uncertainty plus an ordinary year's scatter around it (dispersion ÷ "
-            "expected) on the log scale, with Student's t on df_resid.",
-            "ratio_to_trend_high": "Upper end of that interval.",
-            "range_low": "The same spread around 1: where a year on the trend would fall (lower "
-            "end). It is not a range across assumptions.",
-            "range_high": "Upper end of that range.",
-            "trend_annual_change": "The trend's change per year (−0.02 = −2% a year).",
+            **_TREND_READING_COLUMNS,
+            "first_year": "First year of the stretch the trend is fitted over.",
+            "last_year": "Last year of that stretch.",
+            "dispersion": "The outcome's Pearson dispersion over the stretch, at least 1, at "
+            "which the trend's scale is fixed.",
+            "year": "Projected year.",
+            "horizon": "year − last_year.",
+            "outside_interval": "Whether the year's count lay outside its range: ratio_to_trend "
+            "below range_low or above range_high.",
         },
     ),
     "risk_dispersion": Table(

@@ -139,17 +139,19 @@ def _long_run() -> list[str]:
             and int(f.urban_to) <= int(f.split_last)
             and float(f.step_all) > 0
             and float(f.urban_step) > 0,
-            "per fuel is above the 2011-based trend in the last two years, outside its range": all(
-                bool(f.fuel[year].outside_interval) and float(f.fuel[year].ratio) > 1
+            "per fuel is above the trend in the last two years, further ahead than ranges built "
+            "this way held before the pandemic": all(
+                float(f.fuel[year].ratio) > 1 and year - f.fit_end > f.held["road_fuel"]
                 for year in fuel_years
             ),
-            "per fuel is above, and not outside, the range of a trend started at the last turning "
-            "point in each of the last two years": all(
-                not bool(later[year].outside_interval) and float(later[year].ratio) > 1
-                for year in fuel_years
+            "a trend started at the last turning point leaves smaller gaps above it in each of the "
+            "last two years": all(
+                1 < float(later[year].ratio) < float(f.fuel[year].ratio) for year in fuel_years
             ),
-            "the per-fuel projection's ranges missed most pre-pandemic years at the same "
-            "horizons": f.backtest_misses > f.backtest_years / 2,
+            "the per-fuel projection's ranges missed most pre-pandemic years at the same horizons, "
+            "and the rebuilt projections were at least as far off as the last two years in most "
+            "of them": f.backtest_misses > f.backtest_years / 2
+            and f.further > f.backtest_years / 2,
             "per measured km is inside its trend range": not bool(km.outside_interval),
             "the count in the last year is within an ordinary year's variation of 2019": float(
                 count_ratio.ratio_low_yty
@@ -189,17 +191,14 @@ def _long_run() -> list[str]:
             "Not established",
             f"A post-pandemic rise in risk. Per tonne of fuel, {fuel_years[0]} and {fuel_years[1]} "
             f"are {_fmt_pct(f.fuel[fuel_years[0]].ratio - 1, 0)} and "
-            f"{_fmt_pct(f.fuel[fuel_years[1]].ratio - 1, 0)} above the trend of "
-            f"{f.fuel_start}–{f.fit_end}, outside a range that assumes that trend went on (built "
-            f"the same way before {f.pandemic}, such ranges missed {f.backtest_misses} of "
-            f"{f.backtest_years} years {long_run.WORDS[f.horizons[0]]} and "
-            f"{long_run.WORDS[f.horizons[1]]} years ahead), but "
-            f"{_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
-            f"{_fmt_pct(later[fuel_years[1]].ratio - 1, 0)} above a trend started in "
-            f"{f.plateau_start}, "
-            f"{long_run._wheres([later[y] for y in fuel_years], fuel_years, 'its range')}. Deaths "
-            f"per measured interurban kilometre in {f.km_last} are {_fmt_pct(km.ratio - 1, 0)} "
-            "above trend, inside its range.",
+            f"{_fmt_pct(f.fuel[fuel_years[1]].ratio - 1, 0)} above the {f.fuel_start}–{f.fit_end} "
+            f"trend continued and {_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
+            f"{_fmt_pct(later[fuel_years[1]].ratio - 1, 0)} above one started in "
+            f"{f.plateau_start}; rebuilt before {f.pandemic}, such projections were at least as "
+            f"far off {long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years "
+            f"ahead in {f.further} of {f.backtest_years} years. Deaths per measured interurban "
+            f"kilometre in {f.km_last} are {_fmt_pct(km.ratio - 1, 0)} above trend, inside its "
+            "range.",
         ),
         _claim(
             "Weak",
@@ -208,7 +207,7 @@ def _long_run() -> list[str]:
             "ordinary year-to-year variation ("
             f"{_signed(hosp_fuel.ratio_low_yty - 1)} to {_signed(hosp_fuel.ratio_high_yty - 1)}), "
             f"and {_fmt_pct(f.hosp_trend.ratio_to_trend - 1, 0)} above their falling "
-            f"{int(f.hosp_trend.first_year)}–{int(f.hosp_trend.last_year)} trend "
+            f"{int(f.hosp_trend.first_year)}–{int(f.hosp_trend.last_year)} trend continued "
             f"({_signed(f.hosp_trend.ratio_to_trend_low - 1, 0)} to "
             f"{_signed(f.hosp_trend.ratio_to_trend_high - 1, 0)}). Without riders of personal "
             "mobility vehicles, which burn no road fuel, and of other vehicles, they are "
@@ -217,7 +216,8 @@ def _long_run() -> list[str]:
             "within that variation, but still "
             f"{_fmt_pct(f.without_trend.ratio_to_trend - 1, 0)} above their own trend "
             f"({_signed(f.without_trend.ratio_to_trend_low - 1, 0)} to "
-            f"{_signed(f.without_trend.ratio_to_trend_high - 1, 0)}). Admissions depend on how "
+            f"{_signed(f.without_trend.ratio_to_trend_high - 1, 0)}). These are police-recorded "
+            "admissions, not DGT's hospital-coded serious injuries (MAIS3+), and depend on how "
             "completely they are recorded.",
         ),
         _claim(

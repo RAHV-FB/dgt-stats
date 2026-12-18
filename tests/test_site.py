@@ -1,4 +1,5 @@
 import json
+import math
 import re
 from pathlib import Path
 
@@ -1531,15 +1532,48 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
         assert "mostly because crashes became less deadly" not in page
         assert "the fall is mostly in deaths per crash" not in page
     assert 'href="tables/longrun_projection_sensitivity.csv"' in long_run
-    # The per-fuel excess is qualified by the extra growth in kilometres per tonne that would
-    # bring each of the last two years inside the trend's range, read from the drift table.
+    # The per-fuel gap is qualified by the extra growth in kilometres per tonne that would close
+    # it in each of the last two years, read from the drift table and rounded up, so the stated
+    # drift is enough. Beyond one year ahead the trend's range is too narrow to bring a year
+    # inside, so the drift no longer targets it.
     fit_end = int(series[series.period == "fitted"].year.max())
     drifts = pd.read_csv(TABLES_DIR / "longrun_efficiency.csv")
     at_pace = drifts[drifts.hypothetical_extra_annual_gain == 0].set_index("year")
     for year in (int(fuel.year.max()) - 1, int(fuel.year.max())):
-        needed = float(at_pace.loc[year, "ratio_low"]) ** (1 / (year - fit_end)) - 1
-        assert f"{needed * 100:.1f}" in long_run, year
+        needed = float(at_pace.loc[year, "ratio"]) ** (1 / (year - fit_end)) - 1
+        assert f"{math.ceil(needed * 1000) / 10:.1f} percentage points" in long_run or (
+            f"{math.ceil(needed * 1000) / 10:.1f} points would be enough" in long_run
+        ), year
     assert "deaths per tonne of fuel would be" not in long_run
+    assert "would also fall within the range" not in long_run
+    # The range is read one year ahead only, as far as ranges built the same way held before the
+    # pandemic; later years by their distance from the trend and by how often the projections
+    # rebuilt before the pandemic were at least as far off at the same horizon.
+    recent = long_run[long_run.index('id="recent-years"') :]
+    recent = recent[: recent.index("<h2", 1)]
+    assert "So a year is read against its range only one year ahead" in recent
+    assert set(series.held_horizon) == {1}
+    backtest = pd.read_csv(TABLES_DIR / "longrun_projection_backtest.csv")
+    assert set(backtest.measure) == {"count", "road_fuel"}
+    last_two = fuel[fuel.year >= fuel.year.max() - 1]
+    further = sum(
+        risk_trends.as_far_off(backtest, "road_fuel", int(row.year) - fit_end, float(row.ratio))[0]
+        for row in last_two.itertuples()
+    )
+    far = backtest[
+        (backtest.measure == "road_fuel") & backtest.horizon.isin(last_two.year - fit_end)
+    ]
+    assert f"at least that far off in {further} of those {len(far)} years" in recent
+    assert f"{int(far.outside_interval.sum())} of the {len(far)} years" in recent
+    # Only a year no further ahead than the ranges held is flagged outside its range: the count's
+    # first projected year, not the per-fuel years beyond the range years ahead.
+    projected = series[series.period == "projected"]
+    flagged = projected[projected.outside_interval & (projected.horizon <= projected.held_horizon)]
+    assert recent.count("(below)") == len(flagged[flagged.ratio < 1]) == 1
+    assert "(above)" not in recent and flagged[flagged.ratio > 1].empty
+    for page in (long_run, notes):
+        assert "above the range" not in page and "above their range" not in page
+        assert "outside the range in" not in page and "outside a range" not in page
     assert "dual carriageways" not in long_run
     # The page gives each year's count since the count's last turning point.
     base = latest.loc[("deaths_30d", "road_fuel")]
@@ -1550,6 +1584,37 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     )
     for year in range(plateau, int(fuel.year.max()) + 1):
         assert f'<td class="num">{components._fmt_int(counts.loc[year])}</td>' in long_run, year
+    # The notes say why the range widens so little, citing the method paper, and how far ahead it
+    # was read; and they state what the Ministry's current edition revised and that its last
+    # year's regional and provincial lengths are the year before's.
+    paper = site.long_run.CHO_KIM_HAZLETT_2026_URL
+    assert f'href="{paper}">Cho, Kim and Hazlett, 2026</a>' in notes
+    assert "an exact binomial test" in notes
+    assert 'href="tables/longrun_projection_backtest.csv"' in notes
+    assert "the 2025 edition shares with the 2023 edition it replaced, it revises 2021 alone" in (
+        " ".join(notes.split())
+    )
+    km_years = pd.read_csv(TABLES_DIR / "longrun_km_panel.csv").year
+    assert f"keep their {int(km_years.max()) - 1} lengths, the latest published" in notes
+    # The admissions per tonne of fuel are read against their trend's range six years ahead
+    # because ranges built the same way held that far ahead before the pandemic: the notes give
+    # the stretches and the most years missed at any horizon, read from the trend reading's
+    # backtest, which the notes link.
+    reading = pd.read_csv(TABLES_DIR / "risk_trend_reading_backtest.csv")
+    admissions = reading[
+        reading.outcome.isin(["hospitalised_30d", "hospitalised_without_pmv_other"])
+        & (reading.denominator == "road_fuel")
+    ]
+    misses = admissions.groupby(["outcome", "horizon"]).outside_interval.sum()
+    years = admissions.groupby(["outcome", "horizon"]).size()
+    assert set(years) == {12}
+    first, last = admissions.sort_values("last_year").iloc[[0, -1]].itertuples()
+    assert (
+        f"from {first.first_year}–{first.last_year} to {last.first_year}–{last.last_year}, and "
+        f"read up to six years ahead, these ranges missed at most {int(misses.max())} of the 12 "
+        "years at any horizon"
+    ) in " ".join(notes.split())
+    assert 'href="tables/risk_trend_reading_backtest.csv"' in notes
     # DGT's inspection-based kilometres are three estimation exercises, the last by a different
     # method; the notes name the change, cite DGT's report and say that the estimates cannot
     # measure the change across it.
@@ -2526,20 +2591,25 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     assert "a numbered road's owner is read from its name" in interurban
     coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv")
     assert components._fmt_pct(float(coverage.outside_share.min())) in interurban
-    # The per-fuel check lies within its range in the last measured year, 2025; in 2023 it lay
-    # outside it, above and by less than a point: just above it.
+    # The per-fuel check is read by its ratios beside those per measured kilometre, not by its
+    # range, which beyond one year ahead is too narrow to read: from 2021 the same deaths stand
+    # further above their trend over national fuel, most in 2023.
     check = pd.read_csv(TABLES_DIR / "longrun_km_check.csv")
-    per_fuel = check[check.measure == "per_fuel"].set_index("year")
-    row = per_fuel.loc[per_fuel.index.max()]
-    assert not row.outside_interval
-    out = per_fuel[per_fuel.outside_interval.astype(bool)]
-    assert [int(year) for year in out.index] == [2023]
-    assert ((out.ratio - out.range_high) > 0).all() and ((out.ratio - out.range_high) < 0.01).all()
+    ratios = check[check.year >= 2020].pivot(index="year", columns="measure", values="ratio")
+    assert (ratios.per_fuel > ratios.per_km).loc[2021:].all() and ratios.per_fuel[2020] < 1
+    assert int(ratios.per_fuel.idxmax()) == 2023
     road_fuel = _section(long_run, "road-fuel")
+
+    def off(value: float) -> str:
+        return components._fmt_pct(abs(float(value) - 1), 0)
+
+    last_km = int(ratios.index.max())
     assert (
-        f"within its range of ±{components._fmt_pct(float(row.range_high) - 1, 0)}; they were "
-        "just above it in 2023, when deaths per measured kilometre were not" in road_fuel
-    )
+        "stand further above their trend than per measured kilometre in every year from 2021: "
+        f"{off(ratios.per_fuel[last_km])} against {off(ratios.per_km[last_km])} in {last_km}, and "
+        f"{off(ratios.per_fuel[2023])} against {off(ratios.per_km[2023])} in 2023"
+    ) in road_fuel
+    assert "just above it" not in road_fuel and "within its range" not in road_fuel
     # The faster drift in kilometres per tonne is given to the year before the partly estimated
     # one as well.
     assert "before the partly estimated kilometres of" in road_fuel
@@ -2547,13 +2617,14 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     # as far ahead as the last two years lie from the end of the fit.
     backtest = pd.read_csv(TABLES_DIR / "longrun_projection_backtest.csv")
     horizon = int(backtest.horizon.max())
-    far = backtest[backtest.horizon >= horizon - 1]
+    fuel_backtest = backtest[backtest.measure == "road_fuel"]
+    far = fuel_backtest[fuel_backtest.horizon >= horizon - 1]
     recent = _section(long_run, "recent-years")
     assert "does not allow for the trend changing course" in recent
     from dgt_stats.site.long_run import WORDS
 
     assert (
-        f"missed {int(far.outside_interval.sum())} of the {len(far)} years "
+        f"per tonne of fuel {int(far.outside_interval.sum())} of the {len(far)} years "
         f"{WORDS[horizon - 1]} and {WORDS[horizon]} years ahead" in recent
     )
     assert horizon == 6
@@ -2565,8 +2636,9 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     for variant in ("start_2010", "start_2012"):
         for value in shifted[shifted.variant == variant].ratio:
             assert f"{components._fmt_pct(value - 1, 0)}" in recent, variant
-    assert "at the edge of the range in 2024 and within the range in 2025" in recent
-    assert "outside the range in both years" in recent
+    # Those years lie five and six years ahead, where the ranges did not hold before 2020, so the
+    # page gives the gaps under each start and reads none of them against a range.
+    assert "outside the range in both years" not in recent and "at the edge of" not in recent
     # The technical notes name the deaths in neither road class and the Catalan coverage rule.
     data = (built / "data.html").read_text(encoding="utf-8")
     notes = _section(data, "long-run-method")

@@ -26,6 +26,9 @@ NEEDED = (
     "validation",
     "speed_severity",
     "longrun_segments",
+    "longrun_series",
+    "longrun_projection_backtest",
+    "risk_trend_reading_backtest",
     "risk_national_numerator",
     "risk_coverage",
     "q6_rates_2022",
@@ -212,6 +215,53 @@ def test_the_first_long_run_segments_are_each_measures_own(
     )
     with pytest.raises(ValueError, match="first segment is a slower fall"):
         long_run.technical_notes(captions)
+
+
+def test_the_projection_is_read_against_its_range_only_as_far_ahead_as_ranges_held(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """The long-run page reads a projected year as outside its range only one year ahead, the one
+    horizon at which ranges built the same way held before the pandemic. Tables in which the ranges
+    held further ahead, or the per-fuel years outside their range fell within that horizon, stop
+    the build instead of printing that reading."""
+    page = _text(long_run.page_long_run(captions))
+    assert "So a year is read against its range only one year ahead" in page
+    mutate("longrun_series", lambda s: s.assign(held_horizon=6))
+    with pytest.raises(ValueError, match="held one year ahead and not two"):
+        long_run.page_long_run(captions)
+    # A backtest whose ranges missed no year two years ahead holds there too.
+    mutate("longrun_series", lambda s: s)
+    mutate(
+        "longrun_projection_backtest",
+        lambda b: b.assign(outside_interval=b.outside_interval & (b.horizon != 2)),
+    )
+    with pytest.raises(ValueError, match="held one year ahead and not two"):
+        long_run.page_long_run(captions)
+
+
+def test_admissions_are_read_against_their_trend_only_while_its_ranges_held(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """The page reads admissions per tonne of fuel against their trend's range as far ahead as the
+    last year, because ranges built that way held that far ahead before the pandemic. A backtest
+    in which they missed 4 of the 12 years at that horizon, more than chance leaves a 95% range,
+    stops the build instead."""
+    notes = _text(long_run.technical_notes(captions))
+    assert "these ranges missed at most 2 of the 12 years at any horizon" in notes
+
+    def miss_more(backtest: pd.DataFrame) -> pd.DataFrame:
+        backtest = backtest.copy()
+        rows = backtest.index[
+            (backtest.outcome == "hospitalised_30d")
+            & (backtest.denominator == "road_fuel")
+            & (backtest.horizon == backtest.horizon.max())
+        ]
+        backtest.loc[rows[:4], "outside_interval"] = True
+        return backtest
+
+    mutate("risk_trend_reading_backtest", miss_more)
+    with pytest.raises(ValueError, match="ranges built as the trend reading's held"):
+        long_run.page_long_run(captions)
 
 
 def test_the_right_of_way_shares_describe_the_crashes_the_fields_apply_to(

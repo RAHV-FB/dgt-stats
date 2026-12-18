@@ -286,6 +286,55 @@ def test_the_trend_reading_continues_the_scatter_windows_trend() -> None:
 
 
 @pytestmark_data
+def test_the_trend_reading_backtest_rebuilds_the_reading_over_earlier_stretches() -> None:
+    backtest = risk_trends.trend_reading_backtest()
+    reading = risk_trends.trend_reading()
+    horizon = risk_trends.backtest_horizon()
+    span = risk_trends.SCATTER_YEARS[1] - risk_trends.SCATTER_YEARS[0]
+    panel = risk_trends.annual_panel().set_index("year")
+    # Every stretch as long as the scatter window whose projected years all fall before 2020,
+    # each read one to ``horizon`` years ahead; a denominator from its own first year.
+    assert list(backtest.columns) == [*reading.columns[:9], "horizon", *reading.columns[9:]] + [
+        "outside_interval"
+    ]
+    assert ((backtest.last_year - backtest.first_year) == span).all()
+    assert (backtest.year == backtest.last_year + backtest.horizon).all()
+    assert set(backtest.horizon) == set(range(1, horizon + 1))
+    assert backtest.year.max() == risk_trends.BASE_YEAR
+    for key, (column, _, _) in risk_trends.DENOMINATORS.items():
+        rows = backtest[backtest.denominator == key]
+        first = int(panel.index.min()) if column is None else int(panel[column].first_valid_index())
+        ends = range(first + span, risk_trends.BASE_YEAR - horizon + 1)
+        assert sorted(rows.last_year.unique()) == list(ends), key
+        assert len(rows) == len(ends) * horizon * len(risk_trends.TREND_OUTCOMES), key
+    outside = (backtest.ratio_to_trend < backtest.range_low) | (
+        backtest.ratio_to_trend > backtest.range_high
+    )
+    assert (outside == backtest.outside_interval).all()
+    # Each stretch is read exactly as the published reading is built over its own years.
+    end = int(backtest.last_year.max())
+    rebuilt = backtest[backtest.last_year == end].drop(columns=["horizon", "outside_interval"])
+    pd.testing.assert_frame_equal(
+        rebuilt.reset_index(drop=True),
+        risk_trends.trend_reading((end - span, end), ahead=horizon),
+    )
+    # Limited to the years ahead, the published reading is unchanged.
+    pd.testing.assert_frame_equal(
+        risk_trends.trend_reading(ahead=horizon),
+        reading[reading.year <= risk_trends.SCATTER_YEARS[1] + horizon].reset_index(drop=True),
+    )
+    # The ranges of admissions per tonne of fuel, the readings the long-run page gives with their
+    # intervals, held as far ahead as the latest year lies from the trend; those of deaths per
+    # tonne did not hold two years ahead.
+    coverage = risk_trends.projection_coverage(backtest, by=("outcome", "denominator"))
+    for outcome in ("hospitalised_30d", "hospitalised_without_pmv_other"):
+        rows = coverage[(coverage.outcome == outcome) & (coverage.denominator == "road_fuel")]
+        assert risk_trends.held_horizon(rows) == horizon, outcome
+    rows = coverage[(coverage.outcome == "deaths_30d") & (coverage.denominator == "road_fuel")]
+    assert risk_trends.held_horizon(rows) == 1
+
+
+@pytestmark_data
 def test_both_splits_of_deaths_per_tonne_multiply_to_it() -> None:
     split = risk_trends.frequency_severity()
     assert (split.frequency_index * split.severity_index / 100).to_numpy() == pytest.approx(
@@ -342,23 +391,30 @@ def test_the_projection_continues_the_last_segment_refitted_on_its_own_years() -
 
 
 @pytestmark_data
-def test_the_backtest_rebuilds_the_per_fuel_projection_from_each_earlier_year() -> None:
-    backtest = risk_trends.long_run_projection_backtest()
+def test_the_backtest_rebuilds_each_projection_from_each_earlier_year() -> None:
+    every = risk_trends.long_run_projection_backtest()
+    assert set(every.measure) == set(risk_trends.LONG_RUN_MEASURES)
+    backtest = every[every.measure == "road_fuel"].reset_index(drop=True)
+    pd.testing.assert_frame_equal(backtest, risk_trends.long_run_projection_backtest("road_fuel"))
     first = risk_trends.LONG_RUN_MEASURES["road_fuel"][2]
     # As far ahead as the last year with deaths lies from the end of the fit.
     horizon = risk_trends.backtest_horizon()
     panel = risk_trends.annual_panel()
     assert horizon == int(panel.year.max()) - risk_trends.BASE_YEAR
     # From the first window with room for a turning point to the last whose projected years all
-    # fall before 2020, each origin projected one to ``horizon`` years ahead.
+    # fall before 2020, each origin projected one to ``horizon`` years ahead, for each measure from
+    # its own first year.
+    for measure, rows in every.groupby("measure"):
+        start = risk_trends.LONG_RUN_MEASURES[measure][2]
+        origins = range(start + 2 * (risk_trends.MIN_SEGMENT_YEARS - 1), 2019 - horizon + 1)
+        assert sorted(rows.origin.unique()) == list(origins), measure
+        assert len(rows) == len(origins) * horizon, measure
     origins = range(first + 2 * (risk_trends.MIN_SEGMENT_YEARS - 1), 2019 - horizon + 1)
-    assert sorted(backtest.origin.unique()) == list(origins)
-    assert len(backtest) == len(origins) * horizon
-    assert (backtest.year == backtest.origin + backtest.horizon).all()
-    assert set(backtest.horizon) == set(range(1, horizon + 1))
-    assert backtest.year.max() == risk_trends.BASE_YEAR
-    outside = (backtest.ratio < backtest.range_low) | (backtest.ratio > backtest.range_high)
-    assert (outside == backtest.outside_interval).all()
+    assert (every.year == every.origin + every.horizon).all()
+    assert set(every.horizon) == set(range(1, horizon + 1))
+    assert every.year.max() == risk_trends.BASE_YEAR
+    outside = (every.ratio < every.range_low) | (every.ratio > every.range_high)
+    assert (outside == every.outside_interval).all()
     # Each origin runs the joinpoint search on the years up to it alone: the last one, 2013, finds
     # 2003 and 2009, not the full fit's 2002 and 2011, whose last segment its window is too short
     # to hold. An origin whose window has no turning point projects the whole window.
@@ -376,10 +432,64 @@ def test_the_backtest_rebuilds_the_per_fuel_projection_from_each_earlier_year() 
     straight = backtest[backtest.breaks.isna() | (backtest.breaks.astype(str) == "")]
     assert (straight.segment_start == first).all()
     # Before the pandemic these ranges missed most years at the two farthest horizons, those of
-    # the long-run page's last two years, against the one in twenty a 95% range allows.
+    # the long-run page's last two years, against the one in twenty a 95% range allows; they held
+    # one year ahead, for both measures, and no further.
     far = backtest[backtest.horizon >= horizon - 1]
     assert far.outside_interval.mean() > 0.5
-    pd.testing.assert_frame_equal(backtest, risk_trends.long_run_projection_backtest())
+    coverage = risk_trends.projection_coverage(every)
+    for measure in risk_trends.LONG_RUN_MEASURES:
+        assert risk_trends.held_horizon(coverage, measure) == 1, measure
+    # The per-measure backtests are computed once; computed again, they are the same.
+    risk_trends._projection_backtest.cache_clear()
+    pd.testing.assert_frame_equal(every, risk_trends.long_run_projection_backtest())
+
+
+def test_ranges_hold_where_they_miss_no_more_years_than_chance_allows() -> None:
+    """A horizon's ranges hold when a 95% range would miss at least as many of its years with a
+    chance of 5% or more (an exact binomial test), and the held horizon is the last of an unbroken
+    run of held horizons from one year ahead."""
+    rows = []
+    # Twelve origins: one year ahead 1 miss, two years ahead 2, three years ahead 4, four 0.
+    for horizon, misses in ((1, 1), (2, 2), (3, 4), (4, 0)):
+        for origin in range(12):
+            rows.append(
+                {
+                    "measure": "road_fuel",
+                    "origin": origin,
+                    "horizon": horizon,
+                    "outside_interval": origin < misses,
+                    "ratio": 1.0 + 0.01 * (origin + 1) * (1 if origin % 2 else -1),
+                }
+            )
+    backtest = pd.DataFrame(rows)
+    coverage = risk_trends.projection_coverage(backtest).set_index("horizon")
+    assert list(coverage.outside) == [1, 2, 4, 0] and (coverage.years == 12).all()
+    assert coverage.expected_outside.iloc[0] == pytest.approx(0.6)
+    # P(at least 2 of 12) = 1 - 0.95**12 - 12 * 0.05 * 0.95**11, about 0.118; at least 4, 0.002.
+    assert coverage.loc[2, "p_value"] == pytest.approx(1 - 0.95**12 - 12 * 0.05 * 0.95**11)
+    assert coverage.loc[4, "p_value"] == 1.0
+    assert list(coverage.held) == [True, True, False, True]
+    # Held one and two years ahead, not three: the fourth horizon's hold does not extend the run.
+    assert risk_trends.held_horizon(coverage.reset_index(), "road_fuel") == 2
+    none = coverage.reset_index().assign(held=False)
+    assert risk_trends.held_horizon(none, "road_fuel") == 0
+    # How many years at a horizon lay at least as far from their projection, either way on the
+    # logarithmic scale: one year ahead the gaps are 1% to 12%, alternately below and above.
+    assert risk_trends.as_far_off(backtest, "road_fuel", 1, 1.10) == (3, 12)
+    assert risk_trends.as_far_off(backtest, "road_fuel", 1, 1 / 1.10) == (3, 12)
+    with pytest.raises(ValueError):
+        risk_trends.as_far_off(backtest, "count", 1, 1.1)
+
+
+@pytestmark_data
+def test_the_long_run_series_says_how_far_ahead_its_ranges_held() -> None:
+    series = risk_trends.long_run_series()
+    coverage = risk_trends.projection_coverage(risk_trends.long_run_projection_backtest())
+    for measure, block in series.groupby("measure"):
+        assert (block.horizon == block.year - risk_trends.BASE_YEAR).all()
+        assert (block[block.period == "projected"].horizon >= 1).all()
+        assert (block[block.period == "fitted"].horizon <= 0).all()
+        assert set(block.held_horizon) == {risk_trends.held_horizon(coverage, measure)}
 
 
 @pytest.mark.skipif(

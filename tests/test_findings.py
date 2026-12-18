@@ -51,6 +51,17 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
     assert without.ratio_low_yty < 1 < without.ratio_to_base and trend.ratio_to_trend_low > 1
     assert f"are {components._fmt_pct(without.ratio_to_base - 1, 1)} above {f.base_year}" in section
     assert f"{components._fmt_pct(trend.ratio_to_trend - 1, 0)} above their own trend" in section
+    # The per-fuel gaps of the last two years are not read against a range that, that far ahead,
+    # missed most pre-pandemic years: the section says how often the projections rebuilt before
+    # the pandemic were at least as far off, and the label stays Not established.
+    ahead = f"{long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead"
+    assert f"at least as far off {ahead} in {f.further} of {f.backtest_years} years." in section
+    assert "outside a range" not in section and "outside its range" not in section
+    assert "**Not established.** A post-pandemic rise in risk." in section
+    # Admissions are the police records' count, not the hospital-coded MAIS3+ definition.
+    assert "police-recorded admissions, not DGT's hospital-coded serious injuries (MAIS3+)" in (
+        section
+    )
     # No claim labelled Strong rests on the absence of a clear result.
     for bullet in re.findall(r"^- (.*(?:\n  .*)*)", text, flags=re.M):
         if bullet.startswith("**Strong.**"):

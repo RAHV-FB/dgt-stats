@@ -216,8 +216,8 @@ def _long_run_figures(figures_dir: Path, captions: dict[str, str], summary) -> N
     captions["l1_trend_projection"] = _caption(
         f"Deaths within 30 days, Spain, {int(raw.year.min())}–{int(raw.year.max())}"
         f"{fuel_note}, against segmented trends fitted up to {fit_end} and projected from "
-        f"{first_projected} with 95% prediction intervals; the trend per tonne of fuel is "
-        "converted back into deaths",
+        f"{first_projected} with 95% prediction intervals, which assume the trend went on; the "
+        "trend per tonne of fuel is converted back into deaths",
         sources,
     )
 
@@ -251,7 +251,8 @@ def _long_run_figures(figures_dir: Path, captions: dict[str, str], summary) -> N
         f"Interurban deaths within 30 days as a ratio to a trend fitted to {fit_first}–{fit_end} "
         f"and projected from {first_projected}, per measured vehicle-kilometre and, as a check "
         "on fuel as a measure of traffic, over the road fuel sold for every road in Spain, towns "
-        "included, with the trend's 95% prediction range shaded, Spain, "
+        "included, with the trend's 95% prediction range, which assumes the trend went on, "
+        "shaded, Spain, "
         f"{int(check.year.min())}–{int(check.year.max())}; the kilometres leave out roads run "
         f"by municipalities and other bodies, which account for {outside} of interurban deaths "
         f"({covered})",
