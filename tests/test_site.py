@@ -2753,6 +2753,12 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     notes = _section(data, "long-run-method")
     other = roads[roads.road_class == "other"].deaths
     assert f"{int(other.min())} to {int(other.max())} a year" in notes
+    # The notes' ratio of injury crashes per vehicle-kilometre in the last year says, as the
+    # road-type section does, that the Ministry estimates part of that year's kilometres.
+    assert (
+        f"On the measured networks in {int(roads.year.max())}, whose kilometres are partly "
+        "estimated, conventional roads had"
+    ) in notes
     # DGT's "other" is not called a minor kind of road: the notes say how many of its deaths were
     # on numbered roads, from the table that splits the row by kind of road and community.
     outside = next(block for block in notes.split("<p>") if "neither class" in block)
