@@ -318,8 +318,14 @@ def test_coverage_components_add_up_to_dgt_total() -> None:
     assert not parts.loc[["cars registered to companies", "car hire without driver"]].additive.any()
     low, high = coverage.regional_factors()
     assert 1 < low < high
+    # The months of the year's fieldwork carry about as much fuel and toll traffic as its mean
+    # day: every measure lies within 3% of 1. In 2025 all three lie below 1, so the months outside
+    # the fieldwork take kilometres away at both settings.
     low, high = coverage.seasonal_factors()
-    assert low < 1 < high
+    assert 0.97 < low < high < 1.03
+    months = parts.loc["months outside the fieldwork"]
+    assert (months.bn_km_least_explained < 0) == (low < 1)
+    assert (months.bn_km_most_explained < 0) == (high < 1)
 
 
 def test_scenario_weights_match_the_components() -> None:
@@ -379,12 +385,13 @@ def test_older_split_joint_interval(older_split_table) -> None:
     split = older_split_table.set_index(["profile", "assumption", "group"]).sort_index()
     barcelona = split.loc[(national.BARCELONA_METHOD, national.REFERENCE_SPLIT)]
     central = split.loc[(national.CENTRAL_METHOD, national.REFERENCE_SPLIT)]
-    # On the crashes, residents and kilometres of 2025.
-    assert barcelona.loc["75+", "ratio_to_45_64"] == pytest.approx(2.104, abs=0.001)
-    assert barcelona.loc["65-74", "ratio_to_45_64"] == pytest.approx(0.943, abs=0.001)
+    # On the crashes, residents and kilometres of 2025 and the EMEF 2023-2025 (2.104 and 0.943,
+    # and 2.480 and 1.110 for the average, with the EMEF 2022-2024).
+    assert barcelona.loc["75+", "ratio_to_45_64"] == pytest.approx(2.253, abs=0.001)
+    assert barcelona.loc["65-74", "ratio_to_45_64"] == pytest.approx(1.009, abs=0.001)
     # The Madrid profile has fewer kilometres at 65 and over, so the average raises both.
-    assert central.loc["75+", "ratio_to_45_64"] == pytest.approx(2.480, abs=0.001)
-    assert central.loc["65-74", "ratio_to_45_64"] == pytest.approx(1.110, abs=0.001)
+    assert central.loc["75+", "ratio_to_45_64"] == pytest.approx(2.575, abs=0.001)
+    assert central.loc["65-74", "ratio_to_45_64"] == pytest.approx(1.152, abs=0.001)
     for _, row in split.iterrows():
         assert row.ratio_low <= row.ratio_to_45_64 <= row.ratio_high
         # The Monte Carlo error of each end is real but small against the interval's width.
@@ -596,6 +603,81 @@ def test_ranges_surround_the_published_estimate(
     assert {"16-29", "30-44", "45-64", "65+", "men to women"} == set(killed.index)
 
 
+def test_a_range_end_carries_the_sampling_error_of_the_profile_it_comes_from(
+    ranges_table, rates_table
+) -> None:
+    # One rule for every age group and every profile. The profile an alternative rests on is read
+    # from its label: the profile it starts with, or the central average, which every alternative
+    # naming no other keeps; each profile has its own rates, with their sampling intervals.
+    assert set(ranges.PROFILE_METHODS.values()) <= set(rates_table.method)
+    for profile in ranges.PROFILE_METHODS:
+        label = f"{profile}; split at 75: equal km per licence holder"
+        assert ranges.profile_of(label) == profile
+        assert ranges.PROFILE_TEXT[profile]
+    for area in exposure.AREAS:
+        assert ranges.PROFILE_METHODS[ranges.part_alone(area)] == national.part_method(area)
+    for label in (
+        "central",
+        "weekends and holidays: MOVILIA weekend trips; remainder: MOVILIA weekend trips",
+        "split at 75: equal km per licence holder",
+        "trip distances: unbanded trips left out",
+        "unrecorded ages all in 18-29",
+    ):
+        assert ranges.profile_of(label) == ranges.CENTRAL_PROFILE, label
+    with pytest.raises(ValueError, match="men-against-women"):
+        ranges.profile_of(ranges.OTHER_PROFILES)
+    # The end nearest 1, scaled by its profile's own relative 95% interval of involvement (at 65
+    # and over for the older groups). At 75 and over the lowest alternative, from one part of the
+    # province alone, would reach below 1; at 30-44 the lowest is the whole Madrid survey carried
+    # per licence holder, whose own interval reaches 1 too; at 18-29 the lowest, from another
+    # part alone, stays above 1.
+    involved = ranges_table[ranges_table.measure == "involved per km"].set_index("group")
+    oldest = ranges.end_reach(involved.loc["75+"], rates_table)
+    own = rates_table[
+        (rates_table.method == ranges.PROFILE_METHODS[oldest["profile"]])
+        & (rates_table.group == "65+")
+    ].iloc[0]
+    assert oldest["profile"] in {ranges.part_alone(area) for area in exposure.AREAS}
+    assert oldest["end"] == involved.loc["75+", "range_min"]
+    assert oldest["reach"] == pytest.approx(
+        oldest["end"] * own.involved_ratio_low / own.involved_ratio
+    )
+    assert oldest["crosses"] and oldest["reach"] < 1 < oldest["end"]
+    middle = ranges.end_reach(involved.loc["30-44"], rates_table)
+    own = rates_table[
+        (rates_table.method == national.MADRID_LICENCE_METHOD) & (rates_table.group == "30-44")
+    ].iloc[0]
+    assert middle["profile"] == ranges.MADRID_LICENCE_PROFILE
+    assert middle["end"] == pytest.approx(own.involved_ratio)
+    assert middle["reach"] == pytest.approx(own.involved_ratio_low)
+    assert middle["crosses"] and middle["reach"] < 1 < middle["end"]
+    young = ranges.end_reach(involved.loc["16-29"], rates_table)
+    assert not young["crosses"] and young["reach"] > 1
+    # A range that includes 1 has no such end.
+    assert ranges.end_reach(involved.loc["65-74"], rates_table) is None
+    assert ranges.end_reach(involved.loc["65+"], rates_table) is None
+    # Deaths per km follow the same rule, with the surveys' sampling error measured by
+    # involvement: at 18-29 and at 65 and over the direction holds, and every end read as
+    # holding stands clear of 1 by more than three Monte Carlo errors of the scaled end.
+    killed = ranges_table[ranges_table.measure == "killed per km"].set_index("group")
+    ends = [ranges.end_reach(killed.loc[g], rates_table) for g in ("16-29", "65+")]
+    assert ranges.end_reach(killed.loc["30-44"], rates_table) is None
+    for end in (*ends, young):
+        assert not end["crosses"] and end["reach"] - 1 > 3 * end["reach_mc_se"]
+    # The pages name each profile in prose, and say why the direction is only suggested.
+    assert ranges.lowest_text([("30–44", middle["profile"])]) == (
+        "the lowest comes from the Madrid survey carried per licence holder, whose own sampling "
+        "error, left out of the range, takes it to 1"
+    )
+    assert ranges.lowest_text(
+        [("30–44", middle["profile"]), ("75 and over", oldest["profile"])]
+    ) == (
+        "at each age the lowest comes from a profile whose own sampling error, left out of the "
+        "range, takes it to 1 (the Madrid survey carried per licence holder at 30–44; one part "
+        "of the Barcelona area alone at 75 and over)"
+    )
+
+
 def test_the_grid_of_alternatives_contains_the_central_combination_once() -> None:
     grid = ranges.alternatives()
     assert (grid.label == "central").sum() == 2  # involved and killed
@@ -690,3 +772,103 @@ def test_deaths_once_involved_between_drivers_of_the_same_sex() -> None:
     for group in national.GROUPS:
         by_sex = sum(counts.loc[(sex, group), "involved"] for sex in national.SEXES)
         assert 0.99 * totals.loc[group, "involved"] <= by_sex <= totals.loc[group, "involved"]
+
+
+def test_the_fieldwork_dates_are_those_of_the_year_of_the_rates() -> None:
+    import pymupdf
+
+    # The seasonal part of the coverage weighs the months by the days of the EMEF fieldwork of the
+    # year of the rates, re-calls included, as the year's executive summary states (page 78).
+    year = national.YEAR
+    assert set(coverage.FIELDWORK) == {year} == {max(exposure.CONTEMPORARY_YEARS)}
+    summary = exposure.ingest.RAW_EMEF_DIR / str(year) / f"emef_{year}_executive_summary.pdf"
+    with pymupdf.open(summary) as document:
+        sheet = " ".join(document[77].get_text().split()).replace("’", "'")
+    months = {4: "abril", 6: "juny", 9: "setembre", 11: "novembre"}
+
+    def day(date: dt.date) -> str:
+        name = months[date.month]
+        return f"{date.day} {'d' + chr(39) if name[0] in 'aeiou' else 'de '}{name}"
+
+    for start, end in coverage.FIELDWORK[year]:
+        assert start.year == end.year == year
+        assert f"del {day(start)}" in sheet, start
+        assert f"fins el dia {day(end)}" in sheet or f"fins el dia  {day(end)}" in sheet, end
+    weights = coverage._fieldwork_day_weights(year)
+    assert weights.sum() == sum((end - start).days + 1 for start, end in coverage.FIELDWORK[year])
+    with pytest.raises(ValueError, match="fieldwork"):
+        coverage._fieldwork_day_weights(year - 1)
+
+
+def test_the_barcelona_comparison_on_the_latest_survey_edition_alone() -> None:
+    latest = barcelona.latest_survey_rates()
+    pooled = barcelona.rates()
+    year = max(exposure.CONTEMPORARY_YEARS)
+    assert set(latest.survey_year) == {year} and set(latest.numerator) == {barcelona.NUMERATORS[0]}
+    assert list(latest.denominator.unique()) == list(barcelona.DENOMINATORS)
+    # The same crashes, the kilometres of one edition.
+    central = pooled[pooled.numerator == barcelona.NUMERATORS[0]]
+    assert (latest.drivers_involved.to_numpy() == central.drivers_involved.to_numpy()).all()
+    frame = barcelona.city_person_day((year,))
+    assert set(frame.year) == {year}
+    # Under the survey's rule a rate on fewer than 20 respondents with kilometres is left empty,
+    # its count kept: at 18-29, the inside-city kilometres; every ratio it enters goes with it.
+    small = latest.respondents_with_km < publication.MIN_SAMPLE_OBSERVATIONS
+    assert small.sum() == 1
+    row = latest[small].iloc[0]
+    # The survey's group 16-29, which the written table names by its drivers, 18-29.
+    assert (row.age4, row.denominator) == ("16-29", barcelona.DENOMINATORS[0])
+    assert latest[small][["rate_per_bn_km", "ratio_to_45_64", "ratio_low"]].isna().all().all()
+    assert (latest.suppressed == small).all()
+    assert latest[~small][["rate_per_bn_km", "ratio_to_45_64"]].notna().all().all()
+    reference = latest[latest.age4 == barcelona.REFERENCE]
+    assert np.allclose(reference.ratio_to_45_64, 1.0)
+    # The pooled rates rest on 20 or more everywhere, and refuse a smaller sample.
+    with pytest.raises(ValueError, match="fewer than"):
+        barcelona.rates(years=(year,))
+
+
+def test_no_published_emef_cell_rests_on_fewer_than_twenty_observations() -> None:
+    from dgt_stats.paths import TABLES_DIR
+
+    minimum = publication.MIN_SAMPLE_OBSERVATIONS
+
+    def read(name: str) -> pd.DataFrame:
+        return pd.read_csv(TABLES_DIR / f"{name}.csv")
+
+    # Tables whose cells carry their own sample count: below the minimum, every estimate is empty.
+    for name, count, estimates in (
+        ("emef_exposure_contemporary", "respondents_driving", ["km_per_resident", "car_km"]),
+        ("emef_exposure_contemporary", "respondents", ["residents", "share_driving"]),
+        ("emef_band_validation", "sample_trips", ["measured_mean_km", "model_mean_km"]),
+        ("risk_barcelona_latest_survey", "respondents_with_km", ["rate_per_bn_km"]),
+    ):
+        table = read(name)
+        small = table[count] < minimum
+        assert table.loc[small, estimates].isna().all().all(), name
+        assert table.loc[~small, estimates].notna().all().all(), name
+    assert (read("risk_barcelona_rates").respondents_with_km >= minimum).all()
+    sensitivity = read("emef_sensitivity")
+    for column in sensitivity.filter(like="respondents_driving_").columns:
+        age = column.removeprefix("respondents_driving_")
+        small = sensitivity[column] < minimum
+        assert sensitivity.loc[small, f"km_per_resident_{age}"].isna().all(), age
+    benchmark = read("emef_employment_benchmark").dropna(subset=["respondents_65_plus"])
+    assert (benchmark.respondents_65_plus >= minimum).all()
+    coverage_table = read("risk_coverage")
+    for share, sample in (
+        ("mix_share_18_29", "mix_sample_18_29"),
+        ("mix_share_65_plus", "mix_sample_65_plus"),
+    ):
+        rows = coverage_table.dropna(subset=[sample])
+        assert rows.loc[rows[sample] < minimum, share].isna().all(), share
+    # The profiles carried to Spain, whose shares feed every per-km table and the driver risk
+    # comparison: every cell of every EMEF profile rests on the minimum of respondents who drove.
+    frame, _ = national._emef_frame()
+    drivers = frame[frame.drove]
+    cells = [drivers.groupby(["sex", "age4"]).size()]
+    for zones in exposure.AREAS.values():
+        cells.append(drivers[drivers.zone_code.isin(zones)].groupby(["sex", "age4"]).size())
+    for counts in cells:
+        assert len(counts) == len(national.SEXES) * len(national.GROUPS)
+        assert int(counts.min()) >= minimum

@@ -1,4 +1,5 @@
-"""A working-day comparison in Barcelona city: crashes of 2025, driving of 2022-2024.
+"""A working-day comparison in Barcelona city: crashes of 2025, driving of the latest EMEF
+editions.
 
 It is separate evidence about a different population from the national estimate (the streets of
 one city, casualties who refused medical care counted as injured, traffic from outside the survey
@@ -26,13 +27,15 @@ count (they are not combined):
   (``motive_not_recorded_share``), so the variant misses any on-duty drivers among them. The
   survey does record residents' trips on work errands, the commonest on-duty motive, so the
   variant may also leave out drivers whose kilometres are counted.
-* ``crashes whose only casualties refused care also left out, on-duty drivers kept``: DGT counts
-  a slight injury only if it needed medical care, while Barcelona counts people who refused care
-  as slightly injured, so this count is nearer DGT's injury crashes.
+* ``crashes whose only casualties refused care also left out, on-duty drivers kept``: DGT's
+  definition counts a slight injury only if the health services attended them, while Barcelona
+  counts people who refused care as slightly injured.
 
 **Denominator.** Car-driver kilometres driven inside Barcelona on a working day by residents of
-the survey area, from the EMEF 2022-2024 (:mod:`dgt_stats.emef.exposure`), times the 248 working
-days of 2025. A trip with both ends in Barcelona is inside the city in full. A trip with one end in
+the survey area, from the EMEF editions pooled for every estimate of current driving
+(``exposure.CONTEMPORARY_YEARS``, the three latest), times the 248 working days of 2025. The
+latest edition alone, the crashes' own year, is a sensitivity (:func:`latest_survey_rates`). A
+trip with both ends in Barcelona is inside the city in full. A trip with one end in
 the city is inside it only in part, and the public files give neither coordinates nor the
 municipality at the other end, so that part cannot be measured. Each denominator takes the part of
 such a crossing trip inside the city to be the trip's road length up to ``crossing_cap_km`` km,
@@ -89,7 +92,8 @@ ON_DUTY_MOTIVES = (
     "Transport professional de mercaderies",
     "Bus de línia regular",
 )
-# Slightly injured people who refused medical care: casualties in Barcelona's records, not in DGT's.
+# Slightly injured people who refused medical care: casualties in Barcelona's records that DGT's
+# definition leaves out.
 REFUSED_CARE = "minor_refused_care"
 MIN_UNINJURED_SHARE = 0.25
 NUMERATORS = (
@@ -163,7 +167,8 @@ def involved_drivers() -> pd.DataFrame:
     )
     drivers["on_duty"] = drivers[MOTIVE].isin(ON_DUTY_MOTIVES)
     drivers["motive_recorded"] = ~drivers[MOTIVE].fillna("").str.strip().isin(MOTIVE_NOT_RECORDED)
-    # A crash whose every casualty refused medical care is not an injury crash for DGT.
+    # A crash whose every casualty refused medical care is not an injury crash under DGT's
+    # definition.
     casualties = people[
         people[barcelona.KEY].isin(injury)
         & ~people.victimisation.isin(["uninjured", "not_recorded", "natural_death"])
@@ -245,19 +250,26 @@ def _denominator_columns(frame: pd.DataFrame) -> dict[str, np.ndarray]:
     return {name: frame[name].to_numpy() for name in DENOMINATORS}
 
 
-def rates() -> pd.DataFrame:
+def rates(
+    years: tuple[int, ...] = exposure.CONTEMPORARY_YEARS,
+    numerators: tuple[str, ...] = NUMERATORS,
+    strict: bool = True,
+) -> pd.DataFrame:
     """Car drivers involved per billion working-day km inside Barcelona, by age group, under each
-    denominator and numerator, with each group's ratio to drivers aged 45-64. The intervals cross
-    the survey's replicates with :data:`national.COUNT_DRAWS` gamma draws of the counts each, and
-    each ratio end carries its Monte Carlo standard error (:func:`national._interval`).
+    denominator and numerator, with each group's ratio to drivers aged 45-64, on the kilometres of
+    the EMEF ``years``. The intervals cross the survey's replicates with
+    :data:`national.COUNT_DRAWS` gamma draws of the counts each, and each ratio end carries its
+    Monte Carlo standard error (:func:`national._interval`).
 
     ``crossing_cap_km`` is the most road km a crossing trip counts for inside the city (empty: the
     whole trip), ``respondents_with_km`` the survey respondents with kilometres in the age group
     under that denominator, and ``motive_not_recorded_share`` the share of the drivers counted
-    whose trip motive the police did not record."""
+    whose trip motive the police did not record. Under the survey's rule every rate needs 20
+    respondents with kilometres: ``strict`` raises if one has fewer, otherwise the caller must
+    leave it empty (:func:`latest_survey_rates`)."""
     from dgt_stats.exposure_risk import national
 
-    frame = city_person_day()
+    frame = city_person_day(years)
     n_years = frame.year.nunique()
     factors = exposure.replicate_factors(frame)
     weight = frame.weight.to_numpy() / n_years
@@ -266,7 +278,7 @@ def rates() -> pd.DataFrame:
     n_rep = factors.shape[1]
     caps = frame.attrs["crossing_caps"]
     rows = []
-    for name in NUMERATORS:
+    for name in numerators:
         cars = numerator(name)
         known = cars.age4.value_counts()
         unknown_share = float(cars.age.isna().mean())
@@ -317,11 +329,34 @@ def rates() -> pd.DataFrame:
     out = pd.DataFrame(rows)
     # The EMEF's publication rule: an estimate needs 20 sample observations behind it.
     few = out[out.respondents_with_km < publication.MIN_SAMPLE_OBSERVATIONS]
-    if len(few):
+    if strict and len(few):
         raise ValueError(
             "Barcelona rates: kilometres resting on fewer than "
             f"{publication.MIN_SAMPLE_OBSERVATIONS} respondents in "
             f"{few[['denominator', 'age4']].drop_duplicates().to_dict('records')}"
         )
     out.attrs["internal_trip_mean_km"] = frame.attrs["internal_trip_mean_km"]
+    return out
+
+
+def latest_survey_rates() -> pd.DataFrame:
+    """The central count of drivers against the kilometres of the latest EMEF edition alone, the
+    crashes' own year when the survey reaches it: a sensitivity of :func:`rates`, which pools the
+    three latest. One edition has about a third of the respondents, so under the survey's rule a
+    rate whose kilometres rest on fewer than 20 respondents is left empty, with its count kept,
+    and so is every ratio it enters (``suppressed`` marks the rows)."""
+    latest = max(exposure.CONTEMPORARY_YEARS)
+    out = rates(years=(latest,), numerators=NUMERATORS[:1], strict=False)
+    out.insert(0, "survey_year", latest)
+    rate_columns = ["billion_km", "rate_per_bn_km", "rate_low", "rate_high"]
+    rate_columns.append("rate_allocated_per_bn_km")
+    ratio_columns = ["ratio_to_45_64", "ratio_low", "ratio_high", "mc_se_low", "mc_se_high"]
+    out = publication.suppress_small_cells(
+        out, "respondents_with_km", rate_columns + ratio_columns, flag=True
+    )
+    # A ratio needs the reference group's kilometres too.
+    reference = out[out.age4 == REFERENCE].set_index("denominator").suppressed
+    without = out.denominator.map(reference).astype(bool).to_numpy()
+    out.loc[without, ratio_columns] = float("nan")
+    out["suppressed"] = out.suppressed | without
     return out

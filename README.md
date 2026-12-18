@@ -35,9 +35,11 @@ Nothing below is causal. The national data reconcile with DGT's published totals
    [The 2006 points licence](https://rahv-fb.github.io/dgt-stats/policy.html).
 4. **Which drivers are at higher risk?** Older car drivers are the most likely to die once in an
    injury crash (counted). Per kilometre, car drivers aged 18-29 are involved in injury crashes
-   clearly more often than drivers aged 45-64; the comparison with the oldest drivers is not
-   established, and all per-kilometre results rest on estimated distances. Male car drivers die more
-   often than female ones per car-licence holder.
+   clearly more often than drivers aged 45-64; for drivers aged 30-44 and 75 and over that is only
+   suggested, the lowest of the alternatives tried being within its own sampling error of 1 (at 75
+   and over the estimate also rests on an assumed split of the older drivers' kilometres), and all
+   per-kilometre results rest on estimated distances. Male car drivers die more often than female
+   ones per car-licence holder.
    [Drivers](https://rahv-fb.github.io/dgt-stats/drivers.html), [method](docs/DRIVER_AGE_EXPOSURE.md).
 5. **Which vehicles?** Per kilometre, motorcyclists are in fatal crashes far more often than car
    drivers, on DGT's modelled kilometres.
@@ -75,7 +77,7 @@ No record is linked across sources and there is no merged crash database.
 | **National** | DGT crash microdata, yearbook series and tables, driver census, kilometre estimates; INE residents; traffic and fuel series | trends, denominators and rates, province and year comparisons, the association analysis of crash severity |
 | **Catalonia** | Servei Català de Trànsit, crashes with a death or serious injury, 2010-2023 | crash circumstances and the severity model |
 | **Barcelona** | Guàrdia Urbana crash, person, vehicle and cause tables, 2025 | who is hurt, by road-user type; a separate comparison of involvement per kilometre by age |
-| **Travel surveys** | EMEF working-day mobility survey of the Barcelona area, 2014-2024; Madrid household travel survey 2018; MOVILIA 2006 and 2007 | car-driving kilometres by driver age, the denominator of involvement per kilometre |
+| **Travel surveys** | EMEF working-day mobility survey of the Barcelona area, 2014-2025; Madrid household travel survey 2018; MOVILIA 2006 and 2007 | car-driving kilometres by driver age, the denominator of involvement per kilometre |
 
 ## What the data cannot do
 
@@ -104,13 +106,13 @@ No record is linked across sources and there is no merged crash database.
   size.
 - A few values are typed in. Some come from documents that are not archived here: the EMEF 2021
   distance report's ratio of road distance to straight-line distance for driving trips (1.45) and
-  its 2021 benchmarks, which the tests use; the EMEF's samples of 2019-2023, which equal the
-  archived files' row counts; and the year DGT began counting 30-day deaths (2011). The others
-  come from documents archived in `data/raw`, and the tests check the EMEF's against them:
-  Idescat's count of employed people aged 65 and over; the EMEF's yearly universes and its other
-  samples; the EMEF 2024 executive summary's published figures, which check the survey processing;
-  and its 2024 fieldwork dates, which set the seasonal part of the kilometre-coverage ranges.
-  Definitions such as the public-holiday calendars are typed too.
+  its 2021 benchmarks, which the tests use; and the year DGT began counting 30-day deaths (2011).
+  The others come from documents archived in `data/raw`, and the tests check the EMEF's against
+  them: Idescat's count of employed people aged 65 and over; the EMEF's yearly universes and
+  samples, from its technical document of May 2026; the EMEF 2024 and 2025 executive summaries'
+  published figures, which check the survey processing; and the 2025 fieldwork dates, which set
+  the seasonal part of the kilometre-coverage ranges. Definitions such as the public-holiday
+  calendars are typed too.
 
 [`docs/methodology.md`](docs/methodology.md) summarises the methods. The notes on the site's
 [methodology page](https://rahv-fb.github.io/dgt-stats/data.html) give each analysis in detail.
@@ -197,13 +199,14 @@ table or column is not described there.
   d'ús d'informació - Catalunya, which allows derived works but not sublicensing: the file, and the
   data in the tables computed from it, stay under that licence. The Barcelona files are on Open Data
   BCN under CC BY 4.0.
-- The EMEF microdata are reused under the open-data clause of the Observatori de la Mobilitat de
-  Catalunya. The survey's dictionaries allow an estimate to be published only if it rests on at
-  least 20 sample observations, and a table only if at least 60% of its cells do, and ask that a
-  cell that may not be published be marked "..". Every published table built from the survey meets
-  both conditions; a withheld cell is left empty, with the count of respondents it would rest on
-  beside it. The EMEF 2024 executive summary is kept unchanged under its CC BY-NC-ND 4.0 licence,
-  and Idescat's census release under Idescat's legal notice.
+- The EMEF microdata, its 2025 executive summary and its technical document are reused under the
+  open-data clause of the Observatori de la Mobilitat de Catalunya. The survey's dictionaries allow
+  an estimate to be published only if it rests on at least 20 sample observations, and a table only
+  if at least 60% of its cells do, and ask that a cell that may not be published be marked "..".
+  Every published table built from the survey meets both conditions; a withheld cell is left empty,
+  with the count of respondents it would rest on beside it. The EMEF 2024 executive summary is kept
+  unchanged under its CC BY-NC-ND 4.0 licence, and Idescat's census release under Idescat's legal
+  notice.
 - The Madrid household survey extracts are the CRTM's own data, reused and shared under the CRTM's
   open-data licence, which asks that the CRTM be cited as the source, saying whether the data are
   raw or processed, that "Powered by CRTM" be shown with a link to its website, and that the date of

@@ -25,8 +25,6 @@ import pandas as pd
 from dgt_stats import agebands, io_exposure, io_tables, rates
 from dgt_stats.paths import TABLE_YEARS
 
-KM_YEAR = 2024
-
 # The car rows of DGT's driver tables. Both publication spellings appear across the years.
 CAR_VEHICLE_TYPES = (
     "TURISMO SIN REMOLQUE",

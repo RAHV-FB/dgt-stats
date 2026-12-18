@@ -25,8 +25,8 @@ and at the one that explains most:
 4. *Non-working days*: the other days of the year, each carrying 60% or 100% of a working day's
    resident driving (:data:`NON_WORKING_RATIOS`, an assumption; MOVILIA 2006 is the evidence).
 5. *Months outside the fieldwork*: the ratio of the year's mean daily petrol sales, road fuel
-   sales or toll-motorway traffic to the mean over its days that fall in the months of the 2024
-   EMEF fieldwork, each month weighted by its fieldwork days.
+   sales or toll-motorway traffic to the mean over its days that fall in the months of that
+   year's EMEF fieldwork (:data:`FIELDWORK`), each month weighted by its fieldwork days.
 
 The *remainder* is DGT's total less components 1-5; it is what no measured piece accounts for.
 Company-registered cars and car hire without driver are reported beside the components and not
@@ -61,12 +61,15 @@ BILLION = national.BILLION
 PUBLIC_HOLIDAYS = national.PUBLIC_HOLIDAYS
 NON_WORKING_RATIOS = national.NON_WORKING_RATIOS
 working_days = national.working_days
-# The EMEF 2024 fieldwork (executive summary, technical sheet): the reference days fall in these
-# periods. The archived sources give the dates for 2024 only.
-FIELDWORK_2024: tuple[tuple[dt.date, dt.date], ...] = (
-    (dt.date(2024, 4, 1), dt.date(2024, 6, 21)),
-    (dt.date(2024, 9, 26), dt.date(2024, 11, 27)),
-)
+# The fieldwork of the EMEF of the year of the rates, re-calls included (the 2025 executive
+# summary's technical sheet, p. 78, "Període d'enquestació"): the reference days fall in these
+# periods. A year of the rates without its edition's dates stops the seasonal evidence.
+FIELDWORK: dict[int, tuple[tuple[dt.date, dt.date], ...]] = {
+    2025: (
+        (dt.date(2025, 4, 25), dt.date(2025, 6, 30)),
+        (dt.date(2025, 9, 30), dt.date(2025, 11, 18)),
+    ),
+}
 KM_COMMUNITIES_PATH = km_raw_path("km_comunidades", YEAR)
 CATALONIA = ("08", "17", "25", "43")
 MADRID = ("28",)
@@ -200,10 +203,12 @@ def regional_factors() -> tuple[float, float]:
     return float(values.min()), float(values.max())
 
 
-def _fieldwork_day_weights() -> pd.Series:
-    """How many days of the 2024 EMEF fieldwork fall in each month."""
+def _fieldwork_day_weights(year: int = YEAR) -> pd.Series:
+    """How many days of the year's EMEF fieldwork fall in each month."""
+    if year not in FIELDWORK:
+        raise ValueError(f"seasonal evidence: the dates of the EMEF {year} fieldwork are not typed")
     days = pd.Series(0, index=range(1, 13), dtype=float)
-    for start, end in FIELDWORK_2024:
+    for start, end in FIELDWORK[year]:
         for day in pd.date_range(start, end, freq="D"):
             days[day.month] += 1
     return days
@@ -212,10 +217,10 @@ def _fieldwork_day_weights() -> pd.Series:
 @cache
 def seasonal_evidence(year: int = YEAR) -> pd.DataFrame:
     """The year's mean daily fuel sales and toll-motorway traffic over their mean on its days in
-    the months of the EMEF 2024 fieldwork, each month weighted by its fieldwork days."""
+    the months of that year's EMEF fieldwork, each month weighted by its fieldwork days."""
     fuel = io_traffic.read_cores_fuel()
     toll = io_traffic.read_toll_traffic()
-    weights = _fieldwork_day_weights()
+    weights = _fieldwork_day_weights(year)
     rows = []
     for label, frame, column in (
         ("petrol sales (CORES)", fuel, "petrol_tonnes"),

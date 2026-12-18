@@ -267,6 +267,16 @@ def test_the_age_mix_of_the_coverage_withholds_what_the_survey_rule_does_not_all
     assert pd.isna(parts.loc["professionals' work driving", "mix_share_65_plus"])
 
 
+def test_the_refused_care_variant_names_dgts_definition_not_its_records() -> None:
+    # DGT's injury-crash rule is a definition: a slight injury counts if the health services
+    # attended it. The Guàrdia Urbana's crashes with a casualty, refusals in, number about as many
+    # as DGT's injury crashes in the city, and fewer without them, so the variant that leaves the
+    # refusals out is not said to come nearer DGT's records.
+    numerator = dictionary.TABLES["risk_barcelona_rates"].columns["numerator"]
+    assert "(which DGT's definition would not count)" in numerator
+    assert "which DGT would not count" not in numerator
+
+
 def test_the_terms_of_reuse_are_stated_for_every_source_and_file(built: Path) -> None:
     text = (built / "downloads.html").read_text(encoding="utf-8")
     terms = _reuse(text)
@@ -299,6 +309,39 @@ def test_the_terms_of_reuse_are_stated_for_every_source_and_file(built: Path) ->
             assert not pattern.search(text), (name, pattern.search(text).group(0))
     assert "processed data" in data and "27 February 2020" in data
     assert "explotados" in register and "27 February 2020" in register
+
+
+def test_the_emef_summaries_are_reused_on_their_own_terms(built: Path) -> None:
+    # The EMEF 2024 executive summary, from the AMB's repository under CC BY-NC-ND 4.0, only
+    # checks the processing, the universes (2019-2024, p. 10) and the distances; the 2025 summary
+    # and the technical document, from
+    # omc.cat with no notice of their own, come under the OMC's open-data clause, and the 2025
+    # summary gives the fieldwork dates of the kilometre coverage. The page says each.
+    from dgt_stats.exposure_risk import coverage
+
+    terms = _flat(_reuse((built / "downloads.html").read_text(encoding="utf-8")))
+    assert (
+        "The EMEF survey's 2024 executive summary, published by the Àrea Metropolitana de "
+        "Barcelona under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0, is used "
+        "only to check the survey's processing, its universes and its distances."
+    ) in terms
+    assert (
+        "Its 2025 executive summary and its technical document, published on the Observatori de "
+        "la Mobilitat de Catalunya with no notice of their own and so under the open-data clause "
+        "of its legal notice, are used to check the processing, the universes and the samples, "
+        "and the 2025 summary for the dates of its fieldwork. No file here reproduces any of "
+        "them."
+    ) in terms
+    manifest = pd.read_csv(PROJECT_ROOT / "data" / "raw" / "manifest.csv").set_index("path")
+    url = manifest.source_url
+    assert "recam.amb.cat" in url["emef/2024/emef_2024_executive_summary.pdf"]
+    assert "omc.cat" in url["emef/docs/emef_technical_document_2025.pdf"]
+    # The fieldwork dates come only from summaries published on omc.cat: the 2025 one. The page
+    # reads each summary's year and host from the manifest, and stops where they disagree.
+    assert list(coverage.FIELDWORK) == [2025]
+    for year in coverage.FIELDWORK:
+        assert "omc.cat" in url[f"emef/{year}/emef_{year}_executive_summary.pdf"], year
+    assert "omc.cat" in url[downloads.EMEF_TECHNICAL_DOCUMENT]
 
 
 def test_the_crtm_misstatements_are_caught() -> None:
@@ -382,10 +425,16 @@ def test_the_survey_rule_is_stated_in_full(built: Path) -> None:
     coverage = dictionary.TABLES["risk_coverage"].columns["mix_share_65_plus"]
     assert "dictionaries ask that such a cell be marked '..'" in coverage
     assert "leaves it empty instead" in coverage and "own tables" not in coverage
-    # The citation the dictionaries give, with the body that publishes the survey.
-    assert "Enquesta de mobilitat en dia feiner 2024. Autoritat del Transport Metropolità" in (
-        dictionary.SOURCES["emef"].terms
-    )
+    # The citation the dictionaries give, with the body that publishes the survey, for the
+    # latest edition the tables read, in the words of that edition's dictionary (its Sumari
+    # sheet).
+    from dgt_stats.emef import exposure, ingest
+
+    latest = max(exposure.CONTEMPORARY_YEARS)
+    citation = f"Enquesta de mobilitat en dia feiner {latest}. Autoritat del Transport Metropolità"
+    assert citation in dictionary.SOURCES["emef"].terms
+    sumari = pd.read_excel(ingest.raw_path(latest, "dictionary"), sheet_name="Sumari", header=None)
+    assert any(citation in str(cell) for cell in sumari.to_numpy().ravel())
 
 
 def test_the_format_says_which_columns_are_rounded(built: Path) -> None:

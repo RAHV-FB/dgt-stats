@@ -9,8 +9,8 @@ One harmonised table per unit, all years stacked:
   the reference day from the trip file;
 * ``trips``: one row per trip, keyed by ``person_id`` and ``trip_order``, with the means of
   transport of each stage, flags for driving a car in any stage and for a trip made only by car as
-  driver, the banded straight-line distance (2021 on), duration, origin and destination zones and
-  the respondent's weight.
+  driver, the banded straight-line distance (2021 on) and the distance itself (2025 on),
+  duration, origin and destination zones and the respondent's weight.
 
 ``PESAIX`` is a respondent weight: it is constant over a respondent's trips and sums to the
 survey universe over respondents, so a weighted count of trips is a number of trips per working
@@ -63,8 +63,10 @@ def _code(series: pd.Series) -> pd.Series:
 
 
 def _decimal(series: pd.Series) -> pd.Series:
-    """Weights are written with a decimal comma and sometimes without a leading zero (",88")."""
-    return pd.to_numeric(series.str.replace(",", ".", regex=False), errors="raise").astype(float)
+    """Weights and distances are written with a decimal comma and sometimes without a leading
+    zero (",88"); blanks become missing."""
+    values = series.replace("", np.nan).str.replace(",", ".", regex=False)
+    return pd.to_numeric(values, errors="raise").astype(float)
 
 
 def _labelled(codes: pd.Series, labels: dict[int, str], what: str, year: int) -> pd.Series:
@@ -106,7 +108,10 @@ def persons_year(year: int) -> pd.DataFrame:
             "comarca_code": comarca,
             "comarca": _labelled(comarca, v.comarcas(year), "comarca", year),
             "employment": _labelled(
-                employment.where(employment != 9), v.EMPLOYMENT_LABELS, "employment", year
+                employment.where(employment != v.EMPLOYMENT_MISSING[year]),
+                v.EMPLOYMENT_LABELS_BY_YEAR[year],
+                "employment",
+                year,
             ),
             "weight": _decimal(raw["PESAIX"]),
             "mobility_professional": (
@@ -165,6 +170,10 @@ def trips_year(year: int) -> pd.DataFrame:
             raise ValueError(f"EMEF {year}: unexpected distance bands")
     else:
         band = pd.array([pd.NA] * len(raw), dtype="Int64")
+    if v.STRAIGHT_LINE_FROM <= year:
+        straight_line_km = (_decimal(raw[v.STRAIGHT_LINE_COLUMN]) / 1000).to_numpy()
+    else:
+        straight_line_km = np.full(len(raw), np.nan)
     sex = _code(raw[v.SEX_COLUMN[year]])
     age = _code(raw[v.AGE_COLUMN[year][0]])
     origin = _code(raw["CAMB_O1"])
@@ -183,6 +192,8 @@ def trips_year(year: int) -> pd.DataFrame:
             # 998 is "998 minutes or more"; 999 is no answer.
             "duration_min": duration.where(duration != 999),
             "distance_band": band,
+            # The straight-line (great-circle) distance in km, from 2025: not a route distance.
+            "straight_line_km": straight_line_km,
             # 1-5 are the survey's zones (``variables.ZONES``), 6 is outside the survey area.
             "origin_zone": origin.where(origin != 9),
             "destination_zone": destination.where(destination != 9),
@@ -203,8 +214,8 @@ def trips_year(year: int) -> pd.DataFrame:
 
 @cache
 def persons() -> pd.DataFrame:
-    """Every respondent, 2014–2024, with the reference day's car driving from the trip file,
-    once every check of :func:`validate` has passed."""
+    """Every respondent of every edition kept (``variables.YEARS``), with the reference day's car
+    driving from the trip file, once every check of :func:`validate` has passed."""
     checked()
     frame = pd.concat([persons_year(year) for year in v.YEARS], ignore_index=True)
     trip = trips()
@@ -229,7 +240,7 @@ def persons() -> pd.DataFrame:
 
 
 def trips() -> pd.DataFrame:
-    """Every trip, 2014–2024, once every check of :func:`validate` has passed."""
+    """Every trip of every edition kept, once every check of :func:`validate` has passed."""
     checked()
     return _all_trips()
 
@@ -333,7 +344,44 @@ def validate() -> pd.DataFrame:
         check(year, "positive weights", (p.weight > 0).all(), "PESAIX > 0")
         unknown_mode = t.mode1.isna().sum()
         check(year, "first mode recorded", unknown_mode == 0, f"{unknown_mode} trips without V03G")
+        if year in v.CAR_DRIVER_FREQUENCY:
+            scale = v.CAR_DRIVER_FREQUENCY[year][1]
+            codes = set(p.car_driver_frequency.dropna().astype(int))
+            check(
+                year,
+                "car-driving frequency on its scale",
+                codes <= set(FREQUENCY_SCALES[scale]),
+                f"codes {sorted(codes)} on the {scale.replace('_', '-')} scale",
+            )
+        if year >= v.STRAIGHT_LINE_FROM:
+            km, band = t.straight_line_km.to_numpy(), t.distance_band.astype("Int64")
+            low = band.map(lambda b: v.DISTANCE_BANDS[b][0] if pd.notna(b) else np.nan)
+            high = band.map(lambda b: v.DISTANCE_BANDS[b][1] if pd.notna(b) else np.nan)
+            low, high = low.astype(float).to_numpy(), high.astype(float).to_numpy()
+            both = ~np.isnan(km) & band.notna().to_numpy()
+            outside = int((both & ((km < low) | (km >= high))).sum())
+            check(
+                year,
+                "straight-line distance inside its band",
+                outside == 0,
+                f"{outside} of {int(both.sum())} trips with {v.STRAIGHT_LINE_COLUMN} outside "
+                "DISTANCIA_ORTO_REC_R1",
+            )
+            alone = int((np.isnan(km) != band.isna().to_numpy()).sum())
+            check(
+                year,
+                "distance and band missing together",
+                alone == 0,
+                f"{int(np.isnan(km).sum())} trips without either; {alone} with one alone",
+            )
     return pd.DataFrame(rows)
+
+
+# The car-driving frequency's codes on each scale, once no answer is left out (``variables``).
+FREQUENCY_SCALES: dict[str, tuple[int, ...]] = {
+    "five_point": (1, 2, 3, 4, 5),
+    "eight_point": (0, 1, 2, 3, 4, 5, 6, 7),
+}
 
 
 def build() -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -348,12 +396,14 @@ def build() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 # --------------------------------------------------------------------------- reproduction
 
-# Published EMEF 2024 results, reproduced from the microdata as a check on the files, the weights
-# and the codes: trips per working day in thousands, by sex; main-mode shares; and the share of
-# residents who never drive a car, drive at least monthly ("habitual") or less often
-# ("esporàdic"), by area. Each is read from a page of the archived executive summary
-# (data/raw/emef/2024/emef_2024_executive_summary.pdf, Institut Metròpoli for the AMB, April 2025),
-# whose number is the third field; tests/test_emef.py checks each value against that page.
+# Published EMEF results, reproduced from the microdata as a check on the files, the weights and
+# the codes: trips per working day in thousands, by sex; main-mode shares; the share of residents
+# who never drive a car, drive at least monthly ("habitual") or less often ("esporàdic"), by area;
+# and, from 2025, when the files give the straight-line distance itself, its mean, its median and
+# the trips in each band. Each is read from a page of the year's archived executive summary
+# (data/raw/emef/<year>/emef_<year>_executive_summary.pdf, Institut Metròpoli for the ATM), whose
+# number is the third field; tests/test_emef.py checks each value against that page. The 2025
+# summary calls the survey area (the SIMMB, the province of Barcelona) the ATM's planning area.
 SUMMARY_2024 = "EMEF 2024 executive summary"
 PUBLISHED_2024: tuple[tuple[str, float, str], ...] = (
     ("trips, thousands", 19_819.6, f"{SUMMARY_2024}, p. 29, mode table: Total SIMMB"),
@@ -372,6 +422,37 @@ PUBLISHED_2024: tuple[tuple[str, float, str], ...] = (
     ("non-users of the car as driver, SIMMB, %", 40.8, f"{SUMMARY_2024}, p. 57, section 4.2"),
     ("non-users of the car as driver, Barcelona, %", 54.4, f"{SUMMARY_2024}, p. 57, section 4.2"),
 )
+SUMMARY_2025 = "EMEF 2025 executive summary"
+PUBLISHED_2025: tuple[tuple[str, float, str], ...] = (
+    ("trips, thousands", 20_109.6, f"{SUMMARY_2025}, p. 29, mode table: Total"),
+    ("trips by men, thousands", 9_832.3, f"{SUMMARY_2025}, p. 29, mode table"),
+    ("trips by women, thousands", 10_277.3, f"{SUMMARY_2025}, p. 29, mode table"),
+    ("walking trips, thousands", 9_110.6, f"{SUMMARY_2025}, p. 29, mode table"),
+    ("main mode private vehicle, %", 34.3, f"{SUMMARY_2025}, p. 28"),
+    ("main mode public transport, %", 18.3, f"{SUMMARY_2025}, p. 28"),
+    ("main mode active, %", 47.5, f"{SUMMARY_2025}, p. 28"),
+    ("car among private vehicle, %", 85.4, f"{SUMMARY_2025}, p. 28"),
+    ("habitual car drivers, SIMMB, %", 54.5, f"{SUMMARY_2025}, p. 57, section 4.2"),
+    ("habitual car drivers, Barcelona, %", 38.1, f"{SUMMARY_2025}, p. 57, section 4.2"),
+    ("habitual car drivers, rest of AMB, %", 52.0, f"{SUMMARY_2025}, p. 57, section 4.2"),
+    ("habitual car drivers, rest of RMB, %", 66.4, f"{SUMMARY_2025}, p. 57, section 4.2"),
+    ("habitual car drivers, rest of SIMMB, %", 73.3, f"{SUMMARY_2025}, p. 57, section 4.2"),
+    ("non-users of the car as driver, SIMMB, %", 41.0, f"{SUMMARY_2025}, p. 57, section 4.2"),
+    ("non-users of the car as driver, Barcelona, %", 54.0, f"{SUMMARY_2025}, p. 57, section 4.2"),
+    ("mean straight-line km per trip", 4.8, f"{SUMMARY_2025}, p. 42, section 1.7"),
+    ("median straight-line km per trip", 1.3, f"{SUMMARY_2025}, p. 42, section 1.7"),
+    ("trips under 0.5 km, thousands", 5_559.9, f"{SUMMARY_2025}, p. 42, distance table"),
+    ("trips of 0.5-2 km, thousands", 6_245.3, f"{SUMMARY_2025}, p. 42, distance table"),
+    ("trips of 2-5 km, thousands", 3_505.6, f"{SUMMARY_2025}, p. 42, distance table"),
+    ("trips of 5-10 km, thousands", 2_067.9, f"{SUMMARY_2025}, p. 42, distance table"),
+    ("trips of 10-50 km, thousands", 2_341.0, f"{SUMMARY_2025}, p. 42, distance table"),
+    ("trips of 50-100 km, thousands", 151.5, f"{SUMMARY_2025}, p. 42, distance table"),
+    ("trips over 100 km, thousands", 25.3, f"{SUMMARY_2025}, p. 42, distance table"),
+)
+PUBLISHED: dict[int, tuple[tuple[str, float, str], ...]] = {
+    2024: PUBLISHED_2024,
+    2025: PUBLISHED_2025,
+}
 AREA_OF_ZONE = {
     1: "Barcelona",
     2: "rest of AMB",
@@ -379,15 +460,32 @@ AREA_OF_ZONE = {
     4: "rest of RMB",
     5: "rest of SIMMB",
 }
+# The summary's names of the distance bands (``variables.DISTANCE_BANDS``).
+BAND_FIGURES = {
+    1: "trips under 0.5 km, thousands",
+    2: "trips of 0.5-2 km, thousands",
+    3: "trips of 2-5 km, thousands",
+    4: "trips of 5-10 km, thousands",
+    5: "trips of 10-50 km, thousands",
+    6: "trips of 50-100 km, thousands",
+    7: "trips over 100 km, thousands",
+}
 
 
-def reproduce_2024() -> pd.DataFrame:
-    """Each published 2024 figure beside the same figure computed from the microdata."""
-    raw = read_raw(2024, "trips")
+def _weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
+    order = np.argsort(values)
+    cumulative = np.cumsum(weights[order]) / weights.sum()
+    return float(values[order][np.searchsorted(cumulative, 0.5)])
+
+
+def reproduce(year: int) -> pd.DataFrame:
+    """Each published figure of ``year`` (:data:`PUBLISHED`) beside the same figure computed from
+    the microdata."""
+    raw = read_raw(year, "trips")
     weight = _decimal(raw.PESAIX)
     main3 = _code(raw.V03G_R3)
     main = _code(raw.V03G_R1)
-    people = persons_year(2024)
+    people = persons_year(year)
     frequency = people.car_driver_frequency
     area = people.zone_code.map(AREA_OF_ZONE)
 
@@ -398,6 +496,9 @@ def reproduce_2024() -> pd.DataFrame:
 
     habitual = frequency.between(3, 7)
     never = frequency == 0
+    # The summary's three classes of use add up to 100%: the shares are of the respondents who
+    # answered the question.
+    answered = frequency.notna()
     computed = {
         "trips, thousands": weight.sum() / 1e3,
         "trips by men, thousands": weight[raw.S01 == "1"].sum() / 1e3,
@@ -409,17 +510,30 @@ def reproduce_2024() -> pd.DataFrame:
         "car among private vehicle, %": 100
         * weight[main.isin([14, 15])].sum()
         / weight[main3 == 3].sum(),
-        "habitual car drivers, SIMMB, %": share(habitual),
-        "habitual car drivers, Barcelona, %": share(habitual, area == "Barcelona"),
-        "habitual car drivers, rest of AMB, %": share(habitual, area == "rest of AMB"),
-        "habitual car drivers, rest of RMB, %": share(habitual, area == "rest of RMB"),
-        "habitual car drivers, rest of SIMMB, %": share(habitual, area == "rest of SIMMB"),
-        "non-users of the car as driver, SIMMB, %": share(never),
-        "non-users of the car as driver, Barcelona, %": share(never, area == "Barcelona"),
+        "habitual car drivers, SIMMB, %": share(habitual, answered),
+        "habitual car drivers, Barcelona, %": share(habitual, answered & (area == "Barcelona")),
+        "habitual car drivers, rest of AMB, %": share(habitual, answered & (area == "rest of AMB")),
+        "habitual car drivers, rest of RMB, %": share(habitual, answered & (area == "rest of RMB")),
+        "habitual car drivers, rest of SIMMB, %": share(
+            habitual, answered & (area == "rest of SIMMB")
+        ),
+        "non-users of the car as driver, SIMMB, %": share(never, answered),
+        "non-users of the car as driver, Barcelona, %": share(
+            never, answered & (area == "Barcelona")
+        ),
     }
+    if year >= v.STRAIGHT_LINE_FROM:
+        trips = trips_year(year)
+        known = trips.straight_line_km.notna().to_numpy()
+        km, w = trips.straight_line_km.to_numpy()[known], trips.weight.to_numpy()[known]
+        computed["mean straight-line km per trip"] = float(np.average(km, weights=w))
+        computed["median straight-line km per trip"] = _weighted_median(km, w)
+        by_band = trips.weight.groupby(trips.distance_band).sum() / 1e3
+        for band, name in BAND_FIGURES.items():
+            computed[name] = float(by_band.get(band, 0.0))
     rows = [
         {"figure": name, "published": value, "computed": computed[name], "source": source}
-        for name, value, source in PUBLISHED_2024
+        for name, value, source in PUBLISHED[year]
     ]
     out = pd.DataFrame(rows)
     out["difference"] = out.computed - out.published

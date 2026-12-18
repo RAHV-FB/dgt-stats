@@ -112,7 +112,8 @@ def _driver_numbers() -> dict[str, object]:
     (the average of the Barcelona and Madrid profiles; ``central`` for the four age groups,
     ``older`` for 65-74 and 75 and over under the Madrid split), the ranges across alternative
     assumptions (``ranges``, a table by measure and group), deaths once involved (``severity``)
-    and the working-day comparison inside Barcelona (``city``)."""
+    and the working-day comparison inside Barcelona (``city``); ``rates`` holds every profile's
+    rates, each with its own sampling interval."""
     from dgt_stats.exposure_risk import national
 
     rates = read_table("risk_national_rates")
@@ -126,6 +127,7 @@ def _driver_numbers() -> dict[str, object]:
     return {
         "central": central,
         "older": older,
+        "rates": rates,
         "ranges": ranges,
         "involved_ranges": ranges[ranges.measure == "involved per km"].set_index("group"),
         "city": city[city.numerator == city.numerator.iloc[0]],
@@ -152,6 +154,20 @@ def per_km_ratio(
         "low": float(row.range_min),
         "high": float(row.range_max),
     }
+
+
+def end_reach(
+    numbers: dict[str, object], group: str, measure: str = "involved per km"
+) -> dict[str, object] | None:
+    """The end nearest 1 of a group's range per km, when the range lies on one side of 1, with how
+    far the sampling error of the profile it comes from would take it
+    (:func:`dgt_stats.exposure_risk.ranges.end_reach`): where it would take it to the other side
+    of 1 (``crosses``), the direction is only suggested."""
+    from dgt_stats.exposure_risk import ranges
+
+    table = numbers["ranges"]
+    row = table[(table.measure == measure) & (table.group == group)].iloc[0]
+    return ranges.end_reach(row, numbers["rates"])
 
 
 # How many Monte Carlo standard errors an end of a joint sampling interval must stand from the

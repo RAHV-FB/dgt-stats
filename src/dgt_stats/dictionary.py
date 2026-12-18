@@ -40,6 +40,7 @@ from dgt_stats import (
     vehicles,
 )
 from dgt_stats.emef import exposure, publication
+from dgt_stats.emef import variables as emef_variables
 from dgt_stats.exposure_risk import barcelona, national
 from dgt_stats.microdata import descriptive
 from dgt_stats.microdata.ml import recording
@@ -1528,7 +1529,8 @@ TABLES: dict[str, Table] = {
         {
             "numerator": "Which drivers are counted: taxis and ride-hailing cars are always left "
             "out; one variant also leaves out the drivers recorded as on duty, another the "
-            "crashes whose only casualties refused medical care (which DGT would not count), "
+            "crashes whose only casualties refused medical care (which DGT's definition would "
+            "not count), "
             "keeping the on-duty drivers.",
             "denominator": "How the part of a trip across the city boundary that lies inside the "
             "city is counted: none of it, at most 3 km, the mean road length of a trip inside "
@@ -1620,6 +1622,30 @@ TABLES: dict[str, Table] = {
             "residents_65_plus": "Weighted residents aged 65 and over (for the census, INE's "
             "residents of the four provinces).",
             "employed_share": "employed_65_plus ÷ residents_65_plus (0 to 1).",
+        },
+    ),
+    "emef_band_validation": Table(
+        "The EMEF distance model's straight-line kilometres against the straight-line distance "
+        "itself, which the trip files give from "
+        f"{emef_variables.STRAIGHT_LINE_FROM} (DISTANCIA, a great-circle distance in metres, "
+        "not a distance by road) and the model never reads: car-driver trips whose band the "
+        "model uses, by distance band and age group, weighted by PESAIX. A row on fewer than "
+        f"{publication.MIN_SAMPLE_OBSERVATIONS} sample trips is left empty under the survey's "
+        "rule. One row per band and age group, with every band together and every age together.",
+        ("emef",),
+        {
+            "years": "The survey years compared.",
+            "distance_band": "The trip's straight-line distance band (DISTANCIA_ORTO_REC_R1), "
+            "or all bands.",
+            "age4": "Age group of the respondent (16-29 to 65+; 16+ for all).",
+            "sample_trips": "Car-driver trips in the cell.",
+            "measured_mean_km": "Weighted mean of DISTANCIA, km.",
+            "model_mean_km": "Weighted mean of the model's straight-line distance within the "
+            "trip's band given its duration and context, km.",
+            "model_to_measured": "model_mean_km ÷ measured_mean_km.",
+            "suppressed": "True where the cell rests on fewer than "
+            f"{publication.MIN_SAMPLE_OBSERVATIONS} sample trips and its estimates are left "
+            "empty.",
         },
     ),
     "drivers_sex_ratios": Table(
@@ -3472,6 +3498,25 @@ TABLES: dict[str, Table] = {
         },
     ),
 }
+
+# The Barcelona working-day rates on the latest EMEF edition alone, a sensitivity of the pooled
+# table: its columns, with the edition and the cells the survey's rule leaves empty.
+TABLES["risk_barcelona_latest_survey"] = Table(
+    "The separate comparison inside Barcelona city on working days (risk_barcelona_rates), with "
+    "the kilometres of the latest EMEF edition alone, the crashes' year, instead of the editions "
+    f"of {_EMEF_YEARS} pooled: about a third of the sample, so a rate whose kilometres rest on "
+    f"fewer than {publication.MIN_SAMPLE_OBSERVATIONS} respondents is left empty, and so is every "
+    "ratio it enters. Taxis and ride-hailing cars left out. One row per version of the kilometres "
+    "and age group.",
+    ("bcn", "emef"),
+    {
+        "survey_year": "The EMEF edition whose kilometres are used.",
+        **TABLES["risk_barcelona_rates"].columns,
+        "numerator": "Which drivers are counted: the central count, taxis and ride-hailing cars "
+        "left out.",
+        "suppressed": "True where the rate or the ratio is left empty under the survey's rule.",
+    },
+)
 
 
 # The tables each figure is drawn from, its caption's numbers included. A page that shows a figure

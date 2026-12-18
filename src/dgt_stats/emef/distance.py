@@ -104,7 +104,7 @@ MODE_GROUP_CODES_TO_2021: dict[str, tuple[int, ...]] = MODE_GROUP_CODES | {
 
 
 def mode_group(trips: pd.DataFrame) -> pd.Series:
-    """The report's main-mode group for 2021–2024 trips: public transport first, then driving.
+    """The report's main-mode group for trips from 2021: public transport first, then driving.
 
     The survey's main mode gives public transport priority over private vehicles and motorised
     over non-motorised means; the same order is applied across the three recorded stages.

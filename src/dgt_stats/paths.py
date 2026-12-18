@@ -108,6 +108,9 @@ TABLE_YEARS = tuple(sorted({*TABLE_CHAPTER_YEARS, *TABLE_WORKBOOK_YEARS}))
 # DGT's kilometre releases kept, by the year each estimates (``km_itv_<year>/``). Each release is a
 # separate estimation exercise (``risk_trends.KM_METHODS``).
 KM_RELEASE_YEARS = _years(RAW_DGT_DIR, r"km_itv_(\d{4})")
+# The editions of the EMEF working-day survey kept: one directory per year (``emef/<year>/``), with
+# its respondent file, trip file and dictionary (``emef.variables`` reads each year's layout).
+EMEF_YEARS = _years(RAW_DATA_DIR / "emef", r"(\d{4})")
 
 
 def microdata_raw_path(year: int) -> Path:

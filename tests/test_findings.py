@@ -184,3 +184,26 @@ def test_the_vehicles_section_says_how_the_later_kilometres_were_estimated() -> 
     ratio = findings._times(f.bike_own.loc[later, "ratio_per_bn_km"])
     assert f"{ratio} in {later} on {later}'s (same approach, some variables changed)." in section
     assert "(estimated by the same approach)" not in section
+
+
+def test_the_drivers_section_reads_every_age_group_by_one_rule() -> None:
+    # Per kilometre, the direction holds at 18-29 alone; at 30-44 and 75 and over every
+    # alternative lies above 1, but the lowest is within its own profile's sampling error of 1, so
+    # the lead and the Weak claim say it is only suggested and why, and the Moderate claim names
+    # 18-29 alone. 65-74's Not established claim rests on the same split as 75 and over.
+    from dgt_stats.site import drivers
+
+    f = drivers._facts()
+    assert f.robust == ["18-29"] and f.suggested == ["30-44", "75+"]
+    flat = " ".join(findings.render().split())
+    section = flat[flat.index("## 5. ") : flat.index("## 6. ")]
+    assert (
+        "at 30–44 and 75 and over it is only suggested, the lowest alternative being within its "
+        "own sampling error of 1." in section
+    )
+    moderate = section[section.index("**Moderate.**") : section.index("**Weak.**")]
+    weak = section[section.index("**Weak.**") : section.index("**Not established.**")]
+    assert "30–44" not in moderate and "modestly" not in section
+    assert "car drivers aged 30–44" in weak and "75 and over" in weak
+    assert "the lowest alternative is within its own sampling error of 1" in weak
+    assert "times on the same split" in section[section.index("**Not established.**") :]

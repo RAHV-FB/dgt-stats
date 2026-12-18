@@ -6,29 +6,32 @@ apart. A respondent *drove* on the reference day if they made at least one such 
 the working day before the interview (Monday to Friday, not a public holiday); a respondent who
 drove that day is not necessarily a regular driver, and one who did not may be one.
 
-**Kilometres.** For 2021–2024, each car-driver trip's straight-line distance is the mean of the
+**Kilometres.** From 2021, each car-driver trip's straight-line distance is the mean of the
 fitted distance model within the trip's band (:mod:`distance`, the driving model, fitted on the
-trips of 2021–2024), times 1.45, the road-to-straight-line ratio the EMEF 2021 distance report
-measured for driving trips. A trip that combines car driving with walking only is counted in full;
-a trip that combines it with public transport or another vehicle counts for half its distance in
-the central estimate (the car leg is not recorded), and for nothing or all of it in two of the
-alternatives (:data:`TRIP_VARIANTS`). Before 2021 the files have no distance band, so the
+banded trips of every edition from 2021), times 1.45, the road-to-straight-line ratio the EMEF
+2021 distance report measured for driving trips. The distance itself, which the files give from
+2025, is not used, so that every edition is estimated alike; :func:`band_validation` sets the
+model's distances against it. A trip that combines car driving with walking only is counted in
+full; a trip that combines it with public transport or another vehicle counts for half its
+distance in the central estimate (the car leg is not recorded), and for nothing or all of it in two
+of the alternatives (:data:`TRIP_VARIANTS`). Before 2021 the files have no distance band, so the
 distance is the same model's mean given the trip's duration, flows and the respondent's age
 without the band: *modelled*, not measured, and labelled so.
 
-**Trips without a band.** From 2021, 1.2% of car-driver trips have no band; most go to or from
-places outside the survey area and many are long (144 of the 558 in 2021–2024 last three hours or
-more, against 17 of the 46,730 banded trips). The model has almost no banded trips that long to
-learn from, so its mean for them is an extrapolation. The central treatment takes the model's
-mean but no more than the distance the duration allows at ``UNBANDED_MAX_SPEED`` (80 km/h) door
-to door, a long-distance average that allows for stops and slower roads at either end. The
+**Trips without a band.** From 2021, about 1% of car-driver trips have no band; most go to or
+from places outside the survey area and many are long (in 2021-2025, 183 of the 703 lasted three
+hours or more, against 30 of the 58,633 banded trips). The model has almost no banded trips that
+long to learn from, so its mean for them is an extrapolation. The central treatment takes the
+model's mean but no more than the distance the duration allows at ``UNBANDED_MAX_SPEED``
+(80 km/h) door to door, a long-distance average that allows for stops and slower roads at either
+end. The
 alternatives in :data:`TRIP_VARIANTS` (60 and 100 km/h, durations capped at four hours, no bound,
 the trips left out, the multimodal car leg counted as nothing or in full), fixed band midpoints
 (:data:`MIDPOINTS`) and a road distance bounded by speed (:func:`trip_km_variants`) are each tried,
 one at a time, in the ranges of the per-kilometre ratios (:mod:`dgt_stats.exposure_risk.ranges`),
 and three of them are reported in :func:`sensitivity`, because a few long trips weigh heavily: in
-2022–2024 the 79 car-driver trips without a band made by respondents aged 65 and over carry about
-a fifth of that group's car-driver kilometres. A banded
+2023-2025 the 61 car-driver trips without a band made by respondents aged 65 and over carried
+about a fifth of that group's car-driver kilometres. A banded
 trip whose band cannot be reached in its duration (the band's lower edge, by road, at more than
 ``BAND_SPEED_LIMIT`` door to door) is a recording error and is treated as unbanded.
 
@@ -72,13 +75,15 @@ BAND_SPEED_LIMIT = 150.0  # km/h door to door: a band its trip could not have re
 MULTIMODAL_SHARE = 0.5
 N_REPLICATES = 300
 SEED = 20261008
-CONTEMPORARY_YEARS: tuple[int, ...] = (2022, 2023, 2024)
+# The editions pooled for every estimate of current driving: the three latest kept.
+CONTEMPORARY_YEARS: tuple[int, ...] = v.YEARS[-3:]
 WALK = v.MODE_WALK
 
 
 @cache
 def driving_model() -> distance.IntervalModel:
-    """The straight-line distance model of driving trips, fitted on 2021-2024."""
+    """The straight-line distance model of driving trips, fitted on the banded trips of every
+    edition from 2021."""
     trips = ingest.trips()
     measured = trips[trips.year >= v.DISTANCE_FROM]
     return distance.fit(measured[distance.mode_group(measured) == "driving"])
@@ -188,7 +193,7 @@ DURATION_CLASSES: tuple[tuple[float, float], ...] = (
 
 
 def imputation_check() -> pd.DataFrame:
-    """The duration-only treatments applied to 2021-2024 trips that have a closed band (under
+    """The duration-only treatments applied to the trips from 2021 that have a closed band (under
     100 km), against what the band says.
 
     For each duration class: the banded trips behind it, the share of trips whose duration-only
@@ -231,6 +236,60 @@ def imputation_check() -> pd.DataFrame:
         rows.append(row)
     out = pd.DataFrame(rows)
     measures = [c for c in out.columns if c not in ("duration", "sample_trips")]
+    return publication.suppress_small_cells(out, "sample_trips", measures, flag=True)
+
+
+BAND_LABELS: dict[int, str] = {
+    1: "under 0.5 km",
+    2: "0.5-2 km",
+    3: "2-5 km",
+    4: "5-10 km",
+    5: "10-50 km",
+    6: "50-100 km",
+    7: "over 100 km",
+}
+ALL_BANDS, ALL_AGES = "all bands", "16+"
+
+
+def band_validation() -> pd.DataFrame:
+    """The distance model's straight-line kilometres against the straight-line distance itself.
+
+    From 2025 the trip files give each trip's straight-line (great-circle) distance in metres
+    beside its band (``variables.STRAIGHT_LINE_FROM``); it is not a distance by road. The model
+    never reads it, so it checks the model against a measure the model was not fitted to: for the
+    car-driver trips of those years whose band the model uses (:func:`car_driver_trips`, the
+    central treatment, before the road ratio), each row gives the sample trips, the weighted mean
+    of the distance itself and of the model's distance within the band given the trip's duration
+    and context, and their ratio, by band and age group, and over all bands and all ages. A row on
+    fewer than 20 sample trips is left empty, with its count kept (:mod:`publication`)."""
+    car = car_driver_trips()
+    car = car[(car.year >= v.STRAIGHT_LINE_FROM) & (car.km_source == "band and duration")]
+    if car.straight_line_km.isna().any():
+        raise ValueError("band validation: a banded trip has no straight-line distance")
+    years = sorted(int(y) for y in car.year.unique())
+    car = car.assign(band=car.distance_band.astype(int).map(BAND_LABELS))
+    every = pd.Series(True, index=car.index)
+    rows = []
+    for band in (*BAND_LABELS.values(), ALL_BANDS):
+        in_band = every if band == ALL_BANDS else car.band.eq(band)
+        for age in (*v.AGE4_LABELS.values(), ALL_AGES):
+            part = car[in_band & (every if age == ALL_AGES else car.age4.eq(age))]
+            weight = part.weight.to_numpy()
+            measured = float(np.average(part.straight_line_km, weights=weight))
+            model = float(np.average(part.km_straight, weights=weight))
+            rows.append(
+                {
+                    "years": f"{years[0]}-{years[-1]}" if len(years) > 1 else str(years[0]),
+                    "distance_band": band,
+                    "age4": age,
+                    "sample_trips": len(part),
+                    "measured_mean_km": measured,
+                    "model_mean_km": model,
+                    "model_to_measured": model / measured,
+                }
+            )
+    out = pd.DataFrame(rows)
+    measures = ["measured_mean_km", "model_mean_km", "model_to_measured"]
     return publication.suppress_small_cells(out, "sample_trips", measures, flag=True)
 
 
@@ -580,12 +639,13 @@ def sensitivity() -> pd.DataFrame:
     with_variants = base.merge(totals, on=["year", "person_id"], how="left").fillna(
         {name: 0.0 for name in trip_variant_names()}
     )
+    first, latest = min(CONTEMPORARY_YEARS), max(CONTEMPORARY_YEARS)
     frames = {
-        ("central", "2022-2024, unbanded bounded at 80 km/h, multimodal half"): (
+        ("central", f"{first}-{latest}, unbanded bounded at 80 km/h, multimodal half"): (
             base[mask],
             "car_km",
         ),
-        ("years", "2024 only"): (base[base.year == 2024], "car_km"),
+        ("years", f"{latest} only"): (base[base.year == latest], "car_km"),
         ("area", "RMB only"): (base[mask & base.rmb], "car_km"),
         ("distance", "unbanded trips left out"): (
             with_variants[mask.to_numpy()],

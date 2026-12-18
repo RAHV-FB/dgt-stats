@@ -54,19 +54,31 @@ def test_sex_ratios_separate_crashing_from_dying() -> None:
     assert fatality.low > 1 and involved.low > 1
 
 
-def test_b_permit_holders_are_a_subset_of_the_census() -> None:
-    permits = io_exposure.b_permit_holders_by_age(driver_risk.KM_YEAR)
+# NUM_PERMISOS_B of each census text file read for car-licence holders (those after the census
+# tables, ``io_exposure.CENSUS_B_TABLE_YEARS``), summed over provinces at 75 and over.
+TEXT_FILE_HOLDERS_75_PLUS = {2024: 1_569_029, 2025: 1_650_574}
+
+
+def test_every_census_text_file_read_for_car_licences_is_pinned() -> None:
+    from dgt_stats.paths import CENSUS_YEARS
+
+    text_years = {y for y in CENSUS_YEARS if y > max(io_exposure.CENSUS_B_TABLE_YEARS)}
+    assert set(TEXT_FILE_HOLDERS_75_PLUS) == text_years
+
+
+@pytest.mark.parametrize("year", sorted(TEXT_FILE_HOLDERS_75_PLUS))
+def test_b_permit_holders_are_a_subset_of_the_census(year: int) -> None:
+    permits = io_exposure.b_permit_holders_by_age(year)
     wide = permits.pivot(index="band", columns="sex", values="n_b_permit_holders").fillna(0)
     assert (wide.male + wide.female == wide.total).all()
     assert wide.loc["15-17", "total"] == 0  # no B permit below 18
     census = io_exposure.read_exposure("conductores_por_edad")
-    census = census[(census.year == driver_risk.KM_YEAR) & (census.sex == "total")]
+    census = census[(census.year == year) & (census.sex == "total")]
     census = census.set_index("band").n_drivers
     holders = wide.total.reindex(census.index)
     assert (holders <= census).all()
-    # Pinned to NUM_PERMISOS_B of the 2024 text file, summed over provinces and bands.
     older = permits[(permits.sex == "total") & (permits.band == "75+")]
-    assert older.n_b_permit_holders.sum() == 1_569_029
+    assert older.n_b_permit_holders.sum() == TEXT_FILE_HOLDERS_75_PLUS[year]
     with pytest.raises(ValueError):
         io_exposure.b_permit_holders_by_age(2014)
 

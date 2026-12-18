@@ -16,7 +16,7 @@ from collections.abc import Mapping
 import pandas as pd
 
 from dgt_stats import dictionary
-from dgt_stats.paths import TABLES_DIR
+from dgt_stats.paths import RAW_DATA_DIR, TABLES_DIR
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -92,6 +92,62 @@ def _unlicensed() -> str:
     )
 
 
+# The EMEF executive summaries kept under data/raw, by where they were published
+# (``source_url`` in the manifest): the AMB's repository, under CC BY-NC-ND 4.0, or omc.cat,
+# whose open-data clause covers them, as it covers the technical document.
+EMEF_SUMMARY = re.compile(r"emef/(\d{4})/emef_\d{4}_executive_summary\.pdf")
+EMEF_TECHNICAL_DOCUMENT = "emef/docs/emef_technical_document_2025.pdf"
+
+
+def _emef_documents() -> str:
+    """What the EMEF documents kept only to check the survey are used for, and on what terms,
+    with each summary's year read from the manifest: the AMB's checks the processing, the
+    universes and the distances; those on omc.cat, with the technical document, the processing,
+    the universes and the samples, and the summary of the year of the kilometre coverage gives its
+    fieldwork dates (:data:`dgt_stats.exposure_risk.coverage.FIELDWORK`). The build stops if a
+    summary was published elsewhere or the fieldwork dates come from a summary not on omc.cat."""
+    from dgt_stats.exposure_risk import coverage
+
+    manifest = pd.read_csv(RAW_DATA_DIR / "manifest.csv").set_index("path")
+    years: dict[str, list[int]] = {"amb": [], "omc": []}
+    for path, url in manifest.source_url.items():
+        found = EMEF_SUMMARY.fullmatch(str(path))
+        if found is None:
+            continue
+        host = "amb" if "recam.amb.cat" in str(url) else "omc" if "omc.cat" in str(url) else None
+        if host is None:
+            raise ValueError(f"downloads page: the EMEF summary {path} is from neither host")
+        years[host].append(int(found.group(1)))
+    fieldwork = sorted(coverage.FIELDWORK)
+    if (
+        len(years["amb"]) != 1
+        or not years["omc"]
+        or not set(fieldwork) <= set(years["omc"])
+        or "omc.cat" not in str(manifest.source_url[EMEF_TECHNICAL_DOCUMENT])
+    ):
+        raise ValueError(
+            "downloads page: the EMEF summaries are no longer one from the AMB and the others, "
+            "with the fieldwork dates' and the technical document, from omc.cat"
+        )
+    omc = _join_years(sorted(years["omc"]))
+    plural = "summaries" if len(years["omc"]) > 1 else "summary"
+    return (
+        f"The EMEF survey's {years['amb'][0]} executive summary, published by the Àrea "
+        "Metropolitana de Barcelona under Creative Commons "
+        "Attribution-NonCommercial-NoDerivatives 4.0, is used only to check the survey's "
+        f"processing, its universes and its distances. Its {omc} executive {plural} and its "
+        "technical document, "
+        "published on the Observatori de la Mobilitat de Catalunya with no notice of their own "
+        "and so under the open-data clause of its legal notice, are used to check the "
+        f"processing, the universes and the samples, and the {_join_years(fieldwork)} summary "
+        "for the dates of its fieldwork. No file here reproduces any of them."
+    )
+
+
+def _join_years(years: list[int]) -> str:
+    return " and ".join(str(year) for year in years)
+
+
 def _terms() -> str:
     rows = "".join(
         f'<div><dt id="terms-{key}">{esc(source.name)}</dt><dd>{esc(source.terms)} '
@@ -115,10 +171,7 @@ def _terms() -> str:
         "<p>Each figure is drawn from tables its page links, and the data files of the two "
         "tools (<code>tools/driver-risk.json</code> and <code>tools/crash-explorer.json</code>) "
         "are computed from the tables their pages link: both carry the terms of those tables' "
-        "sources. The EMEF survey's executive summary, "
-        "published by the Àrea Metropolitana de Barcelona under Creative Commons "
-        "Attribution-NonCommercial-NoDerivatives 4.0, is used only to check the survey's "
-        "processing and for the dates of its fieldwork; no file here reproduces it. The dates "
+        f"sources. {_emef_documents()} The dates "
         'of last update the conditions ask for are on the <a href="data.html#reuse">methodology '
         f'page</a> and, file by file, in the <a href="{DOCS_URL}/data_sources.md">source '
         "register</a>.</p>"

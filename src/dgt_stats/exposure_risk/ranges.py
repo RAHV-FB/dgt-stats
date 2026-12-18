@@ -24,7 +24,9 @@ are varied alone, around the central estimate: assigning all the unrecorded ages
 every combination would compound an extreme, and so would the extreme distance treatments
 (unbanded trips left out, or at the model's mean with no bound, an extrapolation beyond the
 longest banded trips). A range is the spread of the alternatives tried, not a confidence interval
-and not a bound: other choices would widen it.
+and not a bound: other choices would widen it. It leaves out each alternative's own sampling
+error; :func:`end_reach` gives that of the end nearest 1, by one rule for every profile and age
+group, and where it takes that end to 1 a direction is only suggested.
 """
 
 from __future__ import annotations
@@ -39,6 +41,14 @@ GROUPS = national.GROUPS
 REFERENCE = national.REFERENCE
 OLDER = national.OLDER
 CENTRAL_PROFILE = "central average of the Barcelona and Madrid surveys"
+BARCELONA_PROFILE = "Barcelona-area survey alone"
+MADRID_PROFILE = "Madrid survey alone"
+BARCELONA_LICENCE_PROFILE = "Barcelona area per licence holder"
+MADRID_LICENCE_PROFILE = "Madrid survey per licence holder"
+BOTH_LICENCE_PROFILE = "both surveys per licence holder"
+# The men-against-women rows of :func:`ranges` vary the regional profile alone, and name no one
+# alternative as producing their ends.
+OTHER_PROFILES = "other regional profiles"
 MIX_LABELS = {
     coverage.WORKING_DAY_MIX: "working-day mix",
     national.EMEF_WEEKEND_PROXY: "EMEF weekend stays",
@@ -54,23 +64,117 @@ SPLIT_LABELS = {
 }
 
 
+def part_alone(area: str) -> str:
+    """The name of the profile of one part of the province of Barcelona alone, as the labels of
+    the alternatives (and the ends of the ranges) give it."""
+    return area[0].upper() + area[1:] + " alone"
+
+
+# Every regional profile of :func:`profiles`, by the name the labels of the alternatives (and the
+# ends of the ranges) give it, with the method under which :func:`national.rates`
+# (``risk_national_rates``) gives that profile's own ratios and their 95% sampling intervals.
+PROFILE_METHODS: dict[str, str] = {
+    CENTRAL_PROFILE: national.CENTRAL_METHOD,
+    BARCELONA_PROFILE: national.BARCELONA_METHOD,
+    MADRID_PROFILE: national.MADRID_METHOD,
+    BARCELONA_LICENCE_PROFILE: national.LICENCE_METHOD,
+    MADRID_LICENCE_PROFILE: national.MADRID_LICENCE_METHOD,
+    BOTH_LICENCE_PROFILE: national.AVERAGE_LICENCE_METHOD,
+    **{part_alone(area): national.part_method(area) for area in exposure.AREAS},
+}
+# How the pages name each profile in a sentence; a part of the province alone is named as such.
+PROFILE_TEXT: dict[str, str] = {
+    CENTRAL_PROFILE: "the average of the two surveys",
+    BARCELONA_PROFILE: "the Barcelona-area survey alone",
+    MADRID_PROFILE: "the Madrid survey alone",
+    BARCELONA_LICENCE_PROFILE: "the Barcelona-area survey carried per licence holder",
+    MADRID_LICENCE_PROFILE: "the Madrid survey carried per licence holder",
+    BOTH_LICENCE_PROFILE: "both surveys carried per licence holder",
+    **{part_alone(area): "one part of the Barcelona area alone" for area in exposure.AREAS},
+}
+
+
 def profiles() -> dict[str, dict]:
     """The central profile and every alternative regional profile: each survey alone, the
     Barcelona area, the Madrid survey and both carrying driving per licence holder instead of per
     resident, and each part of the province alone."""
     out = {
         CENTRAL_PROFILE: national.average_profile(),
-        "Barcelona-area survey alone": national.emef_profile(),
-        "Madrid survey alone": national.edm_profile(),
-        "Barcelona area per licence holder": national.licence_calibrated(national.emef_profile()),
-        "Madrid survey per licence holder": national.licence_calibrated(
+        BARCELONA_PROFILE: national.emef_profile(),
+        MADRID_PROFILE: national.edm_profile(),
+        BARCELONA_LICENCE_PROFILE: national.licence_calibrated(national.emef_profile()),
+        MADRID_LICENCE_PROFILE: national.licence_calibrated(
             national.edm_profile(), national.MADRID_PROVINCE
         ),
-        "both surveys per licence holder": national.average_profile(per_licence=True),
+        BOTH_LICENCE_PROFILE: national.average_profile(per_licence=True),
     }
     for area in exposure.AREAS:
-        out[area[0].upper() + area[1:] + " alone"] = national.emef_profile(area)
+        out[part_alone(area)] = national.emef_profile(area)
+    if set(out) != set(PROFILE_METHODS) or set(out) != set(PROFILE_TEXT):
+        raise ValueError("ranges: every profile needs its method in the rates and its name")
     return out
+
+
+def profile_of(label: str) -> str:
+    """The regional profile an alternative rests on (``label``, as ``range_min_from`` or
+    ``range_max_from`` print it): the profile its label starts with, or the central profile, which
+    every alternative that names no other keeps (another age mix for the kilometres the survey
+    does not cover, another split at 75, another treatment of trip distances, or the drivers of
+    unrecorded age placed in one group). The men-against-women rows name no single alternative."""
+    if label == OTHER_PROFILES:
+        raise ValueError("ranges: the men-against-women ranges name no single profile")
+    first = label.split("; ")[0]
+    return first if first in PROFILE_METHODS else CENTRAL_PROFILE
+
+
+def end_reach(row: pd.Series, rates: pd.DataFrame) -> dict[str, object] | None:
+    """The end nearest 1 of a range per km (``row``, a row of :func:`ranges`) when every
+    alternative puts the ratio on one side of 1, with the sampling error of the profile it rests
+    on (:func:`profile_of`), which the range leaves out, as it leaves out every alternative's.
+
+    Returns the profile (``profile``), the end (``end``) and ``reach``: the end scaled by the
+    relative 95% sampling interval of that profile's own ratio of involvement per km at the same
+    ages (``rates``, :func:`national.rates`; at 65 and over for 65-74 and 75 and over, which the
+    rates do not split), with the Monte Carlo error of that scaled end (``reach_mc_se``). Where
+    ``reach`` lies on the other side of 1 (``crosses``), the profile's own sampling error takes
+    the end to 1, and the direction is only suggested; otherwise it holds under every assumption
+    tested. The rule is the same for every profile and every age group. Involvement measures the
+    surveys' sampling error for deaths per km too: the chance in the death counts is the same
+    under every assumption and is in the central interval. None when the range includes 1."""
+    if float(row.range_min) > 1:
+        end, label, side = float(row.range_min), str(row.range_min_from), "low"
+    elif float(row.range_max) < 1:
+        end, label, side = float(row.range_max), str(row.range_max_from), "high"
+    else:
+        return None
+    profile = profile_of(label)
+    group = row["group"] if "group" in row.index else row.name
+    ages = "65+" if group in OLDER else group
+    own = rates[(rates.method == PROFILE_METHODS[profile]) & (rates.group == ages)].iloc[0]
+    scale = end / float(own.involved_ratio)
+    reach = float(own[f"involved_ratio_{side}"]) * scale
+    return {
+        "profile": profile,
+        "end": end,
+        "reach": reach,
+        "reach_mc_se": float(own[f"involved_ratio_mc_se_{side}"]) * scale,
+        "crosses": reach < 1 if end > 1 else reach > 1,
+    }
+
+
+def lowest_text(ends: list[tuple[str, str]], above: bool = True) -> str:
+    """Why a direction is only suggested at the age groups of ``ends``: each group's label as the
+    pages print it, with the profile its range's end nearest 1 comes from (:func:`end_reach`).
+    For one group, 'the lowest comes from the Madrid survey carried per licence holder, whose own
+    sampling error, left out of the range, takes it to 1'; for several, 'at each age the lowest
+    comes from a profile whose own sampling error, left out of the range, takes it to 1 (...)',
+    naming each. ``above`` False words it for ranges below 1."""
+    end = "lowest" if above else "highest"
+    error = "own sampling error, left out of the range, takes it to 1"
+    if len(ends) == 1:
+        return f"the {end} comes from {PROFILE_TEXT[ends[0][1]]}, whose {error}"
+    named = "; ".join(f"{PROFILE_TEXT[profile]} at {label}" for label, profile in ends)
+    return f"at each age the {end} comes from a profile whose {error} ({named})"
 
 
 def _ratios(
@@ -256,8 +360,8 @@ def ranges(rates: pd.DataFrame, older: pd.DataFrame, sex: pd.DataFrame) -> pd.Da
             "ratio_high": sex.ratio_high,
             "range_min": sex.range_low,
             "range_max": sex.range_high,
-            "range_min_from": "other regional profiles",
-            "range_max_from": "other regional profiles",
+            "range_min_from": OTHER_PROFILES,
+            "range_max_from": OTHER_PROFILES,
         }
     )
     return pd.concat([out, men], ignore_index=True)

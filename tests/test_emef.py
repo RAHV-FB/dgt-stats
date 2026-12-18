@@ -63,16 +63,39 @@ def test_typed_survey_figures_are_in_the_archived_documents() -> None:
         with pymupdf.open(path) as document:
             return " ".join(document[number - 1].get_text().split())
 
-    summary = ingest.RAW_EMEF_DIR / "2024" / "emef_2024_executive_summary.pdf"
-    # The published 2024 results the microdata reproduce, each on the page its source names.
-    for name, value, source in ingest.PUBLISHED_2024:
-        number = int(re.search(r"p\. (\d+)", source).group(1))
-        assert _spanish(value, 1) in page(summary, number), (name, source)
+    # The published results the microdata reproduce, each on the page of its year's executive
+    # summary that its source names; every summary archived has its figures.
+    summaries = {
+        int(path.parent.name): path
+        for path in ingest.RAW_EMEF_DIR.glob("*/emef_*_executive_summary.pdf")
+    }
+    assert set(summaries) == set(ingest.PUBLISHED) == {2024, 2025}
+    for year, published in ingest.PUBLISHED.items():
+        for name, value, source in published:
+            number = int(re.search(r"p\. (\d+)", source).group(1))
+            assert _spanish(value, 1) in page(summaries[year], number), (year, name, source)
+    summary = summaries[2024]
+    # The 2024 summary's distances that check the distance model (``emef/distance.py``): the mean
+    # straight-line trip (p. 41) and the daily straight-line km per person by age (p. 52).
+    mean_trip = _spanish(distance.REPORT_2024_STRAIGHT_LINE_KM, 1)
+    assert f"és de {mean_trip} km" in page(summary, 41)
+    daily = page(summary, 52)
+    for age, value in distance.REPORT_2024_DAILY_STRAIGHT_KM.items():
+        assert f"{_spanish(value, 1)} km" in daily, age
     # The universes of 2019-2024 and the 2024 sample.
     universes = page(summary, 10)
     for year in range(2019, 2025):
         assert _spanish(v.UNIVERSE[year][0]) in universes, year
     assert f"TOTAL SIMMB {_spanish(v.UNIVERSE[2024][1])}" in page(summary, 87)
+    assert f"TOTAL {_spanish(v.UNIVERSE[2025][1])}" in page(summaries[2025], 78)
+    # Every edition's universe and final sample, after its territorial scope and theoretical
+    # sample, in Table 1 of the archived technical document of May 2026 (pages 3 and 4).
+    document = ingest.RAW_EMEF_DIR / "docs" / "emef_technical_document_2025.pdf"
+    table = page(document, 3) + " " + page(document, 4)
+    assert set(v.UNIVERSE) == set(v.YEARS)
+    for year, (population, sample) in v.UNIVERSE.items():
+        numbers = (re.escape(_spanish(population)), re.escape(_spanish(sample)))
+        assert re.search(rf"{year} [^0-9]*{numbers[0]} [\d.]+ {numbers[1]}(?![\d.])", table), year
     # The 2014-2018 universes and final samples, Taula 4 of the methodology report.
     table = page(ingest.RAW_EMEF_DIR / "docs" / "emef_methodology_2003_2018.pdf", 17)
     for year in range(2014, 2019):
@@ -99,9 +122,128 @@ def test_people_without_trips_are_kept(people: pd.DataFrame) -> None:
         assert not group.loc[group.n_trips == 0, "drove_car"].any()
 
 
-def test_published_2024_figures_are_reproduced() -> None:
-    table = ingest.reproduce_2024()
-    assert (table.difference.abs() <= 0.1).all(), table.to_string()
+@pytest.mark.parametrize("year", sorted(ingest.PUBLISHED))
+def test_published_figures_are_reproduced(year: int) -> None:
+    # Every figure is printed to one decimal, so the microdata must give it to within 0.05.
+    table = ingest.reproduce(year)
+    assert (table.difference.abs() <= 0.05).all(), table.to_string()
+
+
+def test_the_editions_are_the_raw_directories_and_the_estimates_pool_the_latest_three() -> None:
+    kept = sorted(int(p.name) for p in ingest.RAW_EMEF_DIR.iterdir() if p.name.isdigit())
+    assert list(v.YEARS) == kept and kept[-1] == 2025
+    assert exposure.CONTEMPORARY_YEARS == tuple(kept[-3:]) == (2023, 2024, 2025)
+    # Every edition has its layout, read from its own dictionary.
+    for table in (
+        v.UNIVERSE,
+        v.AGE_COLUMN,
+        v.SEX_COLUMN,
+        v.EMPLOYMENT_COLUMN,
+        v.EMPLOYMENT_LABELS_BY_YEAR,
+        v.PROFESSIONAL_COLUMN,
+        v.REPORTED_TRIPS_COLUMN,
+    ):
+        assert set(table) == set(v.YEARS)
+
+
+def _dictionary_labels(year: int, unit: str, name: str) -> dict[int, str]:
+    """The value labels of ``name`` in the ``unit`` sheet (DESP or IND) of a year's dictionary."""
+    labels = pd.read_excel(
+        ingest.raw_path(year, "dictionary"), sheet_name=f"Valors de variable_{unit}", header=0
+    )
+    labels["Variable"] = labels["Variable"].ffill()
+    rows = labels[labels["Variable"].astype(str).str.strip() == name]
+    return {int(float(k)): str(t).strip() for k, t in zip(rows.iloc[:, 1], rows.iloc[:, 2])}
+
+
+def test_2025_codes_read_as_the_2025_dictionary_gives_them() -> None:
+    # The car-driving frequency is renamed and keeps 2024's eight-point scale and no-answer code.
+    frequency = _dictionary_labels(2025, "IND", "OG_02_4")
+    assert frequency == _dictionary_labels(2024, "IND", "V08_4")
+    assert set(frequency) == set(ingest.FREQUENCY_SCALES["eight_point"]) | {99}
+    assert v.CAR_DRIVER_FREQUENCY[2025] == ("OG_02_4", "eight_point")
+    # The means of transport keep 2024's codes, 1-25, 98 and 99, and the file uses no other.
+    trips = ingest.read_raw(2025, "trips")
+    for column in ("V03G", "V03H", "V03I"):
+        modes = _dictionary_labels(2025, "DESP", column)
+        assert modes == _dictionary_labels(2024, "DESP", column), column
+        assert set(modes) == set(range(1, 26)) | {98, 99}, column
+        assert set(ingest._code(trips[column]).dropna().astype(int)) <= set(modes), column
+    # The seven distance bands, unchanged, and the distance itself in metres.
+    bands = _dictionary_labels(2025, "DESP", "DISTANCIA_ORTO_REC_R1")
+    assert bands == _dictionary_labels(2024, "DESP", "DISTANCIA_ORTO_REC_R1")
+    assert set(bands) == set(v.DISTANCE_BANDS)
+    # Employment in the respondent file takes a scheme of its own: the pre-retired apart, so home
+    # duties, student and other move up one code; the reader follows the 2025 dictionary.
+    employment = _dictionary_labels(2025, "IND", "V01A")
+    assert employment[4].startswith("Pre-jubilat") and employment[6] == "Estudiant"
+    assert set(employment) == set(v.EMPLOYMENT_LABELS_2025) | {v.EMPLOYMENT_MISSING[2025]}
+    assert _dictionary_labels(2024, "IND", "V01A")[4] == "Tasques de la llar"
+
+
+def test_the_car_licence_is_read_where_an_edition_asks_it(people: pd.DataFrame) -> None:
+    # The car-licence question is asked in 2016 (V21A) and again in 2025 (S05B, 1 yes, 2 no);
+    # V21 is another question in the editions between. The 2025 blanks, all aged 16-29, stay
+    # missing.
+    assert v.LICENCE_COLUMN == {2016: "V21A", 2025: "S05B"}
+    assert _dictionary_labels(2025, "IND", "S05B") == {1: "Sí", 2: "No"}
+    latest = people[people.year == 2025]
+    counts = latest.car_licence.value_counts(dropna=False)
+    assert (int(counts[True]), int(counts[False]), int(latest.car_licence.isna().sum())) == (
+        7_618,
+        2_188,
+        303,
+    )
+    assert set(latest[latest.car_licence.isna()].age4) == {"16-29"}
+    asked = set(v.LICENCE_COLUMN)
+    assert people[~people.year.isin(asked)].car_licence.isna().all()
+
+
+def test_2025_respondent_columns_match_the_trip_file() -> None:
+    raw_people = ingest.read_raw(2025, "persons").set_index("ID")
+    raw_trips = ingest.read_raw(2025, "trips").drop_duplicates("ID").set_index("ID")
+    common = raw_trips.index
+    assert (raw_people.loc[common, "S02_R3"] == raw_trips["S02_R3"]).all()
+    assert (raw_people.loc[common, "COMARCA"] == raw_trips["COMARCA"]).all()
+    # The respondent file's V01A, read by its own scheme, and the trip file's V01D1, read by
+    # 2024's, agree respondent by respondent on the employed, the unemployed and students.
+    people = raw_people.loc[common, "V01A"].astype(int).map(v.EMPLOYMENT_LABELS_2025)
+    trip = raw_trips["V01D1"].astype(int).map(v.EMPLOYMENT_LABELS)
+    for label in ("employed", "unemployed", "student"):
+        assert ((people == label) == (trip == label)).all(), label
+    assert (people == "employed").sum() > 5000
+
+
+def test_the_2025_distance_is_read_in_kilometres_inside_its_band(trips: pd.DataFrame) -> None:
+    year = trips[trips.year == v.STRAIGHT_LINE_FROM]
+    # 428 trips have neither the distance nor its band, as the 2025 summary says it leaves out.
+    assert int(year.straight_line_km.isna().sum()) == 428
+    assert (year.straight_line_km.isna() == year.distance_band.isna()).all()
+    assert trips[trips.year < v.STRAIGHT_LINE_FROM].straight_line_km.isna().all()
+    banded = year.dropna(subset=["straight_line_km"])
+    low = banded.distance_band.astype(int).map(lambda b: v.DISTANCE_BANDS[b][0])
+    high = banded.distance_band.astype(int).map(lambda b: v.DISTANCE_BANDS[b][1])
+    assert ((banded.straight_line_km >= low) & (banded.straight_line_km < high)).all()
+
+
+def test_the_band_model_is_checked_against_the_distance_itself() -> None:
+    table = exposure.band_validation()
+    measures = ["measured_mean_km", "model_mean_km", "model_to_measured"]
+    _assert_publishable(table, "sample_trips", measures)
+    every = table[table.age4 == exposure.ALL_AGES].set_index("distance_band")
+    # Each band's measured and modelled mean distances lie inside the band.
+    for code, label in exposure.BAND_LABELS.items():
+        low, high = v.DISTANCE_BANDS[code]
+        row = every.loc[label]
+        assert low <= row.measured_mean_km < high and low <= row.model_mean_km < high, label
+    # The cells add up: every band's trips are all bands' trips, every age's all ages'.
+    assert (
+        every.loc[exposure.ALL_BANDS, "sample_trips"]
+        == every.drop(index=exposure.ALL_BANDS).sample_trips.sum()
+    )
+    by_age = table[(table.distance_band == exposure.ALL_BANDS) & (table.age4 != exposure.ALL_AGES)]
+    assert by_age.sample_trips.sum() == every.loc[exposure.ALL_BANDS, "sample_trips"]
+    assert set(table.years) == {str(v.STRAIGHT_LINE_FROM)}
 
 
 @pytest.mark.parametrize("year", v.YEARS)
@@ -349,3 +491,23 @@ def test_the_employment_benchmark_keeps_its_sample_counts() -> None:
     assert survey.loc[~small, "employed_65_plus"].notna().all()
     census = table[table.source.str.startswith("census")]
     assert census.employed_share.notna().all()
+
+
+def test_the_census_count_of_older_employed_is_the_archived_releases() -> None:
+    # The census count of employed people aged 65 and over in Catalonia, the benchmark of the
+    # survey's employed share, is typed from Idescat's archived release; it must be the count the
+    # release gives, with its men and women adding up to it.
+    import html
+
+    from dgt_stats.paths import RAW_DATA_DIR
+
+    release = RAW_DATA_DIR / "idescat" / "idescat_census_2024_activity_release.html"
+    text = " ".join(re.sub(r"<[^>]+>", " ", html.unescape(release.read_text("utf-8"))).split())
+    found = re.search(
+        r"There were ([\d,]+) employed persons aged 65 or over \(([\d,]+) men and ([\d,]+) women\)",
+        text,
+    )
+    assert found, "the release no longer gives the count of employed people aged 65 or over"
+    total, men, women = (int(value.replace(",", "")) for value in found.groups())
+    assert f"{exposure.CENSUS_EMPLOYED_65_PLUS_CATALONIA:,}" == found.group(1)
+    assert total == exposure.CENSUS_EMPLOYED_65_PLUS_CATALONIA == men + women

@@ -13,13 +13,12 @@ only because it was tested against a simple table. Every result comes from rows 
 observation, a coefficient or an effect size. A few values come from documents that are not
 archived here: the road-to-straight-line distance ratio of driving trips (1.45) and the 2021
 distance benchmarks, from the EMEF 2021 distance report, which measured them on the same survey's
-trips; the EMEF's samples of 2019-2023, which equal the archived files' row counts; and the year
-DGT began counting 30-day deaths (2011). A few values are typed from documents archived in
-`data/raw`, and the tests check the EMEF's against them: Idescat's count of employed people aged 65
-and over; the EMEF's yearly universes and its other samples; the EMEF 2024 executive summary's
-published figures, used to check the survey processing; and its 2024 fieldwork dates, which set the
-seasonal part of the kilometre-coverage ranges. Definitions such as the public-holiday calendars are
-typed too.
+trips; and the year DGT began counting 30-day deaths (2011). A few values are typed from documents
+archived in `data/raw`, and the tests check the EMEF's against them: Idescat's count of employed
+people aged 65 and over; the EMEF's yearly universes and samples, from Table 1 of the survey's
+technical document of May 2026; the EMEF 2024 and 2025 executive summaries' published figures, used
+to check the survey processing; and the 2025 fieldwork dates, which set the seasonal part of the
+kilometre-coverage ranges. Definitions such as the public-holiday calendars are typed too.
 
 ## Units and records
 
@@ -37,7 +36,7 @@ typed too.
 | Ministerio de Transportes, table 1.2.14 of the yearbook *Los transportes y las infraestructuras* | year, road type | 2004-2025 | measured interurban vehicle-kilometres |
 | Servei Català de Trànsit | crash with a death or serious injury | 2010-2023 | Catalonia |
 | Guàrdia Urbana | crash; person record | 2025 | Barcelona |
-| EMEF, EDM2018, MOVILIA | survey trips and respondents | 2006-2024 | car-driving kilometres by driver age |
+| EMEF, EDM2018, MOVILIA | survey trips and respondents | 2006-2025 | car-driving kilometres by driver age |
 
 The DGT crash microdata have no vehicle or person rows, so no national result is estimated at the
 driver, vehicle or victim level. Where the national pages speak of drivers, they use DGT's
@@ -283,7 +282,7 @@ comparison group). No causal claim is made.
 per driver involved in an injury crash are counted from DGT's tables. Casualties per licence holder
 use the census. Involvement per kilometre needs kilometres by driver age, which no national source
 gives. They are estimated by sharing out DGT's national car-kilometre total with the average of two
-working-day age profiles of car-driving distance, the EMEF survey's (Barcelona area, 2022-2024) and
+working-day age profiles of car-driving distance, the EMEF survey's (Barcelona area, 2023-2025) and
 the Madrid survey's (2018), after splitting the EMEF's 65-and-over kilometres at 75 with the Madrid
 survey's ratio. The ranges replace that choice with each survey alone, parts of the Barcelona area
 or a transfer per licence holder; give the kilometres the surveys do not cover other age mixes (the
@@ -293,7 +292,10 @@ working-day comparison inside Barcelona is separate evidence about a different p
 confirm or bound the national ratios. The estimates, their bootstrap intervals and the ranges across
 assumptions are described in
 [`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md). The one table of ranges is
-`risk_national_ranges.csv`. Rates by sex are per holder of a car (B) licence for car drivers and per
+`risk_national_ranges.csv`. A range leaves out each alternative's own sampling error; by one rule
+for every age group, where that of the profile giving the end nearest 1 takes the end to 1, the
+direction is read as only suggested.
+Rates by sex are per holder of a car (B) licence for car drivers and per
 holder of a licence of any class for all motor-vehicle drivers; men are compared with women both
 crude and at equal age (Mantel-Haenszel over age bands). Per kilometre, the survey's kilometres are
 split by sex, and the range for men against women varies only the regional profile. Deaths once
@@ -524,6 +526,10 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   model of every vehicle type but cars. They are not one series: only 2022 to 2023 compares
   estimates made by the same approach ([`data_sources.md`](data_sources.md)). Kilometres by driver
   age are estimated from regional travel surveys and carried to Spain, and the public EMEF files
-  stop at 65 and over.
+  stop at 65 and over. Rates per kilometre also take distance as the measure of exposure; time
+  behind the wheel is an alternative, and in one insurer's telematics records models of at-fault
+  crash frequency performed better with it than with distance when detailed location data, such
+  as the share of urban driving, were not available
+  ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).
 - The regional crash records have no measure of travel. The Catalan file holds only serious crashes.
 - No record is linked across sources.

@@ -4,7 +4,8 @@ kilometre.
 No national source measures kilometres by the driver's age, so they are estimated.
 
 * **Profiles.** The EMEF's working-day car-driver km per resident by age group and sex (province
-  of Barcelona, 2022-2024; :func:`emef_profile`) and the Madrid household survey of 2018 (km per
+  of Barcelona, the three latest editions, ``emef.exposure.CONTEMPORARY_YEARS``;
+  :func:`emef_profile`) and the Madrid household survey of 2018 (km per
   resident by exact age; :func:`edm_profile`) are each applied to the population of Spain on 1
   July of :data:`YEAR` (INE, single years of age), which gives each age group's share of driving.
   This assumes that, within an age group and sex, residents of Spain drive in the same proportion
@@ -579,6 +580,12 @@ AVERAGE_LICENCE_METHOD = "Average of Barcelona and Madrid, per licence holder"
 CENTRAL_METHOD = AVERAGE_METHOD
 
 
+def part_method(area: str) -> str:
+    """The method name of the profile of one part of the province of Barcelona alone
+    (:data:`exposure.AREAS`), as the rates by method name it."""
+    return f"C: EMEF, {area}"
+
+
 def exposure_profiles() -> dict[str, tuple[pd.Series, np.ndarray]]:
     """National working-day km per day by group under the central average, Methods A and A2, each
     Method C profile, and the Madrid profile and the average carried per licence holder."""
@@ -588,7 +595,7 @@ def exposure_profiles() -> dict[str, tuple[pd.Series, np.ndarray]]:
         LICENCE_METHOD: national_km(licence_calibrated(emef_profile())),
     }
     for area in exposure.AREAS:
-        out[f"C: EMEF, {area}"] = national_km(emef_profile(area))
+        out[part_method(area)] = national_km(emef_profile(area))
     out[MADRID_METHOD] = national_km(edm_profile())
     out[MADRID_LICENCE_METHOD] = national_km(licence_calibrated(edm_profile(), MADRID_PROVINCE))
     out[AVERAGE_LICENCE_METHOD] = national_km(average_profile(per_licence=True))
@@ -1259,7 +1266,7 @@ def sex_profiles() -> dict[str, dict]:
         CENTRAL_METHOD: average_profile(),
         BARCELONA_METHOD: emef_profile(),
         LICENCE_METHOD: licence_calibrated(emef_profile()),
-        **{f"C: EMEF, {area}": emef_profile(area) for area in exposure.AREAS},
+        **{part_method(area): emef_profile(area) for area in exposure.AREAS},
         MADRID_METHOD: edm_profile(),
         MADRID_LICENCE_METHOD: licence_calibrated(edm_profile(), MADRID_PROVINCE),
     }

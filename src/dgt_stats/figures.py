@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from dgt_stats import codes, factors, features, labels, plots, policy, seasonality, summaries
+from dgt_stats.emef import exposure as emef_exposure
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 
@@ -659,7 +660,11 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
 
 # --------------------------------------------------------------------------- driver age per km
 
-EMEF_SOURCE = "ATM, Idescat and Institut Metròpoli, Enquesta de mobilitat en dia feiner 2022–2024"
+# The EMEF editions the kilometres pool (``emef.exposure.CONTEMPORARY_YEARS``).
+EMEF_SOURCE = (
+    "ATM, Idescat and Institut Metròpoli, Enquesta de mobilitat en dia feiner "
+    f"{min(emef_exposure.CONTEMPORARY_YEARS)}–{max(emef_exposure.CONTEMPORARY_YEARS)}"
+)
 EDM_SOURCE = "CRTM, Encuesta Domiciliaria de Movilidad 2018 (Powered by CRTM)"
 GROUP_LABELS = {
     "18-29": "18–29",
@@ -685,8 +690,8 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
     if not path.exists():
         log.warning("risk_national_rates.csv missing: run scripts/exposure_risk.py national")
         return
-    rates = pd.read_csv(path)
-    rates = rates[rates.method == national.CENTRAL_METHOD].set_index("group")
+    every_profile = pd.read_csv(path)
+    rates = every_profile[every_profile.method == national.CENTRAL_METHOD].set_index("group")
     ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
     ranges = ranges[ranges.measure == "involved per km"].set_index("group")
     split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
@@ -753,7 +758,7 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
             "range": "Range under other assumptions",
         },
     )
-    from dgt_stats.exposure_risk.ranges import span_text
+    from dgt_stats.exposure_risk.ranges import end_reach, lowest_text, span_text
 
     shown = "; ".join(
         f"{GROUP_LABELS[group]} {ranges.loc[group, 'ratio']:.1f} "
@@ -774,6 +779,25 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
         if unsettled
         else ""
     )
+    # Where every alternative lies above 1 but the sampling error of the profile the lowest comes
+    # from takes it to 1 (``ranges.end_reach``, one rule for every age group), a higher rate is
+    # only suggested, as the drivers page says.
+    ends = {
+        group: end_reach(ranges.loc[group], every_profile)
+        for group in ("18-29", "30-44", *OLDER_GROUPS)
+    }
+    suggested = [
+        group
+        for group, end in ends.items()
+        if end is not None and end["crosses"] and end["end"] > 1
+    ]
+    hinted = " and ".join(f"at {GROUP_LABELS[group]}" for group in suggested)
+    if hinted:
+        lowest = lowest_text([(GROUP_LABELS[g], str(ends[g]["profile"])) for g in suggested])
+        settled += (
+            f". {hinted[:1].upper()}{hinted[1:]} every alternative lies above 1, but {lowest}, so "
+            "a higher rate is only suggested"
+        )
     captions["dr1_involved_per_km"] = _caption(
         f"Car drivers involved in injury crashes in Spain in {national.YEAR} per kilometre driven, "
         "as ratios "
