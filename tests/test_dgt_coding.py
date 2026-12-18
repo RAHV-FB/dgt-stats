@@ -266,6 +266,103 @@ def test_a_basque_fall_in_crashes_in_towns_is_flagged_only_while_interurban_cras
     assert dgt_coding.basque_town_falls(_recodings((2_000, 1_600), (2_000, 1_800))) == []
 
 
+def _crossings(catalan: list[int], rest: list[int], first: int = 2016) -> pd.DataFrame:
+    """Made-up yearly counts of crashes on numbered roads coded as on urban crossings, out of 1,000
+    a year, in the Catalan records and the rest of Spain's."""
+    return pd.DataFrame(
+        {
+            "year": range(first, first + len(catalan)),
+            "catalan_named_crashes": 1_000,
+            "catalan_named_urban_crossing": catalan,
+            "rest_named_crashes": 1_000,
+            "rest_named_urban_crossing": rest,
+        }
+    )
+
+
+def test_the_urban_crossing_rule_reads_every_year_against_the_years_since_none() -> None:
+    # Read against the years since the records last coded none, the rule needs three of them, and
+    # flags a share below three quarters of their lowest while the rest of Spain's holds.
+    shares = [100, 0, 0, 120, 140, 115, 106, 108, 60]
+    rest = [21, 18, 15, 13, 20, 19, 19, 19, 19]
+    falls = dgt_coding.urban_crossing_falls(_crossings(shares, rest)).set_index("year")
+    assert falls.threshold.first_valid_index() == 2022
+    assert list(falls.index[falls.flagged]) == [2024]
+    assert falls.loc[2024, "threshold"] == pytest.approx(0.75 * 0.106)
+    # A share below the lowest but above three quarters of it is not flagged (2022 here, 2023 in
+    # the records).
+    assert falls.loc[2022, "share"] < 0.115 and not falls.loc[2022, "flagged"]
+    # A change that lasts is flagged in every year it lasts, against the same reference years; a
+    # year back to the old share is not.
+    lasting = dgt_coding.urban_crossing_falls(_crossings([*shares, 61], [*rest, 19]))
+    assert list(lasting.year[lasting.flagged]) == [2024, 2025]
+    back = dgt_coding.urban_crossing_falls(_crossings([*shares, 110], [*rest, 19]))
+    assert list(back.year[back.flagged]) == [2024]
+    # Nor is a fall while the rest of Spain's share leaves its range.
+    moved = dgt_coding.urban_crossing_falls(_crossings(shares, [*rest[:-1], 30]))
+    assert not moved.flagged.any()
+
+
+@processed
+def test_the_urban_crossing_rule_finds_2025_alone() -> None:
+    falls = dgt_coding.urban_crossing_falls(dgt_coding.recodings_by_year()).set_index("year")
+    assert list(falls.index[falls.flagged]) == [2025]
+    assert falls.loc[2025, "reference"] == [2020, 2021, 2022, 2023, 2024]
+    assert round(100 * falls.loc[2025, "threshold"], 1) == 8.0
+    assert round(100 * falls.loc[2025, "share"], 1) == 6.1
+    # 2023 falls below the lowest of 2020-2022 (11.5%) but stays above three quarters of it.
+    assert round(100 * falls.loc[2023, "share"], 1) == 10.6
+    assert round(100 * falls.loc[2023, "threshold"], 1) == 8.6 and not falls.loc[2023, "flagged"]
+    assert int(falls.threshold.first_valid_index()) == 2023
+
+
+@processed
+def test_the_catalan_records_name_no_road_for_more_interurban_crashes_in_2025() -> None:
+    table = dgt_coding.recodings_by_year().set_index("year")
+    before, latest = table.loc[:2024], table.loc[2025]
+    share = table.catalan_interurban_unnamed / table.catalan_interurban_crashes
+    rest = table.rest_interurban_unnamed / table.rest_interurban_crashes
+    assert (latest.catalan_interurban_unnamed, latest.catalan_interurban_crashes) == (783, 8_237)
+    assert table.loc[2024, "catalan_interurban_unnamed"] == 548
+    assert round(100 * share.loc[2025], 1) == 9.5
+    assert (round(100 * share.loc[:2024].min(), 1), round(100 * share.loc[:2024].max(), 1)) == (
+        4.2,
+        7.7,
+    )
+    assert round(100 * rest.loc[2024], 1) == 1.4 and round(100 * rest.loc[2025], 1) == 1.2
+    # On urban crossings too; in 2017-2019 the records name no road on any of them.
+    assert (latest.catalan_crossing_unnamed, latest.catalan_crossing_crashes) == (234, 719)
+    assert (
+        table.loc[2024, "catalan_crossing_unnamed"],
+        table.loc[2024, "catalan_crossing_crashes"],
+    ) == (
+        87,
+        976,
+    )
+    none = table.loc[2017:2019]
+    assert (none.catalan_crossing_unnamed == none.catalan_crossing_crashes).all()
+    assert (none.catalan_named_urban_crossing == 0).all()
+    # The rise is not the largest from one year to the next by far: 2020's and 2023's come close.
+    rises = share.diff()
+    assert round(100 * rises.loc[2025], 1) == 2.5
+    assert sorted(rises.index[rises > 0.75 * rises.loc[2025]]) == [2020, 2023, 2025]
+    # Every Catalan death the coverage share counts outside the networks in 2025 is on such a
+    # road, as the coverage table counts it.
+    assert latest.catalan_deaths_outside == latest.catalan_deaths_outside_unnamed == 16
+    assert (
+        before.catalan_deaths_outside_unnamed.min(),
+        before.catalan_deaths_outside_unnamed.max(),
+    ) == (
+        4,
+        15,
+    )
+    coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv").set_index("year")
+    covered = coverage.loc[2025]
+    assert latest.catalan_deaths_outside <= covered.deaths_outside - covered.deaths_outside_rest
+    total = covered.deaths_outside + covered.deaths_counted_network
+    assert round(100 * (covered.deaths_outside - 16) / total, 1) == 6.1
+
+
 def test_the_study_reads_the_grouped_zone_and_the_rondes_rule_as_one() -> None:
     frame = _rondes(2025, [2, 2, 4, 2, 4]).assign(ZONA_AGRUPADA=[2, 2, 2, 2, 2])
     other = pd.DataFrame(
@@ -383,7 +480,7 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
     junctions = pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv")
     recodings = dgt_coding.recodings_by_year(frame)
     checks = dgt_coding.detector_checks(table, junctions, recodings)
-    assert len(checks) == 8 and all(checks.values())
+    assert len(checks) == 9 and all(checks.values())
     # A record outside Catalonia with the same placeholders is counted in its province, as no
     # crash, and stops the build.
     madrid = frame.index[(frame.ANYO == 2025) & (frame.COD_PROVINCIA == 28)][0]
@@ -415,6 +512,15 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
     assert not all(dgt_coding.detector_checks(table, junctions, blank).values())
     back = recodings.assign(rondes_read_interurban=0)
     assert not all(dgt_coding.detector_checks(table, junctions, back).values())
+    # Or the Catalan records' crashes on urban crossings back at the year before's share.
+    usual = recodings.copy()
+    usual.loc[usual.year == 2025, "catalan_named_urban_crossing"] = 889
+    failed = [
+        claim
+        for claim, holds in dgt_coding.detector_checks(table, junctions, usual).items()
+        if not holds
+    ]
+    assert len(failed) == 1 and "urban crossings" in failed[0]
 
 
 @processed

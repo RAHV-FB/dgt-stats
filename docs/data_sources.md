@@ -476,10 +476,14 @@ year and province by province.
   in 2025 are Catalan (739 coded "Otra", 725 of them as conventional roads). The Catalan records
   code the owner by the outcome, but on the roads they do not name they code few crashes to the
   networks' owners even among the fatal ones: 14 of the 96 fatal crashes of 2016-2024 and 1-4% of
-  the others a year, against 77-87% and 31-34% a year on the numbered roads they name (in 2025,
-  when they code most crashes on the named roads off the networks too, 6 of 22 fatal crashes
-  against 52%). Most of those unnamed roads therefore carry no number, and the profile, like the
-  road-owner rule (`dgt_coding.on_measured_network`), reads them by their owner code (the
+  the others a year, against 77-87% and 31-34% a year on the numbered roads they name. Were the
+  numbered roads among the unnamed ones coded like the named ones, and the others never to those
+  owners, about a fifth of those fatal crashes of 2016-2024 would be on numbered roads, so most of
+  those unnamed roads carry no number. 2025 is less clear: the records name no road for more
+  crashes (below), and code 6 of the 22 fatal ones to the networks' owners against 52% of those on
+  the named numbered roads, which by the same reckoning puts about half of them on numbered roads,
+  from too few crashes to say more. The profile, like the road-owner rule
+  (`dgt_coding.on_measured_network`), reads them by their owner code in every year (the
   `catalan_unnamed_*` counts of `reports/tables/dgt_audit_recodings.csv`).
 - In 2019 the records of the Balearic Islands, the Canary Islands and Navarre code 84, 128 and
   15 of their interurban crashes on numbered roads as off the measured networks, on a
@@ -536,20 +540,40 @@ year and province by province.
   interurban, and the city's unnamed crashes on the rondes, in the last months above all, stay in
   towns, where no rule can tell them from other crashes (`dgt_audit_recodings.csv`:
   `barcelona_interurban_zone`, `barcelona_read_interurban`, `barcelona_rondes_last_month`). A rule
-  read on every year stops the
-  build unless the records code the rondes as urban roads from one year to the last
-  (`dgt_coding.detector_checks`).
+  read on every year stops the build unless the records code the rondes as urban roads from one
+  year to the last (`dgt_coding.detector_checks`).
 - Outside Barcelona city, and the rondes aside, the Catalan records code 485 of their 7,959 crashes
   on numbered roads in 2025 as urban crossings (`ZONA = 2`), 6.1%, against 10.6-13.7% in each year
-  from 2020 to 2024 (9.8% in 2016 and none in 2017-2019); in the rest of Spain the share is 1.9% in
-  2025 and 1.3-2.0% in 2020-2024. The towns on the N-2 in Barcelona province whose crashes on it
-  were coded as urban crossings in 2024 have 61 so coded and 35 coded interurban that year, and 4
-  and 74 in 2025; deaths on Catalan urban crossings of numbered roads fall from 11-16 a year in
-  2022-2024 to 4. The others are coded as interurban roads (`ZONA = 1`), and no rule can tell which
-  of them were on an urban crossing: DGT's interurban counts for 2025 include them, and so do the
-  study's, among them the conventional roads of the road-type comparison. The association
-  analysis's urban-crossing level, two thirds of whose crashes are Catalan, holds 1,275 crashes in
-  2025 against 1,411 and 1,523 in 2023 and 2024 (`reports/tables/dgt_audit_recodings.csv`).
+  from 2020 to 2024 (9.8% in 2016; none in 2017-2019, when they name no road on an urban crossing,
+  1,082-1,175 a year); in the rest of Spain the share is 1.9% in 2025 and 1.3-2.0% in 2020-2024.
+  `dgt_coding.urban_crossing_falls` reads every year against the years since the records last coded
+  no such crash, less the years it flags, and flags a year whose share falls below 75% of their
+  lowest while the rest of Spain's stays within its range of them; it needs three such years, so it
+  is read from 2023, and finds 2025 alone (threshold 8.0%; 2023's 10.6% is below the 11.5% of
+  2020-2022 but above its threshold of 8.6%). A rule read on every year stops the build unless the
+  flagged years run to the last (`dgt_coding.detector_checks`). The towns on the N-2 in Barcelona
+  province whose crashes on it were coded as urban crossings in 2024 have 61 so coded and 35 coded
+  interurban that year, and 4 and 74 in 2025; deaths on Catalan urban crossings of numbered roads
+  fall from 11-16 a year in 2022-2024 to 4. Nearly all the others are coded as interurban roads
+  (`ZONA = 1`), and no rule can tell which of them were on an urban crossing: DGT's interurban
+  counts for 2025 may include some, as on the N-2, and so may the study's, among them the
+  conventional roads of the road-type comparison. The association analysis's urban-crossing level,
+  two thirds of whose crashes are Catalan, holds 1,275 crashes in 2025 against 1,411 and 1,523 in
+  2023 and 2024 (`reports/tables/dgt_audit_recodings.csv`).
+- Outside Barcelona city, and the rondes aside, the Catalan records name no road ("No
+  inventariada") for 783 of their 8,237 interurban crashes in 2025 (`ZONA_AGRUPADA = 1`), 9.5%,
+  against 4.2-7.7% in each year of 2016-2024 (548 in 2024), and for 234 of their 719 crashes on
+  urban crossings, against 87 of 976; in the rest of Spain the interurban share falls from 1.4% to
+  1.2%. The rise is spread over the year. No rule finds it: the Catalan share rose by 2.5 points in
+  2025, but it also rose by 2.1 in 2020 and 2.3 in 2023. Nothing in the records says which of those roads carry
+  a number (see the "No inventariada" paragraph above for the fatal crashes' owner codes), and the
+  road type does not tell either: in 2025 the records code 769 of the 783 as conventional roads, as
+  they code most crashes on the numbered roads they name. The share of interurban deaths outside
+  the measured networks reads them by their owner code, and all 16 Catalan deaths it counts outside
+  the networks in 2025 are on them, against 4-15 a year in 2016-2024; were all 16 on numbered
+  roads, the share would be 6.1% rather than 7.3% (`catalan_interurban_*`, `catalan_crossing_*` and
+  `catalan_deaths_outside*` in `reports/tables/dgt_audit_recodings.csv`; data.html lists the change
+  with those of 2025).
 - Fourteen Catalan records of 2025 (11 in Barcelona, 3 in Girona) each hold one victim, who died
   after the first day and not within it, and one vehicle, and none of them records a victim within
   the first 24 hours, which every other record of 2016-2025 but one does. They give a crash type
@@ -567,8 +591,9 @@ year and province by province.
   (`dgt_coding.placeholder_records`, `features.model_crashes`). DGT's published totals, which the
   validation checks the records against, count them as crashes, and so do the audit tables of
   DGT's coding, which describe how DGT codes its records (`dgt_audit_place_coding`,
-  `dgt_audit_junction_coding` and the others); `dgt_audit_recodings` and `dgt_audit_detectors`
-  count them apart from the crashes (`placeholder_records`). The detectors count the records with
+  `dgt_audit_junction_coding` and the others); `dgt_audit_detectors` counts them apart from the
+  crashes (`placeholder_records`), and `dgt_audit_recodings` leaves them out of every count of
+  crashes but its total of DGT's records (`crashes`). The detectors count the records with
   these placeholders in every province (`dgt_coding.placeholder_pattern`), and a rule read on every
   year stops the build if one appears outside the Catalan provinces, with more than one victim or
   vehicle, or in years that do not run to the last (`dgt_coding.detector_checks`).
@@ -614,8 +639,8 @@ than TABLA 6.1.U. An electrically assisted bicycle is a plausible reading of the
 documented one, and the microdata dictionary lists no vehicle codes.
 `validate.check_series_road_users` checks every year's columns against `TOTAL` and passes a year
 only where the gap is exactly those cyclists, and records it. Cyclists are counted from the
-microdata or TABLA 2.2, never from that column: in 2025, 79 cyclists were killed, not the series'
-75.
+microdata or TABLA 2.2, never from the series' bicycle column: in 2025, 79 cyclists were killed,
+not the series' 75.
 
 ## Driver census and kilometre estimates
 

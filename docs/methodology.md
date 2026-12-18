@@ -76,7 +76,9 @@ with DGT's own totals (`validate.py`, enforced by `tests/test_validate.py`). The
 - the driver census text files with the published census tables, and the blocks of table 6.1 that
   publish a total with table 4.2;
 - the speed report's own crashes and deaths with the microdata restricted to its provinces;
-- that every code is in the dictionary or is a documented missing state;
+- that every code is in the dictionary or is a documented missing state, except the island code
+  0, which the dictionary does not list and the study admits as undocumented
+  (`codes.UNDOCUMENTED_CODES`);
 - that, in every year, the island field names an island only in the Balearic and Canary provinces,
   and there only one of the crash's own province.
 
@@ -190,8 +192,11 @@ types and that share read the crashes on Barcelona's rondes that the 2025 record
 interurban, by one rule that reads the rondes' name. Inside the city the records name 281 crashes
 on the rondes in 2025, none after October, against 574 in 2024, so the unnamed ones stay in towns:
 the city's crashes the study reads as interurban fall from 719 in 2024 to 412, and those in DGT's
-interurban zone to 136. The Catalan crashes on urban crossings that the same records code as
-interurban cannot be picked out, and the technical notes say so.
+interurban zone to 136. Any Catalan crashes on urban crossings that the same records code as
+interurban cannot be picked out, and the technical notes say so. A road the records do not name
+keeps its owner code, and in 2025 they name no road for more Catalan interurban crashes than in any
+year before: all 16 Catalan deaths the share counts outside the networks that year are on such
+roads, and were they all on numbered roads, the share would be 6.1% rather than 7.3%.
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over 2014-2019 and 2022-2025,

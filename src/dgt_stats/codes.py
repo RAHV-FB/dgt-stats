@@ -32,7 +32,7 @@ NOT_CODE_SHEETS = frozenset(
 # Codes that occur in the published files but are absent from the dictionary, with the meaning
 # inferred from the data. ``ISLA`` 0 appears in the island provinces from 2018 (7 crashes that
 # year, 320 to 547 a year in 2021-2024, 169 in 2025), where a crash was assigned to no island, and
-# outside them in 2024 (70 crashes) and 2025 (23,371 of the 97,183 crashes outside them, 24%: 3% in
+# outside them in 2024 (70 crashes) and 2025 (23,371 of the 97,183 records outside them, 24%: 3% in
 # January and February, 14% in March and 26-31% a month from April, nearly all urban). No island
 # applies outside the island provinces, so there the code means what an empty island field means,
 # "not applicable"; inside them both mean the island was not recorded (:func:`status` with

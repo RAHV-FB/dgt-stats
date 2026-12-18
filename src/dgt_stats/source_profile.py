@@ -249,13 +249,26 @@ def _dgt_artefacts() -> str:
         )
     else:
         latest = int(recodings.year.max())
-        held = int(recodings.set_index("year").loc[latest, "placeholder_records"])
+        by_year = recodings.set_index("year")
+        held = int(by_year.loc[latest, "placeholder_records"])
         basque = [fall["year"] for fall in dgt_coding.basque_town_falls(recodings)]
         recodes = dgt_coding.owner_recodes(detectors)
+        crossings = dgt_coding.urban_crossing_falls(recodings).set_index("year")
+        unnamed = by_year.catalan_interurban_unnamed / by_year.catalan_interurban_crashes
         text += (
             f"; in {latest} the Catalan provinces code State roads as another owner's and "
-            "Barcelona's ring roads as urban crossings, and hold "
-            f"{_count(held)} records whose one victim died after the first day, with "
+            "Barcelona's ring roads as urban crossings, "
+            + (
+                "code far fewer crashes on numbered roads as on urban crossings, "
+                if bool(crossings.loc[latest, "flagged"])
+                else ""
+            )
+            + (
+                "name no road for more of their interurban crashes, "
+                if float(unnamed.loc[latest]) > float(unnamed.loc[: latest - 1].max())
+                else ""
+            )
+            + f"and hold {_count(held)} records whose one victim died after the first day, with "
             "placeholders for the crash's circumstances, which count as deaths but not as "
             "crashes, and a quarter of "
             "mainland crashes carry an undocumented island code"

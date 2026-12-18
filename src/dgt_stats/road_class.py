@@ -214,8 +214,9 @@ def class_risk() -> pd.DataFrame:
     One row per year and class. The kilometres are table 1.2.14's: toll motorways plus autovías
     and free motorways against multi-lane plus conventional roads. The numerator (``deaths``,
     ``injury_crashes``) is the crashes of the class read as interurban on the roads those
-    kilometres cover (:func:`measured_crashes`), the records that hold a death but no crash
-    counting for their deaths only; ``deaths_squared_sum`` adds up the square of each record's
+    kilometres cover (:func:`measured_crashes`), the records whose circumstances are placeholders
+    (:func:`dgt_coding.placeholder_records`) counting as deaths and not as crashes;
+    ``deaths_squared_sum`` adds up the square of each record's
     deaths, which estimates the variance of the death count when one crash can kill several
     people. A third row a year (:data:`OTHER_CLASS`) counts the crashes on the same
     networks' other kinds of road, which are in neither class and have no kilometres.
@@ -294,8 +295,8 @@ def owner_coding() -> pd.DataFrame:
     municipality (``owner_municipal``, 4), to another body (``owner_other``, 5) or to none
     (``owner_not_specified``), and those :func:`km_coverage` counts as on the measured networks
     (``in_km_coverage``). In the Catalan rows the share coded 4 or 5 differs between fatal and
-    other crashes, and codes 4 and 5 take turns from year to year. The records that hold a death but
-    no crash (``crash`` false) are left out.
+    other crashes, and codes 4 and 5 take turns from year to year. The records whose circumstances
+    are placeholders, which count as deaths and not as crashes (``crash`` false), are left out.
     """
     frame = crashes()
     frame = frame[(frame.zone == "interurban") & frame.crash]

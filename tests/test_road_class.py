@@ -269,9 +269,9 @@ def test_the_rondes_coded_as_urban_in_2025_are_read_as_interurban() -> None:
 
 @traffic
 def test_the_placeholder_records_count_their_deaths_and_no_crash() -> None:
-    # The 14 Catalan records of 2025 with placeholders for the crash's circumstances hold a death
-    # each and no crash: in the classes their deaths count, by the road they are coded to, and
-    # they count as no injury crash. Three of them name a numbered road on the measured networks
+    # The 14 Catalan records of 2025 with placeholders for the crash's circumstances count as
+    # deaths and not as crashes: in the classes their deaths count, by the road they are coded to,
+    # and they count as no injury crash. Three of them name a numbered road on the measured networks
     # (the AP-7, the A-2 and the C-25); the other eleven name none.
     frame = road_class.crashes()
     held = ~frame.crash

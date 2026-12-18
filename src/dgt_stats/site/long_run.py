@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from dgt_stats import regions, risk_trends, road_class
+from dgt_stats import dgt_coding, regions, risk_trends, road_class
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -419,6 +419,9 @@ def _facts() -> SimpleNamespace:
     conventional, motorway = roads_last.loc["conventional"], roads_last.loc["motorway"]
     road_deaths = float(conventional.deaths_per_bn_km / motorway.deaths_per_bn_km)
     road_crashes = float(conventional.injury_crashes_per_bn_km / motorway.injury_crashes_per_bn_km)
+    # Deaths per injury crash as the ratio of the two: the deaths count the records whose
+    # circumstances are placeholders and the crashes leave them out (``road_class.crashes``), so
+    # that the deaths per kilometre are exactly the crashes per kilometre times this ratio.
     road_deadly = road_deaths / road_crashes
     # Kilometres are taken as exact. Each death count varies as the sum of its crashes' deaths
     # squared, which allows for crashes that kill several people; a Poisson count would have
@@ -432,10 +435,11 @@ def _facts() -> SimpleNamespace:
     road_high = road_deaths * math.exp(risk_trends.NORMAL_QUANTILE * road_log_se)
     all_roads = roads.pivot(index="year", columns="road_class", values="deaths_per_bn_km")
     road_years = all_roads.conventional / all_roads.motorway
-    # The Catalan records' crashes on urban crossings, which the latest records code as on
-    # interurban roads more often than before (``dgt_coding.recodings_by_year``).
+    # The Catalan records' crashes on numbered roads coded as on urban crossings, far fewer in the
+    # latest records than before by the rule read on every year
+    # (``dgt_coding.urban_crossing_falls``).
     recodings = read_table("dgt_audit_recodings").set_index("year")
-    crossing_share = recodings.catalan_named_urban_crossing / recodings.catalan_named_crashes
+    crossing_falls = dgt_coding.urban_crossing_falls(recodings.reset_index()).set_index("year")
     crossing_year = int(recodings.index.max())
     # Barcelona's rondes, read as interurban where the latest records name them and code them as
     # urban roads: inside the city those records name none after the month below, so the later
@@ -627,8 +631,8 @@ def _facts() -> SimpleNamespace:
         and int(recodings.loc[crossing_year, "barcelona_rondes_last_month"]) < 12
         and rondes_now < rondes_before,
         "in the road-type comparison's last year the Catalan records code far fewer crashes on "
-        "numbered roads as on urban crossings than the year before": crossing_year == road_year
-        and float(crossing_share.loc[road_year]) < 0.75 * float(crossing_share.loc[road_year - 1]),
+        "numbered roads as on urban crossings than before": crossing_year == road_year
+        and bool(crossing_falls.loc[road_year, "flagged"]),
         "conventional roads have more crashes per km, more of them deadly, crashes the larger "
         "factor": road_crashes > road_deadly > 1,
         "crashes with several deaths widen the interval of the road-type ratio": road_log_se
@@ -1286,9 +1290,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"records name no crash on them after {f.rondes_month} ({_fmt_int(f.rondes_now)} in all, "
         f"against {_fmt_int(f.rondes_before)} the year before), so the later crashes there stay "
         "in towns. The "
-        f"{f.road_year} records also code as interurban roads many Catalan crashes on urban "
-        "crossings, which no rule can pick out, so that year's conventional roads include some "
-        f'of them (<a href="data.html#coding-{f.road_year}">changes of {f.road_year}</a>).</p>'
+        f"{f.road_year} records also code far fewer Catalan crashes on numbered roads as on "
+        "urban crossings, and no rule can tell which of the crashes they code as interurban were "
+        "on one, so that year's conventional roads may include some "
+        f'(<a href="data.html#coding-{f.road_year}">changes of {f.road_year}</a>).</p>'
         "<p>Whether a crash lies on the measured networks, for the share of interurban deaths "
         "outside them and for the road-type comparison, is read from the owner code of its "
         "road. In the records for the four Catalan provinces that code depends on whether a "

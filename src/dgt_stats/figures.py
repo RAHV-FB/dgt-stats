@@ -1018,8 +1018,8 @@ def empty_means(column: str) -> str | None:
 
 
 def recorded_where_applicable(profile: pd.DataFrame) -> pd.DataFrame:
-    """Field × year share of crashes with a value recorded, among the crashes the field applies
-    to, as the chart draws it (from the missing-values table, ``missingness_by_year``).
+    """Field × year share of DGT's records with a value recorded, among the records the field
+    applies to, as the chart draws it (from the missing-values table, ``missingness_by_year``).
 
     A value is not applicable when it is coded 998, when it is a non-coded field's own "not
     applicable" placeholder (both in ``share_not_applicable``) or when the cell is empty in a
@@ -1055,7 +1055,7 @@ def _data_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     plots.missingness_heatmap(
         matrix,
         figures_dir / "d1_missingness.svg",
-        "Share of crashes with a value recorded where the field applies, by field and year",
+        "Share of records with a value recorded where the field applies, by field and year",
     )
     columns = sorted(set(profile.column) - JUNCTION_DETAIL)
     meaning = {column: empty_means(column) for column in columns}
@@ -1078,14 +1078,14 @@ def _data_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     if MISSINGNESS_FIELDS["ISLA"].lower() != empty_na[0] or float(island.max()) < 0.01:
         raise ValueError("d1 caption: the island field's code 0 is no longer read as described")
     captions["d1_missingness"] = _caption(
-        "Share of crashes with a value recorded in each field of the DGT crash records, among "
-        f"the crashes the field applies to, by year, Spain, {int(profile.year.min())}–"
+        "Share of DGT's crash records with a value recorded in each field, among the records "
+        f"the field applies to, by year, Spain, {int(profile.year.min())}–"
         f"{int(profile.year.max())}. A value is not applicable, and is left out, when it is 998 "
         "(not applicable), when the road is 'No inventariada' (no road number) anywhere but on an "
         "interurban road coded to the State, a region or a provincial council, whose roads carry "
         f"numbers, and when, outside the Balearic and Canary provinces, the {empty_na[0]} field "
         "is empty, which DGT's dictionary defines as not applicable, or carries the code 0, "
-        f"which the dictionary does not list ({island.max() * 100:.1f}% of the crashes of "
+        f"which the dictionary does not list ({island.max() * 100:.1f}% of the records of "
         f"{island_year}); inside them an empty {empty_na[0]} field or a 0 counts as missing. An "
         "empty cell in the fog or strong wind field counts as recorded, as the 'no' of a field "
         "filled in only when the condition was present. A value is missing when it is 999 (not "
@@ -1096,7 +1096,8 @@ def _data_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         "the first two away from one only where a value is recorded; the table this figure is "
         "drawn from cannot identify those crashes, so the three fields are not drawn",
         MICRODATA_SOURCE,
-        f"{int(profile.groupby('year').rows.first().sum()):,} crashes",
+        f"{int(profile.groupby('year').rows.first().sum()):,} records as DGT publishes them, "
+        "the Catalan records with placeholders for the crash's circumstances among them",
     )
 
 

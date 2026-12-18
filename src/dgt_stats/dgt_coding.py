@@ -53,12 +53,15 @@ the crash's circumstances (:func:`placeholder_records`), which count as deaths a
 finds each change: the streets coded "other", the State's roads coded off the measured networks
 (:func:`state_roads_coded_other`), a region's one-year recoding of its roads' owner
 (:func:`owner_recodes`), the records with placeholders for the crash's circumstances in any
-province (:func:`placeholder_pattern`) and the island code 0. :func:`detector_checks` holds each
-detector, and the junction flag's, to the province-years it is expected to find, and
-:func:`basque_town_falls` flags the years whose Basque crashes in towns fall far more than their
-interurban ones, a caveat that stops nothing. Those two tables count the placeholder records apart
-from the crashes; the other audit tables describe how DGT codes its records, and count its records
-as published, the placeholder records among them.
+province (:func:`placeholder_pattern`) and the island code 0; :func:`urban_crossing_falls` reads,
+year by year, the Catalan records' share of crashes on numbered roads coded as on urban crossings.
+:func:`detector_checks` holds each detector, and the junction flag's, to the province-years it is
+expected to find, and :func:`basque_town_falls` flags the years whose Basque crashes in towns fall
+far more than their interurban ones, a caveat that stops nothing. No rule finds the rise of 2025 in
+the Catalan crashes on roads the records do not name, which :func:`recodings_by_year` counts. The
+detector table counts the placeholder records apart from the crashes, and the table of recodings
+leaves them out of every count of crashes but its total of records; the other audit tables describe
+how DGT codes its records, and count its records as published, the placeholder records among them.
 """
 
 from __future__ import annotations
@@ -742,7 +745,18 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     * ``catalan_named_crashes``, the Catalan crashes outside Barcelona city on numbered roads, the
       rondes aside, ``catalan_named_urban_crossing`` those coded as on an urban crossing and
       ``catalan_named_crossing_deaths`` their deaths within 30 days; ``rest_named_crashes`` and
-      ``rest_named_urban_crossing``, the same outside Catalonia (:data:`NUMBERED_NAME`);
+      ``rest_named_urban_crossing``, the same outside Catalonia (:data:`NUMBERED_NAME`), which
+      :func:`urban_crossing_falls` reads; ``catalan_crossing_crashes``, all the Catalan crashes
+      outside Barcelona city coded as on an urban crossing, the rondes aside, and
+      ``catalan_crossing_unnamed`` those on a road the records do not name ("No inventariada");
+    * ``catalan_interurban_crashes``, the Catalan crashes outside Barcelona city in DGT's interurban
+      zone, the rondes aside, and ``catalan_interurban_unnamed`` those on a road the records do not
+      name;
+      ``rest_interurban_crashes`` and ``rest_interurban_unnamed``, the same outside Catalonia; and
+      ``catalan_deaths_outside``, the Catalan deaths that the share of interurban deaths outside the
+      measured networks counts outside them (read as interurban, :func:`read_as_interurban`, and
+      off the networks, :func:`on_measured_network`), ``catalan_deaths_outside_unnamed`` those on a
+      road the records do not name;
     * ``placeholder_records`` and ``placeholder_deaths`` (:func:`placeholder_records`);
     * ``basque_interurban_crashes``, ``basque_urban_crashes`` and ``basque_deaths``, the Basque
       provinces' crashes by DGT's zone and their deaths within 30 days, ``basque_urban_<capital>``
@@ -790,11 +804,13 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     urban_road = zone.isin([URBAN_CROSSING_ZONE, URBAN_MOTORWAY_ZONE]).fillna(False)
     catalan_named = in_catalonia & ~city & _named(frame, NUMBERED_ROAD) & ~rondes
     rest_named = ~in_catalonia & _named(frame, NUMBERED_NAME)
+    no_road = frame.CARRETERA.astype("string").str.strip().eq(codes.NO_ROAD).fillna(False)
     placeholders = placeholder_records(frame)
     basque = province.isin(BASQUE_PROVINCES)
     municipality = frame.COD_MUNICIPIO.astype("string").str.strip()
     islands = province.isin(codes.ISLAND_PROVINCES)
     read_interurban = read_as_interurban(frame)
+    off_networks = read_interurban & ~on_measured_network(frame)
     parts = pd.DataFrame(
         {
             "crashes": True,
@@ -827,6 +843,16 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             "catalan_named_crossing_deaths": deaths.where(catalan_named & crossing, 0),
             "rest_named_crashes": rest_named,
             "rest_named_urban_crossing": rest_named & crossing,
+            "catalan_crossing_crashes": in_catalonia & ~city & crossing & ~rondes,
+            "catalan_crossing_unnamed": in_catalonia & ~city & crossing & no_road,
+            "catalan_interurban_crashes": in_catalonia & ~city & interurban & ~rondes,
+            "catalan_interurban_unnamed": in_catalonia & ~city & interurban & no_road,
+            "rest_interurban_crashes": ~in_catalonia & interurban,
+            "rest_interurban_unnamed": ~in_catalonia & interurban & no_road,
+            "catalan_deaths_outside": deaths.where(in_catalonia & off_networks & ~placeholders, 0),
+            "catalan_deaths_outside_unnamed": deaths.where(
+                in_catalonia & off_networks & no_road & ~placeholders, 0
+            ),
             "placeholder_records": placeholders,
             "placeholder_deaths": deaths.where(placeholders, 0),
             "basque_interurban_crashes": basque & interurban,
@@ -844,8 +870,10 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             "barcelona_read_interurban": city & read_interurban,
         }
     )
-    # The placeholder records hold a death but no crash: every count of crashes but the records'
-    # total leaves them out, and the deaths count them.
+    # The placeholder records count as deaths and not as crashes: every count of crashes but the
+    # records' total leaves them out, and the deaths count them, except the deaths outside the
+    # measured networks, which leave them out as the share of interurban deaths outside the
+    # networks does.
     crash = ~placeholders.to_numpy(dtype=bool)
     for column in parts.columns:
         if column not in ("crashes", "placeholder_records") and "deaths" not in column:
@@ -909,6 +937,66 @@ def basque_town_falls(recodings: pd.DataFrame) -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+# A year whose Catalan records code as on urban crossings a share of their crashes on numbered
+# roads (outside Barcelona city, the rondes aside) below ``URBAN_CROSSING_FALL`` of the lowest share
+# of the reference years, while the rest of Spain's share stays within its range of those years, is
+# flagged by :func:`urban_crossing_falls`. The reference years are the years since the records last
+# coded no such crash, less those the rule flags, and the rule needs ``URBAN_CROSSING_YEARS`` of
+# them.
+URBAN_CROSSING_FALL = 0.75
+URBAN_CROSSING_YEARS = 3
+
+
+def urban_crossing_falls(recodings: pd.DataFrame) -> pd.DataFrame:
+    """The Catalan records' share of their crashes on numbered roads coded as on urban crossings,
+    read on every year against the years before, from :func:`recodings_by_year`'s table; one row
+    per year.
+
+    ``share`` is the share outside Barcelona city, the rondes aside (``catalan_named_*``), and
+    ``rest_share`` the same share in the rest of Spain (``rest_named_*``). ``reference`` holds the
+    years the year is read against: those since the records last coded no such crash (2017-2019,
+    when they named no road on an urban crossing), less the years the rule flags, so that a change
+    that lasts is flagged in every year it lasts. ``threshold`` is :data:`URBAN_CROSSING_FALL` of
+    their lowest share, and ``rest_low`` and ``rest_high`` the rest of Spain's range in them; all
+    three are empty where there are fewer than :data:`URBAN_CROSSING_YEARS` reference years, so the
+    rule is first read on 2023. ``flagged`` marks a year whose share is below the threshold while
+    the rest of Spain's is within its range: in 2016-2025, 2025 alone (6.1% against a threshold of
+    8.0%). 2023's share, 10.6%, is below the lowest of 2020-2022, 11.5%, but above the threshold.
+    """
+    table = recodings.set_index("year").sort_index()
+    share = table.catalan_named_urban_crossing / table.catalan_named_crashes
+    rest = table.rest_named_urban_crossing / table.rest_named_crashes
+    flagged: list[int] = []
+    rows = []
+    for year in table.index:
+        before = table.loc[: year - 1]
+        none = before.index[before.catalan_named_urban_crossing == 0]
+        start = int(none.max()) + 1 if len(none) else int(table.index.min())
+        reference = [int(y) for y in before.index if y >= start and int(y) not in flagged]
+        row: dict[str, Any] = {
+            "year": int(year),
+            "share": float(share.loc[year]),
+            "rest_share": float(rest.loc[year]),
+            "reference": reference,
+            "threshold": np.nan,
+            "rest_low": np.nan,
+            "rest_high": np.nan,
+            "flagged": False,
+        }
+        if len(reference) >= URBAN_CROSSING_YEARS:
+            row["threshold"] = URBAN_CROSSING_FALL * float(share.loc[reference].min())
+            row["rest_low"] = float(rest.loc[reference].min())
+            row["rest_high"] = float(rest.loc[reference].max())
+            row["flagged"] = bool(
+                row["share"] < row["threshold"]
+                and row["rest_low"] <= row["rest_share"] <= row["rest_high"]
+            )
+        if row["flagged"]:
+            flagged.append(int(year))
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 # The share of a province-year's interurban crashes on roads named A-, AP- or N- that its records
@@ -1125,8 +1213,9 @@ def detector_checks(
     circumstances, counted in every province (:func:`placeholder_pattern`), all Catalan, each one
     victim, dead after the first day, in one vehicle, from one year to the last (2025: 11 in
     Barcelona and 3 in Girona); and the island code 0 on more than 1% of the crashes outside the
-    island provinces, and the rondes of Barcelona coded as urban roads, from one year to the last
-    (2025)."""
+    island provinces, the rondes of Barcelona coded as urban roads and the Catalan records' fall
+    in crashes on numbered roads coded as on urban crossings (:func:`urban_crossing_falls`), each
+    from one year to the last (2025)."""
     last = int(table.year.max())
     catalan = set(CATALAN_PROVINCES)
     inverted = junctions[junctions.junction_flag_inverted.astype(bool)]
@@ -1141,6 +1230,8 @@ def detector_checks(
     zero_share = rec.island_zero_mainland / rec.mainland_crashes
     zero_years = [int(y) for y in zero_share.index[zero_share > ISLAND_ZERO_SHARE]]
     rondes_years = [int(y) for y in rec.index[rec.rondes_read_interurban > 0]]
+    crossings = urban_crossing_falls(recodings)
+    crossing_years = [int(y) for y in crossings.year[crossings.flagged.astype(bool)]]
     return {
         "the junction flag reads inverted in the four Catalan provinces together, in every year "
         "from the first that does to the last, and in no other province-year": set(
@@ -1176,6 +1267,9 @@ def detector_checks(
         "the records code Barcelona's rondes as urban roads from one year to the last": (
             _run_to_last(rondes_years, last)
         ),
+        "the Catalan records code far fewer of their crashes on numbered roads as on urban "
+        "crossings than in the years since they last coded none so, while the rest of Spain's "
+        "share holds, from one year to the last": _run_to_last(crossing_years, last),
     }
 
 

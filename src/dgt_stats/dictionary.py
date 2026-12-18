@@ -3210,12 +3210,13 @@ TABLES: dict[str, Table] = {
         "inside them; a road 'No inventariada' is not applicable but on an interurban road coded "
         "to the State, a region or a provincial council, where it is not specified (codes.status, "
         "validate.missingness_profile). Each share is rounded to four decimals on its own, so a "
-        "row's five shares need not add up to exactly 1. One row per year and field.",
+        f"row's five shares need not add up to exactly 1. {_AS_PUBLISHED} One row per year and "
+        "field.",
         ("dgt",),
         {
             "year": "Calendar year.",
             "column": "The field.",
-            "rows": "Crashes in the year.",
+            "rows": "DGT's records in the year.",
             "share_empty": "Share left blank (0 to 1, four decimals).",
             "share_not_specified": "Share coded not specified (0 to 1, four decimals).",
             "share_not_applicable": "Share coded not applicable (0 to 1, four decimals).",
