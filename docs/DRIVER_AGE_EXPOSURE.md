@@ -300,5 +300,6 @@ and at equal age (the Mantel-Haenszel ratio over age bands).
   distance the 2025 files give (`emef_band_validation`); few trips are that long.
 * Every per-kilometre result takes distance as the measure of exposure and depends on that choice.
   Time behind the wheel is an alternative: in one insurer's telematics records, models of at-fault
-  crash frequency performed better with it than with distance when the share of urban driving was
-  unknown ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).
+  crash frequency performed better with it than with distance when detailed location data, such as
+  the share of urban driving, were not available
+  ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).
