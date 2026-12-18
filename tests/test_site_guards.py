@@ -28,6 +28,7 @@ NEEDED = (
     "longrun_segments",
     "longrun_series",
     "longrun_projection_backtest",
+    "longrun_km_check",
     "risk_trend_reading_backtest",
     "risk_national_numerator",
     "risk_coverage",
@@ -288,6 +289,40 @@ def test_the_one_year_read_against_its_range_was_further_off_than_any_rebuilt_pr
 
     mutate("longrun_projection_backtest", as_far_off)
     with pytest.raises(ValueError, match="further from the trend than every rebuilt projection"):
+        long_run.page_long_run(captions)
+
+
+def test_the_fuel_check_says_from_when_both_ratios_stand_above_their_trends(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """Over national road fuel the same interurban deaths stand higher relative to their trend
+    than per measured kilometre from one year, but both stand above their trends only from a later
+    one: in the first of those years both are below. The sentence takes both years from the table,
+    and a table in which both stand above their trends from the first year, or in which one falls
+    below its trend after the fuel ratio's highest year, stops the build."""
+    page = _text(long_run.page_long_run(captions))
+    assert "in every year from 2021, and both stand above their trends from 2022:" in page
+
+    def set_ratios(ratios: dict[tuple[str, int], float]) -> Change:
+        def change(check: pd.DataFrame) -> pd.DataFrame:
+            check = check.copy()
+            for (measure, year), value in ratios.items():
+                check.loc[(check.measure == measure) & (check.year == year), "ratio"] = value
+            return check
+
+        return change
+
+    # Per measured kilometre below its trend in 2022 as well: both stand above theirs from 2023.
+    mutate("longrun_km_check", set_ratios({("per_fuel", 2022): 1.02, ("per_km", 2022): 0.99}))
+    page = _text(long_run.page_long_run(captions))
+    assert "in every year from 2021, and both stand above their trends from 2023:" in page
+    # Both above their trends from the first year the fuel ratio is the higher.
+    mutate("longrun_km_check", set_ratios({("per_fuel", 2021): 1.03, ("per_km", 2021): 1.01}))
+    with pytest.raises(ValueError, match="both stand above their trends in every year"):
+        long_run.page_long_run(captions)
+    # Per measured kilometre below its trend after the fuel ratio's highest year.
+    mutate("longrun_km_check", set_ratios({("per_km", 2024): 0.99}))
+    with pytest.raises(ValueError, match="both stand above their trends in every year"):
         long_run.page_long_run(captions)
 
 

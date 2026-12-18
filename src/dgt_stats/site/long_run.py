@@ -480,9 +480,10 @@ def _facts() -> SimpleNamespace:
     km_projected = [km_check.loc[("per_km", year)] for year in range(pandemic, km_last + 1)]
     fuel_km_row = km_check.loc[("per_fuel", km_last)]
     # The same interurban deaths against their trend over national fuel and per measured
-    # kilometre, year by year: the first projected year from which the fuel denominator leaves the
-    # larger gap in every year, and the year in which its gap is largest. They are read by their
-    # ratios, not by their ranges, which beyond one year ahead are too narrow to read.
+    # kilometre, year by year: the first projected year from which the fuel denominator gives the
+    # higher ratio in every year, the first from which both ratios are above 1 in every year, and
+    # the year in which the fuel ratio is highest. They are read by their ratios, not by their
+    # ranges, which beyond one year ahead are too narrow to read.
     km_years = range(pandemic, km_last + 1)
     fuel_km_ratio = {year: float(km_check.loc[("per_fuel", year)].ratio) for year in km_years}
     per_km_ratio = {year: float(km_check.loc[("per_km", year)].ratio) for year in km_years}
@@ -491,6 +492,17 @@ def _facts() -> SimpleNamespace:
             year
             for year in km_years
             if all(fuel_km_ratio[later] > per_km_ratio[later] for later in range(year, km_last + 1))
+        ),
+        None,
+    )
+    fuel_km_above = next(
+        (
+            year
+            for year in km_years
+            if all(
+                min(fuel_km_ratio[later], per_km_ratio[later]) > 1
+                for later in range(year, km_last + 1)
+            )
         ),
         None,
     )
@@ -740,13 +752,19 @@ def _facts() -> SimpleNamespace:
         )
         < ON_TREND
         and km_fall > 0,
-        "the same interurban deaths stand further above their trend over national fuel than "
+        "the same interurban deaths stand higher relative to their trend over national fuel than "
         "per measured kilometre in every year from a projected year after the first to the last "
-        "measured one, most in a year before the last, each gap printing apart": (
+        "measured one, and both stand above their trends in every year from a later one; the fuel "
+        "ratio is highest, and furthest above the per-kilometre one, in a year before the last, "
+        "and each gap prints apart": (
             fuel_km_from is not None
-            and pandemic < fuel_km_from < km_last
-            and fuel_km_from <= fuel_km_peak < km_last
-            and all(fuel_km_ratio[year] > 1 for year in (fuel_km_peak, km_last))
+            and fuel_km_above is not None
+            and pandemic < fuel_km_from < fuel_km_above <= fuel_km_peak < km_last
+            and fuel_km_peak
+            == max(
+                range(fuel_km_from, km_last + 1),
+                key=lambda year: fuel_km_ratio[year] - per_km_ratio[year],
+            )
             and all(
                 _off(fuel_km_ratio[year]) != _off(per_km_ratio[year])
                 for year in (fuel_km_peak, km_last)
@@ -1291,8 +1309,9 @@ def page_long_run(captions: dict[str, str]) -> str:
         "driving, the mix of freight and private travel, and fuel bought in Spain but burnt "
         "elsewhere, so a change per tonne cannot be read as a change per kilometre. Divided by "
         "national road fuel instead, as a check on road fuel as a measure of traffic, the same "
-        "interurban deaths stand further above their trend than per measured kilometre in every "
-        f"year from {f.fuel_km_from}: {_off(f.fuel_km_ratio[f.km_last])} against "
+        "interurban deaths stand higher relative to their trend than per measured kilometre in "
+        f"every year from {f.fuel_km_from}, and both stand above their trends from "
+        f"{f.fuel_km_above}: {_off(f.fuel_km_ratio[f.km_last])} against "
         f"{_off(f.per_km_ratio[f.km_last])} in {f.km_last}, and "
         f"{_off(f.fuel_km_ratio[f.fuel_km_peak])} against "
         f"{_off(f.per_km_ratio[f.fuel_km_peak])} in {f.fuel_km_peak}.</p>"

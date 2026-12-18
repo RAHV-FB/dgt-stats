@@ -2695,11 +2695,16 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     assert components._fmt_pct(float(coverage.outside_share.min())) in interurban
     # The per-fuel check is read by its ratios beside those per measured kilometre, not by its
     # range, which beyond one year ahead is too narrow to read: from 2021 the same deaths stand
-    # further above their trend over national fuel, most in 2023.
+    # higher relative to their trend over national fuel, but in 2021 both stand below it, so only
+    # from 2022 are both above, and the fuel ratio is highest, and furthest above the other, in
+    # 2023.
     check = pd.read_csv(TABLES_DIR / "longrun_km_check.csv")
     ratios = check[check.year >= 2020].pivot(index="year", columns="measure", values="ratio")
-    assert (ratios.per_fuel > ratios.per_km).loc[2021:].all() and ratios.per_fuel[2020] < 1
+    assert (ratios.per_fuel > ratios.per_km).loc[2021:].all()
+    assert ratios.per_fuel[2020] < ratios.per_km[2020]
+    assert (ratios.loc[2021] < 1).all() and (ratios.loc[2022:] > 1).all().all()
     assert int(ratios.per_fuel.idxmax()) == 2023
+    assert int((ratios.per_fuel - ratios.per_km).loc[2021:].idxmax()) == 2023
     road_fuel = _section(long_run, "road-fuel")
 
     def off(value: float) -> str:
@@ -2707,10 +2712,12 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
 
     last_km = int(ratios.index.max())
     assert (
-        "stand further above their trend than per measured kilometre in every year from 2021: "
-        f"{off(ratios.per_fuel[last_km])} against {off(ratios.per_km[last_km])} in {last_km}, and "
+        "stand higher relative to their trend than per measured kilometre in every year from "
+        f"2021, and both stand above their trends from 2022: {off(ratios.per_fuel[last_km])} "
+        f"against {off(ratios.per_km[last_km])} in {last_km}, and "
         f"{off(ratios.per_fuel[2023])} against {off(ratios.per_km[2023])} in 2023"
     ) in road_fuel
+    assert "further above their trend than per measured kilometre" not in road_fuel
     assert "just above it" not in road_fuel and "within its range" not in road_fuel
     # The faster drift in kilometres per tonne is given to the year before the partly estimated
     # one as well.
