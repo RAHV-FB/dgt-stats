@@ -2414,6 +2414,27 @@ def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None
     assert bike.loc[[2024, 2025], "change_from_base"].isna().all()
 
 
+def test_vehicles_page_cites_the_fuel_price_study_as_context_only(built: Path) -> None:
+    page = (built / "vehicles.html").read_text(encoding="utf-8")
+    text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+    ranking = page[page.index('id="ranking"') : page.index('id="frequency-severity"')]
+    # Beside the motorcycle comparison across years, with a link to the paper; what the paper
+    # finds is about crash counts, and the shift of travel is not established by it.
+    assert 'href="https://doi.org/10.1016/j.aap.2026.108895"' in ranking
+    assert (
+        "A study of Spain's provinces found higher fuel prices going with fewer car crashes and "
+        "more motorcycle crashes, consistent with, though not proof of, a shift of travel between "
+        "the two"
+    ) in text
+    assert (
+        "so a change in this ratio from one year to the next can reflect the mix of travel as well "
+        "as risk"
+    ) in text
+    # No figure is taken from it: its elasticities appear nowhere on the page.
+    for figure in ("0.25", "0.68", "elasticit"):
+        assert figure not in text
+
+
 def _visible(html_text: str) -> str:
     """A page's text with its tags taken out and its spaces collapsed."""
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html_text))

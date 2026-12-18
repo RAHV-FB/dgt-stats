@@ -28,6 +28,7 @@ from dgt_stats.site.components import (
     _fmt_pct,
     _join,
     downloads,
+    esc,
     figure,
     limitation,
     read_table,
@@ -41,6 +42,16 @@ from dgt_stats.vehicles import label as group_label
 
 # The section of the methodology page that holds this page's technical notes.
 NOTES_ANCHOR = "vehicle-kilometres"
+# Context for the motorcycle-car contrast from one year to the next; no figure is taken from it.
+FUEL_PRICE_STUDY = {
+    "authors": "Moreno González and Labeaga",
+    "title": "A matter of wheels: How fuel prices affect motorcyclists differently, evidence "
+    "from Spain",
+    "journal": "Accident Analysis & Prevention",
+    "volume": "241",
+    "year": "2026",
+    "url": "https://doi.org/10.1016/j.aap.2026.108895",
+}
 
 
 def _x(value: float) -> str:
@@ -82,6 +93,15 @@ def _change_interval(row: pd.Series) -> str:
     return (
         f"95% interval {_change(row.change_from_base_low, 0)} to "
         f"{_change(row.change_from_base_high, 0)}"
+    )
+
+
+def _fuel_price_study() -> str:
+    """The citation of the study of fuel prices and crashes by vehicle type, as context."""
+    study = FUEL_PRICE_STUDY
+    return (
+        f'{study["authors"]}, <a href="{study["url"]}">{esc(study["title"])}</a>, '
+        f"{esc(study['journal'])} {study['volume']}, {study['year']}"
     )
 
 
@@ -389,7 +409,11 @@ def page_vehicles(captions: dict[str, str]) -> str:
         f"car's per vehicle to {_x(f.bike_per_km)} per kilometre, and its 95% interval is clear "
         "of every other type's. Against the same kilometres, the crashes of each year from "
         f"{f.first_year} to {f.last_year} give it {f.bike_years.min():.1f} to "
-        f"{f.bike_years.max():.1f} times a car's rate. Mopeds and buses come next, but "
+        f"{f.bike_years.max():.1f} times a car's rate. A study of Spain's provinces found higher "
+        "fuel prices going with fewer car crashes and more motorcycle crashes, consistent with, "
+        f"though not proof of, a shift of travel between the two ({_fuel_price_study()}), so a "
+        "change in this ratio from one year to the next can reflect the mix of travel as well as "
+        "risk. Mopeds and buses come next, but "
         f"their rates rest on few vehicles in fatal crashes ({_fmt_int(f.next_two['moped'])} and "
         f"{_fmt_int(f.next_two['bus'])}): the rate for {str(f.order.label[f.second]).lower()} is "
         f"{f.next_ratio:.1f} times that for {str(f.order.label[f.third]).lower()} (95% interval "
