@@ -1160,9 +1160,14 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     ) in notes
     assert "The intervals are checked against the July placebos instead" in notes
     # Beside the six forms, the method whose intervals widen where extrapolated fits diverge, and
-    # what the weighted interval leaves out.
+    # what the weighted interval leaves out: for the choice of trend it has only the six forms,
+    # while each form's own variance is in it too.
     assert f'<a href="{policy.CHO_KIM_HAZLETT_2026_URL}">Cho, Kim and Hazlett, 2026</a>' in notes
-    assert "the weighted interval here allows only for the spread across the six forms" in notes
+    assert "adds the spread between them to their own variances" in notes
+    assert (
+        "for the choice of trend, the weighted interval here allows only for the spread across "
+        "the six forms"
+    ) in notes
     assert "doi.org" not in text
     # The placebos sit at other Julys because deaths usually peak in July or August, as they do in
     # most years of the series.

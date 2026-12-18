@@ -212,9 +212,10 @@ of level with a bend. Each is placed by QAIC on the months before the interventi
 that fit those months about as well disagree on whether the fall lasted, so the estimate is
 reported under each form and as their QAIC-weighted average, whose interval allows for not knowing
 which form is right, and again with the window opened in each January from 1993, where the series
-begins, to 2002, the last that leaves room for every form. That interval allows only for the spread
-across the six forms; Gaussian-process regression is another way to allow for not knowing the
-trend, its intervals widening where a counterfactual is extrapolated beyond the data
+begins, to 2002, the last that leaves room for every form. For the choice of trend, that interval
+allows only for the spread across the six forms; Gaussian-process regression is another way to
+allow for not knowing the trend, its intervals widening where a counterfactual is extrapolated
+beyond the data
 ([Cho, Kim and Hazlett, 2026](https://doi.org/10.1017/pan.2026.10032)), and is not used here.
 Calendar-matched placebos apply the same procedure on a shorter window, the 60 months before a July
 and the 17 after, at July 2006 and at July of each other year whose window avoids July 2006 and the

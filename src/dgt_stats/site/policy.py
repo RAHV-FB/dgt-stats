@@ -655,8 +655,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         "project very different paths after it. Gaussian-process regression widens its "
         "intervals where extrapolation makes such fits diverge ("
         f'<a href="{policy.CHO_KIM_HAZLETT_2026_URL}">{policy.CHO_KIM_HAZLETT_2026_CITATION}</a>, '
-        "with interrupted time series among their examples); the weighted interval here allows "
-        "only for the spread across the six forms.</p>"
+        "with interrupted time series among their examples); for the choice of trend, the "
+        "weighted interval here allows only for the spread across the six forms.</p>"
         f"<p>The window opens in {_month(it.pre_start)}, {f.main_pre_months} months before the "
         "change. That is a judgement, so the weighted estimate is also given with the window "
         f"opening in every January from {f.first_start}, where the series begins, to "
