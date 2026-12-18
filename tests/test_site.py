@@ -1352,6 +1352,45 @@ def test_factors_page_carries_speed_severity_and_reads_trends_within_comparable_
         assert "licence class" not in page_text, page.name
 
 
+def test_the_factors_page_says_why_the_speed_series_stop(built: Path) -> None:
+    # The speed report ends before the crash records do; the page and FINDINGS say the series
+    # are not extended with DGT's provisional report, whose speed infractions are partly pending,
+    # and quote no figure from it.
+    from dgt_stats.site import factors as factors_page
+
+    last = int(pd.read_csv(TABLES_DIR / "factor_shares.csv").year.max())
+    provisional = factors_page.PROVISIONAL_SPEED_YEAR
+    text = _visible(components.html.unescape((built / "factors.html").read_text("utf-8")))
+    assert f"The series also stop at {last}, the speed report's last year" in text
+    assert (
+        f"DGT's provisional report on conventional roads for {provisional} still lists the speed "
+        "infraction of many of its deaths as pending confirmation" in text
+    )
+    findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    section = " ".join(findings[findings.index("## 7.") : findings.index("## 8.")].split())
+    assert f"ends in {last}, and DGT's provisional {provisional} report on conventional roads" in (
+        section
+    )
+    assert "many deaths' speed infraction pending, does not extend it" in section
+    for page in (text, section):
+        sentence = page[page.index("DGT's provisional") :][:200]
+        assert not re.search(r"\d+(?:\.\d+)?%", sentence), sentence
+
+
+def test_a_speed_report_reaching_the_provisional_year_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Were the speed series to reach the provisional report's year, the sentence would no longer
+    # hold: the build stops until it is revisited.
+    from dgt_stats.site import factors as factors_page
+
+    factors_page._facts()  # the committed tables pass
+    last = int(pd.read_csv(TABLES_DIR / "factor_shares.csv").year.max())
+    monkeypatch.setattr(factors_page, "PROVISIONAL_SPEED_YEAR", last)
+    with pytest.raises(ValueError, match="before the provisional report's"):
+        factors_page._facts()
+
+
 def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
     built: Path,
 ) -> None:
@@ -3309,8 +3348,8 @@ def test_every_page_that_tells_who_fills_fields_in_with_the_outcome_names_the_ci
     assert without_fields in severity and without_fields in sources
     assert without_fields in source_profile._dgt_artefacts()
     count = components_count(cells.city.nunique())
-    assert f"{count} cities' records the lighting, the weather or the road surface" in " ".join(
-        findings.split()
+    assert f"{count} cities' street records the lighting, the weather or the road surface" in (
+        " ".join(findings.split())
     )
     # No page says the Catalan records alone fill fields in according to the outcome.
     assert f"some fields would in {components_count(len(cells))} city-years elsewhere" in missing
