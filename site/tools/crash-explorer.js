@@ -295,8 +295,12 @@
         var latest = basque[basque.length - 1].year;
         line([
           "The Basque Country's records hold " +
-            basque.map(function (fall) { return fall.fall + "% fewer crashes in towns in " + fall.year; }).join(" and ") +
-            " than the year before while their interurban crashes hold steady; nothing in them says whether the fall is in crashes or in their recording (",
+            basque
+              .map(function (fall) {
+                return fall.fall + "% fewer crashes in towns in " + fall.year + " than the year before" + (fall.where ? ", " + fall.where : "");
+              })
+              .join(", and ") +
+            ", while their interurban crashes hold steady; nothing in them says whether the fall is in crashes or in their recording (",
           { href: "data.html#coding-" + latest, text: "changes of " + latest },
           ").",
         ]);

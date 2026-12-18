@@ -142,11 +142,17 @@ def test_network_coverage_reproduces_the_series_and_measures_the_gap() -> None:
     coverage = risk_trends.interurban_network_coverage().set_index("year")
     # The microdata's interurban deaths are the yearbook's, year by year.
     assert (coverage.deaths_microdata == coverage.deaths_series).all()
-    # Every death is inside the networks, outside them or in a placeholder record, which is in
-    # neither group; there are such records in 2025 alone.
+    # Every death read as interurban (DGT's zone, and the crashes on Barcelona's rondes that the
+    # 2025 records put in an urban zone, by the rule the road-type comparison reads) is inside the
+    # networks, outside them or in a placeholder record, which is in neither group; there are such
+    # records, and such rondes, in 2025 alone.
     parts = coverage.deaths_counted_network + coverage.deaths_outside + coverage.deaths_placeholder
-    assert (parts == coverage.deaths_microdata).all()
+    assert (parts == coverage.deaths_microdata + coverage.deaths_read_interurban).all()
     assert [int(y) for y in coverage.index[coverage.deaths_placeholder > 0]] == [2025]
+    assert coverage.deaths_read_interurban.to_dict() == {
+        year: (1 if year == 2025 else 0) for year in coverage.index
+    }
+    assert coverage.loc[2025, "deaths_placeholder"] == 10
     assert (
         coverage.deaths_municipal + coverage.deaths_other_owner <= coverage.deaths_outside
     ).all()

@@ -20,6 +20,7 @@ FAMILIES = {
     "census_age_2023",
     "code_domain",
     "driver_deaths",
+    "island_code",
     "km_table_6_release",
     "row_count",
     "series_road_users",
@@ -45,6 +46,65 @@ def test_every_check_family_is_present_and_every_check_passes(results: pd.DataFr
 def test_row_counts_cover_every_microdata_year(results: pd.DataFrame) -> None:
     rows = results[results.check == "row_count"]
     assert sorted(rows.year) == list(MICRODATA_YEARS)
+
+
+def test_the_island_field_is_checked_against_the_province_in_every_year(
+    results: pd.DataFrame,
+) -> None:
+    rows = results[results.check == "island_code"]
+    assert sorted(set(rows.year)) == list(MICRODATA_YEARS)
+    assert len(rows) == 2 * len(MICRODATA_YEARS) and rows.passed.all()
+    # The note counts the crashes with no island named, by the code 0 and by an empty cell: in
+    # 2025 a quarter of the crashes outside the island provinces carry the 0, and in the island
+    # provinces the 0 and the empty cell both mark the island not recorded.
+    notes = rows.set_index(["year", "unit"]).note
+    assert notes[(2025, "mainland:island named")].startswith("no island named: 23371 coded 0")
+    assert notes[(2025, "island provinces:island of another province")] == (
+        "no island named: 169 coded 0, 531 empty"
+    )
+    assert notes[(2016, "island provinces:island of another province")] == (
+        "no island named: 0 coded 0, 376 empty"
+    )
+
+
+def test_the_island_check_fails_an_island_outside_its_province() -> None:
+    frame = pd.DataFrame(
+        {
+            "ANYO": [2025] * 6,
+            "COD_PROVINCIA": [28, 28, 7, 7, 38, 35],
+            # A mainland crash on Mallorca, and a Balearic one on Tenerife, are both wrong; a 0
+            # and an empty cell name no island, and Tenerife in its own province is right.
+            "ISLA": [1, 0, 10, None, 10, 7],
+        }
+    )
+    results = {(r.year, r.unit): r for r in validate.check_island_codes(frame) if r.year == 2025}
+    mainland = results[(2025, "mainland:island named")]
+    islands = results[(2025, "island provinces:island of another province")]
+    assert (mainland.actual, mainland.passed) == (1.0, False)
+    assert mainland.note == "no island named: 1 coded 0, 0 empty"
+    assert (islands.actual, islands.passed) == (1.0, False)
+    assert islands.note == "no island named: 0 coded 0, 1 empty"
+
+
+def test_an_unnamed_road_counts_as_unrecorded_only_where_a_numbered_road_was_coded() -> None:
+    """ "No inventariada" marks the urban crashes, where no road name applies; on an interurban road
+    coded to the State, a region or a provincial council it leaves a numbered road unnamed."""
+    group = pd.DataFrame(
+        {
+            "CARRETERA": ["No inventariada"] * 5 + ["N-1"],
+            "ZONA_AGRUPADA": [1, 1, 1, 2, 1, 1],
+            "TITULARIDAD_VIA": [3, 1, 4, 3, 5, 1],
+        }
+    )
+    states = validate._placeholder_states("CARRETERA", group)
+    assert list(states) == [
+        "not_specified",
+        "not_specified",
+        "not_applicable",
+        "not_applicable",
+        "not_applicable",
+        "observed",
+    ]
 
 
 def test_census_checks_cover_every_province(results: pd.DataFrame) -> None:

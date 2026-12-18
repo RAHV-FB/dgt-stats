@@ -713,10 +713,14 @@ TABLES: dict[str, Table] = {
         ("dgt",),
         {
             "year": "Calendar year.",
-            "deaths_microdata": "Interurban deaths in the crash records.",
-            "deaths_placeholder": "Of them, the deaths of the Catalan records whose road and "
-            "circumstances are placeholders (dgt_coding.placeholder_records), counted in neither "
-            "of the two groups below.",
+            "deaths_microdata": "Interurban deaths in the crash records, in DGT's interurban zone.",
+            "deaths_read_interurban": "Deaths on Barcelona's rondes (B-10 and B-20) that the "
+            "records name and put in an urban zone in the years that code the rondes as urban "
+            "roads, which the share reads as interurban, as the road-type comparison does "
+            "(dgt_coding.read_as_interurban).",
+            "deaths_placeholder": "Of deaths_microdata, the deaths of the Catalan records whose "
+            "circumstances are placeholders, most of them with no road named "
+            "(dgt_coding.placeholder_records), counted in neither of the two groups below.",
             "deaths_counted_network": "Of the others, on roads of the State, the regions and the "
             "provincial councils, whose kilometres the Ministry counts: by the owner code, and "
             "also by the road's name in the four Catalan provinces, whose records code the owner "
@@ -727,8 +731,9 @@ TABLES: dict[str, Table] = {
             "deaths_named_in_basque": "Of deaths_named_in, the Basque ones (the rest are Catalan).",
             "deaths_municipal": "Of deaths_outside, on roads coded as run by municipalities.",
             "deaths_other_owner": "Of deaths_outside, on roads coded as other owners'.",
-            "deaths_outside": "deaths_microdata − deaths_placeholder − deaths_counted_network: on "
-            "roads the kilometres leave out, unspecified owners included.",
+            "deaths_outside": "deaths_microdata + deaths_read_interurban − deaths_placeholder − "
+            "deaths_counted_network: on roads the kilometres leave out, unspecified owners "
+            "included.",
             "deaths_rest": "deaths_counted_network + deaths_outside outside the four Catalan and "
             "the three Basque provinces, whose owner codes change with the outcome or the year "
             "and are read by the road's name: there the owner code alone decides.",
@@ -864,7 +869,11 @@ TABLES: dict[str, Table] = {
     "road_class_risk": Table(
         "Deaths within 30 days and injury crashes per billion vehicle-kilometres, autopistas and "
         "autovías against conventional roads, on the interurban networks whose kilometres the "
-        "Ministry counts (State, regions, provincial councils). One row per year and road class.",
+        "Ministry counts (State, regions, provincial councils). Interurban is DGT's zone and the "
+        "2025 crashes on Barcelona's rondes it puts in towns (dgt_coding.read_as_interurban); the "
+        "Catalan records of 2025 with placeholders for the crash's circumstances "
+        "(dgt_coding.placeholder_records), which describe no crash, count their deaths and no "
+        "injury crash. One row per year and road class.",
         ("dgt", "transportes"),
         {
             "year": "Calendar year.",
@@ -876,10 +885,10 @@ TABLES: dict[str, Table] = {
             "1.2.14); empty for other.",
             "deaths": "Deaths within 30 days in interurban crashes on the class's roads of those "
             "owners.",
-            "deaths_squared_sum": "The sum over those crashes of each crash's deaths squared: the "
-            "variance of the death count when one crash can kill several people, which the "
+            "deaths_squared_sum": "The sum over those records of each record's deaths squared: "
+            "the variance of the death count when one crash can kill several people, which the "
             "intervals of a ratio between the classes use.",
-            "injury_crashes": "Injury crashes there.",
+            "injury_crashes": "Injury crashes there (the placeholder records counted as none).",
             "deaths_per_bn_km": "deaths per billion vehicle-km.",
             "injury_crashes_per_bn_km": "injury_crashes per billion vehicle-km.",
         },
@@ -888,16 +897,16 @@ TABLES: dict[str, Table] = {
         "The interurban injury crashes on the networks whose kilometres the Ministry counts that "
         "are in neither road class of road_class_risk (service and slip roads, tracks and roads "
         "coded other, which have no kilometres), by DGT road-type code and autonomous community, "
-        "over the years of the kilometres. Deaths are within 30 days. One row per year, road "
-        "type and community.",
+        "over the years of the kilometres, read as road_class_risk reads them. Deaths are within "
+        "30 days. One row per year, road type and community.",
         ("dgt",),
         {
             "year": "Calendar year.",
             "road_type": "DGT's road-type code (TIPO_VIA).",
             "road_type_label": "The code in English (DGT's own label in Spanish).",
             "community": "Autonomous community of the crash's province.",
-            "injury_crashes": "Injury crashes.",
-            "deaths": "Deaths within 30 days in them.",
+            "injury_crashes": "Injury crashes (the placeholder records counted as none).",
+            "deaths": "Deaths within 30 days in them and in the placeholder records.",
             "deaths_numbered_road": "Of those deaths, the ones on a road whose name carries a "
             "number (N-634, BI-637, N-II and the like): a description only, which decides no "
             "crash's class or coverage.",
@@ -906,9 +915,10 @@ TABLES: dict[str, Table] = {
     "road_class_owner_coding": Table(
         "How DGT's crash records code the owner of an interurban road, by year, region (the four "
         "Catalan provinces, and the rest of Spain) and outcome, and how many crashes the "
-        "measured networks' coverage counts. In the Catalan rows the share coded to a "
-        "municipality or another body differs between fatal and other crashes. One row per "
-        "year, region and outcome.",
+        "measured networks' coverage counts, without the placeholder records, which describe no "
+        "crash (dgt_coding.placeholder_records). "
+        "In the Catalan rows the share coded to a municipality or another body differs between "
+        "fatal and other crashes. One row per year, region and outcome.",
         ("dgt",),
         {
             "year": "Calendar year.",
@@ -2953,6 +2963,56 @@ TABLES: dict[str, Table] = {
             "zone_after": "All of them that year.",
         },
     ),
+    "dgt_audit_detectors": Table(
+        "The counts behind the rules that find DGT's coding changes, read on every province and "
+        f"year of the crash records, {_DGT_YEARS}: the urban streets coded as road type "
+        f"{features.OTHER_ROAD_CODE} ('other'), the roads named A-, AP- or N- coded off the "
+        "networks whose kilometres the Ministry counts, the crashes on numbered roads so coded "
+        "(a region's one-year recoding of its roads' owner), the Catalan records with "
+        "placeholders for the crash's circumstances and the island code 0. Interurban is DGT's "
+        "zone and the 2025 crashes on Barcelona's rondes it puts in towns; the placeholder "
+        "records count only in their own columns. The junction flag's rule is in "
+        "dgt_audit_junction_coding. One row per province and year.",
+        ("dgt",),
+        {
+            "province": "INE province code.",
+            "province_name": "The province.",
+            "community": "Autonomous community of the province.",
+            "year": "Calendar year.",
+            "crashes": "Injury crashes (the placeholder records counted as none).",
+            "street_crashes": "Of them, in the street zone (ZONA 3).",
+            "street_coded_other": f"Of those, coded road type {features.OTHER_ROAD_CODE}, 'other'.",
+            "street_read_as_street": "Of those, the ones the association analysis reads as urban "
+            f"streets: in a province-year whose street crashes carry code "
+            f"{features.OTHER_ROAD_CODE} more than "
+            f"{features.STREETS_CODED_OTHER_SHARE:.0%} of the time (features.streets_coded_other).",
+            "state_road_crashes": "Interurban crashes on roads named A-, AP- or N-.",
+            "state_road_coded_state": "Of them, coded as the State's road.",
+            "state_road_coded_off": "Of them, coded off the measured networks: a municipality's, "
+            "another body's or no stated owner's road.",
+            "state_road_on_networks": "Of them, those the road-owner rule puts on the measured "
+            "networks, by the owner code or by the road's name (dgt_coding.on_measured_network).",
+            "numbered_crashes": "Interurban crashes on a road whose name carries a number.",
+            "numbered_coded_off": "Of them, coded off the measured networks.",
+            "numbered_deaths_outside": "Deaths within 30 days of the numbered_crashes the "
+            "road-owner rule leaves off the measured networks.",
+            "placeholder_records": "Records with lighting, weather and road surface 'not "
+            "specified' and a death after the first day but none within it, in the Catalan "
+            "provinces (dgt_coding.placeholder_records).",
+            "placeholder_single": "Of them, with one victim, one death and one vehicle.",
+            "island_zero": "Crashes whose island field carries the code 0, which DGT's "
+            "dictionary does not list.",
+            "island_empty": "Crashes whose island field is empty.",
+            "name_rule": "True where a rule of dgt_coding.NAME_RULES reads the province's "
+            "records, so that a crash on a numbered road is on the measured networks by its name "
+            "(the four Catalan and the three Basque provinces).",
+            "streets_coded_other": "True for a province-year whose street crashes the association "
+            "analysis reads as urban streets (street_read_as_street above 0).",
+            "state_roads_coded_other": "True for a province-year whose records code more than "
+            f"{dgt_coding.STATE_ROADS_OFF_SHARE:.0%} of its state_road_crashes off the measured "
+            "networks.",
+        },
+    ),
     "dgt_audit_junction_coding": Table(
         "How DGT's records use the junction flag, by province and year, beside the Catalan "
         "file's coding of the same crashes. One row per province and year.",
@@ -3107,34 +3167,41 @@ TABLES: dict[str, Table] = {
     ),
     "validation": Table(
         "The checks on the data: DGT's crash records, yearbook tables and driver census "
-        "reconciled with DGT's published totals, and DGT's files checked against one another "
-        "(series_road_users: the columns of the yearbook series for each kind of driver and "
-        "occupant against its total; km_table_6_release: the mean kilometres in table 6 of an "
-        "earlier kilometre release against the latest release's). One row per check, year and "
-        "unit.",
+        "reconciled with DGT's published totals and checked against DGT's dictionary and its "
+        "provinces (island_code: in every year, crashes whose island field names an island "
+        "outside the Balearic and Canary provinces, or one of another province), and DGT's "
+        "files checked against one another (series_road_users: the columns of the yearbook "
+        "series for each kind of driver and occupant against its total; km_table_6_release: the "
+        "mean kilometres in table 6 of an earlier kilometre release against the latest "
+        "release's). One row per check, year and unit.",
         ("dgt",),
         {
             "check": "The check. series_road_users and km_table_6_release compare DGT's files "
             "with one another; the others reconcile with DGT's published totals.",
             "year": "The year checked (empty for a check of every year).",
             "unit": "What is compared: a count, a count in one part (crashes:01 is January's "
-            "crashes, crashes:madrid Madrid's), the field whose codes are checked, one total of "
-            "the yearbook series (drivers:deaths_30d:all) or one vehicle category's mean "
-            "kilometres in two releases (car:2024 against 2025).",
+            "crashes, crashes:madrid Madrid's), the field whose codes are checked, the provinces "
+            "whose island codes are checked (mainland or island provinces), one total of the "
+            "yearbook series (drivers:deaths_30d:all) or one vehicle category's mean kilometres in "
+            "two releases (car:2024 against 2025).",
             "expected": "The published value; for series_road_users the series' total, for "
             "km_table_6_release the earlier release's value.",
             "actual": "The value computed from the records; for series_road_users the sum of "
             "the series' columns, for km_table_6_release the latest release's value.",
             "passed": "True when the check passed.",
             "note": "The tolerance or a remark: for series_road_users, the cyclists the "
-            "series' bicycle column leaves out, which a year's shortfall must equal to pass.",
+            "series' bicycle column leaves out, which a year's shortfall must equal to pass; for "
+            "island_code, the crashes with no island named, by the code 0 and by an empty cell.",
         },
     ),
     "missingness_by_year": Table(
         "The share of each field of DGT's crash records that is empty, not specified, not "
-        "applicable, unknown or observed, by year. Each share is rounded to four decimals on "
-        "its own, so a row's five shares need not add up to exactly 1. One row per year and "
-        "field.",
+        "applicable, unknown or observed, by year. The island field's code 0 is not applicable "
+        "outside the Balearic and Canary provinces and, like an empty cell there, not specified "
+        "inside them; a road 'No inventariada' is not applicable but on an interurban road coded "
+        "to the State, a region or a provincial council, where it is not specified (codes.status, "
+        "validate.missingness_profile). Each share is rounded to four decimals on its own, so a "
+        "row's five shares need not add up to exactly 1. One row per year and field.",
         ("dgt",),
         {
             "year": "Calendar year.",
@@ -3151,8 +3218,9 @@ TABLES: dict[str, Table] = {
     crash_cells.NAME: Table(
         "DGT's injury crashes counted by year, autonomous community, road type and crash type, "
         "with the deaths within 30 days by road user. Only cells with a recorded crash have a "
-        "row; a record without a road or crash type counts under 'Not recorded'. One row per "
-        "cell.",
+        "row; a record without a road or crash type counts under 'Not recorded'. The Catalan "
+        "records of 2025 with placeholders for the crash's circumstances "
+        "(dgt_coding.placeholder_records) count their deaths and no crash. One row per cell.",
         ("dgt",),
         {
             "year": "Calendar year.",
@@ -3163,7 +3231,7 @@ TABLES: dict[str, Table] = {
             "streets (9), Other roads (service and slip roads, "
             "tracks, enclosed areas, cycle paths and roads coded other), or Not recorded.",
             "crash_type": "Crash type (run-off-road codes as one).",
-            "injury_crashes": "Injury crashes.",
+            "injury_crashes": "Injury crashes (the placeholder records counted as none).",
             "fatal_crashes": "Of them, with a death within 30 days.",
             "deaths_30d": "Deaths within 30 days.",
             **{

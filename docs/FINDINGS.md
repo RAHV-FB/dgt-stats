@@ -192,7 +192,7 @@ Main limit: one year of the crashes the city police attended, as shares, not rat
 
 As counts, well; as measures of causes or of kilometres by age, only within the limits above.
 
-- **Strong.** All 1,139 checks against DGT's published totals pass, and all 618 between its files.
+- **Strong.** All 1,159 checks against DGT's published totals pass, and all 618 between its files.
 
 Main limit: the police records code circumstances unevenly across years and regions (the
 [methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).

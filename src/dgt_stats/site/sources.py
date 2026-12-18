@@ -669,6 +669,39 @@ def _audit() -> str:
         "another within a zone in some years",
     )
     movers_text = _join(movers)
+    # The other changes of the latest records (the placeholder records and the Basque fall in
+    # crashes in towns), and the regions whose records recode their numbered roads' owner for
+    # one year, as the data page lists them (``data._recodings``, ``data._owner_recodes``).
+    placeholders = int(latest.placeholder_records)
+    basque_falls = [
+        fall["year"]
+        for fall in dgt_coding.basque_town_falls(recodings.reset_index())
+        if fall["year"] == recoded_year
+    ]
+    recodes = dgt_coding.owner_recodes(read_table("dgt_audit_detectors"))
+    _check(
+        placeholders > 0
+        and int(earlier.placeholder_records.sum()) == 0
+        and len(set(recodes.year)) <= 1,
+        "sources",
+        "the placeholder records are all of the latest year, and the one-year owner recodes of "
+        "the regions no name rule reads fall in one year",
+    )
+    recodes_text = (
+        f" In {int(recodes.year.iloc[0])} alone the records of "
+        + _join(
+            [
+                f"the {name}" if name in regions.WITH_ARTICLE else name
+                for name in sorted(set(recodes.community))
+            ]
+        )
+        + f" code more than {_words(dgt_coding.OWNER_RECODE_FACTOR)} times as many crashes on "
+        "numbered roads as off the measured networks as in any of the "
+        f"{_words(dgt_coding.OWNER_RECODE_YEARS)} years before "
+        '(<a href="data.html#coding-breaks">coding breaks</a>).'
+        if not recodes.empty
+        else ""
+    )
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     return (
         "<h2>Uneven recording in the national crash records</h2>"
@@ -711,10 +744,19 @@ def _audit() -> str:
         '(<a href="data.html#coding-breaks">coding breaks</a>). In '
         f"{recoded_year} the Catalan records code nearly all crashes on the State's roads, and "
         "most deaths on the Generalitat's, as on another body's roads, Barcelona's ring roads as "
-        "urban roads and many crashes on urban crossings as on interurban roads, and the island "
-        "field of a quarter of the crashes outside the Balearic and Canary provinces carries a "
-        f'code DGT does not document (<a href="data.html#coding-{recoded_year}">changes of '
-        f"{recoded_year}</a>).</p>"
+        "urban roads and many crashes on urban crossings as on interurban roads, and hold "
+        f"{_fmt_int(placeholders)} records of a death after the first day with placeholders for "
+        "the crash's circumstances, which count as deaths and not as crashes; "
+        + (
+            "the Basque records hold far fewer crashes in towns than the year before, which is "
+            "caveated and not read as a change in safety; "
+            if basque_falls
+            else ""
+        )
+        + "and the island field of a quarter of the crashes outside the Balearic and Canary "
+        "provinces carries a code DGT does not document "
+        f'(<a href="data.html#coding-{recoded_year}">changes of {recoded_year}</a>).'
+        f"{recodes_text}</p>"
         "<p>How a field is filled in can also depend on the outcome. The Catalan file shows it "
         '(<a href="data.html#records">reading police crash records</a>), and so does DGT\'s. In '
         f"{_words(len(dependent))} of its fields the unrecorded share differs by a factor of "

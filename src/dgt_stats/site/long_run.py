@@ -7,6 +7,7 @@ methodology page (``technical_notes``)."""
 
 from __future__ import annotations
 
+import calendar
 import math
 from types import SimpleNamespace
 
@@ -436,6 +437,14 @@ def _facts() -> SimpleNamespace:
     recodings = read_table("dgt_audit_recodings").set_index("year")
     crossing_share = recodings.catalan_named_urban_crossing / recodings.catalan_named_crashes
     crossing_year = int(recodings.index.max())
+    # Barcelona's rondes, read as interurban where the latest records name them and code them as
+    # urban roads: inside the city those records name none after the month below, so the later
+    # crashes on them stay in towns (``dgt_coding.read_as_interurban``).
+    rondes_now = int(recodings.loc[crossing_year, "barcelona_rondes_crashes"])
+    rondes_before = int(recodings.loc[crossing_year - 1, "barcelona_rondes_crashes"])
+    rondes_month = calendar.month_name[
+        int(recodings.loc[crossing_year, "barcelona_rondes_last_month"])
+    ]
     # Deaths on the measured networks' other kinds of road, in neither class, over the same years.
     other_roads = roads[roads.road_class == road_class.OTHER_CLASS].set_index("year").deaths
     other_roads = other_roads.reindex(road_years.index)
@@ -601,7 +610,7 @@ def _facts() -> SimpleNamespace:
                 coverage.deaths_counted_network
                 + coverage.deaths_outside
                 + coverage.deaths_placeholder
-                == coverage.deaths_microdata
+                == coverage.deaths_microdata + coverage.deaths_read_interurban
             ).all()
         )
         and placeholder_deaths > 0
@@ -610,6 +619,13 @@ def _facts() -> SimpleNamespace:
         < drift_before
         < drift_after,
         "the road-type comparison uses the last year of measured kilometres": road_year == km_last,
+        "the latest records, which code the rondes as urban roads, name them inside the city "
+        "until a month before the year's end, and on fewer crashes than the year before": int(
+            recodings.loc[crossing_year, "rondes_read_interurban"]
+        )
+        > 0
+        and int(recodings.loc[crossing_year, "barcelona_rondes_last_month"]) < 12
+        and rondes_now < rondes_before,
         "in the road-type comparison's last year the Catalan records code far fewer crashes on "
         "numbered roads as on urban crossings than the year before": crossing_year == road_year
         and float(crossing_share.loc[road_year]) < 0.75 * float(crossing_share.loc[road_year - 1]),
@@ -1264,8 +1280,12 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(-f.interurban_then, 0)}. On the measured networks in {f.road_year}, "
         f"conventional roads had {f.road_crashes:.2f} times the injury crashes per "
         f"vehicle-kilometre of motorways and {f.road_deadly:.2f} times the deaths per injury "
-        f"crash. The road types read the crashes on Barcelona's rondes that the {f.road_year} "
-        "records code as urban as interurban, as every other year codes them. The "
+        f"crash. The road types and the share of interurban deaths outside the measured "
+        f"networks read the crashes on Barcelona's rondes that the {f.road_year} records name "
+        "and code as urban as interurban, as every other year codes them; inside the city those "
+        f"records name no crash on them after {f.rondes_month} ({_fmt_int(f.rondes_now)} in all, "
+        f"against {_fmt_int(f.rondes_before)} the year before), so the later crashes there stay "
+        "in towns. The "
         f"{f.road_year} records also code as interurban roads many Catalan crashes on urban "
         "crossings, which no rule can pick out, so that year's conventional roads include some "
         f'of them (<a href="data.html#coding-{f.road_year}">changes of {f.road_year}</a>).</p>'
