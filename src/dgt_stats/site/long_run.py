@@ -214,7 +214,7 @@ def _facts() -> SimpleNamespace:
     )
     count_first, count_last = int(count_backtest.origin.min()), int(count_backtest.origin.max())
     backtest_expected = round((1 - risk_trends.COVERAGE) * backtest_years)
-    backtest_horizon = int(backtest.horizon.max())
+    backtest_nearest, backtest_horizon = int(backtest.horizon.min()), int(backtest.horizon.max())
     further = sum(
         risk_trends.as_far_off(backtest, "road_fuel", year - fit_end, float(fuel[year].ratio))[0]
         for year in recent
@@ -1438,8 +1438,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{risk_trends.CHO_KIM_HAZLETT_2026_CITATION}</a>). How far ahead "
         "it can be read is measured instead: each projection is rebuilt from the data up to "
         f"every earlier year from {f.count_first} (the count) or {f.backtest_first} (per tonne "
-        f"of fuel) to {f.backtest_last} and read {WORDS[f.backtest_horizon]} years ahead, and the "
-        "ranges of a horizon count as holding where they missed no more years than chance would "
+        f"of fuel) to {f.backtest_last} and read {WORDS[f.backtest_nearest]} to "
+        f"{WORDS[f.backtest_horizon]} years ahead, and the ranges of a horizon count as holding "
+        "where they missed no more years than chance would "
         "leave a 95% range to miss, by an exact binomial test at the "
         f"{_fmt_pct(1 - risk_trends.COVERAGE, 0)} level. At one horizon each origin reads a "
         "different year, but neighbouring origins are fitted to nearly the same years and "
@@ -1528,8 +1529,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"provincial roads. The kilometre series is comparable only from {f.km_comparable}. Its "
         f"latest year, {f.km_last}, is partly estimated: the regional and provincial networks "
         f"keep their {f.km_last - 1} lengths, the latest published, and the traffic of the "
-        "regions that sent no counts is estimated from the others' growth. Each edition repeats "
-        f"every year; of the years the {f.traffic_edition} edition shares with the "
+        "administrations that sent no counts is estimated from the others' growth. Each edition "
+        f"repeats every year; of the years the {f.traffic_edition} edition shares with the "
         f"{f.replaced_edition} edition it replaced, it revises {_year_list(f.revised_years)} "
         "alone. Roads run by municipalities and "
         f"other bodies carry {_fmt_pct(float(f.share.loc[fit_end]))} of interurban deaths in "

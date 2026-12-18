@@ -392,6 +392,13 @@ _TREND_COLUMNS = {
     "range_high": "high ÷ expected: the upper end of the prediction interval read as a ratio.",
     "outside_interval": "True when observed lies outside the prediction interval.",
 }
+# A long-run range is too narrow to mark a year as unusual beyond the horizon at which ranges built
+# the same way held before the pandemic (longrun_series' held_horizon).
+_BEYOND_HELD = (
+    " Before the pandemic, ranges built this way held only as far ahead as longrun_series' "
+    "held_horizon (longrun_projection_backtest), so further ahead True does not mark an unusual "
+    "year."
+)
 
 _BASE = risk_trends.BASE_YEAR
 _FIT_YEARS = _span(risk_trends.FIRST_YEAR, _BASE)
@@ -640,6 +647,7 @@ TABLES: dict[str, Table] = {
             "year": "Projected year.",
             **_TREND_COLUMNS,
             "observed": "Deaths in the year, counted as the variant counts them.",
+            "outside_interval": _TREND_COLUMNS["outside_interval"] + _BEYOND_HELD,
         },
     ),
     "longrun_projection_backtest": Table(
@@ -684,7 +692,7 @@ TABLES: dict[str, Table] = {
             "range_low, which reads the interval against the expected count.",
             "ratio_high": "observed ÷ (the lower end of that interval × the factor).",
             "outside_interval": "True when the year lies outside the trend's prediction "
-            "interval under that gain.",
+            "interval under that gain." + _BEYOND_HELD,
         },
     ),
     "longrun_km_check": Table(
@@ -699,6 +707,8 @@ TABLES: dict[str, Table] = {
             "year": "Calendar year.",
             **_TREND_COLUMNS,
             "observed": "Interurban deaths within 30 days in the year.",
+            "outside_interval": _TREND_COLUMNS["outside_interval"] + " These series start too "
+            "late for a backtest of their own." + _BEYOND_HELD,
             "projected": "True for a projected year.",
             "breaks": "Turning points of the joinpoint fit.",
             "last_segment_start": "First year of the fit's last segment.",

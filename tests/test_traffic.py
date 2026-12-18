@@ -103,7 +103,8 @@ def test_measured_interurban_kilometres_parse_every_year_and_add_up() -> None:
 
 def test_the_latest_year_of_measured_kilometres_is_partly_estimated() -> None:
     """The long-run notes say the latest year of the Ministry's series is partly estimated: the
-    edition's own notes say some regions sent no counts for it and their traffic was estimated."""
+    edition's own notes say some administrations sent no counts for it and their traffic was
+    estimated."""
     import pymupdf
 
     from dgt_stats.paths import ROAD_TRAFFIC_PATH
