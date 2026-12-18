@@ -648,8 +648,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
         "when a heavy vehicle was involved. These shares measure how often serious crashes were "
         "fatal, not how often crashes happen. "
         '<a href="severity.html">Spain\'s injury crashes</a> (deaths within 30 days) and '
-        '<a href="barcelona.html">Barcelona\'s records</a> cover other crashes, so their shares '
-        "differ."
+        '<a href="barcelona.html">Barcelona\'s records</a> cover different sets of crashes, so '
+        "their shares differ."
     )
 
     body += (
@@ -1429,7 +1429,7 @@ def page_barcelona(captions: dict[str, str]) -> str:
         f"{_fmt_pct(f.car_driver.share, 2)}). These are shares of people in recorded crashes, "
         'not rates per journey. <a href="severity.html">Spain\'s '
         'figures</a> (deaths within 30 days) and <a href="catalonia.html">Catalonia\'s</a> '
-        "(deaths within 24 hours) cover other crashes."
+        "(deaths within 24 hours) cover different sets of crashes."
     )
 
     # A plain superlative only where a test tells the first group apart from every other one (for

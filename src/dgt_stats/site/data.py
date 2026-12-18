@@ -1455,7 +1455,7 @@ def _reproduce() -> str:
         (
             "microdata.py analyse",
             "writes the Catalan and Barcelona result tables, DGT's coding tables and the "
-            "comparison of the Catalan file with DGT's records",
+            "comparisons of the Catalan file and the Barcelona tables with DGT's records",
         ),
         ("microdata.py sources", "compares how each source is recorded"),
         ("severity_model.py", "fits and evaluates the Catalan severity model"),
