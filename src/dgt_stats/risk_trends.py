@@ -604,9 +604,10 @@ KM_REPORT_2025_URL = (
 )
 
 # The 2022 release's types whose fleet-weighted mean table 6 repeats to the kilometre. Light trucks
-# are left out: the 2022 workbook counts 936 vehicles as light trucks that the 2022 report's
-# table 11, and so table 6, count among the heavy ones, which puts its light-truck mean about 20 km
-# above table 6's. Heavy trucks and tractor units are one type in the 2022 workbook.
+# are left out: the archived 2022 workbook gives them about 53 million vehicle-km more than table
+# 5's 2022 row does, and its heavy trucks and tractor units about as many fewer, so the two do not
+# class the same vehicles as light trucks, and the workbook's light-truck mean is about 20 km above
+# table 6's. Heavy trucks and tractor units are one type in the 2022 workbook.
 KM_SERIES_SAME_TYPES = {
     "Ciclomotor": "moped",
     "Motocicleta": "motorcycle",
@@ -629,12 +630,13 @@ def km_crosscheck() -> pd.DataFrame:
     Tables 5 and 6 of DGT's latest kilometre release set side by side the vehicle-kilometres and
     the mean annual kilometres per vehicle of every estimation exercise, each a separate one
     (``KM_METHODS``): DGT says the 2024 one used a different method, which changed some values,
-    and the 2025 one adds variables to the 2024 method and fits its models to another year's
-    inspections. The years are not one series: ``comparable_with_year_before`` is true only for a
-    year estimated by the same approach as the year before, and a step that crosses a change mixes
-    any change in travel with the change of method. Table 6's 2022 means are checked against the
-    2022 release type by type, and table 5's totals against each release's own figure for its own
-    year; the checks show where the rows come from, not that the years can be compared.
+    and the 2025 one follows the 2024 method with other variables in the model of every vehicle
+    type but cars, fitted to another year's inspections. The years are not one series:
+    ``comparable_with_year_before`` is true only for a year estimated by the same approach as the
+    year before, and a step that crosses a change mixes any change in travel with the change of
+    method. Table 6's 2022 means are checked against the 2022 release type by type, and table 5's
+    totals against each release's own figure for its own year; the checks show where the rows
+    come from, not that the years can be compared.
 
     ``car_mean_km`` is table 6's mean for cars and ``car_mean_change`` its change from the year
     before; ``billion_km`` is table 5's total and ``km_per_tonne_change`` the change from the year

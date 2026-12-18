@@ -1727,10 +1727,11 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
 
 def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: Path) -> None:
     """DGT's latest kilometre release sets four estimation exercises side by side; its report on
-    2024 says that exercise used a different method, and the 2025 one adds variables to it.
-    Wherever the years are described the pages say so and cite the reports; the long-run notes
-    compare only the step made by one approach, name the change on the others and say that the
-    change over the whole span is not measured."""
+    2024 says that exercise used a different method, and the 2025 one follows it with other
+    variables in the model of every vehicle type but cars. Wherever the years are described the
+    pages say so and cite the reports; the long-run notes compare only the step made by one
+    approach, name the change on the others and say that the change over the whole span is not
+    measured."""
     exercises = pd.read_csv(TABLES_DIR / "risk_km_crosscheck.csv").set_index("year")
     assert exercises.comparable_with_year_before.tolist() == [False, True, False, False]
     first, like_year, changed_year, later_year = (int(year) for year in exercises.index)
@@ -1773,6 +1774,16 @@ def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: P
         "that crosses the change of method"
     ) in long_run_notes
     assert f"so its step from {changed_year} is not compared either" in long_run_notes
+    # DGT's report on the later exercise gives each vehicle type's model its own variables, so
+    # every model but the car's changes: some gain variables and some lose the class of service.
+    assert (
+        f"The {later_year} exercise follows the {changed_year} method but fits its models to the "
+        f"inspections of {later_year}, with other variables in the model of every vehicle type "
+        "but cars"
+    ) in long_run_notes
+    later_title = getattr(risk_trends, f"KM_REPORT_{later_year}_TITLE")
+    assert f"{later_title}</a>, pp. 4 and 12)" in long_run_notes
+    assert "adds model variables" not in long_run_notes
     assert f"cannot measure the change over {first}–{later_year}" in long_run_notes
     later = exercises.loc[later_year]
     assert f"{long_run._higher_or_lower(later.km_per_tonne_change)} than in" not in long_run_notes

@@ -581,6 +581,28 @@ def test_dgts_kilometre_exercises_are_compared_only_within_one_method() -> None:
     # The car mean of the first year is the 2022 release's fleet-weighted mean, to the kilometre:
     # where the row comes from, not whether the years compare.
     assert check.loc[2022, "car_mean_km"] == 13_073
+    # Light trucks are left out of that check, for what the archived files show: the 2022 workbook
+    # gives them about 53 million vehicle-km more than table 5's 2022 row and its heavy trucks and
+    # tractor units (one type in the workbook) as many fewer, within table 5's rounding, so the two
+    # class some vehicles differently, and the workbook's light-truck mean is about 20 km above
+    # table 6's.
+    assert "Camión hasta 3.500Kg" not in risk_trends.KM_SERIES_SAME_TYPES
+    workbook = io_exposure.read_exposure("km_medios_2022").groupby("vehicle_type")
+    workbook = workbook[["n_vehicles", "vehicle_km"]].sum()
+    table_5 = io_exposure.read_exposure("km_vehiculos_km")
+    table_5 = table_5[(table_5.release == table_5.release.max()) & (table_5.year == 2022)]
+    table_5 = table_5.set_index("vehicle_group").vehicle_km
+    light = workbook.loc["Camión hasta 3.500Kg"]
+    light_gap = float(light.vehicle_km - table_5["light_truck"])
+    heavy_gap = float(
+        table_5[["heavy_truck", "tractor_unit"]].sum()
+        - workbook.loc["Camión más de 3.500Kg", "vehicle_km"]
+    )
+    assert light_gap == pytest.approx(53e6, abs=1e6)
+    assert abs(heavy_gap - light_gap) <= 3 * risk_trends.KM_TOTAL_TOLERANCE
+    table_6 = latest[latest.year == 2022].set_index("vehicle_group").mean_km
+    light_mean = float(light.vehicle_km / light.n_vehicles)
+    assert light_mean - float(table_6["light_truck"]) == pytest.approx(20, abs=1)
     # 2022 and 2023 followed one approach, 2024 another method and 2025 an exercise of its own, so
     # only one step is like for like.
     assert check.comparable_with_year_before.tolist() == [False, True, False, False]
