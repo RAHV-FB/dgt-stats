@@ -2893,7 +2893,7 @@ TABLES: dict[str, Table] = {
 # must link every one of them.
 FIGURE_TABLES: dict[str, tuple[str, ...]] = {
     "l1_trend_projection": ("longrun_series",),
-    "l4_km_against_fuel": ("longrun_km_check", "longrun_km_coverage"),
+    "l4_km_against_fuel": ("longrun_km_check", "longrun_km_coverage", "longrun_series"),
     "m1_season_profile": ("season_profile", "season_month_effects"),
     "m2_month_effects": ("season_month_effects",),
     "m3_lockdown": ("season_lockdown",),

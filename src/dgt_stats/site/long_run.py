@@ -1415,7 +1415,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         "consecutive years depart from a trend together, so their misses are correlated and the "
         'test is approximate (<a href="tables/longrun_projection_backtest.csv">ranges tried '
         f"before {pandemic}</a>). They held {WORDS[f.held['count']]} year ahead for both "
-        "measures and no further, so only the first projected year is read against its range. "
+        "measures and no further, so only the first projected year is read against its range "
+        '(<a href="tables/longrun_series.csv">deaths against trend</a>). '
         f"{WORDS[f.held['count']].capitalize()} year ahead, most rebuilt ranges were wider than "
         "the published ones, as each carries the scatter and the slope's uncertainty of its own "
         "years: read against the published ranges instead, the same years would have missed "

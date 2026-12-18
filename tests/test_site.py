@@ -1658,6 +1658,7 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
         f"ranges instead, the same years would have missed {narrow[0]} and {narrow[1]}, more "
         "than chance leaves a 95% range to miss."
     ) in flat_notes
+    assert 'href="tables/longrun_series.csv"' in notes
     assert "the 2025 edition shares with the 2023 edition it replaced, it revises 2021 alone" in (
         " ".join(notes.split())
     )
