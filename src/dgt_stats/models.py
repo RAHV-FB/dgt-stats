@@ -240,6 +240,7 @@ def fit_severity(
         if column != "intercept" and (events == 0 or events == crashes)
     ]
     design = design.drop(columns=separated)
+    _refuse_one_outcome_reference(frame, design, y, outcome, predictors)
     # A level that repeats another column exactly cannot be estimated either; it is dropped so the
     # information matrix stays invertible and reported like a separated level.
     aliased = _dependent_columns(design.to_numpy(dtype=float), list(design.columns))
@@ -1091,6 +1092,35 @@ ZONE_STRATA: dict[str, tuple[str, ...]] = {
     "street": ("zone", "road"),
     "interurban road": ("zone",),
 }
+# The level a zone fitted apart sets a predictor's other levels against, where it is not the full
+# model's reference. On interurban roads the road type is almost never the urban street, and those
+# few crashes can hold no death, which leaves no road type there a finite odds ratio against them
+# (:func:`fit_severity` refuses such a reference): there the road types are set against conventional
+# roads, the most common.
+ZONE_REFERENCES: dict[str, dict[str, str]] = {"interurban road": {"road": "conventional"}}
+
+
+def _set_references(frame: pd.DataFrame, references: dict[str, str]) -> pd.DataFrame:
+    """``frame`` with each predictor named in ``references`` set against the level given: that
+    level becomes its first category, the reference of :func:`design_matrix`. A predictor the
+    frame does not carry is passed over."""
+    changed = {}
+    for name, level in references.items():
+        if name not in frame:
+            continue
+        categories = [str(category) for category in frame[name].cat.categories]
+        if level not in categories:
+            raise ValueError(f"{name}: no crash at the reference level {level!r}")
+        changed[name] = frame[name].cat.reorder_categories(
+            [level, *(category for category in categories if category != level)]
+        )
+    return frame.assign(**changed) if changed else frame
+
+
+def zone_rows(frame: pd.DataFrame, zone: str) -> pd.DataFrame:
+    """The crashes of one zone, fitted apart: unused levels dropped and each predictor set
+    against its reference there (``ZONE_REFERENCES``)."""
+    return _set_references(_drop_unused(frame[frame.zone == zone]), ZONE_REFERENCES.get(zone, {}))
 
 
 # The pairs of levels whose odds ratios the severity page sets against each other, in the full model
@@ -1170,7 +1200,9 @@ def zone_strata(
 
     The model has main effects only, so each crash type has one odds ratio for every location,
     an average over the zones weighted by where the outcome falls. Fitted apart, each zone has
-    its own. One row per stratum and non-reference level (year aside), with the stratum's crashes
+    its own. Each predictor is set against the full model's reference level, except where
+    ``ZONE_REFERENCES`` names another (``reference`` gives the level for every row). One row per
+    stratum and non-reference level (year aside), with the stratum's crashes
     (``n``), its crashes with the outcome (``events``) and their share of all such crashes in
     ``frame`` (``share_of_events``). Each stratum's fit is stored in ``fits`` when one is passed,
     for :func:`level_ratios`.
@@ -1178,7 +1210,7 @@ def zone_strata(
     total = int(frame[outcome].sum())
     parts = []
     for stratum, drop in ZONE_STRATA.items():
-        rows = _drop_unused(frame[frame.zone == stratum])
+        rows = zone_rows(frame, stratum)
         predictors = tuple(name for name in features.PREDICTORS if name not in drop)
         fit = fit_severity(rows, outcome, predictors)
         if fits is not None:
@@ -1186,6 +1218,12 @@ def zone_strata(
         table = odds_ratios(fit)
         table = table[table.predictor != "year"].copy()
         table.insert(1, "stratum", stratum)
+        # The level each odds ratio is set against in this stratum.
+        table.insert(
+            int(table.columns.get_loc("level")) + 1,
+            "reference",
+            [str(rows[predictor].cat.categories[0]) for predictor in table.predictor],
+        )
         table["crashes"] = [
             int((rows[predictor] == level).sum())
             for predictor, level in zip(table.predictor, table.level)
@@ -1303,14 +1341,11 @@ def adverse_conditions(frame: pd.DataFrame, outcome: str = "fatal") -> pd.DataFr
         rows = frame
         if subset is not None:
             column, level = subset  # type: ignore[misc]
-            rows = frame[frame[column] == level]
-            rows = rows.assign(
-                **{
-                    name: rows[name].cat.remove_unused_categories()
-                    for name in rows.columns
-                    if isinstance(rows[name].dtype, pd.CategoricalDtype)
-                }
-            )
+            if column == "zone":
+                # A zone fitted apart, with its own references, as in :func:`zone_strata`.
+                rows = zone_rows(frame, str(level))
+            else:
+                rows = _drop_unused(frame[frame[column] == level])
         predictors = tuple(name for name in features.PREDICTORS if name not in drop)
         fit = fit_severity(rows, outcome, predictors=predictors)
         table = odds_ratios(fit).set_index(["predictor", "level"])
@@ -1335,6 +1370,38 @@ def adverse_conditions(frame: pd.DataFrame, outcome: str = "fatal") -> pd.DataFr
                 }
             )
     return pd.DataFrame.from_records(records)
+
+
+def _refuse_one_outcome_reference(
+    frame: pd.DataFrame,
+    design: pd.DataFrame,
+    y: np.ndarray,
+    outcome: str,
+    predictors: tuple[str, ...],
+) -> None:
+    """Stop when a predictor's reference level holds crashes that all share one outcome.
+
+    Every other level of that predictor is set against it, so none has a finite odds ratio: the
+    iterations stop where the likelihood flattens, at log odds ratios of about 12 whose standard
+    errors differ from one machine to another. The crashes at the reference include those
+    of the levels left out as separated, which count as the reference. The caller sets the levels
+    against another (``ZONE_REFERENCES`` does this for the zones fitted apart)."""
+    columns = list(design.columns)
+    for name in predictors:
+        own = [column for column in columns if column.startswith(f"{name}=")]
+        if not own:
+            continue
+        at_reference = ~design[own].to_numpy(dtype=bool).any(axis=1)
+        crashes = int(at_reference.sum())
+        events = int(y[at_reference].sum())
+        if crashes and events in (0, crashes):
+            reference = str(frame[name].cat.categories[0])
+            share = "none" if events == 0 else "all"
+            raise ValueError(
+                f"{outcome}: {share} of the {crashes:,} crashes at the reference level of {name} "
+                f"({reference!r}) have the outcome, so its other levels have no finite odds ratio "
+                "against it: set them against another level"
+            )
 
 
 # --------------------------------------------------------------------------- recording regime
