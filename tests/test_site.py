@@ -2958,6 +2958,105 @@ def test_a_table_1_row_from_one_province_without_a_refit_stops_the_build(
         severity._facts()
 
 
+def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
+    from dgt_stats.site import severity
+
+    text = components.html.unescape((built / "severity.html").read_text(encoding="utf-8"))
+    notes = components.html.unescape((built / "data.html").read_text(encoding="utf-8"))
+    locations = pd.read_csv(TABLES_DIR / "q3_location_contrasts.csv")
+    odds = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv").set_index(
+        ["outcome", "predictor", "level"]
+    )["odds_ratio"]
+    shown = locations[~locations.is_reference.astype(bool)]
+    assert set(shown.outcome) == set(features.OUTCOMES)
+    # Each row is its own level's odds ratio, not the product of its zone's and its road type's
+    # odds ratios in the model, which the table gives beside it.
+    for row in shown.itertuples():
+        product = odds[(row.outcome, "zone", row.zone)] * odds[(row.outcome, "road", row.road)]
+        assert row.odds_ratio_terms == pytest.approx(product, rel=severity.SUM_MATCH), row
+        assert row.odds_ratio != pytest.approx(product, rel=severity.SUM_MATCH), row
+    assert "adds the two together" not in text
+    assert (
+        "and the table reads them as one: the regressions are refitted with a level for each "
+        "combination in place of the two, every other circumstance as before, so that each row "
+        "rests on that location's own crashes" in text
+    )
+    assert "each a level of one factor in place of zone and road type in the full model" in text
+    fatal = shown[shown.outcome == "fatal"]
+    for row in fatal.itertuples():
+        assert f"{row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f})" in text, row
+    # The rows whose crashes with a death come from too few provinces are named under the table.
+    thin = fatal[fatal.provinces_with_events < severity.MIN_EVENT_PROVINCES]
+    assert len(thin) > 1
+    note = text[text.index(f"{severity._count(len(thin)).capitalize()} rows rest on few") :]
+    note = note[: note.index("to be reliable")]
+    for i, row in enumerate(thin.itertuples()):
+        road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        deaths, places = (severity._count(int(v)) for v in (row.events, row.provinces_with_events))
+        suffix = f" crashes with a death in {places} provinces" if i == 0 else f" in {places}"
+        assert f"“{row.zone}, {road}” on {deaths}{suffix}" in note, row
+    # The notes say how the table reads the locations and name each row whose own odds ratio and
+    # the sum of its two terms lie outside each other's interval, with both.
+    assert (
+        "Table 1 of the page reads each location from the regressions refitted with the two as "
+        "one factor" in notes
+    )
+    apart = fatal[
+        ~fatal.odds_ratio.between(fatal.or_low_terms, fatal.or_high_terms)
+        | ~fatal.odds_ratio_terms.between(fatal.or_low, fatal.or_high)
+    ]
+    if apart.empty:
+        assert "every row of the table lies inside the interval of that sum" in notes
+    for row in apart.itertuples():
+        road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        assert (
+            f"for “{row.zone}, {road}” it gives {row.odds_ratio_terms:.2f} "
+            f"({row.or_low_terms:.2f}–{row.or_high_terms:.2f}), where the location's own "
+            f"{row.crashes:,} crashes, {severity._count(int(row.events))} of them with a death, "
+            f"give {row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f})" in notes
+        ), row
+    # The specifications and the refits without each set of records read the locations the same
+    # way: their model rows are Table 1's.
+    specifications = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
+    used = specifications[specifications.used.astype(bool)].set_index(["outcome", "zone", "road"])
+    regimes = pd.read_csv(TABLES_DIR / "q3_regime_locations.csv")
+    for row in locations.itertuples():
+        key = (row.outcome, row.zone, row.road)
+        assert used.loc[key, "odds_ratio"] == pytest.approx(row.odds_ratio, rel=1e-6), key
+        matched = regimes[
+            (regimes.outcome == row.outcome)
+            & (regimes.zone == row.zone)
+            & (regimes.road == row.road)
+        ]
+        assert (matched.odds_ratio - row.odds_ratio).abs().max() <= 1e-5 * row.odds_ratio or (
+            row.is_reference and matched.empty
+        ), key
+
+
+def test_a_table_1_row_added_up_from_its_two_terms_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    severity._facts()  # the committed tables pass
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # One location of the regression for a death read off the sum of its zone and road-type
+        # terms, as Table 1 used to be, in place of its own level.
+        row = table.index[(table.outcome == "fatal") & ~table.is_reference.astype(bool)][-1]
+        for own, summed in (
+            ("odds_ratio", "odds_ratio_terms"),
+            ("or_low", "or_low_terms"),
+            ("or_high", "or_high_terms"),
+        ):
+            table.loc[row, own] = table.loc[row, summed]
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_location_contrasts", change)
+    with pytest.raises(ValueError, match="not added up from the two terms"):
+        severity._facts()
+
+
 def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None:
     captions = site.read_captions()
     refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")

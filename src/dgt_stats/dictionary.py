@@ -373,17 +373,16 @@ _LOCATION_COLUMNS = {
     "crashes": "Crashes at this location.",
     "observed_share": "Of them, the share with the outcome (0 to 1).",
     "events": "Crashes at this location with the outcome.",
-    "term": "Of the model terms the location's odds ratio adds up, the one with the fewest "
-    "provinces behind it.",
-    "term_events": "Crashes with the outcome at that term's level.",
-    "term_provinces_with_events": "Provinces with at least one such crash.",
-    "term_largest_province": "INE code of the province with most of the term's crashes.",
-    "term_largest_province_share": "That province's share of the term's crashes (0 to 1).",
+    "provinces_with_events": "Provinces with at least one such crash: the clusters the "
+    "location's interval rests on.",
     "largest_province": "INE code of the province with most of the location's crashes.",
     "largest_province_share": "That province's share of the location's crashes (0 to 1).",
-    "log_odds": "Log odds ratio of the location against the reference: the sum of its zone and "
-    "road-type coefficients.",
-    "se": "Standard error of log_odds, from the clustered covariance of the two coefficients.",
+    "log_odds": "Log odds ratio of the location against the reference: the coefficient of its "
+    "own level in the model refitted with zone and road type as one factor (a level for each "
+    f"combination with at least {features.MIN_LEVEL_CRASHES:,} crashes, the others pooled in one "
+    "level that is fitted but not reported) in place of their two terms, every other predictor as "
+    "before, so that it rests on the location's own crashes.",
+    "se": "Standard error of log_odds (clustered).",
     "odds_ratio": "exp(log_odds): the odds of the outcome at this location against an urban "
     "street, other predictors held equal.",
     "or_low": _ODDS_COLUMNS["or_low"],
@@ -1994,15 +1993,26 @@ TABLES: dict[str, Table] = {
     ),
     "q3_location_contrasts": Table(
         "The odds of each outcome at each combination of zone and road type against an urban "
-        "street, from the association model: zone and road type describe one location between "
-        "them, so their coefficients are added. Deaths and admissions are within 30 days. One "
-        "row per outcome and location.",
+        "street, from the association model refitted with zone and road type as one factor: they "
+        "describe one location between them, and each location is read from its own level, "
+        "beside the sum of its zone and road-type coefficients in the model. Deaths and "
+        "admissions are within 30 days. One row per outcome and location.",
         ("dgt",),
-        dict(_LOCATION_COLUMNS),
+        {
+            **_LOCATION_COLUMNS,
+            "odds_ratio_terms": "The same location as the sum of its zone and road-type "
+            "coefficients in the association model (exp of the sum), each estimated from every "
+            "location that shares the zone or the road type: not the location's own odds ratio.",
+            "or_low_terms": "Lower end of the 95% Wald interval of odds_ratio_terms, from the "
+            "clustered covariance of the two coefficients.",
+            "or_high_terms": "Upper end of that interval.",
+        },
     ),
     "q3_location_sensitivity": Table(
         "The location contrasts of q3_location_contrasts under other specifications of the "
-        "model. One row per outcome, specification and location.",
+        "model, each refitted with zone and road type as one factor, its locations the "
+        "combinations with enough crashes among its own. One row per outcome, specification and "
+        "location.",
         ("dgt",),
         {
             **_LOCATION_COLUMNS,
@@ -2111,7 +2121,10 @@ TABLES: dict[str, Table] = {
             "or_high": CLUSTERED.high("odds_ratio"),
             "ratio_to_before": "On the rows of the later period: odds_ratio ÷ the same level's "
             "odds ratio before the break; empty on the earlier period's rows and for a level the "
-            "earlier fit does not estimate.",
+            "earlier fit does not estimate. On a zone or road-type row neither it nor "
+            "p_value_change is read on its own: the two terms describe a location only together "
+            "and can trade places between the fits, a zone term falling as the road-type terms "
+            "rise; the location rows give how each location moves.",
             "ratio_to_before_low": "Lower end of the 95% Wald interval of ratio_to_before, from "
             "the two fits' covariances and the covariance between them, standard errors clustered "
             "by province.",
@@ -2149,10 +2162,10 @@ TABLES: dict[str, Table] = {
     ),
     "q3_regime_locations": Table(
         "The odds of each outcome at each combination of zone and road type against an urban "
-        "street (as in q3_location_contrasts) beside the same contrasts refitted without one set "
-        "of records that codes some fields its own way (models.REGIMES, as in "
-        "q3_regime_sensitivity). One row per set of records, outcome and location (the reference "
-        "left out).",
+        "street (as in q3_location_contrasts, zone and road type as one factor) beside the same "
+        "contrasts refitted without one set of records that codes some fields its own way "
+        "(models.REGIMES, as in q3_regime_sensitivity). One row per set of records, outcome and "
+        "location (the reference left out).",
         ("dgt",),
         {
             "regime": "The key of the set of records left out of the refit.",
@@ -2164,11 +2177,13 @@ TABLES: dict[str, Table] = {
             "crashes": "Crashes at this location, all records.",
             "crashes_in_regime": "Of them, in that set of records, which the refit leaves out.",
             "odds_ratio": "The odds of the outcome at this location against an urban street in "
-            "the full model, other predictors held equal.",
+            "the full model refitted with zone and road type as one factor, other predictors held "
+            "equal.",
             "or_low": CLUSTERED.low("odds_ratio"),
             "or_high": CLUSTERED.high("odds_ratio"),
             "odds_ratio_without": "The same refitted without that set of records; empty where "
-            "the refit cannot estimate it.",
+            f"fewer than {features.MIN_LEVEL_CRASHES:,} of the location's crashes remain for a "
+            "level of its own, or the refit cannot estimate it.",
             "or_low_without": CLUSTERED.low("odds_ratio_without"),
             "or_high_without": CLUSTERED.high("odds_ratio_without"),
             "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio.",

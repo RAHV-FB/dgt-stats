@@ -98,13 +98,21 @@ def main() -> int:
     recorded = features.model_frame(crashes, city_years=False)
 
     fits: dict[str, models.Fit] = {}
+    # The same models with zone and road type as one factor, from which every location is read.
+    location_fits: dict[str, models.Fit] = {}
     coefficients, calibrations, summaries, periods, locations = [], [], [], [], []
     for outcome in features.OUTCOMES:
         fit = models.fit_severity(frame, outcome)
         fits[outcome] = fit
         log.info("%s: fitted on %s crashes, %s events", outcome, f"{fit.n:,}", f"{fit.events:,}")
         coefficients.append(models.coefficient_table(frame, fit))
-        locations.append(models.location_contrasts(frame, fit))
+        located, location_fits[outcome] = models.fit_locations(frame, outcome)
+        locations.append(models.location_contrasts(located, location_fits[outcome], terms=fit))
+        log.info(
+            "%s: zone and road type as one factor, %d locations",
+            outcome,
+            len(locations[-1]),
+        )
         period = models.period_refits(frame, outcome)
         periods.append(period)
         moved = period[(period.period == "from") & (period.p_value_change < 0.05)]
@@ -140,10 +148,10 @@ def main() -> int:
     log.info("zone strata: urban streets and interurban roads fitted apart")
     city_year_fits = models.city_year_sensitivity(crashes, frame, fits, recorded)
     log.info("city-years: refitted with their unread fields read as recorded")
-    location_fits = models.location_sensitivity(crashes, frame, fits)
-    log.info("locations: %d specifications", location_fits.specification.nunique())
+    location_specifications = models.location_sensitivity(crashes, frame, location_fits)
+    log.info("locations: %d specifications", location_specifications.specification.nunique())
     regime = models.recording_regime(frame)
-    regime_fits, regime_locations = models.regime_refits(frame, fits)
+    regime_fits, regime_locations = models.regime_refits(frame, fits, location_fits=location_fits)
     log.info("recording regimes: refitted without %s", ", ".join(models.REGIMES))
     junction = models.junction_sensitivity(crashes)
     log.info("junction: %d treatments refitted", junction.treatment.nunique())
@@ -154,7 +162,7 @@ def main() -> int:
         "q3_holdout_summary": pd.concat(summaries, ignore_index=True),
         "q3_period_refits": pd.concat(periods, ignore_index=True),
         "q3_location_contrasts": pd.concat(locations, ignore_index=True),
-        "q3_location_sensitivity": location_fits,
+        "q3_location_sensitivity": location_specifications,
         "q3_zone_strata": strata,
         "q3_level_ratios": level_ratios,
         "q3_profiles": models.profiles(frame, fits),
