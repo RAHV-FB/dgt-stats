@@ -464,14 +464,17 @@ def _drivers() -> list[str]:
             < 1
             < float(ranges.loc["65-74", "range_max"]),
             "75 and over, on the splits at 75: the sampling interval and the range lie above 1, "
-            "the range's lower end under 1.5": side_of_one(
+            "the range's lower end under 1.5 and from one part of the Barcelona area alone, "
+            "whose own sampling interval takes it below 1": side_of_one(
                 oldest_km.ratio_low,
                 oldest_km.ratio_high,
                 oldest_km.mc_se_low,
                 oldest_km.mc_se_high,
             )
             == ABOVE
-            and 1 < float(ranges.loc["75+", "range_min"]) < 1.5,
+            and 1 < float(ranges.loc["75+", "range_min"]) < 1.5
+            and f.suggested == ["75+"]
+            and f.oldest_end["reach"] < 1,
             "male car drivers die clearly more often per car-licence holder, also at equal age": (
                 float(killed_licence.low) > 1 and float(killed_licence.age_adjusted_low) > 1
             ),

@@ -189,8 +189,9 @@ def _figures(page) -> tuple[str, list[list[str]]]:
 
 
 def test_the_75_plus_estimate_is_never_read_alone(browser, server) -> None:
-    # Whichever group it is set against, the figure for 75 and over is worded as above the 45-64
-    # rate under every assumption tested by an amount not established, with its range and the
+    # Whichever group it is set against, the figure for 75 and over is worded as only suggesting
+    # a higher rate than 45-64's, by an amount not established (every alternative lies above 1,
+    # but the lowest rests on one part of the Barcelona area alone), with its range and the
     # Madrid split it rests on; 65-74 carries the same condition, and a difference from 45-64 is
     # not established for it.
     page, errors = _open(browser, server, "driver-risk")
@@ -201,7 +202,9 @@ def test_the_75_plus_estimate_is_never_read_alone(browser, server) -> None:
         page.select_option("[name='b']", other)
         headline, detail = _text(page, "[data-headline]"), _text(page, "[data-detail]")
         assert oldest["sentence"] in headline, other
+        assert "the data only suggest that" in headline, other
         assert "by an amount not established" in headline, other
+        assert "one part of the Barcelona area alone" in detail, other
         assert oldest["detail"] in detail and measure["condition"] in detail, other
         caption, rows = _figures(page)
         assert measure["condition"] in caption, other

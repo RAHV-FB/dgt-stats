@@ -624,8 +624,8 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
     if not path.exists():
         log.warning("risk_national_rates.csv missing: run scripts/exposure_risk.py national")
         return
-    rates = pd.read_csv(path)
-    rates = rates[rates.method == national.CENTRAL_METHOD].set_index("group")
+    every_profile = pd.read_csv(path)
+    rates = every_profile[every_profile.method == national.CENTRAL_METHOD].set_index("group")
     ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
     ranges = ranges[ranges.measure == "involved per km"].set_index("group")
     split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
@@ -692,7 +692,7 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
             "range": "Range under other assumptions",
         },
     )
-    from dgt_stats.exposure_risk.ranges import span_text
+    from dgt_stats.exposure_risk.ranges import part_end, span_text
 
     shown = "; ".join(
         f"{GROUP_LABELS[group]} {ranges.loc[group, 'ratio']:.1f} "
@@ -713,6 +713,23 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
         if unsettled
         else ""
     )
+    # Where every alternative lies above 1 but the lowest comes from one part of the Barcelona
+    # area alone, whose own sampling error takes it to 1 (``ranges.part_end``), a higher rate is
+    # only suggested, as the drivers page says.
+    ends = {
+        group: part_end(ranges.loc[group], every_profile)
+        for group in ("18-29", "30-44", *OLDER_GROUPS)
+    }
+    hinted = " and ".join(
+        f"at {GROUP_LABELS[group]}"
+        for group, end in ends.items()
+        if end is not None and end["crosses"] and end["end"] > 1
+    )
+    if hinted:
+        settled += (
+            f". {hinted[:1].upper()}{hinted[1:]} every alternative lies above 1, but the lowest "
+            "comes from one part of the Barcelona area alone, so a higher rate is only suggested"
+        )
     captions["dr1_involved_per_km"] = _caption(
         f"Car drivers involved in injury crashes in Spain in {national.YEAR} per kilometre driven, "
         "as ratios "

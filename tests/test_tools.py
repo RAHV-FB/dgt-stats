@@ -8,8 +8,9 @@ import pytest
 
 from dgt_stats import edm2018
 from dgt_stats.exposure_risk import national
-from dgt_stats.exposure_risk.ranges import span_text
+from dgt_stats.exposure_risk.ranges import part_alone, span_text
 from dgt_stats.paths import TABLES_DIR
+from dgt_stats.site import numbers as site_numbers
 from dgt_stats.site import tool_driver_risk
 
 Z = 1.959964
@@ -126,6 +127,16 @@ def test_what_a_ratio_per_km_establishes() -> None:
     # Three errors clear of 1 or more, the end lies where it is printed.
     assert verdict(row(1.017, 1.242, 0.65, 1.65), 0.0054, 0.0062) == unsettled
     assert verdict(row(1.017, 1.242, 1.002, 1.65), 0.0054, 0.0062) == tool_driver_risk.HIGHER
+    # A range on one side of 1 whose end nearest 1 comes from one part of the Barcelona area
+    # alone, taken to 1 by that part's own sampling error, only suggests the direction; the flag
+    # changes nothing where the interval reaches 1 or the range includes it.
+    suggested = tool_driver_risk.SUGGESTED_HIGHER
+    assert verdict(row(2.08, 3.19, 1.11, 3.45), 0.02, 0.04, True) == suggested
+    assert (
+        verdict(row(0.52, 0.81, 0.40, 0.95), 0.004, 0.005, True) == tool_driver_risk.SUGGESTED_LOWER
+    )
+    assert verdict(row(1.017, 1.242, 0.65, 1.65), 0.0054, 0.0062, True) == unsettled
+    assert verdict(row(0.90, 1.24, 1.05, 1.65), 0.005, 0.006, True) == indistinct
 
 
 def test_each_per_km_interval_is_read_with_its_monte_carlo_errors(drivers: dict) -> None:
@@ -208,22 +219,39 @@ def test_the_older_estimates_follow_the_madrid_split_and_say_so(drivers: dict) -
     assert f"as in Madrid in {edm2018.SURVEY_YEAR}" in condition
     assert "public files group everyone aged 65 and over" in condition
     # As on the drivers page: for 65-74 a difference from 45-64 is not established, its interval
-    # lying above 1 but its range including 1; 75 and over lies above the 45-64 rate under every
-    # assumption tested, its range above 1, but the amount is not established, and the sentence
-    # says both.
+    # lying above 1 but its range including 1; at 75 and over every alternative lies above the
+    # 45-64 rate, but the lowest rests on one part of the Barcelona area alone, whose own
+    # sampling error takes it to 1, so the direction is only suggested and the amount not
+    # established, and the sentence and the detail say so.
     middle, oldest = measure["groups"]["65-74"], measure["groups"]["75+"]
     assert middle["verdict"] == tool_driver_risk.UNSETTLED
     assert "is not established" in middle["sentence"]
     assert f"{middle['range']}, which includes 1" in middle["detail"]
     assert spans.loc["75+", "range_min"] > 1
-    assert oldest["verdict"] == tool_driver_risk.HIGHER
+    end = site_numbers.part_end(site_numbers._driver_numbers(), "75+")
+    assert end["crosses"] and spans.loc["75+", "range_min_from"].startswith(part_alone(end["area"]))
+    assert oldest["verdict"] == tool_driver_risk.SUGGESTED_HIGHER
     assert oldest["sentence"] == (
-        "Per kilometre driven, drivers aged 75 and over were involved in injury crashes more "
-        "often than drivers aged 45–64 under every assumption tested, by an amount not "
+        "Per kilometre driven, the data only suggest that drivers aged 75 and over were "
+        "involved in injury crashes more often than drivers aged 45–64, by an amount not "
         f"established: the estimate is {oldest['ratio']} times the 45–64 rate."
     )
-    assert "above the 45–64 rate under every assumption tested" in oldest["detail"]
+    assert oldest["detail"].endswith(
+        f"range under other assumptions {oldest['range']}, above the 45–64 rate under every "
+        "assumption tested, but the lowest comes from one part of the Barcelona area alone, "
+        "whose sampling error the range leaves out."
+    )
     assert oldest["ratio"] == "2.6" and oldest["interval"] == "2.1–3.2"
+    # No other group's direction rests on one part of the province within its own sampling
+    # error: 18-29 and 30-44 involved, and 18-29 and 65 and over killed, keep their verdicts.
+    for measure_id, group in (
+        ("involved_per_km", "18-29"),
+        ("involved_per_km", "30-44"),
+        ("killed_per_km", "18-29"),
+        ("killed_per_km", "65+"),
+    ):
+        shown = next(m for m in drivers["age"] if m["id"] == measure_id)["groups"][group]
+        assert shown["verdict"] == tool_driver_risk.HIGHER, (measure_id, group)
     # A higher figure that rests on no condition keeps the plain sentence.
     young = measure["groups"]["18-29"]
     assert young["verdict"] == tool_driver_risk.HIGHER and not young["conditional"]

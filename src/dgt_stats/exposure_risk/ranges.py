@@ -69,8 +69,57 @@ def profiles() -> dict[str, dict]:
         "both surveys per licence holder": national.average_profile(per_licence=True),
     }
     for area in exposure.AREAS:
-        out[area[0].upper() + area[1:] + " alone"] = national.emef_profile(area)
+        out[part_alone(area)] = national.emef_profile(area)
     return out
+
+
+def part_alone(area: str) -> str:
+    """The name of the profile of one part of the province of Barcelona alone, as the labels of
+    the alternatives (and the ends of the ranges) give it."""
+    return area[0].upper() + area[1:] + " alone"
+
+
+def part_of(label: str) -> str | None:
+    """The part of the province whose profile alone gives an alternative (``label``, as
+    ``range_min_from`` or ``range_max_from`` print it), or None when it rests on another
+    profile. Such a profile rests on that part's respondents only, and the range leaves out its
+    sampling error, as it leaves out every alternative's."""
+    profile = label.split("; ")[0]
+    return next((area for area in exposure.AREAS if part_alone(area) == profile), None)
+
+
+def part_end(row: pd.Series, rates: pd.DataFrame) -> dict[str, object] | None:
+    """The end nearest 1 of a range per km (``row``, a row of :func:`ranges`) when every
+    alternative puts the ratio on one side of 1 and that end comes from one part of the province
+    alone (:func:`part_of`), with that part's own sampling error, which the range leaves out.
+
+    Returns the part (``area``), the end (``end``) and ``reach``: the end scaled by the relative
+    95% sampling interval of the part's own ratio of involvement per km at the same ages
+    (``rates``, :func:`national.rates`; at 65 and over for 65-74 and 75 and over, which it does
+    not split). Where ``reach`` lies on the other side of 1 (``crosses``), the part's sampling
+    error alone takes the end to 1. Involvement measures the part's sampling error for deaths per
+    km too: the chance in the death counts is the same under every assumption and is in the
+    central interval. None when the range includes 1 or its end nearest 1 comes from another
+    profile."""
+    if float(row.range_min) > 1:
+        end, label, bound = float(row.range_min), str(row.range_min_from), "involved_ratio_low"
+    elif float(row.range_max) < 1:
+        end, label, bound = float(row.range_max), str(row.range_max_from), "involved_ratio_high"
+    else:
+        return None
+    area = part_of(label)
+    if area is None:
+        return None
+    group = row["group"] if "group" in row.index else row.name
+    ages = "65+" if group in OLDER else group
+    own = rates[(rates.method == national.part_method(area)) & (rates.group == ages)].iloc[0]
+    reach = end * float(own[bound]) / float(own.involved_ratio)
+    return {
+        "area": area,
+        "end": end,
+        "reach": reach,
+        "crosses": reach < 1 if end > 1 else reach > 1,
+    }
 
 
 def _ratios(

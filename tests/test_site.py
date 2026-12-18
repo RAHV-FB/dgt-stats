@@ -9,7 +9,7 @@ import pytest
 from dgt_stats import driver_risk, edm2018, policy, risk_trends, site, summaries
 from dgt_stats.exposure_risk import barcelona as city_design
 from dgt_stats.exposure_risk import national
-from dgt_stats.exposure_risk.ranges import end_text, span_text
+from dgt_stats.exposure_risk.ranges import end_text, part_alone, span_text
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components, long_run, retired
 from dgt_stats.site import numbers as site_numbers
@@ -584,16 +584,23 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert "For drivers aged 65–74 a difference from 45–64 is not established" in opening
     assert "cannot be told apart" not in opening
     # The conditional estimate for 75 and over is not quoted there without its condition: the
-    # opening gives only its direction and range, which lies above 1; the section below gives
-    # the estimate with the condition.
+    # opening gives only its direction and range, and says that direction is only suggested.
+    # Every alternative lies above 1, but the lowest rests on one part of the Barcelona area
+    # alone, whose own sampling interval (which the range leaves out) takes that end below 1; the
+    # section below gives the estimate with the condition.
     oldest = involved.loc["75+"]
     assert oldest.range_min > 1
-    oldest_clause = opening[opening.index("drivers aged 75 and over come out") :].split(";")[0]
-    assert (
-        "come out above the 45–64 rate under every assumption tested (range "
-        f"{span_text(oldest.range_min, oldest.range_max)})"
-    ) in oldest_clause
-    assert "times" not in oldest_clause
+    end = site_numbers.part_end(site_numbers._driver_numbers(), "75+")
+    assert end["crosses"] and end["reach"] < 1
+    assert oldest.range_min_from.startswith(part_alone(end["area"]))
+    oldest_clause = opening[opening.index("for drivers aged 75 and over") :].split(";")[0]
+    assert oldest_clause == (
+        "for drivers aged 75 and over a higher rate is only suggested: every alternative tried "
+        "puts them above the 45–64 rate (range "
+        f"{span_text(oldest.range_min, oldest.range_max)}), but the lowest comes from one part of "
+        "the Barcelona area alone, whose sampling error the range leaves out"
+    )
+    assert "come out above the 45–64 rate under every assumption tested" not in opening
     # The 65-74 figure it does quote rests on the same split at 75, and it says so.
     assert (
         "the estimates at both ages rest on the Madrid survey's split of the 65-and-over "
@@ -621,11 +628,14 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
         row = involved.loc[group]
         assert span_text(row.ratio_low, row.ratio_high) in per_km, group
         assert span_text(row.range_min, row.range_max) in per_km, group
-    # The direction holds under every alternative only where the range excludes 1: at 18-29,
-    # 30-44 and 75 and over, not at 65 and over taken together or at 65-74.
+    # The direction holds under every alternative where the range excludes 1 and its end
+    # nearest 1 does not rest on one part of the Barcelona area alone within that part's own
+    # sampling error: at 18-29 and 30-44. At 75 and over it does, so the direction is only
+    # suggested; at 65 and over taken together and at 65-74 the range includes 1.
     assert (
-        "The direction of the differences holds under every assumption tested at 18–29, 30–44 "
-        "and 75 and over, but not at 65 and over taken together or at 65–74" in per_km
+        "The direction of the differences holds under every assumption tested at 18–29 and "
+        "30–44, is only suggested at 75 and over and is not established at 65 and over taken "
+        "together or at 65–74;" in per_km
     )
     assert "is robust" not in per_km
     young_row = involved.loc["18-29"]
@@ -650,12 +660,14 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
         f"has a sampling interval above 1 ({span_text(mid.ratio_low, mid.ratio_high)}) but a "
         f"range of {span_text(mid.range_min, mid.range_max)}, which includes 1" in middle_bullet
     )
-    # The bullet for 75 and over gives the direction and the range first, then the estimate
-    # with its condition.
+    # The bullet for 75 and over gives the range and why its direction is only suggested
+    # first, then the estimate with its condition.
     oldest_bullet = re.search(r"<li><strong>75 and over</strong>(.*?)</li>", per_km, re.S).group(1)
     assert oldest_bullet.startswith(
-        ": above the 45–64 rate under every assumption tested (range "
-        f"{span_text(oldest.range_min, oldest.range_max)}), by an amount not established."
+        ": every alternative tried lies above the 45–64 rate (range "
+        f"{span_text(oldest.range_min, oldest.range_max)}), but the lowest comes from one part of "
+        "the Barcelona area alone, whose sampling error the range leaves out, so the direction "
+        "is only suggested."
     )
     assert "the range takes in the other splits tried" in oldest_bullet
     assert "rests on the Madrid survey's split of the 65-and-over kilometres at 75" in middle_bullet
@@ -668,6 +680,10 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     # The chart's text says what its bands and hollow dots are, and what is not established.
     assert "range across alternative assumptions as a band" in alt
     assert "conditional on Madrid" in alt and "not established" in alt
+    assert (
+        "At 75 and over every alternative lies above 1, but the lowest comes from one part of "
+        "the Barcelona area alone, so a higher rate is only suggested." in alt
+    )
     # Beside the 18-29 estimate, the direction the transfer from two metropolitan surveys errs,
     # with where the two surveys' provinces stand in Spain's ranking of young licence holding.
     # Their young adults hold licences least often relative to those aged 45-64 only: on holding
@@ -846,11 +862,20 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     # 12,000 characters alone, and with the rest they need 16,300. The 2025 update added the check
     # of the distance model against the survey's measured distances and the comparison inside
     # Barcelona on the latest edition alone within the same length, leaving the earlier
-    # profile's figures to the technical documentation.
+    # profile's figures to the technical documentation. Until then the p-value of the fled
+    # drivers' test printed a bare "<", from which the count below dropped the rest of its
+    # paragraph (about 190 characters); it is escaped now, no bare "<" is left in the text, and
+    # the parts of the coverage the table lists are no longer listed again before it.
+    assert not re.search(r"<(?![a-zA-Z/!])", per_km)
     assert len(re.sub(r"<[^>]+>", "", per_km)) < 16_300
     # The coverage of DGT's kilometres: the working days' share and the table of its parts.
     parts = pd.read_csv(TABLES_DIR / "risk_coverage.csv").set_index("component")
     assert components._fmt_pct(parts.loc["working days", "share_least_explained"], 0) in per_km
+    non_working = national.working_days(national.YEAR)[1]
+    assert (
+        f"the table gives the other parts, weekends and public holidays ({non_working} days) "
+        "among them" in per_km
+    )
     assert "What DGT&#x27;s kilometres are made of" in per_km or "What DGT's kilometres" in per_km
     # The ranges: what they span, and what produces the ends at 18-29.
     assert "not a confidence interval and not a bound" in per_km
@@ -894,7 +919,9 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     ) in bcn
     young = city[(city.age4 == "18-29") & (city.denominator == city_design.VERSIONS[0])].iloc[0]
     assert f"few survey respondents at 18–29 ({young.respondents_with_km})" in bcn
-    assert "samples them in clusters, so they are probably too narrow" in bcn
+    # Its intervals are probably too narrow (below), for the reason the notes give for every
+    # interval from the surveys: respondents are resampled as if independent.
+    assert "although the surveys sample them in clusters" in per_km
     on_duty = city_all[
         (city_all.numerator == city_design.NUMERATORS[1]) & (city_all.age4 == "65+")
     ].set_index("denominator")
@@ -1040,9 +1067,12 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     assert row.range_min > 1
     assert (
         f"the range ({span_text(row.range_min, row.range_max)}) lies above 1 under every split "
-        "and alternative tried" in section
+        "and alternative tried, but its lower end comes from one part of the Barcelona area "
+        "alone, whose sampling error the range leaves out, so the data only suggest that drivers "
+        "aged 75 and over are involved more often per kilometre than those aged 45–64, by an "
+        "amount that depends on the split." in section
     )
-    assert "by an amount that depends on the split" in section
+    assert "come out more often involved per kilometre" not in section
     assert "conditional estimate" in section
     assert (
         f"people aged 75 and over in Spain in {national.YEAR} drive as much less than those "

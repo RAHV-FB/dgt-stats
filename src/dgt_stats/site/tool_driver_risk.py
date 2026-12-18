@@ -38,6 +38,7 @@ from dgt_stats.site.numbers import (
     _driver_numbers,
     mc_digits,
     mc_interval,
+    part_end,
     per_km_ratio,
     side_of_one,
 )
@@ -71,7 +72,11 @@ PER_KM = {
 }
 # What a per-km ratio to drivers aged 45-64 establishes (:func:`verdict`).
 HIGHER, LOWER = "higher under every assumption", "lower under every assumption"
+SUGGESTED_HIGHER, SUGGESTED_LOWER = "higher, only suggested", "lower, only suggested"
 INDISTINCT, UNSETTLED = "cannot be told apart", "not established"
+# Where the end of a range nearest 1 comes from when its own sampling error takes it to 1
+# (:func:`dgt_stats.site.numbers.part_end`).
+ONE_PART = "one part of the Barcelona area alone"
 
 
 def _check(holds: bool, claim: str) -> None:
@@ -79,21 +84,23 @@ def _check(holds: bool, claim: str) -> None:
         raise ValueError(f"driver risk comparison: the tables no longer support: {claim}")
 
 
-def verdict(row: pd.Series, se_low: float, se_high: float) -> str:
+def verdict(row: pd.Series, se_low: float, se_high: float, part_crosses: bool = False) -> str:
     """What a row of ``risk_national_ranges`` establishes against drivers aged 45-64, given the
     Monte Carlo errors of its sampling interval's ends (``se_low``, ``se_high``): the group cannot
     be told apart from them when the interval includes 1 or reaches it, an end lying within
     :data:`~dgt_stats.site.numbers.MC_MARGIN` errors of 1 (:func:`side_of_one`); it is higher (or
     lower) when the interval lies clear above (or below) 1 and so does the range under every
-    other assumption; otherwise the difference is not established, since the interval excludes 1
-    but the range does not."""
+    other assumption, but only suggested so when the range's end nearest 1 comes from one part of
+    the Barcelona area alone whose own sampling error takes it to 1 (``part_crosses``,
+    :func:`dgt_stats.site.numbers.part_end`); otherwise the difference is not established, since
+    the interval excludes 1 but the range does not."""
     side = side_of_one(row.ratio_low, row.ratio_high, se_low, se_high)
     if side in (INCLUDES, REACHES):
         return INDISTINCT
     if side == ABOVE and float(row.range_min) > 1:
-        return HIGHER
+        return SUGGESTED_HIGHER if part_crosses else HIGHER
     if side == BELOW and float(row.range_max) < 1:
-        return LOWER
+        return SUGGESTED_LOWER if part_crosses else LOWER
     return UNSETTLED
 
 
@@ -103,10 +110,16 @@ def _sentence(
     """The headline for one group's ratio per km, worded by what the ratio establishes. A
     conditional figure (65-74 and 75 and over, on a split of the 65-and-over kilometres) whose
     direction holds under every assumption tested gives that direction, not its size, which
-    depends on the split."""
+    depends on the split; a direction only suggested is said to be, with no size either."""
     who = f"drivers aged {AGE_LABELS[group]}"
     reference = f"drivers aged {AGE_LABELS[REFERENCE]}"
     estimate = f"the estimate is {ratio} times the {AGE_LABELS[REFERENCE]} rate"
+    if reading in (SUGGESTED_HIGHER, SUGGESTED_LOWER):
+        more = "more" if reading == SUGGESTED_HIGHER else "less"
+        return (
+            f"Per kilometre driven, the data only suggest that {who} {verb} {more} often than "
+            f"{reference}, by an amount not established: {estimate}."
+        )
     if reading in (HIGHER, LOWER) and conditional:
         more = "more" if reading == HIGHER else "less"
         return (
@@ -140,6 +153,12 @@ def _detail(group: str, shown: dict[str, object], reading: str, side: str) -> st
     elif reading in (HIGHER, LOWER):
         side = "above" if reading == HIGHER else "below"
         spread += f", {side} the {AGE_LABELS[REFERENCE]} rate under every assumption tested"
+    elif reading in (SUGGESTED_HIGHER, SUGGESTED_LOWER):
+        side, end = ("above", "lowest") if reading == SUGGESTED_HIGHER else ("below", "highest")
+        spread += (
+            f", {side} the {AGE_LABELS[REFERENCE]} rate under every assumption tested, but the "
+            f"{end} comes from {ONE_PART}, whose sampling error the range leaves out"
+        )
     return f"{AGE_LABELS[group]}: {sampling}; {spread}."
 
 
@@ -210,7 +229,8 @@ def _per_km(numbers: dict[str, object], measure_id: str, groups: tuple[str, ...]
         shown = per_km_ratio(numbers, group, measure)
         se_low, se_high = _errors(numbers, measure_id, group, row)
         side = side_of_one(row.ratio_low, row.ratio_high, se_low, se_high)
-        reading = verdict(row, se_low, se_high)
+        end = part_end(numbers, group, measure)
+        reading = verdict(row, se_low, se_high, end is not None and bool(end["crosses"]))
         out[group] = {
             "label": AGE_LABELS[group],
             "value": float(row.ratio),

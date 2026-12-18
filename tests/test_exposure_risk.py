@@ -603,6 +603,37 @@ def test_ranges_surround_the_published_estimate(
     assert {"16-29", "30-44", "45-64", "65+", "men to women"} == set(killed.index)
 
 
+def test_a_range_end_from_one_part_of_the_province_carries_that_parts_sampling_error(
+    ranges_table, rates_table
+) -> None:
+    # The profile of one part of the province alone is named in the labels of the alternatives
+    # and read back from them; a label that starts with another profile names no part.
+    for area in exposure.AREAS:
+        label = f"{ranges.part_alone(area)}; split at 75: equal km per licence holder"
+        assert ranges.part_of(label) == area
+    assert ranges.part_of("Barcelona-area survey alone; remainder: MOVILIA long journeys") is None
+    assert ranges.part_of("central") is None
+    # The end nearest 1, scaled by that part's own relative 95% interval of involvement (at 65
+    # and over for the older groups): at 75 and over the lowest alternative, from one part
+    # alone, would reach below 1; at 18-29 the lowest, from another part alone, stays above it.
+    involved = ranges_table[ranges_table.measure == "involved per km"].set_index("group")
+    oldest = ranges.part_end(involved.loc["75+"], rates_table)
+    own = rates_table[
+        (rates_table.method == national.part_method(oldest["area"])) & (rates_table.group == "65+")
+    ].iloc[0]
+    assert oldest["end"] == involved.loc["75+", "range_min"]
+    assert oldest["reach"] == pytest.approx(
+        oldest["end"] * own.involved_ratio_low / own.involved_ratio
+    )
+    assert oldest["crosses"] and oldest["reach"] < 1 < oldest["end"]
+    young = ranges.part_end(involved.loc["16-29"], rates_table)
+    assert young is not None and not young["crosses"] and young["reach"] > 1
+    # A range that includes 1 has no such end, and nor has one whose end comes from a whole
+    # survey (30-44: the Madrid survey per licence holder).
+    assert ranges.part_end(involved.loc["65-74"], rates_table) is None
+    assert ranges.part_end(involved.loc["30-44"], rates_table) is None
+
+
 def test_the_grid_of_alternatives_contains_the_central_combination_once() -> None:
     grid = ranges.alternatives()
     assert (grid.label == "central").sum() == 2  # involved and killed

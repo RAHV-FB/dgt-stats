@@ -177,7 +177,8 @@ the range covers that difference.
 What the tables show: the direction at 18-29 holds under every alternative, 30-44 is modestly above
 the reference under every alternative, at 65 and over as a whole the range includes 1, at 65-74 the
 sampling interval lies above 1 but the range includes 1, so a difference is not established, and
-for 75 and over, on the splits tried, the range lies above 1 (next section).
+for 75 and over, on the splits tried, the range lies above 1 but its lower end rests on one part of
+the Barcelona area alone, so the direction is only suggested (next section).
 
 ## Drivers aged 75 and over
 
@@ -198,12 +199,18 @@ faster than at 65-74 since; moving the survey's ratio forward with that growth, 
 licence holder had kept the 2018 pattern, lowers the estimate. The Madrid survey also counts only
 people living in households, not in care homes; if care-home residents drive less than people of
 their age at home, the estimate is too low, so the top of the range is not a limit. The range for 75
-and over lies above 1 under every split and alternative tried, so the data suggest that these
-drivers are involved more often per kilometre, by an amount that depends on the split, which no
-survey here measures. Its lower end lies near 1: it comes from equal kilometres per licence holder
-at both ages with one part of the Barcelona area alone (the rest of the metropolitan area), and in
-the previous edition of these estimates, on the EMEF 2022-2024, Barcelona city's profile alone took
-it to 0.97. What they show with no kilometres is that a crash is far more often fatal for them.
+and over lies above 1 under every split and alternative tried, but its lower end lies near 1 and
+comes from one combination: the profile of one part of the Barcelona area alone (the rest of the
+metropolitan area), MOVILIA's weekend trips as the age mix of both the weekends and holidays and the
+remainder, and equal kilometres per licence holder at 65-74 and 75 and over (`range_min_from`). The
+dozen lowest all combine equal kilometres per licence holder with the rest of the metropolitan area
+or of the metropolitan region alone. A profile of one part alone rests on a fraction of the survey's
+respondents, and the range leaves out its sampling error: scaled by that part's own 95% sampling
+interval at 65 and over (`risk_national_rates`), the lower end would fall below 1. In the previous
+edition of these estimates, on the EMEF 2022-2024, the same mixes and split with Barcelona city's
+profile alone took it to 0.97. So the data only suggest that these drivers are involved more often
+per kilometre, by an amount that depends on the split, which no survey here measures. What they show
+with no kilometres is that a crash is far more often fatal for them.
 
 The EMEF's respondents aged 65 and over are in work more often in 2023-2025 than the census counts
 for Catalonia (`emef_employment_benchmark`); setting the share to the census lowers the 65-and-over
