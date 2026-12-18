@@ -21,7 +21,7 @@ holder and once involved (`drivers_sex_ratios`). The per-kilometre results depen
 
 ## The data
 
-**EMEF, 2014-2024.** The Enquesta de mobilitat en dia feiner is the annual survey of the mobility of
+**EMEF, 2014-2025.** The Enquesta de mobilitat en dia feiner is the annual survey of the mobility of
 residents aged 16 and over on a working day in the planning area of the Autoritat del Transport
 Metropolità of the Barcelona area, run with Idescat and the Institut Metròpoli. The public files
 (`data/raw/emef/<year>/`) hold, for each year, a respondent file (including respondents who made no
@@ -30,7 +30,7 @@ by year, which column holds each harmonised variable and what its codes mean, `i
 checks the files, `distance.py` turns distance bands into road kilometres and `exposure.py`
 estimates driving.
 
-The eleven years are made comparable variable by variable, each checked against that year's own
+The editions are made comparable variable by variable, each checked against that year's own
 dictionary and the codes present in the file; where the two disagree the file wins.
 
 * *Weight.* `PESAIX`, the respondent expansion factor, constant over a respondent's trips; a
@@ -43,17 +43,20 @@ dictionary and the codes present in the file; where the two disagree the file wi
 * *Age.* The published group: 16-29, 30-64 and 65 and over in every year, with 30-44 and 45-64 apart
   from 2019. No year publishes exact age or a split of 65 and over.
 * *Survey area.* It changed over the years and became the province of Barcelona in 2019. The
-  estimates for Spain use the 2022-2024 editions, which share one area.
+  estimates for Spain use the three latest editions (2023-2025), which share one area.
 * *Distance.* A trip's straight-line distance in seven bands exists only from 2021; before 2021 there
-  is only duration.
+  is only duration. From 2025 the trip file also gives the straight-line distance itself, in
+  metres, which is not a distance by road; the estimates do not read it, so that every edition
+  from 2021 is estimated alike, and it is used to check them (below).
 * *Mobility professionals,* who make many work trips a day, have only their journey to and
   from work described. Their driving at work is outside the survey's kilometres.
 
 `ingest.validate()` runs a set of checks per year (respondent and trip counts, weights summing to
-the survey universe, unique keys, code meanings, the 2024 renamed columns), and the readers every
-estimate goes through run them first and stop if one fails. `tests/test_emef.py` asserts that they
-pass, that the typed universes, samples and published 2024 figures are in the archived documents,
-that the published 2024 figures of the survey are reproduced from the microdata, and that the
+the survey universe of Table 1 of the survey's technical document, unique keys, code meanings, the
+2024 renamed columns, the 2025 distance inside its band), and the readers every estimate goes
+through run them first and stop if one fails. `tests/test_emef.py` asserts that they pass, that
+the typed universes, samples and published figures are in the archived documents, that the
+published 2024 and 2025 figures of the survey are reproduced from the microdata, and that the
 distance model reproduces the benchmarks of the survey's own reports. None of this writes a table.
 Following the survey's own rule, no EMEF estimate resting on fewer than 20 sample observations is
 published, and no table with fewer than 60% of its cells publishable: the tables leave such a cell
@@ -86,6 +89,14 @@ coordinates. The report is not archived in the repository; the ratio and the rep
 used to check the model are transcribed in `emef/distance.py`. A common ratio multiplies every age
 group's kilometres alike, so it changes the level of the rates and hardly the ratios between ages.
 
+The 2025 trip file also gives the straight-line distance itself (`DISTANCIA`, in metres; not a
+distance by road), which the model never reads, so it checks the model against a measure the model
+was not fitted to (`emef_band_validation`). For car-driver trips the model's mean distance is close
+to the measured one in every band under 100 km and too high in the open band over 100 km, where it
+extrapolates; that band holds a few dozen trips, so over all bands the model is a little high. Each
+age group's distance is within a few per cent of the measured one; carried into the ratios to
+drivers aged 45-64, the differences would move them by a few per cent, far less than the ranges.
+
 Trips without a band, and trips whose band cannot be reached in their duration, take the model's
 mean given duration, but no more than the duration allows at a long-distance door-to-door speed
 (`exposure.UNBANDED_MAX_SPEED`). A trip whose origin or destination zone is not recorded is taken to
@@ -96,7 +107,7 @@ why the other treatments of trip distances are tried in the ranges (three of the
 ## From the survey to Spain
 
 The central object is the car-driver kilometres per resident, by sex and age group, on a working
-day (`emef_exposure_contemporary`, 2022-2024). Each survey's kilometres per resident are applied to
+day (`emef_exposure_contemporary`, 2023-2025). Each survey's kilometres per resident are applied to
 the population of Spain by sex and single year of age (INE, 1 July 2025), which gives each age
 group's share of the car kilometres (`risk_national_shares`). This assumes that residents of Spain
 of a given age and sex drive in the same proportion to one another as the survey's residents.
@@ -164,8 +175,9 @@ Spain: at 30-44 and at 65 and over the two surveys' estimates differ by more tha
 the range covers that difference.
 
 What the tables show: the direction at 18-29 holds under every alternative, 30-44 is modestly above
-the reference under every alternative, 65-74 cannot be told apart from it, at 65 and over as a whole
-the range includes 1, and for 75 and over no direction is established.
+the reference under every alternative, at 65 and over as a whole the range includes 1, at 65-74 the
+sampling interval lies above 1 but the range includes 1, so a difference is not established, and
+for 75 and over, on the splits tried, the range lies above 1 (next section).
 
 ## Drivers aged 75 and over
 
@@ -173,8 +185,8 @@ The EMEF's public files group everyone aged 65 and over (earlier editions of the
 65-74 and 75 and over as separate strata, but no public file separates them). The split of its
 65-and-over kilometres between 65-74 and 75 and over is taken from the Madrid survey's ratio of
 kilometres per resident, which makes the estimate for 75 and over a *conditional* estimate: it holds
-if people aged 75 and over in Spain in 2025 drive as much less than those aged 65-74 as in Madrid
-in 2018. Four other splits are tried (`risk_older_split`). Madrid's kilometres per licence holder
+if people aged 75 and over in Spain in 2025 drive as much less than those aged 65-74 as in Madrid in
+2018. Four other splits are tried (`risk_older_split`). Madrid's kilometres per licence holder
 applied to Spain's licence holders stay close to the central split, because licence holding falls
 from 65-74 to 75 and over about as much in the province of Madrid as in Spain; equal kilometres per
 licence holder at both ages give the lowest ratios. Per licence holder, Madrid's men aged 75 and
@@ -186,11 +198,14 @@ faster than at 65-74 since; moving the survey's ratio forward with that growth, 
 licence holder had kept the 2018 pattern, lowers the estimate. The Madrid survey also counts only
 people living in households, not in care homes; if care-home residents drive less than people of
 their age at home, the estimate is too low, so the top of the range is not a limit. The range for 75
-and over includes 1, so the data do not establish that these drivers are involved more often per
-kilometre, or by how much. What they do show, with no kilometres, is that a crash is far more often
-fatal for them.
+and over lies above 1 under every split and alternative tried, so the data suggest that these
+drivers are involved more often per kilometre, by an amount that depends on the split, which no
+survey here measures. Its lower end lies near 1: it comes from equal kilometres per licence holder
+at both ages with one part of the Barcelona area alone (the rest of the metropolitan area), and in
+the previous edition of these estimates, on the EMEF 2022-2024, Barcelona city's profile alone took
+it to 0.97. What they show with no kilometres is that a crash is far more often fatal for them.
 
-The EMEF's respondents aged 65 and over are in work more often in 2022-2024 than the census counts
+The EMEF's respondents aged 65 and over are in work more often in 2023-2025 than the census counts
 for Catalonia (`emef_employment_benchmark`); setting the share to the census lowers the 65-and-over
 kilometres per resident slightly (`emef_sensitivity`).
 
@@ -210,12 +225,12 @@ the kilometres takes that part to be the trip's road length up to a set number o
 3 km, the mean length of a trip inside the city, 10 km, or the whole trip (`crossing_cap_km`). The
 first and the last are extremes, since a crossing trip lies partly, and never wholly, inside the
 city. They bound the residents' kilometres inside the city but not the ratios between ages: drivers
-aged 45-64 make more of their city driving on crossing trips, and drivers aged 65 and over make
-longer ones, so both extremes give the older drivers a lower ratio than the three versions between
-them. The methodology page tabulates the two extremes and the middle version and gives the other two
-in its text. The intervals treat respondents as independent although the survey samples them in
-clusters, so they are probably too narrow, and the inside-city kilometres of the youngest group
-rest on few respondents (`respondents_with_km`).
+aged 45-64 make more of their city driving on crossing trips, so counting none of a crossing trip
+gives the older drivers the lowest ratio, and neither extreme gives the highest. The methodology
+page tabulates the two extremes and the middle version and gives the other two in its text. The
+intervals treat respondents as independent although the survey samples them in clusters, so they are
+probably too narrow, and the inside-city kilometres of the youngest group rest on few respondents
+(`respondents_with_km`).
 
 The crashes include drivers whose kilometres the survey does not count, mostly of working age, so
 the older drivers' ratio is more likely biased down than up. Two variants of the count, each applied
@@ -226,10 +241,14 @@ motive was recorded, and the police record no motive for about half of the drive
 the survey records residents' trips on work errands and leaves undescribed only the trips at work of
 people who drive for a living. Leaving out the crashes whose only casualties refused medical care,
 which DGT would not count as injury crashes, lowers the older drivers' ratio. Every 95% interval at
-65 and over, under each count and version, includes 1, except with on-duty drivers left out and at
-most 10 km of each crossing trip counted, where the lower end lies just above 1, by less than its
-Monte Carlo error. Every interval is also probably too narrow, so the comparison cannot tell the
-older drivers' rate inside the city from that of drivers aged 45-64.
+65 and over, under each count and version, includes 1 or reaches it within Monte Carlo error, except
+with on-duty drivers left out and at most 10 km of each crossing trip counted, where it lies above
+1. Every interval is also probably too narrow, so the comparison cannot tell the older drivers' rate
+inside the city from that of drivers aged 45-64. The kilometres of the latest edition alone, the
+crashes' year, are a sensitivity (`risk_barcelona_latest_survey`): with a third of the sample, the
+inside-city kilometres at 18-29 rest on too few respondents for the survey's rule and are left
+empty, and at 65 and over the version that counts crossing trips in full has an interval above 1,
+while the other versions' intervals include 1 or reach it.
 
 ## Men and women
 
@@ -238,9 +257,9 @@ by age group and under every profile, `risk_sex_per_km_by_age`). The range for m
 varies only the regional profile, each survey also carried per licence holder; in every profile the
 kilometres outside the surveys' working days keep the working-day split by sex. At 18 and over,
 neither sex is shown to be involved more often per kilometre (the range spans 1), crude or at equal
-age, while men are killed far more often. The overall ratio hides a difference by age: men aged
-18-29 are involved more often than women per kilometre under every regional profile, while men aged
-30-64 are involved less often on the central estimate but not under every regional profile.
+age, while men are killed far more often. By age, the central estimate puts men aged 18-29 above
+women per kilometre and men aged 30-64 below them, but at every age some regional profile gives the
+other side of 1 (at 18-29, Barcelona city alone).
 
 Both surveys describe metropolitan areas. Within the Barcelona-area survey men drive a smaller share
 of the car kilometres the farther from the city, and the ratio of men's involvement per kilometre to
@@ -270,3 +289,5 @@ and at equal age (the Mantel-Haenszel ratio over age bands).
 * The two surveys come from the provinces with Spain's lowest licence holding at 18-29 relative to
   45-64, so the 18-29 ratio more likely errs high than low.
 * DGT describes its kilometre totals as valid only in aggregate.
+* The distance model's estimates are too high for trips over 100 km in a straight line, against the
+  distance the 2025 files give (`emef_band_validation`); few trips are that long.
