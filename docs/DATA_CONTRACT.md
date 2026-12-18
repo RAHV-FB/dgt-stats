@@ -82,9 +82,9 @@ category and mean kilometres tables 5 and 6 of the 2025 release set side by side
 followed the approach of 2022, with the models refitted and some variables changed (DGT's 2023
 report, pp. 4, 11 and 12); the 2024 one used a different method; and the 2025 one followed that
 method but fitted its models to the 2025 inspections, with other variables in the model of every
-vehicle type but cars (DGT's 2025 report, pp. 4, 12 and 14, cited for the method). So a change from 2022 or
-2023 to 2024, or from 2024 to 2025, is never read as a change in travel; only 2022 and 2023 are
-compared. A year's kilometres are a rate for that year (each vehicle's annualised reading at its
+vehicle type but cars (DGT's 2025 report, pp. 4, 12 and 14, cited for the method). So a change from
+2022 or 2023 to 2024, or from 2024 to 2025, is never read as a change in travel; only 2022 and 2023
+are compared. A year's kilometres are a rate for that year (each vehicle's annualised reading at its
 inspections of the year, or a model's estimate) and are paired with crashes and licence holders of
 the same year, nationally, by matching vehicle categories: table 5's vehicle-kilometres of a year
 go with the vehicles in that year's crashes, its tractor units summed with heavy trucks and its

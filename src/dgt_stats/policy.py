@@ -116,8 +116,8 @@ Z95 = 1.959963984540054
 # often and covered too little. The notes also cite Cho, Kim and Hazlett, whose Gaussian-process
 # intervals widen where extrapolation makes plausible fits diverge, with interrupted time series
 # among their examples; that citation is defined once, in ``risk_trends``
-# (``CHO_KIM_HAZLETT_2026_CITATION``), which the long-run notes cite it from too. Both are read
-# from the papers' abstracts.
+# (``CHO_KIM_HAZLETT_2026_CITATION``), where the long-run notes read it too. Both are read from
+# the papers' abstracts.
 LINDEN_2026_CITATION = "Linden, 2026"
 LINDEN_2026_URL = "https://doi.org/10.1080/00949655.2026.2697351"
 
