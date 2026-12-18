@@ -154,6 +154,10 @@ def _conditional_rule(prose: str, rows: list[tuple[str, str]]) -> None:
     interval = span_text(madrid.ratio_low, madrid.ratio_high)
     quoted = False
     for sentence in re.split(r"(?<=[.;:])\s+(?=[A-Z])", prose):
+        # A sentence about drivers aged 18-29 alone quotes another ratio, whatever its value (on
+        # the EMEF 2023-2025 it prints as 2.6 too), as in the rule on the pages.
+        if "18–29" in sentence and "75" not in sentence:
+            continue
         if value.search(sentence):
             quoted = True
             # (a) a sentence that says it is not established, gives its range or names Madrid's
@@ -185,8 +189,10 @@ def _figures(page) -> tuple[str, list[list[str]]]:
 
 
 def test_the_75_plus_estimate_is_never_read_alone(browser, server) -> None:
-    # Whichever group it is set against, the figure for 75 and over is worded as not established,
-    # with its range and the Madrid split it rests on; 65-74 carries the same condition.
+    # Whichever group it is set against, the figure for 75 and over is worded as above the 45-64
+    # rate under every assumption tested by an amount not established, with its range and the
+    # Madrid split it rests on; 65-74 carries the same condition, and a difference from 45-64 is
+    # not established for it.
     page, errors = _open(browser, server, "driver-risk")
     measure = _per_km(tool_driver_risk.driver_data())
     oldest = measure["groups"]["75+"]
@@ -194,7 +200,8 @@ def test_the_75_plus_estimate_is_never_read_alone(browser, server) -> None:
         page.select_option("[name='a']", "75+")
         page.select_option("[name='b']", other)
         headline, detail = _text(page, "[data-headline]"), _text(page, "[data-detail]")
-        assert oldest["sentence"] in headline and "is not established" in headline, other
+        assert oldest["sentence"] in headline, other
+        assert "by an amount not established" in headline, other
         assert oldest["detail"] in detail and measure["condition"] in detail, other
         caption, rows = _figures(page)
         assert measure["condition"] in caption, other
@@ -202,7 +209,8 @@ def test_the_75_plus_estimate_is_never_read_alone(browser, server) -> None:
     page.select_option("[name='a']", "65-74")
     page.select_option("[name='b']", "45-64")
     assert measure["condition"] in _text(page, "[data-detail]")
-    assert "cannot be told apart" in _text(page, "[data-headline]")
+    headline = _text(page, "[data-headline]")
+    assert "is not established" in headline and "cannot be told apart" not in headline
     assert not errors
     page.close()
 

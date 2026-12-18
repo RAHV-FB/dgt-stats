@@ -580,12 +580,20 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
         assert span_text(row.ratio_low, row.ratio_high) in opening, group
         # A range end that one decimal would print as 1.0 gets two (0.95 lies below 1).
         assert span_text(row.range_min, row.range_max) in opening, group
-    assert "cannot be told apart" in opening and "is not established" in opening
+    # At 65-74 the range includes 1: a difference is not established, said in those words.
+    assert "For drivers aged 65–74 a difference from 45–64 is not established" in opening
+    assert "cannot be told apart" not in opening
     # The conditional estimate for 75 and over is not quoted there without its condition: the
-    # opening gives only its range; the section below gives the estimate with the condition.
+    # opening gives only its direction and range, which lies above 1; the section below gives
+    # the estimate with the condition.
     oldest = involved.loc["75+"]
-    assert f"not established (range {span_text(oldest.range_min, oldest.range_max)})" in opening
-    assert f"{oldest.ratio:.1f} times" not in opening
+    assert oldest.range_min > 1
+    oldest_clause = opening[opening.index("drivers aged 75 and over come out") :].split(";")[0]
+    assert (
+        "come out above the 45–64 rate under every assumption tested (range "
+        f"{span_text(oldest.range_min, oldest.range_max)})"
+    ) in oldest_clause
+    assert "times" not in oldest_clause
     # The 65-74 figure it does quote rests on the same split at 75, and it says so.
     assert (
         "the estimates at both ages rest on the Madrid survey's split of the 65-and-over "
@@ -613,11 +621,11 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
         row = involved.loc[group]
         assert span_text(row.ratio_low, row.ratio_high) in per_km, group
         assert span_text(row.range_min, row.range_max) in per_km, group
-    # The direction holds under every alternative only where the range excludes 1: at 18-29
-    # and 30-44, not at 65 and over.
+    # The direction holds under every alternative only where the range excludes 1: at 18-29,
+    # 30-44 and 75 and over, not at 65 and over taken together or at 65-74.
     assert (
-        "The direction of the differences holds under every assumption tested at 18–29 and "
-        "30–44, but not at 65 and over" in per_km
+        "The direction of the differences holds under every assumption tested at 18–29, 30–44 "
+        "and 75 and over, but not at 65 and over taken together or at 65–74" in per_km
     )
     assert "is robust" not in per_km
     young_row = involved.loc["18-29"]
@@ -633,9 +641,23 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
         f"people aged 75 and over in Spain in {national.YEAR} drive as much less than those "
         f"aged 65–74 as in Madrid in {edm2018.SURVEY_YEAR}" in per_km
     )
-    # 65-74 rests on the same split, and its bullet says so.
+    # 65-74 rests on the same split, and its bullet says so; its sampling interval lies above 1
+    # but its range includes 1.
     middle_bullet = re.search(r"<li><strong>65–74</strong>(.*?)</li>", per_km, re.S).group(1)
-    assert "an interval that reaches 1" in middle_bullet
+    mid = involved.loc["65-74"]
+    assert mid.ratio_low > 1 and mid.range_min < 1 < mid.range_max
+    assert (
+        f"has a sampling interval above 1 ({span_text(mid.ratio_low, mid.ratio_high)}) but a "
+        f"range of {span_text(mid.range_min, mid.range_max)}, which includes 1" in middle_bullet
+    )
+    # The bullet for 75 and over gives the direction and the range first, then the estimate
+    # with its condition.
+    oldest_bullet = re.search(r"<li><strong>75 and over</strong>(.*?)</li>", per_km, re.S).group(1)
+    assert oldest_bullet.startswith(
+        ": above the 45–64 rate under every assumption tested (range "
+        f"{span_text(oldest.range_min, oldest.range_max)}), by an amount not established."
+    )
+    assert "the range takes in the other splits tried" in oldest_bullet
     assert "rests on the Madrid survey's split of the 65-and-over kilometres at 75" in middle_bullet
     assert "survey cannot supply" not in per_km
     assert 'src="figures/dr1_involved_per_km.svg"' in per_km
@@ -739,22 +761,31 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
         & (by_age.measure == "involved per km")
         & (by_age.group == "18-29")
     ].iloc[0]
+    # By age the central estimate puts men above women at 18-29 and below them at 30-44 and
+    # 45-64, but at every age the range across the regional profiles includes 1.
+    assert young.ratio_low > 1 and young.range_low < 1 < young.range_high
     assert (
-        f"men aged 18–29 were involved {young.ratio_men_to_women:.1f} times as often as women "
-        f"per kilometre ({young.ratio_low:.1f}–{young.ratio_high:.1f}; range "
-        f"{young.range_low:.1f}–{young.range_high:.1f})"
+        "By age, the central estimate puts men aged 18–29 above women, at "
+        f"{young.ratio_men_to_women:.1f} times their rate per kilometre "
+        f"({young.ratio_low:.1f}–{young.ratio_high:.1f})"
     ) in sexes
-    # At 30-44 and 45-64 men are below women on the central estimate only: the ranges include 1.
     middle = by_age[
         (by_age.profile == national.CENTRAL_METHOD)
         & (by_age.measure == "involved per km")
         & by_age.group.isin(["30-44", "45-64"])
     ].set_index("group")
+    assert (middle.ratio_high < 1).all()
+    assert ((middle.range_low < 1) & (middle.range_high > 1)).all()
     spans = " and ".join(
         f"{middle.loc[g, 'range_low']:.2f}–{middle.loc[g, 'range_high']:.2f}"
         for g in ("30-44", "45-64")
     )
-    assert f"but their ranges ({spans}) include 1" in sexes
+    assert (
+        "but at every age the range across the regional profiles includes 1: "
+        f"{young.range_low:.1f}–{young.range_high:.1f} at 18–29, the lowest from Barcelona city "
+        f"alone, and {spans}."
+    ) in sexes
+    assert "men aged 18–29 were involved" not in sexes
     assert "On the central estimate of the kilometres" in sexes
     assert f"Per kilometre in {national.YEAR}" in sexes
     assert 'src="figures/a3_sex_ratios.svg"' in sexes
@@ -812,7 +843,10 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     # splits at 75 and the averaged interval with the earlier profile's figures (13,000 together),
     # and since then the qualifications and other versions of the comparison inside Barcelona and
     # the comparison of men and women per car-licence holder; each of those two fitted under
-    # 12,000 characters alone, and with the rest they need 16,300.
+    # 12,000 characters alone, and with the rest they need 16,300. The 2025 update added the check
+    # of the distance model against the survey's measured distances and the comparison inside
+    # Barcelona on the latest edition alone within the same length, leaving the earlier
+    # profile's figures to the technical documentation.
     assert len(re.sub(r"<[^>]+>", "", per_km)) < 16_300
     # The coverage of DGT's kilometres: the working days' share and the table of its parts.
     parts = pd.read_csv(TABLES_DIR / "risk_coverage.csv").set_index("component")
@@ -868,8 +902,8 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     assert (
         f"raises it in every version, to {on_duty.ratio_to_45_64.min():.1f}–"
         f"{on_duty.ratio_to_45_64.max():.1f}; the highest, counting at most "
-        f"{top.crossing_cap_km:g} km of each crossing trip, is {top.ratio_to_45_64:.1f} "
-        f"(95% interval {site_numbers.joint_interval(top)},"
+        f"{top.crossing_cap_km:g} km of each crossing trip, is {top.ratio_to_45_64:.1f} (95% "
+        f"interval {site_numbers.joint_interval(top)}, above 1)."
     ) in bcn
     drivers = city[city.denominator == city_design.VERSIONS[0]].set_index("age4")
     unknown = (drivers.motive_not_recorded_share * drivers.drivers_involved).sum() / (
@@ -886,23 +920,43 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     ].set_index("denominator")
     drop = older.ratio_to_45_64 - refused.ratio_to_45_64.reindex(older.index)
     assert f"ratio by {drop.min():.2f}–{drop.max():.2f} in every version" in bcn
-    # Every interval at 65 and over includes 1 but the highest. That one does not, but only by
-    # less than the Monte Carlo error of its lower end, which prints as 1.0: the notes say so
-    # beside it, and rest the reading on that and on the intervals being too narrow.
+    # The highest interval at 65 and over, with the on-duty drivers left out, lies above 1 by
+    # more than three Monte Carlo errors of its lower end. Every other one includes 1 or starts at
+    # 1.0 as printed (an end within three such errors of 1, so which side of 1 it lies on is not
+    # settled). The notes say so, and rest the reading on those and on the intervals being too
+    # narrow.
     every = city_all[city_all.age4 == "65+"].set_index(["numerator", "denominator"])
     rest = every.drop(index=(city_design.NUMERATORS[1], top.name))
-    assert ((rest.ratio_low < 1) & (rest.ratio_high > 1)).all()
-    assert 0 < top.ratio_low - 1 < top.mc_se_low
-    assert site_numbers.joint_interval(top).startswith("1.0–")
+    assert top.ratio_low - 1 > 3 * top.mc_se_low
+    for name, row in rest.iterrows():
+        shown = site_numbers.joint_interval(row)
+        assert row.ratio_low < 1 < row.ratio_high or shown.startswith("1.0–"), name
     assert (
-        f"(95% interval {site_numbers.joint_interval(top)}, whose lower end lies just above 1, "
-        "by less than its Monte Carlo error)"
-    ) in bcn
-    assert (
-        "All the other 95% intervals at 65 and over, under each count and version, include 1, and "
-        "every interval is probably too narrow, so this comparison cannot tell the older "
-        "drivers' rate from that of drivers aged 45–64" in bcn
+        "All the other 95% intervals at 65 and over, under each count and version, include 1 or "
+        "start at 1.0, and every interval is probably too narrow, so this comparison cannot tell "
+        "the older drivers' rate from that of drivers aged 45–64" in bcn
     )
+    # The latest survey edition alone, the crashes' year: the older drivers' ratio across the
+    # five versions, the highest with its interval, which lies above 1 while every other version's
+    # includes 1 or starts at 1.0 as printed, and the young respondents too few to publish.
+    latest = pd.read_csv(TABLES_DIR / "risk_barcelona_latest_survey.csv")
+    latest_older = latest[latest.age4 == "65+"].set_index("denominator")
+    latest_top = latest_older.loc[latest_older.ratio_to_45_64.idxmax()]
+    assert latest_top.ratio_low - 1 > 3 * latest_top.mc_se_low
+    for name, row in latest_older.drop(index=latest_top.name).iterrows():
+        shown = site_numbers.joint_interval(row)
+        assert row.ratio_low < 1 < row.ratio_high or shown.startswith("1.0–"), name
+    empty = latest[latest.suppressed]
+    assert list(empty.age4) == ["18-29"] and empty.ratio_to_45_64.isna().all()
+    assert (
+        f"On the EMEF {int(latest.survey_year.iloc[0])} alone, the older drivers' ratio is "
+        f"{latest_older.ratio_to_45_64.min():.1f}–{latest_older.ratio_to_45_64.max():.1f} across "
+        "the five versions, highest counting each crossing trip in full (interval "
+        f"{site_numbers.joint_interval(latest_top)}; the others include 1 or start at 1.0); at "
+        f"18–29 the inside-city kilometres rest on {int(empty.respondents_with_km.iloc[0])} "
+        "respondents, too few to publish"
+    ) in bcn
+    assert 'href="tables/risk_barcelona_latest_survey.csv"' in bcn
     # Drivers of unrecorded age: many fled, and those of recorded age who fled were younger, on
     # the share under 45, tested against those who stayed.
     from scipy import stats
@@ -934,18 +988,23 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         assert f"{row.involved_ratio_low:.1f}–{row.involved_ratio_high:.1f}" in per_km, method
     assert "interval of an equal-weight average of the two surveys" in per_km
     assert "differ by more than chance at 30–44 and at 65 and over" in per_km
-    # Until the profile changed, the published estimates were the Barcelona-area profile's.
+    # Until the profile changed, the published estimates were the Barcelona-area profile's. The
+    # technical documentation says so and that they lie inside the ranges; the notes leave the
+    # history out to stay short.
     earlier = rates.loc[(national.BARCELONA_METHOD, "18-29")]
     split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
     split = split[
         (split.profile == national.BARCELONA_METHOD)
         & (split.assumption == national.REFERENCE_SPLIT)
     ].set_index("group")
-    assert f"profile alone, which gives {earlier.involved_ratio:.1f} times the 45–64 rate" in per_km
-    assert (
-        f"{split.loc['75+', 'ratio_to_45_64']:.1f} times at 75 and over (95% sampling interval "
-        f"{split.loc['75+', 'ratio_low']:.1f}–{split.loc['75+', 'ratio_high']:.1f})" in per_km
-    )
+    for group, value in (
+        ("18-29", earlier.involved_ratio),
+        ("75+", split.loc["75+", "ratio_to_45_64"]),
+    ):
+        assert involved.loc[group, "range_min"] <= value <= involved.loc[group, "range_max"]
+    exposure_doc = (PROJECT_ROOT / "docs" / "DRIVER_AGE_EXPOSURE.md").read_text(encoding="utf-8")
+    assert "the published estimates used the Barcelona-area profile alone" in exposure_doc
+    assert "Earlier versions of this site" not in per_km
     # Men and women: what the range covers and which way the metropolitan surveys lean; car
     # drivers per car-licence holder, and what counting licence holders of any class would do.
     assert "varies only the regional profile" in per_km
@@ -978,7 +1037,12 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     # (women given men's fall, which sets the top, and licence holding moved to 2025, lower) and
     # the range that includes 1; it is the survey's public files that group 65 and over.
     row = involved.loc["75+"]
-    assert f"({span_text(row.range_min, row.range_max)}) includes 1" in section
+    assert row.range_min > 1
+    assert (
+        f"the range ({span_text(row.range_min, row.range_max)}) lies above 1 under every split "
+        "and alternative tried" in section
+    )
+    assert "by an amount that depends on the split" in section
     assert "conditional estimate" in section
     assert (
         f"people aged 75 and over in Spain in {national.YEAR} drive as much less than those "
@@ -1008,10 +1072,11 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
 
 
 def test_the_75_and_over_range_reads_the_same_everywhere(built: Path) -> None:
-    # The lower end of the 75-and-over range of involvement per km lies just below 1. Printed at
-    # one decimal it would read 1.0, as if the range touched 1, so every end is printed by
-    # ranges.end_text: the range reads the same on each page that gives it, in the findings and
-    # in the driver risk comparison's data, and its one-decimal form appears nowhere.
+    # The lower end of the 75-and-over range of involvement per km has lain near 1 (0.97 with the
+    # EMEF 2022-2024, 1.11 with 2023-2025). Printed at one decimal an end just below 1 would read
+    # 1.0, as if the range touched 1, so every end is printed by ranges.end_text: the range reads
+    # the same on each page that gives it, in the findings and in the driver risk comparison's
+    # data, and where its one-decimal form differs, that form appears nowhere.
     table = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
     row = table[table.measure == "involved per km"].set_index("group").loc["75+"]
     shown = span_text(row.range_min, row.range_max)

@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from dgt_stats import codes, factors, features, labels, plots, policy, seasonality, summaries
+from dgt_stats.emef import exposure as emef_exposure
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 
@@ -593,7 +594,11 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
 
 # --------------------------------------------------------------------------- driver age per km
 
-EMEF_SOURCE = "ATM, Idescat and Institut Metròpoli, Enquesta de mobilitat en dia feiner 2022–2024"
+# The EMEF editions the kilometres pool (``emef.exposure.CONTEMPORARY_YEARS``).
+EMEF_SOURCE = (
+    "ATM, Idescat and Institut Metròpoli, Enquesta de mobilitat en dia feiner "
+    f"{min(emef_exposure.CONTEMPORARY_YEARS)}–{max(emef_exposure.CONTEMPORARY_YEARS)}"
+)
 EDM_SOURCE = "CRTM, Encuesta Domiciliaria de Movilidad 2018 (Powered by CRTM)"
 GROUP_LABELS = {
     "18-29": "18–29",

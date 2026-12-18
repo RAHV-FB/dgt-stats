@@ -97,11 +97,22 @@ def verdict(row: pd.Series, se_low: float, se_high: float) -> str:
     return UNSETTLED
 
 
-def _sentence(group: str, value: float, ratio: str, verb: str, reading: str) -> str:
-    """The headline for one group's ratio per km, worded by what the ratio establishes."""
+def _sentence(
+    group: str, value: float, ratio: str, verb: str, reading: str, conditional: bool = False
+) -> str:
+    """The headline for one group's ratio per km, worded by what the ratio establishes. A
+    conditional figure (65-74 and 75 and over, on a split of the 65-and-over kilometres) whose
+    direction holds under every assumption tested gives that direction, not its size, which
+    depends on the split."""
     who = f"drivers aged {AGE_LABELS[group]}"
     reference = f"drivers aged {AGE_LABELS[REFERENCE]}"
     estimate = f"the estimate is {ratio} times the {AGE_LABELS[REFERENCE]} rate"
+    if reading in (HIGHER, LOWER) and conditional:
+        more = "more" if reading == HIGHER else "less"
+        return (
+            f"Per kilometre driven, {who} {verb} {more} often than {reference} under every "
+            f"assumption tested, by an amount not established: {estimate}."
+        )
     if reading in (HIGHER, LOWER):
         return f"Per kilometre driven, {who} {verb} {ratio} times as often as {reference}."
     if reading == INDISTINCT:
@@ -211,7 +222,9 @@ def _per_km(numbers: dict[str, object], measure_id: str, groups: tuple[str, ...]
             "interval": shown["interval"],
             "range": shown["range"],
             "verdict": reading,
-            "sentence": _sentence(group, float(row.ratio), str(shown["ratio"]), verb, reading),
+            "sentence": _sentence(
+                group, float(row.ratio), str(shown["ratio"]), verb, reading, group in SPLIT_GROUPS
+            ),
             "detail": _detail(group, shown, reading, side),
             "conditional": group in SPLIT_GROUPS,
         }
@@ -388,28 +401,29 @@ def _sex_measures() -> dict[str, object]:
                 for group in PROFILE_GROUPS
             },
         }
-    # The ratio at 18 and over hides a difference by age, which the tool states beside it: men
-    # aged 18-29 are involved more often under every regional profile, while at 30-44 and 45-64
-    # the central estimate is below 1 but the range includes 1.
+    # The tool states beside the ratio at 18 and over what it shows by age: the central estimate
+    # puts men above women at 18-29 and below them at 30-44 and 45-64, but at every age the range
+    # across the regional profiles includes 1, so no age shows a difference on every profile.
     young = by_age.loc[("involved per km", "18-29")]
     middle = [by_age.loc[("involved per km", group)] for group in ("30-44", "45-64")]
     if not (
-        sex_reading(young) == SEX_HIGHER
+        sex_reading(young) == SEX_UNSETTLED
+        and float(young.ratio_low) > 1
         and all(sex_reading(row) == SEX_UNSETTLED and float(row.ratio_high) < 1 for row in middle)
     ):
         raise ValueError(
-            "driver risk tool: the tables no longer show men aged 18-29 involved more often per "
-            "km under every regional profile, and men aged 30-64 less often on the central "
-            "estimate only"
+            "driver risk tool: the tables no longer show men aged 18-29 above women and men aged "
+            "30-64 below them on the central estimate only, every range including 1"
         )
     groups = km["involved_per_km"]["groups"]
     shown, ages = groups["18-29"], [groups[g] for g in ("30-44", "45-64")]
     km["involved_per_km"]["by_age"] = (
-        f"By age, men aged 18–29 were involved {shown['shown']} times as often as women per "
-        f"kilometre (95% sampling interval {shown['interval']}; range {shown['range']}). At "
-        f"30–44 and 45–64 the estimates are {ages[0]['shown']} and {ages[1]['shown']} times "
-        f"women's rate (95% sampling intervals {ages[0]['interval']} and {ages[1]['interval']}), "
-        f"but the ranges, {ages[0]['range']} and {ages[1]['range']}, include 1."
+        f"By age, the central estimate puts men above women at 18–29, at {shown['shown']} times "
+        f"their rate per kilometre (95% sampling interval {shown['interval']}), and below them at "
+        f"30–44 and 45–64, at {ages[0]['shown']} and {ages[1]['shown']} times "
+        f"({ages[0]['interval']} and {ages[1]['interval']}), but every age's range across the "
+        f"regional profiles includes 1: {shown['range']}, {ages[0]['range']} and "
+        f"{ages[1]['range']}."
     )
     years = str(rates.years.iloc[0]).replace("-", "–")
     return {"bands": bands, "observed": observed, "per_km": km, "years": years}

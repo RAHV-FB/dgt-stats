@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from dgt_stats import edm2018, validate
+from dgt_stats import validate
 from dgt_stats.exposure_risk import national as national_rates
 from dgt_stats.paths import PROJECT_ROOT
 from dgt_stats.site import (
@@ -35,7 +35,7 @@ from dgt_stats.site import (
     vehicles,
 )
 from dgt_stats.site.components import SITE_URL, _fmt_int, _fmt_pct, _join, read_table
-from dgt_stats.site.numbers import INCLUDES, REACHES, per_km_ratio, side_of_one
+from dgt_stats.site.numbers import ABOVE, per_km_ratio, side_of_one
 from dgt_stats.site.regional_common import _year_label
 
 DOCUMENT = PROJECT_ROOT / "docs" / "FINDINGS.md"
@@ -419,7 +419,7 @@ def _drivers() -> list[str]:
     young = per_km_ratio(numbers, "18-29")
     middle = per_km_ratio(numbers, "30-44")
     ranges = numbers["involved_ranges"]
-    older = f.older.loc["65-74"]
+    older, oldest_km = f.older.loc["65-74"], f.older.loc["75+"]
     # Men against women: car drivers per car-licence holder (the pooled years, as on the drivers
     # page and in the driver risk tool), all motor-vehicle drivers for scale, and per km.
     killed_licence = f.adult.loc["deaths_per_million_licences"]
@@ -455,16 +455,23 @@ def _drivers() -> list[str]:
             "drivers aged 30-44 are only modestly above: under 1.5 times, and under twice the "
             "45-64 rate on every assumption": float(ranges.loc["30-44", "ratio"]) < 1.5
             and float(ranges.loc["30-44", "range_max"]) < 2,
-            "65-74 cannot be told apart from 45-64: its sampling interval includes 1, or reaches "
-            "it within Monte Carlo error": side_of_one(
+            "65-74: the sampling interval lies above 1, clear of Monte Carlo error, but the range "
+            "includes 1": side_of_one(
                 older.ratio_low, older.ratio_high, older.mc_se_low, older.mc_se_high
             )
-            in (INCLUDES, REACHES)
+            == ABOVE
             and float(ranges.loc["65-74", "range_min"])
             < 1
             < float(ranges.loc["65-74", "range_max"]),
-            "75 and over: the range includes no difference": float(ranges.loc["75+", "range_min"])
-            < 1,
+            "75 and over, on the splits at 75: the sampling interval and the range lie above 1, "
+            "the range's lower end under 1.5": side_of_one(
+                oldest_km.ratio_low,
+                oldest_km.ratio_high,
+                oldest_km.mc_se_low,
+                oldest_km.mc_se_high,
+            )
+            == ABOVE
+            and 1 < float(ranges.loc["75+", "range_min"]) < 1.5,
             "male car drivers die clearly more often per car-licence holder, also at equal age": (
                 float(killed_licence.low) > 1 and float(killed_licence.age_adjusted_low) > 1
             ),
@@ -473,11 +480,11 @@ def _drivers() -> list[str]:
             "per km neither sex is shown to be involved more often": float(involved_sex.range_low)
             < 1
             < float(involved_sex.range_high),
-            "per km men aged 18-29 are involved more often on every regional profile": float(
-                young_sex.ratio_low
-            )
-            > 1
-            and float(young_sex.range_low) > 1,
+            "per km no age group shows men involved more or less often than women on every "
+            "regional profile": all(
+                float(row.range_low) < 1 < float(row.range_high)
+                for row in (young_sex, *f.middle_sex)
+            ),
             "per km men are killed clearly more often on every regional profile": float(
                 killed_sex.range_low
             )
@@ -514,37 +521,38 @@ def _drivers() -> list[str]:
             "least often relative to those aged 45–64, so the estimate more likely errs high "
             "than low. Those aged 30–44 "
             "were modestly above (about "
-            f"{middle['ratio']} times; range {middle['range']}). Per kilometre in "
-            f"{national_rates.YEAR}, neither male nor female car drivers aged 18 and over are "
-            "shown to be in injury crashes more often (men "
+            f"{middle['ratio']} times; range {middle['range']}). Neither sex is shown to be in "
+            "injury crashes more often per kilometre, at 18 and over (men "
             f"{_times(involved_sex.ratio_men_to_women, 2)} times women's rate; range across "
-            f"regional profiles {_ci(involved_sex.range_low, involved_sex.range_high, 2)}), but "
-            f"men aged 18–29 are ({_times(young_sex.ratio_men_to_women)} times; range "
-            f"{_ci(young_sex.range_low, young_sex.range_high)}); men were killed "
+            f"regional profiles {_ci(involved_sex.range_low, involved_sex.range_high, 2)}) or at "
+            "any age; men were killed "
             f"{_times(killed_sex.ratio_men_to_women)} times as often (range "
             f"{_ci(killed_sex.range_low, killed_sex.range_high)}).",
         ),
         _claim(
+            "Weak",
+            "Per kilometre, car drivers aged 75 and over were in injury crashes above the 45–64 "
+            f"rate under every assumption tested (range {per_km_ratio(numbers, '75+')['range']}), "
+            "each with an assumed split of 65 and over at 75.",
+        ),
+        _claim(
             "Not established",
-            f"Car drivers aged 65–74 cannot be told apart from 45–64 per kilometre "
-            f"({per_km_ratio(numbers, '65-74')['ratio']} times; range "
-            f"{per_km_ratio(numbers, '65-74')['range']}); this and the 75-and-over result "
-            f"(range {per_km_ratio(numbers, '75+')['range']}) rest on Madrid's "
-            f"{edm2018.SURVEY_YEAR} split of the 65-and-over kilometres at 75, which the EMEF's "
-            "public files cannot check.",
+            "A difference per kilometre between car drivers aged 65–74 and 45–64. The estimate "
+            f"is {per_km_ratio(numbers, '65-74')['ratio']} times, but the range across "
+            f"assumptions ({per_km_ratio(numbers, '65-74')['range']}) includes 1.",
         ),
     ]
     return _section(
         5,
         "Which drivers are at higher risk?",
         "Older car drivers are likeliest to die once in a crash. Per kilometre, those aged "
-        "18–29 are clearly in one more often than those aged 45–64; the comparison at 75 and "
-        "over is not established.",
+        "18–29 are clearly in one more often than those aged 45–64; at 75 and over it is only "
+        "suggested.",
         claims,
-        "every result but the one for all motor-vehicle drivers is for private-car drivers (no "
-        "taxis or ride-hailing cars). No national source counts kilometres by driver age or sex, "
-        "so per-kilometre results rest on regional surveys (the Barcelona area's EMEF and "
-        f"Madrid's {edm2018.SURVEY_YEAR} survey).",
+        "results other than for all motor-vehicle drivers are of private-car drivers. No "
+        "national source counts kilometres by driver age or sex, so per-kilometre results rest on "
+        "regional surveys and on distance as exposure, for which time behind the wheel is an "
+        "alternative (Guillén et al., 2026).",
     )
 
 

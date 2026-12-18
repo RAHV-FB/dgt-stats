@@ -4,7 +4,8 @@ kilometre.
 No national source measures kilometres by the driver's age, so they are estimated.
 
 * **Profiles.** The EMEF's working-day car-driver km per resident by age group and sex (province
-  of Barcelona, 2022-2024; :func:`emef_profile`) and the Madrid household survey of 2018 (km per
+  of Barcelona, the three latest editions, ``emef.exposure.CONTEMPORARY_YEARS``;
+  :func:`emef_profile`) and the Madrid household survey of 2018 (km per
   resident by exact age; :func:`edm_profile`) are each applied to the population of Spain on 1
   July of :data:`YEAR` (INE, single years of age), which gives each age group's share of driving.
   This assumes that, within an age group and sex, residents of Spain drive in the same proportion

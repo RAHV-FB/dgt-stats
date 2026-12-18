@@ -1,4 +1,4 @@
-"""EMEF, the working-day mobility survey of the ATM of the Barcelona area, 2014–2024.
+"""EMEF, the working-day mobility survey of the ATM of the Barcelona area, from 2014.
 
 The public-use microdata have one respondent file and one trip file a year (``data/raw/emef``).
 :mod:`variables` records, year by year, which column holds each harmonised variable and what its

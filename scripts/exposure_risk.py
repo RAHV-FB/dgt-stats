@@ -54,6 +54,7 @@ def write(frame: pd.DataFrame, name: str) -> None:
 
 def run_barcelona() -> None:
     write(barcelona.rates(), "risk_barcelona_rates")
+    write(barcelona.latest_survey_rates(), "risk_barcelona_latest_survey")
 
 
 def run_national() -> None:

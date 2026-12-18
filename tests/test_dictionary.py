@@ -376,10 +376,16 @@ def test_the_survey_rule_is_stated_in_full(built: Path) -> None:
     coverage = dictionary.TABLES["risk_coverage"].columns["mix_share_65_plus"]
     assert "dictionaries ask that such a cell be marked '..'" in coverage
     assert "leaves it empty instead" in coverage and "own tables" not in coverage
-    # The citation the dictionaries give, with the body that publishes the survey.
-    assert "Enquesta de mobilitat en dia feiner 2024. Autoritat del Transport Metropolità" in (
-        dictionary.SOURCES["emef"].terms
-    )
+    # The citation the dictionaries give, with the body that publishes the survey, for the
+    # latest edition the tables read, in the words of that edition's dictionary (its Sumari
+    # sheet).
+    from dgt_stats.emef import exposure, ingest
+
+    latest = max(exposure.CONTEMPORARY_YEARS)
+    citation = f"Enquesta de mobilitat en dia feiner {latest}. Autoritat del Transport Metropolità"
+    assert citation in dictionary.SOURCES["emef"].terms
+    sumari = pd.read_excel(ingest.raw_path(latest, "dictionary"), sheet_name="Sumari", header=None)
+    assert any(citation in str(cell) for cell in sumari.to_numpy().ravel())
 
 
 def test_the_format_says_which_columns_are_rounded(built: Path) -> None:

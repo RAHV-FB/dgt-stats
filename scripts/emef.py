@@ -3,13 +3,15 @@
 Usage:
     python scripts/emef.py build      # data/processed/emef_{persons,trips}.parquet, after every
                                      # check passes (an export: the estimates read the raw files)
-    python scripts/emef.py exposure   # emef_exposure_contemporary, emef_sensitivity and the 65+
-                                     # employment benchmark
+    python scripts/emef.py exposure   # emef_exposure_contemporary, emef_sensitivity, the 65+
+                                     # employment benchmark and the distance bands against the
+                                     # distances themselves (emef_band_validation)
     python scripts/emef.py all
 
 Every estimate runs the harmonisation checks of ``ingest.validate`` first and stops if one fails.
-The checks themselves, the published 2024 figures, the distance report's benchmarks and the
-duration-only distance check are asserted by ``tests/test_emef.py`` and write no tables. ``all``
+The checks themselves, the published figures of the 2024 and 2025 summaries, the distance
+report's benchmarks and the duration-only distance check are asserted by ``tests/test_emef.py``
+and write no tables. ``all``
 takes about a minute.
 """
 
@@ -53,6 +55,7 @@ def run_exposure() -> None:
     write(exposure.contemporary(), "emef_exposure_contemporary")
     write(exposure.sensitivity(), "emef_sensitivity")
     write(exposure.employment_benchmark(), "emef_employment_benchmark")
+    write(exposure.band_validation(), "emef_band_validation")
 
 
 def main() -> None:
