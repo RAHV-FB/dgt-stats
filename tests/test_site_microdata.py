@@ -211,6 +211,21 @@ def test_barcelona_counts_are_set_beside_dgt_s_records_of_the_city(
         f"{_fmt_int(total.gu_crashes_refused_care_only)} crashes" in text
     )
     assert f"DGT also counts deaths within 30 days, {_fmt_int(total.dgt_deaths_30d)}" in text
+    # The attendance rule is DGT's definition, not a description of DGT's records: the totals
+    # leave open whether the records count the people who refused care. The definitions the note
+    # links to say the same.
+    assert (
+        "DGT's definition counts an injured person who was not in hospital for more than 24 "
+        "hours only if the health services attended them" in text
+    )
+    assert "DGT counts an injured person" not in text
+    assert (
+        f"DGT's records hold {_fmt_int(total.dgt_not_hospitalised_24h)} injured people who were "
+        "not in hospital for more than 24 hours against the force's "
+        f"{_fmt_int(total.gu_slight_injuries)} slightly injured" in text
+    )
+    assert "or some of each; the totals cannot tell which" in text
+    assert "by DGT's definition a slight injury needs medical care" in _plain(pages["data"])
     # The month that differs most is named with its counts; agreement of the totals is not read
     # as agreement of the records.
     gap = months.gu_crashes_with_victim - months.dgt_crashes_with_victim_24h
@@ -237,6 +252,7 @@ def test_barcelona_counts_are_set_beside_dgt_s_records_of_the_city(
     # The module that builds it no longer says Barcelona is compared with nothing.
     assert "compared with nothing" not in crosssource.__doc__
     assert "barcelona_vs_dgt" in crosssource.__doc__
+    assert "DGT's definition (Orden INT/2223/2014, annex II.B, 1.c)" in crosssource.__doc__
 
 
 def _fisher(a: pd.Series, b: pd.Series) -> float:

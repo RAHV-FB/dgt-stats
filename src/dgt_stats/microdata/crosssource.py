@@ -33,10 +33,12 @@ reads DGT's records alone):
    each under its own definitions. The Guàrdia Urbana's crash table holds every crash it attended,
    with or without a victim, and counts at 24 hours: deaths within 24 hours, serious injuries (more
    than 24 hours in hospital, with the people who died later) and slight injuries, among them the
-   people who refused medical care. DGT's records hold injury crashes, count their victims at 24
-   hours and at 30 days, and count a person injured but not hospitalised only if the health
-   services attended them (Orden INT/2223/2014, annex II.B). Close totals are not agreement of the
-   records: with no shared identifier, the counts cannot show that the two files hold the same
+   people who refused medical care. DGT's records hold injury crashes and count their victims at
+   24 hours and at 30 days. DGT's definition (Orden INT/2223/2014, annex II.B, 1.c) counts an
+   injured person who was not in hospital for more than 24 hours only if the health services
+   attended them; the totals cannot show whether DGT's records of the city leave out the people
+   who refused care, whom the force counts as slightly injured. Close totals are not agreement of
+   the records: with no shared identifier, the counts cannot show that the two files hold the same
    crashes, nor which crashes either leaves out.
 
 Nothing else meets Barcelona's files: INE's table is by province rather than municipality, and

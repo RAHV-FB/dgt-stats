@@ -513,17 +513,18 @@ what they hold. `Numero_morts` counts the deaths within 24 hours; `Numero_lesion
 people in hospital for more than 24 hours and those who died after the first 24 hours ("Mort
 (després de 24h posteriors accident)", which states no upper limit); and `Numero_lesionats_lleus`
 the slight injuries, among them the people who refused medical care ("Ferit lleu: Rebutja
-assistència sanitària"). DGT's records count at 24 hours and at 30 days, and count an injured person
-who was not in hospital for more than 24 hours only if "atendido por los servicios sanitarios
-correspondientes" (Orden INT/2223/2014, annex II.B, 1.c). In 2025 the force's crashes with a victim
-number 6,851, of the 7,741 it attended, and DGT's records with a victim within 24 hours 6,827; the
-victims 8,636 and 8,622; the seriously injured 249 and the people in hospital for more than 24 hours
-251; the deaths within 24 hours 11 and 13, and DGT's within 30 days 19. Month by month the crashes
-differ by at most 15, except in July (689 against 619). The force counts as slightly injured 762
-people who refused medical care, the only casualties its person table records in 459 crashes, yet
-DGT's records hold 8,358 injured people not in hospital against the force's 8,376 slightly injured:
-either DGT's records count those people too or they hold about as many other casualties that the
-force's file lacks. Close totals are not agreement of the records, and no crash is matched.
+assistència sanitària"). DGT's records count at 24 hours and at 30 days. DGT's definition (Orden
+INT/2223/2014, annex II.B, 1.c) counts an injured person who was not in hospital for more than 24
+hours only if "atendido por los servicios sanitarios correspondientes". In 2025 the force's crashes
+with a victim number 6,851, of the 7,741 it attended, and DGT's records with a victim within 24
+hours 6,827; the victims 8,636 and 8,622; the seriously injured 249 and the people in hospital for
+more than 24 hours 251; the deaths within 24 hours 11 and 13, and DGT's within 30 days 19. Month by
+month the crashes differ by at most 15, except in July (689 against 619). The force counts as
+slightly injured 762 people who refused medical care, the only casualties its person table records
+in 459 crashes, yet DGT's records hold 8,358 injured people who were not in hospital for more than
+24 hours against the force's 8,376 slightly injured: either DGT's records count those people too,
+or they hold about as many other casualties that the force's file lacks, or some of each. Close
+totals are not agreement of the records, and no crash is matched.
 
 ## Working-day mobility survey (`emef/`)
 
