@@ -19,8 +19,9 @@ import re
 from types import SimpleNamespace
 
 import pandas as pd
+from statsmodels.stats.multitest import multipletests
 
-from dgt_stats import codes, dgt_coding, features
+from dgt_stats import codes, dgt_coding, features, models
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -111,6 +112,16 @@ ALL_ZONES = "all zones"
 # Read as recorded in the municipality-year-zone cells left unread, no recorded circumstance's odds
 # ratio, in either regression, moves by this share or more.
 CELL_MOVE = 0.01
+# The odds ratios the notes give fitted on each period apart (``q3_period_refits``): the two crash
+# types and the location the page leads with.
+PERIOD_HEADLINES = (
+    ("crash_type", "pedestrian struck"),
+    ("crash_type", "head-on collision"),
+    (models.LOCATION, "interurban road, conventional"),
+)
+# A change between the periods is beyond chance when Holm's method, allowing for every recorded
+# circumstance and location compared, puts it below this level.
+PERIOD_ALPHA = 0.05
 
 CONDITION_LABELS = {
     "wet": "Wet surface",
@@ -534,6 +545,27 @@ def _facts() -> SimpleNamespace:
     junction_from = periods.loc[("from", "all provinces", *junction_key)]
     junction_from_outside = periods.loc[("from", "outside Catalonia", *junction_key)]
     junction_before_outside = periods.loc[("before", "outside Catalonia", *junction_key)]
+    # The two periods fitted apart: how each recorded circumstance of the regression for a death
+    # moves from the first to the second, zone and road type read together as one location, as
+    # Table 1 reads them (their terms can trade places between two fits). A change is beyond
+    # chance when Holm's method, allowing for all of them, puts it below ``PERIOD_ALPHA``.
+    moved = periods.reset_index()
+    moved = moved[
+        (moved.period == models.PERIODS[1])
+        & (moved.scope == "all provinces")
+        & ~moved.is_nuisance.astype(bool)
+        & ~moved.predictor.isin(["zone", "road"])
+        & moved.p_value_change.notna()
+    ].copy()
+    moved["p_holm"] = multipletests(moved.p_value_change.to_numpy(), method="holm")[1]
+    moved = moved.set_index(["predictor", "level"])
+    period_moves = moved[moved.p_holm < PERIOD_ALPHA]
+    period_headlines = moved.loc[list(PERIOD_HEADLINES)]
+    period_earlier = periods.xs((models.PERIODS[0], "all provinces"), level=["period", "scope"])
+    period_spans = {
+        name: f"{int(rows.first_year.min())}–{int(rows.last_year.max())}"
+        for name, rows in periods.reset_index().groupby("period")
+    }
 
     # How the model reads the inverted junction flag, and what the rest of each record says.
     catalan_junctions = junction_coding[junction_coding.region == "Catalonia"].set_index("year")
@@ -673,6 +705,8 @@ def _facts() -> SimpleNamespace:
     death = features.outcome_column("fatal")
     lowest = profiles.loc[profiles[death].idxmin()]
     highest = profiles.loc[profiles[death].idxmax()]
+    # The year the profiles are predicted in, which the notes name.
+    profile_year = int(profiles.year.iloc[0])
 
     # Calibration on the held-out years, outcome by outcome: the mean and the top tenth, and the
     # widest gap between the observed and the fitted share in the other tenths.
@@ -1161,6 +1195,24 @@ def _facts() -> SimpleNamespace:
         < float(fatal_holdout.auc_missing_only)
         < float(fatal_holdout.auc_recorded_only)
         < float(fatal_holdout.auc),
+        "the holdout is fitted on the years before the junction break and scores every year from "
+        "it to the last": int(holdout.first_test_year.min()) == junction_break
+        and int(holdout.last_train_year.max()) == junction_break - 1
+        and int(holdout.last_test_year.max()) == last_year
+        and list(models.HOLDOUT_YEARS) == list(range(junction_break, last_year + 1)),
+        "the holdout is also scored with the city-years' fields read as recorded": bool(
+            holdout.auc_city_years_read.notna().all()
+        ),
+        "the crash profiles are predicted in the last year of the records": set(profiles.year)
+        == {last_year},
+        "fitted on each period apart, the data cannot tell the two periods apart for the two "
+        "crash types and the location the notes give": bool(
+            (
+                (period_headlines.ratio_to_before_low <= 1)
+                & (period_headlines.ratio_to_before_high >= 1)
+            ).all()
+        )
+        and set(period_spans) == set(models.PERIODS),
     }
     failed = [claim for claim, holds in checks.items() if not holds]
     if failed:
@@ -1393,6 +1445,83 @@ def page_severity(captions: dict[str, str]) -> str:
     )
 
 
+def _city_years_read(f: SimpleNamespace) -> str:
+    """The holdout's ranking with the fields left unread in some city-years read as recorded
+    there (``auc_city_years_read``): what leaving them unread gives up."""
+    pairs = [
+        (_auc(row.auc), _auc(row.auc_city_years_read))
+        for row in (f.fatal_holdout, f.serious_holdout)
+    ]
+    text = (
+        "Read as recorded in the city-years where the regressions leave them unread (described "
+        "below), those fields "
+    )
+    if all(model == read for model, read in pairs):
+        return text + "leave both regressions' scores unchanged at two decimals."
+    return (
+        text + f"give the regression for a death {pairs[0][1]} and the one for a death or a "
+        f"hospitalisation {pairs[1][1]}."
+    )
+
+
+def _period_note(f: SimpleNamespace) -> str:
+    """The regression for a death fitted on the years before the junction break and on those from
+    it: the page's two crash types and its conventional interurban location in each period, and
+    the changes beyond chance once every recorded circumstance compared is allowed for."""
+    earlier, later = (f.period_spans[name] for name in models.PERIODS)
+
+    def name(key: tuple[str, str]) -> str:
+        predictor, level = key
+        if predictor == models.LOCATION:
+            return f"“{_level(level)}”"
+        return f"the {str(features.PREDICTOR_LABELS[predictor]).lower()} “{_level(level)}”"
+
+    pedestrian, head_on, place = (f.period_headlines.loc[key] for key in PERIOD_HEADLINES)
+    before = {key: f.period_earlier.loc[key] for key in PERIOD_HEADLINES}
+    values = [
+        f"{float(before[key].odds_ratio):.2f} and {float(row.odds_ratio):.2f}"
+        for key, row in zip(PERIOD_HEADLINES, (pedestrian, head_on, place), strict=True)
+    ]
+    ratios = [
+        f"{float(row.ratio_to_before):.2f} ({float(row.ratio_to_before_low):.2f}–"
+        f"{float(row.ratio_to_before_high):.2f})"
+        for row in (pedestrian, head_on, place)
+    ]
+    # The locations most of whose crashes are in one set of records (``held_rows``).
+    held = {
+        (str(row.zone), str(row.road)): features.REGIME_RECORDS[str(row.regime)]
+        for row in f.held_rows.itertuples()
+    }
+    moves = []
+    for key, row in f.period_moves.iterrows():
+        text = f"{name(key)}, from {float(f.period_earlier.loc[key].odds_ratio):.2f} to "
+        text += f"{float(row.odds_ratio):.2f}"
+        cell = tuple(str(key[1]).split(", ", 1)) if key[0] == models.LOCATION else None
+        if cell in held:
+            text += f", most of whose crashes are in {held[cell]}"
+        moves.append(text)
+    count = len(f.moved)
+    allowed = (
+        f"Allowing for the {_fmt_int(count)} recorded circumstances and locations compared "
+        "(Holm's method), "
+    )
+    if not moves:
+        allowed += "none changes between the periods beyond chance"
+    else:
+        verb = "changes" if len(moves) == 1 else "change"
+        allowed += f"{_count(len(moves))} {verb} between the periods beyond chance: {_join(moves)}"
+    return (
+        f"<p>Fitted on {earlier} and on {later} apart, each with every predictor, the regression "
+        f"for a death gives a pedestrian struck an odds ratio of {values[0]}, a head-on "
+        f"collision {values[1]} and a crash on a conventional interurban road, against one on an "
+        f"urban street, {values[2]}. The later odds ratio is {ratios[0]} times the earlier for "
+        f"the first, {ratios[1]} for the second and {ratios[2]} for the third, with 95% intervals "
+        "from the two fits' covariances clustered by province and the covariance between them: "
+        f"the data cannot tell the two periods apart for any of the three. {allowed} "
+        '(<a href="tables/q3_period_refits.csv">every odds ratio fitted on each period</a>).</p>'
+    )
+
+
 def technical_notes(captions: dict[str, str]) -> str:
     """How the regressions are specified, the model variants for wet conditions, the inverted
     junction flag, the checks on later years and the missing-value levels: one section for the
@@ -1429,7 +1558,7 @@ def technical_notes(captions: dict[str, str]) -> str:
     )
 
     lowest, highest, death = f.lowest, f.highest, f.death
-    profiles = f.profiles.rename(
+    profiles = f.profiles.drop(columns="year").rename(
         columns={
             "profile": "Crash profile",
             death: "Death",
@@ -1438,7 +1567,7 @@ def technical_notes(captions: dict[str, str]) -> str:
     )
     body += (
         '<h3 id="severity-locations">Illustrative crash profiles</h3>'
-        f"<p>Turned into probabilities for illustrative crashes in {f.last_year}, with every "
+        f"<p>Turned into probabilities for illustrative crashes in {f.profile_year}, with every "
         "circumstance not named at its reference level, the odds ratios give a fitted "
         f"probability of a death from {_fmt_pct(float(lowest[death]))} "
         f"({str(lowest.profile).lower()}) to {_fmt_pct(float(highest[death]))} "
@@ -1461,7 +1590,7 @@ def technical_notes(captions: dict[str, str]) -> str:
     )
     body += table(
         profiles,
-        f"Fitted probability of each outcome for illustrative crash profiles in {f.last_year}. "
+        f"Fitted probability of each outcome for illustrative crash profiles in {f.profile_year}. "
         "Circumstances not named are at their reference level, including two vehicles; most "
         "crashes in which a pedestrian was struck involve one vehicle.",
         {"Death": "pct", "Death or hospitalisation": "pct"},
@@ -1528,7 +1657,10 @@ def technical_notes(captions: dict[str, str]) -> str:
 
     body += (
         '<h3 id="severity-stability">Checks on later years</h3>'
-        f"<p>Fitted on {f.train_span} without a year term and applied to the crashes of "
+        f"<p>The check on later years holds out every year from {f.junction_break}, the first "
+        "whose Catalan junction flag the analysis reads the other way round, so that the "
+        "regressions it scores never see such a flag. "
+        f"Fitted on {f.train_span} without a year term and applied to the crashes of "
         f"{f.test_span}, the regression for a death ranks crashes well: given one crash with "
         "the outcome and one without, it gives the crash with the outcome the higher "
         f"probability in {_auc(numbers['auc_fatal'])} of pairs (ROC-AUC; 0.5 is chance, 1 a "
@@ -1556,7 +1688,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         "<p>Refitted with every level that records a missing value or a field not read folded "
         "into its reference, the regression for a death scores "
         f"{_auc(fatal_holdout.auc_recorded_only)}, and those levels on their own "
-        f"{_auc(fatal_holdout.auc_missing_only)}.</p>"
+        f"{_auc(fatal_holdout.auc_missing_only)}. {_city_years_read(f)}</p>"
+        f"{_period_note(f)}"
     )
 
     kept = f.kept

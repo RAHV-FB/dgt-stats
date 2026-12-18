@@ -129,6 +129,87 @@ def test_period_refits_fit_the_two_coding_regimes_apart(monkeypatch: pytest.Monk
     )
 
 
+def test_the_holdout_scores_every_year_from_the_junction_break() -> None:
+    from dgt_stats.paths import MICRODATA_YEARS
+
+    # Split at the first year with the inverted Catalan junction flag, whatever the last year.
+    assert models.HOLDOUT_YEARS == tuple(
+        year for year in MICRODATA_YEARS if year >= models.JUNCTION_RECODING_YEAR
+    )
+    assert min(models.HOLDOUT_YEARS) == models.JUNCTION_RECODING_YEAR
+
+
+def test_the_holdout_scores_the_frame_read_as_recorded_the_same_way(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _synthetic(30_000)
+    monkeypatch.setattr(
+        features,
+        "PREDICTORS",
+        {"x1": {"source": "x1"}, "x2": {"source": "x2"}, "year": {"source": "crash_year"}},
+    )
+    monkeypatch.setattr(features, "PREDICTOR_LABELS", {"x1": "X1", "x2": "X2", "year": "Year"})
+    # The same frame read again gives the same ranking; another frame of other crashes is refused.
+    _, summary = models.holdout_check(frame, "fatal", (2023, 2024), city_years_read=frame)
+    assert summary.auc_city_years_read.iloc[0] == pytest.approx(summary.auc.iloc[0])
+    with pytest.raises(ValueError, match="other crashes"):
+        models.holdout_check(frame, "fatal", (2023, 2024), city_years_read=frame.iloc[:-10])
+
+
+def test_the_covariance_between_two_fits_is_that_of_the_two_stacked_into_one() -> None:
+    # Two fits on disjoint crashes in the same provinces, against one fit of every term interacted
+    # with the period: the stacked fit's sandwich holds the two fits' covariances on its diagonal
+    # blocks and their cross covariance off it, up to the small-sample factors.
+    frame = _synthetic(30_000, seed=3)
+    later = frame.crash_year >= 2023
+    first = models.fit_severity(frame[~later], "fatal", ("x1", "x2"))
+    second = models.fit_severity(frame[later], "fatal", ("x1", "x2"))
+    cross = models.cross_covariance(first, second)
+    design = models.design_matrix(frame, ("x1", "x2"))
+    stacked = pd.concat(
+        [design.mul(~later, axis=0).add_suffix(" before"), design.mul(later, axis=0)], axis=1
+    ).astype(float)
+    y = frame.fatal.astype(float).to_numpy()
+    matrix = stacked.to_numpy()
+    beta, probability, bread = models._irls(matrix, y)
+    groups = pd.factorize(frame.province)[0]
+    scores = models._cluster_scores(matrix, y - probability, groups)
+    sandwich = bread @ (scores.T @ scores) @ bread * (len(set(groups)) / (len(set(groups)) - 1))
+    k = design.shape[1]
+    assert np.allclose(beta[:k], first.params.to_numpy(), atol=1e-6)
+    assert np.allclose(beta[k:], second.params.to_numpy(), atol=1e-6)
+    assert np.allclose(sandwich[:k, k:], cross.to_numpy(), rtol=1e-3, atol=1e-9)
+    assert np.allclose(sandwich[:k, :k], first.cov.to_numpy(), rtol=1e-3, atol=1e-9)
+
+
+def test_period_refits_give_each_change_with_its_interval(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = _synthetic(40_000)
+    rng = np.random.default_rng(9)
+    # Level b doubles the odds before 2023 and triples them from it, everywhere.
+    late = frame.crash_year >= 2023
+    log_odds = (
+        -2.5 + np.where(late, np.log(3), np.log(2)) * (frame.x1 == "b") + 0.4 * (frame.x2 == "q")
+    )
+    frame["fatal"] = rng.random(len(frame)) < 1 / (1 + np.exp(-log_odds))
+    monkeypatch.setattr(features, "PREDICTORS", {"x1": {}, "x2": {}})
+    monkeypatch.setattr(features, "PREDICTOR_LABELS", {"x1": "X1", "x2": "X2"})
+    out = models.period_refits(frame, "fatal", break_year=2023, terms=None, provinces=("1",))
+    rows = out[(out.scope == "all provinces") & (out.level == "b")].set_index("period")
+    assert np.isnan(rows.loc["before", "ratio_to_before"])
+    change = rows.loc["from"]
+    assert change.ratio_to_before == pytest.approx(
+        change.odds_ratio / rows.loc["before", "odds_ratio"]
+    )
+    assert change.ratio_to_before_low < 1.5 < change.ratio_to_before_high
+    assert change.p_value_change < 0.05
+    # A term with no change: its interval holds 1.
+    same = out[(out.scope == "all provinces") & (out.level == "q") & (out.period == "from")]
+    assert same.ratio_to_before_low.iloc[0] < 1 < same.ratio_to_before_high.iloc[0]
+    # Each term's two periods side by side, no location without zone and road type.
+    assert list(out.period.iloc[:2]) == ["before", "from"]
+    assert models.LOCATION not in set(out.predictor)
+
+
 def test_location_contrasts_add_zone_and_road_with_their_covariance() -> None:
     rng = np.random.default_rng(4)
     n = 40_000

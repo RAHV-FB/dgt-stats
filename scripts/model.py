@@ -40,6 +40,22 @@ def main() -> int:
         "junction flag read the other way round in %s",
         features.province_years(frame.attrs["junction_inverted"]) or "no province-year",
     )
+    # The period refits split at the junction break and the holdout scores the years from it
+    # (models.HOLDOUT_YEARS): the break must be the records' own first year with an inverted flag.
+    inverted_from = min((year for _, year in frame.attrs["junction_inverted"]), default=None)
+    if inverted_from != models.JUNCTION_RECODING_YEAR or min(models.HOLDOUT_YEARS) != inverted_from:
+        raise SystemExit(
+            f"the junction flag is first inverted in {inverted_from}, not in "
+            f"models.JUNCTION_RECODING_YEAR ({models.JUNCTION_RECODING_YEAR}), or the holdout "
+            f"does not start there ({models.HOLDOUT_YEARS})"
+        )
+    log.info(
+        "holdout: fitted on %d-%d, scored on %d-%d",
+        min(features.MICRODATA_YEARS),
+        min(models.HOLDOUT_YEARS) - 1,
+        min(models.HOLDOUT_YEARS),
+        max(models.HOLDOUT_YEARS),
+    )
     log.info(
         "road type 14 read as an urban street for %s street crashes in %s",
         f"{frame.attrs['streets_recoded_crashes']:,}",
@@ -72,6 +88,14 @@ def main() -> int:
         )
         or "none",
     )
+    log.info(
+        "city-year rule: %d fields of cells tested (Holm), %d left unread",
+        int(features.cell_tested(city_years).sum()),
+        int(city_years.not_read.sum()),
+    )
+    # The same crashes with the city-years' fields read as recorded, for comparison only: the
+    # holdout's ranking and every odds ratio are refitted on it.
+    recorded = features.model_frame(crashes, city_years=False)
 
     fits: dict[str, models.Fit] = {}
     coefficients, calibrations, summaries, periods, locations = [], [], [], [], []
@@ -81,12 +105,24 @@ def main() -> int:
         log.info("%s: fitted on %s crashes, %s events", outcome, f"{fit.n:,}", f"{fit.events:,}")
         coefficients.append(models.coefficient_table(frame, fit))
         locations.append(models.location_contrasts(frame, fit))
-        periods.append(models.period_refits(frame, outcome))
-        calibration, summary = models.holdout_check(frame, outcome)
+        period = models.period_refits(frame, outcome)
+        periods.append(period)
+        moved = period[(period.period == "from") & (period.p_value_change < 0.05)]
+        log.info(
+            "%s: %d of %d terms change between the periods at 5%% (both scopes)",
+            outcome,
+            len(moved),
+            int((period.period == "from").sum()),
+        )
+        calibration, summary = models.holdout_check(frame, outcome, city_years_read=recorded)
         calibrations.append(calibration)
         summaries.append(summary)
         log.info(
-            "%s: holdout AUC %.3f, Brier %.4f", outcome, summary.auc.iloc[0], summary.brier.iloc[0]
+            "%s: holdout AUC %.3f (city-years read %.3f), Brier %.4f",
+            outcome,
+            summary.auc.iloc[0],
+            summary.auc_city_years_read.iloc[0],
+            summary.brier.iloc[0],
         )
 
     adverse = pd.concat(
@@ -102,7 +138,7 @@ def main() -> int:
     strata = pd.concat(strata_parts, ignore_index=True)
     level_ratios = pd.concat(ratio_parts, ignore_index=True)
     log.info("zone strata: urban streets and interurban roads fitted apart")
-    city_year_fits = models.city_year_sensitivity(crashes, frame, fits)
+    city_year_fits = models.city_year_sensitivity(crashes, frame, fits, recorded)
     log.info("city-years: refitted with their unread fields read as recorded")
     location_fits = models.location_sensitivity(crashes, frame, fits)
     log.info("locations: %d specifications", location_fits.specification.nunique())

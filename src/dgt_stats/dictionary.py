@@ -2073,6 +2073,46 @@ TABLES: dict[str, Table] = {
             "or_high": _ODDS_COLUMNS["or_high"],
         },
     ),
+    "q3_period_refits": Table(
+        "The association model refitted on the years before "
+        f"{models.JUNCTION_RECODING_YEAR}, the first year whose Catalan junction flag the model "
+        "reads the other way round, and on the years from it, on all provinces and without the "
+        "four Catalan provinces, with how each odds ratio moves from the first period to the "
+        "second. One row per outcome, scope, term (year terms left out) and period.",
+        ("dgt",),
+        {
+            "outcome": _OUTCOME,
+            "outcome_label": _OUTCOME_LABEL,
+            "period": "before (the years before the break) or from (the years from it).",
+            "first_year": "First year fitted.",
+            "last_year": "Last year fitted.",
+            "scope": "all provinces, or outside Catalonia (the four Catalan provinces left out).",
+            "predictor": "The model's predictor, or location for a zone and road type read "
+            "together (as in q3_location_contrasts), for each combination both periods report.",
+            "predictor_label": "The predictor in words.",
+            "level": "The predictor's level; for a location, its zone and its road type.",
+            "is_nuisance": "True for a level that records a missing value or a field left "
+            "unread: fitted, never read as an effect.",
+            "n": "Crashes fitted.",
+            "n_level": "Of them, at the level.",
+            "share_at_level": "n_level ÷ n.",
+            "share_at_level_inside": "The same share among the period's crashes in the four "
+            "Catalan provinces.",
+            "odds_ratio": f"{_ODDS_RATIO} For a location, against a crash on an urban street, "
+            "the sum of its zone's and its road type's terms.",
+            "or_low": CLUSTERED.low("odds_ratio"),
+            "or_high": CLUSTERED.high("odds_ratio"),
+            "ratio_to_before": "On the rows of the later period: odds_ratio ÷ the same level's "
+            "odds ratio before the break; empty on the earlier period's rows and for a level the "
+            "earlier fit does not estimate.",
+            "ratio_to_before_low": "Lower end of the 95% Wald interval of ratio_to_before, from "
+            "the two fits' covariances and the covariance between them, standard errors clustered "
+            "by province.",
+            "ratio_to_before_high": "Upper end of that interval.",
+            "p_value_change": "Two-sided p-value of the difference of the two log odds ratios "
+            "(clustered).",
+        },
+    ),
     "q3_regime_sensitivity": Table(
         "Every odds ratio of the association model beside the same model refitted without one "
         "set of records that codes some fields its own way (models.REGIMES: "
@@ -2157,8 +2197,10 @@ TABLES: dict[str, Table] = {
         },
     ),
     "q3_holdout_summary": Table(
-        "The association model fitted on the years before the last two and scored on those two "
-        "years. One row per outcome.",
+        "The association model fitted without a year term on the years before "
+        f"{models.JUNCTION_RECODING_YEAR}, the first year whose Catalan junction flag the model "
+        "reads the other way round, and scored on every year from it (models.HOLDOUT_YEARS). One "
+        "row per outcome.",
         ("dgt",),
         {
             "outcome": _ODDS_COLUMNS["outcome"],
@@ -2184,6 +2226,9 @@ TABLES: dict[str, Table] = {
             "auc_recorded_only": "The same with every missing-value level folded into its "
             "reference.",
             "auc_missing_only": "The same from nothing but which fields were left unrecorded.",
+            "auc_city_years_read": "The same with the fields the model leaves unread in some "
+            "city-years (not_read in q3_city_year_recording) read as recorded there: the ranking "
+            "those fields add, their outcome-filled recording included.",
             "levels_merged_on_training_years": "Levels too small on the years fitted, merged "
             "into their reference.",
         },
@@ -2334,12 +2379,12 @@ TABLES: dict[str, Table] = {
     ),
     "q3_profiles": Table(
         "The association model's predicted probability of each outcome for six named crash "
-        f"profiles in {max(MICRODATA_YEARS)}; predictors not named sit at their reference level. "
-        "One row per "
-        "profile.",
+        f"profiles in {models.PROFILE_YEAR}, the latest year of the records; predictors not named "
+        "sit at their reference level. One row per profile.",
         ("dgt",),
         {
             "profile": "The crash profile.",
+            "year": "The year the probabilities are predicted in (models.PROFILE_YEAR).",
             "death_within_30_days": "Predicted probability of a death within 30 days (0 to 1).",
             "death_or_hospitalisation_within_30_days": "Predicted probability of a death, or an "
             "admission to hospital for more than 24 hours, within 30 days (0 to 1).",

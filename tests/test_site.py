@@ -566,11 +566,11 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     recoded = int(pd.read_csv(TABLES_DIR / "q3_junction_coding.csv").recoded.sum())
     assert f"{recoded:,} crashes" in text and f"{recoded:,} crashes" in notes
     periods = pd.read_csv(TABLES_DIR / "q3_period_refits.csv")
-    assert set(periods.level) == {"at a junction"}
     later = periods[
         (periods.outcome == "fatal")
         & (periods.scope == "all provinces")
         & (periods.period == "from")
+        & (periods.level == "at a junction")
     ].iloc[0]
     assert f"{later.odds_ratio:.2f} ({later.or_low:.2f}–{later.or_high:.2f})" in text
     assert 'href="tables/q3_junction_sensitivity.csv"' in text
@@ -3371,6 +3371,118 @@ def test_the_city_year_notes_read_the_held_out_years_from_the_holdout(built: Pat
         for city, rows in held.groupby("city"):
             years = " and ".join(str(int(year)) for year in sorted(rows.year))
             assert f"{city}'s cell" in notes and years in notes, city
+
+
+def test_the_holdout_scores_every_year_from_the_junction_break(built: Path) -> None:
+    # The holdout is split at the records' own first year with an inverted Catalan junction flag
+    # (models.HOLDOUT_YEARS from models.JUNCTION_RECODING_YEAR), not at the last two years, so
+    # the regressions scored never see a flag the analysis reads the other way round.
+    from dgt_stats import models
+    from dgt_stats.paths import MICRODATA_YEARS
+
+    junctions = pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv")
+    first_inverted = int(junctions[junctions.junction_flag_inverted.astype(bool)].year.min())
+    assert models.JUNCTION_RECODING_YEAR == first_inverted
+    assert models.HOLDOUT_YEARS == tuple(range(first_inverted, max(MICRODATA_YEARS) + 1))
+    holdout = pd.read_csv(TABLES_DIR / "q3_holdout_summary.csv")
+    assert set(holdout.first_test_year) == {first_inverted}
+    assert set(holdout.last_train_year) == {first_inverted - 1}
+    assert set(holdout.last_test_year) == {max(MICRODATA_YEARS)}
+    first, last = min(MICRODATA_YEARS), max(MICRODATA_YEARS)
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="severity-method"') :]
+    notes = _visible(components.html.unescape(notes[: notes.index("<h2", 1)]))
+    assert f"holds out every year from {first_inverted}, the first whose Catalan junction" in notes
+    assert (
+        f"Fitted on {first}–{first_inverted - 1} without a year term and applied to the crashes "
+        f"of {first_inverted}–{last}" in notes
+    )
+    # The ranking with the city-years' fields read as recorded is in the table, and the notes
+    # give it, or say it is the same at the two decimals the scores are printed to.
+    assert holdout.auc_city_years_read.notna().all()
+    read = "Read as recorded in the city-years where the regressions leave them unread (described"
+    assert read in notes
+    if (holdout.auc.round(2) == holdout.auc_city_years_read.round(2)).all():
+        assert "leave both regressions' scores unchanged at two decimals" in notes
+    # The illustrative profiles are predicted in the latest year, which the notes and the
+    # table's caption give from the table.
+    profiles = pd.read_csv(TABLES_DIR / "q3_profiles.csv")
+    assert set(profiles.year) == {last} == {int(models.PROFILE_YEAR)}
+    assert f"illustrative crashes in {last}, with every" in notes
+    assert f"illustrative crash profiles in {last}." in notes
+
+
+def test_the_notes_give_the_odds_ratios_fitted_on_each_period(built: Path) -> None:
+    from dgt_stats import models
+
+    periods = pd.read_csv(TABLES_DIR / "q3_period_refits.csv")
+    # Every term but the year's in both periods and both scopes, and the locations both periods
+    # report; the change between the periods on the later period's rows only.
+    assert set(periods.period) == set(models.PERIODS)
+    assert "year" not in set(periods.predictor)
+    assert models.LOCATION in set(periods.predictor)
+    earlier = periods[periods.period == models.PERIODS[0]]
+    assert earlier.ratio_to_before.isna().all()
+    later = periods[(periods.period == models.PERIODS[1]) & ~periods.is_nuisance.astype(bool)]
+    assert later.ratio_to_before.notna().all()
+    assert (later.ratio_to_before_low < later.ratio_to_before).all()
+    assert (later.ratio_to_before < later.ratio_to_before_high).all()
+    # Read together, zone and road type stay put where their terms trade places: the
+    # conventional interurban location's change equals the sum of its two terms' changes.
+    fatal = periods[(periods.outcome == "fatal") & (periods.scope == "all provinces")]
+    by_key = fatal.set_index(["period", "predictor", "level"]).odds_ratio
+    for period in models.PERIODS:
+        assert by_key[(period, models.LOCATION, "interurban road, conventional")] == pytest.approx(
+            by_key[(period, "zone", "interurban road")] * by_key[(period, "road", "conventional")],
+            rel=1e-4,
+        )
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="severity-method"') :]
+    notes = _visible(components.html.unescape(notes[: notes.index("<h2", 1)]))
+    assert 'href="tables/q3_period_refits.csv"' in data
+    spans = {
+        name: f"{int(rows.first_year.min())}–{int(rows.last_year.max())}"
+        for name, rows in fatal.groupby("period")
+    }
+    assert (
+        f"Fitted on {spans['before']} and on {spans['from']} apart, each with every predictor"
+        in (notes)
+    )
+    keys = [
+        ("crash_type", "pedestrian struck"),
+        ("crash_type", "head-on collision"),
+        (models.LOCATION, "interurban road, conventional"),
+    ]
+    for predictor, level in keys:
+        row = fatal[
+            (fatal.period == "from") & (fatal.predictor == predictor) & (fatal.level == level)
+        ]
+        row = row.iloc[0]
+        before = by_key[("before", predictor, level)]
+        assert f"{before:.2f} and {row.odds_ratio:.2f}" in notes, level
+        assert (
+            f"{row.ratio_to_before:.2f} ({row.ratio_to_before_low:.2f}–"
+            f"{row.ratio_to_before_high:.2f})" in notes
+        ), level
+        assert row.ratio_to_before_low <= 1 <= row.ratio_to_before_high, level
+    assert "the data cannot tell the two periods apart for any of the three" in notes
+    assert "(Holm's method)" in notes
+
+
+def test_a_holdout_that_starts_before_the_junction_break_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The holdout of the last two years, which fits the first year with the inverted flag.
+        table["first_test_year"] = table.last_test_year - 1
+        table["last_train_year"] = table.last_test_year - 2
+        return table
+
+    _mutated_table(monkeypatch, site_numbers, "q3_holdout_summary", change)
+    with pytest.raises(ValueError, match="the holdout is fitted on the years before the junction"):
+        severity._facts()
 
 
 def test_a_city_year_left_unread_on_a_gap_that_could_be_chance_stops_the_build(

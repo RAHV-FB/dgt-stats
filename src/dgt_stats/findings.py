@@ -703,14 +703,15 @@ def _circumstances() -> list[str]:
     claims = [
         _claim(
             "Moderate",
-            f"Crash type and place dominate whether an injury crash is fatal. Against the "
-            f"reference crash, a pedestrian struck has odds {_times(f.pedestrian.odds_ratio)} "
-            f"times as high (95% interval {_ci(f.pedestrian.or_low, f.pedestrian.or_high)}), a "
-            f"head-on collision {_times(f.head_on.odds_ratio)} ({_ci(f.head_on.or_low, f.head_on.or_high)}). "
-            "These are averages weighted towards interurban roads, which have "
+            f"Crash type and place dominate whether an injury crash is fatal. In "
+            f"{f.first_year}–{f.last_year}, against the reference crash, a pedestrian struck has "
+            f"{_times(f.pedestrian.odds_ratio)} times the odds (95% interval "
+            f"{_ci(f.pedestrian.or_low, f.pedestrian.or_high)}) and a head-on collision "
+            f"{_times(f.head_on.odds_ratio)} ({_ci(f.head_on.or_low, f.head_on.or_high)}), "
+            "averages weighted towards interurban roads, which have "
             f"{_fmt_pct(f.interurban_share, 0)} of the crashes with a death; on urban streets "
             f"alone a head-on collision has {_times(street.odds_ratio)} "
-            f"({_ci(street.or_low, street.or_high)}). By place, a crash on a conventional "
+            f"({_ci(street.or_low, street.or_high)}). A crash on a conventional "
             f"interurban road has {_times(place.odds_ratio)} times the odds of one on an urban "
             f"street ({_ci(place.or_low, place.or_high)}), and "
             f"{_times(alternatives.odds_ratio.min())} to {_times(alternatives.odds_ratio.max())} "
