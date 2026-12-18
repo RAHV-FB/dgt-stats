@@ -528,6 +528,37 @@ def test_a_gap_that_could_be_chance_leaves_the_field_read() -> None:
     assert not (frame.weather[crashes.COD_PROVINCIA == 29] == features.NOT_READ_CITY_YEAR).any()
 
 
+def test_the_test_is_corrected_for_every_cell_the_rule_could_name() -> None:
+    from scipy import stats
+
+    # Three street cells with enough crashes unrecorded: one whose crashes without the outcome all
+    # leave the weather unrecorded (A), one with a smaller gap whose p-value is below the level
+    # uncorrected (B), and one that leaves it unrecorded for every crash (C), which fails the
+    # factor but is one of the cells the rule could name, so the correction counts it.
+    a = _cell(20, "20069", 3, severe=40, other=200, unknown_other=200)
+    b = _cell(29, "29067", 3, severe=40, other=1000, unknown_other=290, unknown_severe=4)
+    c = _cell(48, "48020", 3, severe=40, other=200, unknown_other=200, unknown_severe=40)
+    table = features.city_year_recording_table(pd.concat([a, b, c], ignore_index=True))
+    assert int(features.cell_tested(table).sum()) == 3
+    weather = table[table.field == "weather"].set_index("municipality")
+    raw = stats.fisher_exact([[4, 36], [290, 710]]).pvalue
+    assert weather.loc["29067"].p_value == pytest.approx(raw)
+    assert raw < features.CELL_ALPHA
+    # Holm's method: the second smallest of the three p-values times two, at least the first's
+    # corrected value, and above the level.
+    corrected = max(2 * raw, 3 * float(weather.loc["20069"].p_value))
+    assert weather.loc["29067"].p_holm == pytest.approx(corrected)
+    assert corrected >= features.CELL_ALPHA
+    assert weather.loc["29067"].outcome_dependent and not weather.loc["29067"].not_read
+    assert weather.loc["20069"].not_read and not weather.loc["48020"].outcome_dependent
+    # A row the rule could not name has no corrected p-value and is never left unread.
+    untested = table[~features.cell_tested(table)]
+    assert untested.p_holm.isna().all() and not untested.not_read.any()
+    # Without the third cell the correction allows for two, and B's field is left unread.
+    two = features.city_year_recording_table(pd.concat([a, b], ignore_index=True))
+    assert bool(two[(two.field == "weather") & (two.municipality == "29067")].not_read.iloc[0])
+
+
 def test_the_model_frame_leaves_those_fields_unread_in_every_crash_of_the_cell() -> None:
     crashes = _city_year_crashes()
     frame = features.model_frame(crashes)

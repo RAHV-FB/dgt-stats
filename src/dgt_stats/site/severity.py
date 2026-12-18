@@ -402,15 +402,19 @@ def _facts() -> SimpleNamespace:
     city_year_rows = read_table("q3_city_year_recording")
     flagged = city_year_rows[city_year_rows.not_read.astype(bool)]
     cells = features.city_years_not_read(city_year_rows)
-    # The test of each cell's gap, recomputed from its counts, and the cells that pass the factor
-    # with as many crashes unrecorded but not the test, so are read as recorded.
+    # The test of each cell's gap, recomputed from its counts and corrected by Holm's method for
+    # every field of every cell with as many crashes, and the cells that pass the factor with as
+    # many crashes unrecorded but not the corrected test, so are read as recorded.
     cell_p = features.cell_p_values(city_year_rows)
+    cell_holm = features.cell_p_holm(city_year_rows, cell_p)
+    cells_tested = int(features.cell_tested(city_year_rows).sum())
     passes_factor = (
         city_year_rows.outcome_dependent.astype(bool)
         & (city_year_rows.unrecorded >= features.MIN_CELL_UNRECORDED)
         & (city_year_rows.severe_crashes >= features.MIN_CELL_SEVERE)
     )
-    untested = city_year_rows[passes_factor & (cell_p >= features.CELL_ALPHA)]
+    passes_test = cell_holm < features.CELL_ALPHA
+    untested = city_year_rows[passes_factor & ~passes_test].assign(p_holm=cell_holm)
     cell_fields = [str(key[0]) for key in cell_keys]
     cell_crashes = {
         field: int(cells[cells.fields.map(lambda names, f=field: f in names)].crashes.sum())
@@ -1055,12 +1059,19 @@ def _facts() -> SimpleNamespace:
         and bool((flagged.unrecorded >= features.MIN_CELL_UNRECORDED).all())
         and bool((flagged.ratio_severe_to_other < 1).all()),
         "and each gap is too large to be chance: the Fisher exact test, recomputed from the "
-        "cell's counts, gives a p-value below the stated level": bool(
-            (cell_p.loc[flagged.index] < features.CELL_ALPHA).all()
+        "cell's counts and corrected by Holm's method for every field of every cell with as many "
+        "crashes, gives a p-value below the stated level": bool(
+            passes_test.loc[flagged.index].all()
         )
-        and bool(((city_year_rows.p_value - cell_p).abs() <= 1e-5 * cell_p + 1e-300).all()),
-        "and no other cell outside Catalonia passes the rule and the test with as many crashes "
-        "unrecorded": int((passes_factor & (cell_p < features.CELL_ALPHA)).sum()) == len(flagged)
+        and bool(((city_year_rows.p_value - cell_p).abs() <= 1e-5 * cell_p + 1e-300).all())
+        and bool(
+            (
+                ((city_year_rows.p_holm - cell_holm).abs() <= 1e-5 * cell_holm + 1e-300)
+                | (city_year_rows.p_holm.isna() & cell_holm.isna())
+            ).all()
+        ),
+        "and no other cell outside Catalonia passes the rule and the corrected test with as many "
+        "crashes unrecorded": int((passes_factor & passes_test).sum()) == len(flagged)
         and set(flagged.index) <= set(city_year_rows.index[passes_factor]),
         "the regressions leave unread exactly those cells' fields, every crash of each cell": sorted(
             cell_fields
@@ -1764,18 +1775,26 @@ def technical_notes(captions: dict[str, str]) -> str:
         city = row.city
         return city if isinstance(city, str) and city else f"municipality {row.municipality}"
 
+    def p_value(row: tuple) -> str:
+        """A cell's p-value, and the corrected one where only the correction keeps it from the
+        list: 'p = 0.10', 'p = 0.0016, 0.06 once corrected'."""
+        raw = float(row.p_value)
+        text = f"p = {raw:.2g}" if raw < 0.01 else f"p = {raw:.2f}"
+        if raw < features.CELL_ALPHA:
+            text += f", {float(row.p_holm):.2f} once corrected"
+        return text
+
     untested = [
         f"{place(row)}'s {row.zone} crashes of {int(row.year)}, "
         f"whose {str(row.field_label).lower()} is unrecorded for "
         f"{_fmt_pct(float(row.unrecorded_share_other))} of those without such an outcome and "
-        f"{_fmt_pct(float(row.unrecorded_share_severe))} of those with one "
-        f"(p = {float(row.p_value):.2f})"
+        f"{_fmt_pct(float(row.unrecorded_share_severe))} of those with one ({p_value(row)})"
         for row in f.untested.itertuples()
     ]
     untested_text = (
         f" {_count(len(untested)).capitalize()} more "
         f"{'cell passes' if len(untested) == 1 else 'cells pass'} the rule with as many crashes "
-        "unrecorded but not the test, and "
+        "unrecorded but not the corrected test, and "
         f"{'is' if len(untested) == 1 else 'are'} read as recorded: {_join(untested)}."
         if untested
         else ""
@@ -1804,6 +1823,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         "24 hours, the same rule finds a field filled in according to the outcome, with at least "
         f"{_fmt_int(features.MIN_CELL_UNRECORDED)} crashes leaving it unrecorded and a gap too "
         "large to be chance (a Fisher exact test of the two shares, p below "
+        f"{_fmt_pct(features.CELL_ALPHA, 0)} once corrected by Holm's method for the "
+        f"{_fmt_int(f.cells_tested)} fields of cells with as many crashes, all those the rule "
+        "could name, so that the chance that sampling alone names any of them is at most "
         f"{_fmt_pct(features.CELL_ALPHA, 0)}), in "
         f"{_count(len(cells))} city-years, each on the city's urban streets: "
         f"{features.city_years_in_text(f.city_year_rows)}. In each, the crashes with such an "

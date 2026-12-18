@@ -235,23 +235,26 @@ Within one municipality, year and zone, where the place is held fixed, some citi
 fields in according to the outcome as the Catalan provinces' do. The same rule, applied outside
 Catalonia to each municipality (`COD_MUNICIPIO`), year and zone with at least 30 crashes with a
 death or a hospital admission within 24 hours ("severe" in the table below), finds a field
-unrecorded at least 1.5 times as often among the other crashes, with at least 150 crashes leaving
-it unrecorded and a gap that a Fisher exact test of the two shares (two-sided) puts beyond chance,
-p below 1% (`features.cell_p_values`, the table's `p_value`), in six city-years, each on the
-city's urban streets: Donostia/San Sebastián (`20069`) in 2023 (weather and surface) and 2024
-(lighting, weather and surface), Málaga (`29067`) in 2018 (weather and surface), Santa Cruz de
-Tenerife (`38038`) in 2019 (lighting and weather), Vitoria-Gasteiz (`01059`) in 2022 (surface) and
-Madrid (`28079`) in 2019 (weather). In Donostia/San Sebastián's 2023 street crashes, for example,
-`CONDICION_FIRME` is `9` for 99.8% of the crashes without such an outcome and 4.9% of those with
-one. The test keeps a small cell's sampling noise out of the list: Málaga's 2019 street crashes
-pass the factor for the surface (13.1% of the 2,415 crashes without such an outcome unrecorded,
-7.0% of the 86 with one) but not the test (p = 0.10), so the analysis reads that field there. It
-does not read the fields of the six city-years: every crash of the city's streets that year, 14,997
-in all, takes the level "not read (city-year)" in the field (`features.city_year_rows`;
-`reports/tables/q3_city_year_recording.csv`, every municipality, year and zone with at least 30
-severe crashes). Read as recorded there, those fields move no recorded circumstance's odds ratio by
-as much as 1%, but they fill most of the lighting's "not specified" level, whose odds ratio of a
-death is then 0.42 (`reports/tables/q3_city_year_sensitivity.csv`).
+unrecorded at least 1.5 times as often among the other crashes, with at least 150 crashes leaving it
+unrecorded and a gap that a Fisher exact test of the two shares (two-sided) puts beyond chance, p
+below 1% once corrected by Holm's method for the 49 fields of cells with as many crashes
+(`features.cell_p_values` and `features.cell_p_holm`, the table's `p_value` and `p_holm`), in five
+city-years, each on the city's urban streets: Donostia/San Sebastián (`20069`) in 2023 (weather and
+surface) and 2024 (lighting, weather and surface), Málaga (`29067`) in 2018 (weather and surface),
+Santa Cruz de Tenerife (`38038`) in 2019 (lighting and weather) and Vitoria-Gasteiz (`01059`) in
+2022 (surface). In Donostia/San Sebastián's 2023 street crashes, for example, `CONDICION_FIRME` is
+`9` for 99.8% of the crashes without such an outcome and 4.9% of those with one. The test keeps a
+small cell's sampling noise out of the list, and the correction keeps the chance that sampling alone
+names any cell at most 1%: Málaga's 2019 street crashes pass the factor for the surface (13.1% of
+the 2,415 crashes without such an outcome unrecorded, 7.0% of the 86 with one) but not the test
+(p = 0.10), and Madrid's (`28079`) pass it for the weather (1.8% of the 10,132 without such an
+outcome, 0.2% of the 530 with one, p = 0.0016) but not once corrected (0.06), so the analysis reads
+those fields there. It does not read the fields of the five city-years: every crash of the city's
+streets that year, 4,335 in all, takes the level "not read (city-year)" in the field
+(`features.city_year_rows`; `reports/tables/q3_city_year_recording.csv`, every municipality, year
+and zone with at least 30 severe crashes). Read as recorded there, those fields move no recorded
+circumstance's odds ratio by as much as 1%, but they fill most of the lighting's "not specified"
+level, whose odds ratio of a death is then 0.42 (`reports/tables/q3_city_year_sensitivity.csv`).
 
 ### Coding breaks between years
 

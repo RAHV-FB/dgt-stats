@@ -335,17 +335,25 @@ island provinces from March 2025, and is read there as "not applicable". Barcelo
 give the crash type according to the outcome ("other crash type" is 0.6% of the crashes with a death
 or a hospital admission within 24 hours and 28% of the others), so the regressions do not read the
 crash type there. Outside Catalonia the same rule, applied to the crashes of each municipality, year
-and zone with at least 30 crashes with a death or a hospital admission within 24 hours, finds six
+and zone with at least 30 crashes with a death or a hospital admission within 24 hours, finds five
 city-years whose records fill the lighting, the weather or the road surface in according to the
 outcome on the city's streets, with at least 150 crashes leaving the field unrecorded and a gap that
-a Fisher exact test of the two shares puts beyond chance (p below 1%): Donostia/San Sebastián's of
-2023 and 2024, and Málaga's, Santa Cruz de Tenerife's, Vitoria-Gasteiz's and Madrid's of one year
-each. The test matters for small cells: one more cell, Málaga's street crashes of 2019, passes the
-factor (the road surface unrecorded for 13.1% of the crashes without such an outcome and 7.0% of the
-86 with one) but not the test (p = 0.10), so the regressions read it. They do not read the fields of
-the six city-years: each crash of the cell takes a level "not read (city-year)" of its own. Read as
-recorded, those fields move no recorded circumstance's odds ratio by as much as 1%, but they make up
-most of the lighting's "not specified" level, which then has an odds ratio of a death of 0.42; left
+a Fisher exact test of the two shares puts beyond chance, p below 1% once corrected by Holm's method
+for every field of every cell with as many crashes (49 in 2016-2025, all the cells the rule could
+name): Donostia/San Sebastián's of 2023 and 2024, and Málaga's, Santa Cruz de Tenerife's and
+Vitoria-Gasteiz's of one year each. The correction keeps the chance that sampling alone names any
+cell at most 1%, as the Catalan severity model's own scan of levels does; the two counts that make a
+cell eligible are margins the test holds fixed, while the factor is read from the same gap as the
+test, so the correction counts every eligible cell, not only those that pass the factor. Two cells
+pass the factor but not the corrected test, so the regressions read them: Madrid's street crashes of
+2019 (the weather unrecorded for 1.8% of the crashes without such an outcome and 0.2% of the 530
+with one; p = 0.0016, 0.06 once corrected) and Málaga's of 2019 (the road surface unrecorded for
+13.1% and for 7.0% of the 86 with one; p = 0.10). The test matters for small cells such as Málaga's,
+and the correction for a large one with a small share unrecorded such as Madrid's. The regressions
+do not read the fields of the five city-years: each crash of the cell takes a level "not read
+(city-year)" of its own. Read as recorded, those fields move no recorded circumstance's odds ratio
+by as much as 1% and leave the holdout's scores as they are to two decimals, but they make up most
+of the lighting's "not specified" level, which then has an odds ratio of a death of 0.42; left
 unread, too few crashes remain at that level for one of its own. Outside Catalonia the other
 missing-value levels sit in a few places and years (the weather "not specified" almost all in Madrid
 city's records of 2016-2018; the weather and surface "unknown" mostly in the Basque Country's and

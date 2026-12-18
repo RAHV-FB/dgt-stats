@@ -2254,9 +2254,12 @@ TABLES: dict[str, Table] = {
             "outcome_dependent": f"True when {_RULE}.",
             "p_value": "Two-sided p-value of a Fisher exact test of the two unrecorded shares: "
             "how often chance alone would set them as far apart in a cell of that size.",
+            "p_holm": "p_value corrected by Holm's method for every row with at least "
+            f"{features.MIN_CELL_UNRECORDED} crashes unrecorded, the rows the rule could name; "
+            "empty for the other rows.",
             "not_read": "True where the association model leaves the field unread in the cell: "
             f"outcome_dependent, at least {features.MIN_CELL_UNRECORDED} crashes unrecorded and "
-            f"p_value below {features.CELL_ALPHA:.0%}.",
+            f"p_holm below {features.CELL_ALPHA:.0%}.",
         },
     ),
     "q3_city_year_sensitivity": Table(

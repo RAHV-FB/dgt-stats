@@ -27,8 +27,9 @@ place gives it to a smaller share, so there the crash type records the outcome. 
 city crash takes "not read" in crash type, a level of its own. Outside the Catalan provinces the
 same rule is applied to the crashes of each municipality, year and zone, which one police force
 mostly records (:func:`city_year_recording_table`): where it finds a field filled in according to
-the outcome, on enough crashes to matter and by a gap too large to be chance, every crash of that
-municipality, year and zone takes "not read (city-year)" in the field, a level of its own
+the outcome, on enough crashes to matter and by a gap too large to be chance once the number of
+cells tested is allowed for, every crash of that municipality, year and zone takes "not read
+(city-year)" in the field, a level of its own
 (:func:`city_year_rows`). The rule reads every year's records, the held-out years' included, as the
 Catalan one does: a recording practice that carries the outcome is not read in any year.
 
@@ -150,8 +151,15 @@ RECORDING_OUTCOME = ("TOTAL_MU24H", "TOTAL_HG24H")
 # ``MIN_CELL_UNRECORDED`` crashes leave it unrecorded, enough to move a missing-value level of the
 # regressions (the smallest they keep holds ``MIN_LEVEL_CRASHES``), and where the gap is too large
 # to be chance: a Fisher exact test of the two shares (two-sided, :func:`cell_p_values`) gives a
-# p-value below ``CELL_ALPHA``. A cell of a few dozen crashes with the outcome can pass the factor
-# by sampling alone; the test keeps the rule from naming such a cell.
+# p-value below ``CELL_ALPHA`` once corrected by Holm's method for every field of every cell with
+# those two minimums (:func:`cell_p_holm`). A cell of a few dozen crashes with the outcome can pass
+# the factor by sampling alone; the test keeps the rule from naming such a cell, and the correction
+# keeps the chance of naming any cell by sampling alone below ``CELL_ALPHA`` however many cells are
+# tested, as the Catalan severity model's own scan of levels does (``microdata.ml.recording``
+# divides its level by the number of levels scanned). The cells corrected for are all those the
+# rule could name: the two minimums count the cell's crashes and its unrecorded ones, which the
+# test holds fixed, while the factor is read from the same gap as the test, so selecting cells on
+# it first would understate how many were tried.
 CELL_RATIO_LIMIT = catalan_recording.RATIO_LIMIT
 CELL_MIN_SHARE = catalan_recording.MIN_RATE
 MIN_CELL_SEVERE = 30
@@ -607,6 +615,28 @@ def cell_p_values(table: pd.DataFrame) -> pd.Series:
     return pd.Series(values, index=table.index, name="p_value", dtype=float)
 
 
+def cell_tested(table: pd.DataFrame) -> pd.Series:
+    """The rows of a table with :func:`city_year_recording_table`'s counts that the rule could
+    name: at least ``MIN_CELL_SEVERE`` severe crashes and ``MIN_CELL_UNRECORDED`` unrecorded. The
+    test's correction counts them all (:func:`cell_p_holm`)."""
+    return (table.severe_crashes >= MIN_CELL_SEVERE) & (table.unrecorded >= MIN_CELL_UNRECORDED)
+
+
+def cell_p_holm(table: pd.DataFrame, p_values: pd.Series | None = None) -> pd.Series:
+    """The p-values of :func:`cell_p_values` corrected by Holm's step-down method for every row the
+    rule could name (:func:`cell_tested`), each field of each cell counting once; empty for the
+    other rows. A row's corrected p-value is below ``CELL_ALPHA`` when Holm's method finds its gap
+    beyond chance with the chance of naming any row by sampling alone held at ``CELL_ALPHA``."""
+    from statsmodels.stats.multitest import multipletests
+
+    p_values = cell_p_values(table) if p_values is None else p_values
+    tested = cell_tested(table)
+    out = pd.Series(float("nan"), index=table.index, name="p_holm", dtype=float)
+    if tested.any():
+        out[tested] = multipletests(p_values[tested].to_numpy(), method="holm")[1]
+    return out
+
+
 def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     """How the records of each municipality, year and zone outside the Catalan provinces fill in
     the fields ``NOT_READ_FIELDS``, among the crashes with a death or a hospital admission within 24
@@ -617,11 +647,12 @@ def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     at least ``MIN_CELL_SEVERE`` severe crashes, and per field: the cell's crashes in each group,
     those that leave the field unrecorded (:func:`_unrecorded`), their shares and the ratio of the
     first share to the second. ``outcome_dependent`` applies the Catalan severity model's rule
-    (``CELL_MIN_SHARE``, ``CELL_RATIO_LIMIT``) and ``p_value`` tests the gap
-    (:func:`cell_p_values`); ``not_read`` marks the outcome-dependent rows with at least
-    ``MIN_CELL_UNRECORDED`` crashes unrecorded and a p-value below ``CELL_ALPHA``, whose field the
-    model does not read in that cell (:func:`city_year_rows`). The Catalan provinces' records are
-    left out: the model reads none of these fields there."""
+    (``CELL_MIN_SHARE``, ``CELL_RATIO_LIMIT``), ``p_value`` tests the gap (:func:`cell_p_values`)
+    and ``p_holm`` corrects the test for every row with at least ``MIN_CELL_UNRECORDED`` crashes
+    unrecorded (:func:`cell_p_holm`); ``not_read`` marks the outcome-dependent rows with at least
+    ``MIN_CELL_UNRECORDED`` crashes unrecorded and a corrected p-value below ``CELL_ALPHA``, whose
+    field the model does not read in that cell (:func:`city_year_rows`). The Catalan provinces'
+    records are left out: the model reads none of these fields there."""
     severe = _severe_at_recording(crashes)
     province = crashes["COD_PROVINCIA"].astype(int)
     outside = ~crashes["COD_PROVINCIA"].astype("Int16").astype(str).isin(CATALAN_PROVINCES)
@@ -670,8 +701,10 @@ def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
         (ratio <= 1 / CELL_RATIO_LIMIT) | (ratio >= CELL_RATIO_LIMIT)
     )
     out["p_value"] = cell_p_values(out)
+    out["p_holm"] = cell_p_holm(out, out.p_value)
+    # A row the correction does not count has no corrected p-value, and is never left unread.
     out["not_read"] = (
-        out.outcome_dependent & (out.unrecorded >= MIN_CELL_UNRECORDED) & (out.p_value < CELL_ALPHA)
+        out.outcome_dependent & (out.unrecorded >= MIN_CELL_UNRECORDED) & (out.p_holm < CELL_ALPHA)
     )
     out["province_name"] = [names.get(str(p), str(p)) for p in out.province]
     out["city"] = out.municipality.map(CITY_NAMES).fillna("")
@@ -702,6 +735,7 @@ def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
         "ratio_severe_to_other",
         "outcome_dependent",
         "p_value",
+        "p_holm",
         "not_read",
     ]
     out = out[columns].astype(dict.fromkeys(counts_columns, int))

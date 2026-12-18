@@ -3247,21 +3247,30 @@ def test_the_city_years_that_fill_a_field_in_with_the_outcome_are_left_unread() 
 
     recomputed = pd.Series([p_value(row) for row in table.itertuples()], index=table.index)
     assert np.allclose(table.p_value, recomputed, rtol=1e-5, atol=0)
-    assert (recomputed[flagged.index] < features.CELL_ALPHA).all()
+    # The test is corrected by Holm's step-down method for every field of every cell the rule
+    # could name (at least MIN_CELL_UNRECORDED crashes unrecorded), worked out here by hand: the
+    # k-th smallest p-value times the number of rows from it on, the running maximum, at most 1.
+    tested = table.unrecorded >= features.MIN_CELL_UNRECORDED
+    ordered = recomputed[tested].sort_values()
+    scaled = ordered * np.arange(len(ordered), 0, -1)
+    holm = scaled.cummax().clip(upper=1).reindex(table.index)
+    assert np.allclose(table.p_holm[tested], holm[tested], rtol=1e-5, atol=0)
+    assert table.p_holm[~tested].isna().all()
+    assert (holm[flagged.index] < features.CELL_ALPHA).all()
     # The table holds every cell with enough crashes with the outcome, and no other cell passes
-    # the rule and the test with as many crashes unrecorded.
+    # the rule and the corrected test with as many crashes unrecorded.
     assert (table.severe_crashes >= features.MIN_CELL_SEVERE).all()
-    by_factor = table.outcome_dependent.astype(bool) & (
-        table.unrecorded >= features.MIN_CELL_UNRECORDED
-    )
-    passing = by_factor & (recomputed < features.CELL_ALPHA)
+    by_factor = table.outcome_dependent.astype(bool) & tested
+    passing = by_factor & (holm < features.CELL_ALPHA)
     assert passing.sum() == len(flagged)
     # A cell that passes the factor on a gap that could be chance is read as recorded: Málaga's
     # street crashes of 2019, whose road surface is unrecorded for 7.0% of the 86 crashes with the
-    # outcome and 13.1% of the others.
+    # outcome and 13.1% of the others, below the test's level uncorrected; and Madrid's of 2019,
+    # whose weather is unrecorded for 0.2% of the 530 with the outcome and 1.8% of the others,
+    # below it uncorrected but not once corrected.
     chance = table[by_factor & ~passing]
     assert len(chance) >= 1 and not chance.not_read.astype(bool).any()
-    assert (recomputed[chance.index] >= features.CELL_ALPHA).all()
+    assert (holm[chance.index] >= features.CELL_ALPHA).all()
     # The regressions' level holds exactly those cells' crashes, field by field.
     regime = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv")
     held = regime[regime.level == features.NOT_READ_CITY_YEAR].set_index("predictor")
@@ -3306,22 +3315,32 @@ def test_every_page_that_tells_who_fills_fields_in_with_the_outcome_names_the_ci
     # No page says the Catalan records alone fill fields in according to the outcome.
     assert f"some fields would in {components_count(len(cells))} city-years elsewhere" in missing
     assert features.NOT_READ_CITY_YEAR in missing
-    # The notes state the test and name the cell that passes the factor but not the test, which is
-    # read as recorded; no page names it among the city-years left unread.
-    assert "a gap too large to be chance (a Fisher exact test of the two shares, p below 1%)" in (
-        missing
+    # The notes state the test, its correction and the number of fields of cells it allows for, and
+    # name each cell that passes the factor but not the corrected test, which is read as recorded;
+    # no page names one among the city-years left unread.
+    tested = int((table.unrecorded >= features.MIN_CELL_UNRECORDED).sum())
+    assert (
+        "a gap too large to be chance (a Fisher exact test of the two shares, p below 1% once "
+        f"corrected by Holm's method for the {tested} fields of cells with as many crashes"
+        in missing
     )
+    assert "p below 1% once corrected by Holm's method for every field of every cell" in breaks
     factor = table.outcome_dependent.astype(bool) & (
         table.unrecorded >= features.MIN_CELL_UNRECORDED
     )
     chance = table[factor & ~table.not_read.astype(bool)]
-    assert len(chance) == 1
-    row = chance.iloc[0]
-    assert "passes the rule with as many crashes unrecorded but not the test" in missing
-    assert f"{row.city}'s street crashes of {int(row.year)}, whose" in missing
-    named = re.compile(rf"{re.escape(str(row.city))}'s (?:records )?of [^']*?\b{int(row.year)}\b")
-    for page in (severity, sources, breaks[: breaks.index("Missing values and regional")]):
-        assert not named.search(page)
+    assert len(chance) >= 1
+    assert "but not the corrected test" in missing
+    for row in chance.itertuples():
+        assert f"{row.city}'s street crashes of {int(row.year)}, whose" in missing, row.city
+        # Below the level uncorrected, the corrected p-value is given beside the uncorrected one.
+        if row.p_value < features.CELL_ALPHA:
+            assert f"{row.p_holm:.2f} once corrected" in missing, row.city
+        named = re.compile(
+            rf"{re.escape(str(row.city))}'s (?:records )?of [^']*?\b{int(row.year)}\b"
+        )
+        for page in (severity, sources, breaks[: breaks.index("Missing values and regional")]):
+            assert not named.search(page), row.city
     assert 'href="tables/q3_city_year_recording.csv"' in (built / "data.html").read_text("utf-8")
 
 
