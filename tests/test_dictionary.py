@@ -261,6 +261,16 @@ def test_the_age_mix_of_the_coverage_withholds_what_the_survey_rule_does_not_all
     assert pd.isna(parts.loc["professionals' work driving", "mix_share_65_plus"])
 
 
+def test_the_refused_care_variant_names_dgts_definition_not_its_records() -> None:
+    # DGT's injury-crash rule is a definition: a slight injury counts if the health services
+    # attended it. The Guàrdia Urbana's crashes with a casualty, refusals in, number about as many
+    # as DGT's injury crashes in the city, and fewer without them, so the variant that leaves the
+    # refusals out is not said to come nearer DGT's records.
+    numerator = dictionary.TABLES["risk_barcelona_rates"].columns["numerator"]
+    assert "(which DGT's definition would not count)" in numerator
+    assert "which DGT would not count" not in numerator
+
+
 def test_the_terms_of_reuse_are_stated_for_every_source_and_file(built: Path) -> None:
     text = (built / "downloads.html").read_text(encoding="utf-8")
     terms = _reuse(text)
@@ -297,7 +307,8 @@ def test_the_terms_of_reuse_are_stated_for_every_source_and_file(built: Path) ->
 
 def test_the_emef_summaries_are_reused_on_their_own_terms(built: Path) -> None:
     # The EMEF 2024 executive summary, from the AMB's repository under CC BY-NC-ND 4.0, only
-    # checks the processing and the distances; the 2025 summary and the technical document, from
+    # checks the processing, the universes (2019-2024, p. 10) and the distances; the 2025 summary
+    # and the technical document, from
     # omc.cat with no notice of their own, come under the OMC's open-data clause, and the 2025
     # summary gives the fieldwork dates of the kilometre coverage. The page says each.
     from dgt_stats.exposure_risk import coverage
@@ -306,7 +317,7 @@ def test_the_emef_summaries_are_reused_on_their_own_terms(built: Path) -> None:
     assert (
         "The EMEF survey's 2024 executive summary, published by the Àrea Metropolitana de "
         "Barcelona under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0, is used "
-        "only to check the survey's processing and its distances."
+        "only to check the survey's processing, its universes and its distances."
     ) in terms
     assert (
         "Its 2025 executive summary and its technical document, published on the Observatori de "

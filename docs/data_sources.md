@@ -64,8 +64,9 @@ across sources and there is no merged database.
   compared byte for byte with the copy served by omc.cat on 7 October 2026 and matched; each 2025
   file and document, with a second download from omc.cat on 17 December 2026, and matched.
 - **Àrea Metropolitana de Barcelona** (RECAM, <https://recam.amb.cat>): the EMEF 2024 executive
-  summary by Institut Metròpoli (`emef/2024/`), the source of the survey's technical sheet and of
-  the published distance benchmarks the distance model is checked against.
+  summary by Institut Metròpoli (`emef/2024/`), against which the processing of the microdata, the
+  2019-2024 universes and the 2024 sample are checked, and the source of the published distance
+  benchmarks the distance model is checked against.
 - **Idescat** (Institut d'Estadística de Catalunya, <https://www.idescat.cat>): the release on the
   2024 census and economic activity (`idescat/`), the source of the count of employed people aged
   65 and over in Catalonia.

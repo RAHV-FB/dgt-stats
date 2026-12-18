@@ -27,9 +27,9 @@ count (they are not combined):
   (``motive_not_recorded_share``), so the variant misses any on-duty drivers among them. The
   survey does record residents' trips on work errands, the commonest on-duty motive, so the
   variant may also leave out drivers whose kilometres are counted.
-* ``crashes whose only casualties refused care also left out, on-duty drivers kept``: DGT counts
-  a slight injury only if it needed medical care, while Barcelona counts people who refused care
-  as slightly injured, so this count is nearer DGT's injury crashes.
+* ``crashes whose only casualties refused care also left out, on-duty drivers kept``: DGT's
+  definition counts a slight injury only if the health services attended them, while Barcelona
+  counts people who refused care as slightly injured.
 
 **Denominator.** Car-driver kilometres driven inside Barcelona on a working day by residents of
 the survey area, from the EMEF editions pooled for every estimate of current driving
@@ -92,7 +92,8 @@ ON_DUTY_MOTIVES = (
     "Transport professional de mercaderies",
     "Bus de línia regular",
 )
-# Slightly injured people who refused medical care: casualties in Barcelona's records, not in DGT's.
+# Slightly injured people who refused medical care: casualties in Barcelona's records that DGT's
+# definition leaves out.
 REFUSED_CARE = "minor_refused_care"
 MIN_UNINJURED_SHARE = 0.25
 NUMERATORS = (
@@ -166,7 +167,8 @@ def involved_drivers() -> pd.DataFrame:
     )
     drivers["on_duty"] = drivers[MOTIVE].isin(ON_DUTY_MOTIVES)
     drivers["motive_recorded"] = ~drivers[MOTIVE].fillna("").str.strip().isin(MOTIVE_NOT_RECORDED)
-    # A crash whose every casualty refused medical care is not an injury crash for DGT.
+    # A crash whose every casualty refused medical care is not an injury crash under DGT's
+    # definition.
     casualties = people[
         people[barcelona.KEY].isin(injury)
         & ~people.victimisation.isin(["uninjured", "not_recorded", "natural_death"])

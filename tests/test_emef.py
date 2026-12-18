@@ -491,3 +491,23 @@ def test_the_employment_benchmark_keeps_its_sample_counts() -> None:
     assert survey.loc[~small, "employed_65_plus"].notna().all()
     census = table[table.source.str.startswith("census")]
     assert census.employed_share.notna().all()
+
+
+def test_the_census_count_of_older_employed_is_the_archived_releases() -> None:
+    # The census count of employed people aged 65 and over in Catalonia, the benchmark of the
+    # survey's employed share, is typed from Idescat's archived release; it must be the count the
+    # release gives, with its men and women adding up to it.
+    import html
+
+    from dgt_stats.paths import RAW_DATA_DIR
+
+    release = RAW_DATA_DIR / "idescat" / "idescat_census_2024_activity_release.html"
+    text = " ".join(re.sub(r"<[^>]+>", " ", html.unescape(release.read_text("utf-8"))).split())
+    found = re.search(
+        r"There were ([\d,]+) employed persons aged 65 or over \(([\d,]+) men and ([\d,]+) women\)",
+        text,
+    )
+    assert found, "the release no longer gives the count of employed people aged 65 or over"
+    total, men, women = (int(value.replace(",", "")) for value in found.groups())
+    assert f"{exposure.CENSUS_EMPLOYED_65_PLUS_CATALONIA:,}" == found.group(1)
+    assert total == exposure.CENSUS_EMPLOYED_65_PLUS_CATALONIA == men + women

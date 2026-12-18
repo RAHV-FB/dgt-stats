@@ -101,11 +101,11 @@ EMEF_TECHNICAL_DOCUMENT = "emef/docs/emef_technical_document_2025.pdf"
 
 def _emef_documents() -> str:
     """What the EMEF documents kept only to check the survey are used for, and on what terms,
-    with each summary's year read from the manifest: the AMB's checks the processing and the
-    distances; those on omc.cat, with the technical document, the processing, the universes and
-    the samples, and the summary of the year of the kilometre coverage gives its fieldwork dates
-    (:data:`dgt_stats.exposure_risk.coverage.FIELDWORK`). The build stops if a summary was
-    published elsewhere or the fieldwork dates come from a summary not on omc.cat."""
+    with each summary's year read from the manifest: the AMB's checks the processing, the
+    universes and the distances; those on omc.cat, with the technical document, the processing,
+    the universes and the samples, and the summary of the year of the kilometre coverage gives its
+    fieldwork dates (:data:`dgt_stats.exposure_risk.coverage.FIELDWORK`). The build stops if a
+    summary was published elsewhere or the fieldwork dates come from a summary not on omc.cat."""
     from dgt_stats.exposure_risk import coverage
 
     manifest = pd.read_csv(RAW_DATA_DIR / "manifest.csv").set_index("path")
@@ -135,7 +135,8 @@ def _emef_documents() -> str:
         f"The EMEF survey's {years['amb'][0]} executive summary, published by the Àrea "
         "Metropolitana de Barcelona under Creative Commons "
         "Attribution-NonCommercial-NoDerivatives 4.0, is used only to check the survey's "
-        f"processing and its distances. Its {omc} executive {plural} and its technical document, "
+        f"processing, its universes and its distances. Its {omc} executive {plural} and its "
+        "technical document, "
         "published on the Observatori de la Mobilitat de Catalunya with no notice of their own "
         "and so under the open-data clause of its legal notice, are used to check the "
         f"processing, the universes and the samples, and the {_join_years(fieldwork)} summary "

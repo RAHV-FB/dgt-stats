@@ -1396,7 +1396,8 @@ TABLES: dict[str, Table] = {
         {
             "numerator": "Which drivers are counted: taxis and ride-hailing cars are always left "
             "out; one variant also leaves out the drivers recorded as on duty, another the "
-            "crashes whose only casualties refused medical care (which DGT would not count), "
+            "crashes whose only casualties refused medical care (which DGT's definition would "
+            "not count), "
             "keeping the on-duty drivers.",
             "denominator": "How the part of a trip across the city boundary that lies inside the "
             "city is counted: none of it, at most 3 km, the mean road length of a trip inside "
