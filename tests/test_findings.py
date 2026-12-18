@@ -48,9 +48,23 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
     # variation of the base year but still above their own falling trend: both readings, as on
     # the page, so the subset is not read as explaining the excess.
     without, trend = f.without, f.without_trend
-    assert without.ratio_low_yty < 1 < without.ratio_to_base and trend.ratio_to_trend_low > 1
+    assert without.ratio_low_yty < 1 < without.ratio_to_base and trend.ratio_to_trend > 1
     assert f"are {components._fmt_pct(without.ratio_to_base - 1, 1)} above {f.base_year}" in section
     assert f"{components._fmt_pct(trend.ratio_to_trend - 1, 0)} above their own trend" in section
+    # The gaps to the trend are not given intervals that would hold that far ahead: they are set
+    # beside how many trends fitted to earlier stretches were at least as far off as far ahead.
+    for row in (f.hosp_trend, trend):
+        low = components._fmt_pct(float(row.ratio_to_trend_low) - 1, 0)
+        assert f"(+{low} to" not in section
+    (far_all, stretches), (far_without, _) = (
+        f.far_admissions["hospitalised_30d"],
+        f.far_admissions["hospitalised_without_pmv_other"],
+    )
+    assert (
+        f"Trends fitted to {stretches} earlier stretches were at least as far off "
+        f"{long_run.WORDS[f.read_ahead]} years ahead in {far_all} and {far_without} respectively."
+    ) in section
+    assert "**Weak.** Hospital admissions per tonne of fuel" in section
     # The per-fuel gaps of the last two years are not read against a range that, that far ahead,
     # missed most pre-pandemic years: the section says how often the projections rebuilt before
     # the pandemic were at least as far off, and the label stays Not established.

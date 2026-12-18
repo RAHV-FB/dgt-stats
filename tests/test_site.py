@@ -1437,18 +1437,49 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert without.ratio_low_yty < 1 < without.ratio_to_base
     for value in (without.ratio_low_yty, without.ratio_high_yty):
         assert components._change(float(value)) in since
-    # Against the trend admissions were on over 2013-2019, continued, they lie far above it.
+    # Against the trend admissions were on over 2013-2019, continued, they lie far above it. The
+    # gaps are read by their size and by how many trends fitted the same way to earlier stretches
+    # were at least as far off as far ahead, not against the trend's range, which ranges built
+    # that way do not show to hold that far ahead; nor is the drift the one that would bring the
+    # year inside the range, but the one that would close the gap.
     trend = pd.read_csv(TABLES_DIR / "risk_trend_reading.csv")
     trend = trend[trend.year == trend.year.max()].set_index(["outcome", "denominator"])
     per_tonne = trend.loc[("hospitalised_30d", "road_fuel")]
-    assert per_tonne.trend_annual_change < 0 and per_tonne.ratio_to_trend_low > 1
+    assert per_tonne.trend_annual_change < 0 and per_tonne.ratio_to_trend > 1
     assert f"{components._fmt_pct(-per_tonne.trend_annual_change)} a year per tonne" in since
-    assert f"{components._fmt_pct(per_tonne.ratio_to_trend - 1, 0)} above it" in since
+    assert f"{components._fmt_pct(per_tonne.ratio_to_trend - 1, 0)} above it, and" in since
     # Without personal mobility and other vehicles the subset is read against its own trend.
     subset = trend.loc[("hospitalised_without_pmv_other", "road_fuel")]
     above = components._fmt_pct(subset.ratio_to_trend - 1, 0)
-    assert subset.ratio_to_trend_low > 1
-    assert f"other vehicles {above} above their own (" in since
+    assert subset.ratio_to_trend > 1
+    assert f"other vehicles {above} above their own." in since
+    for row in (per_tonne, subset):
+        for value in (row.ratio_to_trend_low, row.ratio_to_trend_high):
+            assert components._change(float(value), 0) not in since
+    assert "the trend's range" not in since and "within the trend" not in since
+    reading = pd.read_csv(TABLES_DIR / "risk_trend_reading_backtest.csv")
+    fuel_rows = reading[reading.denominator == "road_fuel"]
+    ahead = int(trend.reset_index().year.max()) - 2019
+    far = [
+        risk_trends.as_far_off(
+            fuel_rows, outcome, ahead, float(row.ratio_to_trend), "outcome", "ratio_to_trend"
+        )
+        for outcome, row in (
+            ("hospitalised_30d", per_tonne),
+            ("hospitalised_without_pmv_other", subset),
+        )
+    ]
+    assert far[0][1] == far[1][1] == 12 and all(count > 0 for count, _ in far)
+    assert (
+        f"Fitted the same way to each of the 12 earlier stretches of seven years with fuel sales, "
+        f"such trends were at least as far off six years ahead in {far[0][0]} of them for all "
+        f"admissions and {far[1][0]} without those vehicles, so these gaps do not by themselves "
+        "show a change after the pandemic."
+    ) in " ".join(since.split())
+    closing = float(per_tonne.ratio_to_trend) ** (1 / ahead) - 1
+    assert f"grow {math.ceil(closing * 1000) / 10:.1f}% a year faster than over 2013–2019 to " in (
+        since
+    )
     assert 'href="tables/risk_trend_reading.csv"' in long_run
     # The trend table carries deaths and admissions only: over 2013-2019 the injury crashes'
     # trend carries the step in recorded urban crashes.
@@ -1489,10 +1520,10 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert "l2_observed_over_trend" not in long_run + notes
     assert 'href="tables/longrun_segments.csv"' in notes
     assert 'href="data.html#long-run-method"' in long_run
-    # The notes say what the section on the last year reads against the trend, admissions per
+    # The notes say what the section on the last year sets against the trend, admissions per
     # tonne of fuel and not every count, and why the trend table leaves injury crashes out.
     assert "reads each count against its own" not in notes
-    assert "also reads hospital admissions per tonne of fuel" in notes
+    assert "also sets hospital admissions per tonne of fuel" in notes
     assert "it leaves out injury crashes" in notes and "recorded urban crashes" in notes
     # For deaths as a count the table's ranges and the projection's differ only in the scale on
     # which each is symmetric, which the notes say.
@@ -1571,6 +1602,16 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     flagged = projected[projected.outside_interval & (projected.horizon <= projected.held_horizon)]
     assert recent.count("(below)") == len(flagged[flagged.ratio < 1]) == 1
     assert "(above)" not in recent and flagged[flagged.ratio > 1].empty
+    # That year's reading does not rest on the published range alone: no projection rebuilt
+    # before the pandemic left as large a gap one year ahead.
+    first_read = flagged.iloc[0]
+    assert risk_trends.as_far_off(
+        backtest, str(first_read.measure), int(first_read.horizon), float(first_read.ratio)
+    ) == (0, 15)
+    assert (
+        f"The count was below its range in {int(first_read.year)}, a gap larger than any of the "
+        f"15 projections rebuilt before 2020 left one year ahead"
+    ) in " ".join(recent.split())
     for page in (long_run, notes):
         assert "above the range" not in page and "above their range" not in page
         assert "outside the range in" not in page and "outside a range" not in page
@@ -1591,16 +1632,44 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert f'href="{paper}">Cho, Kim and Hazlett, 2026</a>' in notes
     assert "an exact binomial test" in notes
     assert 'href="tables/longrun_projection_backtest.csv"' in notes
+    # The test is approximate because neighbouring origins share most of their fitted years and
+    # consecutive years leave a trend together; at one horizon no projected year is shared.
+    flat_notes = " ".join(notes.split())
+    assert "share projected years" not in flat_notes
+    assert (
+        "At one horizon each origin reads a different year, but neighbouring origins are fitted "
+        "to nearly the same years and consecutive years depart from a trend together, so their "
+        "misses are correlated and the test is approximate"
+    ) in flat_notes
+    for horizon in backtest.horizon.unique():
+        years = backtest[(backtest.measure == "road_fuel") & (backtest.horizon == horizon)].year
+        assert years.is_unique, horizon
+    # The rebuilt ranges were mostly wider than the published ones: read against the published
+    # ranges, the same years one year ahead miss more than chance allows; the notes say so.
+    narrow = []
+    for measure in ("count", "road_fuel"):
+        rows = backtest[(backtest.measure == measure) & (backtest.horizon == 1)]
+        published = projected[projected.measure == measure].set_index("horizon")
+        outside = risk_trends.outside_ranges(rows, published)
+        narrow.append(f"{int(outside.sum())} of {len(rows)}")
+    assert (
+        "One year ahead, most rebuilt ranges were wider than the published ones, as each carries "
+        "the scatter and the slope's uncertainty of its own years: read against the published "
+        f"ranges instead, the same years would have missed {narrow[0]} and {narrow[1]}, more "
+        "than chance leaves a 95% range to miss."
+    ) in flat_notes
     assert "the 2025 edition shares with the 2023 edition it replaced, it revises 2021 alone" in (
         " ".join(notes.split())
     )
     km_years = pd.read_csv(TABLES_DIR / "longrun_km_panel.csv").year
     assert f"keep their {int(km_years.max()) - 1} lengths, the latest published" in notes
-    # The admissions per tonne of fuel are read against their trend's range six years ahead
-    # because ranges built the same way held that far ahead before the pandemic: the notes give
-    # the stretches and the most years missed at any horizon, read from the trend reading's
-    # backtest, which the notes link.
+    # The trend reading of admissions per tonne of fuel, rebuilt over earlier stretches, missed
+    # few years against its own ranges, but those ranges were far wider than the published ones:
+    # read against the published ranges, the same years miss more than chance allows. So the
+    # notes do not read the last year against the published range six years ahead, but by its
+    # gap and by how many rebuilt readings were at least as far off; they link the backtest.
     reading = pd.read_csv(TABLES_DIR / "risk_trend_reading_backtest.csv")
+    published = pd.read_csv(TABLES_DIR / "risk_trend_reading.csv")
     admissions = reading[
         reading.outcome.isin(["hospitalised_30d", "hospitalised_without_pmv_other"])
         & (reading.denominator == "road_fuel")
@@ -1611,9 +1680,30 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     first, last = admissions.sort_values("last_year").iloc[[0, -1]].itertuples()
     assert (
         f"from {first.first_year}–{first.last_year} to {last.first_year}–{last.last_year}, and "
-        f"read up to six years ahead, these ranges missed at most {int(misses.max())} of the 12 "
-        "years at any horizon"
-    ) in " ".join(notes.split())
+        "read up to six years ahead, such readings' own ranges missed at most "
+        f"{int(misses.max())} of the 12 years at any horizon"
+    ) in flat_notes
+    narrow_misses = {}
+    for outcome, rows in admissions.groupby("outcome"):
+        ranges = published[
+            (published.outcome == outcome) & (published.denominator == "road_fuel")
+        ].assign(horizon=lambda frame: frame.year - 2019)
+        outside = risk_trends.outside_ranges(rows, ranges.set_index("horizon"), "ratio_to_trend")
+        narrow_misses[outcome] = rows.assign(outside=outside).groupby("horizon").outside.sum()
+    # The notes give the misses two and six years ahead, the same for both readings there.
+    for horizon in (2, 6):
+        assert (
+            narrow_misses["hospitalised_30d"][horizon]
+            == narrow_misses["hospitalised_without_pmv_other"][horizon]
+        ), horizon
+    two, six = int(narrow_misses["hospitalised_30d"][2]), int(narrow_misses["hospitalised_30d"][6])
+    assert (
+        f"the same years would have missed {two} of the 12 two years ahead and {six} six years "
+        "ahead, all admissions and without those riders alike, more than chance leaves a 95% "
+        "range to miss. So the backtest does not show that the published ranges hold six years "
+        "ahead"
+    ) in flat_notes
+    assert "so 2025 is read against them" not in flat_notes
     assert 'href="tables/risk_trend_reading_backtest.csv"' in notes
     # DGT's inspection-based kilometres are three estimation exercises, the last by a different
     # method; the notes name the change, cite DGT's report and say that the estimates cannot

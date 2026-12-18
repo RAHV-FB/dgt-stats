@@ -210,10 +210,44 @@ def _facts() -> SimpleNamespace:
         risk_trends.as_far_off(backtest, "road_fuel", year - fit_end, float(fuel[year].ratio))[0]
         for year in recent
     )
+    # The rebuilt ranges carry the scatter of their own years and come out wider than the
+    # published ones in most years. Read against the published ranges instead
+    # (``risk_trends.outside_ranges``), the same years show how ranges as narrow would have fared;
+    # and the years read against their range are set against how far the rebuilt projections
+    # strayed as far ahead, so that the reading does not rest on the published range alone.
+    published_projection = {
+        measure: series[(series.measure == measure) & (series.period == "projected")].set_index(
+            "horizon"
+        )
+        for measure in MEASURE_SHORT
+    }
+    narrow_projection = risk_trends.projection_coverage(
+        pd.concat(
+            [
+                rows.assign(
+                    outside_interval=risk_trends.outside_ranges(rows, published_projection[measure])
+                )
+                for measure, rows in backtest.groupby("measure")
+            ]
+        )
+    ).set_index(["measure", "horizon"])
 
-    def missed(measure: str, horizon: int) -> str:
-        """The years a measure's backtest ranges missed at a horizon, of the years read there."""
-        row = backtest_coverage.loc[(measure, horizon)]
+    def wider_share(measure: str, horizon: int) -> float:
+        """The share of a measure's rebuilt ranges at ``horizon`` wider than the published one."""
+        rows = backtest[(backtest.measure == measure) & (backtest.horizon == horizon)]
+        published = published_projection[measure].loc[horizon]
+        width = float(published.range_high) - float(published.range_low)
+        return float(((rows.range_high - rows.range_low) > width).mean())
+
+    count_read_far = [
+        risk_trends.as_far_off(backtest, "count", year - fit_end, float(count[year].ratio))
+        for year in count_read
+    ]
+
+    def missed(measure: str, horizon: int, coverage: pd.DataFrame = backtest_coverage) -> str:
+        """The years a measure's backtest ranges missed at a horizon, of the years read there:
+        their own ranges, or those of another ``coverage`` such as ``narrow_projection``."""
+        row = coverage.loc[(measure, horizon)]
         return f"{_fmt_int(row.outside)} of {_fmt_int(row.years)}"
 
     per_tonne_rate = panel.deaths_30d / panel.road_fuel_tonnes
@@ -301,31 +335,74 @@ def _facts() -> SimpleNamespace:
     hosp_trend_count = trend.loc[("hospitalised_30d", "count", last)]
     without_trend = trend.loc[("hospitalised_without_pmv_other", "road_fuel", last)]
     trend_outcomes = set(trend.index.get_level_values("outcome"))
-    # How far ahead ranges built as the trend reading's held before the pandemic
-    # (``risk_trends.trend_reading_backtest``), for the two readings given with their intervals:
-    # admissions per tonne of fuel, all and without personal mobility and other vehicles.
+    # How such readings fared before the pandemic (``risk_trends.trend_reading_backtest``), for
+    # the two the page gives: admissions per tonne of fuel, all and without personal mobility and
+    # other vehicles. The rebuilt readings' own ranges carry the scatter of each stretch, far more
+    # than that of the scatter window, so they say little about the published ranges: the same
+    # years are also read against the published ranges (``risk_trends.outside_ranges``), and the
+    # last year is read by how many rebuilt readings were at least as far off as far ahead.
     reading_backtest = read_table("risk_trend_reading_backtest")
-    reading_coverage = risk_trends.projection_coverage(
-        reading_backtest, by=("outcome", "denominator")
-    )
     read_ahead = last - base_year
     admissions_read = ("hospitalised_30d", "hospitalised_without_pmv_other")
-    admissions_coverage = reading_coverage[
-        reading_coverage.outcome.isin(admissions_read)
-        & (reading_coverage.denominator == "road_fuel")
-    ]
-    admissions_held = {
-        outcome: risk_trends.held_horizon(rows)
-        for outcome, rows in admissions_coverage.groupby("outcome")
-    }
-    reading_misses = int(admissions_coverage.outside.max())
-    reading_years = int(admissions_coverage.years.max())
     reading_fuel = reading_backtest[
         reading_backtest.outcome.isin(admissions_read)
         & (reading_backtest.denominator == "road_fuel")
     ]
+    reading_coverage = risk_trends.projection_coverage(reading_fuel, by=("outcome",))
+    reading_misses = int(reading_coverage.outside.max())
+    reading_years = int(reading_coverage.years.max())
     reading_first = (int(reading_fuel.first_year.min()), int(reading_fuel.last_year.min()))
     reading_last = (int(reading_fuel.first_year.max()), int(reading_fuel.last_year.max()))
+
+    def published_reading(outcome: str) -> pd.DataFrame:
+        """The published reading's ranges for ``outcome`` per tonne of fuel, by horizon."""
+        rows = trend.loc[(outcome, "road_fuel")]
+        return rows.set_axis(rows.index - base_year, axis=0)
+
+    at_published = pd.concat(
+        [
+            rows.assign(
+                outside_interval=risk_trends.outside_ranges(
+                    rows, published_reading(outcome), "ratio_to_trend"
+                )
+            )
+            for outcome, rows in reading_fuel.groupby("outcome")
+        ]
+    )
+    published_coverage = risk_trends.projection_coverage(at_published, by=("outcome",))
+    published_held = published_coverage.set_index(["outcome", "horizon"]).held
+    # As far ahead as ranges as narrow as the published ones would have held, for each reading;
+    # the years they would have missed one horizon further, the first they fail, and at the last
+    # year's horizon.
+    narrow_held = {
+        outcome: risk_trends.held_horizon(rows)
+        for outcome, rows in published_coverage.groupby("outcome")
+    }
+    narrow_first_missed = narrow_held["hospitalised_30d"] + 1
+    narrow_misses = published_coverage.set_index(["outcome", "horizon"]).outside
+    # The stretches' scatter factors and how much wider than the published range their ranges
+    # were, on the logarithmic scale, at the last year's horizon: for all admissions.
+    stretches = reading_fuel[reading_fuel.outcome == "hospitalised_30d"]
+    stretch_scatter = (float(stretches.dispersion.min()), float(stretches.dispersion.max()))
+    stretch_last = stretches[stretches.horizon == read_ahead]
+    width_ratio = stretch_last.range_high.map(math.log) / math.log(
+        float(published_reading("hospitalised_30d").loc[read_ahead, "range_high"])
+    )
+    # How many rebuilt readings were at least as far off as each published one, as far ahead.
+    far_admissions = {
+        outcome: risk_trends.as_far_off(
+            reading_fuel,
+            outcome,
+            read_ahead,
+            float(row.ratio_to_trend),
+            key="outcome",
+            column="ratio_to_trend",
+        )
+        for outcome, row in (
+            ("hospitalised_30d", hosp_trend),
+            ("hospitalised_without_pmv_other", without_trend),
+        )
+    }
     # For deaths as a count the trend reading continues the projection's trend with the same
     # variance; its range is symmetric on the logarithmic scale, the projection's on the count's.
     # The tables hold ten significant digits, hence the tolerance.
@@ -340,8 +417,9 @@ def _facts() -> SimpleNamespace:
         for year in after
     )
     # The extra yearly growth in kilometres per tonne, beyond the pace the trend carries, that
-    # would bring the lower end of admissions per tonne against the trend down to no change.
-    hosp_trend_drift = float(hosp_trend.ratio_to_trend_low) ** (1 / (last - base_year)) - 1
+    # would close the gap of admissions per tonne to their trend. The trend's range is not read
+    # that far ahead, so the drift closes the gap rather than bringing the year inside the range.
+    hosp_trend_drift = float(hosp_trend.ratio_to_trend) ** (1 / (last - base_year)) - 1
     # The count's years back inside the trend's range, against the average of the scatter window.
     plateau_mean = float(scatter.loc["deaths_30d", "mean_count"])
     against_mean = {
@@ -529,6 +607,16 @@ def _facts() -> SimpleNamespace:
         ),
         "both backtests run to the same last origin, and per tonne of fuel from a later first "
         "one": count_last == backtest_last and count_first < backtest_first,
+        "as far ahead as ranges held, most rebuilt ranges were wider than the published ones, "
+        "which would have missed more years than chance allows there, for both measures": all(
+            wider_share(measure, held[measure]) > 0.5
+            and not bool(narrow_projection.loc[(measure, held[measure])].held)
+            for measure in MEASURE_SHORT
+        )
+        and held["count"] == held["road_fuel"],
+        "the years read against their range lie further from the trend than every rebuilt "
+        "projection as far ahead": len(count_read_far) == len(count_read)
+        and all(far == 0 and years > 0 for far, years in count_read_far),
         "count below its range in the first pandemic year, the one year read against it, below "
         "the trend outside its range in the second, and inside its range from then on": (
             count_out == [pandemic, second]
@@ -795,27 +883,51 @@ def _facts() -> SimpleNamespace:
         and base_year < pmv_from <= last,
         "without personal mobility and other vehicles, admissions per tonne rose within "
         "ordinary variation": float(without.ratio_to_base) > 1 and not _beyond(without),
-        "admissions had been falling, and against that trend continued they are above its "
-        "range per tonne of fuel, also without personal mobility and other vehicles": float(
-            hosp_trend.trend_annual_change
+        "admissions had been falling, and against that trend continued they are above it per "
+        "tonne of fuel, also without personal mobility and other vehicles, each gap printing": (
+            float(hosp_trend.trend_annual_change) < 0
+            and float(hosp_trend_count.trend_annual_change) < 0
+            and all(float(row.ratio_to_trend) > 1 for row in (hosp_trend, without_trend))
+            and all(_off(row.ratio_to_trend) != _off(1) for row in (hosp_trend, without_trend))
+            and int(hosp_trend.first_year) == scatter_first
+            and int(hosp_trend.last_year) == base_year
+        ),
+        "rebuilt over every earlier stretch as long as the scatter window, admissions per tonne "
+        "of fuel, all and without personal mobility and other vehicles, were at least as far off "
+        "their trend as the last year is, as far ahead, in at least one in twenty stretches, so "
+        "the gaps do not by themselves show a change": set(far_admissions) == set(admissions_read)
+        and all(
+            years == reading_years and 0 < far >= (1 - risk_trends.COVERAGE) * years
+            for far, years in far_admissions.values()
         )
-        < 0
-        and float(hosp_trend_count.trend_annual_change) < 0
-        and float(hosp_trend.ratio_to_trend_low) > 1
-        and float(without_trend.ratio_to_trend_low) > 1
-        and int(hosp_trend.first_year) == scatter_first
-        and int(hosp_trend.last_year) == base_year,
-        "before the pandemic, ranges built as the trend reading's held for admissions per tonne "
-        "of fuel, all and without personal mobility and other vehicles, as far ahead as the last "
-        "year lies from the trend, over stretches as long as the scatter window": set(
-            admissions_held
-        )
-        == set(admissions_read)
-        and all(held >= read_ahead for held in admissions_held.values())
-        and int(admissions_coverage.horizon.max()) == read_ahead
-        and set(admissions_coverage.years) == {reading_years}
+        and set(reading_coverage.horizon) == set(range(1, read_ahead + 1))
+        and set(reading_coverage.years) == {reading_years}
         and reading_last[1] - reading_last[0] == scatter_last - scatter_first
         and reading_last[1] + read_ahead <= fit_end,
+        "admissions scattered far more around every earlier stretch's trend than over the "
+        "scatter window, with and without personal mobility and other vehicles, every rebuilt "
+        "range at the last year's horizon was wider than the published one, and ranges as "
+        "narrow as the published ones would have missed more years than chance allows from a "
+        "horizon short of the last year's to the last year's, the same number for both "
+        "readings": all(
+            float(reading_fuel[reading_fuel.outcome == outcome].dispersion.min())
+            > 2 * float(row.dispersion)
+            for outcome, row in zip(admissions_read, (hosp_trend, without_trend))
+        )
+        and len(width_ratio) == reading_years
+        and float(width_ratio.min()) > 1
+        and _fmt_dec(float(width_ratio.min()), 1) != _fmt_dec(1.0, 1)
+        and len(set(narrow_held.values())) == 1
+        and narrow_first_missed < read_ahead
+        and all(
+            not bool(published_held.loc[(outcome, horizon)])
+            for outcome in admissions_read
+            for horizon in (narrow_first_missed, read_ahead)
+        )
+        and all(
+            len({int(narrow_misses.loc[(outcome, horizon)]) for outcome in admissions_read}) == 1
+            for horizon in (narrow_first_missed, read_ahead)
+        ),
         "the trend reading gives deaths and admissions under every denominator and leaves out "
         "injury crashes, whose trend over the scatter window carries the step in recorded urban "
         "crashes while interurban ones fell": trend_outcomes
@@ -829,7 +941,7 @@ def _facts() -> SimpleNamespace:
         ),
         "measured interurban kilometres per tonne grew faster after the base year than the "
         "admissions threshold against it, after almost no growth over the scatter window, and "
-        "less than the trend reading would need": hosp_drift < drift_after
+        "less than would close the gap to the trend": hosp_drift < drift_after
         and abs(drift(scatter_first, fit_end)) < 0.001
         and (1 + drift_after) / (1 + drift(scatter_first, fit_end)) - 1 < hosp_trend_drift,
         "annual counts scatter more than Poisson chance": all(
@@ -982,19 +1094,23 @@ def _since_2019(f: SimpleNamespace) -> str:
         "variation.</p>"
     )
     trend = f.hosp_trend
+    far_all, stretches = f.far_admissions["hospitalised_30d"]
+    far_without, _ = f.far_admissions["hospitalised_without_pmv_other"]
     body += (
         "<p>Admissions had been falling, though, by "
         f"{_fmt_pct(-float(f.hosp_trend_count.trend_annual_change))} a year as a count and "
         f"{_fmt_pct(-float(trend.trend_annual_change))} a year per tonne of fuel over "
         f"{int(trend.first_year)}–{int(trend.last_year)}. Against that trend continued, "
-        f"admissions per tonne in {last} were {_off(trend.ratio_to_trend)} above it (95% "
-        f"interval {interval(trend.ratio_to_trend_low, trend.ratio_to_trend_high, 0)}), and "
+        f"admissions per tonne in {last} were {_off(trend.ratio_to_trend)} above it, and "
         "without personal mobility and other vehicles "
-        f"{_off(f.without_trend.ratio_to_trend)} above their own "
-        f"({interval(f.without_trend.ratio_to_trend_low, f.without_trend.ratio_to_trend_high, 0)}); "
-        f"kilometres per tonne would have had to grow {_points_up(f.hosp_trend_drift)}% a year "
-        f"faster than over {int(trend.first_year)}–{int(trend.last_year)} for {last} to fall "
-        "within the trend's range. "
+        f"{_off(f.without_trend.ratio_to_trend)} above their own. Kilometres per tonne would "
+        f"have had to grow {_points_up(f.hosp_trend_drift)}% a year faster than over "
+        f"{int(trend.first_year)}–{int(trend.last_year)} to close the gap.</p>"
+        f"<p>Fitted the same way to each of the {stretches} earlier stretches of "
+        f"{WORDS[f.scatter_last - f.scatter_first + 1]} years with fuel sales, such trends were "
+        f"at least as far off {WORDS[f.read_ahead]} years ahead in {far_all} of them for all "
+        f"admissions and {far_without} without those vehicles, so these gaps do not by "
+        "themselves show a change after the pandemic. "
         f"The comparison with {base} asks whether the rate rose; the trend asks whether its fall "
         "went on.</p>"
     )
@@ -1079,10 +1195,12 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"{WORDS[f.backtest_expected]}. So a year is read against its range only "
         f"{WORDS[f.held['count']]} year ahead, and later years by their distance from the "
         "trend.</p>"
-        f"<p>The count was below its range in {_year_list(f.count_read)} and "
-        f"{_off(count[f.count_unread[0]].ratio)} below the trend in "
-        f"{_year_list(f.count_unread)}, and has been within the range since {f.count_back}. "
-        f"Deaths per tonne of fuel stayed within range in {f.pandemic} and {f.second}, as fuel "
+        f"<p>The count was below its range in {_year_list(f.count_read)}, a gap larger than any "
+        f"of the {f.count_read_far[0][1]} projections rebuilt before {f.pandemic} left "
+        f"{WORDS[f.held['count']]} year ahead, and {_off(count[f.count_unread[0]].ratio)} below "
+        f"the trend in {_year_list(f.count_unread)}; it has been within the range since "
+        f"{f.count_back}.</p>"
+        f"<p>Deaths per tonne of fuel stayed within range in {f.pandemic} and {f.second}, as fuel "
         f"sales fell too, and have been above the trend since {f.fuel_above[0]}, by "
         f"{_off(fuel[last - 1].ratio)} and {_off(fuel[last].ratio)} in {last - 1} and {last}. "
         f"{WORDS[f.horizons[0]].capitalize()} and {WORDS[f.horizons[1]]} years ahead, the "
@@ -1292,11 +1410,21 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"of fuel) to {f.backtest_last} and read {WORDS[f.backtest_horizon]} years ahead, and the "
         "ranges of a horizon count as holding where they missed no more years than chance would "
         "leave a 95% range to miss, by an exact binomial test at the "
-        f"{_fmt_pct(1 - risk_trends.COVERAGE, 0)} level, approximate "
-        "because neighbouring origins share projected years "
-        '(<a href="tables/longrun_projection_backtest.csv">ranges tried before '
-        f"{pandemic}</a>). They held {WORDS[f.held['count']]} year ahead for both measures and "
-        "no further, so only the first projected year is read against its range. Refitted on "
+        f"{_fmt_pct(1 - risk_trends.COVERAGE, 0)} level. At one horizon each origin reads a "
+        "different year, but neighbouring origins are fitted to nearly the same years and "
+        "consecutive years depart from a trend together, so their misses are correlated and the "
+        'test is approximate (<a href="tables/longrun_projection_backtest.csv">ranges tried '
+        f"before {pandemic}</a>). They held {WORDS[f.held['count']]} year ahead for both "
+        "measures and no further, so only the first projected year is read against its range. "
+        f"{WORDS[f.held['count']].capitalize()} year ahead, most rebuilt ranges were wider than "
+        "the published ones, as each carries the scatter and the slope's uncertainty of its own "
+        "years: read against the published ranges instead, the same years would have missed "
+        f"{f.missed('count', f.held['count'], f.narrow_projection)} and "
+        f"{f.missed('road_fuel', f.held['road_fuel'], f.narrow_projection)}, more than chance "
+        "leaves a 95% range to miss. The one year read against its range, the count in "
+        f"{_year_list(f.count_read)}, left a gap larger than any rebuilt projection did "
+        f"{WORDS[f.held['count']]} year ahead, so its reading does not rest on the published "
+        "range alone. Refitted on "
         "deaths within 24 hours, which the police count directly, the search finds the same "
         f"turning points, and deaths per tonne of fuel in {last - 1} and {last} are still "
         f"{_off(f.at('road_fuel', last - 1, 'deaths_24h').ratio)} and "
@@ -1306,18 +1434,35 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"ordinary year's variation, but above a trend that kept falling, about "
         f"{_fmt_pct(-f.refit_slope, 0)} a year and {_fmt_pct(f.trend_fall, 0)} in all by "
         f"{last}.</p>"
-        f"<p>The section on {last} against {f.base_year} also reads hospital admissions per "
+        f"<p>The section on {last} against {f.base_year} also sets hospital admissions per "
         "tonne of fuel, all and without riders of personal mobility and other vehicles, against "
-        f"their own {f.scatter_first}–{f.scatter_last} trend, continued: each interval allows for "
-        "the trend's uncertainty and for an ordinary year's scatter around it, with the scatter "
-        f"factor of its count and Student's t, as in the comparison with {f.base_year}, and is "
-        "symmetric on the logarithmic scale. Rebuilt the same way over every earlier stretch of "
+        f"their own {f.scatter_first}–{f.scatter_last} trend, continued. Each reading's range "
+        "allows for the trend's uncertainty and for an ordinary year's scatter around it, with "
+        f"the scatter factor of the count and Student's t, as in the comparison with "
+        f"{f.base_year}, and is symmetric on the logarithmic scale. Rebuilt the same way over "
+        "every earlier stretch of "
         f"{WORDS[f.scatter_last - f.scatter_first + 1]} years with fuel sales, from "
         f"{f.reading_first[0]}–{f.reading_first[1]} to {f.reading_last[0]}–{f.reading_last[1]}, "
-        f"and read up to {WORDS[f.read_ahead]} years ahead, these ranges missed at most "
-        f"{f.reading_misses} of the {f.reading_years} years at any horizon, all admissions and "
-        "without those riders alike: no more than chance leaves a 95% range to miss, by the same "
-        f"exact binomial test, so {last} is read against them "
+        f"and read up to {WORDS[f.read_ahead]} years ahead, such readings' own ranges missed at "
+        f"most {f.reading_misses} of the {f.reading_years} years at any horizon. But admissions "
+        "scattered far more around those stretches' trends, with scatter factors of "
+        f"{f.stretch_scatter[0]:.0f} to {f.stretch_scatter[1]:.0f} for all admissions against "
+        f"{_fmt_dec(float(f.hosp_trend.dispersion))} over "
+        f"{f.scatter_first}–{f.scatter_last}, so {WORDS[f.read_ahead]} years ahead their ranges "
+        f"were {_fmt_dec(float(f.width_ratio.min()), 1)} to "
+        f"{_fmt_dec(float(f.width_ratio.max()), 1)} times as wide as the published one on the "
+        "logarithmic scale. Read against the published ranges instead, the same years would have "
+        f"missed {int(f.narrow_misses.loc[('hospitalised_30d', f.narrow_first_missed)])} of the "
+        f"{f.reading_years} {WORDS[f.narrow_first_missed]} "
+        f"year{'s' if f.narrow_first_missed > 1 else ''} ahead and "
+        f"{int(f.narrow_misses.loc[('hospitalised_30d', f.read_ahead)])} "
+        f"{WORDS[f.read_ahead]} years ahead, all admissions and without those riders alike, more "
+        "than chance leaves a 95% range to miss. So the backtest does not show that the "
+        f"published ranges hold {WORDS[f.read_ahead]} years ahead, and {last} is read instead by "
+        "its distance from the trend and by how many rebuilt readings were at least as far off "
+        f"as far ahead: {f.far_admissions['hospitalised_30d'][0]} of "
+        f"{f.far_admissions['hospitalised_30d'][1]} for all admissions and "
+        f"{f.far_admissions['hospitalised_without_pmv_other'][0]} without those riders "
         '(<a href="tables/risk_trend_reading_backtest.csv">trend readings tried before '
         f"{f.pandemic}</a>). The linked table gives deaths and admissions under "
         'every denominator (<a href="tables/risk_trend_reading.csv">trend reading</a>); it leaves '

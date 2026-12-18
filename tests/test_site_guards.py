@@ -239,28 +239,55 @@ def test_the_projection_is_read_against_its_range_only_as_far_ahead_as_ranges_he
         long_run.page_long_run(captions)
 
 
-def test_admissions_are_read_against_their_trend_only_while_its_ranges_held(
+def test_admissions_are_read_against_their_trend_by_the_gap_not_the_range(
     mutate: Callable[[str, Change], None], captions: dict[str, str]
 ) -> None:
-    """The page reads admissions per tonne of fuel against their trend's range as far ahead as the
-    last year, because ranges built that way held that far ahead before the pandemic. A backtest
-    in which they missed 4 of the 12 years at that horizon, more than chance leaves a 95% range,
-    stops the build instead."""
+    """The page reads admissions per tonne of fuel against their trend by the size of the gap and
+    by how many trends fitted the same way to earlier stretches were at least as far off as far
+    ahead, because the rebuilt readings' ranges, which held, were far wider than the published
+    ones, which would have missed more years than chance allows. A backtest in which no rebuilt
+    reading was as far off, or whose stretches scattered no more than the published reading's
+    years, stops the build instead of printing that reading."""
     notes = _text(long_run.technical_notes(captions))
-    assert "these ranges missed at most 2 of the 12 years at any horizon" in notes
+    assert "So the backtest does not show that the published ranges hold six years ahead" in notes
+    page = _text(long_run.page_long_run(captions))
+    assert "so these gaps do not by themselves show a change after the pandemic" in page
 
-    def miss_more(backtest: pd.DataFrame) -> pd.DataFrame:
+    def close_to_trend(backtest: pd.DataFrame) -> pd.DataFrame:
         backtest = backtest.copy()
-        rows = backtest.index[
-            (backtest.outcome == "hospitalised_30d")
-            & (backtest.denominator == "road_fuel")
-            & (backtest.horizon == backtest.horizon.max())
-        ]
-        backtest.loc[rows[:4], "outside_interval"] = True
+        rows = (backtest.denominator == "road_fuel") & (backtest.horizon == backtest.horizon.max())
+        backtest.loc[rows, "ratio_to_trend"] = 1.0
         return backtest
 
-    mutate("risk_trend_reading_backtest", miss_more)
-    with pytest.raises(ValueError, match="ranges built as the trend reading's held"):
+    mutate("risk_trend_reading_backtest", close_to_trend)
+    with pytest.raises(ValueError, match="were at least as far off their trend"):
+        long_run.page_long_run(captions)
+
+    def scatter_less(backtest: pd.DataFrame) -> pd.DataFrame:
+        return backtest.assign(dispersion=1.0)
+
+    mutate("risk_trend_reading_backtest", scatter_less)
+    with pytest.raises(ValueError, match="admissions scattered far more around every earlier"):
+        long_run.page_long_run(captions)
+
+
+def test_the_one_year_read_against_its_range_was_further_off_than_any_rebuilt_projection(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """The rebuilt projections' ranges were mostly wider than the published ones, so the one year
+    the page reads against its range must also have left a larger gap than any projection rebuilt
+    before the pandemic as far ahead. A backtest with a gap as large stops the build."""
+    page = _text(long_run.page_long_run(captions))
+    assert "a gap larger than any of the 15 projections rebuilt before 2020 left one year" in page
+
+    def as_far_off(backtest: pd.DataFrame) -> pd.DataFrame:
+        backtest = backtest.copy()
+        first = backtest.index[(backtest.measure == "count") & (backtest.horizon == 1)][0]
+        backtest.loc[first, "ratio"] = 0.5
+        return backtest
+
+    mutate("longrun_projection_backtest", as_far_off)
+    with pytest.raises(ValueError, match="further from the trend than every rebuilt projection"):
         long_run.page_long_run(captions)
 
 

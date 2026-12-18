@@ -9,8 +9,9 @@ Two questions share this module because they share the denominators.
   are also set against their own 2013–2019 trend continued (``trend_reading``): the first asks
   whether the rate rose, the second whether it kept to the course it was on. Injury crashes are
   not, because over those years their rise is almost all a step in recorded urban crashes.
-  ``trend_reading_backtest`` rebuilds that reading over earlier stretches, to show how far ahead
-  its ranges held before the pandemic.
+  ``trend_reading_backtest`` rebuilds that reading over earlier stretches, to show how far off
+  such readings were before the pandemic; its ranges carry each stretch's own scatter, so where a
+  stretch scattered more they are wider than the published reading's.
 * **1993 to the latest year.** Which of the changes in the long series are structural and which
   are the pandemic? A segmented (joinpoint) log-linear trend is fitted to the deaths of 1993–2019,
   with the number and position of its turning points chosen by the data, and its last segment,
@@ -21,6 +22,9 @@ Two questions share this module because they share the denominators.
   before the pandemic: ``projection_coverage`` and ``held_horizon`` say how many years ahead they
   held. A projected year is read against its range only that far ahead; the range assumes the
   last segment went on, and further ahead it misses far more years than a 95% range would.
+  ``as_far_off`` counts the rebuilt projections at least as far off as a year, and
+  ``outside_ranges`` reads them against the published ranges, which are narrower where the
+  rebuilt ones were fitted to years that scattered more.
 
 Denominators:
 
@@ -432,6 +436,12 @@ def trend_reading_backtest() -> pd.DataFrame:
     the year fell outside its range; ``projection_coverage`` with ``by=("outcome",
     "denominator")`` counts how often. One row per outcome, denominator, stretch and projected
     year.
+
+    Each stretch's ranges carry the scatter of its own years. Where a stretch scattered more than
+    ``SCATTER_YEARS``, as the hospitalised did before 2013, its ranges are wider than the
+    published reading's, so ranges that held here do not show that the published ones hold:
+    ``outside_ranges`` reads the rebuilt ratios against the published ranges instead, and
+    ``as_far_off`` counts the rebuilt readings at least as far off as a published one.
     """
     panel = annual_panel().set_index("year")
     horizon = backtest_horizon()
@@ -1022,7 +1032,10 @@ def long_run_series() -> pd.DataFrame:
     changing course. ``horizon`` is the year less the fit's last year (zero or less for the fitted
     years), and ``held_horizon`` how many years ahead ranges built the same way held before the
     pandemic (:func:`held_horizon` on :func:`long_run_projection_backtest`): beyond it a year
-    outside its range is not read as unusual.
+    outside its range is not read as unusual. Those rebuilt ranges carry the scatter of their own
+    years, which can make them wider than the published ones, so a year read against its range
+    within that horizon is also set against how far the rebuilt projections strayed
+    (:func:`as_far_off`, :func:`outside_ranges`).
     """
     panel, fits = _long_run_fits()
     last_year = int(panel.index.max())
@@ -1185,9 +1198,10 @@ def projection_coverage(backtest: pd.DataFrame, by: tuple[str, ...] = ("measure"
     their range, ``expected_outside`` the number a range of ``COVERAGE`` misses on average, and
     ``p_value`` the chance that such a range misses at least ``outside`` of ``years`` (an exact
     binomial test). ``held`` is true where that chance is at least 1 − ``COVERAGE``: the range
-    missed no more years than chance allows. Neighbouring origins share projected years, so the
-    misses are not independent and the test is approximate. ``by`` is ``("outcome",
-    "denominator")`` for ``trend_reading_backtest``.
+    missed no more years than chance allows. At one horizon every origin reads a different year,
+    but neighbouring origins are fitted to nearly the same years and consecutive years depart from
+    a trend together, so their misses are correlated and the test is approximate. ``by`` is
+    ``("outcome", "denominator")`` for ``trend_reading_backtest``.
     """
     miss = 1 - COVERAGE
     records = []
@@ -1222,15 +1236,44 @@ def held_horizon(coverage: pd.DataFrame, measure: str | None = None) -> int:
     return int(failed.min()) - 1 if len(failed) else int(rows.horizon.max())
 
 
-def as_far_off(backtest: pd.DataFrame, measure: str, horizon: int, ratio: float) -> tuple[int, int]:
+def as_far_off(
+    backtest: pd.DataFrame,
+    measure: str,
+    horizon: int,
+    ratio: float,
+    key: str = "measure",
+    column: str = "ratio",
+) -> tuple[int, int]:
     """How common a gap of ``ratio`` from its projection was before the pandemic that far ahead:
     the number of the backtest's years at ``horizon`` that lay at least as far from their own
-    projection, either way on the logarithmic scale, and the number of years read there."""
-    rows = backtest[(backtest.measure == measure) & (backtest.horizon == horizon)]
+    projection, either way on the logarithmic scale, and the number of years read there.
+
+    The years are the rows whose ``key`` is ``measure``, with their ratios in ``column``: the
+    defaults suit :func:`long_run_projection_backtest`; for :func:`trend_reading_backtest`, pass
+    one denominator's rows with ``key="outcome"`` and ``column="ratio_to_trend"``."""
+    rows = backtest[(backtest[key] == measure) & (backtest.horizon == horizon)]
     if rows.empty:
-        raise ValueError(f"projection backtest: no {measure} years {horizon} years ahead")
-    gaps = np.log(rows.ratio.to_numpy(dtype=float))
+        raise ValueError(f"backtest: no {measure} years {horizon} years ahead")
+    gaps = np.log(rows[column].to_numpy(dtype=float))
     return int((np.abs(gaps) >= abs(np.log(float(ratio)))).sum()), len(rows)
+
+
+def outside_ranges(
+    backtest: pd.DataFrame, ranges: pd.DataFrame, column: str = "ratio"
+) -> pd.Series:
+    """Whether each backtest year's ratio to its own projection (``column``) lay outside the range
+    that ``ranges`` gives at its horizon: ``ranges`` holds ``range_low`` and ``range_high``
+    indexed by horizon, as the published projection or reading has them.
+
+    The backtest's own ranges carry the scatter of the years each was fitted to; read against the
+    published ranges instead, the same years show how ranges as narrow as the published ones would
+    have fared. :func:`projection_coverage` counts them, given these flags as
+    ``outside_interval``."""
+    low = backtest.horizon.map(ranges.range_low)
+    high = backtest.horizon.map(ranges.range_high)
+    if low.isna().any() or high.isna().any():
+        raise ValueError("backtest: a horizon has no published range to read it against")
+    return (backtest[column] < low) | (backtest[column] > high)
 
 
 @cache

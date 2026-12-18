@@ -323,15 +323,40 @@ def test_the_trend_reading_backtest_rebuilds_the_reading_over_earlier_stretches(
         risk_trends.trend_reading(ahead=horizon),
         reading[reading.year <= risk_trends.SCATTER_YEARS[1] + horizon].reset_index(drop=True),
     )
-    # The ranges of admissions per tonne of fuel, the readings the long-run page gives with their
-    # intervals, held as far ahead as the latest year lies from the trend; those of deaths per
-    # tonne did not hold two years ahead.
+    # Admissions per tonne of fuel, the readings the long-run page gives: their rebuilt ranges
+    # missed few years, but each stretch carries its own scatter, at least twice the published
+    # reading's, so those ranges were wider than the published ones at every horizon; read
+    # against the published ranges instead, the same years miss more than chance allows from
+    # two years ahead. The published gaps are read by how many rebuilt readings were at least as
+    # far off as far ahead.
     coverage = risk_trends.projection_coverage(backtest, by=("outcome", "denominator"))
+    fuel = backtest[backtest.denominator == "road_fuel"]
     for outcome in ("hospitalised_30d", "hospitalised_without_pmv_other"):
-        rows = coverage[(coverage.outcome == outcome) & (coverage.denominator == "road_fuel")]
-        assert risk_trends.held_horizon(rows) == horizon, outcome
+        rows = fuel[fuel.outcome == outcome]
+        published = reading[(reading.outcome == outcome) & (reading.denominator == "road_fuel")]
+        published = published.set_index(published.year - risk_trends.SCATTER_YEARS[1])
+        own = coverage[(coverage.outcome == outcome) & (coverage.denominator == "road_fuel")]
+        assert int(own.outside.max()) <= 2, outcome
+        assert (rows.dispersion > 2 * published.dispersion.iloc[0]).all(), outcome
+        assert (rows.range_high > rows.horizon.map(published.range_high)).all(), outcome
+        narrow = risk_trends.projection_coverage(
+            rows.assign(
+                outside_interval=risk_trends.outside_ranges(rows, published, "ratio_to_trend")
+            ),
+            by=("outcome",),
+        )
+        assert risk_trends.held_horizon(narrow) == 1, outcome
+        assert not narrow.held.iloc[1:].any(), outcome
+        gap = float(published.loc[horizon, "ratio_to_trend"])
+        far, years = risk_trends.as_far_off(
+            fuel, outcome, horizon, gap, key="outcome", column="ratio_to_trend"
+        )
+        assert years == 12 and 0 < far < years / 2, outcome
     rows = coverage[(coverage.outcome == "deaths_30d") & (coverage.denominator == "road_fuel")]
     assert risk_trends.held_horizon(rows) == 1
+    # Deaths as a count missed more than chance allows already one year ahead.
+    rows = coverage[(coverage.outcome == "deaths_30d") & (coverage.denominator == "count")]
+    assert risk_trends.held_horizon(rows) == 0
 
 
 @pytestmark_data
@@ -479,6 +504,41 @@ def test_ranges_hold_where_they_miss_no_more_years_than_chance_allows() -> None:
     assert risk_trends.as_far_off(backtest, "road_fuel", 1, 1 / 1.10) == (3, 12)
     with pytest.raises(ValueError):
         risk_trends.as_far_off(backtest, "count", 1, 1.1)
+    # The trend reading's backtest names its rows by outcome and holds its ratios in another
+    # column; the count is the same.
+    reading = backtest.rename(columns={"measure": "outcome", "ratio": "ratio_to_trend"})
+    assert risk_trends.as_far_off(
+        reading, "road_fuel", 1, 1.10, key="outcome", column="ratio_to_trend"
+    ) == (3, 12)
+
+
+def test_a_backtest_can_be_read_against_the_published_ranges() -> None:
+    """Each rebuilt year's ratio is set against the published range at its own horizon, so that a
+    backtest whose own ranges were wider shows how ranges as narrow would have fared."""
+    backtest = pd.DataFrame(
+        {
+            "horizon": [1, 1, 2, 2],
+            "ratio": [1.05, 0.85, 1.15, 0.95],
+            "range_low": [0.8, 0.8, 0.7, 0.7],
+            "range_high": [1.25, 1.25, 1.4, 1.4],
+        }
+    )
+    published = pd.DataFrame(
+        {"range_low": [0.9, 0.88], "range_high": [1.1, 1.12]},
+        index=pd.Index([1, 2], name="horizon"),
+    )
+    outside = risk_trends.outside_ranges(backtest, published)
+    assert list(outside) == [False, True, True, False]
+    # Read against their own, wider ranges, none of these years was outside.
+    own = (backtest.ratio < backtest.range_low) | (backtest.ratio > backtest.range_high)
+    assert not own.any()
+    coverage = risk_trends.projection_coverage(
+        backtest.assign(measure="count", outside_interval=outside)
+    )
+    assert list(coverage.outside) == [1, 1]
+    # A horizon the published ranges do not reach cannot be read.
+    with pytest.raises(ValueError, match="no published range"):
+        risk_trends.outside_ranges(backtest.assign(horizon=[1, 1, 2, 3]), published)
 
 
 @pytestmark_data

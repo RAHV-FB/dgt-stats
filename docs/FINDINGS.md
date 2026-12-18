@@ -27,16 +27,16 @@ Deaths fell steeply to 2013 and have not fallen since. In 2025, 1,775 died.
   2020, such projections were at least as far off five and six years ahead in 19 of 24 years. Deaths
   per measured interurban kilometre in 2025 are 4% above trend, inside its range.
 - **Weak.** Hospital admissions per tonne of fuel in 2025 are 14% above 2019, just beyond ordinary
-  year-to-year variation (+2.5% to +26.5%), and 48% above their falling 2013–2019 trend continued
-  (+27% to +73%). Without riders of personal mobility vehicles, which burn no road fuel, and of
-  other vehicles, they are 9.4% above 2019 (−1.9% to +22.1%), within that variation, but still 42%
-  above their own trend (+21% to +67%). These are police-recorded admissions, not DGT's
-  hospital-coded serious injuries (MAIS3+), and depend on how completely they are recorded.
+  year-to-year variation (+2.5% to +26.5%), and 48% above their falling 2013–2019 trend continued.
+  Without riders of personal mobility vehicles, which burn no road fuel, and of other vehicles, they
+  are 9.4% above 2019 (−1.9% to +22.1%), within that variation, and 42% above their own trend.
+  Trends fitted to 12 earlier stretches were at least as far off six years ahead in 3 and 4
+  respectively. These are police-recorded admissions, not DGT's hospital-coded serious injuries
+  (MAIS3+), and depend on how completely they are recorded.
 - **Not established.** A change in deaths since 2019. Deaths in 2025 are 1.1% above 2019 (95%
   interval of the change −8.9% to +12.2%); a real rise of 15% would be found four times in five.
 
-Main limit: traffic is measured by fuel sold and, from 2008, by kilometres on the measured
-interurban roads; neither measures all travel.
+Main limit: neither fuel sold nor, from 2008, the measured interurban kilometres measure all travel.
 
 ## 2. Which roads are deadliest per kilometre driven?
 

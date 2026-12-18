@@ -580,9 +580,12 @@ TABLES: dict[str, Table] = {
             "held_horizon": "How many years ahead the measure's ranges, built the same way, held "
             "before the pandemic (longrun_projection_backtest): at every horizon up to it they "
             "missed no more years than a 95% range leaves to chance (an exact binomial test at "
-            "5%, approximate because neighbouring origins share projected years). Beyond it "
-            "outside_interval does not mark an unusual year: the interval assumes "
-            "the trend went on, and before the pandemic trends changed course that far ahead.",
+            "5%, approximate because neighbouring origins are fitted to nearly the same years, "
+            "so their misses are correlated). Beyond it outside_interval does not mark an "
+            "unusual year: the interval assumes the trend went on, and before the pandemic trends "
+            "changed course that far ahead. The rebuilt ranges carry the scatter of their own "
+            "years and were mostly wider than these, so within it a year outside its range is "
+            "also set against how far the rebuilt projections strayed.",
             "projection_start": "First year of the last segment, refitted on its own years and "
             "projected.",
             "projection_annual_change": "Annual change of that refitted segment (0.01 = 1% a "
@@ -777,9 +780,10 @@ TABLES: dict[str, Table] = {
         f"{risk_trends.SCATTER_YEARS[1]} against a log-linear Poisson trend fitted over "
         f"{_SCATTER} and continued: did "
         "the rate keep to the course it was on? Injury crashes are left out, because their "
-        "rise over those years is almost all a step in recorded urban crashes. How far ahead "
-        "each reading's ranges held before the pandemic is in risk_trend_reading_backtest. One "
-        "row per outcome, denominator and year.",
+        "rise over those years is almost all a step in recorded urban crashes. "
+        "risk_trend_reading_backtest rebuilds each reading over earlier stretches, whose ranges "
+        "carry each stretch's own scatter and can be far wider than these. One row per outcome, "
+        "denominator and year.",
         ("dgt", "ine", "cores"),
         _TREND_READING_COLUMNS,
     ),
@@ -791,8 +795,12 @@ TABLES: dict[str, Table] = {
         f"{risk_trends.BASE_YEAR + 1}, and read as many years ahead as risk_trend_reading's last "
         "year lies from the end of its trend. At a horizon, the ranges hold where they missed no "
         "more years than a 95% range leaves to chance (an exact binomial test at 5%, approximate "
-        "because neighbouring stretches share projected years). One row per outcome, "
-        "denominator, stretch and projected year.",
+        "because neighbouring stretches share most of their years, so their misses are "
+        "correlated). Each stretch's ranges carry its own scatter, so where a stretch scattered "
+        "more than the published reading's years its ranges are wider, and ranges that held "
+        "here do not show that the published ones hold; ratio_to_trend can be read against the "
+        "published ranges at the same horizon instead. One row per outcome, denominator, "
+        "stretch and projected year.",
         ("dgt", "ine", "cores"),
         {
             **_TREND_READING_COLUMNS,
