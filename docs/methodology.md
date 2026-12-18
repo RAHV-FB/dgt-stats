@@ -125,7 +125,11 @@ Every rate names its denominator and what it misses.
   the net effect is unknown.
 - **Road fuel sold** (CORES): covers every road, matching deaths on all roads. It is tonnes sold,
   not kilometres. It leaves out electric and gas vehicles and mixes freight with private travel,
-  so deaths per tonne are a proxy rate and are labelled so.
+  so deaths per tonne are a proxy rate and are labelled so. Deaths per tonne can also move with
+  the mix of vehicles, not only with risk: in Spain, dearer fuel has gone with fewer car crashes
+  and more motorcycle crashes, consistent with, but not proof of, a shift from cars to motorcycles
+  ([Moreno González and Labeaga, 2026](https://doi.org/10.1016/j.aap.2026.108895), who observed
+  counts of crashes, not kilometres).
 - **Measured kilometres** (Ministerio de Transportes): vehicle-kilometres on the state, regional
   and provincial interurban networks only. Urban streets and some interurban roads are outside
   them.
