@@ -180,18 +180,19 @@ extrapolating makes them diverge
 ([Cho, Kim and Hazlett, 2026](https://doi.org/10.1017/pan.2026.10032)). How far ahead the range
 can be read is measured instead (`risk_trends.long_run_projection_backtest`): each projection is
 rebuilt from the data up to every earlier year that leaves room for a turning point and read as
-many years ahead as the latest year lies from 2019, and the ranges of a horizon hold if they
-missed no more years than chance leaves a 95% range (an exact binomial test at 5%). Before the
-pandemic they held one year ahead only, so a later year is read by its distance from the trend,
-and by how often the rebuilt projections were at least as far off at the same horizon, never as
-outside its range. Because the choice of last segment moves the projection, the page shows more
-than one. Interurban deaths are fitted the same way from 2008 against the vehicle-kilometres the
-Ministry measures on interurban roads (`risk_trends.km_trend_check`), as a check on road fuel as a
-measure of traffic; that series starts too late for a backtest of its own, and its years are read
-only as inside their range. Admissions to hospital per tonne of fuel are also set against their own
-2013-2019 trend continued (`risk_trends.trend_reading`), with the scatter of the count; rebuilt
-over every earlier stretch of seven years (`risk_trends.trend_reading_backtest`), such ranges held
-as far ahead as 2025 lies from 2019, so 2025 is read against them.
+many years ahead as the latest year lies from 2019, and the ranges of a horizon hold if they missed
+no more years than chance leaves a 95% range (an exact binomial test at 5%, approximate because
+neighbouring origins share projected years). Before the pandemic they held one year ahead only, so a
+later year is read by its distance from the trend, and by how often the rebuilt projections were at
+least as far off at the same horizon, never as outside its range. Because the choice of last segment
+moves the projection, the page shows more than one. Interurban deaths are fitted the same way from
+2008 against the vehicle-kilometres the Ministry measures on interurban roads
+(`risk_trends.km_trend_check`), as a check on road fuel as a measure of traffic; that series starts
+too late for a backtest of its own, and its years are read only as inside their range. Admissions to
+hospital per tonne of fuel are also set against their own 2013-2019 trend continued
+(`risk_trends.trend_reading`), with the scatter of the count; rebuilt over every earlier stretch of
+seven years (`risk_trends.trend_reading_backtest`), such ranges held as far ahead as 2025 lies from
+2019, so 2025 is read against them.
 The page also compares the latest year with 2019 under each denominator, and the types of road by
 deaths per measured kilometre (`road_class.py`). The measured kilometres are those of the networks
 of the State, the regions and the provincial councils, so the deaths and crashes on them are found

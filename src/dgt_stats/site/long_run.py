@@ -1294,7 +1294,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"every earlier year from {f.count_first} (the count) or {f.backtest_first} (per tonne "
         f"of fuel) to {f.backtest_last} and read {WORDS[f.backtest_horizon]} years ahead, and the "
         "ranges of a horizon count as holding where they missed no more years than chance would "
-        "leave a 95% range to miss, by an exact binomial test at the 5% level "
+        "leave a 95% range to miss, by an exact binomial test at the 5% level, approximate "
+        "because neighbouring origins share projected years "
         '(<a href="tables/longrun_projection_backtest.csv">ranges tried before '
         f"{pandemic}</a>). They held {WORDS[f.held['count']]} year ahead for both measures and "
         "no further, so only the first projected year is read against its range. Refitted on "

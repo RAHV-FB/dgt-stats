@@ -580,7 +580,8 @@ TABLES: dict[str, Table] = {
             "held_horizon": "How many years ahead the measure's ranges, built the same way, held "
             "before the pandemic (longrun_projection_backtest): at every horizon up to it they "
             "missed no more years than a 95% range leaves to chance (an exact binomial test at "
-            "5%). Beyond it outside_interval does not mark an unusual year: the interval assumes "
+            "5%, approximate because neighbouring origins share projected years). Beyond it "
+            "outside_interval does not mark an unusual year: the interval assumes "
             "the trend went on, and before the pandemic trends changed course that far ahead.",
             "projection_start": "First year of the last segment, refitted on its own years and "
             "projected.",
@@ -789,8 +790,9 @@ TABLES: dict[str, Table] = {
         "fuel) to the last whose projected years all fall before "
         f"{risk_trends.BASE_YEAR + 1}, and read as many years ahead as risk_trend_reading's last "
         "year lies from the end of its trend. At a horizon, the ranges hold where they missed no "
-        "more years than a 95% range leaves to chance (an exact binomial test at 5%). One row per "
-        "outcome, denominator, stretch and projected year.",
+        "more years than a 95% range leaves to chance (an exact binomial test at 5%, approximate "
+        "because neighbouring stretches share projected years). One row per outcome, "
+        "denominator, stretch and projected year.",
         ("dgt", "ine", "cores"),
         {
             **_TREND_READING_COLUMNS,
