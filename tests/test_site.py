@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import driver_risk, edm2018, policy, risk_trends, site, summaries
+from dgt_stats.emef import exposure as emef_exposure
 from dgt_stats.exposure_risk import barcelona as city_design
 from dgt_stats.exposure_risk import national
 from dgt_stats.exposure_risk.ranges import end_text, part_alone, span_text
@@ -885,6 +886,29 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     )
     assert involved.loc["18-29", "range_min_from"] in per_km
     assert involved.loc["18-29", "range_max_from"] in per_km
+    # The trip-distance treatments are listed in the technical documentation, not here.
+    assert "another treatment of the Barcelona-area survey's trip distances; and" in per_km.replace(
+        "&#x27;", "'"
+    )
+    # The road distance is the ratio the distance model uses, printed to two decimals.
+    assert f"{emef_exposure.ROAD_RATIO:.2f}" == "1.45"
+    assert f"(road distance is {emef_exposure.ROAD_RATIO:.2f} times the straight line)" in per_km
+    # DGT's 2025 kilometres: for cars a refit of the 2024 car model to the 2025 inspections, with
+    # the same variables, filter and use of observed readings; the step from 2024 mixes any
+    # change in driving with that refit, and the step from 2023 to 2024 crosses the change of
+    # method.
+    exercises = pd.read_csv(TABLES_DIR / "risk_km_crosscheck.csv").set_index("year")
+    step = exercises.loc[national.YEAR, "car_mean_change"]
+    assert (
+        f"DGT estimated its {national.YEAR} kilometres by refitting its {national.YEAR - 1} car "
+        "model, with the same variables, filter of extreme readings and use of valid observed "
+        f"readings, to the inspections of {national.YEAR} (adding variables only for other "
+        f"vehicles): its {national.YEAR} mean per car is {components._fmt_pct(abs(step))} below "
+        f"its {national.YEAR - 1} estimate, a step that mixes any change in driving with the "
+        f"refit, while the step from {national.YEAR - 2} to {national.YEAR - 1} crosses the change "
+        "of method" in per_km.replace("&#x27;", "'")
+    )
+    assert "method with variables added" not in per_km
     # The employed share of the survey's older respondents is mentioned once.
     assert per_km.count("were in work more often") == 1
     # Deaths per km: the 65-and-over ratio with its range.
@@ -947,6 +971,10 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     ].set_index("denominator")
     drop = older.ratio_to_45_64 - refused.ratio_to_45_64.reindex(older.index)
     assert f"ratio by {drop.min():.2f}–{drop.max():.2f} in every version" in bcn
+    # DGT's injury-crash rule is its definition, not a description of its records: the notes do
+    # not say the refusals are crashes DGT would not count.
+    assert "which DGT's definition would not count as injury crashes" in bcn
+    assert "which DGT would not count" not in bcn
     # The highest interval at 65 and over, with the on-duty drivers left out, lies above 1 by
     # more than three Monte Carlo errors of its lower end. Every other one includes 1 or starts at
     # 1.0 as printed (an end within three such errors of 1, so which side of 1 it lies on is not
@@ -975,13 +1003,20 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         assert row.ratio_low < 1 < row.ratio_high or shown.startswith("1.0–"), name
     empty = latest[latest.suppressed]
     assert list(empty.age4) == ["18-29"] and empty.ratio_to_45_64.isna().all()
+    # That edition alone raises the older drivers' ratio above its pooled value in every version
+    # of the kilometres, and the notes say so beside it.
+    pooled = older.ratio_to_45_64
+    assert set(latest.numerator) == {city_design.NUMERATORS[0]}
+    assert (latest_older.ratio_to_45_64 > pooled.reindex(latest_older.index)).all()
+    first, last = min(emef_exposure.CONTEMPORARY_YEARS), max(emef_exposure.CONTEMPORARY_YEARS)
     assert (
         f"On the EMEF {int(latest.survey_year.iloc[0])} alone, the older drivers' ratio is "
-        f"{latest_older.ratio_to_45_64.min():.1f}–{latest_older.ratio_to_45_64.max():.1f} across "
-        "the five versions, highest counting each crossing trip in full (interval "
-        f"{site_numbers.joint_interval(latest_top)}; the others include 1 or start at 1.0); at "
-        f"18–29 the inside-city kilometres rest on {int(empty.respondents_with_km.iloc[0])} "
-        "respondents, too few to publish"
+        f"higher in every version than on the {first}–{last} editions pooled "
+        f"({latest_older.ratio_to_45_64.min():.1f}–{latest_older.ratio_to_45_64.max():.1f} "
+        f"against {pooled.min():.1f}–{pooled.max():.1f}), highest counting each crossing trip in "
+        f"full (interval {site_numbers.joint_interval(latest_top)}; the others include 1 or start "
+        f"at 1.0); at 18–29 the inside-city kilometres rest on "
+        f"{int(empty.respondents_with_km.iloc[0])} respondents, too few to publish"
     ) in bcn
     assert 'href="tables/risk_barcelona_latest_survey.csv"' in bcn
     # Drivers of unrecorded age: many fled, and those of recorded age who fled were younger, on
@@ -1071,6 +1106,13 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         "alone, whose sampling error the range leaves out, so the data only suggest that drivers "
         "aged 75 and over are involved more often per kilometre than those aged 45–64, by an "
         "amount that depends on the split." in section
+    )
+    # The number of other splits is read from the splits tried, here and in the technical
+    # documentation.
+    others = ("two", "three", "four", "five", "six")[len(national.SPLITS) - 3]
+    assert f"{others.capitalize()} other splits are tried in the range." in section
+    assert f"{others.capitalize()} other splits are tried (`risk_older_split`)" in " ".join(
+        exposure_doc.split()
     )
     assert "come out more often involved per kilometre" not in section
     assert "conditional estimate" in section
@@ -1736,16 +1778,18 @@ def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: P
     assert f"uses the kilometres for {first} only" in vehicle_notes
     assert "does not compare rates built on different years" in vehicle_notes
     assert 'href="sources.html#kilometre-estimates"' in vehicle_notes
-    # The drivers notes: the level of the latest exercise and the step in its car mean, made by
-    # the method of the first changed exercise with variables added.
+    # The drivers notes: the level of the latest exercise and the step in its car mean, made for
+    # cars by refitting the car model of the first changed exercise, with its variables, filter
+    # and use of observed readings, to the later inspections.
     step = float(exercises.loc[later_year, "car_mean_change"])
     assert (
         f"its {later_year} mean per car is {components._fmt_pct(abs(step))} "
         f"{'below' if step < 0 else 'above'} its {changed_year} estimate"
     ) in notes["drivers-per-km"]
     assert (
-        f"by its {changed_year} method with variables added, fitted to the inspections of "
-        f"{later_year}" in notes["drivers-per-km"]
+        f"by refitting its {changed_year} car model, with the same variables, filter of extreme "
+        f"readings and use of valid observed readings, to the inspections of {later_year}"
+        in notes["drivers-per-km"]
     )
     assert "the central ratios between ages do not depend on it" in notes["drivers-per-km"]
     # The sources page: four exercises, three releases held, and what each exercise did.

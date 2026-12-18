@@ -124,11 +124,13 @@ shares are applied to DGT's 2025 car kilometres from inspection odometer reading
 ride-hailing cars, whose drivers drive for a living and are in neither the survey nor the numerator.
 The scale sets the level of the rates and not their central ratios; the ranges depend on it only
 through the share of the total each part holds (below). DGT estimated the 2024 kilometres by a new
-method, which it says changed some values, and the 2025 kilometres in an exercise of its own, which
-adds variables to that method and fits its models to the inspections of 2025. Its mean per car is
-about 5% lower in 2024 than in 2023 and about 4% lower in 2025 than in 2024, steps that mix any
-change in driving with the changes of method ([`data_sources.md`](data_sources.md)); the level of
-the rates, and the share of the kilometres the survey covers, carry that uncertainty.
+method, which it says changed some values, and the 2025 kilometres by refitting that method's car
+model, with the same variables, filter of extreme readings and use of valid observed readings, to
+the inspections of 2025; it added variables only to the models of other vehicle types. Its mean per
+car is about 5% lower in 2024 than in 2023, a step that mixes any change in driving with the change
+of method, and about 4% lower in 2025 than in 2024, a step that mixes it with the refit to another
+year's inspections ([`data_sources.md`](data_sources.md)); the level of the rates, and the share of
+the kilometres the survey covers, carry that uncertainty.
 
 The numerator is DGT's count of private-car drivers involved in injury crashes in 2025 and of those
 killed within 30 days, by age band (`risk_national_numerator`). Drivers of unrecorded age are left
@@ -157,13 +159,15 @@ the ranges give the weekends and the remainder other measured age mixes.
 
 `risk_national_ranges` holds, for each age group, the central ratio to drivers aged 45-64, its 95%
 sampling interval and the lowest and highest ratio under the alternative assumptions, each computed
-around the published estimate: another regional profile (each survey alone, the Barcelona area,
-the Madrid survey or both carrying driving per licence holder instead of per resident, or one part
-of the province alone); another age mix for weekends and holidays and for the remainder (the EMEF's
+around the published estimate: another regional profile (each survey alone, the Barcelona area, the
+Madrid survey or both carrying driving per licence holder instead of per resident, or one part of
+the province alone); another age mix for weekends and holidays and for the remainder (the EMEF's
 overnight weekend stays away, MOVILIA 2006's weekend trips and MOVILIA 2007's long car journeys);
 another split of the 65-and-over kilometres at 75; another treatment of the EMEF's trip distances
-(`emef/exposure.py`, `trip_km_variants`); and all the drivers of unrecorded age placed in one age
-group. The first three are crossed; the last two are each tried alone, since crossing their
+(trips without a band bounded at another speed, capped, unbounded or left out, the car leg of
+mixed-mode trips counted as nothing or in full, fixed band midpoints, or a road distance bounded by
+speed; `emef/exposure.py`, `trip_km_variants`); and all the drivers of unrecorded age placed in one
+age group. The first three are crossed; the last two are each tried alone, since crossing their
 extremes with every other choice would compound them. The table also names what produces each end. A
 range is the spread of the alternatives tried; it is not a confidence interval and not a bound, and
 other choices would widen it. The sampling interval holds every such choice fixed; it comes from
@@ -247,15 +251,17 @@ motive was recorded, and the police record no motive for about half of the drive
 (`motive_not_recorded_share`). It may also leave out drivers whose kilometres are counted, because
 the survey records residents' trips on work errands and leaves undescribed only the trips at work of
 people who drive for a living. Leaving out the crashes whose only casualties refused medical care,
-which DGT would not count as injury crashes, lowers the older drivers' ratio. Every 95% interval at
-65 and over, under each count and version, includes 1 or reaches it within Monte Carlo error, except
-with on-duty drivers left out and at most 10 km of each crossing trip counted, where it lies above
-1. Every interval is also probably too narrow, so the comparison cannot tell the older drivers' rate
-inside the city from that of drivers aged 45-64. The kilometres of the latest edition alone, the
-crashes' year, are a sensitivity (`risk_barcelona_latest_survey`): with a third of the sample, the
-inside-city kilometres at 18-29 rest on too few respondents for the survey's rule and are left
-empty, and at 65 and over the version that counts crossing trips in full has an interval above 1,
-while the other versions' intervals include 1 or reach it.
+which DGT's definition would not count as injury crashes, lowers the older drivers' ratio. Every 95%
+interval at 65 and over, under each count and version, includes 1 or reaches it within Monte Carlo
+error, except with on-duty drivers left out and at most 10 km of each crossing trip counted, where
+it lies above 1. Every interval is also probably too narrow, so the comparison cannot tell the older
+drivers' rate inside the city from that of drivers aged 45-64. The kilometres of the latest edition
+alone, the crashes' year, are a sensitivity (`risk_barcelona_latest_survey`): with a third of the
+sample, the inside-city kilometres at 18-29 rest on too few respondents for the survey's rule and
+are left empty, and at 65 and over the version that counts crossing trips in full has an interval
+above 1, while the other versions' intervals include 1 or reach it. In every version of the
+kilometres, that edition alone gives the older drivers a higher ratio than the three editions pooled
+(`risk_barcelona_rates`).
 
 ## Men and women
 
