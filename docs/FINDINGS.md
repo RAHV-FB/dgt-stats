@@ -113,8 +113,8 @@ per-kilometre results rest on regional surveys (the Barcelona area's EMEF and Ma
 Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.
 
 - **Strong.** Per kilometre in 2022, motorcycles were in fatal crashes 10.1 times as often as cars
-  (39.5–47.8 against 4.1–4.5 per billion km), mostly because they are in more crashes; 10.0 times
-  over 2020–2025 on the same kilometres, 9.8 in 2023 on 2023's (estimated by the same approach).
+  (39.5–47.8 against 4.1–4.5 per billion km), mostly because they are in more crashes; 10.0 over
+  2020–2025 on the same kilometres, 9.8 in 2023 on 2023's (same approach, some variables changed).
 - **Moderate.** Per kilometre, heavy trucks have 0.42 times cars' injury crashes, but their fatal
   share is 5.9 times a car's in 2022, the highest of 2020–2025, and 5.0 times over those years.
   Their occupants average 0.18 deaths per truck in a fatal crash, so most who died were outside it.
