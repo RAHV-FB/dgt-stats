@@ -521,13 +521,14 @@ year and province by province.
   four times the most of the three years before), and the build stops unless the year after codes
   fewer than half as many so (`dgt_coding.detector_checks`). The coverage share keeps the owner
   code in those records, and data.html lists the recoding with the coding breaks. The rule leaves
-  smaller rises unflagged. The largest of 2025 is in the Murcia records, which code 92 of their 610
-  interurban crashes on numbered roads off the networks, against at most 47 a year in 2022-2024; 27
-  of them are motorway crashes, 26 on the A-30 and MU-30 (2 and 1 in 2024), so the road-type
-  comparison counts about 25 fewer motorway crashes in 2025 (0.2%), too few to change its printed
-  ratios, and none of the 92 had a death, so the share of interurban deaths outside the networks
-  does not move. The largest earlier one is Extremadura's of 2019: 20 crashes, against at most 9 a
-  year before, with 1 death (`numbered_coded_off` in `reports/tables/dgt_audit_detectors.csv`).
+  smaller rises unflagged. Relative to the most of the three years before, the largest of 2025 is
+  in the Murcia records, which code 92 of their 610 interurban crashes on numbered roads off the
+  networks, against at most 47 a year in 2022-2024; 27 of them are motorway crashes, 26 on the A-30
+  and MU-30 (2 and 1 in 2024), so the road-type comparison counts about 25 fewer motorway crashes
+  in 2025 (0.2%), too few to change its printed ratios, and none of the 92 had a death, so the
+  share of interurban deaths outside the networks does not move. By the same measure the largest
+  earlier one is Extremadura's of 2019: 20 crashes, against at most 9 a year before, with 1 death
+  (`numbered_coded_off` in `reports/tables/dgt_audit_detectors.csv`).
 - `CONDICION_VIENTO = 1` jumps from 0.2-1.2% in every other year to 24.6% in 2021 alone, nearly all
   of it the Catalan provinces' crashes, a reporting artefact to keep out of cross-year comparisons.
 - `KM` is null in about 62% of rows in most years but 46-48% in 2019, 2020 and 2022, where a

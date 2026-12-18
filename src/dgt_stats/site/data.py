@@ -555,7 +555,7 @@ def _coding_breaks() -> str:
             and int(crossing_street.loc[crossing_last]) > int(crossing_before.max())
             and int(crossing_other.loc[crossing_last]) < int(crossing_before.min())
             and 0
-            < int(crossings.loc[crossing_last, "barcelona_rondes_urban_crossing"])
+            < int(crossings.loc[crossing_last, "catalan_crossing_street_rondes"])
             < int(crossing_street.loc[crossing_last]) / 2,
         }
     )
@@ -784,7 +784,7 @@ def _coding_breaks() -> str:
         + f"{_join([str(y) for y in crossing_moved])}, when they code "
         + f"{_join([_fmt_int(crossing_other.loc[y]) for y in crossing_moved])} as “other”, and "
         + f"{_fmt_int(crossing_street.loc[crossing_last])} in {crossing_last}, "
-        + f"{_fmt_int(crossings.loc[crossing_last, 'barcelona_rondes_urban_crossing'])} of them on "
+        + f"{_fmt_int(crossings.loc[crossing_last, 'catalan_crossing_street_rondes'])} of them on "
         + "Barcelona's rondes inside the city, against "
         + f"{_fmt_int(crossing_other.loc[crossing_last])} as “other”"
         + ". The association analysis reads code "

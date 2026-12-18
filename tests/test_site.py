@@ -3991,7 +3991,7 @@ def test_the_coding_breaks_name_the_catalan_urban_crossings_road_types(built: Pa
         f"{int(street.loc[:2022].max())} crashes a year as on urban streets in 2016–2022, none in "
         f"2023 and 2024, when they code {int(other.loc[2023])} and {int(other.loc[2024])} as "
         f"“other”, and {int(street.loc[2025])} in 2025, "
-        f"{int(counts.loc[2025, 'barcelona_rondes_urban_crossing'])} of them on Barcelona's "
+        f"{int(counts.loc[2025, 'catalan_crossing_street_rondes'])} of them on Barcelona's "
         f"rondes inside the city, against {int(other.loc[2025])} as “other”." in data
     )
 

@@ -751,10 +751,12 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
       outside Barcelona city coded as on an urban crossing, the rondes aside, and
       ``catalan_crossing_unnamed`` those on a road the records do not name ("No inventariada");
       ``catalan_crossings``, every Catalan crash coded as on an urban crossing, Barcelona city's
-      and the rondes' included, and ``catalan_crossing_other`` and ``catalan_crossing_street``
+      and the rondes' included, ``catalan_crossing_other`` and ``catalan_crossing_street``
       those whose road type is in the "other" group or is an urban street
-      (``derive.ROAD_GROUP_BY_TYPE``): the records code the crossings off conventional roads as
-      urban streets until 2022, as "other" in 2023-2024 and as urban streets again in 2025;
+      (``derive.ROAD_GROUP_BY_TYPE``), and ``catalan_crossing_street_rondes`` those of the latter
+      on Barcelona's rondes inside the city: the records code the crossings off conventional
+      roads as urban streets until 2022, as "other" in 2023-2024 and as urban streets again in
+      2025;
     * ``catalan_interurban_crashes``, the Catalan crashes outside Barcelona city in DGT's interurban
       zone, the rondes aside, and ``catalan_interurban_unnamed`` those on a road the records do not
       name;
@@ -858,6 +860,10 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             "catalan_crossings": in_catalonia & crossing,
             "catalan_crossing_other": in_catalonia & crossing & road_group.eq("other"),
             "catalan_crossing_street": in_catalonia & crossing & road_group.eq("urban_street"),
+            "catalan_crossing_street_rondes": city
+            & rondes
+            & crossing
+            & road_group.eq("urban_street"),
             "catalan_interurban_crashes": in_catalonia & ~city & interurban & ~rondes,
             "catalan_interurban_unnamed": in_catalonia & ~city & interurban & no_road,
             "rest_interurban_crashes": ~in_catalonia & interurban,
@@ -1218,8 +1224,8 @@ def owner_code_rises(table: pd.DataFrame) -> pd.DataFrame:
     with the crashes on numbered roads, those coded off the networks (``coded_off``), the most of
     the years before (``before_max``), ``ratio``, the first over the second, and the deaths the
     owner code leaves off the networks (``deaths_outside``). The rule flags a rise only where
-    ``ratio`` exceeds :data:`OWNER_RECODE_FACTOR`; it leaves the others, such as Murcia's records
-    of 2025 (92 against at most 47) and Extremadura's of 2019 (20 against 9), unflagged."""
+    ``ratio`` exceeds :data:`OWNER_RECODE_FACTOR` and leaves the others unflagged; the data page's
+    Checks section names the largest of them by ``ratio`` in the latest year and before it."""
     rows = table[~table.name_rule.astype(bool)]
     counts = rows.groupby(["community", "year"])[
         ["numbered_crashes", "numbered_coded_off", "numbered_deaths_outside"]

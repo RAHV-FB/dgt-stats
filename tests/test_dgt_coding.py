@@ -136,8 +136,10 @@ def test_the_recodings_are_those_of_2025_alone() -> None:
     assert before.catalan_c_road_deaths_local_other.max() == 28
     assert (before.catalan_numbered_read_in > 0.6 * before.catalan_numbered_crashes).all()
     assert latest.catalan_numbered_read_in > 0.9 * latest.catalan_numbered_crashes
-    # The rondes inside the city and outside it.
-    assert latest.barcelona_rondes_urban_crossing == 276
+    # The rondes inside the city and outside it; inside it every crash coded as on an urban
+    # crossing is coded as on an urban street, among the Catalan crossings so coded.
+    assert latest.barcelona_rondes_urban_crossing == latest.catalan_crossing_street_rondes == 276
+    assert before.catalan_crossing_street_rondes.sum() == 0
     assert before.barcelona_rondes_urban_crossing.sum() == 0
     assert latest.barcelona_rondes_last_month == 10
     assert latest.rondes_outside_urban == 96 and latest.rondes_outside_crashes == 206
