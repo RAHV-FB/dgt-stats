@@ -214,18 +214,18 @@ def _long_run() -> list[str]:
             f"Hospital admissions per tonne of fuel in {last} are "
             f"{_fmt_pct(hosp_fuel.ratio_to_base - 1, 0)} above {f.base_year}, just beyond "
             "ordinary year-to-year variation ("
-            f"{_signed(hosp_fuel.ratio_low_yty - 1)} to {_signed(hosp_fuel.ratio_high_yty - 1)}), "
-            f"and {_fmt_pct(f.hosp_trend.ratio_to_trend - 1, 0)} above their falling "
-            f"{int(f.hosp_trend.first_year)}–{int(f.hosp_trend.last_year)} trend continued. "
-            "Without riders of personal mobility vehicles, which burn no road fuel, and of other "
-            f"vehicles, they are {_fmt_pct(f.without.ratio_to_base - 1, 1)} above {f.base_year} "
-            f"({_signed(f.without.ratio_low_yty - 1)} to {_signed(f.without.ratio_high_yty - 1)}), "
-            "within that variation, and "
-            f"{_fmt_pct(f.without_trend.ratio_to_trend - 1, 0)} above their own trend. Trends "
-            f"fitted to {far_years} earlier stretches were at least as far off "
-            f"{long_run.WORDS[f.read_ahead]} years ahead in {far_all} and {far_without} respectively. These are "
-            "police-recorded admissions, not DGT's hospital-coded serious injuries (MAIS3+), and "
-            "depend on how completely they are recorded.",
+            f"{_signed(hosp_fuel.ratio_low_yty - 1)} to {_signed(hosp_fuel.ratio_high_yty - 1)}); "
+            "without riders of personal mobility vehicles, which burn no road fuel, and of "
+            f"other vehicles, they are {_fmt_pct(f.without.ratio_to_base - 1, 1)} above "
+            f"{f.base_year} ({_signed(f.without.ratio_low_yty - 1)} to "
+            f"{_signed(f.without.ratio_high_yty - 1)}), within it. The two are "
+            f"{_fmt_pct(f.hosp_trend.ratio_to_trend - 1, 0)} and "
+            f"{_fmt_pct(f.without_trend.ratio_to_trend - 1, 0)} above their falling "
+            f"{int(f.hosp_trend.first_year)}–{int(f.hosp_trend.last_year)} trends continued; "
+            f"trends fitted to {far_years} earlier stretches were at least as far off "
+            f"{long_run.WORDS[f.read_ahead]} years ahead in {far_all} and {far_without}. These "
+            "police-recorded admissions, not DGT's hospital-coded serious injuries (MAIS3+), "
+            "depend on how fully they are recorded.",
         ),
         _claim(
             "Not established",
@@ -242,8 +242,8 @@ def _long_run() -> list[str]:
         f"Deaths fell steeply to {end} and have not fallen since. In {last}, "
         f"{_fmt_int(deaths.loc[last])} died.",
         claims,
-        f"neither fuel sold nor, from {f.km_first}, the measured interurban kilometres measure "
-        "all travel.",
+        f"traffic is measured by fuel sold and, from {f.km_first}, by kilometres on the measured "
+        "interurban roads; neither measures all travel.",
     )
 
 
