@@ -2118,11 +2118,15 @@ TABLES: dict[str, Table] = {
     ),
     "q3_zone_strata": Table(
         "The association model fitted on urban streets alone and on interurban roads alone. One "
-        "row per outcome, stratum and non-reference level (year terms left out).",
+        "row per outcome, stratum and non-reference level (year terms left out). Each level is "
+        "set against the full model's reference level, except the road types on interurban "
+        "roads, set against conventional roads: the few interurban crashes coded on an urban "
+        "street can hold no death.",
         ("dgt",),
         {
             **_ODDS_COLUMNS,
             "stratum": "street or interurban road.",
+            "reference": "The level of the predictor that the odds ratio is set against.",
             "is_reference": "Always False: the reference levels are left out.",
             "p_value": "Two-sided p-value of log_odds (clustered).",
             "crashes": "Crashes of the stratum at the level.",
