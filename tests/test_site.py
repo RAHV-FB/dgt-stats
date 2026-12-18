@@ -1149,6 +1149,26 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     assert "so the standard errors are scaled by its square root" in notes
     assert "standard errors scaled by the Pearson dispersion" not in notes
     assert f"p-values of {np.floor(chosen.ljung_box_min_p.min() * 100) / 100:.2f} or more" in notes
+    # No correction for autocorrelation, and Newey–West's would not be a safe one: the notes cite
+    # the simulation that found its intervals too narrow in interrupted time series with
+    # autocorrelated errors, and say the intervals are checked against the placebos instead.
+    assert "No allowance for autocorrelation is made." in notes
+    assert f'<a href="{policy.LINDEN_2026_URL}">Linden, 2026</a>' in notes
+    assert (
+        "least-squares fits with Newey–West standard errors also found a change where there was "
+        "none too often, and their intervals missed the true change too often"
+    ) in notes
+    assert "The intervals are checked against the July placebos instead" in notes
+    # Beside the six forms, the method whose intervals widen where extrapolated fits diverge, and
+    # what the weighted interval leaves out.
+    assert f'<a href="{policy.CHO_KIM_HAZLETT_2026_URL}">Cho, Kim and Hazlett, 2026</a>' in notes
+    assert "the weighted interval here allows only for the spread across the six forms" in notes
+    assert "doi.org" not in text
+    # The placebos sit at other Julys because deaths usually peak in July or August, as they do in
+    # most years of the series.
+    assert "Deaths usually peak in July or August" in text
+    peaks = pd.read_csv(TABLES_DIR / "q8_points_transitions.csv").peak_month
+    assert peaks.notna().all() and peaks.isin((7, 8)).sum() > len(peaks) / 2
     window = policy.CALENDAR_PRE_MONTHS + policy.INTERVENTIONS["points_licence"].post_months
     assert f"Windows a year apart share {window - 12} of their {window} months" in notes
     # The window starts run from the first January of the series, 1993, to 2002, and the one
