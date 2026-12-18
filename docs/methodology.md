@@ -72,7 +72,8 @@ with DGT's own totals (`validate.py`, enforced by `tests/test_validate.py`). The
 - that the yearbook series' columns of drivers and occupants by vehicle add up to their total, or
   fall short of it by exactly the cyclists that the 2025 edition's bicycle column leaves out from
   2024, which the check records;
-- that the 2025 kilometre release repeats the 2024 release's mean kilometres unchanged;
+- that the 2025 kilometre release repeats the 2024 release's mean kilometres unchanged, and that
+  its table 5 repeats each release's own vehicle-kilometres for its year;
 - the driver census text files with the published census tables, and the blocks of table 6.1 that
   publish a total with table 4.2;
 - the speed report's own crashes and deaths with the microdata restricted to its provinces;
@@ -83,10 +84,9 @@ The tests also check, on the staging layer, that each crash has one identifier p
 
 Some inputs have no separate total to check against, so their readers check them instead. The
 kilometres by category and owner's age in the 2025 estimates must add up to the same release's
-published totals, its vehicle-kilometres to each release's own figure for its own year,
-the monthly traffic series must be complete, each CORES subtotal must equal the sum of its product
-columns, and the Ministry's annual kilometres by road type must add up to the published total.
-Smaller sources are covered by unit tests of their internal totals.
+published totals, the monthly traffic series must be complete, each CORES subtotal must equal the
+sum of its product columns, and the Ministry's annual kilometres by road type must add up to the
+published total. Smaller sources are covered by unit tests of their internal totals.
 
 Where two publications of the same quantity differ, one is kept for as long as it exists rather
 than mixing them. Licence holders by age, and the holders of a car (B) licence among them, come from

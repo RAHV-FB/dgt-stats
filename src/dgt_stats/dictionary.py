@@ -2781,21 +2781,28 @@ TABLES: dict[str, Table] = {
         "reconciled with DGT's published totals, and DGT's files checked against one another "
         "(series_road_users: the columns of the yearbook series for each kind of driver and "
         "occupant against its total; km_table_6_release: the mean kilometres in table 6 of an "
-        "earlier kilometre release against the latest release's). One row per check, year and "
-        "unit.",
+        "earlier kilometre release against the latest release's; km_table_5_release: each "
+        "release's own vehicle-kilometres for its year against table 5 of the latest release). "
+        "One row per check, year and unit.",
         ("dgt",),
         {
-            "check": "The check. series_road_users and km_table_6_release compare DGT's files "
-            "with one another; the others reconcile with DGT's published totals.",
+            "check": "The check. series_road_users, km_table_6_release and km_table_5_release "
+            "compare DGT's files with one another; the others reconcile with DGT's published "
+            "totals.",
             "year": "The year checked (empty for a check of every year).",
             "unit": "What is compared: a count, a count in one part (crashes:01 is January's "
             "crashes, crashes:madrid Madrid's), the field whose codes are checked, one total of "
-            "the yearbook series (drivers:deaths_30d:all) or one vehicle category's mean "
-            "kilometres in two releases (car:2024 against 2025).",
+            "the yearbook series (drivers:deaths_30d:all), one vehicle category's mean "
+            "kilometres in two releases (car:2024 against 2025) or one category's "
+            "vehicle-kilometres, or their total, in a year's own release and in the latest "
+            "release's table 5 (car:2024 release against 2025).",
             "expected": "The published value; for series_road_users the series' total, for "
-            "km_table_6_release the earlier release's value.",
+            "km_table_6_release the earlier release's value, for km_table_5_release the year's "
+            "own release's vehicle-kilometres in tens of millions.",
             "actual": "The value computed from the records; for series_road_users the sum of "
-            "the series' columns, for km_table_6_release the latest release's value.",
+            "the series' columns, for km_table_6_release the latest release's value, for "
+            "km_table_5_release table 5's value, which must equal the expected one rounded to "
+            "table 5's decimal (a total, to within that rounding in every category).",
             "passed": "True when the check passed.",
             "note": "The tolerance or a remark: for series_road_users, the cyclists the "
             "series' bicycle column leaves out, which a year's shortfall must equal to pass.",
