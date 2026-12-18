@@ -102,6 +102,13 @@ never combined. Provisional figures are not used.
 - **Injury crash**: at least one person killed or injured. **Fatal crash**: at least one death.
 - **Death**: within 30 days of the crash, DGT's definition from the yearbook. The 24-hour count,
   which the microdata and the Catalan file use, is lower. The two are never mixed.
+- **Hospital admission**: a person injured in a crash whom the police records count as admitted
+  to hospital for more than 24 hours, counted at 30 days (DGT's *heridos hospitalizados*). It is
+  not the seriously injured casualty of DGT's MAIS3+ definition, a person whose most severe injury
+  scores 3 or more on the Abbreviated Injury Scale, which DGT derives from the diagnoses in the
+  hospital discharge records
+  ([DGT, *Las principales cifras de la siniestralidad vial 2025*, section 6.1](https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Principales_Cifras_Siniestralidad/INF_ANUAL_2025_v2_FINAL.pdf)).
+  The study uses the police count only and takes no figure from the MAIS3+ series.
 - **Serious crash**: at least one death or one person admitted to hospital for more than 24 hours.
 - **Zone**: interurban road, or urban street and crossing. **Road group**: motorway, dual
   carriageway, conventional road, urban street, other, from DGT's road-type code.
