@@ -23,9 +23,9 @@ Deaths fell steeply to 2013 and have not fallen since. In 2025, 1,775 died.
   1998 and urban ones 26% over 2013–2016; admissions to hospital per tonne fell 79% and deaths per
   admission rose 11%. Each split rests on how fully the lesser casualties are recorded.
 - **Not established.** A post-pandemic rise in risk. Per tonne of fuel, 2024 and 2025 are 14% and
-  13% above the 2011–2019 trend continued and 8% and 6% above one started in 2013; rebuilt before
-  2020, such projections were at least as far off five and six years ahead in 19 of 24 years. Deaths
-  per measured interurban kilometre in 2025 are 4% above trend, inside its range.
+  13% above the 2011–2019 trend and 8% and 6% above one started in 2013; projections rebuilt before
+  2020 were at least as far off five and six years ahead in 19 of 24 years. Deaths per measured
+  interurban kilometre, partly estimated in 2025, are 4% above trend, inside its range.
 - **Weak.** Hospital admissions per tonne of fuel in 2025 are 14% above 2019, just beyond ordinary
   year-to-year variation (+2.5% to +26.5%); without riders of personal mobility vehicles, which burn
   no road fuel, and of other vehicles, they are 9.4% above 2019 (−1.9% to +22.1%), within it. The
@@ -44,7 +44,7 @@ Conventional roads, much more than motorways and autovías.
 
 - **Strong.** Per measured vehicle-kilometre, deaths on conventional interurban roads were 3.02 to
   3.77 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.43 times
-  (2.98–3.94, taking the kilometres as exact).
+  (2.98–3.94, taking the kilometres as exact; those of 2025 are partly estimated).
 
 Main limit: the measured network covers the State, regional and provincial interurban roads only, so
 urban streets and municipal roads are not compared.

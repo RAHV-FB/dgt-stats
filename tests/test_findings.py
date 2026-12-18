@@ -77,6 +77,12 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
     assert f"at least as far off {ahead} in {f.further} of {f.backtest_years} years." in section
     assert "outside a range" not in section and "outside its range" not in section
     assert "**Not established.** A post-pandemic rise in risk." in section
+    # The Ministry's latest edition estimates part of its last year's kilometres, so the rate per
+    # measured kilometre of that year says so.
+    assert (
+        f"Deaths per measured interurban kilometre, partly estimated in {f.km_last}, are "
+        f"{components._fmt_pct(float(f.km_row.ratio) - 1, 0)} above trend, inside its range."
+    ) in section
     # Admissions are the police records' count, not the hospital-coded MAIS3+ definition.
     assert "police-recorded admissions, not DGT's hospital-coded serious injuries (MAIS3+)" in (
         section
@@ -86,6 +92,21 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
         if bullet.startswith("**Strong.**"):
             words = " ".join(bullet.split())
             assert "no clear" not in words and "not shown" not in words, words
+
+
+def test_the_road_types_say_that_the_last_years_kilometres_are_partly_estimated() -> None:
+    from dgt_stats.site import long_run
+
+    f = long_run._facts()
+    flat = " ".join(findings.render().split())
+    section = flat[flat.index("## 2. ") : flat.index("## 3. ")]
+    # The comparison's last year is the Ministry edition's latest, part of whose kilometres the
+    # edition estimates: the regional and provincial networks keep the year before's lengths.
+    assert f.road_year == f.km_last
+    assert (
+        f"in {f.road_year}, {f.road_deaths:.2f} times ({f.road_low:.2f}–{f.road_high:.2f}, taking "
+        f"the kilometres as exact; those of {f.road_year} are partly estimated)."
+    ) in section
 
 
 def test_the_document_is_short_plain_markdown() -> None:

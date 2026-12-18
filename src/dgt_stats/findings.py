@@ -201,13 +201,13 @@ def _long_run() -> list[str]:
             f"A post-pandemic rise in risk. Per tonne of fuel, {fuel_years[0]} and {fuel_years[1]} "
             f"are {_fmt_pct(f.fuel[fuel_years[0]].ratio - 1, 0)} and "
             f"{_fmt_pct(f.fuel[fuel_years[1]].ratio - 1, 0)} above the {f.fuel_start}–{f.fit_end} "
-            f"trend continued and {_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
+            f"trend and {_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
             f"{_fmt_pct(later[fuel_years[1]].ratio - 1, 0)} above one started in "
-            f"{f.plateau_start}; rebuilt before {f.pandemic}, such projections were at least as "
-            f"far off {long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years "
-            f"ahead in {f.further} of {f.backtest_years} years. Deaths per measured interurban "
-            f"kilometre in {f.km_last} are {_fmt_pct(km.ratio - 1, 0)} above trend, inside its "
-            "range.",
+            f"{f.plateau_start}; projections rebuilt before {f.pandemic} were at least as far off "
+            f"{long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead in "
+            f"{f.further} of {f.backtest_years} years. Deaths per measured interurban kilometre, "
+            f"partly estimated in {f.km_last}, are {_fmt_pct(km.ratio - 1, 0)} above trend, "
+            "inside its range.",
         ),
         _claim(
             "Weak",
@@ -258,6 +258,8 @@ def _road_classes() -> list[str]:
             "conventional roads have three to four times the deaths per km of motorways in "
             "every year": 3 <= float(ratios.min()) and float(ratios.max()) < 4.5,
             "the last year's interval excludes equal rates": float(f.road_low) > 1,
+            "the last year is the Ministry edition's latest, whose kilometres are partly "
+            "estimated": int(f.road_year) == int(f.km_last),
         },
     )
     claims = [
@@ -267,7 +269,8 @@ def _road_classes() -> list[str]:
             f"{_times(ratios.min(), 2)} to {_times(ratios.max(), 2)} times those on motorways and "
             f"autovías "
             f"in each year of {first}–{last}; in {f.road_year}, {_times(f.road_deaths, 2)} times "
-            f"({_ci(f.road_low, f.road_high, 2)}, taking the kilometres as exact).",
+            f"({_ci(f.road_low, f.road_high, 2)}, taking the kilometres as exact; those of "
+            f"{f.road_year} are partly estimated).",
         ),
     ]
     return _section(
