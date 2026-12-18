@@ -190,8 +190,9 @@ technical notes say so.
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over every year from 2014 to
-the last of the yearbook series, leaving out the pandemic years (2014-2019 and 2022-2025); a year
-enters only with all twelve months of deaths and of each traffic series. Month effects come from
+the last year of the yearbook series except the pandemic years 2020 and 2021 (with the 2025
+edition, 2014-2019 and 2022-2025). A pooled year without all twelve months of deaths and of each
+traffic series stops the analysis rather than entering as part of a year. Month effects come from
 quasi-Poisson models with year effects. Their 95% intervals are for each month alone; p-values
 adjusted by Holm's method allow for the twelve months compared, and refits leaving out one year at
 a time, or pooling every year from 2011, show how far the pattern rests on the years pooled.
