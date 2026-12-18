@@ -2119,9 +2119,10 @@ TABLES: dict[str, Table] = {
     "q3_zone_strata": Table(
         "The association model fitted on urban streets alone and on interurban roads alone. One "
         "row per outcome, stratum and non-reference level (year terms left out). The "
-        "interurban fits leave out the crashes on Barcelona's rondes whose zone the study reads "
-        "as interurban where DGT's records code them as urban crossings with the road type of a "
-        "street: the only interurban crashes with that road type, none of them with a death. "
+        "interurban fits leave out the crashes on Barcelona's rondes inside the city that DGT's "
+        "2025 records code as urban crossings with the road type of a street, and whose zone the "
+        "study reads as interurban (dgt_coding.rondes_coded_urban): the only interurban crashes "
+        "with that road type, none of them with a death. "
         "Each level is set against the level in reference: the full model's reference level, "
         "except the road types on interurban roads, set against conventional roads.",
         ("dgt",),
@@ -2150,7 +2151,8 @@ TABLES: dict[str, Table] = {
             "predictor": "The predictor.",
             "predictor_label": "The predictor in words.",
             "level": "The level.",
-            "n_crashes": "Crashes the variant is fitted on.",
+            "n_crashes": "Crashes the variant is fitted on. The interurban variant leaves out "
+            "the crashes that q3_zone_strata's interurban fits leave out.",
             "n_level": "Of them, at the level.",
             "odds_ratio": _ODDS_RATIO,
             "or_low": _ODDS_COLUMNS["or_low"],
@@ -2260,7 +2262,8 @@ TABLES: dict[str, Table] = {
             "ratio_high": "Upper end of that interval.",
             "p_value": "Two-sided p-value of the difference of the two log odds ratios "
             "(clustered).",
-            "n": "Crashes the fit is fitted on.",
+            "n": "Crashes the fit is fitted on. The interurban fits leave out the crashes that "
+            "q3_zone_strata's entry names.",
             "events": "Of them, crashes with the outcome.",
         },
     ),

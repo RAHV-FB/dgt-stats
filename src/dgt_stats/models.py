@@ -811,9 +811,10 @@ ZONE_STRATA: dict[str, tuple[str, ...]] = {
     "interurban road": ("zone",),
 }
 # The crashes a zone fitted apart leaves out, by predictor and level. On interurban roads: the
-# crashes with the road type of an urban street, which are the crashes on Barcelona's rondes whose
-# zone the study reads as interurban (``dgt_coding.rondes_coded_urban``) where DGT's records code
-# them as urban crossings with a street's road type. With no death among them, every road type
+# crashes with the road type of an urban street. These are the crashes on Barcelona's rondes
+# inside the city that DGT's 2025 records code as urban crossings with a street's road type, and
+# whose zone the study reads as interurban (``dgt_coding.rondes_coded_urban``); the rondes crashes
+# outside the city keep their road types and stay in. With no death among them, every road type
 # there would run to an infinite odds ratio against them (:func:`fit_severity` refuses such a
 # reference), and with all of them in one province the sandwich covariance cannot measure their
 # own variance. Left out, the road types are set against conventional roads, the zone's most
@@ -821,6 +822,27 @@ ZONE_STRATA: dict[str, tuple[str, ...]] = {
 ZONE_LEAVE_OUT: dict[str, dict[str, tuple[str, ...]]] = {
     "interurban road": {"road": ("urban street",)},
 }
+# The records the crashes left out come from, as the q3_zone_strata entry says (_check_left_out).
+LEFT_OUT_YEAR = 2025
+
+
+def _check_left_out(zone: str, left: pd.DataFrame) -> None:
+    """Stop the build when the crashes a zone's fits leave out no longer match what the
+    q3_zone_strata entry says of them (inside Barcelona city, from the ``LEFT_OUT_YEAR`` records,
+    none with a death), so that a new edition is read again before it is fitted."""
+    if left.empty:
+        return
+    facts = {
+        "inside Barcelona city": set(left.municipality) == {features.BARCELONA_CITY},
+        f"from the {LEFT_OUT_YEAR} records": set(left.crash_year.astype(int)) == {LEFT_OUT_YEAR},
+        "without a death": not bool(left.fatal.any()),
+    }
+    broken = [fact for fact, holds in facts.items() if not holds]
+    if broken:
+        raise ValueError(
+            f"{zone}: the {len(left):,} crashes the zone's fits leave out are no longer all "
+            f"{' and '.join(broken)}: read ZONE_LEAVE_OUT and the q3_zone_strata entry again"
+        )
 
 
 def zone_rows(frame: pd.DataFrame, zone: str) -> pd.DataFrame:
@@ -916,13 +938,14 @@ def zone_strata(
     row): the full model's reference, except the road types on interurban roads, set against
     conventional roads. One row per stratum and non-reference level (year aside), with the
     crashes fitted (``n``), those with the outcome (``events``) and their share of all such
-    crashes in ``frame`` (``share_of_events``). Each stratum's fit is stored in ``fits`` when one is passed,
-    for :func:`level_ratios`.
+    crashes in ``frame`` (``share_of_events``). Each stratum's fit is stored in ``fits`` when one
+    is passed, for :func:`level_ratios`.
     """
     total = int(frame[outcome].sum())
     parts = []
     for stratum, drop in ZONE_STRATA.items():
         rows = zone_rows(frame, stratum)
+        _check_left_out(stratum, frame[(frame.zone == stratum) & ~frame.index.isin(rows.index)])
         predictors = tuple(name for name in features.PREDICTORS if name not in drop)
         fit = fit_severity(rows, outcome, predictors)
         if fits is not None:
