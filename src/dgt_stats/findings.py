@@ -235,8 +235,8 @@ def _long_run() -> list[str]:
         f"Deaths fell steeply to {end} and have not fallen since. In {last}, "
         f"{_fmt_int(deaths.loc[last])} died.",
         claims,
-        f"traffic is measured by fuel sold and, from {f.km_first}, by kilometres on the measured "
-        "interurban roads; neither measures all travel.",
+        f"neither fuel sold nor, from {f.km_first}, the measured interurban kilometres measure all "
+        "travel.",
     )
 
 
@@ -723,10 +723,13 @@ def _circumstances() -> list[str]:
         "The kind of crash and where it happens, much more than the weather or the light.",
         claims,
         "the records hold only crashes with victims and the circumstances the police code, so "
-        "the odds ratios are associations conditional on a crash, with recording that differs "
-        "by region: DGT's records for the Catalan provinces fill road alignment, road surface "
-        "and lighting in according to the outcome, so the regressions do not read them there, "
-        "nor the weather.",
+        "the odds ratios are associations conditional on a crash, and recording differs by "
+        "region: the Catalan records fill alignment, road surface and lighting in according to "
+        "the outcome, Barcelona city's the crash type and "
+        f"{severity._count(f.cells.city.nunique())} cities' records "
+        f"{severity._fields_or(f.cell_fields)} on their streets in a year or two; the "
+        "regressions read none of them there, nor the Catalan records' weather, and are refitted "
+        "without each set of records coding the crash type, zone or missing values its own way.",
     )
 
 
@@ -919,8 +922,7 @@ def render() -> str:
         f"{int(catalonia.max())}) and Barcelona ({barcelona}), and the kilometres driven by "
         "drivers of each age. Every result is descriptive or an association in recorded data, "
         f"not a causal effect. The pages with the full evidence are on the [site]({SITE_URL}/); "
-        f"definitions, checks and technical notes are in the [methodology]({SITE_URL}/data.html).",
-        "",
+        f"definitions, checks and technical notes are in the [methodology]({SITE_URL}/data.html). "
         "Strength: **Strong** is counted, or an interval far from no effect that survives the "
         "checks. **Moderate** is clear on the central assumptions, open to a stated alternative. "
         "**Weak** is suggestive. **Not established**: the data cannot tell. Unnamed bracketed "

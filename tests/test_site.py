@@ -6,7 +6,16 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import driver_risk, edm2018, policy, risk_trends, site, summaries
+from dgt_stats import (
+    dgt_coding,
+    driver_risk,
+    edm2018,
+    features,
+    policy,
+    risk_trends,
+    site,
+    summaries,
+)
 from dgt_stats.exposure_risk import barcelona as city_design
 from dgt_stats.exposure_risk import national
 from dgt_stats.exposure_risk.ranges import end_text, span_text
@@ -238,12 +247,25 @@ def test_full_result_tables_are_published_as_csv(built: Path) -> None:
         "q3_adverse_conditions.csv",
         "q3_junction_sensitivity.csv",
         "q3_regime_sensitivity.csv",
+        "q3_regime_locations.csv",
         "q3_holdout_summary.csv",
+        "q3_calibration.csv",
         "q3_outcome_recording.csv",
+        "q3_crash_type_recording.csv",
+        "q3_city_year_recording.csv",
+        "q3_city_year_sensitivity.csv",
+        "q3_level_ratios.csv",
         "q3_road_coding.csv",
     }
     assert {f"{name}.csv" for name in summaries.MODEL_TABLES} >= severity_tables
     assert severity_tables <= published
+    # So do the audit tables behind the coding breaks and the outcome recording.
+    assert {
+        "dgt_audit_place_coding.csv",
+        "dgt_audit_fall_coding.csv",
+        "dgt_audit_city_coding.csv",
+        "dgt_audit_outcome_recording.csv",
+    } <= published
     assert "validation.csv" in published
     # Every page that shows a headline number also links the table it came from.
     for slug in ANALYSIS_PAGES + ("severity", "policy"):
@@ -332,7 +354,14 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     # without the provinces that record most of them; the numbers come from the tables.
     coefficients = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
     nuisance = coefficients[coefficients.is_nuisance.astype(bool)]
-    assert set(nuisance.level) <= {"unknown", "not specified", "not applicable", "not read"}
+    assert set(nuisance.level) <= {
+        "unknown",
+        "not specified",
+        "not applicable",
+        "not read",
+        "not read (city-year)",
+    }
+    assert set(nuisance.level) <= set(features.MISSING_LEVELS)
     # The Catalan records fill alignment, surface and lighting in according to the outcome: the
     # page says so, the notes give the evidence from its table, and the regressions read none of
     # them there, nor the weather. The four "not read" levels hold every Catalan crash and share
@@ -364,14 +393,29 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     )
     assert "recorded there as elsewhere" not in notes
     regime = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv")
-    unread = regime[regime.level == "not read"]
-    assert set(unread.predictor) == {"lighting", "weather", "surface", "alignment"}
+    unread = regime[regime.level == "not read"].set_index("predictor")
+    assert set(unread.index) == {"lighting", "weather", "surface", "alignment", "crash_type"}
     assert (unread.catalan_share_of_level == 1).all()
-    assert (unread.share_of_catalan_crashes == 1).all()
+    catalan_unread = unread.drop(index="crash_type")
+    assert (catalan_unread.share_of_catalan_crashes == 1).all()
+    # The crash type is not read in Barcelona city's records alone, which give it according to
+    # the outcome.
+    city = unread.loc["crash_type"]
+    assert 0 < city.share_of_catalan_crashes < 1
+    assert city.crashes == int(
+        pd.read_csv(TABLES_DIR / "q3_crash_type_recording.csv")
+        .query("municipality == 8019")
+        .groupby("crash_type")[["severe", "other"]]
+        .sum()
+        .to_numpy()
+        .sum()
+    )
     unread_odds = coefficients[
         (coefficients.outcome == "fatal") & (coefficients.level == "not read")
-    ].odds_ratio
-    assert unread_odds.notna().sum() == 1
+    ].set_index("predictor")
+    # One coefficient for the four Catalan levels, reported under lighting, and the city's own.
+    assert set(unread_odds.odds_ratio.dropna().index) == {"lighting", "crash_type"}
+    assert 'href="tables/q3_crash_type_recording.csv"' in notes
     # Read as recorded, the four fields would inflate the location contrasts; the page gives the
     # inflated values beside the model's and ranks no contrast as the largest.
     location_fits = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
@@ -400,28 +444,84 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     assert 'href="tables/q3_regime_sensitivity.csv"' in text
     sensitivity = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
     sensitivity = sensitivity[sensitivity.outcome == "fatal"]
-    wet_row = sensitivity[sensitivity.level == "wet"].iloc[0]
-    assert f"moves from {wet_row.odds_ratio:.2f} to {wet_row.odds_ratio_without:.2f}" in notes
+    assert set(sensitivity.regime) == set(features.REGIME_RECORDS)
+    catalonia = sensitivity[sensitivity.regime == "catalonia"]
+    wet_row = catalonia[catalonia.level == "wet"].iloc[0]
+    assert f"Without Catalonia the wet-surface odds ratio is {wet_row.odds_ratio_without:.2f}" in (
+        notes
+    )
     # The robustness statement compares in both directions: how many full-model estimates lie
     # inside the without-Catalonia interval, and the largest moves by name.
-    kept = sensitivity[~sensitivity.is_nuisance.astype(bool)]
+    kept = catalonia[~catalonia.is_nuisance.astype(bool)]
     inside = int(
         ((kept.odds_ratio >= kept.or_low_without) & (kept.odds_ratio <= kept.or_high_without)).sum()
     )
     assert (
-        f"The full model's odds ratio lies inside the interval of the refit for {inside} "
-        f"of the {len(kept)} terms" in notes
+        f"Without Catalonia the full model's odds ratio lies inside the interval of the refit "
+        f"for {inside} of the {len(kept)} terms" in notes
     )
     moves = kept.loc[(kept.ratio_without_to_full - 1).abs().sort_values(ascending=False).index]
     biggest = moves.iloc[0]
     assert f"({biggest.odds_ratio:.2f} to {biggest.odds_ratio_without:.2f})" in notes
-    assert "stay inside the full model's interval" not in notes
+    # Without Catalonia one term leaves the full model's interval; without each of the other
+    # sets none does, and the notes say so only of those.
+    left = kept[~kept.within_full_interval.astype(bool)]
+    assert len(left) == 1 and "the only one to leave the full model's interval" in notes
+    others = sensitivity[
+        (sensitivity.regime != "catalonia") & ~sensitivity.is_nuisance.astype(bool)
+    ]
+    assert others.within_full_interval.astype(bool).all()
+    assert (
+        "Without each of the other three sets the odds ratio of every recorded circumstance in "
+        "the regression for a death stays inside the full model's interval" in notes
+    )
+    # The missing-value levels are not among them, so no refit claim covers every odds ratio.
+    assert "keeps every odds ratio" not in text and "sets every odds ratio" not in notes
+    # The missing-value levels do not all stay inside, and the notes say which do not.
+    # The levels that mark a field not read leave with the refit's records and are not listed.
+    nuisance = sensitivity[
+        (sensitivity.regime != "catalonia")
+        & sensitivity.is_nuisance.astype(bool)
+        & ~sensitivity.level.isin(features.NOT_READ_LEVELS)
+        & ~sensitivity.within_full_interval.astype(bool)
+    ]
+    assert not nuisance.empty
+    assert (
+        "The missing-value levels, which the regressions fit but never read as an effect, are "
+        "less stable" in notes
+    )
+    assert "report but do not read" not in notes
+    for row in nuisance.itertuples():
+        named = f"the {row.predictor_label.lower()} “{row.level}”"
+        if np.isnan(row.odds_ratio_without):
+            assert f"{named} is not estimated" in notes, row
+        else:
+            assert f"{named} ({row.odds_ratio:.2f} to {row.odds_ratio_without:.2f})" in notes, row
+    assert 'href="tables/q3_regime_locations.csv"' in notes
     # The later-years check gives the AUC and the calibration beside the Brier skill, and says
     # the regressions are not used for prediction as a matter of purpose.
     holdout = pd.read_csv(TABLES_DIR / "q3_holdout_summary.csv").set_index("outcome")
     assert components._fmt_pct(float(holdout.loc["fatal", "brier_skill"])) in notes
     assert f"in {holdout.loc['fatal', 'auc']:.2f} of pairs" in notes
-    assert "calibrated" in notes and "not used for prediction, as a matter of purpose" in notes
+    assert "not used for prediction, as a matter of purpose" in notes
+    # The calibration is described as the tenths show it, not called calibrated; the table of
+    # tenths is linked.
+    assert "calibrated" not in notes and "The probabilities are also" not in notes
+    assert 'href="tables/q3_calibration.csv"' in notes
+    calibration = pd.read_csv(TABLES_DIR / "q3_calibration.csv")
+    calibration = calibration.assign(miss=calibration.observed / calibration.predicted - 1)
+    for outcome, rows in calibration.groupby("outcome"):
+        worst = rows[rows.decile < rows.decile.max()].miss.abs().idxmax()
+        row = calibration.loc[worst]
+        # Two decimals, so that the shares as printed agree with the gap given beside them.
+        observed = re.escape(components._fmt_pct(float(row.observed), 2))
+        predicted = re.escape(components._fmt_pct(float(row.predicted), 2))
+        assert re.search(rf"{observed}( observed)? against {predicted}", notes), outcome
+        printed = float(components._fmt_pct(float(row.observed), 2)[:-1]) / float(
+            components._fmt_pct(float(row.predicted), 2)[:-1]
+        )
+        assert abs(printed - 1 - float(row.miss)) < 0.01, outcome
+    assert "every tenth's observed share is within half of its fitted share" in notes
     assert "improve little" not in text + notes
     # The full coefficient table is linked, not printed, and the download list stays short.
     assert 'href="tables/q3_model_coefficients.csv"' in text
@@ -2078,9 +2178,10 @@ def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
     assert "names the moves a selection includes" not in explorer
     changed = int(pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").year.max())
     assert (
-        "The methodology lists the moves found by a rule under coding breaks and says what the "
-        "rule can miss; a note under the result names the listed moves that a selection includes, "
-        f"and the changes in the records of {changed} that touch its counts."
+        "The methodology lists under coding breaks the moves between road types that a rule finds, "
+        "saying what the rule can miss, and the records with a crash-type coding of their own; a "
+        "note under the result names the listed moves and records that a selection includes, and "
+        f"the changes in the records of {changed} that touch its counts."
     ) in explorer
     names = {key: label.lower() for key, label in crash_cells.ROAD_TYPES.items()}
     elsewhere = moves[moves.community != "Catalonia"]
@@ -2521,9 +2622,11 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     assert f"{ratio:.2f} times as many (95% interval {low:.2f}–{high:.2f}" in road_types
     assert "allows for crashes with several deaths but takes the kilometres as exact" in road_types
     assert f"those of {int(roads.year.max())} are partly estimated" in road_types
-    # The Catalan owner code depends on the outcome, so the coverage reads the road's name there.
+    # The Catalan owner code depends on the outcome and the Basque one follows the year, so the
+    # coverage reads the road's name there.
     interurban = _section(long_run, "interurban")
     assert "a numbered road's owner is read from its name" in interurban
+    assert "on whether a crash was fatal (Catalan provinces) or on the year (Basque" in interurban
     coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv")
     assert components._fmt_pct(float(coverage.outside_share.min())) in interurban
     # The per-fuel check lies within its range in the last measured year, 2025; in 2023 it lay
@@ -2585,25 +2688,42 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
         f"{int(coded.deaths_numbered_road.sum())} were on numbered roads, "
         f"{int(basque.deaths_numbered_road.sum())} of them in the Basque Country." in outside
     )
-    named = coverage.deaths_named_in
-    assert f"adds {int(named.min())} to {int(named.max())} Catalan deaths a year" in notes
+    # The road's name puts deaths on the measured networks in the Catalan and the Basque records.
+    named_basque = coverage.deaths_named_in_basque
+    named_catalan = coverage.deaths_named_in - named_basque
+    assert (
+        f"adds {int(named_catalan.min())} to {int(named_catalan.max())} Catalan deaths a year"
+        in notes
+    )
+    assert (
+        f"adds {int(named_basque.min())} to {int(named_basque.max())} Basque deaths a year" in notes
+    )
 
 
 def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
     data = (built / "data.html").read_text(encoding="utf-8")
     start = data.index('id="coding-breaks"')
     block = components.html.unescape(data[start : data.index("<h2", start)])
-    # The list covers the Catalan records' changes and the Servei Català de Trànsit file's own
-    # break, so the opening sentences name those records and that file and count the items
-    # listed; they do not say that every change in DGT's coding is Catalan (the Basque records
-    # also recode the owner and road type of numbered roads).
+    # The first list holds the Catalan records' five changes, the Basque records' owner code and
+    # the Servei Català de Trànsit file's own break, so the opening sentences name those records
+    # and that file and count the items listed; they do not say that every change in DGT's coding
+    # is Catalan, nor count the Basque records' moves between road groups, named after them, as
+    # the Basque change listed.
     assert (
         "Five changes in the coding of DGT's records for the four Catalan provinces affect series "
-        "by road type, junction and road owner. A sixth, in the Servei Català de Trànsit's own "
+        "by road type, junction and road owner, and a sixth, in the records for the three Basque "
+        "provinces, affects series by road owner. A seventh, in the Servei Català de Trànsit's own "
         "file, affects that file's series by road type." in block
     )
     assert "all five come from" not in block and "all four come from" not in block
-    assert block[block.index("<ul>") : block.index("</ul>")].count("<li>") == 6
+    assert "Six changes in DGT's coding" not in block
+    assert "regions besides Catalonia also move crashes" in block
+    items = block[block.index("<ul>") : block.index("</ul>")].split("<li>")[1:]
+    assert len(items) == 7
+    # The Catalan changes come first, so the bullets' "those records" are the Catalan ones; the
+    # Basque bullet and the Servei Català de Trànsit's name their own records.
+    assert items[5].startswith("In the records for the three Basque provinces")
+    assert items[6].startswith("The Servei Català de Trànsit's file")
     owners = pd.read_csv(TABLES_DIR / "road_class_owner_coding.csv")
     catalan = owners[owners.region == "Catalonia"]
     pooled = catalan.groupby("fatal")[["crashes", "owner_municipal", "owner_other"]].sum()
@@ -2612,3 +2732,800 @@ def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
     assert f"against {components._fmt_pct(away.loc[True], 0)} of fatal ones" in block
     assert "the code for another body in 2021 and 2023–2025" in block
     assert 'href="tables/road_class_owner_coding.csv"' in data
+
+
+def test_coding_breaks_count_the_latest_years_changes_by_their_records(built: Path) -> None:
+    # The opening counts every list it introduces: after the first list's seven items, the changes
+    # of the latest records, by the records they are in, as many as that list holds.
+    data = (built / "data.html").read_text(encoding="utf-8")
+    start = data.index('id="coding-breaks"')
+    block = components.html.unescape(data[start : data.index("<h2", start)])
+    year = int(pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").year.max())
+    latest = block[block.index(f'id="coding-{year}"') :]
+    items = latest[: latest.index("</ul>")].split("<li>")[1:]
+    assert len(items) == 6
+    assert (
+        f"Six more, in DGT's records of {year}, are listed after them: four in the records for the "
+        "Catalan provinces, one in those for the Basque provinces and one in those of the "
+        "provinces outside the Balearic and Canary Islands."
+    ) in _visible(block)
+    assert sum("Catalan" in item[:60] or "rondes" in item[:120] for item in items) == 4
+    assert sum(item.startswith("The Basque provinces' records") for item in items) == 1
+    assert sum(item.startswith("The island field") for item in items) == 1
+
+
+def test_coding_breaks_say_the_basque_moves_are_of_the_road_type(built: Path) -> None:
+    # The Basque records' moves between road groups are moves of DGT's road type "other" on the
+    # measured networks, which the name rule for their owner code does not read.
+    data = (built / "data.html").read_text(encoding="utf-8")
+    start = data.index('id="coding-breaks"')
+    block = _visible(components.html.unescape(data[start : data.index("<h2", start)]))
+    assert (
+        "The Basque Country's moves are of DGT's road type “other” (code 14) on roads of the "
+        "measured networks, which the name rule for their owner code (below) does not read: the "
+        "crashes so coded stay out of both classes of the road-type comparison."
+    ) in block
+    moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
+    basque = moves[(moves.community == "Basque Country") & (moves.road_group == "other")]
+    other = pd.read_csv(TABLES_DIR / "road_class_other_roads.csv")
+    coded = (
+        other[(other.community == "Basque Country") & (other.road_type == 14)]
+        .groupby("year")
+        .injury_crashes.sum()
+    )
+    assert len(basque) == 2
+    for row in basque.itertuples():
+        change = float(coded.loc[row.year] - coded.loc[row.year - 1])
+        assert change * (row.after - row.before) > 0
+        assert abs(change) >= abs(row.after - row.before) / 2
+
+
+def test_a_basque_move_the_road_type_does_not_follow_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The Basque crashes of DGT's road type "other" held at one count in every year.
+        rows = (table.community == "Basque Country") & (table.road_type == 14)
+        table.loc[rows, "injury_crashes"] = 50
+        return table
+
+    _mutated_table(monkeypatch, data_page, "road_class_other_roads", change)
+    with pytest.raises(ValueError, match="moves into or out of DGT's road type 'other'"):
+        data_page._coding_breaks()
+
+
+def test_coding_breaks_name_the_basque_owner_code(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    start = data.index('id="coding-breaks"')
+    block = components.html.unescape(data[start : data.index("<h2", start)])
+    basque = next(
+        item
+        for item in block.split("<li>")
+        if item.startswith("In the records for the three Basque provinces")
+    )
+    coding = pd.read_csv(TABLES_DIR / "road_class_basque_owner_coding.csv")
+    n_roads = coding[coding.road_group == "N"].set_index("year")
+    provincial = n_roads[n_roads.owner_provincial > n_roads.owner_other].owner_provincial
+    other = n_roads[n_roads.owner_other > n_roads.owner_provincial].owner_other
+    fmt, pct = components._fmt_int, components._fmt_pct
+    # The table holds interurban crashes only, and the bullet says so: counting urban crossings
+    # too, more crashes on numbered roads are coded municipal from 2021.
+    assert (
+        "The interurban crashes on N- roads are coded to a provincial council in "
+        f"{int(provincial.index.min())}–{int(provincial.index.max())} "
+        f"({fmt(provincial.min())} to {fmt(provincial.max())} a year)"
+    ) in basque
+    assert (
+        f"another body in {int(other.index.min())}–{int(other.index.max())} "
+        f"({fmt(other.min())} to {fmt(other.max())} a year)"
+    ) in basque
+    numbered = coding[coding.road_group != "unnumbered"].groupby("year").sum(numeric_only=True)
+    municipal = numbered.owner_municipal / numbered.crashes
+    years = municipal[municipal > 0.05]
+    assert (
+        f"in {int(years.index.min())}–{int(years.index.max())}, "
+        f"{pct(years.min(), 0)}–{pct(years.max(), 0)} of the interurban crashes on numbered roads "
+        f"are coded municipal, against at most {pct(municipal.drop(years.index).max())} in the "
+        "other years"
+    ) in basque
+    assert "whatever its owner code" in basque
+    assert 'href="tables/road_class_basque_owner_coding.csv"' in data
+
+
+def _mutated_table(monkeypatch: pytest.MonkeyPatch, module, name: str, change) -> None:
+    """Make ``module`` read table ``name`` through ``change``."""
+    original = module.read_table
+
+    def read(table: str) -> pd.DataFrame:
+        frame = original(table)
+        return change(frame.copy()) if table == name else frame
+
+    monkeypatch.setattr(module, "read_table", read)
+
+
+def test_a_calibration_miss_in_a_middle_tenth_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    severity._facts()  # the committed tables pass
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The fifth tenth of the regression for a death or a hospitalisation observed at 1.6
+        # times its fitted share.
+        row = (table.outcome == "serious") & (table.decile == 5)
+        table.loc[row, "observed"] = table.loc[row, "predicted"] * 1.6
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_calibration", change)
+    with pytest.raises(ValueError, match="within half of its fitted share"):
+        severity._facts()
+
+
+def test_every_table_1_row_from_one_set_of_records_carries_its_refit(built: Path) -> None:
+    text = (built / "severity.html").read_text(encoding="utf-8")
+    locations = pd.read_csv(TABLES_DIR / "q3_location_contrasts.csv")
+    shown = locations[(locations.outcome == "fatal") & ~locations.is_reference.astype(bool)]
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_locations.csv")
+    refits = refits[refits.outcome == "fatal"]
+    held = refits[refits.crashes_in_regime / refits.crashes > 0.5]
+    # A row with most of its crashes in one province has most of them in one set of records the
+    # regressions are refitted without.
+    one_province = shown[shown.largest_province_share > 0.5]
+    assert set(zip(one_province.zone, one_province.road, strict=True)) <= set(
+        zip(held.zone, held.road, strict=True)
+    )
+    # The tables keep DGT's Spanish name for a dual carriageway; the page gives the English one.
+    assert ("urban motorway or dual carriageway", "autovía") in set(
+        zip(held.zone, held.road, strict=True)
+    )
+    for row in held.itertuples():
+        share = round(100 * row.crashes_in_regime / row.crashes)
+        road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        assert f"“{row.zone}, {road}” ({share}%)" in text, (row.zone, row.road)
+        if not np.isnan(row.odds_ratio_without):
+            assert (
+                f"{row.odds_ratio_without:.2f} ({row.or_low_without:.2f}–"
+                f"{row.or_high_without:.2f})" in text
+            ), (row.zone, row.road)
+
+
+def test_a_table_1_row_from_one_province_without_a_refit_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The conventional interurban road, which no set of records holds most of, now with 80%
+        # of its crashes in one province.
+        row = (table.zone == "interurban road") & (table.road == "conventional")
+        table.loc[row, "largest_province_share"] = 0.8
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_location_contrasts", change)
+    with pytest.raises(ValueError, match="most of its crashes in one province"):
+        severity._facts()
+
+
+def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None:
+    captions = site.read_captions()
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
+    fatal = refits[(refits.outcome == "fatal") & ~refits.is_nuisance.astype(bool)]
+    held = fatal[1 - fatal.crashes_without / fatal.crashes > 0.5]
+    assert ("madrid_city_2016_2018", "urban motorway or dual carriageway") in set(
+        zip(held.regime, held.level, strict=True)
+    )
+    caption = captions["s1_forest_fatal"]
+    for row in held.itertuples():
+        assert f"most “{row.level}”" in caption, row.level
+        assert f"without them, {row.odds_ratio_without:.2f}" in caption or (
+            f"{row.odds_ratio_without:.2f}." in caption
+        ), row.level
+    # The fields left unread because they are recorded according to the outcome are named: the
+    # Catalan records', Barcelona city's and the city-years'; and the one left unread without that
+    # reason, the Catalan weather.
+    cells = features.city_years_not_read(pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv"))
+    from dgt_stats.site import severity
+
+    assert (
+        "fields recorded according to the outcome are not read (the Catalan records' lighting, "
+        "road surface and alignment, Barcelona city's crash type and some fields of "
+        f"{severity._count(len(cells))} city-years), nor the Catalan weather"
+    ) in caption
+
+
+def test_the_coding_breaks_name_the_records_outside_catalonia(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    breaks = data[data.index('id="coding-breaks"') :]
+    breaks = breaks[: breaks.index("<h2", 1)]
+    for place in ("Barcelona city", "Madrid city", "Basque Country", "Andalusia"):
+        assert place in breaks, place
+    assert 'href="tables/dgt_audit_place_coding.csv"' in breaks
+    assert 'href="tables/dgt_audit_fall_coding.csv"' in breaks
+    places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
+    madrid = places[places.place.eq("Madrid city")].set_index("year").zone_4
+    early = madrid.loc[: dgt_coding.EARLY_LAST_YEAR]
+    assert (
+        "they give the urban-motorway zone to "
+        + components._join([f"{int(v):,}" for v in early])
+        + " crashes"
+    ) in breaks
+    falls = pd.read_csv(TABLES_DIR / "dgt_audit_fall_coding.csv").dropna(subset=["cat_file_falls"])
+    assert falls.falls_match.astype(bool).all()
+    # Every crash type in the methodology's own words: the Catalan code read as a fall.
+    assert "reads the overturn code of the Catalan records as a fall" in breaks
+    # The Catalan records give falls that code except Barcelona city's of the first year, which
+    # give it only to those with a death or a hospital admission within 24 hours, as the city
+    # table shows.
+    city = pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").set_index("year")
+    first = int(city.index.min())
+    text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", breaks)).split())
+    assert (
+        "They give falls the code for an overturn on the carriageway, except Barcelona city's "
+        f"records of {first} (below)"
+    ) in text
+    assert (
+        f"In {first} the city's records give the overturn code only to the falls with a death or "
+        "a hospital admission within 24 hours, and most of the others the code for other run-offs "
+        f"to the right: {int(city.loc[first, 'severe_code_9'])} of the "
+        f"{int(city.loc[first, 'code_9'])} crashes coded as overturns had such an outcome, as many "
+        "as the Servei Català de Trànsit's file counts falls in the city"
+    ) in text
+    assert 'href="tables/dgt_audit_city_coding.csv"' in breaks
+
+
+def test_the_explorer_reads_the_catalan_overturn_code_as_the_analysis_does(built: Path) -> None:
+    # The explorer's notes say how it reads the Catalan overturn code and that a note names the
+    # records coding the crash type their own way; the methodology says the same of the explorer.
+    explorer = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "crash-explorer.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    # Barcelona city's records of the first year are left out of the Catalan coding of falls, and
+    # what they do instead is said.
+    first = int(pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").year.min())
+    assert (
+        "The four Catalan provinces' records never use DGT's code for a fall and give falls the "
+        f"code for an overturn on the carriageway, except Barcelona city's records of {first}, "
+        "which give it only to the falls with a death or a hospital admission within 24 hours and "
+        "most of the others the code for other run-offs to the right, counted as a run-off. The "
+        "overturn code counts as a fall in the Catalan records, as the analysis of crash "
+        "circumstances reads it"
+    ) in explorer
+    assert (
+        "Some records also code the crash type their own way in some years, and Barcelona city's "
+        "give it according to the outcome"
+    ) in explorer
+    data = (built / "data.html").read_text(encoding="utf-8")
+    breaks = data[data.index('id="coding-breaks"') :]
+    breaks = breaks[: breaks.index("<h2", 1)]
+    assert "The crash explorer reads that code as a fall too" in breaks
+    assert 'href="crash-explorer.html"' in breaks
+    # Both read the same code in the same provinces.
+    assert features.CATALAN_FALL_CODE == dgt_coding.OVERTURN_CODE
+
+
+def test_the_explorer_says_the_unread_city_years_change_none_of_its_figures(built: Path) -> None:
+    # The city-years whose fields the association analysis leaves unread are named in the
+    # explorer's notes with those fields, and the explorer counts crashes by none of them, so a
+    # note says so rather than recoding anything.
+    from dgt_stats import crash_cells
+
+    explorer = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "crash-explorer.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    city_years = pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv", dtype={"municipality": str})
+    cells = features.city_years_not_read(city_years)
+    assert not cells.empty
+    unread = {field for fields in cells.fields for field in fields}
+    names = [
+        f"the {features.PREDICTOR_LABELS[name].lower()}"
+        for name in features.PREDICTORS
+        if name in unread
+    ]
+    fields = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
+    assert (
+        f"On their urban streets, {features.city_years_in_text(city_years, False)} fill {fields} "
+        "in according to the outcome, and the analysis of crash circumstances leaves those fields "
+        "unread there"
+    ) in explorer
+    assert "change none of its figures" in explorer
+    read = {*crash_cells.COLUMNS, *crash_cells.DIMENSIONS}
+    assert not read & {str(features.PREDICTORS[name]["source"]) for name in unread}
+
+
+def test_the_catalan_falls_are_qualified_wherever_the_pages_name_them(built: Path) -> None:
+    # Barcelona city's records of the first year give most falls without a death or a hospital
+    # admission within 24 hours the code for other run-offs, so no page says that every Catalan
+    # record gives falls the overturn code without saying so.
+    from dgt_stats import regions, source_profile
+
+    first = int(pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").year.min())
+    severity = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "severity.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    assert (
+        "Outside the city the Catalan provinces' records give falls the code for an overturn, and "
+        "the regressions read it as a fall there."
+    ) in severity
+    data = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "data.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    assert (
+        "give falls the code for an overturn on the carriageway, except Barcelona city's records "
+        f"of {first}, which give the code for other run-offs to the right to most falls without a "
+        "death or a hospital admission within 24 hours"
+    ) in data
+    sources = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "sources.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    assert "the Catalan provinces' records give most falls the code for an overturn" in sources
+    # The sources page also names the regions whose records move crashes between road groups.
+    moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
+    movers = [regions.possessive(name) for name in sorted(set(moves.community) - {"Catalonia"})]
+    listed = components._join(movers)
+    assert (
+        f"{listed[:1].upper()}{listed[1:]} records also move crashes from one road type to "
+        "another within a zone in some years"
+    ) in sources
+    row = source_profile._dgt_artefacts()
+    assert (
+        f"the Catalan provinces code falls as overturns (Barcelona city's records of {first} code "
+        "most of those without a death or a hospital admission within 24 hours as other "
+        "run-offs)"
+    ) in row
+
+
+def test_the_sources_page_measures_the_national_outcome_recording(built: Path) -> None:
+    from dgt_stats.site import sources as sources_page
+
+    text = (built / "sources.html").read_text(encoding="utf-8")
+    assert "not checked" not in text
+    table = pd.read_csv(TABLES_DIR / "dgt_audit_outcome_recording.csv")
+    dependent = dgt_coding.outcome_dependent_fields(table)
+    rest = dgt_coding.outcome_dependent_fields(table, region="rest of Spain")
+    within = set(
+        dgt_coding.outcome_dependent_fields(table, "urban streets", "rest of Spain")
+    ) | set(dgt_coding.outcome_dependent_fields(table, "interurban roads", "rest of Spain"))
+    words = sources_page._words
+    assert (
+        f"In {words(len(dependent))} of its fields the unrecorded share differs by a factor of "
+        f"{dgt_coding.OUTCOME_RATIO_LIMIT:.1f} or more" in text
+    )
+    assert f"{words(len(within))} of the {words(len(rest))} fields that pass the test" in text
+    assert 'href="tables/dgt_audit_outcome_recording.csv"' in text
+    # Outside Catalonia most of the weather and surface gap is where crashes happen.
+    assert all(
+        dgt_coding.zone_mix(table, field) for field in dgt_coding.OUTCOME_GAP_FIELDS.values()
+    )
+    assert "most of the gap in the weather and the road surface comes from that" in text
+    # The page names the other records that code fields their own way.
+    for place in ("Barcelona city", "Madrid city", "the Basque Country", "Andalusia"):
+        assert place in text, place
+    # It says what the national records are used for as the source register and the README do:
+    # to compare provinces and years, but not to rank provinces by how they record a field.
+    plain = _plain(text)
+    assert (
+        "and to compare provinces and years, but not to rank provinces by how they record a field"
+        in plain
+    )
+    assert "not to compare provinces with one another" not in plain
+    assert "how completely provinces record a field" not in plain
+    register = pd.read_csv(TABLES_DIR / "source_comparison.csv")
+    used_for = register[
+        register.source.eq("DGT crash microdata") & register.question.eq("used for")
+    ].answer
+    assert len(used_for) == 1 and "province and year comparisons" in used_for.iloc[0]
+    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    national = next(line for line in readme.splitlines() if line.startswith("| **National**"))
+    assert "province and year comparisons" in national
+
+
+def test_a_register_that_stops_comparing_provinces_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import sources as sources_page
+
+    sources_page._audit()  # the committed tables pass
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        row = table.source.eq("DGT crash microdata") & table.question.eq("used for")
+        table.loc[row, "answer"] = "national trends, shares by zone and road"
+        return table
+
+    _mutated_table(monkeypatch, sources_page, "source_comparison", change)
+    with pytest.raises(ValueError, match="uses the national records to compare provinces"):
+        sources_page._audit()
+
+
+def _plain(text: str) -> str:
+    """A page's text without tags, entities read and spaces collapsed."""
+    return " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+
+
+def test_a_run_off_and_a_pedestrian_struck_are_set_apart_by_a_test_of_the_difference(
+    built: Path,
+) -> None:
+    text = _plain((built / "severity.html").read_text(encoding="utf-8"))
+    ratios = pd.read_csv(TABLES_DIR / "q3_level_ratios.csv")
+    ratios = ratios[
+        (ratios.outcome == "fatal")
+        & (ratios.level == "run-off or overturn")
+        & (ratios.against == "pedestrian struck")
+    ].set_index("stratum")
+    street, everywhere = ratios.loc["street"], ratios.loc["all zones"]
+    # Overlapping intervals do not make two crash types alike: the page reads the ratio of their
+    # odds ratios, with its interval from the fit's covariance. Over all zones it lies below 1, and
+    # on urban streets alone above 1, so the order reverses there.
+    assert everywhere.ratio_high < 1 < street.ratio_low
+    assert "about as strongly" not in text
+    assert "On urban streets alone the order reverses" in text
+    for row in (everywhere, street):
+        assert (
+            f"the run-off's odds ratio is {row.ratio:.2f} times the pedestrian's, 95% interval "
+            f"{row.ratio_low:.2f}–{row.ratio_high:.2f}"
+        ) in text
+    # The odds ratios set against each other are those of the full model and the street fit.
+    strata = pd.read_csv(TABLES_DIR / "q3_zone_strata.csv")
+    on_streets = strata[(strata.outcome == "fatal") & (strata.stratum == "street")]
+    run_off = on_streets.set_index("level").loc["run-off or overturn"]
+    assert run_off.odds_ratio == pytest.approx(street.odds_ratio_level, rel=1e-5)
+    assert (
+        f"There a run-off has {run_off.odds_ratio:.2f} ({run_off.or_low:.2f}–"
+        f"{run_off.or_high:.2f}) times the odds"
+    ) in text
+    assert 'href="tables/q3_level_ratios.csv"' in (built / "severity.html").read_text("utf-8")
+
+
+def test_a_run_off_no_longer_above_a_pedestrian_on_streets_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    severity._facts()  # the committed tables pass
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The street ratio's interval reaching below 1: the data could not tell the two apart.
+        row = (table.outcome == "fatal") & (table.stratum == "street")
+        table.loc[row, "ratio_low"] = 0.95
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_level_ratios", change)
+    with pytest.raises(ValueError, match="a run-off goes with a death more strongly than a"):
+        severity._facts()
+
+
+def _city_years() -> tuple[pd.DataFrame, pd.DataFrame]:
+    table = pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv")
+    return table, features.city_years_not_read(table)
+
+
+def test_the_city_years_that_fill_a_field_in_with_the_outcome_are_left_unread() -> None:
+    table, cells = _city_years()
+    flagged = table[table.not_read.astype(bool)]
+    assert not flagged.empty
+    # By the Catalan severity model's rule with the stated minimum sizes, outside Catalonia, each
+    # on a named city's streets, and with the field unrecorded less often when the outcome is there.
+    assert flagged.outcome_dependent.astype(bool).all()
+    assert (flagged.severe_crashes >= features.MIN_CELL_SEVERE).all()
+    assert (flagged.unrecorded >= features.MIN_CELL_UNRECORDED).all()
+    assert (flagged.zone == "street").all() and flagged.city.notna().all()
+    assert not flagged.province.astype(str).isin(features.CATALAN_PROVINCES).any()
+    assert (flagged.ratio_severe_to_other < 1).all()
+    # Each gap is too large to be chance: Fisher's exact test of the two shares, recomputed here
+    # from the counts, gives a p-value below the stated level, and the table's p-values are its.
+    from scipy import stats
+
+    def p_value(row) -> float:
+        return float(
+            stats.fisher_exact(
+                [
+                    [row.severe_unrecorded, row.severe_crashes - row.severe_unrecorded],
+                    [row.other_unrecorded, row.other_crashes - row.other_unrecorded],
+                ]
+            ).pvalue
+        )
+
+    recomputed = pd.Series([p_value(row) for row in table.itertuples()], index=table.index)
+    assert np.allclose(table.p_value, recomputed, rtol=1e-5, atol=0)
+    assert (recomputed[flagged.index] < features.CELL_ALPHA).all()
+    # The table holds every cell with enough crashes with the outcome, and no other cell passes
+    # the rule and the test with as many crashes unrecorded.
+    assert (table.severe_crashes >= features.MIN_CELL_SEVERE).all()
+    by_factor = table.outcome_dependent.astype(bool) & (
+        table.unrecorded >= features.MIN_CELL_UNRECORDED
+    )
+    passing = by_factor & (recomputed < features.CELL_ALPHA)
+    assert passing.sum() == len(flagged)
+    # A cell that passes the factor on a gap that could be chance is read as recorded: Málaga's
+    # street crashes of 2019, whose road surface is unrecorded for 7.0% of the 86 crashes with the
+    # outcome and 13.1% of the others.
+    chance = table[by_factor & ~passing]
+    assert len(chance) >= 1 and not chance.not_read.astype(bool).any()
+    assert (recomputed[chance.index] >= features.CELL_ALPHA).all()
+    # The regressions' level holds exactly those cells' crashes, field by field.
+    regime = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv")
+    held = regime[regime.level == features.NOT_READ_CITY_YEAR].set_index("predictor")
+    assert set(held.index) == set(flagged.field)
+    for field in held.index:
+        expected = int(cells[cells.fields.map(lambda names, f=field: f in names)].crashes.sum())
+        assert int(held.loc[field, "crashes"]) == expected, field
+        assert int(held.loc[field, "crashes_catalonia"]) == 0
+    coefficients = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
+    marked = coefficients[coefficients.level == features.NOT_READ_CITY_YEAR]
+    assert marked.is_nuisance.astype(bool).all() and set(marked.predictor) == set(flagged.field)
+    # Read as recorded there instead, no recorded circumstance moves by 1% or more.
+    as_recorded = pd.read_csv(TABLES_DIR / "q3_city_year_sensitivity.csv")
+    terms = as_recorded[~as_recorded.is_nuisance.astype(bool)]
+    assert set(terms.outcome) == set(features.OUTCOMES)
+    assert (terms.ratio_as_recorded_to_model - 1).abs().max() < 0.01
+
+
+def test_every_page_that_tells_who_fills_fields_in_with_the_outcome_names_the_city_years(
+    built: Path,
+) -> None:
+    from dgt_stats import source_profile
+
+    table, cells = _city_years()
+    with_fields = features.city_years_in_text(table)
+    without_fields = features.city_years_in_text(table, with_fields=False)
+    data = _plain((built / "data.html").read_text(encoding="utf-8"))
+    sources = _plain((built / "sources.html").read_text(encoding="utf-8"))
+    severity = _plain((built / "severity.html").read_text(encoding="utf-8"))
+    findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    breaks = data[data.index("Coding breaks in the police records") :]
+    missing = data[data.index("Missing values and regional recording") :]
+    # The coding breaks, the technical notes and the main page name them with their fields or
+    # years; the sources page and the source register name them; FINDINGS counts them.
+    assert with_fields in breaks and with_fields in missing
+    assert without_fields in severity and without_fields in sources
+    assert without_fields in source_profile._dgt_artefacts()
+    count = components_count(cells.city.nunique())
+    assert f"{count} cities' records the lighting, the weather or the road surface" in " ".join(
+        findings.split()
+    )
+    # No page says the Catalan records alone fill fields in according to the outcome.
+    assert f"some fields would in {components_count(len(cells))} city-years elsewhere" in missing
+    assert features.NOT_READ_CITY_YEAR in missing
+    # The notes state the test and name the cell that passes the factor but not the test, which is
+    # read as recorded; no page names it among the city-years left unread.
+    assert "a gap too large to be chance (a Fisher exact test of the two shares, p below 1%)" in (
+        missing
+    )
+    factor = table.outcome_dependent.astype(bool) & (
+        table.unrecorded >= features.MIN_CELL_UNRECORDED
+    )
+    chance = table[factor & ~table.not_read.astype(bool)]
+    assert len(chance) == 1
+    row = chance.iloc[0]
+    assert "passes the rule with as many crashes unrecorded but not the test" in missing
+    assert f"{row.city}'s street crashes of {int(row.year)}, whose" in missing
+    named = re.compile(rf"{re.escape(str(row.city))}'s (?:records )?of [^']*?\b{int(row.year)}\b")
+    for page in (severity, sources, breaks[: breaks.index("Missing values and regional")]):
+        assert not named.search(page)
+    assert 'href="tables/q3_city_year_recording.csv"' in (built / "data.html").read_text("utf-8")
+
+
+def components_count(value: int) -> str:
+    from dgt_stats.site import severity
+
+    return severity._count(value)
+
+
+def test_the_city_year_notes_read_the_held_out_years_from_the_holdout(built: Path) -> None:
+    # The rule reads every year's records, so the notes name the cells it decides on the outcomes
+    # of the years the holdout scores, and those years, from the holdout itself
+    # (models.HOLDOUT_YEARS), whichever years it scores.
+    from dgt_stats import models
+
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="severity-method"') :]
+    notes = _visible(components.html.unescape(notes[: notes.index("<h2", 1)]))
+    holdout = pd.read_csv(TABLES_DIR / "q3_holdout_summary.csv")
+    first, last = int(holdout.first_test_year.min()), int(holdout.last_test_year.max())
+    assert (first, last) == (min(models.HOLDOUT_YEARS), max(models.HOLDOUT_YEARS))
+    cells = features.city_years_not_read(pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv"))
+    held = cells[cells.year >= first]
+    if held.empty:
+        assert "the years the holdout scores" not in notes
+    else:
+        assert f"on the outcomes of the years the holdout scores ({first}–{last})" in notes
+        for city, rows in held.groupby("city"):
+            years = " and ".join(str(int(year)) for year in sorted(rows.year))
+            assert f"{city}'s cell" in notes and years in notes, city
+
+
+def test_a_city_year_left_unread_on_a_gap_that_could_be_chance_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The cells that pass the rule's factor with enough crashes unrecorded but not the test,
+        # marked unread as if they had passed it.
+        factor = table.outcome_dependent.astype(bool) & (
+            table.unrecorded >= features.MIN_CELL_UNRECORDED
+        )
+        chance = factor & (table.p_value >= features.CELL_ALPHA)
+        assert chance.any()
+        table.loc[chance, "not_read"] = True
+        table.loc[chance, "p_value"] = features.CELL_ALPHA / 2
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_city_year_recording", change)
+    with pytest.raises(ValueError, match="each gap is too large to be chance"):
+        severity._facts()
+
+
+def test_a_city_year_left_unread_off_the_streets_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        table.loc[table.not_read.astype(bool), "zone"] = "interurban road"
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_city_year_recording", change)
+    with pytest.raises(ValueError, match="named city's urban streets"):
+        severity._facts()
+
+
+def test_the_basque_obstacle_and_run_off_swap_is_disclosed(built: Path) -> None:
+    from dgt_stats import source_profile
+
+    places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
+    falls = pd.read_csv(TABLES_DIR / "dgt_audit_fall_coding.csv")
+    checks = dgt_coding.regional_break_checks(places, falls)
+    swap = [claim for claim in checks if "obstacle code" in claim]
+    chain = [claim for claim in checks if "chain-collision code to several times" in claim]
+    madrid = [claim for claim in checks if "Madrid city's records give the run-off codes" in claim]
+    assert len(swap) == len(chain) == len(madrid) == 1
+    assert checks[swap[0]] and checks[chain[0]] and checks[madrid[0]]
+    data = _plain((built / "data.html").read_text(encoding="utf-8"))
+    breaks = data[data.index("Coding breaks in the police records") :]
+    first, other_year = int(places.year.min()), dgt_coding.BASQUE_OTHER_YEAR
+    assert (
+        f"In {first + 1}–{other_year - 1} they give the code for a collision with an obstacle to"
+        in breaks
+    )
+    assert "where the rest of Spain's records hold both shares steady" in breaks
+    assert "give the chain-collision code to" in breaks
+    assert "and give the run-off codes (11 to 19) to" in breaks
+    row = source_profile._dgt_artefacts()
+    assert f"collisions with an obstacle where their other years code run-offs in {first + 1}" in (
+        row
+    )
+    assert "differ in" not in row
+
+
+def test_the_basque_peak_is_measured_without_its_city_year_in_count_and_total(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    data_page._regional_breaks()  # the committed tables pass
+    places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
+    basque = places[places.place.eq("Basque Country")].set_index("year")
+    later = (basque.weather_unknown / basque.crashes).iloc[1:]
+    cells = pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv")
+    peak = cells[
+        cells.not_read.astype(bool)
+        & cells.province.astype(str).isin(features.BASQUE_PROVINCES)
+        & cells.field.eq("weather")
+        & cells.year.eq(int(later.idxmax()))
+    ]
+    assert len(peak) == 1
+    cell = peak.iloc[0]
+    cell_crashes = int(cell.severe_crashes + cell.other_crashes)
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # 19% of the Basque crashes of that year outside the city-year leave the weather unknown,
+        # more than any other later year's share. Counted against every Basque crash of the year,
+        # the city-year's included, the same count would read as 16%, below 2021's 19%.
+        row = table.place.eq("Basque Country") & table.year.eq(int(cell.year))
+        outside = int(table.loc[row, "crashes"].iloc[0]) - cell_crashes
+        table.loc[row, "weather_unknown"] = int(cell.unrecorded) + round(0.19 * outside)
+        return table
+
+    _mutated_table(monkeypatch, data_page, "dgt_audit_place_coding", change)
+    with pytest.raises(ValueError, match="without it, that year's shares are below another"):
+        data_page._regional_breaks()
+
+
+def test_the_basque_other_overturn_and_fall_codes_are_disclosed(built: Path) -> None:
+    from dgt_stats import source_profile
+
+    places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
+    falls = pd.read_csv(TABLES_DIR / "dgt_audit_fall_coding.csv")
+    checks = dgt_coding.regional_break_checks(places, falls)
+    first = int(places.year.min())
+    other_year = dgt_coding.BASQUE_OTHER_YEAR
+    overturn_until, fall_from = dgt_coding.BASQUE_OVERTURN_UNTIL, dgt_coding.BASQUE_FALL_FROM
+    # Each break is a claim the build checks.
+    claims = {
+        "other": f"until {other_year - 1} they give 'other crash type' to more than four times",
+        "overturn": f"until {overturn_until} they give the overturn code to more than four times",
+        "fall": f"from {fall_from} they give the fall code to a fifth more of their crashes",
+    }
+    for key, start in claims.items():
+        found = [claim for claim in checks if claim.startswith(start)]
+        assert len(found) == 1 and checks[found[0]], key
+    t = places.set_index(["place", "year"]).sort_index()
+
+    def share(place: str, code: int) -> pd.Series:
+        return t.loc[place, f"code_{code}"] / t.loc[place, "crashes"]
+
+    def span(values: pd.Series, decimals: int = 0) -> str:
+        low, high = (components._fmt_pct(v, decimals) for v in (values.min(), values.max()))
+        return low if low == high else f"{low}–{high}"
+
+    basque, rest = "Basque Country", "rest of Spain"
+    other = share(basque, dgt_coding.OTHER_TYPE_CODE)
+    overturn = share(basque, dgt_coding.OVERTURN_CODE)
+    fall_share = share(basque, dgt_coding.FALL_CODE)
+    data = _plain((built / "data.html").read_text(encoding="utf-8"))
+    breaks = data[data.index("Coding breaks in the police records") :]
+    breaks = breaks[: breaks.index("Missing values and regional recording")]
+    # 'Other crash type' is high in every year to 2020, not only in 2021, and near the rest of
+    # Spain's share from 2022.
+    assert (
+        f"They give “other crash type” to {span(other.loc[: other_year - 1])} of their crashes a "
+        f"year in {first}–{other_year - 1}, against "
+        f"{span(share(rest, dgt_coding.OTHER_TYPE_CODE).loc[: other_year - 1])} in the rest of "
+        f"Spain's records, then to {components._fmt_pct(other.loc[other_year], 0)} in "
+        f"{other_year} and to {span(other.loc[other_year + 1 :])} from {other_year + 1}"
+    ) in breaks
+    assert f"against 14% in {other_year - 1}" not in breaks
+    # The overturn code until 2022 and the fall code from 2022, and how the model reads them.
+    assert (
+        "They give the code for an overturn on the carriageway to "
+        f"{span(overturn.loc[:overturn_until])} of their crashes a year in "
+        f"{first}–{overturn_until}, against "
+        f"{span(share(rest, dgt_coding.OVERTURN_CODE).loc[:overturn_until], 1)} in the rest of "
+        f"Spain's, and to {span(overturn.loc[overturn_until + 1 :])} from {overturn_until + 1}, "
+        f"while the fall code goes from {span(fall_share.loc[first + 1 : fall_from - 1])} of "
+        f"their crashes a year in {first + 1}–{fall_from - 1} to "
+        f"{span(fall_share.loc[fall_from:])} from {fall_from}"
+    ) in breaks
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
+    basque = refits[
+        refits.regime.eq("basque_country")
+        & refits.predictor.eq("crash_type")
+        & ~refits.is_nuisance.astype(bool)
+    ]
+    move = float((basque.ratio_without_to_full - 1).abs().max())
+    assert 0 < move < 0.1 and basque.within_full_interval.astype(bool).all()
+    fatal = basque[basque.outcome.eq("fatal")].set_index("level")
+    run_off, fall = fatal.loc["run-off or overturn"], fatal.loc["fall"]
+    assert (
+        "The association analysis reads their overturn code as published, as a run-off or "
+        "overturn; refitted without the Basque Country's records, no crash type's odds ratio moves "
+        f"by more than {int(np.ceil(move * 100))}% (for a death, a run-off or overturn "
+        f"{run_off.odds_ratio:.2f} to {run_off.odds_ratio_without:.2f} and a fall "
+        f"{fall.odds_ratio:.2f} to {fall.odds_ratio_without:.2f})"
+    ) in breaks
+    # The source register names them, and the regimes whose fields the analysis leaves unread
+    # because they are filled in according to the outcome.
+    row = source_profile._dgt_artefacts()
+    assert (
+        f"several times the rest of Spain's share of crashes as other crash types until "
+        f"{other_year} (most in {other_year}) and as overturns until {overturn_until}, more "
+        f"crashes as falls from {fall_from}"
+    ) in row
+    assert (
+        "the Catalan provinces' records fill the lighting, road surface and alignment in "
+        "according to the outcome, and Barcelona city's records the crash type, so the "
+        "association analysis leaves those fields unread there"
+    ) in row

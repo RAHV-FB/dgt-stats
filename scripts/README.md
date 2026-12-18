@@ -10,7 +10,8 @@ The command-line entry points. They run in this order, except that `analyse.py f
 - `build_tables.py [--force]`: `data/staging/dgt/` to `data/processed/dgt_accidentes.parquet`
   (derived fields: outcome flags, zone, road group, hour band, night and weekend).
 - `model.py`: the associations between recorded circumstances and crash severity in DGT's crash
-  records, with their sensitivity fits and holdout (`q3_*` tables; about four minutes).
+  records, with their sensitivity fits, regime refits and holdout (`q3_*` tables; about six to eight
+  minutes).
 - `analyse.py {tables,figures,all}`: the national result tables, including the crash explorer's
   table (`explore_dgt_crashes`; about a minute), and the SVG figures with their captions (under a
   minute). `tables` needs the staging and processed layers. `figures` draws the national charts

@@ -37,9 +37,11 @@ MEASURE_SHORT = {
     "road_fuel": "Deaths per tonne of fuel",
 }
 # The shift that counting only the deaths on the measured networks makes to the last measured
-# year's comparison must be the same, to within this, with and without the Catalan provinces, whose
-# records code a road's owner by the outcome and, in 2025, code nearly every crash on the State's
-# roads as another body's: otherwise one region's coding, not where deaths happened, would be
+# year's comparison must be the same, to within this, with and without the Catalan and Basque
+# provinces, whose owners the name rules read (``dgt_coding.NAME_RULES``): the Catalan records code
+# a road's owner by the outcome and, in 2025, code nearly every crash on the State's roads as
+# another body's, and the Basque records code the same road's owner differently from year to year.
+# Otherwise one region's coding, or the rule that reads it, not where deaths happened, would be
 # moving it.
 COVERAGE_TOLERANCE = 0.01
 # A projected year this close to its trend is described as on it.
@@ -380,9 +382,14 @@ def _facts() -> SimpleNamespace:
 
     share_shift, share_shift_rest = shift(share), shift(share_rest)
     placeholder_deaths = int(coverage.deaths_placeholder.sum())
-    # The Catalan deaths whose road's name puts them on the measured networks against their owner
-    # code.
-    named_in = coverage.deaths_named_in
+    # The deaths whose road's name puts them on the measured networks against their owner code:
+    # Catalan, where the code depends on the outcome, and Basque, where it follows the year.
+    named_in_basque = coverage.deaths_named_in_basque
+    named_in = coverage.deaths_named_in - named_in_basque
+    # The owner codes of the Basque N- roads year by year: the same roads change code.
+    basque_codes = read_table("road_class_basque_owner_coding")
+    basque_n = basque_codes[basque_codes.road_group == "N"].set_index("year")
+    basque_n_codes = basque_n[list(road_class.OWNER_COLUMNS)].idxmax(axis=1)
     per_tonne = km_panel.km_per_tonne
     vehicle_km = km_panel.vehicle_km
     km_fall = 1 - float(vehicle_km.loc[pandemic]) / float(vehicle_km.loc[fit_end])
@@ -585,10 +592,8 @@ def _facts() -> SimpleNamespace:
         < float(km_row.ratio) * (1 + share_shift)
         < float(km_row.range_high)
         and _fmt_pct(abs(share_shift)) != _fmt_pct(0),
-        "the coverage shift is the same, within the tolerance, without the Catalan provinces": abs(
-            share_shift - share_shift_rest
-        )
-        < COVERAGE_TOLERANCE
+        "the coverage shift is the same, within the tolerance, without the Catalan and Basque "
+        "provinces": abs(share_shift - share_shift_rest) < COVERAGE_TOLERANCE
         and (share_shift < 0) == (share_shift_rest < 0)
         and _fmt_pct(abs(share_shift_rest)) != _fmt_pct(0),
         "the shares leave out only the deaths of the placeholder records, which are Catalan": bool(
@@ -630,6 +635,12 @@ def _facts() -> SimpleNamespace:
         ),
         "the name puts some Catalan deaths on the measured networks in every year": bool(
             (named_in > 0).all()
+        ),
+        "the name puts some Basque deaths on the measured networks in every year": bool(
+            (named_in_basque > 0).all()
+        ),
+        "the Basque records code the same N- roads to different owners in different years": (
+            basque_n_codes.nunique() > 1
         ),
         "measured interurban km per tonne already grew faster up to the year before the last, "
         "before its partly estimated kilometres, by a drift that prints": 0 < drift_extra_earlier
@@ -1034,15 +1045,16 @@ def page_long_run(captions: dict[str, str]) -> str:
     body += (
         '<h2 id="interurban">On interurban roads, deaths per measured kilometre stayed within '
         "their trend's range</h2>"
-        "<p>The Ministerio de Transportes measures the vehicle-kilometres driven on State, "
-        "regional and provincial interurban roads. Per measured kilometre, interurban deaths in "
+        "<p>The Ministerio de Transportes measures vehicle-kilometres on State, regional and "
+        "provincial interurban roads. Per measured kilometre, interurban deaths in "
         f"{f.km_last} were {_against(f.km_row.ratio)}, inside its range of "
-        f"±{_off(f.km_row.range_high)}. Roads run by municipalities and other bodies, where "
+        f"±{_off(f.km_row.range_high)}. Roads run by municipalities and other bodies, with "
         f"{_fmt_pct(float(f.share.min()))} to {_fmt_pct(float(f.share.max()))} of interurban "
-        f"deaths occurred each year from {f.cov_first} to {f.cov_last}, are not measured; "
-        f"counting only the deaths on the measured roads would move the {f.km_last} comparison "
-        f"{_higher_or_lower(f.share_shift)}, still inside the range. The Catalan records code the "
-        "owner by the outcome, so there a numbered road's owner is read from its name "
+        f"deaths a year in {f.cov_first}–{f.cov_last}, are not measured; leaving out their "
+        f"deaths would move the {f.km_last} comparison "
+        f"{_higher_or_lower(f.share_shift)}, still inside the range. Where the owner code "
+        "depends on whether a crash was fatal (Catalan provinces) or on the year (Basque "
+        "provinces), a numbered road's owner is read from its name "
         '(<a href="data.html#coding-breaks">coding breaks</a>).</p>'
     )
     body += (
@@ -1217,12 +1229,11 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"other bodies carry {_fmt_pct(float(f.share.loc[fit_end]))} of interurban deaths in "
         f"{fit_end} and {_fmt_pct(float(f.share.loc[f.km_last]))} in {f.km_last}, so the level "
         f"of the rate is too high by about that share, and its comparison by "
-        f"{_fmt_pct(abs(f.share_shift))}. Without the Catalan provinces, whose records code a "
-        "road's owner by the outcome and in "
-        f"{f.km_last} code nearly every crash on the State's roads as another body's, the shift "
-        f"is {_fmt_pct(abs(f.share_shift_rest))}, within "
+        f"{_fmt_pct(abs(f.share_shift))}. Without the Catalan and Basque provinces, whose records "
+        "code a road's owner by the outcome or by the year, the shift is "
+        f"{_fmt_pct(abs(f.share_shift_rest))}, within "
         f"{WORDS[round(COVERAGE_TOLERANCE * 100)]} percentage point of it. The shares read the "
-        "Catalan records' owners as described below, and leave out the "
+        "Catalan and Basque records' owners as described below, and leave out the "
         f"{_fmt_int(f.placeholder_deaths)} deaths recorded in {f.km_last} with placeholders for "
         f'the road (<a href="data.html#coding-{f.km_last}">changes of {f.km_last}</a>). Measured '
         "interurban kilometres per tonne of "
@@ -1266,7 +1277,13 @@ def technical_notes(captions: dict[str, str]) -> str:
         "numbered State, Generalitat or Diputació road counts as on the measured networks "
         "whatever its owner code, except on Barcelona's rondes within the city, which are "
         f"municipal there; that adds {_fmt_int(f.named_in.min())} to "
-        f"{_fmt_int(f.named_in.max())} Catalan deaths a year.</p>"
+        f"{_fmt_int(f.named_in.max())} Catalan deaths a year. In the records for the three "
+        "Basque provinces the owner code of the same road changes from year to year "
+        '(<a href="#coding-breaks">coding breaks</a>), and the Ministerio de Transportes counts '
+        "the Basque provincial councils' roads with the regional networks, so there too a crash "
+        "on a numbered road (A-, AP-, N-, BI- or GI-) counts as on the measured networks "
+        f"whatever its owner code; that adds {_fmt_int(f.named_in_basque.min())} to "
+        f"{_fmt_int(f.named_in_basque.max())} Basque deaths a year.</p>"
         "<p>Deaths on the measured networks' service roads, slip roads, local tracks and cycle "
         "paths, and on roads whose kind DGT records only as “other”, are in neither class of the "
         'road-type comparison (<a href="tables/road_class_other_roads.csv">kinds of road '

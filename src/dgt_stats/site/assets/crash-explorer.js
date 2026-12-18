@@ -303,6 +303,53 @@
       }
     }
 
+    // The records that code the crash type their own way. data.typeRegimes has one entry per set
+    // of records: its region, its name as an owner, the years in which it codes the crash type its
+    // own way and those years in words, and what its records do, in parts that each hold in some
+    // of those years, with the years that open the part's sentence; for the Catalan provinces also
+    // how the explorer reads their overturn code. A part or a reading can carry exceptions, clauses
+    // added to its text where the selection includes their years, and a tail that closes it. They
+    // matter only where a crash type is chosen or is the breakdown, and a selection includes a set
+    // of records, a part or an exception when it holds its region and one of its years. For Spain
+    // or each region the line names every set the selection includes, with its years; for one
+    // region, one line per set says what its records do in the parts the selection includes.
+    function drawTypeRegimes(by) {
+      var type = chosen("type"), region = chosen("region");
+      if (type === null && by !== "type") return;
+      var first = data.years[Number(controls.from.value)], last = data.years[Number(controls.to.value)];
+      function during(item) {
+        return item.years.some(function (year) { return year >= first && year <= last; });
+      }
+      function clause(item) {
+        var exceptions = (item.exceptions || []).filter(during).map(function (exception) { return exception.text; });
+        return [item.text].concat(exceptions).join(", ") + (item.tail || "");
+      }
+      function capital(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
+      var included = data.typeRegimes.filter(function (regime) {
+        return during(regime) && (region === null || regime.region === region);
+      });
+      if (!included.length) return;
+      var link = { href: "data.html#coding-breaks", text: "coding breaks" };
+      if (region === null) {
+        var named = included.map(function (regime) { return regime.name + " " + regime.when; });
+        var serial = named.some(function (item) { return item.indexOf(" and ") >= 0; });
+        var readings = included
+          .filter(function (regime) { return regime.reading; })
+          .map(function (regime) { return " " + clause(regime.reading) + "."; })
+          .join("");
+        line(["Some records in this selection code the crash type their own way: " + list(named, serial) + " (", link, ")." + readings]);
+        return;
+      }
+      included.forEach(function (regime) {
+        // The first sentence names the records; the others go on with "they".
+        var sentences = regime.parts.filter(during).map(function (part, index) {
+          var subject = index === 0 ? regime.name + " records" : "they";
+          return capital(part.lead ? part.lead + " " + subject : subject) + " " + clause(part);
+        });
+        line([sentences.join(". ") + " (", link, ")."]);
+      });
+    }
+
     function drawCaveats(results, by) {
       caveats.textContent = "";
       var outcome = controls.outcome.value;
@@ -316,6 +363,7 @@
       }
       drawRoadBreaks(by);
       drawRecodings(by);
+      drawTypeRegimes(by);
       var low = results.some(lowSupport);
       if (low) {
         line(["Rows marked low support rest on fewer than " + data.minSupport + " injury crashes: numbers that small vary widely by chance."]);

@@ -1,8 +1,9 @@
 """How the DGT crash microdata record circumstances: unrecorded values, junction and presence coding.
 
 The DGT microdata (one row per police-recorded crash with victims, all of Spain, from 2016) are
-the national layer. This module measures how its circumstance fields are filled in, and the tables
-it writes are read by the pages and the source comparison (:mod:`dgt_stats.source_profile`):
+the national layer. This module measures how its circumstance fields are filled in, and its tables
+and checks are read by the models, the figures, the pages, the crash explorer and the source
+comparison (:mod:`dgt_stats.source_profile`):
 
 * **unrecorded shares** by field and province (:func:`regional_recording`,
   ``dgt_audit_regional``): the share of values "not specified", "unknown" or blank, among the
@@ -17,7 +18,21 @@ it writes are read by the pages and the source comparison (:mod:`dgt_stats.sourc
   6 and 14 by year, for Catalonia and the rest of Spain;
 * **road groups** (:func:`road_group_breaks`, ``dgt_audit_road_breaks``): the years in which one
   region's records move crashes from one road group to another while the total of the zone
-  changes much less.
+  changes much less;
+* **places** (:func:`place_coding`, ``dgt_audit_place_coding``): each crash-type code, the
+  urban-motorway zone and some missing-value codes by year, in the places whose records code them
+  their own way (Barcelona city, the rest of Catalonia, the Basque Country, Madrid city and
+  Andalusia) and in the rest of Spain; and the Catalan falls
+  (:func:`fall_coding`, ``dgt_audit_fall_coding``): the Catalan provinces' records give the falls
+  code 9, "overturn on the carriageway", which the Servei Català de Trànsit's file confirms crash
+  count by crash count, except that Barcelona city's of the first year give it only to the falls
+  with a death or a hospital admission within 24 hours and code 19 to most of the others, and
+  from the next year give "other crash type" almost only to crashes without such an outcome
+  (:func:`city_coding`, ``dgt_audit_city_coding``); and the years in which some of those records
+  code the crash type their own way (:func:`crash_type_regimes`), which the crash explorer names;
+* **outcome** (:func:`outcome_recording`, ``dgt_audit_outcome_recording``): each field's
+  unrecorded share among fatal and other crashes, in Catalonia and the rest of Spain, overall and
+  within the street and interurban zones.
 
 A cell where the field does not apply is not unrecorded (:func:`statuses`): a 998 "No aplica"
 code, an empty fog or wind field, and an empty or 999 junction type or right-of-way flag in a
@@ -25,8 +40,9 @@ crash recorded away from a junction.
 
 It also holds the rules that read the records where they code a road's owner or zone by something
 other than the road. The Catalan provinces' records code the owner by the outcome, and in 2025 code
-most State and Generalitat roads as another body's, so a crash there is on the measured networks
-when its road's name is a numbered road's (:func:`on_measured_network`). Two rules read DGT's 2025
+most State and Generalitat roads as another body's, and the Basque provinces' code the same road's
+owner differently from year to year, so a crash there is on the measured networks when its road's
+name is a numbered road's (:func:`on_measured_network`). Two rules read DGT's 2025
 records where they code something new, each found in the data rather than by year: Barcelona's
 rondes coded as urban roads (:func:`rondes_coded_urban`), and the Catalan deaths recorded with
 placeholders for the crash's circumstances (:func:`placeholder_records`). :func:`recodings_by_year`
@@ -35,13 +51,15 @@ counts what DGT's 2025 records code differently.
 
 from __future__ import annotations
 
+import math
 import re
 
 import numpy as np
 import pandas as pd
 
-from dgt_stats import codes, derive, regions
+from dgt_stats import codes, derive, features, regions
 from dgt_stats.microdata import catalonia
+from dgt_stats.microdata.ml import recording as catalan_recording
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
 MAX_REGIONAL_SPREAD = 0.10
@@ -87,7 +105,7 @@ OUTCOMES = ("TOTAL_MU24H", "TOTAL_HG24H", "TOTAL_MU30DF", "TOTAL_HG30DF", "TOTAL
 
 
 def read() -> pd.DataFrame:
-    columns = ["ANYO", "ID_ACCIDENTE", "COD_PROVINCIA", *CANDIDATES, *OUTCOMES]
+    columns = ["ANYO", "ID_ACCIDENTE", "COD_PROVINCIA", "COD_MUNICIPIO", *CANDIDATES, *OUTCOMES]
     return pd.read_parquet(DGT_PROCESSED_CRASHES, columns=columns)
 
 
@@ -444,8 +462,9 @@ GENERALITAT_ROAD = r"^C-[0-9]"
 # on named roads outside Catalonia in :func:`recodings_by_year` only.
 NUMBERED_NAME = r"^[A-Z]{1,4}-[0-9IVX]"
 
-# Barcelona city (INE municipality code) and its rondes, the ring roads B-10 and B-20.
-BARCELONA_CITY = "08019"
+# Barcelona city (INE municipality code, as the model reads it) and its rondes, the ring roads B-10
+# and B-20.
+BARCELONA_CITY = features.BARCELONA_CITY
 RONDES = r"^B-(?:10|20)\b"
 # The zone codes (``ZONA``): an interurban road, an urban crossing (a road through a town) and an
 # urban motorway or dual carriageway.
@@ -490,13 +509,42 @@ def numbered_network_road(frame: pd.DataFrame) -> pd.Series:
     return (numbered & ~city_rondes(frame)).rename("numbered_network_road")
 
 
+# The three Basque provinces (Álava, Gipuzkoa, Bizkaia), whose records the Basque traffic authority
+# supplies.
+BASQUE_PROVINCES = tuple(int(code) for code in features.BASQUE_PROVINCES)
+# A numbered road as the Basque records name it: A-, AP- and N- roads, and the provincial councils'
+# roads of Bizkaia (BI-) and Gipuzkoa (GI-); Álava's are A- roads. Roads the records do not name
+# ("No inventariada") do not match: a few per cent of the interurban crashes in most years, but in
+# 2016 most of Álava's and Gipuzkoa's, whose records that year name no GI- road and no A- road but
+# the A-1.
+BASQUE_NUMBERED_ROAD = r"^(?:A|AP|N|BI|GI)-[0-9IVX]"
+
+
+def basque(frame: pd.DataFrame) -> pd.Series:
+    """Whether each crash is in one of the three Basque provinces."""
+    return pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").isin(BASQUE_PROVINCES).astype(bool)
+
+
+def basque_numbered_road(frame: pd.DataFrame) -> pd.Series:
+    """The Basque crashes on a numbered road, read from the road's name
+    (:data:`BASQUE_NUMBERED_ROAD`). The Basque records code the owner of the same road differently
+    from year to year (``road_class.basque_owner_coding``): the N- roads to a provincial council
+    until 2020 and to another body from 2021, and about a tenth of the interurban crashes on
+    numbered roads to a municipality in 2017-2020. The Ministry's yearbook counts the traffic of
+    the Basque provincial councils' networks with the regional networks' (note (2) of table
+    1.2.13)."""
+    return (basque(frame) & _named(frame, BASQUE_NUMBERED_ROAD)).rename("basque_numbered_road")
+
+
 # The rules that put a crash on the measured networks by its road's name, each for the records of
-# one region whose owner code does not follow the road: the Catalan provinces' records
-# (:func:`numbered_network_road`). A rule for another region's records is added here, and nowhere
-# else, so that the comparison of road types (``road_class.km_coverage``) and the share of
-# interurban deaths outside the networks (``risk_trends.interurban_network_coverage``) keep reading
-# one rule.
-NAME_RULES = (numbered_network_road,)
+# one region whose owner code does not follow the road: the Catalan provinces' records, which code
+# it by the outcome (:func:`numbered_network_road`), and the Basque provinces', which code the same
+# road's owner differently from year to year (:func:`basque_numbered_road`). A rule for another
+# region's records is added here, and nowhere else, so that the comparison of road types
+# (``road_class.km_coverage``), the share of interurban deaths outside the networks
+# (``risk_trends.interurban_network_coverage``) and the owner-coding tables
+# (``road_class.owner_coding``, ``road_class.basque_owner_coding``) keep reading one rule.
+NAME_RULES = (numbered_network_road, basque_numbered_road)
 
 
 def on_measured_network(frame: pd.DataFrame) -> pd.Series:
@@ -504,15 +552,17 @@ def on_measured_network(frame: pd.DataFrame) -> pd.Series:
     of the State, the autonomous communities and the provincial councils.
 
     By the owner code (:data:`NETWORK_OWNERS`), and by the road's name where a rule of
-    :data:`NAME_RULES` reads it: in the four Catalan provinces (:func:`numbered_network_road`), in
-    every year. Their records code the owner by the outcome: in 2016-2024 they code two thirds of
-    the non-fatal interurban crashes on numbered roads as on a municipality's or another body's
-    road, against a fifth of the fatal ones (a few per cent of both elsewhere), and in 2025 they
-    code nearly every crash on the State's roads, and most deaths on the Generalitat's C- roads, as
-    another body's, keeping the State's code almost only for crashes with a death or a hospital
-    admission. Read by its code, the owner would take most non-fatal crashes, and in 2025 many
-    deaths, off networks whose kilometres are counted. Roads without a number, and Barcelona's
-    rondes inside the city, keep the owner code."""
+    :data:`NAME_RULES` reads it: in the four Catalan provinces (:func:`numbered_network_road`) and
+    the three Basque provinces (:func:`basque_numbered_road`), in every year. The Catalan records
+    code the owner by the outcome: in 2016-2024 they code two thirds of the non-fatal interurban
+    crashes on numbered roads as on a municipality's or another body's road, against a fifth of the
+    fatal ones (a few per cent of both elsewhere), and in 2025 they code nearly every crash on the
+    State's roads, and most deaths on the Generalitat's C- roads, as another body's, keeping the
+    State's code almost only for crashes with a death or a hospital admission. Read by its code,
+    the owner would take most non-fatal crashes, and in 2025 many deaths, off networks whose
+    kilometres are counted. The Basque records code the same road's owner differently from year to
+    year, so read by its code the same road would leave the networks in some years. Roads without
+    a number, and Barcelona's rondes inside the city, keep the owner code."""
     owner = pd.to_numeric(frame.TITULARIDAD_VIA, errors="coerce")
     inside = owner.isin(NETWORK_OWNERS).fillna(False).astype(bool)
     for rule in NAME_RULES:
@@ -577,9 +627,6 @@ def placeholder_records(frame: pd.DataFrame) -> pd.Series:
     return (catalan(frame) & unspecified & later & ~first_day).rename("placeholder_record")
 
 
-# The Basque provinces (Álava, Gipuzkoa, Bizkaia), whose records the Basque traffic authority
-# supplies.
-BASQUE_PROVINCES = (1, 20, 48)
 RECODING_COLUMNS = [
     "ANYO",
     "MES",
@@ -834,9 +881,673 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     return out.sort_values(["community", "year", "zone", "road_group"]).reset_index(drop=True)
 
 
+# --------------------------------------------------------------------------------- regional codes
+# The places whose records code some fields their own way, as (name, provinces, municipality):
+# Barcelona city's records give "other crash type" and the rear-end or chain collision according to
+# the outcome; the rest of Catalonia gives the falls code 9 and never uses codes 5 and 10; the
+# Basque Country's crash-type codes move in 2017 and in 2021-2023 (the obstacle and run-off codes,
+# "other crash type", the overturn and fall codes), and its weather, surface and alignment
+# "unknown" codes in 2017; Madrid city's records code almost no head-on or side collision
+# before 2019, and in 2016-2018 give the urban-motorway zone and the weather "not specified" (999)
+# en bloc; Andalusia's records of 2016-2018 give the weather and the surface "unknown" more often
+# than later. The first place that holds a crash takes it.
+MADRID_CITY = features.MADRID_CITY
+ANDALUSIAN_PROVINCES = tuple(int(code) for code in features.ANDALUSIAN_PROVINCES)
+PLACES: tuple[tuple[str, tuple[int, ...], str | None], ...] = (
+    ("Barcelona city", (8,), BARCELONA_CITY),
+    ("Catalonia outside Barcelona city", CATALAN_PROVINCES, None),
+    ("Basque Country", BASQUE_PROVINCES, None),
+    ("Madrid city", (28,), MADRID_CITY),
+    ("Andalusia", ANDALUSIAN_PROVINCES, None),
+    ("rest of Spain", (), None),
+)
+CRASH_TYPE_CODES = tuple(range(1, 21))
+FALL_CODE = 10
+OVERTURN_CODE = 9
+# The missing-value codes the place table counts, by field: (column, code, name).
+PLACE_MISSING_CODES = (
+    ("CONDICION_METEO", codes.NOT_SPECIFIED_CODE, "weather_not_specified"),
+    ("CONDICION_METEO", 7, "weather_unknown"),
+    ("CONDICION_FIRME", codes.NOT_SPECIFIED_CODE, "surface_not_specified"),
+    ("CONDICION_FIRME", 9, "surface_unknown"),
+    ("CONDICION_ILUMINACION", codes.NOT_SPECIFIED_CODE, "lighting_not_specified"),
+    ("TRAZADO_PLANTA", 4, "alignment_unknown"),
+)
+
+
+def places(frame: pd.DataFrame) -> pd.Series:
+    """Each crash's place in ``PLACES``."""
+    province = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce")
+    municipality = frame.COD_MUNICIPIO.astype("string")
+    out = pd.Series(PLACES[-1][0], index=frame.index, dtype="object")
+    taken = pd.Series(False, index=frame.index)
+    for name, provinces, city in PLACES[:-1]:
+        rows = province.isin(provinces)
+        if city is not None:
+            rows &= municipality.eq(city).fillna(False).astype(bool)
+        rows &= ~taken
+        out[rows] = name
+        taken |= rows
+    return out
+
+
+def place_coding(frame: pd.DataFrame) -> pd.DataFrame:
+    """Crashes by place (:data:`PLACES`) and year: each crash-type code as DGT publishes it
+    (``code_1`` to ``code_20``), the urban-motorway zone (``zone_4``) and the missing-value codes of
+    :data:`PLACE_MISSING_CODES`. A code whose count jumps in one place's row only, or that one
+    place never uses, is coded that place's own way."""
+    code = pd.to_numeric(frame.TIPO_ACCIDENTE, errors="coerce")
+    zone = pd.to_numeric(frame.ZONA, errors="coerce")
+    parts = pd.DataFrame(
+        {
+            "place": places(frame),
+            "year": pd.to_numeric(frame.ANYO, errors="coerce").astype(int),
+            "crashes": True,
+            **{f"code_{c}": code.eq(c) for c in CRASH_TYPE_CODES},
+            "zone_4": zone.eq(URBAN_MOTORWAY_ZONE),
+            **{
+                name: pd.to_numeric(frame[column], errors="coerce").eq(value)
+                for column, value, name in PLACE_MISSING_CODES
+            },
+        }
+    )
+    out = parts.groupby(["place", "year"]).sum().astype(int).reset_index()
+    order = {name: i for i, (name, _, _) in enumerate(PLACES)}
+    out["_order"] = out.place.map(order)
+    return out.sort_values(["_order", "year"]).drop(columns="_order").reset_index(drop=True)
+
+
+CAT_FALL = "Caiguda en la via"
+
+
+def fall_coding(frame: pd.DataFrame) -> pd.DataFrame:
+    """The Catalan provinces' crash-type codes 9 and 10 by province and year, beside the falls of
+    the Servei Català de Trànsit's file.
+
+    DGT code 9 is an overturn on the carriageway and code 10 a fall. The SCT file holds the
+    crashes with a death or a hospital admission within 24 hours, and its subtype "Caiguda en la
+    via" (fall on the road) marks the falls; ``severe_code_9`` counts DGT's crashes with such an
+    outcome coded 9, which ``cat_file_falls`` matches where the Catalan records give the falls that
+    code (``falls_match``). The SCT file covers 2016-2023.
+    """
+    province = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").astype(int)
+    catalan = province.isin(CATALAN_PROVINCES)
+    code = pd.to_numeric(frame.TIPO_ACCIDENTE, errors="coerce")
+    d24 = pd.to_numeric(frame.TOTAL_MU24H, errors="coerce").fillna(0)
+    s24 = pd.to_numeric(frame.TOTAL_HG24H, errors="coerce").fillna(0)
+    severe = (d24 + s24).gt(0)
+    parts = pd.DataFrame(
+        {
+            "province": province,
+            "year": pd.to_numeric(frame.ANYO, errors="coerce").astype(int),
+            "crashes": True,
+            "code_9": code.eq(OVERTURN_CODE),
+            "code_10": code.eq(FALL_CODE),
+            "severe_crashes": severe,
+            "severe_code_9": severe & code.eq(OVERTURN_CODE),
+            "severe_code_10": severe & code.eq(FALL_CODE),
+        }
+    )[catalan]
+    out = parts.groupby(["province", "year"]).sum().astype(int).reset_index()
+    names = codes.labels_for("COD_PROVINCIA")
+    out.insert(1, "province_name", [names.get(str(p), str(p)) for p in out.province])
+    cat = pd.read_parquet(
+        catalonia.PROCESSED, columns=["year", "province_code", "D_SUBTIPUS_ACCIDENT"]
+    )
+    counts = (
+        pd.DataFrame(
+            {
+                "province": pd.to_numeric(cat.province_code, errors="coerce").astype(int),
+                "year": pd.to_numeric(cat.year, errors="coerce").astype(int),
+                "cat_file_severe_crashes": True,
+                "cat_file_falls": cat.D_SUBTIPUS_ACCIDENT.eq(CAT_FALL),
+            }
+        )
+        .groupby(["province", "year"])
+        .sum()
+        .astype(int)
+        .reset_index()
+    )
+    out = out.merge(counts, on=["province", "year"], how="left", validate="one_to_one")
+    out["falls_match"] = out.severe_code_9.eq(out.cat_file_falls).where(out.cat_file_falls.notna())
+    return out.sort_values(["province", "year"]).reset_index(drop=True)
+
+
+# The Servei Català de Trànsit's name for the municipality of Barcelona, in the province of
+# Barcelona; DGT's records give it as ``BARCELONA_CITY``.
+CAT_CITY = "Barcelona"
+CITY_PROVINCE = 8
+# The crash-type codes the city table counts: the overturn on the carriageway (the code the Catalan
+# records give the falls), the run-off to the right of another kind and "other crash type".
+CITY_CODES = (9, 19, 20)
+
+
+def city_coding(frame: pd.DataFrame) -> pd.DataFrame:
+    """Barcelona city's crashes by year, and those with crash-type codes 9, 19 and 20, with and
+    without a death or a hospital admission within 24 hours (``severe_``), beside the city's
+    crashes and falls in the Servei Català de Trànsit's file.
+
+    Code 9 is an overturn on the carriageway, the code the Catalan records give the falls
+    (:func:`fall_coding`), code 19 a run-off to the right of another kind and code 20 "other crash
+    type". ``severe_code_9`` counts the city's crashes with such an outcome coded 9, which
+    ``cat_file_falls`` matches where the city's records give its falls with such an outcome that
+    code (``falls_match``). The SCT file holds only the crashes with such an outcome, and covers
+    2016-2023.
+    """
+    province = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce")
+    municipality = frame.COD_MUNICIPIO.astype("string")
+    city = province.eq(CITY_PROVINCE) & municipality.eq(BARCELONA_CITY).fillna(False).astype(bool)
+    code = pd.to_numeric(frame.TIPO_ACCIDENTE, errors="coerce")
+    d24 = pd.to_numeric(frame.TOTAL_MU24H, errors="coerce").fillna(0)
+    s24 = pd.to_numeric(frame.TOTAL_HG24H, errors="coerce").fillna(0)
+    severe = (d24 + s24).gt(0)
+    columns: dict[str, pd.Series] = {
+        "year": pd.to_numeric(frame.ANYO, errors="coerce").astype(int),
+        "crashes": pd.Series(True, index=frame.index),
+        "severe_crashes": severe,
+    }
+    for number in CITY_CODES:
+        columns[f"code_{number}"] = code.eq(number)
+        columns[f"severe_code_{number}"] = severe & code.eq(number)
+    out = pd.DataFrame(columns)[city].groupby("year").sum().astype(int).reset_index()
+    cat = pd.read_parquet(
+        catalonia.PROCESSED,
+        columns=["year", "province_code", "municipality", "D_SUBTIPUS_ACCIDENT"],
+    )
+    in_city = pd.to_numeric(cat.province_code, errors="coerce").eq(CITY_PROVINCE) & (
+        cat.municipality.eq(CAT_CITY).fillna(False).astype(bool)
+    )
+    counts = (
+        pd.DataFrame(
+            {
+                "year": pd.to_numeric(cat.year, errors="coerce").astype(int),
+                "cat_file_severe_crashes": True,
+                "cat_file_falls": cat.D_SUBTIPUS_ACCIDENT.eq(CAT_FALL),
+            }
+        )[in_city]
+        .groupby("year")
+        .sum()
+        .astype(int)
+        .reset_index()
+    )
+    out = out.merge(counts, on="year", how="left", validate="one_to_one")
+    out["falls_match"] = out.severe_code_9.eq(out.cat_file_falls).where(out.cat_file_falls.notna())
+    return out.sort_values("year").reset_index(drop=True)
+
+
+# Once Barcelona city's records move the rear-end collisions to "other crash type", they give it
+# more than this many times the share of their crashes they gave it in the first year.
+BARCELONA_OTHER_FACTOR = 3
+# What Barcelona city's records do with the crash type, by the outcome (:func:`city_checks`): in the
+# first year more than ``CITY_FIRST_SEVERE`` of the crashes they code 9 have a death or a hospital
+# admission within 24 hours, against fewer than ``CITY_RUN_OFF_SEVERE`` of those they code 19 and
+# fewer than ``CITY_LATER_SEVERE`` of those they code 9 in any later year; codes 9 and 19 together
+# hold within ``CITY_HELD_FACTOR`` as many crashes in each year until the city's coding settles
+# (``BARCELONA_SETTLED``); and in each year of their "other crash type" (more than
+# ``BARCELONA_OTHER_FACTOR`` times its first-year share) they give it to less than
+# ``CITY_OTHER_RATIO`` times the share of the crashes with such an outcome that they give the others.
+CITY_FIRST_SEVERE = 0.5
+CITY_RUN_OFF_SEVERE = 0.01
+CITY_LATER_SEVERE = 0.1
+CITY_HELD_FACTOR = 1.15
+CITY_OTHER_RATIO = 0.1
+
+
+def city_other_years(city: pd.DataFrame) -> list[int]:
+    """The years in which Barcelona city's records give "other crash type" to more than
+    ``BARCELONA_OTHER_FACTOR`` times the share of their crashes they gave it in the first year, from
+    :func:`city_coding`'s table (or :func:`place_coding`'s rows for the city)."""
+    t = city.set_index("year").sort_index()
+    share = t[f"code_{OTHER_TYPE_CODE}"] / t.crashes
+    first = int(t.index.min())
+    return [
+        int(year)
+        for year in t.index
+        if year > first
+        and float(share.loc[year]) > BARCELONA_OTHER_FACTOR * float(share.loc[first])
+    ]
+
+
+def city_shares(city: pd.DataFrame, number: int) -> tuple[pd.Series, pd.Series]:
+    """The share of Barcelona city's crashes with a death or a hospital admission within 24 hours
+    that their records give code ``number`` each year, and the share of their other crashes, from
+    :func:`city_coding`'s table."""
+    t = city.set_index("year").sort_index()
+    severe = t[f"severe_code_{number}"] / t.severe_crashes
+    others = (t[f"code_{number}"] - t[f"severe_code_{number}"]) / (t.crashes - t.severe_crashes)
+    return severe, others
+
+
+def city_checks(city: pd.DataFrame) -> dict[str, bool]:
+    """What Barcelona city's records do with the crash type according to the outcome, each claim
+    with the test that finds it in :func:`city_coding`'s table. In the first year they give the
+    overturn code to the falls with a death or a hospital admission within 24 hours, as every later
+    year does, and code 19 to most of the others, which the later years give the overturn code;
+    once they move the rear-end collisions to "other crash type", they give it almost only to
+    crashes without such an outcome. A claim that stops holding stops the build."""
+    t = city.set_index("year").sort_index()
+    first = int(t.index.min())
+    compared = t.dropna(subset=["cat_file_falls"])
+    severe_9 = t.severe_code_9 / t.code_9
+    severe_19 = t.severe_code_19 / t.code_19
+    held = (t.code_9 + t.code_19).loc[first:BARCELONA_SETTLED]
+    moved = city_other_years(city)
+    severe_other, other_other = city_shares(city, OTHER_TYPE_CODE)
+    return {
+        "Barcelona city's crashes with a death or a hospital admission within 24 hours coded 9 are "
+        "as many as the Catalan file's falls in the city in every year both cover": first
+        in compared.index
+        and bool(compared.falls_match.astype(bool).all()),
+        "in the first year most of the city's crashes coded 9 have such an outcome and almost none "
+        "of those coded 19, and in every later year few of those coded 9 do": float(
+            severe_9.loc[first]
+        )
+        > CITY_FIRST_SEVERE
+        and float(severe_19.loc[first]) < CITY_RUN_OFF_SEVERE
+        and float(severe_9.loc[first + 1 :].max()) < CITY_LATER_SEVERE,
+        "codes 9 and 19 together hold about as many of the city's crashes in each year from the "
+        f"first to {BARCELONA_SETTLED}": len(held) > 1
+        and float(held.max()) < CITY_HELD_FACTOR * float(held.min()),
+        "in every year in which the city's records give 'other crash type' its larger share, they "
+        "give it to a far smaller share of the crashes with such an outcome than of the others, "
+        "and not in the first year": bool(moved)
+        and bool((severe_other.loc[moved] < CITY_OTHER_RATIO * other_other.loc[moved]).all())
+        and float(severe_other.loc[first]) >= CITY_OTHER_RATIO * float(other_other.loc[first]),
+    }
+
+
+CHAIN_CODE = 5
+ANIMAL_CODE = 8
+REAR_END_CODE = 4
+OTHER_TYPE_CODE = 20
+HEAD_ON_CODE = 1
+SIDE_CODE = 3
+# DGT's code for a collision with an obstacle on the carriageway, and its run-off codes (11-19: off
+# the road to the left or right, with or without a collision or an overturn). The Basque Country's
+# records give the first to far more crashes, and the second to far fewer, in 2017-2020 than in
+# 2016 or from 2021; Madrid city's give the run-off codes to few crashes before 2019.
+OBSTACLE_CODE = 6
+RUN_OFF_CODES = tuple(range(11, 20))
+# DGT's code for a run-off to the right of another kind, which Barcelona city's records used for
+# many crashes in 2016 and almost none from 2018.
+RUN_OFF_RIGHT_OTHER_CODE = 19
+# The last year of Madrid city's and Andalusia's own coding (``features.EARLY_REGIME_LAST_YEAR``),
+# the year Barcelona city's crash-type coding settles, and the Basque Country's year of "other".
+# Until that year the Basque records give "other crash type" to several times the rest of Spain's
+# share every year, and after it to about the same.
+EARLY_LAST_YEAR = features.EARLY_REGIME_LAST_YEAR
+BARCELONA_SETTLED = 2018
+BASQUE_OTHER_YEAR = 2021
+# The Basque Country's first year of a larger share of falls (code 10), and its last year of
+# several times the rest of Spain's share of overturns on the carriageway (code 9): from 2022 its
+# records give the fall code to a larger share of their crashes than in any earlier year, and from
+# 2023 the overturn code to a far smaller one. Some of their falls may have carried code 9 until
+# then, as all the Catalan records' falls do, but the Basque records use both codes in every year
+# from 2017, so the two cannot be told apart crash by crash. The model reads the Basque code 9 as
+# published, a run-off or overturn, and its refit without the Basque records shows what that does
+# to the odds ratios.
+BASQUE_FALL_FROM = 2022
+BASQUE_OVERTURN_UNTIL = 2022
+
+
+def run_off_share(places: pd.DataFrame, place: str) -> pd.Series:
+    """The share of a place's crashes each year with one of the run-off codes (``RUN_OFF_CODES``),
+    from :func:`place_coding`'s table."""
+    rows = places[places.place.eq(place)].set_index("year").sort_index()
+    return rows[[f"code_{code}" for code in RUN_OFF_CODES]].sum(axis=1) / rows.crashes
+
+
+def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str, bool]:
+    """The coding breaks outside the Catalan road type and junction flag that data.html lists
+    and sources.html names, each with the test that finds it in :func:`place_coding`'s table
+    (``places``) and :func:`fall_coding`'s (``falls``). A claim that stops holding stops the
+    build."""
+    t = places.set_index(["place", "year"]).sort_index()
+    first, last = int(places.year.min()), int(places.year.max())
+
+    def count(place: str, column: str) -> pd.Series:
+        return t.loc[place, column]
+
+    def share(place: str, column: str) -> pd.Series:
+        return t.loc[place, column] / t.loc[place, "crashes"]
+
+    bcn, cat = "Barcelona city", "Catalonia outside Barcelona city"
+    madrid, basque, andalusia = "Madrid city", "Basque Country", "Andalusia"
+    catalan = places[places.place.isin([bcn, cat])].groupby("year").sum(numeric_only=True)
+    animal_years = [int(y) for y in catalan.index[catalan[f"code_{ANIMAL_CODE}"] > 0]]
+    compared = falls.dropna(subset=["cat_file_falls"])
+    early, late = slice(first, EARLY_LAST_YEAR), slice(EARLY_LAST_YEAR + 1, last)
+    rear, other = f"code_{REAR_END_CODE}", f"code_{OTHER_TYPE_CODE}"
+    basque_years = count(basque, "crashes").index
+    # The Basque Country's middle years, between its first year and its year of "other", in which
+    # its records give the obstacle code where the other years give the run-off codes.
+    middle = slice(first + 1, BASQUE_OTHER_YEAR - 1)
+    middle_years = basque_years[(basque_years > first) & (basque_years < BASQUE_OTHER_YEAR)]
+    outer_years = basque_years.difference(middle_years)
+    obstacle = share(basque, f"code_{OBSTACLE_CODE}")
+    basque_run_off = run_off_share(places, basque)
+    rest = "rest of Spain"
+    overturn, fall = f"code_{OVERTURN_CODE}", f"code_{FALL_CODE}"
+    return {
+        "the Catalan records never use the fall code or the chain-collision code": int(
+            catalan[f"code_{FALL_CODE}"].sum()
+        )
+        == 0
+        and int(catalan[f"code_{CHAIN_CODE}"].sum()) == 0,
+        "the Catalan records use the animal-strike code only from one year to the last": bool(
+            animal_years
+        )
+        and animal_years == list(range(animal_years[0], last + 1))
+        and animal_years[0] > first,
+        "the Catalan crashes with a death or a hospital admission within 24 hours coded 9 are as "
+        "many as the Catalan file's falls in every province-year both cover": not compared.empty
+        and bool(compared.falls_match.astype(bool).all()),
+        "Barcelona city's records move most rear-end collisions to 'other crash type' by "
+        f"{BARCELONA_SETTLED}": float(share(bcn, rear).loc[first])
+        > 10 * float(share(bcn, rear).loc[BARCELONA_SETTLED:].max())
+        and float(share(bcn, other).loc[first])
+        < float(share(bcn, other).loc[BARCELONA_SETTLED:].min()) / BARCELONA_OTHER_FACTOR,
+        "and the other run-offs to the right to the overturn code": float(
+            count(bcn, f"code_{RUN_OFF_RIGHT_OTHER_CODE}").loc[first]
+        )
+        > 10 * float(count(bcn, f"code_{RUN_OFF_RIGHT_OTHER_CODE}").loc[BARCELONA_SETTLED:].max())
+        and float(count(bcn, f"code_{OVERTURN_CODE}").loc[first])
+        < float(count(bcn, f"code_{OVERTURN_CODE}").loc[BARCELONA_SETTLED:].min()) / 10,
+        "Madrid city's records code almost no head-on or side collision until "
+        f"{EARLY_LAST_YEAR}": all(
+            float(share(madrid, f"code_{code}").loc[early].max())
+            < 0.1 * float(share(madrid, f"code_{code}").loc[late].min())
+            for code in (HEAD_ON_CODE, SIDE_CODE)
+        ),
+        f"Madrid city's records give the urban-motorway zone until {EARLY_LAST_YEAR} and almost "
+        "never after": int(count(madrid, "zone_4").loc[late].sum())
+        < 0.01 * int(count(madrid, "zone_4").loc[early].sum()),
+        f"Madrid city's records give the weather 'not specified' to almost every crash until "
+        f"{EARLY_LAST_YEAR} and to none after": float(
+            share(madrid, "weather_not_specified").loc[early].min()
+        )
+        > 0.9
+        and int(count(madrid, "weather_not_specified").loc[late].sum()) == 0,
+        "Madrid city's records give the run-off codes to a far smaller share of their crashes "
+        f"until {EARLY_LAST_YEAR} than in any later year": float(
+            run_off_share(places, madrid).loc[early].max()
+        )
+        < float(run_off_share(places, madrid).loc[late].min()) / 3,
+        "the Basque Country's records give no crash the fall code in the first year and some "
+        "in every later one": int(count(basque, f"code_{FALL_CODE}").loc[first]) == 0
+        and bool((count(basque, f"code_{FALL_CODE}").loc[first + 1 :] > 0).all()),
+        "in the first year they give the chain-collision code to several times the share of "
+        "any later year": float(share(basque, f"code_{CHAIN_CODE}").loc[first])
+        > 3 * float(share(basque, f"code_{CHAIN_CODE}").loc[first + 1 :].max()),
+        f"between the first year and {BASQUE_OTHER_YEAR} they give the obstacle code to several "
+        "times the share of their other years, and the run-off codes to a fraction of it, while "
+        "the rest of Spain's records hold both steady": len(middle_years) > 1
+        and len(outer_years) > 1
+        and float(obstacle.loc[middle].min()) > 3 * float(obstacle.loc[outer_years].max())
+        and float(basque_run_off.loc[middle].max())
+        < float(basque_run_off.loc[outer_years].min()) / 3
+        and all(
+            float(values.max()) < 1.5 * float(values.min())
+            for values in (share(rest, f"code_{OBSTACLE_CODE}"), run_off_share(places, rest))
+        ),
+        f"in {BASQUE_OTHER_YEAR} they give 'other crash type' to more than twice the share of "
+        "either neighbouring year": BASQUE_OTHER_YEAR - 1 in basque_years
+        and BASQUE_OTHER_YEAR + 1 in basque_years
+        and float(share(basque, other).loc[BASQUE_OTHER_YEAR])
+        > 2
+        * max(
+            float(share(basque, other).loc[BASQUE_OTHER_YEAR - 1]),
+            float(share(basque, other).loc[BASQUE_OTHER_YEAR + 1]),
+        ),
+        f"until {BASQUE_OTHER_YEAR - 1} they give 'other crash type' to more than four times the "
+        f"rest of Spain's share every year, and from {BASQUE_OTHER_YEAR + 1} to less than twice "
+        "it": bool(
+            (
+                share(basque, other).loc[: BASQUE_OTHER_YEAR - 1]
+                > 4 * share(rest, other).loc[: BASQUE_OTHER_YEAR - 1]
+            ).all()
+        )
+        and bool(
+            (
+                share(basque, other).loc[BASQUE_OTHER_YEAR + 1 :]
+                < 2 * share(rest, other).loc[BASQUE_OTHER_YEAR + 1 :]
+            ).all()
+        )
+        and len(share(basque, other).loc[BASQUE_OTHER_YEAR + 1 :]) > 1,
+        f"until {BASQUE_OVERTURN_UNTIL} they give the overturn code to more than four times the "
+        f"rest of Spain's share every year, and from {BASQUE_OVERTURN_UNTIL + 1} to less than "
+        "half their lowest earlier share": bool(
+            (
+                share(basque, overturn).loc[:BASQUE_OVERTURN_UNTIL]
+                > 4 * share(rest, overturn).loc[:BASQUE_OVERTURN_UNTIL]
+            ).all()
+        )
+        and len(share(basque, overturn).loc[BASQUE_OVERTURN_UNTIL + 1 :]) > 0
+        and float(share(basque, overturn).loc[BASQUE_OVERTURN_UNTIL + 1 :].max())
+        < float(share(basque, overturn).loc[:BASQUE_OVERTURN_UNTIL].min()) / 2,
+        f"from {BASQUE_FALL_FROM} they give the fall code to a fifth more of their crashes than "
+        "in any earlier year, and to more than the rest of Spain's records in any year": len(
+            share(basque, fall).loc[BASQUE_FALL_FROM:]
+        )
+        > 0
+        and float(share(basque, fall).loc[BASQUE_FALL_FROM:].min())
+        > 1.2 * float(share(basque, fall).loc[: BASQUE_FALL_FROM - 1].max())
+        and float(share(basque, fall).loc[BASQUE_FALL_FROM:].min())
+        > float(share(rest, fall).max()),
+        "the Basque Country's records give the weather, surface and alignment 'unknown' to far "
+        "more crashes in the first year than in any later one": all(
+            float(share(basque, column).loc[first])
+            > 1.5 * float(share(basque, column).loc[first + 1 :].max())
+            for column in ("weather_unknown", "surface_unknown", "alignment_unknown")
+        ),
+        "in the last year they give lighting, weather and surface 'not specified' to as many "
+        "crashes each, far more than in all earlier years": len(
+            {
+                int(count(basque, column).loc[last])
+                for column in (
+                    "lighting_not_specified",
+                    "weather_not_specified",
+                    "surface_not_specified",
+                )
+            }
+        )
+        == 1
+        and int(count(basque, "lighting_not_specified").loc[last])
+        > 10 * int(count(basque, "lighting_not_specified").loc[: last - 1].sum()),
+        f"Andalusia's records give the weather and surface 'unknown' to more than twice the "
+        f"share until {EARLY_LAST_YEAR} that they do in any later year": all(
+            float(share(andalusia, column).loc[early].min())
+            > 2 * float(share(andalusia, column).loc[late].max())
+            for column in ("weather_unknown", "surface_unknown")
+        ),
+    }
+
+
+# The rest of Spain's row of :func:`place_coding`'s table, against which the crash explorer gives
+# the shares of the records that code the crash type their own way.
+REST = "rest of Spain"
+
+
+# The sets of records that code the crash type their own way (:func:`crash_type_regimes`), with
+# their provinces and municipality as in ``PLACES``: the four Catalan provinces', Barcelona city's
+# (among them, with a coding of its own besides), Madrid city's and the Basque Country's.
+CRASH_TYPE_RECORDS: dict[str, tuple[tuple[int, ...], str | None]] = {
+    "catalan_provinces": (CATALAN_PROVINCES, None),
+    "barcelona_city": ((8,), BARCELONA_CITY),
+    "madrid_city": ((28,), MADRID_CITY),
+    "basque_country": (BASQUE_PROVINCES, None),
+}
+
+
+def crash_type_codings(
+    places: pd.DataFrame, falls: pd.DataFrame
+) -> dict[str, dict[str, list[int]]]:
+    """For each set of records of ``CRASH_TYPE_RECORDS``, the years of each way in which it codes
+    the crash type its own way, as the claims of :func:`regional_break_checks` find them in
+    :func:`place_coding`'s table (``places``) and :func:`fall_coding`'s (``falls``). If one of
+    those claims no longer holds, it raises rather than name years the tables do not support.
+
+    * The four Catalan provinces' (``falls_as_overturns``): every year. They never use the fall code
+      or the chain-collision code, use the animal-strike code only from one year on, and give the
+      falls the overturn code.
+    * Barcelona city's: the first year (``falls_by_outcome``), in which they give the code for other
+      run-offs to the right to most of the crashes that the later years give the overturn code
+      (:func:`city_checks` finds that these are the falls without a death or a hospital admission
+      within 24 hours), and every year from the first in which they give "other crash type" more
+      than ``BARCELONA_OTHER_FACTOR`` times the first year's share, which every year from then to
+      the last does (``rear_ends_as_other``): they move most rear-end collisions there, and the
+      other run-offs to the right to the overturn code.
+    * Madrid city's (``few_collisions``): until ``EARLY_LAST_YEAR``, with almost no head-on or side
+      collision and few run-offs.
+    * The Basque Country's: the first year (``no_falls``), with no fall code and many chain
+      collisions; the years between it and ``BASQUE_OTHER_YEAR`` (``obstacles_for_run_offs``), with
+      the obstacle code where the other years give the run-off codes; the years until
+      ``BASQUE_OTHER_YEAR`` (``other_type``) and ``BASQUE_OVERTURN_UNTIL`` (``overturns``), with
+      "other crash type" and the overturn several times as common as in the rest of Spain's records;
+      and the years from ``BASQUE_FALL_FROM`` (``more_falls``), with more falls than in any earlier
+      year.
+    """
+    checks = regional_break_checks(places, falls)
+    failed = [claim for claim, holds in checks.items() if not holds]
+    if failed:
+        raise ValueError(f"the coding-break claims no longer hold: {'; '.join(failed)}")
+    years = sorted(int(year) for year in places.year.unique())
+    first = years[0]
+    moved = city_other_years(places[places.place.eq("Barcelona city")])
+    if not moved or moved != years[years.index(moved[0]) :]:
+        raise ValueError(
+            "Barcelona city's records do not give 'other crash type' its larger share in every "
+            "year from the first that does to the last"
+        )
+    return {
+        "catalan_provinces": {"falls_as_overturns": years},
+        "barcelona_city": {"falls_by_outcome": [first], "rear_ends_as_other": moved},
+        "madrid_city": {"few_collisions": [year for year in years if year <= EARLY_LAST_YEAR]},
+        "basque_country": {
+            "no_falls": [first],
+            "obstacles_for_run_offs": [year for year in years if first < year < BASQUE_OTHER_YEAR],
+            "other_type": [year for year in years if year <= BASQUE_OTHER_YEAR],
+            "overturns": [year for year in years if year <= BASQUE_OVERTURN_UNTIL],
+            "more_falls": [year for year in years if year >= BASQUE_FALL_FROM],
+        },
+    }
+
+
+def crash_type_regimes(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str, list[int]]:
+    """The years in which each set of records of ``CRASH_TYPE_RECORDS`` codes the crash type its
+    own way: every year of any of its codings (:func:`crash_type_codings`, which raises if one of
+    their claims no longer holds)."""
+    return {
+        key: sorted({year for years in codings.values() for year in years})
+        for key, codings in crash_type_codings(places, falls).items()
+    }
+
+
+# ------------------------------------------------------------------------------ outcome recording
+# The Catalan severity model's rule for a field recorded according to the outcome
+# (``microdata.ml.recording``): unrecorded in at least ``MIN_RATE`` of the crashes without the
+# outcome, and its unrecorded share among the crashes with the outcome apart from that by a factor
+# of ``RATIO_LIMIT`` or more. The right-of-way flags count as one field.
+OUTCOME_RATIO_LIMIT = catalan_recording.RATIO_LIMIT
+OUTCOME_MIN_SHARE = catalan_recording.MIN_RATE
+OUTCOME_ZONES = {"all zones": None, "urban streets": 3, "interurban roads": 1}
+# The weather and the road surface: outside Catalonia their missing-value levels are the ones the
+# association model keeps whose unrecorded share goes with the outcome (:func:`zone_mix`).
+OUTCOME_GAP_FIELDS = {"weather": "CONDICION_METEO", "surface": "CONDICION_FIRME"}
+
+
+def field_group(column: str) -> str:
+    """The field a column belongs to: the right-of-way flags are one field."""
+    return "PRIORI_*" if column in codes.PRIORI_COLUMNS else column
+
+
+def outcome_recording(frame: pd.DataFrame, status: pd.DataFrame) -> pd.DataFrame:
+    """Each field's unrecorded share among the fatal crashes (a death within 30 days) and the
+    others it applies to, in Catalonia and in the rest of Spain, over all zones and within the
+    street and interurban zones (``OUTCOME_ZONES``).
+
+    ``outcome_dependent`` applies the rule above to a row. Deaths are far more common on
+    interurban roads, whose crashes are recorded more fully, so the all-zone shares mix the
+    recording with where crashes happen; the rows within one zone keep the place fixed.
+    """
+    fatal = pd.to_numeric(frame.TOTAL_MU30DF, errors="coerce").fillna(0).gt(0)
+    catalan = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").isin(CATALAN_PROVINCES)
+    zone = pd.to_numeric(frame.ZONA, errors="coerce")
+    rows = []
+    for column in CANDIDATES:
+        applies = status[column].ne("not_applicable")
+        unrecorded = status[column].isin(UNRECORDED)
+        for region, area in (("Catalonia", catalan), ("rest of Spain", ~catalan)):
+            for zone_name, zone_code in OUTCOME_ZONES.items():
+                mask = area & applies
+                if zone_code is not None:
+                    mask &= zone.eq(zone_code)
+                a = float(unrecorded[mask & fatal].mean()) if (mask & fatal).any() else np.nan
+                b = float(unrecorded[mask & ~fatal].mean()) if (mask & ~fatal).any() else np.nan
+                ratio = a / b if b and b > 0 else np.nan
+                rows.append(
+                    {
+                        "field": column,
+                        "field_group": field_group(column),
+                        "region": region,
+                        "zone": zone_name,
+                        "fatal_crashes": int((mask & fatal).sum()),
+                        "other_crashes": int((mask & ~fatal).sum()),
+                        "unrecorded_share_fatal": a,
+                        "unrecorded_share_not_fatal": b,
+                        "ratio_fatal_to_not_fatal": ratio,
+                        "outcome_dependent": bool(
+                            b >= OUTCOME_MIN_SHARE
+                            and (ratio <= 1 / OUTCOME_RATIO_LIMIT or ratio >= OUTCOME_RATIO_LIMIT)
+                        )
+                        if np.isfinite(ratio)
+                        else False,
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def outcome_dependent_fields(
+    table: pd.DataFrame, zone: str = "all zones", region: str | None = None
+) -> list[str]:
+    """The fields (right-of-way flags as one) recorded according to the outcome in ``zone`` of
+    :func:`outcome_recording`'s table, in ``region`` or, by default, in Catalonia or the rest of
+    Spain."""
+    rows = table[table.zone.eq(zone) & table.outcome_dependent.astype(bool)]
+    if region is not None:
+        rows = rows[rows.region.eq(region)]
+    return sorted(rows.field_group.unique())
+
+
+def zone_mix(table: pd.DataFrame, field: str, region: str = "rest of Spain") -> bool:
+    """Whether most of the gap in ``field``'s unrecorded share between the crashes with a death
+    and the others in ``region`` comes from where crashes happen.
+
+    Deaths are more common on interurban roads; the gap comes from the mix of zones when
+    interurban crashes leave the field unrecorded less often than street crashes, in both groups,
+    and within each of the two zones the gap, as a log ratio, is less than half as wide as over
+    all zones, or both of the zone's shares are below the recording rule's minimum.
+    """
+    rows = table[table.field.eq(field) & table.region.eq(region)].set_index("zone")
+    street, interurban = rows.loc["urban streets"], rows.loc["interurban roads"]
+    shares = ("unrecorded_share_fatal", "unrecorded_share_not_fatal")
+    overall = abs(math.log(float(rows.loc["all zones", "ratio_fatal_to_not_fatal"])))
+    narrower = all(
+        abs(math.log(float(row.ratio_fatal_to_not_fatal))) < overall / 2
+        or max(float(row[share]) for share in shares) < OUTCOME_MIN_SHARE
+        for row in (street, interurban)
+    )
+    deaths = float(interurban.fatal_crashes) / float(
+        interurban.fatal_crashes + interurban.other_crashes
+    ) > float(street.fatal_crashes) / float(street.fatal_crashes + street.other_crashes)
+    fuller = all(float(interurban[share]) < float(street[share]) for share in shares)
+    return narrower and deaths and fuller
+
+
 def write() -> dict[str, pd.DataFrame]:
-    """Write ``dgt_audit_regional``, ``dgt_audit_junction_coding``,
-    ``dgt_audit_presence_coding``, ``dgt_audit_recodings``, ``dgt_audit_road_breaks`` and
+    """Write ``dgt_audit_regional``, ``dgt_audit_junction_coding``, ``dgt_audit_presence_coding``,
+    ``dgt_audit_recodings``, ``dgt_audit_road_breaks``, ``dgt_audit_place_coding``,
+    ``dgt_audit_fall_coding``, ``dgt_audit_city_coding``, ``dgt_audit_outcome_recording`` and
     ``gen_coding_by_region`` to ``reports/tables``."""
     frame = read()
     status = statuses(frame)
@@ -847,6 +1558,10 @@ def write() -> dict[str, pd.DataFrame]:
         "dgt_audit_presence_coding": presence_coding(frame),
         "dgt_audit_recodings": recodings_by_year(),
         "dgt_audit_road_breaks": road_group_breaks(),
+        "dgt_audit_place_coding": place_coding(frame),
+        "dgt_audit_fall_coding": fall_coding(frame),
+        "dgt_audit_city_coding": city_coding(frame),
+        "dgt_audit_outcome_recording": outcome_recording(frame, status),
         "gen_coding_by_region": coding_by_region(),
     }
     TABLES_DIR.mkdir(parents=True, exist_ok=True)

@@ -739,7 +739,8 @@ def test_coding_breaks_list_the_catalan_files_road_types(pages: dict[str, str]) 
     assert "Coding breaks in the police records" in block
     assert (
         "Five changes in the coding of DGT's records for the four Catalan provinces affect series "
-        "by road type, junction and road owner. A sixth, in the Servei Català de Trànsit's own "
+        "by road type, junction and road owner, and a sixth, in the records for the three Basque "
+        "provinces, affects series by road owner. A seventh, in the Servei Català de Trànsit's own "
         "file, affects that file's series by road type." in block
     )
     # The first of DGT's breaks names DGT's records, not the Catalan file named just before it.

@@ -26,19 +26,28 @@ roads run by municipalities and other bodies. The crash records carry the owner 
 4 municipal, 5 other, 999 not specified), so the numerator is restricted to the crashes on the roads
 the kilometres cover (:func:`km_coverage`). The rule is the one the share of interurban deaths
 outside the measured networks also uses, and it lives in :func:`dgt_coding.on_measured_network`:
-the owners in :data:`KM_COVERAGE_OWNERS`, and in the four Catalan provinces also a numbered road of
-the State, the Generalitat or a Diputació, read from the road's name. Those provinces' records code
-the owner by the outcome: in 2016-2024 two thirds of the non-fatal interurban crashes on numbered
-roads as on a municipality's or another body's road against a fifth of the fatal ones, with codes
-4 and 5 taking turns from year to year (:func:`owner_coding`), and in 2025 nearly every crash on
-the State's roads as another body's. Read as it stands, the code would drop most non-fatal crashes
-on networks whose kilometres are in the denominator and few fatal ones. Barcelona's rondes (B-10 and
-B-20) inside the city, which the city runs, and roads without a number keep the owner code. Over
-2016-2025 the restriction removes 4% of the conventional roads' deaths and 6% of their injury
-crashes, and 2% and 4% of the motorways', so it matters little for deaths per kilometre and
-somewhat more for injury crashes per kilometre. A rule
-for another region's records belongs in :func:`dgt_coding.on_measured_network` too, so that the
-road types and the coverage share keep reading one rule.
+the owners in :data:`KM_COVERAGE_OWNERS`, and in the four Catalan provinces and the three Basque
+provinces also a numbered road, read from the road's name (``dgt_coding.NAME_RULES``). The
+Catalan records code the owner by the outcome: in 2016-2024 two thirds of the non-fatal interurban
+crashes on numbered roads as on a municipality's or another body's road against a fifth of the
+fatal ones, with codes 4 and 5 taking turns from year to year (:func:`owner_coding`), and in 2025
+nearly every crash on the State's roads as another body's. Read as it stands, the code would drop
+most non-fatal crashes on networks whose kilometres are in the denominator and few fatal ones.
+There a numbered State, Generalitat or Diputació road counts; Barcelona's rondes (B-10 and B-20)
+inside the city, which the city runs, and roads without a number keep the owner code. In the
+records for the three Basque provinces the code follows the year, not the road
+(:func:`basque_owner_coding`): the N- roads are coded to a provincial council until 2020 and to
+another body from 2021, and in 2017-2020 about a tenth of the interurban crashes on numbered roads
+are coded municipal. The yearbook counts the traffic of the Basque provincial councils' networks
+with the regional networks' (note (2) of table 1.2.13), so there a crash is covered when its
+road's name is that of a numbered road (``dgt_coding.BASQUE_NUMBERED_ROAD``), and a crash on a
+road the records do not name ("No inventariada") keeps the owner code. In 2016 the records for
+Álava and Gipuzkoa leave most of their roads unnamed, so there the owner code alone decides, and
+it puts almost all of those crashes on a provincial council's road. Over 2016-2025 the restriction
+removes 4% of the conventional roads' deaths and 6% of their injury crashes, and 2% and 4% of the
+motorways', so it matters little for deaths per kilometre and somewhat more for injury crashes per
+kilometre. A rule for another region's records belongs in :func:`dgt_coding.on_measured_network`
+too, so that the road types and the coverage share keep reading one rule.
 
 **Which crashes are interurban.** DGT's zone, except that the crashes on Barcelona's B-10 and B-20
 that the 2025 records code as on urban crossings or urban motorways are read as on interurban
@@ -72,6 +81,23 @@ CONVENTIONAL_CODES = (4, 5, 6)
 # The owners whose interurban networks table 1.2.14 measures.
 KM_COVERAGE_OWNERS = dgt_coding.NETWORK_OWNERS
 REGIONS = {True: "Catalonia", False: "Spain outside Catalonia"}
+# The groups of Basque road in :func:`basque_owner_coding`, in the table's order: the N- roads and
+# the other numbered roads of ``dgt_coding.BASQUE_NUMBERED_ROAD``, and the rest. The third is
+# what the records say, not what the road is: in 2016 it holds crashes on numbered roads that the
+# records leave unnamed.
+BASQUE_ROAD_GROUPS = {
+    "N": "N- roads",
+    "numbered": "A-, AP-, BI- and GI- roads",
+    "unnumbered": "roads the records do not name (No inventariada)",
+}
+# The owner codes by the names of their columns in :func:`basque_owner_coding`.
+OWNER_COLUMNS = {
+    "owner_state": dgt_coding.STATE_OWNER,
+    "owner_region": dgt_coding.REGIONAL_OWNER,
+    "owner_provincial": dgt_coding.PROVINCIAL_OWNER,
+    "owner_municipal": dgt_coding.MUNICIPAL_OWNER,
+    "owner_other": dgt_coding.OTHER_OWNER,
+}
 
 # The two classes with measured kilometres, and the kinds of road in table 1.2.14 that make each.
 RISK_CLASSES = {
@@ -141,8 +167,10 @@ def numbered_name(name: pd.Series) -> pd.Series:
 
 def km_coverage(frame: pd.DataFrame) -> pd.Series:
     """Whether each crash is on a road whose kilometres table 1.2.14 counts: by the owner code
-    (:data:`KM_COVERAGE_OWNERS`), and in the four Catalan provinces, whose records code the owner by
-    the outcome, also by the road's name (:func:`dgt_coding.on_measured_network`, the one rule)."""
+    (:data:`KM_COVERAGE_OWNERS`), and also by the road's name in the four Catalan provinces, whose
+    records code the owner by the outcome, and in the three Basque provinces, whose records code
+    the owner of the same road differently from year to year
+    (:func:`dgt_coding.on_measured_network`, the one rule)."""
     return dgt_coding.on_measured_network(frame)
 
 
@@ -279,3 +307,47 @@ def owner_coding() -> pd.DataFrame:
     )
     counts = out.groupby(["year", "region", "fatal"]).sum()
     return counts.astype(int).reset_index()
+
+
+def basque_owner_coding() -> pd.DataFrame:
+    """How the road's owner is coded on interurban roads in the three Basque provinces, by year
+    and road.
+
+    One row per year and group of road (``road_group``, :data:`BASQUE_ROAD_GROUPS`: the N- roads,
+    the other numbered roads, and the roads the records do not name, which in 2016 hold most of
+    Álava's and Gipuzkoa's crashes, those on numbered roads included): interurban injury crashes and
+    their deaths, the crashes coded to each owner (:data:`OWNER_COLUMNS`: the State, the autonomous
+    community, a provincial council, a municipality, another body) or to none
+    (``owner_not_specified``), and the crashes and deaths :func:`km_coverage` counts as on the
+    measured networks (``in_km_coverage``, ``deaths_in_km_coverage``). The same roads carry
+    different codes in different years: the N- roads move from the provincial councils' code to
+    another body's, and in some years part of the crashes on numbered roads are coded municipal.
+    """
+    frame = crashes()
+    frame = frame[(frame.zone == "interurban") & dgt_coding.basque(frame)]
+    owner = pd.to_numeric(frame.TITULARIDAD_VIA, errors="coerce")
+    name = frame.CARRETERA.astype("string").str.strip().str.upper()
+    numbered = dgt_coding.basque_numbered_road(frame)
+    n_road = numbered & name.str.startswith("N-").fillna(False).astype(bool)
+    deaths = frame.TOTAL_MU30DF.astype(int)
+    covered = frame.in_km_coverage.to_numpy(dtype=bool)
+    out = pd.DataFrame(
+        {
+            "year": frame.ANYO.astype(int).to_numpy(),
+            "road_group": np.select([n_road, numbered], ["N", "numbered"], "unnumbered"),
+            "crashes": 1,
+            "deaths": deaths.to_numpy(),
+            **{
+                column: owner.eq(code).fillna(False).to_numpy(dtype=bool)
+                for column, code in OWNER_COLUMNS.items()
+            },
+            "owner_not_specified": ~owner.isin(OWNER_COLUMNS.values()).to_numpy(dtype=bool),
+            "in_km_coverage": covered,
+            "deaths_in_km_coverage": deaths.where(covered, 0).to_numpy(),
+        }
+    )
+    counts = out.groupby(["year", "road_group"]).sum().astype(int).reset_index()
+    counts.insert(2, "road_group_label", counts.road_group.map(BASQUE_ROAD_GROUPS))
+    order = counts.road_group.map({group: rank for rank, group in enumerate(BASQUE_ROAD_GROUPS)})
+    counts = counts.assign(_order=order).sort_values(["year", "_order"]).drop(columns="_order")
+    return counts.reset_index(drop=True)

@@ -14,7 +14,13 @@ The groupings:
   Catalan records swap in 2021) in one group, as the data page's coding breaks describe; the moves
   between groups that some regions' records make from one year to the next are listed there;
 * crash type: DGT's ``TIPO_ACCIDENTE`` as labelled, except that its nine run-off-road codes
-  (11-19, by side and outcome) form one type, so the list stays readable;
+  (11-19, by side and outcome) form one type, so the list stays readable, and that code 9, an
+  overturn on the carriageway, is a fall in the four Catalan provinces' records, which never use
+  the fall code and give the falls that code (``features.crash_type_codes``, as the association
+  analysis reads it), except that Barcelona city's records of the first year give most falls
+  without a death or a hospital admission within 24 hours code 19, which counts as a run-off
+  (``dgt_coding.city_checks``). Some records code the crash type their own way in some years
+  (``dgt_coding.crash_type_regimes``); the explorer names them where a selection includes them;
 * road user: DGT's twelve per-crash death counts in eight groups. Personal mobility vehicles
   (e-scooters) have their own count only from 2020; before, such deaths are under other
   vehicles or not specified, so they are kept in that group throughout.
@@ -27,7 +33,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from dgt_stats import labels, regions
+from dgt_stats import features, labels, regions
 from dgt_stats.paths import DGT_PROCESSED_CRASHES
 
 NAME = "explore_dgt_crashes"
@@ -112,7 +118,7 @@ def crash_cells(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
             "community": regions.community(crashes["COD_PROVINCIA"]).astype(str),
             "road_type": _mapped(crashes["road_group"].astype(object), ROAD_TYPES, "road_group"),
             "crash_type": _mapped(
-                pd.to_numeric(crashes["TIPO_ACCIDENTE"]).astype("Int64").astype(object),
+                features.crash_type_codes(crashes).astype(object),
                 CRASH_TYPE_BY_CODE,
                 "TIPO_ACCIDENTE",
             ),

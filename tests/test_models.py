@@ -175,6 +175,11 @@ def test_location_contrasts_add_zone_and_road_with_their_covariance() -> None:
     )
     reference = out.loc[("street", "urban street")]
     assert reference.term == "" and np.isnan(reference.term_provinces_with_events)
+    # And the province with most of the combination's own crashes, with its share of them.
+    cell = frame[(frame.zone == "interurban road") & (frame.road == "conventional")]
+    biggest = cell.province.value_counts()
+    assert row.largest_province == biggest.index[0]
+    assert row.largest_province_share == pytest.approx(biggest.iloc[0] / len(cell))
 
 
 def test_zone_strata_fit_each_zone_apart(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -229,6 +234,7 @@ def test_model_frame_levels() -> None:
         {
             "ANYO": [2019, 2020, 2024],
             "COD_PROVINCIA": [28, 18, 46],
+            features.MUNICIPALITY: ["28079", "18087", "00000"],
             "fatal": [False, True, False],
             "serious": [True, True, False],
             "ZONA": [3, 1, 999],
@@ -243,6 +249,8 @@ def test_model_frame_levels() -> None:
             "hour_band": ["10-13", "00-06", "20-23"],
             "weekend": [False, True, False],
             "TOTAL_VEHICULOS": [2, 1, 5],
+            "TOTAL_MU24H": [0, 1, 0],
+            "TOTAL_HG24H": [1, 0, 0],
         }
     )
     frame = features.model_frame(raw)
@@ -299,6 +307,7 @@ def test_small_levels_merge_into_the_reference() -> None:
         {
             "ANYO": [2019] * n,
             "COD_PROVINCIA": [28] * n,
+            features.MUNICIPALITY: ["28079"] * n,
             "fatal": [False] * n,
             "serious": [False] * n,
             "ZONA": [3] * n,
@@ -313,6 +322,8 @@ def test_small_levels_merge_into_the_reference() -> None:
             "hour_band": ["10-13"] * n,
             "weekend": [False] * n,
             "TOTAL_VEHICULOS": [2] * n,
+            "TOTAL_MU24H": [0] * n,
+            "TOTAL_HG24H": [0] * n,
         }
     )
     frame = features.model_frame(raw)
@@ -327,8 +338,25 @@ def test_profiles(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(models, "PROFILES", {"ref": {}, "b": {"x1": "b"}})
     out = models.profiles(frame, {"fatal": fit})
     reference = 1 / (1 + np.exp(-fit.params["intercept"]))
-    assert out.set_index("profile").fatal["ref"] == pytest.approx(reference, rel=1e-6)
-    assert out.fatal.between(0, 1).all()
+    # The column is named by what the outcome is, not by the short code.
+    death = features.outcome_column("fatal")
+    assert death == "death_within_30_days" and "fatal" not in out.columns
+    assert out.set_index("profile")[death]["ref"] == pytest.approx(reference, rel=1e-6)
+    assert out[death].between(0, 1).all()
+
+
+def test_every_result_table_says_what_its_outcome_is() -> None:
+    # "serious" counts the deaths too: a result table carries the outcome's meaning beside its code.
+    table = pd.DataFrame({"outcome": ["fatal", "serious", "fatal"], "odds_ratio": [1.0, 2.0, 3.0]})
+    out = models.label_outcomes(table)
+    assert list(out.columns) == ["outcome", "outcome_label", "odds_ratio"]
+    assert list(out.outcome_label) == [
+        "death within 30 days",
+        "death or hospitalisation within 30 days",
+        "death within 30 days",
+    ]
+    assert set(features.OUTCOME_LABELS) == set(features.OUTCOMES)
+    assert features.outcome_column("serious") == "death_or_hospitalisation_within_30_days"
 
 
 def _road_frame(n: int = 20_000) -> pd.DataFrame:
@@ -479,8 +507,73 @@ def test_holdout_merges_are_decided_on_the_training_years() -> None:
     assert len(new_train) == len(train) and len(new_test) == len(test)
 
 
+def test_a_level_marking_a_field_not_read_is_never_merged_on_the_training_years(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _synthetic(6_000)
+    # A not-read level held by few training crashes stays a level of its own in both parts:
+    # merged, its crashes would be read as recorded at the reference.
+    late = frame.crash_year >= 2023
+    values = frame.x2.astype(str).to_numpy()
+    values = np.where((frame.index % 40 == 0), features.NOT_READ_CITY_YEAR, values)
+    frame["x2"] = pd.Categorical(
+        values, categories=["p", "q", features.NOT_READ_CITY_YEAR], ordered=True
+    )
+    train, test = frame[~late], frame[late]
+    assert (train.x2 == features.NOT_READ_CITY_YEAR).sum() < features.MIN_LEVEL_CRASHES
+    new_train, new_test, merged = models._merge_small_levels(train, test, ("x1", "x2"))
+    assert "x2" not in merged
+    assert features.NOT_READ_CITY_YEAR in list(new_test.x2.cat.categories)
+    # Folding the other missing levels keeps it too.
+    monkeypatch.setattr(features, "PREDICTORS", {"x1": {}, "x2": {}})
+    folded = models._fold_missing(frame)
+    assert (folded.x2[frame.x2 == features.NOT_READ_CITY_YEAR] == features.NOT_READ_CITY_YEAR).all()
+
+
+def test_the_ratio_of_two_levels_takes_its_interval_from_the_covariance() -> None:
+    frame = _synthetic()
+    fit = models.fit_severity(frame, "fatal", ("x1", "x2"))
+    out = models.level_ratio(fit, "x1", "b", "c")
+    b, c = fit.params["x1=b"], fit.params["x1=c"]
+    variance = (
+        fit.cov.loc["x1=b", "x1=b"] + fit.cov.loc["x1=c", "x1=c"] - 2 * fit.cov.loc["x1=b", "x1=c"]
+    )
+    assert out["ratio"] == pytest.approx(float(np.exp(b - c)))
+    assert out["ratio_low"] == pytest.approx(float(np.exp(b - c - 1.959964 * np.sqrt(variance))))
+    assert out["ratio_high"] == pytest.approx(float(np.exp(b - c + 1.959964 * np.sqrt(variance))))
+    # b doubles the odds and c halves them: four times apart, clearly.
+    assert out["ratio"] == pytest.approx(4.0, rel=0.25) and out["ratio_low"] > 1
+    # Against the reference level the ratio is the level's own odds ratio.
+    against_reference = models.level_ratio(fit, "x1", "b", "a")
+    table = models.odds_ratios(fit).set_index("level")
+    assert against_reference["ratio"] == pytest.approx(table.loc["b", "odds_ratio"])
+    assert against_reference["ratio_low"] == pytest.approx(table.loc["b", "or_low"])
+    ratios = models.level_ratios({"all zones": fit}, (("x1", "b", "c"),)).iloc[0]
+    assert ratios.stratum == "all zones" and ratios.against == "c"
+    assert ratios.odds_ratio_level == pytest.approx(table.loc["b", "odds_ratio"])
+    assert ratios.ratio == pytest.approx(out["ratio"])
+
+
+def test_a_regime_selects_its_records() -> None:
+    frame = pd.DataFrame(
+        {
+            "province": ["28", "28", "28", "8", "48", "41", "41"],
+            "municipality": ["28079", "28079", "28005", "08019", "48020", "41091", "41091"],
+            "crash_year": [2018, 2019, 2017, 2018, 2024, 2016, 2019],
+        }
+    )
+    regimes = models.REGIMES
+    assert list(regimes["madrid_city_2016_2018"].rows(frame)) == [1, 0, 0, 0, 0, 0, 0]
+    assert list(regimes["catalonia"].rows(frame)) == [0, 0, 0, 1, 0, 0, 0]
+    assert list(regimes["basque_country"].rows(frame)) == [0, 0, 0, 0, 1, 0, 0]
+    assert list(regimes["andalusia_2016_2018"].rows(frame)) == [0, 0, 0, 0, 0, 1, 0]
+    # The page names each regime's records from the same keys.
+    assert list(regimes) == list(features.REGIME_RECORDS)
+
+
 def test_recording_regime_and_the_refit_without_some_provinces() -> None:
     frame = _synthetic(30_000)
+    frame["municipality"] = frame.province.str.zfill(2) + "001"
     inside = frame.province.isin(["1", "2"])
     rng = np.random.default_rng(5)
     unknown = inside & (rng.random(len(frame)) < 0.4)
@@ -489,13 +582,24 @@ def test_recording_regime_and_the_refit_without_some_provinces() -> None:
         categories=["p", "q", features.UNKNOWN],
         ordered=True,
     )
-    regime = models.recording_regime(frame, ("1", "2"), ("x1", "x2")).set_index("level")
-    row = regime.loc[features.UNKNOWN]
+    regimes = {
+        "first_two": models.Regime("provinces 1 and 2", ("1", "2")),
+        "early_third": models.Regime("province 3 until 2017", ("3",), last_year=2017),
+    }
+    regime = models.recording_regime(frame, ("1", "2"), ("x1", "x2"), regimes)
+    row = regime.set_index("level").loc[features.UNKNOWN]
     assert row.crashes == int(unknown.sum()) and row.catalan_share_of_level == 1.0
     assert row.share_of_catalan_crashes == pytest.approx(unknown.sum() / inside.sum())
     assert row.share_of_other_crashes == 0
+    # Where the level's crashes are: all in the first regime, none in the second, and the
+    # province-year with most of them.
+    assert row.share_in_first_two == 1.0 and row.share_in_early_third == 0.0
+    places = frame[unknown].groupby(["province", "crash_year"]).size()
+    assert (row.main_province, row.main_year) == places.idxmax()
+    assert row.main_province_year_share == pytest.approx(places.max() / unknown.sum())
     fit = models.fit_severity(frame, "fatal", ("x1", "x2"))
-    out = models.regime_sensitivity(frame, {"fatal": fit}, provinces=("1", "2"))
+    out = models.regime_sensitivity(frame, {"fatal": fit}, {"first_two": regimes["first_two"]})
+    assert set(out.regime) == {"first_two"} and set(out.regime_label) == {"provinces 1 and 2"}
     out = out.set_index(["predictor", "level"])
     assert int(out.n_without.iloc[0]) == int((~inside).sum())
     # The level that exists only inside the dropped provinces cannot be refitted.

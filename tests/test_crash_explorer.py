@@ -4,7 +4,10 @@ The table must reconcile exactly with DGT's published yearly totals, its road-us
 add up to its deaths, it must hold no empty cell, and the JSON the page loads must decode back to
 the table row for row. Its road types follow the documented grouping, and the moves between road
 types it names (``dgt_audit_road_breaks.csv``) are found by a rule that a change in crashes does
-not trigger.
+not trigger. It reads the Catalan overturn code as a fall, as the association analysis does, and
+the records it names as coding the crash type their own way, with their years and what they do in
+them, are those the checks on the DGT microdata audit's place and city tables find
+(``dgt_coding.crash_type_codings`` and ``dgt_coding.city_checks``).
 """
 
 from __future__ import annotations
@@ -19,9 +22,19 @@ from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROJECT_ROOT, TABLES_DIR
 
 TABLE = TABLES_DIR / f"{crash_cells.NAME}.csv"
 BREAKS = TABLES_DIR / "dgt_audit_road_breaks.csv"
+PLACES = TABLES_DIR / "dgt_audit_place_coding.csv"
+FALLS = TABLES_DIR / "dgt_audit_fall_coding.csv"
+CITY = TABLES_DIR / "dgt_audit_city_coding.csv"
 needs_table = pytest.mark.skipif(not TABLE.exists(), reason="run `python scripts/model.py` first")
 needs_breaks = pytest.mark.skipif(
     not BREAKS.exists(), reason="run `python scripts/microdata.py analyse` first"
+)
+needs_places = pytest.mark.skipif(
+    not (PLACES.exists() and FALLS.exists()),
+    reason="run `python scripts/microdata.py analyse` first",
+)
+needs_city = pytest.mark.skipif(
+    not CITY.exists(), reason="run `python scripts/microdata.py analyse` first"
 )
 
 
@@ -323,3 +336,421 @@ def test_the_data_file_names_the_latest_records_changes() -> None:
         for year in [fall["year"] for fall in changes["basque"]]
     ]
     assert changes["basque"] == falls and [fall["year"] for fall in falls] == [2025]
+
+
+def test_the_catalan_overturn_code_counts_as_a_fall() -> None:
+    # Code 9 is an overturn on the carriageway, except in the four Catalan provinces' records,
+    # which never use the fall code and give falls code 9: there it counts as a fall.
+    out = crash_cells.crash_cells(
+        _crashes(
+            COD_PROVINCIA=[8, 25, 28, 28],
+            TIPO_ACCIDENTE=pd.array([9, 9, 9, 10], dtype="Int16"),
+        )
+    )
+    fall = crash_cells.CRASH_TYPE_BY_CODE[10]
+    overturn = crash_cells.CRASH_TYPE_BY_CODE[9]
+    assert overturn == "Overturn" and fall.startswith("Fall")
+    kinds = out.groupby(["community", "crash_type"]).injury_crashes.sum().to_dict()
+    assert kinds == {("Catalonia", fall): 2, ("Madrid", overturn): 1, ("Madrid", fall): 1}
+
+
+@needs_table
+@needs_places
+def test_the_table_counts_falls_and_overturns_as_the_audit_codes_them(table: pd.DataFrame) -> None:
+    # The Catalan falls are the crashes the Catalan provinces' records code 9 or 10, and no
+    # Catalan crash counts as an overturn; elsewhere both are DGT's codes as published.
+    places = pd.read_csv(PLACES)
+    catalan = places.place.isin(["Barcelona city", "Catalonia outside Barcelona city"])
+    fall = crash_cells.CRASH_TYPE_BY_CODE[dgt_coding.FALL_CODE]
+    overturn = crash_cells.CRASH_TYPE_BY_CODE[dgt_coding.OVERTURN_CODE]
+    years = sorted(set(places.year))
+
+    def explored(rows: pd.DataFrame, kind: str) -> list[int]:
+        counts = rows[rows.crash_type == kind].groupby("year").injury_crashes.sum()
+        return counts.reindex(years, fill_value=0).astype(int).tolist()
+
+    def audited(rows: pd.DataFrame, *codes: int) -> list[int]:
+        counts = rows.groupby("year")[[f"code_{code}" for code in codes]].sum().sum(axis=1)
+        return counts.reindex(years).astype(int).tolist()
+
+    in_catalonia = table.community == "Catalonia"
+    assert explored(table[in_catalonia], fall) == audited(
+        places[catalan], dgt_coding.OVERTURN_CODE, dgt_coding.FALL_CODE
+    )
+    assert explored(table[in_catalonia], overturn) == [0] * len(years)
+    assert explored(table[~in_catalonia], fall) == audited(places[~catalan], dgt_coding.FALL_CODE)
+    assert explored(table[~in_catalonia], overturn) == audited(
+        places[~catalan], dgt_coding.OVERTURN_CODE
+    )
+    # Every crash is still counted once: the yearly totals are the audit's.
+    assert table.groupby("year").injury_crashes.sum().tolist() == (
+        places.groupby("year").crashes.sum().tolist()
+    )
+
+
+def _share(places: pd.DataFrame, place: str, *codes: int) -> pd.Series:
+    """The share of a place's crashes each year with one of ``codes``, from the place table."""
+    rows = places[places.place == place].set_index("year")
+    return rows[[f"code_{code}" for code in codes]].sum(axis=1) / rows.crashes
+
+
+@needs_places
+def test_the_records_that_code_the_crash_type_their_own_way_follow_the_checks() -> None:
+    places, falls = pd.read_csv(PLACES), pd.read_csv(FALLS)
+    years = sorted(int(year) for year in places.year.unique())
+    first = years[0]
+    other_year, overturn_year = dgt_coding.BASQUE_OTHER_YEAR, dgt_coding.BASQUE_OVERTURN_UNTIL
+    fall_from = dgt_coding.BASQUE_FALL_FROM
+    codings = dgt_coding.crash_type_codings(places, falls)
+    # The Catalan provinces' every year. Barcelona city's in the first year, whose records give
+    # the falls without a death or a hospital admission within 24 hours the code for other run-offs
+    # to the right, and from the year they start moving rear-end collisions to "other crash type".
+    # Madrid city's until its own coding ends. The Basque Country's in the first year, in the years
+    # between it and the year of "other crash type", in the years their "other crash type" and
+    # overturn are far more common than in the rest of Spain's records, and in the years of more
+    # falls than any earlier year's.
+    assert codings == {
+        "catalan_provinces": {"falls_as_overturns": years},
+        "barcelona_city": {"falls_by_outcome": [first], "rear_ends_as_other": years[1:]},
+        "madrid_city": {
+            "few_collisions": [year for year in years if year <= dgt_coding.EARLY_LAST_YEAR]
+        },
+        "basque_country": {
+            "no_falls": [first],
+            "obstacles_for_run_offs": [year for year in years if first < year < other_year],
+            "other_type": [year for year in years if year <= other_year],
+            "overturns": [year for year in years if year <= overturn_year],
+            "more_falls": [year for year in years if year >= fall_from],
+        },
+    }
+    assert dgt_coding.crash_type_regimes(places, falls) == {
+        "catalan_provinces": years,
+        "barcelona_city": years,
+        "madrid_city": [year for year in years if year <= dgt_coding.EARLY_LAST_YEAR],
+        "basque_country": years,
+    }
+    city = places[places.place == "Barcelona city"].set_index("year")
+    other = city[f"code_{dgt_coding.OTHER_TYPE_CODE}"] / city.crashes
+    assert (other.loc[first + 1 :] > dgt_coding.BARCELONA_OTHER_FACTOR * other.loc[first]).all()
+
+    # The Basque Country's "other crash type" and overturn: more than four times the rest of
+    # Spain's share in each year until their last, and later less than twice it and less than half
+    # their lowest earlier share; their falls, a fifth more from the first year of more falls than
+    # in any earlier year; and the obstacle code in the middle years.
+    def against_rest(code: int) -> pd.Series:
+        return _share(places, "Basque Country", code) / _share(places, "rest of Spain", code)
+
+    other_ratio, overturn_ratio = (
+        against_rest(dgt_coding.OTHER_TYPE_CODE),
+        against_rest(dgt_coding.OVERTURN_CODE),
+    )
+    assert (other_ratio.loc[:other_year] > 4).all() and (
+        other_ratio.loc[other_year + 1 :] < 2
+    ).all()
+    assert (overturn_ratio.loc[:overturn_year] > 4).all()
+    overturns = _share(places, "Basque Country", dgt_coding.OVERTURN_CODE)
+    assert overturns.loc[overturn_year + 1 :].max() < overturns.loc[:overturn_year].min() / 2
+    basque_falls = _share(places, "Basque Country", dgt_coding.FALL_CODE)
+    assert basque_falls.loc[fall_from:].min() > 1.2 * basque_falls.loc[: fall_from - 1].max()
+    obstacle = _share(places, "Basque Country", dgt_coding.OBSTACLE_CODE)
+    middle = codings["basque_country"]["obstacles_for_run_offs"]
+    assert obstacle.loc[middle].min() > 3 * obstacle.drop(index=middle).max()
+
+    def changed(place: str, year: int, code: int, value: int) -> pd.DataFrame:
+        out = places.copy()
+        out.loc[(out.place == place) & (out.year == year), f"code_{code}"] = value
+        return out
+
+    # A claim that stops holding stops the list: the Basque "other crash type" of its year no
+    # longer stands out; the Basque overturns of the last year go down to the rest of Spain's
+    # share, or those of the next year up to that year's; the Basque falls of the first year of
+    # more falls go back to the year before's.
+    basque = places[places.place == "Basque Country"].set_index("year")
+    rest_share = _share(places, "rest of Spain", dgt_coding.OVERTURN_CODE)
+    for broken in (
+        changed(
+            "Basque Country",
+            other_year,
+            dgt_coding.OTHER_TYPE_CODE,
+            int(basque.loc[other_year - 1, f"code_{dgt_coding.OTHER_TYPE_CODE}"]),
+        ),
+        changed(
+            "Basque Country",
+            overturn_year,
+            dgt_coding.OVERTURN_CODE,
+            int(rest_share.loc[overturn_year] * basque.loc[overturn_year, "crashes"]),
+        ),
+        changed(
+            "Basque Country",
+            overturn_year + 1,
+            dgt_coding.OVERTURN_CODE,
+            int(basque.loc[overturn_year, f"code_{dgt_coding.OVERTURN_CODE}"]),
+        ),
+        changed(
+            "Basque Country",
+            fall_from,
+            dgt_coding.FALL_CODE,
+            int(basque.loc[fall_from - 1, f"code_{dgt_coding.FALL_CODE}"]),
+        ),
+    ):
+        with pytest.raises(ValueError, match="coding-break claims"):
+            dgt_coding.crash_type_codings(broken, falls)
+
+    def back_to_the_first_share(year: int) -> pd.DataFrame:
+        out = places.copy()
+        row = (out.place == "Barcelona city") & (out.year == year)
+        code = f"code_{dgt_coding.OTHER_TYPE_CODE}"
+        out.loc[row, code] = int(other.loc[first] * float(out.loc[row, "crashes"].iloc[0]))
+        return out
+
+    # Barcelona city's own "other crash type" runs from the first year that has it to the last: a
+    # later start is followed, a year in between that falls back is not taken for a regime of its
+    # own. The first year stays one of the city's own.
+    later = dgt_coding.crash_type_codings(back_to_the_first_share(first + 1), falls)
+    assert later["barcelona_city"] == {
+        "falls_by_outcome": [first],
+        "rear_ends_as_other": [year for year in years if year > first + 1],
+    }
+    with pytest.raises(ValueError, match="Barcelona city"):
+        dgt_coding.crash_type_regimes(back_to_the_first_share(first + 3), falls)
+
+
+@needs_city
+def test_the_city_table_finds_barcelona_city_s_crash_types_by_outcome() -> None:
+    city = pd.read_csv(CITY)
+    checks = dgt_coding.city_checks(city)
+    assert all(checks.values()), [claim for claim, holds in checks.items() if not holds]
+    t = city.set_index("year")
+    first = int(t.index.min())
+    # In the first year the city's crashes coded 9 with a death or a hospital admission within 24
+    # hours are the Catalan file's falls in the city, and almost no crash coded 19 has one.
+    assert t.loc[first, "severe_code_9"] == t.loc[first, "cat_file_falls"]
+    assert t.loc[first, "severe_code_19"] < 0.01 * t.loc[first, "code_19"]
+    held = (t.code_9 + t.code_19).loc[first : dgt_coding.BARCELONA_SETTLED]
+    assert held.max() < 1.15 * held.min()
+    assert dgt_coding.city_other_years(city) == [int(year) for year in t.index if year > first]
+
+    def changed(year: int, **values: int) -> pd.DataFrame:
+        out = city.copy()
+        for column, value in values.items():
+            out.loc[out.year == year, column] = value
+        return out
+
+    def failed(table: pd.DataFrame) -> list[str]:
+        return [claim for claim, holds in dgt_coding.city_checks(table).items() if not holds]
+
+    # Each claim stops holding when the table stops showing it: a first-year overturn code that
+    # most crashes without such an outcome carry; a first-year code 19 that such crashes carry;
+    # codes 9 and 19 that no longer hold the same crashes; a falls count off the Catalan file's;
+    # and a later year that gives "other crash type" as often to such crashes as to the others.
+    later = first + 1
+    assert any(
+        "most of the city's crashes coded 9" in claim
+        for claim in failed(changed(first, code_9=int(t.loc[first, "severe_code_9"]) * 4))
+    )
+    assert any(
+        "almost none of those coded 19" in claim
+        for claim in failed(changed(first, severe_code_19=int(t.loc[first, "code_19"]) // 10))
+    )
+    assert any(
+        "codes 9 and 19 together" in claim
+        for claim in failed(changed(later, code_9=int(t.loc[later, "code_9"]) * 2))
+    )
+    assert any(
+        "Catalan file's falls" in claim for claim in failed(changed(first, falls_match=False))
+    )
+    share = t.loc[later, "code_20"] / t.loc[later, "crashes"]
+    assert any(
+        "'other crash type'" in claim
+        for claim in failed(
+            changed(later, severe_code_20=int(share * t.loc[later, "severe_crashes"]))
+        )
+    )
+
+
+@needs_city
+@pytest.mark.skipif(not DGT_PROCESSED_CRASHES.exists(), reason="no processed DGT records")
+def test_the_committed_city_table_is_what_the_records_give() -> None:
+    pd.testing.assert_frame_equal(
+        dgt_coding.city_coding(dgt_coding.read()), pd.read_csv(CITY), check_dtype=False
+    )
+
+
+def _line(entry: dict, first: int, last: int) -> str:
+    """The note for one set of records as the page script writes it for one region and the years
+    ``first`` to ``last``: a sentence for each part those years include, the first naming the
+    records, with the exceptions those years include."""
+
+    def during(item: dict) -> bool:
+        return any(first <= year <= last for year in item["years"])
+
+    def clause(item: dict) -> str:
+        exceptions = [
+            exception["text"] for exception in item.get("exceptions", []) if during(exception)
+        ]
+        return ", ".join([item["text"], *exceptions]) + item.get("tail", "")
+
+    sentences = []
+    for index, part in enumerate(part for part in entry["parts"] if during(part)):
+        subject = f"{entry['name']} records" if index == 0 else "they"
+        opening = f"{part['lead']} {subject}" if part["lead"] else subject
+        sentences.append(f"{opening[0].upper()}{opening[1:]} {clause(part)}")
+    return ". ".join(sentences) + " (coding breaks)."
+
+
+@needs_table
+@needs_places
+@needs_city
+def test_the_data_file_names_the_records_that_code_the_crash_type_their_own_way() -> None:
+    from dgt_stats.site import tool_crashes
+
+    payload = tool_crashes.data_files()[tool_crashes.DATA_FILE]
+    places, falls, city = pd.read_csv(PLACES), pd.read_csv(FALLS), pd.read_csv(CITY)
+    regimes = dgt_coding.crash_type_regimes(places, falls)
+    codings = dgt_coding.crash_type_codings(places, falls)
+    entries = {entry["key"]: entry for entry in payload["typeRegimes"]}
+    assert {key: entry["years"] for key, entry in entries.items()} == regimes
+    # Each set of records sits in its own region of the explorer.
+    regions_of = {key: payload["regions"][entry["region"]] for key, entry in entries.items()}
+    assert regions_of == {
+        "catalan_provinces": "Catalonia",
+        "barcelona_city": "Catalonia",
+        "madrid_city": "Madrid",
+        "basque_country": "Basque Country",
+    }
+    for key, (provinces, _) in dgt_coding.CRASH_TYPE_RECORDS.items():
+        assert set(regions.community(pd.Series(provinces))) == {regions_of[key]}, key
+    years = sorted(int(year) for year in places.year.unique())
+    first, last = years[0], years[-1]
+    assert [entries[key]["when"] for key in regimes] == [
+        "in every year",
+        "in every year",
+        f"in {first}–{dgt_coding.EARLY_LAST_YEAR}",
+        "in every year",
+    ]
+    # Each part holds in the years of one of the records' codings, which together are their years;
+    # its sentence opens with those years unless they are every year.
+    for key, entry in entries.items():
+        assert [part["years"] for part in entry["parts"]][-len(codings[key]) :] == list(
+            codings[key].values()
+        )
+        assert sorted({year for part in entry["parts"] for year in part["years"]}) == regimes[key]
+        for part in entry["parts"]:
+            assert (part["lead"] == "") == (part["years"] == years), (key, part)
+    basque = entries["basque_country"]["parts"]
+    assert [part["lead"] for part in basque] == [
+        f"in {first}",
+        f"in {first + 1}–{dgt_coding.BASQUE_OTHER_YEAR - 1}",
+        f"in {first}–{dgt_coding.BASQUE_OTHER_YEAR}",
+        f"in {first}–{dgt_coding.BASQUE_OVERTURN_UNTIL}",
+        f"from {dgt_coding.BASQUE_FALL_FROM}",
+    ]
+
+    def pct(value: float, decimals: int = 0) -> str:
+        return f"{round(float(value) * 100, decimals):.{decimals}f}%"
+
+    def span(values: pd.Series, decimals: int = 0) -> str:
+        low, high = pct(values.min(), decimals), pct(values.max(), decimals)
+        return low if low == high else f"{low}–{high}"
+
+    # What the Basque records do, with the shares of the place table: the obstacle code where the
+    # other years and the rest of Spain's records give the run-off codes, "other crash type" and
+    # the overturn several times as common as in the rest of Spain's records, and more falls from
+    # one year than in any earlier year.
+    run_off_codes = range(11, 20)
+    obstacle = _share(places, "Basque Country", dgt_coding.OBSTACLE_CODE)
+    run_off = _share(places, "Basque Country", *run_off_codes)
+    middle = codings["basque_country"]["obstacles_for_run_offs"]
+    assert (
+        f"code for a collision with an obstacle to {span(obstacle.loc[middle])} of their crashes "
+        f"a year and the run-off codes to {span(run_off.loc[middle])}, against "
+        f"{span(obstacle.drop(index=middle))} and {span(run_off.drop(index=middle))} in their other "
+        f"years and {span(_share(places, 'rest of Spain', dgt_coding.OBSTACLE_CODE))} and "
+        f"{span(_share(places, 'rest of Spain', *run_off_codes))} in the rest of Spain's records"
+    ) in basque[1]["text"]
+    other = _share(places, "Basque Country", dgt_coding.OTHER_TYPE_CODE)
+    other_rest = _share(places, "rest of Spain", dgt_coding.OTHER_TYPE_CODE)
+    until = dgt_coding.BASQUE_OTHER_YEAR
+    # The years before the Basque peak and the peak year itself are given apart, as the coding
+    # breaks give them: the peak is more than twice either neighbouring year's share.
+    assert (
+        f"“other crash type” to {span(other.loc[: until - 1])} of their crashes a year until "
+        f"{until - 1} and to {pct(other.loc[until])} in {until}, against "
+        f"{span(other_rest.loc[:until])} in the rest of Spain's records and "
+        f"{span(other.loc[until + 1 :])} in their own from {until + 1}"
+    ) in basque[2]["text"]
+    assert float(other.loc[until]) > 2 * max(
+        float(other.loc[until - 1]), float(other.loc[until + 1])
+    )
+    overturn = _share(places, "Basque Country", dgt_coding.OVERTURN_CODE)
+    overturn_rest = _share(places, "rest of Spain", dgt_coding.OVERTURN_CODE)
+    until = dgt_coding.BASQUE_OVERTURN_UNTIL
+    assert (
+        f"code for an overturn to {span(overturn.loc[:until], 1)} of their crashes a year, "
+        f"against {span(overturn_rest.loc[:until], 1)} in the rest of Spain's records and "
+        f"{span(overturn.loc[until + 1 :], 1)} in their own from {until + 1}"
+    ) in basque[3]["text"]
+    basque_falls = _share(places, "Basque Country", dgt_coding.FALL_CODE)
+    rest_falls = _share(places, "rest of Spain", dgt_coding.FALL_CODE)
+    since = dgt_coding.BASQUE_FALL_FROM
+    assert (
+        f"give the fall code to {span(basque_falls.loc[since:])} of their crashes a year, against "
+        f"at most {pct(basque_falls.loc[: since - 1].max())} in their earlier years and "
+        f"{pct(rest_falls.max())} in the rest of Spain's records"
+    ) == basque[4]["text"]
+    # Madrid city's run-off codes, few until its own coding ends.
+    madrid = _share(places, "Madrid city", *run_off_codes)
+    early = dgt_coding.EARLY_LAST_YEAR
+    assert (
+        f"run-off codes to {span(madrid.loc[:early])} of their crashes a year, against "
+        f"{span(madrid.loc[early + 1 :])} after"
+    ) in entries["madrid_city"]["parts"][0]["text"]
+    # Barcelona city's: the crash type by the outcome in every year; in the first year the falls
+    # under the overturn code or the code for other run-offs to the right; from the next "other
+    # crash type", with the shares of the city table.
+    city_parts = entries["barcelona_city"]["parts"]
+    assert city_parts[0]["text"].startswith("give the crash type according to the outcome")
+    assert (
+        "code for other run-offs to the right, which counts as a run-off here"
+        in city_parts[1]["text"]
+    )
+    t = city.set_index("year").loc[first + 1 :]
+    severe = t.severe_code_20 / t.severe_crashes
+    others = (t.code_20 - t.severe_code_20) / (t.crashes - t.severe_crashes)
+    assert (
+        f"to at most {pct(severe.max(), 1)} of their crashes with a death or a hospital admission "
+        f"within 24 hours a year and to {span(others)} of the others"
+    ) in city_parts[2]["text"]
+    # The Catalan provinces' line and reading leave out Barcelona city's records of the first
+    # year, and only where a selection includes it.
+    catalan = entries["catalan_provinces"]
+    exception = f"except Barcelona city's records of {first}"
+    assert [e["years"] for e in catalan["parts"][0]["exceptions"]] == [[first]]
+    assert [e["years"] for e in catalan["reading"]["exceptions"]] == [[first]]
+    assert exception in _line(catalan, first, first)
+    assert exception not in _line(catalan, first + 1, last)
+    assert _line(catalan, first + 1, last).endswith(
+        "give falls the code for an overturn on the carriageway; the code for an overturn counts "
+        "as a fall here (coding breaks)."
+    )
+    # Barcelona city's line says what the selected years' records do.
+    assert f"In {first} they give" not in _line(entries["barcelona_city"], first + 1, last)
+    assert f"In {first} they give the code for an overturn" in _line(
+        entries["barcelona_city"], first, first
+    )
+    assert f"From {first + 1} they give most falls" not in _line(
+        entries["barcelona_city"], first, first
+    )
+    # Only the Catalan provinces' and Barcelona city's entries carry a reading for Spain-level
+    # views: how the explorer reads the overturn code, and the city's crash type by the outcome.
+    assert [key for key, entry in entries.items() if "reading" in entry] == [
+        "catalan_provinces",
+        "barcelona_city",
+    ]
+    assert entries["barcelona_city"]["reading"]["text"] == (
+        "Barcelona city's records give the crash type according to the outcome"
+    )
+    assert city_parts[0]["text"] == (
+        "give the crash type according to the outcome, and Catalonia's fatal shares by crash type "
+        "include their crashes"
+    )

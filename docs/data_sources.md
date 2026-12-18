@@ -214,6 +214,44 @@ year, `CONDICION_ILUMINACION` is `1` (daylight) for 21.2% of the crashes with su
 6.2% of the others (1.0% and 2.6% elsewhere). None of the three describes the crash reliably in
 those records: the association analysis does not read them, nor the weather, there
 (`features.NOT_READ_FIELDS`; counts by province in `reports/tables/q3_outcome_recording.csv`).
+In that table, in `q3_crash_type_recording.csv`, `q3_city_year_recording.csv` and
+`dgt_audit_fall_coding.csv`, "severe" means a death or a hospital admission within 24 hours, the
+counts the police know when they fill in the form; the regressions' outcomes are counted at 30 days.
+
+Elsewhere the outcome shows in which crashes are left unrecorded. Outside the Catalan provinces the
+crashes with a death within 30 days leave the weather unrecorded in 2.9% of cases against 8.4% of
+the others, and the road surface in 1.3% against 2.9%. Most of that gap comes from where crashes
+happen: deaths are more common on interurban roads, whose crashes are recorded more fully, and on
+urban streets alone the shares are 8.1% and 12.4% for the weather and 3.5% and 4.5% for the
+surface. Nine fields pass the recording rule (a factor of 1.5 between the two groups, counting a
+field only where at least 1% of the crashes without a death leave it unrecorded) in the Catalan
+provinces or the rest of Spain (`dgt_coding.outcome_recording`;
+`reports/tables/dgt_audit_outcome_recording.csv`, by region and zone). Outside the Catalan
+provinces the association analysis keeps missing values as levels of their own (merging those with
+fewer than 500 crashes into the reference level), which it fits and reports but never reads as an
+effect.
+
+Within one municipality, year and zone, where the place is held fixed, some cities' records fill
+fields in according to the outcome as the Catalan provinces' do. The same rule, applied outside
+Catalonia to each municipality (`COD_MUNICIPIO`), year and zone with at least 30 crashes with a
+death or a hospital admission within 24 hours ("severe" in the table below), finds a field
+unrecorded at least 1.5 times as often among the other crashes, with at least 150 crashes leaving
+it unrecorded and a gap that a Fisher exact test of the two shares (two-sided) puts beyond chance,
+p below 1% (`features.cell_p_values`, the table's `p_value`), in six city-years, each on the
+city's urban streets: Donostia/San Sebastián (`20069`) in 2023 (weather and surface) and 2024
+(lighting, weather and surface), Málaga (`29067`) in 2018 (weather and surface), Santa Cruz de
+Tenerife (`38038`) in 2019 (lighting and weather), Vitoria-Gasteiz (`01059`) in 2022 (surface) and
+Madrid (`28079`) in 2019 (weather). In Donostia/San Sebastián's 2023 street crashes, for example,
+`CONDICION_FIRME` is `9` for 99.8% of the crashes without such an outcome and 4.9% of those with
+one. The test keeps a small cell's sampling noise out of the list: Málaga's 2019 street crashes
+pass the factor for the surface (13.1% of the 2,415 crashes without such an outcome unrecorded,
+7.0% of the 86 with one) but not the test (p = 0.10), so the analysis reads that field there. It
+does not read the fields of the six city-years: every crash of the city's streets that year, 14,997
+in all, takes the level "not read (city-year)" in the field (`features.city_year_rows`;
+`reports/tables/q3_city_year_recording.csv`, every municipality, year and zone with at least 30
+severe crashes). Read as recorded there, those fields move no recorded circumstance's odds ratio by
+as much as 1%, but they fill most of the lighting's "not specified" level, whose odds ratio of a
+death is then 0.42 (`reports/tables/q3_city_year_sensitivity.csv`).
 
 ### Coding breaks between years
 
@@ -227,7 +265,9 @@ year and province by province.
   from about 32% to 10% in 2017, `CONDICION_FIRME = 9` falls, and fog flags rise from under 1% to
   several percent, a rise that is Barcelona's alone (its records code fog in 33-45% of crashes a
   year from 2017). Treat 2016 as not comparable to later years.
-- `CONDICION_METEO = 999` falls from about 10% in 2016-2018 to 0.5% or less from 2019.
+- `CONDICION_METEO = 999` falls from about 10% in 2016-2018 to 0.5% or less from 2019: Madrid city's
+  records (municipality `28079`) give it to 94% of their crashes a year in 2016-2018 and to none
+  after.
 - `TIPO_VIA = 14` ("Otro") rises from 2.9% of crashes in 2016 to 17.2% in 2024 and falls back to
   2.0% in 2025, while `TIPO_VIA = 9` ("Calle") falls from 59.9% to 47.5% and returns to 62.7%: the
   four Catalan provinces record no crash as a street in 2024 and code their streets as streets
@@ -240,31 +280,33 @@ year and province by province.
   2% to 0.4% in 2022, 2024 and 2025), so the two are always pooled.
 - `TITULARIDAD_VIA = 5` ("Otra") rises from 1.6% of crashes in 2016 to 22.0% in 2024 and 24.2% in
   2025, most of it in the four Catalan provinces, whose records code most of their crashes so from
-  2023 (and many in 2021). Those records code the owner by the outcome in every year: over 2016-2024
-  they code 67% of their non-fatal interurban crashes on numbered roads as on a municipality's or
-  another body's road (`TITULARIDAD_VIA` 4, 5 or 999), against 19% of the fatal ones (4% and 3%
-  elsewhere), and over 2016-2025 73% of all their non-fatal interurban crashes as 4 or 5, against
-  27% of the fatal ones (8% of both elsewhere). The two codes take turns: 4 in 2016-2020 and 2022, 5
-  in 2021 and 2023-2025 (3,660 crashes coded 4 and 151 coded 5 in 2020; 56 and 4,865 in 2021;
-  `reports/tables/road_class_owner_coding.csv`). In 2025 they also code nearly every crash on the
-  State's roads as "Otra". Of their interurban crashes on roads named A-, AP- or N-, 80-87% a year
-  are coded `TITULARIDAD_VIA = 1` in 2016-2024 and 6% in 2025 (126 of 2,088), and in 2025 the
-  records keep that code almost only for crashes with a death or a hospital admission within 30
-  days: 122 of the 126, or 57% of the crashes with such an outcome and 0.2% of the others, against
-  79-86% and 80-88% a year before. The State's roads with other names change the same way: the B-23,
-  B-30, T-11, B-40, B-24, B-22 and LL-11, coded the State's in 78-100% of their interurban crashes
-  over 2016-2024 and in 0-3% in 2025, and the B-10 and B-20 outside Barcelona city, 121 of their 174
-  crashes in 2024 and 3 of 206 in 2025. So do the deaths on the Generalitat's C- roads: 53-78% a
-  year are coded `TITULARIDAD_VIA = 2` in 2016-2024 and 15 of 53 (28%) in 2025, and those coded
-  municipal or other rise from 12-28 a year to 38 in 2025. Not every road named A-, AP- or N- is the
-  State's: the records code no crash on the N-150 as the State's, and few on the N-141, the N-152 or
-  the old sections with a letter after the number (N-340A). The analyses that need the owner, those
-  of the kilometres the Ministry measures on the networks of the State, the regions and the
-  provincial councils, read a Catalan crash on a numbered road of the State, the Generalitat or a
-  Diputació (A-, AP-, N-, LL-, C-, B-, BV-, BP-, GI-, GIV-, GIP-, L-, LV-, LP-, T-, TV- and TP-) as
-  on those networks in every year, whatever its owner code; Barcelona's rondes inside the city,
-  which the city runs, and roads without a number keep the code (`dgt_coding.on_measured_network`,
-  which the road-type comparison, `road_class.km_coverage`, and the coverage share both read;
+  2023 (and many in 2021). The three Basque provinces add 609-659 crashes a year with
+  `TITULARIDAD_VIA = 5` from 2021, most of them on N- roads (see below). The Catalan records code
+  the owner by the outcome in every year: over 2016-2024 they code 67% of their non-fatal interurban
+  crashes on numbered roads as on a municipality's or another body's road (`TITULARIDAD_VIA` 4, 5 or
+  999), against 19% of the fatal ones (4% and 3% elsewhere), and over 2016-2025 73% of all their
+  non-fatal interurban crashes as 4 or 5, against 27% of the fatal ones (8% of both elsewhere). The
+  two codes take turns: 4 in 2016-2020 and 2022, 5 in 2021 and 2023-2025 (3,660 crashes coded 4 and
+  151 coded 5 in 2020; 56 and 4,865 in 2021; `reports/tables/road_class_owner_coding.csv`). In 2025
+  they also code nearly every crash on the State's roads as "Otra". Of their interurban crashes on
+  roads named A-, AP- or N-, 80-87% a year are coded `TITULARIDAD_VIA = 1` in 2016-2024 and 6% in
+  2025 (126 of 2,088), and in 2025 the records keep that code almost only for crashes with a death
+  or a hospital admission within 30 days: 122 of the 126, or 57% of the crashes with such an outcome
+  and 0.2% of the others, against 79-86% and 80-88% a year before. The State's roads with other
+  names change the same way: the B-23, B-30, T-11, B-40, B-24, B-22 and LL-11, coded the State's in
+  78-100% of their interurban crashes over 2016-2024 and in 0-3% in 2025, and the B-10 and B-20
+  outside Barcelona city, 121 of their 174 crashes in 2024 and 3 of 206 in 2025. So do the deaths on
+  the Generalitat's C- roads: 53-78% a year are coded `TITULARIDAD_VIA = 2` in 2016-2024 and 15 of
+  53 (28%) in 2025, and those coded municipal or other rise from 12-28 a year to 38 in 2025. Not
+  every road named A-, AP- or N- is the State's: the records code no crash on the N-150 as the
+  State's, and few on the N-141, the N-152 or the old sections with a letter after the number
+  (N-340A). The analyses that need the owner, those of the kilometres the Ministry measures on the
+  networks of the State, the regions and the provincial councils, read a Catalan crash on a numbered
+  road of the State, the Generalitat or a Diputació (A-, AP-, N-, LL-, C-, B-, BV-, BP-, GI-, GIV-,
+  GIP-, L-, LV-, LP-, T-, TV- and TP-) as on those networks in every year, whatever its owner code,
+  as they read a Basque crash on a numbered road (below); Barcelona's rondes inside the city, which
+  the city runs, and roads without a number keep the code (`dgt_coding.on_measured_network`, which
+  the road-type comparison, `road_class.km_coverage`, and the coverage share both read;
   `reports/tables/dgt_audit_recodings.csv`). Never read the owner as a trend from 2021, nor the
   Catalan owner in any year as the road's network.
 - Within one region's records, crashes also move from one road group (`derive.ROAD_GROUP_BY_TYPE`,
@@ -272,26 +314,110 @@ year and province by province.
   zone's total changes by less than half as much (`dgt_coding.road_group_breaks`,
   `dgt_audit_road_breaks.csv`). On interurban roads the Basque Country's records move them from
   "other" to conventional roads in 2017 (other 1,355 to 226, conventional 331 to 1,229) and the
-  other way in 2021 (other 194 to 589, conventional 1,163 to 882). On urban roads Murcia's move
-  them from "other" to streets in 2017 (other 428 to 34, streets 1,500 to 1,952), and Madrid's
-  record almost no crash on an urban autovía (`TIPO_VIA = 3` in the urban zone) from 2019: 601 in
-  2018, all of them in `ZONA = 4` and most of that code's crashes that year (below), and 1 in
+  other way in 2021 (other 194 to 589, conventional 1,163 to 882). These are moves of the road type,
+  not of the owner: the Basque records give `TIPO_VIA = 14` ("Otro") to 1,213 interurban crashes in
+  2016 and 77 in 2017, and to 71 in 2020 and 463 in 2021, 442 of them on A-, BI-, GI- and N- roads.
+  The Basque name rule (`dgt_coding.basque_numbered_road`) reads a road's name for its network, not
+  its type, so those crashes stay outside both classes of the road-type comparison. On urban roads
+  Murcia's move them from "other" to streets in 2017 (other 428 to 34, streets 1,500 to 1,952), and
+  Madrid's record almost no crash on an urban autovía (`TIPO_VIA = 3` in the urban zone) from 2019:
+  601 in 2018, all of them in `ZONA = 4` and most of that code's crashes that year (below), and 1 in
   2019, while streets go from 12,623 to 13,309; on interurban roads they move crashes from autovías
   to motorways in 2025 (motorways 311 to 535, autovías 1,144 to 901). The four Catalan provinces'
   records put 1,226 interurban crashes in "other" in 2023, against none in 2022, and 364 on roads
-  through towns, where conventional roads fall from 885 to 508; in 2024 their streets go from
-  14,634 crashes to none, and in 2025 back to 15,179, while their urban crashes in "other" fall
-  from 14,993 to 98. The rule cannot see a move in a year when the zone's total changes by half the
-  move or more: in 2020, when the Catalan records' interurban crashes fell from 8,420 to 5,432,
-  they code 232 of them as "other" (`TIPO_VIA = 14`), against none in 2019 and 2021, and the rule
-  does not flag that year. Never read a road group's series across those years in those regions.
+  through towns, where conventional roads fall from 885 to 508; in 2024 their streets go from 14,634
+  crashes to none, and in 2025 back to 15,179, while their urban crashes in "other" fall from 14,993
+  to 98. The rule cannot see a move in a year when the zone's total changes by half the move or
+  more: in 2020, when the Catalan records' interurban crashes fell from 8,420 to 5,432, they code
+  232 of them as "other" (`TIPO_VIA = 14`), against none in 2019 and 2021, and the rule does not
+  flag that year. Never read a road group's series across those years in those regions.
 - `TIPO_VIA = 5` (dual-carriageway conventional road) falls from 6.8% to 1.8% of crashes between 2020
   and 2021 while `TIPO_VIA = 6` rises from 17.9% to 21.4% and their sum stays near 23%: the
   dual/single carriageway split is not comparable across 2020-2021, so conventional roads are
   taken as codes 4 to 6 together.
 - `ZONA = 4` (urban motorway or dual carriageway) falls from 0.6-0.7% of crashes in 2016-2018 to
-  0.1% or less from 2019, except 0.4% in 2021 (390 crashes, none of them in the four Catalan
-  provinces); the grouped zone is unaffected.
+  0.1% or less a year from 2019, except 0.4% in 2021 (390 crashes, none of them in the four Catalan
+  provinces). Madrid city's records give it to 617, 580 and 601 crashes in 2016-2018 and to eight
+  from 2019: 65% of all the crashes with that zone in 2016-2024 are Madrid city's of 2016-2018. The
+  grouped zone is unaffected. The association analysis keeps the zone and reports its odds ratios
+  with and without Madrid city's 2016-2018 records (`reports/tables/q3_regime_sensitivity.csv` and
+  `reports/tables/q3_regime_locations.csv`).
+- `TIPO_ACCIDENTE`, the crash type, is coded differently in some places and years (counts by place,
+  year and code in `reports/tables/dgt_audit_place_coding.csv`, from `dgt_coding.place_coding`):
+  - The four Catalan provinces never use code 10 (fall) or 5 (chain collision), and use 8 (animal
+    struck) only from 2023. Their falls carry code 9 (overturn on the carriageway), except most of
+    Barcelona city's in 2016 (below): in every province and year 2016-2023, as many of their crashes
+    with a death or a hospital admission within 24 hours carry code 9 as the Servei Català de
+    Trànsit file counts falls on the road ("Caiguda en la via";
+    `reports/tables/dgt_audit_fall_coding.csv`). The association analysis reads code 9 in those
+    provinces as a fall (`features.CATALAN_FALL_CODE`), which also moves their few true overturns
+    there.
+  - Barcelona city's records (municipality `08019`) move most rear-end collisions (4) to "other"
+    (20) between 2016 and 2018: 2,400 rear-end collisions in 2016, 690 in 2017 and at most 106 a
+    year after, while "other" goes from 5% of the city's crashes to 24% and then at least 29%. Code
+    9 goes from 25 crashes in 2016 to 715 in 2017, and code 19 (other run-offs to the right) from
+    807 to 199. In 2016 the city's records give code 9 only to the falls with a death or a hospital
+    admission within 24 hours, and code 19 to most of the others: 16 of the 25 crashes coded 9 had
+    such an outcome, as many as the Servei Català de Trànsit file counts falls in the city that
+    year, against 2 of the 807 coded 19 and 2-6% of those coded 9 in each later year, while codes 9
+    and 19 together hold 832 to 914 crashes a year in 2016-2018; from 2017 they give "other" to at
+    most 1.1% of their crashes with such an outcome a year and to 25-34% of the others
+    (`reports/tables/dgt_audit_city_coding.csv`, from `dgt_coding.city_coding`; the checks are
+    `dgt_coding.city_checks`). The city's records also give the crash type according to the outcome:
+    "other" is 0.5% of their crashes with a death or a hospital admission within 24 hours and 27% of
+    the others, and rear-end and chain collisions 10.3% and 5.0%. Every other city and province with
+    at least 300 such crashes gives "other" at least 0.3 times as large a share of them as of the
+    others, and rear-end and chain collisions a smaller share. The association analysis does not
+    read the crash type there (`features.CITY_NOT_READ_FIELDS`;
+    `reports/tables/q3_crash_type_recording.csv`).
+  - Madrid city's records code two to five head-on (1) and 62 to 66 side collisions (3) a year in
+    2016-2018, against 162 to 212 and 551 to 965 from 2019, and give the run-off codes (11 to 19)
+    to 1-2% of their crashes a year, against 7-9% from 2019.
+  - The Basque Country's records give no crash code 10 (fall) in 2016, against 307 to 654 a year
+    after, and give code 5 (chain collision) to 8% of their crashes in 2016, against at most 2%
+    later. In 2017-2020 they give code 6 (collision with an obstacle) to 9-10% of their crashes a
+    year and the run-off codes to 4-5%, against 1% and 17% in 2016 and 1-3% and 21-26% from 2021,
+    while the rest of Spain's records hold both shares steady. They give "other" (20) to 12-18% of
+    their crashes a year in 2016-2020, against 2% in the rest of Spain's records, then to 32% in
+    2021 and to 3-4% from 2022. They give code 9 (overturn on the carriageway) to 4-8% of their
+    crashes a year in 2016-2022, against 0.6-0.8% in the rest of Spain's records, and to 2% from
+    2023, while code 10 (fall) goes from 7-10% of their crashes a year in 2017-2021 to 13-15% from
+    2022. Some of their falls may have carried code 9 until then, as all the Catalan records' falls
+    do, but the Basque records use both codes in every year from 2017, so the two cannot be told
+    apart crash by crash. The association analysis reads their code 9 as published, as a run-off
+    or overturn; refitted without the Basque Country's records, no crash type's odds ratio moves
+    by more than 6% (for a death, a run-off or overturn from 2.17 to 2.16 and a fall from 0.78 to
+    0.81; `reports/tables/q3_regime_sensitivity.csv`).
+  - The crash explorer reads code 9 in the four Catalan provinces as a fall too (`crash_cells`,
+    through `features.crash_type_codes`), so it counts no Catalan overturn; Barcelona city's crashes
+    coded 19 in 2016, most of them falls without a death or a hospital admission within 24 hours,
+    count as run-offs there. Wherever a selection picks a crash type or breaks crashes down by it, a
+    note names each set of records above whose region and years the selection includes, and for one
+    region says what those records do in the years selected: the Catalan provinces' in every year;
+    Barcelona city's in every year, by the outcome (codes 9 and 19 in 2016, "other" from 2017);
+    Madrid city's in 2016-2018, with their head-on and side collisions and their run-off codes (11
+    to 19), which they give to 1-2% of their crashes a year against 7-9% from 2019; and the Basque
+    Country's in every year: no code 10 and 8% code 5 in 2016, code 6 (collision with an obstacle)
+    for 9-10% of their crashes a year and the run-off codes for 4-5% in 2017-2020, against 1-3% and
+    17-26% in their other years, "other" for 12-18% a year in 2016-2020 and 32% in 2021 and code 9
+    for 4.0-8.4% in 2016-2022, against 2% and 0.6-0.8% in the rest of Spain's records and 3-4% and
+    1.8% in their own later years, and code 10 for 13-15% from 2022, against at most 10% in
+    their earlier years and in the rest of Spain's records (`dgt_coding.crash_type_codings`, which
+    takes those years from the checks on the place table, `regional_break_checks`). The city-years
+    whose lighting, weather or road surface the association analysis leaves unread
+    (`q3_city_year_recording`) change none of the explorer's figures, which count crashes by none of
+    those fields; the explorer's notes say so.
+- Some records code missing values their own way in some years. The Basque Country's give the
+  weather, road surface and alignment "unknown" to 60%, 49% and 13% of their 2016 crashes, against
+  at most 24%, 25% and 2% later, and give lighting, weather and surface "not specified" to 463
+  crashes each in 2024. The later peak of the first two, in 2023, comes from Donostia/San
+  Sebastián's street crashes, whose records fill both fields in according to the outcome that year
+  (above): among the Basque crashes of that year outside those streets the shares are 14% and 14%.
+  Andalusia's give the weather "unknown" to 9-20% and the road surface to 9-19% of their crashes a
+  year in 2016-2018, against at most 3% and 2% from 2019. The association analysis keeps these
+  missing values as levels of their own, except in the city-years above, and is refitted without
+  the Catalan provinces' records, the Basque Country's, Madrid city's of 2016-2018 and Andalusia's
+  of 2016-2018 in turn (`models.REGIMES`; `reports/tables/q3_regime_sensitivity.csv`).
 - `NUDO = 1` (at a junction) rises from 38-40% of crashes in 2016-2022 to 43.5-43.7% in
   2023-2025, and `NUDO_INFO = 999` from under 1% to about 15%. From 2023 the four Catalan provinces
   code `NUDO` the wrong way round (their at-junction share goes from 35-42% to 62-64%, elsewhere it
@@ -304,6 +430,19 @@ year and province by province.
   provinces. The Basque records put 999 in five condition fields of 11% of their crashes in 2024
   alone. `TITULARIDAD_VIA = 999` appears in 14.8% of 2021 rows (all urban `ZONA 3`). Never run
   complete-case trend comparisons on these fields.
+- In the three Basque provinces `TITULARIDAD_VIA` follows the year, not the road. The N- roads are
+  coded 3 (provincial council) in 2016-2020 and 5 ("Otra") from 2021 (348-457 interurban crashes a
+  year coded 3, then 392-491 coded 5); in 2017-2020, 8-11% of the interurban crashes on numbered
+  roads are coded 4 (municipal), against at most 0.2% in the other years; the A-8 in Bizkaia is
+  coded 5 in 2016, and the AP- roads, coded 1 or 3 until 2020 (857 of 862 crashes), are coded 2 from
+  2021. The Ministry's yearbook counts the Basque provincial councils' networks with the regional
+  ones (note (2) of its table 1.2.13), so `dgt_coding.on_measured_network` counts a crash on a
+  numbered Basque road (A-, AP-, N-, BI-, GI-) as on the measured networks whatever its code
+  (`road_class_basque_owner_coding`). In 2016 the Álava and Gipuzkoa records leave most of their
+  roads unnamed: no crash is on a GI- road (480 in 2017) and, in Álava, none on an A- road but the
+  A-1, while "No inventariada" holds 871 of the two provinces' 1,239 interurban crashes (20 in
+  2017). For those crashes the owner code alone decides: 863 are coded 3 and counted, and 8, with
+  1 death, are coded 5 and left out.
 - `CONDICION_VIENTO = 1` jumps from 0.2-1.2% in every other year to 24.6% in 2021 alone, nearly all
   of it the Catalan provinces' crashes, a reporting artefact to keep out of cross-year comparisons.
 - `KM` is null in about 62% of rows in most years but 46-48% in 2019, 2020 and 2022, where a
@@ -466,7 +605,7 @@ figure from them.
 | `ine/ine_poblacion_edad_simple_sexo.csv` | 1 January 2002 to 1 January 2026 | INE table 56934 extract: residents of Spain by single year of age (0-104 and "105 y más", plus the overlapping aggregates "85 y más" and "100 y más") x sex; rebuilt by `scripts/fetch_ine.py --table single_age` |
 | `cores/cores_consumos_pp.xlsx` | 1996-2026, monthly | CORES consumption of petroleum products in tonnes. The `Gasolinas` and `Gasoleos` sheets carry the automotive subtotals, whose sum is national road fuel, complete monthly from January 1996. Each subtotal is the sum of the product columns before it (biofuels included, checked to one part in a million) and each sheet gives the mass share of biofuel. It measures fuel sold, not distance |
 | `transportes/peaje_trafico_total.xls` | 1990-2026, monthly | Boletín Estadístico Online: average daily intensity and vehicle-kilometres on the whole state toll-motorway network. The `LONGITUD` column records the network length in service, which falls as concessions expire, so the series is a traffic index, never a denominator |
-| `transportes/carreteras_2025.pdf` | 2004-2025, annual | The road-traffic series of the yearbook *Los transportes y las infraestructuras 2025* (tables 1.2.13 to 1.2.17, published by the Dirección General de Carreteras on 4 December 2026; downloaded under its own name). Each edition repeats every year: this one revises 2021, by 1.3% (239,946 to 243,041 million vehicle-km, most of it on autovías and free motorways), and no other year, without a note saying why. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total (one part in ten thousand: 2009 is 0.002% short). Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 7.0%-9.1% of interurban deaths in the crash microdata (2016-2025) are on roads of municipal, other or unspecified owners, the Catalan crashes on numbered roads being read by the road's name (`dgt_coding.on_measured_network`) and the 2025 deaths recorded with placeholders left out. The 2025 figures are partly estimated: the regional and provincial networks keep their 2024 lengths, and the traffic of the regions that sent no counts for 2025 (Álava, Andalusia, Aragon, Cantabria, Catalonia and La Rioja) is extrapolated from the others' growth |
+| `transportes/carreteras_2025.pdf` | 2004-2025, annual | The road-traffic series of the yearbook *Los transportes y las infraestructuras 2025* (tables 1.2.13 to 1.2.17, published by the Dirección General de Carreteras on 4 December 2026; downloaded under its own name). Each edition repeats every year: this one revises 2021, by 1.3% (239,946 to 243,041 million vehicle-km, most of it on autovías and free motorways), and no other year, without a note saying why. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total (one part in ten thousand: 2009 is 0.002% short). Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 6.3%-8.9% of interurban deaths in the crash microdata (2016-2025) are on roads of municipal, other or unspecified owners, the owner of a numbered Catalan or Basque road being read from its name (`dgt_coding.on_measured_network`) and the 2025 deaths recorded with placeholders left out. The 2025 figures are partly estimated: the regional and provincial networks keep their 2024 lengths, and the traffic of the regions that sent no counts for 2025 (Álava, Andalusia, Aragon, Cantabria, Catalonia and La Rioja) is extrapolated from the others' growth |
 | `transportes/movilia_2006.xls` | 2006 | MOVILIA 2006 daily-mobility tables, of which the code reads residents by province (table 9) and trips by main mode on an average working day and an average weekend day, by province (table 61) and by sex and age (table 64); the mode is "coche o moto", with no driver/passenger split |
 | `transportes/movilia_2007.xls` | 2007 | MOVILIA 2007 long-distance tables, of which the code reads journeys over 50 km by sex, age and main mode (table 13); journeys of drivers and passengers, not kilometres |
 

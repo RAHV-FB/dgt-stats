@@ -36,13 +36,19 @@ def test_catalan_numbered_roads_are_on_the_measured_networks_whatever_their_owne
     assert dgt_coding.on_measured_network(frame).tolist() == [True] * 7 + [False]
 
 
-def test_outside_catalonia_only_the_owner_code_puts_a_crash_on_the_measured_networks() -> None:
-    # Andalusia's A- roads are the region's and the Basque N- roads the Diputaciones': outside the
-    # Catalan provinces a road's name says nothing of its owner.
-    for province in (41, 20):
-        frame = _roads(province)
-        assert not dgt_coding.numbered_network_road(frame).any()
-        assert dgt_coding.on_measured_network(frame).tolist() == [True] + [False] * 7
+def test_outside_the_name_rules_regions_only_the_owner_code_puts_a_crash_on_the_networks() -> None:
+    # Andalusia's A- roads are the region's: outside the provinces whose records a name rule reads,
+    # a road's name says nothing of its owner.
+    frame = _roads(41)
+    assert not dgt_coding.numbered_network_road(frame).any()
+    assert not dgt_coding.basque_numbered_road(frame).any()
+    assert dgt_coding.on_measured_network(frame).tolist() == [True] + [False] * 7
+    # In the Basque provinces the Basque rule reads its own names, the A-, AP-, N-, BI- and GI-
+    # roads, whatever their owner code, and not the Catalan ones (C-, B-, LL-, BV-, GIP-).
+    frame = _roads(20)
+    assert not dgt_coding.numbered_network_road(frame).any()
+    assert dgt_coding.basque_numbered_road(frame).tolist() == [True, True] + [False] * 6
+    assert dgt_coding.on_measured_network(frame).tolist() == [True, True] + [False] * 6
 
 
 def test_barcelonas_rondes_inside_the_city_keep_their_owner_code() -> None:

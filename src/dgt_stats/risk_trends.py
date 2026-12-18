@@ -1326,17 +1326,20 @@ def interurban_network_coverage() -> pd.DataFrame:
     bodies. The microdata (2016 onwards) record the road's owner (``TITULARIDAD_VIA``) and name, so
     the share of interurban deaths outside the counted networks can be measured year by year, with
     the rule of the road-type comparison (:func:`dgt_coding.on_measured_network`): the owner code,
-    and in the four Catalan provinces, whose records code the owner by the outcome, also the
-    road's name. ``deaths_counted_network`` are the deaths inside the networks and
-    ``deaths_outside`` the rest; ``deaths_named_in`` are the Catalan deaths the road's name puts
-    inside although their owner code does not, and ``deaths_municipal`` and ``deaths_other_owner``
-    the deaths outside coded municipal (4) and other (5). ``deaths_placeholder`` are the deaths of
-    the Catalan records whose road and circumstances are placeholders
-    (:func:`dgt_coding.placeholder_records`): they are in neither group, and ``outside_share`` is
-    ``deaths_outside`` over the deaths in the two groups. ``outside_share_rest`` is the same share
-    without the Catalan provinces (``deaths_rest``, ``deaths_outside_rest``), whose owner codes
-    change with the outcome and the year. ``deaths_series`` is the yearbook's interurban count for
-    the same year, against which the microdata total is checked.
+    and in the four Catalan provinces, whose records code the owner by the outcome, and the three
+    Basque provinces, whose records code the same road's owner differently from year to year, also
+    the road's name. ``deaths_counted_network`` are the deaths inside the networks and
+    ``deaths_outside`` the rest; ``deaths_named_in`` are the deaths the road's name puts inside
+    although their owner code does not, ``deaths_named_in_basque`` the Basque ones among them (the
+    rest are Catalan), and ``deaths_municipal`` and ``deaths_other_owner`` the deaths outside coded
+    municipal (4) and other (5). ``deaths_placeholder`` are the deaths of the Catalan records whose
+    road and circumstances are placeholders (:func:`dgt_coding.placeholder_records`): they are in
+    neither group, and ``outside_share`` is ``deaths_outside`` over the deaths in the two groups.
+    ``outside_share_rest`` is the same share without the Catalan and Basque provinces
+    (``deaths_rest``, ``deaths_outside_rest``), whose owner codes change with the outcome or the
+    year and are read by the road's name: there the owner code alone decides. ``deaths_series`` is
+    the yearbook's interurban count for the same year, against which the microdata total is
+    checked.
     """
     crashes = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=COVERAGE_COLUMNS)
     crashes = crashes[crashes.zone == "interurban"]
@@ -1347,7 +1350,8 @@ def interurban_network_coverage() -> pd.DataFrame:
     by_owner = owner.isin(dgt_coding.NETWORK_OWNERS).fillna(False).to_numpy(dtype=bool)
     municipal = owner.eq(dgt_coding.MUNICIPAL_OWNER).fillna(False).to_numpy(dtype=bool)
     other = owner.eq(dgt_coding.OTHER_OWNER).fillna(False).to_numpy(dtype=bool)
-    rest = ~dgt_coding.catalan(crashes).to_numpy(dtype=bool)
+    basque = dgt_coding.basque(crashes).to_numpy(dtype=bool)
+    rest = ~(dgt_coding.catalan(crashes).to_numpy(dtype=bool) | basque)
     year = crashes.ANYO
 
     def total(mask: np.ndarray | None = None) -> pd.Series:
@@ -1360,6 +1364,7 @@ def interurban_network_coverage() -> pd.DataFrame:
             "deaths_placeholder": total(~read),
             "deaths_counted_network": total(read & inside),
             "deaths_named_in": total(read & inside & ~by_owner),
+            "deaths_named_in_basque": total(read & inside & ~by_owner & basque),
             "deaths_municipal": total(read & ~inside & municipal),
             "deaths_other_owner": total(read & ~inside & other),
             "deaths_outside": total(read & ~inside),
@@ -1387,6 +1392,7 @@ def interurban_network_coverage() -> pd.DataFrame:
             "deaths_placeholder": int,
             "deaths_counted_network": int,
             "deaths_named_in": int,
+            "deaths_named_in_basque": int,
             "deaths_municipal": int,
             "deaths_other_owner": int,
             "deaths_outside": int,

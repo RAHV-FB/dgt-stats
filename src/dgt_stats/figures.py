@@ -71,9 +71,9 @@ def _year_runs(years: list[int]) -> list[str]:
 
 
 def _number_word(value: int) -> str:
-    """A small count in words."""
-    words = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
-    return words[value] if 0 <= value < len(words) else str(value)
+    """A small count in words, as running prose writes it."""
+    words = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+    return words[value] if 0 <= value < len(words) else f"{value:,}"
 
 
 def _join_words(items: list[str]) -> str:
@@ -516,6 +516,10 @@ def _factor_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
 # The model table keeps DGT's Spanish name for a road type; the figure uses the English one that
 # the crash-circumstances page and its tables use.
 FOREST_LEVELS = {"autovía": "dual carriageway"}
+# A level with more than this share of its crashes in one recording regime's records
+# (``models.REGIMES``) is named in the caption beside its odds ratio refitted without them, as the
+# severity page's ``MAX_REGIME_SHARE`` notes Table 1's rows.
+CONCENTRATED_SHARE = 0.5
 
 
 def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
@@ -561,28 +565,78 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         )
     years = coefficients[coefficients.predictor == "year"].level.astype(int)
     # The fields the regression does not read in the Catalan records, from the table, and of them
-    # those the records fill in according to the outcome.
+    # those the records fill in according to the outcome; and those it does not read in Barcelona
+    # city's.
     not_read = set(nuisance.predictor[nuisance.level == features.NOT_READ])
-    unread = tuple(name for name in features.PREDICTORS if name in not_read)
+    unread = tuple(
+        name
+        for name in features.PREDICTORS
+        if name in not_read and name in features.NOT_READ_FIELDS
+    )
+    city_unread = tuple(
+        name
+        for name in features.PREDICTORS
+        if name in not_read and name in features.CITY_NOT_READ_FIELDS
+    )
+    if not_read - set(unread) - set(city_unread):
+        raise ValueError(f"s1 forest plot: unexplained not-read fields: {sorted(not_read)}")
+    # And the city-years outside Catalonia whose records fill some fields in according to the
+    # outcome, which it does not read there (``features.city_year_rows``).
+    in_cells = nuisance.level == features.NOT_READ_CITY_YEAR
+    city_years = summaries.read_model_table("q3_city_year_recording")
+    cells = features.city_years_not_read(city_years)
+    if bool(in_cells.any()) != (len(cells) > 0) or set(nuisance.predictor[in_cells]) != {
+        field for fields in cells.fields for field in fields
+    }:
+        raise ValueError("s1 forest plot: the city-years left unread are not the table's")
+    filled = tuple(name for name in unread if name in features.OUTCOME_FILLED_FIELDS)
     others = tuple(name for name in unread if name not in features.OUTCOME_FILLED_FIELDS)
-    filled = f"all but the {features.labels_in_text(others)}" if others else "them"
+    unread_parts = [f"the Catalan records' {features.labels_in_text(filled)}"] if filled else []
+    if city_unread:
+        unread_parts.append(f"Barcelona city's {features.labels_in_text(city_unread)}")
+    if len(cells):
+        unread_parts.append(f"some fields of {_number_word(len(cells))} city-years")
+    unread_note = (
+        f"; fields recorded according to the outcome are not read ({_join_words(unread_parts)})"
+        + (f", nor the Catalan {features.labels_in_text(others)}" if others else "")
+        if unread_parts
+        else ""
+    )
+    # The levels with most of their crashes in one recording regime's records, beside their odds
+    # ratio refitted without those records.
+    refits = summaries.read_model_table("q3_regime_sensitivity")
+    refits = refits[(refits.outcome == "fatal") & ~refits.is_nuisance.astype(bool)]
+    held = list(
+        refits[1 - refits.crashes_without / refits.crashes > CONCENTRATED_SHARE].itertuples()
+    )
+    early = f"{years.min()}–{features.EARLY_REGIME_LAST_YEAR}"
+    records = {
+        "catalonia": "Catalan",
+        "basque_country": "Basque",
+        "madrid_city_2016_2018": f"Madrid city's of {early}",
+        "andalusia_2016_2018": f"Andalusia's of {early}",
+    }
+    if not {row.regime for row in held} <= set(records):
+        raise ValueError(f"s1 forest plot: regimes without a name: {[r.regime for r in held]}")
+    held_note = (
+        "; "
+        + _join_words(
+            [f"most “{held[0].level}” crashes are {records[held[0].regime]}"]
+            + [f"most “{row.level}” ones are {records[row.regime]}" for row in held[1:]]
+        )
+        + ": without them, "
+        + _join_words([f"{row.odds_ratio_without:.2f}" for row in held])
+        if held
+        else ""
+    )
     captions["s1_forest_fatal"] = _caption(
         "Odds ratios for at least one death in an injury crash, by crash circumstance, from a "
-        "logistic regression that also includes the year, against reference levels (hollow "
-        f"markers), with 95% intervals, Spain, {years.min()}–{years.max()}; zone and road "
-        "type describe one location between them and are read together"
+        "logistic regression with the year, against reference levels (hollow markers), with 95% "
+        f"intervals, Spain, {years.min()}–{years.max()}; zone and road type are read together"
         + note
-        + (
-            "; levels that record a missing value are in the model but not drawn"
-            if len(nuisance)
-            else ""
-        )
-        + (
-            f"; {features.labels_in_text(unread)} are read outside Catalonia only, whose records "
-            f"fill {filled} in according to the outcome"
-            if unread
-            else ""
-        ),
+        + ("; missing-value levels are fitted but not drawn" if len(nuisance) else "")
+        + unread_note
+        + held_note,
         MICRODATA_SOURCE,
         f"{n_model:,} crashes",
     )
