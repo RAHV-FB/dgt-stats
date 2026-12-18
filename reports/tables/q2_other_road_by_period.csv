@@ -1,3 +1,4 @@
-period,crashes,fatal_crashes,street_crashes,share_of_row,street_share,fatal_share
-2016-2023,30025,798,12992,0.6055,0.4327,0.0266
-2024,19563,212,16217,0.3945,0.829,0.0108
+period,recoded,first_year,last_year,crashes,fatal_crashes,street_crashes,share_of_row,street_share,fatal_share
+2016-2023,False,2016,2023,30025,798,12992,0.56,0.4327,0.0266
+2024,True,2024,2024,19563,212,16217,0.3649,0.829,0.0108
+2025,False,2025,2025,4025,110,1728,0.0751,0.4293,0.0273

@@ -8,14 +8,19 @@ from __future__ import annotations
 
 import pandas as pd
 
-from dgt_stats import codes, labels
+from dgt_stats import labels
 
+# DGT's road-type codes in the road groups the crash explorer shows. Conventional roads are codes 4
+# to 6 together: the records for the four Catalan provinces code almost every conventional road as
+# one with a dual carriageway (5) until 2020 and as a single carriageway (6) from 2021, so the two
+# kinds are not comparable across those years (docs/data_sources.md). Dual carriageways are the
+# autovías (3).
 ROAD_GROUP_BY_TYPE: dict[int, str] = {
     1: "motorway",
     2: "motorway",
     3: "dual_carriageway",
-    5: "dual_carriageway",
     4: "conventional",
+    5: "conventional",
     6: "conventional",
     9: "urban_street",
     7: "other",
@@ -47,7 +52,7 @@ def road_group(tipo_via: pd.Series) -> pd.Series:
 
 
 def add_fields(df: pd.DataFrame) -> pd.DataFrame:
-    """Return a copy of ``df`` with outcome flags, groupings, status companions and English labels."""
+    """Return a copy of ``df`` with outcome flags and groupings."""
     out = df.copy()
 
     deaths = out["TOTAL_MU30DF"].fillna(0).astype("int32")
@@ -71,12 +76,6 @@ def add_fields(df: pd.DataFrame) -> pd.DataFrame:
     friday_night = (weekday == 5) & (hour >= 20)
     out["weekend"] = (weekday.isin([6, 7]) | friday_night).fillna(False).astype(bool)
 
-    for column in codes.CONDITION_COLUMNS:
-        out[f"status_{column}"] = codes.status(column, out[column]).astype("string")
-
-    for column in labels.LABELLED_COLUMNS:
-        out[f"{column}_label"] = labels.english(column, out[column])
-
     return out
 
 
@@ -90,6 +89,4 @@ DERIVED_COLUMNS: tuple[str, ...] = (
     "hour_band",
     "night",
     "weekend",
-    *(f"status_{column}" for column in codes.CONDITION_COLUMNS),
-    *(f"{column}_label" for column in labels.LABELLED_COLUMNS),
 )

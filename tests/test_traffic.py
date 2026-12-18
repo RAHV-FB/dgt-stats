@@ -1,3 +1,5 @@
+import re
+
 import pandas as pd
 import pytest
 
@@ -62,7 +64,7 @@ def test_the_two_series_agree_on_the_shape_of_a_spanish_year() -> None:
     assert seasonal_fuel.corr(seasonal_toll) > 0.7
     assert seasonal_fuel.idxmax() == 7 and seasonal_toll.idxmax() == 8
     # The toll network is holiday traffic and swings far harder than national fuel sales, which
-    # is why the policy page treats the two as different measurements rather than one exposure.
+    # is why the seasons page treats the two as different measurements rather than one exposure.
     assert seasonal_toll.max() - seasonal_toll.min() > 3 * (
         seasonal_fuel.max() - seasonal_fuel.min()
     )
@@ -72,24 +74,186 @@ def test_measured_interurban_kilometres_parse_every_year_and_add_up() -> None:
     from dgt_stats.paths import ROAD_TRAFFIC_PATH
 
     if not ROAD_TRAFFIC_PATH.exists():
-        pytest.skip("the Ministry's yearbook chapter is not in data/raw")
+        pytest.skip("the Ministry's road-traffic series is not in data/raw")
     km = io_traffic.read_road_traffic().set_index("year")
-    assert list(km.index) == list(range(2004, 2024))
+    assert list(km.index) == list(range(2004, 2026))
     parts = km[list(io_traffic.ROAD_TRAFFIC_COLUMNS)].sum(axis=1)
-    assert ((parts - km.total).abs() / km.total <= 1e-4).all()
+    # The four types add up to the published total within 5 million vehicle-km in every year: the
+    # 2009 row is 5 short, as in the 2023 edition, and no other year is more than 1 apart.
+    gap = parts - km.total
+    assert io_traffic.ROAD_TRAFFIC_SUM_TOLERANCE == 5
+    assert gap.loc[2009] == -5 and (gap.drop(2009).abs() <= 1).all()
     # Two rows pinned to the printed table, so a shifted column cannot pass.
     assert km.loc[2023, "autovia_free_motorway"] == 140_043
     assert km.loc[2023, "conventional_heavy_share"] == pytest.approx(0.086)
     assert km.loc[2004, "total"] == 241_715
+    # The 2025 edition adds 2024 and 2025 and revises 2021, most of it on autovías, with the
+    # heavy-vehicle shares of conventional roads and of the whole network; toll motorways keep
+    # the 2023 edition's figure.
+    assert km.loc[2025, "total"] == 271_353
+    assert km.loc[2024, "total"] == 262_020
+    assert km.loc[2021, "total"] == 243_041
+    assert km.loc[2021, "autovia_free_motorway"] == 128_712
+    assert km.loc[2021, "toll_motorway"] == 13_563
+    assert km.loc[2021, "conventional_heavy_share"] == pytest.approx(0.084)
+    assert km.loc[2021, "heavy_share"] == pytest.approx(0.123)
     shares = [f"{name}_heavy_share" for name in io_traffic.ROAD_TRAFFIC_COLUMNS]
     assert km[shares].stack().between(0.03, 0.25).all()
 
 
-def test_road_fuel_carries_its_published_biofuel_share() -> None:
+def test_the_latest_year_of_measured_kilometres_is_partly_estimated() -> None:
+    """The long-run notes say the latest year of the Ministry's series is partly estimated: the
+    edition's own notes say some administrations sent no counts for it and their traffic was
+    estimated."""
+    import pymupdf
+
+    from dgt_stats.paths import ROAD_TRAFFIC_PATH
+
+    if not ROAD_TRAFFIC_PATH.exists():
+        pytest.skip("the Ministry's road-traffic series is not in data/raw")
+    latest = int(io_traffic.read_road_traffic().year.max())
+    text = " ".join(" ".join(page.get_text().split()) for page in pymupdf.open(ROAD_TRAFFIC_PATH))
+    assert re.search(rf"No se ha recibido datos de [^.]+ en {latest}\. Se ha estimado", text)
+    assert f"Se ha estimado el tráfico {latest}" in text
+    # The notes say the regional and provincial networks keep the year before's lengths, the
+    # latest published: table 1.2.14's note (1).
+    assert (
+        f"el dato de longitud considerado corresponde al año {latest - 1} "
+        "(último dato oficial publicado)"
+    ) in text
+
+
+def test_the_register_names_whose_traffic_the_latest_year_estimates() -> None:
+    """docs/data_sources.md says whose traffic in the latest year table 1.2.15's notes estimate:
+    the administrations of note (3), which sent no counts, grown with the regions' growth; the
+    Balearic island councils whose latest counts are older, grown the same way (note 7); and other
+    provincial councils, estimated from the councils' growth or from a curve fitted to the counts
+    received (notes 4 and 5)."""
+    import pymupdf
+
+    from dgt_stats.paths import PROJECT_ROOT, ROAD_TRAFFIC_PATH
+
+    if not ROAD_TRAFFIC_PATH.exists():
+        pytest.skip("the Ministry's road-traffic series is not in data/raw")
+    latest = int(io_traffic.read_road_traffic().year.max())
+    text = " ".join(" ".join(page.get_text().split()) for page in pymupdf.open(ROAD_TRAFFIC_PATH))
+    register = (PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8")
+    row = next(
+        line
+        for line in register.splitlines()
+        if line.startswith(f"| `transportes/{ROAD_TRAFFIC_PATH.name}`")
+    )
+    row = row[row.index(f"The {latest} figures are partly estimated") :]
+    # Note (3): every administration it names is named, in English where the name differs.
+    named = re.search(rf"No se ha recibido datos de ([^.]+) en {latest}\.", text)
+    assert named
+    names = re.split(r", | y ", named.group(1))
+    english = {"Andalucía": "Andalusia", "Aragón": "Aragon", "Cataluña": "Catalonia"}
+    assert len(names) == 6 and "Álava" in names
+    for name in names:
+        assert english.get(name, name) in row, name
+    assert f"the regions' growth from {latest - 1} to {latest} (note 3)" in row
+    assert (
+        "aplicando el crecimiento producido por el tráfico de las CCAA comparando el año "
+        f"{latest - 1} y el año {latest}"
+    ) in text
+    # Note (7): the island councils whose latest counts are older, grown as in note (3).
+    islands = re.search(
+        r"Los datos de (\w+) y (\w+) son del año (\d{4}) y de (\w+) (\d{4}), incrementado como en "
+        r"el punto 3\.",
+        text,
+    )
+    assert islands
+    first, second, year, third, third_year = islands.groups()
+    assert (
+        f"three Balearic island councils, {first}'s and {second}'s of {year} and {third}'s of "
+        f"{third_year} (note 7)"
+    ) in row
+    # Notes (4) and (5): other provincial councils, by the growth of those that had counts or by
+    # a curve fitted to the counts received; the register gives neither the growth nor the curve.
+    assert (
+        f"resultado del crecimiento {latest - 1}-{latest} de las diputaciones que disponían de "
+        "datos"
+    ) in text
+    assert (
+        f"Se ha estimado el tráfico {latest} mediante la curva polinómica" in text
+        and f"basada en los datos de comunidades y diputaciones recibidos en {latest}" in text
+    )
+    assert (
+        "other provincial councils is estimated from the growth of the councils that sent counts "
+        "or from a curve fitted to the counts received (notes 4 and 5)"
+    ) in row
+    assert "1.68" not in row and "0.0066" not in row
+
+
+def test_the_current_edition_records_what_it_revised() -> None:
+    """The long-run notes state which years the current edition of the Ministry's series revised
+    against the edition it replaced, which is no longer kept: the record must name the current
+    edition and years that both editions hold."""
+    from dgt_stats import labels
+    from dgt_stats.paths import ROAD_TRAFFIC_PATH
+
+    if not ROAD_TRAFFIC_PATH.exists():
+        pytest.skip("the Ministry's road-traffic series is not in data/raw")
+    replaced, years = io_traffic.ROAD_TRAFFIC_REVISIONS[labels.ROAD_TRAFFIC_YEAR]
+    km = io_traffic.read_road_traffic()
+    assert int(km.year.max()) == labels.ROAD_TRAFFIC_YEAR > replaced
+    assert years and all(int(km.year.min()) <= year <= replaced for year in years)
+
+
+def test_the_road_traffic_reader_requires_the_types_to_add_up(monkeypatch) -> None:
+    """A row whose four types fall 5 million vehicle-km short of the published total, as the 2009
+    row does, is read; one 6 short stops the reader."""
+
+    class Page:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+        def get_text(self) -> str:
+            return self.text
+
+    def table(short: int) -> list[Page]:
+        # Printed as the table prints them: thousands with a point, decimals with a comma.
+        lines = [io_traffic.ROAD_TRAFFIC_TABLE, io_traffic.ROAD_TRAFFIC_TITLE]
+        for year, total in ((2004, 10_000), (2005, 11_000)):
+            parts = (1_000, 5_000, 1_000, total - 7_000 - (short if year == 2005 else 0))
+            cells = (cell for part in parts for cell in (f"{part:,}".replace(",", "."), "10,0"))
+            lines += [str(year), *cells, f"{total:,}".replace(",", "."), "12,5"]
+        return [Page("\n".join(lines))]
+
+    monkeypatch.setattr(io_traffic.pymupdf, "open", lambda path: table(5))
+    km = io_traffic.read_road_traffic().set_index("year")
+    assert list(km.index) == [2004, 2005] and km.loc[2005, "conventional"] == 3_995
+    assert km.loc[2005, "conventional_heavy_share"] == pytest.approx(0.1)
+    monkeypatch.setattr(io_traffic.pymupdf, "open", lambda path: table(6))
+    with pytest.raises(ValueError, match=r"do not add up to the total in \[2005\]"):
+        io_traffic.read_road_traffic()
+
+
+def test_road_fuel_does_not_depend_on_the_columns_it_does_not_read(tmp_path, monkeypatch) -> None:
+    """The reader takes the two automotive subtotals and nothing else: a CORES release that
+    relabels the biofuel shares beside them, which no analysis reads, gives the same series."""
+    import openpyxl
+
     fuel = io_traffic.read_cores_fuel()
-    shares = fuel[["petrol_bio_share", "diesel_bio_share"]]
-    # CORES reports the share from 2007; it is a fraction of each subtotal by mass.
-    assert shares[fuel.year < 2005].isna().all().all()
-    reported = shares[fuel.year >= 2008]
-    assert reported.notna().all().all()
-    assert ((reported >= 0) & (reported < 0.2)).all().all()
+    assert list(fuel.columns) == [
+        "period",
+        "year",
+        "month",
+        "petrol_tonnes",
+        "diesel_tonnes",
+        "road_fuel_tonnes",
+    ]
+    workbook = openpyxl.load_workbook(CORES_FUEL_PATH)
+    relabelled = 0
+    for sheet in io_traffic.CORES_SHEETS:
+        for row in workbook[sheet].iter_rows():
+            for cell in row:
+                if isinstance(cell.value, str) and cell.value.strip().startswith("% biocomb."):
+                    cell.value = "share of biofuel"
+                    relabelled += 1
+    assert relabelled == 2
+    copy = tmp_path / "cores.xlsx"
+    workbook.save(copy)
+    monkeypatch.setattr(io_traffic, "CORES_FUEL_PATH", copy)
+    pd.testing.assert_frame_equal(io_traffic.read_cores_fuel(), fuel)

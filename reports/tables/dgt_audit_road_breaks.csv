@@ -1,0 +1,14 @@
+community,zone,year,road_group,before,after,partner,partner_before,partner_after,zone_before,zone_after
+Basque Country,interurban,2017,conventional,331,1229,other,1355,226,2208,2012
+Basque Country,interurban,2017,other,1355,226,conventional,331,1229,2208,2012
+Basque Country,interurban,2021,other,194,589,conventional,1163,882,1770,1945
+Catalonia,interurban,2023,other,0,1226,dual_carriageway,1725,1368,7550,8077
+Catalonia,urban,2023,conventional,885,508,other,1,364,15509,15513
+Catalonia,urban,2023,other,1,364,conventional,885,508,15509,15513
+Catalonia,urban,2024,other,364,14993,urban_street,14634,0,15513,15361
+Catalonia,urban,2024,urban_street,14634,0,other,364,14993,15513,15361
+Catalonia,urban,2025,other,14993,98,urban_street,0,15179,15361,15612
+Catalonia,urban,2025,urban_street,0,15179,other,14993,98,15361,15612
+Madrid,urban,2019,dual_carriageway,601,1,urban_street,12623,13309,13307,13412
+Madrid,interurban,2025,motorway,311,535,dual_carriageway,1144,901,2619,2575
+Murcia,urban,2017,other,428,34,urban_street,1500,1952,1929,1990

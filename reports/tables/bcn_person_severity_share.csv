@@ -1,82 +1,81 @@
-dataset,unit,outcome,dimension,level,n,events,label,share,ci_low,ci_high,small_n
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,bicycle driver,819,11,bicycle driver,0.013431,0.00751587,0.0238894,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,bicycle passenger,8,0,bicycle passenger,0,0,0.324416,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,bus or coach driver,652,0,bus or coach driver,0,0,0.00585751,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,bus or coach passenger,677,16,bus or coach passenger,0.0236337,0.0145987,0.0380444,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,car driver,4671,3,car driver,0.000642261,0.000218446,0.00188678,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,car passenger,694,2,car passenger,0.00288184,0.000790645,0.0104463,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,heavy truck driver,154,1,heavy truck driver,0.00649351,0.00114715,0.0358621,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,heavy truck passenger,4,0,heavy truck passenger,0,0,0.4899,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,moped driver,324,7,moped driver,0.0216049,0.0105039,0.0439175,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,moped passenger,56,0,moped passenger,0,0,0.0641961,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,motorcycle driver,4040,132,motorcycle driver,0.0326733,0.0276198,0.0386147,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,motorcycle passenger,414,5,motorcycle passenger,0.0120773,0.00516935,0.0279571,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,not recorded driver,4,0,not recorded driver,0,0,0.4899,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,not recorded passenger,3,0,not recorded passenger,0,0,0.561506,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,other driver,85,2,other driver,0.0235294,0.00647638,0.0817886,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,other passenger,10,0,other passenger,0,-2.77556e-17,0.27754,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,pedestrian,1032,67,pedestrian,0.0649225,0.0514447,0.0816274,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,personal mobility vehicle driver,528,11,personal mobility vehicle driver,0.0208333,0.0116719,0.036917,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,personal mobility vehicle passenger,7,0,personal mobility vehicle passenger,0,0,0.354339,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,taxi driver,462,0,taxi driver,0,0,0.00824658,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,taxi passenger,65,1,taxi passenger,0.0153846,0.00272087,0.0821348,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,tram or train driver,21,0,tram or train driver,0,0,0.154644,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,tram or train passenger,17,1,tram or train passenger,0.0588235,0.0104601,0.269825,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,van or light truck driver,1061,1,van or light truck driver,0.000942507,0.000166391,0.0053195,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,van or light truck passenger,40,0,van or light truck passenger,0,-6.93889e-18,0.0876245,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,0-15,315,6,0-15,0.0190476,0.00875809,0.0409268,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,16-24,1947,17,16-24,0.00873138,0.00545855,0.013939,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,25-34,3566,53,25-34,0.0148626,0.0113811,0.0193883,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,35-44,3054,44,35-44,0.0144073,0.0107499,0.0192849,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,45-54,3308,52,45-54,0.0157195,0.0120077,0.0205547,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,55-64,2187,41,55-64,0.0187471,0.0138492,0.0253328,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,65-74,806,17,65-74,0.0210918,0.0132096,0.0335175,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,75+,564,30,75+,0.0531915,0.03751,0.0749186,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,not recorded,101,0,not recorded,0,-3.46945e-18,0.0366419,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,role,driver,12821,168,driver,0.0131035,0.0112758,0.0152229,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,role,passenger,1995,25,passenger,0.0125313,0.00850231,0.0184341,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,role,pedestrian,1032,67,pedestrian,0.0649225,0.0514447,0.0816274,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,bicycle,976,19,bicycle,0.0194672,0.0124975,0.0302049,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,bus_or_coach,1405,27,bus_or_coach,0.0192171,0.0132402,0.0278159,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,car,5644,26,car,0.00460666,0.00314571,0.00674154,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,heavy_truck,166,1,heavy_truck,0.0060241,0.00106417,0.0333302,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,moped,397,8,moped,0.0201511,0.0102454,0.0392545,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,motorcycle,4660,146,motorcycle,0.0313305,0.0267018,0.0367312,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,not_recorded,19,0,not_recorded,0,0,0.168184,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,other,111,5,other,0.045045,0.0193915,0.101136,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,personal_mobility_vehicle,632,13,personal_mobility_vehicle,0.0205696,0.0120596,0.0348728,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,taxi,592,6,taxi,0.0101351,0.00465301,0.0219339,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,tram_or_train,38,1,tram_or_train,0.0263158,0.00466047,0.134952,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,van_or_light_truck,1208,8,van_or_light_truck,0.00662252,0.00335945,0.0130136,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,female,4950,91,female,0.0183838,0.0149978,0.0225168,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,male,10815,169,male,0.0156264,0.013455,0.0181419,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,not recorded,83,0,not recorded,0,3.46945e-18,0.0442369,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,collision with a fixed object,599,10,collision with a fixed object,0.0166945,0.00909283,0.0304559,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,collision with an animal,19,0,collision with an animal,0,0,0.168184,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,fall (two-wheeler),786,14,fall (two-wheeler),0.0178117,0.0106391,0.0296748,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,fall inside a vehicle,991,23,fall inside a vehicle,0.0232089,0.0155142,0.0345858,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,front-side collision,2623,59,front-side collision,0.0224933,0.0174783,0.028905,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,head-on collision,296,9,head-on collision,0.0304054,0.0160771,0.0567667,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,multiple rear-end collision,748,0,multiple rear-end collision,0,0,0.00510959,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,not recorded,3,0,not recorded,0,0,0.561506,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,other,278,0,other,0,-8.67362e-19,0.0136304,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,other run-off-road,3,2,other run-off-road,0.666667,0.207655,0.93851,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,overturn (more than two wheels),13,0,overturn (more than two wheels),0,0,0.228102,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,pedestrian struck,1782,68,pedestrian struck,0.0381594,0.0302119,0.0480938,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,rear-end collision,3892,30,rear-end collision,0.00770812,0.00540468,0.0109824,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,run-off-road with collision,19,1,run-off-road with collision,0.0526316,0.00935175,0.246392,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,run-off-road with overturn,13,0,run-off-road with overturn,0,0,0.228102,True
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,side collision,3783,44,side collision,0.011631,0.0086757,0.0155771,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,shift,afternoon,7773,111,afternoon,0.0142802,0.0118723,0.017168,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,shift,morning,6436,110,morning,0.0170914,0.0142007,0.0205582,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,shift,night,1639,39,night,0.023795,0.0174548,0.0323623,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Ciutat Vella,777,7,Ciutat Vella,0.00900901,0.00437063,0.0184786,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Eixample,3987,77,Eixample,0.0193128,0.0154806,0.0240703,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Gràcia,803,13,Gràcia,0.0161893,0.00948506,0.0275006,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Horta-Guinardó,1189,24,Horta-Guinardó,0.020185,0.0136012,0.0298594,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Les Corts,1276,25,Les Corts,0.0195925,0.0133055,0.0287634,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Nou Barris,954,13,Nou Barris,0.0136268,0.00798059,0.0231745,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Sant Andreu,1180,7,Sant Andreu,0.0059322,0.00287645,0.0121945,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Sant Martí,2173,37,Sant Martí,0.0170272,0.0123782,0.0233807,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Sants-Montjuïc,1914,28,Sants-Montjuïc,0.014629,0.0101405,0.021062,False
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Sarrià-Sant Gervasi,1595,29,Sarrià-Sant Gervasi,0.0181818,0.0126888,0.0259902,False
+dataset,unit,outcome,dimension,level,n,events,label,share,ci_low,ci_high,small_n,n_incl_unrecorded,share_incl_unrecorded
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,bicycle driver,819,11,bicycle driver,0.013431,0.00751587,0.0238894,False,896,0.0122768
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,bicycle passenger,8,0,bicycle passenger,0,0,0.324416,True,8,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,bus or coach driver,652,0,bus or coach driver,0,0,0.00585751,False,699,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,bus or coach passenger,677,16,bus or coach passenger,0.0236337,0.0145987,0.0380444,False,681,0.0234949
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,car driver,4671,3,car driver,0.000642261,0.000218446,0.00188678,False,5200,0.000576923
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,car passenger,694,2,car passenger,0.00288184,0.000790645,0.0104463,False,702,0.002849
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,heavy truck driver,154,1,heavy truck driver,0.00649351,0.00114715,0.0358621,False,195,0.00512821
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,heavy truck passenger,4,0,heavy truck passenger,0,0,0.4899,True,4,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,moped driver,324,7,moped driver,0.0216049,0.0105039,0.0439175,False,352,0.0198864
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,moped passenger,56,0,moped passenger,0,0,0.0641961,False,56,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,motorcycle driver,4040,132,motorcycle driver,0.0326733,0.0276198,0.0386147,False,4257,0.0310078
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,motorcycle passenger,414,5,motorcycle passenger,0.0120773,0.00516935,0.0279571,False,416,0.0120192
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,not recorded driver,4,0,not recorded driver,0,0,0.4899,True,133,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,not recorded passenger,3,0,not recorded passenger,0,0,0.561506,True,3,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,other driver,85,2,other driver,0.0235294,0.00647638,0.0817886,False,97,0.0206186
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,other passenger,10,0,other passenger,0,0,0.27754,True,10,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,pedestrian,1032,67,pedestrian,0.0649225,0.0514447,0.0816274,False,1064,0.0629699
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,personal mobility vehicle driver,528,11,personal mobility vehicle driver,0.0208333,0.0116719,0.036917,False,571,0.0192644
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,personal mobility vehicle passenger,7,0,personal mobility vehicle passenger,0,0,0.354339,True,7,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,taxi driver,462,0,taxi driver,0,0,0.00824658,False,497,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,taxi passenger,65,1,taxi passenger,0.0153846,0.00272087,0.0821348,False,65,0.0153846
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,tram or train driver,21,0,tram or train driver,0,0,0.154644,True,22,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,tram or train passenger,17,1,tram or train passenger,0.0588235,0.0104601,0.269825,True,17,0.0588235
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,van or light truck driver,1061,1,van or light truck driver,0.000942507,0.000166391,0.0053195,False,1207,0.0008285
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,road user,van or light truck passenger,40,0,van or light truck passenger,0,0,0.0876245,False,40,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,0-15,315,6,0-15,0.0190476,0.00875809,0.0409268,False,318,0.0188679
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,16-24,1947,17,16-24,0.00873138,0.00545855,0.013939,False,1968,0.00863821
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,25-34,3566,53,25-34,0.0148626,0.0113811,0.0193883,False,3625,0.0146207
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,35-44,3054,44,35-44,0.0144073,0.0107499,0.0192849,False,3119,0.0141071
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,45-54,3308,52,45-54,0.0157195,0.0120077,0.0205547,False,3367,0.015444
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,55-64,2187,41,55-64,0.0187471,0.0138492,0.0253328,False,2233,0.0183609
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,65-74,806,17,65-74,0.0210918,0.0132096,0.0335175,False,814,0.0208845
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,75+,564,30,75+,0.0531915,0.03751,0.0749186,False,569,0.0527241
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,age band,not recorded,101,0,not recorded,0,0,0.0366419,False,1186,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,role,driver,12821,168,driver,0.0131035,0.0112758,0.0152229,False,14126,0.011893
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,role,passenger,1995,25,passenger,0.0125313,0.00850231,0.0184341,False,2009,0.012444
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,role,pedestrian,1032,67,pedestrian,0.0649225,0.0514447,0.0816274,False,1064,0.0629699
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,bicycle,976,19,bicycle,0.0194672,0.0124975,0.0302049,False,1059,0.0179415
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,bus_or_coach,1405,27,bus_or_coach,0.0192171,0.0132402,0.0278159,False,1463,0.0184552
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,car,5644,26,car,0.00460666,0.00314571,0.00674154,False,6185,0.00420372
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,heavy_truck,166,1,heavy_truck,0.0060241,0.00106417,0.0333302,False,207,0.00483092
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,moped,397,8,moped,0.0201511,0.0102454,0.0392545,False,427,0.0187354
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,motorcycle,4660,146,motorcycle,0.0313305,0.0267018,0.0367312,False,4886,0.0298813
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,not_recorded,19,0,not_recorded,0,0,0.168184,True,148,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,other,111,5,other,0.045045,0.0193915,0.101136,False,123,0.0406504
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,personal_mobility_vehicle,632,13,personal_mobility_vehicle,0.0205696,0.0120596,0.0348728,False,680,0.0191176
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,taxi,592,6,taxi,0.0101351,0.00465301,0.0219339,False,627,0.00956938
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,tram_or_train,38,1,tram_or_train,0.0263158,0.00466047,0.134952,False,40,0.025
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,van_or_light_truck,1208,8,van_or_light_truck,0.00662252,0.00335945,0.0130136,False,1354,0.00590842
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,female,4950,91,female,0.0183838,0.0149978,0.0225168,False,5032,0.0180843
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,male,10815,169,male,0.0156264,0.013455,0.0181419,False,11042,0.0153052
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,not recorded,83,0,not recorded,0,3.46945e-18,0.0442369,False,1125,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,collision with a fixed object,599,10,collision with a fixed object,0.0166945,0.00909283,0.0304559,False,957,0.0104493
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,collision with an animal,19,0,collision with an animal,0,0,0.168184,True,20,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,fall (two-wheeler),786,14,fall (two-wheeler),0.0178117,0.0106391,0.0296748,False,851,0.0164512
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,fall inside a vehicle,991,23,fall inside a vehicle,0.0232089,0.0155142,0.0345858,False,1040,0.0221154
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,front-side collision,2623,59,front-side collision,0.0224933,0.0174783,0.028905,False,2742,0.0215171
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,head-on collision,296,9,head-on collision,0.0304054,0.0160771,0.0567667,False,317,0.0283912
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,not recorded,3,0,not recorded,0,0,0.561506,True,6,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,other,278,0,other,0,0,0.0136304,False,338,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,other run-off-road,3,2,other run-off-road,0.666667,0.207655,0.93851,True,4,0.5
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,overturn (more than two wheels),13,0,overturn (more than two wheels),0,0,0.228102,True,18,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,pedestrian struck,1782,68,pedestrian struck,0.0381594,0.0302119,0.0480938,False,1910,0.0356021
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,rear-end collision,4640,30,rear-end collision,0.00646552,0.00453271,0.00921488,False,4846,0.00619067
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,run-off-road with collision,19,1,run-off-road with collision,0.0526316,0.00935175,0.246392,True,21,0.047619
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,run-off-road with overturn,13,0,run-off-road with overturn,0,0,0.228102,True,13,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,side collision,3783,44,side collision,0.011631,0.0086757,0.0155771,False,4116,0.01069
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,shift,afternoon,7773,111,afternoon,0.0142802,0.0118723,0.017168,False,8417,0.0131876
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,shift,morning,6436,110,morning,0.0170914,0.0142007,0.0205582,False,6949,0.0158296
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,shift,night,1639,39,night,0.023795,0.0174548,0.0323623,False,1833,0.0212766
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Ciutat Vella,777,7,Ciutat Vella,0.00900901,0.00437063,0.0184786,False,848,0.00825472
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Eixample,3987,77,Eixample,0.0193128,0.0154806,0.0240703,False,4308,0.0178737
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Gràcia,803,13,Gràcia,0.0161893,0.00948506,0.0275006,False,885,0.0146893
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Horta-Guinardó,1189,24,Horta-Guinardó,0.020185,0.0136012,0.0298594,False,1311,0.0183066
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Les Corts,1276,25,Les Corts,0.0195925,0.0133055,0.0287634,False,1356,0.0184366
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Nou Barris,954,13,Nou Barris,0.0136268,0.00798059,0.0231745,False,1046,0.0124283
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Sant Andreu,1180,7,Sant Andreu,0.0059322,0.00287645,0.0121945,False,1282,0.00546022
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Sant Martí,2173,37,Sant Martí,0.0170272,0.0123782,0.0233807,False,2353,0.0157246
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Sants-Montjuïc,1914,28,Sants-Montjuïc,0.014629,0.0101405,0.021062,False,2082,0.0134486
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,district,Sarrià-Sant Gervasi,1595,29,Sarrià-Sant Gervasi,0.0181818,0.0126888,0.0259902,False,1728,0.0167824

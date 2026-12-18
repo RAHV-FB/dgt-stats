@@ -10,12 +10,16 @@ from pathlib import Path
 
 import pandas as pd
 
+from dgt_stats import labels
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
-from dgt_stats.risk_trends import BASE_YEAR
 from dgt_stats.site.script import CONTENT_SECURITY_POLICY, JS_FLAG
 from dgt_stats.site.style import FIGURE_SWITCH_REMS
 
 REPO_URL = "https://github.com/RAHV-FB/dgt-stats"
+
+
+# Where the site is published (GitHub Pages).
+SITE_URL = "https://rahv-fb.github.io/dgt-stats"
 
 
 PROFILE_URL = "https://github.com/RAHV-FB"
@@ -24,34 +28,23 @@ PROFILE_URL = "https://github.com/RAHV-FB"
 DOCS_URL = f"{REPO_URL}/blob/main/docs"
 
 
-# The navigation follows the questions a reader brings: the interactive tools first, then how
-# deaths have changed over time, which drivers, vehicles and recorded circumstances go with crashes
-# and deaths, how deadly a crash is once it has happened (in Spain's records, in Catalonia's and
-# Barcelona's, and in the model built on Catalonia's), and where the data and methods come from.
-# The home page lists the same groups.
+# The navigation follows the questions a reader brings: how deaths have changed over time, which
+# drivers, vehicles and recorded circumstances go with crashes and deaths, how deadly a crash is
+# once it has happened (in Spain's records, in Catalonia's and Barcelona's, and in the model built
+# on Catalonia's), the two interactive tools, and where the data and methods come from. The home
+# page lists the same groups.
 OVERVIEW = "Overview"
-EXPLORE = "Explore"
 OVER_TIME = "Over time"
-WHO = "Drivers, vehicles and factors"
+WHO = "Drivers and vehicles"
 SEVERITY = "Crash severity"
+TOOLS_GROUP = "Tools"
 METHODS = "Data and methods"
 NAV_GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     (OVERVIEW, (("index", "Overview"),)),
     (
-        EXPLORE,
-        (
-            ("explore", "Interactive tools"),
-            ("calculator", "Crash severity calculator"),
-            ("driver-risk", "Driver risk comparison"),
-            ("crash-explorer", "Crash statistics explorer"),
-            ("trends-explorer", "Trends and rates explorer"),
-        ),
-    ),
-    (
         OVER_TIME,
         (
             ("long-run", "Long-run trends"),
-            ("trends", f"Since {BASE_YEAR}"),
             ("seasons", "Seasons"),
             ("policy", "The 2006 points licence"),
         ),
@@ -61,8 +54,7 @@ NAV_GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         (
             ("drivers", "Drivers"),
             ("vehicles", "Vehicles"),
-            ("speed", "Speed"),
-            ("factors", "Recorded factors"),
+            ("factors", "Speed and other recorded factors"),
         ),
     ),
     (
@@ -71,44 +63,54 @@ NAV_GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("severity", "Crash circumstances in Spain"),
             ("catalonia", "Catalonia"),
             ("barcelona", "Barcelona"),
-            ("severity-models", "Crash severity model"),
-            ("validation", "Model method and tests"),
+            ("severity-models", "Catalan severity model"),
         ),
     ),
-    (METHODS, (("sources", "Data sources and scope"), ("data", "Methodology"))),
+    (
+        TOOLS_GROUP,
+        (
+            ("driver-risk", "Driver risk comparison"),
+            ("crash-explorer", "Crash statistics explorer"),
+        ),
+    ),
+    (
+        METHODS,
+        (
+            ("sources", "Data sources and scope"),
+            ("data", "Methodology"),
+            ("downloads", "Downloads"),
+        ),
+    ),
 )
 # The line above a page's title: the group it belongs to.
 EYEBROWS = {group: group for group, _ in NAV_GROUPS}
-# The interactive tools, each on a page of its own under ``explore``.
-TOOL_SLUGS = ("calculator", "driver-risk", "crash-explorer", "trends-explorer")
+# The interactive tools, each on a page of its own.
+TOOL_SLUGS = ("driver-risk", "crash-explorer")
 # What each page answers, one line each, for the home page's list of pages.
 PAGE_QUESTIONS = {
-    "explore": "Calculators and explorers that compute results from the site's data.",
-    "calculator": "The estimated fatal share of a severe crash in Catalonia, for a crash you "
-    "describe.",
     "driver-risk": "Crash involvement and deaths of drivers of two age groups or sexes, side by "
     "side.",
     "crash-explorer": "Spain's recorded injury crashes and deaths by year, region, road and crash "
     "type.",
-    "trends-explorer": "Road deaths, injuries and crashes since 1993, as counts and as rates.",
-    "long-run": "How road deaths have changed since 1993, against vehicles, fuel sold and "
+    "long-run": "How road deaths have changed since 1993 and since 2019, against fuel sold and "
     "kilometres driven.",
-    "trends": f"Deaths, hospital admissions and injury crashes in 2024 against {BASE_YEAR}.",
-    "seasons": "Which months are deadliest, and how the 2020 lockdown changed them.",
+    "seasons": "Which months are deadliest, and how far deaths fell in the 2020 lockdown.",
     "policy": "Whether the points-based licence of July 2006 changed monthly deaths.",
     "drivers": "How often drivers of each age and sex are in crashes per kilometre, and how "
     "often a crash kills them.",
     "vehicles": "Crashes and deaths by type of vehicle, per vehicle and per kilometre.",
-    "speed": "Crashes in which the police recorded inappropriate speed, and their deaths.",
-    "factors": "The other circumstances the police record, and how their shares have moved.",
+    "factors": "Deaths in crashes where the police recorded inappropriate speed, and how often "
+    "they recorded speed, alcohol and other factors.",
     "severity": "Which recorded circumstances go with a death in Spain's injury crashes.",
     "catalonia": "Crashes with a death or serious injury in Catalonia, 2010–2023.",
     "barcelona": "Every crash the Guàrdia Urbana attended in Barcelona in 2025.",
-    "severity-models": "A model of which severe crashes in Catalonia were fatal, and a "
-    "calculator to try it.",
-    "validation": "How the Catalan models held up on other years, places and records.",
+    "severity-models": "A model of which severe crashes in Catalonia were fatal, and how well "
+    "it holds up.",
     "sources": "Where every figure comes from, what it covers and what it cannot show.",
-    "data": "How the results are produced, the checks they pass and the assumptions tested.",
+    "data": "Definitions, rates and intervals, the checks on the data, how to reproduce the "
+    "results and each page's technical notes.",
+    "downloads": "Every result table as a CSV file: what each column holds and on what terms it "
+    "may be reused.",
 }
 
 
@@ -130,11 +132,8 @@ SPAIN_PAGES: tuple[tuple[str, str], ...] = tuple(
 
 
 ALL_PAGES = PAGES + SUPPORTING_PAGES
-# Every article in reading order, as the navigation lists them; the pager follows it. The tools
-# are opened from their own page and are not part of it.
-READING_ORDER: tuple[str, ...] = tuple(
-    slug for group, pages in NAV_GROUPS if group != EXPLORE for slug, _ in pages
-)
+# Every page in reading order, as the navigation lists them; the pager follows it.
+READING_ORDER: tuple[str, ...] = tuple(slug for _, pages in NAV_GROUPS for slug, _ in pages)
 
 
 # House style for numbers: a typographic minus rather than a hyphen, so a negative figure in a
@@ -224,11 +223,12 @@ def _svg_size(name: str, directory: Path = FIGURES_DIR) -> tuple[float, float] |
 # The Spanish titles and terms the pages quote inside English sentences. Organisations, places and
 # publication names are proper names, which WCAG 2.1 SC 3.1.2 exempts, so they are not listed here.
 SPANISH_RUNS: tuple[str, ...] = (
-    "Series históricas del Anuario de Accidentes 2024",
-    "Ficheros de microdatos de accidentes con víctimas 2016–2024",
-    "Accidentes con víctimas, tablas estadísticas 2014–2024",
+    labels.SERIES_TITLE,
+    labels.MICRODATA_TITLE,
+    labels.TABLES_TITLE,
     "Kilómetros recorridos estimados a partir de la ITV 2022",
-    "Kilómetros anualizados recorridos por el parque móvil 2024",
+    *labels.KM_RELEASE_TITLES,
+    labels.ROAD_TRAFFIC_TITLE,
     "Estadística Continua de Población",
     "Censo de conductores 2014–2025",
     "Informe temático Factor Velocidad",
@@ -356,6 +356,7 @@ def table(
     formats: dict[str, str] | None = None,
     spanish_columns: tuple[str, ...] = (),
     reference_rows: tuple[str, ...] = (),
+    data: tuple[str, str] | None = None,
 ) -> str:
     """Render a frame as an HTML table.
 
@@ -363,6 +364,7 @@ def table(
     Numeric columns are right-aligned and the others left-aligned. A row whose first cell is in
     ``reference_rows``, or with a cell marked '(reference)', is lightly shaded as the row the
     others are compared with. The caption's first sentence is set as the table's title.
+    ``data`` is ``(result table, label)``: the CSV the table is drawn from, linked under it.
     """
     formats = formats or {}
     assert not frame.columns.duplicated().any(), list(frame.columns)
@@ -443,21 +445,31 @@ def table(
         shown += f'<p class="table-note" aria-hidden="true">{mark_spanish(esc(note))}</p>'
     spoken = esc(title) + (f". {esc(note)}" if note else "")
     table_class = ' class="stack"' if stacked else ""
+    source = (
+        f'<p class="table-data">Data: <a href="tables/{data[0]}.csv">{esc(data[1])} (CSV)</a>.</p>'
+        if data
+        else ""
+    )
     return (
         f'<div class="table-block">{shown}'
         '<p class="table-tools" hidden>Scroll sideways to see the whole table.</p>'
         f'<div class="table-wrap" role="region" tabindex="0" aria-label="{esc(title)}">'
         f'<table{table_class}><caption class="visually-hidden">{spoken}</caption>'
-        f"<thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table></div></div>"
+        f"<thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
+        f"{source}</div>"
     )
 
 
 SOURCE_REGISTER = f"{DOCS_URL}/data_sources.md"
+# Where a page's data block sends a reader for the columns of its tables: the page's section of
+# the downloads page, whose slug ``render_page`` puts in place of the marker.
+DOWNLOADS_MARKER = "downloads.html#tables-on-this-page"
 
 
 def downloads(items: list[tuple[str, str]], method: tuple[str, str] | None = None) -> str:
-    """The page's closing 'Data and method' block: its result tables as CSV files, where its
-    method is set out, and where its sources are documented.
+    """The page's closing 'Data and method' block: its result tables as CSV files, where their
+    columns and terms of reuse are described, where its method is set out, and where its sources
+    are documented.
 
     ``method`` is ``(href, label)``, for example ``("data.html#rates", "how rates are built")``.
     """
@@ -467,6 +479,10 @@ def downloads(items: list[tuple[str, str]], method: tuple[str, str] | None = Non
     )
     many = ' class="many"' if len(items) > 5 else ""
     rows = f"<dt>Result tables (CSV)</dt><dd><ul{many}>{links}</ul></dd>"
+    rows += (
+        f'<dt>Columns and reuse</dt><dd><a href="{DOWNLOADS_MARKER}">What each column holds, '
+        "and the terms of reuse</a></dd>"
+    )
     if method:
         label = method[1][:1].upper() + method[1][1:]
         rows += f'<dt>Method</dt><dd><a href="{method[0]}">{esc(label)}</a></dd>'
@@ -525,16 +541,6 @@ def limitation(text: str) -> str:
     return (
         '<aside class="limit" aria-label="Limitations">'
         f'<p><span class="limit-label">Limitations.</span> {text}</p></aside>'
-    )
-
-
-def technical(label: str, body: str, anchor: str | None = None) -> str:
-    """Secondary detail a reader can open: full counts, specifications, diagnostics. The label
-    says exactly what is inside. ``anchor`` gives it an id, so the text can send readers to it."""
-    attribute = f' id="{anchor}"' if anchor else ""
-    return (
-        f'<details class="technical"{attribute}><summary>{esc(label)}</summary>'
-        f'<div class="technical-body">{body}</div></details>'
     )
 
 
@@ -627,8 +633,10 @@ def _number(body: str) -> str:
             '<caption class="visually-hidden">', f'<caption class="visually-hidden">{label} ', 1
         )
 
+    # A table block ends with its table, or with the link to the CSV it is drawn from.
     pattern = re.compile(
-        r'<p class="figure-title" id="[^"]+">|<div class="table-block">.*?</table></div></div>',
+        r'<p class="figure-title" id="[^"]+">|<div class="table-block">.*?</table></div>'
+        r'(?:<p class="table-data">.*?</p>)?</div>',
         re.S,
     )
     body = pattern.sub(
@@ -690,15 +698,16 @@ def _nav(slug: str) -> str:
 
 
 def _place(slug: str) -> tuple[str, str]:
-    """Where a page sits: its section above the title, and the pages either side in reading order."""
+    """Where a page sits: its section above the title, and the pages either side in reading order.
+
+    Every page of the navigation, the home page and the tools included, is in the reading order.
+    The home page shows neither, and nor does a page outside the navigation (an old address, the
+    not-found page)."""
     titles = dict(ALL_PAGES)
     group = next((label for label, pages in NAV_GROUPS if slug in dict(pages)), None)
     if group is None or slug == "index":
         return "", ""
     eyebrow = f'<p class="eyebrow">{esc(EYEBROWS[group])}</p>'
-    # A tool is opened from the tools page, not read in sequence: it has no reading-order links.
-    if slug not in READING_ORDER:
-        return eyebrow, ""
     position = READING_ORDER.index(slug)
     links = []
     if position > 0:
@@ -728,6 +737,7 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
     which it introduces, and on the tool pages, where it says what the tool computes."""
     eyebrow, pager = _place(slug)
     page_title = SITE_TITLE if slug == "index" else esc(title) + " · " + SITE_TITLE
+    body = body.replace(DOWNLOADS_MARKER, f"downloads.html#tables-on-{slug}")
     body, entries = _sections(_number(body))
     visible = len(re.sub(r"<[^>]+>", "", body))
     rail = ""
@@ -784,9 +794,9 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
 <p>{SITE_TITLE}, an independent analysis by <a href="{PROFILE_URL}">Russell Howard (RAHV-FB)</a>.
 Data from the Dirección General de Tráfico, INE, the Ministerio de Transportes, CORES, the Servei
 Català de Trànsit, the Ajuntament de Barcelona, the Autoritat del Transport Metropolità, Idescat and
-Institut Metròpoli (EMEF), Idescat (population census) and the Consorcio Regional de Transportes de
-Madrid (<a href="https://www.crtm.es">Powered by CRTM</a>).
-All results are computed by the code in the repository from the published files and the cited
+Institut Metròpoli (EMEF), Idescat (census) and the Consorcio Regional de Transportes de Madrid
+(processed data; <a href="https://www.crtm.es">Powered by CRTM</a>).
+All results are computed by the repository's code from the published files and the cited
 <a href="data.html#reproduce">values it holds</a>.</p>
 <p><a href="sources.html">Data sources</a> · <a href="data.html">Methodology</a> ·
 <a href="data.html#reuse">Reuse and licences</a> ·

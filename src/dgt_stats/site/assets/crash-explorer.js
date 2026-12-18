@@ -227,6 +227,133 @@
       caveats.appendChild(item);
     }
 
+    // "a", "a and b", "a, b and c"; with serial set, "a, and b" and "a, b, and c", for items that
+    // hold an "and" of their own.
+    function list(items, serial) {
+      if (items.length < 2) return items.join("");
+      return items.slice(0, -1).join(", ") + (serial ? ", and " : " and ") + items[items.length - 1];
+    }
+    function roadName(position) { return data.roads[position].toLowerCase(); }
+
+    // The moves between road types that the selection includes. data.breaks has one entry per
+    // region and year in which the region's records move crashes from one road type to another;
+    // they matter only where a road type is chosen or is the breakdown.
+    function drawRoadBreaks(by) {
+      var road = chosen("road"), region = chosen("region");
+      if (road === null && by !== "road") return;
+      var moves = data.breaks.filter(function (move) {
+        return (region === null || move.region === region) && (road === null || move.roads.indexOf(road) >= 0);
+      });
+      if (!moves.length) return;
+      var link = { href: "data.html#coding-breaks", text: "coding breaks" };
+      var groups = [], keyed = {};
+      moves.forEach(function (move) {
+        var key = region === null ? String(move.region) : move.roads.join(",") + "/" + move.none.join(",");
+        if (!keyed[key]) groups.push(keyed[key] = { move: move, years: [] });
+        keyed[key].years.push(String(move.year));
+      });
+      if (region === null) {
+        var named = groups.map(function (group) { return group.move.name + " in " + list(group.years); });
+        var serial = named.some(function (item) { return item.indexOf(" and ") >= 0; });
+        line([
+          "Some regions' records move crashes from one road type to another from one year to the next: " +
+            list(named, serial) + " (",
+          link,
+          ").",
+        ]);
+        return;
+      }
+      var phrases = groups.map(function (group) {
+        var phrase = "between " + list(group.move.roads.map(roadName)) + " in " + list(group.years);
+        if (group.move.none.length) phrase += ", when they record none on " + list(group.move.none.map(roadName));
+        return phrase;
+      });
+      var name = moves[0].name;
+      line([name.charAt(0).toUpperCase() + name.slice(1) + " records move crashes " + phrases.join(", and ") + " (", link, ")."]);
+    }
+
+    // The other changes of the latest records that the data page lists and the counts are open
+    // to (data.recodings): Barcelona's ring roads coded as urban roads, which moves their crashes
+    // between road types, where a road type is chosen or is the breakdown and the Catalan records
+    // are in the selection; and the years with far fewer Basque crashes in towns, for the Basque
+    // Country or a breakdown by region.
+    function drawRecodings(by) {
+      var region = chosen("region"), recodings = data.recodings;
+      var catalanRecords = region === null || region === data.catalonia;
+      var roadInvolved = chosen("road") !== null || by === "road";
+      if (recodings.rondes.length && catalanRecords && roadInvolved) {
+        var last = recodings.rondes[recodings.rondes.length - 1];
+        line([
+          "Catalonia's records code Barcelona's ring roads as urban roads in " + list(recodings.rondes.map(String)) +
+            ", those inside the city with the road type of an urban street (",
+          { href: "data.html#coding-" + last, text: "changes of " + last },
+          ").",
+        ]);
+      }
+      var basque = recodings.basque;
+      if (basque.length && (region === data.basque || by === "region")) {
+        var latest = basque[basque.length - 1].year;
+        line([
+          "The Basque Country's records hold " +
+            basque
+              .map(function (fall) {
+                return fall.fall + "% fewer crashes in towns in " + fall.year + " than the year before" + (fall.where ? ", " + fall.where : "");
+              })
+              .join(", and ") +
+            ", while their interurban crashes hold steady; nothing in them says whether the fall is in crashes or in their recording (",
+          { href: "data.html#coding-" + latest, text: "changes of " + latest },
+          ").",
+        ]);
+      }
+    }
+
+    // The records that code the crash type their own way. data.typeRegimes has one entry per set
+    // of records: its region, its name as an owner, the years in which it codes the crash type its
+    // own way and those years in words, and what its records do, in parts that each hold in some
+    // of those years, with the years that open the part's sentence; for the Catalan provinces also
+    // how the explorer reads their overturn code. A part or a reading can carry exceptions, clauses
+    // added to its text where the selection includes their years, and a tail that closes it. They
+    // matter only where a crash type is chosen or is the breakdown, and a selection includes a set
+    // of records, a part or an exception when it holds its region and one of its years. For Spain
+    // or each region the line names every set the selection includes, with its years; for one
+    // region, one line per set says what its records do in the parts the selection includes.
+    function drawTypeRegimes(by) {
+      var type = chosen("type"), region = chosen("region");
+      if (type === null && by !== "type") return;
+      var first = data.years[Number(controls.from.value)], last = data.years[Number(controls.to.value)];
+      function during(item) {
+        return item.years.some(function (year) { return year >= first && year <= last; });
+      }
+      function clause(item) {
+        var exceptions = (item.exceptions || []).filter(during).map(function (exception) { return exception.text; });
+        return [item.text].concat(exceptions).join(", ") + (item.tail || "");
+      }
+      function capital(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
+      var included = data.typeRegimes.filter(function (regime) {
+        return during(regime) && (region === null || regime.region === region);
+      });
+      if (!included.length) return;
+      var link = { href: "data.html#coding-breaks", text: "coding breaks" };
+      if (region === null) {
+        var named = included.map(function (regime) { return regime.name + " " + regime.when; });
+        var serial = named.some(function (item) { return item.indexOf(" and ") >= 0; });
+        var readings = included
+          .filter(function (regime) { return regime.reading; })
+          .map(function (regime) { return " " + clause(regime.reading) + "."; })
+          .join("");
+        line(["Some records in this selection code the crash type their own way: " + list(named, serial) + " (", link, ")." + readings]);
+        return;
+      }
+      included.forEach(function (regime) {
+        // The first sentence names the records; the others go on with "they".
+        var sentences = regime.parts.filter(during).map(function (part, index) {
+          var subject = index === 0 ? regime.name + " records" : "they";
+          return capital(part.lead ? part.lead + " " + subject : subject) + " " + clause(part);
+        });
+        line([sentences.join(". ") + " (", link, ")."]);
+      });
+    }
+
     function drawCaveats(results, by) {
       caveats.textContent = "";
       var outcome = controls.outcome.value;
@@ -238,20 +365,9 @@
       } else {
         line(["Only injury crashes recorded by the police are counted."]);
       }
-      var region = chosen("region");
-      var catalanRecords = region === null || region === data.catalonia;
-      var roadInvolved = chosen("road") !== null || by === "road";
-      if (region === data.catalonia || by === "region" || (roadInvolved && catalanRecords)) {
-        var breaks = data.breaks;
-        var junction = breaks.junction[0] === breaks.junction[1] ? String(breaks.junction[0]) : breaks.junction[0] + "–" + breaks.junction[1];
-        line([
-          "Catalonia's records code conventional roads as dual carriageways until " + breaks.dualUntil +
-            ", many urban streets as other roads in " + breaks.otherFrom +
-            ", and the junction flag the wrong way round in " + junction + " (",
-          { href: "data.html#coding-breaks", text: "coding breaks" },
-          ").",
-        ]);
-      }
+      drawRoadBreaks(by);
+      drawRecodings(by);
+      drawTypeRegimes(by);
       var low = results.some(lowSupport);
       if (low) {
         line(["Rows marked low support rest on fewer than " + data.minSupport + " injury crashes: numbers that small vary widely by chance."]);

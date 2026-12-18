@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats.microdata import barcelona, catalonia, coordinates, sources
+from dgt_stats.microdata import barcelona, catalonia
 from dgt_stats.microdata.ml import recording
 
 needs_barcelona = pytest.mark.skipif(
@@ -43,28 +43,6 @@ def test_a_generic_limit_is_never_read_as_a_speed() -> None:
     assert out.speed_limit_category.iloc[5] == "posted, implausible value"
 
 
-def test_swapped_utm_labels_are_detected_by_magnitude() -> None:
-    frame = pd.DataFrame(
-        {
-            coordinates.X_LABEL: ["4582445.169", "429920.025"],
-            coordinates.Y_LABEL: ["427206.997", "4579485.471"],
-        }
-    )
-    out = coordinates.corrected_utm(frame, "test")
-    assert out.utm_labels_swapped_in_source.tolist() == [True, False]
-    assert out.utm_x_ed50.tolist() == [427206.997, 429920.025]
-    assert out.utm_y_ed50.tolist() == [4582445.169, 4579485.471]
-
-
-def test_projection_has_the_properties_of_utm_zone_31() -> None:
-    # The central meridian of zone 31 (3 degrees east) maps to the 500 km false easting, the
-    # equator to northing 0, and points either side of the meridian mirror each other.
-    east, north = coordinates.utm_from_wgs84(np.array([3.0, 2.0, 4.0]), np.array([0.0, 41.4, 41.4]))
-    assert east[0] == pytest.approx(500_000) and north[0] == pytest.approx(0, abs=1e-6)
-    assert east[1] - 500_000 == pytest.approx(500_000 - east[2])
-    assert north[1] == pytest.approx(north[2])
-
-
 def test_cause_aggregation_keeps_one_row_per_crash_and_reads_blank_as_not_recorded() -> None:
     mediate = pd.DataFrame(
         {
@@ -93,20 +71,72 @@ def test_cause_aggregation_keeps_one_row_per_crash_and_reads_blank_as_not_record
     assert status.to_dict() == {"A": "not_determined", "B": "recorded", "C": "blank"}
 
 
-def test_vehicle_type_presence_does_not_depend_on_repeated_rows() -> None:
-    vehicles = pd.DataFrame(
-        {KEY: ["A", "A", "B"], "Descripcio_tipus_vehicle": ["Motocicleta", "Turisme", "Turisme"]}
-    )
-    doubled = pd.concat([vehicles, vehicles.iloc[[0]]], ignore_index=True)
-    once = barcelona.vehicle_type_presence(vehicles).drop(columns="vehicle_table_rows")
-    twice = barcelona.vehicle_type_presence(doubled).drop(columns="vehicle_table_rows")
-    pd.testing.assert_frame_equal(once, twice)
-
-
 def test_an_unlisted_victimisation_category_stops_the_build() -> None:
     people = pd.DataFrame({KEY: ["A"], "Descripcio_victimitzacio": ["Ferit molt greu"]})
     with pytest.raises(ValueError, match="unlisted victimisation"):
         barcelona.build_people(people)
+
+
+def test_same_minute_records_are_counted_beside_the_matches_a_minute_apart() -> None:
+    from dgt_stats.microdata import quality
+
+    frame = pd.DataFrame(
+        {
+            "date": [pd.Timestamp("2020-05-01")] * 6,
+            "hour": [10, 10, 10, 10, 12, 12],
+            "minute": [5, 5, 5, 6, 0, 30],
+            "municipality": ["A", "A", "A", "A", "B", "B"],
+            "n_deaths": [1, 1, 1, 1, 0, 0],
+            "n_serious_injuries": [0, 0, 0, 0, 1, 1],
+            "n_units": [2, 2, 2, 2, 1, 1],
+            "fatal": [1, 1, 1, 1, 0, 0],
+        }
+    )
+    out = quality.same_minute_records(frame)
+    # The three rows at 10:05 make one group, two rows beyond its first and three pairs; each
+    # of them also matches the row at 10:06, one minute later.
+    assert out["groups of rows sharing them"] == 1
+    assert out["rows in those groups beyond the first of each"] == 2
+    assert out["fatal rows in those groups beyond the first of each"] == 2
+    assert out["pairs of rows sharing them at the same minute"] == 3
+    assert out["pairs of rows sharing them one minute apart"] == 3
+    assert list(out.values())[0] == 3
+
+
+def test_rows_that_differ_only_in_the_time_may_differ_in_its_band_too() -> None:
+    from dgt_stats.microdata import quality
+
+    frame = pd.DataFrame(
+        {
+            "dat": ["01/06/2013"] * 4 + ["02/06/2013"],
+            "hor": ["10,4", "21", "10,4", "9", "8"],
+            "grupHor": ["Matí", "Tarda", "Matí", "Matí", "Matí"],
+            "nomMun": ["Reus"] * 5,
+            "F_MORTS": ["0", "0", "1", "0", "0"],
+        }
+    )
+    out = quality.differ_only_in_time(frame, list(frame.columns))
+    # 10:40 and 21:00 fall in different bands of the day and still differ only in the time; a
+    # row with another death count, or on another day, is another crash.
+    assert out.tolist() == [True, True, False, True, False]
+
+
+def test_the_level_scan_flags_an_ordinary_level_used_mostly_for_one_outcome() -> None:
+    # Barcelona's police used the Catalan term for a rear-end collision mostly for serious
+    # crashes; the scan must find such a level, and pass the levels that only describe a crash.
+    rng = np.random.default_rng(20251)
+    n = 4000
+    zone = np.where(np.arange(n) < n // 2, "Zona urbana", "Carretera")
+    fatal = (rng.random(n) < np.where(zone == "Carretera", 0.2, 0.07)).astype(int)
+    kind = rng.choice(np.array(["side", "head-on"], dtype=object), size=n)
+    kind[np.flatnonzero(fatal)[:60]] = "term used when fatal"
+    frame = pd.DataFrame(
+        {"D_SUBZONA": zone, "fatal": fatal, "crash_type": kind, "involves_x": rng.random(n) < 0.3}
+    )
+    scan = recording.level_scan(frame, fields=("crash_type",), flags=("involves_x",))
+    flagged = scan[scan.verdict == "outcome-dependent recording"]
+    assert flagged.level.tolist() == ["term used when fatal"]
+    assert set(scan.level) == {"side", "head-on", "term used when fatal", "involved"}
 
 
 # ----------------------------------------------------------------------------- Barcelona
@@ -135,7 +165,6 @@ def test_one_to_many_tables_reach_the_crash_table_only_after_aggregation() -> No
     for role, aggregate in (
         ("bcn_mediate_causes", barcelona.aggregate_mediate),
         ("bcn_driver_causes", barcelona.aggregate_driver_causes),
-        ("bcn_vehicles", barcelona.vehicle_type_presence),
     ):
         raw = barcelona.load(role)
         assert raw[KEY].duplicated().any(), f"{role} has no repeated crash to test with"
@@ -160,6 +189,28 @@ def test_every_person_row_maps_to_a_crash_and_keeps_its_raw_victimisation() -> N
 
 
 @needs_barcelona
+def test_the_crash_table_counts_no_death_or_serious_injury_the_person_table_lacks() -> None:
+    from dgt_stats.microdata import quality
+
+    checks = quality.bcn_count_semantics(barcelona.read_crashes(), barcelona.read_people())
+    checks = checks.set_index("check").value
+    crashes = checks["crashes"]
+    assert checks["crashes where persons died within 24 h = Numero_morts"] == crashes
+    assert (
+        checks[
+            "crashes where serious-injury persons + persons died after 24 h = "
+            "Numero_lesionats_greus"
+        ]
+        == crashes
+    )
+    # Slight injuries: in a few crashes the crash table counts more than the person table holds,
+    # and never fewer.
+    fewer = "crashes with fewer minor injuries in the crash table than minor-injury persons"
+    more = "crashes with more minor injuries in the crash table than minor-injury persons"
+    assert checks[fewer] == 0 and 0 < checks[more] < crashes / 100
+
+
+@needs_barcelona
 def test_blank_counts_are_zeros_by_the_victim_identity() -> None:
     crashes = barcelona.read_crashes()
     assert (
@@ -168,17 +219,6 @@ def test_blank_counts_are_zeros_by_the_victim_identity() -> None:
     ).all()
     for column in ("Numero_morts", "Numero_lesionats_greus", "Numero_victimes"):
         assert not crashes[column].astype(str).str.strip().eq("0").any()
-
-
-@needs_barcelona
-def test_only_the_crash_file_has_exchanged_utm_labels() -> None:
-    tables = {role: barcelona.load(role) for role in barcelona.ROLES}
-    audit = coordinates.audit(tables, KEY, "bcn_people").set_index("table")
-    assert audit.loc["bcn_accidents", "rows_x_label_holds_northing"] == len(tables["bcn_accidents"])
-    others = audit.drop(index="bcn_accidents")
-    assert (others.rows_x_label_holds_northing == 0).all()
-    assert (audit.share_matching_reference_after_correction == 1).all()
-    assert (audit.offset_spread_max_m < 1).all()
 
 
 # ----------------------------------------------------------------------------- Catalonia
@@ -192,19 +232,152 @@ def test_catalan_crashes_have_unique_surrogate_ids_and_a_consistent_label() -> N
 
 
 @needs_catalonia
-def test_the_catalan_file_is_processed_once() -> None:
-    files = [f for f in sources.discover() if f.role.name == catalonia.ROLE]
-    assert len(sources.resolve(catalonia.ROLE, files)) == 1
-
-
-@needs_catalonia
-def test_outcome_dependent_fields_stay_out_of_the_primary_model() -> None:
+def test_outcome_dependent_fields_stay_out_of_the_primary_feature_set() -> None:
     from dgt_stats.microdata.ml import features
 
     crashes = catalonia.read()
-    years = sorted(crashes.year.unique())
-    training = np.flatnonzero(crashes.year <= years[-1 - 2 - 1])
+    training = np.flatnonzero(crashes.year < crashes.year.max())
     flagged = recording.outcome_dependent_fields(recording.audit(crashes, training))
-    primary = set(features.CATALONIA_TABLE.columns("context", "broad"))
+    primary = {
+        f.column
+        for f in features.CATALONIA_TABLE.catalogue
+        if f.status in ("safe", "questionable") and "context" in f.sets
+    }
     assert flagged, "the recording check found nothing: review the thresholds"
     assert not flagged & primary
+
+
+# ----------------------------------------------------------------------------- Catalan road type
+def test_road_type_years_are_those_that_code_motorways_and_dual_carriageways() -> None:
+    # 2001 codes a fifth of its interurban crashes as motorways or dual carriageways, the other
+    # years almost none; urban crashes do not count either way.
+    crashes = pd.DataFrame(
+        {
+            "year": [2000] * 50 + [2001] * 50 + [2002] * 50,
+            "zone": (["interurban road"] * 40 + ["urban"] * 10) * 3,
+            "D_TIPUS_VIA": (
+                ["Autopista"]
+                + ["Carretera convencional"] * 39
+                + ["Autovia"] * 10
+                + ["Autopista"] * 4
+                + ["Autovia"] * 4
+                + ["Carretera convencional"] * 32
+                + ["Via urbana"] * 10
+                + ["Carretera convencional"] * 40
+                + ["Autopista"] * 10
+            ),
+        }
+    )
+    assert catalonia.road_type_years(crashes) == [2001]
+
+
+def test_the_severity_model_can_read_every_year_as_the_file_codes_most_of_them() -> None:
+    from dgt_stats import severity_model
+
+    frame = pd.DataFrame(
+        {
+            "D_SUBZONA": ["Carretera"] * 4 + ["Zona urbana"],
+            "D_TIPUS_VIA": [
+                "Autopista",
+                "Autovia",
+                "Autopista",
+                "Carretera convencional",
+                "Via urbana( inclou carrer i carrer residencial)",
+            ],
+            "D_TITULARITAT_VIA": ["Estatal", "Autonòmica", None, "Provincial", None],
+        }
+    )
+    as_recorded = severity_model.road_of(frame).tolist()
+    assert as_recorded == [
+        "motorway",
+        "dual_carriageway",
+        "motorway",
+        "conventional_provincial",
+        "urban_street",
+    ]
+    # Read as conventional roads, as the file codes them outside 2013-2015: by owner network,
+    # and among the left-out roads where no owner is named.
+    assert severity_model.road_of_as_other_years(frame).tolist() == [
+        "conventional_state",
+        "conventional_regional",
+        "conventional_owner_blank",
+        "conventional_provincial",
+        "urban_street",
+    ]
+
+
+def test_crashes_left_out_for_their_owner_field_can_be_placed_by_the_road_s_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats import severity_model
+
+    frame = pd.DataFrame(
+        {
+            "D_SUBZONA": ["Carretera"] * 6,
+            "D_TIPUS_VIA": ["Carretera convencional"] * 6,
+            "D_TITULARITAT_VIA": ["Estatal", "Estatal", "Autonòmica", None, "Altres", None],
+        }
+    )
+    names = pd.Series(["N-II", "N-II", "N-II", "N-II", "C-99", "X-1"])
+    monkeypatch.setattr(severity_model, "road_names", lambda _: names)
+    # Named owners stay; a blank or "other" owner takes the network named most often on the
+    # road's other crashes, or the regional network where none of them names one.
+    assert severity_model.road_of_left_out_by_name(frame).tolist() == [
+        "conventional_state",
+        "conventional_state",
+        "conventional_regional",
+        "conventional_state",
+        "conventional_regional",
+        "conventional_regional",
+    ]
+
+
+def test_a_choice_s_margin_holds_zero_only_when_the_options_are_close() -> None:
+    from dgt_stats import severity_model
+
+    rng = np.random.default_rng(0)
+    chosen = rng.uniform(0.2, 0.4, 500)
+    low, high = severity_model._margin(chosen + 0.05, chosen)
+    assert 0 < low <= 0.05 <= high
+    low, high = severity_model._margin(chosen + rng.normal(0, 0.05, 500), chosen)
+    assert low < 0 < high
+    assert all(np.isnan(severity_model._margin(chosen[:0], chosen[:0])))
+
+
+@needs_catalonia
+def test_the_catalan_file_codes_motorways_only_in_2013_2015() -> None:
+    from dgt_stats.microdata import descriptive
+
+    crashes = catalonia.read()
+    assert catalonia.road_type_years(crashes) == [2013, 2014, 2015]
+    # The fatal shares by road type cover those years only, and say so.
+    shares = descriptive.catalonia_severity()
+    roads = shares[shares.dimension == "road type"]
+    assert set(roads.dataset) == {"Catalonia 2013-2015"}
+    assert roads.n.sum() == crashes.year.between(2013, 2015).sum()
+    # The AP-7, a motorway along its whole length, switches with the coding.
+    ap7 = descriptive.road_type_by_road().set_index("road").loc["AP-7"]
+    assert ap7.coded_as == "motorway"
+    assert ap7.motorway_coded_years == ap7.crashes_coded_years == 108
+    assert (ap7.conventional_other_years, ap7.crashes_other_years) == (413, 422)
+
+
+@needs_catalonia
+def test_the_level_scan_covers_what_the_model_reads_and_flags_only_roads_it_leaves_out() -> None:
+    from dgt_stats import severity_model as sev
+
+    crashes = catalonia.read()
+    # The model reads no field that the scan leaves out.
+    scanned = [*recording.MODEL_FIELDS, *recording.MODEL_FLAGS, recording.ZONE_FIELD]
+    assert len(sev.scenarios_from_records(crashes[scanned])) == len(crashes)
+    training = np.flatnonzero(crashes.year < crashes.year.max())
+    scan = recording.level_scan(crashes, training)
+    flagged = scan[scan.verdict == "outcome-dependent recording"]
+    # The road owner "other" is flagged, so the scan finds an ordinary level that follows the
+    # outcome; any level it flags must lie mostly on the roads the model is not fitted on.
+    assert not flagged.empty, "the level scan found nothing: review the thresholds"
+    seen = crashes.iloc[training]
+    road = sev.road_of(seen)
+    for row in flagged.itertuples():
+        on_level = seen[row.column].astype(str).str.strip().eq(row.level)
+        assert road[on_level].isin(sev.EXCLUDED_ROADS).mean() > 0.5, (row.column, row.level)

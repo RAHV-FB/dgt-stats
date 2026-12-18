@@ -9,17 +9,23 @@ description = "Road risk in Spain from DGT open data: counts against exposure, a
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
+# The test suite passes with every package at these floors; the results are built with, and
+# reproduce only with, the versions in requirements.lock. Four floors are known minimums, because
+# older releases break the build: under pandas 2 a text test on a missing value gives a missing
+# value where pandas 3 gives False, matplotlib before 3.11 cannot write the charts' 600 font weight
+# to SVG, pandas 3 refuses openpyxl before 3.1.5, and statsmodels before 0.14.6 does not import with
+# pandas 3. Older releases of the other packages have not been tried.
 dependencies = [
-  "matplotlib>=3.9",
+  "matplotlib>=3.11",
   "numpy>=2.0",
-  "openpyxl>=3.1",
+  "openpyxl>=3.1.5",
   "xlrd>=2.0.1",
-  "pandas>=2.2.2",
+  "pandas>=3.0",
   "pyarrow>=17.0",
   "pymupdf>=1.24.3",
   "scikit-learn>=1.5",
   "scipy>=1.13",
-  "statsmodels>=0.14.2",
+  "statsmodels>=0.14.6",
 ]
 
 [project.optional-dependencies]
@@ -27,9 +33,11 @@ dev = [
   "pytest>=8.0",
   "ruff>=0.6",
 ]
-# The browser tests of the built site (tests/test_site_browser.py); they skip without it.
+# The browser tests of the built site (tests/test_site_browser.py, tests/test_tools_browser.py),
+# at the version CI runs. They also need a Chromium build (`python -m playwright install
+# chromium`), and skip without either unless REQUIRE_BROWSER is set.
 browser = [
-  "playwright>=1.56",
+  "playwright==1.56.0",
 ]
 
 [tool.hatch.build.targets.wheel]

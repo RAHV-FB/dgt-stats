@@ -24,9 +24,11 @@ from dgt_stats.paths import TABLES_DIR
 
 MIN_N = 30
 
+# Every Catalan breakdown but road type is over all the file's years. Road type is over the years
+# in which the file codes motorways and dual carriageways as such (``catalonia.road_type_years``);
+# in the others it codes the same roads as conventional roads.
 CAT_DIMENSIONS = {
     "zone": "D_SUBZONA",
-    "road type": "D_TIPUS_VIA",
     "speed limit": "speed_limit_category",
     "lighting": "D_LLUMINOSITAT",
     "crash type": "tipAcc",
@@ -40,6 +42,7 @@ CAT_DIMENSIONS = {
     "year": "year",
     "units involved": "single_unit_label",
 }
+CAT_ROAD_TYPE = {"road type": "D_TIPUS_VIA"}
 # English labels for the Catalan code values shown on the site; the published value is kept in
 # ``level`` beside it. Definitions only: no value is re-coded.
 CATALAN_LABELS = {
@@ -96,19 +99,39 @@ CAT_UNIT_FLAGS = {
     flag: flag.replace("involves_", "").replace("_", " ") for flag in catalonia.UNIT_FLAGS.values()
 }
 
-# "Encalç" is the Servei Català de Trànsit's term for a rear-end collision, not one of the Guàrdia
-# Urbana's own codes ("Abast", "Abast multiple"). In the 2025 records it marks 43 crashes, 26 of
-# them serious or fatal, against 2 of the 1,865 crashes under the force's own rear-end codes, with
-# the same mix of vehicles: the term is used when a crash is serious, so it records the outcome
-# rather than a kind of crash. The descriptive tables count it with rear-end collisions; the code
-# as recorded stays visible (dimension "crash-type code as recorded"). The source models, fitted
-# earlier, used the field as recorded.
-BCN_OUTCOME_DEPENDENT_TYPES = {"rear collision while catching up": "rear-end collision"}
+# The Guàrdia Urbana codes a rear-end collision with its own two terms, "Abast" and, for several
+# vehicles, "Abast multiple", but some crashes carry "Encalç", the Servei Català de Trànsit's term
+# for one. In the 2025 records that term marks mostly serious crashes and the force's own two
+# codes almost none, with much the same mix of vehicles, so it may record the outcome rather than
+# a kind of crash. It was used for collisions of two vehicles and of several alike, so a split by
+# the force's two codes would depend on the outcome too: the descriptive tables count all three
+# as one rear-end group. The codes as recorded stay visible (dimensions "crash-type code as
+# recorded" and "rear-end code by vehicles involved").
+BCN_REAR_END_TYPES = {
+    "rear collision while catching up": "rear-end collision",
+    "multiple rear-end collision": "rear-end collision",
+}
+# The three rear-end codes as recorded, and the vehicle bands their crashes are shown in; a blank
+# or zero count of vehicles joins neither band.
+BCN_REAR_END_CODES = ("Abast", "Abast multiple", "Encalç")
+BCN_REAR_END_BANDS = {1: "1 or 2 vehicles", 2: "1 or 2 vehicles"}
+BCN_SEVERAL_VEHICLES = "3 or more vehicles"
+BCN_VEHICLES_NOT_RECORDED = "vehicles not recorded"
+
+
+def rear_end_band(n_vehicles: pd.Series) -> pd.Series:
+    """The vehicle band a rear-end crash is shown in: up to two vehicles, three or more, or not
+    recorded."""
+    return (
+        n_vehicles.map(BCN_REAR_END_BANDS)
+        .mask(n_vehicles.ge(3).fillna(False).astype(bool), BCN_SEVERAL_VEHICLES)
+        .fillna(BCN_VEHICLES_NOT_RECORDED)
+    )
 
 
 def _bcn_crash_type(accident_type: pd.Series) -> pd.Series:
-    """The crash type of the descriptive tables: as recorded, outcome-dependent terms merged."""
-    return accident_type.astype("string").replace(BCN_OUTCOME_DEPENDENT_TYPES)
+    """The crash type of the descriptive tables: as recorded, the three rear-end codes merged."""
+    return accident_type.astype("string").replace(BCN_REAR_END_TYPES)
 
 
 BCN_PERSON_DIMENSIONS = {
@@ -217,27 +240,106 @@ def _barcelona_label(frame: pd.DataFrame) -> str:
     return f"Barcelona {years[0]}" if len(years) == 1 else f"Barcelona {years[0]}-{years[-1]}"
 
 
+CAT_UNIT = "crash with a death or serious injury"
+# Crashes involving a pedestrian, against the others, within each zone: most such crashes are on
+# urban streets, where few crashes are fatal, so the share over all zones ranks them below average
+# although within every zone they are fatal more often than the other crashes.
+PEDESTRIAN_BY_ZONE = "pedestrian involved, by zone"
+PEDESTRIAN_LEVELS = {True: "pedestrian involved", False: "no pedestrian involved"}
+
+
+def _pedestrian_by_zone(crashes: pd.DataFrame) -> pd.DataFrame:
+    involved = crashes.involves_pedestrian.fillna(False).astype(bool)
+    split = crashes.D_SUBZONA.astype(str) + " / " + involved.map(PEDESTRIAN_LEVELS)
+    out = shares(
+        crashes.assign(pedestrian_by_zone=split),
+        "fatal",
+        {PEDESTRIAN_BY_ZONE: "pedestrian_by_zone"},
+        _catalonia_label(crashes),
+        "fatal",
+        CAT_UNIT,
+    )
+    zone, group = out.level.str.split(" / ", expand=True).T.to_numpy()
+    out["label"] = [f"{CATALAN_LABELS[z]}, {g}" for z, g in zip(zone, group)]
+    return out
+
+
+# Each posted limit on its own, beside the bands of the "speed limit" dimension. The bands pair
+# limits 10 km/h apart, and the 60-70 km/h band pairs a lower share at 60 km/h with the share of
+# the limits from 70 km/h up.
+POSTED_LIMIT = "posted speed limit"
+
+
+def _posted_limits(crashes: pd.DataFrame, dataset: str) -> pd.DataFrame:
+    posted = crashes[crashes.speed_limit_kmh.notna()]
+    kmh = posted.speed_limit_kmh.astype(int)
+    out = shares(
+        posted.assign(posted_limit="posted " + kmh.astype(str) + " km/h"),
+        "fatal",
+        {POSTED_LIMIT: "posted_limit"},
+        dataset,
+        "fatal",
+        CAT_UNIT,
+    )
+    order = out.level.str.extract(r"(\d+)", expand=False).astype(int)
+    return out.iloc[order.argsort(kind="stable")]
+
+
 def catalonia_severity() -> pd.DataFrame:
     crashes = catalonia.read().copy()
     crashes["single_unit_label"] = np.where(crashes.single_unit, "one unit", "two or more units")
-    out = shares(
-        crashes,
-        "fatal",
-        CAT_DIMENSIONS,
-        _catalonia_label(crashes),
-        "fatal",
-        "crash with a death or serious injury",
-    )
+    label = _catalonia_label(crashes)
+    out = shares(crashes, "fatal", CAT_DIMENSIONS, label, "fatal", CAT_UNIT)
+    # Road type only in the years that code motorways and dual carriageways as such, labelled
+    # with those years.
+    coded = crashes[crashes.year.isin(catalonia.road_type_years(crashes))]
+    roads = shares(coded, "fatal", CAT_ROAD_TYPE, _catalonia_label(coded), "fatal", CAT_UNIT)
     flags = flag_shares(
-        crashes,
-        "fatal",
-        CAT_UNIT_FLAGS,
-        _catalonia_label(crashes),
-        "fatal",
-        "crash with a death or serious injury",
-        "unit type involved",
+        crashes, "fatal", CAT_UNIT_FLAGS, label, "fatal", CAT_UNIT, "unit type involved"
     )
-    return pd.concat([out, flags], ignore_index=True)
+    return pd.concat(
+        [out, roads, flags, _pedestrian_by_zone(crashes), _posted_limits(crashes, label)],
+        ignore_index=True,
+    )
+
+
+# A road counts as coded a motorway or dual carriageway along its length when the file codes at
+# least this share of its crashes in the years that code road types (``road_type_years``) as one
+# or the other. Roads with motorway or dual-carriageway sections only fall below it.
+WHOLE_ROAD_SHARE = 0.9
+ROAD_TYPE_COUNTS = {
+    "motorway": "Autopista",
+    "dual_carriageway": "Autovia",
+    "conventional": catalonia.CONVENTIONAL_ROAD,
+}
+
+
+def road_type_by_road() -> pd.DataFrame:
+    """The roads the file codes as motorways or dual carriageways along their length in the years
+    that code road types, with their crashes in those years and in the other years by recorded
+    road type: the check that the other years code the same roads as conventional roads."""
+    crashes = catalonia.read()
+    years = catalonia.road_type_years(crashes)
+    named = crashes[crashes.road.notna()].copy()
+    named["coded_years"] = named.year.isin(years)
+    high = named.D_TIPUS_VIA.isin(catalonia.HIGH_CAPACITY_ROADS)
+    share = high[named.coded_years].groupby(named.road[named.coded_years]).mean()
+    kept = named[named.road.isin(share.index[share >= WHOLE_ROAD_SHARE])]
+    rows = []
+    for road, part in kept.groupby("road"):
+        row = {"road": road, "years_coding_road_types": f"{years[0]}-{years[-1]}"}
+        inside = part[part.coded_years]
+        recorded = inside.D_TIPUS_VIA[inside.D_TIPUS_VIA.isin(catalonia.HIGH_CAPACITY_ROADS)]
+        row["coded_as"] = CATALAN_LABELS[recorded.value_counts().index[0]]
+        for period, frame in (("coded_years", inside), ("other_years", part[~part.coded_years])):
+            row[f"crashes_{period}"] = len(frame)
+            for name, value in ROAD_TYPE_COUNTS.items():
+                row[f"{name}_{period}"] = int((frame.D_TIPUS_VIA == value).sum())
+        rows.append(row)
+    out = pd.DataFrame(rows)
+    return out.sort_values(["crashes_other_years", "road"], ascending=[False, True]).reset_index(
+        drop=True
+    )
 
 
 def road_user(people: pd.DataFrame) -> pd.Series:
@@ -248,24 +350,42 @@ def road_user(people: pd.DataFrame) -> pd.Series:
 
 
 def barcelona_person_severity() -> pd.DataFrame:
+    """Shares of people seriously or fatally injured, among the people whose outcome was recorded.
+
+    Two more columns count in the people whose outcome was not recorded, as not seriously hurt:
+    ``n_incl_unrecorded`` and ``share_incl_unrecorded``. The crash table's deaths and serious
+    injuries match the people recorded with those outcomes in every crash
+    (``mq_bcn_count_semantics``), so none of them is among the people without a recorded outcome.
+    A death the police recorded as natural stays out of both.
+    """
     people = barcelona.read_people()
     crashes = barcelona.read_crashes()[[barcelona.KEY, "accident_type", "shift", "district"]]
     crashes = crashes.assign(accident_type=_bcn_crash_type(crashes.accident_type))
-    labelled = (
-        people[people.serious_or_fatal.notna()]
+    everyone = (
+        people[people.injury_severity.ne("excluded_natural_death")]
         .drop(columns=["shift", "district"], errors="ignore")
         .merge(crashes, on=barcelona.KEY, how="left", validate="many_to_one")
     )
-    labelled["road_user"] = road_user(labelled)
+    everyone["road_user"] = road_user(everyone)
+    labelled = everyone[everyone.serious_or_fatal.notna()].copy()
     labelled["serious_or_fatal"] = labelled.serious_or_fatal.astype(int)
-    return shares(
-        labelled,
-        "serious_or_fatal",
+    everyone["serious_or_fatal"] = everyone.serious_or_fatal.fillna(0).astype(int)
+    args = (
         BCN_PERSON_DIMENSIONS,
         _barcelona_label(people),
         "serious or fatal injury",
         "person record with a recorded victimisation",
     )
+    out = shares(labelled, "serious_or_fatal", *args)
+    counted_in = shares(everyone, "serious_or_fatal", *args)[["dimension", "level", "n", "events"]]
+    out = out.merge(
+        counted_in, on=["dimension", "level"], how="left", suffixes=("", "_all"), validate="1:1"
+    )
+    if not (out.events_all == out.events).all():
+        raise ValueError("a person without a recorded outcome was counted as seriously hurt")
+    out["n_incl_unrecorded"] = out.pop("n_all").astype(int)
+    out["share_incl_unrecorded"] = out.pop("events_all") / out.n_incl_unrecorded
+    return out
 
 
 def barcelona_crash_severity() -> pd.DataFrame:
@@ -282,6 +402,18 @@ def barcelona_crash_severity() -> pd.DataFrame:
         "serious or fatal injury",
         "crash",
     )
+    # Each rear-end code as recorded, for collisions of up to two vehicles and of more.
+    rear_end = crashes[crashes.Descripcio_tipus_accident.isin(BCN_REAR_END_CODES)].copy()
+    vehicles = rear_end_band(rear_end.n_vehicles)
+    rear_end["code_by_vehicles"] = rear_end.Descripcio_tipus_accident + ", " + vehicles
+    by_vehicles = shares(
+        rear_end,
+        "serious_or_fatal_crash",
+        {"rear-end code by vehicles involved": "code_by_vehicles"},
+        _barcelona_label(crashes),
+        "serious or fatal injury",
+        "crash",
+    )
     mediate = {
         f"mediate_{code}_recorded": f"{label} (mediate)"
         for code, label in barcelona.MEDIATE_CAUSES.values()
@@ -290,20 +422,9 @@ def barcelona_crash_severity() -> pd.DataFrame:
         f"driver_cause_{code}_recorded": f"{label} (driver)"
         for code, label in barcelona.DRIVER_CAUSES.values()
     }
-    vehicles = {
-        f"vehicle_records_include_{g}": g.replace("_", " ") for g in barcelona.VEHICLE_GROUP_ORDER
-    }
     parts = [
         out,
-        flag_shares(
-            crashes,
-            "serious_or_fatal_crash",
-            vehicles,
-            _barcelona_label(crashes),
-            "serious or fatal injury",
-            "crash",
-            "vehicle type present",
-        ),
+        by_vehicles,
         flag_shares(
             crashes,
             "serious_or_fatal_crash",
@@ -317,28 +438,11 @@ def barcelona_crash_severity() -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
-def barcelona_frequency() -> pd.DataFrame:
-    """Counts of recorded crashes and of people by severity: frequency, not risk."""
-    crashes = barcelona.read_crashes()
+def barcelona_people_by_severity() -> pd.DataFrame:
+    """Counts of person records by role and injury severity: frequency, not risk."""
     people = barcelona.read_people()
-    rows = []
-    for dimension, column in (
-        ("month", "month"),
-        ("hour", "hour"),
-        ("weekday", "weekday"),
-        ("district", "district"),
-    ):
-        counts = crashes.groupby(column).agg(
-            crashes=(barcelona.KEY, "size"),
-            serious_or_fatal_crashes=("serious_or_fatal_crash", "sum"),
-            deaths=("n_deaths", "sum"),
-            serious_injuries=("n_serious_injuries", "sum"),
-        )
-        for level, values in counts.iterrows():
-            rows.append({"dimension": dimension, "level": str(level), **values.to_dict()})
-    out = pd.DataFrame(rows)
     severity = people.groupby(["person_role", "injury_severity"]).size().rename("person_records")
-    return out, severity.reset_index()
+    return severity.reset_index()
 
 
 def catalonia_frequency() -> pd.DataFrame:
@@ -400,14 +504,13 @@ def cause_profiles() -> pd.DataFrame:
 
 
 def write() -> dict[str, pd.DataFrame]:
-    bcn_frequency, bcn_people_counts = barcelona_frequency()
     tables = {
         "cat_fatal_share": catalonia_severity(),
+        "cat_road_type_by_road": road_type_by_road(),
         "cat_frequency": catalonia_frequency(),
         "bcn_person_severity_share": barcelona_person_severity(),
         "bcn_crash_severity_share": barcelona_crash_severity(),
-        "bcn_frequency": bcn_frequency,
-        "bcn_people_by_severity": bcn_people_counts,
+        "bcn_people_by_severity": barcelona_people_by_severity(),
         "bcn_cause_profiles": cause_profiles(),
     }
     TABLES_DIR.mkdir(parents=True, exist_ok=True)

@@ -1,100 +1,53 @@
-"""The validation layer: rule baselines, the Barcelona diagnosis, the DGT audit, the outward path,
-the model decisions and the source comparison."""
+"""The DGT coding tables (unrecorded shares, junction flag, fog and wind), the road-type coding,
+the severity model's tests and the source comparison."""
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import layers
-from dgt_stats.microdata.ml import modelling, rules
 from dgt_stats.paths import TABLES_DIR
 
 
 def _table(name: str) -> pd.DataFrame:
     path = TABLES_DIR / f"{name}.csv"
     if not path.exists():
-        pytest.skip(f"run `python scripts/microdata.py validate` first ({name}.csv missing)")
+        pytest.skip(f"run `python scripts/microdata.py analyse` first ({name}.csv missing)")
     return pd.read_csv(path)
 
 
-# ----------------------------------------------------------------------------- no data needed
-def test_rule_shares_are_smoothed_and_unseen_groups_get_the_prevalence() -> None:
-    train = pd.DataFrame({"g": ["a"] * 10 + ["b"] * 10, "y": [1] * 10 + [0] * 10})
-    shares, prevalence = rules.fit_rule(train, "y", ("g",))
-    assert prevalence == 0.5
-    # Smoothed toward the prevalence: never 0 or 1 for a group seen ten times.
-    assert 0.5 < shares["a"] < 1 and 0 < shares["b"] < 0.5
-    test = pd.DataFrame({"g": ["a", "c"]})
-    scored = rules.apply_rule(test, shares, prevalence, ("g",))
-    assert scored[1] == prevalence
-
-
-def test_paired_difference_of_identical_scores_is_zero() -> None:
-    rng = np.random.default_rng(0)
-    y = rng.integers(0, 2, 400)
-    p = rng.random(400)
-    d = modelling.paired_difference(y, p, p, n=50)
-    assert d["roc_auc_difference"] == 0
-    assert d["roc_auc_difference_low"] == 0 == d["roc_auc_difference_high"]
-
-
-def test_grouped_resamples_keep_whole_crashes_together() -> None:
-    groups = np.array(["a", "a", "b", "c", "c", "c"])
-    for idx in modelling.resamples(len(groups), groups, 20, seed=1):
-        drawn = pd.Series(groups[idx]).value_counts()
-        sizes = pd.Series(groups).value_counts()
-        assert all(drawn[g] % sizes[g] == 0 for g in drawn.index)
-
-
-def test_population_comparisons_keep_every_conventional_road_in_one_group() -> None:
-    from dgt_stats.microdata.validation import generalisability
-
-    road = generalisability.ROAD_CLASS
-    # Code 5 (conventional, dual carriageway) is the code DGT's Catalan records use for every
-    # conventional road until 2020; code 6 replaces it from 2021.
-    assert road[4] == road[5] == road[6] == "conventional"
-    assert road[3] != "conventional" and road[1] == road[2] == "motorway"
-    assert {road[code] for code in (7, 8, 10, 11, 12, 13, 14)} == {"other"}
-
-
-def test_the_outward_path_does_not_count_a_model_of_another_population() -> None:
-    from dgt_stats.microdata.validation import generalisability
-
-    stage3 = generalisability.PATH["catalonia_crash_severity"][3][1]
-    # The reverse test trains on Barcelona city alone: a model of the city, not of Catalonia.
-    assert not any(test.startswith("Barcelona municipality ->") for test in stage3)
-    assert any(test.startswith("rest of Catalonia to ") for test in stage3)
-    calculator = generalisability.PATH["calculator"]
-    assert calculator[4][0] == "none"
-    assert calculator[3][0] == "transport" and len(calculator[3][1]) == 5
-
-
-def test_barcelona_descriptive_tables_read_the_outcome_dependent_term_as_rear_end() -> None:
+def test_barcelona_descriptive_tables_read_the_three_rear_end_codes_as_one_group() -> None:
     from dgt_stats.microdata import barcelona, descriptive
 
-    recorded = pd.Series([barcelona.ACCIDENT_TYPES["Encalç"], barcelona.ACCIDENT_TYPES["Abast"]])
+    # The outcome-dependent Catalan term was used for collisions of two vehicles and of several,
+    # so the force's code for a multiple rear-end collision joins the group as well.
+    codes = ("Encalç", "Abast", "Abast multiple")
+    assert set(codes) == set(descriptive.BCN_REAR_END_CODES)
+    recorded = pd.Series([barcelona.ACCIDENT_TYPES[code] for code in codes])
     merged = descriptive._bcn_crash_type(recorded)
     assert merged.nunique() == 1 and merged.iloc[0] == barcelona.ACCIDENT_TYPES["Abast"]
-    # The source models, fitted earlier, keep the field as recorded.
-    assert barcelona.ACCIDENT_TYPES["Encalç"] != barcelona.ACCIDENT_TYPES["Abast"]
+    # The crash table keeps the field as recorded.
+    assert recorded.nunique() == len(codes)
 
 
-def test_the_layers_never_share_a_source() -> None:
-    sources = [s for layer in layers.LAYERS for s in layer.sources]
-    assert len(sources) == len(set(sources))
-    assert [layer.key for layer in layers.LAYERS] == [
-        "national",
-        "catalonia",
-        "barcelona",
-        "validation",
+def test_a_rear_end_crash_without_a_vehicle_count_joins_neither_vehicle_band() -> None:
+    from dgt_stats.microdata import descriptive
+
+    counts = pd.Series([1, 2, 3, 14, 0, None], dtype="Int64")
+    assert descriptive.rear_end_band(counts).tolist() == [
+        "1 or 2 vehicles",
+        "1 or 2 vehicles",
+        "3 or more vehicles",
+        "3 or more vehicles",
+        "vehicles not recorded",
+        "vehicles not recorded",
     ]
 
 
 def test_absence_coded_dgt_field_counts_blanks_as_recorded() -> None:
-    from dgt_stats.microdata.validation import dgt_audit
+    from dgt_stats import dgt_coding
 
-    frame = pd.DataFrame({c: [np.nan, "1"] for c in dgt_audit.CANDIDATES})
-    status = dgt_audit.statuses(frame)
+    frame = pd.DataFrame({c: [np.nan, "1"] for c in dgt_coding.CANDIDATES})
+    status = dgt_coding.statuses(frame)
     assert status.loc[0, "CONDICION_VIENTO"] == "observed"
     assert status.loc[0, "CONDICION_NIEBLA"] == "observed"
     assert status.loc[0, "TIPO_VIA"] == "empty"
@@ -102,14 +55,14 @@ def test_absence_coded_dgt_field_counts_blanks_as_recorded() -> None:
     assert status.loc[0, "NUDO_INFO"] == "empty"
     # The presence fields are read from DGT's dictionary: the condition fields with no
     # "not specified" code, which are fog and wind and nothing else.
-    present = [c for c in dgt_audit.CANDIDATES if dgt_audit.presence_field(c)]
+    present = [c for c in dgt_coding.CANDIDATES if dgt_coding.presence_field(c)]
     assert present == ["CONDICION_NIEBLA", "CONDICION_VIENTO"]
 
 
 def test_junction_fields_do_not_apply_away_from_a_junction() -> None:
-    from dgt_stats.microdata.validation import dgt_audit
+    from dgt_stats import dgt_coding
 
-    junction = dgt_audit.junction_code()
+    junction = dgt_coding.junction_code()
     assert junction == 1  # "En intersección o nudo" in DGT's dictionary
     rows = [
         # NUDO, NUDO_INFO, PRIORI_NORMA
@@ -118,75 +71,27 @@ def test_junction_fields_do_not_apply_away_from_a_junction() -> None:
         (2, np.nan, 999),  # away from a junction: neither applies
         (2, 4, 1),  # away from a junction but recorded: a recorded value stays recorded
     ]
-    frame = pd.DataFrame({c: ["1"] * len(rows) for c in dgt_audit.CANDIDATES})
+    frame = pd.DataFrame({c: ["1"] * len(rows) for c in dgt_coding.CANDIDATES})
     frame["NUDO"], frame["NUDO_INFO"], frame["PRIORI_NORMA"] = zip(*rows)
-    status = dgt_audit.statuses(frame)
+    status = dgt_coding.statuses(frame)
     assert list(status.NUDO_INFO) == ["not_specified", "observed", "not_applicable", "observed"]
     assert list(status.PRIORI_NORMA) == ["not_specified", "observed", "not_applicable", "observed"]
     # A field outside the junction fields keeps its 999 away from a junction.
     frame["CONDICION_METEO"] = 999
-    assert (dgt_audit.statuses(frame).CONDICION_METEO == "not_specified").all()
-
-
-def test_recording_by_year_counts_what_applies_and_what_is_recorded() -> None:
-    """The table the data page's missing-values chart draws: per year and field, the crashes
-    the audit's rule says a field applies to and those with a value recorded."""
-    from dgt_stats.microdata.validation import dgt_audit
-
-    rows = [
-        # ANYO, NUDO, NUDO_INFO, CONDICION_NIEBLA
-        (2022, 1, 4, np.nan),  # at a junction, type recorded; no fog
-        (2022, 1, 999, 1),  # at a junction, type not specified; light fog
-        (2022, 2, np.nan, np.nan),  # away from a junction: the type does not apply
-        (2023, 2, 4, np.nan),  # away, but a type recorded: recorded
-    ]
-    frame = pd.DataFrame({c: ["1"] * len(rows) for c in dgt_audit.CANDIDATES})
-    frame["ANYO"], frame["NUDO"], frame["NUDO_INFO"], frame["CONDICION_NIEBLA"] = zip(*rows)
-    out = dgt_audit.recording_by_year(frame).set_index(["column", "year"])
-    assert set(out.index.get_level_values("column")) == set(dgt_audit.CANDIDATES)
-    info = out.loc["NUDO_INFO"]
-    assert list(info.applies) == [2, 1] and list(info.recorded) == [1, 1]
-    assert info.loc[2022, "share_recorded_where_applies"] == pytest.approx(0.5)
-    fog = out.loc["CONDICION_NIEBLA"]
-    assert list(fog.applies) == [3, 1] and list(fog.recorded) == [3, 1]
-    assert list(out.loc["DIA_SEMANA"].rows) == [3, 1]
-
-
-def test_the_crossing_road_follows_the_junction_rule_where_it_is_read() -> None:
-    """The crossing road is not a candidate, so the audit's own tables never read it; read for the
-    missing-values chart, it does not apply away from a junction, like the junction fields."""
-    from dgt_stats.microdata.validation import dgt_audit
-
-    assert dgt_audit.CROSSING_ROAD not in dgt_audit.CANDIDATES
-    assert not dgt_audit.presence_field(dgt_audit.CROSSING_ROAD)
-    rows = [
-        # ANYO, NUDO, CARRETERA_CRUCE
-        (2022, 1, "N-340"),  # at a junction, recorded
-        (2022, 1, np.nan),  # at a junction, empty: unrecorded
-        (2022, 2, np.nan),  # away from a junction: does not apply
-    ]
-    columns = (*dgt_audit.CANDIDATES, dgt_audit.CROSSING_ROAD)
-    frame = pd.DataFrame({c: ["1"] * len(rows) for c in columns})
-    frame["ANYO"], frame["NUDO"], frame[dgt_audit.CROSSING_ROAD] = zip(*rows)
-    status = dgt_audit.statuses(frame, columns)
-    assert list(status[dgt_audit.CROSSING_ROAD]) == ["observed", "empty", "not_applicable"]
-    assert dgt_audit.CROSSING_ROAD not in dgt_audit.statuses(frame).columns
-    out = dgt_audit.recording_by_year(frame, columns=columns).set_index("column")
-    assert out.loc[dgt_audit.CROSSING_ROAD, "applies"] == 2
-    assert out.loc[dgt_audit.CROSSING_ROAD, "recorded"] == 1
+    assert (dgt_coding.statuses(frame).CONDICION_METEO == "not_specified").all()
 
 
 def test_presence_coding_flags_a_province_that_codes_fog_its_own_way(monkeypatch, tmp_path) -> None:
     """A presence field given to more than a tenth of a province-year's crashes is coded another
     way; the wind field's "." (no strong wind) does not count as the condition."""
-    from dgt_stats.microdata.validation import dgt_audit
+    from dgt_stats import dgt_coding
 
     cat = pd.DataFrame(
         {"year": [2020] * 4, "province_code": [8] * 4, "D_BOIRA": ["Si", "Si", "No n'hi ha", "Si"]}
     )
     path = tmp_path / "catalonia.parquet"
     cat.to_parquet(path)
-    monkeypatch.setattr(dgt_audit.catalonia, "PROCESSED", path)
+    monkeypatch.setattr(dgt_coding.catalonia, "PROCESSED", path)
     n = 20
     frame = pd.DataFrame(
         {
@@ -200,7 +105,7 @@ def test_presence_coding_flags_a_province_that_codes_fog_its_own_way(monkeypatch
             "TOTAL_HG24H": [0] * (2 * n),
         }
     )
-    out = dgt_audit.presence_coding(frame).set_index("province")
+    out = dgt_coding.presence_coding(frame).set_index("province")
     assert out.loc[8, "CONDICION_NIEBLA_recorded"] == 3
     assert out.loc[8, "CONDICION_VIENTO_recorded"] == 0
     assert out.loc[28, "CONDICION_VIENTO_recorded"] == 1
@@ -209,28 +114,28 @@ def test_presence_coding_flags_a_province_that_codes_fog_its_own_way(monkeypatch
     # Fog among the severe crashes, beside the Catalan file's count for the same province-year.
     assert out.loc[8, "severe_CONDICION_NIEBLA_recorded"] == 2
     assert out.loc[8, "cat_file_fog"] == 3 and pd.isna(out.loc[28, "cat_file_fog"])
-    breaks = dgt_audit.presence_breaks(out.reset_index())
+    breaks = dgt_coding.presence_breaks(out.reset_index())
     assert list(zip(breaks.field, breaks.province)) == [("CONDICION_NIEBLA", 8)]
     assert breaks.iloc[0].years == [2020]
 
 
 def test_unrecorded_shares_are_taken_over_the_crashes_a_field_applies_to(monkeypatch) -> None:
-    from dgt_stats.microdata.validation import dgt_audit
+    from dgt_stats import dgt_coding
 
-    monkeypatch.setattr(dgt_audit, "MIN_PROVINCE_CRASHES", 1)
+    monkeypatch.setattr(dgt_coding, "MIN_PROVINCE_CRASHES", 1)
     # Province 28: four junction crashes, one with the junction type unrecorded, and four crashes
     # away from a junction. Province 41: two junction crashes, both recorded.
     nudo = [1, 1, 1, 1, 2, 2, 2, 2, 1, 1]
     info = [999, 4, 4, 4, np.nan, np.nan, np.nan, np.nan, 2, 2]
-    frame = pd.DataFrame({c: ["1"] * len(nudo) for c in dgt_audit.CANDIDATES})
+    frame = pd.DataFrame({c: ["1"] * len(nudo) for c in dgt_coding.CANDIDATES})
     frame["NUDO"], frame["NUDO_INFO"] = nudo, info
     frame["COD_PROVINCIA"] = [28] * 8 + [41] * 2
     frame["ANYO"] = 2020
-    status = dgt_audit.statuses(frame)
+    status = dgt_coding.statuses(frame)
     coding = pd.DataFrame(
         {"province": [28, 41], "year": [2020, 2020], "junction_flag_inverted": [False, False]}
     )
-    regional = dgt_audit.regional_recording(frame, status, coding).set_index("field")
+    regional = dgt_coding.regional_recording(frame, status, coding).set_index("field")
     row = regional.loc["NUDO_INFO"]
     assert row.applies_share == pytest.approx(6 / 10)
     assert row.unrecorded_share == pytest.approx(1 / 6)
@@ -238,7 +143,7 @@ def test_unrecorded_shares_are_taken_over_the_crashes_a_field_applies_to(monkeyp
 
 
 def test_catalan_junction_years_name_the_place_dgt_counts_match() -> None:
-    from dgt_stats.microdata.validation import dgt_audit
+    from dgt_stats import dgt_coding
 
     coding = pd.DataFrame(
         {
@@ -254,83 +159,11 @@ def test_catalan_junction_years_name_the_place_dgt_counts_match() -> None:
             "junction_flag_inverted": [False, True, False],
         }
     )
-    years = dgt_audit.catalan_junction_years(coding).set_index("year")
+    years = dgt_coding.catalan_junction_years(coding).set_index("year")
     assert years.loc[2022, "dgt_at_junction_matches"] == "within or near a junction"
     assert years.loc[2023, "dgt_at_junction_matches"] == "between junctions"
     assert bool(years.loc[2023, "junction_flag_inverted"])
     assert years.loc[2023, "cat_share_between_junctions"] == pytest.approx(0.7)
-
-
-def test_the_artefact_share_interval_holds_its_estimate() -> None:
-    from dgt_stats.microdata.validation import dgt_audit
-
-    rng = np.random.default_rng(0)
-    y = rng.integers(0, 2, 2000)
-    values = y + rng.normal(0, 1, len(y))
-    flags = y + rng.normal(0, 3, len(y))
-    share = dgt_audit._share_of_lift(y, flags, values)
-    low, high = dgt_audit.share_interval(y, flags, values)
-    assert 0 < low < share < high < 1
-
-
-# ----------------------------------------------------------------------------- results
-def test_every_source_model_is_compared_with_a_lookup_table() -> None:
-    comparison = _table("ml_rule_comparison")
-    assert set(comparison.model) == set(rules.RULES)
-    adds = comparison.roc_auc_gain.ge(rules.MIN_GAIN) & comparison.roc_auc_gain_low.gt(0)
-    assert (adds == comparison.model_adds_signal_over_table).all()
-
-
-def test_diagnosis_components_telescope_to_the_total_drop() -> None:
-    components = _table("ml_barcelona_diagnosis_components")
-    parts = ("training-size cost", "intrinsic difference", "transport cost")
-    for (_, _), group in components[~components.features.str.startswith("full against")].groupby(
-        ["features", "estimator"]
-    ):
-        g = group.set_index("component").value
-        # The table is written to six significant digits, so allow the rounding of four values.
-        assert sum(g[p] for p in parts) == pytest.approx(g["total drop"], abs=1e-5)
-
-
-def test_strategies_score_the_same_rows_for_every_strategy() -> None:
-    strategies = _table("ml_domain_strategies")
-    for _, group in strategies.groupby(["target_domain", "estimator"]):
-        assert group.n.nunique() == 1 and group.positives.nunique() == 1
-        assert group.strategy.str.startswith("domain-specific").sum() == 1
-
-
-def test_every_transfer_test_with_a_reference_reports_its_gap() -> None:
-    transport = _table("ml_transport_validation")
-    fitted = transport[transport.estimator.ne("baseline_prior")]
-    with_reference = fitted[fitted.in_domain_cv_roc_auc.notna() & fitted.roc_auc.notna()]
-    assert not with_reference.empty
-    # Transferred minus native: negative is ranking lost in the move.
-    gap = with_reference.roc_auc - with_reference.in_domain_cv_roc_auc
-    # Six significant digits in the table: allow the rounding of three values.
-    assert np.allclose(gap, with_reference.transfer_gap, rtol=0, atol=5e-6)
-    temporal = transport[
-        transport.experiment.str.startswith("temporal holdout")
-        & transport.estimator.ne("baseline_prior")
-    ]
-    assert temporal.in_domain_cv_roc_auc.notna().all()
-
-
-def test_the_calculator_tests_sit_beside_a_reference_and_the_table() -> None:
-    tests = _table("gen_calculator_transfer")
-    assert set(tests.model) == {"calculator"}
-    held_out = tests[~tests.experiment.str.startswith(("random", "rolling"))]
-    # Each province, the city and the last year, each with its own in-domain reference.
-    assert len(held_out) == 6
-    assert held_out.in_domain_cv_roc_auc.notna().all() and held_out.table_roc_auc.notna().all()
-    gap = held_out.roc_auc - held_out.in_domain_cv_roc_auc
-    assert np.allclose(gap, held_out.transfer_gap, rtol=0, atol=5e-6)
-    rolling = tests[tests.experiment.str.startswith("rolling")].iloc[0]
-    assert np.isnan(rolling.in_domain_cv_roc_auc) and rolling.roc_auc > rolling.table_roc_auc
-    # The rolling test reproduces the calculator's own evaluation on the same crashes.
-    scores = _table("sev_rolling_scores")
-    own = scores[scores.subset.str.fullmatch(r"\d{4}-\d{4}") & scores.estimator.eq("calculator")]
-    assert int(own.n.iloc[0]) == int(rolling.test_n)
-    assert abs(float(own.roc_auc.iloc[0]) - rolling.roc_auc) < 1e-6
 
 
 def test_road_type_coding_switches_only_in_the_catalan_records() -> None:
@@ -345,125 +178,27 @@ def test_road_type_coding_switches_only_in_the_catalan_records() -> None:
     assert rest.road_type_5_dual_carriageway.max() < 1.5 * rest.road_type_5_dual_carriageway.min()
 
 
-def test_national_transferability_is_claimed_only_after_all_five_stages() -> None:
-    path = _table("ml_outward_path")
-    for model, group in path.groupby("model"):
-        status = group.set_index("stage").status
-        claimed = group.verdict.iloc[0] == "potentially nationally transferable"
-        assert claimed == (status == "passed").all(), model
-        highest = int(group.highest_consecutive_stage.iloc[0])
-        assert all(status[s] == "passed" for s in range(1, highest + 1))
-        assert highest == 5 or status[highest + 1] != "passed"
-
-
-def test_the_dgt_audit_decision_follows_its_checks() -> None:
-    checks = _table("dgt_audit_checks")
-    file_checks = checks[checks.check.str.match(r"\d")]
-    assert len(file_checks) == 7
-    decision = checks.decision.iloc[0]
-    assert decision.startswith("DGT microdata may train") == bool(file_checks.passed.all())
-
-
 def test_the_dgt_audit_tables_follow_its_definition_of_unrecorded() -> None:
-    from dgt_stats.microdata.validation import dgt_audit
+    from dgt_stats import dgt_coding
 
     regional = _table("dgt_audit_regional").set_index("field")
     # Blank fog and wind fields are the recorded "no"; the junction fields apply to some crashes.
     assert (regional.loc[["CONDICION_NIEBLA", "CONDICION_VIENTO"]].unrecorded_share == 0).all()
-    assert (regional.loc[list(dgt_audit.JUNCTION_FIELDS)].applies_share < 1).all()
-    junction = regional.loc[list(dgt_audit.JUNCTION_FIELDS)]
+    assert (regional.loc[list(dgt_coding.JUNCTION_FIELDS)].applies_share < 1).all()
+    junction = regional.loc[list(dgt_coding.JUNCTION_FIELDS)]
     assert junction.province_spread_without_inverted_junction_years.notna().all()
-    artefacts = _table("dgt_audit_artefacts")
-    assert (artefacts.artefact_share_low <= artefacts.artefact_share_of_lift).all()
-    assert (artefacts.artefact_share_of_lift <= artefacts.artefact_share_high).all()
-    assert (
-        artefacts.artefacts_dominate
-        == (artefacts.artefact_share_of_lift >= dgt_audit.MAX_ARTEFACT_SHARE)
-    ).all()
 
 
 def test_only_catalan_records_have_the_junction_flag_inverted() -> None:
-    from dgt_stats.microdata.validation import dgt_audit
+    from dgt_stats import dgt_coding
 
     coding = _table("dgt_audit_junction_coding")
     inverted = coding[coding.junction_flag_inverted]
     assert inverted.catalan.all()
-    matched = dgt_audit.catalan_junction_years(coding)
+    matched = dgt_coding.catalan_junction_years(coding)
     flipped = matched.junction_flag_inverted
     assert (matched[flipped].dgt_at_junction_matches == "between junctions").all()
     assert (matched[~flipped].dgt_at_junction_matches != "between junctions").all()
-
-
-def test_the_national_test_holds_no_catalan_record() -> None:
-    transfer = _table("dgt_audit_transfer").set_index("check")
-    assert bool(transfer.loc["no Catalan records in the national test", "passed"])
-    assert bool(transfer.loc["target equivalence", "passed"])
-
-
-def test_model_decisions_follow_the_declared_rules() -> None:
-    from dgt_stats.microdata.validation import decisions as rules_module
-
-    decisions = _table("ml_model_decisions")
-    comparison = _table("ml_rule_comparison").set_index("model")
-    selected = _table("ml_selected")
-    assert set(decisions.decision) <= set(rules_module.OUTCOMES)
-    for model in selected.loc[selected.primary, "model"]:
-        assert model in set(decisions.model), model
-    for row in decisions.itertuples():
-        if row.decision == rules_module.DROP:
-            continue
-        if row.variant in ("retrospective", "retrospective_administrative"):
-            assert row.decision == rules_module.KEEP_RESEARCH
-        if row.model.startswith("catalonia_common"):
-            assert row.decision == rules_module.KEEP_RESEARCH
-        if row.model in comparison.index and row.variant in ("context",):
-            adds = bool(comparison.loc[row.model, "model_adds_signal_over_table"])
-            if not adds:
-                assert row.decision == rules_module.REPLACE, row.model
-            else:
-                assert row.decision in rules_module.FEATURED, row.model
-
-
-def test_the_committed_decision_document_is_the_one_the_tables_give() -> None:
-    from dgt_stats.microdata.validation import decisions as d
-
-    frame = _table("ml_model_decisions")
-    path = _table("ml_outward_path")
-    assert d.DOC.read_text(encoding="utf-8") == d.document(frame, path)
-
-
-def test_every_model_has_one_status_and_a_card() -> None:
-    from dgt_stats.microdata.ml import reporting
-    from dgt_stats.microdata.validation import decisions as d
-    from dgt_stats.paths import DOCS_DIR
-
-    # Each model the review changed has a short status as the site gives it, and every
-    # document leads with that status rather than with the rules' decision.
-    assert set(d.STATUS) == set(d.AFTER_REVIEW)
-    assert d.STATUS["dgt_monthly_deaths_forecast"] == "withdrawn"
-    assert d.STATUS["barcelona_person_severity"] == "research only"
-    document = d.DOC.read_text(encoding="utf-8")
-    assert f"| {d.CALCULATOR['model']} |" in document
-    for model, card in reporting.CARD_NAMES.items():
-        text = (DOCS_DIR / "models" / f"{card}.md").read_text(encoding="utf-8")
-        if model in d.STATUS:
-            assert f"- **Status:** {d.STATUS[model]}, after the model review" in text, card
-            assert "- **Decision:**" not in text, card
-    forecast = (DOCS_DIR / "models" / "dgt_monthly_deaths_forecast.md").read_text("utf-8")
-    assert forecast.count("**Status:** withdrawn") == 1 and "**Decision:**" not in forecast
-    assert (DOCS_DIR / "models" / f"{d.CALCULATOR['model']}.md").exists()
-
-
-def test_the_decision_rules_apply_in_the_declared_order() -> None:
-    from dgt_stats.microdata.validation import decisions as d
-
-    base = dict(beats_chance=True, holds_later=True, research=False, calibrated=True)
-    assert d.decide(**{**base, "beats_chance": False}, beats_table=True) == d.DROP
-    assert d.decide(**{**base, "holds_later": False}, beats_table=True) == d.DROP
-    assert d.decide(**{**base, "research": True}, beats_table=False) == d.KEEP_RESEARCH
-    assert d.decide(**base, beats_table=False) == d.REPLACE
-    assert d.decide(**base, beats_table=True) == d.KEEP_PREDICTIVE
-    assert d.decide(**{**base, "calibrated": False}, beats_table=True) == d.KEEP_RANKING
 
 
 def test_every_source_answers_every_question() -> None:
@@ -473,3 +208,303 @@ def test_every_source_answers_every_question() -> None:
     assert set(frame.question) == set(source_profile.QUESTIONS)
     assert (frame.groupby("source").question.nunique() == len(source_profile.QUESTIONS)).all()
     assert set(frame.basis) <= {"measured", "reconciled", "file", "documentation"}
+
+
+def test_the_catalan_files_artefacts_include_its_road_type_break() -> None:
+    answers = _table("source_comparison").set_index(["source", "question"]).answer
+    text = answers.loc[("Catalonia, Servei Català de Trànsit", "known recording artefacts")]
+    # Beside the outcome-dependent placeholders, as the DGT row lists DGT's coding breaks.
+    assert "outcome-dependent recording" in text
+    assert "D_TIPUS_VIA codes motorways and dual carriageways as such almost only in 2013-2015" in (
+        text
+    )
+    years = _table("cat_road_type_by_year")
+    cat = years[years.source == "Servei Català de Trànsit"]
+    for code in ("Autopista", "Autovia"):
+        rows = cat[cat.road_type == code]
+        coded = int(rows[rows.file_codes_motorways].crashes.sum())
+        assert f"{coded:,} of the {int(rows.crashes.sum()):,} '{code}' crashes" in text
+    roads = _table("cat_road_type_by_road")
+    assert (
+        f"{int(roads.conventional_other_years.sum()):,} of the "
+        f"{int(roads.crashes_other_years.sum()):,} crashes of the other years on the "
+        f"{len(roads)} roads" in text
+    )
+
+
+def test_barcelona_source_profile_answers_without_its_result_tables(monkeypatch) -> None:
+    from dgt_stats import source_profile
+    from dgt_stats.microdata import barcelona
+
+    if not barcelona.PROCESSED_ACCIDENTS.exists():
+        pytest.skip("run `python scripts/microdata.py build` first")
+    # A missing result table leaves a pointer to the step that writes it, not an error.
+    monkeypatch.setattr(source_profile, "_table", lambda name: None)
+    answers = {question: answer for question, answer, _ in source_profile.barcelona_files()}
+    assert set(answers) == set(source_profile.QUESTIONS)
+    assert "scripts/microdata.py quality" in answers["unit of observation"]
+    assert "scripts/microdata.py analyse" in answers["known recording artefacts"]
+
+
+def test_the_severity_tests_sit_beside_a_reference_and_the_table() -> None:
+    tests = _table("sev_tests")
+    # The last year, each province left out, and Barcelona city, each with its own in-domain
+    # reference and the table fitted on the same training crashes.
+    assert len(tests) == 6
+    assert tests.in_domain_cv_roc_auc.notna().all() and tests.table_roc_auc.notna().all()
+    gap = tests.roc_auc - tests.in_domain_cv_roc_auc
+    assert np.allclose(gap, tests.transfer_gap, rtol=0, atol=1e-9)
+    assert (tests.roc_auc_low <= tests.roc_auc).all() and (
+        tests.roc_auc <= tests.roc_auc_high
+    ).all()
+
+
+def test_the_severity_contrasts_count_their_support_and_keep_to_what_the_model_can_say() -> None:
+    contrasts = _table("sev_contrasts")
+    one_at_a_time = contrasts[contrasts.base.isin(["interurban", "urban"])]
+    # Each row counts the fitted crashes with its changed level, and of those the ones with the
+    # reference crash's lighting and time of day.
+    assert one_at_a_time.crashes_with_level.notna().all()
+    assert (one_at_a_time.crashes_like_scenario <= one_at_a_time.crashes_with_level).all()
+    rain = one_at_a_time[
+        (one_at_a_time.base == "interurban") & (one_at_a_time.level == "heavy_rain_snow")
+    ].iloc[0]
+    assert rain.crashes_like_scenario < 20 <= rain.crashes_with_level
+    # The road users add up in the model, which urban streets reject for heavy vehicles, so no
+    # road-user contrast is written from the urban reference crash.
+    for name in ("sev_contrasts", "sev_stability"):
+        table = _table(name)
+        assert table[(table.base == "urban") & (table.input == "users")].empty, name
+    additive = _table("sev_additivity").set_index(["zone", "vulnerable_user"])
+    urban = additive.loc[("urban", True)]
+    assert urban.p_value < 0.001 and urban.ratio > additive.loc[("urban", False)].ratio
+    # The heavy vehicle averaged over every fitted crash, with its interval.
+    average = contrasts[contrasts.base == "every fitted crash"].iloc[0]
+    assert average.ratio_low < average.ratio < average.ratio_high
+    # The sensitivity refits start from the published model.
+    variants = _table("sev_sensitivity")
+    published = variants[variants.variant == "published"].set_index(["input", "level"])
+    reference = one_at_a_time[one_at_a_time.base == "interurban"].set_index(["input", "level"])
+    assert np.allclose(published.ratio, reference.loc[published.index].ratio, rtol=0, atol=1e-9)
+    assert (
+        variants.groupby("variant").crashes.first().max()
+        == _table("sev_population")
+        .query(
+            "population == 'all crashes in the file' and zone == 'all zones' and province == 'all'"
+        )
+        .crashes.iloc[0]
+    )
+
+
+def test_the_severity_choices_carry_how_clearly_each_option_won() -> None:
+    choices = _table("sev_choices")
+    for name in ("specification", "through_town", "provinces"):
+        low, high = choices[f"{name}_margin_low"], choices[f"{name}_margin_high"]
+        assert (low <= high).all(), name
+    # The chosen specification has the lower validation loss, so its margin's interval cannot
+    # lie wholly below zero.
+    assert (choices.specification_margin_high > 0).all()
+    published = choices.set_index("fit").loc["published model"]
+    assert published.provinces_margin_low > 0
+    assert published.specification_margin_low <= 0 <= published.specification_margin_high
+
+
+def test_the_late_deaths_table_compares_the_two_definitions_on_the_same_crashes() -> None:
+    late = _table("cat_dgt_late_deaths").set_index(["dimension", "level"])
+    assert (late.of_which_fatal_24h <= late.crashes_fatal_30d).all()
+    # A death within 24 hours is a death within 30 days: the 30-day share is never lower.
+    assert (late.fatal_share_30d >= late.fatal_share_24h).all()
+    zones = late.loc["zone"]
+    everything = late.loc[("all crashes", "all")]
+    assert zones.crashes_fatal_30d.sum() == everything.crashes_fatal_30d
+    assert set(late.years) == {"2016-2023"}
+
+
+def test_outcome_recording_compares_the_crashes_with_a_death_and_the_others() -> None:
+    from dgt_stats import dgt_coding
+
+    # Outside Catalonia: 100 crashes with a death on interurban roads, 2 with the weather "not
+    # specified" (999), and 300 others on urban streets, 60 with it. 200 Catalan crashes, recorded
+    # in full.
+    zones = [1] * 100 + [3] * 300 + [3] * 200
+    frame = pd.DataFrame({c: ["1"] * len(zones) for c in dgt_coding.CANDIDATES})
+    frame["COD_PROVINCIA"] = [28] * 400 + [8] * 200
+    frame["TOTAL_MU30DF"] = [1] * 100 + [0] * 500
+    frame["ZONA"] = zones
+    frame["CONDICION_METEO"] = [999] * 2 + [1] * 98 + [999] * 60 + [1] * 240 + [1] * 200
+    status = dgt_coding.statuses(frame)
+    table = dgt_coding.outcome_recording(frame, status)
+    rows = table[table.field.eq("CONDICION_METEO")].set_index(["region", "zone"])
+    rest = rows.loc[("rest of Spain", "all zones")]
+    assert (rest.fatal_crashes, rest.other_crashes) == (100, 300)
+    assert rest.unrecorded_share_fatal == pytest.approx(0.02)
+    assert rest.unrecorded_share_not_fatal == pytest.approx(0.2)
+    assert rest.ratio_fatal_to_not_fatal == pytest.approx(0.1) and bool(rest.outcome_dependent)
+    # Within one zone there are no crashes of the other group to compare with.
+    assert not bool(rows.loc[("rest of Spain", "urban streets"), "outcome_dependent"])
+    assert not bool(rows.loc[("Catalonia", "all zones"), "outcome_dependent"])
+    assert dgt_coding.outcome_dependent_fields(table) == ["CONDICION_METEO"]
+    assert dgt_coding.outcome_dependent_fields(table, region="Catalonia") == []
+    assert dgt_coding.outcome_dependent_fields(table, "urban streets") == []
+    # The right-of-way flags count as one field.
+    assert set(table.field_group) == {dgt_coding.field_group(c) for c in dgt_coding.CANDIDATES}
+    assert dgt_coding.field_group("PRIORI_SEMAFORO") == "PRIORI_*"
+
+
+def _gap_table(street: tuple, interurban: tuple, overall: tuple) -> pd.DataFrame:
+    """One field's rows of the outcome-recording table in the rest of Spain: for each zone, the
+    crashes with a death and the others, and the unrecorded share of each."""
+    rows = []
+    for zone, (fatal, other, a, b) in (
+        ("all zones", overall),
+        ("urban streets", street),
+        ("interurban roads", interurban),
+    ):
+        rows.append(
+            {
+                "field": "CONDICION_METEO",
+                "region": "rest of Spain",
+                "zone": zone,
+                "fatal_crashes": fatal,
+                "other_crashes": other,
+                "unrecorded_share_fatal": a,
+                "unrecorded_share_not_fatal": b,
+                "ratio_fatal_to_not_fatal": a / b,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def test_a_gap_from_where_crashes_happen_is_told_apart() -> None:
+    from dgt_stats import dgt_coding
+
+    overall = (1_000, 100_000, 0.03, 0.09)
+    # Deaths more common on interurban roads, recorded more fully, and within each zone the gap
+    # less than half as wide: the gap comes from the mix of zones.
+    mixed = _gap_table((300, 70_000, 0.10, 0.12), (700, 30_000, 0.010, 0.010), overall)
+    assert dgt_coding.zone_mix(mixed, "CONDICION_METEO")
+    # The same gap within urban streets: not the mix.
+    within = _gap_table((300, 70_000, 0.04, 0.12), (700, 30_000, 0.010, 0.010), overall)
+    assert not dgt_coding.zone_mix(within, "CONDICION_METEO")
+    # A wide gap on shares below the recording rule's minimum does not count.
+    small = _gap_table((300, 70_000, 0.10, 0.12), (700, 30_000, 0.006, 0.002), overall)
+    assert dgt_coding.zone_mix(small, "CONDICION_METEO")
+    # Interurban crashes recorded less fully: not the mix either.
+    fuller_streets = _gap_table((300, 70_000, 0.010, 0.012), (700, 30_000, 0.10, 0.10), overall)
+    assert not dgt_coding.zone_mix(fuller_streets, "CONDICION_METEO")
+    # Nor when deaths are no more common on interurban roads.
+    same_rate = _gap_table((300, 70_000, 0.10, 0.12), (90, 30_000, 0.010, 0.010), overall)
+    assert not dgt_coding.zone_mix(same_rate, "CONDICION_METEO")
+
+
+def test_the_regional_coding_breaks_hold_in_the_audit_tables() -> None:
+    from dgt_stats import dgt_coding
+
+    places, falls = _table("dgt_audit_place_coding"), _table("dgt_audit_fall_coding")
+    checks = dgt_coding.regional_break_checks(places, falls)
+    assert all(checks.values()), [claim for claim, holds in checks.items() if not holds]
+    # Each claim stops holding when its records stop showing it: Madrid city giving the
+    # urban-motorway zone after 2018 as often as before.
+    changed = places.copy()
+    late = changed.place.eq("Madrid city") & changed.year.gt(dgt_coding.EARLY_LAST_YEAR)
+    changed.loc[late, "zone_4"] = 600
+    checks = dgt_coding.regional_break_checks(changed, falls)
+    failed = [claim for claim, holds in checks.items() if not holds]
+    assert len(failed) == 1 and "urban-motorway zone" in failed[0]
+    # A Catalan fall count that no longer matches the Catalan file's.
+    unmatched = falls.copy()
+    unmatched.loc[unmatched.cat_file_falls.notna().idxmax(), "falls_match"] = False
+    assert not all(dgt_coding.regional_break_checks(places, unmatched).values())
+    # The Basque Country's records giving the obstacle code in their middle years no more often
+    # than in the others.
+    flat = places.copy()
+    middle = flat.place.eq("Basque Country") & flat.year.between(
+        int(places.year.min()) + 1, dgt_coding.BASQUE_OTHER_YEAR - 1
+    )
+    flat.loc[middle, f"code_{dgt_coding.OBSTACLE_CODE}"] = 60
+    checks = dgt_coding.regional_break_checks(flat, falls)
+    failed = [claim for claim, holds in checks.items() if not holds]
+    assert len(failed) == 1 and "obstacle code" in failed[0]
+    # The Basque Country's records giving 'other crash type' to the rest of Spain's share in 2017,
+    # the overturn code to as many crashes from 2023 as before, or the fall code to no more crashes
+    # from 2022 than before: each stops its own claim, and only it.
+    basque = places.place.eq("Basque Country")
+    crashes = places.crashes
+    rest = places[places.place.eq("rest of Spain")].set_index("year")
+    cases = {
+        "'other crash type' to more than four times": (
+            basque & places.year.eq(2017),
+            f"code_{dgt_coding.OTHER_TYPE_CODE}",
+            lambda rows: (
+                crashes[rows]
+                * float(rest.loc[2017, f"code_{dgt_coding.OTHER_TYPE_CODE}"])
+                / float(rest.loc[2017, "crashes"])
+            ).round(),
+        ),
+        "the overturn code to more than four times": (
+            basque & places.year.gt(dgt_coding.BASQUE_OVERTURN_UNTIL),
+            f"code_{dgt_coding.OVERTURN_CODE}",
+            lambda rows: (crashes[rows] * 0.07).round(),
+        ),
+        "the fall code to a fifth more": (
+            basque & places.year.ge(dgt_coding.BASQUE_FALL_FROM),
+            f"code_{dgt_coding.FALL_CODE}",
+            lambda rows: (crashes[rows] * 0.09).round(),
+        ),
+    }
+    for claim, (rows, column, value) in cases.items():
+        changed = places.copy()
+        changed.loc[rows, column] = value(rows).astype(int)
+        failed = [
+            text
+            for text, holds in dgt_coding.regional_break_checks(changed, falls).items()
+            if not holds
+        ]
+        assert len(failed) == 1 and claim in failed[0], (claim, failed)
+
+
+def test_the_dgt_artefacts_name_the_outcome_recording_and_the_coding_breaks() -> None:
+    from dgt_stats import dgt_coding, features, source_profile
+
+    comparison = _table("source_comparison")
+    row = comparison[
+        comparison.source.eq("DGT crash microdata")
+        & comparison.question.eq("known recording artefacts")
+    ]
+    assert len(row) == 1
+    answer = str(row.answer.iloc[0])
+    # The committed table says what the audit tables measure now.
+    assert answer == source_profile._dgt_artefacts()
+    dependent = dgt_coding.outcome_dependent_fields(_table("dgt_audit_outcome_recording"))
+    assert 0 < len(dependent) < 10
+    assert f"; {source_profile.NUMBER_WORDS[len(dependent)]} fields have an unrecorded share" in (
+        answer
+    )
+    for name in ("dgt_audit_outcome_recording", "dgt_audit_place_coding", "dgt_audit_fall_coding"):
+        assert f"`{name}`" in answer, name
+    assert "the Catalan provinces code falls as overturns" in answer
+    # The Basque Country's middle years differ from both sides, and the city-years that fill a
+    # field in according to the outcome are named.
+    assert "collisions with an obstacle where their other years code run-offs" in answer
+    assert (
+        f"crashes as other crash types until {dgt_coding.BASQUE_OTHER_YEAR} (most in "
+        f"{dgt_coding.BASQUE_OTHER_YEAR}) and as overturns until {dgt_coding.BASQUE_OVERTURN_UNTIL}"
+        f", more crashes as falls from {dgt_coding.BASQUE_FALL_FROM}"
+    ) in answer
+    assert "`q3_city_year_recording`" in answer
+    city_years = _table("q3_city_year_recording")
+    assert features.city_years_in_text(city_years, with_fields=False) in answer
+    # The row names every set of records whose fields the association analysis leaves unread
+    # because they are filled in according to the outcome, not only the city-years: the Catalan
+    # provinces' lighting, road surface and alignment, and Barcelona city's crash type.
+    assert (
+        "the Catalan provinces' records fill the lighting, road surface and alignment in "
+        "according to the outcome, and Barcelona city's records the crash type, so the "
+        "association analysis leaves those fields unread there"
+    ) in answer
+    for name in ("`q3_outcome_recording`", "`q3_crash_type_recording`"):
+        assert name in answer, name
+    checks = source_profile._outcome_filled(
+        _table("q3_outcome_recording"), _table("q3_crash_type_recording")
+    )
+    assert len(checks) == 4 and all(checks.values()), checks

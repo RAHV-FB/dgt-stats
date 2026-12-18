@@ -3,8 +3,9 @@
 Usage:
     python scripts/build_tables.py [--force]
 
-Reads data/staging/dgt/microdata/accidentes_all.parquet, adds the derived fields and English labels
-from dgt_stats.derive, and writes data/processed/dgt_accidentes.parquet.
+Reads data/staging/dgt/microdata/accidentes_all.parquet, adds the derived fields of
+dgt_stats.derive (outcome flags, zone, road group, hour band, night and weekend) beside the codes,
+and writes data/processed/dgt_accidentes.parquet.
 """
 
 from __future__ import annotations

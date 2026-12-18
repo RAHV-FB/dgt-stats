@@ -35,6 +35,26 @@ def test_rate_ratio_interval() -> None:
     assert all(np.isnan(value) for value in rates.rate_ratio(5, 100, 0, 100))
 
 
+def test_mantel_haenszel_rate_ratio() -> None:
+    # One stratum gives the crude ratio and its interval.
+    assert rates.mh_rate_ratio([(20, 1000, 10, 1000)]) == pytest.approx(
+        rates.rate_ratio(20, 1000, 10, 1000)
+    )
+    # Two strata by hand: sum(a T2 / T) / sum(b T1 / T), with Greenland and Robins's variance.
+    strata = [(30, 1000, 10, 2000), (5, 400, 20, 400)]
+    numerator = 30 * 2000 / 3000 + 5 * 400 / 800
+    denominator = 10 * 1000 / 3000 + 20 * 400 / 800
+    variance = (40 * 1000 * 2000 / 3000**2 + 25 * 400 * 400 / 800**2) / (numerator * denominator)
+    ratio, low, high = rates.mh_rate_ratio(strata)
+    assert ratio == pytest.approx(numerator / denominator)
+    spread = 1.959964 * np.sqrt(variance)
+    assert (low, high) == pytest.approx((ratio * np.exp(-spread), ratio * np.exp(spread)))
+    # It lies between the strata's own ratios.
+    within = [(a / t1) / (b / t2) for a, t1, b, t2 in strata]
+    assert min(within) < ratio < max(within)
+    assert all(np.isnan(value) for value in rates.mh_rate_ratio([(0, 10, 0, 10)]))
+
+
 def test_wilson_interval_bounds() -> None:
     low, high = rates.wilson_interval(0.759, 935)
     assert 0.73 < low < 0.759 < high < 0.79

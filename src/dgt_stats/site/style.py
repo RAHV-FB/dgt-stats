@@ -2,16 +2,16 @@
 
 Fonts and tokens first (colour, type, spacing, widths), then the frame (header, navigation, theme
 switch, page grid, local contents, footer), then the components an article is built from (summary,
-calculator, figure, table, technical details, limitation, data and method, pager), then the home
-page, the dark theme, print and reduced motion. The text column is narrower than the figures and
-tables, which break out of it; most elements have no box, no radius and no shadow, and hierarchy
-comes from type size, weight and spacing, with thin rules where a separator is needed.
+figure, table, limitation, data and method, pager), then the home page, the dark theme, print and
+reduced motion. The text column is narrower than the figures and tables, which break out of it;
+most elements have no box, no radius and no shadow, and hierarchy comes from type size, weight and
+spacing, with thin rules where a separator is needed.
 
-One typeface sets every HTML text: Avenir Next, or Nunito Sans where it is not installed. Tables,
-captions and technical details are a step smaller, with tabular figures. The charts carry their
-own embedded subset of STIX Two Text. The type scale is 13, 15, 16, 18, 20, 24 and 36 px. The
-colours are defined once for each theme (``LIGHT``, ``DARK``): the dark theme follows the system
-unless the reader picks one with the switch in the header.
+One typeface sets every HTML text: Avenir Next, or Nunito Sans where it is not installed. Tables
+and captions are a step smaller, with tabular figures. The charts carry their own embedded subset
+of STIX Two Text. The type scale is 13, 15, 16, 18, 20, 24 and 36 px. The colours are defined once
+for each theme (``LIGHT``, ``DARK``): the dark theme follows the system unless the reader picks one
+with the switch in the header.
 """
 
 from __future__ import annotations
@@ -51,8 +51,8 @@ DARK = {
 }
 
 
-# The characters the font subsets hold (scripts/build_fonts.py), so that no file is fetched for a
-# character it does not contain.
+# The characters the font subsets hold, so that no file is fetched for a character it does not
+# contain.
 UNICODE_RANGE = (
     "U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+0160-0161, U+0178, U+017D-017E, U+02C6, "
     "U+02DA, U+02DC, U+2009-200A, U+2010-2014, U+2018-201E, U+2022, U+2026, U+2030, "
@@ -244,8 +244,9 @@ html:not(.js) .nav-group:focus-within > .nav-menu { display: block; }
 .theme-toggle:hover { color: var(--text); border-color: var(--rule-strong); }
 .theme-toggle svg { width: 1rem; height: 1rem; }
 
-/* The sections stay in one row only where the whole header fits beside them (about 66rem with the
-   Explore section); below that they open from the Menu button. */
+/* The sections stay in one row only where the whole header fits beside them: the title, the six
+   sections and the theme switch take about 63rem, and below 68rem the sections open from the Menu
+   button. */
 @media (max-width: 67.99rem) {
   .site-header-inner { flex-wrap: wrap; gap: 0 var(--space-2); }
   .nav-toggle:not([hidden]) { display: inline-flex; order: 1; margin-left: auto; }
@@ -308,31 +309,21 @@ main { padding: var(--space-7) 0 var(--space-7); min-width: 0; }
 }
 .toc-inline > summary { cursor: pointer; padding: var(--space-3) 0; list-style: none; }
 .toc-inline > summary::-webkit-details-marker { display: none; }
-.toc-inline > summary::before, details.technical > summary::before {
+.toc-inline > summary::before {
   content: ""; display: inline-block; width: 0.42em; height: 0.42em; margin: 0 0.6em 0.12em 0.1em;
   border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
 }
-.toc-inline[open] > summary::before, details.technical[open] > summary::before {
+.toc-inline[open] > summary::before {
   transform: rotate(45deg); margin-bottom: 0.25em;
 }
 .toc-inline ol { margin: 0 0 var(--space-4); padding-left: 1.4em; font-size: var(--text-sm); }
 .toc-inline li + li { margin-top: var(--space-1); }
 
 /* ------------------------------------------------------------------ interactive tools */
-/* The landing page lists the tools; each tool is a column of compact controls and a result with a
+/* Each tool is a column of compact controls and a result with a
    chart and its figures. On a wide screen the controls sit beside the result. The charts are drawn
    by tools.js in the site's own colours, with their text at the size it is read. */
-.tool-list { list-style: none; margin: var(--space-6) 0; padding: 0; max-width: var(--wide);
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: var(--space-5); }
-.tool-card { margin: 0; padding: var(--space-4) 0 0; border-top: 2px solid var(--mark); max-width: none; }
-.tool-card h2 { margin: 0 0 var(--space-2); font-size: var(--text-md); }
-.tool-card p { margin: 0 0 var(--space-3); }
-.tool-facts { margin: 0; font-size: var(--text-sm); }
-.tool-facts div { display: flex; gap: var(--space-2); }
-.tool-facts dt { color: var(--text-muted); min-width: 4.5rem; }
-.tool-facts dd { margin: 0; }
-.tool-landing-note { color: var(--text-muted); font-size: var(--text-sm); }
 .tool { margin: var(--space-5) 0 var(--space-6); max-width: var(--wide); container-type: inline-size; }
 .tool-layout { display: grid; gap: var(--space-5); }
 .tool-controls { margin: 0; }
@@ -340,13 +331,13 @@ main { padding: var(--space-7) 0 var(--space-7); min-width: 0; }
 .tool-controls legend { padding: 0 0 var(--space-2); font-weight: 600; }
 .tool-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); }
 .tool-field { min-width: 0; }
-.tool-field label, .tool-field .tool-field-label { display: block; margin-bottom: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
+.tool-field label { display: block; margin-bottom: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
 .tool-field select, .tool-field input[type="number"] {
   width: 100%; min-height: 2.75rem; padding: 0 var(--space-2); font: inherit; font-size: var(--text-base);
   color: var(--text); background: var(--bg); border: 1px solid var(--rule-strong); border-radius: 0;
 }
 .tool-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0 0; }
-.tool-actions button, .tool-choice button {
+.tool-actions button {
   min-height: 2.75rem; padding: 0 var(--space-4); font: inherit; font-size: var(--text-sm);
   color: var(--text); background: var(--surface); border: 1px solid var(--rule-strong); cursor: pointer;
 }
@@ -359,7 +350,6 @@ main { padding: var(--space-7) 0 var(--space-7); min-width: 0; }
 .tool-headline strong { font-size: var(--text-xl); font-weight: 500; font-variant-numeric: tabular-nums lining-nums; }
 .tool-meaning { margin: var(--space-2) 0 0; }
 .tool-note { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--text-muted); }
-.tool-warning { margin: var(--space-3) 0 0; padding-left: var(--space-3); border-left: 3px solid var(--rule-strong); font-size: var(--text-sm); }
 .tool-chart { margin: var(--space-4) 0 var(--space-2); min-width: 0; }
 .tool-svg { display: block; max-width: 100%; height: auto; font-family: var(--font); }
 .tool-svg text { fill: var(--text); font-size: 14px; }
@@ -398,79 +388,6 @@ main { padding: var(--space-7) 0 var(--space-7); min-width: 0; }
   .tool-table .num { padding-left: var(--space-2); }
 }
 
-/* ------------------------------------------------------------------ calculator */
-/* The form, then a panel with the result and the comparison. Where the calculator has room, the
-   panel sits beside the form and stays in view while the form scrolls, so that changing an input
-   never moves the estimate off the screen; on a phone it follows the form. */
-.calculator { margin: var(--space-6) 0; max-width: var(--wide); container-type: inline-size; }
-.calc-layout > form, .calc-panel { max-width: var(--measure); }
-.calculator form { margin: 0; }
-.calculator fieldset {
-  margin: 0 0 var(--space-5); padding: 0; border: 0; border-top: 1px solid var(--rule);
-}
-.calculator legend { padding: var(--space-3) 0 var(--space-2); font-weight: 600; }
-.calc-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-5); }
-.calc-field label { display: block; margin-bottom: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
-.calc-field select {
-  width: 100%; min-height: 2.75rem; padding: var(--space-2); font: inherit; font-size: var(--text-sm);
-  color: var(--text); background: var(--bg); border: 1px solid var(--rule-strong); border-radius: 2px;
-}
-/* The kind of crash spans the form; the selects it shows follow it. */
-.calc-field[data-wide] { grid-column: 1 / -1; }
-.calc-group { margin-top: var(--space-4); }
-/* What the description sets in the model, and a change the conditions forced, in one line each. */
-.calc-derived, .calc-adjusted { margin: var(--space-3) 0 0; font-size: var(--text-sm); }
-.calc-derived { color: var(--text-muted); }
-.calc-adjusted { padding-left: var(--space-3); border-left: 3px solid var(--mark); }
-.calc-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-4) 0; }
-.calc-actions button {
-  min-height: 2.75rem; padding: var(--space-2) var(--space-4); font: inherit; font-size: var(--text-sm);
-  color: var(--text); background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 2px; cursor: pointer;
-}
-.calc-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
-.calculator select:focus-visible, .calculator input:focus-visible, .calc-actions button:focus-visible {
-  outline: 3px solid var(--mark); outline-offset: 2px;
-}
-.calc-result, .calc-baseline { border-top: 1px solid var(--rule); padding: var(--space-4) 0; }
-.calc-value { margin: 0; font-size: 2.25rem; font-weight: 500; line-height: 1.05; font-variant-numeric: tabular-nums lining-nums; }
-.calc-interval { margin: var(--space-1) 0 0; font-variant-numeric: tabular-nums lining-nums; }
-.calc-label, .calc-compare { margin: var(--space-2) 0 0; font-size: var(--text-base); }
-.calc-note, .calc-kept { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--text-muted); }
-.calc-warnings { margin: var(--space-3) 0 0; padding-left: 1.2em; font-size: var(--text-sm); }
-.calc-result[data-state="error"] { border-top-color: var(--rule-strong); }
-.calc-error-title, .calc-pending { margin: 0; font-weight: 600; }
-/* Scenarios A and B, their difference and their ratio: four short rows that fit a phone. */
-.calc-ab { width: 100%; margin: 0; }
-.calc-ab caption { text-align: left; padding-bottom: var(--space-2); font-weight: 600; }
-.calc-ab th, .calc-ab td { padding-right: var(--space-3); }
-.calc-ab tbody th { white-space: normal; }
-.calc-meta { margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--rule); font-size: var(--text-sm); color: var(--text-muted); }
-/* The estimate pinned to the foot of the screen while the form scrolls, where the panel follows it. */
-.calc-sticky {
-  position: sticky; bottom: 0; z-index: 1; margin: 0; padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm); font-variant-numeric: tabular-nums lining-nums;
-  background: var(--surface); border-top: 1px solid var(--rule-strong);
-}
-.calc-sticky:empty { display: none; }
-/* While the line is pinned, the page keeps a focused control above it, so it never covers the
-   control in use. The line shows below a 50rem calculator, in viewports up to about 64rem. */
-@media (max-width: 64rem) {
-  html:has(.calc-sticky:not(:empty)) { scroll-padding-bottom: 7rem; }
-}
-@container (min-width: 50rem) {
-  .calc-sticky { display: none; }
-  .calc-layout {
-    display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    column-gap: var(--space-6); align-items: start;
-  }
-  .calc-panel {
-    position: sticky; top: var(--space-4);
-    max-height: calc(100vh - 2 * var(--space-4)); overflow-y: auto;
-  }
-  .calc-baseline { padding-bottom: 0; }
-  .calc-label, .calc-compare { font-size: var(--text-sm); }
-}
-
 /* ------------------------------------------------------------------ definition lists */
 .facts {
   display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 0;
@@ -481,6 +398,14 @@ main { padding: var(--space-7) 0 var(--space-7); min-width: 0; }
 .facts dt, .facts dd { margin: 0; padding: var(--space-2) 0; border-bottom: 1px solid var(--rule); }
 .facts dt { color: var(--text-muted); padding-right: var(--space-5); }
 .facts dd { font-variant-numeric: tabular-nums; }
+/* The downloads page: each table's columns, and each source's terms of reuse. A column's name
+   can be longer than its track, so it may break anywhere. */
+.facts.columns, .facts.terms { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); }
+.facts.columns dt, .file-name, .table-meta { overflow-wrap: anywhere; }
+.table-meta { font-size: var(--text-small); color: var(--text-muted); }
+@media (max-width: 40rem) {
+  .facts.columns, .facts.terms { grid-template-columns: 1fr; }
+}
 
 /* ------------------------------------------------------------------ figures */
 figure { margin: var(--space-6) 0 var(--space-7); max-width: var(--wide); }
@@ -525,6 +450,7 @@ figcaption p { margin: 0; }
   font-size: var(--text-sm); line-height: 1.5; color: var(--text-muted);
 }
 .table-tools { margin: 0 0 var(--space-2); font-size: var(--text-xs); color: var(--text-muted); }
+.table-data { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--text-muted); }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; font-size: var(--text-sm); line-height: 1.45; font-variant-numeric: tabular-nums lining-nums; }
 th, td {
@@ -559,24 +485,6 @@ tr.is-reference > th { font-weight: 600; }
     color: var(--text-muted);
   }
 }
-
-/* ------------------------------------------------------------------ technical detail */
-details.technical {
-  margin: var(--space-5) 0; max-width: var(--wide);
-  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
-}
-details.technical + details.technical { margin-top: calc(-1 * var(--space-5) - 1px); }
-details.technical > summary {
-  list-style: none; cursor: pointer; padding: var(--space-3) 0 var(--space-3) 1.15em; text-indent: -1.15em;
-  font-size: var(--text-sm); font-weight: 500; color: var(--text); max-width: var(--measure);
-}
-details.technical > summary::-webkit-details-marker { display: none; }
-details.technical > summary:hover { color: var(--accent); }
-.technical-body { padding: 0 0 var(--space-5); font-size: var(--text-small); line-height: 1.55; }
-.technical-body table, .technical-body figcaption { font-size: var(--text-sm); }
-.technical-body > p { max-width: var(--measure); }
-.technical-body figure { margin: var(--space-4) 0; }
-.technical-body .table-block { margin: var(--space-4) 0; }
 
 /* ------------------------------------------------------------------ limitation, notes */
 /* Limitations and evidence notes are ordinary paragraphs: they are what a reader most needs to
@@ -629,7 +537,7 @@ nav.pager a[rel="next"] .pager-title::after { transform: rotate(-45deg); margin-
 .site-footer p { max-width: var(--measure); margin: 0 0 var(--space-2); }
 
 /* ------------------------------------------------------------------ home page */
-/* The way into the tools is marked like the cards of the tools page; the pages are listed in two
+/* The way into the tools is marked by a rule above it; the pages are listed in two
    columns, each title beside what its page answers. */
 .home .page-header { margin-bottom: var(--space-6); }
 .home h2 { margin-top: var(--space-7); }
@@ -664,7 +572,6 @@ nav.pager a[rel="next"] .pager-title::after { transform: rotate(-45deg); margin-
 
 /* ------------------------------------------------------------------ small screens */
 @media (max-width: 40rem) {
-  .calc-fields { grid-template-columns: 1fr; }
   body { font-size: 1.0625rem; }
   h1 { font-size: 1.875rem; }
   h2 { font-size: 1.3125rem; margin-top: var(--space-6); }
@@ -747,7 +654,6 @@ nav.pager a[rel="next"] .pager-title::after { transform: rotate(-45deg); margin-
   .table-wrap { overflow: visible; }
   table { font-size: 8.5pt; }
   th, td { white-space: normal; }
-  details.technical { border: 0; }
   .site-footer { margin-top: 12pt; }
   .site-footer-inner { padding: 6pt 0 0; font-size: 8.5pt; }
 }

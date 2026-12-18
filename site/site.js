@@ -1,13 +1,6 @@
 (function () {
   "use strict";
 
-  // The calculator moved from the model page to a page of its own: an old link to it arrives there.
-  // Without scripting the old anchor still holds a link to the new page.
-  if (/severity-models\.html$/.test(window.location.pathname) && window.location.hash === "#calculator") {
-    window.location.replace("calculator.html");
-    return;
-  }
-
   // Section menus: a button opens its list; Escape, a click elsewhere or leaving the menu closes it.
   var groups = Array.prototype.slice.call(document.querySelectorAll(".nav-group"));
   function close(group, focus) {
@@ -137,7 +130,7 @@
     else if (media && media.addListener) media.addListener(show);
   }
 
-  // Print the technical details open, then restore them.
+  // Print every closed disclosure (the contents list of a long page) open, then close it again.
   var closed = [];
   window.addEventListener("beforeprint", function () {
     closed = Array.prototype.slice.call(document.querySelectorAll("details:not([open])"));

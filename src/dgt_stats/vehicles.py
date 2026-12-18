@@ -1,16 +1,22 @@
-"""Vehicle groups and the 2022 rates per kilometre driven (question Q6).
+"""Vehicle groups and the 2022 rates per kilometre driven.
 
 The yearbook tables list 22 unit types, the kilometre table 7 vehicle types, the series 9 columns and
 the microdata 12 death columns. One dictionary maps all four onto the same groups so that a rate's
 numerator and denominator always describe the same vehicles. The rates combine the 2022 yearbook
 tables (vehicles involved, occupant deaths) with the 2022 kilometre estimates (fleet × mean km).
+Each type's ratio to cars is also given for every year of the yearbook tables, with the 2022 fleet
+and kilometres held fixed, to show how far 2022 stands for the other years; and for every year DGT
+estimated the kilometres for, on that year's own kilometres, each marked by the method of DGT's
+estimation exercise (``ratios_by_exercise``).
 """
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
+from scipy import stats
 
-from dgt_stats import io_exposure, io_tables, rates
+from dgt_stats import io_exposure, io_tables, rates, risk_trends
 
 KM_YEAR = 2022
 BILLION = 1_000_000_000
@@ -129,33 +135,12 @@ VEHICLE_GROUPS: dict[str, dict[str, object]] = {
     },
 }
 
-# What the reader must know about a group's sources, printed in the mapping table.
-GROUP_NOTES = {
-    "heavy_truck": (
-        "the kilometre table's category is the union of the methodology note's 'camiones de más de "
-        "3.500 kg' (272,157 vehicles, 6.9 bn km) and 'tractores industriales' (222,594 vehicles, "
-        "19.7 bn km, the note's validation table; the estimation file places 936 of these vehicles "
-        "in the light stratum instead, so the fleet total is unchanged), so tractor units and "
-        "articulated vehicles belong in the numerator"
-    ),
-    "van": "one rate group with trucks up to 3,500 kg",
-    "light_truck": "one rate group with vans",
-    "other": (
-        "agricultural-use vehicles and special vehicles are excluded from the ITV database "
-        "(methodology note, p. 7), so the machinery row has no kilometre denominator and does not "
-        "enter the heavy-truck rate; quadricycle involvement also sits here while the kilometre "
-        "table counts light quadricycles (L6e) as mopeds and heavy ones (L7e) as motorcycles, so "
-        "those two denominators include vehicles whose crashes are counted in this row"
-    ),
-}
-
 # Groups with a kilometre denominator, in the order the page shows them.
 KM_GROUPS = tuple(name for name, spec in VEHICLE_GROUPS.items() if spec["km_type"] is not None)
 
 # The series merges vans with light trucks in one column, and so do the rates: the crash record
 # codes most light commercial vehicles as "Furgoneta" while the register splits them into vans and
 # trucks up to 3,500 kg, so only their sum has the same meaning in numerator and denominator.
-SERIES_MERGED_COLUMN = "Camiones hasta 3.500 kg y furgonetas"
 SERIES_MERGED_GROUPS = ("van", "light_truck")
 MERGED_GROUP = "van_light_truck"
 MERGED_LABEL = "Vans and trucks up to 3,500 kg"
@@ -182,26 +167,6 @@ def label(group: str) -> str:
 
 def _group_column(unit_type: pd.Series) -> pd.Series:
     return unit_type.map(UNIT_TO_GROUP)
-
-
-def vehicle_groups_table() -> pd.DataFrame:
-    """The mapping as a table for the site: one row per group with its names in every source."""
-    records = []
-    for name, spec in VEHICLE_GROUPS.items():
-        records.append(
-            {
-                "group": name,
-                "label": spec["label"],
-                "yearbook_unit_types": "; ".join(spec["units"]),  # type: ignore[arg-type]
-                "km_table_type": spec["km_type"] or "",
-                "microdata_column": spec["microdata"],
-                "series_column": spec["series"]
-                or (SERIES_MERGED_COLUMN if name in SERIES_MERGED_GROUPS else ""),
-                "has_km_denominator": spec["km_type"] is not None,
-                "note": GROUP_NOTES.get(name, ""),
-            }
-        )
-    return pd.DataFrame.from_records(records)
 
 
 def km_by_age() -> pd.DataFrame:
@@ -278,63 +243,50 @@ def vehicle_km(by_rate_group: bool = False) -> pd.DataFrame:
 
 
 def _counts(year: int) -> pd.DataFrame:
-    """Vehicles involved (injury and fatal crashes) and occupant deaths by group, year and zone."""
+    """Vehicles involved (injury and fatal crashes) and occupant deaths by group and year, all
+    roads."""
     units = io_tables.read_table("tables_units_by_type")
     victims = io_tables.read_table("tables_victims_by_mode")
-    units = units[(units.year == year) & ~units.is_total].assign(
+    units = units[(units.year == year) & ~units.is_total & (units.zone == "all")].assign(
         group=lambda d: _group_column(d.unit_type).map(RATE_GROUP_OF)
     )
     involved = (
         units[units.metric.isin(["crashes", "fatal_crashes"])]
-        .groupby(["group", "zone", "metric"])
+        .groupby(["group", "metric"])
         .value.sum()
         .unstack("metric")
         .rename(columns={"crashes": "injury_involvement", "fatal_crashes": "fatal_involvement"})
     )
+    # The victims table is by zone; the deaths of both zones make the all-roads count.
     victims = victims[(victims.year == year) & ~victims.is_total & (victims.metric == "deaths_30d")]
     victims = victims.assign(group=lambda d: _group_column(d.unit_type).map(RATE_GROUP_OF))
     occupants = (
         victims[victims.role.isin(["driver", "passenger"])]
-        .groupby(["group", "zone"])
+        .groupby("group")
         .value.sum()
         .rename("occupant_deaths")
     )
-    both = (
-        occupants.groupby("group")
-        .sum()
-        .to_frame()
-        .assign(zone="all")
-        .set_index("zone", append=True)
-    )
-    occupants = pd.concat([occupants.to_frame(), both]).occupant_deaths
     out = involved.join(occupants, how="left").reset_index()
     out["year"] = year
     return out.rename_axis(columns=None)
 
 
-# What each row is divided by. Vehicle-km exist for all roads only, so a zone row has no per-km
-# rate; the circulating fleet is the population of vehicles at risk on any road, so it divides
-# every row.
-DENOMINATORS = {
-    "all": "circulating fleet and vehicle-km on all roads, 2022",
-    "zone": "circulating fleet, 2022 (no vehicle-km by zone, so no rate per km)",
-}
+DENOMINATOR = "circulating fleet and vehicle-km on all roads, 2022"
 
 
 def rates_2022() -> pd.DataFrame:
-    """Long table: group × zone × measure with counts, denominators, rates and exact intervals.
+    """Long table: group × measure, all roads, with counts, denominators, rates and exact
+    intervals.
 
-    The fleet and the kilometres are national. Per 100,000 circulating vehicles is given for
-    every row: the whole fleet of a type is the population at risk of an urban or an interurban
-    crash. Per billion vehicle-km is given for all roads only, because the kilometre estimates are
-    for all roads: urban crashes divided by kilometres driven everywhere would not be a rate of
-    anything, so ``vehicle_km`` and the per-km columns are empty on the zone rows.
+    The fleet and the kilometres are national. Per 100,000 circulating vehicles and per billion
+    vehicle-km are both given. The intervals cover the counts only, not the uncertainty of the
+    modelled kilometres.
     """
     counts = _counts(KM_YEAR)
     km = vehicle_km(by_rate_group=True).set_index("group")
     records = []
     for measure in MEASURES:
-        block = counts[counts.group.isin(RATE_GROUPS)][["group", "zone", measure]].rename(
+        block = counts[counts.group.isin(RATE_GROUPS)][["group", measure]].rename(
             columns={measure: "count"}
         )
         block = block.assign(
@@ -344,32 +296,20 @@ def rates_2022() -> pd.DataFrame:
         )
         records.append(block)
     out = pd.concat(records, ignore_index=True)
-    out["vehicle_km"] = out.vehicle_km.where(out.zone == "all")
     out = rates.add_rate(out, "count", "vehicle_km", "per_billion_km", per=BILLION)
     out = rates.add_rate(out, "count", "n_vehicles", "per_100k_vehicles", per=PER_VEHICLES)
-    zone_rows = out.zone != "all"
-    if (
-        out.loc[zone_rows, ["per_billion_km", "per_billion_km_low", "per_billion_km_high"]]
-        .notna()
-        .any(axis=None)
-    ):
-        raise ValueError("vehicle rates: a zone row carries a rate per all-road kilometre")
     out["label"] = out.group.map(label)
     out["measure_label"] = out.measure.map(MEASURES)
-    out["denominator"] = DENOMINATORS["all"]
-    out.loc[zone_rows, "denominator"] = DENOMINATORS["zone"]
+    out["denominator"] = DENOMINATOR
     order = {name: index for index, name in enumerate(RATE_GROUPS)}
-    zones = {"all": 0, "interurban": 1, "urban": 2}
     measures = {name: index for index, name in enumerate(MEASURES)}
     out = out.sort_values(
-        ["measure", "zone", "group"],
-        key=lambda s: s.map({"measure": measures, "zone": zones, "group": order}[s.name]),
+        ["measure", "group"], key=lambda s: s.map({"measure": measures, "group": order}[s.name])
     )
     columns = [
         "year",
         "group",
         "label",
-        "zone",
         "measure",
         "measure_label",
         "count",
@@ -396,7 +336,7 @@ def summary_2022() -> pd.DataFrame:
     rounded twice (4.445 printed as 4.5).
     """
     long = rates_2022()
-    wide = long[long.zone == "all"].pivot(index="group", columns="measure", values="count")
+    wide = long.pivot(index="group", columns="measure", values="count")
     km = vehicle_km(by_rate_group=True).set_index("group")
     groups = list(RATE_GROUPS)
     out = pd.DataFrame(
@@ -410,7 +350,7 @@ def summary_2022() -> pd.DataFrame:
     )
     for measure in MEASURES:
         out[measure] = wide[measure].reindex(groups).astype("int64").values
-        rows = long[(long.zone == "all") & (long.measure == measure)].set_index("group")
+        rows = long[long.measure == measure].set_index("group")
         out[f"{measure}_per_bn_km"] = rows.per_billion_km.reindex(groups).values
         out[f"{measure}_per_100k_vehicles"] = rows.per_100k_vehicles.reindex(groups).values
     out["occupant_deaths_per_fatal_involvement"] = out.occupant_deaths / out.fatal_involvement
@@ -423,47 +363,243 @@ def summary_2022() -> pd.DataFrame:
     return out
 
 
-def van_light_truck_split() -> pd.DataFrame:
-    """Vans and trucks up to 3,500 kg taken separately for 2022: the evidence for merging them.
+REFERENCE_GROUP = "car"
 
-    The crash record codes most light commercial vehicles as vans while the register splits them,
-    so the separate rates are not comparable; the page prints them to show the gap.
+# The study the vehicles page cites as context for the motorcycle-car ratio from one year to the
+# next (:func:`ratios_by_year`), as it is cited and its DOI link (Moreno González and Labeaga, "A
+# matter of wheels: How fuel prices affect motorcyclists differently, evidence from Spain",
+# Accident Analysis & Prevention 241, 108895). Across Spain's provinces, higher fuel prices went
+# with fewer car crashes and more motorcycle crashes, which its authors find consistent with, but
+# not proof of, a shift of travel between the two. It estimates crash counts, not kilometres; it is
+# read from its abstract, and no figure is taken from it.
+MORENO_GONZALEZ_LABEAGA_2026_CITATION = "Moreno González and Labeaga, 2026"
+MORENO_GONZALEZ_LABEAGA_2026_URL = "https://doi.org/10.1016/j.aap.2026.108895"
+
+
+def _widened_half(dispersion: float, df: int, *counts: float) -> float:
+    """Half the width, on the log scale, of the 95% log-normal interval of a ratio of the Poisson
+    ``counts``: their standard error widened by the square root of ``dispersion``, with Student's
+    t on the dispersion's ``df``."""
+    return float(
+        risk_trends.t_quantile(df) * np.sqrt(dispersion * sum(1 / count for count in counts))
+    )
+
+
+def _pooled_interval(
+    ratio: float, count: float, car_count: float, dispersion: float, df: int
+) -> tuple[float, float, float]:
+    """A pooled ratio with its log-normal interval: the Poisson standard error of the log ratio
+    widened by the square root of ``dispersion``, with Student's t on the dispersion's ``df``."""
+    half = _widened_half(dispersion, df, count, car_count)
+    return (ratio, float(ratio * np.exp(-half)), float(ratio * np.exp(half)))
+
+
+def ratios_by_year() -> pd.DataFrame:
+    """Each type's ratio to cars in every year of the yearbook tables and over all of them, with
+    the fleet and the kilometres held at 2022.
+
+    Long table: group × measure × period, where ``period`` is a year or, in the ``pooled`` rows,
+    the span of years summed ("2020-2025"). Every year's counts are set against the 2022 fleet and
+    vehicle-km, so a ratio changes from year to year only through the crash counts; it assumes
+    that each type's share of the fleet and of the kilometres stayed as in 2022. In 2022 the
+    ratios are those of :func:`summary_2022`.
+
+    The intervals are log-normal (95%). A year's interval is Poisson. The pooled interval is
+    widened by the square root of ``dispersion``: the Pearson chi-square of the type's and the
+    cars' counts by year, divided by its degrees of freedom (``df``, the number of years less one)
+    and floored at 1, so it allows for the ratio varying from year to year by more than chance.
+    That dispersion is estimated from the same few years, so the pooled interval uses Student's t
+    on ``df`` (:func:`risk_trends.t_quantile`) rather than the normal quantile. ``homogeneity_p``
+    is that chi-square's test of one ratio for every year.
     """
     units = io_tables.read_table("tables_units_by_type")
-    units = units[(units.year == KM_YEAR) & ~units.is_total & (units.zone == "all")]
-    units = units.assign(group=lambda d: _group_column(d.unit_type))
-    counts = (
-        units[
-            units.group.isin(SERIES_MERGED_GROUPS) & units.metric.isin(["crashes", "fatal_crashes"])
-        ]
-        .groupby(["group", "metric"])
-        .value.sum()
-        .unstack("metric")
-        .rename(columns={"crashes": "injury_involvement", "fatal_crashes": "fatal_involvement"})
-    )
-    km = vehicle_km().set_index("group")
-    out = counts.reindex(list(SERIES_MERGED_GROUPS)).reset_index()
-    out["label"] = out.group.map(label)
-    out["n_vehicles"] = out.group.map(km.n_vehicles).astype("int64")
-    out["vehicle_km"] = out.group.map(km.vehicle_km)
-    for measure in ("injury_involvement", "fatal_involvement"):
-        out[measure] = out[measure].astype("int64")
-        out[f"{measure}_per_bn_km"] = (out[measure] / out.vehicle_km * BILLION).round(2)
-        out[f"{measure}_per_100k_vehicles"] = (out[measure] / out.n_vehicles * PER_VEHICLES).round(
-            2
+    years = sorted(int(year) for year in units.year.unique())
+    counts = pd.concat([_counts(year) for year in years], ignore_index=True)
+    km = vehicle_km(by_rate_group=True).set_index("group")
+    span = f"{years[0]}-{years[-1]}"
+    records = []
+    for measure in MEASURES:
+        by_year = counts.pivot(index="year", columns="group", values=measure).reindex(years)
+        cars = by_year[REFERENCE_GROUP].astype(float)
+        for group in RATE_GROUPS:
+            if group == REFERENCE_GROUP:
+                continue
+            own = by_year[group].astype(float)
+            periods = [(str(year), False, own[year], cars[year]) for year in years]
+            periods.append((span, True, own.sum(), cars.sum()))
+            chi2 = float(stats.chi2_contingency(np.vstack([own, cars]), correction=False).statistic)
+            df = len(years) - 1
+            for period, pooled, count, car_count in periods:
+                per_km = rates.rate_ratio(
+                    count, km.vehicle_km[group], car_count, km.vehicle_km[REFERENCE_GROUP]
+                )
+                per_vehicle = rates.rate_ratio(
+                    count, km.n_vehicles[group], car_count, km.n_vehicles[REFERENCE_GROUP]
+                )
+                dispersion = max(1.0, chi2 / df) if pooled else np.nan
+                if pooled:
+                    per_km = _pooled_interval(per_km[0], count, car_count, dispersion, df)
+                    per_vehicle = _pooled_interval(per_vehicle[0], count, car_count, dispersion, df)
+                records.append(
+                    {
+                        "period": period,
+                        "pooled": pooled,
+                        "group": group,
+                        "label": label(group),
+                        "measure": measure,
+                        "measure_label": MEASURES[measure],
+                        "count": int(count),
+                        "car_count": int(car_count),
+                        "ratio_per_bn_km": per_km[0],
+                        "ratio_per_bn_km_low": per_km[1],
+                        "ratio_per_bn_km_high": per_km[2],
+                        "ratio_per_100k_vehicles": per_vehicle[0],
+                        "ratio_per_100k_vehicles_low": per_vehicle[1],
+                        "ratio_per_100k_vehicles_high": per_vehicle[2],
+                        "dispersion": dispersion,
+                        "df": df if pooled else np.nan,
+                        "homogeneity_p": float(stats.chi2.sf(chi2, df)) if pooled else np.nan,
+                        "denominator": DENOMINATOR,
+                    }
+                )
+    return pd.DataFrame.from_records(records)
+
+
+# --------------------------------------------------------------------------- each year's own km
+
+# The eight categories of DGT's later kilometre tables (tables 5 and 6,
+# ``io_exposure.KM_SERIES_CATEGORIES``) as rate groups. Heavy trucks take the tractor units, as the
+# 2022 release's heavy trucks do and as the crash tables' heavy trucks count tractor units and
+# articulated vehicles; vans and light trucks are one group, as in the rates.
+EXERCISE_RATE_GROUPS = {
+    "moped": "moped",
+    "motorcycle": "motorcycle",
+    "car": "car",
+    "van": MERGED_GROUP,
+    "light_truck": MERGED_GROUP,
+    "heavy_truck": "heavy_truck",
+    "tractor_unit": "heavy_truck",
+    "bus": "bus",
+}
+
+
+def km_by_exercise() -> pd.DataFrame:
+    """Vehicle-kilometres by rate group in every year DGT estimated them for.
+
+    Table 5 of DGT's latest kilometre release sets the vehicle-kilometres of every estimation
+    exercise side by side (``io_exposure.read_km_vehicle_km``), by its eight categories, which
+    :data:`EXERCISE_RATE_GROUPS` sums into the rate groups. One row per year and group, with the
+    release the row is read from.
+    """
+    table = io_exposure.read_exposure("km_vehiculos_km")
+    release = int(table.release.max())
+    table = table[table.release == release]
+    if set(table.vehicle_group) != set(EXERCISE_RATE_GROUPS):
+        raise ValueError(
+            f"km table 5: categories {sorted(set(table.vehicle_group))} are not "
+            f"{sorted(EXERCISE_RATE_GROUPS)}"
         )
-    out["year"] = KM_YEAR
-    columns = [
-        "year",
-        "group",
-        "label",
-        "n_vehicles",
-        "vehicle_km",
-        "injury_involvement",
-        "injury_involvement_per_bn_km",
-        "injury_involvement_per_100k_vehicles",
-        "fatal_involvement",
-        "fatal_involvement_per_bn_km",
-        "fatal_involvement_per_100k_vehicles",
-    ]
-    return out[columns]
+    years = sorted(int(year) for year in table.year.unique())
+    if not set(years) <= set(risk_trends.KM_METHODS):
+        raise ValueError(f"km table 5: years {years} are not all exercises in KM_METHODS")
+    out = (
+        table.assign(group=table.vehicle_group.map(EXERCISE_RATE_GROUPS))
+        .groupby(["year", "group"])
+        .vehicle_km.sum()
+        .reset_index()
+    )
+    out["year"] = out.year.astype(int)
+    out["release"] = release
+    return out[["release", "year", "group", "vehicle_km"]]
+
+
+def ratios_by_exercise() -> pd.DataFrame:
+    """Each group's rate per kilometre against cars' in every year DGT estimated the kilometres
+    for, on that year's own kilometres, each year marked by the method of its exercise.
+
+    Long table: year × measure × group. A year's counts (the yearbook tables, as in
+    :func:`ratios_by_year`) are set against the same year's vehicle-kilometres from table 5 of DGT's
+    latest kilometre release (:func:`km_by_exercise`). The years are separate estimation exercises
+    (``method``, from ``risk_trends.KM_METHODS``): ``same_approach_as_base`` is true for a year
+    estimated by the approach of the ``KM_YEAR`` exercise, whose kilometres the main rates use (the
+    2023 exercise followed it with the models refitted and some variables changed). Only
+    such a year is set against ``KM_YEAR``: ``change_from_base`` is its ratio ÷ ``KM_YEAR``'s. A
+    change between years is read against the ratio's ordinary variation from year to year, as the
+    pooled ratios of :func:`ratios_by_year` are: its log-normal interval from the four counts, which
+    takes the kilometres as exact, is widened by the square root of that table's ``dispersion`` of
+    the same group and measure, the ratio's year-to-year scatter beyond Poisson chance on the
+    ``KM_YEAR`` kilometres, with Student's t on its ``df``; both are given on the row. A year
+    estimated by another method is given on its own kilometres and compared with no other year,
+    since a difference would mix any change in travel with the change of method.
+
+    Table 5's ``KM_YEAR`` row is the ``KM_YEAR`` release's kilometres but for a few vehicles it
+    counts among the heavy trucks rather than the light ones (``validate.check_km_table_5``), so its
+    ratios equal those of :func:`rates_2022` to the precision the page prints, not exactly.
+    """
+    km = km_by_exercise()
+    release = int(km.release.iloc[0])
+    km = km.set_index(["year", "group"]).vehicle_km
+    tables = {int(year) for year in io_tables.read_table("tables_units_by_type").year.unique()}
+    years = sorted({int(year) for year in km.index.get_level_values("year")} & tables)
+    if KM_YEAR not in years:
+        raise ValueError(f"km table 5 and the yearbook tables share no {KM_YEAR}")
+    counts = pd.concat([_counts(year) for year in years], ignore_index=True)
+    counts = counts.set_index(["year", "group"])
+    # Each ratio's year-to-year scatter on the KM_YEAR kilometres, from the pooled rows.
+    by_year = ratios_by_year()
+    scatter = by_year[by_year.pooled].set_index(["group", "measure"])
+    methods = risk_trends.KM_METHODS
+    denominator = (
+        f"vehicle-km on all roads in the same year, table 5 of DGT's {release} kilometre release"
+    )
+    records = []
+    for measure in MEASURES:
+        for group in RATE_GROUPS:
+            if group == REFERENCE_GROUP:
+                continue
+            base_count = float(counts.loc[(KM_YEAR, group), measure])
+            base_cars = float(counts.loc[(KM_YEAR, REFERENCE_GROUP), measure])
+            base_ratio = rates.rate_ratio(
+                base_count, km[(KM_YEAR, group)], base_cars, km[(KM_YEAR, REFERENCE_GROUP)]
+            )[0]
+            for year in years:
+                count = float(counts.loc[(year, group), measure])
+                car_count = float(counts.loc[(year, REFERENCE_GROUP), measure])
+                ratio = rates.rate_ratio(
+                    count, km[(year, group)], car_count, km[(year, REFERENCE_GROUP)]
+                )
+                same = methods[year] == methods[KM_YEAR]
+                change = (np.nan, np.nan, np.nan)
+                dispersion, df = np.nan, np.nan
+                if same and year != KM_YEAR:
+                    value = ratio[0] / base_ratio
+                    dispersion = float(scatter.loc[(group, measure), "dispersion"])
+                    df = int(scatter.loc[(group, measure), "df"])
+                    half = _widened_half(dispersion, df, count, car_count, base_count, base_cars)
+                    change = (value, value * np.exp(-half), value * np.exp(half))
+                records.append(
+                    {
+                        "year": year,
+                        "release": release,
+                        "method": methods[year],
+                        "same_approach_as_base": same,
+                        "group": group,
+                        "label": label(group),
+                        "measure": measure,
+                        "measure_label": MEASURES[measure],
+                        "count": int(count),
+                        "car_count": int(car_count),
+                        "vehicle_km": float(km[(year, group)]),
+                        "car_vehicle_km": float(km[(year, REFERENCE_GROUP)]),
+                        "ratio_per_bn_km": ratio[0],
+                        "ratio_per_bn_km_low": ratio[1],
+                        "ratio_per_bn_km_high": ratio[2],
+                        "change_from_base": change[0],
+                        "change_from_base_low": change[1],
+                        "change_from_base_high": change[2],
+                        "dispersion": dispersion,
+                        "df": df,
+                        "denominator": denominator,
+                    }
+                )
+    return pd.DataFrame.from_records(records)

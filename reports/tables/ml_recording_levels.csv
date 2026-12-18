@@ -1,0 +1,70 @@
+column,level,rows,fatal,expected_fatal,ratio_to_expected,p_value,verdict
+D_TIPUS_VIA,Via urbana( inclou carrer i carrer residencial),11478,800,1150,0.695651,1.11448e-27,not flagged
+D_TIPUS_VIA,Carretera convencional,9766,1838,1550.3,1.18558,1.35098e-12,not flagged
+D_TIPUS_VIA,Altres,603,96,116.448,0.824404,0.0588193,not flagged
+D_TIPUS_VIA,Autovia,495,82,95.1621,0.861688,0.18986,not flagged
+D_TIPUS_VIA,Autopista,222,45,42.4299,1.06057,0.733317,not flagged
+D_TIPUS_VIA,Camí rural/pista forestal,182,23,33.7884,0.680707,0.0653202,not flagged
+D_TITULARITAT_VIA,NA,11543,977,1112.34,0.878327,3.72313e-05,not flagged
+D_TITULARITAT_VIA,Autonòmica,3933,803,696.748,1.1525,8.9625e-05,not flagged
+D_TITULARITAT_VIA,Estatal,2412,581,414.065,1.40316,1.21536e-14,not flagged
+D_TITULARITAT_VIA,Provincial,1788,261,344.953,0.756625,2.783e-06,not flagged
+D_TITULARITAT_VIA,Municipal,1532,192,194.697,0.986145,0.884071,not flagged
+D_TITULARITAT_VIA,Altres,1523,68,314.603,0.216145,1.69534e-63,outcome-dependent recording
+D_SUBTIPUS_ACCIDENT,Atropellament,4852,530,388.228,1.36518,1.05962e-11,not flagged
+D_SUBTIPUS_ACCIDENT,Envestida (frontal lateral),4266,383,493.06,0.776782,2.92396e-07,not flagged
+D_SUBTIPUS_ACCIDENT,Resta sortides de via,2641,516,454.95,1.13419,0.00532433,not flagged
+D_SUBTIPUS_ACCIDENT,Caiguda en la via,2158,173,275.142,0.628765,5.10325e-11,not flagged
+D_SUBTIPUS_ACCIDENT,Fregament o col·lisió lateral,2036,160,280.516,0.570377,6.86353e-15,not flagged
+D_SUBTIPUS_ACCIDENT,Col·lisió frontal,2013,502,303.685,1.65303,3.17654e-25,not flagged
+D_SUBTIPUS_ACCIDENT,Encalç,1822,217,282.037,0.769404,6.46672e-05,not flagged
+D_SUBTIPUS_ACCIDENT,Altres,1284,132,186.689,0.707059,3.00944e-05,not flagged
+D_SUBTIPUS_ACCIDENT,Xoc contra objecte/obstacle sense sortida prèvia de via,1233,207,145.895,1.41883,2.22049e-06,not flagged
+D_SUBTIPUS_ACCIDENT,Sortida de via amb xoc o col·lisió,307,52,42.1129,1.23477,0.155,not flagged
+D_SUBTIPUS_ACCIDENT,Sortida de via amb bolcada,77,9,10.4063,0.86486,0.816469,not flagged
+D_SUBTIPUS_ACCIDENT,Xoc amb animal a la calçada,45,1,7.26133,0.137716,0.0116018,not flagged
+D_LLUMINOSITAT,"De dia, dia clar",15711,1735,2457.48,0.706008,2.28585e-53,not flagged
+D_LLUMINOSITAT,"De nit, il·luminació artificial suficient",2574,259,230.196,1.12513,0.0657785,not flagged
+D_LLUMINOSITAT,"De nit, sense llum artificial",1547,426,263.88,1.61437,6.32411e-20,not flagged
+D_LLUMINOSITAT,Alba o capvespre,1063,170,139.549,1.21821,0.0136779,not flagged
+D_LLUMINOSITAT,"De nit, il·luminació artificial insuficient",973,144,114.439,1.25831,0.00860771,not flagged
+D_LLUMINOSITAT,"De dia, dia fosc",872,150,136.606,1.09805,0.271092,not flagged
+D_CLIMATOLOGIA,Bon temps,21540,2703,2995.37,0.902393,5.95521e-08,not flagged
+D_CLIMATOLOGIA,Pluja dèbil,920,145,123.193,1.17701,0.0597527,not flagged
+D_CLIMATOLOGIA,Pluja forta,260,35,36.033,0.971331,0.951285,not flagged
+D_SUPERFICIE,Sec i net,21601,2739,2929.05,0.935117,0.000403162,not flagged
+D_SUPERFICIE,Mullat,829,104,99.1602,1.04881,0.653193,not flagged
+D_SUPERFICIE,Relliscós,152,17,15.1831,1.11967,0.70712,not flagged
+D_SUPERFICIE,Inundat,128,18,13.3441,1.34891,0.258893,not flagged
+D_INTER_SECCIO,En secció,15236,2267,1527.72,1.48391,1.55845e-69,not flagged
+D_INTER_SECCIO,Dintre intersecció,6284,489,666.352,0.733846,6.63303e-13,not flagged
+D_INTER_SECCIO,Arribant o eixint intersecció fins 50m,1226,128,156.262,0.819136,0.0227095,not flagged
+speed_limit_category,generic limit for the road (value not recorded),16677,1985,2116.33,0.937943,0.00409962,not flagged
+speed_limit_category,posted 40-50 km/h,2256,240,322.724,0.74367,1.70351e-06,not flagged
+speed_limit_category,posted 80-90 km/h,1131,245,208.129,1.17716,0.0137465,not flagged
+speed_limit_category,posted 10-30 km/h,1129,86,96.1702,0.894248,0.32412,not flagged
+speed_limit_category,posted 60-70 km/h,988,192,181.838,1.05588,0.469969,not flagged
+speed_limit_category,posted 100-120 km/h,556,136,103.703,1.31144,0.00273524,not flagged
+hour_band,10-13,5662,581,776.754,0.747984,2.32022e-13,not flagged
+hour_band,14-17,5315,628,684.859,0.916977,0.0294263,not flagged
+hour_band,18-21,5287,631,643.277,0.980914,0.646099,not flagged
+hour_band,06-09,3672,510,476.549,1.07019,0.133595,not flagged
+hour_band,00-05,1684,352,215.643,1.63233,2.22079e-17,not flagged
+hour_band,22-23,1126,182,136.63,1.33206,0.000245813,not flagged
+n_units,2,14217,1605,1839.02,0.872748,2.6483e-08,not flagged
+n_units,1,6104,840,972.312,0.86392,1.53874e-05,not flagged
+n_units,3,1782,287,231.8,1.23814,0.00051205,not flagged
+n_units,4,400,89,57.357,1.55168,0.000130403,not flagged
+n_units,5,140,33,19.6255,1.68149,0.00720195,not flagged
+n_units,6,53,10,7.13054,1.40242,0.36597,not flagged
+demarcation,Barcelona,13936,1442,1773.2,0.813221,4.87877e-16,not flagged
+demarcation,Girona,3275,527,449.46,1.17252,0.000393352,not flagged
+demarcation,Tarragona,3129,509,414.04,1.22935,7.17016e-06,not flagged
+demarcation,Lleida,2406,406,369.057,1.1001,0.0607185,not flagged
+involves_pedestrian,involved,5020,544,402.735,1.35076,2.67143e-11,not flagged
+involves_bicycle,involved,1874,127,237.341,0.535094,5.58121e-15,not flagged
+involves_moped,involved,1753,80,185.702,0.430797,3.49899e-18,not flagged
+involves_motorcycle,involved,8723,867,1214.39,0.713936,9.53307e-26,not flagged
+involves_light_vehicle,involved,16317,2089,2023.96,1.03213,0.152506,not flagged
+involves_heavy_vehicle,involved,2534,712,322.293,2.20917,7.81719e-78,not flagged
+involves_other_unit,involved,569,60,66.1178,0.907471,0.496378,not flagged

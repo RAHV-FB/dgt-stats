@@ -1,18 +1,19 @@
-"""Road deaths since the first year of the series: the segmented trends, the fall in deaths per
-tonne of fuel and why the records cannot split it into crash frequency and severity, the recent
-years against the pre-pandemic projection, deaths per measured interurban kilometre and the road
-types those kilometres separate. How the trends were fitted, the projection under other choices
-and the interurban series in detail are technical notes on the methodology page
-(``technical_notes``)."""
+"""Road deaths since the first year of the series: the segmented trends, the recent years against
+the pre-pandemic projection, deaths per measured interurban kilometre, the last year against 2019,
+the fall in deaths per tonne of fuel and why the records cannot split it into crash frequency and
+severity, and the road types the measured kilometres separate. How the trends were fitted, the
+projection under other choices and the interurban series in detail are technical notes on the
+methodology page (``technical_notes``)."""
 
 from __future__ import annotations
 
+import calendar
 import math
 from types import SimpleNamespace
 
 import pandas as pd
 
-from dgt_stats import risk_trends
+from dgt_stats import dgt_coding, io_traffic, labels, regions, risk_trends, road_class
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -30,20 +31,28 @@ from dgt_stats.site.components import (
     summary,
     table,
 )
-from dgt_stats.site.numbers import _long_run_numbers
+from dgt_stats.site.numbers import _long_run_numbers, _risk_numbers
 
 MEASURE_SHORT = {
     "count": "Deaths",
-    "occupants_per_vehicle": "Occupant deaths per vehicle",
     "road_fuel": "Deaths per tonne of fuel",
 }
-# The prose says a coverage gap of this size moves the comparison by less than this.
+# The shift that counting only the deaths on the measured networks makes to the last measured
+# year's comparison must be the same, to within this, with and without the Catalan and Basque
+# provinces, whose owners the name rules read (``dgt_coding.NAME_RULES``): the Catalan records code
+# a road's owner by the outcome and, in 2025, code nearly every crash on the State's roads as
+# another body's, and the Basque records code the same road's owner differently from year to year.
+# Otherwise one region's coding, or the rule that reads it, not where deaths happened, would be
+# moving it.
 COVERAGE_TOLERANCE = 0.01
 # A projected year this close to its trend is described as on it.
 ON_TREND = 0.01
-# A year inside its range by less than this is described as at the edge of it.
-EDGE = 0.01
-WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
+# The kinds of road outside the two road classes that the technical notes name, by DGT road-type
+# code: service roads, slip roads, local tracks, cycle paths and tracks, and DGT's "other".
+NAMED_OTHER_KINDS = (7, 8, 10, 12, 13, road_class.OTHER_ROAD_TYPE)
+# The community whose records hold most of the deaths coded "other" on numbered roads.
+BASQUE_COUNTRY = "Basque Country"
+WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
 TITLES = dict(ALL_PAGES)
 # The section of the methodology page that holds this page's technical notes.
 NOTES = "long-run-method"
@@ -72,18 +81,12 @@ def _against(ratio: float, what: str = "the trend") -> str:
     return f"{_off(ratio)} {'above' if float(ratio) > 1 else 'below'} {what}"
 
 
-def _where(row: pd.Series) -> str:
-    """Where a projected year lies against the trend's range, in words."""
-    if bool(row.outside_interval):
-        return "outside the range"
-    margin = min(float(row.range_high) - float(row.ratio), float(row.ratio) - float(row.range_low))
-    return "at the edge of the range" if margin < EDGE else "within the range"
-
-
 def _cell(row: pd.Series) -> str:
-    """A projected year in a table cell: its difference from trend, flagged when outside."""
+    """A projected year in a table cell: its difference from trend, flagged when outside its range
+    no further ahead than ranges built the same way held before the pandemic (``held_horizon``);
+    further ahead the range is too narrow for a year outside it to be read as unusual."""
     flag = ""
-    if bool(row.outside_interval):
+    if bool(row.outside_interval) and int(row.horizon) <= int(row.held_horizon):
         flag = " (above)" if float(row.ratio) > 1 else " (below)"
     return f"{_change(float(row.ratio), 0)}{flag}"
 
@@ -92,6 +95,24 @@ def _points_up(rate: float) -> str:
     """A rate in percentage points, rounded up to one decimal, so that the stated drift is always
     enough."""
     return f"{math.ceil(rate * 1000) / 10:.1f}"
+
+
+def _beyond(row: pd.Series) -> bool:
+    """Whether a change lies outside the interval of an ordinary year."""
+    return float(row.ratio_low_yty) > 1 or float(row.ratio_high_yty) < 1
+
+
+def _size(ratio: float, decimals: int = 1) -> str:
+    """How far a ratio lies from 1, as an unsigned percentage."""
+    return _fmt_pct(abs(float(ratio) - 1), decimals)
+
+
+def _higher_or_lower(value: float) -> str:
+    """A change in words that take their direction from its sign: '0.6% higher', '2.8% lower'.
+    A change that prints as 0.0% has no direction, so it is refused."""
+    if _fmt_pct(abs(float(value))) == _fmt_pct(0):
+        raise ValueError("the change prints as no change, so it has no direction")
+    return f"{_fmt_pct(abs(float(value)))} {'higher' if float(value) > 0 else 'lower'}"
 
 
 def _facts() -> SimpleNamespace:
@@ -103,13 +124,12 @@ def _facts() -> SimpleNamespace:
     sensitivity = read_table("longrun_projection_sensitivity").set_index(
         ["measure", "variant", "year"]
     )
-    headline = read_table("q1_annual_headline").set_index("year")
     panel = read_table("risk_annual_panel").set_index("year")
     first = int(series.year.min())
     fit_end = int(series[series.period == "fitted"].year.max())
     pandemic = int(projected.index.get_level_values("year").min())
     after = range(pandemic, last + 1)
-    peak = int(headline.deaths_30d.idxmax())
+    peak = int(panel.deaths_30d.idxmax())
     by_measure = {
         measure: segments[segments.measure == measure].reset_index(drop=True)
         for measure in MEASURE_SHORT
@@ -124,7 +144,6 @@ def _facts() -> SimpleNamespace:
     first_breaks = [int(frame.start.iloc[1]) for frame in by_measure.values()]
     second_breaks = [int(frame.start.iloc[2]) for frame in by_measure.values()]
     opening = {measure: float(frame.annual_change.iloc[0]) for measure, frame in by_measure.items()}
-    rate_opening = [opening["occupants_per_vehicle"], opening["road_fuel"]]
     middle = [float(frame.annual_change.iloc[1]) for frame in by_measure.values()]
     decade = [b - a for a, b in zip(first_breaks, second_breaks)]
     gap = max(max(first_breaks) - min(first_breaks), max(second_breaks) - min(second_breaks))
@@ -138,27 +157,27 @@ def _facts() -> SimpleNamespace:
         return sensitivity.loc[(measure, variant, year)]
 
     count = {year: projected.loc[("count", year)] for year in after}
-    occupants = {year: projected.loc[("occupants_per_vehicle", year)] for year in after}
     fuel = {year: projected.loc[("road_fuel", year)] for year in after}
     second = pandemic + 1
     recent = (last - 1, last)
 
-    def back_from(measures: tuple[str, ...]) -> int:
-        """The first year from which every one of ``measures`` stays inside its interval."""
-        return min(
-            year
-            for year in after
-            if not any(
-                bool(projected.loc[(measure, later), "outside_interval"])
-                for measure in measures
-                for later in range(year, last + 1)
-            )
-        )
-
-    count_back = back_from(("count",))
     count_out = [year for year in after if bool(count[year].outside_interval)]
-    occupants_out = [year for year in after if bool(occupants[year].outside_interval)]
     fuel_out = [year for year in after if bool(fuel[year].outside_interval)]
+    count_back = min(
+        year
+        for year in after
+        if not any(bool(count[later].outside_interval) for later in range(year, last + 1))
+    )
+    # How many years ahead ranges built this way held before the pandemic, for each measure
+    # (``risk_trends.held_horizon``): a year outside its range is read as such only that far
+    # ahead, and further ahead by its distance from the trend.
+    held = {
+        measure: int(series[series.measure == measure].held_horizon.iloc[0])
+        for measure in MEASURE_SHORT
+    }
+    count_read = [year for year in count_out if year - fit_end <= held["count"]]
+    count_unread = [year for year in count_out if year - fit_end > held["count"]]
+    fuel_above = [year for year in after if float(fuel[year].ratio) > 1]
     projection = {
         measure: series[(series.measure == measure) & (series.period == "projected")].iloc[0]
         for measure in MEASURE_SHORT
@@ -166,25 +185,250 @@ def _facts() -> SimpleNamespace:
     other_start = f"start_{plateau_start}"
     fuel_later = [at("road_fuel", year, other_start) for year in recent]
     later_slope = float(fuel_later[0].annual_change)
+    # The per-fuel trend started a year after and a year before its own turning point.
+    fuel_next = [at("road_fuel", year, f"start_{fuel_start + 1}") for year in recent]
+    fuel_previous = [at("road_fuel", year, f"start_{fuel_start - 1}") for year in recent]
+    # The per-fuel trend's turning points, where its course changed before the pandemic.
+    fuel_turns = [int(year) for year in fuel_segments.start.iloc[1:]]
+    # How the projection's ranges fared before the pandemic: for each measure, how many years they
+    # missed at each horizon; per tonne of fuel, as far ahead as the last two years lie from the
+    # end of the fit, how many they missed and how many years the rebuilt projections were at
+    # least as far off as the last two years are.
+    backtest = read_table("longrun_projection_backtest")
+    backtest_coverage = risk_trends.projection_coverage(backtest).set_index(["measure", "horizon"])
+    fuel_backtest = backtest[backtest.measure == "road_fuel"]
+    count_backtest = backtest[backtest.measure == "count"]
+    horizons = [year - fit_end for year in recent]
+    backtest_far = fuel_backtest[fuel_backtest.horizon.isin(horizons)]
+    backtest_misses = int(backtest_far.outside_interval.astype(bool).sum())
+    backtest_years = len(backtest_far)
+    backtest_first, backtest_last = (
+        int(fuel_backtest.origin.min()),
+        int(fuel_backtest.origin.max()),
+    )
+    count_first, count_last = int(count_backtest.origin.min()), int(count_backtest.origin.max())
+    backtest_expected = round((1 - risk_trends.COVERAGE) * backtest_years)
+    backtest_nearest, backtest_horizon = int(backtest.horizon.min()), int(backtest.horizon.max())
+    further = sum(
+        risk_trends.as_far_off(backtest, "road_fuel", year - fit_end, float(fuel[year].ratio))[0]
+        for year in recent
+    )
+    # The rebuilt ranges carry the scatter of their own years and come out wider than the
+    # published ones in most years. Read against the published ranges instead
+    # (``risk_trends.outside_ranges``), the same years show how ranges as narrow would have fared;
+    # and the years read against their range are set against how far the rebuilt projections
+    # strayed as far ahead, so that the reading does not rest on the published range alone.
+    published_projection = {
+        measure: series[(series.measure == measure) & (series.period == "projected")].set_index(
+            "horizon"
+        )
+        for measure in MEASURE_SHORT
+    }
+    narrow_projection = risk_trends.projection_coverage(
+        pd.concat(
+            [
+                rows.assign(
+                    outside_interval=risk_trends.outside_ranges(rows, published_projection[measure])
+                )
+                for measure, rows in backtest.groupby("measure")
+            ]
+        )
+    ).set_index(["measure", "horizon"])
+
+    def wider_share(measure: str, horizon: int) -> float:
+        """The share of a measure's rebuilt ranges at ``horizon`` wider than the published one."""
+        rows = backtest[(backtest.measure == measure) & (backtest.horizon == horizon)]
+        published = published_projection[measure].loc[horizon]
+        width = float(published.range_high) - float(published.range_low)
+        return float(((rows.range_high - rows.range_low) > width).mean())
+
+    count_read_far = [
+        risk_trends.as_far_off(backtest, "count", year - fit_end, float(count[year].ratio))
+        for year in count_read
+    ]
+
+    def missed(measure: str, horizon: int, coverage: pd.DataFrame = backtest_coverage) -> str:
+        """The years a measure's backtest ranges missed at a horizon, of the years read there:
+        their own ranges, or those of another ``coverage`` such as ``narrow_projection``."""
+        row = coverage.loc[(measure, horizon)]
+        return f"{_fmt_int(row.outside)} of {_fmt_int(row.years)}"
+
     per_tonne_rate = panel.deaths_30d / panel.road_fuel_tonnes
     early_fall = 1 - float(per_tonne_rate.loc[plateau_start] / per_tonne_rate.loc[fuel_start])
     count_alone = at("count", pandemic)
+    count_observed = series[series.measure == "count"].set_index("year").observed
+    # The count since its last turning point on deaths within 24 hours, which the police count
+    # directly, and the ratio of 30-day to 24-hour deaths over the years DGT has counted 30-day
+    # deaths: the single step that best splits them, at least two years either side (the least
+    # squares within the two groups), checked below to leave no overlap between the groups.
+    alone_24h = at("count", pandemic, "deaths_24h")
+    within_day = panel.deaths_24h
+    counted_from = risk_trends.DEATHS_30D_COUNTED_FROM
+    day_ratio = (panel.deaths_30d / panel.deaths_24h).loc[counted_from:last]
 
-    # The trends page reads the same per-fuel rate against its base year, with an ordinary
-    # year's variation measured around the count's last pre-pandemic segment.
-    index = read_table("risk_index")
-    per_fuel_index = index[
-        (index.year == last) & (index.outcome == "deaths_30d") & (index.denominator == "road_fuel")
-    ].iloc[0]
-    base_year = int(index.year.min())
-    ordinary_scatter = float(
-        read_table("risk_dispersion").set_index("outcome").loc["deaths_30d", "dispersion"]
-    )
+    def within_squares(year: int) -> float:
+        groups = (day_ratio.loc[: year - 1], day_ratio.loc[year:])
+        return float(sum(((group - group.mean()) ** 2).sum() for group in groups))
+
+    dip_end = min(range(counted_from + 2, last), key=within_squares)
+    dip, after_dip = day_ratio.loc[: dip_end - 1], day_ratio.loc[dip_end:]
+
     # The per-fuel projection keeps falling after the fit ends; how far it fell by the last year.
     refit_slope = float(projection["road_fuel"].projection_annual_change)
     trend_fall = 1 - (1 + refit_slope) ** (last - fit_end)
-    # Each year's count, from the start of the count's last segment.
-    count_observed = series[series.measure == "count"].set_index("year").observed
+
+    # The last year against the base year, as counts and as rates, with an ordinary year's
+    # variation measured around the count's last pre-pandemic segment.
+    risk = _risk_numbers()
+    latest, base_year = risk["latest"], risk["base"]
+    scatter = read_table("risk_dispersion").set_index("outcome")
+    scatter_first = int(scatter.loc["deaths_30d", "first_year"])
+    scatter_last = int(scatter.loc["deaths_30d", "last_year"])
+    deaths = latest.xs("deaths_30d", level="outcome")
+    hosp = latest.xs("hospitalised_30d", level="outcome")
+    df_resid = int(scatter.loc["deaths_30d", "df_resid"])
+    ratio = {key: float(deaths.loc[key, "ratio_to_base"]) for key in deaths.index}
+    # Admissions rise beyond ordinary variation in number and per tonne of fuel: the yearly
+    # growth in kilometres per tonne since the base year that would bring the rise per tonne's
+    # lower bound to no change.
+    hosp_drift = float(hosp.loc["road_fuel", "ratio_low_yty"]) ** (1 / (last - base_year)) - 1
+    per_fuel_index = deaths.loc["road_fuel"]
+    # How far the deaths and the two denominators moved from the base year: residents on 1 July
+    # and road fuel sold in the year.
+    deaths_change = ratio["count"] - 1
+    residents_change = float(panel.loc[last, "residents"] / panel.loc[base_year, "residents"]) - 1
+    fuel_change = (
+        float(panel.loc[last, "road_fuel_tonnes"] / panel.loc[base_year, "road_fuel_tonnes"]) - 1
+    )
+    index = risk["index"].set_index(["outcome", "denominator", "year"])
+
+    def rate(outcome: str, key: str, year: int) -> float:
+        """The rate of ``outcome`` under denominator ``key`` in ``year`` (the count for ``count``)."""
+        return float(index.loc[(outcome, key, year), "rate"])
+
+    # The p-value of each change in the table of the last year against the base year, alone and
+    # allowing for all the table's comparisons together (Holm).
+    shown = [(outcome, key) for _, outcome, key, _ in SINCE_ROWS]
+    p_alone = {pair: float(latest.loc[pair, "p_value"]) for pair in shown}
+    p_together = dict(zip(shown, risk_trends.holm([p_alone[pair] for pair in shown])))
+    hosp_p, hosp_p_together = (
+        p_alone[("hospitalised_30d", "road_fuel")],
+        p_together[("hospitalised_30d", "road_fuel")],
+    )
+    # An ordinary year's change in deaths around no change, the same under every denominator
+    # because it rests on the two years' counts, and the rise a real change would need for the
+    # comparison to find it four times in five.
+    death_quantile = float(scatter.loc["deaths_30d", "t_quantile"])
+    death_errors = [
+        math.log(float(deaths.loc[key, "ratio_high_yty"]) / float(deaths.loc[key, "ratio_to_base"]))
+        / death_quantile
+        for key in deaths.index
+    ]
+    ordinary = death_quantile * death_errors[0]
+    detectable = risk_trends.detectable_change(death_errors[0], df_resid, POWER) - 1
+    # Who and where the extra admissions were, and the rise without the riders of personal
+    # mobility and other vehicles, whose travel burns no road fuel in the main.
+    admitted = panel.loc[[base_year, last]]
+    rise = {column: float(admitted[column].diff().iloc[-1]) for column in admitted.columns}
+    pmv_from = int(panel.hospitalised_pmv.first_valid_index())
+    without = latest.loc[("hospitalised_without_pmv_other", "road_fuel")]
+    # The same rates against the trend they were on over the scatter window, continued.
+    trend = read_table("risk_trend_reading").set_index(["outcome", "denominator", "year"])
+    hosp_trend = trend.loc[("hospitalised_30d", "road_fuel", last)]
+    hosp_trend_count = trend.loc[("hospitalised_30d", "count", last)]
+    without_trend = trend.loc[("hospitalised_without_pmv_other", "road_fuel", last)]
+    trend_outcomes = set(trend.index.get_level_values("outcome"))
+    # How such readings fared before the pandemic (``risk_trends.trend_reading_backtest``), for
+    # the two the page gives: admissions per tonne of fuel, all and without personal mobility and
+    # other vehicles. The rebuilt readings' own ranges carry the scatter of each stretch, far more
+    # than that of the scatter window, so they say little about the published ranges: the same
+    # years are also read against the published ranges (``risk_trends.outside_ranges``), and the
+    # last year is read by how many rebuilt readings were at least as far off as far ahead.
+    reading_backtest = read_table("risk_trend_reading_backtest")
+    read_ahead = last - base_year
+    admissions_read = ("hospitalised_30d", "hospitalised_without_pmv_other")
+    reading_fuel = reading_backtest[
+        reading_backtest.outcome.isin(admissions_read)
+        & (reading_backtest.denominator == "road_fuel")
+    ]
+    reading_coverage = risk_trends.projection_coverage(reading_fuel, by=("outcome",))
+    reading_misses = int(reading_coverage.outside.max())
+    reading_years = int(reading_coverage.years.max())
+    reading_first = (int(reading_fuel.first_year.min()), int(reading_fuel.last_year.min()))
+    reading_last = (int(reading_fuel.first_year.max()), int(reading_fuel.last_year.max()))
+
+    def published_reading(outcome: str) -> pd.DataFrame:
+        """The published reading's ranges for ``outcome`` per tonne of fuel, by horizon."""
+        rows = trend.loc[(outcome, "road_fuel")]
+        return rows.set_axis(rows.index - base_year, axis=0)
+
+    at_published = pd.concat(
+        [
+            rows.assign(
+                outside_interval=risk_trends.outside_ranges(
+                    rows, published_reading(outcome), "ratio_to_trend"
+                )
+            )
+            for outcome, rows in reading_fuel.groupby("outcome")
+        ]
+    )
+    published_coverage = risk_trends.projection_coverage(at_published, by=("outcome",))
+    published_held = published_coverage.set_index(["outcome", "horizon"]).held
+    # As far ahead as ranges as narrow as the published ones would have held, for each reading;
+    # the years they would have missed one horizon further, the first they fail, and at the last
+    # year's horizon.
+    narrow_held = {
+        outcome: risk_trends.held_horizon(rows)
+        for outcome, rows in published_coverage.groupby("outcome")
+    }
+    narrow_first_missed = narrow_held["hospitalised_30d"] + 1
+    narrow_misses = published_coverage.set_index(["outcome", "horizon"]).outside
+    # The stretches' scatter factors and how much wider than the published range their ranges
+    # were, on the logarithmic scale, at the last year's horizon: for all admissions.
+    stretches = reading_fuel[reading_fuel.outcome == "hospitalised_30d"]
+    stretch_scatter = (float(stretches.dispersion.min()), float(stretches.dispersion.max()))
+    stretch_last = stretches[stretches.horizon == read_ahead]
+    width_ratio = stretch_last.range_high.map(math.log) / math.log(
+        float(published_reading("hospitalised_30d").loc[read_ahead, "range_high"])
+    )
+    # How many rebuilt readings were at least as far off as each published one, as far ahead.
+    far_admissions = {
+        outcome: risk_trends.as_far_off(
+            reading_fuel,
+            outcome,
+            read_ahead,
+            float(row.ratio_to_trend),
+            key="outcome",
+            column="ratio_to_trend",
+        )
+        for outcome, row in (
+            ("hospitalised_30d", hosp_trend),
+            ("hospitalised_without_pmv_other", without_trend),
+        )
+    }
+    # For deaths as a count the trend reading continues the projection's trend with the same
+    # variance; its range is symmetric on the logarithmic scale, the projection's on the count's.
+    # The tables hold ten significant digits, hence the tolerance.
+    deaths_trend = {year: trend.loc[("deaths_30d", "count", year)] for year in after}
+    same_trend = all(
+        math.isclose(float(deaths_trend[year].expected), float(count[year].expected), rel_tol=1e-6)
+        and math.isclose(
+            math.log(float(deaths_trend[year].range_high)),
+            float(count[year].range_high) - 1,
+            rel_tol=1e-6,
+        )
+        for year in after
+    )
+    # The extra yearly growth in kilometres per tonne, beyond the pace the trend carries, that
+    # would close the gap of admissions per tonne to their trend. The trend's range is not read
+    # that far ahead, so the drift closes the gap rather than bringing the year inside the range.
+    hosp_trend_drift = float(hosp_trend.ratio_to_trend) ** (1 / (last - base_year)) - 1
+    # The count's years back inside the trend's range, against the average of the scatter window.
+    plateau_mean = float(scatter.loc["deaths_30d", "mean_count"])
+    against_mean = {
+        year: float(panel.loc[year, "deaths_30d"]) / plateau_mean
+        for year in range(count_back, last + 1)
+    }
 
     # Deaths per tonne of road fuel split two ways: by injury crashes and by people admitted.
     split = read_table("risk_frequency_severity").set_index("year")
@@ -195,7 +439,7 @@ def _facts() -> SimpleNamespace:
     per_fuel = float(end.deaths_per_fuel_index) / 100
     admitted = float(end.hospitalised_per_fuel_index) / 100
     per_admission = float(end.deaths_per_hospitalised_index) / 100
-    # The two recording steps of the injury-crash series inside the split's years.
+    # The two steps in the recorded injury-crash series inside the split's years.
     step_year = int(
         (panel.crashes_interurban / panel.crashes_interurban.shift()).loc[split_first:].idxmax()
     )
@@ -229,9 +473,58 @@ def _facts() -> SimpleNamespace:
     km_pandemic = km_check.loc[("per_km", pandemic)]
     km_projected = [km_check.loc[("per_km", year)] for year in range(pandemic, km_last + 1)]
     fuel_km_row = km_check.loc[("per_fuel", km_last)]
+    # The same interurban deaths against their trend over national fuel and per measured
+    # kilometre, year by year: the first projected year from which the fuel denominator gives the
+    # higher ratio in every year, the first from which both ratios are above 1 in every year, and
+    # the year in which the fuel ratio is highest. They are read by their ratios, not by their
+    # ranges, which beyond one year ahead are too narrow to read.
+    km_years = range(pandemic, km_last + 1)
+    fuel_km_ratio = {year: float(km_check.loc[("per_fuel", year)].ratio) for year in km_years}
+    per_km_ratio = {year: float(km_check.loc[("per_km", year)].ratio) for year in km_years}
+    fuel_km_from = next(
+        (
+            year
+            for year in km_years
+            if all(fuel_km_ratio[later] > per_km_ratio[later] for later in range(year, km_last + 1))
+        ),
+        None,
+    )
+    fuel_km_above = next(
+        (
+            year
+            for year in km_years
+            if all(
+                min(fuel_km_ratio[later], per_km_ratio[later]) > 1
+                for later in range(year, km_last + 1)
+            )
+        ),
+        None,
+    )
+    fuel_km_peak = max(km_years, key=fuel_km_ratio.get)
     km_base = int(km_row.projection_start)
-    share = coverage.outside_share
-    share_shift = (1 - float(share.loc[km_last])) / (1 - float(share.loc[fit_end])) - 1
+    # The current edition of the Ministry's series and what it revised against the edition it
+    # replaced, recorded when it was archived (``io_traffic.ROAD_TRAFFIC_REVISIONS``).
+    traffic_edition = labels.ROAD_TRAFFIC_YEAR
+    replaced_edition, revised_years = io_traffic.ROAD_TRAFFIC_REVISIONS.get(
+        traffic_edition, (None, ())
+    )
+    share, share_rest = coverage.outside_share, coverage.outside_share_rest
+
+    def shift(shares: pd.Series) -> float:
+        """How far counting only the deaths on the measured networks moves the last measured
+        year's comparison with its trend, fitted to the years up to ``fit_end``."""
+        return (1 - float(shares.loc[km_last])) / (1 - float(shares.loc[fit_end])) - 1
+
+    share_shift, share_shift_rest = shift(share), shift(share_rest)
+    placeholder_deaths = int(coverage.deaths_placeholder.sum())
+    # The deaths whose road's name puts them on the measured networks against their owner code:
+    # Catalan, where the code depends on the outcome, and Basque, where it follows the year.
+    named_in_basque = coverage.deaths_named_in_basque
+    named_in = coverage.deaths_named_in - named_in_basque
+    # The owner codes of the Basque N- roads year by year: the same roads change code.
+    basque_codes = read_table("road_class_basque_owner_coding")
+    basque_n = basque_codes[basque_codes.road_group == "N"].set_index("year")
+    basque_n_codes = basque_n[list(road_class.OWNER_COLUMNS)].idxmax(axis=1)
     per_tonne = km_panel.km_per_tonne
     vehicle_km = km_panel.vehicle_km
     km_fall = 1 - float(vehicle_km.loc[pandemic]) / float(vehicle_km.loc[fit_end])
@@ -241,37 +534,107 @@ def _facts() -> SimpleNamespace:
         return (float(per_tonne.loc[b]) / float(per_tonne.loc[a])) ** (1 / (b - a)) - 1
 
     drift_before, drift_after = drift(fuel_start, fit_end), drift(fit_end, km_last)
-    # How much faster a year measured interurban km per tonne grew after the fit than before.
+    # The same growth after the fit to the year before the last, leaving out the last year's
+    # kilometres, which the yearbook partly estimates.
+    drift_earlier = drift(fit_end, km_last - 1)
+    # How much faster a year measured interurban km per tonne grew after the fit than before: to
+    # the last year of kilometres and to the year before it.
     drift_extra = (1 + drift_after) / (1 + drift_before) - 1
+    drift_extra_earlier = (1 + drift_earlier) / (1 + drift_before) - 1
 
     # The extra annual growth of km per tonne of fuel from the first projected year that would
-    # bring a year's per-fuel excess down to the top of the trend's range.
+    # close a year's gap to the per-fuel trend. Beyond one year ahead the trend's range is too
+    # narrow to read a year against, so the drift is the one that closes the gap, not the one that
+    # brings the year inside the range.
     at_pace = efficiency[efficiency.hypothetical_extra_annual_gain == 0].set_index("year")
 
     def needed(year: int) -> float:
-        return float(at_pace.loc[year, "ratio_low"]) ** (1 / (year - fit_end)) - 1
+        return float(at_pace.loc[year, "ratio"]) ** (1 / (year - fit_end)) - 1
 
-    # Conventional roads, single and dual carriageway, against autopistas and autovías.
+    # The last measured year's per-fuel gap, had kilometres per tonne grown that much faster on
+    # all roads as they did on the measured interurban roads.
+    gap_with_drift = float(fuel[km_last].ratio) / (1 + drift_extra) ** (km_last - fit_end) - 1
+
+    # Conventional and multi-lane roads against autopistas and autovías.
     roads = read_table("road_class_risk")
     road_year = int(roads.year.max())
-    roads = roads[roads.year == road_year].set_index("road_class")
-    conventional, motorway = roads.loc["conventional"], roads.loc["motorway"]
+    roads_last = roads[roads.year == road_year].set_index("road_class")
+    conventional, motorway = roads_last.loc["conventional"], roads_last.loc["motorway"]
     road_deaths = float(conventional.deaths_per_bn_km / motorway.deaths_per_bn_km)
     road_crashes = float(conventional.injury_crashes_per_bn_km / motorway.injury_crashes_per_bn_km)
+    # Deaths per injury crash as the ratio of the two: the deaths count the records whose
+    # circumstances are placeholders and the crashes leave them out (``road_class.crashes``), so
+    # that the deaths per kilometre are exactly the crashes per kilometre times this ratio.
     road_deadly = road_deaths / road_crashes
-    # Kilometres are taken as exact; the interval allows for Poisson error in the two death counts.
-    road_log_se = math.sqrt(1 / float(conventional.deaths) + 1 / float(motorway.deaths))
+    # Kilometres are taken as exact. Each death count varies as the sum of its crashes' deaths
+    # squared, which allows for crashes that kill several people; a Poisson count would have
+    # variance equal to the deaths themselves.
+    road_log_se = math.sqrt(
+        float(conventional.deaths_squared_sum) / float(conventional.deaths) ** 2
+        + float(motorway.deaths_squared_sum) / float(motorway.deaths) ** 2
+    )
+    road_poisson_se = math.sqrt(1 / float(conventional.deaths) + 1 / float(motorway.deaths))
     road_low = road_deaths * math.exp(-risk_trends.NORMAL_QUANTILE * road_log_se)
     road_high = road_deaths * math.exp(risk_trends.NORMAL_QUANTILE * road_log_se)
-    all_roads = read_table("road_class_risk").pivot(
-        index="year", columns="road_class", values="deaths_per_bn_km"
-    )
+    all_roads = roads.pivot(index="year", columns="road_class", values="deaths_per_bn_km")
     road_years = all_roads.conventional / all_roads.motorway
-    # DGT's inspection-based kilometres, the other source, over their own years.
-    crosscheck = read_table("risk_km_crosscheck").dropna(subset=["billion_km_ratio"])
-    dgt_km_end = crosscheck.iloc[-1]
-    dgt_per_tonne = float(dgt_km_end.billion_km_ratio / dgt_km_end.road_fuel_tonnes_ratio) - 1
-    dgt_first, dgt_last = int(crosscheck.year.iloc[0]), int(dgt_km_end.year)
+    # The Catalan records' crashes on numbered roads coded as on urban crossings, far fewer in the
+    # latest records than before by the rule read on every year
+    # (``dgt_coding.urban_crossing_falls``).
+    recodings = read_table("dgt_audit_recodings").set_index("year")
+    crossing_falls = dgt_coding.urban_crossing_falls(recodings.reset_index()).set_index("year")
+    crossing_year = int(recodings.index.max())
+    # Barcelona's rondes, read as interurban where the latest records name them and code them as
+    # urban roads: inside the city those records name none after the month below, so the later
+    # crashes on them stay in towns (``dgt_coding.read_as_interurban``).
+    rondes_now = int(recodings.loc[crossing_year, "barcelona_rondes_crashes"])
+    # The placeholder records' deaths the shares leave out, and those on roads the records do not
+    # name (``dgt_coding.recodings_by_year``).
+    placeholder_unnamed = int(recodings.placeholder_deaths_interurban_unnamed.sum())
+    # The Catalan deaths the latest share counts outside the networks on roads the records do not
+    # name, which may carry a number: were they all on numbered roads, the share and the shift of
+    # the comparison would be these.
+    outside_unnamed = int(recodings.loc[km_last, "catalan_deaths_outside_unnamed"])
+    outside_catalan = int(recodings.loc[km_last, "catalan_deaths_outside"])
+    share_if_numbered = float(coverage.deaths_outside.loc[km_last] - outside_unnamed) / float(
+        coverage.deaths_outside.loc[km_last] + coverage.deaths_counted_network.loc[km_last]
+    )
+    shift_if_numbered = (1 - share_if_numbered) / (1 - float(share.loc[fit_end])) - 1
+    rondes_before = int(recodings.loc[crossing_year - 1, "barcelona_rondes_crashes"])
+    rondes_month = calendar.month_name[
+        int(recodings.loc[crossing_year, "barcelona_rondes_last_month"])
+    ]
+    # Deaths on the measured networks' other kinds of road, in neither class, over the same years.
+    other_roads = roads[roads.road_class == road_class.OTHER_CLASS].set_index("year").deaths
+    other_roads = other_roads.reindex(road_years.index)
+    class_deaths = roads[roads.road_class.isin(road_class.RISK_CLASSES)].groupby("year").deaths
+    other_share = float((other_roads / class_deaths.sum()).max())
+    # The same deaths by DGT road-type code and community. Most of those DGT codes only as
+    # "other" are on numbered roads.
+    other_kinds = read_table("road_class_other_roads")
+    other_kinds = other_kinds[other_kinds.year.isin(road_years.index)]
+    coded_other = other_kinds[other_kinds.road_type == road_class.OTHER_ROAD_TYPE]
+    coded_other_deaths = int(coded_other.deaths.sum())
+    coded_other_numbered = int(coded_other.deaths_numbered_road.sum())
+    coded_other_basque = int(
+        coded_other[coded_other.community == BASQUE_COUNTRY].deaths_numbered_road.sum()
+    )
+    # DGT's inspection-based kilometres, the other source: separate yearly estimation exercises,
+    # compared only across a step within one approach.
+    exercises = read_table("risk_km_crosscheck").set_index("year")
+    exercise_years = [int(year) for year in exercises.index]
+    same_approach = exercises.comparable_with_year_before.astype(bool)
+    like_years = [int(year) for year in exercises.index[same_approach]]
+    changed_years = [year for year in exercise_years[1:] if year not in like_years]
+    if not like_years or not changed_years:
+        raise ValueError(
+            "long-run page: the tables no longer support: DGT's kilometres have one step within "
+            "one approach and one across a change of method"
+        )
+    like_year, changed_year = like_years[0], changed_years[0]
+    # The exercises after the first change of method, each made unlike the one before.
+    later_years = changed_years[1:]
+    like_step, changed_step = exercises.loc[like_year], exercises.loc[changed_year]
 
     # The page and the notes state each of these; stop if the tables stop supporting them.
     checks = {
@@ -280,103 +643,132 @@ def _facts() -> SimpleNamespace:
             projection["count"].projection_start
         )
         == plateau_start,
-        "count below its range in the first two pandemic years, inside from then on": count_out
-        == [pandemic, second]
-        and all(float(count[y].ratio) < 1 for y in count_out)
-        and count_back == second + 1,
-        "per vehicle below its range in the first pandemic year only, below trend in the second": (
-            occupants_out == [pandemic]
-            and float(occupants[pandemic].ratio) < 1
-            and float(occupants[second].ratio) < 1
+        "before the pandemic, ranges built this way held one year ahead and not two for both "
+        "measures, so only the first projected year is read against its range": all(
+            years == 1 for years in held.values()
+        )
+        and all(
+            bool(backtest_coverage.loc[(measure, 1)].held)
+            and not bool(backtest_coverage.loc[(measure, 2)].held)
+            for measure in MEASURE_SHORT
         ),
-        "the count and the per-vehicle measure about as far below trend in the second year": abs(
-            float(count[second].ratio) - float(occupants[second].ratio)
+        "both backtests run to the same last origin, and per tonne of fuel from a later first "
+        "one": count_last == backtest_last and count_first < backtest_first,
+        "as far ahead as ranges held, most rebuilt ranges were wider than the published ones, "
+        "which would have missed more years than chance allows there, for both measures": all(
+            wider_share(measure, held[measure]) > 0.5
+            and not bool(narrow_projection.loc[(measure, held[measure])].held)
+            for measure in MEASURE_SHORT
         )
-        < 0.05,
-        "the per-vehicle range is the wider": float(occupants[second].range_high)
-        > float(count[second].range_high),
-        "with the scatter of the whole fit the second year swaps over": not bool(
-            at("count", second, "joinpoint").outside_interval
+        and held["count"] == held["road_fuel"],
+        "the years read against their range lie further from the trend than every rebuilt "
+        "projection as far ahead": len(count_read_far) == len(count_read)
+        and all(far == 0 and years > 0 for far, years in count_read_far),
+        "count below its range in the first pandemic year, the one year read against it, below "
+        "the trend outside its range in the second, and inside its range from then on": (
+            count_out == [pandemic, second]
+            and count_read == [pandemic]
+            and count_unread == [second]
+            and all(float(count[y].ratio) < 1 for y in count_out)
+            and count_back == second + 1
+        ),
+        "per fuel inside its range in the pandemic years and above the trend every year from a "
+        "later year to the last, every year outside its range lying beyond the one year read": (
+            not any(bool(fuel[y].outside_interval) for y in (pandemic, second))
+            and all(float(fuel[y].ratio) < 1 for y in (pandemic, second))
+            and bool(fuel_above)
+            and fuel_above == list(range(fuel_above[0], last + 1))
+            and fuel_above[0] > second
+            and all(year - fit_end > held["road_fuel"] for year in fuel_out)
+            and last - 2 > pandemic
+        ),
+        "per fuel projected from the count's last turning point: smaller gaps above the trend in "
+        "the last two years": (
+            all(
+                1 < float(row.ratio) < float(fuel[year].ratio)
+                for row, year in zip(fuel_later, recent)
+            )
+            and int(fuel_later[0].segment_start) == plateau_start > fuel_start
+        ),
+        "per fuel fell more slowly from the count's last turning point": -0.02 < later_slope < 0
+        and later_slope > float(fuel_flat.annual_change),
+        "per fuel on deaths within 24 hours: same turning points, last two years above the trend": (
+            str(at("road_fuel", last, "deaths_24h").breaks)
+            == str(at("road_fuel", last, "main").breaks)
+            and all(float(at("road_fuel", y, "deaths_24h").ratio) > 1 for y in recent)
+        ),
+        "the count on deaths within 24 hours: same turning points": str(
+            at("count", last, "deaths_24h").breaks
         )
-        and bool(at("occupants_per_vehicle", second, "joinpoint").outside_interval),
-        "the whole fit scatters more than the count's last segment": float(
-            at("count", second, "joinpoint").dispersion
+        == str(at("count", last, "main").breaks),
+        "plateau flat as a count": float(last_segments["count"].low)
+        < 0
+        < float(last_segments["count"].high),
+        "the count refitted alone rises without a clear trend": float(count_alone.annual_change) > 0
+        and float(count_alone.annual_change_low) < 0 < float(count_alone.annual_change_high),
+        "the count has not fallen since its last turning point: no year after it but the "
+        "pandemic years below the range had fewer deaths, and the last year had more": all(
+            float(panel.loc[year, "deaths_30d"]) >= float(panel.loc[plateau_start, "deaths_30d"])
+            for year in range(plateau_start, last + 1)
+            if year not in count_out
         )
-        > float(count_alone.dispersion),
-        "per fuel inside in the pandemic years and outside, above, in the last two": fuel_out
-        == list(recent)
-        and all(float(fuel[y].ratio) > 1 for y in recent)
-        and last - 2 > pandemic,
+        and float(panel.loc[last, "deaths_30d"]) > float(panel.loc[plateau_start, "deaths_30d"]),
+        "deaths within 24 hours rose less than within 30 days, from the same turning point, "
+        "without a clear trend": float(within_day.loc[last] / within_day.loc[plateau_start])
+        < float(panel.loc[last, "deaths_30d"] / panel.loc[plateau_start, "deaths_30d"])
+        and 1 < float(within_day.loc[last] / within_day.loc[plateau_start])
+        and int(alone_24h.segment_start) == plateau_start
+        and float(alone_24h.annual_change_low)
+        < 0
+        < float(alone_24h.annual_change)
+        < float(alone_24h.annual_change_high),
+        "the 30-day to 24-hour ratio was lower in the first counted years, which reach into the "
+        "count's last segment": float(f"{dip.max():.2f}") < float(f"{after_dip.min():.2f}")
+        and counted_from <= plateau_start <= dip_end - 1,
+        "the years back inside the count's range lie near the scatter window's average, below "
+        "the trend": all(abs(value - 1) < 0.05 for value in against_mean.values())
+        and all(float(count[year].ratio) < 1 for year in against_mean),
+        "per fuel last segment falls": float(last_segments["road_fuel"].high) < 0,
+        "the steep segment is the steepest and the count fell in it": float(steep.annual_change)
+        == float(count_segments.annual_change.min())
+        and float(steep.high) < 0
+        and float(steep.annual_change) < -0.08,
+        "most of the count's fall to the plateau came in the steep segment": float(
+            panel.loc[int(steep.start), "deaths_30d"]
+        )
+        - float(panel.loc[plateau_start, "deaths_30d"])
+        > float(panel.loc[peak, "deaths_30d"]) - float(panel.loc[int(steep.start), "deaths_30d"])
+        and peak < int(steep.start),
+        "the two measures place their turning points close together": gap <= 3,
+        "the first segment is a slower fall for both measures": max(opening.values()) < 0
+        and max(middle) < min(opening.values()),
+        "the plateau is the count's last segment": plateau_start
+        == int(last_segments["count"].start),
+        "each segment of the count's fall ends where the next starts": int(steep.end)
+        == plateau_start,
+        "deaths fell by about three quarters": 0.7 < 1 - per_fuel < 0.8,
+        "by injury crashes most of the fall is severity": severity < frequency < 1,
+        "by admissions all of the fall is frequency": admitted < per_fuel and per_admission > 1,
         "deaths and road fuel both fell in the first pandemic year": float(
             panel.loc[pandemic, "deaths_30d"]
         )
         < float(panel.loc[fit_end, "deaths_30d"])
         and float(panel.loc[pandemic, "road_fuel_tonnes"])
         < float(panel.loc[fit_end, "road_fuel_tonnes"]),
-        "per fuel projected from the count's last turning point: above trend, last year inside": (
-            all(float(row.ratio) > 1 for row in fuel_later)
-            and not bool(fuel_later[1].outside_interval)
-            and int(fuel_later[0].segment_start) == plateau_start > fuel_start
+        "the table's counts are the annual counts": all(
+            float(count_observed.loc[y]) == float(panel.loc[y, "deaths_30d"])
+            for y in range(plateau_start, last + 1)
         ),
-        "per fuel fell more slowly from the count's last turning point": -0.02 < later_slope < 0
-        and later_slope > float(fuel_flat.annual_change),
-        "per fuel fell faster a year between the two turning points than after": (
-            1 - (1 - early_fall) ** (1 / (plateau_start - fuel_start)) > -later_slope > 0
-        ),
-        "per fuel on deaths within 24 hours: same turning points, last two years above": (
-            str(at("road_fuel", last, "deaths_24h").breaks)
-            == str(at("road_fuel", last, "main").breaks)
+        "kilometre trend starts at the first comparable year": km_first == km_comparable,
+        "the current edition of the measured kilometres ends in its own year, and what it revised "
+        "against the edition it replaced is recorded, within the years both hold": (
+            traffic_edition == km_last
+            and replaced_edition is not None
+            and bool(revised_years)
             and all(
-                bool(at("road_fuel", y, "deaths_24h").outside_interval)
-                and float(at("road_fuel", y, "deaths_24h").ratio) > 1
-                for y in recent
+                int(km_panel.index.min()) <= year <= replaced_edition < traffic_edition
+                for year in revised_years
             )
-        ),
-        "the count on deaths within 24 hours: same turning points": str(
-            at("count", last, "deaths_24h").breaks
-        )
-        == str(at("count", last, "main").breaks),
-        "per fuel within ordinary variation of its own base year": float(
-            per_fuel_index.ratio_low_yty
-        )
-        <= 1
-        <= float(per_fuel_index.ratio_high_yty)
-        and float(per_fuel_index.ratio_to_base) > 1,
-        "plateau flat as a count and per vehicle": all(
-            float(last_segments[m].low) < 0 < float(last_segments[m].high)
-            for m in ("count", "occupants_per_vehicle")
-        ),
-        "the count refitted alone rises without a clear trend": float(count_alone.annual_change) > 0
-        and float(count_alone.annual_change_low) < 0 < float(count_alone.annual_change_high),
-        "per fuel last segment falls": float(last_segments["road_fuel"].high) < 0,
-        "the first count segment is slow beside the steep one": -0.03
-        < float(count_segments.annual_change.iloc[0])
-        < 0
-        and float(steep.annual_change) < -0.08,
-        "most of the count's fall to the plateau came in the steep segment": float(
-            headline.loc[int(steep.start), "deaths_30d"]
-        )
-        - float(headline.loc[plateau_start, "deaths_30d"])
-        > float(headline.loc[peak, "deaths_30d"])
-        - float(headline.loc[int(steep.start), "deaths_30d"])
-        and peak < int(steep.start),
-        "the rates fell faster than the count in the first segment": max(rate_opening)
-        < opening["count"],
-        "the steep segment is the steepest": float(steep.annual_change)
-        == float(count_segments.annual_change.min()),
-        "the three measures place their turning points close together": gap <= 3,
-        "each split multiplies to deaths per tonne of fuel": math.isclose(
-            frequency * severity, per_fuel, rel_tol=1e-6
-        )
-        and math.isclose(admitted * per_admission, per_fuel, rel_tol=1e-6),
-        "the two splits disagree: by crashes mostly severity, by admissions all frequency": (
-            severity < frequency < 1 and admitted < per_fuel < 1 < per_admission
-        ),
-        "a one-year step in interurban crashes inside the split's years": step_year > split_first
-        and step_interurban > 0.15
-        and step_all > 0.1,
-        "urban crashes stepped up after the count's last turning point, interurban did not": (
-            urban_step > 0.2 and interurban_then < 0
         ),
         "per km inside and above trend in the last year, inside in every projected year": (
             not any(bool(row.outside_interval) for row in km_projected) and float(km_row.ratio) > 1
@@ -386,30 +778,132 @@ def _facts() -> SimpleNamespace:
         )
         < ON_TREND
         and km_fall > 0,
-        "interurban deaths over national fuel above their interval": bool(
-            fuel_km_row.outside_interval
-        )
-        and float(fuel_km_row.ratio) > 1,
+        "the same interurban deaths stand higher relative to their trend over national fuel than "
+        "per measured kilometre in every year from a projected year after the first to the last "
+        "measured one, and both stand above their trends in every year from a later one; the fuel "
+        "ratio is highest, and furthest above the per-kilometre one, in a year before the last, "
+        "and each gap prints apart": (
+            fuel_km_from is not None
+            and fuel_km_above is not None
+            and pandemic < fuel_km_from < fuel_km_above <= fuel_km_peak < km_last
+            and fuel_km_peak
+            == max(
+                range(fuel_km_from, km_last + 1),
+                key=lambda year: fuel_km_ratio[year] - per_km_ratio[year],
+            )
+            and all(
+                _off(fuel_km_ratio[year]) != _off(per_km_ratio[year])
+                for year in (fuel_km_peak, km_last)
+            )
+        ),
         "microdata reproduce the interurban series": bool(
             (coverage.deaths_microdata == coverage.deaths_series).all()
         ),
-        "coverage shift under the tolerance": abs(share_shift) < COVERAGE_TOLERANCE,
-        "kilometre trend starts at the first comparable year": km_first == km_comparable,
+        "counting only deaths on the measured roads keeps the last year inside its range": float(
+            km_row.range_low
+        )
+        < float(km_row.ratio) * (1 + share_shift)
+        < float(km_row.range_high)
+        and _fmt_pct(abs(share_shift)) != _fmt_pct(0),
+        "the coverage shift is the same, within the tolerance, without the Catalan and Basque "
+        "provinces": abs(share_shift - share_shift_rest) < COVERAGE_TOLERANCE
+        and (share_shift < 0) == (share_shift_rest < 0)
+        and _fmt_pct(abs(share_shift_rest)) != _fmt_pct(0),
+        "the shares leave out only the deaths of the placeholder records, which are Catalan": bool(
+            (
+                coverage.deaths_counted_network
+                + coverage.deaths_outside
+                + coverage.deaths_placeholder
+                == coverage.deaths_microdata + coverage.deaths_read_interurban
+            ).all()
+        )
+        and placeholder_deaths > 0
+        and [int(y) for y in coverage.index[coverage.deaths_placeholder > 0]] == [km_last],
+        "the placeholder deaths the shares leave out are those the recodings table reads as "
+        "interurban, most of them on roads the records do not name": bool(
+            recodings.placeholder_deaths_interurban.reindex(coverage.index)
+            .eq(coverage.deaths_placeholder)
+            .all()
+        )
+        and placeholder_deaths / 2 < placeholder_unnamed <= placeholder_deaths,
+        "were the latest Catalan deaths outside the networks on unnamed roads all on numbered "
+        "roads, the share would be lower and the last year's comparison, moved by it, still "
+        "inside its range": 0 < outside_unnamed <= outside_catalan
+        and share_if_numbered < float(share.loc[km_last])
+        and float(km_row.range_low)
+        < float(km_row.ratio) * (1 + shift_if_numbered)
+        < float(km_row.range_high),
         "interurban km per tonne grew, and faster after the fit than before": 0
         < drift_before
         < drift_after,
         "the road-type comparison uses the last year of measured kilometres": road_year == km_last,
+        "the latest records, which code the rondes as urban roads, name them inside the city "
+        "until a month before the year's end, and on fewer crashes than the year before": int(
+            recodings.loc[crossing_year, "rondes_read_interurban"]
+        )
+        > 0
+        and int(recodings.loc[crossing_year, "barcelona_rondes_last_month"]) < 12
+        and rondes_now < rondes_before,
+        "in the road-type comparison's last year the Catalan records code far fewer crashes on "
+        "numbered roads as on urban crossings than before": crossing_year == road_year
+        and bool(crossing_falls.loc[road_year, "flagged"]),
         "conventional roads have more crashes per km, more of them deadly, crashes the larger "
         "factor": road_crashes > road_deadly > 1,
-        # The answer to 'has it got worse?' set beside the trends page's.
-        "the trends page compares the last year of this page with the fit's last year": (
-            base_year == fit_end and int(index.year.max()) == last
+        "crashes with several deaths widen the interval of the road-type ratio": road_log_se
+        >= road_poisson_se,
+        "the measured networks' other kinds of road carry few deaths beside the two classes": bool(
+            other_roads.notna().all()
+        )
+        and other_share < 0.05,
+        "the kinds of road outside the two classes add up to the road-type table's row of them": (
+            other_kinds.groupby("year").deaths.sum().reindex(road_years.index).eq(other_roads).all()
         ),
-        "the count's projection uses the same scatter as an ordinary year on the trends page": (
-            math.isclose(
-                float(projection["count"].projection_dispersion), ordinary_scatter, rel_tol=1e-9
-            )
+        "the notes name every kind of road outside the two classes that had deaths": set(
+            other_kinds[other_kinds.deaths > 0].road_type.astype(int)
+        )
+        <= set(NAMED_OTHER_KINDS),
+        "most deaths coded 'other' are on numbered roads, most of those in the Basque Country": (
+            BASQUE_COUNTRY in regions.COMMUNITIES
+            and coded_other_numbered > coded_other_deaths / 2
+            and coded_other_basque > coded_other_numbered / 2
         ),
+        "the name puts some Catalan deaths on the measured networks in every year": bool(
+            (named_in > 0).all()
+        ),
+        "the name puts some Basque deaths on the measured networks in every year": bool(
+            (named_in_basque > 0).all()
+        ),
+        "the Basque records code the same N- roads to different owners in different years": (
+            basque_n_codes.nunique() > 1
+        ),
+        "measured interurban km per tonne already grew faster up to the year before the last, "
+        "before its partly estimated kilometres, by a drift that prints": 0 < drift_extra_earlier
+        and f"{drift_extra_earlier * 100:.1f}" != f"{0:.1f}",
+        "the per-fuel projection's ranges missed far more pre-pandemic years at the last two "
+        "years' horizons than a 95% range would": sorted(set(backtest_far.horizon)) == horizons
+        and backtest_misses > 0.25 * backtest_years > backtest_expected
+        and max(horizons) == backtest_horizon,
+        "the rebuilt per-fuel projections were at least as far off as the last two years in most "
+        "pre-pandemic years at the same horizons": further > backtest_years / 2,
+        "the per-fuel trend changed course at two turning points before the pandemic": len(
+            fuel_turns
+        )
+        == 2
+        and fuel_turns[-1] == fuel_start,
+        "per fuel above trend in the last two years with the last segment a year either side "
+        "of its turning point": all(float(row.ratio) > 1 for row in (*fuel_next, *fuel_previous))
+        and all(int(row.segment_start) == fuel_start + 1 for row in fuel_next)
+        and all(int(row.segment_start) == fuel_start - 1 for row in fuel_previous),
+        # The answer to 'has it got worse?' on the last year against the base year.
+        "the base year is the fit's last year and the index runs to the last year": (
+            base_year == fit_end and risk["last"] == last
+        ),
+        "the count's projection uses the same scatter as an ordinary year": math.isclose(
+            float(projection["count"].projection_dispersion),
+            float(scatter.loc["deaths_30d", "dispersion"]),
+            rel_tol=1e-9,
+        )
+        and int(projection["count"].projection_start) == scatter_first,
         "the per-fuel projection continues the per-fuel trend's last segment, falling": int(
             projection["road_fuel"].projection_start
         )
@@ -420,28 +914,160 @@ def _facts() -> SimpleNamespace:
             float(per_fuel_index.ratio_to_base) / (1 - trend_fall) / float(fuel[last].ratio) - 1
         )
         < 0.02,
-        "the count lies within its range, below the trend, in the last two years": all(
-            not bool(count[y].outside_interval) and float(count[y].ratio) < 1 for y in recent
+        "per fuel within ordinary variation of its own base year": float(
+            per_fuel_index.ratio_low_yty
+        )
+        <= 1
+        <= float(per_fuel_index.ratio_high_yty)
+        and float(per_fuel_index.ratio_to_base) > 1,
+        "no change in deaths lies beyond an ordinary year": not any(
+            _beyond(deaths.loc[key]) for key in deaths.index
         ),
-        "the per-vehicle measure below its range in the first pandemic year, inside in the second": (
-            bool(occupants[pandemic].outside_interval)
-            and not bool(occupants[second].outside_interval)
+        "deaths rose as a count, fell per resident and rose per tonne of fuel": (
+            ratio["count"] > 1 and ratio["residents"] < 1 and ratio["road_fuel"] > 1
         ),
-        "per fuel inside its range in the first two pandemic years": not any(
-            bool(fuel[y].outside_interval) for y in (pandemic, second)
+        "residents grew more than deaths and road fuel sold grew less than deaths, each by a "
+        "change that prints": residents_change > deaths_change > fuel_change > 0
+        and _fmt_pct(residents_change) != _fmt_pct(deaths_change)
+        and _fmt_pct(fuel_change) != _fmt_pct(deaths_change)
+        and _fmt_pct(fuel_change) != _fmt_pct(0),
+        "against the base year, admissions rise beyond ordinary variation in number and per "
+        "tonne of fuel but not per resident, and a small drift in kilometres per tonne would "
+        "bring the rise per tonne within it": (
+            [key for key in hosp.index if _beyond(hosp.loc[key])] == ["count", "road_fuel"]
+            and all(float(hosp.loc[key, "ratio_low_yty"]) > 1 for key in ("count", "road_fuel"))
+            and 0 < hosp_drift < 0.01
         ),
-        "the table's counts are the annual headline counts": all(
-            float(count_observed.loc[y]) == float(headline.loc[y, "deaths_30d"])
-            for y in range(plateau_start, last + 1)
+        "the admissions excess is just beyond ordinary variation, and not once the table's "
+        "comparisons are allowed for, as the two printed p-values show": 0.01
+        < hosp_p
+        < 0.05
+        < hosp_p_together
+        and float(_p(hosp_p)) < 0.05 < float(_p(hosp_p_together)),
+        "an ordinary year moves deaths about the same either way, and a change must be larger "
+        "than that to be found four times in five": max(death_errors) - min(death_errors) < 1e-9
+        and abs(round(100 * (1 - math.exp(-ordinary))) - round(100 * ordinary)) <= 1
+        and abs(round(100 * (math.exp(ordinary) - 1)) - round(100 * ordinary)) <= 1
+        and math.exp(ordinary) - 1 < detectable,
+        "most of the extra admissions were on urban streets; riders of personal mobility and "
+        "other vehicles and motorcyclists both rose, and are parts of the rise": rise[
+            "hospitalised_urban"
+        ]
+        > rise["hospitalised_30d"] / 2
+        and 0 < rise["hospitalised_pmv_other"]
+        and 0 < rise["hospitalised_motorcycle"]
+        and rise["hospitalised_pmv_other"] + rise["hospitalised_motorcycle"]
+        < rise["hospitalised_30d"]
+        and base_year < pmv_from <= last,
+        "without personal mobility and other vehicles, admissions per tonne rose within "
+        "ordinary variation": float(without.ratio_to_base) > 1 and not _beyond(without),
+        "admissions had been falling, and against that trend continued they are above it per "
+        "tonne of fuel, also without personal mobility and other vehicles, each gap printing": (
+            float(hosp_trend.trend_annual_change) < 0
+            and float(hosp_trend_count.trend_annual_change) < 0
+            and all(float(row.ratio_to_trend) > 1 for row in (hosp_trend, without_trend))
+            and all(_off(row.ratio_to_trend) != _off(1) for row in (hosp_trend, without_trend))
+            and int(hosp_trend.first_year) == scatter_first
+            and int(hosp_trend.last_year) == base_year
         ),
-        "a smaller extra drift clears the later year's excess than the earlier year's": 0
+        "rebuilt over every earlier stretch as long as the scatter window, admissions per tonne "
+        "of fuel, all and without personal mobility and other vehicles, were at least as far off "
+        "their trend as the last year is, as far ahead, in at least one in twenty stretches, so "
+        "the gaps do not by themselves show a change": set(far_admissions) == set(admissions_read)
+        and all(
+            years == reading_years and 0 < far >= (1 - risk_trends.COVERAGE) * years
+            for far, years in far_admissions.values()
+        )
+        and set(reading_coverage.horizon) == set(range(1, read_ahead + 1))
+        and set(reading_coverage.years) == {reading_years}
+        and reading_last[1] - reading_last[0] == scatter_last - scatter_first
+        and reading_last[1] + read_ahead <= fit_end,
+        "admissions scattered far more around every earlier stretch's trend than over the "
+        "scatter window, with and without personal mobility and other vehicles, every rebuilt "
+        "range at the last year's horizon was wider than the published one, and ranges as "
+        "narrow as the published ones would have missed more years than chance allows from a "
+        "horizon short of the last year's to the last year's, the same number for both "
+        "readings": all(
+            float(reading_fuel[reading_fuel.outcome == outcome].dispersion.min())
+            > 2 * float(row.dispersion)
+            for outcome, row in zip(admissions_read, (hosp_trend, without_trend))
+        )
+        and len(width_ratio) == reading_years
+        and float(width_ratio.min()) > 1
+        and _fmt_dec(float(width_ratio.min()), 1) != _fmt_dec(1.0, 1)
+        and len(set(narrow_held.values())) == 1
+        and narrow_first_missed < read_ahead
+        and all(
+            not bool(published_held.loc[(outcome, horizon)])
+            for outcome in admissions_read
+            for horizon in (narrow_first_missed, read_ahead)
+        )
+        and all(
+            len({int(narrow_misses.loc[(outcome, horizon)]) for outcome in admissions_read}) == 1
+            for horizon in (narrow_first_missed, read_ahead)
+        ),
+        "the trend reading gives deaths and admissions under every denominator and leaves out "
+        "injury crashes, whose trend over the scatter window carries the step in recorded urban "
+        "crashes while interurban ones fell": trend_outcomes
+        == {"deaths_30d", "hospitalised_30d", "hospitalised_without_pmv_other"}
+        and set(trend.index.get_level_values("denominator")) == set(risk_trends.DENOMINATORS)
+        and scatter_first <= urban_from < urban_to <= scatter_last
+        and urban_step > 0 > interurban_then,
+        "for deaths as a count the trend reading continues the projection's trend with the same "
+        "variance, its range set on the logarithmic scale and the projection's on the count's": (
+            same_trend
+        ),
+        "measured interurban kilometres per tonne grew faster after the base year than the "
+        "admissions threshold against it, to the last year and to the year before its partly "
+        "estimated kilometres, after almost no growth over the scatter window, and less than "
+        "would close the gap to the trend": all(
+            hosp_drift < growth
+            and (1 + growth) / (1 + drift(scatter_first, fit_end)) - 1 < hosp_trend_drift
+            for growth in (drift_after, drift_earlier)
+        )
+        and abs(drift(scatter_first, fit_end)) < 0.001,
+        "annual counts scatter more than Poisson chance": all(
+            float(scatter.loc[o, "dispersion"]) > 1 for o in ("deaths_30d", "hospitalised_30d")
+        ),
+        "the scatter window is the count's last segment before the pandemic": (
+            scatter_first == plateau_start and scatter_last == fit_end
+        ),
+        "a smaller extra drift closes the later year's gap than the earlier year's": 0
         < needed(last)
         < needed(last - 1),
-        "measured interurban km per tonne grew faster after the fit by more than the earlier "
-        "year's excess needs, as printed": km_last == last - 1
-        and drift_extra > needed(km_last)
-        and float(f"{drift_extra * 100:.1f}") > float(_points_up(needed(km_last))),
-        "deaths per tonne of fuel fell by about three quarters": 0.7 < 1 - per_fuel < 0.8,
+        "the measured roads' faster growth in km per tonne would close part of the last "
+        "measured year's per-fuel gap, not all of it, as printed": km_last == last
+        and 0 < drift_extra < needed(km_last)
+        and 0 < gap_with_drift < float(fuel[km_last].ratio) - 1
+        and _fmt_pct(gap_with_drift, 0) != _off(fuel[km_last].ratio)
+        and _fmt_pct(gap_with_drift, 0) != _fmt_pct(0, 0),
+        # DGT's kilometres: yearly exercises, the second by the approach of the first and each
+        # later one by another method, so one step is compared and the others are named as
+        # crossing a change.
+        "DGT's kilometres are consecutive yearly exercises, one step within one approach and "
+        "every later step across a change of method": len(exercise_years) >= 3
+        and exercise_years == list(range(exercise_years[0], exercise_years[-1] + 1))
+        and like_years == [exercise_years[1]]
+        and changed_years == exercise_years[2:]
+        and not bool(same_approach.iloc[0]),
+        "DGT's latest release gives every exercise's vehicle-kilometres": bool(
+            exercises.billion_km.notna().all()
+        ),
+        "the compared step and the first step across the change of method each print as a "
+        "change in km per tonne": all(
+            _fmt_pct(abs(float(step.km_per_tonne_change))) != _fmt_pct(0)
+            for step in (like_step, changed_step)
+        ),
+        "each DGT kilometre report is cited for the exercise it describes": (
+            risk_trends.KM_REPORT_2024_TITLE.endswith(str(changed_year))
+            and all(
+                getattr(risk_trends, f"KM_REPORT_{year}_TITLE").endswith(str(year))
+                for year in later_years
+            )
+        ),
+        "each exercise after the change of method is described from its own report": all(
+            year in risk_trends.KM_LATER_EXERCISES for year in later_years
+        ),
     }
     failed = [name for name, ok in checks.items() if not ok]
     if failed:
@@ -449,85 +1075,228 @@ def _facts() -> SimpleNamespace:
     return SimpleNamespace(**locals())
 
 
+# The rows of the table of the last year against the base year: label, outcome, denominator and
+# the decimals of the rates.
+SINCE_ROWS = (
+    ("Deaths", "deaths_30d", "count", 0),
+    ("Deaths per 100,000 residents", "deaths_30d", "residents", 2),
+    ("Deaths per million tonnes of road fuel", "deaths_30d", "road_fuel", 1),
+    ("Hospital admissions per million tonnes of road fuel", "hospitalised_30d", "road_fuel", 0),
+)
+# The chance with which the comparison should find a real change, for the size it states.
+POWER = 0.8
+TIMES = {0.8: "four times in five"}
+
+
+def _p(value: float) -> str:
+    """A p-value to two decimals."""
+    return f"{float(value):.2f}"
+
+
+def _since_2019(f: SimpleNamespace) -> str:
+    """The last year against the base year: deaths as a count, per resident and per tonne of road
+    fuel, and hospital admissions per tonne, with an ordinary year's variation; then admissions
+    per tonne without the vehicles that burn no fuel, and against the trend they were on."""
+    base, last = f.base_year, f.last
+    deaths, hosp = f.deaths, f.hosp
+
+    def size(row: pd.Series) -> str:
+        return _size(float(row.ratio_to_base))
+
+    def interval(low: float, high: float, decimals: int = 1) -> str:
+        return f"{_change(float(low), decimals)} to {_change(float(high), decimals)}"
+
+    rows = []
+    for label, outcome, key, decimals in SINCE_ROWS:
+        row = f.latest.loc[(outcome, key)]
+
+        def value(v: float, d: int = decimals) -> str:
+            return _fmt_int(v) if d == 0 else _fmt_dec(v, d)
+
+        rows.append(
+            {
+                "Measure": label,
+                str(base): value(f.rate(outcome, key, base)),
+                str(last): value(f.rate(outcome, key, last)),
+                "Change": _change(float(row.ratio_to_base)),
+                "95% interval of the change": interval(row.ratio_low_yty, row.ratio_high_yty),
+            }
+        )
+    body = (
+        f'<h2 id="since-{base}">Against {base}, deaths in {last} changed by less than an ordinary '
+        f"year's variation, about {_fmt_pct(f.ordinary, 0)} either way</h2>"
+        f"<p>Spain recorded {_fmt_int(deaths.loc['count', 'count'])} road deaths in {last}, "
+        f"{size(deaths.loc['count'])} more than in {base}. Per resident they fell "
+        f"{size(deaths.loc['residents'])} and per tonne of road fuel sold they rose "
+        f"{size(deaths.loc['road_fuel'])}, because the population grew "
+        f"{_fmt_pct(f.residents_change)}, more than deaths, and road fuel sold grew "
+        f"{_fmt_pct(f.fuel_change)}, less than deaths. Ordinary year-to-year variation spans about "
+        f"{_fmt_pct(f.ordinary, 0)} either way between two years, so only a large change would "
+        f"stand out: a real rise of {_fmt_pct(f.detectable, 0)} would be found {TIMES[POWER]}.</p>"
+    )
+    body += table(
+        pd.DataFrame(rows),
+        f"Deaths and hospital admissions in {last} against {base}. Each interval is that of the "
+        "change, widened for the ordinary year-to-year scatter around the "
+        f"{f.scatter_first}–{f.scatter_last} trend.",
+    )
+    body += (
+        "<p>An ordinary year's variation is how far each annual count moved around its trend "
+        f"over {f.scatter_first}–{f.scatter_last}, the last segment of the count's trend before "
+        f"the pandemic: the variance of deaths was {_fmt_dec(f.scatter.loc['deaths_30d', 'dispersion'])} "
+        "times what pure chance gives, and that of admissions "
+        f"{_fmt_dec(f.scatter.loc['hospitalised_30d', 'dispersion'])} times. "
+        f"{WORDS[f.scatter_last - f.scatter_first + 1].capitalize()} years measure these factors "
+        "only roughly (for deaths, 95% interval "
+        f"{_fmt_dec(f.scatter.loc['deaths_30d', 'dispersion_low'])}–"
+        f"{_fmt_dec(f.scatter.loc['deaths_30d', 'dispersion_high'])}), so the intervals "
+        "allow for the scatter with Student's t for the trend fit's "
+        f"{WORDS[f.df_resid]} residual degrees of freedom; they treat every denominator as "
+        "exact.</p>"
+    )
+    rise = f.rise
+    body += (
+        f"<p>People admitted to hospital after a crash rose {size(hosp.loc['count'])} in number "
+        f"and {size(hosp.loc['road_fuel'])} per tonne of road fuel, both beyond ordinary "
+        f"variation, and {size(hosp.loc['residents'])} per resident, within it. Per tonne of fuel "
+        "the rise is just beyond that variation, though not once the table's "
+        f"{WORDS[len(SINCE_ROWS)]} comparisons are allowed for (p = {_p(f.hosp_p)}, or "
+        f"{_p(f.hosp_p_together)} allowing for them), and the rise would fall within that "
+        f"variation had kilometres per tonne of fuel grown {_points_up(f.hosp_drift)}% a year "
+        f"since {base}.</p><p>On the interurban roads whose traffic is measured, kilometres per "
+        f"tonne of fuel grew {_fmt_pct(f.drift_after)} a year from {f.fit_end} to {f.km_last}, "
+        f"after almost no growth over {f.scatter_first}–{f.fit_end}; to {f.km_last - 1}, before "
+        f"the partly estimated kilometres of {f.km_last}, they grew {_fmt_pct(f.drift_earlier)} "
+        "a year. Admissions, unlike deaths, depend on how completely the lesser casualties are "
+        "recorded.</p>"
+        f"<p>Of the {_fmt_int(rise['hospitalised_30d'])} more people admitted in {last} than in "
+        f"{base}, {_fmt_int(rise['hospitalised_urban'])} were hurt on urban streets. Riders of "
+        "personal mobility vehicles, such as electric scooters, and of other vehicles account for "
+        f"{_fmt_int(rise['hospitalised_pmv_other'])} of the rise, and motorcyclists for "
+        f"{_fmt_int(rise['hospitalised_motorcycle'])}. Personal mobility vehicles burn no road "
+        f"fuel and have their own column in DGT's yearbook only from {f.pmv_from}; without them "
+        "and the other vehicles, admissions per tonne rose "
+        f"{size(f.without)} (95% interval of the change "
+        f"{interval(f.without.ratio_low_yty, f.without.ratio_high_yty)}), within ordinary "
+        "variation.</p>"
+    )
+    trend = f.hosp_trend
+    far_all, stretches = f.far_admissions["hospitalised_30d"]
+    far_without, _ = f.far_admissions["hospitalised_without_pmv_other"]
+    body += (
+        "<p>Admissions had been falling, though, by "
+        f"{_fmt_pct(-float(f.hosp_trend_count.trend_annual_change))} a year as a count and "
+        f"{_fmt_pct(-float(trend.trend_annual_change))} a year per tonne of fuel over "
+        f"{int(trend.first_year)}–{int(trend.last_year)}. Against that trend continued, "
+        f"admissions per tonne in {last} were {_off(trend.ratio_to_trend)} above it, and "
+        "without personal mobility and other vehicles "
+        f"{_off(f.without_trend.ratio_to_trend)} above their own. Kilometres per tonne would "
+        f"have had to grow {_points_up(f.hosp_trend_drift)}% a year faster than over "
+        f"{int(trend.first_year)}–{int(trend.last_year)} to close the gap.</p>"
+        f"<p>Fitted the same way to each of the {stretches} earlier stretches of "
+        f"{WORDS[f.scatter_last - f.scatter_first + 1]} years with fuel sales, such trends were "
+        f"at least as far off {WORDS[f.read_ahead]} years ahead in {far_all} of them for all "
+        f"admissions and {far_without} without those vehicles, so these gaps do not by "
+        "themselves show a change after the pandemic. "
+        f"The comparison with {base} asks whether the rate rose; the trend asks whether its fall "
+        "went on.</p>"
+    )
+    return body
+
+
 def page_long_run(captions: dict[str, str]) -> str:
     f = _facts()
     last, plateau_start, fit_end = f.last, f.plateau_start, f.fit_end
     steep, fuel, count = f.steep, f.fuel, f.count
-    trends_link = f'<a href="trends.html">{TITLES["trends"]}</a>'
     notes_link = f'<a href="data.html#{NOTES}">technical notes</a>'
-    explorer = f'<a href="trends-explorer.html">{TITLES["trends-explorer"].lower()}</a>'
 
     body = summary(
-        f"Road deaths in Spain fell {_fmt_pct(-float(steep.annual_change))} a year from "
-        f"{int(steep.start)} to {int(steep.end)} and have shown no clear rise or fall since: "
-        f"{_fmt_int(f.count_observed.loc[plateau_start])} people died in {plateau_start} and "
+        f"Road deaths in Spain fell {_fmt_pct(-float(steep.annual_change))} a year over "
+        f"{int(steep.start)}–{int(steep.end)} and have not fallen since: "
+        f"{_fmt_int(f.count_observed.loc[plateau_start])} died in {plateau_start} and "
         f"{_fmt_int(f.count_observed.loc[last])} in {last}. Deaths per tonne of road fuel sold, "
-        f"which stands in for traffic, fell {_fmt_pct(1 - f.per_fuel, 0)} between "
-        f"{f.split_first} and {f.split_last}. In {last - 1} and {last} they were "
-        f"{_off(fuel[last - 1].ratio)} and {_off(fuel[last].ratio)} above their pre-pandemic "
-        "trend, an excess that depends on where the trend starts and on the kilometres a tonne "
-        "of fuel represents."
+        f"which stands in for traffic, were {_off(fuel[last - 1].ratio)} and "
+        f"{_off(fuel[last].ratio)} above their pre-pandemic trend in {last - 1} and {last}: "
+        "gaps smaller than most such projections left that far ahead before the pandemic, and "
+        "dependent on where the trend starts and on the kilometres a tonne of fuel represents. "
+        # The latest measured kilometres are partly estimated (table 1.2.15's notes), as the
+        # interurban section and the notes say.
+        f"Per measured interurban kilometre, partly estimated for {f.km_last}, deaths stayed "
+        "within their trend's range."
     )
 
-    headline = f.headline.deaths_30d
+    headline = f.panel.deaths_30d
     body += (
         f'<h2 id="trend">Deaths fell steeply from {int(steep.start)} to {int(steep.end)} and '
-        "have levelled off since</h2>"
+        "have not fallen since</h2>"
         f"<p>Between {f.peak} and {plateau_start} the annual count of deaths fell "
         f"{_fmt_pct(1 - float(headline.loc[plateau_start]) / float(headline.loc[f.peak]), 0)}, "
         f"from {_fmt_int(headline.loc[f.peak])} to {_fmt_int(headline.loc[plateau_start])}, "
-        f"most of it after {int(steep.start)}. Since {plateau_start} neither the count nor "
-        "occupant deaths per registered vehicle has a clear trend: fitted alone, the count of "
-        f"{plateau_start}–{fit_end} rises {_fmt_pct(float(f.count_alone.annual_change))} a year "
+        f"most of it after {int(steep.start)}. Since {plateau_start} the count has not fallen: "
+        f"fitted alone, the count of {plateau_start}–{fit_end} rises "
+        f"{_fmt_pct(float(f.count_alone.annual_change))} a year "
         f"(95% interval {_signed_pct(float(f.count_alone.annual_change_low), 1)} to "
-        f"{_signed_pct(float(f.count_alone.annual_change_high), 1)}).</p>"
+        f"{_signed_pct(float(f.count_alone.annual_change_high), 1)}), a rise that is not "
+        "statistically clear.</p>"
+        "<p>Deaths within 24 hours, which the police count directly, rose "
+        f"less, from {_fmt_int(f.within_day.loc[plateau_start])} in {plateau_start} to "
+        f"{_fmt_int(f.within_day.loc[last])} in {last}: "
+        f"{_fmt_pct(float(f.within_day.loc[last] / f.within_day.loc[plateau_start]) - 1, 0)} "
+        "against "
+        f"{_fmt_pct(float(headline.loc[last] / headline.loc[plateau_start]) - 1, 0)} within 30 "
+        f"days. Fitted alone, they rise {_fmt_pct(float(f.alone_24h.annual_change))} a year over "
+        f"{plateau_start}–{fit_end} (95% interval "
+        f"{_signed_pct(float(f.alone_24h.annual_change_low), 1)} to "
+        f"{_signed_pct(float(f.alone_24h.annual_change_high), 1)}). The difference lies in the "
+        f"ratio of 30-day to 24-hour deaths: {f.dip.min():.2f}–{f.dip.max():.2f} in "
+        f"{_years([int(f.dip.index.min()), int(f.dip.index.max())])}, DGT's first years of "
+        "counting 30-day deaths, and "
+        f"{f.after_dip.min():.2f}–{f.after_dip.max():.2f} from {f.dip_end}.</p>"
     )
     body += figure(
         "l1_trend_projection",
-        f"Three panels of annual road deaths since {f.first}: all deaths against the trend of the "
-        "count, occupant deaths of motorcycles, cars, vans, trucks and buses against the trend "
-        "per registered vehicle, and all deaths against the trend per tonne of road fuel. Each "
-        f"trend is fitted to {fit_end} and projected forward with a shaded range. Deaths fell "
-        f"steeply to {int(steep.end)} and then levelled off; the count lies below its range in "
-        f"{_year_list(f.count_out)} and within it afterwards, and deaths per tonne of fuel lie "
-        f"above their range in {_year_list(f.fuel_out)}.",
-        captions,
-    )
-    body += f"<p>Explore the yearly counts and rates in the {explorer}.</p>"
-
-    body += (
-        '<h2 id="frequency-and-severity">Deaths per tonne of fuel fell by three quarters, but '
-        "the records cannot tell fewer crashes from less deadly ones</h2>"
-        f"<p>Deaths per tonne of road fuel fell {_fmt_pct(1 - f.per_fuel, 0)} between "
-        f"{f.split_first} and {f.split_last}. Split by injury crashes, crashes per tonne fell "
-        f"{_fmt_pct(1 - f.frequency, 0)} and deaths per crash {_fmt_pct(1 - f.severity, 0)}; "
-        "split by people admitted to hospital, admissions per tonne fell "
-        f"{_fmt_pct(1 - f.admitted, 0)} and deaths per admission rose "
-        f"{_fmt_pct(f.per_admission - 1, 0)}. Each split depends on how completely the lesser "
-        "casualties are recorded, so how the fall divides between how often crashes happen and "
-        "how deadly they are cannot be told from these series.</p>"
-    )
-    body += figure(
-        "l3_frequency_severity",
-        f"Two panels of lines indexed to {f.split_first} = 100, each with deaths per tonne of road "
-        f"fuel, which stand at {f.per_fuel * 100:.0f} by {f.split_last}. In the first, injury "
-        f"crashes per tonne end at {f.frequency * 100:.0f} and deaths per injury crash at "
-        f"{f.severity * 100:.0f}. In the second, admissions to hospital per tonne end at "
-        f"{f.admitted * 100:.0f} and deaths per admission at {f.per_admission * 100:.0f}.",
+        f"Two panels of annual road deaths since {f.first}: all deaths against the trend of the "
+        "count, and all deaths against the trend per tonne of road fuel. Each "
+        f"trend is fitted to {fit_end} and projected forward with a shaded range, which assumes "
+        f"the trend went on. Deaths fell steeply to {int(steep.end)} and then stopped falling; "
+        f"the count lies well below its trend in {_year_list(f.count_out)} and within its range "
+        "afterwards, and deaths per tonne of fuel lie above their trend from "
+        f"{f.fuel_above[0]}.",
         captions,
     )
 
     body += (
         f'<h2 id="recent-years">In {last - 1} and {last} deaths per tonne of fuel were above '
         "their pre-pandemic trend, while the count was within its range</h2>"
-        f"<p>Each trend fitted up to {fit_end} is projected forward with a 95% prediction "
-        "interval, its range: where a year would be expected to fall had the trend's last "
-        "segment gone on with its ordinary scatter. The count was below its range in "
-        f"{_year_list(f.count_out)} and has been within "
-        f"it since {f.count_back}. Deaths per tonne of fuel stayed within range in those years, "
-        f"because fuel sales fell too, and were {_off(fuel[last - 1].ratio)} and "
-        f"{_off(fuel[last].ratio)} above the trend in {last - 1} and {last}, outside its "
-        "range.</p>"
+        f"<p>Each trend fitted up to {fit_end} is projected with a 95% prediction interval, its "
+        "range: where a year would fall had the trend's last segment gone on with its ordinary "
+        "scatter. It does not allow for the trend changing "
+        "course, as the decline of deaths per tonne of fuel did around "
+        f"{_year_list(f.fuel_turns)}. Rebuilt from the data up to each year from "
+        f"{f.count_first} (the count) or {f.backtest_first} (per tonne of fuel) to "
+        f"{f.backtest_last}, such ranges missed {f.missed('count', 1)} and "
+        f"{f.missed('road_fuel', 1)} years {WORDS[f.held['count']]} year ahead, no more than a "
+        "95% range leaves to chance.</p>"
+        f"<p>{WORDS[f.held['count'] + 1].capitalize()} years ahead they missed "
+        f"{f.missed('count', f.held['count'] + 1)} and "
+        f"{f.missed('road_fuel', f.held['road_fuel'] + 1)}, and per tonne of fuel "
+        f"{f.backtest_misses} of the {f.backtest_years} years {WORDS[f.horizons[0]]} and "
+        f"{WORDS[f.horizons[1]]} years ahead, where a 95% range would miss about "
+        f"{WORDS[f.backtest_expected]}. So a year is read against its range only "
+        f"{WORDS[f.held['count']]} year ahead, and later years by their distance from the "
+        "trend.</p>"
+        f"<p>The count was below its range in {_year_list(f.count_read)}, a gap larger than any "
+        f"of the {f.count_read_far[0][1]} projections rebuilt before {f.pandemic} left "
+        f"{WORDS[f.held['count']]} year ahead, and {_off(count[f.count_unread[0]].ratio)} below "
+        f"the trend in {_year_list(f.count_unread)}; it has been within the range since "
+        f"{f.count_back}.</p>"
+        f"<p>Deaths per tonne of fuel stayed within range in {f.pandemic} and {f.second}, as fuel "
+        f"sales fell too, and have been above the trend since {f.fuel_above[0]}, by "
+        f"{_off(fuel[last - 1].ratio)} and {_off(fuel[last].ratio)} in {last - 1} and {last}. "
+        f"{WORDS[f.horizons[0]].capitalize()} and {WORDS[f.horizons[1]]} years ahead, the "
+        f"per-fuel projections rebuilt before {f.pandemic} were at least that far off in "
+        f"{f.further} of those {f.backtest_years} years, so gaps of this size do not by "
+        "themselves show a change after the pandemic.</p>"
     )
     yearly = []
     for year in range(plateau_start, last + 1):
@@ -551,51 +1320,106 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"Road deaths within 30 days, {plateau_start}–{last}, and from {f.pandemic} against the "
         f"pre-pandemic trends. The trend continues the count's {plateau_start}–{fit_end} trend. "
         "The last column sets deaths per tonne of road fuel against their own "
-        f"{f.fuel_start}–{fit_end} trend. Above or below: outside the trend's range.",
+        f"{f.fuel_start}–{fit_end} trend. Above or below: outside the trend's range, marked "
+        f"only {WORDS[f.held['count']]} year ahead, as far as ranges built this way held before "
+        f"{f.pandemic}.",
         {"Year": "year"},
+    )
+    flat_years = list(f.against_mean)
+    body += (
+        f"<p>Against the {f.scatter_first}–{fit_end} average of "
+        f"{_fmt_int(f.plateau_mean)} deaths a year, {_year_list(flat_years)} were "
+        f"{_join([_signed_pct(f.against_mean[year] - 1, 1) for year in flat_years])}: their "
+        "shortfalls against the trend come from its extrapolated rise of "
+        f"{_fmt_pct(float(f.count_alone.annual_change))} a year, which is not statistically "
+        "clear.</p>"
     )
     body += (
         f"<p>Started in {plateau_start}, where the count turned, instead of {f.fuel_start}, the "
-        f"trend leaves smaller excesses: {_off(f.fuel_later[0].ratio)} and "
-        f"{_off(f.fuel_later[1].ratio)}, {_where(f.fuel_later[0])} in {last - 1} and "
-        f"{_where(f.fuel_later[1])} in {last}. Had the kilometres a tonne of fuel represents "
+        f"trend leaves smaller gaps in {last - 1} and {last}: {_off(f.fuel_later[0].ratio)} and "
+        f"{_off(f.fuel_later[1].ratio)}. Started a year later than {f.fuel_start}, in "
+        f"{f.fuel_start + 1}, it leaves {_off(f.fuel_next[0].ratio)} and "
+        f"{_off(f.fuel_next[1].ratio)}; started a year earlier, in {f.fuel_start - 1}, "
+        f"{_off(f.fuel_previous[0].ratio)} and {_off(f.fuel_previous[1].ratio)}.</p>"
+        "<p>Had the kilometres a tonne of fuel represents "
         f"grown {_points_up(f.needed(last - 1))} percentage points a year faster from "
-        f"{f.pandemic} than before, the {last - 1} excess would also fall within the range; for "
-        f"{last}, {_points_up(f.needed(last))} points would be enough.</p>"
-        f"<p>Against {f.base_year} itself, deaths per tonne of fuel in {last} were "
-        f"{_fmt_pct(float(f.per_fuel_index.ratio_to_base) - 1)} higher, within ordinary "
-        f"year-to-year variation ({trends_link}); the two readings differ because the trend "
-        f"kept falling after {fit_end}. The projections under other choices are in the "
-        f"{notes_link}.</p>"
+        f"{f.pandemic} than before, the {last - 1} gap would close; for {last}, "
+        f"{_points_up(f.needed(last))} points would be enough. The projections under other "
+        f"choices are in the {notes_link}.</p>"
     )
 
     body += (
         '<h2 id="interurban">On interurban roads, deaths per measured kilometre stayed within '
         "their trend's range</h2>"
-        "<p>The Ministerio de Transportes measures the vehicle-kilometres driven on State, "
-        "regional and provincial interurban roads. Per measured kilometre, interurban deaths in "
-        f"{f.km_last} were {_against(f.km_row.ratio)}, inside its range of "
-        f"±{_off(f.km_row.range_high)}. Roads run by municipalities and other bodies, where "
+        "<p>The Ministerio de Transportes measures vehicle-kilometres on State, regional and "
+        "provincial interurban roads. Per measured kilometre, interurban deaths in "
+        f"{f.km_last}, whose kilometres are partly estimated, were {_against(f.km_row.ratio)}, "
+        f"inside its range of ±{_off(f.km_row.range_high)}.</p>"
+        "<p>Roads run by municipalities and other bodies, with "
         f"{_fmt_pct(float(f.share.min()))} to {_fmt_pct(float(f.share.max()))} of interurban "
-        f"deaths occurred each year from {f.cov_first} to {f.cov_last}, are not measured; that "
-        f"moves the comparison by less than {_fmt_pct(COVERAGE_TOLERANCE, 0)}.</p>"
-        "<p>Divided by national road fuel instead, as a check on road fuel as a measure of "
-        f"traffic, the same deaths were {_against(f.fuel_km_row.ratio, 'their trend')} in "
-        f"{f.km_last}, outside its range. The measures part because measured kilometres per "
-        f"tonne of fuel grew {f.drift_extra * 100:.1f} percentage points a year faster after "
-        f"{fit_end} than before; had kilometres per tonne grown that much faster on all roads, the "
-        f"{f.km_last} excess in deaths per tonne of fuel would fall within its range.</p>"
+        f"deaths a year in {f.cov_first}–{f.cov_last}, are not measured; leaving out their "
+        f"deaths would move the {f.km_last} comparison "
+        f"{_higher_or_lower(f.share_shift)}, still inside the range. In {f.km_last} "
+        + (
+            f"all {_fmt_int(f.outside_unnamed)}"
+            if f.outside_unnamed == f.outside_catalan
+            else f"{_fmt_int(f.outside_unnamed)} of the {_fmt_int(f.outside_catalan)}"
+        )
+        + " Catalan deaths among them are on roads the records do not name; were those all "
+        f"numbered roads, the comparison would move {_higher_or_lower(f.shift_if_numbered)}, "
+        "also inside the range. Where the owner code depends on whether a crash was fatal (Catalan "
+        "provinces) or on the year (Basque provinces), a numbered road's owner is read from its "
+        'name (<a href="data.html#coding-breaks">coding breaks</a>).</p>'
     )
     body += (
+        '<h2 id="road-fuel">Road fuel stands in for kilometres driven, which no source counts '
+        "on all roads</h2>"
+        "<p>The kilometres a tonne of fuel represents can change with fuel economy, electric "
+        "driving, the mix of freight and private travel, and fuel bought in Spain but burnt "
+        "elsewhere, so a change per tonne cannot be read as a change per kilometre. Divided by "
+        "national road fuel instead, as a check on road fuel as a measure of traffic, the same "
+        "interurban deaths stand higher relative to their trend than per measured kilometre in "
+        f"every year from {f.fuel_km_from}, and both stand above their trends from "
+        f"{f.fuel_km_above}: {_off(f.fuel_km_ratio[f.km_last])} against "
+        f"{_off(f.per_km_ratio[f.km_last])} in {f.km_last}, and "
+        f"{_off(f.fuel_km_ratio[f.fuel_km_peak])} against "
+        f"{_off(f.per_km_ratio[f.fuel_km_peak])} in {f.fuel_km_peak}.</p>"
+        "<p>Measured kilometres per tonne of fuel grew "
+        f"{f.drift_extra * 100:.1f} percentage points a year faster from {fit_end} to "
+        f"{f.km_last} than before; to {f.km_last - 1}, before the partly estimated kilometres "
+        f"of {f.km_last}, they grew {f.drift_extra_earlier * 100:.1f} points faster. Had "
+        f"kilometres per tonne grown {f.drift_extra * 100:.1f} points faster on all roads, the "
+        f"{f.km_last} gap to the per-fuel trend would be {_fmt_pct(f.gap_with_drift, 0)} rather "
+        f"than {_off(fuel[f.km_last].ratio)}. Whether they did is unknown, so the gap in deaths "
+        "per tonne of fuel stays unresolved.</p>"
+    )
+
+    body += _since_2019(f)
+
+    body += (
+        '<h2 id="frequency-and-severity">Deaths per tonne of fuel fell by three quarters, but '
+        "the records cannot tell fewer crashes from less deadly ones</h2>"
+        f"<p>Deaths per tonne of road fuel fell {_fmt_pct(1 - f.per_fuel, 0)} between "
+        f"{f.split_first} and {f.split_last}. Split by injury crashes, crashes per tonne fell "
+        f"{_fmt_pct(1 - f.frequency, 0)} and deaths per crash {_fmt_pct(1 - f.severity, 0)}; "
+        "split by people admitted to hospital, admissions per tonne fell "
+        f"{_fmt_pct(1 - f.admitted, 0)} and deaths per admission rose "
+        f"{_fmt_pct(f.per_admission - 1, 0)}. Each split depends on how completely the lesser "
+        "casualties are recorded, so how the fall divides between how often crashes happen and "
+        "how deadly they are cannot be told from these series.</p>"
+    )
+
+    body += (
         f'<h2 id="road-types">Conventional roads have {f.road_years.min():.0f} to '
-        f"{f.road_years.max():.0f} times the deaths per kilometre of motorways</h2>"
+        f"{f.road_years.max():.0f} times the deaths per vehicle-kilometre of motorways</h2>"
         "<p>On the networks whose traffic is measured, conventional roads, single and dual "
         f"carriageway, had {_fmt_dec(f.conventional.deaths_per_bn_km, 2)} deaths per billion "
         f"vehicle-kilometres in {f.road_year} and motorways (autopistas and autovías) "
         f"{_fmt_dec(f.motorway.deaths_per_bn_km, 2)}: {f.road_deaths:.2f} times as many (95% "
-        f"interval {f.road_low:.2f}–{f.road_high:.2f}). Over "
-        f"{int(f.road_years.index.min())}–{int(f.road_years.index.max())} the ratio ran from "
-        f"{f.road_years.min():.2f} to {f.road_years.max():.2f}.</p>"
+        f"interval {f.road_low:.2f}–{f.road_high:.2f}, which allows for crashes with several "
+        f"deaths but takes the kilometres as exact; those of {f.road_year} are partly "
+        f"estimated). Over {int(f.road_years.index.min())}–{int(f.road_years.index.max())} the "
+        f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}.</p>"
     )
 
     body += limitation(
@@ -609,13 +1433,18 @@ def page_long_run(captions: dict[str, str]) -> str:
         [
             ("longrun_series", "deaths against trend"),
             ("longrun_segments", "trend segments"),
-            ("longrun_model_choice", "choice of turning points"),
             ("longrun_projection_sensitivity", "the projection under other choices"),
-            ("risk_frequency_severity", "crash frequency and severity"),
+            ("longrun_projection_backtest", f"the projection's ranges tried before {f.pandemic}"),
             ("longrun_efficiency", "hypothetical fuel drifts"),
-            ("longrun_km_panel", "interurban deaths, kilometres and fuel"),
             ("longrun_km_check", "trend per measured kilometre, with the fuel check"),
-            ("longrun_km_coverage", "interurban deaths by road owner"),
+            ("longrun_km_coverage", "interurban deaths on roads the kilometres leave out"),
+            ("risk_index", f"{f.base_year} to {last} under each denominator"),
+            ("risk_dispersion", "the year-to-year scatter of each count"),
+            (
+                "risk_trend_reading",
+                f"deaths and admissions against their own {f.scatter_first}–{f.scatter_last} trend",
+            ),
+            ("risk_frequency_severity", "crash frequency and severity"),
             ("road_class_risk", "road types per measured kilometre"),
         ],
         method=(f"data.html#{NOTES}", "how the trends were fitted, projected and checked"),
@@ -623,9 +1452,9 @@ def page_long_run(captions: dict[str, str]) -> str:
     return render_page(
         "long-run",
         f"Long-run trends in road deaths, {f.first}–{last}",
-        f"Road deaths in Spain since {f.first} as a count, per registered vehicle, per tonne of "
-        "road fuel and, on interurban roads, per measured kilometre, with trends fitted up to "
-        f"{fit_end} and projected forward.",
+        f"Road deaths in Spain since {f.first} as a count, per tonne of road fuel and, on "
+        f"interurban roads, per measured kilometre, with trends fitted up to {fit_end} and "
+        f"projected forward, and {last} against {f.base_year}.",
         body,
     )
 
@@ -634,249 +1463,238 @@ def technical_notes(captions: dict[str, str]) -> str:
     """How the long-run trends were fitted, the projection under other choices, the interurban
     series and the recording questions behind the page: one section for the methodology page."""
     f = _facts()
-    last, plateau_start, fit_end, first = f.last, f.plateau_start, f.fit_end, f.first
-    pandemic, second = f.pandemic, f.second
-    count, occupants, fuel, projection = f.count, f.occupants, f.fuel, f.projection
-    trends_link = f'<a href="trends.html">{TITLES["trends"]}</a>'
-    fuel_link = '<a href="trends.html#road-fuel">road fuel as a measure of traffic</a>'
-    document = f'<a href="{DOCS_URL}/methodology.md">methods document</a>'
+    last, fit_end, first = f.last, f.fit_end, f.first
+    pandemic = f.pandemic
+    projection = f.projection
+    document = f'<a href="{DOCS_URL}/methodology.md#the-analyses">methods document</a>'
 
     body = (
         f'<h2 id="{NOTES}">{TITLES["long-run"]}: fitting, projections and checks</h2>'
         f'<p>These notes support <a href="long-run.html">{TITLES["long-run"]}</a>; the '
-        f"{document} gives the full account, in its section on the long run and the "
-        "pandemic.</p>"
-    )
-
-    body += '<h3 id="long-run-fit">How the trends were fitted</h3>'
-    body += (
-        "<p>Each trend changes by a constant percentage a year between up to "
-        f"{WORDS[risk_trends.MAX_BREAKS]} turning points placed where the data put them; the "
-        "turning points describe the series and say nothing about causes. The count, occupant "
-        "deaths per registered vehicle and deaths per tonne of fuel turn within "
-        f"{f.gap} years of each other.</p><p>All three show a slower decline to "
-        f"{_years(f.first_breaks)} ({_fmt_pct(-f.opening['count'])} a year as a count, "
-        f"{_fmt_pct(-max(f.rate_opening))} to {_fmt_pct(-min(f.rate_opening))} a year as "
-        f"rates), then a fall of between {_fmt_pct(-max(f.middle))} and "
-        f"{_fmt_pct(-min(f.middle))} a year over the next {_years(f.decade)} years. In their "
-        "last segment the count and deaths per vehicle show no clear trend (both intervals "
-        "include no change), while deaths per tonne of fuel kept falling, "
-        f"{_fmt_pct(-float(f.fuel_flat.annual_change))} a year from {f.fuel_start} to {fit_end} "
-        f"({_fmt_pct(-f.later_slope)} a year over {plateau_start}–{fit_end}). The intervals in "
-        "the table take the turning points as known.</p>"
-    )
-    segments = f.segments
-    shown = segments.assign(
-        Measure=segments.measure.map(MEASURE_SHORT),
-        Years=[f"{int(a)}–{int(b)}" for a, b in zip(segments.start, segments.end)],
-        Change=[
-            f"{_signed_pct(float(v), 1)} ({_signed_pct(float(lo), 1)} to "
-            f"{_signed_pct(float(hi), 1)})"
-            for v, lo, hi in zip(segments.annual_change, segments.low, segments.high)
-        ],
-    )[["Measure", "Years", "Change"]].rename(columns={"Change": "Annual change (95% interval)"})
-    body += table(
-        shown,
-        f"Annual change in each segment of the long-run trends fitted to {first}–{fit_end} "
-        f"(deaths per tonne of fuel from {f.fuel_first}). Occupant deaths are those of "
-        "motorcycles, cars, vans, trucks and buses.",
-    )
-    body += (
+        f"{document} summarises the method, and these notes give the detail.</p>"
         "<p>Each series is a segmented log-linear Poisson regression (a joinpoint model) with "
-        "quasi-likelihood errors: the variance is the mean multiplied by a dispersion factor "
-        "estimated from the data and never set below 1. Occupant deaths per registered vehicle "
-        "and deaths per tonne of road fuel are fitted as death counts with the logarithm of the "
-        "fleet or of fuel as an offset; the long-run page's first figure multiplies their trends "
-        "back by each year's fleet or fuel.</p>"
-        "<p>For each number of turning points from none to "
-        f"{WORDS[risk_trends.MAX_BREAKS]}, every placement that leaves segments at least "
-        f"{WORDS[risk_trends.MIN_SEGMENT_YEARS]} years long is fitted and the best kept. The "
-        "number of turning points is then chosen by QBIC, a Bayesian information criterion in "
-        "which the Poisson log-likelihood is divided by the dispersion of the largest model. "
-        f"The simplest model within {_fmt_dec(risk_trends.QBIC_TOLERANCE, 0)} points of the "
-        "lowest QBIC is taken.</p>"
-        "<p>The dispersion factors of the chosen models are "
-        f"{_fmt_dec(f.dispersions['count'])} for the count, "
-        f"{_fmt_dec(f.dispersions['occupants_per_vehicle'])} per registered vehicle and "
-        f"{_fmt_dec(f.dispersions['road_fuel'])} per tonne of fuel. Segment intervals are 95% "
-        "confidence intervals for the annual change, from Student's t with the fit's residual "
-        "degrees of freedom.</p>"
-        "<p>The projection continues the last segment: the trend of the years from the last "
-        f"turning point to {fit_end}, refitted on those years alone. Its scatter is that of "
-        "those years: "
-        f"{_fmt_dec(float(projection['count'].projection_dispersion))} for the count (the "
-        f"factor that {trends_link} uses for an ordinary year's variation in deaths), "
-        f"{_fmt_dec(float(projection['occupants_per_vehicle'].projection_dispersion))} per "
-        "registered vehicle and "
-        f"{_fmt_dec(float(projection['road_fuel'].projection_dispersion))} per tonne of fuel; "
-        "the whole fit's factors also carry the poorer fit of the early years.</p>"
-        "<p>The 95% prediction interval of a projected year, called its range, combines the "
-        "uncertainty of the refitted trend with the scatter of a single year around it, with "
-        "Student's t quantiles for the "
-        f"{WORDS[int(projection['count'].projection_df)]}, "
-        f"{WORDS[int(projection['occupants_per_vehicle'].projection_df)]} and "
-        f"{WORDS[int(projection['road_fuel'].projection_df)]} residual degrees of freedom of "
-        "the three refits.</p>"
-    )
-
-    body += '<h3 id="long-run-projections">The pre-pandemic projections under other choices</h3>'
-    body += (
-        f"<p>The count of deaths was {_off(count[pandemic].ratio)} below its trend in {pandemic} "
-        f"and {_off(count[second].ratio)} below in {second}, outside the range, and has been "
-        f"within it since {f.count_back}; in {last} it was {_against(count[last].ratio)}. "
-        f"Occupant deaths per registered vehicle were {_off(occupants[pandemic].ratio)} below "
-        f"their trend in {pandemic}, outside its range, and {_off(occupants[second].ratio)} "
-        f"below in {second}, within it. Their range is wider because occupant deaths are fewer "
-        f"and scatter more around their {plateau_start}–{fit_end} trend.</p>"
-        "<p>Whether a year this far below trend lies outside the range depends mostly on the "
-        "scatter it is read against: "
-        f"with the continuous trend and the scatter of the whole {first}–{fit_end} fit, which "
-        f"the poorer fit of the early years inflates, the count in {second} lies within its "
-        "range and the per-vehicle measure outside it.</p>"
-    )
-    body += figure(
-        "l2_observed_over_trend",
-        "Three panels of observed deaths as a ratio to each measure's pre-pandemic trend, with "
-        f"the trend's range shaded from {pandemic}: the count, occupant deaths per registered "
-        f"vehicle and deaths per tonne of road fuel. The count lies below its range in "
-        f"{_year_list(f.count_out)} and the per-vehicle measure in "
-        f"{_year_list(f.occupants_out)}; deaths per tonne of fuel lie above their range in "
-        f"{_year_list(f.fuel_out)}.",
-        captions,
-    )
-    body += (
-        f"<p>Deaths per tonne of fuel stayed within their range in {pandemic} and {second}, "
-        f"because fuel sales fell too, and were {_off(fuel[last - 1].ratio)} and "
-        f"{_off(fuel[last].ratio)} above the trend in {last - 1} and {last}. Against "
-        f"{f.base_year} itself, deaths per tonne of fuel in {last} were "
-        f"{_fmt_pct(float(f.per_fuel_index.ratio_to_base) - 1)} higher, within the variation of "
-        f"an ordinary year. The two readings differ because the trend kept falling after "
-        f"{fit_end}, about {_fmt_pct(-f.refit_slope, 0)} a year and "
-        f"{_fmt_pct(f.trend_fall, 0)} in all by {last}: the trend asks whether the decline of "
-        f"{f.fuel_start}–{fit_end} went on, the comparison with {f.base_year} whether the rate "
-        "rose.</p>"
-        f"<p>The search puts the last turning point of deaths per tonne of fuel in "
-        f"{f.fuel_start}. They fell {_fmt_pct(f.early_fall, 0)} from {f.fuel_start} to "
-        f"{plateau_start} and then {_fmt_pct(-f.later_slope)} a year over "
-        f"{plateau_start}–{fit_end}, so a trend started in {plateau_start} leaves smaller "
-        "excesses (table below). Refitted on deaths within 24 hours, which the police count "
-        f"directly, the search finds the same turning points, and {last - 1} and {last} still "
-        "lie above the range.</p>"
-        "<p>The excess also assumes that the kilometres a tonne of fuel represents kept "
-        f"changing after {fit_end} at their pace of {f.fuel_start}–{fit_end}. No series can "
-        f"check this on all roads ({fuel_link}). Had kilometres per tonne grown faster by "
-        f"{_points_up(f.needed(last - 1))} percentage points a year from {pandemic}, the "
-        f"{last - 1} excess would fall within the range; for {last}, "
-        f"{_points_up(f.needed(last))} points would be enough.</p>"
-    )
-    variants = [
-        ("main", "Last segment refitted, as on the page"),
-        (f.other_start, f"Last segment from {plateau_start} for every measure"),
-        ("normal_quantile", "Last segment refitted, normal quantile in place of Student's t"),
-        (
-            "joinpoint",
-            f"Joinpoint trend continued, scatter of the whole {first}–{fit_end} fit, normal quantile",
-        ),
-        ("deaths_24h", "Deaths within 24 hours, turning points searched again"),
-    ]
-    columns = [
-        ("count", second, f"Deaths, {second}"),
-        ("occupants_per_vehicle", second, f"Occupant deaths per vehicle, {second}"),
-        ("road_fuel", last - 1, f"Per tonne of fuel, {last - 1}"),
-        ("road_fuel", last, f"Per tonne of fuel, {last}"),
-    ]
-    sensitivity_rows = []
-    for variant, label in variants:
-        record = {"Projection": label}
-        for measure, year, heading in columns:
-            key = (measure, variant, year)
-            if variant == f.other_start and measure != "road_fuel":
-                key = (measure, "main", year)
-            record[heading] = _cell(f.sensitivity.loc[key]) if key in f.sensitivity.index else "–"
-        sensitivity_rows.append(record)
-    body += table(
-        pd.DataFrame(sensitivity_rows),
-        "Observed deaths against the pre-pandemic trend under other projections, as a "
-        "percentage difference from the trend. Above or below: outside the trend's 95% "
-        "prediction interval. Occupant deaths are not published within 24 hours.",
-    )
-
-    body += '<h3 id="long-run-interurban">Interurban deaths per measured kilometre</h3>'
-    body += (
-        "<p>The Ministerio de Transportes measures, by traffic counts, the vehicle-kilometres "
-        "travelled each year on the interurban roads of the State, the regions and the "
-        "provincial councils. Dividing interurban deaths by them gives the only available "
-        "series whose numerator and denominator cover nearly the same roads. Fitted to "
-        f"interurban deaths per kilometre over {f.km_first}–{fit_end} (the kilometre series is "
-        f"comparable only from {f.km_comparable}), the same trend model places the last turning "
-        f"point in {f.km_base}, and the trend refitted to {f.km_base}–{fit_end} falls "
-        f"{_fmt_pct(-float(f.km_row.projection_annual_change))} a year.</p>"
-        f"<p>The latest year, {f.km_last}, is partly estimated: the yearbook keeps the regional "
-        "and provincial networks' lengths of the year before and takes the State network's "
-        "traffic as the reference for all networks. Projected forward with each year's "
-        f"kilometres, {f.km_last} comes out {_against(f.km_row.ratio)}, inside its range of "
-        f"±{_off(f.km_row.range_high)}. In {pandemic}, when measured kilometres fell "
-        f"{_fmt_pct(f.km_fall, 0)}, deaths per kilometre were on trend (a ratio of "
-        f"{float(f.km_pandemic.ratio):.2f}).</p>"
-        "<p>The kilometres leave out roads run by municipalities and other bodies, which DGT's "
-        f"crash records identify: between {_fmt_pct(float(f.share.min()))} and "
-        f"{_fmt_pct(float(f.share.max()))} of interurban deaths each year from {f.cov_first} to "
-        f"{f.cov_last} occurred on them, {_fmt_pct(float(f.share.loc[fit_end]))} in {fit_end} "
-        f"and {_fmt_pct(float(f.share.loc[f.km_last]))} in {f.km_last}. The rate's level is "
-        f"therefore too high by about that share, but the comparison between {fit_end} and "
-        f"{f.km_last} moves by less than {_fmt_pct(COVERAGE_TOLERANCE, 0)}. Before "
-        f"{f.cov_first} the share cannot be measured.</p>"
-        "<p>Divided instead by national road fuel, with a trend fitted the same way, the same "
-        f"deaths were {_against(f.fuel_km_row.ratio, 'their trend')} in {f.km_last}, against "
-        f"a range of ±{_off(f.fuel_km_row.range_high)}. Fuel is sold for every road, towns "
-        "included, so this ratio serves only as a check on road fuel as a measure of traffic.</p>"
-        "<p>The check shows the two measures parting: measured interurban kilometres per tonne of "
-        f"national road fuel grew {_fmt_pct(f.drift_before)} a year over "
-        f"{f.fuel_start}–{fit_end} and {_fmt_pct(f.drift_after)} a year over "
-        f"{fit_end}–{f.km_last} (from {_fmt_int(f.per_tonne.loc[fit_end])} to "
-        f"{_fmt_int(f.per_tonne.loc[f.km_last])}), {f.drift_extra * 100:.1f} percentage points "
-        "a year faster. Had kilometres per tonne grown that much faster on all roads, the "
-        f"{f.km_last} excess in deaths per tonne of fuel would fall within its range.</p>"
-        "<p>The other source of kilometres points the other way: DGT's inspection-based "
-        f"kilometres, which start in {f.dgt_first}, put kilometres per tonne of fuel "
-        f"{_fmt_pct(abs(f.dgt_per_tonne))} {'lower' if f.dgt_per_tonne < 0 else 'higher'} in "
-        f"{f.dgt_last} than in {f.dgt_first} ({fuel_link}). On all roads, deaths per kilometre "
-        "are not measured.</p>"
+        "up to "
+        f"{WORDS[risk_trends.MAX_BREAKS]} turning points, which describe the series and say "
+        "nothing about causes. The variance is the mean times a dispersion factor estimated from "
+        f"the data and never below 1 ({_fmt_dec(f.dispersions['count'])} for the count, "
+        f"{_fmt_dec(f.dispersions['road_fuel'])} per tonne of fuel); deaths per tonne of road "
+        "fuel use the logarithm of fuel as an offset. Segments are at least "
+        f"{WORDS[risk_trends.MIN_SEGMENT_YEARS]} years long, and the number of turning points is "
+        "chosen by QBIC, taking the simplest model within "
+        f"{_fmt_dec(risk_trends.QBIC_TOLERANCE, 0)} points of the lowest. The count falls "
+        f"{_fmt_pct(-f.opening['count'])} a year to {int(f.count_segments.end.iloc[0])} and "
+        f"deaths per tonne of fuel {_fmt_pct(-f.opening['road_fuel'])} a year from "
+        f"{f.fuel_first} to {int(f.fuel_segments.end.iloc[0])}; both then fall "
+        f"{_fmt_pct(-max(f.middle))} to {_fmt_pct(-min(f.middle))} a year for "
+        f"{_years(f.decade)} years, after which deaths "
+        f"per tonne of fuel kept falling, {_fmt_pct(-float(f.fuel_flat.annual_change))} a year "
+        f"from {f.fuel_start} to {fit_end}. Segment intervals use Student's t and take the "
+        "turning points as known "
+        '(<a href="tables/longrun_segments.csv">segments</a>).</p>'
+        "<p>The projection continues the last segment, refitted on its own years, so it "
+        "carries the scatter of those years: "
+        f"{_fmt_dec(float(projection['count'].projection_dispersion))} for the count, the "
+        f"factor that sets an ordinary year's variation on the last year against {f.base_year}, "
+        f"and {_fmt_dec(float(projection['road_fuel'].projection_dispersion))} per tonne of "
+        "fuel. A year's range is the 95% prediction interval, with Student's t for "
+        f"{WORDS[int(projection['count'].projection_df)]} and "
+        f"{WORDS[int(projection['road_fuel'].projection_df)]} residual degrees of freedom. It "
+        f"widens with the distance from {fit_end} only through the uncertainty of the segment's "
+        "slope: it assumes the segment went on and leaves out the trends that fit the same years "
+        "about as well but diverge when projected, whereas intervals that keep such trends widen "
+        "where extrapolating makes them diverge "
+        f'(<a href="{risk_trends.CHO_KIM_HAZLETT_2026_URL}">'
+        f"{risk_trends.CHO_KIM_HAZLETT_2026_CITATION}</a>). How far ahead "
+        "it can be read is measured instead: each projection is rebuilt from the data up to "
+        f"every earlier year from {f.count_first} (the count) or {f.backtest_first} (per tonne "
+        f"of fuel) to {f.backtest_last} and read {WORDS[f.backtest_nearest]} to "
+        f"{WORDS[f.backtest_horizon]} years ahead, and the ranges of a horizon count as holding "
+        "where they missed no more years than chance would "
+        "leave a 95% range to miss, by an exact binomial test at the "
+        f"{_fmt_pct(1 - risk_trends.COVERAGE, 0)} level. At one horizon each origin reads a "
+        "different year, but neighbouring origins are fitted to nearly the same years and "
+        "consecutive years depart from a trend together, so their misses are correlated and the "
+        'test is approximate (<a href="tables/longrun_projection_backtest.csv">ranges tried '
+        f"before {pandemic}</a>). They held {WORDS[f.held['count']]} year ahead for both "
+        "measures and no further, so only the first projected year is read against its range "
+        '(<a href="tables/longrun_series.csv">deaths against trend</a>). '
+        f"{WORDS[f.held['count']].capitalize()} year ahead, most rebuilt ranges were wider than "
+        "the published ones, as each carries the scatter and the slope's uncertainty of its own "
+        "years: read against the published ranges instead, the same years would have missed "
+        f"{f.missed('count', f.held['count'], f.narrow_projection)} and "
+        f"{f.missed('road_fuel', f.held['road_fuel'], f.narrow_projection)}, more than chance "
+        "leaves a 95% range to miss. The one year read against its range, the count in "
+        f"{_year_list(f.count_read)}, left a gap larger than any rebuilt projection did "
+        f"{WORDS[f.held['count']]} year ahead, so its reading does not rest on the published "
+        "range alone. Refitted on "
+        "deaths within 24 hours, which the police count directly, the search finds the same "
+        f"turning points, and deaths per tonne of fuel in {last - 1} and {last} are still "
+        f"{_off(f.at('road_fuel', last - 1, 'deaths_24h').ratio)} and "
+        f"{_off(f.at('road_fuel', last, 'deaths_24h').ratio)} above the trend. "
+        f"Deaths per tonne of fuel in {last} were "
+        f"{_fmt_pct(float(f.per_fuel_index.ratio_to_base) - 1)} above {f.base_year}, within an "
+        f"ordinary year's variation, but above a trend that kept falling, about "
+        f"{_fmt_pct(-f.refit_slope, 0)} a year and {_fmt_pct(f.trend_fall, 0)} in all by "
+        f"{last}.</p>"
+        f"<p>The section on {last} against {f.base_year} also sets hospital admissions per "
+        "tonne of fuel, all and without riders of personal mobility and other vehicles, against "
+        f"their own {f.scatter_first}–{f.scatter_last} trend, continued. Each reading's range "
+        "allows for the trend's uncertainty and for an ordinary year's scatter around it, with "
+        f"the scatter factor of the count and Student's t, as in the comparison with "
+        f"{f.base_year}, and is symmetric on the logarithmic scale. Rebuilt the same way over "
+        "every earlier stretch of "
+        f"{WORDS[f.scatter_last - f.scatter_first + 1]} years with fuel sales, from "
+        f"{f.reading_first[0]}–{f.reading_first[1]} to {f.reading_last[0]}–{f.reading_last[1]}, "
+        f"and read up to {WORDS[f.read_ahead]} years ahead, such readings' own ranges missed at "
+        f"most {f.reading_misses} of the {f.reading_years} years at any horizon. But admissions "
+        "scattered far more around those stretches' trends, with scatter factors of "
+        f"{f.stretch_scatter[0]:.0f} to {f.stretch_scatter[1]:.0f} for all admissions against "
+        f"{_fmt_dec(float(f.hosp_trend.dispersion))} over "
+        f"{f.scatter_first}–{f.scatter_last}, so {WORDS[f.read_ahead]} years ahead their ranges "
+        f"were {_fmt_dec(float(f.width_ratio.min()), 1)} to "
+        f"{_fmt_dec(float(f.width_ratio.max()), 1)} times as wide as the published one on the "
+        "logarithmic scale. Read against the published ranges instead, the same years would have "
+        f"missed {int(f.narrow_misses.loc[('hospitalised_30d', f.narrow_first_missed)])} of the "
+        f"{f.reading_years} {WORDS[f.narrow_first_missed]} "
+        f"year{'s' if f.narrow_first_missed > 1 else ''} ahead and "
+        f"{int(f.narrow_misses.loc[('hospitalised_30d', f.read_ahead)])} "
+        f"{WORDS[f.read_ahead]} years ahead, all admissions and without those riders alike, more "
+        "than chance leaves a 95% range to miss. So the backtest does not show that the "
+        f"published ranges hold {WORDS[f.read_ahead]} years ahead, and {last} is read instead by "
+        "its distance from the trend and by how many rebuilt readings were at least as far off "
+        f"as far ahead: {f.far_admissions['hospitalised_30d'][0]} of "
+        f"{f.far_admissions['hospitalised_30d'][1]} for all admissions and "
+        f"{f.far_admissions['hospitalised_without_pmv_other'][0]} without those riders "
+        '(<a href="tables/risk_trend_reading_backtest.csv">trend readings tried before '
+        f"{f.pandemic}</a>). The linked table gives deaths and admissions under "
+        'every denominator (<a href="tables/risk_trend_reading.csv">trend reading</a>); it leaves '
+        "out injury crashes, whose trend over those years carries the step in recorded urban "
+        f"crashes of {f.urban_from}–{f.urban_to} described below. For deaths as a count it "
+        "continues the projection's trend with the same variance, but the projection's ranges are "
+        "symmetric on the scale of the count, so the two differ slightly.</p>"
     )
     body += figure(
         "l4_km_against_fuel",
         "Two panels of interurban deaths as a ratio to their pre-pandemic trend, with the "
         f"trend's range shaded from {pandemic}. Per measured kilometre the ratio stays within "
         "the range every year; over national road fuel, shown as a check on fuel as a measure "
-        f"of traffic, it rises above the range in {f.km_last}.",
+        f"of traffic, it lies above the per-kilometre ratio from {f.fuel_km_from}, furthest in "
+        f"{f.fuel_km_peak}.",
         captions,
     )
-
-    body += '<h3 id="long-run-recording">Recording behind the long-run series</h3>'
+    # DGT's kilometres per tonne of fuel on the like-for-like step and on the step across the
+    # change of method; the later exercises' steps are named, not compared.
+    later = "".join(
+        f" The {year} exercise follows the {year - 1} method but fits its models to the "
+        f"inspections of {year}, with {risk_trends.KM_LATER_EXERCISES[year][0]} (DGT, "
+        f'<a href="{getattr(risk_trends, f"KM_REPORT_{year}_URL")}">'
+        f"{getattr(risk_trends, f'KM_REPORT_{year}_TITLE')}</a>, "
+        f"{risk_trends.KM_LATER_EXERCISES[year][2]}), so its step from {year - 1} is not "
+        "compared either."
+        for year in f.later_years
+    )
     body += (
-        "<p>By injury crashes most of the fall in deaths per tonne of fuel is in how deadly a "
-        "crash is; by admissions to hospital all of it is in how often people are seriously "
-        "hurt. Each split depends on how completely the lesser "
-        "casualties are recorded: if fewer of them are recorded, the frequency falls and the "
-        "deaths per casualty rise by the same factor, leaving their product unchanged. The "
-        "injury-crash series has two steps inside the split's years: injury crashes rose "
-        f"{_fmt_pct(f.step_all, 0)} from {f.step_year - 1} to {f.step_year} "
-        f"({_fmt_pct(f.step_interurban, 0)} on interurban roads), and urban injury crashes rose "
-        f"{_fmt_pct(f.urban_step, 0)} between {f.urban_from} and {f.urban_to} while interurban "
-        f"ones fell {_fmt_pct(-f.interurban_then, 0)}.</p>"
-        f"<p>On the measured networks in {f.road_year}, conventional roads had "
-        f"{f.road_crashes:.2f} times the injury crashes per kilometre of motorways and "
-        f"{f.road_deadly:.2f} times the deaths per injury crash; that split too depends on how "
-        "completely injury crashes are recorded on each kind of road. The interval of the ratio "
-        "of deaths per kilometre allows for Poisson error in the two death counts and takes the "
-        "kilometres as exact.</p>"
+        "<p>The interurban series divides interurban deaths by the vehicle-kilometres the "
+        "Ministerio de Transportes measures by traffic counts on State, regional and "
+        f"provincial roads. The kilometre series is comparable only from {f.km_comparable}. Its "
+        f"latest year, {f.km_last}, is partly estimated: the regional and provincial networks "
+        f"keep their {f.km_last - 1} lengths, the latest published, and the traffic of the "
+        "administrations that sent no counts is estimated from the others' growth or counts. "
+        f"Each edition repeats every year; of the years the {f.traffic_edition} edition shares "
+        f"with the {f.replaced_edition} edition it replaced, it revises "
+        f"{_year_list(f.revised_years)} alone. Roads run by municipalities and "
+        f"other bodies carry {_fmt_pct(float(f.share.loc[fit_end]))} of interurban deaths in "
+        f"{fit_end} and {_fmt_pct(float(f.share.loc[f.km_last]))} in {f.km_last}, so the level "
+        f"of the rate is too high by about that share, and its comparison by "
+        f"{_fmt_pct(abs(f.share_shift))}. Without the Catalan and Basque provinces, whose records "
+        "code a road's owner by the outcome or by the year, the shift is "
+        f"{_fmt_pct(abs(f.share_shift_rest))}, within "
+        f"{WORDS[round(COVERAGE_TOLERANCE * 100)]} percentage point of it. The shares read the "
+        "Catalan and Basque records' owners as described below, and leave out the "
+        f"{_fmt_int(f.placeholder_deaths)} deaths recorded in {f.km_last} with placeholders for "
+        "the crash's circumstances, "
+        f"{WORDS.get(f.placeholder_unnamed, _fmt_int(f.placeholder_unnamed))} of them naming no "
+        f'road (<a href="data.html#coding-{f.km_last}">changes of {f.km_last}</a>). In '
+        f"{f.km_last} "
+        + (
+            f"all {_fmt_int(f.outside_unnamed)}"
+            if f.outside_unnamed == f.outside_catalan
+            else f"{_fmt_int(f.outside_unnamed)} of the {_fmt_int(f.outside_catalan)}"
+        )
+        + " Catalan deaths the share counts outside the networks are on roads the records do not "
+        "name: were they all on numbered roads, the share would be "
+        f"{_fmt_pct(f.share_if_numbered)} rather than {_fmt_pct(float(f.share.loc[f.km_last]))}, "
+        "and counting only deaths on the measured roads would move the comparison "
+        f"{_fmt_pct(abs(f.shift_if_numbered))} {'higher' if f.shift_if_numbered > 0 else 'lower'} "
+        f"rather than {_fmt_pct(abs(f.share_shift))} "
+        f"{'higher' if f.share_shift > 0 else 'lower'}, still inside the trend's range. Measured "
+        "interurban kilometres per tonne of "
+        f"national fuel grew {_fmt_pct(f.drift_before)} a year over {f.fuel_start}–{fit_end} "
+        f"and {_fmt_pct(f.drift_after)} a year over {fit_end}–{f.km_last}.</p>"
+        "<p>DGT's inspection-based kilometres cover every road but cannot extend that check. Its "
+        f"{f.exercise_years[-1]} release sets side by side the mean kilometres of "
+        f"{WORDS[len(f.exercise_years)]} separate estimation exercises, for "
+        f"{_year_list(f.exercise_years)}, and DGT says the {f.changed_year} exercise used a "
+        "different method, which changed some values (DGT, "
+        f'<a href="{risk_trends.KM_REPORT_2024_URL}">{risk_trends.KM_REPORT_2024_TITLE}</a>, '
+        'p. 4; <a href="sources.html#kilometre-estimates">kilometre estimates</a>). Only the step '
+        f"from {f.like_year - 1} to {f.like_year} compares estimates made by the same approach: "
+        "on the vehicle-kilometres the release gives for every exercise, kilometres per tonne "
+        f"of fuel were {_higher_or_lower(f.like_step.km_per_tonne_change)} in {f.like_year} than "
+        "in "
+        f"{f.like_year - 1}. In {f.changed_year} they were "
+        f"{_higher_or_lower(f.changed_step.km_per_tonne_change)} than in {f.changed_year - 1}, a "
+        "step "
+        f"that crosses the change of method and cannot be told apart from it.{later} These "
+        "estimates therefore cannot measure the change over "
+        f"{f.exercise_years[0]}–{f.exercise_years[-1]}.</p>"
+        "<p>If fewer lesser casualties are recorded, crashes per tonne fall and deaths per "
+        "crash rise by the same factor, leaving deaths per tonne unchanged. The injury-crash "
+        f"series has two steps: injury crashes rose {_fmt_pct(f.step_all, 0)} from "
+        f"{f.step_year - 1} to {f.step_year}, and urban ones {_fmt_pct(f.urban_step, 0)} between "
+        f"{f.urban_from} and {f.urban_to} while interurban ones fell "
+        f"{_fmt_pct(-f.interurban_then, 0)}. On the measured networks in {f.road_year}, whose "
+        "kilometres are partly estimated, conventional roads had "
+        f"{f.road_crashes:.2f} times the injury crashes per "
+        f"vehicle-kilometre of motorways and {f.road_deadly:.2f} times the deaths per injury "
+        f"crash. The road types and the share of interurban deaths outside the measured "
+        f"networks read the crashes on Barcelona's rondes that the {f.road_year} records name "
+        "and code as urban as interurban, as every other year codes them; inside the city those "
+        f"records name no crash on them after {f.rondes_month} ({_fmt_int(f.rondes_now)} in all, "
+        f"against {_fmt_int(f.rondes_before)} the year before), so the later crashes there stay "
+        "in towns. The "
+        f"{f.road_year} records also code far fewer Catalan crashes on numbered roads as on "
+        "urban crossings, and no rule can tell which of the crashes they code as interurban were "
+        "on one, so that year's conventional roads may include some "
+        f'(<a href="data.html#coding-{f.road_year}">changes of {f.road_year}</a>).</p>'
+        "<p>Whether a crash lies on the measured networks, for the share of interurban deaths "
+        "outside them and for the road-type comparison, is read from the owner code of its "
+        "road. In the records for the four Catalan provinces that code depends on whether a "
+        f"crash was fatal, and in {f.km_last} it names another body for nearly every crash on the "
+        'State\'s roads (<a href="#coding-breaks">coding breaks</a>), so there a crash on a '
+        "numbered State, Generalitat or Diputació road counts as on the measured networks "
+        "whatever its owner code, except on Barcelona's rondes within the city, which are "
+        f"municipal there; that adds {_fmt_int(f.named_in.min())} to "
+        f"{_fmt_int(f.named_in.max())} Catalan deaths a year. In the records for the three "
+        "Basque provinces the owner code of the same road changes from year to year "
+        '(<a href="#coding-breaks">coding breaks</a>), and the Ministerio de Transportes counts '
+        "the Basque provincial councils' roads with the regional networks, so there too a crash "
+        "on a numbered road (A-, AP-, N-, BI- or GI-) counts as on the measured networks "
+        f"whatever its owner code; that adds {_fmt_int(f.named_in_basque.min())} to "
+        f"{_fmt_int(f.named_in_basque.max())} Basque deaths a year.</p>"
+        "<p>Deaths on the measured networks' service roads, slip roads, local tracks and cycle "
+        "paths, and on roads whose kind DGT records only as “other”, are in neither class of the "
+        'road-type comparison (<a href="tables/road_class_other_roads.csv">kinds of road '
+        f"outside the classes</a>): {_fmt_int(f.other_roads.min())} to "
+        f"{_fmt_int(f.other_roads.max())} a year in "
+        f"{int(f.road_years.index.min())}–{int(f.road_years.index.max())}, never more than "
+        f"{_fmt_pct(f.other_share)} of the deaths in the two classes. Of the "
+        f"{_fmt_int(f.coded_other_deaths)} deaths coded “other” in those years, "
+        f"{_fmt_int(f.coded_other_numbered)} were on numbered roads, "
+        f"{_fmt_int(f.coded_other_basque)} of them in the {BASQUE_COUNTRY}.</p>"
         f"<p>DGT estimated the 30-day deaths of {first} to "
         f"{risk_trends.DEATHS_30D_COUNTED_FROM - 1} from deaths within 24 hours, with "
-        "correction factors drawn from following a sample of people admitted to hospital. Since "
-        f"{risk_trends.DEATHS_30D_COUNTED_FROM} it has counted them by matching crash records "
-        "with the register of deaths (DGT's accident yearbook, annex on the revised method). "
-        "The trends refitted on deaths within 24 hours, which the police count directly "
-        "throughout, place the turning points of the count and of deaths per tonne of fuel in "
-        'the same years (<a href="#assumptions-tested">assumptions tested</a>).</p>'
+        f"correction factors, and has counted them since {risk_trends.DEATHS_30D_COUNTED_FROM} "
+        "by matching crash records with the register of deaths.</p>"
     )
     return body

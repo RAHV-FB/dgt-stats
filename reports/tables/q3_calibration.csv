@@ -1,21 +1,21 @@
-decile,crashes,predicted,observed,outcome
-1,20701,0.00153241,0.00120767,fatal
-2,23015,0.00238141,0.0024332,fatal
-3,17292,0.00290864,0.00300717,fatal
-4,20430,0.00384015,0.00401371,fatal
-5,20365,0.00549793,0.00672723,fatal
-6,20342,0.0093418,0.0104709,fatal
-7,20308,0.0149463,0.0168899,fatal
-8,20218,0.0206616,0.0164705,fatal
-9,20443,0.032577,0.0309641,fatal
-10,20188,0.0771845,0.0724193,fatal
-1,20370,0.0207184,0.0216004,serious
-2,20310,0.0347885,0.0391925,serious
-3,20424,0.0483596,0.0563063,serious
-4,20309,0.0557219,0.0659314,serious
-5,20373,0.064228,0.0735287,serious
-6,20360,0.0780485,0.0793222,serious
-7,20165,0.105528,0.0995289,serious
-8,20496,0.137177,0.134368,serious
-9,20371,0.168256,0.15905,serious
-10,20124,0.253268,0.247515,serious
+decile,crashes,predicted,observed,outcome,outcome_label
+1,31248,0.00176447,0.00182412,fatal,death within 30 days
+2,30248,0.00246079,0.0026448,fatal,death within 30 days
+3,30584,0.0030722,0.00245226,fatal,death within 30 days
+4,31439,0.00391837,0.00400776,fatal,death within 30 days
+5,29938,0.00580817,0.0070813,fatal,death within 30 days
+6,30670,0.00969976,0.0117379,fatal,death within 30 days
+7,30688,0.0150311,0.0167818,fatal,death within 30 days
+8,30689,0.0212203,0.0183779,fatal,death within 30 days
+9,31028,0.0304456,0.0281036,fatal,death within 30 days
+10,30347,0.0701095,0.0698586,fatal,death within 30 days
+1,30957,0.0239016,0.03072,serious,death or hospitalisation within 30 days
+2,30595,0.0360018,0.0389606,serious,death or hospitalisation within 30 days
+3,30701,0.0509122,0.0612358,serious,death or hospitalisation within 30 days
+4,31978,0.059272,0.0634499,serious,death or hospitalisation within 30 days
+5,29808,0.0674035,0.0732354,serious,death or hospitalisation within 30 days
+6,30091,0.0811084,0.0904257,serious,death or hospitalisation within 30 days
+7,30821,0.105989,0.107362,serious,death or hospitalisation within 30 days
+8,30635,0.13357,0.136021,serious,death or hospitalisation within 30 days
+9,30615,0.159194,0.151462,serious,death or hospitalisation within 30 days
+10,30678,0.228174,0.229057,serious,death or hospitalisation within 30 days

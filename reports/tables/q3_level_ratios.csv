@@ -1,0 +1,7 @@
+outcome,outcome_label,stratum,predictor,level,against,odds_ratio_level,odds_ratio_against,ratio,ratio_low,ratio_high,p_value,n,events
+fatal,death within 30 days,all zones,crash_type,run-off or overturn,pedestrian struck,2.17418,6.27023,0.346746,0.309334,0.388683,7.0904e-74,978590,15978
+fatal,death within 30 days,street,crash_type,run-off or overturn,pedestrian struck,3.89917,2.91415,1.33801,1.1265,1.58923,0.000910429,612520,4342
+fatal,death within 30 days,interurban road,crash_type,run-off or overturn,pedestrian struck,2.20774,11.2883,0.195578,0.166925,0.22915,1.21985e-90,348299,11257
+serious,death or hospitalisation within 30 days,all zones,crash_type,run-off or overturn,pedestrian struck,1.19936,2.48587,0.48247,0.447881,0.51973,3.51888e-82,978590,93208
+serious,death or hospitalisation within 30 days,street,crash_type,run-off or overturn,pedestrian struck,1.50082,1.73435,0.865349,0.745378,1.00463,0.0575276,612520,45661
+serious,death or hospitalisation within 30 days,interurban road,crash_type,run-off or overturn,pedestrian struck,1.36117,5.50476,0.247271,0.218476,0.279862,2.06198e-108,348299,45665

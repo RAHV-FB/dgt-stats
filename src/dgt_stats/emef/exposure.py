@@ -6,26 +6,32 @@ apart. A respondent *drove* on the reference day if they made at least one such 
 the working day before the interview (Monday to Friday, not a public holiday); a respondent who
 drove that day is not necessarily a regular driver, and one who did not may be one.
 
-**Kilometres.** For 2021–2024, each car-driver trip's straight-line distance is the mean of the
+**Kilometres.** From 2021, each car-driver trip's straight-line distance is the mean of the
 fitted distance model within the trip's band (:mod:`distance`, the driving model, fitted on the
-trips of 2021–2024), times 1.45, the road-to-straight-line ratio the EMEF 2021 distance report
-measured for driving trips. A trip that combines car driving with walking only is counted in full;
-a trip that combines it with public transport or another vehicle counts for half its distance in
-the central estimate (the car leg is not recorded), and for nothing or all of it in the
-sensitivity variants. Before 2021 the files have no distance band, so the distance is the same
-model's mean given the trip's duration, flows and the respondent's age without the band:
-*modelled*, not measured, and labelled so.
+banded trips of every edition from 2021), times 1.45, the road-to-straight-line ratio the EMEF
+2021 distance report measured for driving trips. The distance itself, which the files give from
+2025, is not used, so that every edition is estimated alike; :func:`band_validation` sets the
+model's distances against it. A trip that combines car driving with walking only is counted in
+full; a trip that combines it with public transport or another vehicle counts for half its
+distance in the central estimate (the car leg is not recorded), and for nothing or all of it in two
+of the alternatives (:data:`TRIP_VARIANTS`). Before 2021 the files have no distance band, so the
+distance is the same model's mean given the trip's duration, flows and the respondent's age
+without the band: *modelled*, not measured, and labelled so.
 
-**Trips without a band.** From 2021, 1.2% of car-driver trips have no band; most go to or from
-places outside the survey area and many are long (144 of the 558 in 2021–2024 last three hours or
-more, against 17 of the 46,730 banded trips). The model has almost no banded trips that long to
-learn from, so its mean for them is an extrapolation. The central treatment takes the model's
-mean but no more than the distance the duration allows at ``UNBANDED_MAX_SPEED`` (80 km/h) door
-to door, a long-distance average that allows for stops and slower roads at either end. The
+**Trips without a band.** From 2021, about 1% of car-driver trips have no band; most go to or
+from places outside the survey area and many are long (in 2021-2025, 183 of the 703 lasted three
+hours or more, against 30 of the 58,633 banded trips). The model has almost no banded trips that
+long to learn from, so its mean for them is an extrapolation. The central treatment takes the
+model's mean but no more than the distance the duration allows at ``UNBANDED_MAX_SPEED``
+(80 km/h) door to door, a long-distance average that allows for stops and slower roads at either
+end. The
 alternatives in :data:`TRIP_VARIANTS` (60 and 100 km/h, durations capped at four hours, no bound,
-the trips left out) are carried into every national ratio as a sensitivity range, because a
-few long trips weigh heavily: in 2022–2024 the 79 car-driver trips without a band made by
-respondents aged 65 and over carry about a fifth of that group's car-driver kilometres. A banded
+the trips left out, the multimodal car leg counted as nothing or in full), fixed band midpoints
+(:data:`MIDPOINTS`) and a road distance bounded by speed (:func:`trip_km_variants`) are each tried,
+one at a time, in the ranges of the per-kilometre ratios (:mod:`dgt_stats.exposure_risk.ranges`),
+and three of them are reported in :func:`sensitivity`, because a few long trips weigh heavily: in
+2023-2025 the 61 car-driver trips without a band made by respondents aged 65 and over carried
+about a fifth of that group's car-driver kilometres. A banded
 trip whose band cannot be reached in its duration (the band's lower edge, by road, at more than
 ``BAND_SPEED_LIMIT`` door to door) is a recording error and is treated as unbanded.
 
@@ -46,7 +52,11 @@ intervals are probably too narrow.
 
 **Publication.** Every table applies the survey's own rule (:mod:`publication`): an estimate
 resting on fewer than 20 sample observations (respondents, drivers or trips, whichever the cell
-counts) is left empty, with its sample count kept.
+counts) is left empty, with its sample count kept. The profiles carried to Spain
+(:func:`dgt_stats.exposure_risk.national.emef_profile`) raise instead, since a profile with an
+empty cell gives no share of the kilometres at all. The Barcelona working-day rates
+(``risk_barcelona_rates``) carry no sample count; a test checks that each of their denominators
+rests on at least 20 respondents.
 """
 
 from __future__ import annotations
@@ -65,13 +75,15 @@ BAND_SPEED_LIMIT = 150.0  # km/h door to door: a band its trip could not have re
 MULTIMODAL_SHARE = 0.5
 N_REPLICATES = 300
 SEED = 20261008
-CONTEMPORARY_YEARS: tuple[int, ...] = (2022, 2023, 2024)
+# The editions pooled for every estimate of current driving: the three latest kept.
+CONTEMPORARY_YEARS: tuple[int, ...] = v.YEARS[-3:]
 WALK = v.MODE_WALK
 
 
 @cache
 def driving_model() -> distance.IntervalModel:
-    """The straight-line distance model of driving trips, fitted on 2021-2024."""
+    """The straight-line distance model of driving trips, fitted on the banded trips of every
+    edition from 2021."""
     trips = ingest.trips()
     measured = trips[trips.year >= v.DISTANCE_FROM]
     return distance.fit(measured[distance.mode_group(measured) == "driving"])
@@ -181,7 +193,7 @@ DURATION_CLASSES: tuple[tuple[float, float], ...] = (
 
 
 def imputation_check() -> pd.DataFrame:
-    """The duration-only treatments applied to 2021-2024 trips that have a closed band (under
+    """The duration-only treatments applied to the trips from 2021 that have a closed band (under
     100 km), against what the band says.
 
     For each duration class: the banded trips behind it, the share of trips whose duration-only
@@ -224,6 +236,60 @@ def imputation_check() -> pd.DataFrame:
         rows.append(row)
     out = pd.DataFrame(rows)
     measures = [c for c in out.columns if c not in ("duration", "sample_trips")]
+    return publication.suppress_small_cells(out, "sample_trips", measures, flag=True)
+
+
+BAND_LABELS: dict[int, str] = {
+    1: "under 0.5 km",
+    2: "0.5-2 km",
+    3: "2-5 km",
+    4: "5-10 km",
+    5: "10-50 km",
+    6: "50-100 km",
+    7: "over 100 km",
+}
+ALL_BANDS, ALL_AGES = "all bands", "16+"
+
+
+def band_validation() -> pd.DataFrame:
+    """The distance model's straight-line kilometres against the straight-line distance itself.
+
+    From 2025 the trip files give each trip's straight-line (great-circle) distance in metres
+    beside its band (``variables.STRAIGHT_LINE_FROM``); it is not a distance by road. The model
+    never reads it, so it checks the model against a measure the model was not fitted to: for the
+    car-driver trips of those years whose band the model uses (:func:`car_driver_trips`, the
+    central treatment, before the road ratio), each row gives the sample trips, the weighted mean
+    of the distance itself and of the model's distance within the band given the trip's duration
+    and context, and their ratio, by band and age group, and over all bands and all ages. A row on
+    fewer than 20 sample trips is left empty, with its count kept (:mod:`publication`)."""
+    car = car_driver_trips()
+    car = car[(car.year >= v.STRAIGHT_LINE_FROM) & (car.km_source == "band and duration")]
+    if car.straight_line_km.isna().any():
+        raise ValueError("band validation: a banded trip has no straight-line distance")
+    years = sorted(int(y) for y in car.year.unique())
+    car = car.assign(band=car.distance_band.astype(int).map(BAND_LABELS))
+    every = pd.Series(True, index=car.index)
+    rows = []
+    for band in (*BAND_LABELS.values(), ALL_BANDS):
+        in_band = every if band == ALL_BANDS else car.band.eq(band)
+        for age in (*v.AGE4_LABELS.values(), ALL_AGES):
+            part = car[in_band & (every if age == ALL_AGES else car.age4.eq(age))]
+            weight = part.weight.to_numpy()
+            measured = float(np.average(part.straight_line_km, weights=weight))
+            model = float(np.average(part.km_straight, weights=weight))
+            rows.append(
+                {
+                    "years": f"{years[0]}-{years[-1]}" if len(years) > 1 else str(years[0]),
+                    "distance_band": band,
+                    "age4": age,
+                    "sample_trips": len(part),
+                    "measured_mean_km": measured,
+                    "model_mean_km": model,
+                    "model_to_measured": model / measured,
+                }
+            )
+    out = pd.DataFrame(rows)
+    measures = ["measured_mean_km", "model_mean_km", "model_to_measured"]
     return publication.suppress_small_cells(out, "sample_trips", measures, flag=True)
 
 
@@ -373,87 +439,6 @@ def contemporary(years: tuple[int, ...] = CONTEMPORARY_YEARS) -> pd.DataFrame:
     return publishable_estimates(out)
 
 
-def by_area(years: tuple[int, ...] = CONTEMPORARY_YEARS) -> pd.DataFrame:
-    """The mean working day of ``years`` by area of residence and four age groups."""
-    frame = person_day()
-    frame = frame[frame.year.isin(years)].reset_index(drop=True)
-    area = pd.Series(pd.NA, index=frame.index, dtype="object")
-    for name, zones in AREAS.items():
-        area[frame.zone_code.isin(zones)] = name
-    frame["area"] = area
-    factors = replicate_factors(frame)
-    out = pd.concat(
-        [
-            estimates(frame, ["area", "age4"], factors, pooled=True),
-            estimates(frame.assign(age4="16+"), ["area", "age4"], factors, pooled=True),
-        ],
-        ignore_index=True,
-    )
-    out.insert(0, "years", f"{min(years)}-{max(years)}")
-    return publishable_estimates(out)
-
-
-def series() -> pd.DataFrame:
-    """Each year 2014-2024 by the three age groups every year supports, for the survey area of
-    that year and for the seven-comarca metropolitan region every edition covers (RMB). Before
-    2021 the kilometres are modelled from durations."""
-    frame = person_day()
-    factors = replicate_factors(frame)
-    pieces = []
-    for area, mask in (("survey area", np.ones(len(frame), bool)), ("RMB", frame.rmb.to_numpy())):
-        part = frame[mask]
-        f = factors[mask]
-        table = pd.concat(
-            [
-                estimates(part.reset_index(drop=True), ["year", "age3"], f),
-                estimates(part.assign(age3="16+").reset_index(drop=True), ["year", "age3"], f),
-            ],
-            ignore_index=True,
-        )
-        table.insert(0, "area", area)
-        pieces.append(table)
-    out = pd.concat(pieces, ignore_index=True)
-    out["km_source"] = np.where(out.year >= v.DISTANCE_FROM, "measured band", "modelled")
-    out["area_definition"] = np.where(
-        out.area == "RMB", "constant (seven comarques)", out.year.map(v.AREA)
-    )
-    return publishable_estimates(out)
-
-
-PERIODS: dict[str, tuple[int, ...]] = {
-    "2014-2016": (2014, 2015, 2016),
-    "2017-2019": (2017, 2018, 2019),
-    "2021-2024": (2021, 2022, 2023, 2024),
-    "2014-2024 without 2020": tuple(y for y in v.YEARS if y != 2020),
-}
-
-
-def periods() -> pd.DataFrame:
-    """Pooled periods by the three age groups every year supports, in the metropolitan region
-    every edition covers (RMB). 2020, surveyed under COVID-19 restrictions, is left out."""
-    frame = person_day()
-    frame = frame[frame.rmb].reset_index(drop=True)
-    pieces = []
-    for label, years in PERIODS.items():
-        part = frame[frame.year.isin(years)].reset_index(drop=True)
-        factors = replicate_factors(part)
-        table = pd.concat(
-            [
-                estimates(part, ["age3"], factors, pooled=True),
-                estimates(part.assign(age3="16+"), ["age3"], factors, pooled=True),
-            ],
-            ignore_index=True,
-        )
-        table.insert(0, "period", label)
-        table.insert(
-            1, "km_source", "modelled" if min(years) < v.DISTANCE_FROM else "measured band"
-        )
-        pieces.append(table)
-    out = pd.concat(pieces, ignore_index=True)
-    out.loc[out.period.str.startswith("2014-2024"), "km_source"] = "modelled to 2020, band after"
-    return publishable_estimates(out)
-
-
 def km_shares(frame: pd.DataFrame, column: str = "car_km", by: str = "age4") -> pd.Series:
     """Share of the group's car-driver kilometres by age, years weighted equally."""
     totals = frame.assign(wkm=frame.weight * frame[column]).groupby(["year", by]).wkm.sum()
@@ -508,54 +493,9 @@ def bounded_road_ratio(max_speed_kmh: float) -> float:
     return float(optimize.brentq(gap, 1.0, 3.0))
 
 
-BAND_LABELS: dict[int, str] = {
-    code: f"{low:g} km or more" if np.isinf(high) else f"{low:g}-{high:g} km"
-    for code, (low, high) in v.DISTANCE_BANDS.items()
-}
-
-
-def km_by_band(
-    years: tuple[int, ...] = CONTEMPORARY_YEARS, publishable: bool = True
-) -> pd.DataFrame:
-    """Each straight-line band's share of car-driver trips and kilometres by age group, with the
-    sample trips behind it and the median door-to-door road speed the central method implies.
-
-    A band with fewer than 20 sample trips in an age group is suppressed (:mod:`publication`);
-    ``publishable=False`` keeps every value, for checks only."""
-    car = car_driver_trips()
-    car = car[car.year.isin(years)]
-    car = car.assign(
-        band=car.distance_band.astype("Int64").map(BAND_LABELS).fillna("no band"),
-        wkm=car.weight * car.km_road,
-        speed=car.km_road / (car.duration_min.astype(float) * car.car_share / 60),
-    )
-    rows = []
-    for (age, label), group in car.groupby(["age4", "band"]):
-        within = car[car.age4 == age]
-        rows.append(
-            {
-                "age4": age,
-                "band": label,
-                "sample_trips": len(group),
-                "share_of_trips": float(group.weight.sum() / within.weight.sum()),
-                "share_of_km": float(group.wkm.sum() / within.wkm.sum()),
-                "mean_straight_km": float(np.average(group.km_straight, weights=group.weight)),
-                "median_road_speed_kmh": float(group.speed.median()),
-            }
-        )
-    order = [*BAND_LABELS.values(), "no band"]
-    out = pd.DataFrame(rows)
-    out["band"] = pd.Categorical(out.band, order, ordered=True)
-    out = out.sort_values(["age4", "band"]).reset_index(drop=True)
-    if not publishable:
-        return out
-    measures = ["share_of_trips", "share_of_km", "mean_straight_km", "median_road_speed_kmh"]
-    return publication.suppress_small_cells(out, "sample_trips", measures, flag=True)
-
-
-# Alternatives to the central distance treatment, carried into every national ratio. Each is a
-# defensible choice where the data do not decide; band edges, which are bounds rather than
-# choices, appear only in :func:`sensitivity`.
+# Alternatives to the central distance treatment. Each is a defensible choice where the data do
+# not decide; every one is tried in the ranges of the per-km ratios (``exposure_risk.ranges``), and
+# three are reported in :func:`sensitivity`.
 TRIP_VARIANTS: dict[str, dict[str, object]] = {
     "unbanded trips bounded at 100 km/h": {"max_speed": 100.0},
     "unbanded trips bounded at 60 km/h": {"max_speed": 60.0},
@@ -581,7 +521,10 @@ CATALAN_PROVINCES = ("08", "17", "25", "43")
 
 @cache
 def trip_km_variants() -> pd.DataFrame:
-    """Road km of every car-driver trip under the central treatment and each alternative."""
+    """Road km of every car-driver trip under the central treatment and each alternative: the
+    :data:`TRIP_VARIANTS`, the :data:`MIDPOINTS` within bands (with unbanded trips as in the
+    central treatment, or left out) and a road distance bounded at each of
+    :data:`BOUNDED_SPEEDS` with its ratio recalibrated (:func:`bounded_road_ratio`)."""
     base = car_driver_trips()
     keep = ["year", "person_id", "age4", "weight", "km_source", "car_share", "duration_min"]
     out = base[keep].copy()
@@ -625,7 +568,9 @@ def professional_km(fraction: float, years: tuple[int, ...] = CONTEMPORARY_YEARS
 
 def employment_benchmark() -> pd.DataFrame:
     """The EMEF's weighted share of residents aged 65 and over who are employed, by year, beside
-    the census share for Catalonia (1 January 2024)."""
+    the census share for Catalonia (1 January 2024). Under the survey's rule (:mod:`publication`)
+    the weighted count of employed residents needs 20 employed respondents, and the residents and
+    the share need 20 respondents; both counts are kept."""
     from dgt_stats import io_population
 
     people = person_day()
@@ -637,6 +582,8 @@ def employment_benchmark() -> pd.DataFrame:
             {
                 "year": int(year),
                 "source": "EMEF, survey area",
+                "respondents_65_plus": len(group),
+                "employed_respondents_65_plus": int(employed.sum()),
                 "employed_65_plus": float(group.weight[employed].sum()),
                 "residents_65_plus": float(group.weight.sum()),
             }
@@ -655,7 +602,12 @@ def employment_benchmark() -> pd.DataFrame:
     )
     out = pd.DataFrame(rows)
     out["employed_share"] = out.employed_65_plus / out.residents_65_plus
-    return out
+    out = publication.suppress_small_cells(
+        out, "employed_respondents_65_plus", ["employed_65_plus"]
+    )
+    return publication.suppress_small_cells(
+        out, "respondents_65_plus", ["residents_65_plus", "employed_share"]
+    )
 
 
 def employment_reweighted(frame: pd.DataFrame) -> pd.Series:
@@ -674,112 +626,65 @@ def employment_reweighted(frame: pd.DataFrame) -> pd.Series:
 
 
 def sensitivity() -> pd.DataFrame:
-    """Kilometres per resident and each age group's share of car-driver kilometres under
-    alternative choices: years pooled, area, every distance variant of :data:`TRIP_VARIANTS` and
-    the band midpoints, the edges of the bands that carry most kilometres, professionals' work
-    driving and the older sample's employment. Rates here are means of yearly rates, so the
-    central row differs slightly from :func:`contemporary`, which divides pooled totals."""
+    """Kilometres per resident and each age group's share of car-driver kilometres under the
+    central treatment and seven alternatives, one row each, by age group: one survey year, the
+    metropolitan region only, three treatments of trip distances, professionals' work driving
+    and the older sample's employment set to the census. Rates here are means of yearly rates, so
+    the central row differs slightly from :func:`contemporary`, which divides pooled totals. Each
+    age group's estimates rest on its respondents who drove, whose count is kept; under the
+    survey's rule (:mod:`publication`) they are left empty below 20."""
     base = person_day()
-    trips = trip_km_variants()
-    rows = []
-
-    def record(label: str, choice: str, frame: pd.DataFrame, column: str = "car_km") -> None:
-        shares = km_shares(frame, column)
-        rates = per_resident(frame, column)
-        for age in shares.index:
-            rows.append(
-                {
-                    "variant": label,
-                    "choice": choice,
-                    "age4": age,
-                    "km_per_resident": float(rates[age]),
-                    "share_of_km": float(shares[age]),
-                }
-            )
-
-    contemporary_mask = base.year.isin(CONTEMPORARY_YEARS)
-    record(
-        "central",
-        "2022-2024, unbanded bounded at 80 km/h, multimodal half",
-        base[contemporary_mask],
-    )
-    for years in ((2021, 2022, 2023, 2024), (2023, 2024), (2024,), (2019, 2021, 2022, 2023, 2024)):
-        record("years", "-".join(map(str, years)), base[base.year.isin(years)])
-    record("area", "RMB only", base[contemporary_mask & base.rmb])
-    totals = trips.groupby(["year", "person_id"])[trip_variant_names()].sum()
+    mask = base.year.isin(CONTEMPORARY_YEARS)
+    totals = trip_km_variants().groupby(["year", "person_id"])[trip_variant_names()].sum()
     with_variants = base.merge(totals, on=["year", "person_id"], how="left").fillna(
         {name: 0.0 for name in trip_variant_names()}
     )
-    for name in trip_variant_names():
-        record("distance", name, with_variants[contemporary_mask.to_numpy()], name)
-    # The two bands that carry most kilometres, pushed to their edges (bounds, not choices).
-    car = car_driver_trips()
-    band = car.distance_band.astype("Int64")
-    measured = (car.km_source == "band and duration").to_numpy()
-    for code, edge, choice in (
-        (5, 10.0, "10-50 km band at 10 km"),
-        (5, 50.0, "10-50 km band at 50 km"),
-        (7, 100.0, "over-100 km band at 100 km"),
-    ):
-        at_edge = band.eq(code).fillna(False).to_numpy() & measured
-        km = np.where(at_edge, edge * ROAD_RATIO * car.car_share.to_numpy(), car.km_road)
-        total = car.assign(alt=km).groupby(["year", "person_id"]).alt.sum().rename("alt_km")
-        frame = base.merge(total, on=["year", "person_id"], how="left").fillna({"alt_km": 0.0})
-        record("band edges", choice, frame[contemporary_mask.to_numpy()], "alt_km")
-    for fraction in PROFESSIONAL_CAR_SHARES:
-        frame = base.assign(alt_km=base.car_km + professional_km(fraction))
-        record(
-            "professionals' work driving",
-            f"{fraction:.0%} of work trips by car",
-            frame[contemporary_mask],
+    first, latest = min(CONTEMPORARY_YEARS), max(CONTEMPORARY_YEARS)
+    frames = {
+        ("central", f"{first}-{latest}, unbanded bounded at 80 km/h, multimodal half"): (
+            base[mask],
+            "car_km",
+        ),
+        ("years", f"{latest} only"): (base[base.year == latest], "car_km"),
+        ("area", "RMB only"): (base[mask & base.rmb], "car_km"),
+        ("distance", "unbanded trips left out"): (
+            with_variants[mask.to_numpy()],
+            "unbanded trips left out",
+        ),
+        ("distance", "unbanded trips bounded at 100 km/h"): (
+            with_variants[mask.to_numpy()],
+            "unbanded trips bounded at 100 km/h",
+        ),
+        ("distance", "arithmetic midpoints within bands"): (
+            with_variants[mask.to_numpy()],
+            "arithmetic midpoints within bands",
+        ),
+        ("professionals' work driving", "50% of work trips by car"): (
+            base.assign(alt_km=base.car_km + professional_km(0.5))[mask],
             "alt_km",
-        )
-    frame = base[contemporary_mask].copy()
-    frame["weight"] = employment_reweighted(frame)
-    record("older sample", "65+ employed share set to the census", frame)
-    return pd.DataFrame(rows)
-
-
-FREQUENCY_LABELS = {
-    0: "never",
-    1: "occasionally",
-    2: "less than monthly",
-    3: "once a month",
-    4: "several times a month",
-    5: "once a week",
-    6: "several times a week",
-    7: "every day or almost",
-}
-
-
-def usual_frequency(years: tuple[int, ...] = CONTEMPORARY_YEARS) -> pd.DataFrame:
-    """How often respondents say they drive a car, by age, and the share who drove on the
-    reference working day within each frequency (2022-2024, eight-point scale). A frequency
-    answered by fewer than 20 respondents of an age group is suppressed (:mod:`publication`)."""
-    scales = {v.CAR_DRIVER_FREQUENCY.get(year, (None, None))[1] for year in years}
-    if scales != {"eight_point"}:
-        raise ValueError(f"usual_frequency: the labels are for the eight-point years, not {years}")
-    frame = person_day()
-    frame = frame[frame.year.isin(years) & frame.car_driver_frequency.notna()]
-    frame = frame.assign(frequency=frame.car_driver_frequency.astype(int).map(FREQUENCY_LABELS))
+        ),
+    }
+    older = base[mask].copy()
+    older["weight"] = employment_reweighted(older)
+    frames[("older sample", "65+ employed share set to the census")] = (older, "car_km")
     rows = []
-    for (age, label), group in frame.groupby(["age4", "frequency"]):
-        within = frame[frame.age4 == age]
-        rows.append(
-            {
-                "age4": age,
-                "frequency": label,
-                "code": int(group.car_driver_frequency.iloc[0]),
-                "respondents": len(group),
-                "share_of_age": float(group.weight.sum() / within.weight.sum()),
-                "share_drove_on_reference_day": float(
-                    (group.weight * group.drove).sum() / group.weight.sum()
-                ),
-            }
+    for (variant, choice), (frame, column) in frames.items():
+        shares, rates = km_shares(frame, column), per_resident(frame, column)
+        drivers = frame.groupby("age4").drove.sum()
+        row = {"variant": variant, "choice": choice}
+        for age in shares.index:
+            row[f"km_per_resident_{age}"] = float(rates[age])
+        for age in shares.index:
+            row[f"share_of_km_{age}"] = float(shares[age])
+        for age in shares.index:
+            row[f"respondents_driving_{age}"] = int(drivers[age])
+        rows.append(row)
+    out = pd.DataFrame(rows)
+    for age in shares.index:
+        out = publication.suppress_small_cells(
+            out, f"respondents_driving_{age}", [f"km_per_resident_{age}", f"share_of_km_{age}"]
         )
-    out = pd.DataFrame(rows).sort_values(["age4", "code"]).reset_index(drop=True)
-    measures = ["share_of_age", "share_drove_on_reference_day"]
-    return publication.suppress_small_cells(out, "respondents", measures, flag=True)
+    return out
 
 
 WEEKEND_MODES = ("V14A_1", "V14A_2", "V14A_3", "V14B_1", "V14B_2", "V14B_3")
@@ -788,6 +693,7 @@ WEEKEND_MODES = ("V14A_1", "V14A_2", "V14A_3", "V14B_1", "V14B_2", "V14B_3")
 def weekend_away_2023() -> pd.DataFrame:
     """EMEF 2023: share of residents who spent at least one of the last four weekends away from
     their municipality, and share who did so driving a car on the way out or back, by age."""
+    ingest.checked()
     raw = ingest.read_raw(2023, "persons")
     people = ingest.persons_year(2023)
     weekends = pd.to_numeric(raw.V11.replace({"": np.nan, "99": np.nan}))

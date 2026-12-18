@@ -14,6 +14,13 @@ number only when ``D_LIMIT_VELOCITAT`` is "Senyal velocitat" (a posted limit). U
 via" (the generic limit for the type of road) it holds 100, 999 or "NA" whatever the road, 100
 even on thousands of urban streets, so there it is a code, not a limit: ``speed_limit_kmh`` is
 filled only for posted limits and the generic case is its own category.
+
+``D_TIPUS_VIA``, the type of road, codes motorways ("Autopista") and dual carriageways
+("Autovia") as such almost only in 2013-2015. In the other years crashes on the same roads are
+coded "Carretera convencional": the AP-7, a motorway along its whole length, is coded as one in
+every crash of 2013-2015 and as a conventional road in nearly every crash of the other years.
+:func:`road_type_years` finds the years that code them; road types are compared only within those
+years, and the zone (``D_SUBZONA``), which the break does not touch, in every year.
 """
 
 from __future__ import annotations
@@ -91,11 +98,19 @@ HOUR_BANDS = (
 # The four Catalan demarcations are the four provinces; their INE codes are the official ones.
 DEMARCATION_PROVINCE_CODE = {"Barcelona": 8, "Girona": 17, "Lleida": 25, "Tarragona": 43}
 
+# The road types the file codes as such in a few years only (``road_type_years``), and the share of
+# a year's interurban crashes they must reach for the year to count as coding them. The years that
+# code them reach 23-26%, the others at most 3%, so the threshold sits far from both.
+HIGH_CAPACITY_ROADS = ("Autopista", "Autovia")
+CONVENTIONAL_ROAD = "Carretera convencional"
+ROAD_TYPE_CODED_SHARE = 0.10
+
 
 def stage(force: bool = False) -> Path:
-    item = sources.resolve_one(ROLE)
+    item = sources.SOURCES[ROLE]
+    digest = item.sha256
     if STAGING.exists() and not force:
-        if read_provenance(STAGING).get("source_sha256") == item.sha256:
+        if read_provenance(STAGING).get("source_sha256") == digest:
             return STAGING
     frame = sources.read_raw(item.path)
     frame.insert(1, "source_file", item.relative)
@@ -104,10 +119,9 @@ def stage(force: bool = False) -> Path:
         STAGING,
         {
             "table": ROLE,
-            "unit_of_observation": item.role.unit,
+            "unit_of_observation": item.unit,
             "source_file": item.relative,
-            "source_sha256": item.sha256,
-            "years": list(item.years),
+            "source_sha256": digest,
         },
     )
     log.info("staged %s: %s rows from %s", ROLE, f"{len(frame):,}", item.relative)
@@ -212,3 +226,13 @@ def read() -> pd.DataFrame:
     if not PROCESSED.exists():
         build()
     return pd.read_parquet(PROCESSED)
+
+
+def road_type_years(crashes: pd.DataFrame) -> list[int]:
+    """The years in which the file codes motorways and dual carriageways as such: those in which
+    at least ``ROAD_TYPE_CODED_SHARE`` of the interurban crashes are coded as one or the other.
+    In the other years the same roads are coded as conventional roads, so road types are compared
+    only within these years."""
+    interurban = crashes[crashes.zone == "interurban road"]
+    share = interurban.D_TIPUS_VIA.isin(HIGH_CAPACITY_ROADS).groupby(interurban.year).mean()
+    return sorted(int(year) for year in share.index[share >= ROAD_TYPE_CODED_SHARE])

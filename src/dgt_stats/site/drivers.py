@@ -1,18 +1,22 @@
 """Driver age and sex: how often car drivers are involved in crashes for the distance they drive,
 and how often a crash kills the driver.
 
-The page states the results and the qualification each needs: involvement per kilometre by age,
-an estimate printed with its sampling interval and sensitivity range; for drivers aged 75 and
-over, the sensitivity range beside the conditional estimate and the assumption it rests on;
-deaths once involved, which need no kilometres; and men against women. ``technical_notes`` gives
-the methodology page the rest: how the kilometres by age were estimated from the EMEF working-day
-survey, Spain's population and DGT's car kilometres (``scripts/exposure_risk.py``;
-``docs/research/DRIVER_AGE_EXPOSURE.md``), what DGT's kilometres are made of and what the
-sensitivity range spans, deaths per kilometre, the check in Barcelona on working days, men and
-women per licence holder, the former owner-age figure, and the split at 75 and what moves it.
+The page states the results in the order of how firmly they are known. Deaths once involved, by
+age, are counted from the crash records and need no estimate of distance. Involvement per
+kilometre by age is an estimate whose size depends on assumptions, and whose direction holds under
+all of them at 18-29 only (at 30-44 and 75 and over the sampling error of the lowest alternative,
+which the ranges leave out, takes it to 1), so every ratio is printed with its 95% sampling
+interval and the range across the alternative assumptions tested (``risk_national_ranges``); the
+conditional estimate for 75 and over is printed only with its condition. Men against women comes
+last.
+``technical_notes`` gives the methodology page the rest: what is measured, how the kilometres by
+age were estimated from the EMEF working-day survey and the Madrid household survey
+(``scripts/exposure_risk.py``; ``docs/DRIVER_AGE_EXPOSURE.md``), what DGT's kilometres are made of,
+what the ranges span, the separate comparison inside Barcelona and the caveat on drivers aged 75
+and over.
 
-Every number is read from the ``risk_*`` and ``drivers_sex_*`` tables, and every sentence of the
-page and its notes is checked against them (``_facts``) before either is written.
+Every number is read from the ``risk_*``, ``emef_*`` and ``drivers_sex_*`` tables, and many
+sentences of the page and its notes are checked against them (``_facts``) before either is written.
 """
 
 from __future__ import annotations
@@ -21,19 +25,21 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
-from dgt_stats import edm2018
+from dgt_stats import driver_risk, edm2018, risk_trends
 from dgt_stats.emef import exposure, publication
 from dgt_stats.emef import variables as emef_variables
 from dgt_stats.exposure_risk import barcelona as city_design
 from dgt_stats.exposure_risk import calendar as day_calendar
-from dgt_stats.exposure_risk import coverage as coverage_design
 from dgt_stats.exposure_risk import national
+from dgt_stats.exposure_risk import ranges as alternatives
+from dgt_stats.io_exposure import CENSUS_B_TABLE_YEARS
 from dgt_stats.site.components import (
-    DOCS_URL,
     _fmt_dec,
     _fmt_pct,
     _join,
+    _signed_pct,
     definition_link,
     downloads,
     figure,
@@ -43,29 +49,34 @@ from dgt_stats.site.components import (
     render_page,
     summary,
     table,
-    technical,
 )
 from dgt_stats.site.numbers import (
-    FAIL,
-    INTERMEDIATE,
+    ABOVE,
+    INCLUDES,
     MC_MARGIN,
-    OLDER_CONCLUSION,
-    PASS,
+    REACHES,
     _driver_numbers,
-    _older_numbers,
     _sex_numbers,
+    end_reach,
     joint_interval,
-    mc_digits,
     mc_interval,
-    rate_interval,
-    side_of_one_shown,
+    per_km_ratio,
+    side_of_one,
 )
+
+# The drivers of recorded age who left the scene are compared with the others on their share under
+# this age, with Fisher's exact test, two-sided; they are said to be younger when the test passes
+# at ``YOUNGER_LEVEL``.
+YOUNGER_THAN = 45
+YOUNGER_LEVEL = 0.05
+# How far down Spain's ranking of young licence holding (lowest first) the two surveys' provinces
+# may stand for the page to say they come from where young adults hold licences least often.
+LOWEST_PROVINCES = {2: "two", 3: "three"}
 
 REFERENCE = "45-64"
 YEAR = national.YEAR
 CITY_YEAR = city_design.YEAR
 SURVEY_YEARS = f"{min(exposure.CONTEMPORARY_YEARS)}–{max(exposure.CONTEMPORARY_YEARS)}"
-CENTRAL_KM = "less taxi and ride-hailing"
 GROUPS = ("18-29", "30-44", "45-64", "65+")
 LABELS = {
     "18-29": "18–29",
@@ -76,21 +87,14 @@ LABELS = {
     "75+": "75 and over",
 }
 CRTM_URL = "https://www.crtm.es"
-EXPOSURE_DOC = "https://github.com/RAHV-FB/dgt-stats/blob/main/docs/research/DRIVER_AGE_EXPOSURE.md"
+EXPOSURE_DOC = "https://github.com/RAHV-FB/dgt-stats/blob/main/docs/DRIVER_AGE_EXPOSURE.md"
 # The sections of the methodology page that hold this page's technical notes.
 NOTES_ANCHOR = "drivers-per-km"
 OLDER_NOTES_ANCHOR = "drivers-75-and-over"
-
-# The opening's one clause on the older groups, in the words each wording tier allows; the section
-# on ages 75 and over gives the tier's full wording (``OLDER_CONCLUSION``) beside the range.
-SUMMARY_OLDER = {
-    PASS: "for drivers aged 65 and over a difference is not established, while at 75 and over "
-    "every combination tested that agrees with surveys of men's driving puts them above the "
-    "45–64 rate",
-    INTERMEDIATE: "for drivers aged 65 and over, and 75 and over, a higher rate is not established",
-    FAIL: "for drivers aged 65 and over, and 75 and over, a higher or lower rate is not "
-    "established",
-}
+# The age groups at 65 and over whose ratios per km the page reads.
+OLDER_ROWS = ("65+", "65-74", "75+")
+# Counts the notes give in words.
+WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
 
 def _check(holds: bool, claim: str) -> None:
@@ -98,1136 +102,928 @@ def _check(holds: bool, claim: str) -> None:
         raise ValueError(f"drivers page: the tables no longer support: {claim}")
 
 
-def _ci(row: pd.Series, column: str, sep: str = "–") -> str:
-    """A ratio's sampling interval from ``risk_national_rates``, at the precision its Monte Carlo
-    error supports."""
-    return rate_interval(row, column, sep)
+def _pair(low: float, high: float, digits: int = 1) -> str:
+    return f"{float(low):.{digits}f}–{float(high):.{digits}f}"
 
 
-# The closed sections of the technical notes that their text sends readers to, with their ids.
-SOURCES_TITLE, SOURCES_ANCHOR = (
-    "Sources of the sensitivity range",
-    "sources-of-the-sensitivity-range",
-)
-COVERAGE_TITLE, COVERAGE_ANCHOR = "What DGT's kilometres are made of", "what-dgts-kilometres"
+def _interval(row: pd.Series, digits: int, kind: str = "ratio") -> str:
+    """The 95% sampling interval of a row of ``risk_sex_per_km_by_age``, at the precision its
+    Monte Carlo errors support or at ``digits`` if that is coarser: the crude ratio's or, with
+    ``kind="age_adjusted"``, that of the ratio at equal age."""
+    if kind == "age_adjusted":
+        ends = ("age_adjusted_low", "age_adjusted_high")
+        errors = ("age_adjusted_mc_se_low", "age_adjusted_mc_se_high")
+    else:
+        ends, errors = ("ratio_low", "ratio_high"), ("mc_se_low", "mc_se_high")
+    return mc_interval(*(row[c] for c in ends), *(row[c] for c in errors), digits)
 
 
-NUMBER_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
-
-
-def _words(number: int) -> str:
-    """A count under ten in words, as in running prose."""
-    return NUMBER_WORDS[number] if 0 <= number < len(NUMBER_WORDS) else f"{number:,}"
-
-
-def _open_link(anchor: str, label: str) -> str:
-    """A pointer to a closed section of technical detail further down the notes."""
-    return f'open “<a href="#{anchor}">{label}</a>” below'
-
-
-def _span(values: pd.Series) -> str:
-    return f"{float(values.min()):.2f}–{float(values.max()):.2f}"
-
-
-def _to(low: float, high: float) -> str:
-    return f"{low:.2f} to {high:.2f}"
-
-
-def _ci95(row: pd.Series) -> str:
-    """A 95% interval of a ratio of men's to women's rates per licence holder (a formula's)."""
-    return f"{float(row.low):.2f}–{float(row.high):.2f}"
-
-
-RATE_COARSEST = -2  # rates per billion km may be rounded to tens, never to thousands
-DIGIT_WORDS = {2: "two decimals", 1: "one decimal", 0: "whole numbers", -1: "tens"}
-
-
-def _mc_errors(rows: pd.DataFrame, column: str) -> float:
-    """The largest Monte Carlo standard error of the interval ends of ``column`` in ``rows``."""
-    return float(rows[[f"{column}_mc_se_low", f"{column}_mc_se_high"]].max().max())
-
-
-def _precision_rule(central: pd.DataFrame) -> str:
-    """The one statement of how the sampling intervals are printed, with the Monte Carlo errors
-    of the ratios and rates of the table of rates and of the death ratios quoted with them."""
-    shown = central.loc[[group for group in GROUPS if group != REFERENCE]]
-    involved = _mc_errors(shown, "involved_ratio")
-    killed = _mc_errors(shown, "killed_ratio")
-    rate_digits = sorted(
-        {
-            mc_digits(
-                row.involved_per_bn_km_mc_se_low,
-                row.involved_per_bn_km_mc_se_high,
-                coarsest=RATE_COARSEST,
-            )
-            for row in central.itertuples()
-        },
-        reverse=True,
-    )
-    each = sorted(
-        {
-            mc_digits(getattr(row, f"{c}_mc_se_low"), getattr(row, f"{c}_mc_se_high"))
-            for row in shown.itertuples()
-            for c in ("involved_ratio", "killed_ratio")
-        },
-        reverse=True,
-    )
-    _check(
-        0 < involved < 0.05 and 0 < killed < 0.05 and min(each) >= 1,
-        "the ratios' interval ends move by less than 0.05 between resamples, so they keep one "
-        "decimal at least",
-    )
-    rates = " or ".join(DIGIT_WORDS[d] for d in rate_digits)
+def _same_sex(row: pd.Series) -> str:
+    """'3.0 (2.3–4.0)': a group's ratio of deaths once involved to drivers aged 45-64's between
+    drivers of the same sex, with its 95% interval (a row of ``risk_severity_and_licences``)."""
     return (
-        "How every sampling interval of driver age is printed: it comes from resampling the "
-        "surveys and the crash counts, and another set of resamples would move its ends "
-        "slightly, so both ends are printed to the last digit that the larger of their Monte "
-        "Carlo standard errors supports, a unit at least twice that error. Here the ratios' ends "
-        f"carry errors of up to {involved:.3f} for involvement and {killed:.3f} for deaths per "
-        f"kilometre, so the ratios' intervals are given to "
-        f"{' or '.join(DIGIT_WORDS[d] for d in each)}, as each row's error allows; the "
-        f"rates' ends carry errors of up to {_mc_errors(central, 'involved_per_bn_km'):.1f} per "
-        f"billion km, so they are given to {rates}, as each row's error allows. One exception: "
-        "an interval that lies wholly on one side of 1 but would print as reaching it, with its "
-        f"nearer end {_words(MC_MARGIN)} Monte Carlo errors clear of 1, gets a second decimal, "
-        "so that it is not read as touching 1. No sentence on "
-        "the drivers page or here rests on which side of 1 an end lies unless the printed end "
-        f"shows it and stands {_words(MC_MARGIN)} Monte Carlo errors clear of 1. The 95% "
-        "intervals of men against women per licence holder come from a formula, not from "
-        "resampling."
+        f"{float(row.killed_ratio_same_sex):.1f} "
+        f"({_pair(row.killed_ratio_same_sex_low, row.killed_ratio_same_sex_high)})"
     )
 
 
-def _rates_table(central: pd.DataFrame, ranges: pd.DataFrame, level: pd.Series, year: int) -> str:
-    rows = []
-    for group in GROUPS:
-        row = central.loc[group]
-        reference = group == REFERENCE
-        rows.append(
-            {
-                "Age": LABELS[group],
-                "Drivers involved": row.involved,
-                "Kilometres (billion)": row.billion_km,
-                "Involved per billion km (95% sampling interval)": (
-                    f"{row.involved_per_bn_km:,.0f} "
-                    f"({rate_interval(row, 'involved_per_bn_km', coarsest=RATE_COARSEST)})"
-                ),
-                "Ratio to 45–64 (95% sampling interval)": "1 (reference)"
-                if reference
-                else f"{row.involved_ratio:.2f} ({_ci(row, 'involved_ratio')})",
-                "Sensitivity range of the ratio": ""
-                if reference
-                else f"{ranges.loc[group, 'min']:.2f}–{ranges.loc[group, 'max']:.2f}",
-            }
-        )
-    # A reader reproducing the table needs the rows of the published CSV it comes from.
-    method, km_total = str(central.method.iloc[0]), str(central.km_total.iloc[0])
-    return table(
-        pd.DataFrame(rows),
-        f"Car drivers involved in injury crashes per kilometre driven, by age, Spain, {year}. "
-        "Kilometres by age from the EMEF's working-day profile applied to Spain's population "
-        "and scaled to DGT's car kilometres less taxis and ride-hailing cars. The 95% sampling "
-        "intervals combine a bootstrap of the survey (the bootstrap replicates are not "
-        "published) with Poisson error in the crash counts, "
-        f"{national.COUNT_DRAWS} draws of each count for every replicate. "
-        f"{_precision_rule(central)} The sensitivity range spans "
-        f"every alternative in the closed section “{SOURCES_TITLE}” below. Data: "
-        "the rows of the CSV of involvement and deaths per km by "
-        f"age with method “{method}” and kilometre total “{km_total}”; its other kilometre "
-        f"totals change the rates (from {float(level.min()):,.0f} to {float(level.max()):,.0f} "
-        "per billion km at 65 and over) but not the ratios.",
-        {"Drivers involved": "int", "Kilometres (billion)": "dec"},
-    )
-
-
-SOURCE_LABELS = {
-    "regional profile": (
-        f"Another region's age profile (four parts of the province; Madrid {edm2018.SURVEY_YEAR})"
-    ),
-    "licence-calibrated transfer": "Driving per licence holder, not per resident, carried to Spain",
-    "distance": "Other treatments of trip distances",
-    "survey years": "Other survey years",
-    "professionals' work driving": "Professional drivers' unrecorded work driving",
-    "older sample": (
-        "Survey's older respondents: employed share set to the census, or too few aged 75 and "
-        "over (bound)"
-    ),
-    "non-working days": "A different age mix on weekends and holidays",
-    national.COVERAGE_SOURCE: "Other age mixes for the kilometres the survey does not cover",
-    national.COVERAGE_PROFILE_SOURCE: "Another region's profile together with those age mixes",
-}
-
-
-def _sources_table(by_source: pd.DataFrame) -> str:
-    rows = []
-    for source, label in SOURCE_LABELS.items():
-        row = {"What changes": label}
-        for group in ("18-29", "30-44", "65+"):
-            low, high = by_source.loc[(source, group)]
-            row[LABELS[group]] = (
-                f"{low:.2f}" if abs(high - low) < 0.005 else f"{low:.2f}–{high:.2f}"
-            )
-        rows.append(row)
-    return table(
-        pd.DataFrame(rows),
-        "Ratio of each age group's involvement per kilometre to that of drivers aged 45–64 under "
-        "each alternative choice, Spain. Each cell spans the variants of one choice in the CSV "
-        "of ratios under every alternative; the sensitivity range in the table of rates above is "
-        "the span of all of them.",
-    )
-
-
-PROFESSIONAL_PART = "professionals' work driving"
-COVERAGE_LABELS = {
-    "working days": ("Working days, as the survey measures them", "survey's working days"),
-    PROFESSIONAL_PART: (
-        "Work trips of people who drive for a living, counted but not described by the survey",
-        "survey's working days; their own age mix tested",
-    ),
-    "regional level": (
-        "More driving per resident in Spain than in the province",
-        "survey's working days",
-    ),
-    "non-working days": (
-        "Weekends and public holidays",
-        "survey's working days; two weekend mixes tested",
-    ),
-    "months outside the fieldwork": (
-        "Months outside the survey's fieldwork",
-        "survey's working days",
-    ),
-    "remainder (not explained)": (
-        "Not explained by any part above",
-        "survey's working days; three other measured mixes tested, three bounds reported",
-    ),
-    "cars registered to companies": (
-        "Cars registered to companies (overlaps the parts above)",
-        "no age recorded",
-    ),
-    "car hire without driver": ("Hire cars (overlaps the parts above)", "no age recorded"),
-}
-
-
-def _between(low: float, high: float, fmt) -> str:
-    """One value, or 'a to b' from the lower to the higher (either may be negative)."""
-    low, high = sorted((float(low), float(high)))
-    return fmt(low) if fmt(low) == fmt(high) else f"{fmt(low)} to {fmt(high)}"
-
-
-def _coverage_table(parts: pd.DataFrame) -> str:
-    rows = []
-    for component, (label, mix) in COVERAGE_LABELS.items():
-        row = parts.loc[component]
-        rows.append(
-            {
-                "Part of DGT's car kilometres": label,
-                "Billion km": _between(
-                    row.bn_km_least_explained, row.bn_km_most_explained, _fmt_dec
-                ),
-                "Share of DGT's total": _between(
-                    row.share_least_explained,
-                    row.share_most_explained,
-                    lambda v: _fmt_pct(v, 0),
-                ),
-                "Age mix in the central estimate": mix,
-            }
-        )
-    total = float(parts.dgt_total_bn_km.iloc[0])
-    return table(
-        pd.DataFrame(rows),
-        f"What the {YEAR} DGT car kilometres less taxis and ride-hailing cars "
-        f"({_fmt_dec(total)} billion) are made of, as far as the data show. Each part is given at "
-        "the setting that explains least and the one that explains most, and the parts are "
-        "added in the order shown; the last two rows overlap them and are not added. Data: the "
-        "CSV of the coverage of DGT's kilometres and the CSV of the evidence behind it.",
-    )
-
-
-def _barcelona_table(barcelona: pd.DataFrame) -> str:
-    rows = []
-    for group in GROUPS:
-        part = barcelona[barcelona.age4 == group].set_index("denominator")
-        row = {"Age": LABELS[group], "Drivers involved": int(part.drivers_involved.iloc[0])}
-        for denominator, column in (
-            ("internal trips only", "Inside-city trips only"),
-            (
-                "crossing trips at an internal trip's length",
-                "Crossing trips at a city trip's length",
-            ),
-            ("crossing trips in full", "Crossing trips in full"),
-        ):
-            value = part.loc[denominator]
-            row[column] = (
-                "1 (reference)"
-                if group == REFERENCE
-                else f"{value.ratio_to_45_64:.2f} ({joint_interval(value)})"
-            )
-        rows.append(row)
-    return table(
-        pd.DataFrame(rows),
-        "Car drivers involved in injury crashes per kilometre driven inside Barcelona on working "
-        f"days, {CITY_YEAR}, as ratios to drivers aged 45–64 under three versions of the "
-        f"kilometres, with 95% intervals. The kilometres are EMEF {SURVEY_YEARS} car-driver trips "
-        "inside the city by residents of the survey area, with trips that cross the city boundary "
-        "counted not at all, at the length of a trip inside the city, or in full. Taxis and "
-        "ride-hailing cars are left out.",
-        {"Drivers involved": "int"},
-    )
-
-
-def _older_table(
-    older: pd.DataFrame, variants: pd.DataFrame, full: str, madrid: str, like_for_like: float
-) -> str:
-    labels = national.public_split_labels()
-    oldest = older[older.group == "75+"].set_index("assumption")
-    men = oldest.men_km_per_holder_75_vs_65_74
-    ratio = oldest.ratio_to_45_64
-    _check(
-        np.isclose(float(men[national.LICENCE_SPLIT]), like_for_like)
-        and abs(float(ratio[national.LICENCE_SPLIT]) / float(ratio[national.REFERENCE_SPLIT]) - 1)
-        < 0.05
-        and float(ratio[national.RACC_SPLIT]) < float(ratio[national.REFERENCE_SPLIT]),
-        "the licence split implies Madrid's own men's ratio per DGT licence holder and gives "
-        "nearly the Madrid split's figure, and the RACC upper limit on men's km gives a lower "
-        "involvement ratio",
-    )
-    rows = []
-    for split in national.SPLITS:
-        part = older[older.assumption == split].set_index("group")
-        spread = variants[variants.assumption == split].ratio_75_plus
-        rows.append(
-            {
-                "Split of the 65-and-over kilometres": labels[split],
-                "75 and over: ratio to 45–64 (95% sampling interval)": (
-                    f"{part.loc['75+', 'ratio_to_45_64']:.2f} ({joint_interval(part.loc['75+'])})"
-                ),
-                "75 and over: sensitivity range under this split": _span(spread),
-                "65–74: ratio (95% sampling interval)": (
-                    f"{part.loc['65-74', 'ratio_to_45_64']:.2f} "
-                    f"({joint_interval(part.loc['65-74'])})"
-                ),
-                "Implied km per licence holder, men 75 and over against 65–74": float(
-                    part.loc["75+", "men_km_per_holder_75_vs_65_74"]
-                ),
-            }
-        )
-    return table(
-        pd.DataFrame(rows),
-        f"Car drivers involved in injury crashes per kilometre at 75 and over and at 65–74, Spain, "
-        f"{YEAR}, as ratios to drivers aged 45–64, under each split of the 65-and-over "
-        "kilometres, with every other choice as in the central estimate; the sensitivity range "
-        f"over all four splits and every other choice is {full} at 75 and over. The first two "
-        "rows' intervals include the Madrid survey's sampling error; the last two include only "
-        "the Barcelona-area survey's and the crash counts', and the RACC figure is held fixed. "
-        f"{madrid} The second row carries Madrid's kilometres per licence holder, with holders "
-        f"counted on DGT's {YEAR} register in the province of Madrid and in Spain alike, to "
-        "Spain's licence holders; licence holding falls about as much from 65–74 to 75 and over "
-        "in the province of Madrid as in Spain, so it gives nearly the figures of the first. The "
-        "third row's upper limit is on men's kilometres, so it gives a lower ratio of "
-        "involvement.",
-        {"Implied km per licence holder, men 75 and over against 65–74": "dec2"},
-    )
-
-
-def _sex_rates_table(rates_table: pd.DataFrame, years: str) -> str:
-    rows = []
-    for scope, scope_label in (
-        ("car", "Private-car drivers"),
-        ("motor", "All motor-vehicle drivers"),
-    ):
-        for sex, sex_label in (("male", "Men"), ("female", "Women")):
-            row = rates_table.loc[(scope, "18+", sex)]
-            rows.append(
-                {
-                    "Drivers": scope_label,
-                    "Sex": sex_label,
-                    "Involved per 1,000 licence holders a year": row.involved_per_1000_licences,
-                    "Killed per million licence holders a year": row.deaths_per_million_licences,
-                    "Killed per 1,000 involved": row.deaths_per_1000_involved,
-                    "Drivers killed": row.driver_deaths,
-                }
-            )
-    return table(
-        pd.DataFrame(rows),
-        f"Drivers aged 18 and over by sex, {years} pooled. Licence holders include every type "
-        "of licence; private cars exclude taxis and ride-hailing cars.",
-        {
-            "Involved per 1,000 licence holders a year": "dec2",
-            "Killed per million licence holders a year": "dec",
-            "Killed per 1,000 involved": "dec",
-            "Drivers killed": "int",
-        },
-    )
-
-
-def _fmt_span(low: float, high: float, digits: int = 2) -> str:
-    return f"{low:.{digits}f}–{high:.{digits}f}"
-
-
-def ci_km(row: pd.Series) -> str:
-    """The sampling interval of a ratio of men's to women's rates per km, at the precision its
-    Monte Carlo error supports."""
-    return joint_interval(row)
-
-
-def _share_table(share_of_km: dict[str, pd.Series]) -> str:
-    """Each age group's share of Spain's car kilometres under each survey and the average."""
-    rows = [
-        {
-            "Age": LABELS[group],
-            "Barcelona-area survey": _fmt_pct(float(share_of_km[national.BARCELONA_METHOD][group])),
-            "Madrid survey": _fmt_pct(float(share_of_km[national.MADRID_METHOD][group])),
-            "Average (used)": _fmt_pct(float(share_of_km[national.CENTRAL_METHOD][group])),
-        }
-        for group in GROUPS
-    ]
-    return table(
-        pd.DataFrame(rows),
-        "Share of car kilometres in Spain by the driver's age, from each survey's profile and "
-        "their average, weekdays",
-    )
-
-
-def _moves_table(whole: pd.Series, one_choice: pd.DataFrame) -> str:
-    """What moves the 75+ figure: the whole range, then each choice varied on its own."""
-    rows = [
-        {
-            "What changes": str(whole.short_label),
-            "Involvement per km at 75 and over, against 45–64": _to(
-                float(whole.low), float(whole.high)
-            ),
-        }
-    ]
-    rows += [
-        {
-            "What changes": str(row.short_label),
-            "Involvement per km at 75 and over, against 45–64": _to(
-                float(row.low), float(row.high)
-            ),
-        }
-        for row in one_choice.itertuples()
-    ]
-    return table(
-        pd.DataFrame(rows),
-        "What moves the figure for drivers aged 75 and over: every combination tested, then each "
-        "choice changed on its own from the Barcelona profile with Madrid's split "
-        f"({float(whole.estimate):.2f}). A row's span depends on which alternatives were tried, "
-        "not on how likely they are, and carries no sampling error.",
-    )
+def _detail(estimate: dict, long: bool = False) -> str:
+    """'(95% sampling interval 2.5–2.9; range 1.5–3.6)', the interval and the range beside a
+    ratio; ``long`` names the range as the one under other assumptions."""
+    name = "range under other assumptions" if long else "range"
+    return f"(95% sampling interval {estimate['interval']}; {name} {estimate['range']})"
 
 
 def _facts() -> SimpleNamespace:
     """Every figure the page and its technical notes quote, read from the tables, with the checks
     that the sentences built on them still hold."""
     numbers = _driver_numbers()
-    # ``central`` is the published estimate (the average of the Barcelona and Madrid profiles);
-    # ``barcelona`` is Method A, from which the sensitivity analysis varies one choice at a time.
-    central, licence = numbers["central"], numbers["licence"]
-    barcelona = numbers["barcelona"]
-    ranges, by_source = numbers["ranges"], numbers["by_source"]
-    year = YEAR
-    all_rates = read_table("risk_national_rates")
-    central_rows = all_rates[all_rates.method == central.method.iloc[0]]
-    level = central_rows[central_rows.group == "65+"].set_index("km_total").involved_per_bn_km
-    city = numbers["city"]
-    city_all = numbers["city_all"]
-    older = numbers["older"]
-    older_range = numbers["older_range"]
-    city_split = numbers["city_older"]
-    severity = numbers["severity"]
-    comparison = read_table("risk_owner_age_comparison")
-    numerator = read_table("risk_national_numerator").set_index("group")
-    shares = read_table("risk_national_shares")
-    unknown_bounds = read_table("risk_unknown_age_bounds")
-    city_unknown = read_table("risk_barcelona_unknown_age_bounds")
-    employment = read_table("emef_employment_benchmark")
-    prevalence = read_table("risk_licence_prevalence")
-    sex_km = read_table("risk_sex_per_km").set_index("measure")
-    b_licence = read_table("drivers_sex_b_licence").set_index("denominator")
-    sex_numbers = _sex_numbers()
-    sex_ratios, sex_rates = sex_numbers["ratios"], sex_numbers["rates"]
-    sex_years = str(sex_rates.years.iloc[0]).replace("-", "–")
-    trend = read_table("drivers_sex_trend")
-    trend_years = f"{int(trend.year.min())}–{int(trend.year.max())}"
-    parts = read_table("risk_coverage").set_index("component")
-    proof = read_table("risk_coverage_evidence").set_index("measure").value
-    scenarios = read_table("risk_coverage_scenarios")
-    oldest_numbers = _older_numbers()
-    older_variants = oldest_numbers["older"]
-    unmarked = oldest_numbers["unmarked"]
-    tier = oldest_numbers["tier"]
-    conditional = oldest_numbers["conditional"]
-    cond_75, cond_65 = conditional.loc["75+"], conditional.loc["65-74"]
-    bcn_75 = oldest_numbers["barcelona_conditional"].loc["75+"]
-    clear = oldest_numbers["clear"]
-    lowest_clear = oldest_numbers["lowest_clear"]
-    checks = read_table("risk_older_reference_checks")
-    decomposition = read_table("risk_older_decomposition")
-    madrid_year = edm2018.SURVEY_YEAR
-
-    young, older_all = central.loc["18-29"], central.loc["65+"]
-    bcn_young, bcn_older_all = barcelona.loc["18-29"], barcelona.loc["65+"]
-    share_of_km = {
-        method: shares[shares.method == method].set_index("group").share_of_km
-        for method in (national.BARCELONA_METHOD, national.MADRID_METHOD, national.CENTRAL_METHOD)
-    }
-    by_older = older.set_index(["assumption", "group"])
-    city_older = city[city.age4 == "65+"].set_index("denominator").ratio_to_45_64
-    city_young = city[city.age4 == "18-29"].ratio_to_45_64
-    on_duty = city_all[
-        (city_all.numerator == city_design.NUMERATORS[1]) & (city_all.age4 == "65+")
-    ].set_index("denominator")
-    city_75 = city_split[city_split.age == "75+"].ratio_to_45_64
-    owner = comparison[comparison.denominator.str.endswith("(former figure)")].set_index("group")
-    owner_same = comparison[comparison.denominator.str.endswith("same age groups")].set_index(
+    central, older, severity = numbers["central"], numbers["older"], numbers["severity"]
+    involved, city, city_all = numbers["involved_ranges"], numbers["city"], numbers["city_all"]
+    killed_ranges = numbers["ranges"][numbers["ranges"].measure == "killed per km"].set_index(
         "group"
     )
+    per_km = {g: per_km_ratio(numbers, g) for g in (*GROUPS, "65-74", "75+")}
+    rates = read_table("risk_national_rates").set_index(["method", "group"])
+    numerator = read_table("risk_national_numerator").set_index("group")
+    shares = read_table("risk_national_shares")
+    parts = read_table("risk_coverage").set_index("component")
+    employment = read_table("emef_employment_benchmark")
+    emef_choices = read_table("emef_sensitivity").set_index("variant")
+    sex = _sex_numbers()
+    sex_ratios, sex_rates = sex["ratios"], sex["rates"]
+    licence_class = read_table("drivers_sex_licence_class").set_index(
+        ["denominator", "band", "measure"]
+    )
+    # Men against women per km: every profile, by age group and at 18 and over.
+    sex_by_age = read_table("risk_sex_per_km_by_age")
+    sex_km = sex_by_age[sex_by_age.profile == national.CENTRAL_METHOD].set_index(
+        ["measure", "group"]
+    )
+    sex_profiles = sex_by_age[
+        (sex_by_age.group == national.ADULT) & (sex_by_age.measure == "involved per km")
+    ].set_index("profile")
+    sex_years = str(sex_rates.years.iloc[0]).replace("-", "–")
+    men_share = float(sex_km.loc[("involved per km", national.ADULT), "men_share_of_km"])
     killed = {g: float(severity.loc[g, "killed_per_1000_involved"]) for g in severity.index}
-    a_share = shares[shares.method.str.startswith("A:")].set_index("group")
     unknown_share = float(numerator.unknown_share.iloc[0])
-    madrid = by_older.loc[national.REFERENCE_SPLIT]
-    variants = numbers["sensitivity"]
-    sensitivity = variants.set_index(["source", "variant", "group"]).involved_ratio
-    composition_older = float(
-        sensitivity.loc[("older sample", national.COMPOSITION_VARIANT, "65+")]
-    )
-    employed_survey = employment[employment.source.str.startswith("EMEF")].set_index("year")
-    employed_census = float(
-        employment[employment.source.str.startswith("census")].employed_share.iloc[0]
-    )
-    early_years = [y for y in employed_survey.index if y < min(exposure.CONTEMPORARY_YEARS)]
-    late_years = list(exposure.CONTEMPORARY_YEARS)
-    employed_reweighted = float(
-        sensitivity.loc[("older sample", national.EMPLOYMENT_VARIANT, "65+")]
-    )
-    professional = by_source.loc[("professionals' work driving", "65+")]
-    weekend = by_source.loc[("non-working days", "65+")]
-    regional_young = by_source.loc[("regional profile", "18-29")]
-    regional_old = by_source.loc[("regional profile", "65+")]
-    distance_old = by_source.loc[("distance", "65+")]
-    unknown_young = float(
-        unknown_bounds[
-            (unknown_bounds.unknown_age_assigned_to == "18-29") & (unknown_bounds.group == "18-29")
-        ].involved_ratio.iloc[0]
-    )
-    city_unknown_old = (
-        city_unknown[city_unknown.age4 == "65+"].set_index("unknown_age_assigned_to").ratio_to_45_64
-    )
-    city_unknown_share = float(
-        city.drivers_age_not_recorded.iloc[0]
-        / (
-            city.drivers_age_not_recorded.iloc[0]
-            + city[city.denominator == city.denominator.iloc[0]].drivers_involved.sum()
-        )
-    )
-
-    killed_range = variants.groupby("group").killed_ratio.agg(["min", "max"]).loc["65+"]
-    km_total = read_table("risk_national_km_total").set_index("variant").km
-    working, non_working = national.working_days(year)
-    survey_cover = float(parts.loc["working days", "share_least_explained"])
+    # The rates leave the drivers of unrecorded age out of the involved and the killed alike, so
+    # each count's own share is what its rates lose.
+    known, unrecorded = numerator.loc[list(GROUPS)].sum(), numerator.loc["unknown"]
+    unknown_killed_share = float(unrecorded.killed / (known.killed + unrecorded.killed))
+    # Within the table's precision; a share over other groups would differ by far more.
     _check(
-        abs(
-            float(a_share.workday_km_per_day_millions.sum()) * 1e6 * working
-            - float(parts.loc["working days", "bn_km_least_explained"]) * 1e9
-        )
-        < 1e6
-        and abs(float(parts.dgt_total_bn_km.iloc[0]) * 1e9 - float(km_total[CENTRAL_KM])) < 1e6
-        and 0.45 < survey_cover < 0.55,
-        "the survey's working days, carried to Spain, cover about half of DGT's car kilometres",
+        abs(float(unrecorded.involved / (known.involved + unrecorded.involved)) - unknown_share)
+        < 1e-6,
+        "the share of drivers of unrecorded age is taken over the same groups as the rates",
     )
-
-    def part(component: str) -> tuple[float, float]:
-        row = parts.loc[component]
-        return tuple(sorted((float(row.share_least_explained), float(row.share_most_explained))))
-
-    def share_span(component: str) -> str:
-        return _between(*part(component), lambda v: _fmt_pct(v, 0))
-
-    regional = proof[proof.index.str.startswith("car or motorcycle trips per resident, week (")]
-    dgt_regional = proof[proof.index.str.startswith("car km per resident aged 15 and over, Spain")]
-    seasonal = proof[proof.index.str.contains("mean day of")]
-    weekend_trips = float(
-        proof[proof.index.str.startswith("car or motorcycle trips on an average weekend day")].iloc[
-            0
-        ]
-    )
-    weekend_minutes = float(proof[proof.index.str.startswith("mean trip duration")].iloc[0])
-    remainder = part("remainder (not explained)")
+    working, non_working = national.working_days(YEAR)
+    # The two surveys' provinces and Spain's young licence holding, and both surveys carried per
+    # licence holder.
+    licence = read_table("risk_licence_18_29").set_index("place")
+    source_provinces = licence.loc[[national.BARCELONA_PROVINCE, national.MADRID_PROVINCE]]
+    per_licence = rates.loc[(national.AVERAGE_LICENCE_METHOD, "18-29")]
     _check(
-        part("non-working days")[0] > part("regional level")[0]
-        and part("non-working days")[1] > part("professionals' work driving")[1]
-        and remainder[0] < 0 < 0.2 < remainder[1]
-        and float(regional.iloc[0]) < float(dgt_regional.min())
-        and float(seasonal.min()) < 1 < float(seasonal.max())
-        and abs(float(seasonal.max()) - 1) < 0.05
-        and abs(float(seasonal.min()) - 1) < 0.05
-        and weekend_trips < 1 < weekend_minutes,
-        "weekends are the largest measured part; the measured parts can explain all of the gap "
-        "or leave over a fifth; MOVILIA's regional level is below DGT's; the months outside the "
-        "fieldwork change the total by a few per cent either way; weekend days have fewer car "
-        "trips and longer trips",
+        int(source_provinces["rank"].max()) in LOWEST_PROVINCES
+        and bool(
+            (
+                source_provinces.ratio_18_29_to_45_64 < licence.loc["Spain"].ratio_18_29_to_45_64
+            ).all()
+        )
+        and float(per_licence.involved_ratio) < float(central.loc["18-29", "involved_ratio"])
+        and float(per_licence.involved_ratio_high) < float(central.loc["18-29", "involved_ratio"]),
+        "the two surveys' provinces are among Spain's two or three provinces with the lowest young "
+        "licence holding relative to 45-64, and carried per licence holder the surveys put the "
+        "18-29 ratio below "
+        "the estimate",
     )
-    credible = scenarios[scenarios.credible]
-    alone = credible[credible.profile == national.BARCELONA_METHOD]
-    others = variants[
-        ~variants.source.isin([national.COVERAGE_SOURCE, national.COVERAGE_PROFILE_SOURCE])
+    # Drivers of unrecorded age: many left the scene, and those of recorded age who did were
+    # younger than the others, on the share under ``YOUNGER_THAN``, tested.
+    fled = read_table("risk_fled_drivers").set_index("band")
+    recorded = fled.drop(index="unknown")
+    fled_recorded_share = float(recorded.fled.sum() / recorded.involved.sum())
+    younger = [
+        band
+        for band in recorded.index
+        if "-" in str(band) and int(str(band).split("-")[1]) < YOUNGER_THAN
     ]
-    other_ranges = others.groupby("group").involved_ratio.agg(["min", "max"])
-    # The bounds with every profile, the basis on which the notes quote all three.
-    every_bound = {mix: scenarios[scenarios.remainder_mix == mix] for mix in coverage_design.BOUNDS}
-    licence_bound = every_bound[coverage_design.LICENCE_MIX]
-    under_65_bound = every_bound[coverage_design.UNDER_65_MIX]
-    owner_bound = every_bound[coverage_design.OWNER_MIX]
-    measured_mixes = [
-        mix
-        for mix in coverage_design.REMAINDER_MIXES
-        if mix not in coverage_design.BOUNDS and mix != coverage_design.WORKING_DAY_MIX
-    ]
-    _check(
-        not bool(owner_bound.credible.any())
-        and set(scenarios[~scenarios.credible].remainder_mix) == set(coverage_design.BOUNDS)
-        and len(measured_mixes) == len(coverage_design.BOUNDS) == 3,
-        "the owner-age mix is a bound, left out of the range like the two constructed ones: "
-        "three measured mixes besides the working day's and three bounds, as the coverage table "
-        "says",
+    stayed = recorded.involved - recorded.fled
+    fled_younger, fled_all = int(recorded.fled[younger].sum()), int(recorded.fled.sum())
+    stayed_younger, stayed_all = int(stayed[younger].sum()), int(stayed.sum())
+    fled_younger_share = fled_younger / fled_all
+    involved_younger_share = float(recorded.involved[younger].sum() / recorded.involved.sum())
+    fled_p = float(
+        stats.fisher_exact(
+            [
+                [fled_younger, fled_all - fled_younger],
+                [stayed_younger, stayed_all - stayed_younger],
+            ]
+        )[1]
     )
-    for group, column in (("18-29", "ratio_18_29"), ("65+", "ratio_65_plus")):
-        _check(
-            float(other_ranges.loc[group, "min"]) <= float(alone[column].min())
-            and float(alone[column].max()) <= float(other_ranges.loc[group, "max"])
-            and float(ranges.loc[group, "min"]) < float(other_ranges.loc[group, "min"])
-            and np.isclose(float(credible[column].min()), float(ranges.loc[group, "min"]))
-            and float(credible[column].max()) <= float(ranges.loc[group, "max"]) + 1e-9,
-            f"for {group}, the uncovered kilometres alone stay inside the other tests' range, and "
-            "with another region's profile they widen it and stay inside the sensitivity range",
-        )
-    _check(
-        float(ranges.loc["65+", "min"]) <= float(licence_bound.ratio_65_plus.min())
-        and float(licence_bound.ratio_65_plus.max()) <= float(ranges.loc["65+", "max"])
-        and float(under_65_bound.ratio_65_plus.max()) > float(ranges.loc["65+", "max"]),
-        "the licence-holder bound lies inside the 65+ range and the under-65 bound above it",
-    )
-    # Ages 75 and over: the marking rule, the ends of the range and what sets them.
-    weekend_mixes = (national.EMEF_WEEKEND_PROXY, national.MOVILIA_WEEKEND)
-    marked = older_variants[older_variants.at_odds_with_mens_driving]
-    lowest_75 = older_variants.loc[older_variants.ratio_75_plus.idxmin()]
-    highest_75 = older_variants.loc[older_variants.ratio_75_plus.idxmax()]
-    lowest_clear_row = unmarked.loc[unmarked.ratio_75_plus.idxmin()]
-    _check(
-        set(marked.assumption) == {national.EQUAL_SPLIT}
-        and len(marked) == int((older_variants.assumption == national.EQUAL_SPLIT).sum())
-        and len(older_variants)
-        == len(national.SPLITS) * len(older_variants.drop_duplicates(["source", "variant"])),
-        "exactly the equal-split rows are marked, as a property of the split, and no row is "
-        "dropped",
+    young_unrecorded = float(central.loc["18-29", "involved_ratio"]) * (
+        float(numerator.loc["18-29", "involved"] + numerator.loc["unknown", "involved"])
+        / float(numerator.loc["18-29", "involved"])
     )
     _check(
-        bool(lowest_75.at_odds_with_mens_driving)
-        and "Barcelona city" in str(lowest_75.profile)
-        and str(lowest_clear_row.assumption) == national.RACC_SPLIT
-        and "Barcelona city" in str(lowest_clear_row.profile)
-        and str(lowest_clear_row.non_working_mix) in weekend_mixes
-        and str(lowest_clear_row.remainder_mix) in weekend_mixes
-        and clear["75+"][0] > older_range["75+"][0]
-        and np.isclose(clear["75+"][1], older_range["75+"][1])
-        and not bool(highest_75.at_odds_with_mens_driving)
-        and clear["65-74"][1] < older_range["65-74"][1],
-        "the lowest combination is marked; the lowest unmarked one combines Barcelona city's "
-        "profile, weekend mixes for the km outside the working days and the RACC limit; marked "
-        "rows alone reach the bottom of the 75+ range and the top of the 65-74 range",
-    )
-    _check(
-        older_range["75+"][0] <= 1 < older_range["75+"][1]
-        and float(cond_75.ratio_low) > 1
-        and float(cond_75.ratio_low) <= float(cond_75.ratio_to_45_64) <= float(cond_75.ratio_high)
-        and older_range["75+"][0] <= float(cond_75.ratio_to_45_64) <= older_range["75+"][1]
-        and str(lowest_clear.assumption) == national.RACC_SPLIT
-        and (
-            (tier == INTERMEDIATE and float(lowest_clear.ratio_low) <= 1 < clear["75+"][0])
-            or (tier == PASS and float(lowest_clear.ratio_low) > 1)
-            or (tier == FAIL and clear["75+"][0] <= 1)
-        ),
-        "the 75+ sensitivity range reaches the 45-64 rate; the conditional estimate's interval "
-        "lies above it; the wording chosen matches the lowest unmarked combination and its "
-        "sampling interval",
-    )
-    bands = read_table("emef_km_by_band")
-    # Trips of 100 km or more and trips with no band, together: one minus the shorter bands, so
-    # that a band suppressed under the survey's publication rule (fewer than 20 sample trips, as
-    # at 16-29) is never read; the combined cell itself must rest on 20 sample trips or more.
-    long_bands = bands.band.isin(["100 km or more", "no band"])
-    shorter = bands[~long_bands]
-    _check(
-        bool(shorter[["share_of_trips", "share_of_km"]].notna().all().all()),
-        "every band under 100 km is published in every age group",
-    )
-    long_trips = 1 - shorter.groupby("age4")[["share_of_trips", "share_of_km"]].sum()
-    long_sample = bands[long_bands].groupby("age4").sample_trips.sum()
-    _check(
-        bool((long_sample >= publication.MIN_SAMPLE_OBSERVATIONS).all()),
-        "the long and unbanded trips of every age group rest on enough sample trips to publish",
-    )
-    _check(
-        long_trips.share_of_km.idxmax() == "65+"
-        and float(long_trips.loc["65+", "share_of_km"])
-        > 2 * float(long_trips.loc[REFERENCE, "share_of_km"]),
-        "the 65+ kilometres depend most on long and unbanded trips",
-    )
-    unknown_old = unknown_bounds[unknown_bounds.group == "65+"].involved_ratio
-    _check(
-        float(unknown_old.min()) < float(older_all.involved_ratio) < float(unknown_old.max()),
-        "the 65+ ratio under the unknown-age bounds brackets the central figure",
-    )
-    # Involvement per km: young drivers above the middle-aged on every assumption, and the
-    # highest of the four groups centrally; drivers aged 65 and over above them on the central
-    # estimate, with a sensitivity range on both sides of 1, so no direction is claimed.
-    _check(
-        float(young.involved_ratio_low) > 2
-        and float(ranges.loc["18-29", "min"]) > 1.2
-        and central.involved_ratio.idxmax() == "18-29",
-        "drivers aged 18-29 are involved more often per km than 45-64 on every assumption, and "
-        "most often of the four groups centrally",
-    )
-    _check(
-        1 < float(older_all.involved_ratio_low)
-        and float(ranges.loc["65+", "min"]) < 1 < float(ranges.loc["65+", "max"]),
-        "drivers aged 65 and over above 45-64 on the central estimate, but on either side of it "
-        "under the alternatives, so the direction is not established",
-    )
-    order = [float(central.loc[g, "involved_ratio"]) for g in ("18-29", "30-44")]
-    order += [float(cond_65.ratio_to_45_64), float(cond_75.ratio_to_45_64)]
-    _check(
-        order[0] == max(order)
+        float(fled.loc["unknown", "fled_share"]) > 10 * fled_recorded_share
+        and bool(younger)
         and all(
-            float(ranges.loc[g, "min"])
-            <= float(central.loc[g, "involved_ratio"])
-            <= float(ranges.loc[g, "max"])
-            for g in GROUPS
+            int(str(band).rstrip("+").split("-")[0]) >= YOUNGER_THAN
+            for band in recorded.index
+            if band not in younger
         )
-        and all(
-            older_range[g][0] <= float(conditional.loc[g, "ratio_to_45_64"]) <= older_range[g][1]
-            for g in ("65-74", "75+")
-        ),
-        "drivers aged 18-29 are involved most often per km of the five age groups on the "
-        "central estimate, and every central figure lies inside its sensitivity range",
+        and fled_younger_share > involved_younger_share
+        and fled_p < YOUNGER_LEVEL
+        and young_unrecorded < float(involved.loc["18-29", "range_max"]),
+        "drivers of unrecorded age left the scene far more often than the others, those of "
+        f"recorded age who fled were more often under {YOUNGER_THAN} than the others, by a "
+        "two-sided Fisher test, and all of them at 18-29 stays inside the range",
     )
-    # The kilometre total sets the level of the rates, never their ratios.
-    _check(
-        bool(
-            central_rows.groupby("group")
-            .involved_ratio.agg(lambda r: r.max() - r.min())
-            .lt(1e-9)
-            .all()
-        ),
-        "the other DGT kilometre totals change the rates but not the ratios",
+    # The splits at 75 that test Madrid's own pattern: women's fall as men's, and licence holding
+    # moved from 2018 to the year of the rates.
+    split_table = read_table("risk_older_split")
+    split_table = split_table[split_table.profile == national.CENTRAL_METHOD]
+    men_pattern = split_table[
+        (split_table.assumption == national.MEN_PATTERN_SPLIT) & (split_table.group == "75+")
+    ].iloc[0]
+    cohort = split_table[
+        (split_table.assumption == national.COHORT_SPLIT) & (split_table.group == "75+")
+    ].iloc[0]
+    reference_split = split_table[
+        (split_table.assumption == national.REFERENCE_SPLIT) & (split_table.group == "75+")
+    ].iloc[0]
+    licence_growth = {
+        sex: float(cohort[f"ratio_75_to_65_74_{sex}"] / reference_split[f"ratio_75_to_65_74_{sex}"])
+        - 1
+        for sex in ("male", "female")
+    }
+    # Madrid's km per licence holder at 75 and over against 65-74, by sex, with its interval and the
+    # drivers it rests on; the licence split's ratio over licence holding's (the equal split's).
+    holder = read_table("risk_older_per_licence_holder").set_index("sex")
+    licence_split, equal_split = (
+        split_table[(split_table.assumption == split) & (split_table.group == "75+")].iloc[0]
+        for split in (national.LICENCE_SPLIT, national.EQUAL_SPLIT)
     )
-    # The sources of the sensitivity range, as the notes describe them.
-    profiles = variants[(variants.source == "regional profile") & (variants.group == "65+")]
-    profiles = profiles.set_index("variant").involved_ratio
-    distances = variants[(variants.source == "distance") & (variants.group == "65+")]
-    distances = distances.set_index("variant").involved_ratio
-    youngest = prevalence[prevalence.group == prevalence.group.min()]
-    spain = youngest[youngest.place == "Spain"].set_index("sex").prevalence
-    province = youngest[youngest.place != "Spain"].set_index("sex").prevalence
-    _check(
-        bool((province < spain.reindex(province.index)).all())
-        and float(licence.loc["18-29", "involved_ratio"]) < float(bcn_young.involved_ratio),
-        "young people in the province of Barcelona hold car licences less often than in Spain, "
-        "so the licence-calibrated transfer lowers the young drivers' ratio",
-    )
-    _check(
-        "Barcelona city" in profiles.idxmin() and "Madrid" in profiles.idxmax(),
-        "for 65 and over the regional profiles run from Barcelona city's to the Madrid survey's",
-    )
-    _check(
-        "unbanded trips left out" in distances.idxmax(),
-        "for 65 and over, leaving out the trips with no distance band raises the ratio most",
-    )
-    _check(
-        float(weekend["max"]) < float(bcn_older_all.involved_ratio),
-        "a different age mix on weekends lowers the 65-and-over ratio",
-    )
+    per_holder = {
+        sex: float(
+            licence_split[f"ratio_75_to_65_74_{sex}"] / equal_split[f"ratio_75_to_65_74_{sex}"]
+        )
+        for sex in ("male", "female")
+    }
+    men_holder, women_holder = holder.loc["male"], holder.loc["female"]
     _check(
         all(
-            float(employed_survey.loc[y, "employed_share"]) < 1.2 * employed_census
-            for y in early_years
+            abs(per_holder[sex] / float(holder.loc[sex, "ratio_per_dgt_holder"]) - 1) < 1e-6
+            for sex in per_holder
         )
+        and 0.4 < per_holder["male"] < 0.6
+        and float(men_holder.ratio_high) < 1
+        and float(women_holder.ratio_low) < 1 < float(women_holder.ratio_high),
+        "per licence holder, Madrid's men aged 75 and over drive about half as far as those aged "
+        "65-74, clearly less, while its women's interval includes 1, so the survey cannot tell "
+        "whether their driving falls at all",
+    )
+    _check(
+        float(men_pattern.ratio_to_45_64) > float(older.loc["75+", "ratio_to_45_64"])
+        and alternatives.SPLIT_LABELS[national.MEN_PATTERN_SPLIT]
+        in str(involved.loc["75+", "range_max_from"])
+        and float(involved.loc["75+", "range_min"])
+        < float(cohort.ratio_to_45_64)
+        < float(older.loc["75+", "ratio_to_45_64"])
+        and min(licence_growth.values()) > 0,
+        "women's km per licence holder falling as men's raises the 75+ estimate and sets the top "
+        "of its range; licence holding at 75 and over has grown faster than at 65-74 since the "
+        "Madrid survey, "
+        "and moving Madrid's ratio forward with it lowers the estimate, inside the range",
+    )
+
+    # What the opening and the section on involvement per km claim about each age group.
+    _check(
+        float(central.loc["18-29", "involved_ratio_low"]) > 2
+        and float(involved.loc["18-29", "range_min"]) > 1.2,
+        "drivers aged 18-29 are involved more often per km than 45-64, clearly: the sampling "
+        "interval is above 2 and every alternative above 1.2",
+    )
+    _check(
+        float(central.loc["30-44", "involved_ratio_low"]) > 1
+        and float(involved.loc["30-44", "range_min"]) > 1
+        and float(central.loc["30-44", "involved_ratio"])
+        < float(central.loc["18-29", "involved_ratio_low"]),
+        "at 30-44 the sampling interval and every alternative lie above 1, and the estimate below "
+        "18-29's",
+    )
+    # One rule for every age group: the direction holds under every assumption tested where every
+    # alternative lies on one side of 1 and the sampling error of the profile that gives the end
+    # nearest 1, which the range leaves out, does not take that end to 1 (:func:`end_reach`).
+    # It holds at 18-29. At 30-44 the lowest alternative is the Madrid survey carried per
+    # licence holder, whose own interval reaches 1, and at 75 and over, on the splits of the
+    # 65-and-over kilometres at 75, it comes from one part of the Barcelona area alone, whose
+    # sampling error takes it below 1: there the direction is only suggested. At 65 and over
+    # taken together and at 65-74 the ranges include 1.
+    one_side = [
+        g
+        for g in ("18-29", "30-44", *OLDER_ROWS)
+        if float(involved.loc[g, "range_min"]) > 1 or float(involved.loc[g, "range_max"]) < 1
+    ]
+    ends = {g: end_reach(numbers, g) for g in one_side}
+    suggested = [g for g in one_side if ends[g]["crosses"]]
+    robust = [g for g in one_side if g not in suggested]
+    unsettled = [g for g in OLDER_ROWS if g not in one_side]
+    # Deaths per km, by the same rule: the notes state the 65-and-over ratio as a fact, and the
+    # driver risk comparison reads every group's.
+    killed_one_side = [
+        g
+        for g in ("18-29", "30-44", "65+")
+        if float(killed_ranges.loc[g, "range_min"]) > 1
+        or float(killed_ranges.loc[g, "range_max"]) < 1
+    ]
+    killed_ends = {g: end_reach(numbers, g, "killed per km") for g in killed_one_side}
+    _check(
+        robust == ["18-29"]
+        and suggested == ["30-44", "75+"]
+        and all(float(ends[g]["end"]) > 1 for g in suggested)
+        and unsettled == ["65+", "65-74"]
         and all(
-            float(employed_survey.loc[y, "employed_share"]) > 1.3 * employed_census
-            for y in late_years
+            float(involved.loc[g, "range_min"]) < 1 < float(involved.loc[g, "range_max"])
+            for g in unsettled
+        )
+        and killed_one_side == ["18-29", "65+"]
+        and not any(end["crosses"] for end in killed_ends.values()),
+        "the direction holds under every alternative at 18-29, above 45-64; at 30-44 and at 75 "
+        "and over every alternative lies above 1 but the range's lower end comes from a profile "
+        "whose own sampling interval takes it to 1; at 65 and over taken together and at 65-74 "
+        "the ranges include 1; deaths per km at 18-29 and 65 and over hold by the same rule",
+    )
+    # No reading rests on Monte Carlo error: every end that the profile's sampling error leaves
+    # on its side of 1 stands clear of 1 by MC_MARGIN errors of the scaled end.
+    _check(
+        all(
+            abs(float(end["reach"]) - 1) >= MC_MARGIN * float(end["reach_mc_se"])
+            for end in (*ends.values(), *killed_ends.values())
+            if not end["crosses"]
         ),
-        "the survey's employed share at 65+ matched the census in the earlier editions and "
-        "exceeds it in the recent ones",
+        "every range end read as holding stands clear of 1 by its Monte Carlo error",
+    )
+    # At 30-44 the lowest alternative is that profile alone, as published in the rates, so the
+    # page can give the profile's own interval.
+    middle_end = ends["30-44"]
+    middle_own = rates.loc[(alternatives.PROFILE_METHODS[middle_end["profile"]], "30-44")]
+    _check(
+        str(involved.loc["30-44", "range_min_from"]) == middle_end["profile"]
+        and np.isclose(float(middle_own.involved_ratio), float(middle_end["end"]), rtol=1e-9)
+        and float(middle_own.involved_ratio_low) < 1 < float(middle_own.involved_ratio),
+        "the lowest alternative at 30-44 is one profile alone, whose own sampling interval "
+        "reaches 1",
+    )
+    oldest_end = ends["75+"]
+    # The interval lies above 1 when its lower end stands clear of 1 by more than its Monte
+    # Carlo error: the rule by which the driver risk comparison reads the same figure.
+    split_65_74, split_75 = older.loc["65-74"], older.loc["75+"]
+
+    def side(row: pd.Series) -> str:
+        return side_of_one(row.ratio_low, row.ratio_high, row.mc_se_low, row.mc_se_high)
+
+    _check(
+        side(split_65_74) == ABOVE
+        and float(involved.loc["65-74", "range_min"])
+        < 1
+        < float(involved.loc["65-74", "range_max"]),
+        "for drivers aged 65-74 a difference from 45-64 is not established: the sampling "
+        "interval lies above 1, but the range is on both sides of it",
     )
     _check(
-        employed_reweighted > float(bcn_older_all.involved_ratio)
-        and float(professional["min"]) > float(bcn_older_all.involved_ratio)
-        and float(bcn_older_all.involved_ratio)
-        < composition_older
-        <= float(ranges.loc["65+", "max"]),
-        "the corrections for the survey's older respondents, and the bound on too few aged 75 "
-        "and over in its sample, raise the 65-and-over ratio inside its range",
+        side(split_75) == ABOVE
+        and 1 < float(involved.loc["75+", "range_min"]) < 1.5
+        and float(involved.loc["75+", "range_max"]) > 2 * float(involved.loc["75+", "range_min"])
+        and oldest_end["reach"] < 1 < oldest_end["end"]
+        and oldest_end["profile"] in alternatives.PROFILE_TEXT
+        and alternatives.PROFILE_TEXT[oldest_end["profile"]].startswith("one part of"),
+        "for drivers aged 75 and over, conditional on the splits at 75, the sampling interval "
+        "and the range lie above 1, the range from not far above 1 to more than twice that; its "
+        "lower end comes from one part of the Barcelona area alone, whose own sampling interval "
+        "takes it below 1, so the direction is only suggested and the size not established",
     )
     _check(
-        float(weekend["max"]) < float(bcn_older_all.involved_ratio)
-        and float(regional_old["min"]) < float(bcn_older_all.involved_ratio),
-        "the weekend age mix and Barcelona city's profile lower the 65-and-over ratio",
+        float(involved.loc["65+", "range_min"]) < 1 < float(central.loc["65+", "involved_ratio"]),
+        "the range for 65 and over includes 1 although the estimate is above it",
     )
+    # Each survey alone against their average. The average's sampling interval is narrower than
+    # either survey's; at 30-44 and 65 and over the two surveys differ by more than their
+    # intervals allow (a z test on the log ratio, the two surveys being independent samples; it
+    # is conservative, since both intervals carry the same crash counts' chance variation), the
+    # average's interval contains neither, and the range contains both.
+    surveys = {
+        name: rates.xs(method, level="method")
+        for name, method in (
+            ("Barcelona", national.BARCELONA_METHOD),
+            ("Madrid", national.MADRID_METHOD),
+            ("average", national.CENTRAL_METHOD),
+        )
+    }
+
+    def _log_se(row: pd.Series) -> float:
+        return float(np.log(row.involved_ratio_high / row.involved_ratio_low)) / (2 * 1.959964)
+
+    survey_gap = {
+        g: float(
+            np.log(
+                surveys["Barcelona"].loc[g, "involved_ratio"]
+                / surveys["Madrid"].loc[g, "involved_ratio"]
+            )
+        )
+        / float(np.hypot(_log_se(surveys["Barcelona"].loc[g]), _log_se(surveys["Madrid"].loc[g])))
+        for g in ("18-29", "30-44", "65+")
+    }
+    apart = [g for g, z in survey_gap.items() if abs(z) > 1.959964]
     _check(
-        float(owner_same.loc["18-29", "ratio_to_reference"]) > float(young.involved_ratio) + 1
-        and float(owner_same.loc["65+", "ratio_to_reference"]) < float(older_all.involved_ratio),
-        "on the same age groups the owner kilometres put the young higher and 65+ lower",
+        all(
+            _log_se(surveys["average"].loc[g]) < _log_se(surveys[name].loc[g])
+            for g in ("18-29", "30-44", "65+")
+            for name in ("Barcelona", "Madrid")
+        )
+        and apart == ["30-44", "65+"]
+        and all(
+            not (
+                surveys["average"].loc[g, "involved_ratio_low"]
+                <= surveys[name].loc[g, "involved_ratio"]
+                <= surveys["average"].loc[g, "involved_ratio_high"]
+            )
+            and involved.loc[g, "range_min"]
+            <= surveys[name].loc[g, "involved_ratio"]
+            <= involved.loc[g, "range_max"]
+            for g in apart
+            for name in ("Barcelona", "Madrid")
+        ),
+        "the average's sampling interval is narrower than either survey's; at 30-44 and 65 and "
+        "over the surveys differ by more than chance, and the average's interval contains "
+        "neither survey's estimate while the range contains both",
     )
-    # Deaths once involved: highest at 75 and over, and above 45-64 at both older ages.
+    # Until the profile changed, the site published the Barcelona-area profile's estimates; the
+    # technical documentation (DRIVER_AGE_EXPOSURE.md) says they lie inside the ranges, so no
+    # reading of the page depends on the change.
+    split_all = read_table("risk_older_split")
+    barcelona_older = split_all[
+        (split_all.profile == national.BARCELONA_METHOD)
+        & (split_all.assumption == national.REFERENCE_SPLIT)
+    ].set_index("group")
+    earlier = {
+        "18-29": float(surveys["Barcelona"].loc["18-29", "involved_ratio"]),
+        "75+": float(barcelona_older.loc["75+", "ratio_to_45_64"]),
+    }
     _check(
-        float(severity.loc["75+", "killed_per_1000_involved_low"])
-        > float(severity.loc[REFERENCE, "killed_per_1000_involved_high"])
-        and float(severity.loc["65-74", "killed_per_1000_involved_low"])
-        > float(severity.loc[REFERENCE, "killed_per_1000_involved_high"])
+        all(
+            float(involved.loc[g, "range_min"]) <= value <= float(involved.loc[g, "range_max"])
+            for g, value in earlier.items()
+        ),
+        "the estimates published before the change of profile lie inside the ranges",
+    )
+    # Deaths once involved: the older groups above 45-64, 75 and over most.
+    _check(
+        float(severity.loc["75+", "killed_ratio_low"]) > 1
+        and float(severity.loc["65-74", "killed_ratio_low"]) > 1
         and severity.killed_per_1000_involved.idxmax() == "75+",
         "drivers aged 65-74 and 75 and over die more often once involved than drivers aged "
         "45-64, and 75 and over most often",
     )
-    killed_ratio_old = float(older_all.killed_ratio)
+    # The same comparison between drivers of the same sex: lower, since more of the older drivers
+    # involved are men, who die more often once involved, but still clearly above 1 and highest at
+    # 75 and over.
     _check(
-        killed_ratio_old > 2 * float(older_all.involved_ratio)
-        and float(killed_range["min"]) > float(ranges.loc["65+", "max"]),
-        "older drivers' higher deaths per km come mainly from severity once involved, under "
-        "every alternative",
+        all(
+            float(severity.loc[g, "killed_ratio_same_sex_low"]) > 1
+            and float(severity.loc[g, "killed_ratio_same_sex"])
+            < float(severity.loc[g, "killed_ratio_to_45_64"])
+            and float(severity.loc[g, "men_share_of_involved"])
+            > float(severity.loc[REFERENCE, "men_share_of_involved"])
+            for g in ("65-74", "75+")
+        )
+        and float(severity.loc["75+", "killed_ratio_same_sex_low"]) > 2
+        and float(severity.loc["75+", "killed_ratio_same_sex"])
+        > float(severity.loc["65-74", "killed_ratio_same_sex"]),
+        "between drivers of the same sex, 65-74 and 75 and over die more often once involved than "
+        "45-64 (75 and over far more often), a little less than in the crude ratio, as more of "
+        "the older drivers involved are men",
     )
-    # The clearest difference at older ages is the outcome once involved: the deaths-once-involved
-    # ratio exceeds every involvement-per-km ratio at 65-74 and at 75 and over.
+    # How much of the injury crashes of drivers aged 75 and over would have to be missing from
+    # the records, with none missing at 45-64, for their ratio of deaths once involved to fall to 2.
+    missing_for_two = 1 - 2 / float(severity.loc["75+", "killed_ratio_to_45_64"])
+    _check(0.25 < missing_for_two < 0.75, "a large share of crashes would have to be missing")
     _check(
-        killed["75+"] / killed[REFERENCE] > older_range["75+"][1]
-        and killed["65-74"] / killed[REFERENCE] > older_range["65-74"][1],
-        "deaths once involved separate the older groups from 45-64 more than involvement per km",
+        float(killed_ranges.loc["65+", "range_min"]) > float(involved.loc["65+", "range_max"]),
+        "under every alternative the 65-and-over ratio of deaths per km is above that of "
+        "involvement per km",
     )
-    # Barcelona's working-day check.
-    city_rows = city[city.age4 == "65+"]
     _check(
-        bool((city_rows.ratio_low < 1).all())
-        and bool((city_rows.ratio_high > 1).all())
+        float(severity.loc["75+", "killed_ratio_low"]) > 2,
+        "a crash is far more often fatal for drivers aged 75 and over than for those aged 45-64 "
+        "(the interval of the ratio of deaths once involved lies above 2), with no kilometres",
+    )
+    # Men and women.
+    car = sex_ratios.xs("car", level="scope")
+    adult = car.xs("18+", level="band")
+    bands = car.drop(index="18+", level="band")
+    involved_sex = sex_km.loc[("involved per km", national.ADULT)]
+    killed_sex = sex_km.loc[("killed per km", national.ADULT)]
+    young_sex = sex_km.loc[("involved per km", "18-29")]
+    middle_sex = [sex_km.loc[("involved per km", g)] for g in ("30-44", "45-64")]
+    _check(
+        float(adult.low.min()) > 1
+        and float(adult.age_adjusted_low.min()) > 1
+        and bool((bands.low > 1).all())
+        and float(involved_sex.range_low) < 1 < float(involved_sex.range_high)
+        and float(involved_sex.age_adjusted_range_low)
+        < 1
+        < float(involved_sex.age_adjusted_range_high)
+        and float(killed_sex.range_low) > 1.5,
+        "men are higher than women per licence holder and once involved in every age band and "
+        "at equal age; per km the range for involvement spans 1, crude and at equal age, while "
+        "men are killed far more often",
+    )
+    # Men killed per km under every regional profile, by the rule the ages follow
+    # (:func:`end_reach`): the sampling error of the profile that gives the lowest ratio, measured
+    # by its interval of involvement, leaves it above 1.
+    sex_killed = sex_by_age[
+        (sex_by_age.group == national.ADULT) & (sex_by_age.measure == "killed per km")
+    ].set_index("profile")
+    sex_lowest = sex_killed.ratio_men_to_women.idxmin()
+    sex_reach = float(sex_killed.loc[sex_lowest, "ratio_men_to_women"]) * float(
+        sex_profiles.loc[sex_lowest, "ratio_low"]
+        / sex_profiles.loc[sex_lowest, "ratio_men_to_women"]
+    )
+    _check(
+        np.isclose(float(killed_sex.range_low), float(sex_killed.ratio_men_to_women.min()))
+        and sex_reach > 1,
+        "men are killed more often per km under every regional profile, and the sampling error "
+        "of the profile that gives the lowest ratio leaves it above 1",
+    )
+    # By age the central estimate puts men above women at 18-29 and below them at 30-44 and
+    # 45-64, but at every age some regional profile gives the other side of 1: the lowest at
+    # 18-29 is Barcelona city's.
+    young_low_from = (
+        sex_by_age[
+            (sex_by_age.measure == "involved per km")
+            & (sex_by_age.group == "18-29")
+            & (sex_by_age.profile != national.CENTRAL_METHOD)
+        ]
+        .set_index("profile")
+        .ratio_men_to_women.idxmin()
+    )
+    _check(
+        float(involved_sex.ratio_high) < float(adult.loc["involved_per_1000_licences", "low"])
+        and float(young_sex.ratio_low) > 1
+        and float(young_sex.range_low) < 1 < float(young_sex.range_high)
+        and young_low_from == f"C: EMEF, {list(exposure.AREAS)[0]}"
         and all(
-            side_of_one_shown(row.ratio_low, row.mc_se_low, row.mc_se_low, row.mc_se_high)
-            and side_of_one_shown(row.ratio_high, row.mc_se_high, row.mc_se_low, row.mc_se_high)
-            for row in city_rows.itertuples()
-        )
-        and bool((city_young > 1.8).all()),
-        "in Barcelona on working days, 65+ at about the 45-64 rate (every interval includes 1) "
-        "and the young at about twice it or more",
-    )
-    _check(
-        bool((on_duty.ratio_to_45_64 > city_older.reindex(on_duty.index)).all()),
-        "leaving out the drivers recorded as on duty raises the older drivers' ratio in Barcelona",
-    )
-    # Ages 75 and over without kilometres: involvement per licence holder, below the 45-64 rate
-    # even allowing for chance in the counts, and below every per-km ratio, so that every
-    # assumption gives licence holders aged 75 and over fewer km than those aged 45-64.
-    check = checks.set_index(["check", "subject"])
-    per_holder = {
-        group: float(
-            check.loc[
-                (national.CHECK_PER_HOLDER, group),
-                "value",
-            ]
-        )
-        for group in ("75+", "65-74", REFERENCE)
-    }
-    holder_ratio = check.loc[
-        (
-            national.CHECK_HOLDER_RATIO,
-            "count-only 95% interval",
-        )
-    ]
-    _check(
-        float(holder_ratio.value) < 1
-        and float(holder_ratio.high) < 1
-        and older_range["75+"][0] > float(holder_ratio.value)
-        and np.isclose(per_holder["75+"] / per_holder[REFERENCE], float(holder_ratio.value)),
-        "drivers aged 75 and over are involved less often per licence holder than drivers aged "
-        "45-64, and every per-km ratio is above that ratio",
-    )
-    # What supports the Madrid pattern, and what does not.
-    prevalence_ratio = check.xs(national.CHECK_PREVALENCE, level="check").value
-    places = ("province of Madrid", "province of Barcelona", "Spain")
-    licence_fall = {
-        sex: [float(prevalence_ratio[f"{place}, {sex}"]) for place in places]
-        for sex in national.SEXES
-    }
-    transfer = check.xs(national.CHECK_TRANSFER, level="check").value
-    within_survey = check.xs(national.CHECK_WITHIN_SURVEY, level="check").value
-    like_for_like = check.xs(national.CHECK_MADRID_PER_HOLDER, level="check")
-    men_madrid = like_for_like.loc["male"]
-    women_madrid = like_for_like.loc["female"]
-    men_madrid_ci = mc_interval(
-        men_madrid.low, men_madrid.high, men_madrid.mc_se_low, men_madrid.mc_se_high
-    )
-    _check(
-        side_of_one_shown(
-            men_madrid.high, men_madrid.mc_se_high, men_madrid.mc_se_low, men_madrid.mc_se_high
-        )
-        and float(men_madrid.high) < 1
-        and abs(
-            float(within_survey[national.BARCELONA_METHOD])
-            - float(transfer[national.BARCELONA_METHOD])
-        )
-        < 0.05,
-        "Madrid's men drive less per licence holder at 75+ even at the top of the printed "
-        "interval; the Barcelona-area survey's own 65+/45-64 ratio is close to its value after "
-        "transfer",
-    )
-    trend_key = national.CHECK_LICENCE_TREND
-    licence_trend = check.xs(trend_key, level="check").value
-    licence_gradient = check.xs(national.CHECK_LICENCE_GRADIENT_TREND, level="check").value
-    cohort_update = check.loc[(national.CHECK_COHORT_UPDATE, "both sexes"), "value"]
-    composition_75 = older_variants[
-        (older_variants.variant == national.COMPOSITION_VARIANT)
-        & (older_variants.assumption == national.REFERENCE_SPLIT)
-    ].ratio_75_plus.iloc[0]
-    racc_limit = float(
-        older_variants[
-            older_variants.assumption == national.RACC_SPLIT
-        ].men_km_per_holder_75_vs_65_74.iloc[0]
-    )
-    _check(
-        all(max(v) - min(v) < 0.05 for v in licence_fall.values())
-        and float(transfer[national.MADRID_METHOD]) < float(transfer[national.BARCELONA_METHOD])
-        and float(men_madrid.high) < 1 < float(women_madrid.high)
-        and float(women_madrid.low) < 1
-        and bool((licence_trend > 1).all())
-        and bool((licence_gradient > 1).all())
-        and float(cohort_update) < float(bcn_75.ratio_to_45_64)
-        and float(cond_75.women_km_per_holder_75_vs_65_74) > 1
-        and float(composition_75) > float(bcn_75.ratio_to_45_64)
-        and older_range["75+"][0] <= float(composition_75) <= older_range["75+"][1]
-        and float(cond_75.men_km_per_holder_75_vs_65_74) < racc_limit < 1,
-        "licence holding falls alike from 65-74 to 75+ in the three places while Madrid's older "
-        "residents drive less than the transfer implies; Madrid's men drive less per licence "
-        "holder at 75+ and its women's interval includes 1; licence holding at 75+ has risen "
-        "since the Madrid survey, more than at 65-74, which on its own would lower the figure; "
-        "the Madrid split has women aged 75+ driving further per licence holder than at 65-74; "
-        "the composition bound raises the figure inside the range; the "
-        "Madrid split's men's ratio is below the RACC limit, which is below 1",
-    )
-    # Barcelona's working-day check of the splits, with the counts behind it.
-    city_split_75 = city_split[city_split.age == "75+"]
-    city_madrid = city_split_75[city_split_75.assumption == national.REFERENCE_SPLIT]
-    _check(
-        float(city_75.min()) < 1 < float(city_75.max())
-        and float(city_madrid.ratio_low.min()) < 1
-        and set(city_split.assumption) == set(national.SPLITS)
-        and int(city_split_75.drivers_involved.iloc[0]) < 200,
-        "in Barcelona the four splits put 75 and over on both sides of the 45-64 rate, and the "
-        "Madrid split's intervals reach below it, with few drivers aged 75 and over",
-    )
-    # The top of the range against the owner kilometres (a tension, not a test).
-    _check(
-        float(highest_75.driver_over_owner_km_75_plus)
-        < float(highest_75.driver_over_owner_km_45_64),
-        "at the top of the range drivers aged 75 and over drive a smaller share of their owner "
-        "km than drivers aged 45-64",
-    )
-
-    men_involved = sex_ratios.loc[("car", "18+", "involved_per_1000_licences")]
-    men_fatality = sex_ratios.loc[("car", "18+", "deaths_per_1000_involved")]
-    men_killed = sex_ratios.loc[("car", "18+", "deaths_per_million_licences")]
-    motor_killed = sex_ratios.loc[("motor", "18+", "deaths_per_million_licences")]
-    motor_fatality = sex_ratios.loc[("motor", "18+", "deaths_per_1000_involved")]
-    car_bands = sex_ratios.xs("car", level="scope").drop(index="18+", level="band")
-    per_km_involved = sex_km.loc["involved per km"]
-    per_km_killed = sex_km.loc["killed per km"]
-    _check(
-        min(float(men_involved.low), float(men_fatality.low), float(men_killed.low)) > 1
-        and float(men_fatality.ratio) > float(men_involved.ratio)
-        and float(motor_killed.ratio) > float(men_killed.ratio)
-        and float(motor_fatality.ratio) > float(men_fatality.ratio)
-        and bool((car_bands.low > 1).all()),
-        "men are higher than women per licence holder and once involved, on every measure in "
-        "every band",
-    )
-    _check(
-        float(per_km_involved.range_low) < 1 < float(per_km_involved.range_high)
-        and float(per_km_involved.ratio_high) < float(men_involved.low)
-        and float(per_km_involved.ratio_men_to_women) < 1
-        and float(per_km_killed.range_low) > 1.5,
-        "per km, neither sex is shown to be involved more often (the profiles span 1), while men "
-        "are killed far more often; under the central profile men's higher involvement per "
-        "licence holder comes from driving further",
-    )
-    _check(
-        float(b_licence.loc["B-licence holders", "ratio"])
-        > float(b_licence.loc["licence holders of any class", "ratio"]),
-        "counting only car-licence holders makes the men's excess slightly larger",
-    )
-
-    # Ages 75 and over in the notes: the licence split, the structure of the range, its ends and
-    # Barcelona's check of the splits.
-    places_text = {
-        sex: ", ".join(f"{v:.2f}" for v in values) for sex, values in licence_fall.items()
-    }
-    years_after = YEAR - madrid_year
-    _check(
-        0 < years_after < 10
-        and float(transfer[national.MADRID_METHOD]) < float(transfer[national.BARCELONA_METHOD])
-        and float(within_survey[national.MADRID_METHOD])
-        < float(within_survey[national.BARCELONA_METHOD]),
-        "the licence split counts holders some years after the Madrid survey; Madrid's 65+ "
-        "residents drive less, against 45-64, than the Barcelona-area survey's, within each "
-        "survey and carried to Spain",
-    )
-    # Which choices the sensitivity table crosses, and which it varies one at a time.
-    crossed = older_variants[
-        older_variants.source.isin([national.COVERAGE_SOURCE, national.COVERAGE_PROFILE_SOURCE])
-    ]
-    one_at_a_time = older_variants.drop(crossed.index)
-    factorial = [crossed[c].nunique() for c in ("profile", "non_working_mix", "remainder_mix")]
-    _check(
-        len(crossed) == int(np.prod(factorial)) * len(national.SPLITS)
-        and factorial[0] == len(national._profile_methods())
-        and set(one_at_a_time.source)
-        == {
-            "regional profile",
-            "licence-calibrated transfer",
-            "distance",
-            "survey years",
-            "professionals' work driving",
-            "older sample",
-            "non-working days",
-        }
-        and bool(
-            older_variants.groupby(["source", "variant"])
-            .assumption.nunique()
-            .eq(len(national.SPLITS))
-            .all()
+            float(row.ratio_high) < 1 and float(row.range_low) < 1 < float(row.range_high)
+            for row in middle_sex
         ),
-        "every split is combined with every structure; the profiles are crossed with the age "
-        "mixes of weekends and of the unexplained km; the other choices vary one at a time",
+        "per km men are involved less often than per licence holder; on the central estimate "
+        "men aged 18-29 more often than women and men aged 30-44 and 45-64 less often, but at "
+        "every age the range across the regional profiles includes 1, at 18-29 from Barcelona "
+        "city alone",
     )
-    bound_75 = {mix: _span(bound.ratio_75_plus) for mix, bound in every_bound.items()}
-    whole = decomposition[decomposition.kind == "all"].iloc[0]
-    one_choice = decomposition[decomposition.kind == "factor"].sort_values(
-        "log_width", ascending=False
+    # Crude and at equal age: men licence holders and men involved are older than women, which
+    # lowers the crude ratio per licence holder and raises the crude ratio once involved.
+    rates_car = sex_rates.xs("car", level="scope")
+
+    def older_share(column: str, sex: str) -> float:
+        part = rates_car.xs(sex, level="sex")[column]
+        return float(part[["65-74", "75+"]].sum() / part.drop(index="18+").sum())
+
+    # Named apart from ``per_licence`` above, the 18-29 estimate carried per licence holder.
+    sex_per_licence = adult.loc["involved_per_1000_licences"]
+    once = adult.loc["deaths_per_1000_involved"]
+    _check(
+        older_share("licence_holder_years", "male") > older_share("licence_holder_years", "female")
+        and older_share("drivers_involved", "male") > older_share("drivers_involved", "female")
+        and float(sex_per_licence.ratio_age_adjusted) > float(sex_per_licence.ratio)
+        and float(once.ratio_age_adjusted) < float(once.ratio),
+        "men licence holders and men involved are older than women: at equal age the ratio per "
+        "licence holder is higher and the ratio once involved lower than the crude ones",
+    )
+    # Once involved, the ratio is highest at 18-24 and lowest at 65-74: the text names both.
+    once_bands = bands.xs("deaths_per_1000_involved", level="measure")
+    once_high, once_low = once_bands.ratio.idxmax(), once_bands.ratio.idxmin()
+    # Within the Barcelona-area survey, men drive a smaller share of the car kilometres the
+    # farther from the city, and men's involvement per km relative to women's rises; carried per
+    # licence holder, both surveys give a higher ratio than the central estimate.
+    rings = [sex_profiles.loc[f"C: EMEF, {area}"] for area in exposure.AREAS]
+    calibrated = [
+        float(sex_profiles.loc[name, "ratio_men_to_women"])
+        for name in (national.LICENCE_METHOD, national.MADRID_LICENCE_METHOD)
+    ]
+    _check(
+        all(a.men_share_of_km > b.men_share_of_km for a, b in zip(rings, rings[1:]))
+        and all(a.ratio_men_to_women < b.ratio_men_to_women for a, b in zip(rings, rings[1:]))
+        and float(rings[0].ratio_men_to_women) == float(involved_sex.range_low)
+        and float(rings[-1].ratio_men_to_women) == float(involved_sex.range_high)
+        and min(calibrated) > float(involved_sex.ratio_men_to_women),
+        "farther from Barcelona men drive a smaller share of the kilometres and the ratio rises, "
+        "from the lowest of the range to the highest; per licence holder both surveys give more "
+        "than the central estimate",
+    )
+    # Counting licence holders of any class for car drivers instead of car-licence holders.
+    any_class = licence_class.xs(driver_risk.ANY_LICENCE, level="denominator")
+    car_class = licence_class.xs(driver_risk.CAR_LICENCE, level="denominator")
+    holding = {
+        sex: float(car_class.loc[("75+", "involved_per_1000_licences"), f"holder_years_{sex}"])
+        / float(any_class.loc[("75+", "involved_per_1000_licences"), f"holder_years_{sex}"])
+        for sex in ("men", "women")
+    }
+    lowered = car_class.ratio / any_class.ratio.reindex(car_class.index) - 1
+    _check(
+        bool((lowered > 0).all())
+        and lowered.xs("involved_per_1000_licences", level="measure").idxmax() == "75+"
+        and holding["men"] < holding["women"],
+        "counting holders of a licence of any class would lower every ratio per licence holder, "
+        "most at 75 and over, where fewer of the men than of the women hold a car licence",
+    )
+    motor = sex_ratios.loc[("motor", "18+", "deaths_per_million_licences")]
+    _check(
+        all(
+            float(sex_ratios.loc[("motor", "18+", m), "low"]) > float(adult.loc[m, "high"])
+            for m in driver_risk.PER_LICENCE_MEASURES
+        ),
+        "across all motor-vehicle drivers the gaps between men and women per licence holder are "
+        "wider than among car drivers",
+    )
+    # The distance model against the straight-line distance itself, which the trip files give
+    # from 2025 and the model never reads: close in every band under 100 km, too high in the
+    # open band over 100 km, and within a few percent over all bands, at every age.
+    validation = read_table("emef_band_validation")
+    every_age = validation[validation.age4 == exposure.ALL_AGES].set_index("distance_band")
+    open_band = every_age.loc[exposure.BAND_LABELS[max(exposure.BAND_LABELS)]]
+    closed = every_age.drop(index=[open_band.name, exposure.ALL_BANDS])
+    all_bands = every_age.loc[exposure.ALL_BANDS]
+    age_gap = (
+        validation[
+            (validation.distance_band == exposure.ALL_BANDS)
+            & (validation.age4 != exposure.ALL_AGES)
+        ].model_to_measured
+        - 1
+    )
+    closed_gap = float((closed.model_to_measured - 1).abs().max())
+    _check(
+        bool(validation.model_to_measured.notna().sum() >= 0.6 * len(validation))
+        and closed_gap < 0.1
+        and float(open_band.model_to_measured) > 1.2
+        and int(open_band.sample_trips) >= publication.MIN_SAMPLE_OBSERVATIONS
+        and 0 < float(all_bands.model_to_measured) - 1 < 0.05
+        and float(age_gap.min()) < 0 < float(age_gap.max())
+        and float(age_gap.abs().max()) < 0.05,
+        "against the straight-line distance itself, the band model is within a tenth of it in "
+        "every band under 100 km, too high over 100 km, a little high over all bands, and within "
+        "a twentieth at every age, above at some and below at others",
+    )
+    # The kilometres the survey covers, and the employed share of its older respondents.
+    covered = float(parts.loc["working days", "share_least_explained"])
+    _check(0.45 < covered < 0.55, "the survey's working days cover about half of DGT's km")
+    # DGT's car kilometres for the year come from its latest exercise, an exercise of its own: made
+    # by a new method, or, for cars, by refitting the car model of the latest new method to the
+    # year's inspections. The step in its car mean from the exercise before mixes any change in
+    # driving with that change or that refit.
+    exercises = read_table("risk_km_crosscheck").set_index("year")
+    _check(
+        int(exercises.index.max()) == YEAR
+        and not bool(exercises.loc[YEAR, "comparable_with_year_before"]),
+        "DGT's kilometres for the year are its latest exercise, made unlike the year before's",
+    )
+    method_step = float(exercises.loc[YEAR, "car_mean_change"])
+    # The first exercise made by a new method, which DGT says changed some values; any later one
+    # extends that method.
+    first_new_method = min(
+        int(year)
+        for year, comparable in exercises.comparable_with_year_before.astype(bool).items()
+        if year > exercises.index.min() and not comparable
+    )
+    # A later exercise of that method is described as its report gives it, in the words the other
+    # pages read (``risk_trends.KM_LATER_EXERCISES``): its car model refitted, every other vehicle
+    # type's with other variables.
+    _check(
+        YEAR == first_new_method or YEAR in risk_trends.KM_LATER_EXERCISES,
+        "a later exercise of DGT's new kilometre method has its description",
+    )
+    later_exercise = (
+        risk_trends.KM_LATER_EXERCISES[YEAR][0] if YEAR in risk_trends.KM_LATER_EXERCISES else ""
+    )
+    survey = employment[employment.source.str.startswith("EMEF")].set_index("year")
+    census = float(employment[employment.source.str.startswith("census")].employed_share.iloc[0])
+    recent = survey.loc[list(exposure.CONTEMPORARY_YEARS), "employed_share"]
+    _check(
+        bool((recent > 1.3 * census).all()),
+        "the survey's employed share at 65+ exceeds the census share in the contemporary years",
+    )
+    level_65 = "km_per_resident_65+"
+    employment_effect = 1 - float(
+        emef_choices.loc["older sample", level_65] / emef_choices.loc["central", level_65]
+    )
+    # The working-day comparison in Barcelona: each of the three counts under every version of the
+    # kilometres (the three the table shows and the two more the notes give).
+    older_by = {
+        name: part.set_index("denominator")
+        for name, part in city_all[city_all.age4 == "65+"].groupby("numerator", sort=False)
+    }
+    city_older = older_by[city_design.NUMERATORS[0]]
+    city_65 = city_older.loc[list(city_design.VERSIONS)]
+    more_versions = city_older.loc[list(city_design.MORE_VERSIONS)]
+    middle = city_older.loc[city_design.VERSIONS[1]]
+    city_young = city[(city.age4 == "18-29") & city.denominator.isin(city_design.VERSIONS)]
+    _check(
+        bool((city[city.age4 == "18-29"].ratio_to_45_64 > 1.8).all()),
+        "in Barcelona on working days, drivers aged 18-29 are at about twice the 45-64 rate or "
+        "more under every version of the kilometres",
+    )
+    # The first and last versions bound the residents' kilometres inside the city, not the ratio:
+    # drivers aged 45-64 make more of their city driving on crossing trips (at every cap), so
+    # counting none of each crossing trip gives the older drivers the lowest ratio, and the
+    # highest comes from a version between the two extremes.
+    km = city.pivot(index="denominator", columns="age4", values="billion_km")
+    internal = km.loc[city_design.VERSIONS[0]]
+    crossing_share = 1 - internal / km.drop(index=city_design.VERSIONS[0])
+    _check(
+        city_older.ratio_to_45_64.idxmin() == city_design.VERSIONS[0]
+        and city_older.ratio_to_45_64.idxmax()
+        not in (city_design.VERSIONS[0], city_design.VERSIONS[-1])
+        and bool((crossing_share["45-64"] > crossing_share["65+"]).all()),
+        "in Barcelona, counting none of each crossing trip gives the older drivers the lowest "
+        "ratio, as drivers aged 45-64 make more of their city km on crossing trips, and neither "
+        "extreme gives the highest",
+    )
+    young_respondents = int(
+        city.set_index(["denominator", "age4"]).loc[
+            (city_design.VERSIONS[0], "18-29"), "respondents_with_km"
+        ]
     )
     _check(
-        np.isclose(float(whole.low), older_range["75+"][0])
-        and np.isclose(float(whole.high), older_range["75+"][1])
-        and np.isclose(float(whole.clear_low), clear["75+"][0])
-        and np.isclose(float(whole.estimate), float(bcn_75.ratio_to_45_64)),
-        "the breakdown's first row is the sensitivity range, and it starts from the Barcelona "
-        "profile's Madrid-pattern estimate",
+        young_respondents < 100,
+        "the inside-city kilometres at 18-29 rest on few survey respondents",
     )
-    racc = older_variants[older_variants.assumption == national.RACC_SPLIT]
+    # The trip motive the police recorded, and the two other counts.
+    by_age = city[city.denominator == city_design.VERSIONS[0]].set_index("age4")
+    motive_unknown = float(
+        (by_age.motive_not_recorded_share * by_age.drivers_involved).sum()
+        / by_age.drivers_involved.sum()
+    )
+    motive_unknown_65 = float(by_age.loc["65+", "motive_not_recorded_share"])
     _check(
-        str(highest_75.profile) == national.MADRID_METHOD
-        and str(highest_75.remainder_mix) == coverage_design.LONG_DISTANCE_MIX
-        and str(highest_75.assumption) == national.LICENCE_SPLIT,
-        "the top of the 75+ range combines Madrid's profile, the long-journey mix for the "
-        "unexplained km and the licence split",
+        0.4 < motive_unknown < 0.6 and bool((by_age.motive_not_recorded_share > 0.4).all()),
+        "the police recorded no trip motive for about half of the drivers of known age, and for "
+        "more than two in five in every age group",
     )
+    on_duty = older_by[city_design.NUMERATORS[1]]
+    refused = older_by[city_design.NUMERATORS[2]]
     _check(
-        float(racc.ratio_75_plus.min()) == clear["75+"][0]
-        or np.isclose(float(racc.ratio_75_plus.min()), clear["75+"][0]),
-        "the lowest unmarked combination uses the RACC limit",
+        bool((on_duty.ratio_to_45_64 > city_older.ratio_to_45_64.reindex(on_duty.index)).all()),
+        "leaving out the drivers recorded as on duty raises the older drivers' ratio in Barcelona "
+        "under every version of the kilometres",
     )
-    madrid_intervals = [joint_interval(row) for _, row in city_madrid.iterrows()]
-    # Where each interval lies against the 45-64 rate; a lower end within Monte Carlo error of it
-    # is said to end at about it, since another set of replicates could put it on either side.
-    sides = []
-    for _, row in city_madrid.iterrows():
-        _check(
-            float(row.ratio_high) - 1 > MC_MARGIN * float(row.mc_se_high),
-            "in Barcelona every interval of the Madrid split reaches above the 45-64 rate",
+    on_duty_top = on_duty.loc[on_duty.ratio_to_45_64.idxmax()]
+    # Every interval at 65+ under every count and version includes 1 or reaches it (an end within
+    # MC_MARGIN Monte Carlo errors of 1, which the notes call starting at 1.0, as it prints),
+    # except the highest, with the on-duty drivers left out, whose lower end lies clear above 1.
+    # The notes say so beside that interval.
+    every_older = city_all[city_all.age4 == "65+"].set_index(["numerator", "denominator"])
+    others = every_older.drop(index=(city_design.NUMERATORS[1], on_duty_top.name))
+    _check(
+        all(
+            side(row) == INCLUDES
+            or (side(row) == REACHES and joint_interval(row).startswith("1.0–"))
+            for _, row in others.iterrows()
         )
-        if abs(float(row.ratio_low) - 1) < MC_MARGIN * float(row.mc_se_low):
-            sides.append("about")
-        else:
-            sides.append("above" if float(row.ratio_low) > 1 else "includes")
+        and side(on_duty_top) == ABOVE,
+        "in Barcelona, every interval at 65+ under every count and version includes 1 or starts "
+        "at 1.0, except the highest, with the on-duty drivers left out, which lies above 1",
+    )
+    refused_drop = city_older.ratio_to_45_64.reindex(refused.index) - refused.ratio_to_45_64
     _check(
-        len(sides) == 3 and "includes" in sides,
-        "in Barcelona at least one interval of the Madrid split includes the 45-64 rate",
+        bool((refused_drop > 0).all()),
+        "leaving out the crashes whose only casualties refused care lowers the older drivers' "
+        "ratio in Barcelona under every version of the kilometres",
     )
-    # The former figure, which divided the drivers by the kilometres of cars registered to owners
-    # of each age (35-54 the reference).
-    former_75 = float(owner.loc["75+", "ratio_to_reference"])
-    cars_per_holder = check.xs(
-        "Cars registered to private owners per B-licence holder", level="check"
-    ).value
+    # The latest edition alone, the crashes' year, as a sensitivity: a third of the sample, so
+    # the inside-city kilometres at 18-29 fall below the survey's minimum and are left empty.
+    latest = read_table("risk_barcelona_latest_survey")
+    latest_year = int(latest.survey_year.iloc[0])
+    latest_older = latest[latest.age4 == "65+"].set_index("denominator")
+    latest_top = latest_older.loc[latest_older.ratio_to_45_64.idxmax()]
+    empty = latest[latest.suppressed]
+    # That edition alone raises the older drivers' ratio above its value on the editions pooled,
+    # in every version of the kilometres, so the notes say so beside it.
+    pooled_older = city_older.ratio_to_45_64
     _check(
-        0.9 < former_75 < 1.1
-        and str(owner.reference.iloc[0]) == "35-54"
-        and float(cars_per_holder["75+"]) > 1 > float(cars_per_holder["65-74"]),
-        "the former figure put drivers aged 75+ at about the 35-54 rate per owner km, and owners "
-        "aged 75+ have more cars than car-licence holders",
+        set(latest.numerator) == {city_design.NUMERATORS[0]}
+        and set(latest_older.index) == set(pooled_older.index)
+        and bool((latest_older.ratio_to_45_64 > pooled_older.reindex(latest_older.index)).all()),
+        "on the latest edition alone the older drivers' ratio in Barcelona is higher in every "
+        "version of the kilometres than on the editions pooled",
     )
-
-    def spread(group: str) -> str:
-        return _fmt_span(float(ranges.loc[group, "min"]), float(ranges.loc[group, "max"]))
-
-    older_75 = _fmt_span(*older_range["75+"])
-    full_75 = _to(*older_range["75+"])
-    madrid_pattern = (
-        "if people aged 75 and over drive as much less than those aged 65–74 as in Madrid in "
-        f"{madrid_year}"
+    _check(
+        latest_year == max(exposure.CONTEMPORARY_YEARS) == CITY_YEAR
+        and list(empty.age4) == ["18-29"]
+        and list(empty.denominator) == [city_design.VERSIONS[0]]
+        and int(empty.respondents_with_km.iloc[0]) < publication.MIN_SAMPLE_OBSERVATIONS
+        and not bool(latest_older.suppressed.any())
+        and latest_top.name == city_design.VERSIONS[-1]
+        and side(latest_top) == ABOVE
+        and all(
+            side(row) == INCLUDES
+            or (side(row) == REACHES and joint_interval(row).startswith("1.0–"))
+            for name, row in latest_older.iterrows()
+            if name != city_design.VERSIONS[-1]
+        ),
+        "on the latest survey edition alone, the crashes' year, only the inside-city kilometres "
+        "at 18-29 fall below the survey's minimum; at 65 and over the highest ratio, counting "
+        "crossing trips in full, has an interval above 1, and the other versions' include 1 or "
+        "start at 1.0",
     )
-    direction = OLDER_CONCLUSION[tier]
     return SimpleNamespace(**locals())
+
+
+def _p_value(p: float) -> str:
+    """A p-value as the notes print it, in HTML: 'p &lt; 0.001', or to three decimals."""
+    return "p &lt; 0.001" if p < 0.001 else f"p = {p:.3f}"
+
+
+def lowest_licence_provinces(f: SimpleNamespace) -> str:
+    """'the two provinces' or 'two of the three provinces': where the two surveys' provinces stand
+    among Spain's when ranked by licence holding at 18-29 relative to 45-64, lowest first."""
+    last = int(f.source_provinces["rank"].max())
+    return "the two provinces" if last == 2 else f"two of the {LOWEST_PROVINCES[last]} provinces"
+
+
+def _young_licence(f: SimpleNamespace) -> str:
+    """'0.61 times as often in both, against 0.69 in Spain': licence holding at 18-29 over 45-64 in
+    the two surveys' provinces and in Spain, each over the residents of those ages."""
+    ratios = [
+        f"{float(f.licence.loc[code, 'ratio_18_29_to_45_64']):.2f}"
+        for code in (national.BARCELONA_PROVINCE, national.MADRID_PROVINCE)
+    ]
+    both = (
+        f"{ratios[0]} times as often in both"
+        if ratios[0] == ratios[1]
+        else (f"{ratios[0]} and {ratios[1]} times as often")
+    )
+    return f"{both}, against {float(f.licence.loc['Spain', 'ratio_18_29_to_45_64']):.2f} in Spain"
+
+
+def _lowest(f: SimpleNamespace, groups: list[str]) -> str:
+    """Why the direction is only suggested at ``groups``: the profile each one's lowest
+    alternative comes from, whose own sampling error takes it to 1 (:func:`ranges.lowest_text`)."""
+    return alternatives.lowest_text([(LABELS[g], str(f.ends[g]["profile"])) for g in groups])
 
 
 def _per_km_alt(f: SimpleNamespace) -> str:
     """The text of the chart of involvement per kilometre, for a reader who cannot see it."""
+    shown = ("18-29", "30-44", "65-74", "75+")
     rows = [
-        f"{LABELS[g]} {float(f.central.loc[g, 'involved_ratio']):.2f} "
-        f"({_ci(f.central.loc[g], 'involved_ratio', ' to ')})"
-        for g in ("18-29", "30-44")
+        f"{LABELS[g]} {f.per_km[g]['ratio']} (sampling interval {f.per_km[g]['interval']}, "
+        f"range {f.per_km[g]['range']})"
+        for g in shown
     ]
-    rows += [
-        f"{label} {float(row.ratio_to_45_64):.2f} ({joint_interval(row, sep=' to ')})"
-        for label, row in (("65–74", f.cond_65), ("75 and over", f.cond_75))
-    ]
+    # As the caption says: where the range includes 1, a difference is not established.
+    unsettled = _join(
+        [f"at {LABELS[g]}" for g in shown if f.per_km[g]["low"] < 1 < f.per_km[g]["high"]]
+    )
+    settled = (
+        f" {unsettled[0].upper()}{unsettled[1:]} the range includes 1, so a difference from "
+        "45–64 is not established."
+        if unsettled
+        else ""
+    )
+    # Where every alternative lies above 1 but the sampling error of the profile the lowest comes
+    # from takes it to 1, a higher rate is only suggested.
+    groups = [g for g in shown if g in f.suggested]
+    hinted = _join([f"at {LABELS[g]}" for g in groups])
+    if hinted:
+        settled += (
+            f" {hinted[0].upper()}{hinted[1:]} every alternative lies above 1, but "
+            f"{_lowest(f, groups)}, so a higher rate is only suggested."
+        )
     return (
-        f"Dot chart of car drivers involved in injury crashes per kilometre in {f.year}, as ratios "
-        "to drivers aged 45–64 (the reference, 1), on a log scale, with 95% sampling intervals: "
+        f"Dot chart of car drivers involved in injury crashes per kilometre in {YEAR}, as ratios "
+        "to drivers aged 45–64 (the reference, 1), on a log scale, each with its 95% sampling "
+        "interval as a line and the range across alternative assumptions as a band behind it: "
         + "; ".join(rows)
-        + "."
+        + ". The dots for 65–74 and 75 and over are hollow: those figures are conditional on "
+        f"Madrid's {edm2018.SURVEY_YEAR} split of the 65-and-over kilometres at 75." + settled
+    )
+
+
+def _ratio_table(f: SimpleNamespace) -> str:
+    rows = []
+    for group in (*GROUPS, "65-74", "75+"):
+        shown = f.per_km[group]
+        reference = group == REFERENCE
+        count = f.numerator.loc[group, "involved"]
+        rows.append(
+            {
+                "Age": LABELS[group] + (" (measured)" if group == "65+" else ""),
+                "Drivers involved": count,
+                "Times the 45–64 rate": "1 (reference)" if reference else shown["ratio"],
+                "95% sampling interval": "" if reference else shown["interval"],
+                "Range under other assumptions": "" if reference else shown["range"],
+            }
+        )
+    return table(
+        pd.DataFrame(rows),
+        f"Car drivers involved in injury crashes per kilometre driven, by age, Spain, {YEAR}, as "
+        "a multiple of the rate of drivers aged 45–64. The kilometres by age are estimated from "
+        "two travel surveys; the 65–74 and 75-and-over rows split the 65-and-over kilometres as "
+        "Madrid's survey does. The 95% sampling interval allows only for chance in the surveys "
+        "and the crash counts. The range is the lowest and highest ratio under the alternative "
+        "assumptions listed in the technical notes.",
+        {"Drivers involved": "int"},
+        data=("risk_national_ranges", "the ratios, intervals and ranges"),
     )
 
 
 def page_drivers(captions: dict[str, str]) -> str:
     f = _facts()
-    year, killed = f.year, f.killed
-    young, central = f.young, f.central
-    per_km_involved, per_km_killed = f.per_km_involved, f.per_km_killed
+    young, middle = f.per_km["18-29"], f.per_km["30-44"]
+    k = f.severity
+    oldest = k.loc["75+"]
+    old_deaths = (
+        f"{float(oldest.killed_ratio_to_45_64):.1f} times as often as drivers aged 45–64 "
+        f"(95% interval {_pair(oldest.killed_ratio_low, oldest.killed_ratio_high)}), and "
+        f"{float(oldest.killed_ratio_same_sex):.1f} times as often "
+        f"({_pair(oldest.killed_ratio_same_sex_low, oldest.killed_ratio_same_sex_high)}) between "
+        "drivers of the same sex"
+    )
+
+    # The groups whose direction is only suggested, each with its estimate, interval and range,
+    # but only the range where the estimate is conditional on the split at 75.
+    def _figures(group: str) -> str:
+        shown = f.per_km[group]
+        if group in OLDER_ROWS:
+            return f"range {shown['range']}"
+        return (
+            f"{shown['ratio']} times; 95% sampling interval {shown['interval']}; range "
+            f"{shown['range']}"
+        )
+
+    hinted = _join([f"{LABELS[g]} ({_figures(g)})" for g in f.suggested])
     body = summary(
-        f"Per kilometre driven, car drivers aged 18–29 in Spain in {year} were involved in injury "
-        f"crashes an estimated {float(young.involved_ratio):.2f} times as often as drivers aged "
-        "45–64. Once in a crash, drivers aged 75 and over died "
-        f"{killed['75+'] / killed[REFERENCE]:.1f} times as often as those aged 45–64, and men "
-        f"{float(f.men_fatality.ratio):.1f} times as often as women. Involvement counts every "
-        "driver in a crash, whoever caused it."
+        f"Car drivers aged 75 and over who are in an injury crash die {old_deaths}; this is "
+        "counted from the crash records and needs no estimate of distance. Per kilometre driven, "
+        f"drivers aged 18–29 are involved in injury crashes {young['ratio']} times as often as "
+        f"drivers aged 45–64 {_detail(young, long=True)}. For drivers aged {hinted} a higher "
+        "rate is only suggested: every alternative tried puts them above the 45–64 rate, but "
+        f"{_lowest(f, f.suggested)}. For drivers aged 65–74 a difference from 45–64 is not "
+        f"established ({f.per_km['65-74']['ratio']} times; interval "
+        f"{f.per_km['65-74']['interval']}; range {f.per_km['65-74']['range']}), and the "
+        "estimates at 65–74 and 75 and over rest on the Madrid survey's split of the 65-and-over "
+        "kilometres at 75. Involvement counts every driver in a crash, whoever caused it."
     )
 
     # ------------------------------------------------------------------- per kilometre
     body += (
         '<h2 id="involvement-in-crashes-per-kilometre-driven">'
-        "Crashes per kilometre: highest among drivers aged 18–29</h2>"
+        "Crashes per kilometre: clearly higher at 18–29 than at 45–64</h2>"
         "<p>No source counts kilometres by the driver's age in Spain, so they are estimated: "
         "DGT's car kilometres are shared out by age with the average of two travel surveys' age "
-        f"profiles, the Barcelona area's ({SURVEY_YEARS}) and Madrid's ({f.madrid_year}) "
-        f'(<a href="data.html#{NOTES_ANCHOR}">method</a>).</p>'
-        "<p>Per kilometre driven, car drivers aged 18–29 were involved in injury crashes "
-        f"{float(young.involved_ratio):.2f} times as often as drivers aged 45–64 "
-        f"(95% {definition_link('Sampling interval')} {_ci(young, 'involved_ratio')}), drivers "
-        f"aged 30–44 {float(central.loc['30-44', 'involved_ratio']):.2f} times "
-        f"({_ci(central.loc['30-44'], 'involved_ratio')}) and drivers aged 65–74 "
-        f"{float(f.cond_65.ratio_to_45_64):.2f} times ({joint_interval(f.cond_65)}).</p>"
-        '<p id="ages-75-and-over">Drivers aged 75 and over were involved '
-        f"{float(f.cond_75.ratio_to_45_64):.2f} times as often (95% sampling interval "
-        f"{joint_interval(f.cond_75)}), the least certain of these figures: no survey of the "
-        "Barcelona area separates their driving from that of people aged 65–74, so it rests on "
-        "Madrid's survey alone, and under other plausible assumptions it runs from "
-        f"{f.full_75} times the 45–64 rate{f.direction} "
-        f'(<a href="data.html#{OLDER_NOTES_ANCHOR}">why</a>). Madrid survey data: '
-        f'<a href="{CRTM_URL}">Powered by CRTM</a>.</p>'
+        f"profiles, the Barcelona area's ({SURVEY_YEARS}) and Madrid's ({edm2018.SURVEY_YEAR}) "
+        f'(<a href="data.html#{NOTES_ANCHOR}">method</a>). The direction of the differences '
+        f"holds under every assumption tested at {_join([LABELS[g] for g in f.robust])}, is "
+        f"only suggested at {_join([LABELS[g] for g in f.suggested])} and is not established "
+        "at 65 and over taken together or at 65–74; their size depends on assumptions, so each "
+        "ratio is given with its 95% "
+        f"{definition_link('Sampling interval')} and the "
+        f"{definition_link('Sensitivity range', 'range under other assumptions')}: "
+        "the lowest and highest ratio when another region's profile stands for Spain, the "
+        "kilometres the survey does not cover are given another age mix, the 65-and-over "
+        "kilometres are split another way, the survey's trip distances are estimated another "
+        "way, or the drivers of unrecorded age are placed in one age group.</p>"
+    )
+    body += _ratio_table(f)
+    body += (
+        "<ul>"
+        f"<li><strong>18–29</strong>: clearly above the 45–64 rate, {young['ratio']} times, and "
+        f"above it under every alternative (range {young['range']}). Both surveys come from "
+        f"{lowest_licence_provinces(f)} where young adults hold car licences least often relative "
+        "to those aged 45–64, so the estimate more likely errs high than low "
+        f'(<a href="data.html#{NOTES_ANCHOR}">why</a>).</li>'
+        f"<li><strong>30–44</strong>: {middle['ratio']} times the 45–64 rate, and above it under "
+        f"every alternative (range {_pair(middle['low'], middle['high'], 2)}), but the lowest, "
+        f"{float(f.middle_end['end']):.2f}, comes from "
+        f"{alternatives.PROFILE_TEXT[f.middle_end['profile']]}, whose own 95% sampling interval, "
+        f"{_pair(f.middle_own.involved_ratio_low, f.middle_own.involved_ratio_high, 2)}, reaches "
+        "1 and is left out of the range, so the direction is only suggested.</li>"
+        f"<li><strong>65–74</strong>: not established. The estimate, "
+        f"{f.per_km['65-74']['ratio']} times, has a sampling interval above 1 "
+        f"({f.per_km['65-74']['interval']}) but a range of {f.per_km['65-74']['range']}, which "
+        "includes 1; like the one for 75 and over, it rests on the Madrid survey's split of the "
+        "65-and-over kilometres at 75.</li>"
+        "<li><strong>75 and over</strong>: every alternative tried lies above the 45–64 rate "
+        f"(range {f.per_km['75+']['range']}), but {_lowest(f, ['75+'])}, so the direction is "
+        "only suggested. The estimate, "
+        f"{f.per_km['75+']['ratio']} times, is a "
+        f"{definition_link('Conditional estimate', 'conditional estimate')}: it holds only if "
+        f"people aged 75 and over in Spain in {YEAR} drive as much less than those aged 65–74 as "
+        f"in Madrid in {edm2018.SURVEY_YEAR}, because the Barcelona-area survey's public files "
+        "group everyone aged 65 and over; the range takes in the other splits tried "
+        f'(<a href="data.html#{OLDER_NOTES_ANCHOR}">why</a>). Madrid survey data, processed: '
+        f'<a href="{CRTM_URL}">Powered by CRTM</a>.</li>'
+        "</ul>"
     )
     body += figure("dr1_involved_per_km", _per_km_alt(f), captions)
     body += (
@@ -1236,48 +1032,102 @@ def page_drivers(captions: dict[str, str]) -> str:
     )
 
     # ------------------------------------------------------------------- deaths once involved
+    kill = f.killed
     body += (
         '<h2 id="deaths-once-a-crash-has-happened">'
         "Deaths once a crash has happened: highest at 75 and over</h2>"
-        f"<p>Counted directly, with no kilometres, {killed['75+']:.1f} of every 1,000 car drivers "
-        f"aged 75 and over involved in an injury crash in {year} died within 30 days, and "
-        f"{killed['65-74']:.1f} at 65–74, against {killed[REFERENCE]:.1f} at 45–64. The rate "
-        "counts only the driver's own death, so it does not show whether older drivers' crashes "
-        "are more dangerous to others; like involvement, it does not show who caused a "
-        "crash.</p>"
+        f"<p>Counted directly, with no kilometres, {kill['75+']:.1f} of every 1,000 car drivers "
+        f"aged 75 and over involved in an injury crash in {YEAR} died within 30 days, and "
+        f"{kill['65-74']:.1f} at 65–74, against {kill[REFERENCE]:.1f} at 45–64: "
+        f"{float(k.loc['75+', 'killed_ratio_to_45_64']):.1f} times the 45–64 rate at 75 and over "
+        f"(95% interval {_pair(k.loc['75+', 'killed_ratio_low'], k.loc['75+', 'killed_ratio_high'])}) "
+        f"and {float(k.loc['65-74', 'killed_ratio_to_45_64']):.1f} times at 65–74 "
+        f"({_pair(k.loc['65-74', 'killed_ratio_low'], k.loc['65-74', 'killed_ratio_high'])}). "
+        "Between drivers of the same sex, men against men and women against women, the ratios "
+        f"are lower: {_same_sex(k.loc['75+'])} at 75 and over and {_same_sex(k.loc['65-74'])} at "
+        f"65–74, as {_fmt_pct(float(k.loc['75+', 'men_share_of_involved']), 0)} of the drivers "
+        "aged 75 and over involved were men, against "
+        f"{_fmt_pct(float(k.loc[REFERENCE, 'men_share_of_involved']), 0)} at 45–64, and men die "
+        "more often once involved. "
+        "The rate counts only the driver's own death, so it does not show whether older "
+        "drivers' crashes are more dangerous to others; like involvement, it does not show who "
+        "caused a crash. It covers injury crashes recorded by the police, and DGT's tables do "
+        "not cross the driver's age with the type of crash, the vehicle's age or seat-belt use, "
+        "so the ratio cannot be adjusted for them. If the records missed more of older drivers' "
+        "non-fatal injury crashes than of younger drivers', the ratio would overstate the "
+        "difference: with every driver's death recorded and none of the drivers aged 45–64 "
+        f"missing, about {_fmt_pct(f.missing_for_two, 0)} of the drivers aged 75 and over "
+        "involved in injury crashes would have to be missing from the records for the "
+        f"{float(k.loc['75+', 'killed_ratio_to_45_64']):.1f} at 75 and over to fall to 2.</p>"
     )
     body += figure(
         "dr2_killed_per_involved",
-        f"Dot chart of private-car drivers killed per 1,000 involved in an injury crash in {year}, "
-        f"by age, with 95% intervals. The rate is {killed['18-29']:.1f} at 18–29, "
-        f"{killed['30-44']:.1f} at 30–44, {killed[REFERENCE]:.1f} at 45–64, "
-        f"{killed['65-74']:.1f} at 65–74 and {killed['75+']:.1f} at 75 and over.",
+        f"Dot chart of private-car drivers killed per 1,000 involved in an injury crash in {YEAR}, "
+        f"by age, with 95% intervals. The rate is {kill['18-29']:.1f} at 18–29, "
+        f"{kill['30-44']:.1f} at 30–44, {kill[REFERENCE]:.1f} at 45–64, "
+        f"{kill['65-74']:.1f} at 65–74 and {kill['75+']:.1f} at 75 and over.",
         captions,
     )
 
     # ------------------------------------------------------------------- men and women
+    ratios = f.adult
+    inv, dead, young_sex = f.involved_sex, f.killed_sex, f.young_sex
+    men_involved = ratios.loc["involved_per_1000_licences"]
+    men_killed = ratios.loc["deaths_per_million_licences"]
+    men_fatality = ratios.loc["deaths_per_1000_involved"]
+    most, least = f.once_bands.loc[f.once_high], f.once_bands.loc[f.once_low]
     body += (
         '<h2 id="men-and-women">Men and women: men die far more often</h2>'
-        "<p>Per kilometre, estimated in the same way, male car drivers were involved in injury "
-        f"crashes {float(per_km_involved.ratio_men_to_women):.2f} times as often as female "
-        f"drivers (95% sampling interval {ci_km(per_km_involved)}), a gap small enough that "
-        "other assumptions about who drives how far could reverse it, and they were killed "
-        f"{float(per_km_killed.ratio_men_to_women):.2f} times as often "
-        f"({ci_km(per_km_killed)}). Per licence holder, pooling {f.sex_years}, men were involved "
-        f"{float(f.men_involved.ratio):.2f} times as often as women ({_ci95(f.men_involved)}), "
-        "which on the estimated kilometres comes from their driving further; once involved, "
-        "they died "
-        f"{float(f.men_fatality.ratio):.2f} times as often ({_ci95(f.men_fatality)}), in every "
-        f"age band (Figure {figure_ref('a3_sex_ratios')}).</p>"
+        f"<p>Per kilometre in {YEAR}, estimated in the same way, male car drivers aged 18 and "
+        "over were involved in injury crashes "
+        f"{float(inv.ratio_men_to_women):.2f} times as often as female drivers (95% sampling "
+        f"interval {_interval(inv, 2)}; range across the regional profiles "
+        f"{_pair(inv.range_low, inv.range_high, 2)}), and "
+        f"{float(inv.ratio_age_adjusted):.2f} times as often at equal age "
+        f"({_interval(inv, 2, 'age_adjusted')}; range "
+        f"{_pair(inv.age_adjusted_range_low, inv.age_adjusted_range_high, 2)}). Both ranges "
+        "span 1, so neither sex is shown to be involved more often for the distance driven. Men "
+        f"were killed {float(dead.ratio_men_to_women):.1f} times as often per kilometre "
+        f"({_interval(dead, 1)}; range {_pair(dead.range_low, dead.range_high)}). By age, the "
+        "central estimate puts men aged 18–29 above women, at "
+        f"{float(young_sex.ratio_men_to_women):.1f} times their rate per kilometre "
+        f"({_interval(young_sex, 1)}), and men aged 30–44 and 45–64 below them, at "
+        f"{float(f.middle_sex[0].ratio_men_to_women):.2f} and "
+        f"{float(f.middle_sex[1].ratio_men_to_women):.2f} times "
+        f"({_interval(f.middle_sex[0], 2)} and {_interval(f.middle_sex[1], 2)}), but at every "
+        "age the range across the regional profiles includes 1: "
+        f"{_pair(young_sex.range_low, young_sex.range_high)} at 18–29, the lowest from "
+        f"{list(exposure.AREAS)[0]} alone, and "
+        f"{_pair(f.middle_sex[0].range_low, f.middle_sex[0].range_high, 2)} and "
+        f"{_pair(f.middle_sex[1].range_low, f.middle_sex[1].range_high, 2)}.</p>"
+        f"<p>Per car-licence holder, pooling {f.sex_years}, men were involved "
+        f"{float(men_involved.ratio):.2f} times as often as women "
+        f"({_pair(men_involved.low, men_involved.high, 2)}), and "
+        f"{float(men_involved.ratio_age_adjusted):.2f} times at equal age "
+        f"({_pair(men_involved.age_adjusted_low, men_involved.age_adjusted_high, 2)}), since men "
+        "holding a car licence are older. On the central estimate of the kilometres, men's "
+        "excess per licence holder at 30–64 is accounted for by their driving further; at "
+        "18–29 men were also involved more often per kilometre. Once involved, men died "
+        f"{float(men_fatality.ratio):.2f} times as often "
+        f"({_pair(men_fatality.low, men_fatality.high, 2)}), and "
+        f"{float(men_fatality.ratio_age_adjusted):.2f} times at equal age "
+        f"({_pair(men_fatality.age_adjusted_low, men_fatality.age_adjusted_high, 2)}), since the "
+        "men involved are older. Men's rates were above women's on all three measures in every "
+        f"age band; once involved, the ratio ran from {float(most.ratio):.2f} at "
+        f"{most.band_label} to {float(least.ratio):.2f} at {least.band_label} (95% interval "
+        f"{_pair(least.low, least.high, 2)}; Figure {figure_ref('a3_sex_ratios')}).</p>"
     )
     body += figure(
         "a3_sex_ratios",
-        f"Ratios of men's to women's rates for private-car drivers, {f.sex_years}, overall and by "
-        "age band: involvement in injury crashes per licence holder, deaths per licence holder, "
-        "and deaths per driver involved. Men's rates are above women's on all three measures "
-        f"in every age band; at 18 and over men were involved {float(f.men_involved.ratio):.2f} "
-        f"times as often, killed {float(f.men_killed.ratio):.2f} times as often per licence "
-        f"holder and {float(f.men_fatality.ratio):.2f} times as often once involved.",
+        f"Ratios of men's to women's rates for private-car drivers, {f.sex_years}, overall, at "
+        "equal age and by age band: involvement in injury crashes per car-licence holder, deaths "
+        "per car-licence holder, and deaths per driver involved. Men's rates are above women's on "
+        "all three measures in every age band; at 18 and over men were involved "
+        f"{float(men_involved.ratio):.2f} times as often, killed {float(men_killed.ratio):.2f} "
+        f"times as often per car-licence holder and {float(men_fatality.ratio):.2f} times as "
+        f"often once involved, and at equal age {float(men_involved.ratio_age_adjusted):.2f}, "
+        f"{float(men_killed.ratio_age_adjusted):.2f} and "
+        f"{float(men_fatality.ratio_age_adjusted):.2f} times as often.",
         captions,
     )
 
@@ -1289,44 +1139,20 @@ def page_drivers(captions: dict[str, str]) -> str:
     )
     body += downloads(
         [
-            (
-                "risk_national_rates",
-                "involvement and deaths per km by age, every method and kilometre total",
-            ),
-            ("risk_national_sensitivity", "the ratios under every alternative choice"),
-            ("risk_national_shares", "share of car kilometres by age, every method"),
+            ("risk_national_ranges", "involvement and deaths per km by age: ratios and ranges"),
+            ("risk_national_rates", "involvement and deaths per km by age, every profile"),
+            ("risk_national_shares", "share of car kilometres by age, every profile"),
             ("risk_national_numerator", "drivers involved and killed by age"),
-            ("risk_weekend_sensitivity", "the ratios under other weekend and holiday age mixes"),
-            ("risk_coverage", "the coverage of DGT's kilometres: what they are made of"),
-            ("risk_coverage_evidence", "the evidence behind the coverage of DGT's kilometres"),
-            ("risk_coverage_mixes", "age mixes for the kilometres the survey does not cover"),
-            (
-                "risk_coverage_scenarios",
-                "the ratios under every age mix for those kilometres, with each profile",
-            ),
-            ("risk_licence_prevalence", "car-licence holders per resident, Spain and province"),
-            ("emef_employment_benchmark", "survey's employed share at 65 and over"),
-            ("risk_owner_age_comparison", "owner-age against driver-age kilometres"),
-            ("q7_km_by_owner_age", "DGT kilometres by owner age"),
+            ("risk_older_split", "65–74 and 75 and over under each split"),
             ("risk_severity_and_licences", "deaths once involved, by age"),
-            ("risk_barcelona_rates", "Barcelona working days, three versions of the kilometres"),
-            ("risk_barcelona_day_type", "Barcelona crashes by type of day"),
-            ("risk_older_split", "65–74 and 75 and over under the four splits"),
-            (
-                "risk_older_sensitivity",
-                "65–74 and 75 and over under every alternative, with what each row implies",
-            ),
-            ("risk_older_extremes", "sampling intervals at the ends of the 75+ range"),
-            ("risk_older_decomposition", "what moves the 75+ figure, one choice at a time"),
-            ("risk_older_reference_checks", "the checks the 75+ estimate is read against"),
-            ("emef_routing_older", "the survey's 65+ sample: share identified as aged 75+"),
-            ("risk_barcelona_older", "65–74 and 75 and over in Barcelona"),
-            ("edm_older_split", "Madrid survey: driving at 65–74 and at 75 and over"),
-            ("risk_sex_per_km", "men against women per km"),
-            ("drivers_sex_ratios", "men against women per licence holder and once involved"),
-            ("drivers_sex_rates", "rates by sex and age"),
-            ("drivers_sex_b_licence", "men against women per car-licence holder"),
-            ("drivers_sex_trend", f"rates by sex and year, {f.trend_years}"),
+            ("risk_coverage", "what DGT's car kilometres are made of"),
+            ("risk_barcelona_rates", "Barcelona working days, every version of the kilometres"),
+            ("emef_exposure_contemporary", "car-driving kilometres per resident, EMEF"),
+            ("emef_employment_benchmark", "the survey's employed share at 65 and over"),
+            ("drivers_sex_ratios", "men against women per car-licence holder and once involved"),
+            ("drivers_sex_rates", "the rates of men and women behind those ratios"),
+            ("risk_sex_per_km", "men against women per kilometre"),
+            ("risk_sex_per_km_by_age", "men against women per km, by age and regional profile"),
         ],
         method=(EXPOSURE_DOC, "how the kilometres by age were estimated"),
     )
@@ -1340,508 +1166,432 @@ def page_drivers(captions: dict[str, str]) -> str:
 
 
 # ----------------------------------------------------------------------------- technical notes
-def _per_km_notes(f: SimpleNamespace) -> str:
-    """How the kilometres by age were estimated and what the sensitivity range spans, deaths per
-    kilometre, the check in Barcelona, men and women, drivers of unrecorded age and the former
-    owner-age figure."""
-    year = f.year
-    young, older_all, ranges = f.young, f.older_all, f.ranges
-    body = (
-        f'<h2 id="{NOTES_ANCHOR}">Driver age and sex: kilometres and crashes per kilometre</h2>'
-        "<p>These notes give the method and the checks behind the rates per kilometre on the "
-        f'<a href="drivers.html">drivers page</a>; <a href="{EXPOSURE_DOC}">the exposure '
-        "study</a> gives them in full. No national source "
-        "counts kilometres by the age of the driver. The EMEF, the working-day mobility survey of "
-        "the province of Barcelona, records the car trips its respondents drove on one working "
-        "day, with each trip's duration and, from "
-        f"{emef_variables.DISTANCE_FROM}, its straight-line distance in bands, from which each "
-        f"trip's kilometres are estimated. Its {SURVEY_YEARS} editions give each age group's "
-        "car-driver kilometres per resident, by sex.</p>"
-        f"<p>Madrid's {f.madrid_year} household travel survey (the Encuesta Domiciliaria de "
-        "Movilidad of the Consorcio Regional de Transportes de Madrid) gives the same measure "
-        "for the Madrid region, by exact age. Each survey's kilometres per resident are applied "
-        "to the population of Spain, which gives each age group's share of the kilometres. "
-        "Neither region stands for Spain, and the two disagree most at 65 and over, so the "
-        "estimate uses the average of the two shares, giving each survey equal weight; the "
-        "Barcelona-area survey's 65-and-over kilometres are first put on Spain's mix of ages at "
-        "65–74 and 75 and over, using Madrid's split between them.</p>"
-        + _share_table(f.share_of_km)
-        + "<p>These shares divide DGT's "
-        f"{YEAR} car kilometres from inspection odometer readings, less taxis and ride-hailing "
-        "cars (whose drivers are outside both counts). The drivers involved are DGT's count of "
-        f"private-car drivers in injury crashes in {year}.</p>"
-        f"<p>Over the {f.working} working days of {year} (weekdays less public holidays), the "
-        f"Barcelona-area survey's driving comes to {_fmt_pct(f.survey_cover, 0)} of those "
-        "kilometres. Both surveys describe weekdays (Madrid's, Monday to Thursday), so the "
-        "estimate gives the rest the same age mix; the tests below measure what the rest is made "
-        "of and give it other age mixes.</p>"
-    )
-    body += _rates_table(f.central, ranges, f.level, year)
-    body += (
-        "<p>The 95% sampling interval reflects only sampling error in the survey and chance "
-        "variation in the crash counts. It is probably too narrow, because the resampling "
-        "treats respondents as independent although the survey samples them in clusters. The "
-        "sensitivity range adds the other choices (to see them, "
-        f"{_open_link(SOURCES_ANCHOR, SOURCES_TITLE)}).</p>"
-        "<h3>What the sensitivity range spans</h3>"
-        "<p>The sensitivity range spans every alternative tested, each survey's profile alone "
-        "among them; the estimate lies inside it for every age group. The alternatives below "
-        "vary one choice at a time from the Barcelona-area survey's profile, the starting point "
-        "of the analysis before the two profiles were averaged.</p>"
-        "<p>For drivers aged 18–29 the largest of these choices is which region's age profile "
-        "stands in for Spain's "
-        f"({_fmt_span(float(f.regional_young['min']), float(f.regional_young['max']))}). "
-        "Carrying the survey's driving per licence holder rather than per resident to Spain "
-        f"gives {float(f.licence.loc['18-29', 'involved_ratio']):.2f}, because young people in "
-        "the province of Barcelona hold car licences less often than in Spain as a whole.</p>"
-        "<p>For 65 and over the treatments of trip distances give "
-        f"{_fmt_span(float(f.distance_old['min']), float(f.distance_old['max']))}. Leaving out "
-        "the long trips that have no distance band raises the ratio most. This group is the most "
-        "sensitive to these treatments: trips of 100 km or more and trips with no distance band "
-        f"are {_fmt_pct(float(f.long_trips.loc['65+', 'share_of_trips']))} of its trips but "
-        f"carry {_fmt_pct(float(f.long_trips.loc['65+', 'share_of_km']), 0)} of its kilometres, "
-        f"against {_fmt_pct(float(f.long_trips.loc[REFERENCE, 'share_of_km']), 0)} at 45–64. A "
-        "different age mix on weekends lowers the ratio to "
-        f"{_fmt_span(float(f.weekend['min']), float(f.weekend['max']))}. The regional profiles "
-        f"give {_fmt_span(float(f.regional_old['min']), float(f.regional_old['max']))}, from "
-        "Barcelona city's to the Madrid survey's.</p>"
-    )
-    share_span, part, remainder = f.share_span, f.part, f.remainder
-    dgt_low, dgt_high = float(f.dgt_regional.min()), float(f.dgt_regional.max())
-    body += (
-        "<p>The other half of DGT's kilometres is not measured by age, but most of it can be "
-        "sized from the sources this site uses (for each part, "
-        f"{_open_link(COVERAGE_ANCHOR, COVERAGE_TITLE)}):</p>"
-        "<ul>"
-        f"<li>Weekends and public holidays, {f.non_working} days in {year}, add "
-        f"{share_span('non-working days')} of DGT's total if each carries "
-        f"{_fmt_pct(national.NON_WORKING_RATIOS[0], 0)} to "
-        f"{_fmt_pct(national.NON_WORKING_RATIOS[1], 0)} of a working day's driving. "
-        f"{coverage_design.MOVILIA_DAILY} counted {f.weekend_trips:.2f} times as many car trips, "
-        "drivers and passengers together, on an average weekend day as on a working day, and "
-        f"weekend trips of all modes lasted {f.weekend_minutes:.2f} times as long.</li>"
-        "<li>Spain drives more per resident than the province of Barcelona: "
-        f"{float(f.regional.iloc[0]):.2f} times as many car trips per resident in "
-        f"{coverage_design.MOVILIA_DAILY}, and {dgt_low:.2f} to {dgt_high:.2f} times "
-        f"Catalonia's car kilometres per resident in DGT's {year} figures. The difference adds "
-        f"{share_span('regional level')}.</li>"
-        "<li>The work trips of people who drive for a living, which the survey counts but does "
-        f"not describe, add {share_span(PROFESSIONAL_PART)}.</li>"
-        "<li>The months outside the survey's fieldwork change the total by "
-        f"{share_span('months outside the fieldwork')}, judged by fuel sales and toll-motorway "
-        "traffic.</li>"
-        "</ul>"
-        "<p>At their lowest these parts leave "
-        f"{_fmt_pct(remainder[1], 0)} of DGT's total unexplained; at their highest they exceed "
-        f"it by {_fmt_pct(-remainder[0], 0)}. Cars registered to companies "
-        f"({_fmt_pct(part('cars registered to companies')[0], 0)} of the total) and hire cars "
-        f"({_fmt_pct(part('car hire without driver')[0], 0)}) are driven within these parts, "
-        "not beside them; hire cars also bound the driving that visitors from abroad do in "
-        "Spanish cars.</p>"
-    )
-    body += technical(COVERAGE_TITLE, _coverage_table(f.parts), COVERAGE_ANCHOR)
-    body += (
-        "<p>The central estimate gives all of these parts the survey's working-day age mix. To "
-        "test that, the non-working days and the unexplained part, taken at its largest "
-        f"({_fmt_pct(remainder[1], 0)} of the total), were given age mixes measured elsewhere "
-        f"by the traveller's own age: car journeys over 50 km per resident in "
-        f"{coverage_design.MOVILIA_LONG}, and the two weekend mixes. With the "
-        f"survey's profile for the rest, these give {_span(f.alone.ratio_18_29)} at 18–29 and "
-        f"{_span(f.alone.ratio_65_plus)} at 65 and over, inside the ranges of the other tests.</p>"
-        "<p>Combined with another region's profile, the two largest uncertainties together, they "
-        f"give {_span(f.credible.ratio_18_29)} and {_span(f.credible.ratio_65_plus)}, and the "
-        "sensitivity range includes these combinations. Three allocations of the unexplained "
-        "part are reported but left out of the range. With each region's profile they would "
-        "give:</p>"
-        "<ul>"
-        "<li>The same kilometres per licence holder at every age, a constructed allocation "
-        f"that no source supports: {_span(f.licence_bound.ratio_18_29)} at 18–29 and "
-        f"{_span(f.licence_bound.ratio_65_plus)} at 65 and over.</li>"
-        "<li>No driving at 65 and over, also constructed and supported by no source: "
-        f"{_span(f.under_65_bound.ratio_18_29)} at 18–29 and "
-        f"{_span(f.under_65_bound.ratio_65_plus)} at 65 and over.</li>"
-        "<li>DGT's kilometres by the age of a car's private owner, which is not the age of its "
-        "driver (see the former owner-age figure, at the end of this section): "
-        f"{_span(f.owner_bound.ratio_18_29)} at 18–29 and {_span(f.owner_bound.ratio_65_plus)} "
-        "at 65 and over.</li>"
-        "</ul>"
-    )
-    body += technical(SOURCES_TITLE, _sources_table(f.by_source), SOURCES_ANCHOR)
-    early, late = f.early_years, f.late_years
-    employed = f.employed_survey
-    body += (
-        "<p>Further choices raise the 65-and-over ratio:</p>"
-        "<ul>"
-        "<li>The share of the survey's older respondents in work was about "
-        f"{_fmt_pct(float(employed.loc[early, 'employed_share'].mean()))} in "
-        f"{min(early)}–{max(early)}, the same as the census for Catalonia, but "
-        f"{_fmt_pct(float(employed.loc[late, 'employed_share'].min()))} to "
-        f"{_fmt_pct(float(employed.loc[late, 'employed_share'].max()))} in "
-        f"{SURVEY_YEARS}. Setting it back to the census share moves the Barcelona profile's "
-        f"65-and-over ratio from {float(f.bcn_older_all.involved_ratio):.2f} to "
-        f"{f.employed_reweighted:.2f}.</li>"
-        "<li>The survey counts but does not describe the work trips of people who drive for a "
-        "living, most of them under 65. Counting a quarter or a half of those trips as car "
-        "trips raises the ratio to "
-        f"{_fmt_span(float(f.professional['min']), float(f.professional['max']))}.</li>"
-        "<li>If the survey's 65-and-over sample holds too few people aged 75 and over, who "
-        "drive less, its 65-and-over kilometres per resident are too high. At the bound "
-        f'described under <a href="#{OLDER_NOTES_ANCHOR}">drivers aged 75 and over</a>, the '
-        f"ratio rises to {f.composition_older:.2f}.</li>"
-        "</ul>"
-        "<p>The weekend age mix and Barcelona city's profile point the other way, so the "
-        "evidence does not say in which direction the estimate errs.</p>"
+def _share_table(f: SimpleNamespace) -> str:
+    """Each age group's share of Spain's car kilometres under each survey and the average."""
+    shares = f.shares
+    by_method = {
+        method: shares[shares.method == method].set_index("group").share_of_km
+        for method in (national.BARCELONA_METHOD, national.MADRID_METHOD, national.CENTRAL_METHOD)
+    }
+    rows = [
+        {
+            "Age": LABELS[group],
+            "Barcelona-area survey": _fmt_pct(float(by_method[national.BARCELONA_METHOD][group])),
+            "Madrid survey": _fmt_pct(float(by_method[national.MADRID_METHOD][group])),
+            "Average (used)": _fmt_pct(float(by_method[national.CENTRAL_METHOD][group])),
+        }
+        for group in GROUPS
+    ]
+    return table(
+        pd.DataFrame(rows),
+        "Share of car kilometres in Spain by the driver's age, from each survey's profile and "
+        "their average, weekdays",
     )
 
-    # Deaths per kilometre: the two measures combined.
-    body += (
-        "<h3>Deaths per kilometre</h3>"
-        "<p>Deaths per kilometre combine involvement per kilometre with deaths once involved, so "
-        "they carry the estimate of kilometres. On the estimate, drivers aged 65 and "
-        f"over were killed {f.killed_ratio_old:.2f} times as often per kilometre driven as "
-        f"drivers aged 45–64 (95% sampling interval {_ci(older_all, 'killed_ratio')}; "
-        "sensitivity range "
-        f"{_fmt_span(float(f.killed_range['min']), float(f.killed_range['max']))}), while their "
-        f"involvement per kilometre was {float(older_all.involved_ratio):.2f} times "
-        f"(sensitivity range {f.spread('65+')}).</p>"
-        "<p>Under every assumption tested the first ratio is above the second, so most of the "
-        "excess in deaths per kilometre comes from how often a crash kills an older driver, not "
-        "from how often older drivers are in crashes.</p>"
-    )
 
-    # Barcelona's working-day check.
-    city = f.city
-    body += (
-        "<h3>A check in Barcelona on working days</h3>"
-        "<p>Inside Barcelona on working days, involvement per kilometre can be compared without "
-        "carrying the survey to Spain or assuming anything about weekends. The Guàrdia Urbana's "
-        f"{CITY_YEAR} records give the age of {_fmt_pct(1 - f.city_unknown_share)} of the car "
-        "drivers involved in injury crashes in the city on working days, uninjured drivers "
-        "included.</p>"
-        "<p>The EMEF gives the kilometres the survey area's residents drove inside the city on a "
-        f"working day in {SURVEY_YEARS}, counted over the "
-        f"{day_calendar.days_in_year(CITY_YEAR)[day_calendar.WORKING_DAY]} working days of "
-        f"{CITY_YEAR} (weekdays less the Catalan and Barcelona public holidays). The part of a "
-        "trip into or out of the city that lies inside it cannot be measured, so the table "
-        "gives three versions of the kilometres, and only the ratios between ages are read.</p>"
-    )
-    body += _barcelona_table(city)
-    body += (
-        "<p>Across the three versions, drivers aged 65 and over were involved at "
-        f"{_fmt_span(float(f.city_older.min()), float(f.city_older.max()))} times the rate of "
-        "drivers aged 45–64, each with a 95% interval that includes 1, and drivers aged 18–29 "
-        f"at {_span(f.city_young)} times it.</p>"
-        "<p>The crashes include drivers whose kilometres the survey does not count: people "
-        "living outside the survey area, traffic passing through the city, and people driving "
-        "ordinary cars for work. They are mostly of working age, so the older drivers' ratio is "
-        "more likely biased down than up; leaving out the drivers recorded as on duty raises it "
-        f"to {_span(f.on_duty.ratio_to_45_64)}. The ratios assume that the drivers with no "
-        "recorded age follow the recorded mix; if all were aged 65 or over, the ratio for trips "
-        f"inside the city would be {float(f.city_unknown_old.loc['65+']):.2f}.</p>"
-    )
-
-    # Men and women.
-    b_licence = f.b_licence
-    body += (
-        "<h3>Men and women</h3>"
-        "<p>The survey's kilometres are split by sex and carried to Spain in the same way as by "
-        f"age; on that estimate men drove {_fmt_pct(float(f.per_km_involved.men_share_of_km))} "
-        f"of car kilometres in {year}. Per licence holder, pooling {f.sex_years}, men died at "
-        f"the wheel {float(f.men_killed.ratio):.2f} times as often as women "
-        f"({_ci95(f.men_killed)}): {float(f.men_involved.ratio):.2f} times as often involved and, "
-        f"once involved, {float(f.men_fatality.ratio):.2f} times as often killed.</p>"
-        "<p>Across all motor-vehicle drivers, which adds motorcyclists, moped riders, the drivers "
-        "of vans, trucks and buses and other motor vehicles, the gaps are wider: men died "
-        f"{float(f.motor_killed.ratio):.2f} times as often as women per licence holder and "
-        f"{float(f.motor_fatality.ratio):.2f} times as often once involved. The licence holders "
-        "are holders of any class of licence. The census gives car-licence holders by sex and "
-        f"age for {str(b_licence.years.iloc[0]).replace('-', '–')} only; counting only them "
-        "raises the ratio of men's to women's deaths per licence holder in those years from "
-        f"{float(b_licence.loc['licence holders of any class', 'ratio']):.2f} to "
-        f"{float(b_licence.loc['B-licence holders', 'ratio']):.2f}.</p>"
-    )
-    body += technical("Detailed counts by sex", _sex_rates_table(f.sex_rates, f.sex_years))
-
-    # Drivers of unrecorded age, and the former figure.
-    owner, owner_same = f.owner, f.owner_same
-    body += (
-        "<h3>Drivers whose age is not recorded</h3>"
-        f"<p>Drivers whose age the tables do not record ({_fmt_pct(f.unknown_share)} of those "
-        "involved) are left out of every rate, which lowers each absolute rate by that share. "
-        "The ratios assume their ages follow the recorded mix: if all were aged 18–29, the young "
-        f"drivers' ratio would be {f.unknown_young:.2f}; assigned to any one age group, they "
-        "would put the ratio for 65 and over between "
-        f"{_fmt_span(float(f.unknown_old.min()), float(f.unknown_old.max())).replace('–', ' and ')}."
-        "</p>"
-        "<h3>The former owner-age figure</h3>"
-        f"<p>Until {national.OLDER_ESTIMATE_CHANGED} the drivers page divided the same drivers, "
-        "taxi and ride-hailing drivers included, by DGT's kilometres of cars registered to "
-        "owners of each age, the only kilometres by age that DGT publishes. On those kilometres "
-        "it said that drivers aged 75 and over were involved about as often per kilometre as "
-        f"drivers aged 35–54 ({f.former_75:.2f} times); the figure it gave for young drivers, "
-        f"{float(owner.loc['18-24', 'ratio_to_reference']):.2f}, compared drivers aged 18–24 "
-        "with 35–54.</p>"
-        "<p>On the age groups used now, those owner kilometres put drivers aged 18–29 at "
-        f"{float(owner_same.loc['18-29', 'ratio_to_reference']):.2f} times the 45–64 rate and "
-        f"drivers aged 65 and over at {float(owner_same.loc['65+', 'ratio_to_reference']):.2f}, "
-        f"against {float(young.involved_ratio):.2f} and {float(older_all.involved_ratio):.2f} "
-        "on the estimated kilometres.</p>"
-        "<p>A car's owner is often not its driver: young people drive "
-        "cars registered to their parents, and owners aged 75 and over have "
-        f"{float(f.cars_per_holder['75+']):.2f} cars registered to them for every car-licence "
-        "holder of that age, more cars than holders, some of them driven by others. So the "
-        "owner kilometres credited too little driving to the young and too much to the old.</p>"
-    )
-    return body
+COVERAGE_LABELS = {
+    "working days": "Working days, as the survey measures them",
+    "professionals' work driving": "Work trips of people who drive for a living (counted, not described)",
+    "regional level": "More driving per resident in Spain than in the province",
+    "non-working days": "Weekends and public holidays",
+    "months outside the fieldwork": "Months outside the survey's fieldwork",
+    "remainder (not explained)": "Not explained by any part above",
+}
 
 
-def _older_notes(f: SimpleNamespace, captions: dict[str, str]) -> str:
-    """Drivers aged 75 and over: the counts, the conditional estimate and why it rests on the
-    Madrid pattern, the sensitivity range and what sets its ends, Barcelona's check of the
-    splits, and the data that would narrow it."""
-    year, killed, severity = f.year, f.killed, f.severity
-    cond_75, cond_65, madrid = f.cond_75, f.cond_65, f.madrid
-    clear, older_range = f.clear, f.older_range
-    oldest_counts = severity.loc["75+"]
-    body = (
-        f'<h2 id="{OLDER_NOTES_ANCHOR}">Drivers aged 75 and over: the conditional estimate and '
-        "its range</h2>"
-        "<p>No source for Spain measures how far drivers aged 75 and over drive apart from those "
-        "aged 65–74, so their rates per kilometre rest on an assumption about how the "
-        "65-and-over kilometres divide between the two ages: one gives the conditional "
-        "estimate, the others the sensitivity range. The counts, the rates per licence holder "
-        "and the deaths once involved need no kilometres.</p>"
-        f"<p><strong>Counted.</strong> In {year}, "
-        f"{int(oldest_counts.involved):,} car drivers aged 75 and over and "
-        f"{int(severity.loc['65-74', 'involved']):,} aged 65–74 were involved in injury crashes "
-        f"in Spain, and {int(oldest_counts.killed):,} and "
-        f"{int(severity.loc['65-74', 'killed']):,} of them died within 30 days: "
-        f"{killed['75+']:.1f} and {killed['65-74']:.1f} per 1,000 involved, against "
-        f"{killed[REFERENCE]:.1f} at 45–64 (charted on the "
-        '<a href="drivers.html#figure-dr2_killed_per_involved">drivers page</a>). These '
-        "figures say how often a crash kills the driver. They do not say "
-        "how often drivers of these ages are in crashes for the distance they drive, or who "
-        "caused the crashes.</p>"
-        f"<p>Per 1,000 holders of a car licence, {f.per_holder['75+']:.2f} drivers aged 75 "
-        f"and over were involved, against {f.per_holder['65-74']:.2f} at 65–74 and "
-        f"{f.per_holder[REFERENCE]:.2f} at 45–64. Many licence holders aged 75 and over drive "
-        "little or not at all, so these are not rates per driver. Every estimate per kilometre "
-        f"below is higher than the ratio of these rates, {float(f.holder_ratio.value):.2f}, "
-        "because under every assumption tested licence holders aged 75 and over drive fewer "
-        "kilometres than those aged 45–64.</p>"
-    )
-    body += (
-        "<p><strong>Conditional estimate.</strong> The EMEF's public files group everyone aged "
-        "65 and over, although the survey sampled 65–74 and 75 and over separately until "
-        f"{emef_variables.OLDER_STRATA_LAST}. Madrid's {f.madrid_year} household travel survey "
-        "records exact ages: there, residents aged 75 and over drove "
-        f"{float(madrid.loc['75+', 'ratio_75_to_65_74_male']):.2f} times the car distance per "
-        "resident of those aged 65–74 if men and "
-        f"{float(madrid.loc['75+', 'ratio_75_to_65_74_female']):.2f} times if women.</p>"
-        f"<p>If people aged 75 and over in Spain in {year} drive as much less as in Madrid, with "
-        "the kilometres by age from the average of the two surveys' profiles, drivers aged 75 "
-        "and over were involved in injury crashes "
-        f"{float(cond_75.ratio_to_45_64):.2f} times as often per kilometre as drivers aged 45–64 "
-        f"(95% sampling interval {joint_interval(cond_75)}), and drivers aged 65–74 "
-        f"{float(cond_65.ratio_to_45_64):.2f} times ({joint_interval(cond_65)}). Under the "
-        f"other assumptions tested the figure for 75 and over runs from {f.full_75} (the "
-        "sensitivity range, below).</p>"
-        "<p>The sampling intervals allow for sampling error in both surveys and chance in the "
-        "crash counts, and hold the Madrid assumption fixed. They may be too narrow or too "
-        "wide: the Barcelona-area survey's resampling treats respondents as independent "
-        "although the survey samples them in clusters, which makes an interval too narrow, and "
-        "the Madrid survey's ignores the stratification of its sample, which makes one too "
-        "wide.</p>"
-        "<p>The Barcelona-area survey's kilometres at 65 and over are a mean over the province "
-        "of Barcelona's residents of those ages, a slightly larger share of whom are aged 75 and "
-        "over than in Spain. Before the two profiles are averaged they are split at 75 with "
-        "Madrid's ratio and put back together with Spain's mix of ages, as the Madrid profile "
-        "already is. On the Barcelona profile alone, as in the analysis of the range below, "
-        "drivers aged 75 and over were involved "
-        f"{float(f.bcn_75.ratio_to_45_64):.2f} times as often ({joint_interval(f.bcn_75)}).</p>"
-    )
-    transfer, within_survey = f.transfer, f.within_survey
-    body += technical(
-        "Why this assumption, and what could move it",
-        "<ul>"
-        "<li>It uses only kilometres measured by exact age; the second split, Madrid's "
-        "kilometres per licence holder, also needs DGT's counts of licence holders, taken "
-        f"{_words(f.years_after)} years after the survey.</li>"
-        "<li>Car-licence holding falls about equally from 65–74 to 75 and over in the province "
-        "of Madrid, the province of Barcelona and Spain (holders per resident at 75 and over "
-        f"against 65–74, DGT, {year}: men {f.places_text['male']}; women "
-        f"{f.places_text['female']}). That is consistent with the assumption but does not test "
-        "it.</li>"
-        "<li>The Madrid survey has residents aged 65 and over driving much less, relative to "
-        "those aged 45–64, than the Barcelona-area survey does. Each survey's profile carried "
-        f"to Spain's population gives {float(transfer[national.MADRID_METHOD]):.2f} against "
-        f"{float(transfer[national.BARCELONA_METHOD]):.2f} times as far per resident on working "
-        "days; among each survey's own residents the figures are "
-        f"{float(within_survey[national.MADRID_METHOD]):.2f} and "
-        f"{float(within_survey[national.BARCELONA_METHOD]):.2f}. Averaging the two profiles "
-        "takes the middle of that disagreement.</li>"
-        "<li>Some evidence points lower: licence holding at 75 and over has risen since "
-        f"{f.madrid_year}, more than at 65–74, and surveys in other European countries show a "
-        f'gentler fall in driving after 75 (see <a href="{EXPOSURE_DOC}">the exposure '
-        "study</a>).</li>"
-        "<li>Some points higher: the Barcelona-area survey's weighting does not separate 75 and "
-        "over within 65 and over, so its 65-and-over sample may hold too few people aged 75 and "
-        "over; on the Barcelona profile, at the most this would raise the figure from "
-        f"{float(f.bcn_75.ratio_to_45_64):.2f} to about {float(f.composition_75):.2f}, a case "
-        "included in the sensitivity range.</li>"
-        "<li>Also higher: applied to Spain's licence holders, the "
-        "Madrid pattern implies that women aged 75 and over with a car licence drive "
-        f"{float(cond_75.women_km_per_holder_75_vs_65_74):.2f} times as far as women aged 65–74 "
-        "with one, while Spanish surveys of women's driving, though too uncertain to rule that "
-        "out, point to less; less driving by these women would raise the figure.</li>"
-        "<li>Which way the figure errs is not known.</li>"
-        "</ul>",
-    )
-    body += (
-        "<p><strong>Across the assumptions.</strong> Four splits of the 65-and-over kilometres "
-        "were tested:</p>"
-        "<ol>"
-        "<li>Madrid's split, used for the estimate.</li>"
-        "<li>Madrid's kilometres per licence holder, applied to Spain's licence holders.</li>"
-        "<li>An upper limit for men from the number of days they drive, with women driving as "
-        "far per licence holder at 75 and over as at 65–74.</li>"
-        "<li>Equal kilometres per licence holder at 65–74 and 75 and over.</li>"
-        "</ol>"
-        "<p>Each split was combined with every alternative for the 65-and-over kilometres, and "
-        f"together they give a sensitivity range of {f.full_75} at 75 and over and "
-        f"{_to(*older_range['65-74'])} at 65–74. Of these alternatives, the region whose age "
-        "profile stands in for Spain's (the province of Barcelona's, its four parts, Madrid's, "
-        "or the province's carried per licence holder) was crossed with the age mixes for "
-        "weekends and holidays and for the kilometres no part explains.</p>"
-        "<p>Trip distances, survey years, work driving, the older respondents' employment and "
-        "age mix, and a weekend age mix on its own were varied one at a time, each with "
-        "everything else as on the Barcelona profile with Madrid's split. A sensitivity range is "
-        "not an interval: it "
-        "carries no probability, and it is not a limit, because the choices varied one at a "
-        "time are not combined with each other or with the crossed ones, which would move both "
-        "ends.</p>"
-        "<p>The split with equal kilometres per licence holder stays in the range: women's "
-        "driving does not rule it out, and the evidence against it for men comes from regional "
-        "or dated surveys rather than a national measure of kilometres.</p>"
-        "<p>The three allocations "
-        "of the unexplained kilometres reported above stay out of it, for the reasons given "
-        "there. At 75 and over, across the profiles and splits, they would give "
-        f"{f.bound_75[coverage_design.LICENCE_MIX]} with the same kilometres per licence holder "
-        f"at every age, {f.bound_75[coverage_design.UNDER_65_MIX]} with no driving at 65 and "
-        f"over, and {f.bound_75[coverage_design.OWNER_MIX]} with DGT's kilometres by the "
-        "owner's age.</p>"
-    )
-    men_madrid, men_madrid_ci = f.men_madrid, f.men_madrid_ci
-    body += _older_table(
-        f.older,
-        f.older_variants,
-        f.older_75,
-        f"In Madrid in {f.madrid_year} men aged 75 and over drove "
-        f"{float(men_madrid.value):.2f} times ({men_madrid_ci}) as far per {YEAR} DGT licence "
-        "holder as men aged 65–74 (the survey's kilometres per resident over the province's "
-        f"licence holding in {YEAR}).",
-        float(men_madrid.value),
-    )
-    body += _moves_table(f.whole, f.one_choice)
-    tier, lowest_clear = f.tier, f.lowest_clear
-    if tier == INTERMEDIATE:
-        sampling = (
-            f"Its 95% sampling interval, {joint_interval(lowest_clear)}, includes the 45–64 "
-            "rate. So even leaving out equal kilometres per licence holder, one combination "
-            "tested is consistent with no difference, and the data do not establish a higher "
-            "rate at 75 and over, or its size."
+def _between(low: float, high: float, fmt=lambda v: _fmt_pct(v, 0)) -> str:
+    """Two settings' values, the lower first, or one value if they print the same."""
+    low, high = sorted((float(low), float(high)))
+    one, two = fmt(low), fmt(high)
+    return one if one == two else f"{one} to {two}"
+
+
+def _share_between(part: pd.Series) -> str:
+    """A part's two shares of DGT's total, as :func:`_between` prints them, with one decimal
+    where whole percentages would print the same while its kilometres print two values, so the
+    two columns give one value or two together."""
+    km = _between(part.bn_km_least_explained, part.bn_km_most_explained, _fmt_dec)
+    shares = _between(part.share_least_explained, part.share_most_explained)
+    if " to " in km and " to " not in shares:
+        return _between(
+            part.share_least_explained, part.share_most_explained, lambda v: _fmt_pct(v, 1)
         )
-    elif tier == PASS:
-        sampling = (
-            f"Its 95% sampling interval, {joint_interval(lowest_clear)}, stays above the 45–64 "
-            "rate, so among the "
-            "combinations tested the evidence points to more involvement per kilometre at 75 and "
-            "over; how much more is not established."
-        )
-    else:
-        sampling = (
-            "It is at or below the 45–64 rate, so whether drivers aged 75 and over are involved "
-            "more or less often per kilometre is not established."
-        )
-    highest_75 = f.highest_75
-    body += (
-        f"<p>Below about {clear['75+'][0]:.1f} the sensitivity range is reached only with "
-        "equal kilometres per licence holder at 65–74 and 75 and over, which assumes men aged "
-        "75 and over with a car licence drive as far as men aged 65–74 with one. Spanish "
-        f"surveys of men's driving show them driving less: in Madrid in {f.madrid_year}, "
-        f"{float(men_madrid.value):.2f} times as far per {YEAR} DGT licence holder (95% "
-        f"sampling interval {men_madrid_ci}); in RACC's survey of "
-        f"licence holders aged 65 and over, published in {national.RACC_YEAR}, on about "
-        f"{f.racc_limit:.2f} times as many days, an upper limit for their kilometres.</p>"
-        "<p>Surveys of women's driving are too uncertain to say the same for them, so these "
-        "combinations stay in the sensitivity range.</p>"
-        "<p>Among the other combinations tested, the "
-        f"lowest, about {clear['75+'][0]:.1f}, combines Barcelona city's age profile, weekend "
-        "age mixes for the kilometres outside the survey's working days and the RACC limit; "
-        f"this edge is set by that limit. {sampling}</p>"
-        f"<p>The top of the sensitivity range, {older_range['75+'][1]:.2f}, "
-        "combines Madrid's age profile, the age mix of long car journeys for the kilometres no "
-        "part explains and Madrid's kilometres per licence holder, the second split. There "
-        "drivers aged 75 and over would drive "
-        f"{_fmt_pct(float(highest_75.driver_over_owner_km_75_plus), 0)} of the kilometres DGT "
-        "records for cars registered to owners of that age, against "
-        f"{_fmt_pct(float(highest_75.driver_over_owner_km_45_64), 0)} at 45–64; owner figures "
-        "cannot say who drove, so this is noted, not counted against it.</p>"
+    return shares
+
+
+def _coverage_table(f: SimpleNamespace) -> str:
+    rows = [
+        {
+            "Part of DGT's car kilometres": label,
+            "Billion km": _between(
+                f.parts.loc[name, "bn_km_least_explained"],
+                f.parts.loc[name, "bn_km_most_explained"],
+                _fmt_dec,
+            ),
+            "Share of DGT's total": _share_between(f.parts.loc[name]),
+        }
+        for name, label in COVERAGE_LABELS.items()
+    ]
+    total = float(f.parts.dgt_total_bn_km.iloc[0])
+    return table(
+        pd.DataFrame(rows),
+        f"What the {YEAR} DGT car kilometres less taxis and ride-hailing cars "
+        f"({_fmt_dec(total)} billion) are made of. Each part is given at the setting that "
+        "explains least and the one that explains most, and the parts are added in the order "
+        "shown.",
+        data=("risk_coverage", "the coverage of DGT's kilometres"),
     )
-    words = ("none", "one", "two", "three")
-    clauses = []
-    for side, singular, plural in (
-        ("includes", "includes the 45–64 rate", "include the 45–64 rate"),
-        ("above", "lies above it", "lie above it"),
-        (
-            "about",
-            "ends so close to it that another set of resamples could put its lower end on "
-            "either side",
-            "end so close to it that another set of resamples could put their lower ends on "
-            "either side",
-        ),
-    ):
-        count = f.sides.count(side)
-        if count:
-            clauses.append(f"{words[count]} {singular if count == 1 else plural}")
-    madrid_intervals = f.madrid_intervals
-    body += (
-        "<p>In Barcelona's working-day check, with no transfer to Spain (the 65-and-over "
-        "kilometres are still divided by each split), the four splits give "
-        f"{_span(f.city_75)} at 75 and over across the three ways of counting trips that cross "
-        "the city boundary, below the 45–64 rate in some combinations and above it in "
-        "others.</p>"
-        f"<p>With {int(f.city_split_75.drivers_involved.iloc[0])} drivers aged 75 and over, the "
-        f"Madrid split's 95% sampling intervals ({', '.join(madrid_intervals[:-1])} and "
-        f"{madrid_intervals[-1]}) are wide: {_join(clauses)}. The figures disagree with each "
-        "other, so the check neither confirms nor rules out a rate above the 45–64 rate.</p>"
+
+
+def _km(cap: float) -> str:
+    """The most road km a version of the Barcelona kilometres puts inside the city of a trip
+    across its boundary: whole numbers as they are, others to one decimal."""
+    return f"{float(cap):.0f}" if float(cap).is_integer() else _fmt_dec(cap)
+
+
+def _counting(cap: float) -> str:
+    """How a version of the Barcelona kilometres counts a trip across the city boundary, from
+    its ``crossing_cap_km`` (empty: the whole trip)."""
+    if pd.isna(cap):
+        return "counting each crossing trip in full"
+    if float(cap) == 0:
+        return "counting none of each crossing trip"
+    return f"counting at most {_km(cap)} km of each crossing trip"
+
+
+def _barcelona_table(f: SimpleNamespace) -> str:
+    rows = []
+    for group in GROUPS:
+        part = f.city[f.city.age4 == group].set_index("denominator")
+        row = {"Age": LABELS[group], "Drivers involved": int(part.drivers_involved.iloc[0])}
+        for denominator, column in zip(
+            city_design.VERSIONS,
+            (
+                "Inside-city trips only",
+                "Crossing trips up to a city trip's length",
+                "Crossing trips in full",
+            ),
+            strict=True,
+        ):
+            value = part.loc[denominator]
+            row[column] = (
+                "1 (reference)"
+                if group == REFERENCE
+                else f"{value.ratio_to_45_64:.1f} ({_pair(value.ratio_low, value.ratio_high)})"
+            )
+        rows.append(row)
+    return table(
+        pd.DataFrame(rows),
+        "Car drivers involved in injury crashes per kilometre driven inside Barcelona on working "
+        f"days, {CITY_YEAR}, as ratios to drivers aged 45–64 under three versions of the "
+        f"kilometres, with 95% intervals. The kilometres are EMEF {SURVEY_YEARS} car-driver trips "
+        "inside the city by residents of the survey area, with trips that cross the city boundary "
+        "counted not at all, up to the mean length of a trip inside the city, or in full. Taxis "
+        "and ride-hailing cars are left out.",
+        {"Drivers involved": "int"},
     )
-    # What would narrow the range: the owner asked the pages to name the missing data.
-    body += (
-        "<p>Two kinds of data would narrow this range. The EMEF's own records hold each "
-        "respondent's exact age, so its kilometres at 65–74 and at 75 and over, tabulated by "
-        "the Institut Metròpoli or the ATM, would replace the transfer of Madrid's pattern; a "
-        "request for those tables has been prepared but not sent "
-        f'(<a href="{DOCS_URL}/research/EMEF_DATA_REQUEST.md">the data request</a>). A survey '
-        "of driving on every day of the week across Spain, by exact age, would replace the "
-        "assumptions about weekends and about the kilometres the working-day survey does not "
-        "cover.</p>"
-        "<p>Drivers who drive few kilometres, at any age, tend to have more crashes per "
-        "kilometre, partly because more of their driving is on streets with junctions and less "
-        "on motorways, so a higher rate per kilometre at 75 and over would not by itself show "
-        "that age makes driving less safe. These rates are averages over everyone of an age who "
-        "drives and say nothing about any one driver.</p>"
-        "<p>They count involvement in injury crashes, whoever caused them; responsibility is not "
-        "measured. The higher deaths once involved are counted and do not depend on any of "
-        "these assumptions. The Madrid survey data are reused under the open-data licence of "
-        "the Consorcio Regional de Transportes de Madrid. "
-        f'<a href="{CRTM_URL}">Powered by CRTM</a>.</p>'
-    )
-    return body
 
 
 def technical_notes(captions: dict[str, str]) -> str:
-    """The drivers page's method and checks, as two sections of the methodology page: the
-    kilometres by age and crashes per kilometre, and drivers aged 75 and over."""
     f = _facts()
-    return _per_km_notes(f) + _older_notes(f, captions)
+    ranges = f.involved
+    sampling = f.per_km
+    # Men and women: the innermost and outermost parts of the Barcelona-area survey, and the
+    # census publication each pooled year's car-licence holders come from.
+    near, far = f.rings[0], f.rings[-1]
+    near_name, far_name = list(exposure.AREAS)[0], list(exposure.AREAS)[-1]
+    table_years = [str(y) for y in driver_risk.SEX_POOL_YEARS if y in CENSUS_B_TABLE_YEARS]
+    text_years = [str(y) for y in driver_risk.SEX_POOL_YEARS if y not in CENSUS_B_TABLE_YEARS]
+
+    def class_ratio(holders: str, band: str) -> float:
+        return float(f.licence_class.loc[(holders, band, "involved_per_1000_licences"), "ratio"])
+
+    body = (
+        f'<h2 id="{NOTES_ANCHOR}">Driver age and sex: kilometres and crashes per kilometre</h2>'
+        "<p>These notes give the method behind the rates per kilometre on the "
+        f'<a href="drivers.html">drivers page</a>; <a href="{EXPOSURE_DOC}">the exposure study</a> '
+        "gives it in full.</p>"
+        "<h3>What is measured</h3>"
+        f"<p>The numerator is DGT's count of private-car drivers involved in injury crashes in "
+        f"{YEAR} and of those killed within 30 days, by age band; taxi and ride-hailing drivers "
+        "are left out. No national source counts kilometres by driver age, so the denominator "
+        "is estimated.</p>"
+        "<h3>From the surveys to Spain</h3>"
+        "<p>The EMEF, the working-day mobility survey of the province of Barcelona, records the "
+        "car trips its respondents drove on one working day, with each trip's duration and, from "
+        f"{emef_variables.DISTANCE_FROM}, its straight-line distance in bands, from which the "
+        "kilometres are estimated (road distance is "
+        f"{exposure.ROAD_RATIO:.2f} times the straight line). The "
+        f"{f.validation.years.iloc[0]} files "
+        "also give that distance itself, not by road: car-driver trips' estimates are within "
+        f"{_fmt_pct(f.closed_gap, 0)} of it in each band under 100 km, "
+        f"{_fmt_pct(float(f.open_band.model_to_measured) - 1, 0)} too high over 100 km "
+        f"({int(f.open_band.sample_trips)} trips), "
+        f"{_fmt_pct(float(f.all_bands.model_to_measured) - 1)} too high in all and "
+        f"{_signed_pct(f.age_gap.min(), 1)} to {_signed_pct(f.age_gap.max(), 1)} by age "
+        '(<a href="tables/emef_band_validation.csv">table</a>). '
+        f"Its {SURVEY_YEARS} editions give each "
+        "age group's car-driver kilometres per resident, by sex. Madrid's "
+        f"{edm2018.SURVEY_YEAR} household travel survey (Consorcio Regional de Transportes de "
+        "Madrid) gives the same measure for the Madrid region by exact age. Applied to Spain's "
+        "population, each survey's kilometres per resident give each age group's share of the "
+        "kilometres. Neither region stands for Spain, and the two disagree "
+        "most at 65 and over, so the estimate uses the average of the two shares; the "
+        "Barcelona-area survey's 65-and-over kilometres are first put on Spain's mix of ages at "
+        "65–74 and 75 and over, using Madrid's split between them. Both surveys come from "
+        f"{lowest_licence_provinces(f)} where young adults hold car licences least often "
+        f"relative to those aged 45–64 ({_young_licence(f)}). Carried per licence holder instead "
+        "of per resident, the two "
+        f"surveys put drivers aged 18–29 at {float(f.per_licence.involved_ratio):.1f} times the "
+        "45–64 rate (95% sampling interval "
+        f"{_pair(f.per_licence.involved_ratio_low, f.per_licence.involved_ratio_high)}) instead "
+        f"of {sampling['18-29']['ratio']}, so the transfer more likely overstates that ratio "
+        "than understates it.</p>"
+    )
+    body += _share_table(f)
+    body += (
+        "<h3>What DGT's kilometres are made of</h3>"
+        "<p>These shares divide DGT's "
+        f"{YEAR} car kilometres from inspection odometer readings, less taxis and ride-hailing "
+        f"cars. Over the {f.working} working days of {YEAR} the Barcelona-area survey's driving "
+        f"comes to {_fmt_pct(f.covered, 0)} of those kilometres; the table gives the other parts, "
+        f"weekends and public holidays ({f.non_working} days) among them. Both surveys describe "
+        "weekdays, so the estimate gives all the rest the working-day age mix.</p>"
+        f"<p>DGT estimated its {YEAR} kilometres "
+        + (
+            "by a new method, which it says changed some values: its "
+            f"{YEAR} mean per car is {_fmt_pct(abs(f.method_step))} "
+            f"{'below' if f.method_step < 0 else 'above'} its {YEAR - 1} estimate, a step that "
+            "mixes any change in driving with the change of method "
+            if YEAR == f.first_new_method
+            else f"by refitting its {f.first_new_method} car model, with the same variables, "
+            f"filter of extreme readings and use of valid observed readings, to the inspections of "
+            f"{YEAR} (with {f.later_exercise}): its {YEAR} mean per car is "
+            f"{_fmt_pct(abs(f.method_step))} "
+            f"{'below' if f.method_step < 0 else 'above'} its {YEAR - 1} estimate, a step that "
+            "mixes any change in driving with the refit, while the step from "
+            f"{f.first_new_method - 1} to {f.first_new_method} crosses the change of method "
+        )
+        + '(<a href="sources.html#kilometre-estimates">kilometre estimates</a>). That level sets '
+        "every rate per kilometre and the share the survey covers; the central "
+        "ratios between ages do not depend on it, and the ranges only through each part's share "
+        "of the total.</p>"
+    )
+    body += _coverage_table(f)
+    body += (
+        "<h3>The ranges</h3>"
+        "<p>The range beside each ratio is the lowest and highest value under these alternatives, "
+        "each computed around the published estimate: another regional profile (each survey "
+        "alone, the Barcelona area, the Madrid survey or both carrying driving per licence holder "
+        "instead of per resident, or one part of the province alone); another age mix for the "
+        "weekends and holidays and for the remainder (the EMEF's weekend stays away, MOVILIA's "
+        "weekend trips and long car journeys); another split of the 65-and-over kilometres at 75; "
+        "another treatment of the Barcelona-area survey's trip distances; and all the drivers of "
+        "unrecorded age placed in one age group. The "
+        "first three are combined in every way; the last two are each tried alone. A range is "
+        "the spread of the "
+        "alternatives tried, not a confidence interval and not a bound: other choices would "
+        "widen it. It also leaves out each alternative's own sampling error: where every "
+        "alternative lies on one side of 1 but the sampling interval of the profile giving the "
+        "end nearest 1 takes it to 1, the direction is only suggested, as at 30–44 "
+        f"(lowest {float(f.middle_end['end']):.2f}, from "
+        f"{alternatives.PROFILE_TEXT[f.middle_end['profile']]}; own interval "
+        f"{_pair(f.middle_own.involved_ratio_low, f.middle_own.involved_ratio_high, 2)}) and at 75 "
+        "and over (below). "
+        f"At 18–29 the lowest ratio ({float(ranges.loc['18-29', 'range_min']):.1f}) comes "
+        f"from: {ranges.loc['18-29', 'range_min_from']}; the highest "
+        f"({float(ranges.loc['18-29', 'range_max']):.1f}) from: "
+        f"{ranges.loc['18-29', 'range_max_from']}."
+        "</p>"
+        "<p>The 95% sampling interval reflects only sampling error in the surveys and chance "
+        "variation in the crash counts. It is probably too narrow, because the resampling treats "
+        "respondents as independent although the surveys sample them in clusters. It is also the "
+        "interval of an equal-weight average of the two surveys, so it is narrower than either "
+        "survey's own (at 18–29, "
+        f"{_pair(f.surveys['Barcelona'].loc['18-29', 'involved_ratio_low'], f.surveys['Barcelona'].loc['18-29', 'involved_ratio_high'])} "
+        "for the Barcelona area and "
+        f"{_pair(f.surveys['Madrid'].loc['18-29', 'involved_ratio_low'], f.surveys['Madrid'].loc['18-29', 'involved_ratio_high'])} "
+        "for Madrid) and does not measure how far either region stands for Spain. The two "
+        "surveys' estimates differ by more than chance "
+        f"{_join([f'at {LABELS[g]}' for g in f.apart])}, and there the average's interval "
+        "contains neither of them; the range contains both. The EMEF "
+        "respondents aged 65 and over were in work more often in "
+        f"{SURVEY_YEARS} ({_fmt_pct(float(f.recent.min()))} to {_fmt_pct(float(f.recent.max()))}) "
+        f"than the census counts for Catalonia ({_fmt_pct(f.census)}); setting the share to "
+        f"the census would lower the 65-and-over kilometres per resident by about "
+        f"{_fmt_pct(f.employment_effect, 0)}.</p>"
+        "<h3>Deaths per kilometre</h3>"
+        "<p>Deaths per kilometre combine involvement per kilometre with deaths once involved. "
+        "Drivers aged 65 and over were killed "
+        f"{float(f.central.loc['65+', 'killed_ratio']):.1f} times as often per kilometre as "
+        f"drivers aged 45–64 (95% sampling interval "
+        f"{_pair(f.central.loc['65+', 'killed_ratio_low'], f.central.loc['65+', 'killed_ratio_high'])}; "
+        f"range {_pair(f.killed_ranges.loc['65+', 'range_min'], f.killed_ranges.loc['65+', 'range_max'])}), "
+        f"against {sampling['65+']['ratio']} times for involvement. Under every alternative "
+        "the first ratio is above the second, so most of the excess in deaths per kilometre comes "
+        "from how often a crash kills an older driver, not from how often older drivers are in "
+        "crashes.</p>"
+    )
+
+    # The city's working days follow its own calendar of regional and local holidays; Spain's,
+    # above, take fourteen holidays a year on weekdays (``national.working_days``).
+    city_days = day_calendar.days_in_year(CITY_YEAR)[day_calendar.WORKING_DAY]
+    spain_days = national.working_days(CITY_YEAR)[0]
+    city_calendar = (
+        f" in the city's own calendar of holidays ({spain_days} for Spain, above)"
+        if CITY_YEAR == YEAR and city_days != spain_days
+        else ""
+    )
+    body += (
+        "<h3>A separate comparison inside Barcelona on working days</h3>"
+        "<p>Inside Barcelona on working days, involvement per kilometre can be compared without "
+        "carrying the survey to Spain or assuming anything about weekends: the Guàrdia Urbana's "
+        f"{CITY_YEAR} records give the age of most of the car drivers involved in injury crashes "
+        "in the city, uninjured drivers included, and the EMEF gives the survey area's "
+        "residents' kilometres inside the city on a working day, counted over the "
+        f"{city_days} working days of {CITY_YEAR}{city_calendar}. It is separate evidence "
+        "about a different population (the streets of one "
+        "city, casualties who refused medical care counted as injured, drivers in the crashes "
+        "whose kilometres the survey does not count), so it cannot confirm or bound the national "
+        "ratios. The part of a trip into or out of the city that lies inside it cannot be "
+        "measured, so the table gives three versions of the kilometres, and only the ratios "
+        "between ages are read.</p>"
+    )
+    body += _barcelona_table(f)
+    older_city = f.city_65.ratio_to_45_64
+    young_city = f.city_young.ratio_to_45_64
+    shorter, longer = (f.more_versions.loc[name] for name in city_design.MORE_VERSIONS)
+    on_duty, top = f.on_duty.ratio_to_45_64, f.on_duty_top
+    body += (
+        "<p>Across the three versions, drivers aged 65 and over were involved at "
+        f"{_pair(older_city.min(), older_city.max())} times the rate of drivers aged 45–64, and "
+        f"drivers aged 18–29 at {_pair(young_city.min(), young_city.max())} times it. The first "
+        "and last versions bound the residents' kilometres inside the city but not the ratios "
+        "between ages: drivers aged 45–64 make more of their city driving on trips across the "
+        "city boundary, so counting none of each crossing trip gives the older drivers the "
+        "lowest ratio, and neither extreme the highest. Two more versions, counting at most "
+        f"{_km(shorter.crossing_cap_km)} or {_km(longer.crossing_cap_km)} km of each crossing "
+        f"trip, either side of the middle version's {_km(f.middle.crossing_cap_km)} km (the "
+        "mean length of a trip inside the city), give "
+        f"{shorter.ratio_to_45_64:.2f} and {longer.ratio_to_45_64:.2f} at 65 and over. The "
+        "inside-city version "
+        f"rests on few survey respondents at 18–29 ({f.young_respondents}).</p>"
+        "<p>The crashes include drivers whose kilometres the survey does not count (people living "
+        "outside the survey area, traffic passing through, people who drive for a living), mostly "
+        "of working age, so the older drivers' ratio is more likely biased down than up. Leaving "
+        "out the drivers recorded as on duty raises it in every version, to "
+        f"{_pair(on_duty.min(), on_duty.max())}; the highest, {_counting(top.crossing_cap_km)}, "
+        f"is {top.ratio_to_45_64:.1f} (95% interval {joint_interval(top)}, above 1). "
+        "That leaves out only the drivers at "
+        "work whose motive was recorded, and the police recorded no motive for "
+        f"{_fmt_pct(f.motive_unknown, 0)} of the drivers of known age "
+        f"({_fmt_pct(f.motive_unknown_65, 0)} at 65 and over). It may also leave out drivers "
+        "whose kilometres are counted, since the survey records residents' trips on work "
+        "errands. Leaving out instead the crashes whose only casualties refused medical care, "
+        "which DGT's definition would not count as injury crashes, lowers the older drivers' "
+        "ratio by "
+        f"{_pair(f.refused_drop.min(), f.refused_drop.max(), 2)} in every version. All the "
+        "other 95% intervals at 65 and over, under each count and version, include 1 or start "
+        "at 1.0, and every interval is probably too narrow, so this comparison cannot tell the "
+        "older drivers' rate from that of drivers aged 45–64. On the EMEF "
+        f"{f.latest_year} alone, the older drivers' ratio is higher in every version than on the "
+        f"{SURVEY_YEARS} editions pooled ("
+        f"{_pair(f.latest_older.ratio_to_45_64.min(), f.latest_older.ratio_to_45_64.max())} "
+        f"against {_pair(f.pooled_older.min(), f.pooled_older.max())}), highest "
+        f"{_counting(f.latest_top.crossing_cap_km)} "
+        f"(interval {joint_interval(f.latest_top)}; the others include 1 or start at 1.0); at "
+        "18–29 the inside-city "
+        f"kilometres rest on {int(f.empty.respondents_with_km.iloc[0])} respondents, too few to "
+        'publish (<a href="tables/risk_barcelona_latest_survey.csv">table</a>).'
+        "</p>"
+        "<h3>Men and women</h3>"
+        "<p>The survey's kilometres are split by sex and carried to Spain in the same way as by "
+        f"age; on that estimate men drove {_fmt_pct(float(f.men_share))} of car "
+        f"kilometres in {YEAR}. The range for men against women varies only the regional "
+        "profile (each survey alone, each carried per licence holder, and each part of the "
+        "Barcelona area alone); in every profile the kilometres outside the surveys' working days "
+        "keep the working-day split by sex. Both surveys describe "
+        "metropolitan areas, and within the Barcelona-area survey men drive a smaller share of "
+        f"the car kilometres the farther from the city: {_fmt_pct(float(near.men_share_of_km), 0)} "
+        f"in {near_name}, which gives the lowest ratio of involvement per kilometre "
+        f"({float(near.ratio_men_to_women):.2f}), and {_fmt_pct(float(far.men_share_of_km), 0)} "
+        f"in the {far_name}, which gives the highest ({float(far.ratio_men_to_women):.2f}). "
+        "Carried per licence holder instead of per resident, the Barcelona-area survey gives "
+        f"{f.calibrated[0]:.2f} and the Madrid survey {f.calibrated[1]:.2f}, against the central "
+        f"{float(f.involved_sex.ratio_men_to_women):.2f}, so the central estimate more likely "
+        "understates men's involvement per kilometre than overstates it.</p>"
+        "<p>Car drivers are counted against holders of a car (B) licence, from the census "
+        f"tables for {_join(table_years)} and the census text "
+        f"file{'s' if len(text_years) > 1 else ''} for {_join(text_years)}, and all "
+        "motor-vehicle drivers, which adds motorcyclists, "
+        "moped riders and the drivers of vans, trucks and buses, against holders of a licence of "
+        "any class. Across all motor-vehicle drivers the gaps per licence holder are wider: men "
+        f"were killed {float(f.motor.ratio):.2f} times as often as women per licence holder "
+        f"({f.sex_years}; 95% interval {_pair(f.motor.low, f.motor.high, 2)}), against "
+        f"{float(f.adult.loc['deaths_per_million_licences', 'ratio']):.2f} for car drivers per "
+        "car-licence holder. "
+        "Counting holders of "
+        "any class for car drivers too would lower every ratio per licence holder, most at 75 "
+        f"and over, where {_fmt_pct(f.holding['men'], 0)} of the men holding a licence hold one "
+        f"for a car, against {_fmt_pct(f.holding['women'], 0)} of the women: involvement per "
+        f"licence holder would fall from {class_ratio(driver_risk.CAR_LICENCE, '75+'):.2f} to "
+        f"{class_ratio(driver_risk.ANY_LICENCE, '75+'):.2f} at 75 and over, and from "
+        f"{class_ratio(driver_risk.CAR_LICENCE, '18+'):.2f} to "
+        f"{class_ratio(driver_risk.ANY_LICENCE, '18+'):.2f} at 18 and over. The ratios at equal "
+        "age compare men and women within each age band and combine the bands with "
+        "Mantel–Haenszel weights.</p>"
+        "<h3>Drivers whose age is not recorded</h3>"
+        f"<p>They are {_fmt_pct(f.unknown_share)} of the drivers involved and "
+        f"{_fmt_pct(f.unknown_killed_share)} of those killed, and leaving them out lowers each "
+        f"rate of involvement by about {_fmt_pct(f.unknown_share)} and of deaths per kilometre "
+        f"by about {_fmt_pct(f.unknown_killed_share)}. The ratios assume their "
+        "ages follow the recorded mix. That is doubtful: across all vehicle types, "
+        f"{_fmt_pct(float(f.fled.loc['unknown', 'fled_share']), 0)} of the drivers whose age is "
+        f"not recorded left the scene, against {_fmt_pct(f.fled_recorded_share)} of the others, "
+        "and those of recorded age who fled were younger than the drivers involved: "
+        f"{_fmt_pct(f.fled_younger_share, 0)} of them were under {YOUNGER_THAN}, against "
+        f"{_fmt_pct(f.involved_younger_share, 0)} (Fisher's exact test of those who fled against "
+        f"the others, {_p_value(f.fled_p)}). "
+        "If the drivers of unrecorded age are younger, the 18–29 ratio is higher: "
+        f"{f.young_unrecorded:.1f} if all of them were aged 18–29. The ranges include the case "
+        "where all of them belong to one age group.</p>"
+    )
+    body += (
+        f'<h3 id="{OLDER_NOTES_ANCHOR}">Drivers aged 75 and over</h3>'
+        "<p>The EMEF's public files group everyone aged 65 and over (earlier editions sampled "
+        "65–74 and 75 and over as separate strata, but no public file separates them), so this "
+        "study can measure their driving only as one group. The split between "
+        f"65–74 and 75 and over comes from Madrid's {edm2018.SURVEY_YEAR} survey, which has exact "
+        "ages: the estimate for 75 and over is a "
+        f"{definition_link('Conditional estimate', 'conditional estimate')}, true if people aged "
+        f"75 and over in Spain in {YEAR} drive as much less than those aged 65–74 as in Madrid in "
+        f"{edm2018.SURVEY_YEAR}. {WORDS[len(national.SPLITS) - 1].capitalize()} other "
+        "splits are tried in the range. Madrid's kilometres per licence holder applied to "
+        "Spain's licence holders change the estimate little, because licence holding falls from "
+        "65–74 to 75 and over about as much in the province of Madrid as in Spain; equal "
+        "kilometres per licence holder at both ages give the lowest ratios. Per licence holder, "
+        "Madrid's men aged 75 and over drive about half as far as those aged 65–74 (95% interval "
+        f"{_pair(f.men_holder.ratio_low, f.men_holder.ratio_high, 2)}); its women's ratio, from "
+        f"{int(f.women_holder.drivers_75_plus)} drivers aged 75 and over, has a 95% interval of "
+        f"{_pair(f.women_holder.ratio_low, f.women_holder.ratio_high, 2)}, so the survey cannot "
+        "tell whether their driving falls at all. If it fell as men's does, the "
+        f"estimate would be {float(f.men_pattern.ratio_to_45_64):.1f}, and this split sets the "
+        "top of the range. "
+        "Car-licence holding at 75 and over has grown faster than at 65–74 since "
+        f"{edm2018.SURVEY_YEAR} (relative to 65–74, by {_fmt_pct(f.licence_growth['male'], 0)} "
+        f"for men and {_fmt_pct(f.licence_growth['female'], 0)} for women); if driving per "
+        f"licence holder had kept Madrid's {edm2018.SURVEY_YEAR} pattern, the estimate would be "
+        f"{float(f.cohort.ratio_to_45_64):.1f}. Madrid's survey also leaves out people living in "
+        "care homes; if they drive less than people of their age at home, the estimate is too "
+        "low, so the top of the range is not a limit. The "
+        f"sampling interval of the estimate ({sampling['75+']['interval']}) holds the split "
+        "fixed; the range ("
+        f"{sampling['75+']['range']}) lies above 1 under every split and alternative tried, but "
+        f"{_lowest(f, ['75+'])}, so the "
+        "data only suggest that drivers aged 75 and over are involved more often per kilometre "
+        "than those aged 45–64, by an amount that depends on the split. What the "
+        "data show with no kilometres is that a crash is far more often fatal "
+        'for them (see <a href="drivers.html#deaths-once-a-crash-has-happened">the drivers '
+        "page</a>).</p>"
+    )
+    return body

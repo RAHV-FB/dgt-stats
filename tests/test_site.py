@@ -1,4 +1,5 @@
 import json
+import math
 import re
 from pathlib import Path
 
@@ -6,21 +7,44 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import site, summaries
+from dgt_stats import (
+    dgt_coding,
+    driver_risk,
+    edm2018,
+    features,
+    policy,
+    risk_trends,
+    site,
+    summaries,
+)
+from dgt_stats.emef import exposure as emef_exposure
+from dgt_stats.exposure_risk import barcelona as city_design
 from dgt_stats.exposure_risk import national
+from dgt_stats.exposure_risk import ranges as alternatives
+from dgt_stats.exposure_risk.ranges import end_text, part_alone, span_text
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
-from dgt_stats.site import components
+from dgt_stats.site import components, long_run, retired
 from dgt_stats.site import numbers as site_numbers
 from dgt_stats.site.script import JS_FLAG
 
-# The national analysis pages in navigation order; then the regional, model, validation and
-# sources pages.
+# The national analysis pages in navigation order; then the regional, model and sources pages.
 ANALYSIS_PAGES = tuple(slug for slug, _ in components.SPAIN_PAGES)
-REGIONAL_PAGES = ("catalonia", "barcelona", "severity-models", "validation", "sources")
+REGIONAL_PAGES = ("catalonia", "barcelona", "severity-models", "sources")
+# Every page the site has published, with the old addresses that keep a notice, and the page for
+# any other missing address.
+PUBLISHED = {slug for slug, _ in site.ALL_PAGES} | set(retired.RETIRED)
+WRITTEN = PUBLISHED | {retired.NOT_FOUND}
+
+
+def _local(text: str) -> str:
+    """A page's links as the other pages write them: the not-found page writes its own from the
+    site's root, so that they work at any depth."""
+    return text.replace(f'="{retired.SITE_PATH}', '="')
+
 
 pytestmark = pytest.mark.skipif(
     not (FIGURES_DIR / "captions.json").exists()
-    or not (TABLES_DIR / "q1_annual_headline.csv").exists()
+    or not (TABLES_DIR / "risk_annual_panel.csv").exists()
     or not summaries.model_tables_present(),
     reason="run `python scripts/model.py` and `python scripts/analyse.py all` first",
 )
@@ -42,103 +66,110 @@ def test_every_page_is_written_with_one_heading(built: Path) -> None:
         _runs_no_script(slug, text)
         assert 'lang="en"' in text
         assert f'href="{slug}.html" aria-current="page"' in text
-    # The navigation follows the questions a reader brings: the interactive tools; deaths over
-    # time; drivers, vehicles and recorded factors; how deadly a crash is once it has happened; and
-    # the data and methods. Old pages that no builder writes (renamed pages, withdrawn analyses)
-    # are gone.
+    # The navigation follows the questions a reader brings: deaths over time; drivers, vehicles
+    # and recorded factors; how deadly a crash is once it has happened; the two tools; and the
+    # data and methods.
     assert [group for group, _ in site.NAV_GROUPS] == [
         "Overview",
-        "Explore",
         "Over time",
-        "Drivers, vehicles and factors",
+        "Drivers and vehicles",
         "Crash severity",
+        "Tools",
         "Data and methods",
     ]
-    assert [slug for slug, _ in dict(site.NAV_GROUPS)["Explore"]] == [
-        "explore",
-        "calculator",
+    assert [slug for slug, _ in dict(site.NAV_GROUPS)["Tools"]] == [
         "driver-risk",
         "crash-explorer",
-        "trends-explorer",
     ]
     assert [slug for slug, _ in dict(site.NAV_GROUPS)["Crash severity"]] == [
         "severity",
         "catalonia",
         "barcelona",
         "severity-models",
-        "validation",
     ]
-    assert {slug for slug, _ in site.ALL_PAGES} == {p.stem for p in built.glob("*.html")}
-    # The site's one site-wide script is its own reading aid; the withdrawn models' scripts and
-    # registers are not shipped. The calculator's engine, page script and exported model live
-    # apart in models/, the other tools' scripts and data in tools/, and only the tool pages load
-    # them.
+    assert WRITTEN == {p.stem for p in built.glob("*.html")}
+    # The site's one site-wide script is its own reading aid. The tools' scripts and data live
+    # apart in tools/, and only the tool pages load them.
     assert [p.name for p in built.glob("*.js")] == ["site.js"]
-    assert sorted(p.name for p in (built / "models").iterdir()) == [
-        "severity-calculator.js",
-        "severity-engine.js",
-        "severity_model.json",
-    ]
     tools = {p.name for p in (built / "tools").iterdir()}
-    assert {"tools.js", "driver-risk.js", "crash-explorer.js", "trends-explorer.js"} <= tools
+    assert {"tools.js", "driver-risk.js", "crash-explorer.js"} <= tools
     assert {p.suffix for p in (built / "tools").iterdir()} <= {".js", ".json"}
-    published = {p.name for p in (built / "tables").glob("*.csv")}
-    assert not published & {"simulator_evidence.csv", "factor_evidence.csv"}
-
-
-CALCULATOR_SCRIPTS = [
-    '<script src="models/severity-engine.js" defer>',
-    '<script src="models/severity-calculator.js" defer>',
-]
 
 
 def _runs_no_script(slug: str, text: str) -> None:
-    """No page runs a script of its own, except the tools: the simulator and factor models that
-    did were withdrawn.
+    """No page runs a script of its own, except the tools.
 
     Every page loads the site's reading aid (menus and contents), after a one-line flag that says
-    scripting is on; each tool page also loads the tools' shared helpers and its own script, and
-    the calculator its engine, which computes only from the exported model.
+    scripting is on; each tool page also loads the tools' shared helpers and its own script.
     """
     expected = ["<script>", '<script src="site.js" defer>']
     if slug in site.components.TOOL_SLUGS:
         expected.append('<script src="tools/tools.js" defer>')
-        if slug == "calculator":
-            expected += CALCULATOR_SCRIPTS
-        else:
-            expected.append(f'<script src="tools/{slug}.js" defer>')
+        expected.append(f'<script src="tools/{slug}.js" defer>')
     assert re.findall(r"<script[^>]*>", text) == expected, slug
     assert JS_FLAG in text, slug
 
 
-# Pages that were renamed or whose analysis was withdrawn. They are removed, not kept as pointers.
-DEFUNCT_PAGES = (
-    "older-drivers",
-    "context",
-    "transport",
-    "forecast",
-    "simulator",
-    "distraction",
-    "alcohol-drugs",
-    "enforcement",
-)
+def test_the_build_removes_a_page_no_builder_writes(tmp_path: Path) -> None:
+    (tmp_path / "old-page.html").write_text("<p>stale</p>", encoding="utf-8")
+    site.build(tmp_path)
+    assert not (tmp_path / "old-page.html").exists()
+    assert WRITTEN == {p.stem for p in tmp_path.glob("*.html")}
 
 
-def test_defunct_pages_are_gone_and_nothing_links_to_them(built: Path) -> None:
-    for slug in DEFUNCT_PAGES:
-        assert not (built / f"{slug}.html").exists(), slug
-    for slug, _ in site.ALL_PAGES:
-        text = (built / f"{slug}.html").read_text(encoding="utf-8")
-        for defunct in DEFUNCT_PAGES:
-            assert f'href="{defunct}.html"' not in text, (slug, defunct)
-    # No figure of the withdrawn forecast survives.
-    assert not (built / "figures" / "k1_forecast_check.svg").exists()
-    assert not (built / "figures" / "k2_detectability.svg").exists()
+def test_every_address_the_site_published_still_leads_somewhere(built: Path) -> None:
+    # The pages live at e593b6b, before six were folded into others or withdrawn. Removing a page
+    # must leave a notice at its address, so this list only grows.
+    published_once = {
+        "index", "long-run", "seasons", "policy", "drivers", "vehicles", "factors", "severity",
+        "catalonia", "barcelona", "severity-models", "driver-risk", "crash-explorer", "sources",
+        "data", "trends", "speed", "validation", "explore", "calculator", "trends-explorer",
+    }  # fmt: skip
+    assert published_once <= PUBLISHED
+    pages = {p.stem: p.read_text(encoding="utf-8") for p in built.glob("*.html")}
+    ids = {slug: set(re.findall(r'\sid="([^"]+)"', text)) for slug, text in pages.items()}
+    live = {slug for slug, _ in site.ALL_PAGES}
+    for slug, page in retired.RETIRED.items():
+        text = pages[slug]
+        # Kept out of search results, and out of the navigation of every page.
+        assert '<meta name="robots" content="noindex">' in text, slug
+        assert not any(f'href="{slug}.html' in pages[other] for other in pages), slug
+        # Its notice leads to a live page and a section that exist.
+        target, _, anchor = page.target.partition("#")
+        assert target.removesuffix(".html") in live, slug
+        assert not anchor or anchor in ids[target.removesuffix(".html")], slug
+        assert f'href="{page.target}"' in text, slug
+        refresh = f'<meta http-equiv="refresh" content="0; url={page.target}">'
+        canonical = f'<link rel="canonical" href="{components.SITE_URL}/{target}">'
+        if page.moved:
+            assert refresh in text and canonical in text, slug
+        else:
+            # A withdrawn tool says so, and stays rather than sending the reader on.
+            assert "was withdrawn" in page.title and 'http-equiv="refresh"' not in text, slug
+    assert not (live & set(retired.RETIRED))
+
+
+def test_the_not_found_page_works_at_any_depth(built: Path) -> None:
+    # GitHub Pages serves it for any missing address under the site, so every link and file is
+    # written from the site's root, and only the skip link stays within the page.
+    text = (built / "404.html").read_text(encoding="utf-8")
+    assert retired.SITE_PATH == "/dgt-stats/"
+    assert '<meta name="robots" content="noindex">' in text
+    assert "<h1>Page not found</h1>" in text
+    for attribute, value in re.findall(r'\b(href|src)="([^"]*)"', text):
+        if value.startswith(("https://", "data:", "#")):
+            assert value == "#content" or not value.startswith("#"), value
+            continue
+        assert value.startswith(retired.SITE_PATH), (attribute, value)
+        path = value.removeprefix(retired.SITE_PATH).partition("#")[0]
+        assert (built / path).exists(), value
+    assert f'href="{retired.SITE_PATH}index.html#the-pages"' in text
 
 
 def test_reuse_names_each_provider_its_terms_and_its_dates(built: Path) -> None:
     text = (built / "data.html").read_text(encoding="utf-8")
-    reuse = text[text.find('id="reuse"') : text.find('id="data-and-method"')]
+    start = text.find('id="reuse"')
+    reuse = text[start : text.find("<h2", start + 1)]
     for terms in (
         "https://datos.gob.es/avisolegal",
         "https://creativecommons.org/licenses/by/4.0/",
@@ -180,9 +211,19 @@ def test_sources_date_the_mobility_survey_by_its_microdata(built: Path) -> None:
     assert f"Barcelona area, working days, {years[0]}–{years[-1]}" in text
 
 
+def test_sources_give_the_census_tables_car_licence_holders_from_2015(built: Path) -> None:
+    # The tables give them in two layouts, combinations of the classes held to 2020 and the census
+    # total less the drivers without a B permit from 2021 (tests/test_exposure.py checks both).
+    text = (built / "sources.html").read_text(encoding="utf-8")
+    assert (
+        "holders of a car licence (B permit) by age and sex in the tables for 2015–2023 (to 2020 "
+        "as combinations of the classes held) and in the text files from 2023." in text
+    )
+
+
 def test_referenced_assets_exist(built: Path) -> None:
     for page in built.glob("*.html"):
-        text = page.read_text(encoding="utf-8")
+        text = _local(page.read_text(encoding="utf-8"))
         for src in re.findall(r'src="([^"]+)"', text):
             assert (built / src).exists(), (page.name, src)
         for href in re.findall(r'href="([^"]+\.(?:css|csv))"', text):
@@ -200,11 +241,35 @@ def test_full_result_tables_are_published_as_csv(built: Path) -> None:
         for name in re.findall(r'href="tables/([^"/]+\.csv)"', page.read_text("utf-8"))
     }
     assert published == linked
-    assert {f"{name}.csv" for name in summaries.MODEL_TABLES} <= published
+    # The severity page links the model tables its text rests on; the rest stay unpublished.
+    severity_tables = {
+        "q3_model_coefficients.csv",
+        "q3_location_contrasts.csv",
+        "q3_location_sensitivity.csv",
+        "q3_zone_strata.csv",
+        "q3_adverse_conditions.csv",
+        "q3_junction_sensitivity.csv",
+        "q3_regime_sensitivity.csv",
+        "q3_regime_locations.csv",
+        "q3_holdout_summary.csv",
+        "q3_calibration.csv",
+        "q3_outcome_recording.csv",
+        "q3_crash_type_recording.csv",
+        "q3_city_year_recording.csv",
+        "q3_city_year_sensitivity.csv",
+        "q3_level_ratios.csv",
+        "q3_road_coding.csv",
+    }
+    assert {f"{name}.csv" for name in summaries.MODEL_TABLES} >= severity_tables
+    assert severity_tables <= published
+    # So do the audit tables behind the coding breaks and the outcome recording.
+    assert {
+        "dgt_audit_place_coding.csv",
+        "dgt_audit_fall_coding.csv",
+        "dgt_audit_city_coding.csv",
+        "dgt_audit_outcome_recording.csv",
+    } <= published
     assert "validation.csv" in published
-    # Withdrawn analyses leave no download behind.
-    withdrawn = {f"{name}.csv" for name in summaries.WITHDRAWN_SUMMARIES}
-    assert not published & (withdrawn | {"review_forecast.csv", "q7_breakeven_km.csv"})
     # Every page that shows a headline number also links the table it came from.
     for slug in ANALYSIS_PAGES + ("severity", "policy"):
         text = (built / f"{slug}.html").read_text(encoding="utf-8")
@@ -228,17 +293,12 @@ def test_figures_are_copied_and_captioned(built: Path) -> None:
         )
     }
     published = {p.stem for p in (built / "figures").glob("*.svg")}
-    assert published == shown and len(shown) > 25
+    assert published == shown and len(shown) > 20
     assert {p.stem for p in (built / "figures" / "narrow").glob("*.svg")} == shown
     for path in (built / "figures").rglob("*.svg"):
         source = FIGURES_DIR / path.relative_to(built / "figures")
         assert path.read_bytes() == source.read_bytes(), path.name
-    # A figure that is drawn but shown on no page, such as the models' test ROC-AUC chart, is
-    # not published.
     captions = site.read_captions()
-    for name in set(captions) - shown:
-        assert not (built / "figures" / f"{name}.svg").exists(), name
-    assert "ml1_test_auc" in captions and "ml1_test_auc" not in published
     text = (built / "long-run.html").read_text(encoding="utf-8")
     # The caption is set in two parts: what is shown, then its source on a line of its own.
     shown, source = components._split_source(captions["l1_trend_projection"])
@@ -278,11 +338,14 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     assert 'href="data.html#severity-method"' in text
     adverse = pd.read_csv(TABLES_DIR / "q3_adverse_conditions.csv")
     fatal = adverse[adverse.outcome == "fatal"].set_index(["variant", "level"])
-    wet_alone = float(fatal.loc[("no_weather", "wet"), "odds_ratio"])
-    # The headline number is computed from the table, not typed.
-    assert f"{wet_alone:.2f} times the odds" in text
-    assert "Odds ratios for the adverse conditions under every model variant" in notes
-    assert 'src="figures/s2_adverse_conditions.svg"' in text
+    # The variants: the full model, each of weather and surface left out, and the two kinds of road.
+    assert set(adverse.variant) == {"full", "no_surface", "no_weather", "interurban", "street"}
+    # The wet-surface odds ratio is the full model's, with its interval, not the no-weather one.
+    wet = fatal.loc[("full", "wet")]
+    assert f"{wet.odds_ratio:.2f}, {wet.or_low:.2f}–{wet.or_high:.2f}" in text
+    opening = re.search(r'<p class="summary">(.*?)</p>', text, re.S).group(1)
+    assert f"({wet.odds_ratio:.2f}, {wet.or_low:.2f}–{wet.or_high:.2f})" in opening
+    assert "Odds ratios for a wet surface, rain and a junction under each model variant" in notes
     assert 'src="figures/s1_forest_fatal.svg"' in text
     # The page says what kind of analysis it is, and the distinction the finding depends on.
     assert "an analysis of associations, not a predictive model" in text
@@ -294,24 +357,191 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     # without the provinces that record most of them; the numbers come from the tables.
     coefficients = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
     nuisance = coefficients[coefficients.is_nuisance.astype(bool)]
-    assert set(nuisance.level) <= {"unknown", "not specified", "not applicable"}
-    regime = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv").set_index(["predictor", "level"])
-    alignment = regime.loc[("alignment", "unknown")]
-    assert components._fmt_pct(float(alignment.catalan_share_of_level)) in notes
-    assert components._fmt_pct(float(alignment.share_of_catalan_crashes)) in notes
+    assert set(nuisance.level) <= {
+        "unknown",
+        "not specified",
+        "not applicable",
+        "not read",
+        "not read (city-year)",
+    }
+    assert set(nuisance.level) <= set(features.MISSING_LEVELS)
+    # The Catalan records fill alignment, surface and lighting in according to the outcome: the
+    # page says so, the notes give the evidence from its table, and the regressions read none of
+    # them there, nor the weather. The four "not read" levels hold every Catalan crash and share
+    # one coefficient.
+    assert "in daylight at night, far more often than the others, so the three fields" in text
+    assert "The regressions read none of them in those records, nor the weather" in text
+    recording = pd.read_csv(TABLES_DIR / "q3_outcome_recording.csv")
+    catalan = recording[recording.catalan.astype(bool)].sum(numeric_only=True)
+    elsewhere = recording[~recording.catalan.astype(bool)].sum(numeric_only=True)
+    for part in ("other", "severe"):
+        unknown = catalan[f"{part}_off_street_alignment_unknown"] / catalan[f"{part}_off_street"]
+        assert components._fmt_pct(float(unknown)) in notes
+        for counts in (catalan, elsewhere):
+            daylight = counts[f"{part}_dark_hours_daylight"] / counts[f"{part}_dark_hours"]
+            assert components._fmt_pct(float(daylight)) in notes
+    assert "Between 01:00 and 04:59, dark all year in Spain, their lighting is coded" in notes
+    assert 'href="tables/q3_outcome_recording.csv"' in notes
+    # The weather is left unread too; the notes say what the table shows of its recording,
+    # without calling it the same as elsewhere.
+    rain_ratio = {
+        name: (counts.severe_rain / counts.severe_crashes)
+        / (counts.other_rain / counts.other_crashes)
+        for name, counts in (("Catalonia", catalan), ("elsewhere", elsewhere))
+    }
+    assert (
+        f"In those records rain is {rain_ratio['Catalonia']:.2f} times as common among the "
+        "crashes with such an outcome as among the others, against "
+        f"{rain_ratio['elsewhere']:.2f} in the rest of Spain" in notes
+    )
+    assert "recorded there as elsewhere" not in notes
+    regime = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv")
+    unread = regime[regime.level == "not read"].set_index("predictor")
+    assert set(unread.index) == {"lighting", "weather", "surface", "alignment", "crash_type"}
+    assert (unread.catalan_share_of_level == 1).all()
+    catalan_unread = unread.drop(index="crash_type")
+    assert (catalan_unread.share_of_catalan_crashes == 1).all()
+    # The crash type is not read in Barcelona city's records alone, which give it according to
+    # the outcome.
+    city = unread.loc["crash_type"]
+    assert 0 < city.share_of_catalan_crashes < 1
+    assert city.crashes == int(
+        pd.read_csv(TABLES_DIR / "q3_crash_type_recording.csv")
+        .query("municipality == 8019")
+        .groupby("crash_type")[["severe", "other"]]
+        .sum()
+        .to_numpy()
+        .sum()
+    )
+    unread_odds = coefficients[
+        (coefficients.outcome == "fatal") & (coefficients.level == "not read")
+    ].set_index("predictor")
+    # One coefficient for the four Catalan levels, reported under lighting, and the city's own.
+    assert set(unread_odds.odds_ratio.dropna().index) == {"lighting", "crash_type"}
+    assert 'href="tables/q3_crash_type_recording.csv"' in notes
+    # Read as recorded, the four fields would inflate the location contrasts; the page gives the
+    # inflated values beside the model's and ranks no contrast as the largest.
+    location_fits = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
+    recorded = location_fits[
+        (location_fits.outcome == "fatal")
+        & location_fits.catalan_fields_read.astype(bool)
+        & (location_fits.zone == "interurban road")
+        & (location_fits.road == "conventional")
+    ].iloc[0]
+    assert f"conventional interurban contrast to {recorded.odds_ratio:.2f}" in text
+    assert 'href="tables/q3_location_sensitivity.csv"' in text
+    for phrase in ("largest location contrast", "highest contrast", "the largest contrast"):
+        assert phrase not in text + notes, phrase
+    # The crash-type odds ratios are averages weighted towards interurban roads; the page gives
+    # the head-on odds ratio on urban streets alone, from the table of the zones fitted apart.
+    strata = pd.read_csv(TABLES_DIR / "q3_zone_strata.csv")
+    street = strata[(strata.outcome == "fatal") & (strata.stratum == "street")].set_index("level")
+    head_on_street = street.loc["head-on collision"]
+    assert (
+        "Fitted on urban streets alone, a head-on collision has "
+        f"{head_on_street.odds_ratio:.2f} ({head_on_street.or_low:.2f}–"
+        f"{head_on_street.or_high:.2f}) times the odds" in text
+    )
+    assert "weighted towards interurban roads" in text
+    assert 'href="tables/q3_zone_strata.csv"' in text
     assert 'href="tables/q3_regime_sensitivity.csv"' in text
     sensitivity = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
-    wet = sensitivity[(sensitivity.outcome == "fatal") & (sensitivity.level == "wet")].iloc[0]
-    assert f"moves from {wet.odds_ratio:.2f} to {wet.odds_ratio_without:.2f}" in notes
-    # The holdout is reported with its Brier skill against the training years' base rate.
+    sensitivity = sensitivity[sensitivity.outcome == "fatal"]
+    assert set(sensitivity.regime) == set(features.REGIME_RECORDS)
+    catalonia = sensitivity[sensitivity.regime == "catalonia"]
+    wet_row = catalonia[catalonia.level == "wet"].iloc[0]
+    assert f"Without Catalonia the wet-surface odds ratio is {wet_row.odds_ratio_without:.2f}" in (
+        notes
+    )
+    # The robustness statement compares in both directions: how many full-model estimates lie
+    # inside the without-Catalonia interval, and the largest moves by name.
+    kept = catalonia[~catalonia.is_nuisance.astype(bool)]
+    inside = int(
+        ((kept.odds_ratio >= kept.or_low_without) & (kept.odds_ratio <= kept.or_high_without)).sum()
+    )
+    assert (
+        f"Without Catalonia the full model's odds ratio lies inside the interval of the refit "
+        f"for {inside} of the {len(kept)} terms" in notes
+    )
+    moves = kept.loc[(kept.ratio_without_to_full - 1).abs().sort_values(ascending=False).index]
+    biggest = moves.iloc[0]
+    assert f"({biggest.odds_ratio:.2f} to {biggest.odds_ratio_without:.2f})" in notes
+    # Without Catalonia one term leaves the full model's interval; without each of the other
+    # sets none does, and the notes say so only of those.
+    left = kept[~kept.within_full_interval.astype(bool)]
+    assert len(left) == 1 and "the only one to leave the full model's interval" in notes
+    others = sensitivity[
+        (sensitivity.regime != "catalonia") & ~sensitivity.is_nuisance.astype(bool)
+    ]
+    assert others.within_full_interval.astype(bool).all()
+    assert (
+        "Without each of the other three sets the odds ratio of every recorded circumstance in "
+        "the regression for a death stays inside the full model's interval" in notes
+    )
+    # The missing-value levels are not among them, so no refit claim covers every odds ratio.
+    assert "keeps every odds ratio" not in text and "sets every odds ratio" not in notes
+    # The missing-value levels do not all stay inside, and the notes say which do not.
+    # The levels that mark a field not read leave with the refit's records and are not listed.
+    nuisance = sensitivity[
+        (sensitivity.regime != "catalonia")
+        & sensitivity.is_nuisance.astype(bool)
+        & ~sensitivity.level.isin(features.NOT_READ_LEVELS)
+        & ~sensitivity.within_full_interval.astype(bool)
+    ]
+    assert not nuisance.empty
+    assert (
+        "The missing-value levels, which the regressions fit but never read as an effect, are "
+        "less stable" in notes
+    )
+    assert "report but do not read" not in notes
+    for row in nuisance.itertuples():
+        named = f"the {row.predictor_label.lower()} “{row.level}”"
+        if np.isnan(row.odds_ratio_without):
+            assert f"{named} is not estimated" in notes, row
+        else:
+            assert f"{named} ({row.odds_ratio:.2f} to {row.odds_ratio_without:.2f})" in notes, row
+    assert 'href="tables/q3_regime_locations.csv"' in notes
+    # The later-years check gives the AUC and the calibration beside the Brier skill, and says
+    # the regressions are not used for prediction as a matter of purpose.
     holdout = pd.read_csv(TABLES_DIR / "q3_holdout_summary.csv").set_index("outcome")
     assert components._fmt_pct(float(holdout.loc["fatal", "brier_skill"])) in notes
-    # The full coefficient table is linked, not printed.
+    assert f"in {holdout.loc['fatal', 'auc']:.2f} of pairs" in notes
+    assert "not used for prediction, as a matter of purpose" in notes
+    # The calibration is described as the tenths show it, not called calibrated; the table of
+    # tenths is linked.
+    assert "calibrated" not in notes and "The probabilities are also" not in notes
+    assert 'href="tables/q3_calibration.csv"' in notes
+    calibration = pd.read_csv(TABLES_DIR / "q3_calibration.csv")
+    calibration = calibration.assign(miss=calibration.observed / calibration.predicted - 1)
+    for outcome, rows in calibration.groupby("outcome"):
+        worst = rows[rows.decile < rows.decile.max()].miss.abs().idxmax()
+        row = calibration.loc[worst]
+        # Two decimals, or more where the shares are a few tenths of a per cent, so that the
+        # shares as printed agree with the gap given beside them.
+        printed = {
+            decimals: float(components._fmt_pct(float(row.observed), decimals)[:-1])
+            / float(components._fmt_pct(float(row.predicted), decimals)[:-1])
+            for decimals in range(2, 6)
+        }
+        decimals = next(
+            d for d, ratio in printed.items() if abs(ratio - 1 - float(row.miss)) < 0.01
+        )
+        observed = re.escape(components._fmt_pct(float(row.observed), decimals))
+        predicted = re.escape(components._fmt_pct(float(row.predicted), decimals))
+        assert re.search(rf"{observed}( observed)? against {predicted}", notes), outcome
+        gap = components._fmt_pct(abs(float(row.miss)), 0)
+        more = "more" if float(row.miss) > 0 else "less"
+        assert re.search(rf"{predicted}( fitted)? \({re.escape(gap)} {more}\)", notes), outcome
+    assert "every tenth's observed share is within half of its fitted share" in notes
+    assert "improve little" not in text + notes
+    # The full coefficient table is linked, not printed, and the download list stays short.
     assert 'href="tables/q3_model_coefficients.csv"' in text
     assert text.count("<table>") <= 4
+    downloads = re.search(r'<ul class="downloads">(.*?)</ul>', text, re.S)
+    if downloads:
+        assert downloads.group(1).count("<li>") <= 7
     # The summary names location beside crash type, from the joint zone and road-type contrast,
     # and gives the junction association with the inverted Catalan flag read the other way round.
-    opening = re.search(r'<p class="summary">(.*?)</p>', text, re.S).group(1)
     locations = pd.read_csv(TABLES_DIR / "q3_location_contrasts.csv")
     conventional = locations[
         (locations.outcome == "fatal")
@@ -325,15 +555,15 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     ].iloc[0]
     assert f"({junction.odds_ratio:.2f}, {junction.or_low:.2f}–{junction.or_high:.2f})" in opening
     assert "read the other way round" in opening
-    assert "in every model variant, and so does that of the junction" not in text
     # The page states the junction coding problem, how it was corrected, the period refits and
-    # the flag as published; the notes add the evidence and every alternative reading, every
+    # the flag as published; the notes add the evidence and the one alternative reading, every
     # number from the tables.
-    sensitivity = pd.read_csv(TABLES_DIR / "q3_junction_sensitivity.csv")
-    full = sensitivity[(sensitivity.outcome == "fatal") & (sensitivity.fit == "full")]
-    full = full.set_index("treatment")
-    for treatment in ("junction type", "unrecorded", "as published"):
-        assert f"{full.loc[treatment, 'odds_ratio']:.2f}" in notes, treatment
+    junction_sensitivity = pd.read_csv(TABLES_DIR / "q3_junction_sensitivity.csv")
+    assert set(junction_sensitivity.treatment) == {"flip", "as published"}
+    assert set(junction_sensitivity.fit) == {"full", "from break"}
+    full = junction_sensitivity[
+        (junction_sensitivity.outcome == "fatal") & (junction_sensitivity.fit == "full")
+    ].set_index("treatment")
     published = full.loc["as published"]
     assert f"{published.odds_ratio:.2f} ({published.or_low:.2f}–{published.or_high:.2f})" in text
     recoded = int(pd.read_csv(TABLES_DIR / "q3_junction_coding.csv").recoded.sum())
@@ -341,33 +571,23 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     periods = pd.read_csv(TABLES_DIR / "q3_period_refits.csv")
     later = periods[
         (periods.outcome == "fatal")
-        & (periods.level == "at a junction")
         & (periods.scope == "all provinces")
         & (periods.period == "from")
+        & (periods.level == "at a junction")
     ].iloc[0]
     assert f"{later.odds_ratio:.2f} ({later.or_low:.2f}–{later.or_high:.2f})" in text
     assert 'href="tables/q3_junction_sensitivity.csv"' in text
-    for phrase in ("until the coding changed", "only the junction term"):
+    for phrase in ("until the coding changed", "only the junction term", "Cochran"):
         assert phrase not in text + notes, phrase
     # The ranking is quoted with what the missing-value levels contribute to it, as ROC-AUC to
-    # two decimals, the scale of the severity model and validation pages.
+    # two decimals, the scale of the severity model page.
     recorded_only = holdout.loc["fatal", "auc_recorded_only"]
     missing_only = holdout.loc["fatal", "auc_missing_only"]
-    assert f"death scores {recorded_only:.2f}, and those levels on their own" in notes
-    assert f"on their own {missing_only:.2f}" in notes
-    assert "the two regressions keep their ordering" in notes
+    assert (
+        f"death scores {recorded_only:.2f}, and those levels on their own {missing_only:.2f}"
+        in (notes)
+    )
     assert "times in 100" not in text + notes
-    # The yearly refits are the regression for a death's; the term of the other regression that
-    # does vary between years is named with its p-value.
-    assert "the regression for a death gives" in notes
-    stability = pd.read_csv(TABLES_DIR / "q3_year_stability.csv")
-    serious = stability[stability.outcome == "serious"].drop_duplicates(["predictor", "level"])
-    varying = serious[serious.heterogeneity_p < 0.05]
-    assert not varying.empty
-    for row in varying.itertuples():
-        assert f"“{row.level}” (p = {row.heterogeneity_p:.3f}) does vary" in notes
-    # The earlier Catalan junction shares are given without the year of the narrower definition.
-    assert "metres of a junction away from it" in notes
     # The page leads with what the records show: the results come first, then what the records
     # cannot show; the description of the records and the regressions opens the notes.
     main = text[text.find("<main>") : text.find("</main>")]
@@ -377,7 +597,6 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     assert headings[2].startswith("The records show which crashes were deadlier")
     assert "The records and the regressions" not in headings
     assert '<h3 id="severity-regressions">The records and the regressions</h3>' in notes
-    assert main.find("s1_forest_fatal") < main.find("s2_adverse_conditions")
     # The opening paragraph names the other two pages on severity, once each, with their
     # populations and definitions.
     assert opening.count('href="catalonia.html"') == opening.count('href="barcelona.html"') == 1
@@ -405,13 +624,6 @@ def test_intervals_are_printed_at_the_precision_their_monte_carlo_error_supports
     assert site_numbers.mc_interval(0.9988, 1.82, 0.012, 0.03) == "1.0–1.8"
     # An interval that includes 1 keeps the supported precision.
     assert site_numbers.mc_interval(0.9501, 1.2626, 0.0088, 0.012) == "1.0–1.3"
-    # A sentence may rest on an end's side of 1 only if the end stands three errors clear of it
-    # and, as printed, does not read as 1.
-    assert site_numbers.side_of_one_shown(0.63, 0.01, 0.01, 0.01)
-    assert not site_numbers.side_of_one_shown(1.024, 0.0103, 0.0103, 0.0148)
-    assert site_numbers.side_of_one_shown(0.98, 0.001, 0.02, 0.02)
-    assert not site_numbers.side_of_one_shown(0.996, 0.001, 0.02, 0.02)
-    assert site_numbers.side_of_one_shown(0.98, 0.001, 0.001, 0.002)
     row = pd.Series(
         {"ratio_low": 1.0242, "ratio_high": 1.362, "mc_se_low": 0.0103, "mc_se_high": 0.0148}
     )
@@ -427,6 +639,23 @@ def test_intervals_are_printed_at_the_precision_their_monte_carlo_error_supports
     assert site_numbers.rate_interval(rate, "involved_ratio") == "1.0–1.4"
 
 
+def test_where_an_interval_lies_against_1_is_read_at_monte_carlo_precision() -> None:
+    # An end that stands three Monte Carlo errors or more from 1 lies where it is printed; an end
+    # nearer than that only reaches 1, and no wording may say on which side of it.
+    side = site_numbers.side_of_one
+    assert side(2.48, 2.86, 0.011, 0.014) == site_numbers.ABOVE
+    assert side(0.86, 0.98, 0.0061, 0.0036) == site_numbers.BELOW
+    assert side(0.83, 1.34, 0.0039, 0.0062) == site_numbers.INCLUDES
+    # 65-74 against 45-64: the lower end, 0.996, is 0.74 errors below 1.
+    assert side(0.9960, 1.2420, 0.0054, 0.0062) == site_numbers.REACHES
+    assert side(1.0040, 1.2420, 0.0054, 0.0062) == site_numbers.REACHES
+    assert side(0.80, 0.9990, 0.004, 0.0036) == site_numbers.REACHES
+    # Just over three errors from 1 is clear of it, on either side.
+    assert side(1.0170, 1.2420, 0.0054, 0.0062) == site_numbers.ABOVE
+    assert side(0.9830, 1.2420, 0.0054, 0.0062) == site_numbers.INCLUDES
+    assert side(1.0150, 1.2420, 0.0054, 0.0062) == site_numbers.REACHES
+
+
 def _sections(body: str) -> dict[str, str]:
     """A page's sections by the id of their heading, each up to the next heading."""
     anchors = re.findall(r'<h2 id="([^"]+)"', body)
@@ -435,34 +664,70 @@ def _sections(body: str) -> dict[str, str]:
 
 def _driver_notes(built: Path) -> tuple[str, str, str]:
     """The drivers page's technical notes on the methodology page: all of them, the section on
-    kilometres and crashes per kilometre, and the section on drivers aged 75 and over."""
+    kilometres and crashes per kilometre, and the part on drivers aged 75 and over."""
     data = (built / "data.html").read_text(encoding="utf-8")
     main = data[data.find("<main>") : data.find("</main>")]
-    sections = _sections(main)
-    per_km, older = sections["drivers-per-km"], sections["drivers-75-and-over"]
-    return per_km + older, per_km, older
+    per_km = _sections(main)["drivers-per-km"]
+    older = per_km[per_km.index('id="drivers-75-and-over"') :]
+    return per_km, per_km, older
 
 
 def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     text = (built / "drivers.html").read_text(encoding="utf-8")
     body = text[text.find("<main>") : text.find("</main>")]
-    rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv")
-    rates = rates[rates.km_total == "less taxi and ride-hailing"]
-    central = rates[rates.method == national.CENTRAL_METHOD].set_index("group")
+    ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
+    involved = ranges[ranges.measure == "involved per km"].set_index("group")
     severity = pd.read_csv(TABLES_DIR / "risk_severity_and_licences.csv").set_index("group")
-    young = central.loc["18-29"]
-    # A short opening states the results, from the tables: involvement per km by driver age, an
-    # estimate, and deaths once involved, a count. No big-number callout repeats it.
+    # The opening states the results in the order of how firmly they are known: deaths once
+    # involved at 75 and over, a count, with its interval; then involvement per km, an estimate,
+    # each ratio to one decimal with its sampling interval and the range beside it.
     opening = re.search(r'<p class="summary">(.*?)</p>', body, re.S).group(1)
-    assert 40 <= len(re.sub(r"<[^>]+>", " ", opening).split()) <= 80
-    assert f"an estimated {young.involved_ratio:.2f} times as often as drivers aged" in opening
-    oldest = float(severity.loc["75+", "killed_per_1000_involved"]) / float(
-        severity.loc["45-64", "killed_per_1000_involved"]
+    old = severity.loc["75+"]
+    assert f"die {old.killed_ratio_to_45_64:.1f} times as often as drivers aged 45–64" in opening
+    assert f"(95% interval {old.killed_ratio_low:.1f}–{old.killed_ratio_high:.1f})" in opening
+    for group in ("18-29", "30-44", "65-74"):
+        row = involved.loc[group]
+        assert f"{row.ratio:.1f} times" in opening, group
+        assert span_text(row.ratio_low, row.ratio_high) in opening, group
+        # A range end that one decimal would print as 1.0 gets two (0.95 lies below 1).
+        assert span_text(row.range_min, row.range_max) in opening, group
+    # At 65-74 the range includes 1: a difference is not established, said in those words.
+    assert "For drivers aged 65–74 a difference from 45–64 is not established" in opening
+    assert "cannot be told apart" not in opening
+    # One rule for every age group. At 30-44 and at 75 and over every alternative lies above 1,
+    # but the lowest rests on a profile whose own sampling interval, which the range leaves out,
+    # takes that end to 1: the whole Madrid survey carried per licence holder at 30-44, one part
+    # of the Barcelona area alone at 75 and over. The opening says the direction is only
+    # suggested at both; it gives 30-44's estimate with its interval and range, and for 75 and
+    # over, a conditional estimate, only the range (the section below gives the estimate with
+    # the condition).
+    numbers = site_numbers._driver_numbers()
+    middle, oldest = involved.loc["30-44"], involved.loc["75+"]
+    ends = {g: site_numbers.end_reach(numbers, g) for g in ("30-44", "75+")}
+    assert all(end["crosses"] and end["reach"] < 1 < end["end"] for end in ends.values())
+    assert middle.range_min_from == alternatives.MADRID_LICENCE_PROFILE == ends["30-44"]["profile"]
+    assert oldest.range_min_from.startswith(ends["75+"]["profile"])
+    assert ends["75+"]["profile"] in {part_alone(area) for area in emef_exposure.AREAS}
+    assert site_numbers.end_reach(numbers, "18-29")["crosses"] is False
+    assert (
+        f"For drivers aged 30–44 ({middle.ratio:.1f} times; 95% sampling interval "
+        f"{span_text(middle.ratio_low, middle.ratio_high)}; range "
+        f"{span_text(middle.range_min, middle.range_max)}) and 75 and over (range "
+        f"{span_text(oldest.range_min, oldest.range_max)}) a higher rate is only suggested: every "
+        "alternative tried puts them above the 45–64 rate, but at each age the lowest comes "
+        "from a profile whose own sampling error, left out of the range, takes it to 1 (the "
+        "Madrid survey carried per licence holder at 30–44; one part of the Barcelona area alone "
+        "at 75 and over)." in opening
     )
-    assert f"died {oldest:.1f} times as often as those aged 45–64" in opening
-    assert "95% interval" not in opening and 'class="key-result"' not in body
-    # Three sections whose headings state the findings; the figure for 75 and over keeps the
-    # anchor older links point to.
+    assert "come out above the 45–64 rate under every assumption tested" not in opening
+    assert f"drivers aged 30–44 {middle.ratio:.1f} times as often" not in opening
+    # The 65-74 figure it does quote rests on the same split at 75 as 75 and over, and it says so.
+    assert (
+        "the estimates at 65–74 and 75 and over rest on the Madrid survey's split of the "
+        "65-and-over kilometres at 75" in opening
+    )
+    assert 'class="key-result"' not in body
+    # Three sections whose headings state the findings.
     sections = _sections(body)
     assert list(sections)[:3] == [
         "involvement-in-crashes-per-kilometre-driven",
@@ -471,43 +736,141 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     ]
     per_km = sections["involvement-in-crashes-per-kilometre-driven"]
     deaths, sexes = sections["deaths-once-a-crash-has-happened"], sections["men-and-women"]
-    assert '<p id="ages-75-and-over">' in per_km
-    # Per km: the central estimate (the average of the Barcelona and Madrid profiles) for every
-    # age group, each with its sampling interval, and the method linked once.
+    # Per km: one table with a row for every age group, each with its sampling interval and the
+    # range under other assumptions; the method linked once; the caveat on 75 and over said in
+    # plain words with the Madrid survey credited.
     assert "average of two travel surveys" in per_km
-    assert site_numbers.rate_interval(young, "involved_ratio") in per_km
-    assert f"{central.loc['30-44', 'involved_ratio']:.2f} times" in per_km
-    split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
-    split = split[
-        (split.assumption == national.REFERENCE_SPLIT) & (split.profile == national.CENTRAL_METHOD)
-    ].set_index("group")
-    for group in ("65-74", "75+"):
-        row = split.loc[group]
-        assert f"{row.ratio_to_45_64:.2f} times" in per_km, group
-        assert site_numbers.joint_interval(row) in per_km, group
     assert 'href="data.html#drivers-per-km"' in per_km
+    assert 'href="data.html#drivers-75-and-over"' in per_km
+    assert "Powered by CRTM" in per_km and 'href="https://www.crtm.es"' in per_km
+    assert per_km.count("<table") == 1
+    for group in ("18-29", "30-44", "65+", "65-74", "75+"):
+        row = involved.loc[group]
+        assert span_text(row.ratio_low, row.ratio_high) in per_km, group
+        assert span_text(row.range_min, row.range_max) in per_km, group
+    # The direction holds under every alternative where the range excludes 1 and the sampling
+    # error of the profile its end nearest 1 comes from leaves that end clear of 1: at 18-29
+    # only. At 30-44 and at 75 and over it does not, so the direction is only suggested; at 65
+    # and over taken together and at 65-74 the range includes 1.
+    assert (
+        "The direction of the differences holds under every assumption tested at 18–29, is only "
+        "suggested at 30–44 and 75 and over and is not established at 65 and over taken "
+        "together or at 65–74;" in per_km
+    )
+    assert "is robust" not in per_km
+    young_row = involved.loc["18-29"]
+    assert (
+        "above it under every alternative (range "
+        f"{span_text(young_row.range_min, young_row.range_max)})" in per_km
+    )
+    # The estimate for 75 and over, with the condition it holds on: the place and the years. The
+    # Madrid split is a ratio of kilometres per resident, so the condition is about people of
+    # those ages, not about licence holders (another split, among the alternatives).
+    assert "is a <a" in per_km and "conditional estimate</a>: it holds only if" in per_km
+    assert (
+        f"people aged 75 and over in Spain in {national.YEAR} drive as much less than those "
+        f"aged 65–74 as in Madrid in {edm2018.SURVEY_YEAR}" in per_km
+    )
+    # 65-74 rests on the same split, and its bullet says so; its sampling interval lies above 1
+    # but its range includes 1.
+    middle_bullet = re.search(r"<li><strong>65–74</strong>(.*?)</li>", per_km, re.S).group(1)
+    mid = involved.loc["65-74"]
+    assert mid.ratio_low > 1 and mid.range_min < 1 < mid.range_max
+    assert (
+        f"has a sampling interval above 1 ({span_text(mid.ratio_low, mid.ratio_high)}) but a "
+        f"range of {span_text(mid.range_min, mid.range_max)}, which includes 1" in middle_bullet
+    )
+    # The bullet for 30-44 gives the lowest alternative and its own interval, which reaches 1:
+    # that profile alone, as the rates publish it.
+    rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv")
+    own = rates[(rates.method == national.MADRID_LICENCE_METHOD) & (rates.group == "30-44")].iloc[0]
+    assert own.involved_ratio == pytest.approx(middle.range_min)
+    assert own.involved_ratio_low < 1 < own.involved_ratio
+    middle_bullet_30 = re.search(r"<li><strong>30–44</strong>(.*?)</li>", per_km, re.S).group(1)
+    # The range is printed to two decimals here, the precision of the lowest end beside it.
+    assert middle_bullet_30 == (
+        f": {middle.ratio:.1f} times the 45–64 rate, and above it under every alternative (range "
+        f"{middle.range_min:.2f}–{middle.range_max:.2f}), but the lowest, "
+        f"{middle.range_min:.2f}, comes from the Madrid survey carried per licence holder, whose "
+        f"own 95% sampling interval, {own.involved_ratio_low:.2f}–{own.involved_ratio_high:.2f}, "
+        "reaches 1 and is left out of the range, so the direction is only suggested."
+    )
+    assert "modestly above" not in per_km
+    # The bullet for 75 and over gives the range and why its direction is only suggested
+    # first, then the estimate with its condition.
+    oldest_bullet = re.search(r"<li><strong>75 and over</strong>(.*?)</li>", per_km, re.S).group(1)
+    assert oldest_bullet.startswith(
+        ": every alternative tried lies above the 45–64 rate (range "
+        f"{span_text(oldest.range_min, oldest.range_max)}), but the lowest comes from one part of "
+        "the Barcelona area alone, whose own sampling error, left out of the range, takes it to "
+        "1, so the direction is only suggested."
+    )
+    assert "the range takes in the other splits tried" in oldest_bullet
+    assert "rests on the Madrid survey's split of the 65-and-over kilometres at 75" in middle_bullet
+    assert "survey cannot supply" not in per_km
     assert 'src="figures/dr1_involved_per_km.svg"' in per_km
-    # The caveat on the figure for 75 and over is said once, quickly, beside the figure: the
-    # range of the other assumptions and the wording the tables allow, with the reasons linked.
-    older = pd.read_csv(TABLES_DIR / "risk_older_sensitivity.csv").ratio_75_plus
-    full = f"{older.min():.2f} to {older.max():.2f}"
-    caveat = re.search(r'<p id="ages-75-and-over">(.*?)</p>', per_km, re.S).group(1)
-    assert full in caveat and body.count(full) == 1
-    tier = site_numbers._older_numbers()["tier"]
-    assert site_numbers.OLDER_CONCLUSION[tier] in caveat
-    assert 'href="data.html#drivers-75-and-over"' in caveat
-    assert "Powered by CRTM" in caveat and 'href="https://www.crtm.es"' in caveat
-    # No assumption is repeated elsewhere on the page, and the charts carry no grey bands.
-    assert "as in Madrid in" not in body and "ensitivity range" not in body
-    assert "conditional estimate" not in body.lower()
-    # Deaths once involved: counted, with what the rate cannot show.
-    assert f"{severity.loc['75+', 'killed_per_1000_involved']:.1f}" in deaths
-    assert "more dangerous to others" in deaths and "who caused a crash" in deaths
-    assert 'src="figures/dr2_killed_per_involved.svg"' in deaths
-    # Three charts and no table: the table of rates is in the technical notes.
-    assert "<table" not in body and body.count("<figure") == 3
-    assert body.count(f'href="data.html#{components.DEFINITION_IDS["Sampling interval"]}"') == 1
+    alt = re.search(r'src="figures/dr1_involved_per_km.svg" alt="([^"]*)"', body).group(1)
+    for group in ("18-29", "30-44", "65-74", "75+"):
+        row = involved.loc[group]
+        assert span_text(row.range_min, row.range_max) in alt, group
+    # The chart's text says what its bands and hollow dots are, and what is not established.
+    assert "range across alternative assumptions as a band" in alt
+    assert "conditional on Madrid" in alt and "not established" in alt
+    assert (
+        "At 30–44 and at 75 and over every alternative lies above 1, but at each age the lowest "
+        "comes from a profile whose own sampling error, left out of the range, takes it to 1 "
+        "(the Madrid survey carried per licence holder at 30–44; one part of the Barcelona area "
+        "alone at 75 and over), so a higher rate is only suggested." in alt
+    )
+    # Beside the 18-29 estimate, the direction the transfer from two metropolitan surveys errs,
+    # with where the two surveys' provinces stand in Spain's ranking of young licence holding.
+    # Their young adults hold licences least often relative to those aged 45-64 only: on holding
+    # at 18-29 alone another province is lower.
+    from dgt_stats.site import drivers
+
+    licence = pd.read_csv(TABLES_DIR / "risk_licence_18_29.csv", dtype={"place": str})
+    ranks = licence.set_index("place").loc[
+        [national.BARCELONA_PROVINCE, national.MADRID_PROVINCE], "rank"
+    ]
+    last_rank = int(ranks.max())
+    provinces = (
+        "the two provinces"
+        if last_rank == 2
+        else f"two of the {drivers.LOWEST_PROVINCES[last_rank]} provinces"
+    )
+    bullet = per_km[per_km.index("<strong>18–29</strong>") :].split("</li>")[0]
+    assert (
+        f"Both surveys come from {provinces} where young adults hold car licences least often "
+        "relative to those aged 45–64" in bullet
+    )
+    assert "more likely errs high" in bullet
     assert 'href="driver-risk.html"' in body
+    # Deaths once involved: counted, with the ratio and what the rate cannot show.
+    assert f"{severity.loc['75+', 'killed_per_1000_involved']:.1f}" in deaths
+    assert f"{old.killed_ratio_to_45_64:.1f} times the 45–64 rate" in deaths
+    assert "more dangerous to others" in deaths and "who caused a crash" in deaths
+
+    # Between drivers of the same sex, each group's ratio with its interval, and the sex mix
+    # that separates them from the crude ratios; what the records cannot adjust for, and how
+    # much under-recording of non-fatal crashes it would take to matter.
+    def same(group: str) -> str:
+        row = severity.loc[group]
+        return (
+            f"{row.killed_ratio_same_sex:.1f} ({row.killed_ratio_same_sex_low:.1f}–"
+            f"{row.killed_ratio_same_sex_high:.1f})"
+        )
+
+    assert f"the ratios are lower: {same('75+')} at 75 and over and {same('65-74')} at" in deaths
+    assert f"{old.men_share_of_involved * 100:.0f}% of the drivers aged 75 and over" in deaths
+    assert (
+        f"{old.killed_ratio_same_sex:.1f} times as often ({old.killed_ratio_same_sex_low:.1f}–"
+        f"{old.killed_ratio_same_sex_high:.1f}) between drivers of the same sex"
+    ) in opening
+    assert "recorded by the police" in deaths and "cannot be adjusted" in deaths
+    assert "non-fatal injury crashes" in deaths and "with every driver's death recorded" in deaths
+    assert f"about {(1 - 2 / old.killed_ratio_to_45_64) * 100:.0f}% of the drivers" in deaths
+    assert 'src="figures/dr2_killed_per_involved.svg"' in deaths
+    assert body.count("<figure") == 3
     # Figure 2's text names every age group's rate.
     alt = re.search(
         r'<img class="figure-wide" src="figures/dr2_killed_per_involved.svg" alt="([^"]*)"', body
@@ -518,307 +881,1022 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     numbers = re.findall(r'<span class="figure-label">Figure (\d+)\.</span>', body)
     names = re.findall(r'id="figure-([a-z0-9_]+)"', body)
     order = dict(zip(names, numbers))
-    assert f"(Figure {order['a3_sex_ratios']})" in sexes
+    assert f"Figure {order['a3_sex_ratios']})" in sexes
     assert "[[figure:" not in body
     assert 'class="figure-narrow" src="figures/narrow/dr1_involved_per_km.svg"' in body
-    for phrase in ("frailty", "travel-weighted", "extra travel", "nearly seven"):
-        assert phrase not in text, phrase
-    assert "doi.org" not in text  # no external study interprets these results
-    # Sex: the ratio per driver involved with its interval, and the per-km ratio.
+    # Sex: per car-licence holder and once involved, crude and at equal age, with intervals; the
+    # band where men's excess once involved is smallest; the per-km ratios with the range across
+    # the regional profiles, at 18 and over and at 18-29.
     sex = pd.read_csv(TABLES_DIR / "drivers_sex_ratios.csv").set_index(["scope", "band", "measure"])
     fatality_men = sex.loc[("car", "18+", "deaths_per_1000_involved")]
     assert f"{fatality_men.ratio:.2f}" in sexes
     assert f"({fatality_men.low:.2f}–{fatality_men.high:.2f})" in sexes
+    assert f"{fatality_men.ratio_age_adjusted:.2f} times at equal age" in sexes
+    involved_men = sex.loc[("car", "18+", "involved_per_1000_licences")]
+    pooled = f"{min(driver_risk.SEX_POOL_YEARS)}–{max(driver_risk.SEX_POOL_YEARS)}"
+    assert (
+        f"Per car-licence holder, pooling {pooled}, men were involved {involved_men.ratio:.2f} "
+        f"times as often as women ({involved_men.low:.2f}–{involved_men.high:.2f})"
+    ) in sexes
+    assert f"{involved_men.ratio_age_adjusted:.2f} times at equal age" in sexes
+    once = sex.xs(("car", "deaths_per_1000_involved"), level=("scope", "measure")).drop("18+")
+    least = once.loc[once.ratio.idxmin()]
+    assert f"{least.ratio:.2f} at {least.band_label} (95% interval {least.low:.2f}–" in sexes
     per_km_sex = pd.read_csv(TABLES_DIR / "risk_sex_per_km.csv").set_index("measure")
-    assert f"{per_km_sex.loc['involved per km', 'ratio_men_to_women']:.2f} times" in sexes
+    row = per_km_sex.loc["involved per km"]
+    assert f"{row.ratio_men_to_women:.2f} times" in sexes
+    assert f"range across the regional profiles {row.range_low:.2f}–{row.range_high:.2f}" in sexes
+    assert f"{row.ratio_age_adjusted:.2f} times as often at equal age" in sexes
+    adjusted = f"{row.age_adjusted_range_low:.2f}–{row.age_adjusted_range_high:.2f}"
+    assert f"; range {adjusted}). Both ranges span 1" in sexes
+    by_age = pd.read_csv(TABLES_DIR / "risk_sex_per_km_by_age.csv")
+    young = by_age[
+        (by_age.profile == national.CENTRAL_METHOD)
+        & (by_age.measure == "involved per km")
+        & (by_age.group == "18-29")
+    ].iloc[0]
+    # By age the central estimate puts men above women at 18-29 and below them at 30-44 and
+    # 45-64, but at every age the range across the regional profiles includes 1.
+    assert young.ratio_low > 1 and young.range_low < 1 < young.range_high
+    assert (
+        "By age, the central estimate puts men aged 18–29 above women, at "
+        f"{young.ratio_men_to_women:.1f} times their rate per kilometre "
+        f"({young.ratio_low:.1f}–{young.ratio_high:.1f})"
+    ) in sexes
+    middle = by_age[
+        (by_age.profile == national.CENTRAL_METHOD)
+        & (by_age.measure == "involved per km")
+        & by_age.group.isin(["30-44", "45-64"])
+    ].set_index("group")
+    assert (middle.ratio_high < 1).all()
+    assert ((middle.range_low < 1) & (middle.range_high > 1)).all()
+    spans = " and ".join(
+        f"{middle.loc[g, 'range_low']:.2f}–{middle.loc[g, 'range_high']:.2f}"
+        for g in ("30-44", "45-64")
+    )
+    assert (
+        "but at every age the range across the regional profiles includes 1: "
+        f"{young.range_low:.1f}–{young.range_high:.1f} at 18–29, the lowest from Barcelona city "
+        f"alone, and {spans}."
+    ) in sexes
+    assert "men aged 18–29 were involved" not in sexes
+    assert "On the central estimate of the kilometres" in sexes
+    assert f"Per kilometre in {national.YEAR}" in sexes
     assert 'src="figures/a3_sex_ratios.svg"' in sexes
+    # About a dozen tables are offered for download, among them the ones behind the comparison of
+    # men and women: the rates the figure counts and the per-kilometre ratio the text quotes.
+    links = set(re.findall(r'href="tables/([a-z0-9_]+)\.csv"', body))
+    assert 8 <= len(links) <= 15 and "risk_national_ranges" in links
+    assert {"drivers_sex_rates", "risk_sex_per_km", "risk_sex_per_km_by_age"} <= links
 
 
 def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> None:
+    from dgt_stats.site import drivers
+
     notes, per_km, section = _driver_notes(built)
-    rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv")
-    rates = rates[rates.km_total == "less taxi and ride-hailing"]
-    young = rates[rates.method == national.CENTRAL_METHOD].set_index("group").loc["18-29"]
+    ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
+    involved = ranges[ranges.measure == "involved per km"].set_index("group")
     # The method: the average of the two surveys' age profiles, with each one's shares.
     shares = pd.read_csv(TABLES_DIR / "risk_national_shares.csv")
     for method in (national.BARCELONA_METHOD, national.MADRID_METHOD, national.CENTRAL_METHOD):
         share = shares[(shares.method == method) & (shares.group == "65+")].share_of_km.iloc[0]
         assert components._fmt_pct(share) in per_km, method
     assert "average of the two shares" in per_km
-    # The table of rates names the rows of the published CSV it reproduces, and has no jargon
-    # column.
-    assert f"method “{young.method}” and kilometre total “{young.km_total}”" in per_km
-    assert "bootstrap replicates are not published" in per_km
-    assert "licence-calibrated transfer</th>" not in notes
-    # The closed sections the text sends readers to have ids, and the text links to them.
-    for anchor in ("sources-of-the-sensitivity-range", "what-dgts-kilometres"):
-        assert f'<details class="technical" id="{anchor}">' in per_km, anchor
-        assert f'href="#{anchor}"' in per_km, anchor
-    assert "table of sources below" not in notes and "the table below gives each part" not in notes
-    # The central estimate gives professionals' work driving the working-day mix.
-    assert "their own age mix tested" in per_km
-    assert "professionals&#x27; work trips</td>" not in notes
-    assert "which makes an interval too narrow;" not in notes
-    # Barcelona's working-day check, with the ratios for 65 and over from its table.
-    city = pd.read_csv(TABLES_DIR / "risk_barcelona_rates.csv")
-    city = city[city.numerator == city.numerator.iloc[0]]
-    assert "matched in place and time" not in notes
-    for value in city[city.age4 == "65+"].ratio_to_45_64:
-        assert f"{value:.2f}" in per_km
-    # The former owner-age figures are explained, not hidden, and are no longer the result: a
-    # short note closes the per-km notes, compared like with like on today's age groups.
-    owner = pd.read_csv(TABLES_DIR / "risk_owner_age_comparison.csv")
-    old = owner[owner.denominator.str.endswith("(former figure)")].set_index("group")
-    same = owner[owner.denominator.str.endswith("same age groups")].set_index("group")
-    assert f"{same.loc['18-29', 'ratio_to_reference']:.2f} times the 45–64 rate" in per_km
-    assert f"{old.loc['18-24', 'ratio_to_reference']:.2f}, compared drivers aged 18–24" in per_km
-    assert "A car's owner is often not its driver" in per_km
-    assert "kilometres of cars registered to owners of each age" in per_km
-    assert "Why the former figure differed" not in notes and "Ratio to 35–54" not in notes
-    assert "was not established and gave no figure" not in notes
-    # Men and women per licence holder, combined.
-    sex = pd.read_csv(TABLES_DIR / "drivers_sex_ratios.csv").set_index(["scope", "band", "measure"])
-    killed_men = sex.loc[("car", "18+", "deaths_per_million_licences")]
-    assert f"died at the wheel {killed_men.ratio:.2f}" in per_km
-    # Ages 75 and over: counted results, the conditional estimate and the range are told apart.
-    for label in ("Counted.", "Conditional estimate.", "Across the assumptions."):
-        assert f"<strong>{label}</strong>" in section
-    assert '<details class="technical"><summary>Why this assumption' in section
-    for label in national.public_split_labels().values():
-        assert components.esc(label) in section, label
-    licences = pd.read_csv(TABLES_DIR / "risk_severity_and_licences.csv").set_index("group")
-    for group in ("75+", "65-74", "45-64"):
-        assert f"{licences.loc[group, 'involved_per_1000_licence_holders']:.2f}" in section
-    assert "Drivers who drive few kilometres, at any age" in section
-    assert "These rates are averages over everyone of an age" in section
-    split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
-    barcelona = split[split.profile == national.BARCELONA_METHOD]
-    split = split[split.profile == national.CENTRAL_METHOD]
-    madrid = split[(split.assumption == national.REFERENCE_SPLIT) & (split.group == "75+")].iloc[0]
-    assert f"(95% sampling interval {site_numbers.joint_interval(madrid)})" in section
-    # The analysis of the range starts from the Barcelona profile, and says so with its figure.
-    start = barcelona[
-        (barcelona.assumption == national.REFERENCE_SPLIT) & (barcelona.group == "75+")
+    # Both surveys' provinces are among Spain's lowest in young licence holding relative to 45-64,
+    # each measured over the residents of those ages; per licence holder the two surveys put the
+    # 18-29 ratio lower, with its interval.
+    rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv")
+    per_licence = rates[
+        (rates.method == national.AVERAGE_LICENCE_METHOD) & (rates.group == "18-29")
     ].iloc[0]
-    assert f"{start.ratio_to_45_64:.2f}" in section
-    assert f"{madrid.ratio_low:.2f}–{madrid.ratio_high:.2f}" not in notes
-    assert f"{madrid.ratio_low_split_fixed:.2f}–{madrid.ratio_high_split_fixed:.2f}" not in notes
-    assert "no single figure is given" not in notes
-    for value in split[split.group == "75+"].ratio_to_45_64:
-        assert f"{value:.2f}" in section
-    # What the 75+ range crosses and what it varies one at a time, and the bounds left out of it,
-    # with their values from the tables.
-    assert "Each split was combined with every alternative" in section
-    assert "were varied one at a time" in section
-    scenarios = pd.read_csv(TABLES_DIR / "risk_coverage_scenarios.csv")
-    for mix, part in scenarios[~scenarios.credible].groupby("remainder_mix"):
-        span = f"{part.ratio_75_plus.min():.2f}–{part.ratio_75_plus.max():.2f}"
-        assert span in section, mix
-    assert "per 2024 DGT licence holder" in section
-    assert "among each survey&#x27;s own residents" in section or (
-        "among each survey's own residents" in section
+    licence = pd.read_csv(TABLES_DIR / "risk_licence_18_29.csv", dtype={"place": str})
+    licence = licence.set_index("place")
+    ranks = licence.loc[[national.BARCELONA_PROVINCE, national.MADRID_PROVINCE], "rank"]
+    last_rank = int(ranks.max())
+    assert last_rank in drivers.LOWEST_PROVINCES
+    provinces = (
+        "the two provinces"
+        if last_rank == 2
+        else f"two of the {drivers.LOWEST_PROVINCES[last_rank]} provinces"
     )
-    # The table of splits explains its two puzzling rows; the licence split counts licence
-    # holders one way.
-    assert components.esc("counted on DGT's") in section
-    assert "counted a second time" not in section
-    assert components.esc("upper limit is on men's kilometres") in section
-    # What moves the 75+ figure is a short table, not a chart of grey bars, and the drivers
-    # page's charts are linked, not numbered from here.
-    data = (built / "data.html").read_text(encoding="utf-8")
-    decomposition = pd.read_csv(TABLES_DIR / "risk_older_decomposition.csv")
-    whole = decomposition[decomposition.kind == "all"].iloc[0]
-    assert "What moves the figure for drivers aged 75 and over" in section
-    assert f"{whole.low:.2f} to {whole.high:.2f}" in section
-    assert "dr3_older_range_sources" not in data and "hatched" not in section
-    assert 'href="drivers.html#figure-dr2_killed_per_involved"' in section
-    assert "[[figure:" not in data
-    # Barcelona's check of the splits carries sampling intervals and its count.
-    city_older = pd.read_csv(TABLES_DIR / "risk_barcelona_older.csv")
-    city_madrid = city_older[
-        (city_older.assumption == national.REFERENCE_SPLIT) & (city_older.age == "75+")
+    assert (
+        f"{provinces} where young adults hold car licences least often relative to those "
+        "aged 45–64" in per_km
+    )
+    ratios = licence.ratio_18_29_to_45_64
+    for place in (national.BARCELONA_PROVINCE, national.MADRID_PROVINCE):
+        assert f"{ratios[place]:.2f}" in per_km, place
+    assert f"against {ratios['Spain']:.2f} in Spain" in per_km
+    assert f"18–29 at {per_licence.involved_ratio:.1f} times the 45–64 rate" in per_km
+    assert (
+        f"(95% sampling interval {per_licence.involved_ratio_low:.1f}–"
+        f"{per_licence.involved_ratio_high:.1f})" in per_km
+    )
+    # The notes stay short: about sixteen kilobytes of text beside their three tables. They hold
+    # the change in DGT's kilometre method, the young-licence and fled-driver checks, the four
+    # splits at 75 and the averaged interval with the earlier profile's figures (13,000 together),
+    # and since then the qualifications and other versions of the comparison inside Barcelona and
+    # the comparison of men and women per car-licence holder; each of those two fitted under
+    # 12,000 characters alone, and with the rest they need 16,300. The 2025 update added the check
+    # of the distance model against the survey's measured distances and the comparison inside
+    # Barcelona on the latest edition alone within the same length, leaving the earlier
+    # profile's figures to the technical documentation. Until then the p-value of the fled
+    # drivers' test printed a bare "<", from which the count below dropped the rest of its
+    # paragraph (about 190 characters); it is escaped now, no bare "<" is left in the text, and
+    # the parts of the coverage the table lists are no longer listed again before it. The cap
+    # then rose from 16,300 to 16,600 to carry two required qualifications: the rule that reads
+    # every age group's range with the sampling error of the profile its end nearest 1 comes
+    # from (which makes 30-44 only suggested), and that the latest edition alone raises every
+    # version of the comparison inside Barcelona above its pooled value. To make room, the list
+    # of trip-distance treatments moved to the technical documentation.
+    assert not re.search(r"<(?![a-zA-Z/!])", per_km)
+    assert len(re.sub(r"<[^>]+>", "", per_km)) < 16_600
+    # The coverage of DGT's kilometres: the working days' share and the table of its parts.
+    parts = pd.read_csv(TABLES_DIR / "risk_coverage.csv").set_index("component")
+    assert components._fmt_pct(parts.loc["working days", "share_least_explained"], 0) in per_km
+    non_working = national.working_days(national.YEAR)[1]
+    assert (
+        f"the table gives the other parts, weekends and public holidays ({non_working} days) "
+        "among them" in per_km
+    )
+    assert "What DGT&#x27;s kilometres are made of" in per_km or "What DGT's kilometres" in per_km
+    # The ranges: what they span, and what produces the ends at 18-29.
+    assert "not a confidence interval and not a bound" in per_km
+    assert "the Madrid survey or both carrying driving per licence holder" in per_km
+    assert "another treatment of the Barcelona-area survey&#x27;s trip distances" in per_km or (
+        "another treatment of the Barcelona-area survey's trip distances" in per_km
+    )
+    assert involved.loc["18-29", "range_min_from"] in per_km
+    assert involved.loc["18-29", "range_max_from"] in per_km
+    # The rule that reads every age group: the range leaves out each alternative's own sampling
+    # error, and where that of the profile giving the end nearest 1 takes it to 1 the direction
+    # is only suggested; at 30-44 the notes give that profile's own interval, from the rates.
+    rates_30 = pd.read_csv(TABLES_DIR / "risk_national_rates.csv")
+    own = rates_30[
+        (rates_30.method == national.MADRID_LICENCE_METHOD) & (rates_30.group == "30-44")
+    ].iloc[0]
+    assert (
+        "It also leaves out each alternative's own sampling error: where every alternative lies "
+        "on one side of 1 but the sampling interval of the profile giving the end nearest 1 "
+        "takes it to 1, the direction is only suggested, as at 30–44 (lowest "
+        f"{involved.loc['30-44', 'range_min']:.2f}, from the Madrid survey carried per licence "
+        f"holder; own interval {own.involved_ratio_low:.2f}–{own.involved_ratio_high:.2f}) and "
+        "at 75 and over (below)." in per_km
+    )
+    # The trip-distance treatments are listed in the technical documentation, not here.
+    assert "another treatment of the Barcelona-area survey's trip distances; and" in per_km.replace(
+        "&#x27;", "'"
+    )
+    # The road distance is the ratio the distance model uses, printed to two decimals.
+    assert f"{emef_exposure.ROAD_RATIO:.2f}" == "1.45"
+    assert f"(road distance is {emef_exposure.ROAD_RATIO:.2f} times the straight line)" in per_km
+    # DGT's 2025 kilometres: for cars a refit of the 2024 car model to the 2025 inspections, with
+    # the same variables, filter and use of observed readings; the step from 2024 mixes any
+    # change in driving with that refit, and the step from 2023 to 2024 crosses the change of
+    # method.
+    exercises = pd.read_csv(TABLES_DIR / "risk_km_crosscheck.csv").set_index("year")
+    step = exercises.loc[national.YEAR, "car_mean_change"]
+    assert (
+        f"DGT estimated its {national.YEAR} kilometres by refitting its {national.YEAR - 1} car "
+        "model, with the same variables, filter of extreme readings and use of valid observed "
+        f"readings, to the inspections of {national.YEAR} (with other variables in the model of "
+        f"every vehicle type but cars): its {national.YEAR} mean per car is "
+        f"{components._fmt_pct(abs(step))} below "
+        f"its {national.YEAR - 1} estimate, a step that mixes any change in driving with the "
+        f"refit, while the step from {national.YEAR - 2} to {national.YEAR - 1} crosses the change "
+        "of method" in per_km.replace("&#x27;", "'")
+    )
+    assert "method with variables added" not in per_km
+    assert "adding variables only for other vehicles" not in per_km
+    # The employed share of the survey's older respondents is mentioned once.
+    assert per_km.count("were in work more often") == 1
+    # Deaths per km: the 65-and-over ratio with its range.
+    killed = ranges[ranges.measure == "killed per km"].set_index("group").loc["65+"]
+    assert f"{killed.ratio:.1f} times as often per kilometre" in per_km
+    assert f"{killed.range_min:.1f}–{killed.range_max:.1f}" in per_km
+    # The separate comparison inside Barcelona on working days, from its table: what it cannot
+    # do, the three versions the table shows, which do not bound the ratio, and the two more, the
+    # few young respondents, the two other counts and what they leave open.
+    city_all = pd.read_csv(TABLES_DIR / "risk_barcelona_rates.csv")
+    city = city_all[city_all.numerator == city_design.NUMERATORS[0]]
+    older = city[city.age4 == "65+"].set_index("denominator")
+    assert "A check in Barcelona" not in per_km
+    bcn = per_km[
+        per_km.index("A separate comparison inside Barcelona") : per_km.index("<h3>Men and women")
     ]
-    assert f"With {int(city_madrid.drivers_involved.iloc[0])} drivers aged 75" in section
-    for _, row in city_madrid.iterrows():
-        assert site_numbers.joint_interval(row) in section
-    # The check is inconclusive because the figures disagree and some intervals reach 1, not
-    # because every interval is wide. Each interval is placed against the 45-64 rate, and a lower
-    # end within three Monte Carlo errors of it is said to end at about it rather than counted
-    # on either side.
-    close = (city_madrid.ratio_low - 1).abs() < site_numbers.MC_MARGIN * city_madrid.mc_se_low
-    assert ("could put its lower end on either side" in section) == (int(close.sum()) == 1)
-    assert "include the 45–64 rate under" not in section
-    assert "each figure has a wide 95% sampling interval" not in section
-    assert "request for the split" not in notes
-    assert "Powered by CRTM" in section and 'href="https://www.crtm.es"' in section
-    for phrase in ("frailty", "travel-weighted", "extra travel", "nearly seven", "doi.org"):
-        assert phrase not in notes, phrase
+    assert "so it cannot confirm or bound the national ratios" in bcn
+    shown = older.loc[list(city_design.VERSIONS)].ratio_to_45_64
+    assert f"at {shown.min():.1f}–{shown.max():.1f} times the rate of drivers aged 45–64" in bcn
+    assert "bound the residents' kilometres inside the city but not the ratios between ages" in bcn
+    shorter, longer = (older.loc[name] for name in city_design.MORE_VERSIONS)
+    middle = older.loc[city_design.VERSIONS[1]]
+    assert (
+        f"counting at most {shorter.crossing_cap_km:g} or {longer.crossing_cap_km:g} km of each "
+        f"crossing trip, either side of the middle version's {middle.crossing_cap_km:.1f} km"
+    ) in bcn
+    # To two decimals, so the shorter version reads below the middle one (one decimal in the
+    # table) and the longer above it, as they are.
+    assert shorter.ratio_to_45_64 < middle.ratio_to_45_64 < longer.ratio_to_45_64
+    assert (
+        f"give {shorter.ratio_to_45_64:.2f} and {longer.ratio_to_45_64:.2f} at 65 and over"
+    ) in bcn
+    young = city[(city.age4 == "18-29") & (city.denominator == city_design.VERSIONS[0])].iloc[0]
+    assert f"few survey respondents at 18–29 ({young.respondents_with_km})" in bcn
+    # Its intervals are probably too narrow (below), for the reason the notes give for every
+    # interval from the surveys: respondents are resampled as if independent.
+    assert "although the surveys sample them in clusters" in per_km
+    on_duty = city_all[
+        (city_all.numerator == city_design.NUMERATORS[1]) & (city_all.age4 == "65+")
+    ].set_index("denominator")
+    top = on_duty.loc[on_duty.ratio_to_45_64.idxmax()]
+    assert (
+        f"raises it in every version, to {on_duty.ratio_to_45_64.min():.1f}–"
+        f"{on_duty.ratio_to_45_64.max():.1f}; the highest, counting at most "
+        f"{top.crossing_cap_km:g} km of each crossing trip, is {top.ratio_to_45_64:.1f} (95% "
+        f"interval {site_numbers.joint_interval(top)}, above 1)."
+    ) in bcn
+    drivers = city[city.denominator == city_design.VERSIONS[0]].set_index("age4")
+    unknown = (drivers.motive_not_recorded_share * drivers.drivers_involved).sum() / (
+        drivers.drivers_involved.sum()
+    )
+    assert (
+        f"no motive for {components._fmt_pct(unknown, 0)} of the drivers of known age "
+        f"({components._fmt_pct(drivers.loc['65+', 'motive_not_recorded_share'], 0)} at 65 and "
+        "over)"
+    ) in bcn
+    assert "the survey records residents' trips on work errands" in bcn
+    refused = city_all[
+        (city_all.numerator == city_design.NUMERATORS[2]) & (city_all.age4 == "65+")
+    ].set_index("denominator")
+    drop = older.ratio_to_45_64 - refused.ratio_to_45_64.reindex(older.index)
+    assert f"ratio by {drop.min():.2f}–{drop.max():.2f} in every version" in bcn
+    # DGT's injury-crash rule is its definition, not a description of its records: the notes do
+    # not say the refusals are crashes DGT would not count.
+    assert "which DGT's definition would not count as injury crashes" in bcn
+    assert "which DGT would not count" not in bcn
+    # The highest interval at 65 and over, with the on-duty drivers left out, lies above 1 by
+    # more than three Monte Carlo errors of its lower end. Every other one includes 1 or starts at
+    # 1.0 as printed (an end within three such errors of 1, so which side of 1 it lies on is not
+    # settled). The notes say so, and rest the reading on those and on the intervals being too
+    # narrow.
+    every = city_all[city_all.age4 == "65+"].set_index(["numerator", "denominator"])
+    rest = every.drop(index=(city_design.NUMERATORS[1], top.name))
+    assert top.ratio_low - 1 > 3 * top.mc_se_low
+    for name, row in rest.iterrows():
+        shown = site_numbers.joint_interval(row)
+        assert row.ratio_low < 1 < row.ratio_high or shown.startswith("1.0–"), name
+    assert (
+        "All the other 95% intervals at 65 and over, under each count and version, include 1 or "
+        "start at 1.0, and every interval is probably too narrow, so this comparison cannot tell "
+        "the older drivers' rate from that of drivers aged 45–64" in bcn
+    )
+    # The latest survey edition alone, the crashes' year: the older drivers' ratio across the
+    # five versions, the highest with its interval, which lies above 1 while every other version's
+    # includes 1 or starts at 1.0 as printed, and the young respondents too few to publish.
+    latest = pd.read_csv(TABLES_DIR / "risk_barcelona_latest_survey.csv")
+    latest_older = latest[latest.age4 == "65+"].set_index("denominator")
+    latest_top = latest_older.loc[latest_older.ratio_to_45_64.idxmax()]
+    assert latest_top.ratio_low - 1 > 3 * latest_top.mc_se_low
+    for name, row in latest_older.drop(index=latest_top.name).iterrows():
+        shown = site_numbers.joint_interval(row)
+        assert row.ratio_low < 1 < row.ratio_high or shown.startswith("1.0–"), name
+    empty = latest[latest.suppressed]
+    assert list(empty.age4) == ["18-29"] and empty.ratio_to_45_64.isna().all()
+    # That edition alone raises the older drivers' ratio above its pooled value in every version
+    # of the kilometres, and the notes say so beside it.
+    pooled = older.ratio_to_45_64
+    assert set(latest.numerator) == {city_design.NUMERATORS[0]}
+    assert (latest_older.ratio_to_45_64 > pooled.reindex(latest_older.index)).all()
+    first, last = min(emef_exposure.CONTEMPORARY_YEARS), max(emef_exposure.CONTEMPORARY_YEARS)
+    assert (
+        f"On the EMEF {int(latest.survey_year.iloc[0])} alone, the older drivers' ratio is "
+        f"higher in every version than on the {first}–{last} editions pooled "
+        f"({latest_older.ratio_to_45_64.min():.1f}–{latest_older.ratio_to_45_64.max():.1f} "
+        f"against {pooled.min():.1f}–{pooled.max():.1f}), highest counting each crossing trip in "
+        f"full (interval {site_numbers.joint_interval(latest_top)}; the others include 1 or start "
+        f"at 1.0); at 18–29 the inside-city kilometres rest on "
+        f"{int(empty.respondents_with_km.iloc[0])} respondents, too few to publish"
+    ) in bcn
+    assert 'href="tables/risk_barcelona_latest_survey.csv"' in bcn
+    # Drivers of unrecorded age: many fled, and those of recorded age who fled were younger, on
+    # the share under 45, tested against those who stayed.
+    from scipy import stats
+
+    fled = pd.read_csv(TABLES_DIR / "risk_fled_drivers.csv").set_index("band")
+    assert f"{components._fmt_pct(fled.loc['unknown', 'fled_share'], 0)} of the drivers" in per_km
+    assert "left the scene" in per_km
+    recorded = fled.drop(index="unknown")
+    younger = ["0-13", "14-17", "18-24", "25-44"]
+    stayed = recorded.involved - recorded.fled
+    table = [
+        [int(recorded.fled[younger].sum()), int(recorded.fled.drop(index=younger).sum())],
+        [int(stayed[younger].sum()), int(stayed.drop(index=younger).sum())],
+    ]
+    assert stats.fisher_exact(table)[1] < 0.05
+    fled_share = recorded.fled[younger].sum() / recorded.fled.sum()
+    involved_share = recorded.involved[younger].sum() / recorded.involved.sum()
+    assert (
+        f"{components._fmt_pct(fled_share, 0)} of them were under 45, against "
+        f"{components._fmt_pct(involved_share, 0)} (Fisher's exact test" in per_km
+    )
+    assert "aged 18–24, against" not in per_km
+    # The sampling interval is that of an average of two surveys: narrower than either survey's
+    # own, whose intervals at 18-29 are quoted, and the surveys differ by more than chance at
+    # 30-44 and 65 and over.
+    rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv").set_index(["method", "group"])
+    for method in (national.BARCELONA_METHOD, national.MADRID_METHOD):
+        row = rates.loc[(method, "18-29")]
+        assert f"{row.involved_ratio_low:.1f}–{row.involved_ratio_high:.1f}" in per_km, method
+    assert "interval of an equal-weight average of the two surveys" in per_km
+    assert "differ by more than chance at 30–44 and at 65 and over" in per_km
+    # Until the profile changed, the published estimates were the Barcelona-area profile's. The
+    # technical documentation says so and that they lie inside the ranges; the notes leave the
+    # history out to stay short.
+    earlier = rates.loc[(national.BARCELONA_METHOD, "18-29")]
+    split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
+    split = split[
+        (split.profile == national.BARCELONA_METHOD)
+        & (split.assumption == national.REFERENCE_SPLIT)
+    ].set_index("group")
+    for group, value in (
+        ("18-29", earlier.involved_ratio),
+        ("75+", split.loc["75+", "ratio_to_45_64"]),
+    ):
+        assert involved.loc[group, "range_min"] <= value <= involved.loc[group, "range_max"]
+    exposure_doc = (PROJECT_ROOT / "docs" / "DRIVER_AGE_EXPOSURE.md").read_text(encoding="utf-8")
+    assert "the published estimates used the Barcelona-area profile alone" in exposure_doc
+    assert "Earlier versions of this site" not in per_km
+    # Men and women: what the range covers and which way the metropolitan surveys lean; car
+    # drivers per car-licence holder, and what counting licence holders of any class would do.
+    assert "varies only the regional profile" in per_km
+    assert "keep the working-day split by sex" in per_km
+    by_age = pd.read_csv(TABLES_DIR / "risk_sex_per_km_by_age.csv")
+    adult = by_age[(by_age.group == "18+") & (by_age.measure == "involved per km")]
+    adult = adult.set_index("profile").ratio_men_to_women
+    for name in (national.LICENCE_METHOD, national.MADRID_LICENCE_METHOD):
+        assert f"{adult[name]:.2f}" in per_km, name
+    assert "more likely understates men's involvement per kilometre" in per_km
+    assert "holders of a car (B) licence" in per_km
+    # The pooled years' car-licence holders: the census tables to 2023, the text files after.
+    assert "census tables for 2023 and the census text files for 2024 and 2025" in per_km
+    classes = pd.read_csv(TABLES_DIR / "drivers_sex_licence_class.csv")
+    classes = classes[classes.measure == "involved_per_1000_licences"]
+    oldest = classes[classes.band == "75+"].set_index("denominator").ratio
+    lowered = f"{oldest['car-licence holders']:.2f} to {oldest['licence holders of any class']:.2f}"
+    assert f"would fall from {lowered} at 75 and over" in per_km
+    assert "Mantel–Haenszel" in per_km
+    motor = pd.read_csv(TABLES_DIR / "drivers_sex_ratios.csv").set_index(
+        ["scope", "band", "measure"]
+    )
+    motor = motor.loc[("motor", "18+", "deaths_per_million_licences")]
+    assert (
+        f"{motor.ratio:.2f} times as often as women per licence holder "
+        f"({min(driver_risk.SEX_POOL_YEARS)}–{max(driver_risk.SEX_POOL_YEARS)}; 95% interval "
+        f"{motor.low:.2f}–{motor.high:.2f})"
+    ) in per_km
+    # Ages 75 and over: the conditional estimate with its place and years, its four other splits
+    # (women given men's fall, which sets the top, and licence holding moved to 2025, lower) and
+    # the range that includes 1; it is the survey's public files that group 65 and over.
+    row = involved.loc["75+"]
+    assert row.range_min > 1
+    assert (
+        f"the range ({span_text(row.range_min, row.range_max)}) lies above 1 under every split "
+        "and alternative tried, but the lowest comes from one part of the Barcelona area alone, "
+        "whose own sampling error, left out of the range, takes it to 1, so the data only "
+        "suggest that drivers aged 75 and over are involved more often per kilometre than those "
+        "aged 45–64, by an amount that depends on the split." in section
+    )
+    # The number of other splits is read from the splits tried, here and in the technical
+    # documentation.
+    others = ("two", "three", "four", "five", "six")[len(national.SPLITS) - 3]
+    assert f"{others.capitalize()} other splits are tried in the range." in section
+    assert f"{others.capitalize()} other splits are tried (`risk_older_split`)" in " ".join(
+        exposure_doc.split()
+    )
+    assert "come out more often involved per kilometre" not in section
+    assert "conditional estimate" in section
+    assert (
+        f"people aged 75 and over in Spain in {national.YEAR} drive as much less than those "
+        f"aged 65–74 as in Madrid in {edm2018.SURVEY_YEAR}" in section
+    )
+    assert "no public file separates them" in section
+    assert "the survey measures their driving as one group" not in section
+    assert "equal kilometres per licence holder" in section
+    split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
+    split = split[(split.profile == national.CENTRAL_METHOD) & (split.group == "75+")]
+    split = split.set_index("assumption").ratio_to_45_64
+    assert f"the estimate would be {split[national.MEN_PATTERN_SPLIT]:.1f}" in section
+    assert f"the estimate would be {split[national.COHORT_SPLIT]:.1f}" in section
+    # Per licence holder, Madrid's men's fall is given with its interval; its women's ratio rests
+    # on about a hundred drivers and its interval includes 1, so the notes do not say they drive
+    # about as far.
+    holder = pd.read_csv(TABLES_DIR / "risk_older_per_licence_holder.csv").set_index("sex")
+    men, women = holder.loc["male"], holder.loc["female"]
+    assert f"(95% interval {men.ratio_low:.2f}–{men.ratio_high:.2f})" in section
+    assert f"from {int(women.drivers_75_plus)} drivers aged 75 and over" in section
+    assert f"interval of {women.ratio_low:.2f}–{women.ratio_high:.2f}" in section
+    assert women.ratio_low < 1 < women.ratio_high
+    assert "cannot tell whether their driving falls at all" in section
+    assert "about as far" not in section
+    assert "care homes" in section and "the top of the range is not a limit" in section
+    assert 'href="drivers.html#deaths-once-a-crash-has-happened"' in section
+
+
+def test_the_75_and_over_range_reads_the_same_everywhere(built: Path) -> None:
+    # The lower end of the 75-and-over range of involvement per km has lain near 1 (0.97 with the
+    # EMEF 2022-2024, 1.11 with 2023-2025). Printed at one decimal an end just below 1 would read
+    # 1.0, as if the range touched 1, so every end is printed by ranges.end_text: the range reads
+    # the same on each page that gives it, in the findings and in the driver risk comparison's
+    # data, and where its one-decimal form differs, that form appears nowhere.
+    table = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
+    row = table[table.measure == "involved per km"].set_index("group").loc["75+"]
+    shown = span_text(row.range_min, row.range_max)
+    texts = {page.name: page.read_text(encoding="utf-8") for page in built.glob("*.html")}
+    texts["FINDINGS.md"] = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    tool = json.loads((built / "tools" / "driver-risk.json").read_text(encoding="utf-8"))
+    texts["driver-risk.json"] = json.dumps(tool, ensure_ascii=False)
+    for name in ("drivers.html", "data.html", "FINDINGS.md"):
+        assert shown in texts[name], name
+    estimate = next(m for m in tool["age"] if m["id"] == "involved_per_km")["groups"]["75+"]
+    if "range" in estimate:
+        assert estimate["range"] == shown
+    one_decimal = f"{row.range_min:.1f}–{row.range_max:.1f}"
+    if one_decimal != shown:
+        for name, text in texts.items():
+            assert one_decimal not in text, name
+    # The rule itself: two decimals only where one would print 1.0 for a ratio that is not 1.
+    assert [end_text(v) for v in (0.9505, 0.9489, 0.996, 1.04, 1.06)] == [
+        "0.95",
+        "0.9",
+        "1.0",
+        "1.04",
+        "1.1",
+    ]
 
 
 def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> None:
     text = (built / "policy.html").read_text(encoding="utf-8")
-    sensitivity = pd.read_csv(TABLES_DIR / "q8_points_sensitivity.csv").set_index("variant")
-    main = float(sensitivity.loc["main", "level_change"])
-    linear = float(sensitivity.loc["linear_trend", "level_change"])
+    pretrends = pd.read_csv(TABLES_DIR / "q8_points_pretrends.csv")
+    chosen = pretrends[pretrends.form != "weighted"]
+    weighted = pretrends[pretrends.form == "weighted"].iloc[0]
+    signed = components._signed_pct
     # Signed percentages are typeset with a real minus sign, not a hyphen.
-    signed = lambda v: f"{v * 100:+.0f}%".replace("-", "\u2212")  # noqa: E731
-    assert signed(main) in text and signed(linear) in text
-    assert "-7%" not in text and "-12%" not in text
-    assert main > linear  # the preferred specification gives the smaller drop
+    assert not re.search(r"(?<![\w-])-\d+(\.\d+)?%", text)
+    # The heading no longer says the fall did not last: whether it did depends on the pre-trend,
+    # and the page gives the range across the six pre-trends and their weighted average.
+    assert "did not last" not in text and "rejoin the projected path" not in text
+    assert (
+        '<h2 id="estimate">A fall at the change; whether it lasted depends on the trend assumed '
+        "before it</h2>"
+    ) in text
+    opening = re.search(r'<p class="summary">(.*?)</p>', text, re.S).group(1)
+    assert "cannot show that the licence caused" in opening
+    assert "Whether the fall lasted depends on that trend" in opening
+    steps = chosen.level_change.abs()
+    assert f"step down of {steps.min() * 100:.0f}% to {steps.max() * 100:.0f}%" in opening
+    assert (
+        f"from {signed(chosen.mean_change.max(), 1)} to {signed(chosen.mean_change.min(), 1)}"
+        in (opening)
+    )
+    assert (
+        f"{signed(weighted.mean_change, 1)} (95% interval {signed(weighted.mean_low, 1)} to "
+        f"{signed(weighted.mean_high, 1)})"
+    ) in opening
+    # Every pre-trend is in the table, with its QAIC and its step and 17-month change.
+    for row in pretrends.itertuples():
+        assert f">{row.label}</th>" in text, row.label
+        assert f"{signed(row.mean_change, 1)} ({signed(row.mean_low, 1)} to" in text, row.label
+    assert "QAIC" in text and "strong evidence" not in text
+    # The monthly pattern is described, not only the fitted step and slope: July and August
+    # together, then each month on its own, for July alone falls less short of the projections.
+    assert "The fall was largest in the first two months" in text
+    assert "Month by month" not in text
+    series = pd.read_csv(TABLES_DIR / "q8_points_series.csv")
+    after = series[series.post.astype(bool)].reset_index(drop=True)
+    forms = chosen.form.tolist()
+
+    def gaps(rows: pd.DataFrame) -> pd.Series:
+        return pd.Series(
+            {form: rows.deaths.sum() / rows[f"counterfactual_{form}"].sum() - 1 for form in forms}
+        )
+
+    def shortfalls(values: pd.Series) -> str:
+        return f"{abs(values.max()) * 100:.0f}% to {abs(values.min()) * 100:.0f}%"
+
+    together, july_alone, august = gaps(after.iloc[:2]), gaps(after.iloc[:1]), gaps(after.iloc[1:2])
+    assert shortfalls(july_alone) == "7% to 13%"
+    assert (
+        f"Deaths in July and August 2006 together were {shortfalls(together)} below every "
+        f"projection, {shortfalls(july_alone)} in July and {shortfalls(august)} in August;"
+    ) in text
+    # The July placebos are fitted as the main estimate is, and July 2004 had the larger fall
+    # over 17 months.
     calendar = pd.read_csv(TABLES_DIR / "q8_points_calendar_placebo.csv")
-    true = calendar[calendar.is_true].iloc[0]
-    assert int(true["rank"]) == 1 and f"largest of {int(true.n_fits)}" in text
+    july = calendar[calendar.design == "weighted"]
+    true = july[july.is_true].iloc[0]
+    runner_up = july[~july.is_true].sort_values("level_change").iloc[0]
+    assert int(true["rank"]) == 1 and f"the largest of {int(true.n_fits)}" in text
+    assert f"the fall after July {int(runner_up.year)} is the larger" in text
+    calibration = pd.read_csv(TABLES_DIR / "q8_points_calibration.csv").set_index(
+        ["design", "measure"]
+    )
+    step = calibration.loc[("weighted", "step")]
+    mean = calibration.loc[("weighted", "mean")]
+    assert (
+        f"{signed(step.calibrated_low, 1)} to {signed(step.calibrated_high, 1)}, which excludes "
+        "zero"
+    ) in text
+    # Windows a year apart overlap, so the placebos are not independent: the page says so, and
+    # the technical notes say by how much (below).
+    assert "the spread of the placebo steps, a rough guide since their windows overlap" in text
+    assert f"{signed(mean.calibrated_low, 1)} to {signed(mean.calibrated_high, 1)}, includes" in (
+        text
+    )
     forecast = pd.read_csv(TABLES_DIR / "q8_points_forecast.csv")
-    true_forecast = forecast[forecast.is_true].iloc[0]
+    true_forecast = forecast[(forecast.design == "weighted") & forecast.is_true].iloc[0]
     ordinal = components._ordinal(int(true_forecast["rank"]))
-    assert f"{ordinal} largest of {int(true_forecast.n_fits)}" in text
+    assert f"{ordinal} largest shortfall of {int(true_forecast.n_fits)}" in text
+    assert "agree with the 17-month averages: the months after July 2006" in text
     # The forecast shortfall is printed as the proportional change the rank orders.
     assert f"{abs(np.expm1(true_forecast.log_ratio)) * 100:.1f}% below their forecast" in text
     assert 'src="figures/p2_july_placebos.svg"' in text
-    # The fall is not attributed to the licence.
-    opening = re.search(r'<p class="summary">(.*?)</p>', text, re.S).group(1)
-    assert "cannot show that the licence caused" in opening
-    # The step is never quoted without what the slope change does to it: the summary gives the
-    # average over the post-period with its interval, and says the intervals are too narrow.
-    main_row = sensitivity.loc["main"]
-    assert f"{abs(main_row.mean_change) * 100:.1f}% below the projection" in opening
-    assert components._signed_pct(float(main_row.mean_high), 1) in opening
-    calibration = pd.read_csv(TABLES_DIR / "q8_points_calibration.csv").iloc[0]
-    assert f"at {int(calibration.n_excluding_zero)} of the {int(calibration.n_placebos)}" in opening
-    assert "too narrow" in opening
-    assert components._signed_pct(float(calibration.calibrated_low)) in text
-    assert "strong evidence" not in text and "QAIC" in text
-    # The 2019 speed-limit design, whose placebo test fails, is a technical note on the
-    # methodology page with its fits linked; its series is drawn nowhere.
+    # The drop of January 2004 and the larger fall after July 2004 are one fall, placed twice:
+    # the July 2004 placebo cannot place a change in the months in which the drop falls, so it
+    # is not a second piece of evidence.
+    assert "Deaths had already fallen by about as much in 2004, two years before the licence." in (
+        text
+    )
+    assert "The two best-fitting trends place that fall in January 2004, a drop of" in text
+    assert (
+        f"The July placebos cannot place a change in the {policy.EDGE_MONTHS} months before a "
+        "July, so the one at July 2004 counts that fall, or part of it, after that July: the 17 "
+        "months after July 2004 fell further than those after July 2006."
+    ) in text
+    assert "show the same fall" not in text
+    # The model's notes are on the methodology page: quasi-Poisson errors, with the residual
+    # diagnostics that justify them, and the window starts.
     data = (built / "data.html").read_text(encoding="utf-8")
     notes = data[data.index('id="policy-method"') :]
     notes = notes[: notes.index("<h2", 1)]
-    assert "2019 speed limit on conventional roads" in notes
-    assert 'href="tables/q8_speed_placebo.csv"' in notes
-    assert 'src="figures/q8_speed_series.svg"' not in text + data
     assert 'href="data.html#policy-method"' in text
-    # The exposure series are named and their effect reported; the toll series is its
-    # intensity, which does not step with the network's length, and no offset is used.
-    assert "CORES" in text and "toll" in text and "intensity" in text
-    assert "fleet_offset" not in set(sensitivity.index)
-    toll = float(sensitivity.loc["toll", "level_change"])
-    assert signed(toll) in text
+    assert "quasi-Poisson" in notes and "Ljung–Box" in notes
+    # Quasi-Poisson scales the variances by the dispersion, so the standard errors by its root.
+    assert "the Poisson variances are scaled by the Pearson dispersion" in notes
+    assert "so the standard errors are scaled by its square root" in notes
+    assert "standard errors scaled by the Pearson dispersion" not in notes
+    assert f"p-values of {np.floor(chosen.ljung_box_min_p.min() * 100) / 100:.2f} or more" in notes
+    # No correction for autocorrelation, and Newey–West's would not be a safe one: the notes cite
+    # the simulation that found its intervals too narrow in interrupted time series with
+    # autocorrelated errors, and say the intervals are checked against the placebos instead.
+    assert "No allowance for autocorrelation is made." in notes
+    assert f'<a href="{policy.LINDEN_2026_URL}">Linden, 2026</a>' in notes
+    assert (
+        "least-squares fits with Newey–West standard errors also found a change where there was "
+        "none too often, and their intervals missed the true change too often"
+    ) in notes
+    assert "The intervals are checked against the July placebos instead" in notes
+    # Beside the six forms, the method whose intervals widen where extrapolated fits diverge, and
+    # what the weighted interval leaves out: for the choice of trend it has only the six forms,
+    # while each form's own variance is in it too.
+    assert (
+        f'<a href="{risk_trends.CHO_KIM_HAZLETT_2026_URL}">Cho, Kim and Hazlett, 2026</a>' in notes
+    )
+    # One constant per paper: the points-licence and long-run notes cite the same definition.
+    assert not hasattr(policy, "CHO_KIM_HAZLETT_2026_URL")
+    assert "adds the spread between them to their own variances" in notes
+    assert (
+        "for the choice of trend, the weighted interval here allows only for the spread across "
+        "the six forms"
+    ) in notes
+    assert "doi.org" not in text
+    # The placebos sit at other Julys because deaths usually peak in July or August, as they do in
+    # most years of the series.
+    assert "Deaths usually peak in July or August" in text
+    peaks = pd.read_csv(TABLES_DIR / "q8_points_transitions.csv").peak_month
+    assert peaks.notna().all() and peaks.isin((7, 8)).sum() > len(peaks) / 2
+    window = policy.CALENDAR_PRE_MONTHS + policy.INTERVENTIONS["points_licence"].post_months
+    assert f"Windows a year apart share {window - 12} of their {window} months" in notes
+    # The window starts run from the first January of the series, 1993, to 2002, and the one
+    # start whose 17-month interval excludes no change is named with its interval.
+    starts = pd.read_csv(TABLES_DIR / "q8_points_window_starts.csv")
+    assert list(starts.start_year) == list(range(1993, 2003))
+    for year in starts.start_year:
+        if year != 2000:
+            assert f"Window from January {year}" in notes, year
+    assert "every January from 1993, where the series begins, to 2002" in notes
+    assert "every interval of the average including no change" not in notes
+    clear = starts[(starts.mean_low > 0) | (starts.mean_high < 0)]
+    assert list(clear.start_year) == [1993]
+    first = clear.iloc[0]
+    assert (
+        "The interval of the average includes no change for every start but January 1993, where "
+        f"the average is {signed(first.mean_change, 1)} ({signed(first.mean_low, 1)} to "
+        f"{signed(first.mean_high, 1)}) and the best fit puts a bend in July 1994"
+    ) in notes
+    assert (
+        f"the {first.post_months}-month average from {signed(starts.mean_change.max(), 1)} to "
+        f"{signed(starts.mean_change.min(), 1)}"
+    ) in notes
+    # The twelve-month comparison ranks every July whose twenty-four months miss the pandemic,
+    # which leaves out 2022 (its months run from July 2021) as well as 2019-2021.
+    transitions = pd.read_csv(TABLES_DIR / "q8_points_transitions.csv")
+    assert set(transitions[transitions.excluded].year) == {2019, 2020, 2021, 2022}
+    transition = transitions[transitions.year == 2006].iloc[0]
+    ranked = transitions[transitions["rank"].notna()]
+    assert (
+        f"the {components._ordinal(int(transition['rank']))} largest fall of the "
+        f"{int(transition.n_ranked)} Julys from {int(ranked.year.min())} to "
+        f"{int(ranked.year.max())} whose twenty-four months avoid the pandemic"
+    ) in notes
+    # With the series to December 2025: 1994 to 2024, less the four.
+    assert int(transition.n_ranked) == 27 and int(ranked.year.max()) == 2024
+    assert "Newey" not in text
 
 
-def test_speed_page_carries_severity_and_the_recording_discontinuity(built: Path) -> None:
-    text = (built / "speed.html").read_text(encoding="utf-8")
+def test_factors_page_carries_speed_severity_and_reads_trends_within_comparable_runs(
+    built: Path,
+) -> None:
+    text = (built / "factors.html").read_text(encoding="utf-8")
     pooled = pd.read_csv(TABLES_DIR / "speed_severity_pooled.csv").set_index("road_type")
     adjusted = pooled.loc["adjusted"]
     opening = re.search(r'<p class="summary">(.*?)</p>', text, re.S).group(1)
     assert f"{adjusted.rate_ratio:.2f} times" in opening
     assert f"{adjusted.ratio_low:.2f}–{adjusted.ratio_high:.2f}" in opening
     assert f"{adjusted.crude_ratio:.2f}" in opening  # the unadjusted ratio is shown beside it
-    # The road-type ratios differ, so the summary gives their range and calls the adjusted ratio
-    # a weighted summary; the home page says the same, with the pooled years.
     assert f"{pooled.loc['dual_carriageway', 'rate_ratio']:.2f} times on dual" in opening
     assert f"{pooled.loc['urban', 'rate_ratio']:.2f} times on urban streets" in opening
     assert "weighted summary" in opening
     home = (built / "index.html").read_text(encoding="utf-8")
     assert f"{pooled.loc['urban', 'rate_ratio']:.1f} times on urban streets" in home
-    assert f"{pooled.loc['dual_carriageway', 'rate_ratio']:.1f} times on dual" in home
     assert f"{adjusted.rate_ratio:.1f} times as many deaths per crash" in home
-    assert f"over {str(adjusted.year).replace('-', '–')}, those crashes" in home
-    # The summary says plainly that a recorded factor is an association, not a cause.
+    assert 'href="factors.html#road-types"' in home
     assert "These are associations in police records, not estimates of what speed causes" in (
         opening
     )
-    # The two biases are named, in both directions, and what a recorded factor is is explained
-    # once, on the factors page, which this page links to.
+    # Recorded speed is not called a steady decline, and a change in recording is not excluded.
+    assert (
+        "not in steady decline" in opening and "change in recording cannot be excluded" in opening
+    )
     assert "which would raise it" in text and "which would lower it" in text
-    assert 'href="factors.html#recorded-factors"' in text
+    # The driver tables' break is stated once.
     shares = pd.read_csv(TABLES_DIR / "q9_infraction_shares.csv")
     all_roads = shares[shares.zone == "all"].set_index("year")
-    for year in (2014, 2016, int(all_roads.index.max())):
+    assert "no trend in speeding" in text
+    for year in (2015, 2016):
         assert f"{all_roads.loc[year, 'share_unknown'] * 100:.0f}%" in text
-    assert 'src="figures/c3_speed_status.svg"' in text
-    # Both readings of the broken driver tables are shown, so neither is read as a trend.
-    for column in ("share_speed_infraction", "share_among_known"):
-        for year in (2014, int(all_roads.index.max())):
-            assert components._fmt_pct(float(all_roads.loc[year, column])) in text
-    # Nothing on the page sizes speed's effect from outside the data, and the road-type mapping
-    # is said to be checked only through the zone totals, in the page's technical notes on the
-    # methodology page, which it links to.
-    for phrase in ("simulator", "Power Model", "physics"):
-        assert phrase not in text, phrase
+    for column in shares.columns:
+        assert "known" not in column.replace("unknown", "")
+    # Interurban alcohol and the speed series come from the published shares.
+    factor_shares = pd.read_csv(TABLES_DIR / "factor_shares.csv")
+    assert "Drugs" not in set(factor_shares.factor)
+    alcohol = factor_shares[
+        (factor_shares.zone == "interurban") & (factor_shares.factor == "Alcohol")
+    ]
+    assert f"{alcohol.share.iloc[0] * 100:.1f}%" in text
+    assert f"{alcohol.share.iloc[-1] * 100:.1f}%" in text
+    assert 'src="figures/f2_factor_shares.svg"' in text
+    assert 'src="figures/f1_speed_severity.svg"' in text
+    assert "break in comparability" in text
+    assert "cannot say whether a break" in text and "from recording or from both" in text
     data = (built / "data.html").read_text(encoding="utf-8")
-    notes = data[data.index('id="speed-method"') :]
+    notes = data[data.index('id="factors-method"') :]
     notes = notes[: notes.index("<h2", 1)]
-    assert "not road type by road type" in notes
-    assert 'href="data.html#speed-method"' in text
-    for phrase in ("simulator", "Power Model", "physics"):
-        assert phrase not in notes, phrase
-    # The transcribed speed report is not republished on the site: no table of the report's
-    # breakdowns by limit, vehicle, licence class or hour survives anywhere.
+    assert 'href="data.html#factors-method"' in text
+    assert "only through the interurban total" in notes
     for page in built.glob("*.html"):
         page_text = page.read_text(encoding="utf-8")
         assert "by the road's speed limit" not in page_text, page.name
         assert "licence class" not in page_text, page.name
 
 
-def test_factors_page_reads_trends_only_within_comparable_runs(built: Path) -> None:
+def test_the_factors_page_says_why_the_speed_series_stop(built: Path) -> None:
+    # The speed report ends before the crash records do; the page and FINDINGS say the series
+    # are not extended with DGT's provisional report, whose speed infractions are partly pending,
+    # and quote no figure from it.
+    from dgt_stats import factors
+
+    last = int(pd.read_csv(TABLES_DIR / "factor_shares.csv").year.max())
+    provisional = factors.PROVISIONAL_SPEED_YEAR
+    text = _visible(components.html.unescape((built / "factors.html").read_text("utf-8")))
+    assert f"The series also stop at {last}, the speed report's last year" in text
+    assert (
+        f"DGT's provisional report on conventional roads for {provisional} still lists the speed "
+        "infraction of many of its deaths as pending confirmation" in text
+    )
+    findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    section = " ".join(findings[findings.index("## 7.") : findings.index("## 8.")].split())
+    assert (
+        f"ends in {last}, and is not extended with DGT's provisional {provisional} report on "
+        "conventional roads, with many deaths' speed infraction pending." in section
+    )
+    # The recording ratio the limit gives is a comparison: fatal crashes against the others.
+    assert "times as often in fatal crashes as in others would alone give" in section
+    for page in (text, section):
+        sentence = page[page.index("DGT's provisional") :][:200]
+        assert not re.search(r"\d+(?:\.\d+)?%", sentence), sentence
+
+
+def test_a_speed_report_reaching_the_provisional_year_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Were the speed series to reach the provisional report's year, the sentence would no longer
+    # hold: the build stops until it is revisited.
+    from dgt_stats.site import factors as factors_page
+
+    factors_page._facts()  # the committed tables pass
+    last = int(pd.read_csv(TABLES_DIR / "factor_shares.csv").year.max())
+    monkeypatch.setattr("dgt_stats.factors.PROVISIONAL_SPEED_YEAR", last)
+    with pytest.raises(ValueError, match="before the provisional report's"):
+        factors_page._facts()
+
+
+def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
+    built: Path,
+) -> None:
+    def words(page: str) -> str:
+        return " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+
     text = (built / "factors.html").read_text(encoding="utf-8")
-    windows = pd.read_csv(TABLES_DIR / "factor_windows.csv")
-    alcohol = windows[(windows.zone == "interurban") & (windows.factor == "Alcohol")]
-    assert len(alcohol) == 1  # no recording break in the interurban alcohol series
-    assert f"{alcohol.share_first.iloc[0] * 100:.1f}%" in text
-    assert f"{alcohol.share_last.iloc[0] * 100:.1f}%" in text
-    assert 'src="figures/f2_factor_shares.svg"' in text
-    assert "break in comparability" in text and "Drugs" in text
-    # A break is a threshold, never an explanation of what changed.
-    assert "cannot say whether a break" in text and "from recording or from both" in text
-    # The summary gives the fall in recorded speed within each kind of road, not only the
-    # all-roads fall that the shift towards urban crashes enlarges, and makes no claim that the
-    # recording is consistent.
-    opening = re.search(r'<p class="summary">(.*?)</p>', text, re.S).group(1)
-    speed = windows[windows.factor == "Inappropriate speed"].set_index("zone")
-    for zone in ("interurban", "urban", "all"):
-        assert f"{speed.loc[zone, 'share_last'] * 100:.1f}%" in opening
-    assert "recording is consistent" not in opening and "point to changes in recording" not in text
-    # The driver tables' break is set out once, on the speed page, which this page links to.
-    assert 'href="speed.html#driver-tables"' in text
-    # The rule's thresholds and every break are the page's technical notes on the methodology
-    # page, which it links to; the notes too call a break a threshold, not an explanation.
+    plain = words(text)
+    home = (built / "index.html").read_text(encoding="utf-8")
     data = (built / "data.html").read_text(encoding="utf-8")
     notes = data[data.index('id="factors-method"') :]
-    notes = notes[: notes.index("<h2", 1)]
-    assert 'href="data.html#factors-method"' in text
-    assert "break in comparability" in notes and "point to changes in recording" not in notes
-    changes = pd.read_csv(TABLES_DIR / "factor_changes.csv")
-    assert f"Of the {len(changes)} year-to-year changes, {int(changes.is_break.sum())} are" in notes
+    notes = words(notes[: notes.index("<h2", 1)])
+    pooled = pd.read_csv(TABLES_DIR / "speed_severity_pooled.csv").set_index("road_type")
+    dual = pooled.loc["dual_carriageway"]
+    # The road-type intervals use Student's t, and on dual carriageways the interval reaches
+    # below one: the page does not say every interval lies above one.
+    assert dual.ratio_low < 1 < dual.rate_ratio
+    assert "Every interval lies above one" not in text
+    assert "clearly on three" in plain
+    assert (
+        "smallest on dual carriageways, where it is not clearly above one (95% interval "
+        f"{dual.ratio_low:.2f}–{dual.ratio_high:.2f})"
+    ) in plain
+    assert (
+        'times on dual carriageways (<span lang="es">autovías</span>), where the difference is not '
+        "clear"
+    ) in home
+    assert "Student's t" in notes
+    # The summary's interval holds for its weighting, not as a range for one road type.
+    assert "its interval holds for that weighting, not for any one road type" in plain
+    assert "widened to allow for how much the ratios differ" not in plain
+    # The heterogeneity test is scaled by the dispersion that remains once the ratios differ.
+    adjusted = pooled.loc["adjusted"]
+    assert (
+        f"F statistic of {adjusted.heterogeneity_f:.1f} on {int(adjusted.heterogeneity_df)} and "
+        f"{int(adjusted.heterogeneity_df_resid)} degrees of freedom"
+    ) in notes
+    # The labels say what the report's road types hold.
+    assert "the roads DGT calls autovías" in plain
+    parts = pd.read_csv(TABLES_DIR / "speed_urban_parts.csv").set_index("code")
+    assert f"{parts.loc[2, 'share_of_deaths'] * 100:.1f}% of its deaths" in plain
+    # How large a recording difference would produce each ratio by itself: with no real
+    # difference, a death as likely in every crash of a road type and speed recorded k times as
+    # often when someone died, solved for the k that gives each observed ratio.
+    from scipy.optimize import brentq
+
+    types = pooled.drop(index="adjusted")
+    needed = {}
+    for road_type, row in types.iterrows():
+        crashes_all = row.speed_crashes + row.other_crashes
+        q = row.speed_crashes / crashes_all
+        d = (row.speed_deaths + row.other_deaths) / crashes_all
+
+        def produced(k: float, q: float = q, d: float = d) -> float:
+            base = q / (1 + d * (k - 1))  # the chance of recording speed when no one died
+            fatal = d * k * base / q  # deaths per crash where speed is recorded
+            other = d * (1 - k * base) / (1 - q)  # and where it is not
+            return fatal / other
+
+        observed = float(row.rate_ratio)
+        needed[road_type] = brentq(lambda k, r=observed: produced(k) - r, 1.0, 0.99 / q)
+    needed = pd.Series(needed)
+    interurban = needed.drop(index="urban")
+    assert (
+        f"speed recorded {interurban.min():.1f} to {interurban.max():.1f} times as often in "
+        "fatal crashes"
+    ) in plain
+    assert f"would need it {needed.loc['urban']:.1f} times as often" in plain
+    # Night-time and weekend driving: the ratio within the same hour and day of the week.
+    week = pd.read_csv(TABLES_DIR / "speed_time_of_week.csv").set_index("zone")
+    assert (
+        f"{-week.loc['urban', 'change'] * 100:.0f}% lower on urban streets "
+        f"({week.loc['urban', 'adjusted_ratio']:.2f} against "
+        f"{week.loc['urban', 'crude_ratio']:.2f})"
+    ) in plain
+    assert "night-time and weekend driving" in plain
+    # The 2015 step in recorded urban crashes, the crash mix and the urban speed fall.
+    shares = pd.read_csv(TABLES_DIR / "factor_shares.csv")
+    crashes = shares.drop_duplicates(["zone", "year"]).pivot(
+        index="year", columns="zone", values="all_crashes"
+    )
+    step = crashes.loc[2015, "urban"] / crashes.loc[2014, "urban"] - 1
+    assert f"in 2015, when recorded urban injury crashes rose {step * 100:.0f}%" in plain
+    # That year the urban share of each of the four factors the page follows fell, each by less
+    # than the rule's 20%; the report's fifth factor, drugs, is not followed (its urban share rose).
+    assert "the urban shares of all four factors the page follows fell" in plain
+    assert "the share of every factor recorded on urban streets fell" not in plain
+    urban = shares[shares.zone == "urban"].pivot(index="year", columns="factor", values="share")
+    falls = 1 - urban.loc[2015] / urban.loc[2014]
+    assert len(falls) == 4 and (falls > 0).all() and falls.max() < 0.2
+    assert (
+        "each by less than its threshold: in 2015 the four urban shares fell by "
+        f"{falls.min() * 100:.0f}% to {falls.max() * 100:.0f}%, against the rule's 20%"
+    ) in plain
+    assert "a little in the same year" not in plain + notes
+    assert (
+        "the injury crashes with each of five factors recorded, four of which the page follows"
+        in notes
+    )
+    mix = crashes.interurban / crashes["all"]
+    in_step = (mix[2014] - mix[2015]) / (mix[2014] - mix[2023])
+    assert f"Of that move, {in_step * 100:.0f}% came in 2015" in plain
+    assert "because crashes shifted to urban streets" not in plain
+    assert "The rule also misses a change that moves every series" in plain
+    assert "each by less than the threshold, breaks none of them, as in 2015" in notes
+    # The interurban alcohol rise in 2019 and the knife-edge of the manoeuvres run.
+    share = shares.set_index(["zone", "factor", "year"]).share
+    alcohol = share.loc[("interurban", "Alcohol")]
+    assert f"about half of it in 2019 ({(alcohol[2019] / alcohol[2018] - 1) * 100:.0f}%" in plain
+    manoeuvres = share.loc[("interurban", "Illegal manoeuvres")]
+    assert (
+        f"That year's rise, {(manoeuvres[2017] / manoeuvres[2016] - 1) * 100:.0f}%, is just under "
+        "the 25% break rule"
+    ) in plain
+    assert f"from {manoeuvres[2017] * 100:.1f}% to {manoeuvres[2023] * 100:.1f}%" in plain
+    # The notes publish the range of thresholds that leave the runs as they are, and the
+    # scatter around each run's trend.
+    assert "from a rise of 22.4% to one of 57.4%" in notes
+    # The crash records reproduce the report's totals in the years they cover, not before.
+    scope = pd.read_csv(TABLES_DIR / "validation.csv")
+    scope = scope[scope.check == "speed_report_scope"]
+    assert scope.passed.all() and (int(scope.year.min()), int(scope.year.max())) == (2016, 2023)
+    assert "reproduce the report's totals exactly in every year both cover, 2016 to 2023" in notes
+    assert "in every year from 2014 to 2023" not in notes and "2014 to 2023" not in notes
+    trends = pd.read_csv(TABLES_DIR / "factor_trends.csv")
+    by_road = trends[trends.zone != "all"]
+    assert (
+        f"{by_road.pearson_dispersion.min():.1f} to {by_road.pearson_dispersion.max():.0f} times "
+        "as much as chance"
+    ) in notes
+    # Each stated direction is that of its run's trend, with an interval on one side of zero.
+    assert (
+        "and that trend's 95% interval lies wholly above zero for each rise and wholly below zero "
+        "for each fall"
+    ) in notes
+    assert "excludes no change" not in notes
+    # The glossary's zone holds every part of the urban zone, urban motorways included.
+    glossary = words(data[data.index('id="definitions"') :])
+    assert (
+        "Its urban roads are streets, crossings (stretches of interurban roads through towns) and "
+        "urban motorways and autovías"
+    ) in glossary
+    for name in ("speed_time_of_week", "speed_urban_parts", "factor_trends"):
+        assert f'href="tables/{name}.csv"' in text, name
 
 
-def test_trend_pages_show_every_denominator_and_the_projection(built: Path) -> None:
-    trends = (built / "trends.html").read_text(encoding="utf-8")
-    index = pd.read_csv(TABLES_DIR / "risk_index.csv")
-    for label in index.denominator_label.unique():
-        assert site.esc(label) in trends, label
-    # Licence holders and the fleet divide only drivers and occupants, and the page says so.
-    for label in index.numerator_label.unique():
-        assert site.esc(label) in trends, label
-    latest = index[index.year == index.year.max()].set_index(["outcome", "denominator"])
-    for key in ("count", "residents", "licence_holders", "vehicles", "road_fuel"):
-        change = components._change(float(latest.loc[("deaths_30d", key), "ratio_to_base"]))
-        assert change in trends, key
-    assert 'src="figures/r1_risk_change.svg"' in trends
-    # The fuel-drift grid is a labelled hypothetical, not a per-kilometre finding.
-    assert "roughly flat" not in trends and "per unit of traffic" not in trends
-    assert "hypothetical" in trends
+def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: Path) -> None:
     long_run = (built / "long-run.html").read_text(encoding="utf-8")
-    # The ratio-to-trend figure, the projection under other choices and the interurban series in
-    # detail are the long-run page's technical notes on the methodology page, which it links to.
+    index = pd.read_csv(TABLES_DIR / "risk_index.csv")
+    # The last year against 2019: deaths as a count, per resident and per tonne of fuel, and
+    # admissions per tonne, each with its change and the interval of the change, widened for an
+    # ordinary year's variation (an interval centred on the change, not a range around no change).
+    since = long_run[long_run.index('id="since-2019"') :]
+    since = since[: since.index("<h2", 1)]
+    latest = index[index.year == index.year.max()].set_index(["outcome", "denominator"])
+    shown = (
+        ("deaths_30d", "count"),
+        ("deaths_30d", "residents"),
+        ("deaths_30d", "road_fuel"),
+        ("hospitalised_30d", "road_fuel"),
+    )
+    for outcome, key in shown:
+        row = latest.loc[(outcome, key)]
+        assert components._change(float(row.ratio_to_base)) in since, (outcome, key)
+        assert components._change(float(row.ratio_low_yty)) in since, (outcome, key)
+        assert components._change(float(row.ratio_high_yty)) in since, (outcome, key)
+    assert "95% interval of the change" in since and "for an ordinary year" not in since
+    assert "licence holder" not in since and "registered vehicle" not in since
+    dispersion = pd.read_csv(TABLES_DIR / "risk_dispersion.csv").set_index("outcome")
+    assert components._fmt_dec(dispersion.loc["deaths_30d", "dispersion"]) in since
+    # The admissions excess against 2019 is just beyond ordinary variation, and not once the
+    # table's four comparisons are allowed for (for the smallest p-value, Holm's adjustment
+    # multiplies it by their number); the threshold drift is stated since 2019.
+    p_values = [float(latest.loc[pair, "p_value"]) for pair in shown]
+    together = len(p_values) * p_values[-1]
+    assert p_values[-1] == min(p_values) and 0.01 < p_values[-1] < 0.05 < together
+    assert f"p = {p_values[-1]:.2f}, or {together:.2f} allowing" in since
+    assert "a year since 2019" in since and "a year faster.</p>" not in since
+    # Under that drift the excess would fall within ordinary variation; it would not vanish.
+    assert "would vanish" not in since and "rise would fall within that variation had" in since
+    # Who the extra admissions were, and the rise without personal mobility and other vehicles,
+    # whose travel burns no road fuel.
+    panel = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year")
+    rise = panel.loc[int(index.year.max())] - panel.loc[2019]
+    assert f"{components._fmt_int(rise.hospitalised_30d)} more people admitted" in since
+    assert f"{components._fmt_int(rise.hospitalised_urban)} were hurt on urban streets" in since
+    assert f"other vehicles account for {components._fmt_int(rise.hospitalised_pmv_other)}" in since
+    assert f"motorcyclists for {components._fmt_int(rise.hospitalised_motorcycle)}" in since
+    without = latest.loc[("hospitalised_without_pmv_other", "road_fuel")]
+    assert without.ratio_low_yty < 1 < without.ratio_to_base
+    for value in (without.ratio_low_yty, without.ratio_high_yty):
+        assert components._change(float(value)) in since
+    # Against the trend admissions were on over 2013-2019, continued, they lie far above it. The
+    # gaps are read by their size and by how many trends fitted the same way to earlier stretches
+    # were at least as far off as far ahead, not against the trend's range, which ranges built
+    # that way do not show to hold that far ahead; nor is the drift the one that would bring the
+    # year inside the range, but the one that would close the gap.
+    trend = pd.read_csv(TABLES_DIR / "risk_trend_reading.csv")
+    trend = trend[trend.year == trend.year.max()].set_index(["outcome", "denominator"])
+    per_tonne = trend.loc[("hospitalised_30d", "road_fuel")]
+    assert per_tonne.trend_annual_change < 0 and per_tonne.ratio_to_trend > 1
+    assert f"{components._fmt_pct(-per_tonne.trend_annual_change)} a year per tonne" in since
+    assert f"{components._fmt_pct(per_tonne.ratio_to_trend - 1, 0)} above it, and" in since
+    # Without personal mobility and other vehicles the subset is read against its own trend.
+    subset = trend.loc[("hospitalised_without_pmv_other", "road_fuel")]
+    above = components._fmt_pct(subset.ratio_to_trend - 1, 0)
+    assert subset.ratio_to_trend > 1
+    assert f"other vehicles {above} above their own." in since
+    for row in (per_tonne, subset):
+        for value in (row.ratio_to_trend_low, row.ratio_to_trend_high):
+            assert components._change(float(value), 0) not in since
+    assert "the trend's range" not in since and "within the trend" not in since
+    reading = pd.read_csv(TABLES_DIR / "risk_trend_reading_backtest.csv")
+    fuel_rows = reading[reading.denominator == "road_fuel"]
+    ahead = int(trend.reset_index().year.max()) - 2019
+    far = [
+        risk_trends.as_far_off(
+            fuel_rows, outcome, ahead, float(row.ratio_to_trend), "outcome", "ratio_to_trend"
+        )
+        for outcome, row in (
+            ("hospitalised_30d", per_tonne),
+            ("hospitalised_without_pmv_other", subset),
+        )
+    ]
+    assert far[0][1] == far[1][1] == 12 and all(count > 0 for count, _ in far)
+    assert (
+        f"Fitted the same way to each of the 12 earlier stretches of seven years with fuel sales, "
+        f"such trends were at least as far off six years ahead in {far[0][0]} of them for all "
+        f"admissions and {far[1][0]} without those vehicles, so these gaps do not by themselves "
+        "show a change after the pandemic."
+    ) in " ".join(since.split())
+    closing = float(per_tonne.ratio_to_trend) ** (1 / ahead) - 1
+    assert f"grow {math.ceil(closing * 1000) / 10:.1f}% a year faster than over 2013–2019 to " in (
+        since
+    )
+    assert 'href="tables/risk_trend_reading.csv"' in long_run
+    # The trend table carries deaths and admissions only: over 2013-2019 the injury crashes'
+    # trend carries the step in recorded urban crashes.
+    assert set(trend.index.get_level_values("outcome")) == {
+        "deaths_30d",
+        "hospitalised_30d",
+        "hospitalised_without_pmv_other",
+    }
+    # Since the count's last turning point, deaths have not fallen and a rise is not clear; the
+    # 24-hour count, which the police count directly, rose less, and the years back inside the
+    # range lie near the plateau's average.
+    projections = pd.read_csv(TABLES_DIR / "longrun_projection_sensitivity.csv")
+    first_years = projections.groupby(["measure", "variant"]).first()
+    alone, alone_24h = first_years.loc[("count", "main")], first_years.loc[("count", "deaths_24h")]
+    turn = int(alone.segment_start)
+    assert alone.annual_change_low < 0 < alone.annual_change < alone.annual_change_high
+    assert f"and have not fallen since: {components._fmt_int(panel.deaths_30d[turn])}" in long_run
+    for page in (long_run, (built / "index.html").read_text(encoding="utf-8")):
+        assert "no clear rise or fall" not in page and "levelled off" not in page
+        assert "have not fallen since" in page
+        assert f"(95% interval {site._signed_pct(alone.annual_change_low, 1)} to" in page
+    last_year = int(index.year.max())
+    assert (
+        f"from {components._fmt_int(panel.deaths_24h[turn])} in {turn} to "
+        f"{components._fmt_int(panel.deaths_24h[last_year])} in {last_year}"
+    ) in long_run
+    assert int(alone_24h.segment_start) == turn
+    assert f"{site._signed_pct(alone_24h.annual_change_high, 1)})" in long_run
+    mean = dispersion.loc["deaths_30d", "mean_count"]
+    assert f"average of {components._fmt_int(mean)} deaths a year" in long_run
+    assert site._signed_pct(panel.deaths_30d[last_year] / mean - 1, 1) in long_run
+    # The projection under other choices is a technical note on the methodology page; the
+    # measured-kilometre check, with its figure in the notes, is stated on the page itself.
     data = (built / "data.html").read_text(encoding="utf-8")
     notes = data[data.index('id="long-run-method"') :]
     notes = notes[: notes.index("<h2", 1)]
-    for name in ("l2_observed_over_trend", "l4_km_against_fuel"):
-        assert f'src="figures/{name}.svg"' in notes and name not in long_run, name
-    assert "Observed deaths against the pre-pandemic trend under other projections" in notes
+    assert 'src="figures/l4_km_against_fuel.svg"' in notes and "l4_km" not in long_run
+    assert "l2_observed_over_trend" not in long_run + notes
+    assert 'href="tables/longrun_segments.csv"' in notes
     assert 'href="data.html#long-run-method"' in long_run
+    # The notes say what the section on the last year sets against the trend, admissions per
+    # tonne of fuel and not every count, and why the trend table leaves injury crashes out.
+    assert "reads each count against its own" not in notes
+    assert "also sets hospital admissions per tonne of fuel" in notes
+    assert "it leaves out injury crashes" in notes and "recorded urban crashes" in notes
+    # For deaths as a count the table's ranges and the projection's differ only in the scale on
+    # which each is symmetric, which the notes say.
+    assert "symmetric on the logarithmic scale" in notes
+    assert "projection's ranges are symmetric on the scale of the count" in notes
+    assert "occupant" not in long_run.lower() and "per registered vehicle" not in long_run
     series = pd.read_csv(TABLES_DIR / "longrun_series.csv")
+    assert set(series.measure) == {"count", "road_fuel"}
     fuel = series[(series.measure == "road_fuel") & (series.period == "projected")]
     last = fuel[fuel.year == fuel.year.max()].iloc[0]
     assert site._signed_pct(float(last.ratio) - 1, 0) in long_run
@@ -836,47 +1914,175 @@ def test_trend_pages_show_every_denominator_and_the_projection(built: Path) -> N
     assert "carries more traffic" not in long_run and "carried more traffic" not in long_run
     assert "diagnostic" not in long_run
     assert "check on road fuel as a measure of traffic" in long_run
-    # The long-run fall split into crashes per tonne of fuel and deaths per crash, and the
-    # road-type comparison per measured kilometre, live on this page.
-    assert 'src="figures/l3_frequency_severity.svg"' in long_run
+    # The long-run fall split into crashes per tonne of fuel and deaths per crash is one
+    # paragraph and a table; the road-type comparison per measured kilometre lives on this page.
+    assert "l3_frequency_severity" not in long_run
+    assert 'href="tables/risk_frequency_severity.csv"' in long_run
     assert 'href="tables/road_class_risk.csv"' in long_run
     # The split is shown both ways and not attributed to severity (the home page leaves it to this
-    # page); the per-fuel excess is shown under another start of the trend; DGT's kilometre series
-    # is not called unjoinable.
+    # page, and the findings label it not established); the per-fuel excess is shown under another
+    # start of the trend.
     assert "admitted to hospital" in long_run
-    for page in (long_run, (built / "index.html").read_text(encoding="utf-8")):
+    document = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    for page in (long_run, (built / "index.html").read_text(encoding="utf-8"), document):
         assert "mostly because crashes became less deadly" not in page
+        assert "the fall is mostly in deaths per crash" not in page
     assert 'href="tables/longrun_projection_sensitivity.csv"' in long_run
-    # The per-fuel excess is qualified by the extra growth in kilometres per tonne that would
-    # bring each of the last two years inside the trend's range, read from the drift table.
+    # The per-fuel gap is qualified by the extra growth in kilometres per tonne that would close
+    # it in each of the last two years, read from the drift table and rounded up, so the stated
+    # drift is enough. Beyond one year ahead the trend's range is too narrow to bring a year
+    # inside, so the drift no longer targets it.
     fit_end = int(series[series.period == "fitted"].year.max())
     drifts = pd.read_csv(TABLES_DIR / "longrun_efficiency.csv")
     at_pace = drifts[drifts.hypothetical_extra_annual_gain == 0].set_index("year")
     for year in (int(fuel.year.max()) - 1, int(fuel.year.max())):
-        needed = float(at_pace.loc[year, "ratio_low"]) ** (1 / (year - fit_end)) - 1
-        assert f"{needed * 100:.1f}" in long_run, year
+        needed = float(at_pace.loc[year, "ratio"]) ** (1 / (year - fit_end)) - 1
+        assert f"{math.ceil(needed * 1000) / 10:.1f} percentage points" in long_run or (
+            f"{math.ceil(needed * 1000) / 10:.1f} points would be enough" in long_run
+        ), year
     assert "deaths per tonne of fuel would be" not in long_run
-    assert "dual carriageways" not in long_run
-    # The two pages answer 'has it got worse?' side by side: each states the other's comparison
-    # and links to it, and the long-run page gives each year's count since the count's last
-    # turning point.
-    base = latest.loc[("deaths_30d", "road_fuel")]
-    assert f"{components._fmt_pct(float(base.ratio_to_base) - 1)} higher" in long_run
-    assert 'href="trends.html"' in long_run and 'href="long-run.html#recent-years"' in trends
-    excess = [
-        components._fmt_pct(float(ratio) - 1, 0)
-        for ratio in fuel[fuel.year >= fuel.year.max() - 1].sort_values("year").ratio
+    assert "would also fall within the range" not in long_run
+    # The range is read one year ahead only, as far as ranges built the same way held before the
+    # pandemic; later years by their distance from the trend and by how often the projections
+    # rebuilt before the pandemic were at least as far off at the same horizon.
+    recent = long_run[long_run.index('id="recent-years"') :]
+    recent = recent[: recent.index("<h2", 1)]
+    assert "So a year is read against its range only one year ahead" in recent
+    assert set(series.held_horizon) == {1}
+    backtest = pd.read_csv(TABLES_DIR / "longrun_projection_backtest.csv")
+    assert set(backtest.measure) == {"count", "road_fuel"}
+    last_two = fuel[fuel.year >= fuel.year.max() - 1]
+    further = sum(
+        risk_trends.as_far_off(backtest, "road_fuel", int(row.year) - fit_end, float(row.ratio))[0]
+        for row in last_two.itertuples()
+    )
+    far = backtest[
+        (backtest.measure == "road_fuel") & backtest.horizon.isin(last_two.year - fit_end)
     ]
-    assert f"{excess[0]} and {excess[1]} above the projected trend" in trends
-    counts = pd.read_csv(TABLES_DIR / "q1_annual_headline.csv").set_index("year").deaths_30d
+    assert f"at least that far off in {further} of those {len(far)} years" in recent
+    assert f"{int(far.outside_interval.sum())} of the {len(far)} years" in recent
+    # Only a year no further ahead than the ranges held is flagged outside its range: the count's
+    # first projected year, not the per-fuel years beyond the range years ahead.
+    projected = series[series.period == "projected"]
+    flagged = projected[projected.outside_interval & (projected.horizon <= projected.held_horizon)]
+    assert recent.count("(below)") == len(flagged[flagged.ratio < 1]) == 1
+    assert "(above)" not in recent and flagged[flagged.ratio > 1].empty
+    # That year's reading does not rest on the published range alone: no projection rebuilt
+    # before the pandemic left as large a gap one year ahead.
+    first_read = flagged.iloc[0]
+    assert risk_trends.as_far_off(
+        backtest, str(first_read.measure), int(first_read.horizon), float(first_read.ratio)
+    ) == (0, 15)
+    assert (
+        f"The count was below its range in {int(first_read.year)}, a gap larger than any of the "
+        f"15 projections rebuilt before 2020 left one year ahead"
+    ) in " ".join(recent.split())
+    for page in (long_run, notes):
+        assert "above the range" not in page and "above their range" not in page
+        assert "outside the range in" not in page and "outside a range" not in page
+    assert "dual carriageways" not in long_run
+    # The page gives each year's count since the count's last turning point.
+    base = latest.loc[("deaths_30d", "road_fuel")]
+    assert f"{components._fmt_pct(float(base.ratio_to_base) - 1)} above 2019" in notes
+    counts = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year").deaths_30d
     plateau = int(
         pd.read_csv(TABLES_DIR / "longrun_segments.csv").query("measure == 'count'").start.max()
     )
     for year in range(plateau, int(fuel.year.max()) + 1):
         assert f'<td class="num">{components._fmt_int(counts.loc[year])}</td>' in long_run, year
-    for page in (trends, (built / "vehicles.html").read_text(encoding="utf-8")):
-        assert "cannot be joined" not in page and "different method" not in page
-    assert "deaths per tonne of fuel would show" not in trends
+    # The notes say why the range widens so little, citing the method paper, and how far ahead it
+    # was read; and they state what the Ministry's current edition revised and that its last
+    # year's regional and provincial lengths are the year before's.
+    paper = risk_trends.CHO_KIM_HAZLETT_2026_URL
+    assert f'href="{paper}">Cho, Kim and Hazlett, 2026</a>' in notes
+    assert "an exact binomial test" in notes
+    assert 'href="tables/longrun_projection_backtest.csv"' in notes
+    # The test is approximate because neighbouring origins share most of their fitted years and
+    # consecutive years leave a trend together; at one horizon no projected year is shared.
+    flat_notes = " ".join(notes.split())
+    assert "share projected years" not in flat_notes
+    assert (
+        "At one horizon each origin reads a different year, but neighbouring origins are fitted "
+        "to nearly the same years and consecutive years depart from a trend together, so their "
+        "misses are correlated and the test is approximate"
+    ) in flat_notes
+    for horizon in backtest.horizon.unique():
+        years = backtest[(backtest.measure == "road_fuel") & (backtest.horizon == horizon)].year
+        assert years.is_unique, horizon
+    # The rebuilt ranges were mostly wider than the published ones: read against the published
+    # ranges, the same years one year ahead miss more than chance allows; the notes say so.
+    narrow = []
+    for measure in ("count", "road_fuel"):
+        rows = backtest[(backtest.measure == measure) & (backtest.horizon == 1)]
+        published = projected[projected.measure == measure].set_index("horizon")
+        outside = risk_trends.outside_ranges(rows, published)
+        narrow.append(f"{int(outside.sum())} of {len(rows)}")
+    assert (
+        "One year ahead, most rebuilt ranges were wider than the published ones, as each carries "
+        "the scatter and the slope's uncertainty of its own years: read against the published "
+        f"ranges instead, the same years would have missed {narrow[0]} and {narrow[1]}, more "
+        "than chance leaves a 95% range to miss."
+    ) in flat_notes
+    assert 'href="tables/longrun_series.csv"' in notes
+    assert "the 2025 edition shares with the 2023 edition it replaced, it revises 2021 alone" in (
+        " ".join(notes.split())
+    )
+    km_years = pd.read_csv(TABLES_DIR / "longrun_km_panel.csv").year
+    assert f"keep their {int(km_years.max()) - 1} lengths, the latest published" in notes
+    # Table 1.2.15 estimates the traffic of those that sent no counts from the others' growth or,
+    # for some provincial councils, from a curve fitted to the counts received.
+    assert (
+        "the traffic of the administrations that sent no counts is estimated from the others' "
+        "growth or counts."
+    ) in " ".join(notes.split())
+    # The trend reading of admissions per tonne of fuel, rebuilt over earlier stretches, missed
+    # few years against its own ranges, but those ranges were far wider than the published ones:
+    # read against the published ranges, the same years miss more than chance allows. So the
+    # notes do not read the last year against the published range six years ahead, but by its
+    # gap and by how many rebuilt readings were at least as far off; they link the backtest.
+    reading = pd.read_csv(TABLES_DIR / "risk_trend_reading_backtest.csv")
+    published = pd.read_csv(TABLES_DIR / "risk_trend_reading.csv")
+    admissions = reading[
+        reading.outcome.isin(["hospitalised_30d", "hospitalised_without_pmv_other"])
+        & (reading.denominator == "road_fuel")
+    ]
+    misses = admissions.groupby(["outcome", "horizon"]).outside_interval.sum()
+    years = admissions.groupby(["outcome", "horizon"]).size()
+    assert set(years) == {12}
+    first, last = admissions.sort_values("last_year").iloc[[0, -1]].itertuples()
+    assert (
+        f"from {first.first_year}–{first.last_year} to {last.first_year}–{last.last_year}, and "
+        "read up to six years ahead, such readings' own ranges missed at most "
+        f"{int(misses.max())} of the 12 years at any horizon"
+    ) in flat_notes
+    narrow_misses = {}
+    for outcome, rows in admissions.groupby("outcome"):
+        ranges = published[
+            (published.outcome == outcome) & (published.denominator == "road_fuel")
+        ].assign(horizon=lambda frame: frame.year - 2019)
+        outside = risk_trends.outside_ranges(rows, ranges.set_index("horizon"), "ratio_to_trend")
+        narrow_misses[outcome] = rows.assign(outside=outside).groupby("horizon").outside.sum()
+    # The notes give the misses two and six years ahead, the same for both readings there.
+    for horizon in (2, 6):
+        assert (
+            narrow_misses["hospitalised_30d"][horizon]
+            == narrow_misses["hospitalised_without_pmv_other"][horizon]
+        ), horizon
+    two, six = int(narrow_misses["hospitalised_30d"][2]), int(narrow_misses["hospitalised_30d"][6])
+    assert (
+        f"the same years would have missed {two} of the 12 two years ahead and {six} six years "
+        "ahead, all admissions and without those riders alike, more than chance leaves a 95% "
+        "range to miss. So the backtest does not show that the published ranges hold six years "
+        "ahead"
+    ) in flat_notes
+    assert "so 2025 is read against them" not in flat_notes
+    assert 'href="tables/risk_trend_reading_backtest.csv"' in notes
+    # DGT's inspection-based kilometres are three estimation exercises, the last by a different
+    # method; the notes name the change, cite DGT's report and say that the estimates cannot
+    # measure the change across it.
+    assert "different method" in notes and f'href="{risk_trends.KM_REPORT_2024_URL}"' in notes
+    assert "one series" not in notes and "in 2024 than in 2022" not in notes
+    assert "in 2025 than in 2024" not in notes
     seasons = (built / "seasons.html").read_text(encoding="utf-8")
     for name in ("m1_season_profile", "m2_month_effects", "m3_lockdown"):
         assert f'src="figures/{name}.svg"' in seasons
@@ -890,6 +2096,266 @@ def test_trend_pages_show_every_denominator_and_the_projection(built: Path) -> N
     assert "per unit of petrol" not in seasons.lower()
 
 
+def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: Path) -> None:
+    """DGT's latest kilometre release sets four estimation exercises side by side; its report on
+    2024 says that exercise used a different method, and the 2025 one follows it with other
+    variables in the model of every category but cars.
+    Wherever the years are described the pages say so and cite the reports; the long-run notes
+    compare only the step made by one approach, name the change on the others and say that the
+    change over the whole span is not measured."""
+    exercises = pd.read_csv(TABLES_DIR / "risk_km_crosscheck.csv").set_index("year")
+    assert exercises.comparable_with_year_before.tolist() == [False, True, False, False]
+    first, like_year, changed_year, later_year = (int(year) for year in exercises.index)
+    data = (built / "data.html").read_text(encoding="utf-8")
+    sources = (built / "sources.html").read_text(encoding="utf-8")
+    for text in (data, sources):
+        # DGT says the 2023 exercise followed the approach of 2022, with refitted models, not that
+        # it was made the same way; and the estimates do not measure the change over the span,
+        # which is not to say that they show none.
+        for wrong in (
+            "as one series",
+            "same basis",
+            "one basis",
+            "points the other way",
+            "made the same way",
+            "give no change",
+        ):
+            assert wrong not in text, wrong
+        assert f'href="{risk_trends.KM_REPORT_2024_URL}"' in text
+        assert risk_trends.KM_REPORT_2024_TITLE in text
+        assert f'href="{risk_trends.KM_REPORT_2025_URL}"' in text
+        assert risk_trends.KM_REPORT_2025_TITLE in text
+        assert "different method" in text
+    main = data[data.find("<main>") : data.find("</main>")]
+    notes = _sections(main)
+    # The long-run notes: the like-for-like step and the step across the change, each a point now
+    # that the latest release gives every exercise's vehicle-kilometres, and the later exercise
+    # named but not compared.
+    long_run_notes = notes["long-run-method"]
+    like, across = exercises.loc[like_year], exercises.loc[changed_year]
+    assert (
+        f"Only the step from {first} to {like_year} compares estimates made by the same approach"
+    ) in long_run_notes
+    assert (
+        "kilometres per tonne of fuel were "
+        f"{long_run._higher_or_lower(like.km_per_tonne_change)} in {like_year} than in {first}"
+    ) in long_run_notes
+    assert (
+        f"{long_run._higher_or_lower(across.km_per_tonne_change)} than in {like_year}, a step "
+        "that crosses the change of method"
+    ) in long_run_notes
+    assert f"so its step from {changed_year} is not compared either" in long_run_notes
+    # DGT's report on the later exercise gives each vehicle type's model its own variables, so
+    # every model but the car's changes: some gain variables and some lose the class of service.
+    assert (
+        f"The {later_year} exercise follows the {changed_year} method but fits its models to the "
+        f"inspections of {later_year}, with other variables in the model of every vehicle type "
+        "but cars"
+    ) in long_run_notes
+    later_title = getattr(risk_trends, f"KM_REPORT_{later_year}_TITLE")
+    assert f"{later_title}</a>, pp. 4 and 12)" in long_run_notes
+    assert "adds model variables" not in long_run_notes
+    assert f"cannot measure the change over {first}–{later_year}" in long_run_notes
+    later = exercises.loc[later_year]
+    assert f"{long_run._higher_or_lower(later.km_per_tonne_change)} than in" not in long_run_notes
+    # The change's words follow its sign, and a change that prints as 0.0% is given no direction.
+    assert long_run._higher_or_lower(0.0062) == "0.6% higher"
+    assert long_run._higher_or_lower(-0.028) == "2.8% lower"
+    with pytest.raises(ValueError):
+        long_run._higher_or_lower(-0.0004)
+    # The vehicles notes: the later exercises, the first by the same approach with its models
+    # refitted and some variables changed, as its report says, and the others by another method,
+    # the last one's models changed for every type but cars.
+    vehicle_notes = notes["vehicle-kilometres"]
+    assert (
+        f"for {like_year}, by the same approach with the models refitted and some variables "
+        f"changed, and for {changed_year} and {later_year}"
+    ) in vehicle_notes
+    assert (
+        f"by a different method that DGT says changed some values; its {later_year} exercise "
+        f"followed that method but fitted its models to the inspections of {later_year}, with "
+        "other variables in the model of every vehicle type but cars"
+    ) in vehicle_notes
+    # The vehicles page's rates use the first exercise's kilometres; its table on each year's own
+    # kilometres sets only the year made by the same approach against the first, since a change
+    # across a change of method could not be told apart from it.
+    assert f"The vehicles page's rates use the kilometres for {first}" in vehicle_notes
+    assert (
+        f"sets a year against {first} only if DGT estimated it by the {first} approach, which "
+        f"leaves {like_year}: a change from {first} to {changed_year} or {later_year} could not "
+        "be told apart from the change of method"
+    ) in vehicle_notes
+    assert 'href="tables/q6_ratios_by_exercise.csv"' in vehicle_notes
+    assert "uses the kilometres for" not in vehicle_notes
+    assert 'href="sources.html#kilometre-estimates"' in vehicle_notes
+    # The drivers notes: the level of the latest exercise and the step in its car mean, made for
+    # cars by refitting the car model of the first changed exercise, with its variables, filter
+    # and use of observed readings, to the later inspections.
+    step = float(exercises.loc[later_year, "car_mean_change"])
+    assert (
+        f"its {later_year} mean per car is {components._fmt_pct(abs(step))} "
+        f"{'below' if step < 0 else 'above'} its {changed_year} estimate"
+    ) in notes["drivers-per-km"]
+    assert (
+        f"by refitting its {changed_year} car model, with the same variables, filter of extreme "
+        f"readings and use of valid observed readings, to the inspections of {later_year}"
+        in notes["drivers-per-km"]
+    )
+    assert "the central ratios between ages do not depend on it" in notes["drivers-per-km"]
+    # The sources page: four exercises, three releases held, and what each exercise did.
+    assert "in three of DGT&#x27;s four yearly releases" in sources or (
+        "in three of DGT's four yearly releases" in sources
+    )
+    assert 'id="kilometre-estimates"' in sources
+    assert f"compares only {first} with {like_year}" in sources
+    assert "observed reading kept wherever a valid one exists" in sources
+    # The 2023 exercise followed the approach of 2022 with refitted models, as its report says.
+    assert (
+        f"The {like_year} exercise followed the approach of {first}, with the models refitted on "
+        "a partly different set of inspection years and some variables changed"
+    ) in sources
+    assert f'href="{risk_trends.KM_REPORT_2023_URL}"' in sources
+    assert f"{risk_trends.KM_REPORT_2023_TITLE}</a>, pp. 4, 11 and 12" in sources
+    assert f"The {later_year} exercise followed the {changed_year} method" in sources
+    # One description of the later exercise everywhere, from its report: the long-run notes, the
+    # vehicles notes and the sources page read it from risk_trends, and the sources page adds the
+    # changes model by model, the class of service among them.
+    brief, changes, _ = risk_trends.KM_LATER_EXERCISES[later_year]
+    assert (
+        f"The {later_year} exercise followed the {changed_year} method but fitted its models to "
+        f"the inspections of {later_year} only, with {brief}: {changes}."
+    ) in " ".join(components.html.unescape(sources).split())
+    assert "the class of service kept only in the car, van, motorcycle and bus models" in changes
+    assert "(seats, standing places and maximum authorised mass added)" not in sources
+    # The source register names both uses of the vehicle-kilometres by type: the rates on the
+    # first exercise's kilometres and each year's ratios on its own.
+    register = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", sources)).split())
+    assert (
+        f"rates per kilometre by vehicle type ({first}), and each year's ratios to cars on its "
+        f"own kilometres ({first}–{later_year})"
+    ) in register
+
+
+def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
+    def plain(page: str) -> str:
+        return " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+
+    seasons = plain((built / "seasons.html").read_text(encoding="utf-8"))
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = plain(data[data.index('id="seasons-method"') :].split("<h2", 1)[0])
+    effects = pd.read_csv(TABLES_DIR / "season_month_effects.csv")
+    fuel = effects[effects.exposure == "road_fuel_tonnes"].set_index("month")
+    # The intervals are for each month alone: the month set apart that loses its place once the
+    # twelve months compared are allowed for is named, with its adjusted p-value.
+    apart = fuel[(fuel.low > 1) | (fuel.high < 1)]
+    unclear = apart[apart.p_holm >= 0.05]
+    assert len(unclear) == 1
+    month = unclear.iloc[0]
+    name = pd.Timestamp(2001, int(month.name), 1).month_name()
+    assert "Allowing for the twelve months compared (Holm's method)" in seasons
+
+    def p_text(value: float) -> str:
+        """Two decimals, or three where two would print the 0.05 threshold itself."""
+        return f"{value:.3f}" if f"{value:.2f}" == "0.05" else f"{value:.2f}"
+
+    assert (
+        f"{name}'s shortfall is no longer clear, with an adjusted p of {p_text(month.p_holm)}"
+    ) in seasons
+    # Whether its interval also reaches 1 when a pooled year is left out, as the windows say; no
+    # other month set apart loses its side that way.
+    windows = pd.read_csv(TABLES_DIR / "season_month_windows.csv")
+    dropped = windows[windows.left_out_year.notna() & windows.month.isin(apart.index)]
+    crossing = dropped[(dropped.low <= 1) & (dropped.high >= 1)]
+    assert set(crossing.month) <= {int(month.name)}
+    if crossing.empty:
+        assert "though its interval stays below 1 whichever pooled year is left out" in seasons
+    else:
+        assert "and its interval includes 1 when" in seasons
+    kept = apart[apart.p_holm < 0.05]
+    closest = kept.loc[kept.p_holm.idxmax()]
+    closest_name = pd.Timestamp(2001, int(closest.name), 1).month_name()
+    assert f"{closest_name}'s the highest at {p_text(closest.p_holm)}" in seasons
+    assert "on the normal scale the intervals use" in notes
+    assert "adjusted by Holm's method for the twelve months compared" in notes
+    # The window's start is a choice, and a longer window sets the same months apart.
+    assert "Starting in 2014 is a choice" in notes
+    # The section on the measures of traffic names every month set apart per tonne of fuel that
+    # road fuel, petrol sold or toll traffic puts on the other side of the average month on the
+    # index, not February and August alone, and the lead names July as well as August.
+    profile = pd.read_csv(TABLES_DIR / "season_profile.csv").set_index("month")
+    measures = ("road_fuel_tonnes", "petrol_tonnes", "toll_intensity")
+
+    def others(m: int) -> list[str]:
+        """The measures that put month m on the other side from the model per tonne of fuel."""
+        return [s for s in measures if (profile.deaths_all[m] > profile[s][m]) != (fuel.low[m] > 1)]
+
+    disputed = [int(m) for m in apart.index if others(int(m))]
+    names = [pd.Timestamp(2001, m, 1).month_name() for m in disputed]
+    assert len(names) > 2
+    heading = ", ".join(names[:-1]) + " and " + names[-1]
+    assert f"The measures of traffic disagree about {heading}, so the pattern per kilometre" in (
+        seasons
+    )
+    assert "disagree about February and August" not in seasons
+    assert others(8) == ["petrol_tonnes", "toll_intensity"]
+    assert others(7) == ["toll_intensity"]
+    assert (
+        "but other measures of traffic disagree about August, and toll-motorway traffic about "
+        "July." in seasons
+    )
+    assert "disagree about August. In the April" not in seasons
+    assert all(others(m) == ["toll_intensity"] for m in (3, 7))
+    shown = {
+        (m, s): f"{profile[s][m]:.0f}" for m in (3, 7) for s in ("deaths_all", "toll_intensity")
+    }
+    assert (
+        "Toll-motorway traffic disagrees about March and July too, though petrol sold does not: "
+        f"in the average March deaths stand at {shown[3, 'deaths_all']} and toll-motorway "
+        f"traffic at {shown[3, 'toll_intensity']}, and in the average July at "
+        f"{shown[7, 'deaths_all']} and {shown[7, 'toll_intensity']}" in seasons
+    )
+    assert "only monthly measure of traffic" not in seasons
+    assert "the only monthly stand-in for traffic that covers all roads" in seasons
+    assert "On this index, of the months set apart per tonne of fuel only" in seasons
+    # Fuel sold is not fuel burnt.
+    assert "It is fuel sold, not fuel burnt" in notes
+    # The April 2020 change per tonne carries its interval, which includes no change, and the
+    # heading no longer says deaths fell more than road fuel.
+    april = pd.read_csv(TABLES_DIR / "season_lockdown.csv").set_index("month").loc[4]
+    low, high = (
+        april.deaths_per_road_fuel_tonnes_change_low,
+        april.deaths_per_road_fuel_tonnes_change_high,
+    )
+    assert low < 0 < high
+    interval = f"(95% interval {components._signed_pct(low)} to {components._signed_pct(high)})"
+    assert interval in seasons
+    assert "the data cannot tell this change from no change" in seasons
+    assert "fell more than road fuel" not in seasons
+    diesel = components._fmt_pct(-april.diesel_tonnes_change, 0)
+    petrol = components._fmt_pct(-april.petrol_tonnes_change, 0)
+    assert f"Diesel, the fuel of nearly all lorries, fell {diesel} and petrol {petrol}" in seasons
+    assert "a sign that freight held up better than private travel" in seasons
+    assert "the change per tonne cannot be read as a change per kilometre" in seasons
+    # The interval allows for chance in the counts only, and the notes say so without claiming
+    # it is too narrow, which ordinary months do not bear out.
+    assert "if anything too narrow" not in notes
+    assert "It does not allow for any change in deaths per tonne that 2020 would have" in notes
+    # The 2020 months are compared per day, so February 2020's leap day is no rise.
+    assert "Change per day in deaths" in seasons
+    assert "The 2020 comparison is made per day" in notes
+    assert "February 2020, with 29 days against 28 in the baseline years" in notes
+    for table in ("season_month_windows", "season_lockdown_baselines"):
+        assert f"tables/{table}.csv" in (built / "seasons.html").read_text(encoding="utf-8")
+    # The findings keep the page's limits: fuel is not the only monthly traffic series, the other
+    # two disagree with it about August and toll traffic about July, and a fall per unit of traffic
+    # in the lockdown is not established.
+    document = " ".join((PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8").split())
+    assert "only traffic series available by month" not in document
+    assert "the only monthly stand-in for traffic that covers all roads" in document
+    assert "disagree with it about August, and toll-motorway traffic about July" in document
+    assert "**Not established.** A fall in deaths per unit of traffic in the April 2020" in document
+
+
 def test_every_internal_link_and_anchor_resolves(built: Path) -> None:
     pages = {p.name for p in built.glob("*.html")}
     ids = {
@@ -897,7 +2363,7 @@ def test_every_internal_link_and_anchor_resolves(built: Path) -> None:
         for p in built.glob("*.html")
     }
     for page in sorted(built.glob("*.html")):
-        text = page.read_text(encoding="utf-8")
+        text = _local(page.read_text(encoding="utf-8"))
         for href in re.findall(r'href="([^"]+)"', text):
             if href.startswith(("http://", "https://", "mailto:", "data:")):
                 continue
@@ -912,7 +2378,7 @@ def test_every_internal_link_and_anchor_resolves(built: Path) -> None:
 
 def test_every_page_has_a_description_and_every_image_an_alt(built: Path) -> None:
     for page in sorted(built.glob("*.html")):
-        text = page.read_text(encoding="utf-8")
+        text = _local(page.read_text(encoding="utf-8"))
         description = re.search(r'<meta name="description" content="([^"]*)"', text)
         assert description and len(description.group(1)) > 40, page.name
         if page.name == "index.html":
@@ -939,21 +2405,21 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     assert body.find('<p class="summary">') < body.find("<h2")
     opening = re.search(r'<p class="summary">(.*?)</p>', body, re.S).group(1)
     assert "association" in opening
-    # The interactive tools are linked straight after the opening, before the findings.
-    assert body.find(opening) < body.find('href="explore.html"') < body.find("<h2")
+    # The two interactive tools are linked straight after the opening, before the findings.
+    assert body.find(opening) < body.find('href="driver-risk.html"') < body.find("<h2")
+    assert body.find(opening) < body.find('href="crash-explorer.html"') < body.find("<h2")
     sections = dict(zip(headings, re.split(r"<h2[^>]*>[^<]+</h2>", body)[1:]))
-    # Three to five findings, each one sentence led by its answer and linked to its page.
+    # Three to six findings, each one sentence led by its answer and linked to its page.
     findings = re.search(r'<ul class="findings">(.*?)</ul>', body, re.S).group(1)
     items = re.findall(r"<li>(.*?)</li>", findings, re.S)
-    assert 3 <= len(items) <= 5
+    assert 3 <= len(items) <= 6
     for item in items:
         assert item.count("<strong>") == 1 and item.startswith("<p><strong>")
         sentence = components.html.unescape(re.sub(r"<[^>]+>", "", item.split("</p>")[0]))
         assert sentence.endswith(".") and not re.search(r"\.\s+[A-Z]", sentence), sentence
         assert re.search(r'<p class="finding-more"><a href="[a-z-]+\.html', item), item
-    for slug in ("trends", "long-run", "drivers", "speed", "severity-models"):
+    for slug in ("long-run", "drivers", "factors", "severity-models"):
         assert f'href="{slug}.html' in sections["Main findings"], slug
-    assert 'href="validation.html' in sections["Main findings"]
     # The list of pages follows the navigation's groups and lists every page once.
     groups = re.findall(r"<h3[^>]*>([^<]+)</h3>", sections["The pages"])
     assert groups == [group for group, _ in site.NAV_GROUPS][1:]
@@ -964,7 +2430,7 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     latest = risk[(risk.year == risk.year.max()) & (risk.outcome == "deaths_30d")]
     deaths = latest[latest.denominator == "count"].iloc[0]
     assert components._fmt_int(deaths["count"]) in sections["Main findings"]
-    counts = pd.read_csv(TABLES_DIR / "q1_annual_headline.csv").set_index("year").deaths_30d
+    counts = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year").deaths_30d
     steep_end = int(
         pd.read_csv(TABLES_DIR / "longrun_segments.csv").query("measure == 'count'").start.max()
     )
@@ -974,64 +2440,62 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
         f"{components._fmt_int(counts.loc[first])} people died in {first}, "
         f"{components._fmt_int(counts.loc[steep_end])} in {steep_end}"
     ) in sections["Main findings"]
+    # The heavy-vehicle ratio is the model's average over the recorded crashes, with the scope
+    # of its interval, not the ratio of one reference crash presented as general.
     heavy = (
         pd.read_csv(TABLES_DIR / "sev_contrasts.csv")
-        .query("base == 'interurban'")
+        .query("base == 'every fitted crash'")
         .set_index(["input", "level"])
         .loc[("users", "heavy_vehicle")]
     )
     assert (
-        f"{heavy.ratio:.1f} times as high with a lorry or bus involved (95% interval "
-        f"{heavy.ratio_low:.1f}–{heavy.ratio_high:.1f})"
-    ) in sections["Main findings"]
+        f"{heavy.ratio:.1f} times as high with a lorry or bus involved, averaged over the "
+        "recorded crashes with their other recorded circumstances held equal (95% interval "
+        f"{heavy.ratio_low:.1f}–{heavy.ratio_high:.1f}, coefficient uncertainty only)"
+    ) in components.html.unescape(sections["Main findings"])
+    rates = pd.read_csv(TABLES_DIR / "q6_summary_2022.csv").set_index("group")
+    bike_ratio = (
+        rates.loc["motorcycle", "fatal_involvement_per_bn_km"]
+        / rates.loc["car", "fatal_involvement_per_bn_km"]
+    )
+    assert f"{bike_ratio:.1f} times as often as cars" in sections["Main findings"]
+    assert 'href="vehicles.html"' in sections["Main findings"]
     severity = pd.read_csv(TABLES_DIR / "risk_severity_and_licences.csv").set_index("group")
-    oldest = float(severity.loc["75+", "killed_per_1000_involved"]) / float(
-        severity.loc["45-64", "killed_per_1000_involved"]
-    )
-    assert f"{oldest:.1f} times as often" in sections["Main findings"]
-    rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv")
-    young = rates[
-        (rates.method == national.CENTRAL_METHOD)
-        & (rates.km_total == "less taxi and ride-hailing")
-        & (rates.group == "18-29")
-    ].iloc[0]
-    # Involvement per km by the driver's age, the central estimate from the table, with its
-    # sampling interval printed as on the drivers page; the ranges and the caveat on the figure
-    # for 75 and over are said once, on the drivers page, not here.
+    old = severity.loc["75+"]
+    finding = sections["Main findings"]
+    assert f"{old.killed_ratio_to_45_64:.1f} times as often" in finding
+    assert f"(95% interval {old.killed_ratio_low:.1f}–{old.killed_ratio_high:.1f})" in finding
     assert (
-        f"{young.involved_ratio:.2f} times as often as drivers aged 45–64"
-        in (sections["Main findings"])
-    )
-    assert site_numbers.rate_interval(young, "involved_ratio") in sections["Main findings"]
-    assert "ensitivity range" not in sections["Main findings"]
-    assert "Madrid" not in sections["Main findings"]
-    # The sampling interval is linked to its definition at first use.
+        f"{old.killed_ratio_same_sex:.1f} times as often ({old.killed_ratio_same_sex_low:.1f}–"
+        f"{old.killed_ratio_same_sex_high:.1f}) between drivers of the same sex"
+    ) in finding
+    ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
+    young = ranges[(ranges.measure == "involved per km") & (ranges.group == "18-29")].iloc[0]
+    # Involvement per km by the driver's age, the central estimate from the table to one decimal,
+    # with its sampling interval and the range under other assumptions beside it; the caveat on
+    # the older groups is said once, on the drivers page, not here.
+    assert f"{young.ratio:.1f} times as often as drivers aged 45–64" in finding
+    assert span_text(young.ratio_low, young.ratio_high) in finding
+    assert span_text(young.range_min, young.range_max) in finding
+    assert "Madrid" not in finding
+    # The sampling interval and the range are linked to their definitions at first use.
     methodology = (built / "data.html").read_text(encoding="utf-8")
-    anchor = components.DEFINITION_IDS["Sampling interval"]
-    assert f'href="data.html#{anchor}"' in sections["Main findings"], anchor
+    for term in ("Sampling interval", "Sensitivity range"):
+        anchor = components.DEFINITION_IDS[term]
+        assert f'href="data.html#{anchor}"' in finding, anchor
     for anchor in components.DEFINITION_IDS.values():
         assert f'<dt id="{anchor}">' in methodology, anchor
-    assert "under other assumptions" not in sections["Main findings"]
     # Drivers aged 75 and over: the deaths once involved, a count that needs no kilometres, and
     # a link to where the drivers page sets it out; no per-km figure for them here.
-    finding = sections["Main findings"]
     assert 'href="drivers.html#deaths-once-a-crash-has-happened"' in finding
-    older_rows = pd.read_csv(TABLES_DIR / "risk_older_sensitivity.csv")
-    full = f"{older_rows.ratio_75_plus.min():.2f} to {older_rows.ratio_75_plus.max():.2f}"
-    assert full not in finding
-    assert "nearly seven" not in sections["Main findings"]
+    assert "nearly seven" not in finding
     # A reader can follow the front page without the modelling vocabulary of the deeper pages.
     visible = re.sub(r"<[^>]+>", " ", body)
     for jargon in ("ROC-AUC", "calibration slope", "Jensen", "transportab", "odds ratio"):
         assert jargon not in visible, jargon
     assert "tested only within Catalonia" in sections["Main findings"]
     assert site.PROFILE_URL in index and "Russell Howard" in index
-    # Short, and nothing from the withdrawn external-study models.
-    assert len(body) < 7_500
-    data = (built / "data.html").read_text(encoding="utf-8")
-    for text in (body, data):
-        for phrase in ("simulator", "Power Model", "DRUID", "Dingus", "per unit of traffic"):
-            assert phrase not in text, phrase
+    assert len(body) < 8_500
 
 
 def test_any_closing_synthesis_follows_the_evidence(built: Path) -> None:
@@ -1066,104 +2530,47 @@ def test_no_page_uses_an_em_dash(built: Path) -> None:
         assert "&mdash;" not in text, page.name
 
 
-def test_the_development_note_is_professional_and_present(built: Path) -> None:
+def test_no_prose_paragraph_repeats_a_word(built: Path) -> None:
+    # Prose is assembled from fragments, so a fragment that starts with the word its caller ends
+    # with prints it twice ("On on urban streets"). Checked on every paragraph of every page;
+    # tables, navigation and numbers are left out.
+    for page in sorted(built.glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        main = text[text.find("<main") : text.find("</main>")]
+        for paragraph in re.findall(r"<p\b[^>]*>(.*?)</p>", main, re.S):
+            words = components.html.unescape(re.sub(r"<[^>]+>", " ", paragraph))
+            repeated = re.search(r"\b([A-Za-z]+)\s+\1\b", words, re.I)
+            assert repeated is None, (page.name, repeated and repeated.group(0))
+
+
+def test_the_use_of_ai_assistants_is_disclosed_on_the_methodology_page(built: Path) -> None:
     data = (built / "data.html").read_text(encoding="utf-8")
-    assert "reproducible, source-driven workflow" in data
-    assert "AI coding assistants were used during implementation" in data
-    assert "are the author's" in data
+    assert "AI coding assistants were used" in data
     for page in built.glob("*.html"):
         text = page.read_text(encoding="utf-8")
         if page.name != "data.html":
             assert "Claude Code" not in text
 
 
-def test_methodology_lists_every_assumption_the_methods_document_tests(built: Path) -> None:
-    data = (built / "data.html").read_text(encoding="utf-8")
-    main = data[data.find("<main>") : data.find("</main>")]
-    # The glossary and the denominators are definition lists, not bulleted lists with bold leads.
-    assert '<dl class="facts" aria-label="Definitions">' in main
-    assert '<dl class="facts" aria-label="Denominators">' in main
-    assert "<li><strong>" not in main
-    # One row on the page for each row of the methods document's table of assumptions tested.
-    doc = (TABLES_DIR.parents[1] / "docs" / "methodology.md").read_text(encoding="utf-8")
-    section = doc[doc.index("## 12. Assumptions tested") :]
-    section = section[: section.index("\n## ", 1)]
-    documented = [line for line in section.splitlines() if line.startswith("| ")][1:]
-    block = main[main.index('id="assumptions-tested"') :]
-    body = block[block.index("<tbody>") : block.index("</tbody>")]
-    rows = re.findall(r"<tr>(.*?)</tr>", body, re.S)
-    rows = [re.sub(r"<[^>]+>", " ", components.html.unescape(row)) for row in rows]
-    assert len(rows) == len(documented) >= 10
-    text = {row.split("  ")[0].strip(): " ".join(row.split()) for row in rows}
-
-    def row(start: str) -> str:
-        return next(value for key, value in text.items() if key.startswith(start))
-
-    # The transfer of the averaged regional age profiles is a sensitivity range, not a test.
-    transfer = row("The average of the Barcelona-area and Madrid age profiles")
-    assert "cannot be tested" in transfer and "sensitivity range" in transfer
-    assert "was tested" not in transfer and "were tested" not in transfer
-    # The split at 75 is a conditional estimate beside its sensitivity range.
-    oldest = row("People aged 75 and over drive as much less")
-    split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
-    split = split[split.profile == national.CENTRAL_METHOD]
-    madrid = split[(split.assumption == national.REFERENCE_SPLIT) & (split.group == "75+")].iloc[0]
-    older_rows = pd.read_csv(TABLES_DIR / "risk_older_sensitivity.csv").ratio_75_plus
-    assert "Conditional." in oldest and "at odds with" in oldest
-    assert (
-        f"{madrid.ratio_to_45_64:.2f} (95% sampling interval {site_numbers.joint_interval(madrid)})"
-    ) in oldest
-    assert f"{older_rows.min():.2f}–{older_rows.max():.2f}" in oldest
-    # The rows added by the national corrections carry numbers from their tables.
-    split = pd.read_csv(TABLES_DIR / "risk_frequency_severity.csv").set_index("year").iloc[-1]
-    fall = components._fmt_pct(1 - float(split.deaths_per_fuel_index) / 100, 0)
-    assert f"Deaths per tonne fell {fall}" in row("The fall in deaths per tonne")
-    panel = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year")
-    ratio = panel.deaths_30d / panel.deaths_24h
-    for year in (2010, 2011):
-        assert f"{ratio.loc[year]:.3f} in {year}" in row("The 30-day death series")
-    # The 2011 fall in the ratio is a dip that recovers, not a lasting step.
-    assert "temporary dip" in row("The 30-day death series")
-    assert "a step in the ratio" not in row("The 30-day death series")
-    # Poisson variation is rejected for admissions and crashes only; for deaths the interval
-    # of the dispersion includes 1.
-    scatter_rows = pd.read_csv(TABLES_DIR / "risk_dispersion.csv").set_index("outcome")
-    chance = row("A year's count varies")
-    assert scatter_rows.loc["deaths_30d", "dispersion_low"] < 1
-    assert "Not established for deaths" in chance
-    assert "any of the three counts" not in chance
-    projection = pd.read_csv(TABLES_DIR / "longrun_projection_sensitivity.csv")
-    later = projection[
-        (projection.measure == "road_fuel")
-        & (projection.variant.isin(["main"]) | projection.variant.str.startswith("start_"))
-        & (projection.year >= projection.year.max() - 1)
-    ]
-    for value in later.ratio:
-        assert components._fmt_pct(float(value) - 1, 0) in row("The excess of deaths per tonne")
-    # The dispersion factors are given on the trends page, not repeated here: the factor as a
-    # number of its own, not the last digits of another ratio in the text.
-    scatter = pd.read_csv(TABLES_DIR / "risk_dispersion.csv").set_index("outcome").dispersion
-    factor = components._fmt_dec(scatter["crashes"], 0)
-    assert not re.search(rf"(?<![\d.,]){re.escape(factor)} times", main)
-
-
 def test_coding_breaks_describe_the_inverted_catalan_junction_flag(built: Path) -> None:
-    from dgt_stats.microdata.validation import dgt_audit
+    from dgt_stats import dgt_coding
 
     data = (built / "data.html").read_text(encoding="utf-8")
-    # The four changes and how the series are read, up to the fog and strong-wind fields.
+    # The six changes and how the series are read, up to the fog and strong-wind fields.
     block = data[data.index('id="coding-breaks"') :]
     block = components.html.unescape(block[: block.index("<p>The fog and strong-wind fields")])
     assert "the junction flag the wrong way round" in block
     assert "changes how it marks a missing value" not in block
-    matched = dgt_audit.catalan_junction_years(
+    matched = dgt_coding.catalan_junction_years(
         pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv")
     )
     first = matched[matched.junction_flag_inverted].iloc[0]
     assert components._fmt_pct(first.dgt_share_at_junction) in block
     assert components._fmt_pct(first.cat_share_between_junctions) in block
-    # The "other" road group and code 14 are named apart.
+    # The "other" road group and code 14 are named apart. Code 14 names no kind of road, so the
+    # group is not called minor roads.
     assert "“other” road group" in block and "code 14" in block
+    assert "roads DGT records only as “other”" in block and "minor" not in block
     # How the association analysis treats the inverted years, from the table it reads.
     assert "reads the flag the other way round in those province-years" in block
     assert "read from the years before it" not in block
@@ -1171,6 +2578,23 @@ def test_coding_breaks_describe_the_inverted_catalan_junction_flag(built: Path) 
     read = read[(read.region == "Catalonia") & (read.recoded > 0)]
     for row in read.itertuples():
         assert f"{components._fmt_pct(row.share_at_junction, 0)} in {row.year}" in block
+    # How it reads the Catalan streets coded "other", from the table it reads.
+    road = pd.read_csv(TABLES_DIR / "q3_road_coding.csv")
+    assert (
+        f"the {int(road.recoded.sum()):,} Catalan crashes on urban streets coded “other”" in block
+    )
+    # Outside the inverted province-years, the one whose flag and junction type disagree most is
+    # named with its counts, and its flag is read as published.
+    audit = pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv")
+    audit = audit[~audit.junction_flag_inverted.astype(bool)]
+    mixed = audit.loc[
+        (audit.at_junction_type_not_specified + audit.away_with_junction_type).idxmax()
+    ]
+    assert f"the records for {mixed.province_name} in {mixed.year}" in block
+    assert (
+        f"{int(mixed.away_with_junction_type):,} of the {int(mixed.away_from_junction):,}" in block
+    )
+    assert "the association analysis reads the flag there as published" in block
     # The year whose records count only crashes within a junction is named, and left out of the
     # range given for the earlier years.
     narrow = matched[matched.dgt_at_junction_matches == "within a junction"]
@@ -1180,14 +2604,148 @@ def test_coding_breaks_describe_the_inverted_catalan_junction_flag(built: Path) 
     assert "under the narrower definition below" in block
 
 
+def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
+    from dgt_stats import crash_cells, dgt_coding, regions
+
+    data = (built / "data.html").read_text(encoding="utf-8")
+    block = data[data.index('id="coding-breaks"') :]
+    block = components.html.unescape(block[: block.index("<p>Road-type series are therefore")])
+    # Not every road-type break is Catalan: each other region whose records move crashes between
+    # road groups is named, with the year and the counts of the groups that moved most, and the
+    # rule that flags them is stated with its thresholds.
+    assert "all four come from" not in block and "many crashes on urban streets" not in block
+    assert 'href="tables/dgt_audit_road_breaks.csv"' in block
+    assert (
+        f"a road group changes by at least {dgt_coding.MIN_BREAK_CRASHES} crashes and "
+        f"{components._fmt_pct(dgt_coding.MIN_BREAK_SHARE, 0)} of its crashes the year before, "
+        "while the zone's total changes by less than half as much"
+    ) in block
+    moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
+    # The rule's limit, with the move it misses in the Catalan records: their largest count of
+    # code 14 before the moves it flags, in a year it does not flag.
+    fmt = components._fmt_int
+    coding = pd.read_csv(TABLES_DIR / "gen_coding_by_region.csv")
+    cat_codes = coding[coding.region == "Catalonia"].set_index("year")
+    flagged = set(moves[moves.community == "Catalonia"].year)
+    early = cat_codes.road_type_14_other.loc[: min(flagged) - 1]
+    jump = int(early.idxmax())
+    assert jump not in flagged
+    assert (
+        "The rule cannot flag a move in a year when the zone's total changes by half the move or "
+        f"more, so such a move goes unlisted: in {jump}, when the Catalan records' crashes fell "
+        f"from {fmt(cat_codes.crashes.loc[jump - 1])} to {fmt(cat_codes.crashes.loc[jump])}, they "
+        f"code {fmt(early.max())} crashes as “other” (code 14), against "
+        f"{fmt(cat_codes.road_type_14_other.loc[jump - 1])} the year before and "
+        f"{fmt(cat_codes.road_type_14_other.loc[jump + 1])} the year after."
+    ) in block
+    # So the explorer names the moves listed here, not every move a selection includes.
+    explorer = (built / "crash-explorer.html").read_text(encoding="utf-8")
+    explorer = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", explorer)).split())
+    assert "names the moves a selection includes" not in explorer
+    changed = int(pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").year.max())
+    assert (
+        "The methodology lists under coding breaks the moves between road types that a rule finds, "
+        "saying what the rule can miss, and the records with a crash-type coding of their own; a "
+        "note under the result names the listed moves and records that a selection includes, and "
+        f"the changes in the records of {changed} that touch its counts."
+    ) in explorer
+    names = {key: label.lower() for key, label in crash_cells.ROAD_TYPES.items()}
+    elsewhere = moves[moves.community != "Catalonia"]
+    assert set(elsewhere.community) >= {"Basque Country", "Madrid", "Murcia"}
+    for (community, year), rows in elsewhere.groupby(["community", "year"]):
+        assert regions.possessive(community) in block, community
+        shown = [
+            f"{year} ({names[row.road_group]} {components._fmt_int(row.before)} to "
+            f"{components._fmt_int(row.after)}, {names[row.partner]}"
+            for row in rows.itertuples()
+        ]
+        assert any(text in block for text in shown), (community, year)
+    # In the Catalan records the move into the "other" group: no urban street at all in its
+    # second year, which the explorer's own table confirms.
+    streets = moves[(moves.community == "Catalonia") & (moves.road_group == "urban_street")]
+    year = int(streets.year.iloc[0])
+    assert (
+        f"In {year} they code no crash as an urban street, against "
+        f"{components._fmt_int(streets.before.iloc[0])} the year before"
+    ) in block
+    explored = pd.read_csv(TABLES_DIR / f"{crash_cells.NAME}.csv")
+    catalan = explored[(explored.community == "Catalonia") & (explored.year == year)]
+    assert "Urban streets" not in set(catalan.road_type)
+    # Where the records code their streets as streets again, the rule flags that move back too,
+    # and the page names it with its counts.
+    back = streets[streets.year > year]
+    if not back.empty:
+        assert "the move back out of it, and no other year" in block
+        assert (
+            f"they code their urban streets as streets again ({fmt(back.after.iloc[0])} crashes"
+        ) in block
+        assert (
+            f"fall from {fmt(back.partner_before.iloc[0])} to {fmt(back.partner_after.iloc[0])})"
+        ) in block
+
+
+def test_dual_carriageways_are_the_autovias_on_every_page(built: Path) -> None:
+    from dgt_stats import derive
+
+    # On the site, as in the crash explorer, dual carriageways are the autovías (code 3). Until
+    # 2020 the Catalan records coded their conventional roads with code 5, a conventional road
+    # with a dual carriageway, which the site counts as a conventional road, so no page says they
+    # coded conventional roads as dual carriageways.
+    assert [c for c, g in derive.ROAD_GROUP_BY_TYPE.items() if g == "dual_carriageway"] == [3]
+    assert derive.ROAD_GROUP_BY_TYPE[5] == "conventional"
+    for page in sorted(built.glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+        assert "conventional roads as dual carriageways" not in text, page.name
+        if page.name == "sources.html":
+            assert (
+                "code almost every crash on a conventional road as one on a conventional road "
+                "with a dual carriageway (DGT's code 5) until"
+            ) in text
+
+
+def test_links_into_the_documents_name_sections_that_exist(built: Path) -> None:
+    # A link to a section of a document in docs/ names one of its headings (as GitHub makes the
+    # anchor: lower case, punctuation dropped, spaces as hyphens).
+    def anchors(document: str) -> set[str]:
+        text = (PROJECT_ROOT / "docs" / document).read_text(encoding="utf-8")
+        headings = re.findall(r"^#+\s+(.+?)\s*$", text, re.M)
+        return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
+
+    pattern = rf'href="{re.escape(components.DOCS_URL)}/([A-Za-z_]+\.md)#([^"]+)"'
+    linked = [
+        (page.name, document, anchor)
+        for page in built.glob("*.html")
+        for document, anchor in re.findall(pattern, page.read_text(encoding="utf-8"))
+    ]
+    assert linked
+    for name, document, anchor in linked:
+        assert anchor in anchors(document), (name, document, anchor)
+    # The methods document summarises each page's method; the methodology page's notes give the
+    # detail, and the coding breaks are listed on the methodology page, not in the document.
+    data = (built / "data.html").read_text(encoding="utf-8")
+    assert "gives the full account" not in data and "in its section on" not in data
+    assert data.count("methods document</a> summarises the method, and these notes") == 3
+    findings_text = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    assert "(methodology.md) lists the coding breaks" not in findings_text
+    # The README says the same of the methods document.
+    readme = " ".join((PROJECT_ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert "full account" not in readme
+    assert (
+        "[`docs/methodology.md`](docs/methodology.md) summarises the methods. The notes on the "
+        f"site's [methodology page]({components.SITE_URL}/data.html) give each analysis in "
+        "detail."
+    ) in readme
+
+
 def test_coding_breaks_name_the_fog_and_wind_fields_coded_another_way(built: Path) -> None:
-    from dgt_stats.microdata.validation import dgt_audit
+    from dgt_stats import dgt_coding
 
     data = (built / "data.html").read_text(encoding="utf-8")
     start = data.index('id="coding-breaks"')
-    block = components.html.unescape(data[start : data.index('id="models"', start)])
+    block = components.html.unescape(data[start : data.index("<h2", start)])
     presence = pd.read_csv(TABLES_DIR / "dgt_audit_presence_coding.csv")
-    breaks = dgt_audit.presence_breaks(presence)
+    breaks = dgt_coding.presence_breaks(presence)
     fog = breaks[breaks.field == "CONDICION_NIEBLA"].iloc[0]
     assert fog.province_name == "Barcelona"
     assert f"From {min(fog.years)} the records for the province of Barcelona code fog" in block
@@ -1202,35 +2760,41 @@ def test_coding_breaks_name_the_fog_and_wind_fields_coded_another_way(built: Pat
     )
 
 
-def test_the_missing_values_figure_reads_the_audit_rule(built: Path) -> None:
-    """The records section's figure and its text judge the junction fields where they apply and
-    read a blank fog or wind field as the recorded "no", as the DGT microdata audit does."""
+def test_the_missing_values_figure_leaves_not_applicable_out(built: Path) -> None:
+    """The records section's figure and its text judge each field where it applies, read a blank
+    fog or wind field as the recorded "no", and leave the junction fields out."""
     data = (built / "data.html").read_text(encoding="utf-8")
     block = data[data.index('id="records"') : data.index('id="coding-breaks"')]
     block = components.html.unescape(block)
-    assert "figure reads the fields the audit examines by the same rule" in block
+    assert "figure leaves “not applicable” out of each field's share" in block
     assert "In the figure an empty fog or strong-wind field counts as recorded" in block
-    applicability = pd.read_csv(TABLES_DIR / "missingness_where_applicable.csv")
-    junction_type = applicability[applicability.column == "NUDO_INFO"]
-    away = 1 - junction_type.applies.sum() / junction_type.rows.sum()
-    assert f"the junction type in {components._fmt_pct(away, 0)}" in block
+    assert "so the three fields are not drawn" in block
     captions = json.loads((FIGURES_DIR / "captions.json").read_text(encoding="utf-8"))
     caption = captions["d1_missingness"]
-    assert "in a crash recorded away from a junction" in caption
     assert "fog or strong wind field counts as recorded" in caption
-    # The crossing road follows the junction rule, and is named with the kilometre post as a
-    # field whose empty cell may mean there was nothing to record.
-    assert "the crossing road, when the cell is empty or 999" in caption
-    assert "kilometre post and crossing road fields" in caption
-    # The inverted Catalan junction flag is read the other way round, not shown as a drop.
-    assert "the flag is read the other way round" in caption
+    assert "so the three fields are not drawn" in caption
+    assert "kilometre post field" in caption
+    assert "the flag is read the other way round" not in caption
     assert "recorded less often" not in caption
-    assert "optional fields (fog" not in caption
-    assert "right-of-way flags and the junction type in under half" not in block
+    # Outside the island provinces the island code 0 counts as not applicable, as an empty field
+    # does, and inside them both count as missing, as in the text; "No inventariada" counts as
+    # missing only on an interurban road coded to an owner whose roads carry numbers.
+    profile = pd.read_csv(TABLES_DIR / "missingness_by_year.csv")
+    island = profile[profile.column == "ISLA"].set_index("year").share_not_applicable
+    assert (
+        "outside the Balearic and Canary provinces, the island field is empty, which DGT's "
+        "dictionary defines as not applicable, or carries the code 0, which the dictionary does "
+        f"not list ({island.max() * 100:.1f}% of the records of {int(island.idxmax())}); inside "
+        "them an empty island field or a 0 counts as missing" in caption
+    )
+    assert (
+        "when the road is 'No inventariada' (no road number) anywhere but on an interurban road "
+        "coded to the State, a region or a provincial council" in caption
+    )
 
 
 def test_navigation_groups_its_pages_under_labels(built: Path) -> None:
-    text = (built / "speed.html").read_text(encoding="utf-8")
+    text = (built / "factors.html").read_text(encoding="utf-8")
     nav = re.search(r'<nav aria-label="Sections">(.*?)</nav>', text, re.S).group(1)
     labels = re.findall(r'<span class="nav-label" id="(label-[a-z-]+)">([^<]+)</span>', nav)
     # Every section but the overview link is labelled, in navigation order.
@@ -1247,13 +2811,14 @@ def test_navigation_groups_its_pages_under_labels(built: Path) -> None:
     links = re.findall(r'href="([a-z-]+)\.html"', nav)
     assert links == [slug for _, pages in site.NAV_GROUPS for slug, _ in pages]
     # A page names its section and links to its neighbours in reading order.
-    assert '<p class="eyebrow">Drivers, vehicles and factors</p>' in text
-    assert 'href="vehicles.html" rel="prev"' in text and 'href="factors.html" rel="next"' in text
+    assert '<p class="eyebrow">Drivers and vehicles</p>' in text
+    assert 'href="vehicles.html" rel="prev"' in text and 'href="severity.html" rel="next"' in text
     # Each group leads on to the next in reading order.
     for slug, before, after in (
         ("policy", "seasons", "drivers"),
-        ("factors", "speed", "severity"),
-        ("validation", "severity-models", "sources"),
+        ("factors", "vehicles", "severity"),
+        ("severity-models", "barcelona", "driver-risk"),
+        ("crash-explorer", "driver-risk", "sources"),
     ):
         page = (built / f"{slug}.html").read_text(encoding="utf-8")
         pager = re.search(r'<nav class="pager"[^>]*>(.*?)</nav>', page, re.S).group(1)
@@ -1266,19 +2831,14 @@ def test_drivers_page_chains_crashes_and_deaths_per_crash(built: Path) -> None:
     text, _, _ = _driver_notes(built)
     rates = pd.read_csv(TABLES_DIR / "risk_national_rates.csv")
     for _, row in rates.iterrows():
-        # Involved per km x killed per involved = killed per km, in every method and variant.
+        # Involved per km x killed per involved = killed per km, in every profile.
         per_involved = row.killed / row.involved
         assert row.involved_per_bn_km * per_involved == pytest.approx(row.killed_per_bn_km)
-    central = rates[
-        (rates.method == national.CENTRAL_METHOD) & (rates.km_total == "less taxi and ride-hailing")
-    ].set_index("group")
+    assert "km_total" not in rates.columns
+    central = rates[rates.method == national.CENTRAL_METHOD].set_index("group")
     older = central.loc["65+"]
-    assert f"{older.killed_ratio:.2f} times as often per kilometre" in text
-    # The interval is printed to the precision its Monte Carlo error supports.
-    shown = site_numbers.rate_interval(older, "killed_ratio")
-    assert f"(95% sampling interval {shown}; " in text
-    assert f"{older.killed_ratio_low:.2f}–{older.killed_ratio_high:.2f}" not in text
-    assert site_numbers.mc_digits(older.killed_ratio_mc_se_low, older.killed_ratio_mc_se_high) >= 1
+    assert f"{older.killed_ratio:.1f} times as often per kilometre" in text
+    assert f"{older.killed_ratio_low:.1f}–{older.killed_ratio_high:.1f}" in text
 
 
 def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> None:
@@ -1295,15 +2855,1939 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     # The occupant shares are computed, not typed.
     assert f"{bike.occupant_deaths_per_fatal_involvement:.2f} for a motorcycle" in text
     assert f"A figure of {truck.occupant_deaths_per_fatal_involvement:.2f}" in text
-    # Zone counts are not divided by all-road kilometres, and the download says so.
+    # The table has all-roads rows only, and the intervals are said to cover chance in the counts
+    # only: not the clustering of vehicles in one crash, nor the error of the kilometres.
     rates = pd.read_csv(TABLES_DIR / "q6_rates_2022.csv")
-    assert rates[rates.zone != "all"].per_billion_km.isna().all()
-    assert rates[rates.zone == "all"].per_billion_km.notna().all()
-    assert "urban and interurban roads only as counts and rates per vehicle" in text
-    assert "rates per kilometre cannot be split between urban and interurban roads" in text
+    assert "zone" not in rates.columns and rates.per_billion_km.notna().all()
+    assert "treat each vehicle as independent" in text
+    assert "take the modelled kilometres as exact" in text
+    # The registration mismatch is named on both sides, and the fleet is defined.
+    assert "kilometres include Spanish vehicles' driving abroad" in text
+    assert "the direction of the net effect is unknown" in text
+    assert "in the previous ten years" in text
+    # 2022 is the highest year of the yearbook tables, so its ratios are given beside the ratios
+    # over all the years, each from the table by year and with its interval.
+    by_year = pd.read_csv(TABLES_DIR / "q6_ratios_by_year.csv").astype({"period": str})
+    span = by_year.loc[by_year.pooled, "period"].iloc[0]
+
+    def ratio(group: str, measure: str, period: str) -> pd.Series:
+        rows = by_year[(by_year.group == group) & (by_year.measure == measure)]
+        return rows.set_index("period").loc[period]
+
+    def interval(row: pd.Series) -> str:
+        return f"95% interval {row.ratio_per_bn_km_low:.1f}–{row.ratio_per_bn_km_high:.1f}"
+
+    this_year, pooled = (ratio("heavy_truck", "fatal_involvement", p) for p in ("2022", span))
+    assert f"{per_km:.1f} times per kilometre ({interval(this_year)})" in text
+    assert f"These were the highest ratios of {span.replace('-', '–')}" in text
+    assert (
+        f"{pooled.ratio_per_100k_vehicles:.1f} times per vehicle and "
+        f"{pooled.ratio_per_bn_km:.1f} times per kilometre ({interval(pooled)})"
+    ) in text
+    # Occupant deaths: the ratio of the two rates is tested, not the overlap of their intervals.
+    occupants = ratio("heavy_truck", "occupant_deaths", span)
+    occupants_2022 = ratio("heavy_truck", "occupant_deaths", "2022")
+    assert f"{occupants.ratio_per_bn_km:.1f} times a car's over" in text
+    assert f"({interval(occupants)})" in text
+    assert f"a ratio of {occupants_2022.ratio_per_bn_km:.1f} ({interval(occupants_2022)})" in text
+    assert occupants_2022.ratio_per_bn_km_low < 1 < occupants_2022.ratio_per_bn_km_high
+    assert occupants.ratio_per_bn_km_high < 1
+    assert "about the same" not in text and "intervals overlap" not in text
+    # So is the order of mopeds and buses: by the ratio of their rates and its interval.
+    fatal = rates[rates.measure == "fatal_involvement"].set_index("group")
+    moped, bus = fatal.loc["moped"], fatal.loc["bus"]
+    order = (moped["count"] / moped.vehicle_km) / (bus["count"] / bus.vehicle_km)
+    half = 1.959964 * np.sqrt(1 / moped["count"] + 1 / bus["count"])
+    assert (
+        f"the rate for mopeds is {order:.1f} times that for buses (95% interval "
+        f"{order * np.exp(-half):.1f}–{order * np.exp(half):.1f}), so their order is not "
+        "established"
+    ) in text
+    assert order * np.exp(-half) < 1
+    # The methodology page defines the fleet, names both sides of the registration mismatch,
+    # shows how old the mopeds are, and says how the years are compared.
+    notes = (built / "data.html").read_text(encoding="utf-8")
+    notes = notes[notes.index('id="vehicle-kilometres"') :]
+    notes = notes[: notes.index("<h2")]
+    assert "re-registration or fine on record in the previous ten years" in notes
+    assert "since those kilometres include their driving abroad" in notes
+    by_age = pd.read_csv(TABLES_DIR / "q6_km_by_age_2022.csv")
+    mopeds = by_age[by_age.group == "moped"]
+    old = mopeds.age_band.isin(["15-19 years", "20 years and over"])
+    share = mopeds.n_vehicles[old].sum() / mopeds.n_vehicles.sum()
+    assert f"{share * 100:.0f}% of the mopeds in it were 15 or more years old" in notes
+    assert 'href="tables/q6_ratios_by_year.csv"' in notes
+    assert "it compares crash counts across years, not DGT's kilometre estimates" in notes
+    # The intervals over the years rest on a dispersion estimated from those years: Student's t.
+    n_years = by_year.loc[~by_year.pooled, "period"].nunique()
+    assert int(pooled.df) == n_years - 1 == 5
+    assert (
+        "estimated from the six years alone, on five degrees of freedom, so these intervals use "
+        "Student's t on those degrees of freedom rather than the normal quantile"
+    ) in notes
     # At most one closing synthesis, and only after the evidence; no generic heading.
     conclusions = text.count('<div class="conclusion">')
     assert conclusions <= 1
     if conclusions:
         assert text.rfind("</table>") < text.find('<div class="conclusion">')
     assert "Interpretation" not in text
+
+
+def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None:
+    """Each year DGT estimated the kilometres for is set on its own kilometres, marked by its
+    exercise's method; only the year made by the first exercise's approach is set against it, by
+    the ratio of the two ratios, and the others are shown on their own."""
+    page = (built / "vehicles.html").read_text(encoding="utf-8")
+    text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+    table = pd.read_csv(TABLES_DIR / "q6_ratios_by_exercise.csv")
+    fatal = table[table.measure == "fatal_involvement"]
+    bike = fatal[fatal.group == "motorcycle"].set_index("year")
+    truck = fatal[fatal.group == "heavy_truck"].set_index("year")
+    assert list(bike.index) == [2022, 2023, 2024, 2025]
+    assert bike.same_approach_as_base.tolist() == [True, True, False, False]
+    assert 'id="own-kilometres"' in page
+    assert 'href="tables/q6_ratios_by_exercise.csv"' in page
+    # The table marks each year by its exercise's method, with the ratios and their intervals.
+    for year, row in bike.iterrows():
+        method = str(row.method)
+        assert method[:1].upper() + method[1:] in text
+        low, high = row.ratio_per_bn_km_low, row.ratio_per_bn_km_high
+        cell = f"{row.ratio_per_bn_km:.1f} ({low:.1f}–{high:.1f})"
+        assert cell in text, year
+    # The method column gives 2022 and 2023 the same words, for the approach both followed; the
+    # table's note says that the 2023 exercise refitted the models and changed some variables, as
+    # DGT's 2023 report does (p. 11, note 4), so the two years are not read as one unchanged model.
+    assert bike.loc[2022, "method"] == bike.loc[2023, "method"]
+    assert (
+        "The 2022 and 2023 exercises followed one approach, the 2023 one with its models refitted "
+        "and some variables changed; the others were each made by another method."
+    ) in text
+    assert "followed one approach; the others" not in text
+    # Only 2023 is set against 2022, as a change with its interval. The intervals allow for each
+    # ratio's ordinary variation from year to year on the 2022 kilometres, and neither change can
+    # be told apart from it: motorcycles -4% (-21% to +17%), heavy trucks -21% (-43% to +11%),
+    # whose 2022 ratio was their highest of 2020-2025.
+    then = bike.loc[2023]
+    assert (
+        f"motorcycles were in fatal crashes {then.ratio_per_bn_km:.1f} times as often as cars per "
+        f"kilometre (95% interval {then.ratio_per_bn_km_low:.1f}–{then.ratio_per_bn_km_high:.1f}), "
+        f"{components._change(then.change_from_base, 0)} on the 2022 ratio (95% interval "
+        f"{components._change(then.change_from_base_low, 0)} to "
+        f"{components._change(then.change_from_base_high, 0)})."
+    ) in text
+    trucks = truck.loc[2023]
+    fixed = pd.read_csv(TABLES_DIR / "q6_ratios_by_year.csv").astype({"period": str})
+    fixed = fixed[(fixed.group == "heavy_truck") & (fixed.measure == "fatal_involvement")]
+    fixed = fixed.set_index("period").ratio_per_bn_km
+    assert (
+        f"Heavy trucks' ratio was {trucks.ratio_per_bn_km:.1f} (95% interval "
+        f"{trucks.ratio_per_bn_km_low:.1f}–{trucks.ratio_per_bn_km_high:.1f}), "
+        f"{components._change(trucks.change_from_base, 0)} on the 2022 ratio (95% interval "
+        f"{components._change(trucks.change_from_base_low, 0)} to "
+        f"{components._change(trucks.change_from_base_high, 0)}); on the 2022 kilometres, their "
+        "2022 ratio was the highest of 2020–2025, and the 2023 crashes alone give "
+        f"{components._change(fixed['2023'] / fixed['2022'], 0)}."
+    ) in text
+    assert (
+        "The intervals of the two changes allow for each ratio's ordinary variation from year to "
+        "year, measured over 2020–2025 on the 2022 kilometres, and neither change can be told "
+        "apart from that variation."
+    ) in text
+    for row in (then, trucks):
+        assert row.change_from_base_low < 1 < row.change_from_base_high
+    assert fixed.drop("2020-2025").idxmax() == "2022"
+    assert "most of the difference is in the crash counts" not in text
+    assert "cannot tell from chance" not in text
+    # The exercises made by another method are shown, not compared.
+    share = bike.vehicle_km / bike.car_vehicle_km
+    shift = share / share[2022] - 1
+    assert (
+        f"They give motorcycles {components._fmt_pct(shift[2024], 0)} and "
+        f"{components._fmt_pct(shift[2025], 0)} more kilometres per car kilometre than the 2022 "
+        "exercise does"
+    ) in text
+    assert "so these ratios are not compared with 2022's or with each other" in text
+    assert bike.loc[[2024, 2025], "change_from_base"].isna().all()
+    # The limitation says whose kilometres the page uses: the first exercise's but in this table.
+    assert (
+        "The kilometres are DGT's modelled estimates for its circulating fleet, those for 2022 "
+        "except in the table of each year on its own kilometres"
+    ) in text
+    # It names the one year set against 2022 and says that its exercise changed the models.
+    assert (
+        "on each year's own kilometres only 2023 is set against 2022, the only year DGT estimated "
+        "by the 2022 approach, though with the models refitted and some variables changed."
+    ) in text
+
+
+def test_vehicles_page_cites_the_fuel_price_study_as_context_only(built: Path) -> None:
+    page = (built / "vehicles.html").read_text(encoding="utf-8")
+    text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+    ranking = page[page.index('id="ranking"') : page.index('id="frequency-severity"')]
+    # Beside the motorcycle comparison across years, with a link to the paper; what the paper
+    # finds is about crash counts, and the shift of travel is not established by it.
+    assert (
+        '<a href="https://doi.org/10.1016/j.aap.2026.108895">Moreno González and Labeaga, 2026</a>'
+    ) in ranking
+    assert (
+        "A study of Spain's provinces found higher fuel prices going with fewer car crashes and "
+        "more motorcycle crashes, consistent with, though not proof of, a shift of travel between "
+        "the two (Moreno González and Labeaga, 2026), so a change"
+    ) in components.html.unescape(_visible(ranking))
+    assert (
+        "so a change in this ratio from one year to the next can reflect the mix of travel as well "
+        "as risk"
+    ) in text
+    # No figure is taken from it: its elasticities appear nowhere on the page.
+    for figure in ("0.25", "0.68", "elasticit"):
+        assert figure not in text
+
+
+def _visible(html_text: str) -> str:
+    """A page's text with its tags taken out and its spaces collapsed."""
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html_text))
+
+
+def test_since_2019_says_how_far_each_denominator_moved(built: Path) -> None:
+    # Deaths fell per resident because the population grew more than they did, and rose per tonne
+    # of fuel because fuel sold grew less: each change read from the annual panel.
+    text = (built / "long-run.html").read_text(encoding="utf-8")
+    since = text[text.index('id="since-2019"') :]
+    since = _visible(since[: since.index("<h2", 1)])
+    panel = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year")
+    last = int(panel.deaths_30d.dropna().index.max())
+    residents = float(panel.loc[last, "residents"] / panel.loc[2019, "residents"]) - 1
+    fuel = float(panel.loc[last, "road_fuel_tonnes"] / panel.loc[2019, "road_fuel_tonnes"]) - 1
+    deaths = float(panel.loc[last, "deaths_30d"] / panel.loc[2019, "deaths_30d"]) - 1
+    assert residents > deaths > fuel > 0
+    assert (
+        f"because the population grew {components._fmt_pct(residents)}, more than deaths, and "
+        f"road fuel sold grew {components._fmt_pct(fuel)}, less than deaths" in since
+    )
+    assert "fuel sales fell" not in since
+    # The growth in measured kilometres per tonne since 2019 is given to the last year and to the
+    # year before its partly estimated kilometres, each faster than the drift that would bring
+    # the admissions rise per tonne within ordinary variation.
+    per_tonne = pd.read_csv(TABLES_DIR / "longrun_km_panel.csv").set_index("year").km_per_tonne
+    km_last = int(per_tonne.index.max())
+
+    def growth(end: int) -> float:
+        return float(per_tonne[end] / per_tonne[2019]) ** (1 / (end - 2019)) - 1
+
+    assert km_last == last
+    assert (
+        f"kilometres per tonne of fuel grew {components._fmt_pct(growth(km_last))} a year from "
+        f"2019 to {km_last}, after almost no growth over 2013–2019; to {km_last - 1}, before the "
+        f"partly estimated kilometres of {km_last}, they grew "
+        f"{components._fmt_pct(growth(km_last - 1))} a year."
+    ) in since
+    index = pd.read_csv(TABLES_DIR / "risk_index.csv")
+    hosp = index[
+        (index.year == last)
+        & (index.outcome == "hospitalised_30d")
+        & (index.denominator == "road_fuel")
+    ]
+    threshold = float(hosp.ratio_low_yty.iloc[0]) ** (1 / (last - 2019)) - 1
+    assert 0 < threshold < min(growth(km_last), growth(km_last - 1))
+
+
+def test_the_coverage_shift_is_read_by_road_name_and_holds_without_catalonia(
+    built: Path,
+) -> None:
+    coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv").set_index("year")
+    last, fit_end = int(coverage.index.max()), 2019
+
+    def shift(column: str) -> float:
+        share = coverage[column]
+        return (1 - float(share.loc[last])) / (1 - float(share.loc[fit_end])) - 1
+
+    national_shift, rest_shift = shift("outside_share"), shift("outside_share_rest")
+    assert abs(national_shift - rest_shift) < long_run.COVERAGE_TOLERANCE
+    page = _visible((built / "long-run.html").read_text(encoding="utf-8"))
+    assert (
+        f"would move the {last} comparison {components._fmt_pct(abs(national_shift))} lower, "
+        "still inside the range" in page
+    )
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="long-run-method"') :]
+    notes = _visible(notes[: notes.index("<h2", 1)])
+    assert f"the shift is {components._fmt_pct(abs(rest_shift))}, within one percentage point" in (
+        notes
+    )
+    # The records' placeholders are for the crash's circumstances, not the road: most of them name
+    # no road, and the others a numbered one.
+    placeholders = int(coverage.deaths_placeholder.sum())
+    counts = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
+    unnamed = int(counts.placeholder_deaths_interurban_unnamed.sum())
+    assert (
+        counts.placeholder_deaths_interurban.reindex(coverage.index)
+        .eq(coverage.deaths_placeholder)
+        .all()
+    )
+    assert placeholders / 2 < unnamed < placeholders
+    assert (
+        f"leave out the {placeholders} deaths recorded in {last} with placeholders for the "
+        f"crash's circumstances, {long_run.WORDS[unnamed]} of them naming no road" in notes
+    )
+    assert "placeholders for the road" not in notes
+    # The Catalan deaths it counts outside the networks on roads the records do not name: were they
+    # on numbered roads, the share would be lower and the comparison would move the other way,
+    # still inside the trend's range.
+    outside_unnamed = int(counts.loc[last, "catalan_deaths_outside_unnamed"])
+    assert outside_unnamed == int(counts.loc[last, "catalan_deaths_outside"]) > 0
+    covered = coverage.loc[last]
+    bound = float(covered.deaths_outside - outside_unnamed) / float(
+        covered.deaths_outside + covered.deaths_counted_network
+    )
+    bound_shift = (1 - bound) / (1 - float(coverage.outside_share.loc[fit_end])) - 1
+    assert bound_shift > 0 > national_shift
+    # The page gives the bound beside the study's reading, as the notes do.
+    assert (
+        f"In {last} all {outside_unnamed} Catalan deaths among them are on roads the records do "
+        "not name; were those all numbered roads, the comparison would move "
+        f"{components._fmt_pct(bound_shift)} higher, also inside the range." in page
+    )
+    assert (
+        f"In {last} all {outside_unnamed} Catalan deaths the share counts outside the networks are "
+        "on roads the records do not name: were they all on numbered roads, the share would be "
+        f"{components._fmt_pct(bound)} rather than "
+        f"{components._fmt_pct(float(coverage.outside_share.loc[last]))}, and counting only deaths "
+        f"on the measured roads would move the comparison {components._fmt_pct(bound_shift)} "
+        f"higher rather than {components._fmt_pct(abs(national_shift))} lower, still inside the "
+        "trend's range." in notes
+    )
+    # The road types read the rondes coded as urban as interurban and say what no rule can mend:
+    # the crashes on urban crossings the latest records may code as interurban.
+    assert (
+        "no rule can tell which of the crashes they code as interurban were on one, so that "
+        "year's conventional roads may include some" in notes
+    )
+    assert "many Catalan crashes on urban crossings" not in notes
+
+
+def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> None:
+    from dgt_stats import validate
+
+    validation = pd.read_csv(TABLES_DIR / "validation.csv")
+    users = validation[validation.check == "series_road_users"]
+    noted = sorted(
+        {int(y) for y in users.year[users.note.fillna("").str.contains(validate.LEFT_OUT_NOTE)]}
+    )
+    assert noted == sorted({int(y) for y in users.year[users.expected != users.actual]})
+    consistency = validation.check.isin(validate.CONSISTENCY_CHECKS)
+    data = (built / "data.html").read_text(encoding="utf-8")
+    checks = data[data.index('id="checks"') :]
+    checks = _visible(checks[: checks.index("<h2", 1)])
+    assert (
+        f"In all there are {components._fmt_int((~consistency).sum())} checks against DGT's "
+        f"totals and codes, and another {components._fmt_int(consistency.sum())} compare DGT's "
+        "files with one another" in checks
+    )
+    # Every code is in DGT's dictionary but the one the study admits as undocumented, which the
+    # coding breaks list.
+    assert (
+        "they confirm that every code is in DGT's dictionary, except the island code 0, which the "
+        "study admits as undocumented" in checks
+    )
+    assert "reconciliation checks" not in checks
+    # Every coding break listed is classed once: found by a rule whose expected province-years stop
+    # the build (one named for each rule of dgt_coding.detector_checks), by another rule read on
+    # every year, by no rule, or, for the owner codes set by the outcome or the year, by the rule
+    # for the State's roads only where it finds them.
+    assert (
+        "Rules read on every province and year of the crash records find some of the coding "
+        "breaks listed above, and the build stops where a year of records breaks the pattern "
+        "such a rule is expected to find: the junction flag the wrong way round, urban streets "
+        "coded “other”, roads named A-, AP- or N- coded off the measured networks, a region's "
+        "one-year recoding of its numbered roads' owner, the records with placeholders for a "
+        "crash's circumstances, the island code 0 outside the island provinces, Barcelona's "
+        "rondes coded as urban roads and the Catalan crashes on numbered roads coded as on urban "
+        "crossings" in checks
+    )
+    # The rules named are those of the detectors' expected province-years: each claim of
+    # dgt_coding.detector_checks holds the words of one of them, and each is held by one.
+    from dgt_stats.site import data as data_page
+
+    claims = dgt_coding.detector_checks(
+        pd.read_csv(TABLES_DIR / "dgt_audit_detectors.csv"),
+        pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv"),
+        pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv"),
+    )
+    words = list(data_page.BUILD_STOPPING_RULES.values())
+    assert all(claims.values())
+    assert all(sum(w in claim for w in words) == 1 for claim in claims)
+    assert all(any(w in claim for claim in claims) for w in words)
+    assert (
+        "Other rules read on every year find the moves between road groups, the fog and "
+        "strong-wind fields coded another way, the city-years whose records fill fields in "
+        "according to the outcome and the Basque fall in crashes in towns." in checks
+    )
+    assert (
+        "No rule finds the Catalan records' dual-carriageway code until 2020, the jump in 2020 in "
+        "their crashes coded “other”, their narrower junction definition of 2021, the rise in "
+        "2025 in their crashes on roads they do not name, the crash types, zones and missing "
+        "values that the records of the Catalan provinces, the Basque Country, Madrid city and "
+        "Andalusia code their own way, or the road types of the Servei Català de Trànsit's "
+        "file." in checks
+    )
+    assert (
+        "Of the owner codes that the Catalan records set by the outcome and the Basque records "
+        "change from year to year, the rule for the State's roads finds only those that leave "
+        "most crashes on roads named A-, AP- or N- off the measured networks: in the four Catalan "
+        "provinces in 2025, and in Gipuzkoa from 2021 and Bizkaia from 2022, whose N- roads are "
+        "coded to another body." in checks
+    )
+    # Below its factor the rule for a region's one-year owner recode leaves smaller rises
+    # unflagged, which the source register describes: the largest of the latest year and of the
+    # years before it, relative to the most of the years before, are named.
+    rises = dgt_coding.owner_code_rises(pd.read_csv(TABLES_DIR / "dgt_audit_detectors.csv"))
+    unflagged = rises[rises.ratio <= dgt_coding.OWNER_RECODE_FACTOR]
+    latest = unflagged[unflagged.year == 2025].sort_values("ratio").iloc[-1]
+    earlier = unflagged[unflagged.year < 2025].sort_values("ratio").iloc[-1]
+    assert (latest.community, latest.coded_off, latest.before_max) == ("Murcia", 92, 47)
+    assert (earlier.community, earlier.year, earlier.coded_off) == ("Extremadura", 2019, 20)
+    assert (
+        "The rule for a region's one-year owner recode leaves smaller rises unflagged: relative "
+        "to the three years before, the largest of 2025 is in Murcia's records, which code 92 of "
+        "their 610 interurban crashes on numbered roads off the measured networks against at most "
+        "47 a year before, and the largest earlier one in Extremadura's of 2019, 20 against at "
+        "most 9 (source register)." in checks
+    )
+    assert "as each item says" not in checks and "find most of the coding breaks" not in checks
+    assert f"add up to the total in every year but {' and '.join(map(str, noted))}" in checks
+    assert "Table 6 of DGT's 2025 kilometre release repeats the 2024 release's" in checks
+    findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    findings = re.sub(r"\s+", " ", findings)
+    assert (
+        f"All {components._fmt_int((~consistency).sum())} checks against DGT's totals and codes "
+        f"pass, and all {components._fmt_int(consistency.sum())} between its files." in findings
+    )
+
+
+def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -> None:
+    counts = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
+    now = counts.loc[counts.index.max()]
+    data = (built / "data.html").read_text(encoding="utf-8")
+    block = data[data.index('id="coding-2025"') :]
+    block = _visible(block[: block.index("</ul>")])
+    assert (
+        "change seven things more. Rules read on every year of the records find six of them; no "
+        "rule finds the rise in the Catalan crashes on roads the records do not name" in block
+    )
+    # Road owners: the State's code by outcome, the Generalitat's deaths, and the rule.
+    share = float(now.catalan_state_road_severe_coded_state) / float(now.catalan_state_road_severe)
+    assert (
+        f"keep that code for {components._fmt_pct(share, 0)}"
+        " of those with a death or a hospital admission within 30 days" in block
+    )
+    # The placeholder records count as no crash there: 124 of 2,086, not 126 of 2,088.
+    assert "In 2025 they code 124 of their 2,086 interurban crashes on roads named A-, AP-" in block
+    # Each change names the rule that finds it, and the limit of the rondes rule is quantified.
+    assert "the change is found where the code is on more than 1% of those crashes" in block
+    assert (
+        "A rule read on every province and year finds where most interurban crashes on roads "
+        "named A-, AP- or N- are coded off the measured networks: the four Catalan provinces in "
+        "2025 alone" in block
+    )
+    assert (
+        "Inside the city they name the road until October and on no crash after it" in block
+        and "the records name 281 crashes on the rondes inside the city in 2025, against 574 in "
+        "2024"
+        in block
+    )
+    assert (
+        f"and {int(now.barcelona_interurban_zone)} in its interurban zone, against "
+        f"{int(counts.loc[now.name - 1, 'barcelona_interurban_zone'])}"
+        in block
+        and f"which puts {int(now.barcelona_read_interurban)} of the city's 2025 crashes there"
+        in block
+    )
+    assert (
+        "Of the Catalan records, 14 (11 in Barcelona and 3 in Girona) each hold one victim, who "
+        "died after the first day and not within it" in block
+    )
+    assert (
+        "the crash explorer and the comparison of road types count their deaths and no crash for "
+        "them, the share of interurban deaths outside the measured networks counts their deaths "
+        "in neither group" in block
+    )
+    # The rule reads every province; the records give a crash type and a road user, so the page
+    # says only that their circumstances are placeholders.
+    assert (
+        "A rule read on every year and province finds them by those placeholders, and finds none "
+        "before 2025 and none outside the Catalan provinces. Since their circumstances are "
+        "placeholders, the study counts their deaths and does not count them as crashes" in block
+    )
+    assert "describe no crash" not in data and "counted elsewhere" not in data
+    # The rest of Spain's records that the crash-type breaks compare with are defined.
+    assert (
+        "The rest of Spain's records below are those outside the Catalan provinces, the Basque "
+        "Country, Madrid city and Andalusia." in _visible(data)
+    )
+    assert (
+        "the whole fall in the three capitals (Vitoria-Gasteiz 463 to 279, Donostia/San "
+        "Sebastián 505 to 333 and Bilbao 493 to 414) while the other Basque towns go from 582 to "
+        "603" in block
+    )
+    assert (
+        "fall by more than a sixth while their interurban crashes change by less than 5%" in block
+    )
+    assert "code 15 of the 53 deaths as on the autonomous community's roads" in block
+    assert "whatever its owner code" in block
+    assert "so the measured networks keep their deaths" not in block
+    # The rondes outside the city, and the urban crossings no rule can restore.
+    assert (
+        f"{int(now.rondes_outside_urban)} of the {int(now.rondes_outside_crashes)} on their "
+        "sections outside the city" in block
+    )
+    assert f"code {int(now.catalan_named_urban_crossing)} of their" in block
+    assert (
+        "no rule can tell which of them were on an urban crossing, so DGT's interurban counts "
+        "for 2025, and the study's, may include some" in block
+    )
+    # The urban-crossing rule is read on every year, and the page gives its threshold; the years
+    # 2017-2019 coded no crash on a numbered road as on a crossing because they named none.
+    falls = dgt_coding.urban_crossing_falls(counts.reset_index()).set_index("year")
+    assert (
+        "A rule read on every year finds the change where the Catalan share falls below 75% of "
+        "its lowest in the years since the records last coded none so, less the years the rule "
+        f"finds (below {components._fmt_pct(float(falls.loc[2025, 'threshold']))} in 2025)" in block
+    )
+    assert "so it is read from 2023, and it finds 2025 alone" in block
+    assert "(in 2017–2019 they name no road on an urban crossing)" in block
+    assert "falls below every year's since the records last coded none" not in block
+    # The unnamed Catalan roads of 2025: no rule finds the rise, and the page says what it leaves
+    # uncertain, the coverage share's deaths on them among it.
+    assert (
+        "the Catalan records name no road (“No inventariada”) for "
+        f"{int(now.catalan_interurban_unnamed)} of their {int(now.catalan_interurban_crashes):,} "
+        "crashes on interurban roads" in block
+    )
+    assert "No rule finds this change" in block
+    assert (
+        f"all {int(now.catalan_deaths_outside_unnamed)} Catalan deaths it counts outside the "
+        "networks in 2025 are on them" in block
+    )
+    assert (
+        "moves no crash on a numbered road the records name off those networks. A crash on a "
+        "road they do not name keeps its owner code" in block
+    )
+    # The sources page gives the island code's share with its denominator, and names the other
+    # changes of the year and the 2019 owner recodes.
+    sources = _visible((built / "sources.html").read_text(encoding="utf-8"))
+    assert "a quarter of the crashes outside the Balearic and Canary provinces" in sources
+    assert "crashes elsewhere carries" not in sources
+    assert (
+        "hold 14 records whose one victim died after the first day, with placeholders for the "
+        "crash's circumstances, which count as deaths and not as crashes" in sources
+    )
+    assert "the Basque records hold far fewer crashes in towns than the year before" in sources
+    # The urban crossings and the unnamed roads as the records show them, not as a recoding the
+    # records cannot show.
+    assert (
+        "Barcelona's ring roads as urban roads and far fewer crashes on numbered roads as on urban "
+        "crossings, name no road for more of their interurban crashes" in sources
+    )
+    assert "many crashes on urban crossings as on interurban roads" not in sources
+    assert (
+        "In 2019 the records of the Balearic Islands, the Canary Islands and Navarre put more "
+        "than four times as many of their crashes on numbered roads off the measured networks as "
+        "in any of the three years before" in sources
+    )
+    assert "In 2019 alone" not in sources and "records of a death" not in sources
+
+
+def test_the_reuse_dates_of_dgts_2025_files_are_the_manifests(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    reuse = data[data.index('id="reuse"') :]
+    reuse = _visible(reuse[: reuse.index("<h2", 1)])
+    assert "the series and the statistical tables of 2025 on 3 December 2026" in reuse
+    assert (
+        "the kilometre release of 2025 on 10 December 2026, its tables being dated 2 December "
+        "2026" in reuse
+    )
+    assert "DGT publishes no date of last update" not in reuse
+    assert "DGT's pages state a date of last update for its earlier files too" in reuse
+
+
+def test_the_street_counts_of_2025_are_those_the_regressions_read(built: Path) -> None:
+    # The road-coding table counts the crashes the regressions read, without the placeholder
+    # records, so the sentence in the association analysis's notes says so.
+    road = pd.read_csv(TABLES_DIR / "q3_road_coding.csv").set_index(["region", "year"])
+    after = road.loc[("Catalonia", 2025)]
+    text = _visible((built / "data.html").read_text(encoding="utf-8"))
+    assert (
+        f"again coded {int(after.street_coded_urban_street):,} of the "
+        f"{int(after.street_crashes):,} the regressions read as one" in text
+    )
+
+
+def _section(page: str, anchor: str) -> str:
+    """The text of one h2 section of a built page, from its heading to the next."""
+    start = page.index(f'id="{anchor}"')
+    end = page.find("<h2", start + 1)
+    return components.html.unescape(page[start : end if end > 0 else len(page)])
+
+
+def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built: Path) -> None:
+    long_run = (built / "long-run.html").read_text(encoding="utf-8")
+    # The road-type comparison is per vehicle-kilometre, in the heading and the contents too;
+    # per kilometre of road it would run the other way.
+    assert "times the deaths per vehicle-kilometre of motorways" in long_run
+    assert "deaths per kilometre of motorways" not in long_run
+    roads = pd.read_csv(TABLES_DIR / "road_class_risk.csv")
+    last = roads[roads.year == roads.year.max()].set_index("road_class")
+    conventional, motorway = last.loc["conventional"], last.loc["motorway"]
+    ratio = conventional.deaths_per_bn_km / motorway.deaths_per_bn_km
+    # The interval allows for crashes with several deaths: each count's variance is its sum of
+    # squared deaths per crash.
+    se = np.sqrt(
+        conventional.deaths_squared_sum / conventional.deaths**2
+        + motorway.deaths_squared_sum / motorway.deaths**2
+    )
+    low, high = ratio * np.exp(-1.959964 * se), ratio * np.exp(1.959964 * se)
+    road_types = _section(long_run, "road-types")
+    assert f"{ratio:.2f} times as many (95% interval {low:.2f}–{high:.2f}" in road_types
+    assert "allows for crashes with several deaths but takes the kilometres as exact" in road_types
+    assert f"those of {int(roads.year.max())} are partly estimated" in road_types
+    # The Catalan owner code depends on the outcome and the Basque one follows the year, so the
+    # coverage reads the road's name there.
+    interurban = _section(long_run, "interurban")
+    # The last year's measured kilometres are partly estimated (table 1.2.15's notes), so its
+    # comparison per measured kilometre says so, as the other sections do.
+    km_last = int(pd.read_csv(TABLES_DIR / "longrun_km_panel.csv").year.max())
+    assert (
+        f"interurban deaths in {km_last}, whose kilometres are partly estimated, were"
+        in " ".join(interurban.split())
+    )
+    # The page's summary reads the same comparison over every projected year, the last
+    # included, so it carries the same caveat.
+    opening = re.search(r'<p class="summary">(.*?)</p>', long_run, re.S).group(1)
+    assert (
+        f"Per measured interurban kilometre, partly estimated for {km_last}, deaths stayed "
+        "within their trend's range." in " ".join(opening.split())
+    )
+    assert "a numbered road's owner is read from its name" in interurban
+    assert "on whether a crash was fatal (Catalan provinces) or on the year (Basque" in interurban
+    coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv")
+    assert components._fmt_pct(float(coverage.outside_share.min())) in interurban
+    # The per-fuel check is read by its ratios beside those per measured kilometre, not by its
+    # range, which beyond one year ahead is too narrow to read: from 2021 the same deaths stand
+    # higher relative to their trend over national fuel, but in 2021 both stand below it, so only
+    # from 2022 are both above, and the fuel ratio is highest, and furthest above the other, in
+    # 2023.
+    check = pd.read_csv(TABLES_DIR / "longrun_km_check.csv")
+    ratios = check[check.year >= 2020].pivot(index="year", columns="measure", values="ratio")
+    assert (ratios.per_fuel > ratios.per_km).loc[2021:].all()
+    assert ratios.per_fuel[2020] < ratios.per_km[2020]
+    assert (ratios.loc[2021] < 1).all() and (ratios.loc[2022:] > 1).all().all()
+    assert int(ratios.per_fuel.idxmax()) == 2023
+    assert int((ratios.per_fuel - ratios.per_km).loc[2021:].idxmax()) == 2023
+    road_fuel = _section(long_run, "road-fuel")
+
+    def off(value: float) -> str:
+        return components._fmt_pct(abs(float(value) - 1), 0)
+
+    last_km = int(ratios.index.max())
+    assert (
+        "stand higher relative to their trend than per measured kilometre in every year from "
+        f"2021, and both stand above their trends from 2022: {off(ratios.per_fuel[last_km])} "
+        f"against {off(ratios.per_km[last_km])} in {last_km}, and "
+        f"{off(ratios.per_fuel[2023])} against {off(ratios.per_km[2023])} in 2023"
+    ) in road_fuel
+    assert "further above their trend than per measured kilometre" not in road_fuel
+    assert "just above it" not in road_fuel and "within its range" not in road_fuel
+    # The faster drift in kilometres per tonne is given to the year before the partly estimated
+    # one as well.
+    assert "before the partly estimated kilometres of" in road_fuel
+    # The per-fuel range assumes the 2011-2019 decline went on; how such ranges fared before 2020,
+    # as far ahead as the last two years lie from the end of the fit.
+    backtest = pd.read_csv(TABLES_DIR / "longrun_projection_backtest.csv")
+    horizon = int(backtest.horizon.max())
+    fuel_backtest = backtest[backtest.measure == "road_fuel"]
+    far = fuel_backtest[fuel_backtest.horizon >= horizon - 1]
+    recent = _section(long_run, "recent-years")
+    assert "does not allow for the trend changing course" in recent
+    from dgt_stats.site.long_run import WORDS
+
+    assert (
+        f"per tonne of fuel {int(far.outside_interval.sum())} of the {len(far)} years "
+        f"{WORDS[horizon - 1]} and {WORDS[horizon]} years ahead" in recent
+    )
+    assert horizon == 6
+    assert 'href="tables/longrun_projection_backtest.csv"' in long_run
+    # A year either side of the per-fuel turning point, read from the sensitivity table.
+    sensitivity = pd.read_csv(TABLES_DIR / "longrun_projection_sensitivity.csv")
+    last = int(sensitivity.year.max())
+    shifted = sensitivity[(sensitivity.measure == "road_fuel") & (sensitivity.year >= last - 1)]
+    for variant in ("start_2010", "start_2012"):
+        for value in shifted[shifted.variant == variant].ratio:
+            assert f"{components._fmt_pct(value - 1, 0)}" in recent, variant
+    # Those years lie five and six years ahead, where the ranges did not hold before 2020, so the
+    # page gives the gaps under each start and reads none of them against a range.
+    assert "outside the range in both years" not in recent and "at the edge of" not in recent
+    # The technical notes name the deaths in neither road class and the Catalan coverage rule.
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = _section(data, "long-run-method")
+    other = roads[roads.road_class == "other"].deaths
+    assert f"{int(other.min())} to {int(other.max())} a year" in notes
+    # The notes' ratio of injury crashes per vehicle-kilometre in the last year says, as the
+    # road-type section does, that the Ministry estimates part of that year's kilometres.
+    assert (
+        f"On the measured networks in {int(roads.year.max())}, whose kilometres are partly "
+        "estimated, conventional roads had"
+    ) in notes
+    # DGT's "other" is not called a minor kind of road: the notes say how many of its deaths were
+    # on numbered roads, from the table that splits the row by kind of road and community.
+    outside = next(block for block in notes.split("<p>") if "neither class" in block)
+    assert "minor" not in outside
+    assert 'href="tables/road_class_other_roads.csv"' in outside
+    kinds = pd.read_csv(TABLES_DIR / "road_class_other_roads.csv")
+    coded = kinds[kinds.year.isin(roads.year) & (kinds.road_type == 14)]
+    basque = coded[coded.community == "Basque Country"]
+    assert (
+        f"Of the {int(coded.deaths.sum())} deaths coded “other” in those years, "
+        f"{int(coded.deaths_numbered_road.sum())} were on numbered roads, "
+        f"{int(basque.deaths_numbered_road.sum())} of them in the Basque Country." in outside
+    )
+    # The road's name puts deaths on the measured networks in the Catalan and the Basque records.
+    named_basque = coverage.deaths_named_in_basque
+    named_catalan = coverage.deaths_named_in - named_basque
+    assert (
+        f"adds {int(named_catalan.min())} to {int(named_catalan.max())} Catalan deaths a year"
+        in notes
+    )
+    assert (
+        f"adds {int(named_basque.min())} to {int(named_basque.max())} Basque deaths a year" in notes
+    )
+
+
+def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    start = data.index('id="coding-breaks"')
+    block = components.html.unescape(data[start : data.index("<h2", start)])
+    # The first list holds the Catalan records' five changes, the Basque records' owner code, the
+    # one-year owner recodes of 2019 and the Servei Català de Trànsit file's own break, so the
+    # opening sentences name those records and that file and count the items listed; they do not
+    # say that every change in DGT's coding is Catalan, nor count the Basque records' moves between
+    # road groups, named after them, as the Basque change listed.
+    assert (
+        "Five changes in the coding of DGT's records for the four Catalan provinces affect series "
+        "by road type, junction and road owner, and a sixth, in the records for the three Basque "
+        "provinces, affects series by road owner, as does a seventh, in the 2019 records for the "
+        "Balearic Islands, the Canary Islands and Navarre. An eighth, in the Servei Català de "
+        "Trànsit's own file, affects that file's series by road type." in block
+    )
+    assert "all five come from" not in block and "all four come from" not in block
+    assert "Six changes in DGT's coding" not in block and "A eighth" not in block
+    assert "regions besides Catalonia also move crashes" in block
+    items = block[block.index("<ul>") : block.index("</ul>")].split("<li>")[1:]
+    assert len(items) == 8
+    # The Catalan changes come first, so the bullets' "those records" are the Catalan ones; the
+    # Basque bullet, the 2019 recodes and the Servei Català de Trànsit's name their own records.
+    assert items[5].startswith("In the records for the three Basque provinces")
+    assert items[6].startswith(
+        "In 2019 the records for the Balearic Islands, the Canary Islands and Navarre code "
+        "84, 128 and 15 of their interurban crashes on numbered roads as off the measured networks"
+    )
+    assert "it puts seven deaths of 2019 off the measured networks (3, 1 and 3)" in items[6]
+    assert (
+        "6.1% of 2019's interurban deaths would be outside the networks rather than 6.7%"
+        in (items[6])
+    )
+    assert items[7].startswith("The Servei Català de Trànsit's file")
+    owners = pd.read_csv(TABLES_DIR / "road_class_owner_coding.csv")
+    catalan = owners[owners.region == "Catalonia"]
+    pooled = catalan.groupby("fatal")[["crashes", "owner_municipal", "owner_other"]].sum()
+    away = (pooled.owner_municipal + pooled.owner_other) / pooled.crashes
+    assert f"{components._fmt_pct(away.loc[False], 0)} of their non-fatal crashes" in block
+    assert f"against {components._fmt_pct(away.loc[True], 0)} of fatal ones" in block
+    assert "the code for another body in 2021 and 2023–2025" in block
+    assert 'href="tables/road_class_owner_coding.csv"' in data
+
+
+def test_coding_breaks_count_the_latest_years_changes_by_their_records(built: Path) -> None:
+    # The opening counts every list it introduces: after the first list's seven items, the changes
+    # of the latest records, by the records they are in, as many as that list holds.
+    data = (built / "data.html").read_text(encoding="utf-8")
+    start = data.index('id="coding-breaks"')
+    block = components.html.unescape(data[start : data.index("<h2", start)])
+    year = int(pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").year.max())
+    latest = block[block.index(f'id="coding-{year}"') :]
+    items = latest[: latest.index("</ul>")].split("<li>")[1:]
+    assert len(items) == 7
+    assert (
+        f"Seven more, in DGT's records of {year}, are listed after them: five in the records for "
+        "the Catalan provinces, one in those for the Basque provinces and one in those of the "
+        "provinces outside the Balearic and Canary Islands."
+    ) in _visible(block)
+    assert sum("Catalan" in item[:60] or "rondes" in item[:120] for item in items) == 5
+    assert sum(item.startswith("The Basque provinces' records") for item in items) == 1
+    assert sum(item.startswith("The island field") for item in items) == 1
+
+
+def test_coding_breaks_say_the_basque_moves_are_of_the_road_type(built: Path) -> None:
+    # The Basque records' moves between road groups are moves of DGT's road type "other" on the
+    # measured networks, which the name rule for their owner code does not read.
+    data = (built / "data.html").read_text(encoding="utf-8")
+    start = data.index('id="coding-breaks"')
+    block = _visible(components.html.unescape(data[start : data.index("<h2", start)]))
+    assert (
+        "The Basque Country's moves are of DGT's road type “other” (code 14) on roads of the "
+        "measured networks, which the name rule for their owner code (below) does not read: the "
+        "crashes so coded stay out of both classes of the road-type comparison."
+    ) in block
+    moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
+    basque = moves[(moves.community == "Basque Country") & (moves.road_group == "other")]
+    other = pd.read_csv(TABLES_DIR / "road_class_other_roads.csv")
+    coded = (
+        other[(other.community == "Basque Country") & (other.road_type == 14)]
+        .groupby("year")
+        .injury_crashes.sum()
+    )
+    assert len(basque) == 2
+    for row in basque.itertuples():
+        change = float(coded.loc[row.year] - coded.loc[row.year - 1])
+        assert change * (row.after - row.before) > 0
+        assert abs(change) >= abs(row.after - row.before) / 2
+
+
+def test_a_basque_move_the_road_type_does_not_follow_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The Basque crashes of DGT's road type "other" held at one count in every year.
+        rows = (table.community == "Basque Country") & (table.road_type == 14)
+        table.loc[rows, "injury_crashes"] = 50
+        return table
+
+    _mutated_table(monkeypatch, data_page, "road_class_other_roads", change)
+    with pytest.raises(ValueError, match="moves into or out of DGT's road type 'other'"):
+        data_page._coding_breaks()
+
+
+def test_a_rule_finding_a_break_the_checks_call_unfound_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The rule for the State's roads finding Gipuzkoa in 2019, before its N- roads' change.
+        rows = (table.province_name == "Gipuzkoa") & (table.year == 2019)
+        table.loc[rows, "state_roads_coded_other"] = True
+        return table
+
+    _mutated_table(monkeypatch, data_page, "dgt_audit_detectors", change)
+    with pytest.raises(ValueError, match="the rule for the State's roads finds only"):
+        data_page._checks()
+    with pytest.raises(ValueError, match="finds Basque provinces only from the change"):
+        data_page._basque_owner_break()
+
+
+def test_a_build_stopping_rule_the_checks_do_not_name_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    rules = dict(data_page.BUILD_STOPPING_RULES)
+    rules.pop("Barcelona's rondes coded as urban roads")
+    monkeypatch.setattr(data_page, "BUILD_STOPPING_RULES", rules)
+    with pytest.raises(ValueError, match="the rules named as stopping the build"):
+        data_page._checks()
+
+
+def test_coding_breaks_name_the_basque_owner_code(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    start = data.index('id="coding-breaks"')
+    block = components.html.unescape(data[start : data.index("<h2", start)])
+    basque = next(
+        item
+        for item in block.split("<li>")
+        if item.startswith("In the records for the three Basque provinces")
+    )
+    coding = pd.read_csv(TABLES_DIR / "road_class_basque_owner_coding.csv")
+    n_roads = coding[coding.road_group == "N"].set_index("year")
+    provincial = n_roads[n_roads.owner_provincial > n_roads.owner_other].owner_provincial
+    other = n_roads[n_roads.owner_other > n_roads.owner_provincial].owner_other
+    fmt, pct = components._fmt_int, components._fmt_pct
+    # The table holds interurban crashes only, and the bullet says so: counting urban crossings
+    # too, more crashes on numbered roads are coded municipal from 2021.
+    assert (
+        "The interurban crashes on N- roads are coded to a provincial council in "
+        f"{int(provincial.index.min())}–{int(provincial.index.max())} "
+        f"({fmt(provincial.min())} to {fmt(provincial.max())} a year)"
+    ) in basque
+    assert (
+        f"another body in {int(other.index.min())}–{int(other.index.max())} "
+        f"({fmt(other.min())} to {fmt(other.max())} a year)"
+    ) in basque
+    numbered = coding[coding.road_group != "unnumbered"].groupby("year").sum(numeric_only=True)
+    municipal = numbered.owner_municipal / numbered.crashes
+    years = municipal[municipal > 0.05]
+    assert (
+        f"in {int(years.index.min())}–{int(years.index.max())}, "
+        f"{pct(years.min(), 0)}–{pct(years.max(), 0)} of the interurban crashes on numbered roads "
+        f"are coded municipal, against at most {pct(municipal.drop(years.index).max())} in the "
+        "other years"
+    ) in basque
+    assert "whatever its owner code" in basque
+    # The rule for the State's roads finds the N- roads' change only where it leaves most of a
+    # province's crashes on roads named A-, AP- or N- off the networks; no rule finds the rest.
+    detectors = pd.read_csv(TABLES_DIR / "dgt_audit_detectors.csv")
+    rows = detectors[detectors.province.isin(dgt_coding.BASQUE_PROVINCES)]
+    off = rows.state_road_coded_off / rows.state_road_crashes
+    flagged = rows.state_roads_coded_other.astype(bool)
+    assert sorted(zip(rows.province_name[flagged], rows.year[flagged], strict=True)) == sorted(
+        [("Gipuzkoa", y) for y in range(2021, 2026)] + [("Bizkaia", y) for y in range(2022, 2026)]
+    )
+    bizkaia_2021 = float(off[rows.province_name.eq("Bizkaia") & rows.year.eq(2021)].iloc[0])
+    alava = float(off[rows.province_name.eq("Araba/Álava")].max())
+    assert 0.45 < bizkaia_2021 < 0.5 and alava < 0.2
+    assert (
+        "finds the N- roads' change of code where it leaves most of a province's crashes on roads "
+        "named A-, AP- or N- off the measured networks: in Gipuzkoa from 2021 and Bizkaia from "
+        f"2022, not in Bizkaia in 2021 ({pct(bizkaia_2021, 0)} of those crashes) or in "
+        f"Araba/Álava in any year (at most {pct(alava, 0)}). No rule finds the municipal codes."
+    ) in basque
+    assert 'href="tables/road_class_basque_owner_coding.csv"' in data
+
+
+def _mutated_table(monkeypatch: pytest.MonkeyPatch, module, name: str, change) -> None:
+    """Make ``module`` read table ``name`` through ``change``."""
+    original = module.read_table
+
+    def read(table: str) -> pd.DataFrame:
+        frame = original(table)
+        return change(frame.copy()) if table == name else frame
+
+    monkeypatch.setattr(module, "read_table", read)
+
+
+def test_a_calibration_miss_in_a_middle_tenth_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    severity._facts()  # the committed tables pass
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The fifth tenth of the regression for a death or a hospitalisation observed at 1.6
+        # times its fitted share.
+        row = (table.outcome == "serious") & (table.decile == 5)
+        table.loc[row, "observed"] = table.loc[row, "predicted"] * 1.6
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_calibration", change)
+    with pytest.raises(ValueError, match="within half of its fitted share"):
+        severity._facts()
+
+
+def test_every_table_1_row_from_one_set_of_records_carries_its_refit(built: Path) -> None:
+    text = (built / "severity.html").read_text(encoding="utf-8")
+    locations = pd.read_csv(TABLES_DIR / "q3_location_contrasts.csv")
+    shown = locations[(locations.outcome == "fatal") & ~locations.is_reference.astype(bool)]
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_locations.csv")
+    refits = refits[refits.outcome == "fatal"]
+    held = refits[refits.crashes_in_regime / refits.crashes > 0.5]
+    # A row with most of its crashes in one province has most of them in one set of records the
+    # regressions are refitted without.
+    one_province = shown[shown.largest_province_share > 0.5]
+    assert set(zip(one_province.zone, one_province.road, strict=True)) <= set(
+        zip(held.zone, held.road, strict=True)
+    )
+    # The tables keep DGT's Spanish name for a dual carriageway; the page gives the English one.
+    assert ("urban motorway or dual carriageway", "autovía") in set(
+        zip(held.zone, held.road, strict=True)
+    )
+    for row in held.itertuples():
+        share = round(100 * row.crashes_in_regime / row.crashes)
+        road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        assert f"“{row.zone}, {road}” ({share}%)" in text, (row.zone, row.road)
+        if not np.isnan(row.odds_ratio_without):
+            assert (
+                f"{row.odds_ratio_without:.2f} ({row.or_low_without:.2f}–"
+                f"{row.or_high_without:.2f})" in text
+            ), (row.zone, row.road)
+
+
+def test_a_table_1_row_from_one_province_without_a_refit_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The conventional interurban road, which no set of records holds most of, now with 80%
+        # of its crashes in one province.
+        row = (table.zone == "interurban road") & (table.road == "conventional")
+        table.loc[row, "largest_province_share"] = 0.8
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_location_contrasts", change)
+    with pytest.raises(ValueError, match="most of its crashes in one province"):
+        severity._facts()
+
+
+def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
+    from dgt_stats.site import severity
+
+    text = components.html.unescape((built / "severity.html").read_text(encoding="utf-8"))
+    notes = components.html.unescape((built / "data.html").read_text(encoding="utf-8"))
+    locations = pd.read_csv(TABLES_DIR / "q3_location_contrasts.csv")
+    odds = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv").set_index(
+        ["outcome", "predictor", "level"]
+    )["odds_ratio"]
+    shown = locations[~locations.is_reference.astype(bool)]
+    assert set(shown.outcome) == set(features.OUTCOMES)
+    # Each row is its own level's odds ratio, not the product of its zone's and its road type's
+    # odds ratios in the model, which the table gives beside it.
+    for row in shown.itertuples():
+        product = odds[(row.outcome, "zone", row.zone)] * odds[(row.outcome, "road", row.road)]
+        assert row.odds_ratio_terms == pytest.approx(product, rel=severity.SUM_MATCH), row
+        assert row.odds_ratio != pytest.approx(product, rel=severity.SUM_MATCH), row
+    assert "adds the two together" not in text
+    assert (
+        "and the table reads them as one: the regressions are refitted with a level for each "
+        "combination in place of the two, every other circumstance as before, so that each row "
+        "rests on that location's own crashes" in text
+    )
+    assert "each a level of one factor in place of zone and road type in the full model" in text
+    fatal = shown[shown.outcome == "fatal"]
+    for row in fatal.itertuples():
+        assert f"{row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f})" in text, row
+    # The rows whose crashes with a death come from too few provinces are named under the table.
+    thin = fatal[fatal.provinces_with_events < severity.MIN_EVENT_PROVINCES]
+    assert len(thin) > 1
+    note = text[text.index(f"{severity._count(len(thin)).capitalize()} rows rest on few") :]
+    note = note[: note.index("to be reliable")]
+    for i, row in enumerate(thin.itertuples()):
+        road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        deaths, places = (severity._count(int(v)) for v in (row.events, row.provinces_with_events))
+        suffix = f" crashes with a death in {places} provinces" if i == 0 else f" in {places}"
+        assert f"“{row.zone}, {road}” on {deaths}{suffix}" in note, row
+    # The notes say how the table reads the locations and name each row whose own odds ratio and
+    # the sum of its two terms lie outside each other's interval, with both.
+    assert (
+        "Table 1 of the page reads each location from the regressions refitted with the two as "
+        "one factor" in notes
+    )
+    apart = fatal[
+        ~fatal.odds_ratio.between(fatal.or_low_terms, fatal.or_high_terms)
+        | ~fatal.odds_ratio_terms.between(fatal.or_low, fatal.or_high)
+    ]
+    if apart.empty:
+        assert "every row of the table lies inside the interval of that sum" in notes
+    for row in apart.itertuples():
+        road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        assert (
+            f"for “{row.zone}, {road}” it gives {row.odds_ratio_terms:.2f} "
+            f"({row.or_low_terms:.2f}–{row.or_high_terms:.2f}), where the location's own "
+            f"{row.crashes:,} crashes, {severity._count(int(row.events))} of them with a death, "
+            f"give {row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f})" in notes
+        ), row
+    # The specifications and the refits without each set of records read the locations the same
+    # way: their model rows are Table 1's.
+    specifications = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
+    used = specifications[specifications.used.astype(bool)].set_index(["outcome", "zone", "road"])
+    regimes = pd.read_csv(TABLES_DIR / "q3_regime_locations.csv")
+    for row in locations.itertuples():
+        key = (row.outcome, row.zone, row.road)
+        assert used.loc[key, "odds_ratio"] == pytest.approx(row.odds_ratio, rel=1e-6), key
+        matched = regimes[
+            (regimes.outcome == row.outcome)
+            & (regimes.zone == row.zone)
+            & (regimes.road == row.road)
+        ]
+        assert (matched.odds_ratio - row.odds_ratio).abs().max() <= 1e-5 * row.odds_ratio or (
+            row.is_reference and matched.empty
+        ), key
+    # The urban crossing's Catalan share is that of the crashes its row rests on, not the zone's.
+    crossing = regimes[
+        (regimes.outcome == "fatal")
+        & (regimes.regime == "catalonia")
+        & (regimes.zone == "urban crossing")
+        & (regimes.road == "conventional")
+    ].iloc[0]
+    share = components._fmt_pct(crossing.crashes_in_regime / crossing.crashes, 0)
+    assert f"the Catalan crashes, {share} of the crashes it rests on: without them" in text
+    assert f"those are {share} of the crashes its row rests on." in notes
+    assert "of those on urban crossings" not in text
+
+
+def test_a_table_1_row_added_up_from_its_two_terms_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    severity._facts()  # the committed tables pass
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # One location of the regression for a death read off the sum of its zone and road-type
+        # terms, as Table 1 used to be, in place of its own level.
+        row = table.index[(table.outcome == "fatal") & ~table.is_reference.astype(bool)][-1]
+        for own, summed in (
+            ("odds_ratio", "odds_ratio_terms"),
+            ("or_low", "or_low_terms"),
+            ("or_high", "or_high_terms"),
+        ):
+            table.loc[row, own] = table.loc[row, summed]
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_location_contrasts", change)
+    with pytest.raises(ValueError, match="not added up from the two terms"):
+        severity._facts()
+
+
+def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None:
+    captions = site.read_captions()
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
+    fatal = refits[(refits.outcome == "fatal") & ~refits.is_nuisance.astype(bool)]
+    held = fatal[1 - fatal.crashes_without / fatal.crashes > 0.5]
+    assert ("madrid_city_2016_2018", "urban motorway or dual carriageway") in set(
+        zip(held.regime, held.level, strict=True)
+    )
+    caption = captions["s1_forest_fatal"]
+    # Zone and road type are drawn as two terms, whose sum does not describe every location: the
+    # severity page's Table 1 reads each location on its own crashes.
+    assert (
+        "zone and road type describe a location only together; Table 1 reads each location on its "
+        "own crashes"
+    ) in caption
+    assert "zone and road type are read together" not in caption
+    for row in held.itertuples():
+        assert f"most “{row.level}”" in caption, row.level
+        assert f"without them, {row.odds_ratio_without:.2f}" in caption or (
+            f"{row.odds_ratio_without:.2f}." in caption
+        ), row.level
+    # The fields left unread because they are recorded according to the outcome are named: the
+    # Catalan records', Barcelona city's and the city-years'; and the one left unread without that
+    # reason, the Catalan weather.
+    cells = features.city_years_not_read(pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv"))
+    from dgt_stats.site import severity
+
+    assert (
+        "fields recorded according to the outcome are not read (the Catalan records' lighting, "
+        "road surface and alignment, Barcelona city's crash type and some fields of "
+        f"{severity._count(len(cells))} city-years), nor the Catalan weather"
+    ) in caption
+
+
+def test_the_coding_breaks_name_the_catalan_urban_crossings_road_types(built: Path) -> None:
+    # The Catalan records' crashes on urban crossings not coded as on a conventional road are
+    # urban streets until the first move into "other", "other" until the street year, and urban
+    # streets again in the year of the move back, as the rule for moves between road groups finds.
+    counts = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
+    street, other = counts.catalan_crossing_street, counts.catalan_crossing_other
+    assert street.loc[:2022].gt(other.loc[:2022]).all() and street.loc[[2023, 2024]].eq(0).all()
+    moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
+    urban = moves[moves.community.eq("Catalonia") & moves.zone.eq("urban")]
+    assert {(2023, "other"), (2025, "urban_street")} <= set(
+        zip(urban.year, urban.road_group, strict=True)
+    )
+    data = _visible((built / "data.html").read_text(encoding="utf-8"))
+    assert (
+        f"On urban crossings they code {int(street.loc[:2022].min())}–"
+        f"{int(street.loc[:2022].max())} crashes a year as on urban streets in 2016–2022, none in "
+        f"2023 and 2024, when they code {int(other.loc[2023])} and {int(other.loc[2024])} as "
+        f"“other”, and {int(street.loc[2025])} in 2025, "
+        f"{int(counts.loc[2025, 'catalan_crossing_street_rondes'])} of them on Barcelona's "
+        f"rondes inside the city, against {int(other.loc[2025])} as “other”." in data
+    )
+
+
+def test_the_coding_breaks_name_the_records_outside_catalonia(built: Path) -> None:
+    data = (built / "data.html").read_text(encoding="utf-8")
+    breaks = data[data.index('id="coding-breaks"') :]
+    breaks = breaks[: breaks.index("<h2", 1)]
+    for place in ("Barcelona city", "Madrid city", "Basque Country", "Andalusia"):
+        assert place in breaks, place
+    assert 'href="tables/dgt_audit_place_coding.csv"' in breaks
+    assert 'href="tables/dgt_audit_fall_coding.csv"' in breaks
+    places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
+    madrid = places[places.place.eq("Madrid city")].set_index("year").zone_4
+    early = madrid.loc[: dgt_coding.EARLY_LAST_YEAR]
+    assert (
+        "they give the urban-motorway zone to "
+        + components._join([f"{int(v):,}" for v in early])
+        + " crashes"
+    ) in breaks
+    falls = pd.read_csv(TABLES_DIR / "dgt_audit_fall_coding.csv").dropna(subset=["cat_file_falls"])
+    assert falls.falls_match.astype(bool).all()
+    # Every crash type in the methodology's own words: the Catalan code read as a fall.
+    assert "reads the overturn code of the Catalan records as a fall" in breaks
+    # The Catalan records give falls that code except Barcelona city's of the first year, which
+    # give it mostly to those with a death or a hospital admission within 24 hours, as the city
+    # table shows: as many as the Catalan file's falls in the city, and the rest had neither.
+    city = pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").set_index("year")
+    first = int(city.index.min())
+    text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", breaks)).split())
+    assert (
+        "They give falls the code for an overturn on the carriageway, except Barcelona city's "
+        f"records of {first} (below)"
+    ) in text
+    severe, coded = int(city.loc[first, "severe_code_9"]), int(city.loc[first, "code_9"])
+    assert (severe, coded) == (16, 25)
+    assert (
+        f"In {first} the city's records give the overturn code mostly to the falls with a death or "
+        "a hospital admission within 24 hours, and most other falls the code for other run-offs "
+        f"to the right: {severe} of the {coded} crashes coded as overturns had such an outcome, as "
+        "many as the Servei Català de Trànsit's file counts falls in the city, and the other nine "
+        "had none"
+    ) in text
+    assert "give the overturn code only to the falls" not in text
+    assert 'href="tables/dgt_audit_city_coding.csv"' in breaks
+
+
+def test_the_explorer_reads_the_catalan_overturn_code_as_the_analysis_does(built: Path) -> None:
+    # The explorer's notes say how it reads the Catalan overturn code and that a note names the
+    # records coding the crash type their own way; the methodology says the same of the explorer.
+    explorer = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "crash-explorer.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    # Barcelona city's records of the first year are left out of the Catalan coding of falls, and
+    # what they do instead is said.
+    first = int(pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").year.min())
+    assert (
+        "The four Catalan provinces' records never use DGT's code for a fall and give falls the "
+        f"code for an overturn on the carriageway, except Barcelona city's records of {first}, "
+        "which give it mostly to the falls with a death or a hospital admission within 24 hours, "
+        "as many as the Servei Català de Trànsit's file counts in the city (16 of the 25 crashes "
+        "they code so), and most other falls the code for other run-offs to the right, counted as "
+        "a run-off. The overturn code counts as a fall in the Catalan records, as the analysis of "
+        "crash circumstances reads it"
+    ) in explorer
+    assert "which give it only to the falls" not in explorer
+    assert (
+        "Some records also code the crash type their own way in some years, and Barcelona city's "
+        "give it according to the outcome"
+    ) in explorer
+    data = (built / "data.html").read_text(encoding="utf-8")
+    breaks = data[data.index('id="coding-breaks"') :]
+    breaks = breaks[: breaks.index("<h2", 1)]
+    assert "The crash explorer reads that code as a fall too" in breaks
+    assert 'href="crash-explorer.html"' in breaks
+    # Both read the same code in the same provinces.
+    assert features.CATALAN_FALL_CODE == dgt_coding.OVERTURN_CODE
+
+
+def test_the_explorer_says_the_unread_city_years_change_none_of_its_figures(built: Path) -> None:
+    # The city-years whose fields the association analysis leaves unread are named in the
+    # explorer's notes with those fields, and the explorer counts crashes by none of them, so a
+    # note says so rather than recoding anything.
+    from dgt_stats import crash_cells
+
+    explorer = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "crash-explorer.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    city_years = pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv", dtype={"municipality": str})
+    cells = features.city_years_not_read(city_years)
+    assert not cells.empty
+    unread = {field for fields in cells.fields for field in fields}
+    names = [
+        f"the {features.PREDICTOR_LABELS[name].lower()}"
+        for name in features.PREDICTORS
+        if name in unread
+    ]
+    fields = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
+    assert (
+        f"On their urban streets, {features.city_years_in_text(city_years, False)} fill {fields} "
+        "in according to the outcome, and the analysis of crash circumstances leaves those fields "
+        "unread there"
+    ) in explorer
+    assert "change none of its figures" in explorer
+    read = {*crash_cells.COLUMNS, *crash_cells.DIMENSIONS}
+    assert not read & {str(features.PREDICTORS[name]["source"]) for name in unread}
+
+
+def test_the_catalan_falls_are_qualified_wherever_the_pages_name_them(built: Path) -> None:
+    # Barcelona city's records of the first year give most falls without a death or a hospital
+    # admission within 24 hours the code for other run-offs, so no page says that every Catalan
+    # record gives falls the overturn code without saying so.
+    from dgt_stats import regions, source_profile
+
+    first = int(pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").year.min())
+    severity = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "severity.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    assert (
+        "Outside the city the Catalan provinces' records give falls the code for an overturn, and "
+        "the regressions read it as a fall there."
+    ) in severity
+    data = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "data.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    assert (
+        "give falls the code for an overturn on the carriageway, except Barcelona city's records "
+        f"of {first}, which give the code for other run-offs to the right to most falls without a "
+        "death or a hospital admission within 24 hours"
+    ) in data
+    sources = " ".join(
+        components.html.unescape(
+            re.sub(r"<[^>]+>", " ", (built / "sources.html").read_text(encoding="utf-8"))
+        ).split()
+    )
+    assert "the Catalan provinces' records give most falls the code for an overturn" in sources
+    # The sources page also names the regions whose records move crashes between road groups.
+    moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
+    movers = [regions.possessive(name) for name in sorted(set(moves.community) - {"Catalonia"})]
+    listed = components._join(movers)
+    assert (
+        f"{listed[:1].upper()}{listed[1:]} records also move crashes from one road type to "
+        "another within a zone in some years"
+    ) in sources
+    row = source_profile._dgt_artefacts()
+    assert (
+        f"the Catalan provinces code falls as overturns (Barcelona city's records of {first} code "
+        "most of those without a death or a hospital admission within 24 hours as other "
+        "run-offs)"
+    ) in row
+
+
+def test_the_sources_page_measures_the_national_outcome_recording(built: Path) -> None:
+    from dgt_stats.site import sources as sources_page
+
+    text = (built / "sources.html").read_text(encoding="utf-8")
+    assert "not checked" not in text
+    table = pd.read_csv(TABLES_DIR / "dgt_audit_outcome_recording.csv")
+    dependent = dgt_coding.outcome_dependent_fields(table)
+    rest = dgt_coding.outcome_dependent_fields(table, region="rest of Spain")
+    within = set(
+        dgt_coding.outcome_dependent_fields(table, "urban streets", "rest of Spain")
+    ) | set(dgt_coding.outcome_dependent_fields(table, "interurban roads", "rest of Spain"))
+    words = sources_page._words
+    assert (
+        f"In {words(len(dependent))} of its fields the unrecorded share differs by a factor of "
+        f"{dgt_coding.OUTCOME_RATIO_LIMIT:.1f} or more" in text
+    )
+    assert f"{words(len(within))} of the {words(len(rest))} fields that pass the test" in text
+    assert 'href="tables/dgt_audit_outcome_recording.csv"' in text
+    # Outside Catalonia most of the weather and surface gap is where crashes happen.
+    assert all(
+        dgt_coding.zone_mix(table, field) for field in dgt_coding.OUTCOME_GAP_FIELDS.values()
+    )
+    assert "most of the gap in the weather and the road surface comes from that" in text
+    # The page names the other records that code fields their own way.
+    for place in ("Barcelona city", "Madrid city", "the Basque Country", "Andalusia"):
+        assert place in text, place
+    # It says what the national records are used for as the source register and the README do:
+    # to compare provinces and years, but not to rank provinces by how they record a field.
+    plain = _plain(text)
+    assert (
+        "and to compare provinces and years, but not to rank provinces by how they record a field"
+        in plain
+    )
+    assert "not to compare provinces with one another" not in plain
+    assert "how completely provinces record a field" not in plain
+    register = pd.read_csv(TABLES_DIR / "source_comparison.csv")
+    used_for = register[
+        register.source.eq("DGT crash microdata") & register.question.eq("used for")
+    ].answer
+    assert len(used_for) == 1 and "province and year comparisons" in used_for.iloc[0]
+    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    national = next(line for line in readme.splitlines() if line.startswith("| **National**"))
+    assert "province and year comparisons" in national
+
+
+def test_a_register_that_stops_comparing_provinces_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import sources as sources_page
+
+    sources_page._audit()  # the committed tables pass
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        row = table.source.eq("DGT crash microdata") & table.question.eq("used for")
+        table.loc[row, "answer"] = "national trends, shares by zone and road"
+        return table
+
+    _mutated_table(monkeypatch, sources_page, "source_comparison", change)
+    with pytest.raises(ValueError, match="uses the national records to compare provinces"):
+        sources_page._audit()
+
+
+def _plain(text: str) -> str:
+    """A page's text without tags, entities read and spaces collapsed."""
+    return " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+
+
+def test_a_run_off_and_a_pedestrian_struck_are_set_apart_by_a_test_of_the_difference(
+    built: Path,
+) -> None:
+    text = _plain((built / "severity.html").read_text(encoding="utf-8"))
+    ratios = pd.read_csv(TABLES_DIR / "q3_level_ratios.csv")
+    ratios = ratios[
+        (ratios.outcome == "fatal")
+        & (ratios.level == "run-off or overturn")
+        & (ratios.against == "pedestrian struck")
+    ].set_index("stratum")
+    street, everywhere = ratios.loc["street"], ratios.loc["all zones"]
+    # Overlapping intervals do not make two crash types alike: the page reads the ratio of their
+    # odds ratios, with its interval from the fit's covariance. Over all zones it lies below 1, and
+    # on urban streets alone above 1, so the order reverses there.
+    assert everywhere.ratio_high < 1 < street.ratio_low
+    assert "about as strongly" not in text
+    assert "On urban streets alone the order reverses" in text
+    for row in (everywhere, street):
+        assert (
+            f"the run-off's odds ratio is {row.ratio:.2f} times the pedestrian's, 95% interval "
+            f"{row.ratio_low:.2f}–{row.ratio_high:.2f}"
+        ) in text
+    # The odds ratios set against each other are those of the full model and the street fit.
+    strata = pd.read_csv(TABLES_DIR / "q3_zone_strata.csv")
+    on_streets = strata[(strata.outcome == "fatal") & (strata.stratum == "street")]
+    run_off = on_streets.set_index("level").loc["run-off or overturn"]
+    assert run_off.odds_ratio == pytest.approx(street.odds_ratio_level, rel=1e-5)
+    assert (
+        f"There a run-off has {run_off.odds_ratio:.2f} ({run_off.or_low:.2f}–"
+        f"{run_off.or_high:.2f}) times the odds"
+    ) in text
+    assert 'href="tables/q3_level_ratios.csv"' in (built / "severity.html").read_text("utf-8")
+
+
+def test_a_run_off_no_longer_above_a_pedestrian_on_streets_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    severity._facts()  # the committed tables pass
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The street ratio's interval reaching below 1: the data could not tell the two apart.
+        row = (table.outcome == "fatal") & (table.stratum == "street")
+        table.loc[row, "ratio_low"] = 0.95
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_level_ratios", change)
+    with pytest.raises(ValueError, match="a run-off goes with a death more strongly than a"):
+        severity._facts()
+
+
+def _city_years() -> tuple[pd.DataFrame, pd.DataFrame]:
+    table = pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv")
+    return table, features.city_years_not_read(table)
+
+
+def test_the_city_years_that_fill_a_field_in_with_the_outcome_are_left_unread() -> None:
+    table, cells = _city_years()
+    flagged = table[table.not_read.astype(bool)]
+    assert not flagged.empty
+    # By the Catalan severity model's rule with the stated minimum sizes, outside Catalonia, each
+    # on a named city's streets, and with the field unrecorded less often when the outcome is there.
+    assert flagged.outcome_dependent.astype(bool).all()
+    assert (flagged.severe_crashes >= features.MIN_CELL_SEVERE).all()
+    assert (flagged.unrecorded >= features.MIN_CELL_UNRECORDED).all()
+    assert (flagged.zone == "street").all() and flagged.city.notna().all()
+    assert not flagged.province.astype(str).isin(features.CATALAN_PROVINCES).any()
+    assert (flagged.ratio_severe_to_other < 1).all()
+    # Each gap is too large to be chance: Fisher's exact test of the two shares, recomputed here
+    # from the counts, gives a p-value below the stated level, and the table's p-values are its.
+    from scipy import stats
+
+    def p_value(row) -> float:
+        return float(
+            stats.fisher_exact(
+                [
+                    [row.severe_unrecorded, row.severe_crashes - row.severe_unrecorded],
+                    [row.other_unrecorded, row.other_crashes - row.other_unrecorded],
+                ]
+            ).pvalue
+        )
+
+    recomputed = pd.Series([p_value(row) for row in table.itertuples()], index=table.index)
+    assert np.allclose(table.p_value, recomputed, rtol=1e-5, atol=0)
+    # The test is corrected by Holm's step-down method for every field of every cell the rule
+    # could name (at least MIN_CELL_UNRECORDED crashes unrecorded), worked out here by hand: the
+    # k-th smallest p-value times the number of rows from it on, the running maximum, at most 1.
+    tested = table.unrecorded >= features.MIN_CELL_UNRECORDED
+    ordered = recomputed[tested].sort_values()
+    scaled = ordered * np.arange(len(ordered), 0, -1)
+    holm = scaled.cummax().clip(upper=1).reindex(table.index)
+    assert np.allclose(table.p_holm[tested], holm[tested], rtol=1e-5, atol=0)
+    assert table.p_holm[~tested].isna().all()
+    assert (holm[flagged.index] < features.CELL_ALPHA).all()
+    # The table holds every cell with enough crashes with the outcome, and no other cell passes
+    # the rule and the corrected test with as many crashes unrecorded.
+    assert (table.severe_crashes >= features.MIN_CELL_SEVERE).all()
+    by_factor = table.outcome_dependent.astype(bool) & tested
+    passing = by_factor & (holm < features.CELL_ALPHA)
+    assert passing.sum() == len(flagged)
+    # A cell that passes the factor on a gap that could be chance is read as recorded: Málaga's
+    # street crashes of 2019, whose road surface is unrecorded for 7.0% of the 86 crashes with the
+    # outcome and 13.1% of the others, below the test's level uncorrected; and Madrid's of 2019,
+    # whose weather is unrecorded for 0.2% of the 530 with the outcome and 1.8% of the others,
+    # below it uncorrected but not once corrected.
+    chance = table[by_factor & ~passing]
+    assert len(chance) >= 1 and not chance.not_read.astype(bool).any()
+    assert (holm[chance.index] >= features.CELL_ALPHA).all()
+    # The regressions' level holds exactly those cells' crashes, field by field.
+    regime = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv")
+    held = regime[regime.level == features.NOT_READ_CITY_YEAR].set_index("predictor")
+    assert set(held.index) == set(flagged.field)
+    for field in held.index:
+        expected = int(cells[cells.fields.map(lambda names, f=field: f in names)].crashes.sum())
+        assert int(held.loc[field, "crashes"]) == expected, field
+        assert int(held.loc[field, "crashes_catalonia"]) == 0
+    coefficients = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
+    marked = coefficients[coefficients.level == features.NOT_READ_CITY_YEAR]
+    assert marked.is_nuisance.astype(bool).all() and set(marked.predictor) == set(flagged.field)
+    # Read as recorded there instead, no recorded circumstance moves by 1% or more.
+    as_recorded = pd.read_csv(TABLES_DIR / "q3_city_year_sensitivity.csv")
+    terms = as_recorded[~as_recorded.is_nuisance.astype(bool)]
+    assert set(terms.outcome) == set(features.OUTCOMES)
+    assert (terms.ratio_as_recorded_to_model - 1).abs().max() < 0.01
+
+
+def test_every_page_that_tells_who_fills_fields_in_with_the_outcome_names_the_city_years(
+    built: Path,
+) -> None:
+    from dgt_stats import source_profile
+
+    table, cells = _city_years()
+    with_fields = features.city_years_in_text(table)
+    without_fields = features.city_years_in_text(table, with_fields=False)
+    data = _plain((built / "data.html").read_text(encoding="utf-8"))
+    sources = _plain((built / "sources.html").read_text(encoding="utf-8"))
+    severity = _plain((built / "severity.html").read_text(encoding="utf-8"))
+    findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    breaks = data[data.index("Coding breaks in the police records") :]
+    missing = data[data.index("Missing values and regional recording") :]
+    # The coding breaks, the technical notes and the main page name them with their fields or
+    # years; the sources page and the source register name them; FINDINGS counts them.
+    assert with_fields in breaks and with_fields in missing
+    assert without_fields in severity and without_fields in sources
+    assert without_fields in source_profile._dgt_artefacts()
+    count = components_count(cells.city.nunique())
+    assert f"{count} cities' street records the lighting, the weather or the road surface" in (
+        " ".join(findings.split())
+    )
+    # No page says the Catalan records alone fill fields in according to the outcome.
+    assert f"some fields would in {components_count(len(cells))} city-years elsewhere" in missing
+    assert features.NOT_READ_CITY_YEAR in missing
+    # The notes state the test, its correction and the number of fields of cells it allows for, and
+    # name each cell that passes the factor but not the corrected test, which is read as recorded;
+    # no page names one among the city-years left unread.
+    tested = int((table.unrecorded >= features.MIN_CELL_UNRECORDED).sum())
+    assert (
+        "a gap too large to be chance (a Fisher exact test of the two shares, p below 1% once "
+        f"corrected by Holm's method for the {tested} fields of cells with as many crashes"
+        in missing
+    )
+    assert "p below 1% once corrected by Holm's method for every field of every cell" in breaks
+    factor = table.outcome_dependent.astype(bool) & (
+        table.unrecorded >= features.MIN_CELL_UNRECORDED
+    )
+    chance = table[factor & ~table.not_read.astype(bool)]
+    assert len(chance) >= 1
+    assert "but not the corrected test" in missing
+    for row in chance.itertuples():
+        assert f"{row.city}'s street crashes of {int(row.year)}, whose" in missing, row.city
+        # Below the level uncorrected, the corrected p-value is given beside the uncorrected one.
+        if row.p_value < features.CELL_ALPHA:
+            assert f"{row.p_holm:.2f} once corrected" in missing, row.city
+        named = re.compile(
+            rf"{re.escape(str(row.city))}'s (?:records )?of [^']*?\b{int(row.year)}\b"
+        )
+        for page in (severity, sources, breaks[: breaks.index("Missing values and regional")]):
+            assert not named.search(page), row.city
+    assert 'href="tables/q3_city_year_recording.csv"' in (built / "data.html").read_text("utf-8")
+
+
+def components_count(value: int) -> str:
+    from dgt_stats.site import severity
+
+    return severity._count(value)
+
+
+def test_the_city_year_notes_read_the_held_out_years_from_the_holdout(built: Path) -> None:
+    # The rule reads every year's records, so the notes name the cells it decides on the outcomes
+    # of the years the holdout scores, and those years, from the holdout itself
+    # (models.HOLDOUT_YEARS), whichever years it scores.
+    from dgt_stats import models
+
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="severity-method"') :]
+    notes = _visible(components.html.unescape(notes[: notes.index("<h2", 1)]))
+    holdout = pd.read_csv(TABLES_DIR / "q3_holdout_summary.csv")
+    first, last = int(holdout.first_test_year.min()), int(holdout.last_test_year.max())
+    assert (first, last) == (min(models.HOLDOUT_YEARS), max(models.HOLDOUT_YEARS))
+    cells = features.city_years_not_read(pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv"))
+    held = cells[cells.year >= first]
+    if held.empty:
+        assert "the years the holdout scores" not in notes
+    else:
+        assert f"on the outcomes of the years the holdout scores ({first}–{last})" in notes
+        for city, rows in held.groupby("city"):
+            years = " and ".join(str(int(year)) for year in sorted(rows.year))
+            assert f"{city}'s cell" in notes and years in notes, city
+
+
+def test_the_holdout_scores_every_year_from_the_junction_break(built: Path) -> None:
+    # The holdout is split at the records' own first year with an inverted Catalan junction flag
+    # (models.HOLDOUT_YEARS from models.JUNCTION_RECODING_YEAR), not at the last two years, so
+    # the regressions scored never see a flag the analysis reads the other way round.
+    from dgt_stats import models
+    from dgt_stats.paths import MICRODATA_YEARS
+
+    junctions = pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv")
+    first_inverted = int(junctions[junctions.junction_flag_inverted.astype(bool)].year.min())
+    assert models.JUNCTION_RECODING_YEAR == first_inverted
+    assert models.HOLDOUT_YEARS == tuple(range(first_inverted, max(MICRODATA_YEARS) + 1))
+    holdout = pd.read_csv(TABLES_DIR / "q3_holdout_summary.csv")
+    assert set(holdout.first_test_year) == {first_inverted}
+    assert set(holdout.last_train_year) == {first_inverted - 1}
+    assert set(holdout.last_test_year) == {max(MICRODATA_YEARS)}
+    first, last = min(MICRODATA_YEARS), max(MICRODATA_YEARS)
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="severity-method"') :]
+    notes = _visible(components.html.unescape(notes[: notes.index("<h2", 1)]))
+    assert f"holds out every year from {first_inverted}, the first whose Catalan junction" in notes
+    assert (
+        f"Fitted on {first}–{first_inverted - 1} without a year term and applied to the crashes "
+        f"of {first_inverted}–{last}" in notes
+    )
+    # The ranking with the city-years' fields read as recorded is in the table, and the notes
+    # give it, or say it is the same at the two decimals the scores are printed to.
+    assert holdout.auc_city_years_read.notna().all()
+    read = "Read as recorded in the city-years where the regressions leave them unread (described"
+    assert read in notes
+    if (holdout.auc.round(2) == holdout.auc_city_years_read.round(2)).all():
+        assert "leave both regressions' scores unchanged at two decimals" in notes
+    # The illustrative profiles are predicted in the latest year, which the notes and the
+    # table's caption give from the table.
+    profiles = pd.read_csv(TABLES_DIR / "q3_profiles.csv")
+    assert set(profiles.year) == {last} == {int(models.PROFILE_YEAR)}
+    assert f"illustrative crashes in {last}, with every" in notes
+    assert f"illustrative crash profiles in {last}." in notes
+
+
+def test_the_notes_give_the_odds_ratios_fitted_on_each_period(built: Path) -> None:
+    from statsmodels.stats.multitest import multipletests
+
+    from dgt_stats import models
+    from dgt_stats.site import severity
+
+    periods = pd.read_csv(TABLES_DIR / "q3_period_refits.csv")
+    # Every term but the year's in both periods and both scopes, and the locations both periods
+    # hold enough crashes of; the change between the periods on the later period's rows only.
+    assert set(periods.period) == set(models.PERIODS)
+    assert "year" not in set(periods.predictor)
+    assert models.LOCATION in set(periods.predictor)
+    assert models.OTHER_LOCATION not in set(periods.level)
+    earlier = periods[periods.period == models.PERIODS[0]]
+    assert earlier.ratio_to_before.isna().all()
+    later = periods[(periods.period == models.PERIODS[1]) & ~periods.is_nuisance.astype(bool)]
+    assert later.ratio_to_before.notna().all()
+    assert (later.ratio_to_before_low < later.ratio_to_before).all()
+    assert (later.ratio_to_before < later.ratio_to_before_high).all()
+    # Each location comes from the periods refitted with zone and road type as one factor, so it
+    # rests on its own crashes: none repeats a zone or road-type term of its period and scope, as
+    # one on the reference zone or road type would if read off the main-effects fits, and each
+    # has at least MIN_LEVEL_CRASHES crashes in each period of its scope.
+    for _, part in periods.groupby(["outcome", "period", "scope"]):
+        terms = part[part.predictor.isin(["zone", "road"])].odds_ratio.to_numpy()
+        places = part[part.predictor == models.LOCATION].odds_ratio.to_numpy()
+        assert len(places) and len(terms)
+        assert not np.isclose(places[:, None], terms[None, :], rtol=1e-9, atol=0).any()
+    locations = periods[periods.predictor == models.LOCATION]
+    assert (locations.n_level >= features.MIN_LEVEL_CRASHES).all()
+    fatal = periods[(periods.outcome == "fatal") & (periods.scope == "all provinces")]
+    by_key = fatal.set_index(["period", "predictor", "level"]).odds_ratio
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="severity-method"') :]
+    notes = _visible(components.html.unescape(notes[: notes.index("<h2", 1)]))
+    assert 'href="tables/q3_period_refits.csv"' in data
+    spans = {
+        name: f"{int(rows.first_year.min())}–{int(rows.last_year.max())}"
+        for name, rows in fatal.groupby("period")
+    }
+    assert (
+        f"Fitted on {spans['before']} and on {spans['from']} apart, each with every predictor"
+        in (notes)
+    )
+    keys = [
+        ("crash_type", "pedestrian struck"),
+        ("crash_type", "head-on collision"),
+        (models.LOCATION, "interurban road, conventional"),
+    ]
+    for predictor, level in keys:
+        row = fatal[
+            (fatal.period == "from") & (fatal.predictor == predictor) & (fatal.level == level)
+        ]
+        row = row.iloc[0]
+        before = by_key[("before", predictor, level)]
+        assert f"{before:.2f} and {row.odds_ratio:.2f}" in notes, level
+        assert (
+            f"{row.ratio_to_before:.2f} ({row.ratio_to_before_low:.2f}–"
+            f"{row.ratio_to_before_high:.2f})" in notes
+        ), level
+        assert row.ratio_to_before_low <= 1 <= row.ratio_to_before_high, level
+    assert (
+        "Refitted with zone and road type as one factor, so that each location rests on its own "
+        "crashes" in notes
+    )
+    assert "the data cannot tell the two periods apart for any of the three" in notes
+    # Holm's method over every recorded circumstance and location compared, from the table.
+    moved = fatal[
+        (fatal.period == "from")
+        & ~fatal.is_nuisance.astype(bool)
+        & ~fatal.predictor.isin(["zone", "road"])
+        & fatal.p_value_change.notna()
+    ].copy()
+    moved["p_holm"] = multipletests(moved.p_value_change.to_numpy(), method="holm")[1]
+    assert (
+        f"Allowing for the {len(moved)} recorded circumstances and locations compared "
+        "(Holm's method)" in notes
+    )
+    beyond = moved[moved.p_holm < severity.PERIOD_ALPHA]
+    if beyond.empty:
+        nearest = moved.sort_values("p_value_change").iloc[0]
+        before = by_key[("before", nearest.predictor, nearest.level)]
+        assert "none changes between the periods beyond chance" in notes
+        assert (
+            f"from {before:.2f} to {nearest.odds_ratio:.2f}, has p = "
+            f"{nearest.p_value_change:.2g}, {nearest.p_holm:.2f} once corrected" in notes
+        )
+    else:
+        for row in beyond.itertuples():
+            before = by_key[("before", row.predictor, row.level)]
+            assert f"from {before:.2f} to {row.odds_ratio:.2f}" in notes, row.level
+
+
+def test_a_period_location_read_off_the_main_effects_fits_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats import models
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # A location on the reference zone given its road type's term, as the sum of a zone term
+        # and a road-type term from the main-effects fits would give it.
+        for (outcome, period, scope), part in table.groupby(["outcome", "period", "scope"]):
+            term = part[(part.predictor == "road") & (part.level == "other road")]
+            place = (
+                (table.outcome == outcome)
+                & (table.period == period)
+                & (table.scope == scope)
+                & (table.predictor == models.LOCATION)
+                & (table.level == "street, other road")
+            )
+            table.loc[place, "odds_ratio"] = float(term.odds_ratio.iloc[0])
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_period_refits", change)
+    with pytest.raises(ValueError, match="no location row repeats a zone or road-type term"):
+        severity._facts()
+
+
+def test_a_holdout_that_starts_before_the_junction_break_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The holdout of the last two years, which fits the first year with the inverted flag.
+        table["first_test_year"] = table.last_test_year - 1
+        table["last_train_year"] = table.last_test_year - 2
+        return table
+
+    _mutated_table(monkeypatch, site_numbers, "q3_holdout_summary", change)
+    with pytest.raises(ValueError, match="the holdout is fitted on the years before the junction"):
+        severity._facts()
+
+
+def test_a_city_year_left_unread_on_a_gap_that_could_be_chance_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The cells that pass the rule's factor with enough crashes unrecorded but not the test,
+        # marked unread as if they had passed it.
+        factor = table.outcome_dependent.astype(bool) & (
+            table.unrecorded >= features.MIN_CELL_UNRECORDED
+        )
+        chance = factor & (table.p_value >= features.CELL_ALPHA)
+        assert chance.any()
+        table.loc[chance, "not_read"] = True
+        table.loc[chance, "p_value"] = features.CELL_ALPHA / 2
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_city_year_recording", change)
+    with pytest.raises(ValueError, match="each gap is too large to be chance"):
+        severity._facts()
+
+
+def test_a_city_year_left_unread_off_the_streets_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        table.loc[table.not_read.astype(bool), "zone"] = "interurban road"
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_city_year_recording", change)
+    with pytest.raises(ValueError, match="named city's urban streets"):
+        severity._facts()
+
+
+def test_the_basque_obstacle_and_run_off_swap_is_disclosed(built: Path) -> None:
+    from dgt_stats import source_profile
+
+    places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
+    falls = pd.read_csv(TABLES_DIR / "dgt_audit_fall_coding.csv")
+    checks = dgt_coding.regional_break_checks(places, falls)
+    swap = [claim for claim in checks if "obstacle code" in claim]
+    chain = [claim for claim in checks if "chain-collision code to several times" in claim]
+    madrid = [claim for claim in checks if "Madrid city's records give the run-off codes" in claim]
+    assert len(swap) == len(chain) == len(madrid) == 1
+    assert checks[swap[0]] and checks[chain[0]] and checks[madrid[0]]
+    data = _plain((built / "data.html").read_text(encoding="utf-8"))
+    breaks = data[data.index("Coding breaks in the police records") :]
+    first, other_year = int(places.year.min()), dgt_coding.BASQUE_OTHER_YEAR
+    assert (
+        f"In {first + 1}–{other_year - 1} they give the code for a collision with an obstacle to"
+        in breaks
+    )
+    assert "where the rest of Spain's records hold both shares steady" in breaks
+    assert "give the chain-collision code to" in breaks
+    assert "and give the run-off codes (11 to 19) to" in breaks
+    row = source_profile._dgt_artefacts()
+    assert f"collisions with an obstacle where their other years code run-offs in {first + 1}" in (
+        row
+    )
+    assert "differ in" not in row
+
+
+def test_the_basque_peak_is_measured_without_its_city_year_in_count_and_total(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    data_page._regional_breaks()  # the committed tables pass
+    places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
+    basque = places[places.place.eq("Basque Country")].set_index("year")
+    later = (basque.weather_unknown / basque.crashes).iloc[1:]
+    cells = pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv")
+    peak = cells[
+        cells.not_read.astype(bool)
+        & cells.province.astype(str).isin(features.BASQUE_PROVINCES)
+        & cells.field.eq("weather")
+        & cells.year.eq(int(later.idxmax()))
+    ]
+    assert len(peak) == 1
+    cell = peak.iloc[0]
+    cell_crashes = int(cell.severe_crashes + cell.other_crashes)
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # 19% of the Basque crashes of that year outside the city-year leave the weather unknown,
+        # more than any other later year's share. Counted against every Basque crash of the year,
+        # the city-year's included, the same count would read as 16%, below 2021's 19%.
+        row = table.place.eq("Basque Country") & table.year.eq(int(cell.year))
+        outside = int(table.loc[row, "crashes"].iloc[0]) - cell_crashes
+        table.loc[row, "weather_unknown"] = int(cell.unrecorded) + round(0.19 * outside)
+        return table
+
+    _mutated_table(monkeypatch, data_page, "dgt_audit_place_coding", change)
+    with pytest.raises(ValueError, match="without it, that year's shares are below another"):
+        data_page._regional_breaks()
+
+
+def test_the_basque_other_overturn_and_fall_codes_are_disclosed(built: Path) -> None:
+    from dgt_stats import source_profile
+
+    places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
+    falls = pd.read_csv(TABLES_DIR / "dgt_audit_fall_coding.csv")
+    checks = dgt_coding.regional_break_checks(places, falls)
+    first = int(places.year.min())
+    other_year = dgt_coding.BASQUE_OTHER_YEAR
+    overturn_until, fall_from = dgt_coding.BASQUE_OVERTURN_UNTIL, dgt_coding.BASQUE_FALL_FROM
+    # Each break is a claim the build checks.
+    claims = {
+        "other": f"until {other_year - 1} they give 'other crash type' to more than four times",
+        "overturn": f"until {overturn_until} they give the overturn code to more than four times",
+        "fall": f"from {fall_from} they give the fall code to a fifth more of their crashes",
+    }
+    for key, start in claims.items():
+        found = [claim for claim in checks if claim.startswith(start)]
+        assert len(found) == 1 and checks[found[0]], key
+    t = places.set_index(["place", "year"]).sort_index()
+
+    def share(place: str, code: int) -> pd.Series:
+        return t.loc[place, f"code_{code}"] / t.loc[place, "crashes"]
+
+    def span(values: pd.Series, decimals: int = 0) -> str:
+        low, high = (components._fmt_pct(v, decimals) for v in (values.min(), values.max()))
+        return low if low == high else f"{low}–{high}"
+
+    basque, rest = "Basque Country", "rest of Spain"
+    other = share(basque, dgt_coding.OTHER_TYPE_CODE)
+    overturn = share(basque, dgt_coding.OVERTURN_CODE)
+    fall_share = share(basque, dgt_coding.FALL_CODE)
+    data = _plain((built / "data.html").read_text(encoding="utf-8"))
+    breaks = data[data.index("Coding breaks in the police records") :]
+    breaks = breaks[: breaks.index("Missing values and regional recording")]
+    # 'Other crash type' is high in every year to 2020, not only in 2021, and near the rest of
+    # Spain's share from 2022.
+    assert (
+        f"They give “other crash type” to {span(other.loc[: other_year - 1])} of their crashes a "
+        f"year in {first}–{other_year - 1}, against "
+        f"{span(share(rest, dgt_coding.OTHER_TYPE_CODE).loc[: other_year - 1])} in the rest of "
+        f"Spain's records, then to {components._fmt_pct(other.loc[other_year], 0)} in "
+        f"{other_year} and to {span(other.loc[other_year + 1 :])} from {other_year + 1}"
+    ) in breaks
+    assert f"against 14% in {other_year - 1}" not in breaks
+    # The overturn code until 2022 and the fall code from 2022, and how the model reads them.
+    assert (
+        "They give the code for an overturn on the carriageway to "
+        f"{span(overturn.loc[:overturn_until])} of their crashes a year in "
+        f"{first}–{overturn_until}, against "
+        f"{span(share(rest, dgt_coding.OVERTURN_CODE).loc[:overturn_until], 1)} in the rest of "
+        f"Spain's, and to {span(overturn.loc[overturn_until + 1 :])} from {overturn_until + 1}, "
+        f"while the fall code goes from {span(fall_share.loc[first + 1 : fall_from - 1], 1)} of "
+        f"their crashes a year in {first + 1}–{fall_from - 1} to "
+        f"{span(fall_share.loc[fall_from:], 1)} from {fall_from}, against "
+        f"{span(share(rest, dgt_coding.FALL_CODE).loc[fall_from:], 1)} in the rest of Spain's "
+        "records in the same years"
+    ) in breaks
+    # The gap the wording shows holds in every year it covers, 2025 included (12.7% against 10.2%).
+    assert (fall_share.loc[fall_from:] > share(rest, dgt_coding.FALL_CODE).loc[fall_from:]).all()
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
+    basque = refits[
+        refits.regime.eq("basque_country")
+        & refits.predictor.eq("crash_type")
+        & ~refits.is_nuisance.astype(bool)
+    ]
+    move = float((basque.ratio_without_to_full - 1).abs().max())
+    assert 0 < move < 0.1 and basque.within_full_interval.astype(bool).all()
+    fatal = basque[basque.outcome.eq("fatal")].set_index("level")
+    run_off, fall = fatal.loc["run-off or overturn"], fatal.loc["fall"]
+    assert (
+        "The association analysis reads their overturn code as published, as a run-off or "
+        "overturn; refitted without the Basque Country's records, no crash type's odds ratio moves "
+        f"by more than {int(np.ceil(move * 100))}% (for a death, a run-off or overturn "
+        f"{run_off.odds_ratio:.2f} to {run_off.odds_ratio_without:.2f} and a fall "
+        f"{fall.odds_ratio:.2f} to {fall.odds_ratio_without:.2f})"
+    ) in breaks
+    # The source register names them, and the regimes whose fields the analysis leaves unread
+    # because they are filled in according to the outcome.
+    row = source_profile._dgt_artefacts()
+    assert (
+        f"several times the rest of Spain's share of crashes as other crash types until "
+        f"{other_year} (most in {other_year}) and as overturns until {overturn_until}, more "
+        f"crashes as falls from {fall_from}"
+    ) in row
+    assert (
+        "the Catalan provinces' records fill the lighting, road surface and alignment in "
+        "according to the outcome, and Barcelona city's records the crash type, so the "
+        "association analysis leaves those fields unread there"
+    ) in row

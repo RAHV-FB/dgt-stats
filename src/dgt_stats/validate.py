@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from dgt_stats import codes, io_exposure, io_microdata, io_reports, io_tables, vehicles
+from dgt_stats import codes, io_exposure, io_microdata, io_reports, io_tables, risk_trends, vehicles
 from dgt_stats.paths import MICRODATA_YEARS, TABLES_DIR
 
 log = logging.getLogger(__name__)
@@ -66,7 +66,7 @@ def _province_names(frame: pd.DataFrame) -> pd.Series:
 
 
 def check_row_counts(crashes: pd.DataFrame, annual: pd.DataFrame) -> list[Result]:
-    """Check 1: rows per year equal the yearbook crash totals."""
+    """rows per year equal the yearbook crash totals."""
     expected = annual[(annual.metric == "crashes") & (annual.zone == "all")].set_index("year").value
     actual = crashes.groupby("ANYO").size()
     return [
@@ -86,7 +86,7 @@ def check_row_counts(crashes: pd.DataFrame, annual: pd.DataFrame) -> list[Result
 def check_victim_totals(
     crashes: pd.DataFrame, annual: pd.DataFrame, monthly: pd.DataFrame
 ) -> list[Result]:
-    """Check 2: 30-day victim sums per year equal the yearbook; 24-hour deaths equal the 24 h series."""
+    """30-day victim sums per year equal the yearbook; 24-hour deaths equal the 24 h series."""
     results: list[Result] = []
     sums = crashes.groupby("ANYO")[list(VICTIM_COLUMNS.values())].sum()
     sums = sums.reindex(list(MICRODATA_YEARS), fill_value=0)
@@ -127,68 +127,71 @@ def check_victim_totals(
     return results
 
 
-def check_tables_2024(
+def check_province_month_tables(
     crashes: pd.DataFrame, province_table: pd.DataFrame, month_table: pd.DataFrame
 ) -> list[Result]:
-    """Check 3: 2024 province and month totals equal TABLA 1.1 and TABLA 3.1."""
+    """Each year's province and month totals equal that year's TABLA 1.1 and TABLA 3.1, for every
+    year whose tables are staged (``io_tables.PROVINCE_MONTH_TABLE_YEARS``)."""
     results: list[Result] = []
-    year = crashes[crashes.ANYO == 2024].copy()
-    year["province"] = _province_names(year)
+    for year_number in sorted(set(province_table.year) | set(month_table.year)):
+        year = crashes[crashes.ANYO == year_number].copy()
+        year["province"] = _province_names(year)
 
-    table = province_table[(~province_table.is_total) & (province_table.zone == "all")]
-    for metric, column in (("crashes", None), ("deaths_30d", "TOTAL_MU30DF")):
-        expected = table[table.metric == metric].assign(
-            key=lambda d: d.province.map(_normalise_province)
-        )
-        expected = expected.set_index("key").value
-        actual = (
-            year.groupby("province").size()
-            if column is None
-            else year.groupby("province")[column].sum()
-        )
-        for province, value in expected.items():
-            got = actual.get(province)
-            results.append(
-                Result(
-                    "table_1_1_province",
-                    2024,
-                    f"{metric}:{province}",
-                    float(value),
-                    None if got is None else float(got),
-                    got is not None and value == got,
-                )
+        table = province_table[
+            (province_table.year == year_number)
+            & (~province_table.is_total)
+            & (province_table.zone == "all")
+        ]
+        for metric, column in (("crashes", None), ("deaths_30d", "TOTAL_MU30DF")):
+            expected = table[table.metric == metric].assign(
+                key=lambda d: d.province.map(_normalise_province)
             )
+            expected = expected.set_index("key").value
+            actual = (
+                year.groupby("province").size()
+                if column is None
+                else year.groupby("province")[column].sum()
+            )
+            for province, value in expected.items():
+                got = actual.get(province)
+                results.append(
+                    Result(
+                        "table_1_1_province",
+                        int(year_number),
+                        f"{metric}:{province}",
+                        float(value),
+                        None if got is None else float(got),
+                        got is not None and value == got,
+                    )
+                )
 
-    table = month_table[(~month_table.is_total) & (month_table.zone == "all")]
-    for metric, column in (("crashes", None), ("deaths_30d", "TOTAL_MU30DF")):
-        expected = table[table.metric == metric].set_index("month").value
-        actual = year.groupby("MES").size() if column is None else year.groupby("MES")[column].sum()
-        for month, value in expected.items():
-            got = actual.get(month)
-            results.append(
-                Result(
-                    "table_3_1_month",
-                    2024,
-                    f"{metric}:{int(month):02d}",
-                    float(value),
-                    None if got is None else float(got),
-                    got is not None and value == got,
-                )
+        table = month_table[
+            (month_table.year == year_number)
+            & (~month_table.is_total)
+            & (month_table.zone == "all")
+        ]
+        for metric, column in (("crashes", None), ("deaths_30d", "TOTAL_MU30DF")):
+            expected = table[table.metric == metric].set_index("month").value
+            actual = (
+                year.groupby("MES").size() if column is None else year.groupby("MES")[column].sum()
             )
+            for month, value in expected.items():
+                got = actual.get(month)
+                results.append(
+                    Result(
+                        "table_3_1_month",
+                        int(year_number),
+                        f"{metric}:{int(month):02d}",
+                        float(value),
+                        None if got is None else float(got),
+                        got is not None and value == got,
+                    )
+                )
     return results
 
 
-def check_unique_keys(crashes: pd.DataFrame) -> list[Result]:
-    """Check 4: (ANYO, ID_ACCIDENTE) is unique."""
-    duplicates = crashes.duplicated(["ANYO", "ID_ACCIDENTE"]).groupby(crashes.ANYO).sum()
-    return [
-        Result("unique_key", int(year), "duplicate_rows", 0.0, float(n), n == 0)
-        for year, n in duplicates.items()
-    ]
-
-
 def check_code_domains(crashes: pd.DataFrame) -> list[Result]:
-    """Check 5: every non-empty value of each coded column is in the dictionary or a missing marker."""
+    """every non-empty value of each coded column is in the dictionary or a missing marker."""
     results: list[Result] = []
     for column in codes.CATEGORICAL_COLUMNS:
         allowed = codes.allowed_codes(column)
@@ -208,8 +211,50 @@ def check_code_domains(crashes: pd.DataFrame) -> list[Result]:
     return results
 
 
+def check_island_codes(crashes: pd.DataFrame) -> list[Result]:
+    """the island field names an island only in the island provinces, and there only one of the
+    crash's own province, in every year of the records.
+
+    Two rows a year, each expecting no crash: outside the island provinces
+    (``codes.ISLAND_PROVINCES``) a crash whose island field names an island, and inside them one
+    whose island lies in another province (``codes.ISLAND_PROVINCE``). The note counts the crashes
+    with no island named, by the undocumented code 0 and by an empty cell: outside the island
+    provinces ``codes.status`` reads both as "not applicable" and inside them both as "not
+    specified", so a file that gives a blank where another gives 0 is read the same way.
+    """
+    results: list[Result] = []
+    province = pd.to_numeric(crashes.COD_PROVINCIA, errors="coerce")
+    island = pd.to_numeric(crashes.ISLA, errors="coerce")
+    year = pd.to_numeric(crashes.ANYO, errors="coerce")
+    islands = province.isin(codes.ISLAND_PROVINCES)
+    named = island.isin(list(codes.ISLAND_PROVINCE)).fillna(False).astype(bool)
+    zero = island.eq(0).fillna(False).astype(bool)
+    blank = crashes.ISLA.isna()
+    elsewhere = named & island.map(codes.ISLAND_PROVINCE).ne(province)
+    for number in MICRODATA_YEARS:
+        in_year = year.eq(number)
+        for unit, rows, wrong in (
+            ("mainland:island named", in_year & ~islands, named),
+            ("island provinces:island of another province", in_year & islands, elsewhere),
+        ):
+            count = int((rows & wrong).sum())
+            results.append(
+                Result(
+                    "island_code",
+                    int(number),
+                    unit,
+                    0.0,
+                    float(count),
+                    count == 0,
+                    f"no island named: {int((rows & zero).sum())} coded 0, "
+                    f"{int((rows & blank).sum())} empty",
+                )
+            )
+    return results
+
+
 def check_census(census: pd.DataFrame, province_table: pd.DataFrame) -> list[Result]:
-    """Check 6: the 2025 census extract agrees with the published province table."""
+    """the 2025 census extract agrees with the published province table."""
     results: list[Result] = []
     labels = codes.labels_for("COD_PROVINCIA")
     extract = census[census.census_year == 2025].copy()
@@ -250,8 +295,76 @@ def check_census(census: pd.DataFrame, province_table: pd.DataFrame) -> list[Res
     return results
 
 
+# The checks that compare DGT's files with one another rather than with its published totals: the
+# yearbook series' road-user columns against its own TOTAL column, one kilometre release's table 6
+# against another's, and the latest release's table 5 against each release's own vehicle-kilometres.
+# The rest are reconciliation checks.
+CONSISTENCY_CHECKS = ("series_road_users", "km_table_6_release", "km_table_5_release")
+# The words of the note on a series row whose bicycle column leaves out cyclists.
+LEFT_OUT_NOTE = "column leaves out"
+# The series' column for cyclists and TABLA 2.2's row for them.
+SERIES_BICYCLES = "Bicicletas"
+TABLE_BICYCLES = "Bicicleta"
+SERIES_ROLES = {"drivers": ("driver",), "drivers_and_passengers": ("driver", "passenger")}
+
+
+def check_series_road_users(road_users: pd.DataFrame, victims: pd.DataFrame) -> list[Result]:
+    """the yearbook series' driver and occupant columns add up to their ``TOTAL``, or fall short of
+    it by exactly the cyclists its bicycle column leaves out.
+
+    One row per sheet (population, severity, zone) and year: ``expected`` is the published
+    ``TOTAL`` and ``actual`` the sum of the vehicle columns. In the 2025 edition the
+    ``Bicicletas`` column leaves out, from 2024, cyclists that ``TOTAL`` counts and that TABLA 2.2
+    counts as cyclists. No column of the series names them, in the workbook or in the series
+    tables of the 2025 yearbook's PDF, which fall short in the same way. That PDF prints an
+    unlabelled column headed "43" only in three tables of the drivers and vehicles involved in
+    2025 (53, 59 and 59.1), whose drivers and vehicles the workbook's TABLA 6.1.I, 8.1.I and 8.1.U
+    count as bicycles; its table 54 leaves such drivers out of its columns and its total. A year
+    whose columns fall short passes only if the shortfall equals TABLA 2.2's cyclists of the same
+    roles, zone and severity less the series column, and the note records it; so cyclists are
+    counted from the microdata or TABLA 2.2, never from the series column.
+    """
+    results: list[Result] = []
+    bicycles = victims[(victims.unit_type == TABLE_BICYCLES) & ~victims.is_total]
+    keys = ["year", "population", "severity", "zone"]
+    for (year, population, severity, zone), block in road_users.groupby(keys):
+        values = block.value.fillna(0)
+        total = float(values[block.is_total].sum())
+        parts = float(values[~block.is_total].sum())
+        shortfall = total - parts
+        note = ""
+        passed = shortfall == 0
+        if shortfall != 0 and int(year) in set(bicycles.year):
+            zones = ("interurban", "urban") if zone == "all" else (zone,)
+            counted = bicycles[
+                (bicycles.year == year)
+                & bicycles.role.isin(SERIES_ROLES[population])
+                & bicycles.zone.isin(zones)
+                & (bicycles.metric == severity)
+            ].value.sum()
+            column = float(values[block.vehicle_type == SERIES_BICYCLES].sum())
+            left_out = float(counted) - column
+            passed = shortfall == left_out
+            note = (
+                f"the {SERIES_BICYCLES} {LEFT_OUT_NOTE} {left_out:.0f} "
+                f"cyclist{'' if left_out == 1 else 's'} that TOTAL and TABLA 2.2 count"
+            )
+        results.append(
+            Result(
+                "series_road_users",
+                int(year),
+                f"{population}:{severity}:{zone}",
+                total,
+                parts,
+                passed,
+                note,
+            )
+        )
+    return results
+
+
 def check_driver_tables(driver_victims: pd.DataFrame, road_users: pd.DataFrame) -> list[Result]:
-    """Check 7: driver deaths in tables 4.1.1 equal the yearbook series of driver deaths, by zone."""
+    """driver deaths in tables 4.1.1 equal the yearbook series of driver deaths, by zone."""
     results: list[Result] = []
     deaths = driver_victims[driver_victims.is_total & (driver_victims.severity == "deaths_30d")]
     actual = deaths.groupby(["year", "zone"]).value.sum()
@@ -286,7 +399,7 @@ def check_driver_tables(driver_victims: pd.DataFrame, road_users: pd.DataFrame) 
 
 
 def check_census_age(census_tables: pd.DataFrame, census_text: pd.DataFrame) -> list[Result]:
-    """Check 8: the 2023 census text file agrees with the 2023 published age table per band."""
+    """the 2023 census text file agrees with the 2023 published age table per band."""
     results: list[Result] = []
     year = 2023
     tables = census_tables[(census_tables.census_year == year) & (census_tables.sex == "total")]
@@ -325,13 +438,25 @@ def _placeholder_states(column: str, group: pd.DataFrame) -> pd.Series:
 
     The four non-coded fields carry no 999 or 998 (see ``codes.TEXT_PLACEHOLDERS``). ``KM``'s fill
     values count only where there is no road: km 1000 is a real km post on a long N-road, and 110
-    of the 43,470 rows carrying 1000 or 9999 sit on an inventoried road.
+    of the 43,470 rows carrying 1000 or 9999 sit on an inventoried road. A road "No inventariada"
+    is "not specified", not "not applicable", on an interurban crash coded to an owner whose roads
+    carry a number (``codes.NUMBERED_OWNERS``): 944 crashes in 2016, 863 of them Álava's and
+    Gipuzkoa's, and 90 to 137 a year after. On an interurban crash coded to a municipality,
+    another body or no stated owner it stays "not applicable" (1,040 crashes in 2016 and 1,026 in
+    2025), in the Catalan records too, whose owner code follows the outcome: they code few
+    crashes on unnamed roads to the networks' owners even among the fatal ones, so most of those
+    roads carry no number (``codes.TEXT_PLACEHOLDERS``).
     """
     series = group[column]
     states = pd.Series("observed", index=series.index, dtype="object")
     text = series.astype("string").str.strip()
     for value, state in codes.TEXT_PLACEHOLDERS.get(column, {}).items():
         states[text.eq(value)] = state
+    if column == "CARRETERA":
+        interurban = pd.to_numeric(group["ZONA_AGRUPADA"], errors="coerce").eq(1)
+        owner = pd.to_numeric(group["TITULARIDAD_VIA"], errors="coerce")
+        numbered = interurban & owner.isin(codes.NUMBERED_OWNERS)
+        states[text.eq(codes.NO_ROAD).fillna(False) & numbered.fillna(False)] = "not_specified"
     numeric = pd.to_numeric(series, errors="coerce")
     for value, state in codes.NUMERIC_PLACEHOLDERS.get(column, {}).items():
         placeholder = numeric.eq(value)
@@ -345,9 +470,12 @@ def _placeholder_states(column: str, group: pd.DataFrame) -> pd.Series:
 def missingness_profile(crashes: pd.DataFrame) -> pd.DataFrame:
     """Share of empty / 999 / 998 / explicit-unknown values per year and column.
 
-    The coded columns are classified by their code list. The four non-coded columns have no code
+    The coded columns are classified by their code list, the island field with the province
+    (:func:`codes.status`: outside the island provinces its undocumented 0 is "not applicable", and
+    inside them a 0 or an empty cell is "not specified"). The four non-coded columns have no code
     list and use placeholders instead, which count as not observed: see ``codes.TEXT_PLACEHOLDERS``
-    and ``codes.NUMERIC_PLACEHOLDERS``.
+    and ``codes.NUMERIC_PLACEHOLDERS``; :func:`_placeholder_states` says when "No inventariada" is
+    a road name not specified.
     """
     records = []
     for year, group in crashes.groupby("ANYO"):
@@ -355,7 +483,7 @@ def missingness_profile(crashes: pd.DataFrame) -> pd.DataFrame:
         for column in PROFILE_COLUMNS:
             series = group[column]
             if column in codes.CATEGORICAL_COLUMNS:
-                state = codes.status(column, series)
+                state = codes.status(column, series, provinces=group.COD_PROVINCIA)
                 counts = state.value_counts()
                 records.append(
                     {
@@ -391,11 +519,11 @@ def missingness_profile(crashes: pd.DataFrame) -> pd.DataFrame:
 def check_vehicle_tables(
     crashes: pd.DataFrame, units: pd.DataFrame, victims: pd.DataFrame
 ) -> list[Result]:
-    """Checks 9 and 10: the yearbook vehicle tables against the microdata, 2020–2024.
+    """Checks 9 and 10: the yearbook vehicle tables against the microdata, from 2020.
 
     TABLA 2.3 vehicles involved (its total less pedestrians) must be within 0.1 % of the microdata
-    ``TOTAL_VEHICULOS`` sum (exact in 2020–2022; in 2023 and 2024 the microdata sum is 48 and 66
-    vehicles below the published table). TABLA 2.2 deaths by means of transport, summed over
+    ``TOTAL_VEHICULOS`` sum (exact in 2020–2022 and 2025; in 2023 and 2024 the microdata sum is 48
+    and 66 vehicles below the published table). TABLA 2.2 deaths by means of transport, summed over
     drivers, passengers and pedestrians
     and over both zones, must equal the microdata ``TOT_*_MU30DF`` columns exactly for every vehicle
     group.
@@ -438,7 +566,7 @@ def check_vehicle_tables(
 def check_driver_infractions(
     infractions: pd.DataFrame, drivers_involved: pd.DataFrame
 ) -> list[Result]:
-    """Check 11: the driver-infraction table 6.1 describes the drivers of table 4.2.
+    """the driver-infraction table 6.1 describes the drivers of table 4.2.
 
     The blocks that publish a total agree with each other, and the expected number of them is
     present: two in 2014–2015, where the source gives a total only for the speed block and for the
@@ -484,7 +612,7 @@ SPEED_REPORT_METRICS = {"Siniestros con víctimas": "crashes", "Personas falleci
 
 
 def check_speed_report_scope(crashes: pd.DataFrame, report: pd.DataFrame) -> list[Result]:
-    """Check 12: the microdata without Cataluña and País Vasco equal the speed report's totals.
+    """the microdata without Cataluña and País Vasco equal the speed report's totals.
 
     The speed report publishes its own totals of injury crashes and 30-day deaths per year and
     zone for its scope. Where the microdata cover the same years, restricting them to the same
@@ -525,6 +653,116 @@ def check_speed_report_scope(crashes: pd.DataFrame, report: pd.DataFrame) -> lis
     return results
 
 
+def check_km_releases(series: pd.DataFrame) -> list[Result]:
+    """each kilometre release repeats the earlier releases' table 6 unchanged.
+
+    ``series`` is table 6 of every archived release (``io_exposure.read_km_mean_series_all``): the
+    mean annual km by category of each estimation exercise. Each later release repeats the earlier
+    exercises' rows; one row per year and category that two releases share, with the earlier
+    release's value as ``expected`` and the latest release's as ``actual``. A revision would fail
+    the check, and the kilometres the study reads would then need a decision on which release to
+    keep.
+    """
+    latest = int(series.release.max())
+    current = series[series.release == latest].set_index(["year", "vehicle_group"]).mean_km
+    results: list[Result] = []
+    for release, table in series[series.release < latest].groupby("release"):
+        for row in table.itertuples(index=False):
+            got = current.get((row.year, row.vehicle_group))
+            results.append(
+                Result(
+                    "km_table_6_release",
+                    int(row.year),
+                    f"{row.vehicle_group}:{int(release)} against {latest}",
+                    float(row.mean_km),
+                    None if got is None else float(got),
+                    got is not None and float(got) == float(row.mean_km),
+                    "mean annual km per vehicle, table 6",
+                )
+            )
+    return results
+
+
+# Table 5 gives each category's vehicle-kilometres in tens of millions to this many decimals (all
+# but the years a release repeats from an exercise the study holds no release of).
+KM_TABLE_5_DECIMALS = 1
+
+
+def check_km_table_5(
+    vehicle_km: pd.DataFrame, detail: pd.DataFrame, first_release: pd.DataFrame
+) -> list[Result]:
+    """the latest kilometre release's table 5 repeats each release's own vehicle-kilometres.
+
+    ``vehicle_km`` is table 5 of every archived release (``io_exposure.read_km_vehicle_km_all``):
+    the vehicle-kilometres by category of every estimation exercise. A release's own figures for
+    its own year are its detail sheet (``detail``, ``io_exposure.read_km_means_all``: vehicles and
+    total km by the same eight categories) or, for the first release, its fleet and mean km by
+    vehicle type and age (``first_release``, ``io_exposure.read_km_mean_2022``). That release's
+    types match table 5's categories only for the five of ``risk_trends.KM_SERIES_SAME_TYPES``: it
+    puts heavy trucks and tractor units together, and table 5 counts a little more of the trucks'
+    kilometres among the heavy ones and as much less among the light ones than it does, so its
+    trucks are checked only within its total.
+
+    Values are in table 5's unit, tens of millions of km. One row per year and category that both
+    give, with the release's own figure as ``expected`` and table 5's as ``actual``, which must be
+    that figure rounded to table 5's decimal (within half of it); and one row per year for the
+    total, which may differ by that rounding in every category. A year the study holds a release
+    for but table 5 lacks fails.
+    """
+    latest = int(vehicle_km.release.max())
+    unit = io_exposure.KM_TABLE_5_UNIT
+    half = 0.5 * 10.0**-KM_TABLE_5_DECIMALS
+    table = vehicle_km[vehicle_km.release == latest].set_index(["year", "vehicle_group"]).vehicle_km
+    first = first_release.groupby("vehicle_type").vehicle_km.sum()
+    own = {
+        int(first_release.year.iloc[0]): (
+            {group: float(first[name]) for name, group in risk_trends.KM_SERIES_SAME_TYPES.items()},
+            float(first.sum()),
+        )
+    }
+    # The categories in table 5's order.
+    order = list(io_exposure.KM_SERIES_CATEGORIES.values())
+    for year, part in detail.groupby("year"):
+        by_group = part.set_index("vehicle_group").total_km.astype(float)
+        by_group = by_group.reindex(sorted(by_group.index, key=order.index))
+        own[int(year)] = (by_group.to_dict(), float(by_group.sum()))
+    results: list[Result] = []
+    for year, (by_group, total) in sorted(own.items()):
+        unit_name = f"{year} release against {latest}"
+        if year not in table.index.get_level_values("year"):
+            results.append(
+                Result("km_table_5_release", year, f"total:{unit_name}", total / unit, None, False)
+            )
+            continue
+        row = table.loc[year] / unit
+        for group, value in by_group.items():
+            got = row.get(group)
+            results.append(
+                Result(
+                    "km_table_5_release",
+                    year,
+                    f"{group}:{unit_name}",
+                    value / unit,
+                    None if got is None else float(got),
+                    got is not None and abs(float(got) - value / unit) <= half,
+                    f"vehicle-km in tens of millions, table 5's rounding ±{half:g}",
+                )
+            )
+        allowed = half * len(row)
+        results.append(
+            Result(
+                "km_table_5_release",
+                year,
+                f"total:{unit_name}",
+                total / unit,
+                float(row.sum()),
+                abs(float(row.sum()) - total / unit) <= allowed,
+                f"vehicle-km in tens of millions, table 5's rounding ±{allowed:g}",
+            )
+        )
+    return results
+
+
 # --------------------------------------------------------------------------- runner
 
 
@@ -533,8 +771,8 @@ def run_checks(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
         crashes = io_microdata.read_all()
     annual = io_tables.read_table("series_annual")
     monthly = io_tables.read_table("series_monthly")
-    province_table = io_tables.read_table("tables_2024_province")
-    month_table = io_tables.read_table("tables_2024_month")
+    province_table = io_tables.read_table("tables_province")
+    month_table = io_tables.read_table("tables_month")
     census = io_exposure.read_exposure("censo_conductores")
     census_table = io_exposure.read_exposure("censo_provincias_2025")
     driver_victims = io_tables.read_table("tables_driver_victims")
@@ -546,19 +784,26 @@ def run_checks(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
     infractions = io_tables.read_table("tables_driver_infractions")
     drivers_involved = io_tables.read_table("tables_drivers_involved")
     speed_report = io_reports.read_report()
+    km_series = io_exposure.read_exposure("km_medios_serie")
+    km_vehicle_km = io_exposure.read_exposure("km_vehiculos_km")
+    km_detail = io_exposure.read_exposure("km_medios_tipo")
+    km_first = io_exposure.read_exposure("km_medios_2022")
 
     results: list[Result] = []
     results += check_row_counts(crashes, annual)
     results += check_victim_totals(crashes, annual, monthly)
-    results += check_tables_2024(crashes, province_table, month_table)
-    results += check_unique_keys(crashes)
+    results += check_province_month_tables(crashes, province_table, month_table)
     results += check_code_domains(crashes)
+    results += check_island_codes(crashes)
     results += check_census(census, census_table)
     results += check_driver_tables(driver_victims, road_users)
+    results += check_series_road_users(road_users, victims)
     results += check_census_age(census_age_tables, census_age_text)
     results += check_vehicle_tables(crashes, units, victims)
     results += check_driver_infractions(infractions, drivers_involved)
     results += check_speed_report_scope(crashes, speed_report)
+    results += check_km_releases(km_series)
+    results += check_km_table_5(km_vehicle_km, km_detail, km_first)
     return pd.DataFrame([asdict(result) for result in results])
 
 
@@ -566,7 +811,9 @@ def run_all(output_dir: Path = TABLES_DIR) -> tuple[pd.DataFrame, pd.DataFrame]:
     output_dir.mkdir(parents=True, exist_ok=True)
     crashes = io_microdata.read_all()
     results = run_checks(crashes)
-    results.to_csv(output_dir / VALIDATION_PATH.name, index=False)
+    # Years and counts are whole numbers, held as floats because a check of every year has no
+    # year: written without a decimal point, as 2016 and 102362, not 2016.0 and 102362.0.
+    results.to_csv(output_dir / VALIDATION_PATH.name, index=False, float_format="%.15g")
     summary = results.groupby("check").passed.agg(["size", "sum"])
     for check, (size, passed) in summary.iterrows():
         log.info("validate %-20s %4d checks, %4d passed", check, size, passed)

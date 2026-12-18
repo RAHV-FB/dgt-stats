@@ -1,34 +1,51 @@
 # Reports
 
-Result tables, figures and captions, all committed and rebuilt from the raw files by:
+Result tables and figures, all committed. Each is rebuilt from the raw files and must match the
+committed copy.
 
-- `scripts/ingest.py validate`: `validation.csv` and `missingness_by_year.csv`;
-- `scripts/model.py`: the `q3_*` tables (the supporting association analysis of DGT records);
-- `scripts/microdata.py`: the regional and validation tables, `data_inventory` (inventory),
-  `mq_*` (quality), `cat_*` and `bcn_*` (descriptive), `ml_*` (source models, rule baselines,
-  transfer tests, diagnosis, outward path and model decisions), `dgt_audit_*` (DGT microdata
-  audit), `gen_*` (representativeness and cross-source register) and `source_comparison`;
-- `scripts/severity_calculator.py`: the model review (`review_*`) and the calculator's model
-  (`sev_*`);
-- `scripts/emef.py`: the EMEF checks and car-driving exposure by age (`emef_*`), under the survey's
-  rule that no estimate resting on fewer than 20 sample observations is published;
-- `scripts/exposure_risk.py`: car drivers involved per kilometre by age (`risk_national_*`,
-  `risk_barcelona_*`, `risk_older_*` and the other driver-age `risk_*` tables) and the Madrid
-  survey's age profile (`edm_*`);
-- `scripts/analyse.py all`: every other national table (`risk_*` 2019–2024, `longrun_*`,
-  `season_*`, `drivers_*` and `q7_*` age and sex, `q6_*` vehicles, `speed_*` and `q9_*` speed,
-  `factor_*`, `road_class_*`, `q1_*`, `q2_*` and the supporting `q8_*` 2006 tables), the SVG
-  figures and `figures/captions.json`;
-- `scripts/analyse.py withdrawn`: the `forecast_*` tables of the withdrawn monthly deaths
-  forecast, the record behind its model card and the model review; no page reads or links them.
+## Tables (`tables/`)
 
-- `tables/`: the result tables;
-- `figures/`: one SVG per figure and `captions.json`, which records the source, period and metric
-  definition of each figure and the n where one applies.
+| Written by | Table families |
+|---|---|
+| `scripts/ingest.py validate` | `validation`, `missingness_by_year` |
+| `scripts/model.py` | `q3_*` (associations with crash severity) |
+| `scripts/analyse.py tables` | `risk_*` (2019 onwards), `longrun_*`, `season_*`, `drivers_*`, `q6_*` (vehicles), `speed_*`, `q9_*`, `factor_*`, `road_class_*`, `q2_*`, `q8_*` (2006), `explore_dgt_crashes` (the crash explorer) |
+| `scripts/microdata.py` | `mq_*` (data quality), `cat_*` and `bcn_*` (descriptive), `ml_recording_artefacts`, `source_comparison`; `analyse` also writes `gen_coding_by_region` and `dgt_audit_*` |
+| `scripts/severity_model.py` | `sev_*` (the Catalan model and its evaluation) |
+| `scripts/emef.py` | `emef_*` (car-driving distance by age) |
+| `scripts/exposure_risk.py` | `risk_national_*`, `risk_barcelona_*`, `risk_older_*` and the other driver-age `risk_*` tables; `risk_national_ranges` holds the ranges across assumptions |
 
-The site reads only these files: `scripts/build_site.py` copies into `site/figures/` the SVGs a
-page shows and into `site/tables/` the tables a page links as a download, so a reader can get the
-full result behind a figure without leaving the page. A table no page links (a withdrawn
-analysis's record, such as `forecast_*.csv` and `review_forecast.csv`, or a check behind a
-generated document) stays here and is not published, and a page that links a missing table stops
-the build. Neither copy is committed.
+The EMEF survey's dictionaries allow an estimate to be published only if it rests on at least 20
+sample observations, and a table only if at least 60% of its cells do, and ask that a cell that may
+not be published be marked "..". The tables built from the survey meet both conditions; a cell the
+rule withholds is left empty, with the count of respondents it would rest on beside it.
+
+## Figures (`figures/`)
+
+One SVG per figure, a narrow variant in `narrow/`, and `captions.json` and `titles.json`, which
+record the source, period and metric of each figure. They are written by
+`scripts/analyse.py figures`.
+
+## Use
+
+The site reads these files and, for coverage years, file dates and code labels, a few tracked raw
+files (the manifest, DGT's dictionary, the INE population files and the toll-motorway series); it
+needs none of the data layers. `scripts/build_site.py` copies the SVGs a page shows into
+`site/figures/` and the tables a page links into `site/tables/`, each with a UTF-8 byte-order mark
+in front so that a spreadsheet reads its accented letters; the copies here carry none. A page that
+links a missing table stops the build. Neither copy is committed. Every committed table is read by
+a page, a figure, the findings document or a test.
+
+The site's downloads page (`site/downloads.html`) describes every table a page links: what one row
+is, which sources it is computed from, and what each column holds, with its unit, death window and
+the kind of each interval. The descriptions are in `src/dgt_stats/dictionary.py`. The build stops
+if a linked table, or a column of one, has no description, if a description names a column the
+table no longer has, or if a page shows a figure without linking the tables the figure is drawn
+from (`dictionary.FIGURE_TABLES`), so that the result behind every figure can be downloaded from
+the page that shows it.
+
+## Reuse
+
+The tables are not covered by the code's MIT licence. They are the study's calculations from the
+sources in `data/raw/`, and each may be reused on the terms of the sources it is computed from,
+which the downloads page names for every table and sets out source by source.

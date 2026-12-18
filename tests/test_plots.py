@@ -9,16 +9,14 @@ import pandas as pd
 import pytest
 
 from dgt_stats import figures, plots, summaries
+from dgt_stats.exposure_risk.ranges import span_text
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import TABLES_DIR
 
 # build_all writes these from the summary tables plus missingness_by_year.csv; the Q3 ones need
 # the model tables.
 EXPECTED_FIGURES = {
-    "r1_risk_change",
     "l1_trend_projection",
-    "l2_observed_over_trend",
-    "l3_frequency_severity",
     "l4_km_against_fuel",
     "m1_season_profile",
     "m2_month_effects",
@@ -26,7 +24,6 @@ EXPECTED_FIGURES = {
     "a3_sex_ratios",
     "f1_speed_severity",
     "f2_factor_shares",
-    "c3_speed_status",
     "v1_per_vehicle_vs_per_km",
     "p1_points_series",
     "p2_july_placebos",
@@ -34,7 +31,6 @@ EXPECTED_FIGURES = {
 }
 EXPECTED_MODEL_FIGURES = {
     "s1_forest_fatal",
-    "s2_adverse_conditions",
 }
 # The driver-age figures, drawn from the committed risk tables (scripts/exposure_risk.py).
 EXPECTED_DRIVER_FIGURES = (
@@ -42,8 +38,8 @@ EXPECTED_DRIVER_FIGURES = (
     if (TABLES_DIR / "risk_national_rates.csv").exists()
     else set()
 )
-# The calculator's predicted-against-observed figure, drawn when its table is committed.
-EXPECTED_CALCULATOR_FIGURES = (
+# The severity model's predicted-against-observed figure, drawn when its table is committed.
+EXPECTED_SEVERITY_MODEL_FIGURES = (
     {"sev1_predicted_observed"} if (TABLES_DIR / "sev_calibration.csv").exists() else set()
 )
 _TABLES_PRESENT = all(
@@ -56,25 +52,6 @@ def _svg_ok(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     assert "<svg" in text and len(text) > 1_000
     assert "dc:date" not in text  # no date stamp, so an unchanged figure does not churn on rebuild
-
-
-def test_line_series_single_and_multi(tmp_path: Path) -> None:
-    frame = pd.DataFrame({"year": range(2016, 2025), "value": range(9)})
-    _svg_ok(plots.line_series(frame, "year", "value", tmp_path / "one.svg", "One"))
-    multi = pd.concat(
-        [frame.assign(zone="Urban"), frame.assign(zone="Interurban", value=frame.value * 2)]
-    )
-    out = plots.line_series(
-        multi, "year", "value", tmp_path / "two.svg", "Two", series="zone", percent=False
-    )
-    _svg_ok(out)
-    assert "Interurban" in out.read_text(encoding="utf-8")
-
-
-def test_line_series_refuses_more_series_than_colours(tmp_path: Path) -> None:
-    frame = pd.DataFrame({"x": [1] * 9, "y": range(9), "s": [f"s{i}" for i in range(9)]})
-    with pytest.raises(ValueError):
-        plots.line_series(frame, "x", "y", tmp_path / "bad.svg", "Bad", series="s")
 
 
 def test_bar_shares_and_heatmap(tmp_path: Path) -> None:
@@ -116,17 +93,6 @@ def _profile(rows: list[tuple[str, dict[str, float]]]) -> pd.DataFrame:
     return pd.DataFrame(records)
 
 
-def _applicability(rows: list[tuple[str, int, int]]) -> pd.DataFrame:
-    """The audited fields' table (``missingness_where_applicable``) for one year of 1000 crashes:
-    each field with the crashes it applies to and those with a value recorded."""
-    return pd.DataFrame(
-        [
-            {"year": 2020, "column": column, "rows": 1000, "applies": applies, "recorded": recorded}
-            for column, applies, recorded in rows
-        ]
-    )
-
-
 def test_the_missing_values_chart_leaves_not_applicable_out() -> None:
     from dgt_stats import codes
 
@@ -135,84 +101,38 @@ def test_the_missing_values_chart_leaves_not_applicable_out() -> None:
             ("DIA_SEMANA", {}),
             # The dictionary defines the island's empty cell as "No aplica".
             ("ISLA", {"empty": 0.9, "not_specified": 0.02}),
-            # Fields the audit examines: their shares in this table are not read.
+            # 998: left out of the denominator.
             ("ACERA", {"not_applicable": 0.8, "not_specified": 0.05}),
+            # A presence field: every crash is recorded, a blank being the recorded "no".
             ("CONDICION_NIEBLA", {"empty": 0.9}),
+            # The junction type, the right-of-way flags and the crossing road are not drawn.
             ("NUDO_INFO", {"empty": 0.6}),
             ("CARRETERA_CRUCE", {"empty": 0.97}),
             *[(column, {"not_specified": 0.6}) for column in codes.PRIORI_COLUMNS],
         ]
     )
-    applicability = _applicability(
-        [
-            ("DIA_SEMANA", 1000, 1000),
-            # 998: left out of the denominator.
-            ("ACERA", 200, 150),
-            # A presence field: every crash is recorded, a blank being the recorded "no".
-            ("CONDICION_NIEBLA", 1000, 1000),
-            # Not applicable away from a junction.
-            ("NUDO_INFO", 400, 380),
-            # The crossing road, like the junction fields, applies only at a junction.
-            ("CARRETERA_CRUCE", 400, 30),
-            *[(column, 450, 360 + i // 10) for i, column in enumerate(codes.PRIORI_COLUMNS)],
-        ]
-    )
-    shown = figures.recorded_where_applicable(profile, applicability)[2020]
+    shown = figures.recorded_where_applicable(profile)[2020]
     names = figures.MISSINGNESS_FIELDS
     assert shown[names["ACERA"]] == pytest.approx(0.75)
     assert shown[names["ISLA"]] == pytest.approx(0.08 / 0.1)
     assert shown[names["CONDICION_NIEBLA"]] == pytest.approx(1.0)
-    assert shown[names["NUDO_INFO"]] == pytest.approx(0.95)
-    assert shown[names["CARRETERA_CRUCE"]] == pytest.approx(0.075)
-    # The right-of-way flags share one row, and no raw field name is left.
-    row = figures.priority_row(len(codes.PRIORI_COLUMNS))
-    assert shown[row] == pytest.approx(0.8, abs=0.01)
+    assert len(shown) == 4
     assert not any("_" in label for label in shown.index)
     # Most completely recorded first.
     assert list(shown) == sorted(shown, reverse=True)
-    # Flags that are no longer recorded together stop the build.
-    apart = applicability.copy()
-    apart.loc[apart.column == "PRIORI_OTRA", "recorded"] = 450
+    # A field without an English name stops the build.
     with pytest.raises(ValueError):
-        figures.recorded_where_applicable(profile, apart)
-    # So does a field without an English name, or tables of different years.
-    with pytest.raises(ValueError):
-        figures.recorded_where_applicable(
-            _profile([("NEW_FIELD", {})]), _applicability([("DIA_SEMANA", 1000, 1000)])
-        )
-    with pytest.raises(ValueError):
-        figures.recorded_where_applicable(profile, applicability.assign(year=2021))
+        figures.recorded_where_applicable(_profile([("NEW_FIELD", {})]))
 
 
-def test_the_missing_values_chart_reads_the_audit_rule() -> None:
-    """On the committed tables, the chart's audited rows are the audit's: the fog and strong-wind
-    fields are always recorded, and, with the inverted Catalan junction flag read the other way
-    round, the junction fields are not recorded less often in the inverted years."""
+def test_the_missing_values_chart_reads_fog_and_wind_as_always_recorded() -> None:
     profile_path = TABLES_DIR / "missingness_by_year.csv"
-    audited_path = TABLES_DIR / "missingness_where_applicable.csv"
-    junctions_path = TABLES_DIR / "dgt_audit_junction_coding.csv"
-    if not (profile_path.exists() and audited_path.exists() and junctions_path.exists()):
-        pytest.skip("the missing-values tables are not built")
-    applicability = pd.read_csv(audited_path)
-    shown = figures.recorded_where_applicable(pd.read_csv(profile_path), applicability)
+    if not profile_path.exists():
+        pytest.skip("the missing-values table is not built")
+    shown = figures.recorded_where_applicable(pd.read_csv(profile_path))
     names = figures.MISSINGNESS_FIELDS
     assert (shown.loc[[names["CONDICION_NIEBLA"], names["CONDICION_VIENTO"]]] == 1).all().all()
-    junctions = pd.read_csv(junctions_path)
-    years = figures.inverted_junction_years(shown, junctions)
-    assert years == [2023, 2024]
-    for column in ("NUDO_INFO", "CARRETERA_CRUCE"):
-        rows = applicability[applicability.column == column]
-        assert (rows.applies < rows.rows).all()
-    # Read as published, the inverted years' junction type would fall far below every other
-    # year's; read the other way round, it does not.
-    junction_type = shown.loc[figures.MISSINGNESS_FIELDS["NUDO_INFO"]]
-    others = [year for year in shown.columns if year not in years]
-    assert junction_type[years].min() >= junction_type[others].min()
-    # A table that shows the drop is refused.
-    dropped = shown.copy()
-    dropped.loc[figures.MISSINGNESS_FIELDS["NUDO_INFO"], years] = 0.7
-    with pytest.raises(ValueError):
-        figures.inverted_junction_years(dropped, junctions)
+    assert not any(label.startswith(("Right of way", "Junction type")) for label in shown.index)
 
 
 def test_caption_format() -> None:
@@ -245,24 +165,6 @@ def test_series_styles_differ_beyond_colour() -> None:
     assert len({(s["linestyle"], s.get("marker")) for s in styles}) == len(styles)
 
 
-def test_line_series_with_band(tmp_path: Path) -> None:
-    frame = pd.DataFrame(
-        {
-            "year": list(range(2014, 2025)) * 2,
-            "band": ["65-74"] * 11 + ["75+"] * 11,
-            "value": list(range(11)) + list(range(5, 16)),
-        }
-    )
-    frame["low"] = frame.value - 1
-    frame["high"] = frame.value + 1
-    out = plots.line_series(
-        frame, "year", "value", tmp_path / "band.svg", "Band", series="band", band=("low", "high")
-    )
-    _svg_ok(out)
-    text = out.read_text(encoding="utf-8")
-    assert "65-74" in text and "75+" in text  # both series are labelled
-
-
 def test_dot_interval(tmp_path: Path) -> None:
     frame = pd.DataFrame(
         {"name": list("abcdef"), "v": [1, 3, 2, 5, 4, 6], "lo": [0.5] * 6, "hi": [7] * 6}
@@ -279,6 +181,56 @@ def test_dot_interval(tmp_path: Path) -> None:
         reference_label="Spain",
     )
     _svg_ok(out)
+
+
+def test_dot_interval_draws_a_range_behind_each_interval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A range across alternative assumptions is a broad light band behind the row's interval,
+    # taken into the axis; a conditional estimate is a hollow dot; the legend names what is drawn.
+    drawn = _capture_axes(monkeypatch)
+    frame = pd.DataFrame(
+        {
+            "name": ["young", "reference", "old"],
+            "v": [2.7, 1.0, 2.4],
+            "lo": [2.5, 1.0, 2.0],
+            "hi": [2.9, 1.0, 3.0],
+            "rlo": [1.5, float("nan"), 0.6],
+            "rhi": [3.6, float("nan"), 3.1],
+            "kind": ["focal", "reference", "conditional"],
+        }
+    )
+    out = plots.dot_interval(
+        frame,
+        "name",
+        "v",
+        "lo",
+        "hi",
+        tmp_path / "bands.svg",
+        "Bands",
+        reference=1.0,
+        reference_row="reference",
+        keep_order=True,
+        log=True,
+        style="kind",
+        range_low="rlo",
+        range_high="rhi",
+        legend={"focal": "Estimate", "conditional": "Conditional", "range": "Range"},
+    )
+    _svg_ok(out)
+    axis = drawn[0][0]
+    bands = [
+        c for c in axis.collections if list(c.get_linewidths()) == [plots.RANGE_BAND["linewidth"]]
+    ]
+    assert len(bands) == 2  # the reference row has no range
+    low, high = axis.get_xlim()
+    assert low < 0.6 and high > 3.6
+    # The range is read against the denser ticks: 0.75, 1.5 and 3 between the doublings.
+    assert {0.75, 1.5, 3.0} <= {round(t, 2) for t in axis.get_xticks()}
+    hollow = [line for line in axis.lines if line.get_markerfacecolor() == plots.SURFACE]
+    assert len(hollow) == 2  # the conditional estimate and the reference
+    legend = axis.get_legend()
+    assert [t.get_text() for t in legend.get_texts()] == ["Estimate", "Conditional", "Range"]
 
 
 def test_dot_interval_can_keep_its_ticks_on_whole_numbers(
@@ -381,6 +333,22 @@ def test_charts_embed_the_glyphs_of_their_serif(tmp_path: Path) -> None:
     assert {ord(c) for c in "Línea à(n=2)"} <= set(regular.getBestCmap())
     heading = TTFont(io.BytesIO(base64.b64decode(faces["600"])))
     assert {ord(c) for c in "Heading one"} <= set(heading.getBestCmap())
+
+
+def test_the_chart_fonts_hold_the_character_set_the_stylesheet_declares() -> None:
+    """scripts/build_fonts.py cuts the committed subsets to ``style.UNICODE_RANGE``: each chart
+    font holds every character of it that STIX Two Text has, and nothing else. The text font has
+    no ≈, ≠, ≤ or ≥, so a range changed without re-cutting the fonts fails here."""
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+
+    from dgt_stats.site.style import UNICODE_RANGE
+
+    declared = set(subset.parse_unicodes(UNICODE_RANGE))
+    for path in plots.CHART_FONT_FILES.values():
+        held = set(TTFont(path).getBestCmap())
+        assert held <= declared, path.name
+        assert declared - held == {ord(c) for c in "≈≠≤≥"}, path.name
 
 
 def test_forest_and_calibration(tmp_path: Path) -> None:
@@ -699,7 +667,7 @@ def test_build_all_writes_every_registered_figure(tmp_path: Path) -> None:
     expected = (
         EXPECTED_FIGURES
         | (EXPECTED_MODEL_FIGURES if summaries.model_tables_present() else set())
-        | EXPECTED_CALCULATOR_FIGURES
+        | EXPECTED_SEVERITY_MODEL_FIGURES
         | EXPECTED_DRIVER_FIGURES
         | set(regional)
     )
@@ -727,15 +695,36 @@ def test_build_all_writes_every_registered_figure(tmp_path: Path) -> None:
     assert captions["f1_speed_severity"].endswith(
         f"n = {n_speed:,} crashes with inappropriate speed recorded."
     )
-    n_drivers = int(frames["q9_infraction_shares"].query("zone == 'all'").total.sum())
-    assert captions["c3_speed_status"].endswith(f"n = {n_drivers:,} drivers.")
+    # The adjusted ratio's interval is for its weighting of the road types, not an allowance for
+    # how much they differ.
+    assert "is not a range for any one of them" in captions["f1_speed_severity"]
+    assert "also for the differences between road types" not in captions["f1_speed_severity"]
     if EXPECTED_DRIVER_FIGURES:
         severity = pd.read_csv(TABLES_DIR / "risk_severity_and_licences.csv")
         n_involved = int(severity[severity.group != "65+"].involved.sum())
         assert captions["dr2_killed_per_involved"].endswith(f"n = {n_involved:,} drivers involved.")
-        # The per-km chart shows each estimate and its sampling interval, no sensitivity bands.
-        assert "95% sampling intervals" in captions["dr1_involved_per_km"]
-        assert "sensitivity" not in captions["dr1_involved_per_km"].lower()
+        # The per-km chart shows each estimate, its sampling interval and its range under other
+        # assumptions; the caption says which figures rest on Madrid's split and where the range
+        # leaves a difference not established, and the chart's legend says what it draws.
+        caption = captions["dr1_involved_per_km"]
+        assert "95% sampling interval (line)" in caption
+        assert "range across alternative assumptions (band)" in caption
+        assert "conditional on it" in caption and "is not established" in caption
+        ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
+        older = ranges[(ranges.measure == "involved per km") & (ranges.group == "75+")].iloc[0]
+        # A range end that one decimal would print as 1.0 gets two (0.95 lies below 1).
+        span = span_text(older.range_min, older.range_max)
+        assert f"75 and over {older.ratio:.1f} (range {span})" in caption
+        for chart in (tmp_path, narrow):
+            labels = re.findall(
+                r"<text[^>]*>([^<]+)</text>", (chart / "dr1_involved_per_km.svg").read_text()
+            )
+            for entry in (
+                "Estimate, 95% sampling interval",
+                "Also rests on Madrid&#39;s split at 75",
+                "Range under other assumptions",
+            ):
+                assert entry in labels or entry.replace("&#39;", "'") in labels, (chart, entry)
 
 
 @pytest.mark.skipif(not _TABLES_PRESENT, reason="run `python scripts/analyse.py tables` first")
@@ -1015,6 +1004,44 @@ def test_the_season_series_differ_in_colour_and_marker() -> None:
 
 
 @pytest.mark.skipif(not _TABLES_PRESENT, reason="run `python scripts/analyse.py tables` first")
+def test_the_long_run_captions_say_how_far_ahead_the_ranges_held(tmp_path: Path) -> None:
+    """The bands of l1 and l4 are shaded for every projected year, so their captions say, from
+    the table, how far ahead ranges built this way held before the pandemic: further ahead a year
+    outside a band is not read as unusual. A table without a single held horizon stops the
+    figures instead."""
+    from dgt_stats import dictionary
+
+    frames = {name: pd.read_csv(TABLES_DIR / f"{name}.csv") for name in summaries.SUMMARIES}
+
+    def summary(name: str) -> pd.DataFrame:
+        return frames[name].copy()
+
+    captions: dict[str, str] = {}
+    figures._long_run_figures(tmp_path, captions, summary)
+    assert set(frames["longrun_series"].held_horizon) == {1}
+    clause = (
+        "(before 2020, ranges built this way held only one year ahead, so further ahead a year "
+        "outside the band is not read as unusual)"
+    )
+    for name in ("l1_trend_projection", "l4_km_against_fuel"):
+        assert clause in captions[name], name
+    # The last year's measured kilometres are partly estimated, and the l4 caption says so.
+    last = int(frames["longrun_km_check"].year.max())
+    assert (
+        f"the kilometres, partly estimated for {last}, leave out" in captions["l4_km_against_fuel"]
+    )
+    # The l4 caption reads longrun_series, so the page that shows l4 must link it.
+    assert "longrun_series" in dictionary.FIGURE_TABLES["l4_km_against_fuel"]
+    # The clause follows the table: held two years ahead, the captions say so.
+    frames["longrun_series"] = frames["longrun_series"].assign(held_horizon=2)
+    figures._long_run_figures(tmp_path, captions, summary)
+    assert "held only two years ahead" in captions["l1_trend_projection"]
+    frames["longrun_series"].loc[0, "held_horizon"] = 3
+    with pytest.raises(ValueError, match="not one horizon"):
+        figures._long_run_figures(tmp_path, captions, summary)
+
+
+@pytest.mark.skipif(not _TABLES_PRESENT, reason="run `python scripts/analyse.py tables` first")
 def test_season_long_run_and_sex_ratio_charts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1029,12 +1056,19 @@ def test_season_long_run_and_sex_ratio_charts(
     figures._sex_figures(tmp_path, captions, summary)
     figures._long_run_figures(tmp_path, captions, summary)
     season_profile, _, lockdown, sex_ratios, trend = drawn[:5]
-    # The road-use series in both season charts take their own colour and marker.
-    for axes in (season_profile, lockdown):
+    # The road-use series take their own colour and marker; the lockdown chart draws road fuel
+    # alone beside deaths.
+    for axes, names in (
+        (season_profile, list(figures.SEASON_STYLES)),
+        (lockdown, ["Road fuel sold (petrol + diesel)"]),
+    ):
         lines = {line.get_label(): line for line in axes[0].get_lines()}
-        for name, look in figures.SEASON_STYLES.items():
+        assert set(lines) >= set(names)
+        for name in names:
+            look = figures.SEASON_STYLES[name]
             assert lines[name].get_color() == look["color"], name
             assert lines[name].get_marker() == look["marker"], name
+    assert "Petrol sold only" not in {line.get_label() for line in lockdown[0].get_lines()}
     # Ratios of men's to women's rates on a log axis, the same in every panel, and labelled so.
     assert all(axis.get_xscale() == "log" for axis in sex_ratios)
     assert "log scale" in sex_ratios[0].figure.get_supxlabel()
@@ -1042,7 +1076,7 @@ def test_season_long_run_and_sex_ratio_charts(
     titles = [axis.get_title(loc="left").replace("\n", " ") for axis in trend]
     assert titles == list(figures.LONG_RUN_PANELS.values())
     assert all("deaths a year" in title for title in titles)
-    assert "per registered vehicle" in titles[1] and "per tonne of road fuel" in titles[2]
+    assert len(titles) == 2 and "per tonne of road fuel" in titles[1]
 
 
 @pytest.mark.skipif(not summaries.model_tables_present(), reason="run `python scripts/model.py`")

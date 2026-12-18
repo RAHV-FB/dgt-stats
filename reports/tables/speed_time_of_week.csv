@@ -1,0 +1,3 @@
+zone,zone_label,years,mix_from,cells,speed_crashes,speed_deaths,other_crashes,other_deaths,crude_ratio,adjusted_ratio,change,night_share_speed,night_share_other,weekend_share_speed,weekend_share_other
+interurban,Interurban roads,2014-2023,2016,168,43213,2645,203692,7526,1.656612817,1.558202149,-0.05940474864,0.1626825261,0.1127660929,0.3745169278,0.2775792045
+urban,Urban streets,2014-2023,2016,168,14170,575,412689,2997,5.587713684,4.843924101,-0.1331116133,0.2411432604,0.1153756632,0.3183486239,0.2162348629
