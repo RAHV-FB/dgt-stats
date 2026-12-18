@@ -243,23 +243,26 @@ Within one municipality, year and zone, where the place is held fixed, some citi
 fields in according to the outcome as the Catalan provinces' do. The same rule, applied outside
 Catalonia to each municipality (`COD_MUNICIPIO`), year and zone with at least 30 crashes with a
 death or a hospital admission within 24 hours ("severe" in the table below), finds a field
-unrecorded at least 1.5 times as often among the other crashes, with at least 150 crashes leaving
-it unrecorded and a gap that a Fisher exact test of the two shares (two-sided) puts beyond chance,
-p below 1% (`features.cell_p_values`, the table's `p_value`), in six city-years, each on the
-city's urban streets: Donostia/San Sebastián (`20069`) in 2023 (weather and surface) and 2024
-(lighting, weather and surface), Málaga (`29067`) in 2018 (weather and surface), Santa Cruz de
-Tenerife (`38038`) in 2019 (lighting and weather), Vitoria-Gasteiz (`01059`) in 2022 (surface) and
-Madrid (`28079`) in 2019 (weather). In Donostia/San Sebastián's 2023 street crashes, for example,
-`CONDICION_FIRME` is `9` for 99.8% of the crashes without such an outcome and 4.9% of those with
-one. The test keeps a small cell's sampling noise out of the list: Málaga's 2019 street crashes
-pass the factor for the surface (13.1% of the 2,415 crashes without such an outcome unrecorded,
-7.0% of the 86 with one) but not the test (p = 0.10), so the analysis reads that field there. It
-does not read the fields of the six city-years: every crash of the city's streets that year, 14,997
-in all, takes the level "not read (city-year)" in the field (`features.city_year_rows`;
-`reports/tables/q3_city_year_recording.csv`, every municipality, year and zone with at least 30
-severe crashes). Read as recorded there, those fields move no recorded circumstance's odds ratio by
-as much as 1%, but they fill most of the lighting's "not specified" level, whose odds ratio of a
-death is then 0.42 (`reports/tables/q3_city_year_sensitivity.csv`).
+unrecorded at least 1.5 times as often among the other crashes, with at least 150 crashes leaving it
+unrecorded and a gap that a Fisher exact test of the two shares (two-sided) puts beyond chance, p
+below 1% once corrected by Holm's method for the 49 fields of cells with as many crashes
+(`features.cell_p_values` and `features.cell_p_holm`, the table's `p_value` and `p_holm`), in five
+city-years, each on the city's urban streets: Donostia/San Sebastián (`20069`) in 2023 (weather and
+surface) and 2024 (lighting, weather and surface), Málaga (`29067`) in 2018 (weather and surface),
+Santa Cruz de Tenerife (`38038`) in 2019 (lighting and weather) and Vitoria-Gasteiz (`01059`) in
+2022 (surface). In Donostia/San Sebastián's 2023 street crashes, for example, `CONDICION_FIRME` is
+`9` for 99.8% of the crashes without such an outcome and 4.9% of those with one. The test keeps a
+small cell's sampling noise out of the list, and the correction keeps the chance that sampling alone
+names any cell at most 1%: Málaga's 2019 street crashes pass the factor for the surface (13.1% of
+the 2,415 crashes without such an outcome unrecorded, 7.0% of the 86 with one) but not the test
+(p = 0.10), and Madrid's (`28079`) pass it for the weather (1.8% of the 10,132 without such an
+outcome, 0.2% of the 530 with one, p = 0.0016) but not once corrected (0.06), so the analysis reads
+those fields there. It does not read the fields of the five city-years: every crash of the city's
+streets that year, 4,335 in all, takes the level "not read (city-year)" in the field
+(`features.city_year_rows`; `reports/tables/q3_city_year_recording.csv`, every municipality, year
+and zone with at least 30 severe crashes). Read as recorded there, those fields move no recorded
+circumstance's odds ratio by as much as 1%, but they fill most of the lighting's "not specified"
+level, whose odds ratio of a death is then 0.42 (`reports/tables/q3_city_year_sensitivity.csv`).
 
 ### Coding breaks between years
 
@@ -411,7 +414,7 @@ year and province by province.
     do, but the Basque records use both codes in every year from 2017, so the two cannot be told
     apart crash by crash. The association analysis reads their code 9 as published, as a run-off
     or overturn; refitted without the Basque Country's records, no crash type's odds ratio moves
-    by more than 6% (for a death, a run-off or overturn from 2.18 to 2.17 and a fall from 0.77 to
+    by more than 6% (for a death, a run-off or overturn from 2.17 to 2.17 and a fall from 0.77 to
     0.79; `reports/tables/q3_regime_sensitivity.csv`).
   - The crash explorer reads code 9 in the four Catalan provinces as a fall too (`crash_cells`,
     through `features.crash_type_codes`), so it counts no Catalan overturn; Barcelona city's crashes
@@ -866,6 +869,20 @@ by year: the injury crashes with each factor recorded, by zone, for four of its 
 interurban road types from 2016 only (`speed_severity.csv`). Its tables by hour and day of the
 week are published only as statistics for each zone, not cell by cell (`speed_time_of_week.csv`);
 its other breakdowns are not republished.
+
+The speed series stop in 2023 with that report. DGT's provisional report on conventional roads for
+2025 is cited as context only: it is not archived and no figure from it enters a result. Its Table
+10 gives the deaths on conventional roads outside Cataluña and País Vasco, at 24 hours, by the speed
+infraction recorded, and for 2025 it lists the infraction of many of them as pending confirmation
+("Pendiente de confirmación"), a category with no deaths in the earlier years it shows (2016, 2019
+and 2024), while its "Se desconoce" (unknown) category holds deaths in each of those years and
+none in 2025. The 2025 split is therefore not comparable with the earlier years', and the series
+are not extended with it (`site/factors.py`, `PROVISIONAL_SPEED_YEAR`).
+
+- DGT, Observatorio Nacional de Seguridad Vial, *Informe rápido: siniestralidad en carreteras
+  convencionales (v10). Vías interurbanas (datos provisionales a 24 horas, 2025)*, December 2026:
+  <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/informes_siniestralidad/INF_RAPIDO_2_Convencionales_v10_FINAL.pdf>.
+  Table 10, p. 20.
 
 ## Not available
 

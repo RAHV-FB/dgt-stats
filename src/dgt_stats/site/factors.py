@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pandas as pd
 
 from dgt_stats import derive, factors
+from dgt_stats.paths import MICRODATA_YEARS
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -32,6 +33,12 @@ from dgt_stats.site.numbers import _factor_numbers, _speed_numbers, _window
 TITLES = dict(ALL_PAGES)
 # The section of the methodology page that holds this page's technical notes.
 NOTES = "factors-method"
+# The year of DGT's provisional report on conventional roads (its "Informe rápido" on them, v10,
+# Table 10; docs/data_sources.md), cited as context only: it lists the speed infraction of many of
+# that year's deaths as pending confirmation, so the speed series stop at the definitive report's
+# last year rather than being extended with it. A check holds it after that year and within the
+# crash records, so a definitive report for it stops the build until the sentence is revisited.
+PROVISIONAL_SPEED_YEAR = 2025
 
 
 def _share(value: object, decimals: int = 1) -> str:
@@ -491,6 +498,11 @@ def _facts() -> SimpleNamespace:
         "the shares scatter around their trends more than chance would": bool(
             (road_trends.pearson_dispersion > 2).all()
         ),
+        "the speed ratios and the factor shares stop in the same year, before the provisional "
+        "report's, which the crash records cover": last_speed
+        == last
+        < PROVISIONAL_SPEED_YEAR
+        <= max(MICRODATA_YEARS),
     }
     failed = [claim for claim, holds in checks.items() if not holds]
     if failed:
@@ -613,7 +625,10 @@ def page_factors(captions: dict[str, str]) -> str:
         "<p>Recording could bias the ratio either way. Police may look harder for speed when "
         "someone has died, which would raise it, while speed that played a part but went "
         "unrecorded leaves those crashes among the others, which would lower it. The data "
-        "cannot measure either bias.</p>"
+        f"cannot measure either bias. The series also stop at {f.last}, the speed report's last "
+        "year: DGT's provisional report on conventional roads for "
+        f"{PROVISIONAL_SPEED_YEAR} still lists the speed infraction of many of its deaths as "
+        "pending confirmation.</p>"
         "<p>For scale: if speed made no difference to deaths, recording it more often in fatal "
         "crashes than in others would by itself produce a ratio above one. The interurban "
         f"ratios would need speed recorded {float(f.needed_interurban.min()):.1f} to "

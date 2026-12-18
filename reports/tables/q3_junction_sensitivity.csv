@@ -1,9 +1,9 @@
 outcome,outcome_label,treatment,treatment_label,used,fit,first_year,last_year,n,n_at_junction,recoded,unrecorded,share_at_junction_catalonia,odds_ratio,or_low,or_high
-fatal,death within 30 days,flip,flag read the other way round,True,full,2016,2025,978590,376009,71796,0,0.388066,0.70015,0.663434,0.738898
+fatal,death within 30 days,flip,flag read the other way round,True,full,2016,2025,978590,376009,71796,0,0.388066,0.700168,0.663433,0.738936
 fatal,death within 30 days,flip,flag read the other way round,True,from break,2023,2025,306879,114994,71796,0,0.369519,0.701934,0.635856,0.774879
-serious,death or hospitalisation within 30 days,flip,flag read the other way round,True,full,2016,2025,978590,376009,71796,0,0.388066,0.878703,0.844471,0.914322
+serious,death or hospitalisation within 30 days,flip,flag read the other way round,True,full,2016,2025,978590,376009,71796,0,0.388066,0.879035,0.844588,0.914886
 serious,death or hospitalisation within 30 days,flip,flag read the other way round,True,from break,2023,2025,306879,114994,71796,0,0.369519,0.885745,0.840646,0.933264
-fatal,death within 30 days,as published,flag as DGT publishes it,False,full,2016,2025,978590,394745,0,0,0.465469,0.746493,0.687783,0.810214
+fatal,death within 30 days,as published,flag as DGT publishes it,False,full,2016,2025,978590,394745,0,0,0.465469,0.746293,0.687684,0.809897
 fatal,death within 30 days,as published,flag as DGT publishes it,False,from break,2023,2025,306879,133730,0,0,0.630481,0.820726,0.703612,0.957334
-serious,death or hospitalisation within 30 days,as published,flag as DGT publishes it,False,full,2016,2025,978590,394745,0,0,0.465469,0.902131,0.86033,0.945963
+serious,death or hospitalisation within 30 days,as published,flag as DGT publishes it,False,full,2016,2025,978590,394745,0,0,0.465469,0.902069,0.860512,0.945634
 serious,death or hospitalisation within 30 days,as published,flag as DGT publishes it,False,from break,2023,2025,306879,133730,0,0,0.630481,0.933153,0.876215,0.99379

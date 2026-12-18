@@ -1534,9 +1534,10 @@ def _regional_breaks() -> str:
             and bool((flagged.ratio_severe_to_other <= 1 / features.CELL_RATIO_LIMIT + 1e-12).all())
             and bool((flagged.severe_crashes >= features.MIN_CELL_SEVERE).all())
             and bool((flagged.unrecorded >= features.MIN_CELL_UNRECORDED).all()),
-            "and in each the Fisher exact test of the two shares, recomputed from the counts, "
+            "and in each the Fisher exact test of the two shares, recomputed from the counts and "
+            "corrected by Holm's method for every field of every cell with as many crashes, "
             "gives a p-value below the stated level": bool(
-                (features.cell_p_values(flagged) < features.CELL_ALPHA).all()
+                (features.cell_p_holm(city_years).loc[flagged.index] < features.CELL_ALPHA).all()
             ),
             "the association analysis reads DGT's overturn code as a run-off or overturn outside "
             "the Catalan provinces, and refitted without the Basque Country's records every "
@@ -1678,7 +1679,8 @@ def _regional_breaks() -> str:
         f"{_words(features.MIN_CELL_SEVERE)} crashes with such an outcome and "
         f"{_fmt_int(features.MIN_CELL_UNRECORDED)} with the field unrecorded, and by a gap that a "
         "Fisher exact test of the two shares puts beyond chance (p below "
-        f"{_fmt_pct(features.CELL_ALPHA, 0)}) "
+        f"{_fmt_pct(features.CELL_ALPHA, 0)} once corrected by Holm's method for every field of "
+        "every cell with as many crashes) "
         '(<a href="tables/q3_city_year_recording.csv">unrecorded shares by municipality, year and '
         "zone</a>). These "
         f"{_words(len(cells))} city-years hold {_fmt_int(int(cells.crashes.sum()))} crashes."

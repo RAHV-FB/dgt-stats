@@ -129,57 +129,297 @@ def test_period_refits_fit_the_two_coding_regimes_apart(monkeypatch: pytest.Monk
     )
 
 
-def test_location_contrasts_add_zone_and_road_with_their_covariance() -> None:
-    rng = np.random.default_rng(4)
-    n = 40_000
-    zone = rng.choice(["street", "interurban road"], size=n, p=[0.6, 0.4])
-    road = np.where(
-        zone == "street",
-        rng.choice(["urban street", "other road"], size=n, p=[0.9, 0.1]),
-        rng.choice(["conventional", "other road"], size=n, p=[0.8, 0.2]),
+def test_the_holdout_scores_every_year_from_the_junction_break() -> None:
+    from dgt_stats.paths import MICRODATA_YEARS
+
+    # Split at the first year with the inverted Catalan junction flag, whatever the last year.
+    assert models.HOLDOUT_YEARS == tuple(
+        year for year in MICRODATA_YEARS if year >= models.JUNCTION_RECODING_YEAR
     )
-    log_odds = -3.5 + 1.0 * (zone == "interurban road") + 0.8 * (road == "conventional")
-    frame = pd.DataFrame(
+    assert min(models.HOLDOUT_YEARS) == models.JUNCTION_RECODING_YEAR
+
+
+def test_the_holdout_scores_the_frame_read_as_recorded_the_same_way(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _synthetic(30_000)
+    monkeypatch.setattr(
+        features,
+        "PREDICTORS",
+        {"x1": {"source": "x1"}, "x2": {"source": "x2"}, "year": {"source": "crash_year"}},
+    )
+    monkeypatch.setattr(features, "PREDICTOR_LABELS", {"x1": "X1", "x2": "X2", "year": "Year"})
+    # The same frame read again gives the same ranking; another frame of other crashes is refused.
+    _, summary = models.holdout_check(frame, "fatal", (2023, 2024), city_years_read=frame)
+    assert summary.auc_city_years_read.iloc[0] == pytest.approx(summary.auc.iloc[0])
+    with pytest.raises(ValueError, match="other crashes"):
+        models.holdout_check(frame, "fatal", (2023, 2024), city_years_read=frame.iloc[:-10])
+
+
+def test_the_covariance_between_two_fits_is_that_of_the_two_stacked_into_one() -> None:
+    # Two fits on disjoint crashes in the same provinces, against one fit of every term interacted
+    # with the period: the stacked fit's sandwich holds the two fits' covariances on its diagonal
+    # blocks and their cross covariance off it, up to the small-sample factors.
+    frame = _synthetic(30_000, seed=3)
+    later = frame.crash_year >= 2023
+    first = models.fit_severity(frame[~later], "fatal", ("x1", "x2"))
+    second = models.fit_severity(frame[later], "fatal", ("x1", "x2"))
+    cross = models.cross_covariance(first, second)
+    design = models.design_matrix(frame, ("x1", "x2"))
+    stacked = pd.concat(
+        [design.mul(~later, axis=0).add_suffix(" before"), design.mul(later, axis=0)], axis=1
+    ).astype(float)
+    y = frame.fatal.astype(float).to_numpy()
+    matrix = stacked.to_numpy()
+    beta, probability, bread = models._irls(matrix, y)
+    groups = pd.factorize(frame.province)[0]
+    scores = models._cluster_scores(matrix, y - probability, groups)
+    sandwich = bread @ (scores.T @ scores) @ bread * (len(set(groups)) / (len(set(groups)) - 1))
+    k = design.shape[1]
+    assert np.allclose(beta[:k], first.params.to_numpy(), atol=1e-6)
+    assert np.allclose(beta[k:], second.params.to_numpy(), atol=1e-6)
+    assert np.allclose(sandwich[:k, k:], cross.to_numpy(), rtol=1e-3, atol=1e-9)
+    assert np.allclose(sandwich[:k, :k], first.cov.to_numpy(), rtol=1e-3, atol=1e-9)
+
+
+def test_period_refits_give_each_change_with_its_interval(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = _synthetic(40_000)
+    rng = np.random.default_rng(9)
+    # Level b doubles the odds before 2023 and triples them from it, everywhere.
+    late = frame.crash_year >= 2023
+    log_odds = (
+        -2.5 + np.where(late, np.log(3), np.log(2)) * (frame.x1 == "b") + 0.4 * (frame.x2 == "q")
+    )
+    frame["fatal"] = rng.random(len(frame)) < 1 / (1 + np.exp(-log_odds))
+    monkeypatch.setattr(features, "PREDICTORS", {"x1": {}, "x2": {}})
+    monkeypatch.setattr(features, "PREDICTOR_LABELS", {"x1": "X1", "x2": "X2"})
+    out = models.period_refits(frame, "fatal", break_year=2023, terms=None, provinces=("1",))
+    rows = out[(out.scope == "all provinces") & (out.level == "b")].set_index("period")
+    assert np.isnan(rows.loc["before", "ratio_to_before"])
+    change = rows.loc["from"]
+    assert change.ratio_to_before == pytest.approx(
+        change.odds_ratio / rows.loc["before", "odds_ratio"]
+    )
+    assert change.ratio_to_before_low < 1.5 < change.ratio_to_before_high
+    assert change.p_value_change < 0.05
+    # A term with no change: its interval holds 1.
+    same = out[(out.scope == "all provinces") & (out.level == "q") & (out.period == "from")]
+    assert same.ratio_to_before_low.iloc[0] < 1 < same.ratio_to_before_high.iloc[0]
+    # Each term's two periods side by side, no location without zone and road type.
+    assert list(out.period.iloc[:2]) == ["before", "from"]
+    assert models.LOCATION not in set(out.predictor)
+
+
+def _locations(n: int = 60_000, seed: int = 5) -> pd.DataFrame:
+    """Crashes in seven combinations of zone and road type over two periods. Each combination has
+    log odds of its own, not the sum of a zone term and a road term, and only a street-zone crash
+    on another road changes between the periods; one rare combination stands for those pooled."""
+    rng = np.random.default_rng(seed)
+    cells = {
+        ("street", "urban street"): (0.40, -4.0, -4.0),
+        ("street", "other road"): (0.10, -3.3, -2.6),
+        ("interurban road", "conventional"): (0.25, -2.4, -2.4),
+        ("interurban road", "other road"): (0.10, -2.6, -2.6),
+        ("urban crossing", "conventional"): (0.10, -2.7, -2.7),
+        ("urban crossing", "urban street"): (0.045, -3.5, -3.5),
+        ("interurban road", "urban street"): (0.005, -3.0, -3.0),
+    }
+    keys = list(cells)
+    pick = rng.choice(len(keys), size=n, p=[share for share, _, _ in cells.values()])
+    year = rng.choice([2016, 2017, 2023, 2024], size=n)
+    late = year >= 2023
+    log_odds = np.array([cells[keys[i]][2 if later else 1] for i, later in zip(pick, late)])
+    return pd.DataFrame(
         {
+            "crash_year": year,
             "province": rng.choice([str(i) for i in range(1, 21)], size=n),
             "fatal": rng.random(n) < 1 / (1 + np.exp(-log_odds)),
-            "zone": pd.Categorical(zone, categories=["street", "interurban road"], ordered=True),
+            "zone": pd.Categorical(
+                [keys[i][0] for i in pick],
+                categories=["street", "interurban road", "urban crossing"],
+                ordered=True,
+            ),
+            "road": pd.Categorical(
+                [keys[i][1] for i in pick],
+                categories=["urban street", "conventional", "other road"],
+                ordered=True,
+            ),
+        }
+    )
+
+
+def test_the_location_factor_gives_each_combination_with_enough_crashes_a_level() -> None:
+    frame = _locations()
+    late = frame.crash_year >= 2023
+    location = models.location_factor(frame, [~late, late], min_crashes=500)
+    assert list(location.cat.categories) == [
+        "street, urban street",
+        "street, other road",
+        "interurban road, conventional",
+        "interurban road, other road",
+        "urban crossing, urban street",
+        "urban crossing, conventional",
+        models.OTHER_LOCATION,
+    ]
+    # The rare combination, under 500 crashes in each period, is pooled; nothing else is.
+    rare = (frame.zone == "interurban road") & (frame.road == "urban street")
+    assert (location[rare] == models.OTHER_LOCATION).all()
+    assert (location[~rare] != models.OTHER_LOCATION).all()
+    # A combination needs the crashes in every part: one period alone is not enough.
+    assert (
+        "urban crossing, urban street"
+        not in models.location_factor(
+            frame, [~late, late & (frame.zone != "urban crossing")], min_crashes=500
+        ).cat.categories
+    )
+
+
+def test_period_refits_read_each_location_on_its_own_crashes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _locations()
+    monkeypatch.setattr(features, "PREDICTORS", {"zone": {}, "road": {}})
+    monkeypatch.setattr(features, "PREDICTOR_LABELS", {"zone": "Zone", "road": "Road type"})
+    out = models.period_refits(frame, "fatal", break_year=2023, terms=None, provinces=("1",))
+    rows = out[(out.scope == "all provinces") & (out.period == "from")].set_index(
+        ["predictor", "level"]
+    )
+    places = rows.loc[models.LOCATION]
+    assert set(places.index) == {
+        "street, other road",
+        "interurban road, conventional",
+        "interurban road, other road",
+        "urban crossing, urban street",
+        "urban crossing, conventional",
+    }
+    # The one location whose odds change is found, with about its true change ...
+    moved = places.loc["street, other road"]
+    assert moved.ratio_to_before == pytest.approx(np.exp(0.7), rel=0.2)
+    assert moved.ratio_to_before_low > 1 and moved.p_value_change < 0.05
+    # ... and a location on the reference road type keeps its own odds, although the zone term it
+    # would be read off in the main-effects fits takes up the other change.
+    kept = places.loc["urban crossing, urban street"]
+    assert kept.ratio_to_before_low < 1 < kept.ratio_to_before_high
+    zone = rows.loc[("zone", "urban crossing")]
+    assert zone.ratio_to_before_high < 1
+    assert kept.odds_ratio != pytest.approx(zone.odds_ratio, rel=1e-6)
+    earlier = out[(out.scope == "all provinces") & (out.period == "before")]
+    earlier = earlier.set_index(["predictor", "level"]).odds_ratio
+    assert earlier[(models.LOCATION, "urban crossing, urban street")] == pytest.approx(
+        np.exp(-3.5 + 4.0), rel=0.3
+    )
+    # The pooled combinations are fitted but never reported.
+    assert models.OTHER_LOCATION not in set(out.level)
+
+
+def _non_additive_locations(n: int = 60_000, seed: int = 4) -> pd.DataFrame:
+    """Crashes in seven zone and road-type combinations whose log odds do not add up from a zone
+    term and a road-type term: another road through a town is no deadlier than an urban street,
+    though the zone and that road type each are elsewhere. One combination is too rare for a level
+    of its own."""
+    rng = np.random.default_rng(seed)
+    cells = {
+        ("street", "urban street"): (0.50, 0.0),
+        ("street", "other road"): (0.06, 0.7),
+        ("interurban road", "conventional"): (0.30, 1.6),
+        ("interurban road", "other road"): (0.08, 1.4),
+        ("urban crossing", "conventional"): (0.03, 1.5),
+        ("urban crossing", "other road"): (0.0125, 0.0),
+        ("urban crossing", "urban street"): (0.0115, 0.4),
+        ("interurban road", "urban street"): (0.004, 1.0),
+    }
+    keys = list(cells)
+    shares = np.array([share for share, _ in cells.values()])
+    picked = rng.choice(len(keys), size=n, p=shares / shares.sum())
+    zone = np.array([keys[i][0] for i in picked])
+    road = np.array([keys[i][1] for i in picked])
+    log_odds = -3.5 + np.array([cells[keys[i]][1] for i in picked])
+    return pd.DataFrame(
+        {
+            "province": rng.choice([str(i) for i in range(1, 31)], size=n),
+            "fatal": rng.random(n) < 1 / (1 + np.exp(-log_odds)),
+            "zone": pd.Categorical(
+                zone, categories=["street", "interurban road", "urban crossing"], ordered=True
+            ),
             "road": pd.Categorical(
                 road, categories=["urban street", "conventional", "other road"], ordered=True
             ),
         }
     )
-    fit = models.fit_severity(frame, "fatal", ("zone", "road"))
-    out = models.location_contrasts(frame, fit, min_crashes=500).set_index(["zone", "road"])
-    assert bool(out.loc[("street", "urban street"), "is_reference"])
-    assert out.loc[("street", "urban street"), "odds_ratio"] == 1.0
-    assert ("interurban road", "urban street") not in out.index  # no such crash
-    row = out.loc[("interurban road", "conventional")]
-    columns = ["zone=interurban road", "road=conventional"]
-    assert row.log_odds == pytest.approx(fit.params[columns].sum())
-    assert row.se == pytest.approx(np.sqrt(fit.cov.loc[columns, columns].to_numpy().sum()))
-    assert row.odds_ratio == pytest.approx(np.exp(1.8), rel=0.15)
-    # A contrast on the reference zone is the road term alone.
-    alone = out.loc[("street", "other road")]
-    assert alone.log_odds == pytest.approx(fit.params["road=other road"])
-    # Each row names the term behind it with the fewest provinces, and what that term rests on.
-    assert alone.term == "road=other road"
-    other = frame[frame.road == "other road"]
-    assert alone.term_events == int(other.fatal.sum())
-    assert alone.term_provinces_with_events == other[other.fatal].province.nunique()
-    largest = other.province.value_counts()
-    assert alone.term_largest_province == largest.index[0]
-    assert alone.term_largest_province_share == pytest.approx(largest.iloc[0] / len(other))
-    assert row.events == int(
-        frame[(frame.zone == "interurban road") & (frame.road == "conventional")].fatal.sum()
-    )
+
+
+def test_location_contrasts_read_each_location_from_its_own_level() -> None:
+    frame = _non_additive_locations()
+    terms = models.fit_severity(frame, "fatal", ("zone", "road"))
+    located, fit = models.fit_locations(frame, "fatal", ("zone", "road"))
+    assert fit.predictors == (models.LOCATION,)
+    out = models.location_contrasts(located, fit, terms=terms).set_index(["zone", "road"])
     reference = out.loc[("street", "urban street")]
-    assert reference.term == "" and np.isnan(reference.term_provinces_with_events)
-    # And the province with most of the combination's own crashes, with its share of them.
-    cell = frame[(frame.zone == "interurban road") & (frame.road == "conventional")]
-    biggest = cell.province.value_counts()
-    assert row.largest_province == biggest.index[0]
-    assert row.largest_province_share == pytest.approx(biggest.iloc[0] / len(cell))
+    assert bool(reference.is_reference) and reference.odds_ratio == 1.0
+    assert out.index[0] == ("street", "urban street")
+    # Each location is its own level's coefficient, with its own standard error.
+    for (zone, road), row in out.drop(index=[("street", "urban street")]).iterrows():
+        column = f"{models.LOCATION}={zone}, {road}"
+        assert row.log_odds == pytest.approx(fit.params[column])
+        assert row.se == pytest.approx(np.sqrt(fit.cov.loc[column, column]))
+        cell = frame[(frame.zone == zone) & (frame.road == road)]
+        assert row.crashes == len(cell) and row.events == int(cell.fatal.sum())
+        assert row.provinces_with_events == cell[cell.fatal].province.nunique()
+        biggest = cell.province.value_counts()
+        assert row.largest_province == biggest.index[0]
+        assert row.largest_province_share == pytest.approx(biggest.iloc[0] / len(cell))
+        # Beside it, the sum of the zone and road-type terms with its interval from their
+        # covariance.
+        columns = [
+            *([f"zone={zone}"] if zone != "street" else []),
+            *([f"road={road}"] if road != "urban street" else []),
+        ]
+        summed = float(terms.params[columns].sum())
+        spread = float(np.sqrt(terms.cov.loc[columns, columns].to_numpy().sum()))
+        assert row.odds_ratio_terms == pytest.approx(np.exp(summed))
+        assert row.or_low_terms == pytest.approx(np.exp(summed - 1.959964 * spread), rel=1e-5)
+    # The location whose odds the two terms do not add up to: read on its own crashes it is about
+    # that of an urban street, where the sum of the two terms puts it far above.
+    alone = out.loc[("urban crossing", "other road")]
+    assert alone.or_low < 1 < alone.or_high
+    assert alone.or_low_terms > 1.5 and alone.odds_ratio_terms > alone.or_high
+    # A location the two terms do describe agrees with its sum.
+    conventional = out.loc[("interurban road", "conventional")]
+    assert conventional.odds_ratio == pytest.approx(np.exp(1.6), rel=0.15)
+    assert conventional.or_low_terms < conventional.odds_ratio < conventional.or_high_terms
+    # A combination with too few crashes for a level of its own is pooled, never reported.
+    assert ("interurban road", "urban street") not in out.index
+    assert models.OTHER_LOCATION not in {f"{zone}, {road}" for zone, road in out.index}
+    # Without the main-effects fit the sums are not given.
+    assert "odds_ratio_terms" not in models.location_contrasts(located, fit).columns
+    # The specifications are refitted from the model with the one factor, not from the terms.
+    with pytest.raises(ValueError, match="one factor"):
+        models.location_sensitivity(frame, frame, {"fatal": terms})
+
+
+def test_the_regime_refits_read_their_locations_from_the_one_factor() -> None:
+    frame = _non_additive_locations(seed=6)
+    regime = models.Regime("provinces 1 to 10", tuple(str(i) for i in range(1, 11)))
+    terms = models.fit_severity(frame, "fatal", ("zone", "road"))
+    _, locations = models.regime_refits(frame, {"fatal": terms}, {"first_ten": regime})
+    locations = locations.set_index(["zone", "road"])
+    full = models.location_contrasts(*models.fit_locations(frame, "fatal", ("zone", "road")))
+    full = full.set_index(["zone", "road"])
+    kept = models._drop_unused(frame[~regime.rows(frame)])
+    without = models.location_contrasts(*models.fit_locations(kept, "fatal", ("zone", "road")))
+    without = without.set_index(["zone", "road"])
+    assert set(locations.index) == set(full.index) - {("street", "urban street")}
+    for key, row in locations.iterrows():
+        assert row.odds_ratio == pytest.approx(full.loc[key, "odds_ratio"])
+        assert row.crashes_in_regime == int(
+            ((frame.zone == key[0]) & (frame.road == key[1]) & regime.rows(frame)).sum()
+        )
+        if key in without.index:
+            assert row.odds_ratio_without == pytest.approx(without.loc[key, "odds_ratio"])
+        else:
+            # Fewer crashes than a level needs are left without the regime's: not estimated.
+            assert np.isnan(row.odds_ratio_without)
+    assert locations.odds_ratio_without.isna().any()
 
 
 def test_zone_strata_fit_each_zone_apart(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -373,17 +373,16 @@ _LOCATION_COLUMNS = {
     "crashes": "Crashes at this location.",
     "observed_share": "Of them, the share with the outcome (0 to 1).",
     "events": "Crashes at this location with the outcome.",
-    "term": "Of the model terms the location's odds ratio adds up, the one with the fewest "
-    "provinces behind it.",
-    "term_events": "Crashes with the outcome at that term's level.",
-    "term_provinces_with_events": "Provinces with at least one such crash.",
-    "term_largest_province": "INE code of the province with most of the term's crashes.",
-    "term_largest_province_share": "That province's share of the term's crashes (0 to 1).",
+    "provinces_with_events": "Provinces with at least one such crash: the clusters the "
+    "location's interval rests on.",
     "largest_province": "INE code of the province with most of the location's crashes.",
     "largest_province_share": "That province's share of the location's crashes (0 to 1).",
-    "log_odds": "Log odds ratio of the location against the reference: the sum of its zone and "
-    "road-type coefficients.",
-    "se": "Standard error of log_odds, from the clustered covariance of the two coefficients.",
+    "log_odds": "Log odds ratio of the location against the reference: the coefficient of its "
+    "own level in the model refitted with zone and road type as one factor (a level for each "
+    f"combination with at least {features.MIN_LEVEL_CRASHES:,} crashes, the others pooled in one "
+    "level that is fitted but not reported) in place of their two terms, every other predictor as "
+    "before, so that it rests on the location's own crashes.",
+    "se": "Standard error of log_odds (clustered).",
     "odds_ratio": "exp(log_odds): the odds of the outcome at this location against an urban "
     "street, other predictors held equal.",
     "or_low": _ODDS_COLUMNS["or_low"],
@@ -2112,15 +2111,26 @@ TABLES: dict[str, Table] = {
     ),
     "q3_location_contrasts": Table(
         "The odds of each outcome at each combination of zone and road type against an urban "
-        "street, from the association model: zone and road type describe one location between "
-        "them, so their coefficients are added. Deaths and admissions are within 30 days. One "
-        "row per outcome and location.",
+        "street, from the association model refitted with zone and road type as one factor: they "
+        "describe one location between them, and each location is read from its own level, "
+        "beside the sum of its zone and road-type coefficients in the model. Deaths and "
+        "admissions are within 30 days. One row per outcome and location.",
         ("dgt",),
-        dict(_LOCATION_COLUMNS),
+        {
+            **_LOCATION_COLUMNS,
+            "odds_ratio_terms": "The same location as the sum of its zone and road-type "
+            "coefficients in the association model (exp of the sum), each estimated from every "
+            "location that shares the zone or the road type: not the location's own odds ratio.",
+            "or_low_terms": "Lower end of the 95% Wald interval of odds_ratio_terms, from the "
+            "clustered covariance of the two coefficients.",
+            "or_high_terms": "Upper end of that interval.",
+        },
     ),
     "q3_location_sensitivity": Table(
         "The location contrasts of q3_location_contrasts under other specifications of the "
-        "model. One row per outcome, specification and location.",
+        "model, each refitted with zone and road type as one factor, its locations the "
+        "combinations with enough crashes among its own. One row per outcome, specification and "
+        "location.",
         ("dgt",),
         {
             **_LOCATION_COLUMNS,
@@ -2191,6 +2201,56 @@ TABLES: dict[str, Table] = {
             "or_high": _ODDS_COLUMNS["or_high"],
         },
     ),
+    "q3_period_refits": Table(
+        "The association model refitted on the years before "
+        f"{models.JUNCTION_RECODING_YEAR}, the first year whose Catalan junction flag the model "
+        "reads the other way round, and on the years from it, on all provinces and without the "
+        "four Catalan provinces, with how each odds ratio moves from the first period to the "
+        "second. One row per outcome, scope, term (year terms left out) or location, and period.",
+        ("dgt",),
+        {
+            "outcome": _OUTCOME,
+            "outcome_label": _OUTCOME_LABEL,
+            "period": "before (the years before the break) or from (the years from it).",
+            "first_year": "First year fitted.",
+            "last_year": "Last year fitted.",
+            "scope": "all provinces, or outside Catalonia (the four Catalan provinces left out).",
+            "predictor": "The model's predictor, or location for a zone and road type read "
+            "together: each combination with at least "
+            f"{features.MIN_LEVEL_CRASHES:,} crashes in each period of the scope, from the "
+            "periods refitted with zone and road type entered as one factor in place of their two "
+            "terms (a level for each such combination; the others pooled in one level, fitted but "
+            "not reported), every other predictor as in the main-effects refits.",
+            "predictor_label": "The predictor in words.",
+            "level": "The predictor's level; for a location, its zone and its road type.",
+            "is_nuisance": "True for a level that records a missing value or a field left "
+            "unread: fitted, never read as an effect.",
+            "n": "Crashes fitted.",
+            "n_level": "Of them, at the level.",
+            "share_at_level": "n_level ÷ n.",
+            "share_at_level_inside": "The same share among the period's crashes in the four "
+            "Catalan provinces.",
+            "odds_ratio": f"{_ODDS_RATIO} For a location, against a crash on an urban street in "
+            "the street zone, its own level's odds ratio in the refit with zone and road type as "
+            "one factor, which rests on the location's own crashes (in the main-effects refits a "
+            "location is the sum of a zone term and a road-type term, which can trade places "
+            "between the two periods).",
+            "or_low": CLUSTERED.low("odds_ratio"),
+            "or_high": CLUSTERED.high("odds_ratio"),
+            "ratio_to_before": "On the rows of the later period: odds_ratio ÷ the same level's "
+            "odds ratio before the break; empty on the earlier period's rows and for a level the "
+            "earlier fit does not estimate. On a zone or road-type row neither it nor "
+            "p_value_change is read on its own: the two terms describe a location only together "
+            "and can trade places between the fits, a zone term falling as the road-type terms "
+            "rise; the location rows give how each location moves.",
+            "ratio_to_before_low": "Lower end of the 95% Wald interval of ratio_to_before, from "
+            "the two fits' covariances and the covariance between them, standard errors clustered "
+            "by province.",
+            "ratio_to_before_high": "Upper end of that interval.",
+            "p_value_change": "Two-sided p-value of the difference of the two log odds ratios "
+            "(clustered).",
+        },
+    ),
     "q3_regime_sensitivity": Table(
         "Every odds ratio of the association model beside the same model refitted without one "
         "set of records that codes some fields its own way (models.REGIMES: "
@@ -2220,10 +2280,10 @@ TABLES: dict[str, Table] = {
     ),
     "q3_regime_locations": Table(
         "The odds of each outcome at each combination of zone and road type against an urban "
-        "street (as in q3_location_contrasts) beside the same contrasts refitted without one set "
-        "of records that codes some fields its own way (models.REGIMES, as in "
-        "q3_regime_sensitivity). One row per set of records, outcome and location (the reference "
-        "left out).",
+        "street (as in q3_location_contrasts, zone and road type as one factor) beside the same "
+        "contrasts refitted without one set of records that codes some fields its own way "
+        "(models.REGIMES, as in q3_regime_sensitivity). One row per set of records, outcome and "
+        "location (the reference left out).",
         ("dgt",),
         {
             "regime": "The key of the set of records left out of the refit.",
@@ -2235,11 +2295,13 @@ TABLES: dict[str, Table] = {
             "crashes": "Crashes at this location, all records.",
             "crashes_in_regime": "Of them, in that set of records, which the refit leaves out.",
             "odds_ratio": "The odds of the outcome at this location against an urban street in "
-            "the full model, other predictors held equal.",
+            "the full model refitted with zone and road type as one factor, other predictors held "
+            "equal.",
             "or_low": CLUSTERED.low("odds_ratio"),
             "or_high": CLUSTERED.high("odds_ratio"),
             "odds_ratio_without": "The same refitted without that set of records; empty where "
-            "the refit cannot estimate it.",
+            f"fewer than {features.MIN_LEVEL_CRASHES:,} of the location's crashes remain for a "
+            "level of its own, or the refit cannot estimate it.",
             "or_low_without": CLUSTERED.low("odds_ratio_without"),
             "or_high_without": CLUSTERED.high("odds_ratio_without"),
             "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio.",
@@ -2275,8 +2337,10 @@ TABLES: dict[str, Table] = {
         },
     ),
     "q3_holdout_summary": Table(
-        "The association model fitted on the years before the last two and scored on those two "
-        "years. One row per outcome.",
+        "The association model fitted without a year term on the years before "
+        f"{models.JUNCTION_RECODING_YEAR}, the first year whose Catalan junction flag the model "
+        "reads the other way round, and scored on every year from it (models.HOLDOUT_YEARS). One "
+        "row per outcome.",
         ("dgt",),
         {
             "outcome": _ODDS_COLUMNS["outcome"],
@@ -2302,6 +2366,9 @@ TABLES: dict[str, Table] = {
             "auc_recorded_only": "The same with every missing-value level folded into its "
             "reference.",
             "auc_missing_only": "The same from nothing but which fields were left unrecorded.",
+            "auc_city_years_read": "The same with the fields the model leaves unread in some "
+            "city-years (not_read in q3_city_year_recording) read as recorded there: the ranking "
+            "those fields add, their outcome-filled recording included.",
             "levels_merged_on_training_years": "Levels too small on the years fitted, merged "
             "into their reference.",
         },
@@ -2372,9 +2439,12 @@ TABLES: dict[str, Table] = {
             "outcome_dependent": f"True when {_RULE}.",
             "p_value": "Two-sided p-value of a Fisher exact test of the two unrecorded shares: "
             "how often chance alone would set them as far apart in a cell of that size.",
+            "p_holm": "p_value corrected by Holm's method for every row with at least "
+            f"{features.MIN_CELL_UNRECORDED} crashes unrecorded, the rows the rule could name; "
+            "empty for the other rows.",
             "not_read": "True where the association model leaves the field unread in the cell: "
             f"outcome_dependent, at least {features.MIN_CELL_UNRECORDED} crashes unrecorded and "
-            f"p_value below {features.CELL_ALPHA:.0%}.",
+            f"p_holm below {features.CELL_ALPHA:.0%}.",
         },
     ),
     "q3_city_year_sensitivity": Table(
@@ -2449,12 +2519,12 @@ TABLES: dict[str, Table] = {
     ),
     "q3_profiles": Table(
         "The association model's predicted probability of each outcome for six named crash "
-        f"profiles in {max(MICRODATA_YEARS)}; predictors not named sit at their reference level. "
-        "One row per "
-        "profile.",
+        f"profiles in {models.PROFILE_YEAR}, the latest year of the records; predictors not named "
+        "sit at their reference level. One row per profile.",
         ("dgt",),
         {
             "profile": "The crash profile.",
+            "year": "The year the probabilities are predicted in (models.PROFILE_YEAR).",
             "death_within_30_days": "Predicted probability of a death within 30 days (0 to 1).",
             "death_or_hospitalisation_within_30_days": "Predicted probability of a death, or an "
             "admission to hospital for more than 24 hours, within 30 days (0 to 1).",

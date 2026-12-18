@@ -567,11 +567,11 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     recoded = int(pd.read_csv(TABLES_DIR / "q3_junction_coding.csv").recoded.sum())
     assert f"{recoded:,} crashes" in text and f"{recoded:,} crashes" in notes
     periods = pd.read_csv(TABLES_DIR / "q3_period_refits.csv")
-    assert set(periods.level) == {"at a junction"}
     later = periods[
         (periods.outcome == "fatal")
         & (periods.scope == "all provinces")
         & (periods.period == "from")
+        & (periods.level == "at a junction")
     ].iloc[0]
     assert f"{later.odds_ratio:.2f} ({later.or_low:.2f}–{later.or_high:.2f})" in text
     assert 'href="tables/q3_junction_sensitivity.csv"' in text
@@ -1380,6 +1380,47 @@ def test_factors_page_carries_speed_severity_and_reads_trends_within_comparable_
         page_text = page.read_text(encoding="utf-8")
         assert "by the road's speed limit" not in page_text, page.name
         assert "licence class" not in page_text, page.name
+
+
+def test_the_factors_page_says_why_the_speed_series_stop(built: Path) -> None:
+    # The speed report ends before the crash records do; the page and FINDINGS say the series
+    # are not extended with DGT's provisional report, whose speed infractions are partly pending,
+    # and quote no figure from it.
+    from dgt_stats.site import factors as factors_page
+
+    last = int(pd.read_csv(TABLES_DIR / "factor_shares.csv").year.max())
+    provisional = factors_page.PROVISIONAL_SPEED_YEAR
+    text = _visible(components.html.unescape((built / "factors.html").read_text("utf-8")))
+    assert f"The series also stop at {last}, the speed report's last year" in text
+    assert (
+        f"DGT's provisional report on conventional roads for {provisional} still lists the speed "
+        "infraction of many of its deaths as pending confirmation" in text
+    )
+    findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
+    section = " ".join(findings[findings.index("## 7.") : findings.index("## 8.")].split())
+    assert (
+        f"ends in {last}, and is not extended with DGT's provisional {provisional} report on "
+        "conventional roads, with many deaths' speed infraction pending." in section
+    )
+    # The recording ratio the limit gives is a comparison: fatal crashes against the others.
+    assert "times as often in fatal crashes as in others would alone give" in section
+    for page in (text, section):
+        sentence = page[page.index("DGT's provisional") :][:200]
+        assert not re.search(r"\d+(?:\.\d+)?%", sentence), sentence
+
+
+def test_a_speed_report_reaching_the_provisional_year_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Were the speed series to reach the provisional report's year, the sentence would no longer
+    # hold: the build stops until it is revisited.
+    from dgt_stats.site import factors as factors_page
+
+    factors_page._facts()  # the committed tables pass
+    last = int(pd.read_csv(TABLES_DIR / "factor_shares.csv").year.max())
+    monkeypatch.setattr(factors_page, "PROVISIONAL_SPEED_YEAR", last)
+    with pytest.raises(ValueError, match="before the provisional report's"):
+        factors_page._facts()
 
 
 def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
@@ -3570,6 +3611,105 @@ def test_a_table_1_row_from_one_province_without_a_refit_stops_the_build(
         severity._facts()
 
 
+def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
+    from dgt_stats.site import severity
+
+    text = components.html.unescape((built / "severity.html").read_text(encoding="utf-8"))
+    notes = components.html.unescape((built / "data.html").read_text(encoding="utf-8"))
+    locations = pd.read_csv(TABLES_DIR / "q3_location_contrasts.csv")
+    odds = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv").set_index(
+        ["outcome", "predictor", "level"]
+    )["odds_ratio"]
+    shown = locations[~locations.is_reference.astype(bool)]
+    assert set(shown.outcome) == set(features.OUTCOMES)
+    # Each row is its own level's odds ratio, not the product of its zone's and its road type's
+    # odds ratios in the model, which the table gives beside it.
+    for row in shown.itertuples():
+        product = odds[(row.outcome, "zone", row.zone)] * odds[(row.outcome, "road", row.road)]
+        assert row.odds_ratio_terms == pytest.approx(product, rel=severity.SUM_MATCH), row
+        assert row.odds_ratio != pytest.approx(product, rel=severity.SUM_MATCH), row
+    assert "adds the two together" not in text
+    assert (
+        "and the table reads them as one: the regressions are refitted with a level for each "
+        "combination in place of the two, every other circumstance as before, so that each row "
+        "rests on that location's own crashes" in text
+    )
+    assert "each a level of one factor in place of zone and road type in the full model" in text
+    fatal = shown[shown.outcome == "fatal"]
+    for row in fatal.itertuples():
+        assert f"{row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f})" in text, row
+    # The rows whose crashes with a death come from too few provinces are named under the table.
+    thin = fatal[fatal.provinces_with_events < severity.MIN_EVENT_PROVINCES]
+    assert len(thin) > 1
+    note = text[text.index(f"{severity._count(len(thin)).capitalize()} rows rest on few") :]
+    note = note[: note.index("to be reliable")]
+    for i, row in enumerate(thin.itertuples()):
+        road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        deaths, places = (severity._count(int(v)) for v in (row.events, row.provinces_with_events))
+        suffix = f" crashes with a death in {places} provinces" if i == 0 else f" in {places}"
+        assert f"“{row.zone}, {road}” on {deaths}{suffix}" in note, row
+    # The notes say how the table reads the locations and name each row whose own odds ratio and
+    # the sum of its two terms lie outside each other's interval, with both.
+    assert (
+        "Table 1 of the page reads each location from the regressions refitted with the two as "
+        "one factor" in notes
+    )
+    apart = fatal[
+        ~fatal.odds_ratio.between(fatal.or_low_terms, fatal.or_high_terms)
+        | ~fatal.odds_ratio_terms.between(fatal.or_low, fatal.or_high)
+    ]
+    if apart.empty:
+        assert "every row of the table lies inside the interval of that sum" in notes
+    for row in apart.itertuples():
+        road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        assert (
+            f"for “{row.zone}, {road}” it gives {row.odds_ratio_terms:.2f} "
+            f"({row.or_low_terms:.2f}–{row.or_high_terms:.2f}), where the location's own "
+            f"{row.crashes:,} crashes, {severity._count(int(row.events))} of them with a death, "
+            f"give {row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f})" in notes
+        ), row
+    # The specifications and the refits without each set of records read the locations the same
+    # way: their model rows are Table 1's.
+    specifications = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
+    used = specifications[specifications.used.astype(bool)].set_index(["outcome", "zone", "road"])
+    regimes = pd.read_csv(TABLES_DIR / "q3_regime_locations.csv")
+    for row in locations.itertuples():
+        key = (row.outcome, row.zone, row.road)
+        assert used.loc[key, "odds_ratio"] == pytest.approx(row.odds_ratio, rel=1e-6), key
+        matched = regimes[
+            (regimes.outcome == row.outcome)
+            & (regimes.zone == row.zone)
+            & (regimes.road == row.road)
+        ]
+        assert (matched.odds_ratio - row.odds_ratio).abs().max() <= 1e-5 * row.odds_ratio or (
+            row.is_reference and matched.empty
+        ), key
+
+
+def test_a_table_1_row_added_up_from_its_two_terms_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    severity._facts()  # the committed tables pass
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # One location of the regression for a death read off the sum of its zone and road-type
+        # terms, as Table 1 used to be, in place of its own level.
+        row = table.index[(table.outcome == "fatal") & ~table.is_reference.astype(bool)][-1]
+        for own, summed in (
+            ("odds_ratio", "odds_ratio_terms"),
+            ("or_low", "or_low_terms"),
+            ("or_high", "or_high_terms"),
+        ):
+            table.loc[row, own] = table.loc[row, summed]
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_location_contrasts", change)
+    with pytest.raises(ValueError, match="not added up from the two terms"):
+        severity._facts()
+
+
 def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None:
     captions = site.read_captions()
     refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
@@ -3905,21 +4045,30 @@ def test_the_city_years_that_fill_a_field_in_with_the_outcome_are_left_unread() 
 
     recomputed = pd.Series([p_value(row) for row in table.itertuples()], index=table.index)
     assert np.allclose(table.p_value, recomputed, rtol=1e-5, atol=0)
-    assert (recomputed[flagged.index] < features.CELL_ALPHA).all()
+    # The test is corrected by Holm's step-down method for every field of every cell the rule
+    # could name (at least MIN_CELL_UNRECORDED crashes unrecorded), worked out here by hand: the
+    # k-th smallest p-value times the number of rows from it on, the running maximum, at most 1.
+    tested = table.unrecorded >= features.MIN_CELL_UNRECORDED
+    ordered = recomputed[tested].sort_values()
+    scaled = ordered * np.arange(len(ordered), 0, -1)
+    holm = scaled.cummax().clip(upper=1).reindex(table.index)
+    assert np.allclose(table.p_holm[tested], holm[tested], rtol=1e-5, atol=0)
+    assert table.p_holm[~tested].isna().all()
+    assert (holm[flagged.index] < features.CELL_ALPHA).all()
     # The table holds every cell with enough crashes with the outcome, and no other cell passes
-    # the rule and the test with as many crashes unrecorded.
+    # the rule and the corrected test with as many crashes unrecorded.
     assert (table.severe_crashes >= features.MIN_CELL_SEVERE).all()
-    by_factor = table.outcome_dependent.astype(bool) & (
-        table.unrecorded >= features.MIN_CELL_UNRECORDED
-    )
-    passing = by_factor & (recomputed < features.CELL_ALPHA)
+    by_factor = table.outcome_dependent.astype(bool) & tested
+    passing = by_factor & (holm < features.CELL_ALPHA)
     assert passing.sum() == len(flagged)
     # A cell that passes the factor on a gap that could be chance is read as recorded: Málaga's
     # street crashes of 2019, whose road surface is unrecorded for 7.0% of the 86 crashes with the
-    # outcome and 13.1% of the others.
+    # outcome and 13.1% of the others, below the test's level uncorrected; and Madrid's of 2019,
+    # whose weather is unrecorded for 0.2% of the 530 with the outcome and 1.8% of the others,
+    # below it uncorrected but not once corrected.
     chance = table[by_factor & ~passing]
     assert len(chance) >= 1 and not chance.not_read.astype(bool).any()
-    assert (recomputed[chance.index] >= features.CELL_ALPHA).all()
+    assert (holm[chance.index] >= features.CELL_ALPHA).all()
     # The regressions' level holds exactly those cells' crashes, field by field.
     regime = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv")
     held = regime[regime.level == features.NOT_READ_CITY_YEAR].set_index("predictor")
@@ -3958,28 +4107,38 @@ def test_every_page_that_tells_who_fills_fields_in_with_the_outcome_names_the_ci
     assert without_fields in severity and without_fields in sources
     assert without_fields in source_profile._dgt_artefacts()
     count = components_count(cells.city.nunique())
-    assert f"{count} cities' records the lighting, the weather or the road surface" in " ".join(
-        findings.split()
+    assert f"{count} cities' street records the lighting, the weather or the road surface" in (
+        " ".join(findings.split())
     )
     # No page says the Catalan records alone fill fields in according to the outcome.
     assert f"some fields would in {components_count(len(cells))} city-years elsewhere" in missing
     assert features.NOT_READ_CITY_YEAR in missing
-    # The notes state the test and name the cell that passes the factor but not the test, which is
-    # read as recorded; no page names it among the city-years left unread.
-    assert "a gap too large to be chance (a Fisher exact test of the two shares, p below 1%)" in (
-        missing
+    # The notes state the test, its correction and the number of fields of cells it allows for, and
+    # name each cell that passes the factor but not the corrected test, which is read as recorded;
+    # no page names one among the city-years left unread.
+    tested = int((table.unrecorded >= features.MIN_CELL_UNRECORDED).sum())
+    assert (
+        "a gap too large to be chance (a Fisher exact test of the two shares, p below 1% once "
+        f"corrected by Holm's method for the {tested} fields of cells with as many crashes"
+        in missing
     )
+    assert "p below 1% once corrected by Holm's method for every field of every cell" in breaks
     factor = table.outcome_dependent.astype(bool) & (
         table.unrecorded >= features.MIN_CELL_UNRECORDED
     )
     chance = table[factor & ~table.not_read.astype(bool)]
-    assert len(chance) == 1
-    row = chance.iloc[0]
-    assert "passes the rule with as many crashes unrecorded but not the test" in missing
-    assert f"{row.city}'s street crashes of {int(row.year)}, whose" in missing
-    named = re.compile(rf"{re.escape(str(row.city))}'s (?:records )?of [^']*?\b{int(row.year)}\b")
-    for page in (severity, sources, breaks[: breaks.index("Missing values and regional")]):
-        assert not named.search(page)
+    assert len(chance) >= 1
+    assert "but not the corrected test" in missing
+    for row in chance.itertuples():
+        assert f"{row.city}'s street crashes of {int(row.year)}, whose" in missing, row.city
+        # Below the level uncorrected, the corrected p-value is given beside the uncorrected one.
+        if row.p_value < features.CELL_ALPHA:
+            assert f"{row.p_holm:.2f} once corrected" in missing, row.city
+        named = re.compile(
+            rf"{re.escape(str(row.city))}'s (?:records )?of [^']*?\b{int(row.year)}\b"
+        )
+        for page in (severity, sources, breaks[: breaks.index("Missing values and regional")]):
+            assert not named.search(page), row.city
     assert 'href="tables/q3_city_year_recording.csv"' in (built / "data.html").read_text("utf-8")
 
 
@@ -4010,6 +4169,180 @@ def test_the_city_year_notes_read_the_held_out_years_from_the_holdout(built: Pat
         for city, rows in held.groupby("city"):
             years = " and ".join(str(int(year)) for year in sorted(rows.year))
             assert f"{city}'s cell" in notes and years in notes, city
+
+
+def test_the_holdout_scores_every_year_from_the_junction_break(built: Path) -> None:
+    # The holdout is split at the records' own first year with an inverted Catalan junction flag
+    # (models.HOLDOUT_YEARS from models.JUNCTION_RECODING_YEAR), not at the last two years, so
+    # the regressions scored never see a flag the analysis reads the other way round.
+    from dgt_stats import models
+    from dgt_stats.paths import MICRODATA_YEARS
+
+    junctions = pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv")
+    first_inverted = int(junctions[junctions.junction_flag_inverted.astype(bool)].year.min())
+    assert models.JUNCTION_RECODING_YEAR == first_inverted
+    assert models.HOLDOUT_YEARS == tuple(range(first_inverted, max(MICRODATA_YEARS) + 1))
+    holdout = pd.read_csv(TABLES_DIR / "q3_holdout_summary.csv")
+    assert set(holdout.first_test_year) == {first_inverted}
+    assert set(holdout.last_train_year) == {first_inverted - 1}
+    assert set(holdout.last_test_year) == {max(MICRODATA_YEARS)}
+    first, last = min(MICRODATA_YEARS), max(MICRODATA_YEARS)
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="severity-method"') :]
+    notes = _visible(components.html.unescape(notes[: notes.index("<h2", 1)]))
+    assert f"holds out every year from {first_inverted}, the first whose Catalan junction" in notes
+    assert (
+        f"Fitted on {first}–{first_inverted - 1} without a year term and applied to the crashes "
+        f"of {first_inverted}–{last}" in notes
+    )
+    # The ranking with the city-years' fields read as recorded is in the table, and the notes
+    # give it, or say it is the same at the two decimals the scores are printed to.
+    assert holdout.auc_city_years_read.notna().all()
+    read = "Read as recorded in the city-years where the regressions leave them unread (described"
+    assert read in notes
+    if (holdout.auc.round(2) == holdout.auc_city_years_read.round(2)).all():
+        assert "leave both regressions' scores unchanged at two decimals" in notes
+    # The illustrative profiles are predicted in the latest year, which the notes and the
+    # table's caption give from the table.
+    profiles = pd.read_csv(TABLES_DIR / "q3_profiles.csv")
+    assert set(profiles.year) == {last} == {int(models.PROFILE_YEAR)}
+    assert f"illustrative crashes in {last}, with every" in notes
+    assert f"illustrative crash profiles in {last}." in notes
+
+
+def test_the_notes_give_the_odds_ratios_fitted_on_each_period(built: Path) -> None:
+    from statsmodels.stats.multitest import multipletests
+
+    from dgt_stats import models
+    from dgt_stats.site import severity
+
+    periods = pd.read_csv(TABLES_DIR / "q3_period_refits.csv")
+    # Every term but the year's in both periods and both scopes, and the locations both periods
+    # hold enough crashes of; the change between the periods on the later period's rows only.
+    assert set(periods.period) == set(models.PERIODS)
+    assert "year" not in set(periods.predictor)
+    assert models.LOCATION in set(periods.predictor)
+    assert models.OTHER_LOCATION not in set(periods.level)
+    earlier = periods[periods.period == models.PERIODS[0]]
+    assert earlier.ratio_to_before.isna().all()
+    later = periods[(periods.period == models.PERIODS[1]) & ~periods.is_nuisance.astype(bool)]
+    assert later.ratio_to_before.notna().all()
+    assert (later.ratio_to_before_low < later.ratio_to_before).all()
+    assert (later.ratio_to_before < later.ratio_to_before_high).all()
+    # Each location comes from the periods refitted with zone and road type as one factor, so it
+    # rests on its own crashes: none repeats a zone or road-type term of its period and scope, as
+    # one on the reference zone or road type would if read off the main-effects fits, and each
+    # has at least MIN_LEVEL_CRASHES crashes in each period of its scope.
+    for _, part in periods.groupby(["outcome", "period", "scope"]):
+        terms = part[part.predictor.isin(["zone", "road"])].odds_ratio.to_numpy()
+        places = part[part.predictor == models.LOCATION].odds_ratio.to_numpy()
+        assert len(places) and len(terms)
+        assert not np.isclose(places[:, None], terms[None, :], rtol=1e-9, atol=0).any()
+    locations = periods[periods.predictor == models.LOCATION]
+    assert (locations.n_level >= features.MIN_LEVEL_CRASHES).all()
+    fatal = periods[(periods.outcome == "fatal") & (periods.scope == "all provinces")]
+    by_key = fatal.set_index(["period", "predictor", "level"]).odds_ratio
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="severity-method"') :]
+    notes = _visible(components.html.unescape(notes[: notes.index("<h2", 1)]))
+    assert 'href="tables/q3_period_refits.csv"' in data
+    spans = {
+        name: f"{int(rows.first_year.min())}–{int(rows.last_year.max())}"
+        for name, rows in fatal.groupby("period")
+    }
+    assert (
+        f"Fitted on {spans['before']} and on {spans['from']} apart, each with every predictor"
+        in (notes)
+    )
+    keys = [
+        ("crash_type", "pedestrian struck"),
+        ("crash_type", "head-on collision"),
+        (models.LOCATION, "interurban road, conventional"),
+    ]
+    for predictor, level in keys:
+        row = fatal[
+            (fatal.period == "from") & (fatal.predictor == predictor) & (fatal.level == level)
+        ]
+        row = row.iloc[0]
+        before = by_key[("before", predictor, level)]
+        assert f"{before:.2f} and {row.odds_ratio:.2f}" in notes, level
+        assert (
+            f"{row.ratio_to_before:.2f} ({row.ratio_to_before_low:.2f}–"
+            f"{row.ratio_to_before_high:.2f})" in notes
+        ), level
+        assert row.ratio_to_before_low <= 1 <= row.ratio_to_before_high, level
+    assert (
+        "Refitted with zone and road type as one factor, so that each location rests on its own "
+        "crashes" in notes
+    )
+    assert "the data cannot tell the two periods apart for any of the three" in notes
+    # Holm's method over every recorded circumstance and location compared, from the table.
+    moved = fatal[
+        (fatal.period == "from")
+        & ~fatal.is_nuisance.astype(bool)
+        & ~fatal.predictor.isin(["zone", "road"])
+        & fatal.p_value_change.notna()
+    ].copy()
+    moved["p_holm"] = multipletests(moved.p_value_change.to_numpy(), method="holm")[1]
+    assert (
+        f"Allowing for the {len(moved)} recorded circumstances and locations compared "
+        "(Holm's method)" in notes
+    )
+    beyond = moved[moved.p_holm < severity.PERIOD_ALPHA]
+    if beyond.empty:
+        nearest = moved.sort_values("p_value_change").iloc[0]
+        before = by_key[("before", nearest.predictor, nearest.level)]
+        assert "none changes between the periods beyond chance" in notes
+        assert (
+            f"from {before:.2f} to {nearest.odds_ratio:.2f}, has p = "
+            f"{nearest.p_value_change:.2g}, {nearest.p_holm:.2f} once corrected" in notes
+        )
+    else:
+        for row in beyond.itertuples():
+            before = by_key[("before", row.predictor, row.level)]
+            assert f"from {before:.2f} to {row.odds_ratio:.2f}" in notes, row.level
+
+
+def test_a_period_location_read_off_the_main_effects_fits_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats import models
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # A location on the reference zone given its road type's term, as the sum of a zone term
+        # and a road-type term from the main-effects fits would give it.
+        for (outcome, period, scope), part in table.groupby(["outcome", "period", "scope"]):
+            term = part[(part.predictor == "road") & (part.level == "other road")]
+            place = (
+                (table.outcome == outcome)
+                & (table.period == period)
+                & (table.scope == scope)
+                & (table.predictor == models.LOCATION)
+                & (table.level == "street, other road")
+            )
+            table.loc[place, "odds_ratio"] = float(term.odds_ratio.iloc[0])
+        return table
+
+    _mutated_table(monkeypatch, severity, "q3_period_refits", change)
+    with pytest.raises(ValueError, match="no location row repeats a zone or road-type term"):
+        severity._facts()
+
+
+def test_a_holdout_that_starts_before_the_junction_break_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import severity
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The holdout of the last two years, which fits the first year with the inverted flag.
+        table["first_test_year"] = table.last_test_year - 1
+        table["last_train_year"] = table.last_test_year - 2
+        return table
+
+    _mutated_table(monkeypatch, site_numbers, "q3_holdout_summary", change)
+    with pytest.raises(ValueError, match="the holdout is fitted on the years before the junction"):
+        severity._facts()
 
 
 def test_a_city_year_left_unread_on_a_gap_that_could_be_chance_stops_the_build(

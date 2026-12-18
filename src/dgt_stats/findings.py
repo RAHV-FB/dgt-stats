@@ -686,13 +686,15 @@ def _factors() -> list[str]:
         "How do speed and the other recorded factors relate to deaths?",
         "Crashes recorded with inappropriate speed are deadlier.",
         claims,
-        "the factor is the police's judgement, recorded more or less often over time and by "
-        "place, so the association is open to recording bias. If speed made no difference, "
+        "the factor is a police judgement, recorded more or less often by year and place, so "
+        "the association is open to recording bias: if speed made no difference, "
         f"recording it {float(f.needed_interurban.min()):.1f} to "
         f"{float(f.needed_interurban.max()):.1f} times as often in fatal crashes as in others "
-        "would alone produce the interurban ratios; the urban ratio would need "
-        f"{float(f.needed.loc['urban']):.1f} times. The report excludes Catalonia and the Basque "
-        "Country.",
+        "would alone give the interurban ratios, and "
+        f"{float(f.needed.loc['urban']):.1f} times the urban one. The report excludes Catalonia "
+        f"and the Basque Country and ends in {f.last}, and is not extended with DGT's provisional "
+        f"{factors.PROVISIONAL_SPEED_YEAR} report on conventional roads, with many deaths' speed "
+        "infraction pending.",
     )
 
 
@@ -722,14 +724,15 @@ def _circumstances() -> list[str]:
     claims = [
         _claim(
             "Moderate",
-            f"Crash type and place dominate whether an injury crash is fatal. Against the "
-            f"reference crash, a pedestrian struck has odds {_times(f.pedestrian.odds_ratio)} "
-            f"times as high (95% interval {_ci(f.pedestrian.or_low, f.pedestrian.or_high)}), a "
-            f"head-on collision {_times(f.head_on.odds_ratio)} ({_ci(f.head_on.or_low, f.head_on.or_high)}). "
-            "These are averages weighted towards interurban roads, which have "
+            f"Crash type and place dominate whether an injury crash is fatal. In "
+            f"{f.first_year}–{f.last_year}, against the reference crash, a pedestrian struck has "
+            f"{_times(f.pedestrian.odds_ratio)} times the odds (95% interval "
+            f"{_ci(f.pedestrian.or_low, f.pedestrian.or_high)}) and a head-on collision "
+            f"{_times(f.head_on.odds_ratio)} ({_ci(f.head_on.or_low, f.head_on.or_high)}), "
+            "averages weighted towards interurban roads, which have "
             f"{_fmt_pct(f.interurban_share, 0)} of the crashes with a death; on urban streets "
             f"alone a head-on collision has {_times(street.odds_ratio)} "
-            f"({_ci(street.or_low, street.or_high)}). By place, a crash on a conventional "
+            f"({_ci(street.or_low, street.or_high)}). A crash on a conventional "
             f"interurban road has {_times(place.odds_ratio)} times the odds of one on an urban "
             f"street ({_ci(place.or_low, place.or_high)}), and "
             f"{_times(alternatives.odds_ratio.min())} to {_times(alternatives.odds_ratio.max())} "
@@ -741,14 +744,13 @@ def _circumstances() -> list[str]:
         "What goes with a death in Spain's injury crashes?",
         "The kind of crash and where it happens, much more than the weather or the light.",
         claims,
-        "the records hold only crashes with victims and the circumstances the police code, so "
-        "the odds ratios are associations conditional on a crash, and recording differs by "
-        "region: the Catalan records fill alignment, road surface and lighting in according to "
-        "the outcome, Barcelona city's the crash type and "
-        f"{severity._count(f.cells.city.nunique())} cities' records "
-        f"{severity._fields_or(f.cell_fields)} on their streets in a year or two; the "
-        "regressions read none of them there, nor the Catalan records' weather, and are refitted "
-        "without each set of records coding the crash type, zone or missing values its own way.",
+        "the records hold only injury crashes and what the police code, so the odds ratios are "
+        "associations given a crash, and recording differs: the Catalan records fill "
+        "alignment, road surface and lighting in according to the outcome, Barcelona city's the "
+        f"crash type and {severity._count(f.cells.city.nunique())} cities' street records "
+        f"{severity._fields_or(f.cell_fields)} in a year or two; the regressions read none of "
+        "them there, nor the Catalan weather, and are refitted without each set coding a field "
+        "its own way.",
     )
 
 

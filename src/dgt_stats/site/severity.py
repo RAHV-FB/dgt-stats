@@ -19,8 +19,9 @@ import re
 from types import SimpleNamespace
 
 import pandas as pd
+from statsmodels.stats.multitest import multipletests
 
-from dgt_stats import codes, dgt_coding, features
+from dgt_stats import codes, dgt_coding, features, models
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -102,15 +103,30 @@ DAYLIGHT_GAP = 0.01
 # The fields the page and its notes name as filled in according to the outcome in the Catalan
 # records, each with its evidence below; the regressions leave them and the weather unread there.
 NAMED_OUTCOME_FIELDS = {"lighting", "surface", "alignment"}
-# A location contrast whose thinnest term has deaths in fewer provinces than this gets a note under
-# Table 1: an interval clustered by province rests on too few of them to be reliable.
-MIN_TERM_PROVINCES = 20
+# A Table 1 row whose crashes with a death come from fewer provinces than this gets a note under the
+# table: an interval clustered by province rests on too few of them to be reliable.
+MIN_EVENT_PROVINCES = 20
+# A Table 1 row read off the sum of its zone and road-type terms gives the product of their odds
+# ratios in ``q3_model_coefficients`` to within this relative difference: the tables' six
+# significant figures put the product of two rounded odds ratios within 1.5e-5 of the rounded sum.
+# A row read from its own level of zone and road type as one factor lies further from it.
+SUM_MATCH = 3e-5
 # The full model's rows in ``q3_level_ratios`` (``models.ALL_ZONES``); the others are the zones
 # fitted apart.
 ALL_ZONES = "all zones"
 # Read as recorded in the municipality-year-zone cells left unread, no recorded circumstance's odds
 # ratio, in either regression, moves by this share or more.
 CELL_MOVE = 0.01
+# The odds ratios the notes give fitted on each period apart (``q3_period_refits``): the two crash
+# types and the location the page leads with.
+PERIOD_HEADLINES = (
+    ("crash_type", "pedestrian struck"),
+    ("crash_type", "head-on collision"),
+    (models.LOCATION, "interurban road, conventional"),
+)
+# A change between the periods is beyond chance when Holm's method, allowing for every recorded
+# circumstance and location compared, puts it below this level.
+PERIOD_ALPHA = 0.05
 
 CONDITION_LABELS = {
     "wet": "Wet surface",
@@ -237,15 +253,46 @@ def _ci_without(row: pd.Series) -> str:
     return _ci(float(row.odds_ratio_without), float(row.or_low_without), float(row.or_high_without))
 
 
+def _location_name(row: object) -> str:
+    """A Table 1 row as the page names it, “zone, road type”, with the road type in English."""
+    road = str(row.road)  # type: ignore[attr-defined]
+    road = PROFILE_TERMS.get(road.capitalize(), road).lower()
+    return f"“{row.zone}, {road}”"  # type: ignore[attr-defined]
+
+
+def _thin_note(rows: pd.DataFrame) -> str:
+    """The sentence under Table 1 on its rows whose crashes with a death come from too few
+    provinces for an interval clustered by province to be reliable: 'Three rows rest on few
+    provinces: “a, b” on 26 crashes with a death in 10 provinces, “c, d” on 13 in four and ...'."""
+    if rows.empty:
+        return ""
+    first = rows.iloc[0]
+    deaths, places = _count(int(first.events)), _count(int(first.provinces_with_events))
+    if len(rows) == 1:
+        return (
+            f" The row {_location_name(first)} rests on {deaths} crashes with a death in "
+            f"{places} provinces: too few provinces for an interval clustered by province to be "
+            "reliable."
+        )
+    rest = [
+        f"{_location_name(row)} on {_count(int(row.events))} in "
+        f"{_count(int(row.provinces_with_events))}"
+        for row in rows.iloc[1:].itertuples()
+    ]
+    return (
+        f" {_count(len(rows)).capitalize()} rows rest on few provinces: "
+        + _join(
+            [f"{_location_name(first)} on {deaths} crashes with a death in {places} provinces"]
+            + rest
+        )
+        + ", too few for intervals clustered by province to be reliable."
+    )
+
+
 def _held_note(rows: pd.DataFrame, records: str) -> str:
     """A sentence after Table 1 on its rows with most of their crashes in one set of records,
     with their odds ratios refitted without those records (``q3_regime_locations``)."""
-
-    def name(row: pd.Series) -> str:
-        road = str(row.road)
-        road = PROFILE_TERMS.get(road.capitalize(), road).lower()
-        return f"“{row.zone}, {road}”"
-
+    name = _location_name
     named = _join(
         [f"{name(row)} ({_fmt_pct(float(row.regime_share), 0)})" for _, row in rows.iterrows()]
     )
@@ -402,15 +449,19 @@ def _facts() -> SimpleNamespace:
     city_year_rows = read_table("q3_city_year_recording")
     flagged = city_year_rows[city_year_rows.not_read.astype(bool)]
     cells = features.city_years_not_read(city_year_rows)
-    # The test of each cell's gap, recomputed from its counts, and the cells that pass the factor
-    # with as many crashes unrecorded but not the test, so are read as recorded.
+    # The test of each cell's gap, recomputed from its counts and corrected by Holm's method for
+    # every field of every cell with as many crashes, and the cells that pass the factor with as
+    # many crashes unrecorded but not the corrected test, so are read as recorded.
     cell_p = features.cell_p_values(city_year_rows)
+    cell_holm = features.cell_p_holm(city_year_rows, cell_p)
+    cells_tested = int(features.cell_tested(city_year_rows).sum())
     passes_factor = (
         city_year_rows.outcome_dependent.astype(bool)
         & (city_year_rows.unrecorded >= features.MIN_CELL_UNRECORDED)
         & (city_year_rows.severe_crashes >= features.MIN_CELL_SEVERE)
     )
-    untested = city_year_rows[passes_factor & (cell_p >= features.CELL_ALPHA)]
+    passes_test = cell_holm < features.CELL_ALPHA
+    untested = city_year_rows[passes_factor & ~passes_test].assign(p_holm=cell_holm)
     cell_fields = [str(key[0]) for key in cell_keys]
     cell_crashes = {
         field: int(cells[cells.fields.map(lambda names, f=field: f in names)].crashes.sum())
@@ -530,6 +581,46 @@ def _facts() -> SimpleNamespace:
     junction_from = periods.loc[("from", "all provinces", *junction_key)]
     junction_from_outside = periods.loc[("from", "outside Catalonia", *junction_key)]
     junction_before_outside = periods.loc[("before", "outside Catalonia", *junction_key)]
+    # The two periods fitted apart: how each recorded circumstance of the regression for a death
+    # moves from the first to the second, zone and road type read together as one location from
+    # the periods refitted with the two as one factor (``models.location_factor``), since their
+    # two terms can trade places between fits and a location on a reference level is one term
+    # alone. A change is beyond chance when Holm's method, allowing for all of them, puts it below
+    # ``PERIOD_ALPHA``; with none, the notes name the one with the smallest p-value.
+    moved = periods.reset_index()
+    moved = moved[
+        (moved.period == models.PERIODS[1])
+        & (moved.scope == "all provinces")
+        & ~moved.is_nuisance.astype(bool)
+        & ~moved.predictor.isin(["zone", "road"])
+        & moved.p_value_change.notna()
+    ].copy()
+    moved["p_holm"] = multipletests(moved.p_value_change.to_numpy(), method="holm")[1]
+    moved = moved.set_index(["predictor", "level"])
+    period_moves = moved[moved.p_holm < PERIOD_ALPHA]
+    period_nearest = moved.sort_values("p_value_change").iloc[:1]
+    # A location row that gives the very odds ratio of a zone or road-type term of its own period
+    # and scope was read off the main-effects fits, where it is that term alone.
+    period_rows = read_table("q3_period_refits")
+    period_terms_repeated = [
+        f"{row.outcome} {row.period} {row.scope}: {row.level}"
+        for row in period_rows[period_rows.predictor == models.LOCATION].itertuples()
+        if any(
+            math.isclose(float(row.odds_ratio), float(term), rel_tol=1e-9)
+            for term in period_rows[
+                (period_rows.outcome == row.outcome)
+                & (period_rows.period == row.period)
+                & (period_rows.scope == row.scope)
+                & period_rows.predictor.isin(["zone", "road"])
+            ].odds_ratio
+        )
+    ]
+    period_headlines = moved.loc[list(PERIOD_HEADLINES)]
+    period_earlier = periods.xs((models.PERIODS[0], "all provinces"), level=["period", "scope"])
+    period_spans = {
+        name: f"{int(rows.first_year.min())}–{int(rows.last_year.max())}"
+        for name, rows in periods.reset_index().groupby("period")
+    }
 
     # How the model reads the inverted junction flag, and what the rest of each record says.
     catalan_junctions = junction_coding[junction_coding.region == "Catalonia"].set_index("year")
@@ -551,15 +642,46 @@ def _facts() -> SimpleNamespace:
         "treatment"
     )
 
-    # Zone and road type read together: the joint contrasts against an urban street.
+    # Zone and road type read together: each location a level of one factor in the regressions
+    # refitted with it in place of their two terms (``models.fit_locations``), so that it rests on
+    # its own crashes, against an urban street.
     shown_locations = locations[~locations.is_reference.astype(bool)]
     place = _place
     conventional = place(shown_locations, "interurban road", "conventional").iloc[0]
     interurban_locations = shown_locations[shown_locations.zone == "interurban road"]
     crossings = place(shown_locations, "urban crossing", "conventional")
     crossing = crossings.iloc[0]
-    # The rows whose thinnest term has deaths in too few provinces for a clustered interval.
-    thin = shown_locations[shown_locations.term_provinces_with_events < MIN_TERM_PROVINCES]
+    # The rows whose crashes with a death come from too few provinces for a clustered interval.
+    thin = shown_locations[shown_locations.provinces_with_events < MIN_EVENT_PROVINCES]
+    # The same locations as the sum of their zone and road-type terms in the model, the terms of
+    # the page's chart, and the rows where the two readings lie outside each other's interval.
+    apart = shown_locations[
+        ~shown_locations.odds_ratio.between(
+            shown_locations.or_low_terms, shown_locations.or_high_terms
+        )
+        | ~shown_locations.odds_ratio_terms.between(shown_locations.or_low, shown_locations.or_high)
+    ]
+    # Every row of Table 1, either outcome, beside the product of its zone's and its road type's
+    # odds ratios in the model: ``odds_ratio_terms`` must be that product, and a row that gives it
+    # as its own odds ratio was added up from the two terms rather than read from its own level.
+    all_locations = read_table("q3_location_contrasts")
+    model_odds = coefficients.set_index(["outcome", "predictor", "level"]).odds_ratio
+    location_products = pd.Series(
+        [
+            float(model_odds.loc[(row.outcome, "zone", row.zone)])
+            * float(model_odds.loc[(row.outcome, "road", row.road)])
+            for row in all_locations.itertuples()
+        ],
+        index=all_locations.index,
+        dtype=float,
+    )
+    added_up = all_locations[
+        ~all_locations.is_reference.astype(bool)
+        & ((all_locations.odds_ratio / location_products - 1).abs() < SUM_MATCH)
+    ]
+    sums_match = bool(
+        ((all_locations.odds_ratio_terms / location_products - 1).abs() < SUM_MATCH).all()
+    )
     # The rows with more than half their crashes in one recording regime's records, each with the
     # refit without them; a row with more than half its crashes in one province must be among them.
     in_regimes = regime_locations.assign(
@@ -669,6 +791,8 @@ def _facts() -> SimpleNamespace:
     death = features.outcome_column("fatal")
     lowest = profiles.loc[profiles[death].idxmin()]
     highest = profiles.loc[profiles[death].idxmax()]
+    # The year the profiles are predicted in, which the notes name.
+    profile_year = int(profiles.year.iloc[0])
 
     # Calibration on the held-out years, outcome by outcome: the mean and the top tenth, and the
     # widest gap between the observed and the fitted share in the other tenths.
@@ -945,9 +1069,20 @@ def _facts() -> SimpleNamespace:
             .all()
         ),
         "most urban-crossing crashes are Catalan": catalan_crossing_share > 0.5,
-        "one contrast at most rests on a term with deaths in few provinces, a zone term": len(thin)
-        <= 1
-        and all(str(term).startswith("zone=") for term in thin.term),
+        "the rows the page quotes, the four interurban road types and the conventional road "
+        "through a town, have crashes with a death in enough provinces for their clustered "
+        "intervals": not set(zip(thin.zone, thin.road, strict=True))
+        & set(
+            zip(
+                [*interurban_locations.zone, *crossings.zone],
+                [*interurban_locations.road, *crossings.road],
+                strict=True,
+            )
+        ),
+        "each Table 1 row is read from its own level of zone and road type as one factor, not "
+        "added up from the two terms, and odds_ratio_terms is that sum": added_up.empty
+        and sums_match
+        and not shown_locations.empty,
         "most crashes with a death are on interurban roads": interurban_share > 0.5,
         "the pooled crash-type odds ratios lie nearer the interurban ones than the urban-street "
         "ones": all(
@@ -1055,12 +1190,19 @@ def _facts() -> SimpleNamespace:
         and bool((flagged.unrecorded >= features.MIN_CELL_UNRECORDED).all())
         and bool((flagged.ratio_severe_to_other < 1).all()),
         "and each gap is too large to be chance: the Fisher exact test, recomputed from the "
-        "cell's counts, gives a p-value below the stated level": bool(
-            (cell_p.loc[flagged.index] < features.CELL_ALPHA).all()
+        "cell's counts and corrected by Holm's method for every field of every cell with as many "
+        "crashes, gives a p-value below the stated level": bool(
+            passes_test.loc[flagged.index].all()
         )
-        and bool(((city_year_rows.p_value - cell_p).abs() <= 1e-5 * cell_p + 1e-300).all()),
-        "and no other cell outside Catalonia passes the rule and the test with as many crashes "
-        "unrecorded": int((passes_factor & (cell_p < features.CELL_ALPHA)).sum()) == len(flagged)
+        and bool(((city_year_rows.p_value - cell_p).abs() <= 1e-5 * cell_p + 1e-300).all())
+        and bool(
+            (
+                ((city_year_rows.p_holm - cell_holm).abs() <= 1e-5 * cell_holm + 1e-300)
+                | (city_year_rows.p_holm.isna() & cell_holm.isna())
+            ).all()
+        ),
+        "and no other cell outside Catalonia passes the rule and the corrected test with as many "
+        "crashes unrecorded": int((passes_factor & passes_test).sum()) == len(flagged)
         and set(flagged.index) <= set(city_year_rows.index[passes_factor]),
         "the regressions leave unread exactly those cells' fields, every crash of each cell": sorted(
             cell_fields
@@ -1150,6 +1292,28 @@ def _facts() -> SimpleNamespace:
         < float(fatal_holdout.auc_missing_only)
         < float(fatal_holdout.auc_recorded_only)
         < float(fatal_holdout.auc),
+        "the holdout is fitted on the years before the junction break and scores every year from "
+        "it to the last": int(holdout.first_test_year.min()) == junction_break
+        and int(holdout.last_train_year.max()) == junction_break - 1
+        and int(holdout.last_test_year.max()) == last_year
+        and list(models.HOLDOUT_YEARS) == list(range(junction_break, last_year + 1)),
+        "the holdout is also scored with the city-years' fields read as recorded": bool(
+            holdout.auc_city_years_read.notna().all()
+        ),
+        "the crash profiles are predicted in the last year of the records": set(profiles.year)
+        == {last_year},
+        "fitted on each period apart, the data cannot tell the two periods apart for the two "
+        "crash types and the location the notes give": bool(
+            (
+                (period_headlines.ratio_to_before_low <= 1)
+                & (period_headlines.ratio_to_before_high >= 1)
+            ).all()
+        )
+        and set(period_spans) == set(models.PERIODS),
+        "each location fitted on each period rests on its own crashes: no location row repeats "
+        "a zone or road-type term of its fit": not period_terms_repeated
+        and bool((period_rows.predictor == models.LOCATION).any())
+        and models.OTHER_LOCATION not in set(period_rows.level),
     }
     failed = [claim for claim, holds in checks.items() if not holds]
     if failed:
@@ -1226,8 +1390,10 @@ def page_severity(captions: dict[str, str]) -> str:
     )
     interurban = f.interurban_locations
     body += (
-        "<p>Zone and road type describe one location between them, so the table adds the two "
-        "together. Against a crash on an urban street, a crash on any of the four interurban "
+        "<p>Zone and road type describe one location between them, and the table reads them as "
+        "one: the regressions are refitted with a level for each combination in place of the "
+        "two, every other circumstance as before, so that each row rests on that location's own "
+        "crashes. Against a crash on an urban street, a crash on any of the four interurban "
         f"road types had {float(interurban.odds_ratio.min()):.2f} to "
         f"{float(interurban.odds_ratio.max()):.2f} times the odds of a death, and a crash on a "
         "conventional road where it runs through a town (the zone DGT calls an urban crossing) "
@@ -1245,16 +1411,7 @@ def page_severity(captions: dict[str, str]) -> str:
             ],
         }
     )
-    province_names = codes.labels_for("COD_PROVINCIA")
-    thin_notes = "".join(
-        f" The {row.zone} row rests on that zone's {_count(int(row.term_events))} crashes with "
-        f"a death, in {_count(int(row.term_provinces_with_events))} provinces, and "
-        f"{_fmt_pct(float(row.term_largest_province_share), 0)} of the zone's crashes are in the "
-        f"province of {province_names[str(int(row.term_largest_province))]}: too few provinces "
-        "for an "
-        "interval clustered by province to be reliable."
-        for row in f.thin.itertuples()
-    )
+    thin_notes = _thin_note(f.thin)
     held_notes = "".join(
         _held_note(f.held_rows[f.held_rows.regime == key], features.REGIME_RECORDS[key])
         for key in REGIME_COLUMNS
@@ -1264,8 +1421,9 @@ def page_severity(captions: dict[str, str]) -> str:
         location_rows,
         "Odds ratio of a death by zone and road type together, against a crash on an urban "
         "street. Combinations with at least "
-        f"{_fmt_int(features.MIN_LEVEL_CRASHES)} crashes, from the full model with the "
-        "covariance of the two terms; 95% intervals clustered by province." + thin_notes,
+        f"{_fmt_int(features.MIN_LEVEL_CRASHES)} crashes, each a level of one factor in place "
+        "of zone and road type in the full model; 95% intervals clustered by province."
+        + thin_notes,
         {"Crashes": "int"},
     )
     # The rows that rest mostly on one set of records, each with its refit without them.
@@ -1382,6 +1540,129 @@ def page_severity(captions: dict[str, str]) -> str:
     )
 
 
+def _city_years_read(f: SimpleNamespace) -> str:
+    """The holdout's ranking with the fields left unread in some city-years read as recorded
+    there (``auc_city_years_read``): what leaving them unread gives up."""
+    pairs = [
+        (_auc(row.auc), _auc(row.auc_city_years_read))
+        for row in (f.fatal_holdout, f.serious_holdout)
+    ]
+    text = (
+        "Read as recorded in the city-years where the regressions leave them unread (described "
+        "below), those fields "
+    )
+    if all(model == read for model, read in pairs):
+        return text + "leave both regressions' scores unchanged at two decimals."
+    return (
+        text + f"give the regression for a death {pairs[0][1]} and the one for a death or a "
+        f"hospitalisation {pairs[1][1]}."
+    )
+
+
+def _location_reading(f: SimpleNamespace) -> str:
+    """How Table 1 reads zone and road type, one factor in place of their two terms, and the rows
+    of the regression for a death whose own odds ratio and the sum of the two terms of the model
+    lie outside each other's interval (``apart``)."""
+    text = (
+        "<p>Zone and road type describe one location between them. Table 1 of the page reads "
+        "each location from the regressions refitted with the two as one factor, a level for "
+        f"each combination with at least {_fmt_int(features.MIN_LEVEL_CRASHES)} crashes in place "
+        "of their two terms (the rarer combinations pooled in one level, fitted but not shown), "
+        "every other circumstance as before, so that each location rests on its own crashes. The "
+        "sum of a zone term and a road-type term of the model rests partly on the crashes of "
+        "every other location with the same zone or the same road type"
+    )
+    link = '(<a href="tables/q3_location_contrasts.csv">zone and road type together</a>)'
+    if f.apart.empty:
+        return (
+            f"{text}; for a death, every row of the table lies inside the interval of that sum, "
+            f"and the sum inside the row's {link}.</p>"
+        )
+    named = _join(
+        [
+            f"for {_location_name(row)} it gives "
+            f"{_ci(float(row.odds_ratio_terms), float(row.or_low_terms), float(row.or_high_terms))}"
+            f", where the location's own {_fmt_int(int(row.crashes))} crashes, "
+            f"{_count(int(row.events))} of them with a death, give {_ci_of(row)}"
+            for _, row in f.apart.iterrows()
+        ]
+    )
+    text += f", and for a death it does not describe every location: {named}"
+    if len(f.apart) < len(f.shown_locations):
+        text += "; for every other row the two lie inside each other's intervals"
+    return f"{text} {link}.</p>"
+
+
+def _period_note(f: SimpleNamespace) -> str:
+    """The regression for a death fitted on the years before the junction break and on those from
+    it: the page's two crash types and its conventional interurban location in each period (the
+    location from the refits with zone and road type as one factor), and the changes beyond chance
+    once every recorded circumstance and location compared is allowed for, or, with none, the one
+    with the smallest p-value."""
+    earlier, later = (f.period_spans[name] for name in models.PERIODS)
+
+    def name(key: tuple[str, str]) -> str:
+        predictor, level = key
+        if predictor == models.LOCATION:
+            return f"“{_level(level)}”"
+        return f"the {str(features.PREDICTOR_LABELS[predictor]).lower()} “{_level(level)}”"
+
+    pedestrian, head_on, place = (f.period_headlines.loc[key] for key in PERIOD_HEADLINES)
+    before = {key: f.period_earlier.loc[key] for key in PERIOD_HEADLINES}
+    values = [
+        f"{float(before[key].odds_ratio):.2f} and {float(row.odds_ratio):.2f}"
+        for key, row in zip(PERIOD_HEADLINES, (pedestrian, head_on, place), strict=True)
+    ]
+    ratios = [
+        f"{float(row.ratio_to_before):.2f} ({float(row.ratio_to_before_low):.2f}–"
+        f"{float(row.ratio_to_before_high):.2f})"
+        for row in (pedestrian, head_on, place)
+    ]
+    # The locations most of whose crashes are in one set of records (``held_rows``).
+    held = {
+        (str(row.zone), str(row.road)): features.REGIME_RECORDS[str(row.regime)]
+        for row in f.held_rows.itertuples()
+    }
+
+    def move(key: tuple[str, str], row: pd.Series) -> str:
+        text = f"{name(key)}, from {float(f.period_earlier.loc[key].odds_ratio):.2f} to "
+        text += f"{float(row.odds_ratio):.2f}"
+        cell = tuple(str(key[1]).split(", ", 1)) if key[0] == models.LOCATION else None
+        if cell in held:
+            text += f", most of whose crashes are in {held[cell]}"
+        return text
+
+    moves = [move(key, row) for key, row in f.period_moves.iterrows()]
+    count = len(f.moved)
+    allowed = (
+        f"Allowing for the {_fmt_int(count)} recorded circumstances and locations compared "
+        "(Holm's method), "
+    )
+    if not moves:
+        key, row = next(f.period_nearest.iterrows())
+        raw = float(row.p_value_change)
+        allowed += (
+            "none changes between the periods beyond chance: the change with the smallest "
+            f"p-value, {move(key, row)}, has p = {raw:.2g}, {float(row.p_holm):.2f} once corrected"
+        )
+    else:
+        verb = "changes" if len(moves) == 1 else "change"
+        allowed += f"{_count(len(moves))} {verb} between the periods beyond chance: {_join(moves)}"
+    return (
+        f"<p>Fitted on {earlier} and on {later} apart, each with every predictor, the regression "
+        f"for a death gives a pedestrian struck an odds ratio of {values[0]} and a head-on "
+        f"collision {values[1]}. Refitted with zone and road type as one factor, so that each "
+        "location rests on its own crashes rather than on a zone term and a road-type term that "
+        "can trade places between the fits, it gives a crash on a conventional interurban road, "
+        f"against one on an urban street, {values[2]}. The later odds ratio is {ratios[0]} times "
+        f"the earlier for the pedestrian struck, {ratios[1]} for the head-on collision and "
+        f"{ratios[2]} for the conventional interurban road, with 95% intervals from the two "
+        "fits' covariances clustered by province and the covariance between them: the data "
+        f"cannot tell the two periods apart for any of the three. {allowed} "
+        '(<a href="tables/q3_period_refits.csv">every odds ratio fitted on each period</a>).</p>'
+    )
+
+
 def technical_notes(captions: dict[str, str]) -> str:
     """How the regressions are specified, the model variants for wet conditions, the inverted
     junction flag, the checks on later years and the missing-value levels: one section for the
@@ -1416,9 +1697,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         "category. The intervals are 95% confidence intervals, with standard errors clustered "
         "by province.</p>"
     )
+    body += _location_reading(f)
 
     lowest, highest, death = f.lowest, f.highest, f.death
-    profiles = f.profiles.rename(
+    profiles = f.profiles.drop(columns="year").rename(
         columns={
             "profile": "Crash profile",
             death: "Death",
@@ -1427,7 +1709,7 @@ def technical_notes(captions: dict[str, str]) -> str:
     )
     body += (
         '<h3 id="severity-locations">Illustrative crash profiles</h3>'
-        f"<p>Turned into probabilities for illustrative crashes in {f.last_year}, with every "
+        f"<p>Turned into probabilities for illustrative crashes in {f.profile_year}, with every "
         "circumstance not named at its reference level, the odds ratios give a fitted "
         f"probability of a death from {_fmt_pct(float(lowest[death]))} "
         f"({str(lowest.profile).lower()}) to {_fmt_pct(float(highest[death]))} "
@@ -1450,7 +1732,7 @@ def technical_notes(captions: dict[str, str]) -> str:
     )
     body += table(
         profiles,
-        f"Fitted probability of each outcome for illustrative crash profiles in {f.last_year}. "
+        f"Fitted probability of each outcome for illustrative crash profiles in {f.profile_year}. "
         "Circumstances not named are at their reference level, including two vehicles; most "
         "crashes in which a pedestrian was struck involve one vehicle.",
         {"Death": "pct", "Death or hospitalisation": "pct"},
@@ -1517,7 +1799,10 @@ def technical_notes(captions: dict[str, str]) -> str:
 
     body += (
         '<h3 id="severity-stability">Checks on later years</h3>'
-        f"<p>Fitted on {f.train_span} without a year term and applied to the crashes of "
+        f"<p>The check on later years holds out every year from {f.junction_break}, the first "
+        "whose Catalan junction flag the analysis reads the other way round, so that the "
+        "regressions it scores never see such a flag. "
+        f"Fitted on {f.train_span} without a year term and applied to the crashes of "
         f"{f.test_span}, the regression for a death ranks crashes well: given one crash with "
         "the outcome and one without, it gives the crash with the outcome the higher "
         f"probability in {_auc(numbers['auc_fatal'])} of pairs (ROC-AUC; 0.5 is chance, 1 a "
@@ -1545,7 +1830,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         "<p>Refitted with every level that records a missing value or a field not read folded "
         "into its reference, the regression for a death scores "
         f"{_auc(fatal_holdout.auc_recorded_only)}, and those levels on their own "
-        f"{_auc(fatal_holdout.auc_missing_only)}.</p>"
+        f"{_auc(fatal_holdout.auc_missing_only)}. {_city_years_read(f)}</p>"
+        f"{_period_note(f)}"
     )
 
     kept = f.kept
@@ -1723,9 +2009,9 @@ def technical_notes(captions: dict[str, str]) -> str:
     body += table(
         pd.DataFrame(specification_rows),
         "Odds ratio of a death against a crash on an urban street under each specification of "
-        "the regression, with 95% intervals clustered by province; for the four interurban road "
-        "types, the lowest and highest of their odds ratios. Only the last specification lets "
-        "the outcome in.",
+        "the regression, each refitted with zone and road type as one factor, with 95% intervals "
+        "clustered by province; for the four interurban road types, the lowest and highest of "
+        "their odds ratios. Only the last specification lets the outcome in.",
     )
     weather_gap, surface_gap = f.gaps["weather"]["all zones"], f.gaps["surface"]["all zones"]
     weather_street = f.gaps["weather"]["urban streets"]
@@ -1764,18 +2050,26 @@ def technical_notes(captions: dict[str, str]) -> str:
         city = row.city
         return city if isinstance(city, str) and city else f"municipality {row.municipality}"
 
+    def p_value(row: tuple) -> str:
+        """A cell's p-value, and the corrected one where only the correction keeps it from the
+        list: 'p = 0.10', 'p = 0.0016, 0.06 once corrected'."""
+        raw = float(row.p_value)
+        text = f"p = {raw:.2g}" if raw < 0.01 else f"p = {raw:.2f}"
+        if raw < features.CELL_ALPHA:
+            text += f", {float(row.p_holm):.2f} once corrected"
+        return text
+
     untested = [
         f"{place(row)}'s {row.zone} crashes of {int(row.year)}, "
         f"whose {str(row.field_label).lower()} is unrecorded for "
         f"{_fmt_pct(float(row.unrecorded_share_other))} of those without such an outcome and "
-        f"{_fmt_pct(float(row.unrecorded_share_severe))} of those with one "
-        f"(p = {float(row.p_value):.2f})"
+        f"{_fmt_pct(float(row.unrecorded_share_severe))} of those with one ({p_value(row)})"
         for row in f.untested.itertuples()
     ]
     untested_text = (
         f" {_count(len(untested)).capitalize()} more "
         f"{'cell passes' if len(untested) == 1 else 'cells pass'} the rule with as many crashes "
-        "unrecorded but not the test, and "
+        "unrecorded but not the corrected test, and "
         f"{'is' if len(untested) == 1 else 'are'} read as recorded: {_join(untested)}."
         if untested
         else ""
@@ -1804,6 +2098,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         "24 hours, the same rule finds a field filled in according to the outcome, with at least "
         f"{_fmt_int(features.MIN_CELL_UNRECORDED)} crashes leaving it unrecorded and a gap too "
         "large to be chance (a Fisher exact test of the two shares, p below "
+        f"{_fmt_pct(features.CELL_ALPHA, 0)} once corrected by Holm's method for the "
+        f"{_fmt_int(f.cells_tested)} fields of cells with as many crashes, all those the rule "
+        "could name, so that the chance that sampling alone names any of them is at most "
         f"{_fmt_pct(features.CELL_ALPHA, 0)}), in "
         f"{_count(len(cells))} city-years, each on the city's urban streets: "
         f"{features.city_years_in_text(f.city_year_rows)}. In each, the crashes with such an "
