@@ -267,6 +267,27 @@ def test_the_rondes_coded_as_urban_in_2025_are_read_as_interurban() -> None:
     assert (frame.interurban == (frame.zone == "interurban") | rondes).all()
 
 
+@traffic
+def test_the_placeholder_records_count_their_deaths_and_no_crash() -> None:
+    # The 14 Catalan records of 2025 with placeholders for the crash's circumstances count as
+    # deaths and not as crashes: in the classes their deaths count, by the road they are coded to,
+    # and they count as no injury crash. Three of them name a numbered road on the measured networks
+    # (the AP-7, the A-2 and the C-25); the other eleven name none.
+    frame = road_class.crashes()
+    held = ~frame.crash
+    assert int(held.sum()) == 14 and set(frame.ANYO[held]) == {2025}
+    measured = road_class.measured_crashes([2025])
+    assert sorted(measured.CARRETERA[~measured.crash]) == ["A-2", "AP-7", "C-25"]
+    risk = road_class.class_risk()
+    latest = risk[risk.year == 2025]
+    assert latest.deaths.sum() == measured.TOTAL_MU30DF.sum()
+    assert latest.injury_crashes.sum() == measured.crash.sum() == len(measured) - 3
+    coding = road_class.owner_coding()
+    catalan = coding[(coding.year == 2025) & (coding.region == "Catalonia")]
+    interurban = frame[(frame.ANYO == 2025) & (frame.zone == "interurban")]
+    assert catalan.crashes.sum() == int((dgt_coding.catalan(interurban) & interurban.crash).sum())
+
+
 @processed
 def test_no_numbered_basque_or_catalan_road_falls_outside_the_coverage() -> None:
     frame = road_class.crashes()

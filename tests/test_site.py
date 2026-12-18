@@ -2546,13 +2546,20 @@ def test_the_missing_values_figure_leaves_not_applicable_out(built: Path) -> Non
     assert "kilometre post field" in caption
     assert "the flag is read the other way round" not in caption
     assert "recorded less often" not in caption
-    # The island code 0 outside the island provinces counts as not applicable, as in the text.
+    # Outside the island provinces the island code 0 counts as not applicable, as an empty field
+    # does, and inside them both count as missing, as in the text; "No inventariada" counts as
+    # missing only on an interurban road coded to an owner whose roads carry numbers.
     profile = pd.read_csv(TABLES_DIR / "missingness_by_year.csv")
     island = profile[profile.column == "ISLA"].set_index("year").share_not_applicable
     assert (
-        "outside the Balearic and Canary provinces, the island field carries the code 0, which "
-        f"the dictionary does not list ({island.max() * 100:.1f}% of the crashes of "
-        f"{int(island.idxmax())})" in caption
+        "outside the Balearic and Canary provinces, the island field is empty, which DGT's "
+        "dictionary defines as not applicable, or carries the code 0, which the dictionary does "
+        f"not list ({island.max() * 100:.1f}% of the records of {int(island.idxmax())}); inside "
+        "them an empty island field or a 0 counts as missing" in caption
+    )
+    assert (
+        "when the road is 'No inventariada' (no road number) anywhere but on an interurban road "
+        "coded to the State, a region or a provincial council" in caption
     )
 
 
@@ -2877,10 +2884,49 @@ def test_the_coverage_shift_is_read_by_road_name_and_holds_without_catalonia(
     assert f"the shift is {components._fmt_pct(abs(rest_shift))}, within one percentage point" in (
         notes
     )
+    # The records' placeholders are for the crash's circumstances, not the road: most of them name
+    # no road, and the others a numbered one.
     placeholders = int(coverage.deaths_placeholder.sum())
-    assert f"leave out the {placeholders} deaths recorded in {last} with placeholders" in notes
-    # The road types read the rondes coded as urban as interurban and say what no rule can mend.
-    assert "which no rule can pick out" in notes
+    counts = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
+    unnamed = int(counts.placeholder_deaths_interurban_unnamed.sum())
+    assert (
+        counts.placeholder_deaths_interurban.reindex(coverage.index)
+        .eq(coverage.deaths_placeholder)
+        .all()
+    )
+    assert placeholders / 2 < unnamed < placeholders
+    assert (
+        f"leave out the {placeholders} deaths recorded in {last} with placeholders for the "
+        f"crash's circumstances, {long_run.WORDS[unnamed]} of them naming no road" in notes
+    )
+    assert "placeholders for the road" not in notes
+    # The Catalan deaths it counts outside the networks on roads the records do not name: were they
+    # on numbered roads, the share would be lower and the comparison would move the other way,
+    # still inside the trend's range.
+    outside_unnamed = int(counts.loc[last, "catalan_deaths_outside_unnamed"])
+    assert outside_unnamed == int(counts.loc[last, "catalan_deaths_outside"]) > 0
+    covered = coverage.loc[last]
+    bound = float(covered.deaths_outside - outside_unnamed) / float(
+        covered.deaths_outside + covered.deaths_counted_network
+    )
+    bound_shift = (1 - bound) / (1 - float(coverage.outside_share.loc[fit_end])) - 1
+    assert bound_shift > 0 > national_shift
+    assert (
+        f"In {last} all {outside_unnamed} Catalan deaths the share counts outside the networks are "
+        "on roads the records do not name: were they all on numbered roads, the share would be "
+        f"{components._fmt_pct(bound)} rather than "
+        f"{components._fmt_pct(float(coverage.outside_share.loc[last]))}, and counting only deaths "
+        f"on the measured roads would move the comparison {components._fmt_pct(bound_shift)} "
+        f"higher rather than {components._fmt_pct(abs(national_shift))} lower, still inside the "
+        "trend's range." in notes
+    )
+    # The road types read the rondes coded as urban as interurban and say what no rule can mend:
+    # the crashes on urban crossings the latest records may code as interurban.
+    assert (
+        "no rule can tell which of the crashes they code as interurban were on one, so that "
+        "year's conventional roads may include some" in notes
+    )
+    assert "many Catalan crashes on urban crossings" not in notes
 
 
 def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> None:
@@ -2897,16 +2943,71 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     checks = data[data.index('id="checks"') :]
     checks = _visible(checks[: checks.index("<h2", 1)])
     assert (
-        f"In all there are {components._fmt_int((~consistency).sum())} reconciliation checks, "
-        f"and another {components._fmt_int(consistency.sum())} compare DGT's files with one "
-        "another" in checks
+        f"In all there are {components._fmt_int((~consistency).sum())} checks against DGT's "
+        f"totals and codes, and another {components._fmt_int(consistency.sum())} compare DGT's "
+        "files with one another" in checks
     )
+    # Every code is in DGT's dictionary but the one the study admits as undocumented, which the
+    # coding breaks list.
+    assert (
+        "they confirm that every code is in DGT's dictionary, except the island code 0, which the "
+        "study admits as undocumented" in checks
+    )
+    assert "reconciliation checks" not in checks
+    # Every coding break listed is classed once: found by a rule whose expected province-years stop
+    # the build (one named for each rule of dgt_coding.detector_checks), by another rule read on
+    # every year, by no rule, or, for the owner codes set by the outcome or the year, by the rule
+    # for the State's roads only where it finds them.
+    assert (
+        "Rules read on every province and year of the crash records find some of the coding "
+        "breaks listed above, and the build stops where a year of records breaks the pattern "
+        "such a rule is expected to find: the junction flag the wrong way round, urban streets "
+        "coded “other”, roads named A-, AP- or N- coded off the measured networks, a region's "
+        "one-year recoding of its numbered roads' owner, the records with placeholders for a "
+        "crash's circumstances, the island code 0 outside the island provinces, Barcelona's "
+        "rondes coded as urban roads and the Catalan crashes on numbered roads coded as on urban "
+        "crossings" in checks
+    )
+    # The rules named are those of the detectors' expected province-years: each claim of
+    # dgt_coding.detector_checks holds the words of one of them, and each is held by one.
+    from dgt_stats.site import data as data_page
+
+    claims = dgt_coding.detector_checks(
+        pd.read_csv(TABLES_DIR / "dgt_audit_detectors.csv"),
+        pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv"),
+        pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv"),
+    )
+    words = list(data_page.BUILD_STOPPING_RULES.values())
+    assert all(claims.values())
+    assert all(sum(w in claim for w in words) == 1 for claim in claims)
+    assert all(any(w in claim for claim in claims) for w in words)
+    assert (
+        "Other rules read on every year find the moves between road groups, the fog and "
+        "strong-wind fields coded another way, the city-years whose records fill fields in "
+        "according to the outcome and the Basque fall in crashes in towns." in checks
+    )
+    assert (
+        "No rule finds the Catalan records' dual-carriageway code until 2020, the jump in 2020 in "
+        "their crashes coded “other”, their narrower junction definition of 2021, the rise in "
+        "2025 in their crashes on roads they do not name, the crash types, zones and missing "
+        "values that the records of the Catalan provinces, the Basque Country, Madrid city and "
+        "Andalusia code their own way, or the road types of the Servei Català de Trànsit's "
+        "file." in checks
+    )
+    assert (
+        "Of the owner codes that the Catalan records set by the outcome and the Basque records "
+        "change from year to year, the rule for the State's roads finds only those that leave "
+        "most crashes on roads named A-, AP- or N- off the measured networks: in the four Catalan "
+        "provinces in 2025, and in Gipuzkoa from 2021 and Bizkaia from 2022, whose N- roads are "
+        "coded to another body." in checks
+    )
+    assert "as each item says" not in checks and "find most of the coding breaks" not in checks
     assert f"add up to the total in every year but {' and '.join(map(str, noted))}" in checks
     assert "Table 6 of DGT's 2025 kilometre release repeats the 2024 release's" in checks
     findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
     findings = re.sub(r"\s+", " ", findings)
     assert (
-        f"All {components._fmt_int((~consistency).sum())} checks against DGT's published totals "
+        f"All {components._fmt_int((~consistency).sum())} checks against DGT's totals and codes "
         f"pass, and all {components._fmt_int(consistency.sum())} between its files." in findings
     )
 
@@ -2917,11 +3018,67 @@ def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -
     data = (built / "data.html").read_text(encoding="utf-8")
     block = data[data.index('id="coding-2025"') :]
     block = _visible(block[: block.index("</ul>")])
-    assert "change six things more" in block
-    # Road owners: the State's code by outcome, the Generalitat's deaths, and the rule.
     assert (
-        f"keep that code for {components._fmt_pct(122 / float(now.catalan_state_road_severe), 0)}"
+        "change seven things more. Rules read on every year of the records find six of them; no "
+        "rule finds the rise in the Catalan crashes on roads the records do not name" in block
+    )
+    # Road owners: the State's code by outcome, the Generalitat's deaths, and the rule.
+    share = float(now.catalan_state_road_severe_coded_state) / float(now.catalan_state_road_severe)
+    assert (
+        f"keep that code for {components._fmt_pct(share, 0)}"
         " of those with a death or a hospital admission within 30 days" in block
+    )
+    # The placeholder records count as no crash there: 124 of 2,086, not 126 of 2,088.
+    assert "In 2025 they code 124 of their 2,086 interurban crashes on roads named A-, AP-" in block
+    # Each change names the rule that finds it, and the limit of the rondes rule is quantified.
+    assert "the change is found where the code is on more than 1% of those crashes" in block
+    assert (
+        "A rule read on every province and year finds where most interurban crashes on roads "
+        "named A-, AP- or N- are coded off the measured networks: the four Catalan provinces in "
+        "2025 alone" in block
+    )
+    assert (
+        "Inside the city they name the road until October and on no crash after it" in block
+        and "the records name 281 crashes on the rondes inside the city in 2025, against 574 in "
+        "2024"
+        in block
+    )
+    assert (
+        f"and {int(now.barcelona_interurban_zone)} in its interurban zone, against "
+        f"{int(counts.loc[now.name - 1, 'barcelona_interurban_zone'])}"
+        in block
+        and f"which puts {int(now.barcelona_read_interurban)} of the city's 2025 crashes there"
+        in block
+    )
+    assert (
+        "Of the Catalan records, 14 (11 in Barcelona and 3 in Girona) each hold one victim, who "
+        "died after the first day and not within it" in block
+    )
+    assert (
+        "the crash explorer and the comparison of road types count their deaths and no crash for "
+        "them, the share of interurban deaths outside the measured networks counts their deaths "
+        "in neither group" in block
+    )
+    # The rule reads every province; the records give a crash type and a road user, so the page
+    # says only that their circumstances are placeholders.
+    assert (
+        "A rule read on every year and province finds them by those placeholders, and finds none "
+        "before 2025 and none outside the Catalan provinces. Since their circumstances are "
+        "placeholders, the study counts their deaths and does not count them as crashes" in block
+    )
+    assert "describe no crash" not in data and "counted elsewhere" not in data
+    # The rest of Spain's records that the crash-type breaks compare with are defined.
+    assert (
+        "The rest of Spain's records below are those outside the Catalan provinces, the Basque "
+        "Country, Madrid city and Andalusia." in _visible(data)
+    )
+    assert (
+        "the whole fall in the three capitals (Vitoria-Gasteiz 463 to 279, Donostia/San "
+        "Sebastián 505 to 333 and Bilbao 493 to 414) while the other Basque towns go from 582 to "
+        "603" in block
+    )
+    assert (
+        "fall by more than a sixth while their interurban crashes change by less than 5%" in block
     )
     assert "code 15 of the 53 deaths as on the autonomous community's roads" in block
     assert "whatever its owner code" in block
@@ -2932,11 +3089,60 @@ def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -
         "sections outside the city" in block
     )
     assert f"code {int(now.catalan_named_urban_crossing)} of their" in block
-    assert "no rule can tell which of those were on an urban crossing" in block
-    # The sources page gives the island code's share with its denominator.
+    assert (
+        "no rule can tell which of them were on an urban crossing, so DGT's interurban counts "
+        "for 2025, and the study's, may include some" in block
+    )
+    # The urban-crossing rule is read on every year, and the page gives its threshold; the years
+    # 2017-2019 coded no crash on a numbered road as on a crossing because they named none.
+    falls = dgt_coding.urban_crossing_falls(counts.reset_index()).set_index("year")
+    assert (
+        "A rule read on every year finds the change where the Catalan share falls below 75% of "
+        "its lowest in the years since the records last coded none so, less the years the rule "
+        f"finds (below {components._fmt_pct(float(falls.loc[2025, 'threshold']))} in 2025)" in block
+    )
+    assert "so it is read from 2023, and it finds 2025 alone" in block
+    assert "(in 2017–2019 they name no road on an urban crossing)" in block
+    assert "falls below every year's since the records last coded none" not in block
+    # The unnamed Catalan roads of 2025: no rule finds the rise, and the page says what it leaves
+    # uncertain, the coverage share's deaths on them among it.
+    assert (
+        "the Catalan records name no road (“No inventariada”) for "
+        f"{int(now.catalan_interurban_unnamed)} of their {int(now.catalan_interurban_crashes):,} "
+        "crashes on interurban roads" in block
+    )
+    assert "No rule finds this change" in block
+    assert (
+        f"all {int(now.catalan_deaths_outside_unnamed)} Catalan deaths it counts outside the "
+        "networks in 2025 are on them" in block
+    )
+    assert (
+        "moves no crash on a numbered road the records name off those networks. A crash on a "
+        "road they do not name keeps its owner code" in block
+    )
+    # The sources page gives the island code's share with its denominator, and names the other
+    # changes of the year and the 2019 owner recodes.
     sources = _visible((built / "sources.html").read_text(encoding="utf-8"))
     assert "a quarter of the crashes outside the Balearic and Canary provinces" in sources
     assert "crashes elsewhere carries" not in sources
+    assert (
+        "hold 14 records whose one victim died after the first day, with placeholders for the "
+        "crash's circumstances, which count as deaths and not as crashes" in sources
+    )
+    assert "the Basque records hold far fewer crashes in towns than the year before" in sources
+    # The urban crossings and the unnamed roads as the records show them, not as a recoding the
+    # records cannot show.
+    assert (
+        "Barcelona's ring roads as urban roads and far fewer crashes on numbered roads as on urban "
+        "crossings, name no road for more of their interurban crashes" in sources
+    )
+    assert "many crashes on urban crossings as on interurban roads" not in sources
+    assert (
+        "In 2019 the records of the Balearic Islands, the Canary Islands and Navarre put more "
+        "than four times as many of their crashes on numbered roads off the measured networks as "
+        "in any of the three years before" in sources
+    )
+    assert "In 2019 alone" not in sources and "records of a death" not in sources
 
 
 def test_the_reuse_dates_of_dgts_2025_files_are_the_manifests(built: Path) -> None:
@@ -3101,26 +3307,36 @@ def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
     data = (built / "data.html").read_text(encoding="utf-8")
     start = data.index('id="coding-breaks"')
     block = components.html.unescape(data[start : data.index("<h2", start)])
-    # The first list holds the Catalan records' five changes, the Basque records' owner code and
-    # the Servei Català de Trànsit file's own break, so the opening sentences name those records
-    # and that file and count the items listed; they do not say that every change in DGT's coding
-    # is Catalan, nor count the Basque records' moves between road groups, named after them, as
-    # the Basque change listed.
+    # The first list holds the Catalan records' five changes, the Basque records' owner code, the
+    # one-year owner recodes of 2019 and the Servei Català de Trànsit file's own break, so the
+    # opening sentences name those records and that file and count the items listed; they do not
+    # say that every change in DGT's coding is Catalan, nor count the Basque records' moves between
+    # road groups, named after them, as the Basque change listed.
     assert (
         "Five changes in the coding of DGT's records for the four Catalan provinces affect series "
         "by road type, junction and road owner, and a sixth, in the records for the three Basque "
-        "provinces, affects series by road owner. A seventh, in the Servei Català de Trànsit's own "
-        "file, affects that file's series by road type." in block
+        "provinces, affects series by road owner, as does a seventh, in the 2019 records for the "
+        "Balearic Islands, the Canary Islands and Navarre. An eighth, in the Servei Català de "
+        "Trànsit's own file, affects that file's series by road type." in block
     )
     assert "all five come from" not in block and "all four come from" not in block
-    assert "Six changes in DGT's coding" not in block
+    assert "Six changes in DGT's coding" not in block and "A eighth" not in block
     assert "regions besides Catalonia also move crashes" in block
     items = block[block.index("<ul>") : block.index("</ul>")].split("<li>")[1:]
-    assert len(items) == 7
+    assert len(items) == 8
     # The Catalan changes come first, so the bullets' "those records" are the Catalan ones; the
-    # Basque bullet and the Servei Català de Trànsit's name their own records.
+    # Basque bullet, the 2019 recodes and the Servei Català de Trànsit's name their own records.
     assert items[5].startswith("In the records for the three Basque provinces")
-    assert items[6].startswith("The Servei Català de Trànsit's file")
+    assert items[6].startswith(
+        "In 2019 the records for the Balearic Islands, the Canary Islands and Navarre code "
+        "84, 128 and 15 of their interurban crashes on numbered roads as off the measured networks"
+    )
+    assert "it puts seven deaths of 2019 off the measured networks (3, 1 and 3)" in items[6]
+    assert (
+        "6.1% of 2019's interurban deaths would be outside the networks rather than 6.7%"
+        in (items[6])
+    )
+    assert items[7].startswith("The Servei Català de Trànsit's file")
     owners = pd.read_csv(TABLES_DIR / "road_class_owner_coding.csv")
     catalan = owners[owners.region == "Catalonia"]
     pooled = catalan.groupby("fatal")[["crashes", "owner_municipal", "owner_other"]].sum()
@@ -3140,13 +3356,13 @@ def test_coding_breaks_count_the_latest_years_changes_by_their_records(built: Pa
     year = int(pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").year.max())
     latest = block[block.index(f'id="coding-{year}"') :]
     items = latest[: latest.index("</ul>")].split("<li>")[1:]
-    assert len(items) == 6
+    assert len(items) == 7
     assert (
-        f"Six more, in DGT's records of {year}, are listed after them: four in the records for the "
-        "Catalan provinces, one in those for the Basque provinces and one in those of the "
+        f"Seven more, in DGT's records of {year}, are listed after them: five in the records for "
+        "the Catalan provinces, one in those for the Basque provinces and one in those of the "
         "provinces outside the Balearic and Canary Islands."
     ) in _visible(block)
-    assert sum("Catalan" in item[:60] or "rondes" in item[:120] for item in items) == 4
+    assert sum("Catalan" in item[:60] or "rondes" in item[:120] for item in items) == 5
     assert sum(item.startswith("The Basque provinces' records") for item in items) == 1
     assert sum(item.startswith("The island field") for item in items) == 1
 
@@ -3193,6 +3409,36 @@ def test_a_basque_move_the_road_type_does_not_follow_stops_the_build(
         data_page._coding_breaks()
 
 
+def test_a_rule_finding_a_break_the_checks_call_unfound_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        # The rule for the State's roads finding Gipuzkoa in 2019, before its N- roads' change.
+        rows = (table.province_name == "Gipuzkoa") & (table.year == 2019)
+        table.loc[rows, "state_roads_coded_other"] = True
+        return table
+
+    _mutated_table(monkeypatch, data_page, "dgt_audit_detectors", change)
+    with pytest.raises(ValueError, match="the rule for the State's roads finds only"):
+        data_page._checks()
+    with pytest.raises(ValueError, match="finds Basque provinces only from the change"):
+        data_page._basque_owner_break()
+
+
+def test_a_build_stopping_rule_the_checks_do_not_name_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    rules = dict(data_page.BUILD_STOPPING_RULES)
+    rules.pop("Barcelona's rondes coded as urban roads")
+    monkeypatch.setattr(data_page, "BUILD_STOPPING_RULES", rules)
+    with pytest.raises(ValueError, match="the rules named as stopping the build"):
+        data_page._checks()
+
+
 def test_coding_breaks_name_the_basque_owner_code(built: Path) -> None:
     data = (built / "data.html").read_text(encoding="utf-8")
     start = data.index('id="coding-breaks"')
@@ -3228,6 +3474,24 @@ def test_coding_breaks_name_the_basque_owner_code(built: Path) -> None:
         "other years"
     ) in basque
     assert "whatever its owner code" in basque
+    # The rule for the State's roads finds the N- roads' change only where it leaves most of a
+    # province's crashes on roads named A-, AP- or N- off the networks; no rule finds the rest.
+    detectors = pd.read_csv(TABLES_DIR / "dgt_audit_detectors.csv")
+    rows = detectors[detectors.province.isin(dgt_coding.BASQUE_PROVINCES)]
+    off = rows.state_road_coded_off / rows.state_road_crashes
+    flagged = rows.state_roads_coded_other.astype(bool)
+    assert sorted(zip(rows.province_name[flagged], rows.year[flagged], strict=True)) == sorted(
+        [("Gipuzkoa", y) for y in range(2021, 2026)] + [("Bizkaia", y) for y in range(2022, 2026)]
+    )
+    bizkaia_2021 = float(off[rows.province_name.eq("Bizkaia") & rows.year.eq(2021)].iloc[0])
+    alava = float(off[rows.province_name.eq("Araba/Álava")].max())
+    assert 0.45 < bizkaia_2021 < 0.5 and alava < 0.2
+    assert (
+        "finds the N- roads' change of code where it leaves most of a province's crashes on roads "
+        "named A-, AP- or N- off the measured networks: in Gipuzkoa from 2021 and Bizkaia from "
+        f"2022, not in Bizkaia in 2021 ({pct(bizkaia_2021, 0)} of those crashes) or in "
+        f"Araba/Álava in any year (at most {pct(alava, 0)}). No rule finds the municipal codes."
+    ) in basque
     assert 'href="tables/road_class_basque_owner_coding.csv"' in data
 
 
@@ -3354,8 +3618,8 @@ def test_the_coding_breaks_name_the_records_outside_catalonia(built: Path) -> No
     # Every crash type in the methodology's own words: the Catalan code read as a fall.
     assert "reads the overturn code of the Catalan records as a fall" in breaks
     # The Catalan records give falls that code except Barcelona city's of the first year, which
-    # give it only to those with a death or a hospital admission within 24 hours, as the city
-    # table shows.
+    # give it mostly to those with a death or a hospital admission within 24 hours, as the city
+    # table shows: as many as the Catalan file's falls in the city, and the rest had neither.
     city = pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").set_index("year")
     first = int(city.index.min())
     text = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", breaks)).split())
@@ -3363,13 +3627,16 @@ def test_the_coding_breaks_name_the_records_outside_catalonia(built: Path) -> No
         "They give falls the code for an overturn on the carriageway, except Barcelona city's "
         f"records of {first} (below)"
     ) in text
+    severe, coded = int(city.loc[first, "severe_code_9"]), int(city.loc[first, "code_9"])
+    assert (severe, coded) == (16, 25)
     assert (
-        f"In {first} the city's records give the overturn code only to the falls with a death or "
-        "a hospital admission within 24 hours, and most of the others the code for other run-offs "
-        f"to the right: {int(city.loc[first, 'severe_code_9'])} of the "
-        f"{int(city.loc[first, 'code_9'])} crashes coded as overturns had such an outcome, as many "
-        "as the Servei Català de Trànsit's file counts falls in the city"
+        f"In {first} the city's records give the overturn code mostly to the falls with a death or "
+        "a hospital admission within 24 hours, and most other falls the code for other run-offs "
+        f"to the right: {severe} of the {coded} crashes coded as overturns had such an outcome, as "
+        "many as the Servei Català de Trànsit's file counts falls in the city, and the other nine "
+        "had none"
     ) in text
+    assert "give the overturn code only to the falls" not in text
     assert 'href="tables/dgt_audit_city_coding.csv"' in breaks
 
 
@@ -3387,11 +3654,13 @@ def test_the_explorer_reads_the_catalan_overturn_code_as_the_analysis_does(built
     assert (
         "The four Catalan provinces' records never use DGT's code for a fall and give falls the "
         f"code for an overturn on the carriageway, except Barcelona city's records of {first}, "
-        "which give it only to the falls with a death or a hospital admission within 24 hours and "
-        "most of the others the code for other run-offs to the right, counted as a run-off. The "
-        "overturn code counts as a fall in the Catalan records, as the analysis of crash "
-        "circumstances reads it"
+        "which give it mostly to the falls with a death or a hospital admission within 24 hours, "
+        "as many as the Servei Català de Trànsit's file counts in the city (16 of the 25 crashes "
+        "they code so), and most other falls the code for other run-offs to the right, counted as "
+        "a run-off. The overturn code counts as a fall in the Catalan records, as the analysis of "
+        "crash circumstances reads it"
     ) in explorer
+    assert "which give it only to the falls" not in explorer
     assert (
         "Some records also code the crash type their own way in some years, and Barcelona city's "
         "give it according to the outcome"
@@ -3892,10 +4161,14 @@ def test_the_basque_other_overturn_and_fall_codes_are_disclosed(built: Path) -> 
         f"{first}–{overturn_until}, against "
         f"{span(share(rest, dgt_coding.OVERTURN_CODE).loc[:overturn_until], 1)} in the rest of "
         f"Spain's, and to {span(overturn.loc[overturn_until + 1 :])} from {overturn_until + 1}, "
-        f"while the fall code goes from {span(fall_share.loc[first + 1 : fall_from - 1])} of "
+        f"while the fall code goes from {span(fall_share.loc[first + 1 : fall_from - 1], 1)} of "
         f"their crashes a year in {first + 1}–{fall_from - 1} to "
-        f"{span(fall_share.loc[fall_from:])} from {fall_from}"
+        f"{span(fall_share.loc[fall_from:], 1)} from {fall_from}, against "
+        f"{span(share(rest, dgt_coding.FALL_CODE).loc[fall_from:], 1)} in the rest of Spain's "
+        "records in the same years"
     ) in breaks
+    # The gap the wording shows holds in every year it covers, 2025 included (12.7% against 10.2%).
+    assert (fall_share.loc[fall_from:] > share(rest, dgt_coding.FALL_CODE).loc[fall_from:]).all()
     refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
     basque = refits[
         refits.regime.eq("basque_country")

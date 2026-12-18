@@ -94,6 +94,10 @@ def _crashes(**columns) -> pd.DataFrame:
     base.update({column: [0, 0, 0, 0] for column in labels.ROAD_USER_TYPES})
     base["TOT_PEAT_MU30DF"] = [2, 0, 0, 0]
     base["TOT_VMP_MU30DF"] = pd.array([pd.NA, pd.NA, 1, 0], dtype="Int16")
+    # The fields that find the records with placeholders for a crash's circumstances.
+    base.update({column: [1, 1, 1, 1] for column in dgt_coding.PLACEHOLDER_FIELDS})
+    base["TOTAL_MU24H"] = [2, 0, 1, 0]
+    base["TOTAL_MU30DF"] = [2, 0, 1, 0]
     base.update(columns)
     return pd.DataFrame(base)
 
@@ -117,6 +121,27 @@ def test_cells_add_up_crashes_and_keep_unrecorded_codes() -> None:
     later = out[out.year == 2021].iloc[0]
     assert (later.road_type, later.crash_type) == ("Motorways", "Not recorded")
     assert len(out) == 3 and out.injury_crashes.sum() == 4
+
+
+def test_a_record_with_placeholders_counts_its_death_and_no_crash() -> None:
+    # Girona's record holds a death after the first day and placeholders for the crash's
+    # circumstances: its death counts in the Catalan cell, and it counts as no crash.
+    placeholder = {
+        "fatal": [True, True, True, False],
+        "n_deaths": [2, 1, 1, 0],
+        "TOTAL_MU24H": [2, 0, 1, 0],
+        "TOTAL_MU30DF": [2, 1, 1, 0],
+        "TOT_PEAT_MU30DF": [2, 1, 0, 0],
+        **{column: [1, 999, 1, 1] for column in dgt_coding.PLACEHOLDER_FIELDS},
+    }
+    out = crash_cells.crash_cells(_crashes(**placeholder))
+    first = out.iloc[0]
+    assert (first.community, first.injury_crashes, first.fatal_crashes) == ("Catalonia", 1, 1)
+    assert (first.deaths_30d, first.deaths_pedestrians) == (3, 3)
+    # A cell that held only such records would have deaths and no crash, and stops the build.
+    alone = _crashes(**placeholder).iloc[[1, 2, 3]]
+    with pytest.raises(ValueError, match="placeholders"):
+        crash_cells.crash_cells(alone)
 
 
 def test_cells_refuse_a_code_with_no_group_and_deaths_that_do_not_add_up() -> None:
@@ -143,11 +168,15 @@ def test_the_table_has_one_row_per_non_empty_cell(table: pd.DataFrame) -> None:
 
 @needs_table
 def test_the_table_reconciles_with_the_published_yearly_totals(table: pd.DataFrame) -> None:
+    # Its deaths are DGT's; its crashes are DGT's less the records with placeholders for a
+    # crash's circumstances, which DGT counts as crashes (14 in 2025, none before).
     published = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year")
+    held = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year").placeholder_records
+    assert held[held > 0].to_dict() == {2025: 14}
     yearly = table.groupby("year")[["injury_crashes", "deaths_30d"]].sum()
     assert set(yearly.index) <= set(published.index)
     for year, row in yearly.iterrows():
-        assert row.injury_crashes == published.loc[year, "crashes"], year
+        assert row.injury_crashes == published.loc[year, "crashes"] - held.get(year, 0), year
         assert row.deaths_30d == published.loc[year, "deaths_30d"], year
 
 
@@ -331,11 +360,20 @@ def test_the_data_file_names_the_latest_records_changes() -> None:
         int(y) for y in recodings.index[recodings.rondes_read_interurban > 0]
     ]
     urban = recodings.basque_urban_crashes
+    capitals = recodings[[f"basque_urban_{key}" for key in dgt_coding.BASQUE_CAPITALS]].sum(axis=1)
     falls = [
-        {"year": int(year), "fall": round(-(urban.loc[year] / urban.loc[year - 1] - 1) * 100)}
+        {
+            "year": int(year),
+            "fall": round(-(urban.loc[year] / urban.loc[year - 1] - 1) * 100),
+            # The three capitals' towns lose more crashes than the region's towns together.
+            "where": "all of it in Vitoria-Gasteiz, Donostia/San Sebastián and Bilbao"
+            if capitals.loc[year - 1] - capitals.loc[year] >= urban.loc[year - 1] - urban.loc[year]
+            else "",
+        }
         for year in [fall["year"] for fall in changes["basque"]]
     ]
     assert changes["basque"] == falls and [fall["year"] for fall in falls] == [2025]
+    assert falls[0]["where"]
 
 
 def test_the_catalan_overturn_code_counts_as_a_fall() -> None:
@@ -382,9 +420,12 @@ def test_the_table_counts_falls_and_overturns_as_the_audit_codes_them(table: pd.
     assert explored(table[~in_catalonia], overturn) == audited(
         places[~catalan], dgt_coding.OVERTURN_CODE
     )
-    # Every crash is still counted once: the yearly totals are the audit's.
+    # Every crash is still counted once: the yearly totals are the audit's records less those
+    # with placeholders for a crash's circumstances, which count as no crash.
+    held = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year").placeholder_records
+    records = places.groupby("year").crashes.sum()
     assert table.groupby("year").injury_crashes.sum().tolist() == (
-        places.groupby("year").crashes.sum().tolist()
+        (records - held.reindex(records.index, fill_value=0)).tolist()
     )
 
 
@@ -693,11 +734,17 @@ def test_the_data_file_names_the_records_that_code_the_crash_type_their_own_way(
     basque_falls = _share(places, "Basque Country", dgt_coding.FALL_CODE)
     rest_falls = _share(places, "rest of Spain", dgt_coding.FALL_CODE)
     since = dgt_coding.BASQUE_FALL_FROM
+    # To a tenth of a per cent, against the rest of Spain's shares in the same years: in whole per
+    # cents the gap, which narrows in the later years (12.7% against 10.2% in 2025), would read
+    # wider than it is.
     assert (
-        f"give the fall code to {span(basque_falls.loc[since:])} of their crashes a year, against "
-        f"at most {pct(basque_falls.loc[: since - 1].max())} in their earlier years and "
-        f"{pct(rest_falls.max())} in the rest of Spain's records"
+        f"give the fall code to {span(basque_falls.loc[since:], 1)} of their crashes a year, "
+        f"against at most {pct(basque_falls.loc[: since - 1].max(), 1)} in their earlier years and "
+        f"{span(rest_falls.loc[since:], 1)} in the rest of Spain's records (outside the Catalan "
+        "provinces, the Basque Country, Madrid city and Andalusia) in the same years"
     ) == basque[4]["text"]
+    assert float(basque_falls.loc[since:].min()) > float(rest_falls.loc[since:].max())
+    assert pct(basque_falls.loc[2025], 1) == "12.7%" and pct(rest_falls.loc[2025], 1) == "10.2%"
     # Madrid city's run-off codes, few until its own coding ends.
     madrid = _share(places, "Madrid city", *run_off_codes)
     early = dgt_coding.EARLY_LAST_YEAR

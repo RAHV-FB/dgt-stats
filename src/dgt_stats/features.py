@@ -437,7 +437,8 @@ def read_crashes(columns: list[str] | None = None) -> pd.DataFrame:
 def model_crashes(crashes: pd.DataFrame) -> pd.DataFrame:
     """The crashes the association analysis reads: all but the Catalan deaths recorded with
     placeholders for the crash's circumstances (:func:`dgt_coding.placeholder_records`), whose
-    hour, road and conditions describe no crash. ``attrs["placeholder_records"]`` counts them."""
+    lighting, weather and road surface are not specified, most with the hour 0 and no road named.
+    ``attrs["placeholder_records"]`` counts them."""
     from dgt_stats import dgt_coding
 
     placeholders = dgt_coding.placeholder_records(crashes)

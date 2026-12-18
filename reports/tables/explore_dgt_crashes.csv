@@ -8551,7 +8551,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2025,Catalonia,Urban streets,Side collision,2355,3,3,0,0,0,1,0,0,0,2
 2025,Catalonia,Urban streets,Rear-end collision,1168,2,2,0,0,0,2,0,0,0,0
 2025,Catalonia,Urban streets,Collision with obstacle or road element,531,6,6,0,0,1,3,2,0,0,0
-2025,Catalonia,Urban streets,Pedestrian struck,2431,23,23,22,0,0,1,0,0,0,0
+2025,Catalonia,Urban streets,Pedestrian struck,2428,20,23,22,0,0,1,0,0,0,0
 2025,Catalonia,Urban streets,Animal struck,23,0,0,0,0,0,0,0,0,0,0
 2025,Catalonia,Urban streets,Fall (rider or occupant),2056,5,5,1,1,0,3,0,0,0,0
 2025,Catalonia,Urban streets,Run-off road,404,7,7,0,0,0,2,5,0,0,0
@@ -8561,11 +8561,11 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2025,Catalonia,Conventional roads,Side collision,457,3,3,0,0,0,1,1,0,1,0
 2025,Catalonia,Conventional roads,Rear-end collision,973,4,4,0,2,0,0,0,0,0,2
 2025,Catalonia,Conventional roads,Collision with obstacle or road element,131,3,3,0,0,0,1,2,0,0,0
-2025,Catalonia,Conventional roads,Pedestrian struck,81,11,11,11,0,0,0,0,0,0,0
+2025,Catalonia,Conventional roads,Pedestrian struck,78,8,11,11,0,0,0,0,0,0,0
 2025,Catalonia,Conventional roads,Animal struck,182,0,0,0,0,0,0,0,0,0,0
 2025,Catalonia,Conventional roads,Fall (rider or occupant),799,5,5,0,0,0,3,1,0,0,1
-2025,Catalonia,Conventional roads,Run-off road,1472,31,32,0,3,0,6,19,0,1,3
-2025,Catalonia,Conventional roads,Other crash type,247,10,10,0,0,0,3,5,1,0,1
+2025,Catalonia,Conventional roads,Run-off road,1471,30,32,0,3,0,6,19,0,1,3
+2025,Catalonia,Conventional roads,Other crash type,242,5,10,0,0,0,3,5,1,0,1
 2025,Catalonia,Dual carriageways,Head-on collision,10,2,4,0,0,0,0,4,0,0,0
 2025,Catalonia,Dual carriageways,Head-on/side collision,84,0,0,0,0,0,0,0,0,0,0
 2025,Catalonia,Dual carriageways,Side collision,227,6,6,0,0,0,3,2,1,0,0
@@ -8574,7 +8574,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2025,Catalonia,Dual carriageways,Pedestrian struck,16,2,2,2,0,0,0,0,0,0,0
 2025,Catalonia,Dual carriageways,Animal struck,17,0,0,0,0,0,0,0,0,0,0
 2025,Catalonia,Dual carriageways,Fall (rider or occupant),122,1,1,0,0,0,1,0,0,0,0
-2025,Catalonia,Dual carriageways,Run-off road,294,4,4,0,0,0,1,2,1,0,0
+2025,Catalonia,Dual carriageways,Run-off road,293,3,4,0,0,0,1,2,1,0,0
 2025,Catalonia,Dual carriageways,Other crash type,57,1,1,0,0,0,1,0,0,0,0
 2025,Catalonia,Motorways,Head-on collision,6,1,1,0,0,0,0,0,0,1,0
 2025,Catalonia,Motorways,Head-on/side collision,67,1,1,0,0,0,0,1,0,0,0
@@ -8584,7 +8584,7 @@ year,community,road_type,crash_type,injury_crashes,fatal_crashes,deaths_30d,deat
 2025,Catalonia,Motorways,Pedestrian struck,10,4,4,4,0,0,0,0,0,0,0
 2025,Catalonia,Motorways,Animal struck,20,0,0,0,0,0,0,0,0,0,0
 2025,Catalonia,Motorways,Fall (rider or occupant),129,0,0,0,0,0,0,0,0,0,0
-2025,Catalonia,Motorways,Run-off road,240,9,10,0,0,0,2,6,2,0,0
+2025,Catalonia,Motorways,Run-off road,239,8,10,0,0,0,2,6,2,0,0
 2025,Catalonia,Motorways,Other crash type,73,1,1,0,0,0,1,0,0,0,0
 2025,Catalonia,Other roads,Head-on collision,15,0,0,0,0,0,0,0,0,0,0
 2025,Catalonia,Other roads,Head-on/side collision,14,0,0,0,0,0,0,0,0,0,0

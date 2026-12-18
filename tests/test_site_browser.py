@@ -451,8 +451,11 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     explorer.select_option('[name="region"]', region["Basque Country"])
     assert (
         f"The Basque Country's records hold {fall['fall']}% fewer crashes in towns in "
-        f"{fall['year']} than the year before" in caveats()
+        f"{fall['year']} than the year before, {fall['where']}, while their interurban crashes "
+        "hold steady; nothing in them says whether the fall is in crashes or in their recording"
+        in caveats()
     )
+    assert fall["where"] == "all of it in Vitoria-Gasteiz, Donostia/San Sebastián and Bilbao"
     assert "Catalonia's records" not in caveats()
     assert explorer.query_selector(f'[data-caveats] a[href="data.html#coding-{fall["year"]}"]')
     # By region with no road type chosen: the Basque fall, and no change that moves crashes

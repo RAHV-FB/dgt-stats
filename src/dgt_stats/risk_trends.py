@@ -1505,6 +1505,8 @@ COVERAGE_COLUMNS = list(
         [
             "ANYO",
             "zone",
+            "ZONA",
+            "ZONA_AGRUPADA",
             "COD_PROVINCIA",
             "COD_MUNICIPIO",
             "CARRETERA",
@@ -1533,16 +1535,20 @@ def interurban_network_coverage() -> pd.DataFrame:
     although their owner code does not, ``deaths_named_in_basque`` the Basque ones among them (the
     rest are Catalan), and ``deaths_municipal`` and ``deaths_other_owner`` the deaths outside coded
     municipal (4) and other (5). ``deaths_placeholder`` are the deaths of the Catalan records whose
-    road and circumstances are placeholders (:func:`dgt_coding.placeholder_records`): they are in
-    neither group, and ``outside_share`` is ``deaths_outside`` over the deaths in the two groups.
-    ``outside_share_rest`` is the same share without the Catalan and Basque provinces
+    circumstances are placeholders, most of them with no road named
+    (:func:`dgt_coding.placeholder_records`): they are in neither group, and ``outside_share`` is
+    ``deaths_outside`` over the deaths in the two groups. ``outside_share_rest`` is the same share
+    without the Catalan and Basque provinces
     (``deaths_rest``, ``deaths_outside_rest``), whose owner codes change with the outcome or the
-    year and are read by the road's name: there the owner code alone decides. ``deaths_series`` is
-    the yearbook's interurban count for the same year, against which the microdata total is
-    checked.
+    year and are read by the road's name: there the owner code alone decides. Interurban is as the
+    road-type comparison reads it (:func:`dgt_coding.read_as_interurban`): ``deaths_microdata``
+    counts DGT's interurban zone, which ``deaths_series``, the yearbook's interurban count for the
+    same year, checks, and ``deaths_read_interurban`` the deaths on Barcelona's rondes that the
+    2025 records put in an urban zone and the rule reads as interurban, which the two groups count.
     """
     crashes = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=COVERAGE_COLUMNS)
-    crashes = crashes[crashes.zone == "interurban"]
+    crashes = crashes[dgt_coding.read_as_interurban(crashes).to_numpy(dtype=bool)]
+    dgt_zone = crashes.zone.eq("interurban").fillna(False).to_numpy(dtype=bool)
     owner = pd.to_numeric(crashes.TITULARIDAD_VIA, errors="coerce")
     deaths = crashes.n_deaths.astype(int)
     read = ~dgt_coding.placeholder_records(crashes).to_numpy(dtype=bool)
@@ -1560,7 +1566,8 @@ def interurban_network_coverage() -> pd.DataFrame:
 
     by_year = pd.DataFrame(
         {
-            "deaths_microdata": total(),
+            "deaths_microdata": total(dgt_zone),
+            "deaths_read_interurban": total(~dgt_zone),
             "deaths_placeholder": total(~read),
             "deaths_counted_network": total(read & inside),
             "deaths_named_in": total(read & inside & ~by_owner),
@@ -1589,6 +1596,7 @@ def interurban_network_coverage() -> pd.DataFrame:
     return by_year.reset_index().astype(
         {
             "deaths_microdata": int,
+            "deaths_read_interurban": int,
             "deaths_placeholder": int,
             "deaths_counted_network": int,
             "deaths_named_in": int,

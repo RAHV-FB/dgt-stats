@@ -27,6 +27,7 @@ from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
     DOWNLOADS_MARKER,
+    _fmt_int,
     _fmt_pct,
     _join,
     esc,
@@ -84,21 +85,25 @@ def _levels(values, order) -> list[str]:
     return [level for level in order if level in present]
 
 
-# A year whose Basque records hold this much fewer crashes in towns than the year before, while
-# their interurban crashes change by less than ``BASQUE_STEADY``, is one the data page does not read
-# as a change in safety (``data._recodings``).
-BASQUE_URBAN_FALL = 1 / 6
-BASQUE_STEADY = 0.05
-
-
-def _basque_falls(recodings) -> list[dict[str, int]]:
+def _basque_falls(recodings) -> list[dict[str, object]]:
     """The years whose Basque records hold far fewer crashes in towns than the year before while
-    their interurban crashes hold steady, with the fall in whole per cent."""
-    table = recodings.set_index("year").sort_index()
-    urban = table.basque_urban_crashes / table.basque_urban_crashes.shift() - 1
-    interurban = table.basque_interurban_crashes / table.basque_interurban_crashes.shift() - 1
-    years = urban.index[(urban < -BASQUE_URBAN_FALL) & (interurban.abs() < BASQUE_STEADY)]
-    return [{"year": int(year), "fall": round(-float(urban.loc[year]) * 100)} for year in years]
+    their interurban crashes hold steady (``dgt_coding.basque_town_falls``, the detector the data
+    page and the source register read): the year, the fall in whole per cent and where it is, in
+    the three capitals' towns or not (``where``)."""
+    out = []
+    for fall in dgt_coding.basque_town_falls(recodings):
+        capitals = fall["capitals_total"][0] - fall["capitals_total"][1]
+        total = fall["urban"][0] - fall["urban"][1]
+        names = _join(list(fall["capitals"]))
+        where = (
+            f"all of it in {names}"
+            if capitals >= total
+            else f"most of it in {names}"
+            if capitals > total / 2
+            else ""
+        )
+        out.append({"year": fall["year"], "fall": fall["fall"], "where": where})
+    return out
 
 
 def _coding_breaks(table, dimensions: dict[str, list]) -> list[dict[str, object]]:
@@ -161,11 +166,12 @@ def _lead(years: list[int], every: list[int]) -> str:
     return "" if years == every else _when(years, every)
 
 
-def _spans(*shares: pd.Series | float) -> list[str]:
+def _spans(*shares: pd.Series | float, decimals: int | None = None) -> list[str]:
     """Shares as ranges in running text, "9%–10%", or one share where the range rounds to one: in
-    whole percentages, or to a tenth of one when a share is below 1%."""
+    whole percentages, or to a tenth of one when a share is below 1% or ``decimals`` says so."""
     series = [pd.Series(values, dtype=float) for values in shares]
-    decimals = 1 if min(float(values.min()) for values in series) < 0.01 else 0
+    if decimals is None:
+        decimals = 1 if min(float(values.min()) for values in series) < 0.01 else 0
     out = []
     for values in series:
         low = _fmt_pct(float(values.min()), decimals)
@@ -186,8 +192,9 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
     part or a reading can carry ``exceptions``, clauses added to its text when a selection includes
     their years, and a ``tail`` that closes it after them. The four Catalan provinces' entry also
     says how the explorer reads their overturn code (``reading``), except in Barcelona city's
-    records of the year in which they give that code only to the falls with a death or a hospital
-    admission within 24 hours (``dgt_coding.city_checks``, on ``dgt_audit_city_coding``); those
+    records of the year in which they give that code mostly to the falls with a death or a hospital
+    admission within 24 hours and most other falls the code for other run-offs to the right
+    (``dgt_coding.city_checks``, on ``dgt_audit_city_coding``); those
     records' own entry says so too, and that they give the crash type according to the outcome.
     The explorer's table is checked against the DGT microdata audit's place table: its Catalan
     falls are the crashes that the four Catalan provinces' records code as an overturn or a fall,
@@ -294,12 +301,13 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
         }
     )
     # How the four Catalan provinces' records code the falls, with the exception of Barcelona
-    # city's records of the year in which they give that code only to the falls with a death or a
-    # hospital admission within 24 hours, and how the explorer reads the code.
+    # city's records of the year in which they give that code mostly to the falls with a death or a
+    # hospital admission within 24 hours (as many as the Catalan file's falls in the city), and how
+    # the explorer reads the code.
     falls_rule = "give falls the code for an overturn on the carriageway"
     city_exception = (
         f"except Barcelona city's records of {_join([str(year) for year in by_outcome])}, which "
-        "give it only to the falls with a death or a hospital admission within 24 hours"
+        f"give it {_city_overturns(city_table, by_outcome)}"
     )
     read_as_fall = "; the code for an overturn counts as a fall here"
     # Barcelona city's records give the crash type according to the outcome in every year; for
@@ -349,8 +357,13 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
     falls_share = share("Basque Country", dgt_coding.FALL_CODE)
     rest_falls = share(rest, dgt_coding.FALL_CODE)
     before_falls = [year for year in every if year < more_falls[0]]
+    # The Basque falls against the rest of Spain's in the same years, to a tenth of a per cent: in
+    # whole per cents the gap, which narrows in the later years, would read wider than it is.
     falls_spans = _spans(
-        falls_share.loc[more_falls], falls_share.loc[before_falls].max(), rest_falls.max()
+        falls_share.loc[more_falls],
+        falls_share.loc[before_falls].max(),
+        rest_falls.loc[more_falls],
+        decimals=1,
     )
     severe_span, others_span = (
         _fmt_pct(float(severe_other.loc[moved].max()), 1),
@@ -382,9 +395,9 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
             ),
             part(
                 by_outcome,
-                "give the code for an overturn on the carriageway, which counts as a fall here, to "
-                "the falls with a death or a hospital admission within 24 hours, and the code for "
-                "other run-offs to the right, which counts as a run-off here, to most of the others",
+                "give the code for an overturn on the carriageway, which counts as a fall here, "
+                f"{_city_overturns(city_table, by_outcome)}, and the code for other run-offs to "
+                "the right, which counts as a run-off here, to most other falls",
             ),
             part(
                 moved,
@@ -432,7 +445,7 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
                 more_falls,
                 f"give the fall code to {falls_spans[0]} of their crashes a year, against at most "
                 f"{falls_spans[1]} in their earlier years and {falls_spans[2]} in the rest of "
-                "Spain's records",
+                f"Spain's records (outside {dgt_coding.REST_LEAVES_OUT}) in the same years",
             ),
         ],
     }
@@ -442,8 +455,8 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
             "exceptions": [
                 {
                     "years": by_outcome,
-                    "text": f"{city_exception} and most of the others the code for other run-offs "
-                    "to the right, counted as a run-off here",
+                    "text": f"{city_exception}, and most other falls the code for other "
+                    "run-offs to the right, counted as a run-off here",
                 }
             ],
             "tail": read_as_fall,
@@ -491,6 +504,13 @@ def _city_years() -> str:
             "the explorer's table counts crashes by none of those fields": not read
             & {str(features.PREDICTORS[name]["source"]) for name in fields}
             and not read & set(fields),
+            "it reads the lighting, the weather and the road surface only to find the placeholder "
+            "records, which are Catalan, and none of those city-years is": set(
+                crash_cells.PLACEHOLDER_COLUMNS
+            )
+            - read
+            == set(crash_cells.PLACEHOLDER_COLUMNS)
+            and set(dgt_coding.PLACEHOLDER_FIELDS) < set(crash_cells.PLACEHOLDER_COLUMNS),
         }
     )
     names = [f"the {features.PREDICTOR_LABELS[name].lower()}" for name in fields]
@@ -502,6 +522,66 @@ def _city_years() -> str:
         f"leaves those fields unread there ({severity}). The explorer counts crashes by none of "
         "those fields, so it shows those records as DGT publishes them and those city-years "
         "change none of its figures."
+    )
+
+
+def _city_overturns(city: pd.DataFrame, years: list[int]) -> str:
+    """What Barcelona city's records of the year in which they give the falls by the outcome
+    (``dgt_coding.city_checks``) give the overturn code to, from ``dgt_audit_city_coding``: its
+    crashes so coded, how many of them had a death or a hospital admission within 24 hours, and
+    that those are as many as the Servei Català de Trànsit's file counts falls in the city. The
+    rest had no such outcome, so the code did not go only to those falls."""
+    rows = city.set_index("year").loc[years]
+    _require(
+        {
+            "in each year in which Barcelona city's records give the falls by the outcome, the "
+            "crashes they code as overturns with a death or a hospital admission within 24 hours "
+            "are as many as the Catalan file's falls in the city, and most but not all of those "
+            "they code so": bool((rows.severe_code_9 == rows.cat_file_falls).all())
+            and bool((rows.severe_code_9 > rows.code_9 / 2).all())
+            and bool((rows.severe_code_9 < rows.code_9).all())
+        }
+    )
+    counts = _join(
+        [
+            f"{int(row.severe_code_9)} of the {int(row.code_9)} crashes they code so"
+            for row in rows.itertuples()
+        ]
+    )
+    return (
+        "mostly to the falls with a death or a hospital admission within 24 hours, as many as "
+        f"the Servei Català de Trànsit's file counts in the city ({counts})"
+    )
+
+
+def _placeholder_crashes(table: pd.DataFrame) -> str:
+    """The clause that says which records the explorer's crashes leave out of DGT's published
+    yearly totals: the placeholder records (``dgt_coding.placeholder_records``), each with one
+    victim, who died after the first day, and placeholders for the crash's circumstances, which
+    DGT counts as crashes and the explorer as deaths only. The build stops unless its yearly
+    crashes are DGT's less those records and its deaths DGT's."""
+    published = read_table("risk_annual_panel").set_index("year")
+    held = read_table("dgt_audit_recodings").set_index("year").placeholder_records
+    yearly = table.groupby("year")[["injury_crashes", "deaths_30d"]].sum()
+    years = [int(year) for year in held.index[held > 0]]
+    _require(
+        {
+            "the explorer's crashes each year are DGT's published crashes less the placeholder "
+            "records, and its deaths DGT's published deaths": bool(years)
+            and all(
+                int(row.injury_crashes)
+                == int(published.loc[year, "crashes"]) - int(held.get(year, 0))
+                and int(row.deaths_30d) == int(published.loc[year, "deaths_30d"])
+                for year, row in yearly.iterrows()
+            )
+        }
+    )
+    counted = _join([f"{_fmt_int(held.loc[year])} in {year}" for year in years])
+    return (
+        "except for the Catalan records whose one victim died after the first day and whose "
+        "circumstances are placeholders, which DGT's totals count as crashes and the explorer "
+        f"counts as deaths only ({counted}; "
+        f'<a href="data.html#coding-{years[-1]}">changes of {years[-1]}</a>).'
     )
 
 
@@ -619,12 +699,15 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
     changed = int(read_table("dgt_audit_recodings").year.max())
     # The claims behind the note on the Catalan overturn code and the crash-type notes the page
     # script shows (the build stops if one no longer holds), and the year in which Barcelona city's
-    # records give that code only to the falls with a death or a hospital admission within 24 hours.
+    # records give that code mostly to the falls with a death or a hospital admission within 24
+    # hours.
     _type_regimes(table, _levels(table.community, regions.COMMUNITIES))
     codings = dgt_coding.crash_type_codings(
         read_table("dgt_audit_place_coding"), read_table("dgt_audit_fall_coding")
     )
-    by_outcome = _join([str(year) for year in codings["barcelona_city"]["falls_by_outcome"]])
+    by_outcome_years = codings["barcelona_city"]["falls_by_outcome"]
+    by_outcome = _join([str(year) for year in by_outcome_years])
+    city_overturns = _city_overturns(read_table("dgt_audit_city_coding"), by_outcome_years)
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     notes = (
         "<p>The counts are the injury crashes the police recorded in DGT's crash records, "
@@ -644,8 +727,8 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "<p>DGT's run-off-road crash types (by side and outcome) count as one. The four Catalan "
         "provinces' records never use DGT's code for a fall and give falls the code for an "
         f"overturn on the carriageway, except Barcelona city's records of {by_outcome}, which give "
-        "it only to the falls with a death or a hospital admission within 24 hours and most of "
-        "the others the code for other run-offs to the right, counted as a run-off. The overturn "
+        f"it {city_overturns}, and most other falls the code for other run-offs to the right, "
+        "counted as a run-off. The overturn "
         "code counts as a fall in the Catalan records, as the analysis of crash circumstances "
         f"reads it ({severity}). Some records also code the crash type their own way in some "
         "years, and Barcelona city's give it according to the outcome. The methodology lists "
@@ -658,12 +741,12 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "specified.</p>"
         f"<p>{_city_years()}</p>"
         f'<p>The <a href="tables/{TABLE}">full table (CSV)</a> has one row per year, region, '
-        "road type and crash type with at least one recorded crash. Its crashes and deaths of "
-        "each year add up to DGT's published yearly totals, which the records are checked "
-        f'against (<a href="{DOCS_URL}/methodology.md#reconciliation-with-dgts-published-totals">'
-        f'methods document</a>). The <a href="{DOWNLOADS_MARKER}">downloads page</a> says what '
-        "each of its columns holds and on what terms it and the explorer's data may be "
-        "reused.</p>"
+        "road type and crash type with at least one recorded crash. Its deaths of each year add "
+        "up to DGT's published yearly totals, which the records are checked against "
+        f'(<a href="{DOCS_URL}/methodology.md#reconciliation-with-dgts-published-totals">methods '
+        f"document</a>), and so do its crashes, {_placeholder_crashes(table)} The "
+        f'<a href="{DOWNLOADS_MARKER}">downloads page</a> says what each of its columns holds and '
+        "on what terms it and the explorer's data may be reused.</p>"
     )
     return tool_page(
         "crash-explorer",

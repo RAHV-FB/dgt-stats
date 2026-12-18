@@ -30,21 +30,41 @@ NOT_CODE_SHEETS = frozenset(
 )
 
 # Codes that occur in the published files but are absent from the dictionary, with the meaning
-# inferred from the data. ``ISLA`` 0 appears from 2018 on. Until 2024 it is almost only in the
-# island provinces, where a crash was assigned to no island, and is treated as "not specified"
-# there. In 2025 it is on 23,371 of the 97,183 crashes outside them (24%): a few hundred in January
-# and February, then over a quarter from March, nearly all urban. No island applies there, so
-# outside the island provinces it means what an empty island field means, "not applicable"
-# (:func:`status` with ``provinces``).
+# inferred from the data. ``ISLA`` 0 appears in the island provinces from 2018 (7 crashes that
+# year, 320 to 547 a year in 2021-2024, 169 in 2025), where a crash was assigned to no island, and
+# outside them in 2024 (70 crashes) and 2025 (23,371 of the 97,183 records outside them, 24%: 3% in
+# January and February, 14% in March and 26-31% a month from April, nearly all urban). No island
+# applies outside the island provinces, so there the code means what an empty island field means,
+# "not applicable"; inside them both mean the island was not recorded (:func:`status` with
+# ``provinces``). So the reading does not change if a file gives a blank where another gave 0.
 UNDOCUMENTED_CODES: dict[str, dict[str, str]] = {"ISLA": {"0": "Isla sin especificar"}}
 UNDOCUMENTED_NOT_SPECIFIED: dict[str, str] = {"ISLA": "0"}
 # The provinces with islands (INE codes): Illes Balears, Las Palmas and Santa Cruz de Tenerife.
 ISLAND_PROVINCES = frozenset({7, 35, 38})
+# The province of each island in DGT's dictionary (``ISLA`` 1 to 13): Mallorca, Menorca, Ibiza,
+# Formentera, Cabrera and Conejera are in Illes Balears; Gran Canaria, Fuerteventura and Lanzarote in
+# Las Palmas; Tenerife, La Palma, Gomera and Hierro in Santa Cruz de Tenerife. The check that a
+# crash's island lies in its province reads it (``validate.check_island_codes``).
+ISLAND_PROVINCE: dict[int, int] = {
+    **{island: 7 for island in range(1, 7)},
+    **{island: 35 for island in range(7, 10)},
+    **{island: 38 for island in range(10, 14)},
+}
 
 # The four non-coded fields have no code list, so they carry no 999 or 998; each uses a placeholder
 # of its own instead, and the missingness profile counts these as not observed:
 #   CARRETERA   "No inventariada" is the dictionary sheet's own label for a crash with no road
-#               (an urban street), so it is "not applicable", like the empty KM in the same rows.
+#               (an urban street), so it is "not applicable", like the empty KM in the same rows,
+#               and so it is on an interurban road coded to a municipality, another body or no
+#               stated owner, whose roads need carry no number; except on an interurban road coded
+#               to an owner whose roads carry a number (the State, an autonomous community or a
+#               provincial council, :data:`NUMBERED_OWNERS`): there the road has a number the
+#               record leaves out, so it is "not specified". 863 of the 1,965 such crashes of
+#               2016-2025 are in Álava's and Gipuzkoa's records of 2016, which name few roads. The
+#               Catalan records code the owner by the outcome, but they code few of their crashes
+#               on unnamed interurban roads to those owners even among the fatal ones (14 of 96 in
+#               2016-2024, against about four in five on the numbered roads they name;
+#               ``dgt_coding.recodings_by_year``), so there too the owner code is read.
 #   COD_MUNICIPIO "00000" is documented as "Municipio menos de 5000 habitantes", a deliberate
 #               coarsening of the identifier, so it is "not specified", like ISLA 0.
 #   KM          9999 (and 1000 in 2019, the year DGT used that value) is a fill value written
@@ -53,6 +73,9 @@ ISLAND_PROVINCES = frozenset({7, 35, 38})
 #               because km 1000 is a real km post on a long N-road.
 # CARRETERA_CRUCE needs no placeholder: it is simply empty when there is no junction.
 NO_ROAD = "No inventariada"
+# The road-owner codes (``TITULARIDAD_VIA``) whose roads carry a number: the State's, an autonomous
+# community's and a provincial council's, cabildo's or consell's.
+NUMBERED_OWNERS = (1, 2, 3)
 TEXT_PLACEHOLDERS: dict[str, dict[str, str]] = {
     "CARRETERA": {NO_ROAD: "not_applicable"},
     "COD_MUNICIPIO": {"00000": "not_specified"},
@@ -211,9 +234,11 @@ def status(
 ) -> pd.Series:
     """Classify each value as observed / unknown / not_specified / not_applicable / empty.
 
-    ``provinces``, the crashes' province codes, matters for the island field only: its undocumented
-    0 is "not specified" in the island provinces and "not applicable" elsewhere
-    (:data:`ISLAND_PROVINCES`). Without them every 0 is "not specified"."""
+    ``provinces``, the crashes' province codes, matters for the island field only. Outside the
+    island provinces (:data:`ISLAND_PROVINCES`) no island applies: an empty cell is the dictionary's
+    "No aplica" and stays "empty", and the undocumented 0 is "not applicable". Inside them every
+    crash is on an island, so an empty cell and a 0 alike are "not specified", the island not
+    recorded. Without the provinces every 0 is "not specified" and every empty cell "empty"."""
     series = values if isinstance(values, pd.Series) else pd.Series(list(values))
     keys = series.map(_code_key)
     unknown = EXPLICIT_UNKNOWN.get(column)
@@ -235,9 +260,9 @@ def status(
     if provinces is not None and column == "ISLA":
         code = pd.to_numeric(pd.Series(list(provinces), index=series.index), errors="coerce")
         mainland = ~code.isin(ISLAND_PROVINCES)
-        states = states.mask(
-            mainland & keys.eq(UNDOCUMENTED_NOT_SPECIFIED["ISLA"]), "not_applicable"
-        )
+        zero = keys.eq(UNDOCUMENTED_NOT_SPECIFIED["ISLA"]).fillna(False).astype(bool)
+        states = states.mask(mainland & zero, "not_applicable")
+        states = states.mask(~mainland & states.eq("empty"), "not_specified")
     return pd.Series(
         pd.Categorical(states, categories=list(STATUS_LEVELS)),
         index=series.index,

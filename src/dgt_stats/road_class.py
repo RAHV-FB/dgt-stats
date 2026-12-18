@@ -50,13 +50,19 @@ kilometre. A rule for another region's records belongs in :func:`dgt_coding.on_m
 too, so that the road types and the coverage share keep reading one rule.
 
 **Which crashes are interurban.** DGT's zone, except that the crashes on Barcelona's B-10 and B-20
-that the 2025 records code as on urban crossings or urban motorways are read as on interurban
-roads, as every other year codes them (:func:`dgt_coding.rondes_coded_urban`). One mismatch is
-left: crashes on these kinds of road recorded in the urban zone (urban crossings) are in neither
-numerator, while whether their kilometres are in the table is not stated; they are a few dozen
-deaths a year, almost all on conventional roads. In 2025 the Catalan records code fewer of their
+that the 2025 records code as on urban crossings or urban motorways and name are read as on
+interurban roads, as every other year codes them (:func:`dgt_coding.read_as_interurban`, the rule
+the share of interurban deaths outside the measured networks reads too); inside the city the
+records name no crash on them after October 2025, and those cannot be told from other crashes.
+One mismatch is left: crashes on these kinds of road recorded in the urban zone (urban crossings)
+are in neither numerator, while whether their kilometres are in the table is not stated; they are
+a few dozen deaths a year, almost all on conventional roads. In 2025 the Catalan records code fewer of their
 crashes on numbered roads as on urban crossings than any year since 2020, and no rule can tell
-which of the crashes they code as interurban were on one (``dgt_audit_recodings``).
+which of the crashes they code as interurban were on one (``dgt_audit_recodings``). The 14 Catalan
+records of 2025 with placeholders for the crash's circumstances
+(:func:`dgt_coding.placeholder_records`) count as deaths and not as crashes: their deaths count in
+the class of the road they are coded to, and they count as no injury crash. Three of them name a
+numbered road, and the other eleven, which name none, are off the measured networks or urban.
 
 The interval of a ratio of two classes' death rates needs the variance of each death count. One
 crash can kill several people, so a count of deaths varies more than a Poisson count of the same
@@ -136,11 +142,14 @@ CRASH_COLUMNS = [
     "ANYO",
     "zone",
     "ZONA",
+    "ZONA_AGRUPADA",
     "COD_PROVINCIA",
     "COD_MUNICIPIO",
     "CARRETERA",
     "TIPO_VIA",
     "TITULARIDAD_VIA",
+    *dgt_coding.PLACEHOLDER_FIELDS,
+    "TOTAL_MU24H",
     "TOTAL_MU30DF",
 ]
 
@@ -177,13 +186,14 @@ def km_coverage(frame: pd.DataFrame) -> pd.Series:
 def crashes() -> pd.DataFrame:
     """One row per injury crash: year, DGT's zone, whether the crash is read as interurban
     (``interurban``: DGT's interurban zone and the crashes on Barcelona's rondes that the 2025
-    records code as urban, :func:`dgt_coding.rondes_coded_urban`), kind of road, owner coverage and
-    deaths."""
+    records code as urban, :func:`dgt_coding.read_as_interurban`), kind of road, owner coverage and
+    deaths. ``crash`` is false for the Catalan records with placeholders for the crash's
+    circumstances (:func:`dgt_coding.placeholder_records`), which count as deaths and not as
+    crashes: their deaths count, and they count as no injury crash."""
     frame = pd.read_parquet(PROCESSED_CRASHES, columns=CRASH_COLUMNS)
-    interurban = frame.zone.eq("interurban").fillna(False).astype(bool) | (
-        dgt_coding.rondes_coded_urban(frame)
-    )
+    interurban = dgt_coding.read_as_interurban(frame)
     return frame.assign(
+        crash=~dgt_coding.placeholder_records(frame).to_numpy(dtype=bool),
         interurban=interurban.to_numpy(),
         kind_of_road=kind_of_road(frame.TIPO_VIA),
         in_km_coverage=km_coverage(frame).to_numpy(),
@@ -204,9 +214,11 @@ def class_risk() -> pd.DataFrame:
     One row per year and class. The kilometres are table 1.2.14's: toll motorways plus autovías
     and free motorways against multi-lane plus conventional roads. The numerator (``deaths``,
     ``injury_crashes``) is the crashes of the class read as interurban on the roads those
-    kilometres cover (:func:`measured_crashes`); ``deaths_squared_sum`` adds up the square of each
-    crash's deaths, which estimates the variance of the death count when one crash can kill
-    several people. A third row a year (:data:`OTHER_CLASS`) counts the crashes on the same
+    kilometres cover (:func:`measured_crashes`), the records whose circumstances are placeholders
+    (:func:`dgt_coding.placeholder_records`) counting as deaths and not as crashes;
+    ``deaths_squared_sum`` adds up the square of each record's
+    deaths, which estimates the variance of the death count when one crash can kill several
+    people. A third row a year (:data:`OTHER_CLASS`) counts the crashes on the same
     networks' other kinds of road, which are in neither class and have no kilometres.
     """
     traffic = io_traffic.read_road_traffic().set_index("year")
@@ -217,7 +229,7 @@ def class_risk() -> pd.DataFrame:
     counts = frame.groupby(["ANYO", "risk_class"]).agg(
         deaths=("deaths", "sum"),
         deaths_squared_sum=("deaths_squared", "sum"),
-        injury_crashes=("deaths", "size"),
+        injury_crashes=("crash", "sum"),
     )
     records = []
     for (year, key), row in counts.iterrows():
@@ -264,7 +276,7 @@ def other_roads() -> pd.DataFrame:
             "year": frame.ANYO.astype(int).to_numpy(),
             "road_type": pd.to_numeric(frame.TIPO_VIA, errors="coerce").astype("Int64").to_numpy(),
             "community": regions.community(frame.COD_PROVINCIA).to_numpy(),
-            "injury_crashes": 1,
+            "injury_crashes": frame.crash.astype(int).to_numpy(),
             "deaths": deaths.to_numpy(),
             "deaths_numbered_road": deaths.where(numbered, 0).to_numpy(),
         }
@@ -283,10 +295,11 @@ def owner_coding() -> pd.DataFrame:
     municipality (``owner_municipal``, 4), to another body (``owner_other``, 5) or to none
     (``owner_not_specified``), and those :func:`km_coverage` counts as on the measured networks
     (``in_km_coverage``). In the Catalan rows the share coded 4 or 5 differs between fatal and
-    other crashes, and codes 4 and 5 take turns from year to year.
+    other crashes, and codes 4 and 5 take turns from year to year. The records whose circumstances
+    are placeholders, which count as deaths and not as crashes (``crash`` false), are left out.
     """
     frame = crashes()
-    frame = frame[frame.zone == "interurban"]
+    frame = frame[(frame.zone == "interurban") & frame.crash]
     owner = pd.to_numeric(frame.TITULARIDAD_VIA, errors="coerce")
     out = pd.DataFrame(
         {

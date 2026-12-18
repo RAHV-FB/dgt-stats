@@ -474,9 +474,9 @@ def _facts() -> SimpleNamespace:
     falls_read = fall_coding.code_9.sum() - int(
         read_table("dgt_audit_place_coding").query("place == 'Barcelona city'").code_9.sum()
     )
-    # The year in which Barcelona city's records give that code only to the falls with a death or
-    # a hospital admission within 24 hours and the code for other run-offs to the right to most of
-    # the others (``dgt_coding.city_checks``); the regressions read no crash type in the city.
+    # The year in which Barcelona city's records give that code mostly to the falls with a death
+    # or a hospital admission within 24 hours and the code for other run-offs to the right to most
+    # other falls (``dgt_coding.city_checks``); the regressions read no crash type in the city.
     city_coding = read_table("dgt_audit_city_coding")
     city_falls_years = dgt_coding.crash_type_codings(
         read_table("dgt_audit_place_coding"), fall_coding
@@ -853,9 +853,9 @@ def _facts() -> SimpleNamespace:
         and int(city_not_read.crashes_catalonia.iloc[0]) == city_crashes
         and len(city_unread) == 1,
         "the Catalan records never use the fall code": int(fall_coding.code_10.sum()) == 0,
-        "in one year Barcelona city's records give that code only to the falls with a death or a "
-        "hospital admission within 24 hours, and the code for other run-offs to the right to most "
-        "of the others": len(city_falls_years) == 1
+        "in one year Barcelona city's records give that code mostly to the falls with a death or "
+        "a hospital admission within 24 hours, and the code for other run-offs to the right to "
+        "most other falls": len(city_falls_years) == 1
         and all(dgt_coding.city_checks(city_coding).values()),
         "their crashes with a death or a hospital admission within 24 hours coded 9 are the "
         "Catalan file's falls in every province and year both cover": len(falls_compared)

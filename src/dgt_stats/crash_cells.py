@@ -25,15 +25,19 @@ The groupings:
   (e-scooters) have their own count only from 2020; before, such deaths are under other
   vehicles or not specified, so they are kept in that group throughout.
 
-A record without a road type or a crash type counts under "Not recorded", so the yearly totals
-equal the published ones.
+A record without a road type or a crash type counts under "Not recorded", so the yearly deaths
+equal the published ones. So do the yearly crashes, but for the Catalan records of 2025 that carry
+placeholders for the crash's circumstances (``dgt_coding.placeholder_records``): each holds one
+victim, who died after the first day, and its circumstances are placeholders, so its death counts,
+in the cell of the road and crash type it gives, and it counts as no crash and no fatal crash.
+DGT's totals count it as a crash.
 """
 
 from __future__ import annotations
 
 import pandas as pd
 
-from dgt_stats import features, labels, regions
+from dgt_stats import dgt_coding, features, labels, regions
 from dgt_stats.paths import DGT_PROCESSED_CRASHES
 
 NAME = "explore_dgt_crashes"
@@ -94,6 +98,9 @@ COLUMNS = (
     "n_deaths",
     *labels.ROAD_USER_TYPES,
 )
+# The columns that find the placeholder records (``dgt_coding.placeholder_records``), read only for
+# that: no count is broken down by them.
+PLACEHOLDER_COLUMNS = (*dgt_coding.PLACEHOLDER_FIELDS, "TOTAL_MU24H", "TOTAL_MU30DF")
 
 
 def _mapped(values: pd.Series, mapping: dict, name: str) -> pd.Series:
@@ -108,10 +115,12 @@ def _mapped(values: pd.Series, mapping: dict, name: str) -> pd.Series:
 def crash_cells(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
     """The explorer's table from the processed DGT crash records."""
     if crashes is None:
-        crashes = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=list(COLUMNS))
+        crashes = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=[*COLUMNS, *PLACEHOLDER_COLUMNS])
     grouped = [column for _, (_, columns) in ROAD_USERS.items() for column in columns]
     if sorted(grouped) != sorted(labels.ROAD_USER_TYPES):
         raise ValueError("the road-user groups must hold each of DGT's death counts once")
+    # The placeholder records count as deaths and not as crashes (the module's docstring).
+    crash = ~dgt_coding.placeholder_records(crashes).to_numpy(dtype=bool)
     frame = pd.DataFrame(
         {
             "year": pd.to_numeric(crashes["ANYO"]).astype(int),
@@ -122,8 +131,8 @@ def crash_cells(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
                 CRASH_TYPE_BY_CODE,
                 "TIPO_ACCIDENTE",
             ),
-            "injury_crashes": 1,
-            "fatal_crashes": crashes["fatal"].astype(int),
+            "injury_crashes": crash.astype(int),
+            "fatal_crashes": (crashes["fatal"].astype(bool).to_numpy() & crash).astype(int),
             "deaths_30d": crashes["n_deaths"].astype(int),
         },
         index=crashes.index,
@@ -143,6 +152,11 @@ def crash_cells(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
     out = (
         frame.groupby(list(DIMENSIONS), observed=True, sort=True)[list(COUNTS)].sum().reset_index()
     )
+    if (out.injury_crashes < 1).any():
+        raise ValueError(
+            "a cell holds only records with placeholders for the crash's circumstances, and no "
+            "crash: its rates would divide by none"
+        )
     for column in order:
         out[column] = out[column].astype(str)
     return out[[*DIMENSIONS, *COUNTS]].astype({column: "int64" for column in COUNTS})

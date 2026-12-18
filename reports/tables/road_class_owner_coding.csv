@@ -36,6 +36,6 @@ year,region,fatal,crashes,owner_measured,owner_municipal,owner_other,owner_not_s
 2024,Spain outside Catalonia,False,25993,23895,1213,885,0,24339
 2024,Spain outside Catalonia,True,1025,934,59,32,0,946
 2025,Catalonia,False,8331,336,29,7966,0,7583
-2025,Catalonia,True,162,75,9,78,0,139
+2025,Catalonia,True,152,73,9,70,0,136
 2025,Spain outside Catalonia,False,26471,24174,1221,1076,0,24639
 2025,Spain outside Catalonia,True,1011,925,58,28,0,938

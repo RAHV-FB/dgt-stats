@@ -70,6 +70,33 @@ def test_island_code_zero_does_not_apply_outside_the_island_provinces() -> None:
     assert list(weather) == ["not_specified"]
 
 
+def test_an_empty_island_field_in_the_island_provinces_is_the_island_not_recorded() -> None:
+    """In the Balearic and Canary provinces every crash is on an island, so an empty island field
+    is the island not recorded, as the code 0 is; outside them both mean that no island applies. A
+    file that gave blanks where another gives 0 is therefore read the same way."""
+    provinces = pd.Series([7, 35, 38, 28, 8])
+    zeros = codes.status("ISLA", pd.Series([0] * 5, dtype="object"), provinces=provinces)
+    blanks = codes.status("ISLA", pd.Series([None] * 5, dtype="object"), provinces=provinces)
+    assert list(blanks[:3]) == list(zeros[:3]) == ["not_specified"] * 3
+    # Outside them an empty cell is the dictionary's "No aplica" and 0 is "not applicable".
+    assert list(zeros[3:]) == ["not_applicable"] * 2
+    assert list(blanks[3:]) == ["empty"] * 2
+    assert codes.labels_for("ISLA")[""] == "No aplica"
+
+
+def test_every_island_of_the_dictionary_belongs_to_one_island_province() -> None:
+    islands = {int(code) for code in codes.labels_for("ISLA") if code not in ("", "0")}
+    assert set(codes.ISLAND_PROVINCE) == islands == set(range(1, 14))
+    assert set(codes.ISLAND_PROVINCE.values()) == set(codes.ISLAND_PROVINCES)
+    # Mallorca, Menorca, Ibiza, Formentera, Cabrera and Conejera are the Balearic province's; Gran
+    # Canaria, Fuerteventura and Lanzarote Las Palmas'; Tenerife, La Palma, La Gomera and El Hierro
+    # Santa Cruz de Tenerife's.
+    labels = codes.labels_for("ISLA")
+    province_of = {labels[str(code)]: province for code, province in codes.ISLAND_PROVINCE.items()}
+    assert province_of["Mallorca"] == 7 and province_of["Tenerife"] == 38
+    assert province_of["Gran Canaria"] == 35
+
+
 def test_code_key_accepts_float_strings() -> None:
     assert codes._code_key("1.0") == "1"
     assert codes._code_key(2.0) == "2"

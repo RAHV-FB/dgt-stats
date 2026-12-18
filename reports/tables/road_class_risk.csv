@@ -26,6 +26,6 @@ year,road_class,road_class_label,billion_vehicle_km,deaths,deaths_squared_sum,in
 2024,conventional,Conventional roads,111.772,819,1005,20226,7.327416527,180.9576638
 2024,motorway,Autopistas and autovías,150.247,356,478,11719,2.369431669,77.99822958
 2024,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,19,21,1056,,
-2025,conventional,Conventional roads,114.394,829,1025,20513,7.246883578,179.3188454
-2025,motorway,Autopistas and autovías,156.959,330,382,11768,2.102459878,74.97499347
+2025,conventional,Conventional roads,114.394,829,1025,20512,7.246883578,179.3101037
+2025,motorway,Autopistas and autovías,156.959,330,382,11766,2.102459878,74.96225129
 2025,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,21,23,1114,,

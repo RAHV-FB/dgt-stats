@@ -38,7 +38,7 @@ z
    </g>
    <g clip-path="url(#pcf0fb2b854)">
     <image xlink:href="data:image/png;base64,
-iVBORw0KGgoAAAANSUhEUgAAAAoAAAAWCAYAAAD5Jg1dAAAAaElEQVR4nGPkCUn7z0AEYCJG0ajCwaKQz8oVUyE2wU/HdmOIsWATRNf86dhuBkapvtX/kQVwARZCboMrdNVSwSmJDIgOHhYHOTGGA49eYZXcfe0OQiE+U5CdxcLAwMDgICdG0Gqi3QgAEAwXVQzkJnkAAAAASUVORK5CYII=" id="imageb19227c9ac" width="10" height="22" transform="matrix(13.53285 0 0 27.788618 70.634375 5.76)" style="image-rendering:crisp-edges;image-rendering:pixelated"/>
+iVBORw0KGgoAAAANSUhEUgAAAAoAAAAWCAYAAAD5Jg1dAAAAZUlEQVR4nGPkCUn7z0AEYCJG0ajCwaKQz8oVUyE2wU/HdmM3kc/KFaspyICFkJVYFcKAq5YKCn/3tTsMjPE7zlM3PbI4yIkxHHj0Cqvk7mt38LsRBpDdysLAwMDgICdG0Gqi3QgAeUsTh+lPyQQAAAAASUVORK5CYII=" id="image4bedd9c286" width="10" height="22" transform="matrix(13.53285 0 0 27.788618 70.634375 5.76)" style="image-rendering:crisp-edges;image-rendering:pixelated"/>
    </g>
    <g id="matplotlib.axis_1">
     <g id="xtick_1">
@@ -222,44 +222,44 @@ L 205.962879 5.76
     <g id="ytick_5">
      <g id="line2d_37"/>
      <g id="text_16">
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="134.237779" transform="rotate(-0 67.134375 134.237779)">Road number</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="134.237779" transform="rotate(-0 67.134375 134.237779)">Strong wind</text>
      </g>
     </g>
     <g id="ytick_6">
      <g id="line2d_38"/>
      <g id="text_17">
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="162.026396" transform="rotate(-0 67.134375 162.026396)">Strong wind</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="162.026396" transform="rotate(-0 67.134375 162.026396)">Zone</text>
      </g>
     </g>
     <g id="ytick_7">
      <g id="line2d_39"/>
      <g id="text_18">
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="189.815014" transform="rotate(-0 67.134375 189.815014)">Zone</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="189.815014" transform="rotate(-0 67.134375 189.815014)">Crash type</text>
      </g>
     </g>
     <g id="ytick_8">
      <g id="line2d_40"/>
      <g id="text_19">
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="217.603631" transform="rotate(-0 67.134375 217.603631)">Crash type</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="217.603631" transform="rotate(-0 67.134375 217.603631)">Road type</text>
      </g>
     </g>
     <g id="ytick_9">
      <g id="line2d_41"/>
      <g id="text_20">
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="245.392249" transform="rotate(-0 67.134375 245.392249)">Road type</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; fill: #555555" transform="translate(17.519063 240.329749)">At a junction</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; fill: #555555" transform="translate(44.327813 251.579749)">or not</text>
      </g>
     </g>
     <g id="ytick_10">
      <g id="line2d_42"/>
      <g id="text_21">
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; fill: #555555" transform="translate(17.519063 268.118366)">At a junction</text>
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; fill: #555555" transform="translate(44.327813 279.368366)">or not</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="273.180866" transform="rotate(-0 67.134375 273.180866)">Lighting</text>
      </g>
     </g>
     <g id="ytick_11">
      <g id="line2d_43"/>
      <g id="text_22">
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="300.969484" transform="rotate(-0 67.134375 300.969484)">Lighting</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="300.969484" transform="rotate(-0 67.134375 300.969484)">Road number</text>
      </g>
     </g>
     <g id="ytick_12">
@@ -277,19 +277,19 @@ L 205.962879 5.76
     <g id="ytick_14">
      <g id="line2d_46"/>
      <g id="text_25">
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="384.335336" transform="rotate(-0 67.134375 384.335336)">Island</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="384.335336" transform="rotate(-0 67.134375 384.335336)">Weather</text>
      </g>
     </g>
     <g id="ytick_15">
      <g id="line2d_47"/>
      <g id="text_26">
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="412.123954" transform="rotate(-0 67.134375 412.123954)">Weather</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="412.123954" transform="rotate(-0 67.134375 412.123954)">Municipality</text>
      </g>
     </g>
     <g id="ytick_16">
      <g id="line2d_48"/>
      <g id="text_27">
-      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="439.912571" transform="rotate(-0 67.134375 439.912571)">Municipality</text>
+      <text style="font-size: 9px; font-family: 'STIX Two Text', 'Times New Roman', serif; text-anchor: end; fill: #555555" x="67.134375" y="439.912571" transform="rotate(-0 67.134375 439.912571)">Island</text>
      </g>
     </g>
     <g id="ytick_17">

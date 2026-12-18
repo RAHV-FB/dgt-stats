@@ -211,6 +211,48 @@ def check_code_domains(crashes: pd.DataFrame) -> list[Result]:
     return results
 
 
+def check_island_codes(crashes: pd.DataFrame) -> list[Result]:
+    """the island field names an island only in the island provinces, and there only one of the
+    crash's own province, in every year of the records.
+
+    Two rows a year, each expecting no crash: outside the island provinces
+    (``codes.ISLAND_PROVINCES``) a crash whose island field names an island, and inside them one
+    whose island lies in another province (``codes.ISLAND_PROVINCE``). The note counts the crashes
+    with no island named, by the undocumented code 0 and by an empty cell: outside the island
+    provinces ``codes.status`` reads both as "not applicable" and inside them both as "not
+    specified", so a file that gives a blank where another gives 0 is read the same way.
+    """
+    results: list[Result] = []
+    province = pd.to_numeric(crashes.COD_PROVINCIA, errors="coerce")
+    island = pd.to_numeric(crashes.ISLA, errors="coerce")
+    year = pd.to_numeric(crashes.ANYO, errors="coerce")
+    islands = province.isin(codes.ISLAND_PROVINCES)
+    named = island.isin(list(codes.ISLAND_PROVINCE)).fillna(False).astype(bool)
+    zero = island.eq(0).fillna(False).astype(bool)
+    blank = crashes.ISLA.isna()
+    elsewhere = named & island.map(codes.ISLAND_PROVINCE).ne(province)
+    for number in MICRODATA_YEARS:
+        in_year = year.eq(number)
+        for unit, rows, wrong in (
+            ("mainland:island named", in_year & ~islands, named),
+            ("island provinces:island of another province", in_year & islands, elsewhere),
+        ):
+            count = int((rows & wrong).sum())
+            results.append(
+                Result(
+                    "island_code",
+                    int(number),
+                    unit,
+                    0.0,
+                    float(count),
+                    count == 0,
+                    f"no island named: {int((rows & zero).sum())} coded 0, "
+                    f"{int((rows & blank).sum())} empty",
+                )
+            )
+    return results
+
+
 def check_census(census: pd.DataFrame, province_table: pd.DataFrame) -> list[Result]:
     """the 2025 census extract agrees with the published province table."""
     results: list[Result] = []
@@ -273,10 +315,14 @@ def check_series_road_users(road_users: pd.DataFrame, victims: pd.DataFrame) -> 
     One row per sheet (population, severity, zone) and year: ``expected`` is the published
     ``TOTAL`` and ``actual`` the sum of the vehicle columns. In the 2025 edition the
     ``Bicicletas`` column leaves out, from 2024, cyclists that ``TOTAL`` counts and that TABLA 2.2
-    counts as cyclists (the yearbook PDF prints them in a column headed only "43"). A year whose
-    columns fall short passes only if the shortfall equals TABLA 2.2's cyclists of the same roles,
-    zone and severity less the series column, and the note records it; so cyclists are counted
-    from the microdata or TABLA 2.2, never from the series column.
+    counts as cyclists. No column of the series names them, in the workbook or in the series
+    tables of the 2025 yearbook's PDF, which fall short in the same way. That PDF prints an
+    unlabelled column headed "43" only in three tables of the drivers and vehicles involved in
+    2025 (53, 59 and 59.1), whose drivers and vehicles the workbook's TABLA 6.1.I, 8.1.I and 8.1.U
+    count as bicycles; its table 54 leaves such drivers out of its columns and its total. A year
+    whose columns fall short passes only if the shortfall equals TABLA 2.2's cyclists of the same
+    roles, zone and severity less the series column, and the note records it; so cyclists are
+    counted from the microdata or TABLA 2.2, never from the series column.
     """
     results: list[Result] = []
     bicycles = victims[(victims.unit_type == TABLE_BICYCLES) & ~victims.is_total]
@@ -392,13 +438,25 @@ def _placeholder_states(column: str, group: pd.DataFrame) -> pd.Series:
 
     The four non-coded fields carry no 999 or 998 (see ``codes.TEXT_PLACEHOLDERS``). ``KM``'s fill
     values count only where there is no road: km 1000 is a real km post on a long N-road, and 110
-    of the 43,470 rows carrying 1000 or 9999 sit on an inventoried road.
+    of the 43,470 rows carrying 1000 or 9999 sit on an inventoried road. A road "No inventariada"
+    is "not specified", not "not applicable", on an interurban crash coded to an owner whose roads
+    carry a number (``codes.NUMBERED_OWNERS``): 944 crashes in 2016, 863 of them Álava's and
+    Gipuzkoa's, and 90 to 137 a year after. On an interurban crash coded to a municipality,
+    another body or no stated owner it stays "not applicable" (1,040 crashes in 2016 and 1,026 in
+    2025), in the Catalan records too, whose owner code follows the outcome: they code few
+    crashes on unnamed roads to the networks' owners even among the fatal ones, so most of those
+    roads carry no number (``codes.TEXT_PLACEHOLDERS``).
     """
     series = group[column]
     states = pd.Series("observed", index=series.index, dtype="object")
     text = series.astype("string").str.strip()
     for value, state in codes.TEXT_PLACEHOLDERS.get(column, {}).items():
         states[text.eq(value)] = state
+    if column == "CARRETERA":
+        interurban = pd.to_numeric(group["ZONA_AGRUPADA"], errors="coerce").eq(1)
+        owner = pd.to_numeric(group["TITULARIDAD_VIA"], errors="coerce")
+        numbered = interurban & owner.isin(codes.NUMBERED_OWNERS)
+        states[text.eq(codes.NO_ROAD).fillna(False) & numbered.fillna(False)] = "not_specified"
     numeric = pd.to_numeric(series, errors="coerce")
     for value, state in codes.NUMERIC_PLACEHOLDERS.get(column, {}).items():
         placeholder = numeric.eq(value)
@@ -413,9 +471,11 @@ def missingness_profile(crashes: pd.DataFrame) -> pd.DataFrame:
     """Share of empty / 999 / 998 / explicit-unknown values per year and column.
 
     The coded columns are classified by their code list, the island field with the province
-    (:func:`codes.status`: its undocumented 0 is "not applicable" outside the island provinces). The four non-coded columns have no code
+    (:func:`codes.status`: outside the island provinces its undocumented 0 is "not applicable", and
+    inside them a 0 or an empty cell is "not specified"). The four non-coded columns have no code
     list and use placeholders instead, which count as not observed: see ``codes.TEXT_PLACEHOLDERS``
-    and ``codes.NUMERIC_PLACEHOLDERS``.
+    and ``codes.NUMERIC_PLACEHOLDERS``; :func:`_placeholder_states` says when "No inventariada" is
+    a road name not specified.
     """
     records = []
     for year, group in crashes.groupby("ANYO"):
@@ -734,6 +794,7 @@ def run_checks(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
     results += check_victim_totals(crashes, annual, monthly)
     results += check_province_month_tables(crashes, province_table, month_table)
     results += check_code_domains(crashes)
+    results += check_island_codes(crashes)
     results += check_census(census, census_table)
     results += check_driver_tables(driver_victims, road_users)
     results += check_series_road_users(road_users, victims)
