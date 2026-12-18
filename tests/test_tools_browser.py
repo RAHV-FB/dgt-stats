@@ -191,7 +191,8 @@ def _figures(page) -> tuple[str, list[list[str]]]:
 def test_the_75_plus_estimate_is_never_read_alone(browser, server) -> None:
     # Whichever group it is set against, the figure for 75 and over is worded as only suggesting
     # a higher rate than 45-64's, by an amount not established (every alternative lies above 1,
-    # but the lowest rests on one part of the Barcelona area alone), with its range and the
+    # but the lowest rests on one part of the Barcelona area alone, whose own sampling error
+    # takes it to 1), with its range and the
     # Madrid split it rests on; 65-74 carries the same condition, and a difference from 45-64 is
     # not established for it.
     page, errors = _open(browser, server, "driver-risk")
@@ -218,11 +219,33 @@ def test_the_75_plus_estimate_is_never_read_alone(browser, server) -> None:
     page.close()
 
 
+def test_the_30_44_direction_is_only_suggested(browser, server) -> None:
+    # One rule for every age group: at 30-44 every alternative lies above the 45-64 rate, but the
+    # lowest, the whole Madrid survey carried per licence holder, has a sampling interval of its
+    # own that reaches 1, so the comparison says the direction is only suggested and names that
+    # profile, with no condition beside it.
+    page, errors = _open(browser, server, "driver-risk")
+    measure = _per_km(tool_driver_risk.driver_data())
+    thirties = measure["groups"]["30-44"]
+    page.select_option("[name='a']", "30-44")
+    page.select_option("[name='b']", "45-64")
+    headline, detail = _text(page, "[data-headline]"), _text(page, "[data-detail]")
+    assert headline == thirties["sentence"]
+    assert "the data only suggest that drivers aged 30–44" in headline
+    assert "the Madrid survey carried per licence holder" in detail
+    assert measure["condition"] not in detail
+    assert not errors
+    page.close()
+
+
 def test_every_age_group_shows_its_estimate_interval_and_range(browser, server) -> None:
     page, _ = _open(browser, server, "driver-risk")
     data = tool_driver_risk.driver_data()
     for measure_id in ("involved_per_km", "killed_per_km"):
         groups = _per_km(data, measure_id)["groups"]
+        # The condition of the split at 75 stands beside the conditional figures only (the detail
+        # of 30-44 names the Madrid survey too, as the profile of its lowest alternative).
+        condition = _per_km(data, measure_id).get("condition")
         page.select_option("[name='measure']", measure_id)
         page.select_option("[name='b']", "45-64")
         for group, shown in groups.items():
@@ -232,7 +255,7 @@ def test_every_age_group_shows_its_estimate_interval_and_range(browser, server) 
             assert _text(page, "[data-headline]") == shown["sentence"], group
             detail = _text(page, "[data-detail]")
             assert shown["detail"] in detail, group
-            assert ("Madrid" in detail) == shown["conditional"], group
+            assert (condition is not None and condition in detail) == shown["conditional"], group
         # Every group's figures, the reference's too, can be read as text beside the chart,
         # whose bands are the ranges.
         expected = [

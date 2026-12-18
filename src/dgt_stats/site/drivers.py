@@ -4,9 +4,11 @@ and how often a crash kills the driver.
 The page states the results in the order of how firmly they are known. Deaths once involved, by
 age, are counted from the crash records and need no estimate of distance. Involvement per
 kilometre by age is an estimate whose size depends on assumptions, and whose direction holds under
-all of them at 18-29 and 30-44 only, so every ratio is printed with its 95% sampling interval and
-the range across the alternative assumptions tested (``risk_national_ranges``); the conditional
-estimate for 75 and over is printed only with its condition. Men against women comes last.
+all of them at 18-29 only (at 30-44 and 75 and over the sampling error of the lowest alternative,
+which the ranges leave out, takes it to 1), so every ratio is printed with its 95% sampling
+interval and the range across the alternative assumptions tested (``risk_national_ranges``); the
+conditional estimate for 75 and over is printed only with its condition. Men against women comes
+last.
 ``technical_notes`` gives the methodology page the rest: what is measured, how the kilometres by
 age were estimated from the EMEF working-day survey and the Madrid household survey
 (``scripts/exposure_risk.py``; ``docs/DRIVER_AGE_EXPOSURE.md``), what DGT's kilometres are made of,
@@ -51,12 +53,13 @@ from dgt_stats.site.components import (
 from dgt_stats.site.numbers import (
     ABOVE,
     INCLUDES,
+    MC_MARGIN,
     REACHES,
     _driver_numbers,
     _sex_numbers,
+    end_reach,
     joint_interval,
     mc_interval,
-    part_end,
     per_km_ratio,
     side_of_one,
 )
@@ -90,9 +93,6 @@ NOTES_ANCHOR = "drivers-per-km"
 OLDER_NOTES_ANCHOR = "drivers-75-and-over"
 # The age groups at 65 and over whose ratios per km the page reads.
 OLDER_ROWS = ("65+", "65-74", "75+")
-# Where a range's end nearest 1 comes from, when its own sampling error takes it to 1
-# (:func:`dgt_stats.site.numbers.part_end`).
-ONE_PART = "one part of the Barcelona area alone"
 # Counts the notes give in words.
 WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
@@ -307,42 +307,75 @@ def _facts() -> SimpleNamespace:
     _check(
         float(central.loc["30-44", "involved_ratio_low"]) > 1
         and float(involved.loc["30-44", "range_min"]) > 1
-        and float(central.loc["30-44", "involved_ratio"]) < 1.5
-        and float(involved.loc["30-44", "range_max"]) < 2
         and float(central.loc["30-44", "involved_ratio"])
         < float(central.loc["18-29", "involved_ratio_low"]),
-        "drivers aged 30-44 are modestly above 45-64 (under 1.5 times, and under twice it on "
-        "every alternative), and below 18-29, under every alternative",
+        "at 30-44 the sampling interval and every alternative lie above 1, and the estimate below "
+        "18-29's",
     )
-    # The groups whose direction holds under every alternative, which the page names: those
-    # below 45. At 75 and over every alternative also lies above 1, on the splits of the
-    # 65-and-over kilometres at 75, but the range's lower end comes from one part of the
-    # Barcelona area alone, whose own sampling error the range leaves out and which takes that
-    # end to 1 (:func:`part_end`), so the direction is only suggested there. At 65 and over taken
-    # together and at 65-74 the ranges include 1.
+    # One rule for every age group: the direction holds under every assumption tested where every
+    # alternative lies on one side of 1 and the sampling error of the profile that gives the end
+    # nearest 1, which the range leaves out, does not take that end to 1 (:func:`end_reach`).
+    # It holds at 18-29. At 30-44 the lowest alternative is the Madrid survey carried per
+    # licence holder, whose own interval reaches 1, and at 75 and over, on the splits of the
+    # 65-and-over kilometres at 75, it comes from one part of the Barcelona area alone, whose
+    # sampling error takes it below 1: there the direction is only suggested. At 65 and over
+    # taken together and at 65-74 the ranges include 1.
     one_side = [
         g
         for g in ("18-29", "30-44", *OLDER_ROWS)
         if float(involved.loc[g, "range_min"]) > 1 or float(involved.loc[g, "range_max"]) < 1
     ]
-    part_ends = {g: part_end(numbers, g) for g in one_side}
-    suggested = [g for g in one_side if part_ends[g] is not None and part_ends[g]["crosses"]]
+    ends = {g: end_reach(numbers, g) for g in one_side}
+    suggested = [g for g in one_side if ends[g]["crosses"]]
     robust = [g for g in one_side if g not in suggested]
     unsettled = [g for g in OLDER_ROWS if g not in one_side]
+    # Deaths per km, by the same rule: the notes state the 65-and-over ratio as a fact, and the
+    # driver risk comparison reads every group's.
+    killed_one_side = [
+        g
+        for g in ("18-29", "30-44", "65+")
+        if float(killed_ranges.loc[g, "range_min"]) > 1
+        or float(killed_ranges.loc[g, "range_max"]) < 1
+    ]
+    killed_ends = {g: end_reach(numbers, g, "killed per km") for g in killed_one_side}
     _check(
-        robust == ["18-29", "30-44"]
-        and suggested == ["75+"]
+        robust == ["18-29"]
+        and suggested == ["30-44", "75+"]
+        and all(float(ends[g]["end"]) > 1 for g in suggested)
         and unsettled == ["65+", "65-74"]
         and all(
             float(involved.loc[g, "range_min"]) < 1 < float(involved.loc[g, "range_max"])
             for g in unsettled
-        ),
-        "the direction holds under every alternative at 18-29 and 30-44, above 45-64; at 75 and "
-        "over every alternative lies above 1 but the range's lower end comes from one part of "
-        "the Barcelona area alone, whose own sampling interval would take it to 1; at 65 and "
-        "over taken together and at 65-74 the ranges include 1",
+        )
+        and killed_one_side == ["18-29", "65+"]
+        and not any(end["crosses"] for end in killed_ends.values()),
+        "the direction holds under every alternative at 18-29, above 45-64; at 30-44 and at 75 "
+        "and over every alternative lies above 1 but the range's lower end comes from a profile "
+        "whose own sampling interval takes it to 1; at 65 and over taken together and at 65-74 "
+        "the ranges include 1; deaths per km at 18-29 and 65 and over hold by the same rule",
     )
-    oldest_end = part_ends["75+"]
+    # No reading rests on Monte Carlo error: every end that the profile's sampling error leaves
+    # on its side of 1 stands clear of 1 by MC_MARGIN errors of the scaled end.
+    _check(
+        all(
+            abs(float(end["reach"]) - 1) >= MC_MARGIN * float(end["reach_mc_se"])
+            for end in (*ends.values(), *killed_ends.values())
+            if not end["crosses"]
+        ),
+        "every range end read as holding stands clear of 1 by its Monte Carlo error",
+    )
+    # At 30-44 the lowest alternative is that profile alone, as published in the rates, so the
+    # page can give the profile's own interval.
+    middle_end = ends["30-44"]
+    middle_own = rates.loc[(alternatives.PROFILE_METHODS[middle_end["profile"]], "30-44")]
+    _check(
+        str(involved.loc["30-44", "range_min_from"]) == middle_end["profile"]
+        and np.isclose(float(middle_own.involved_ratio), float(middle_end["end"]), rtol=1e-9)
+        and float(middle_own.involved_ratio_low) < 1 < float(middle_own.involved_ratio),
+        "the lowest alternative at 30-44 is one profile alone, whose own sampling interval "
+        "reaches 1",
+    )
+    oldest_end = ends["75+"]
     # The interval lies above 1 when its lower end stands clear of 1 by more than its Monte
     # Carlo error: the rule by which the driver risk comparison reads the same figure.
     split_65_74, split_75 = older.loc["65-74"], older.loc["75+"]
@@ -362,7 +395,9 @@ def _facts() -> SimpleNamespace:
         side(split_75) == ABOVE
         and 1 < float(involved.loc["75+", "range_min"]) < 1.5
         and float(involved.loc["75+", "range_max"]) > 2 * float(involved.loc["75+", "range_min"])
-        and oldest_end["reach"] < 1 < oldest_end["end"],
+        and oldest_end["reach"] < 1 < oldest_end["end"]
+        and oldest_end["profile"] in alternatives.PROFILE_TEXT
+        and alternatives.PROFILE_TEXT[oldest_end["profile"]].startswith("one part of"),
         "for drivers aged 75 and over, conditional on the splits at 75, the sampling interval "
         "and the range lie above 1, the range from not far above 1 to more than twice that; its "
         "lower end comes from one part of the Barcelona area alone, whose own sampling interval "
@@ -503,6 +538,23 @@ def _facts() -> SimpleNamespace:
         "men are higher than women per licence holder and once involved in every age band and "
         "at equal age; per km the range for involvement spans 1, crude and at equal age, while "
         "men are killed far more often",
+    )
+    # Men killed per km under every regional profile, by the rule the ages follow
+    # (:func:`end_reach`): the sampling error of the profile that gives the lowest ratio, measured
+    # by its interval of involvement, leaves it above 1.
+    sex_killed = sex_by_age[
+        (sex_by_age.group == national.ADULT) & (sex_by_age.measure == "killed per km")
+    ].set_index("profile")
+    sex_lowest = sex_killed.ratio_men_to_women.idxmin()
+    sex_reach = float(sex_killed.loc[sex_lowest, "ratio_men_to_women"]) * float(
+        sex_profiles.loc[sex_lowest, "ratio_low"]
+        / sex_profiles.loc[sex_lowest, "ratio_men_to_women"]
+    )
+    _check(
+        np.isclose(float(killed_sex.range_low), float(sex_killed.ratio_men_to_women.min()))
+        and sex_reach > 1,
+        "men are killed more often per km under every regional profile, and the sampling error "
+        "of the profile that gives the lowest ratio leaves it above 1",
     )
     # By age the central estimate puts men above women at 18-29 and below them at 30-44 and
     # 45-64, but at every age some regional profile gives the other side of 1: the lowest at
@@ -804,6 +856,12 @@ def _young_licence(f: SimpleNamespace) -> str:
     return f"{both}, against {float(f.licence.loc['Spain', 'ratio_18_29_to_45_64']):.2f} in Spain"
 
 
+def _lowest(f: SimpleNamespace, groups: list[str]) -> str:
+    """Why the direction is only suggested at ``groups``: the profile each one's lowest
+    alternative comes from, whose own sampling error takes it to 1 (:func:`ranges.lowest_text`)."""
+    return alternatives.lowest_text([(LABELS[g], str(f.ends[g]["profile"])) for g in groups])
+
+
 def _per_km_alt(f: SimpleNamespace) -> str:
     """The text of the chart of involvement per kilometre, for a reader who cannot see it."""
     shown = ("18-29", "30-44", "65-74", "75+")
@@ -822,13 +880,14 @@ def _per_km_alt(f: SimpleNamespace) -> str:
         if unsettled
         else ""
     )
-    # Where every alternative lies above 1 but the lowest comes from one part of the Barcelona
-    # area alone, a higher rate is only suggested.
-    hinted = _join([f"at {LABELS[g]}" for g in shown if g in f.suggested])
+    # Where every alternative lies above 1 but the sampling error of the profile the lowest comes
+    # from takes it to 1, a higher rate is only suggested.
+    groups = [g for g in shown if g in f.suggested]
+    hinted = _join([f"at {LABELS[g]}" for g in groups])
     if hinted:
         settled += (
-            f" {hinted[0].upper()}{hinted[1:]} every alternative lies above 1, but the lowest "
-            f"comes from {ONE_PART}, so a higher rate is only suggested."
+            f" {hinted[0].upper()}{hinted[1:]} every alternative lies above 1, but "
+            f"{_lowest(f, groups)}, so a higher rate is only suggested."
         )
     return (
         f"Dot chart of car drivers involved in injury crashes per kilometre in {YEAR}, as ratios "
@@ -880,19 +939,30 @@ def page_drivers(captions: dict[str, str]) -> str:
         f"({_pair(oldest.killed_ratio_same_sex_low, oldest.killed_ratio_same_sex_high)}) between "
         "drivers of the same sex"
     )
+
+    # The groups whose direction is only suggested, each with its estimate, interval and range,
+    # but only the range where the estimate is conditional on the split at 75.
+    def _figures(group: str) -> str:
+        shown = f.per_km[group]
+        if group in OLDER_ROWS:
+            return f"range {shown['range']}"
+        return (
+            f"{shown['ratio']} times; 95% sampling interval {shown['interval']}; range "
+            f"{shown['range']}"
+        )
+
+    hinted = _join([f"{LABELS[g]} ({_figures(g)})" for g in f.suggested])
     body = summary(
         f"Car drivers aged 75 and over who are in an injury crash die {old_deaths}; this is "
         "counted from the crash records and needs no estimate of distance. Per kilometre driven, "
         f"drivers aged 18–29 are involved in injury crashes {young['ratio']} times as often as "
-        f"drivers aged 45–64 {_detail(young, long=True)}, and drivers aged 30–44 {middle['ratio']} times "
-        f"as often {_detail(middle)}. For drivers aged 65–74 a difference from 45–64 is not "
+        f"drivers aged 45–64 {_detail(young, long=True)}. For drivers aged {hinted} a higher "
+        "rate is only suggested: every alternative tried puts them above the 45–64 rate, but "
+        f"{_lowest(f, f.suggested)}. For drivers aged 65–74 a difference from 45–64 is not "
         f"established ({f.per_km['65-74']['ratio']} times; interval "
-        f"{f.per_km['65-74']['interval']}; range {f.per_km['65-74']['range']}), and for drivers "
-        "aged 75 and over a higher rate is only suggested: every alternative tried puts them "
-        f"above the 45–64 rate (range {f.per_km['75+']['range']}), but the lowest comes from "
-        f"{ONE_PART}, whose sampling error the range leaves out; the estimates at both ages rest "
-        "on the Madrid survey's split of the 65-and-over kilometres at 75. Involvement counts "
-        "every driver in a crash, whoever caused it."
+        f"{f.per_km['65-74']['interval']}; range {f.per_km['65-74']['range']}), and the "
+        "estimates at 65–74 and 75 and over rest on the Madrid survey's split of the 65-and-over "
+        "kilometres at 75. Involvement counts every driver in a crash, whoever caused it."
     )
 
     # ------------------------------------------------------------------- per kilometre
@@ -922,16 +992,20 @@ def page_drivers(captions: dict[str, str]) -> str:
         f"{lowest_licence_provinces(f)} where young adults hold car licences least often relative "
         "to those aged 45–64, so the estimate more likely errs high than low "
         f'(<a href="data.html#{NOTES_ANCHOR}">why</a>).</li>'
-        f"<li><strong>30–44</strong>: modestly above, {middle['ratio']} times, and above 1 "
-        "under every alternative.</li>"
+        f"<li><strong>30–44</strong>: {middle['ratio']} times the 45–64 rate, and above it under "
+        f"every alternative (range {middle['range']}), but the lowest, "
+        f"{float(f.middle_end['end']):.2f}, comes from "
+        f"{alternatives.PROFILE_TEXT[f.middle_end['profile']]}, whose own 95% sampling interval, "
+        f"{_pair(f.middle_own.involved_ratio_low, f.middle_own.involved_ratio_high, 2)}, reaches "
+        "1 and is left out of the range, so the direction is only suggested.</li>"
         f"<li><strong>65–74</strong>: not established. The estimate, "
         f"{f.per_km['65-74']['ratio']} times, has a sampling interval above 1 "
         f"({f.per_km['65-74']['interval']}) but a range of {f.per_km['65-74']['range']}, which "
         "includes 1; like the one for 75 and over, it rests on the Madrid survey's split of the "
         "65-and-over kilometres at 75.</li>"
         "<li><strong>75 and over</strong>: every alternative tried lies above the 45–64 rate "
-        f"(range {f.per_km['75+']['range']}), but the lowest comes from {ONE_PART}, whose "
-        "sampling error the range leaves out, so the direction is only suggested. The estimate, "
+        f"(range {f.per_km['75+']['range']}), but {_lowest(f, ['75+'])}, so the direction is "
+        "only suggested. The estimate, "
         f"{f.per_km['75+']['ratio']} times, is a "
         f"{definition_link('Conditional estimate', 'conditional estimate')}: it holds only if "
         f"people aged 75 and over in Spain in {YEAR} drive as much less than those aged 65–74 as "
@@ -1307,7 +1381,13 @@ def technical_notes(captions: dict[str, str]) -> str:
         "first three are combined in every way; the last two are each tried alone. A range is "
         "the spread of the "
         "alternatives tried, not a confidence interval and not a bound: other choices would "
-        "widen it. "
+        "widen it. It also leaves out each alternative's own sampling error: where every "
+        "alternative lies on one side of 1 but the sampling interval of the profile giving the "
+        "end nearest 1 takes it to 1, the direction is only suggested, as at 30–44 "
+        f"(lowest {float(f.middle_end['end']):.2f}, from "
+        f"{alternatives.PROFILE_TEXT[f.middle_end['profile']]}; own interval "
+        f"{_pair(f.middle_own.involved_ratio_low, f.middle_own.involved_ratio_high, 2)}) and at 75 "
+        "and over (below). "
         f"At 18–29 the lowest ratio ({float(ranges.loc['18-29', 'range_min']):.1f}) comes "
         f"from: {ranges.loc['18-29', 'range_min_from']}; the highest "
         f"({float(ranges.loc['18-29', 'range_max']):.1f}) from: "
@@ -1497,7 +1577,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"sampling interval of the estimate ({sampling['75+']['interval']}) holds the split "
         "fixed; the range ("
         f"{sampling['75+']['range']}) lies above 1 under every split and alternative tried, but "
-        f"its lower end comes from {ONE_PART}, whose sampling error the range leaves out, so the "
+        f"{_lowest(f, ['75+'])}, so the "
         "data only suggest that drivers aged 75 and over are involved more often per kilometre "
         "than those aged 45–64, by an amount that depends on the split. What the "
         "data show with no kilometres is that a crash is far more often fatal "

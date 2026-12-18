@@ -603,35 +603,79 @@ def test_ranges_surround_the_published_estimate(
     assert {"16-29", "30-44", "45-64", "65+", "men to women"} == set(killed.index)
 
 
-def test_a_range_end_from_one_part_of_the_province_carries_that_parts_sampling_error(
+def test_a_range_end_carries_the_sampling_error_of_the_profile_it_comes_from(
     ranges_table, rates_table
 ) -> None:
-    # The profile of one part of the province alone is named in the labels of the alternatives
-    # and read back from them; a label that starts with another profile names no part.
+    # One rule for every age group and every profile. The profile an alternative rests on is read
+    # from its label: the profile it starts with, or the central average, which every alternative
+    # naming no other keeps; each profile has its own rates, with their sampling intervals.
+    assert set(ranges.PROFILE_METHODS.values()) <= set(rates_table.method)
+    for profile in ranges.PROFILE_METHODS:
+        label = f"{profile}; split at 75: equal km per licence holder"
+        assert ranges.profile_of(label) == profile
+        assert ranges.PROFILE_TEXT[profile]
     for area in exposure.AREAS:
-        label = f"{ranges.part_alone(area)}; split at 75: equal km per licence holder"
-        assert ranges.part_of(label) == area
-    assert ranges.part_of("Barcelona-area survey alone; remainder: MOVILIA long journeys") is None
-    assert ranges.part_of("central") is None
-    # The end nearest 1, scaled by that part's own relative 95% interval of involvement (at 65
-    # and over for the older groups): at 75 and over the lowest alternative, from one part
-    # alone, would reach below 1; at 18-29 the lowest, from another part alone, stays above it.
+        assert ranges.PROFILE_METHODS[ranges.part_alone(area)] == national.part_method(area)
+    for label in (
+        "central",
+        "weekends and holidays: MOVILIA weekend trips; remainder: MOVILIA weekend trips",
+        "split at 75: equal km per licence holder",
+        "trip distances: unbanded trips left out",
+        "unrecorded ages all in 18-29",
+    ):
+        assert ranges.profile_of(label) == ranges.CENTRAL_PROFILE, label
+    with pytest.raises(ValueError, match="men-against-women"):
+        ranges.profile_of(ranges.OTHER_PROFILES)
+    # The end nearest 1, scaled by its profile's own relative 95% interval of involvement (at 65
+    # and over for the older groups). At 75 and over the lowest alternative, from one part of the
+    # province alone, would reach below 1; at 30-44 the lowest is the whole Madrid survey carried
+    # per licence holder, whose own interval reaches 1 too; at 18-29 the lowest, from another
+    # part alone, stays above 1.
     involved = ranges_table[ranges_table.measure == "involved per km"].set_index("group")
-    oldest = ranges.part_end(involved.loc["75+"], rates_table)
+    oldest = ranges.end_reach(involved.loc["75+"], rates_table)
     own = rates_table[
-        (rates_table.method == national.part_method(oldest["area"])) & (rates_table.group == "65+")
+        (rates_table.method == ranges.PROFILE_METHODS[oldest["profile"]])
+        & (rates_table.group == "65+")
     ].iloc[0]
+    assert oldest["profile"] in {ranges.part_alone(area) for area in exposure.AREAS}
     assert oldest["end"] == involved.loc["75+", "range_min"]
     assert oldest["reach"] == pytest.approx(
         oldest["end"] * own.involved_ratio_low / own.involved_ratio
     )
     assert oldest["crosses"] and oldest["reach"] < 1 < oldest["end"]
-    young = ranges.part_end(involved.loc["16-29"], rates_table)
-    assert young is not None and not young["crosses"] and young["reach"] > 1
-    # A range that includes 1 has no such end, and nor has one whose end comes from a whole
-    # survey (30-44: the Madrid survey per licence holder).
-    assert ranges.part_end(involved.loc["65-74"], rates_table) is None
-    assert ranges.part_end(involved.loc["30-44"], rates_table) is None
+    middle = ranges.end_reach(involved.loc["30-44"], rates_table)
+    own = rates_table[
+        (rates_table.method == national.MADRID_LICENCE_METHOD) & (rates_table.group == "30-44")
+    ].iloc[0]
+    assert middle["profile"] == ranges.MADRID_LICENCE_PROFILE
+    assert middle["end"] == pytest.approx(own.involved_ratio)
+    assert middle["reach"] == pytest.approx(own.involved_ratio_low)
+    assert middle["crosses"] and middle["reach"] < 1 < middle["end"]
+    young = ranges.end_reach(involved.loc["16-29"], rates_table)
+    assert not young["crosses"] and young["reach"] > 1
+    # A range that includes 1 has no such end.
+    assert ranges.end_reach(involved.loc["65-74"], rates_table) is None
+    assert ranges.end_reach(involved.loc["65+"], rates_table) is None
+    # Deaths per km follow the same rule, with the surveys' sampling error measured by
+    # involvement: at 18-29 and at 65 and over the direction holds, and every end read as
+    # holding stands clear of 1 by more than three Monte Carlo errors of the scaled end.
+    killed = ranges_table[ranges_table.measure == "killed per km"].set_index("group")
+    ends = [ranges.end_reach(killed.loc[g], rates_table) for g in ("16-29", "65+")]
+    assert ranges.end_reach(killed.loc["30-44"], rates_table) is None
+    for end in (*ends, young):
+        assert not end["crosses"] and end["reach"] - 1 > 3 * end["reach_mc_se"]
+    # The pages name each profile in prose, and say why the direction is only suggested.
+    assert ranges.lowest_text([("30–44", middle["profile"])]) == (
+        "the lowest comes from the Madrid survey carried per licence holder, whose own sampling "
+        "error, left out of the range, takes it to 1"
+    )
+    assert ranges.lowest_text(
+        [("30–44", middle["profile"]), ("75 and over", oldest["profile"])]
+    ) == (
+        "at each age the lowest comes from a profile whose own sampling error, left out of the "
+        "range, takes it to 1 (the Madrid survey carried per licence holder at 30–44; one part "
+        "of the Barcelona area alone at 75 and over)"
+    )
 
 
 def test_the_grid_of_alternatives_contains_the_central_combination_once() -> None:

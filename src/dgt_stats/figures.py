@@ -692,7 +692,7 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
             "range": "Range under other assumptions",
         },
     )
-    from dgt_stats.exposure_risk.ranges import part_end, span_text
+    from dgt_stats.exposure_risk.ranges import end_reach, lowest_text, span_text
 
     shown = "; ".join(
         f"{GROUP_LABELS[group]} {ranges.loc[group, 'ratio']:.1f} "
@@ -713,22 +713,24 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
         if unsettled
         else ""
     )
-    # Where every alternative lies above 1 but the lowest comes from one part of the Barcelona
-    # area alone, whose own sampling error takes it to 1 (``ranges.part_end``), a higher rate is
+    # Where every alternative lies above 1 but the sampling error of the profile the lowest comes
+    # from takes it to 1 (``ranges.end_reach``, one rule for every age group), a higher rate is
     # only suggested, as the drivers page says.
     ends = {
-        group: part_end(ranges.loc[group], every_profile)
+        group: end_reach(ranges.loc[group], every_profile)
         for group in ("18-29", "30-44", *OLDER_GROUPS)
     }
-    hinted = " and ".join(
-        f"at {GROUP_LABELS[group]}"
+    suggested = [
+        group
         for group, end in ends.items()
         if end is not None and end["crosses"] and end["end"] > 1
-    )
+    ]
+    hinted = " and ".join(f"at {GROUP_LABELS[group]}" for group in suggested)
     if hinted:
+        lowest = lowest_text([(GROUP_LABELS[g], str(ends[g]["profile"])) for g in suggested])
         settled += (
-            f". {hinted[:1].upper()}{hinted[1:]} every alternative lies above 1, but the lowest "
-            "comes from one part of the Barcelona area alone, so a higher rate is only suggested"
+            f". {hinted[:1].upper()}{hinted[1:]} every alternative lies above 1, but {lowest}, so "
+            "a higher rate is only suggested"
         )
     captions["dr1_involved_per_km"] = _caption(
         f"Car drivers involved in injury crashes in Spain in {national.YEAR} per kilometre driven, "

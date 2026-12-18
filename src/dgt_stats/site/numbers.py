@@ -156,18 +156,18 @@ def per_km_ratio(
     }
 
 
-def part_end(
+def end_reach(
     numbers: dict[str, object], group: str, measure: str = "involved per km"
 ) -> dict[str, object] | None:
-    """The end nearest 1 of a group's range per km when it comes from one part of the province of
-    Barcelona alone, with how far that part's own sampling error would take it
-    (:func:`dgt_stats.exposure_risk.ranges.part_end`): where it would take it to the other side
+    """The end nearest 1 of a group's range per km, when the range lies on one side of 1, with how
+    far the sampling error of the profile it comes from would take it
+    (:func:`dgt_stats.exposure_risk.ranges.end_reach`): where it would take it to the other side
     of 1 (``crosses``), the direction is only suggested."""
     from dgt_stats.exposure_risk import ranges
 
     table = numbers["ranges"]
     row = table[(table.measure == measure) & (table.group == group)].iloc[0]
-    return ranges.part_end(row, numbers["rates"])
+    return ranges.end_reach(row, numbers["rates"])
 
 
 # How many Monte Carlo standard errors an end of a joint sampling interval must stand from the

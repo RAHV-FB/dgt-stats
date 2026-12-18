@@ -33,9 +33,11 @@ Nothing below is causal. The national data reconcile with DGT's published totals
    [The 2006 points licence](https://rahv-fb.github.io/dgt-stats/policy.html).
 4. **Which drivers are at higher risk?** Older car drivers are the most likely to die once in an
    injury crash (counted). Per kilometre, car drivers aged 18-29 are involved in injury crashes
-   clearly more often than drivers aged 45-64; for drivers aged 75 and over that is only suggested,
-   resting on an assumed split of the older drivers' kilometres, and all per-kilometre results rest
-   on estimated distances. Male car drivers die more often than female ones per car-licence holder.
+   clearly more often than drivers aged 45-64; for drivers aged 30-44 and 75 and over that is only
+   suggested, the lowest of the alternatives tried being within its own sampling error of 1 (at 75
+   and over the estimate also rests on an assumed split of the older drivers' kilometres), and all
+   per-kilometre results rest on estimated distances. Male car drivers die more often than female
+   ones per car-licence holder.
    [Drivers](https://rahv-fb.github.io/dgt-stats/drivers.html), [method](docs/DRIVER_AGE_EXPOSURE.md).
 5. **Which vehicles?** Per kilometre, motorcyclists are in fatal crashes far more often than car
    drivers, on DGT's modelled kilometres.

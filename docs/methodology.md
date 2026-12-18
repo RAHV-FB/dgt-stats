@@ -224,7 +224,10 @@ working-day comparison inside Barcelona is separate evidence about a different p
 confirm or bound the national ratios. The estimates, their bootstrap intervals and the ranges across
 assumptions are described in
 [`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md). The one table of ranges is
-`risk_national_ranges.csv`. Rates by sex are per holder of a car (B) licence for car drivers and per
+`risk_national_ranges.csv`. A range leaves out each alternative's own sampling error; by one rule
+for every age group, where that of the profile giving the end nearest 1 takes the end to 1, the
+direction is read as only suggested.
+Rates by sex are per holder of a car (B) licence for car drivers and per
 holder of a licence of any class for all motor-vehicle drivers; men are compared with women both
 crude and at equal age (Mantel-Haenszel over age bands). Per kilometre, the survey's kilometres are
 split by sex, and the range for men against women varies only the regional profile. Deaths once
