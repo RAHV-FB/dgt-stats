@@ -740,7 +740,8 @@ def test_the_data_file_names_the_records_that_code_the_crash_type_their_own_way(
     assert (
         f"give the fall code to {span(basque_falls.loc[since:], 1)} of their crashes a year, "
         f"against at most {pct(basque_falls.loc[: since - 1].max(), 1)} in their earlier years and "
-        f"{span(rest_falls.loc[since:], 1)} in the rest of Spain's records in the same years"
+        f"{span(rest_falls.loc[since:], 1)} in the rest of Spain's records (outside the Catalan "
+        "provinces, the Basque Country, Madrid city and Andalusia) in the same years"
     ) == basque[4]["text"]
     assert float(basque_falls.loc[since:].min()) > float(rest_falls.loc[since:].max())
     assert pct(basque_falls.loc[2025], 1) == "12.7%" and pct(rest_falls.loc[2025], 1) == "10.2%"

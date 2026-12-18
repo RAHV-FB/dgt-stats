@@ -87,8 +87,9 @@ def test_the_island_check_fails_an_island_outside_its_province() -> None:
 
 
 def test_an_unnamed_road_counts_as_unrecorded_only_where_a_numbered_road_was_coded() -> None:
-    """ "No inventariada" marks the urban crashes, where no road name applies; on an interurban road
-    coded to the State, a region or a provincial council it leaves a numbered road unnamed."""
+    """ "No inventariada" marks the urban crashes, where no road name applies, and so it does on an
+    interurban road coded to a municipality or another body; on an interurban road coded to the
+    State, a region or a provincial council it leaves a numbered road unnamed."""
     group = pd.DataFrame(
         {
             "CARRETERA": ["No inventariada"] * 5 + ["N-1"],

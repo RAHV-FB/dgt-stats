@@ -873,13 +873,14 @@ def _barcelona() -> list[str]:
 def _data() -> list[str]:
     validation = read_table("validation")
     _require("data", {"every reconciliation check passes": bool(validation.passed.all())})
-    # The reconciliation checks against DGT's published totals, apart from the checks of DGT's
-    # files against one another (the series' road-user columns, the kilometre releases).
+    # The reconciliation checks against DGT's published totals and its code lists (the codes of
+    # each field, and each island code against the crash's province), apart from the checks of
+    # DGT's files against one another (the series' road-user columns, the kilometre releases).
     consistency = validation.check.isin(validate.CONSISTENCY_CHECKS)
     claims = [
         _claim(
             "Strong",
-            f"All {_fmt_int((~consistency).sum())} checks against DGT's published totals pass, "
+            f"All {_fmt_int((~consistency).sum())} checks against DGT's totals and codes pass, "
             f"and all {_fmt_int(consistency.sum())} between its files.",
         ),
     ]

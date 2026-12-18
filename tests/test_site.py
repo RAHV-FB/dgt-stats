@@ -2551,7 +2551,7 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
     findings = re.sub(r"\s+", " ", findings)
     assert (
-        f"All {components._fmt_int((~consistency).sum())} checks against DGT's published totals "
+        f"All {components._fmt_int((~consistency).sum())} checks against DGT's totals and codes "
         f"pass, and all {components._fmt_int(consistency.sum())} between its files." in findings
     )
 
@@ -2600,6 +2600,19 @@ def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -
         "them, the share of interurban deaths outside the measured networks counts their deaths "
         "in neither group" in block
     )
+    # The rule reads every province; the records give a crash type and a road user, so the page
+    # says only that their circumstances are placeholders.
+    assert (
+        "A rule read on every year and province finds them by those placeholders, and finds none "
+        "before 2025 and none outside the Catalan provinces. Since their circumstances are "
+        "placeholders, the study counts their deaths and does not count them as crashes" in block
+    )
+    assert "describe no crash" not in data and "counted elsewhere" not in data
+    # The rest of Spain's records that the crash-type breaks compare with are defined.
+    assert (
+        "The rest of Spain's records below are those outside the Catalan provinces, the Basque "
+        "Country, Madrid city and Andalusia." in _visible(data)
+    )
     assert (
         "the whole fall in the three capitals (Vitoria-Gasteiz 463 to 279, Donostia/San "
         "Sebastián 505 to 333 and Bilbao 493 to 414) while the other Basque towns go from 582 to "
@@ -2624,15 +2637,16 @@ def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -
     assert "a quarter of the crashes outside the Balearic and Canary provinces" in sources
     assert "crashes elsewhere carries" not in sources
     assert (
-        "hold 14 records of a death after the first day with placeholders for the crash's "
-        "circumstances, which count as deaths and not as crashes" in sources
+        "hold 14 records whose one victim died after the first day, with placeholders for the "
+        "crash's circumstances, which count as deaths and not as crashes" in sources
     )
     assert "the Basque records hold far fewer crashes in towns than the year before" in sources
     assert (
-        "In 2019 alone the records of the Balearic Islands, the Canary Islands and Navarre code "
-        "more than four times as many crashes on numbered roads as off the measured networks as "
+        "In 2019 the records of the Balearic Islands, the Canary Islands and Navarre put more "
+        "than four times as many of their crashes on numbered roads off the measured networks as "
         "in any of the three years before" in sources
     )
+    assert "In 2019 alone" not in sources and "records of a death" not in sources
 
 
 def test_the_reuse_dates_of_dgts_2025_files_are_the_manifests(built: Path) -> None:
@@ -2791,7 +2805,7 @@ def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
     # Basque bullet, the 2019 recodes and the Servei Català de Trànsit's name their own records.
     assert items[5].startswith("In the records for the three Basque provinces")
     assert items[6].startswith(
-        "In 2019 alone the records for the Balearic Islands, the Canary Islands and Navarre code "
+        "In 2019 the records for the Balearic Islands, the Canary Islands and Navarre code "
         "84, 128 and 15 of their interurban crashes on numbered roads as off the measured networks"
     )
     assert "it puts seven deaths of 2019 off the measured networks (3, 1 and 3)" in items[6]
@@ -3071,7 +3085,7 @@ def test_the_explorer_reads_the_catalan_overturn_code_as_the_analysis_does(built
         f"code for an overturn on the carriageway, except Barcelona city's records of {first}, "
         "which give it mostly to the falls with a death or a hospital admission within 24 hours, "
         "as many as the Servei Català de Trànsit's file counts in the city (16 of the 25 crashes "
-        "it codes so), and most other falls the code for other run-offs to the right, counted as "
+        "they code so), and most other falls the code for other run-offs to the right, counted as "
         "a run-off. The overturn code counts as a fall in the Catalan records, as the analysis of "
         "crash circumstances reads it"
     ) in explorer

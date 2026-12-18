@@ -187,10 +187,11 @@ deaths of the records with placeholders for the crash's circumstances, most of w
 and the shift it makes to the comparison must agree within a percentage point with the shift
 computed without the Catalan and Basque provinces, where the owner code alone decides. The road
 types and that share read the crashes on Barcelona's rondes that the 2025 records code as urban as
-interurban, by one rule that reads the rondes' name; inside the city the records name none of them
-after October 2025, and the city's crashes coded as on interurban roads fall from 719 in 2024 to
-136, so the unnamed ones stay in towns. The Catalan crashes on urban crossings that the same records
-code as interurban cannot be picked out, and the technical notes say so.
+interurban, by one rule that reads the rondes' name. Inside the city the records name 281 crashes
+on the rondes in 2025, none after October, against 574 in 2024, so the unnamed ones stay in towns:
+the city's crashes the study reads as interurban fall from 719 in 2024 to 412, and those in DGT's
+interurban zone to 136. The Catalan crashes on urban crossings that the same records code as
+interurban cannot be picked out, and the technical notes say so.
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over 2014-2019 and 2022-2025,
@@ -331,13 +332,14 @@ Trànsit file's falls. In 2025 the records code Barcelona's ring roads, the B-10
 crossings inside the city, and nearly half of their crashes outside it as urban motorways or urban
 crossings, where every earlier year codes them as interurban roads: the regressions read the crashes
 that name those roads and that the 2025 records put in an urban zone, inside the city or outside it,
-as on interurban roads; inside the city the records name none of them after October, so the later
-crashes on them stay in towns. The same records code fewer crashes on numbered roads as on urban
-crossings than any year since 2020, and no rule can pick out the others. The regressions leave out
+as on interurban roads; inside the city the records name 281 crashes on them in 2025, none after
+October, against 574 in 2024, so the later crashes on them stay in towns. The same records code
+fewer crashes on numbered roads as on urban crossings than any year since 2020, and no rule can
+pick out the others. The regressions leave out
 14 Catalan crashes of 2025 whose records carry placeholders for the crash's circumstances (lighting,
 weather and surface "not specified", one death after the first day and none within it). In the
 island field, which the regressions do not read, the code 0 marks 14% of the crashes outside the
-island provinces in March 2025 and about a quarter a month from April, and is read there as "not
+island provinces in March 2025 and 26-31% a month from April, and is read there as "not
 applicable"; in the island provinces it is read, as an empty island field is, as the island not
 recorded. Barcelona city's records give the crash type according to the outcome ("other crash
 type" is 0.6% of the crashes with a death or a hospital admission within 24 hours and 28% of the

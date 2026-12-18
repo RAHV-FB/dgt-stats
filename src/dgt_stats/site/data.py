@@ -833,7 +833,7 @@ def _coding_breaks() -> str:
             "file's road types, one item each": catalan_changes > 0
             and catalan_changes + others in ORDINALS
             and listed[-others].startswith("In the records for the three Basque provinces")
-            and (not recodes_item or listed[-2].startswith(f"In {recode_year} alone"))
+            and (not recodes_item or listed[-2].startswith(f"In {recode_year} the records"))
             and listed[-1].startswith("The Servei Català de Trànsit's file")
             and all(
                 "Basque" not in item and "Servei" not in item[:40] for item in listed[:-others]
@@ -999,8 +999,10 @@ def _recodings() -> tuple[int, dict[str, int], str]:
     catalan_flagged = catalan_rows.state_roads_coded_other.astype(bool)
     basque_state = state_rows[state_rows.province.isin(dgt_coding.BASQUE_PROVINCES)]
     basque_from = basque_state.groupby("province_name", sort=False).year.min().sort_values()
-    held = detectors[(detectors.year == year) & (detectors.placeholder_records > 0)]
-    held = held.sort_values("placeholder_records", ascending=False)
+    basque_years = [sorted(map(int, part.year)) for _, part in basque_state.groupby("province")]
+    # The detectors count the records with placeholders in every province.
+    holders = detectors[detectors.placeholder_records > 0]
+    held = holders[holders.year == year].sort_values("placeholder_records", ascending=False)
     zero_before = [int(y) for y in before.index[before.island_zero_mainland == 0]]
     severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
     long_run = f'<a href="long-run.html">{TITLES["long-run"]}</a>'
@@ -1015,16 +1017,19 @@ def _recodings() -> tuple[int, dict[str, int], str]:
             "or an empty cell, in some crashes": int(now.island_zero_islands) > 0
             and int(now.island_empty_islands) > 0,
             "the rule for the State's roads finds the four Catalan provinces in the latest year "
-            "alone, and the Basque provinces it finds from one year on": bool(
-                catalan_flagged[catalan_rows.year == year].all()
-            )
+            "alone, and each Basque province it finds in every year from its first to the "
+            "latest": bool(catalan_flagged[catalan_rows.year == year].all())
             and not bool(catalan_flagged[catalan_rows.year < year].any())
             and len(basque_from) > 0
-            and set(basque_state.province) < set(dgt_coding.BASQUE_PROVINCES),
-            "the latest year's placeholder records add up over their provinces": int(
+            and set(basque_state.province) < set(dgt_coding.BASQUE_PROVINCES)
+            and all(years == list(range(years[0], year + 1)) for years in basque_years),
+            "the latest year's placeholder records add up over their provinces, and the rule "
+            "that counts them in every province finds them in the Catalan provinces alone": int(
                 held.placeholder_records.sum()
             )
-            == int(now.placeholder_records),
+            == int(now.placeholder_records)
+            and set(holders.province) <= set(dgt_coding.CATALAN_PROVINCES)
+            and set(holders.year) == {year},
             "the city's crashes in DGT's interurban zone fall in the latest year, and the rule reads "
             "the named rondes among the city's interurban crashes": int(
                 now.barcelona_interurban_zone
@@ -1186,13 +1191,14 @@ def _recodings() -> tuple[int, dict[str, int], str]:
         )
         + ") each hold one victim, who died after the first day and not within it, and one "
         "vehicle, and carry placeholders for the crash's circumstances: lighting, weather and "
-        "road surface “not specified”. A rule read on every year finds them by those "
-        f"placeholders, and finds none before {year}. They describe no crash: the crash explorer "
-        "and the comparison of road types count their deaths and no crash for them, the share of "
-        "interurban deaths outside the measured networks counts their deaths in neither group, "
-        "most of them naming no road, and the association analysis leaves them out, while DGT's "
-        f"totals, which the records are checked against, count them as crashes {detectors_link}."
-        "</li>",
+        "road surface “not specified”. A rule read on every year and province finds them by "
+        f"those placeholders, and finds none before {year} and none outside the Catalan "
+        "provinces. Since their circumstances are placeholders, the study counts their deaths "
+        "and does not count them as crashes: the crash explorer and the comparison of road types "
+        "count their deaths and no crash for them, the share of interurban deaths outside the "
+        "measured networks counts their deaths in neither group, most of them naming no road, "
+        "and the association analysis leaves them out, while DGT's totals, which the records are "
+        f"checked against, count them as crashes {detectors_link}.</li>",
     ]
     fall = basque_falls.get(year)
     if fall is not None:
@@ -1403,7 +1409,8 @@ def _regional_breaks() -> str:
         "in according to the outcome, and is refitted without each of the sets of records "
         f"below ({severity}). The crash explorer reads that code as a fall too, and names the "
         "records below that code the crash type their own way wherever a selection by crash "
-        f"type includes them ({explorer}).</p><ul>"
+        f"type includes them ({explorer}). The rest of Spain's records below are those outside "
+        f"{dgt_coding.REST_LEAVES_OUT}.</p><ul>"
         "<li>The four Catalan provinces' records never use DGT's codes for a fall or a chain "
         f"collision, and use the code for an animal struck only from {animal_from}. They give "
         "falls the code for an overturn on the carriageway, except Barcelona city's records of "
@@ -1620,7 +1627,7 @@ def _owner_recodes(detectors: pd.DataFrame) -> tuple[str, list[str], int | None]
     names = [_region_name(name) for name in rows.community]
     return (
         (
-            f"<li>In {year} alone the records for {_join(names)} code {listed('coded_off')} of "
+            f"<li>In {year} the records for {_join(names)} code {listed('coded_off')} of "
             "their interurban crashes on numbered roads as off the measured networks, on a "
             "municipality's, another body's or no stated owner's road, against at most "
             f"{listed('before_max')} a year in the {_words(dgt_coding.OWNER_RECODE_YEARS)} years "

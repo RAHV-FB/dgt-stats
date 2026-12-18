@@ -688,15 +688,15 @@ def _audit() -> str:
         "the regions no name rule reads fall in one year",
     )
     recodes_text = (
-        f" In {int(recodes.year.iloc[0])} alone the records of "
+        f" In {int(recodes.year.iloc[0])} the records of "
         + _join(
             [
                 f"the {name}" if name in regions.WITH_ARTICLE else name
                 for name in sorted(set(recodes.community))
             ]
         )
-        + f" code more than {_words(dgt_coding.OWNER_RECODE_FACTOR)} times as many crashes on "
-        "numbered roads as off the measured networks as in any of the "
+        + f" put more than {_words(dgt_coding.OWNER_RECODE_FACTOR)} times as many of their "
+        "crashes on numbered roads off the measured networks as in any of the "
         f"{_words(dgt_coding.OWNER_RECODE_YEARS)} years before "
         '(<a href="data.html#coding-breaks">coding breaks</a>).'
         if not recodes.empty
@@ -745,8 +745,8 @@ def _audit() -> str:
         f"{recoded_year} the Catalan records code nearly all crashes on the State's roads, and "
         "most deaths on the Generalitat's, as on another body's roads, Barcelona's ring roads as "
         "urban roads and many crashes on urban crossings as on interurban roads, and hold "
-        f"{_fmt_int(placeholders)} records of a death after the first day with placeholders for "
-        "the crash's circumstances, which count as deaths and not as crashes; "
+        f"{_fmt_int(placeholders)} records whose one victim died after the first day, with "
+        "placeholders for the crash's circumstances, which count as deaths and not as crashes; "
         + (
             "the Basque records hold far fewer crashes in towns than the year before, which is "
             "caveated and not read as a change in safety; "

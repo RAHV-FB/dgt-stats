@@ -440,7 +440,11 @@ def _placeholder_states(column: str, group: pd.DataFrame) -> pd.Series:
     of the 43,470 rows carrying 1000 or 9999 sit on an inventoried road. A road "No inventariada"
     is "not specified", not "not applicable", on an interurban crash coded to an owner whose roads
     carry a number (``codes.NUMBERED_OWNERS``): 944 crashes in 2016, 863 of them Álava's and
-    Gipuzkoa's, and 90 to 137 a year after.
+    Gipuzkoa's, and 90 to 137 a year after. On an interurban crash coded to a municipality,
+    another body or no stated owner it stays "not applicable" (1,040 crashes in 2016 and 1,026 in
+    2025), in the Catalan records too, whose owner code follows the outcome: they code few
+    crashes on unnamed roads to the networks' owners even among the fatal ones, so most of those
+    roads carry no number (``codes.TEXT_PLACEHOLDERS``).
     """
     series = group[column]
     states = pd.Series("observed", index=series.index, dtype="object")

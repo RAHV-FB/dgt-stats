@@ -4,7 +4,7 @@ processed table."""
 import pandas as pd
 import pytest
 
-from dgt_stats import dgt_coding
+from dgt_stats import dgt_coding, validate
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
 processed = pytest.mark.skipif(
@@ -113,6 +113,9 @@ def test_placeholder_records_are_catalan_late_deaths_with_nothing_specified() ->
     # A death within the first day, a recorded lighting, a province outside Catalonia or no death
     # at all makes a record an ordinary one.
     assert dgt_coding.placeholder_records(frame).tolist() == [True, False, False, False, False]
+    # The pattern alone is found in every province, so that the detectors can see one outside
+    # Catalonia.
+    assert dgt_coding.placeholder_pattern(frame).tolist() == [True, False, False, True, False]
 
 
 @processed
@@ -158,6 +161,85 @@ def test_the_recodings_are_those_of_2025_alone() -> None:
     assert latest.barcelona_interurban_zone == 136 and latest.barcelona_read_interurban == 412
     assert table.loc[2024, "barcelona_interurban_zone"] == 719
     assert latest.island_zero_islands == 169 and latest.island_empty_islands == 531
+
+
+@processed
+def test_the_catalan_records_code_few_crashes_on_unnamed_roads_to_the_networks_owners() -> None:
+    # The validation profile reads "No inventariada" on an interurban road coded to a municipality,
+    # another body or no stated owner as a road name not applicable, in the Catalan records too,
+    # whose owner code follows the outcome: on unnamed roads they code few crashes to the networks'
+    # owners even among the fatal ones, against most fatal crashes on the numbered roads they name.
+    table = dgt_coding.recodings_by_year().set_index("year")
+    before = table.loc[:2024]
+    assert before.catalan_unnamed_fatal.sum() == 96
+    assert before.catalan_unnamed_fatal_on_networks.sum() == 14
+    named_fatal = 1 - before.catalan_numbered_fatal_read_in / before.catalan_numbered_fatal
+    assert 0.77 < named_fatal.min() and named_fatal.max() < 0.88
+    named_other = 1 - (before.catalan_numbered_read_in - before.catalan_numbered_fatal_read_in) / (
+        before.catalan_numbered_crashes - before.catalan_numbered_fatal
+    )
+    unnamed_other = before.catalan_unnamed_other_on_networks / before.catalan_unnamed_other
+    assert 0.31 < named_other.min() and named_other.max() < 0.35
+    assert 0.01 < unnamed_other.min() and unnamed_other.max() < 0.045
+    latest = table.loc[2025]
+    assert (latest.catalan_unnamed_fatal, latest.catalan_unnamed_fatal_on_networks) == (22, 6)
+    named_latest = 1 - latest.catalan_numbered_fatal_read_in / latest.catalan_numbered_fatal
+    assert round(100 * named_latest) == 52
+    # The records the profile reads so, and those it reads as a numbered road unnamed.
+    columns = ["ANYO", "COD_PROVINCIA", "ZONA_AGRUPADA", "CARRETERA", "TITULARIDAD_VIA", "TIPO_VIA"]
+    frame = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=columns)
+    states = validate._placeholder_states("CARRETERA", frame)
+    unnamed = frame.CARRETERA.astype("string").str.strip().eq("No inventariada").fillna(False)
+    interurban = frame.ZONA_AGRUPADA.eq(1)
+    applicable = (unnamed & interurban & states.eq("not_applicable")).groupby(frame.ANYO).sum()
+    assert (applicable.loc[2016], applicable.loc[2025]) == (1_040, 1_026)
+    unrecorded = states.eq("not_specified").groupby(frame.ANYO).sum()
+    assert unrecorded.loc[2016] == 944 and unrecorded.sum() == 1_965
+    assert unrecorded.loc[2017:].min() == 90 and unrecorded.loc[2017:].max() == 137
+    catalan = frame[unnamed & interurban & states.eq("not_applicable") & frame.ANYO.eq(2025)]
+    catalan = catalan[catalan.COD_PROVINCIA.isin(dgt_coding.CATALAN_PROVINCES)]
+    other = catalan[catalan.TITULARIDAD_VIA.eq(dgt_coding.OTHER_OWNER)]
+    assert (len(catalan), len(other), int(other.TIPO_VIA.eq(6).sum())) == (765, 739, 725)
+
+
+def test_the_rest_of_spain_is_every_place_outside_those_the_pages_name() -> None:
+    # The pages define the rest of Spain's records by the places they leave out.
+    assert dgt_coding.PLACES[-1][0] == dgt_coding.REST
+    assert [name for name, _, _ in dgt_coding.PLACES[:-1]] == [
+        "Barcelona city",
+        "Catalonia outside Barcelona city",
+        "Basque Country",
+        "Madrid city",
+        "Andalusia",
+    ]
+    assert dgt_coding.REST_LEAVES_OUT == (
+        "the Catalan provinces, the Basque Country, Madrid city and Andalusia"
+    )
+    frame = pd.DataFrame(
+        {
+            "COD_PROVINCIA": [8, 8, 17, 48, 28, 28, 41, 46],
+            "COD_MUNICIPIO": [
+                "08019",
+                "08101",
+                "17079",
+                "48020",
+                "28079",
+                "28005",
+                "41091",
+                "46250",
+            ],
+        }
+    )
+    assert dgt_coding.places(frame).tolist() == [
+        "Barcelona city",
+        "Catalonia outside Barcelona city",
+        "Catalonia outside Barcelona city",
+        "Basque Country",
+        "Madrid city",
+        dgt_coding.REST,
+        "Andalusia",
+        dgt_coding.REST,
+    ]
 
 
 def _recodings(urban: tuple[int, int], interurban: tuple[int, int]) -> pd.DataFrame:
@@ -258,7 +340,15 @@ def test_a_one_year_owner_recode_is_found_outside_the_name_rule_regions() -> Non
     reason="run `python scripts/microdata.py analyse` first",
 )
 def test_the_detectors_find_the_expected_province_years_of_every_change() -> None:
-    table = dgt_coding.detector_table()
+    columns = list(dict.fromkeys([*dgt_coding.DETECTOR_COLUMNS, *dgt_coding.RECODING_COLUMNS]))
+    frame = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=columns)
+    table = dgt_coding.detector_table(frame)
+    # The records with placeholders count only in their own columns: the crashes and they add up
+    # to DGT's records in every province-year, and the island counts are of the crashes.
+    records = frame.groupby(["COD_PROVINCIA", "ANYO"]).size()
+    totals = table.set_index(["province", "year"])
+    assert (totals.crashes + totals.placeholder_records).tolist() == records.tolist()
+    assert (table.island_zero + table.island_empty <= table.crashes).all()
     # A province-year is flagged where most of its crashes on roads named A-, AP- or N- are coded
     # off the measured networks, and the one road-owner rule puts every one of them back.
     off = table.state_road_coded_off / table.state_road_crashes
@@ -291,9 +381,27 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
         ["Navarre", 2019, 15, 1, 3],
     ]
     junctions = pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv")
-    recodings = dgt_coding.recodings_by_year()
+    recodings = dgt_coding.recodings_by_year(frame)
     checks = dgt_coding.detector_checks(table, junctions, recodings)
     assert len(checks) == 8 and all(checks.values())
+    # A record outside Catalonia with the same placeholders is counted in its province, as no
+    # crash, and stops the build.
+    madrid = frame.index[(frame.ANYO == 2025) & (frame.COD_PROVINCIA == 28)][0]
+    mutated = frame.copy()
+    mutated.loc[madrid, list(dgt_coding.PLACEHOLDER_FIELDS)] = 999
+    mutated.loc[madrid, ["TOTAL_MU24H", "TOTAL_MU30DF", "TOTAL_VICTIMAS_30DF"]] = [0, 1, 1]
+    mutated.loc[madrid, "TOTAL_VEHICULOS"] = 1
+    found_madrid = dgt_coding.detector_table(mutated).set_index(["province", "year"])
+    assert found_madrid.loc[(28, 2025), "placeholder_records"] == 1
+    assert found_madrid.loc[(28, 2025), "crashes"] == totals.loc[(28, 2025), "crashes"] - 1
+    failed = [
+        claim
+        for claim, holds in dgt_coding.detector_checks(
+            found_madrid.reset_index(), junctions, dgt_coding.recodings_by_year(mutated)
+        ).items()
+        if not holds
+    ]
+    assert len(failed) == 1 and "placeholders" in failed[0]
     # A year of records that broke a pattern stops the build: the State's roads coded off in one
     # Catalan province alone, a placeholder record outside Catalonia, the island code 0 gone (a
     # re-issue that left the cells empty), or the rondes coded as interurban roads again.

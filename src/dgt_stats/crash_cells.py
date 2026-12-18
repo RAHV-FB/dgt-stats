@@ -27,10 +27,10 @@ The groupings:
 
 A record without a road type or a crash type counts under "Not recorded", so the yearly deaths
 equal the published ones. So do the yearly crashes, but for the Catalan records of 2025 that carry
-placeholders for the crash's circumstances (``dgt_coding.placeholder_records``): each records a
-death after the first day in a crash counted elsewhere in the records, so its death counts, in the
-cell of the road and crash type it gives, and it counts as no crash and no fatal crash. DGT's
-totals count it as a crash.
+placeholders for the crash's circumstances (``dgt_coding.placeholder_records``): each holds one
+victim, who died after the first day, and its circumstances are placeholders, so its death counts,
+in the cell of the road and crash type it gives, and it counts as no crash and no fatal crash.
+DGT's totals count it as a crash.
 """
 
 from __future__ import annotations
@@ -119,7 +119,7 @@ def crash_cells(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
     grouped = [column for _, (_, columns) in ROAD_USERS.items() for column in columns]
     if sorted(grouped) != sorted(labels.ROAD_USER_TYPES):
         raise ValueError("the road-user groups must hold each of DGT's death counts once")
-    # The placeholder records hold a death but no crash (the module's docstring).
+    # The placeholder records count as deaths and not as crashes (the module's docstring).
     crash = ~dgt_coding.placeholder_records(crashes).to_numpy(dtype=bool)
     frame = pd.DataFrame(
         {

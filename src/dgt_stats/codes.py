@@ -55,10 +55,16 @@ ISLAND_PROVINCE: dict[int, int] = {
 # of its own instead, and the missingness profile counts these as not observed:
 #   CARRETERA   "No inventariada" is the dictionary sheet's own label for a crash with no road
 #               (an urban street), so it is "not applicable", like the empty KM in the same rows,
-#               except on an interurban road coded to an owner whose roads carry a number (the
-#               State, an autonomous community or a provincial council, :data:`NUMBERED_OWNERS`):
-#               there the road has a number the record leaves out, so it is "not specified". Most
-#               such crashes are in Álava's and Gipuzkoa's records of 2016, which name few roads.
+#               and so it is on an interurban road coded to a municipality, another body or no
+#               stated owner, whose roads need carry no number; except on an interurban road coded
+#               to an owner whose roads carry a number (the State, an autonomous community or a
+#               provincial council, :data:`NUMBERED_OWNERS`): there the road has a number the
+#               record leaves out, so it is "not specified". 863 of the 1,965 such crashes of
+#               2016-2025 are in Álava's and Gipuzkoa's records of 2016, which name few roads. The
+#               Catalan records code the owner by the outcome, but they code few of their crashes
+#               on unnamed interurban roads to those owners even among the fatal ones (14 of 96 in
+#               2016-2024, against about four in five on the numbered roads they name;
+#               ``dgt_coding.recodings_by_year``), so there too the owner code is read.
 #   COD_MUNICIPIO "00000" is documented as "Municipio menos de 5000 habitantes", a deliberate
 #               coarsening of the identifier, so it is "not specified", like ISLA 0.
 #   KM          9999 (and 1000 in 2019, the year DGT used that value) is a fill value written

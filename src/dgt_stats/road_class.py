@@ -60,8 +60,8 @@ a few dozen deaths a year, almost all on conventional roads. In 2025 the Catalan
 crashes on numbered roads as on urban crossings than any year since 2020, and no rule can tell
 which of the crashes they code as interurban were on one (``dgt_audit_recodings``). The 14 Catalan
 records of 2025 with placeholders for the crash's circumstances
-(:func:`dgt_coding.placeholder_records`) hold a death each but no crash: their deaths count in the
-class of the road they are coded to, and they count as no injury crash. Three of them name a
+(:func:`dgt_coding.placeholder_records`) count as deaths and not as crashes: their deaths count in
+the class of the road they are coded to, and they count as no injury crash. Three of them name a
 numbered road, and the other eleven, which name none, are off the measured networks or urban.
 
 The interval of a ratio of two classes' death rates needs the variance of each death count. One
@@ -188,8 +188,8 @@ def crashes() -> pd.DataFrame:
     (``interurban``: DGT's interurban zone and the crashes on Barcelona's rondes that the 2025
     records code as urban, :func:`dgt_coding.read_as_interurban`), kind of road, owner coverage and
     deaths. ``crash`` is false for the Catalan records with placeholders for the crash's
-    circumstances (:func:`dgt_coding.placeholder_records`), which hold a death but no crash: their
-    deaths count, and they count as no injury crash."""
+    circumstances (:func:`dgt_coding.placeholder_records`), which count as deaths and not as
+    crashes: their deaths count, and they count as no injury crash."""
     frame = pd.read_parquet(PROCESSED_CRASHES, columns=CRASH_COLUMNS)
     interurban = dgt_coding.read_as_interurban(frame)
     return frame.assign(

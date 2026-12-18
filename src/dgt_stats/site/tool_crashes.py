@@ -445,7 +445,7 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
                 more_falls,
                 f"give the fall code to {falls_spans[0]} of their crashes a year, against at most "
                 f"{falls_spans[1]} in their earlier years and {falls_spans[2]} in the rest of "
-                "Spain's records in the same years",
+                f"Spain's records (outside {dgt_coding.REST_LEAVES_OUT}) in the same years",
             ),
         ],
     }
@@ -544,7 +544,7 @@ def _city_overturns(city: pd.DataFrame, years: list[int]) -> str:
     )
     counts = _join(
         [
-            f"{int(row.severe_code_9)} of the {int(row.code_9)} crashes it codes so"
+            f"{int(row.severe_code_9)} of the {int(row.code_9)} crashes they code so"
             for row in rows.itertuples()
         ]
     )
@@ -556,10 +556,10 @@ def _city_overturns(city: pd.DataFrame, years: list[int]) -> str:
 
 def _placeholder_crashes(table: pd.DataFrame) -> str:
     """The clause that says which records the explorer's crashes leave out of DGT's published
-    yearly totals: the placeholder records (``dgt_coding.placeholder_records``), each a death after
-    the first day recorded apart from its crash, which DGT counts as crashes and the explorer as
-    deaths only. The build stops unless its yearly crashes are DGT's less those records and its
-    deaths DGT's."""
+    yearly totals: the placeholder records (``dgt_coding.placeholder_records``), each with one
+    victim, who died after the first day, and placeholders for the crash's circumstances, which
+    DGT counts as crashes and the explorer as deaths only. The build stops unless its yearly
+    crashes are DGT's less those records and its deaths DGT's."""
     published = read_table("risk_annual_panel").set_index("year")
     held = read_table("dgt_audit_recodings").set_index("year").placeholder_records
     yearly = table.groupby("year")[["injury_crashes", "deaths_30d"]].sum()
@@ -578,9 +578,9 @@ def _placeholder_crashes(table: pd.DataFrame) -> str:
     )
     counted = _join([f"{_fmt_int(held.loc[year])} in {year}" for year in years])
     return (
-        "except for the Catalan records that hold only a death after the first day, with "
-        "placeholders for the crash's circumstances, which DGT's totals count as crashes and the "
-        f"explorer counts as deaths only ({counted}; "
+        "except for the Catalan records whose one victim died after the first day and whose "
+        "circumstances are placeholders, which DGT's totals count as crashes and the explorer "
+        f"counts as deaths only ({counted}; "
         f'<a href="data.html#coding-{years[-1]}">changes of {years[-1]}</a>).'
     )
 

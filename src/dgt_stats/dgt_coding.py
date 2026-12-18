@@ -52,10 +52,13 @@ the crash's circumstances (:func:`placeholder_records`), which count as deaths a
 (:func:`detector_table`, ``dgt_audit_detectors``) count, province by province and year by year, what
 finds each change: the streets coded "other", the State's roads coded off the measured networks
 (:func:`state_roads_coded_other`), a region's one-year recoding of its roads' owner
-(:func:`owner_recodes`), the placeholder records and the island code 0. :func:`detector_checks`
-holds each detector, and the junction flag's, to the province-years it is expected to find, and
+(:func:`owner_recodes`), the records with placeholders for the crash's circumstances in any
+province (:func:`placeholder_pattern`) and the island code 0. :func:`detector_checks` holds each
+detector, and the junction flag's, to the province-years it is expected to find, and
 :func:`basque_town_falls` flags the years whose Basque crashes in towns fall far more than their
-interurban ones, a caveat that stops nothing.
+interurban ones, a caveat that stops nothing. Those two tables count the placeholder records apart
+from the crashes; the other audit tables describe how DGT codes its records, and count its records
+as published, the placeholder records among them.
 """
 
 from __future__ import annotations
@@ -649,19 +652,12 @@ def read_as_interurban(frame: pd.DataFrame) -> pd.Series:
 PLACEHOLDER_FIELDS = ("CONDICION_ILUMINACION", "CONDICION_METEO", "CONDICION_FIRME")
 
 
-def placeholder_records(frame: pd.DataFrame) -> pd.Series:
-    """The Catalan crashes recorded with placeholders for their circumstances: lighting, weather
-    and road surface all "not specified", and a death within 30 days but none within 24 hours.
-
-    There are none until 2024 and 14 in 2025 (11 in Barcelona and 3 in Girona), all with one
-    victim, who died after the first day, and one vehicle, most at hour 0 on a road with no name.
-    Their deaths are DGT's and are counted, but they describe no crash, so they count as no crash:
-    the crash explorer (``crash_cells``) and the comparison of road types (``road_class.crashes``)
-    count their deaths and no injury crash for them, the share of interurban deaths outside the
-    measured networks counts their deaths in neither group, most of them naming no road, and the
-    association analysis leaves them out (``features.model_crashes``). DGT's published totals,
-    which the records are checked against, count them as crashes. :func:`detector_checks` holds
-    them to the Catalan provinces, one victim and the last year of the records."""
+def placeholder_pattern(frame: pd.DataFrame) -> pd.Series:
+    """The records, in any province, with placeholders for the crash's circumstances: lighting,
+    weather and road surface all "not specified", and a death within 30 days but none within 24
+    hours. The study counts those of the Catalan provinces as deaths and not as crashes
+    (:func:`placeholder_records`); :func:`detector_table` counts them in every province and year,
+    so that :func:`detector_checks` stops the build if one appears outside those provinces."""
     unspecified = pd.concat(
         [
             pd.to_numeric(frame[c], errors="coerce").eq(codes.NOT_SPECIFIED_CODE)
@@ -671,7 +667,27 @@ def placeholder_records(frame: pd.DataFrame) -> pd.Series:
     ).all(axis=1)
     later = pd.to_numeric(frame.TOTAL_MU30DF, errors="coerce").fillna(0).gt(0)
     first_day = pd.to_numeric(frame.TOTAL_MU24H, errors="coerce").fillna(0).gt(0)
-    return (catalan(frame) & unspecified & later & ~first_day).rename("placeholder_record")
+    return (unspecified & later & ~first_day).fillna(False).astype(bool).rename("placeholder")
+
+
+def placeholder_records(frame: pd.DataFrame) -> pd.Series:
+    """The Catalan records with placeholders for the crash's circumstances
+    (:func:`placeholder_pattern`).
+
+    There are none until 2024 and 14 in 2025 (11 in Barcelona and 3 in Girona), all with one
+    victim, who died after the first day, and one vehicle; none of them records a victim within
+    the first 24 hours, which every other record of 2016-2025 but one does. They give a crash type
+    and the road user killed, and three of them a numbered road, but their lighting, weather and
+    road surface are "not specified", ten give the hour as 0 and eleven name no road. Their
+    circumstances are placeholders, so the study counts their deaths and does not count them as
+    crashes: the crash explorer (``crash_cells``) and the comparison of road types
+    (``road_class.crashes``) count their deaths and no injury crash for them, the share of
+    interurban deaths outside the measured networks counts their deaths in neither group, most of
+    them naming no road, and the association analysis leaves them out
+    (``features.model_crashes``). DGT's published totals, which the records are checked against,
+    count them as crashes. :func:`detector_checks` holds the pattern to the Catalan provinces, one
+    victim and the last year of the records."""
+    return (catalan(frame) & placeholder_pattern(frame)).rename("placeholder_record")
 
 
 RECODING_COLUMNS = [
@@ -710,7 +726,12 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
       ``catalan_numbered_crashes`` and ``catalan_numbered_fatal``, and ``catalan_numbered_read_in``,
       ``catalan_numbered_fatal_read_in`` and ``catalan_numbered_deaths_read_in``, those whose owner
       code is outside :data:`NETWORK_OWNERS`, which :func:`on_measured_network` puts on the
-      measured networks by the road's name;
+      measured networks by the road's name; and their interurban crashes on roads they do not name
+      ("No inventariada"), ``catalan_unnamed_fatal`` with a death within 30 days and
+      ``catalan_unnamed_other`` without, and ``catalan_unnamed_fatal_on_networks`` and
+      ``catalan_unnamed_other_on_networks`` those coded to an owner of :data:`NETWORK_OWNERS`,
+      which, set against the same shares on the numbered roads they name, show whether those
+      unnamed roads carry a number;
     * ``barcelona_rondes_crashes``, crashes on Barcelona's rondes inside the city named by their
       road (:func:`city_rondes`), ``barcelona_rondes_urban_crossing`` those coded as on an urban
       crossing, ``barcelona_rondes_last_month`` the last month with one, and
@@ -756,6 +777,12 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     local_other = owner.isin([MUNICIPAL_OWNER, OTHER_OWNER]).fillna(False)
     numbered = interurban & numbered_network_road(frame)
     read_in = numbered & ~owner.isin(NETWORK_OWNERS).fillna(False)
+    unnamed = (
+        in_catalonia
+        & interurban
+        & frame.CARRETERA.astype("string").str.strip().eq(codes.NO_ROAD).fillna(False)
+    )
+    coded_on = owner.isin(NETWORK_OWNERS).fillna(False)
     city = _barcelona_city(frame)
     rondes = _named(frame, RONDES)
     zone = pd.to_numeric(frame.ZONA, errors="coerce")
@@ -785,6 +812,10 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             "catalan_numbered_read_in": read_in,
             "catalan_numbered_fatal_read_in": read_in & fatal,
             "catalan_numbered_deaths_read_in": deaths.where(read_in, 0),
+            "catalan_unnamed_fatal": unnamed & fatal,
+            "catalan_unnamed_fatal_on_networks": unnamed & fatal & coded_on,
+            "catalan_unnamed_other": unnamed & ~fatal,
+            "catalan_unnamed_other_on_networks": unnamed & ~fatal & coded_on,
             "barcelona_rondes_crashes": city & rondes,
             "barcelona_rondes_urban_crossing": city & rondes & crossing,
             "barcelona_urban_crossing": city & crossing,
@@ -932,12 +963,15 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
       ``numbered_deaths_outside`` the deaths of those the one rule leaves off them, which
       :func:`owner_recodes` reads region by region; ``name_rule`` says whether a rule of
       :data:`NAME_RULES` reads the province's records;
-    * ``placeholder_records`` (:func:`placeholder_records`) and ``placeholder_single``, those with
-      one victim, one death and one vehicle;
+    * ``placeholder_records``, the records with placeholders for the crash's circumstances in any
+      province (:func:`placeholder_pattern`), and ``placeholder_single``, those with one victim, one
+      death and one vehicle;
     * ``island_zero`` and ``island_empty``, the crashes whose island field is 0 or empty.
 
-    Interurban is as the study reads it (:func:`read_as_interurban`), and the placeholder records,
-    which hold deaths but no crash, are counted only in their own columns."""
+    Interurban is as the study reads it (:func:`read_as_interurban`). The records with placeholders
+    count only in their own columns, in every province: ``crashes`` and every other count of
+    crashes leave them out, so that ``crashes`` and ``placeholder_records`` add up to DGT's records,
+    and a province outside Catalonia that held one would be seen (:func:`detector_checks`)."""
     if frame is None:
         frame = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=DETECTOR_COLUMNS)
     province = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").astype(int)
@@ -947,7 +981,7 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     owner = pd.to_numeric(frame.TITULARIDAD_VIA, errors="coerce")
     island = pd.to_numeric(frame.ISLA, errors="coerce")
     deaths = pd.to_numeric(frame.TOTAL_MU30DF, errors="coerce").fillna(0)
-    placeholders = placeholder_records(frame).to_numpy(dtype=bool)
+    placeholders = placeholder_pattern(frame).to_numpy(dtype=bool)
     crashes = ~placeholders
     interurban = read_as_interurban(frame).to_numpy(dtype=bool) & crashes
     off = ~owner.isin(NETWORK_OWNERS).fillna(False).to_numpy(dtype=bool)
@@ -988,8 +1022,8 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             "read_by_name": read_by_name,
             "placeholder_records": placeholders,
             "placeholder_single": placeholders & single,
-            "island_zero": island.eq(0).fillna(False).to_numpy(dtype=bool),
-            "island_empty": frame.ISLA.isna().to_numpy(),
+            "island_zero": island.eq(0).fillna(False).to_numpy(dtype=bool) & crashes,
+            "island_empty": frame.ISLA.isna().to_numpy() & crashes,
         }
     )
     out = parts.groupby(["province", "year"]).sum().astype(int).reset_index()
@@ -1087,8 +1121,9 @@ def detector_checks(
     streets coded "other" in one year (2024); the roads named A-, AP- or N- coded off the measured
     networks only where a name rule reads the records back onto them, in the Catalan provinces
     together from one year to the last (2025); a region's recoding of its numbered roads' owner
-    outside those provinces lasting one year (2019); the placeholder records all Catalan, each
-    one victim, dead after the first day, in one vehicle, from one year to the last (2025: 11 in
+    outside those provinces lasting one year (2019); the records with placeholders for the crash's
+    circumstances, counted in every province (:func:`placeholder_pattern`), all Catalan, each one
+    victim, dead after the first day, in one vehicle, from one year to the last (2025: 11 in
     Barcelona and 3 in Girona); and the island code 0 on more than 1% of the crashes outside the
     island provinces, and the rondes of Barcelona coded as urban roads, from one year to the last
     (2025)."""
@@ -1130,8 +1165,9 @@ def detector_checks(
         "outside the provinces a name rule reads, a region's records recode their numbered roads' "
         "owner for one year, and code fewer than half as many of them off the networks the year "
         "after": bool((recodes.after < recodes.coded_off / 2).all()),
-        "the placeholder records are all Catalan, each with one victim, dead after the first day, "
-        "and one vehicle, from one year to the last": not holders.empty
+        "the records with placeholders for the crash's circumstances are all in the Catalan "
+        "provinces, each with one victim, dead after the first day, and one vehicle, from one year "
+        "to the last": not holders.empty
         and set(holders.province) <= catalan
         and int(holders.placeholder_single.sum()) == int(holders.placeholder_records.sum())
         and _run_to_last(sorted({int(y) for y in holders.year}), last),
@@ -1764,8 +1800,10 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
 
 
 # The rest of Spain's row of :func:`place_coding`'s table, against which the crash explorer gives
-# the shares of the records that code the crash type their own way.
+# the shares of the records that code the crash type their own way, and the places of ``PLACES``
+# it leaves out, in words.
 REST = "rest of Spain"
+REST_LEAVES_OUT = "the Catalan provinces, the Basque Country, Madrid city and Andalusia"
 
 
 # The sets of records that code the crash type their own way (:func:`crash_type_regimes`), with

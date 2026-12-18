@@ -78,7 +78,7 @@ province,province_name,community,year,crashes,street_crashes,street_coded_other,
 8,Barcelona,Catalonia,2022,17394,12193,0,0,887,715,164,887,4478,3199,5,0,0,0,17394,True,False,False
 8,Barcelona,Catalonia,2023,17704,12249,0,0,948,771,174,948,4740,3362,2,0,0,0,17704,True,False,False
 8,Barcelona,Catalonia,2024,17945,11887,11887,11887,1053,872,176,1053,5178,3630,2,0,0,0,17945,True,True,False
-8,Barcelona,Catalonia,2025,17884,12138,23,0,1005,35,970,1005,4942,4759,0,11,11,0,17895,True,False,True
+8,Barcelona,Catalonia,2025,17884,12138,23,0,1005,35,970,1005,4942,4759,0,11,11,0,17884,True,False,True
 9,Burgos,Castile and León,2016,845,497,23,0,177,165,7,170,312,9,0,0,0,0,845,False,False,False
 9,Burgos,Castile and León,2017,807,485,22,0,138,129,7,131,288,8,0,0,0,0,807,False,False,False
 9,Burgos,Castile and León,2018,749,455,20,0,147,140,3,144,266,3,1,0,0,0,749,False,False,False
@@ -168,7 +168,7 @@ province,province_name,community,year,crashes,street_crashes,street_coded_other,
 17,Girona,Catalonia,2022,2135,872,0,0,290,254,33,290,1019,706,0,0,0,0,2135,True,False,False
 17,Girona,Catalonia,2023,2188,878,0,0,296,260,36,296,1054,745,0,0,0,0,2188,True,False,False
 17,Girona,Catalonia,2024,2247,951,951,951,305,266,39,305,1031,712,0,0,0,0,2247,True,True,False
-17,Girona,Catalonia,2025,2379,962,28,0,313,25,288,313,1119,1061,0,3,3,0,2382,True,False,True
+17,Girona,Catalonia,2025,2379,962,28,0,313,25,288,313,1119,1061,0,3,3,0,2379,True,False,True
 18,Granada,Andalusia,2016,1931,1061,8,0,623,290,46,577,847,78,0,0,0,0,1931,False,False,False
 18,Granada,Andalusia,2017,1839,1023,7,0,554,263,10,544,797,46,2,0,0,0,1839,False,False,False
 18,Granada,Andalusia,2018,1692,818,7,0,651,292,18,633,854,50,0,0,0,0,1692,False,False,False

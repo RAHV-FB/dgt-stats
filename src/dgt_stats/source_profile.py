@@ -255,8 +255,9 @@ def _dgt_artefacts() -> str:
         text += (
             f"; in {latest} the Catalan provinces code State roads as another owner's and "
             "Barcelona's ring roads as urban crossings, and hold "
-            f"{_count(held)} records of a death after the first day with placeholders for the "
-            "crash's circumstances, which count as deaths but not as crashes, and a quarter of "
+            f"{_count(held)} records whose one victim died after the first day, with "
+            "placeholders for the crash's circumstances, which count as deaths but not as "
+            "crashes, and a quarter of "
             "mainland crashes carry an undocumented island code"
             + (
                 f"; the Basque records hold far fewer crashes in towns in "
@@ -266,7 +267,7 @@ def _dgt_artefacts() -> str:
                 else ""
             )
             + (
-                f"; in {_join_words(sorted({str(int(y)) for y in recodes.year}))} alone the "
+                f"; in {_join_words(sorted({str(int(y)) for y in recodes.year}))} the "
                 "records of "
                 f"{_join_words([_region(name) for name in sorted(set(recodes.community))])} code "
                 "numbered roads as another owner's"
