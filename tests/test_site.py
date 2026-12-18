@@ -1271,7 +1271,11 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     # Beside the six forms, the method whose intervals widen where extrapolated fits diverge, and
     # what the weighted interval leaves out: for the choice of trend it has only the six forms,
     # while each form's own variance is in it too.
-    assert f'<a href="{policy.CHO_KIM_HAZLETT_2026_URL}">Cho, Kim and Hazlett, 2026</a>' in notes
+    assert (
+        f'<a href="{risk_trends.CHO_KIM_HAZLETT_2026_URL}">Cho, Kim and Hazlett, 2026</a>' in notes
+    )
+    # One constant per paper: the points-licence and long-run notes cite the same definition.
+    assert not hasattr(policy, "CHO_KIM_HAZLETT_2026_URL")
     assert "adds the spread between them to their own variances" in notes
     assert (
         "for the choice of trend, the weighted interval here allows only for the spread across "
@@ -1941,8 +1945,8 @@ def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: P
     ) in vehicle_notes
     assert (
         f"by a different method that DGT says changed some values; its {later_year} exercise "
-        "followed that method with the variables of the model of every vehicle type but cars "
-        "changed"
+        f"followed that method but fitted its models to the inspections of {later_year}, with "
+        "other variables in the model of every vehicle type but cars"
     ) in vehicle_notes
     # The vehicles page's rates use the first exercise's kilometres; its table on each year's own
     # kilometres sets only the year made by the same approach against the first, since a change
@@ -1983,6 +1987,16 @@ def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: P
     assert f'href="{risk_trends.KM_REPORT_2023_URL}"' in sources
     assert f"{risk_trends.KM_REPORT_2023_TITLE}</a>, pp. 4, 11 and 12" in sources
     assert f"The {later_year} exercise followed the {changed_year} method" in sources
+    # One description of the later exercise everywhere, from its report: the long-run notes, the
+    # vehicles notes and the sources page read it from risk_trends, and the sources page adds the
+    # changes model by model, the class of service among them.
+    brief, changes, _ = risk_trends.KM_LATER_EXERCISES[later_year]
+    assert (
+        f"The {later_year} exercise followed the {changed_year} method but fitted its models to "
+        f"the inspections of {later_year} only, with {brief}: {changes}."
+    ) in " ".join(components.html.unescape(sources).split())
+    assert "the class of service kept only in the car, van, motorcycle and bus models" in changes
+    assert "(seats, standing places and maximum authorised mass added)" not in sources
     # The source register names both uses of the vehicle-kilometres by type: the rates on the
     # first exercise's kilometres and each year's ratios on its own.
     register = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", sources)).split())
@@ -2981,6 +2995,13 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     # The Catalan owner code depends on the outcome and the Basque one follows the year, so the
     # coverage reads the road's name there.
     interurban = _section(long_run, "interurban")
+    # The last year's measured kilometres are partly estimated (table 1.2.15's notes), so its
+    # comparison per measured kilometre says so, as the other sections do.
+    km_last = int(pd.read_csv(TABLES_DIR / "longrun_km_panel.csv").year.max())
+    assert (
+        f"interurban deaths in {km_last}, whose kilometres are partly estimated, were"
+        in " ".join(interurban.split())
+    )
     assert "a numbered road's owner is read from its name" in interurban
     assert "on whether a crash was fatal (Catalan provinces) or on the year (Basque" in interurban
     coverage = pd.read_csv(TABLES_DIR / "longrun_km_coverage.csv")

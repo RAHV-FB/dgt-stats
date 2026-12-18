@@ -1025,6 +1025,11 @@ def test_the_long_run_captions_say_how_far_ahead_the_ranges_held(tmp_path: Path)
     )
     for name in ("l1_trend_projection", "l4_km_against_fuel"):
         assert clause in captions[name], name
+    # The last year's measured kilometres are partly estimated, and the l4 caption says so.
+    last = int(frames["longrun_km_check"].year.max())
+    assert (
+        f"the kilometres, partly estimated for {last}, leave out" in captions["l4_km_against_fuel"]
+    )
     # The l4 caption reads longrun_series, so the page that shows l4 must link it.
     assert "longrun_series" in dictionary.FIGURE_TABLES["l4_km_against_fuel"]
     # The clause follows the table: held two years ahead, the captions say so.

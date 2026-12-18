@@ -341,10 +341,15 @@ def _source_table(numbers: dict[str, str]) -> str:
         "sources",
         "each DGT kilometre report is cited for the exercise it describes",
     )
+    _check(
+        all(year in risk_trends.KM_LATER_EXERCISES for year in later),
+        "sources",
+        "each exercise after the change of method is described from its own report",
+    )
     later_text = "".join(
-        f" The {year} exercise followed the {year - 1} method with the variables of every vehicle "
-        "type's model but the car's changed (seats, standing places and maximum authorised mass "
-        f"added), on the inspections of {year} only; its report claims comparability with "
+        f" The {year} exercise followed the {year - 1} method but fitted its models to the "
+        f"inspections of {year} only, with {risk_trends.KM_LATER_EXERCISES[year][0]}: "
+        f"{risk_trends.KM_LATER_EXERCISES[year][1]}. Its report claims comparability with "
         f"{year - 1} for its cleaned inspection readings, not for the modelled kilometres, so it "
         "is an exercise of its own "
         f'(DGT, <a href="{getattr(risk_trends, f"KM_REPORT_{year}_URL")}">'

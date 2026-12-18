@@ -711,8 +711,10 @@ def read_km_mean_series(release: int) -> pd.DataFrame:
 
     Table 6 of DGT's releases from 2024 (sheet ``Tabla 6``) sets out the mean annual km per vehicle
     of each of DGT's estimation exercises side by side: 2022, 2023 and 2024 in the 2024 release,
-    and 2025 too in the 2025 one. They are not one series: the 2024 and 2025 exercises each used a
-    method of their own (``risk_trends.KM_METHODS``). Its 2022 values for mopeds, motorcycles,
+    and 2025 too in the 2025 one. They are not one series (``risk_trends.KM_METHODS``): the 2024
+    exercise used a different method, and the 2025 one follows it but fits its models to the
+    inspections of 2025, with other variables in the model of every vehicle type but cars
+    (``risk_trends.KM_LATER_EXERCISES``). Its 2022 values for mopeds, motorcycles,
     cars, vans and buses equal the 2022 release's fleet-weighted means (``km_crosscheck`` checks
     this, which shows where the row comes from, not that the years compare), and each release
     repeats the earlier ones' rows (``validate.check_km_releases``). ``release`` is the year of

@@ -23,7 +23,8 @@ Nothing below is causal. The national data reconcile with DGT's published totals
    not fallen since, though a rise is not statistically clear. A post-pandemic rise in risk is not
    established: how far deaths per tonne of fuel stand above their pre-pandemic trend depends on
    where the trend starts, projections made the same way before the pandemic were often as far off
-   that many years ahead, and deaths per measured kilometre on interurban roads stayed within trend.
+   that many years ahead, and deaths per measured kilometre on interurban roads stayed within trend
+   (the latest year's kilometres are partly estimated).
    [Long-run trends](https://rahv-fb.github.io/dgt-stats/long-run.html).
 2. **Is summer riskier?** Deaths peak in July to September, even per tonne of fuel sold. Whether
    summer is riskier per kilometre cannot be told.

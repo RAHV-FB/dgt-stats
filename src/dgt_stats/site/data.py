@@ -150,8 +150,9 @@ def _definitions() -> str:
         (
             "Injury crash",
             "A crash on a public road in which at least one person is killed or injured. DGT's "
-            "national records and series count only injury crashes, and by DGT's definition a "
-            "slight injury needs medical care. Barcelona's crash table also holds crashes the "
+            "national records and series count only injury crashes, and DGT's definition counts "
+            "an injured person who was not in hospital for more than 24 hours only if the health "
+            "services attended them. Barcelona's crash table also holds crashes the "
             f"Guàrdia Urbana attended in which nobody was hurt ({_fmt_int(no_victim)} in its "
             "year), and it counts people who refused medical care as slightly injured.",
         ),

@@ -59,10 +59,11 @@ BASE_YEAR = 2019
 FIRST_YEAR = 1993
 # Two-sided coverage of every interval in this module.
 COVERAGE = 0.95
-# The method paper the long-run notes cite on projected ranges, as it is cited and its DOI link; it
-# supplies no number. An interval from one chosen trend leaves out the trends that fit the same
-# years about as well but diverge when projected, and intervals that keep them widen where
-# extrapolating makes them diverge, which is why ``held_horizon`` is measured on a backtest.
+# The method paper the long-run notes cite on projected ranges, and the points-licence notes beside
+# the pre-trend forms, as it is cited and its DOI link; it supplies no number. An interval from one
+# chosen trend leaves out the trends that fit the same years about as well but diverge when
+# projected, and intervals that keep them widen where extrapolating makes them diverge, which is
+# why ``held_horizon`` is measured on a backtest.
 CHO_KIM_HAZLETT_2026_CITATION = "Cho, Kim and Hazlett, 2026"
 CHO_KIM_HAZLETT_2026_URL = "https://doi.org/10.1017/pan.2026.10032"
 NORMAL_QUANTILE = float(stats.norm.ppf(0.5 + COVERAGE / 2))
@@ -606,6 +607,21 @@ KM_REPORT_2025_URL = (
     "https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/"
     "parque-de-vehiculos/KM-Parque-Movil-2025.pdf"
 )
+# What DGT's report on each exercise made after the change of method says the exercise changed
+# besides the year of its inspections, the one description every page gives: the change in a few
+# words, the changes model by model, and the report's pages that say so. The 2025 report keeps a
+# separate set of variables for each vehicle type's model where the 2024 one used one set for all
+# (pp. 4 and 12), so only the car model keeps the 2024 list. A page that describes a later
+# exercise without an entry here stops the build until its report is read.
+KM_LATER_EXERCISES = {
+    2025: (
+        "other variables in the model of every vehicle type but cars",
+        "seats in every model but the car's, standing places in the bus model, the maximum "
+        "authorised mass in the truck models, and the class of service kept only in the car, van, "
+        "motorcycle and bus models",
+        "pp. 4 and 12",
+    ),
+}
 
 # The 2022 release's types whose fleet-weighted mean table 6 repeats to the kilometre. Light trucks
 # are left out: the archived 2022 workbook gives them about 53 million vehicle-km more than table
@@ -634,13 +650,13 @@ def km_crosscheck() -> pd.DataFrame:
     Tables 5 and 6 of DGT's latest kilometre release set side by side the vehicle-kilometres and
     the mean annual kilometres per vehicle of every estimation exercise, each a separate one
     (``KM_METHODS``): DGT says the 2024 one used a different method, which changed some values,
-    and the 2025 one follows the 2024 method with other variables in the model of every vehicle
-    type but cars, fitted to another year's inspections. The years are not one series:
-    ``comparable_with_year_before`` is true only for a year estimated by the same approach as the
-    year before, and a step that crosses a change mixes any change in travel with the change of
-    method. Table 6's 2022 means are checked against the 2022 release type by type, and table 5's
-    totals against each release's own figure for its own year; the checks show where the rows
-    come from, not that the years can be compared.
+    and the 2025 one follows the 2024 method but fits its models to the inspections of 2025, with
+    other variables in the model of every vehicle type but cars (``KM_LATER_EXERCISES``). The
+    years are not one series: ``comparable_with_year_before`` is true only for a year estimated by
+    the same approach as the year before, and a step that crosses a change mixes any change in
+    travel with the change of method. Table 6's 2022 means are checked against the 2022 release
+    type by type, and table 5's totals against each release's own figure for its own year; the
+    checks show where the rows come from, not that the years can be compared.
 
     ``car_mean_km`` is table 6's mean for cars and ``car_mean_change`` its change from the year
     before; ``billion_km`` is table 5's total and ``km_per_tonne_change`` the change from the year

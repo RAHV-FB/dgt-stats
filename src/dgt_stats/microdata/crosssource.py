@@ -41,8 +41,8 @@ reads DGT's records alone):
    the records: with no shared identifier, the counts cannot show that the two files hold the same
    crashes, nor which crashes either leaves out.
 
-Nothing else meets Barcelona's files: INE's table is by province rather than municipality, and
-Catalonia's file ends in 2023.
+Nothing else in the national layer meets Barcelona's files: INE's table is by province rather than
+municipality. Nor does Catalonia's file, which ends in 2023.
 """
 
 from __future__ import annotations

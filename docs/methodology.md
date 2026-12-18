@@ -28,7 +28,7 @@ typed too.
 | DGT crash microdata | injury crash | 2016-2025 | associations with severity, the crash explorer, deaths per measured kilometre by road class |
 | DGT yearbook series | year, month or province totals | 1993-2025 | long-run trends, seasons, the 2006 licence, reference totals |
 | DGT yearly statistical tables | aggregate cells | 2014-2025 | vehicles involved by type, driver deaths and involvements by age and vehicle |
-| DGT kilometre estimates (ITV) | fleet and mean kilometres by vehicle type and age; vehicles and kilometres by category; vehicle-kilometres by category of every exercise (table 5) | 2022, 2025 (and the 2024 release's tables as checks); table 5: 2022-2025 | vehicle rates per kilometre (2022), and the ratios to cars on each year's own kilometres (2022-2025, compared from 2022 to 2023 only); the national car-kilometre total for driver age (2025); kilometres per tonne of fuel, compared from 2022 to 2023 only (the steps to 2024 and to 2025 cross changes of method) |
+| DGT kilometre estimates (ITV) | fleet and mean kilometres by vehicle type and age; vehicles and kilometres by category; vehicle-kilometres by category of every exercise (table 5) | 2022, 2025 (and the 2024 release's tables as checks); table 5: 2022-2025 | vehicle rates per kilometre (2022), and the ratios to cars on each year's own kilometres (2022-2025, compared from 2022 to 2023 only); the national car-kilometre total for driver age (2025); kilometres per tonne of fuel, compared from 2022 to 2023 only (the steps to 2024 and to 2025 cross changes of method). 2022 and 2023 share an approach, though the 2023 exercise refitted the models with some variables changed |
 | DGT driver census | licence holders by province, sex and age | 2014-2025 | casualties per licence holder |
 | DGT speed-factor report | year, factor, road type | 2014-2023 | speed and other recorded factors |
 | INE population | residents by province, age and sex | 2002-2026 | rates per resident |
@@ -140,7 +140,9 @@ Every rate names its denominator and what it misses.
   counts of crashes, not kilometres).
 - **Measured kilometres** (Ministerio de Transportes): vehicle-kilometres on the state, regional
   and provincial interurban networks only. Urban streets and some interurban roads are outside
-  them.
+  them. The latest year is partly estimated: its regional and provincial lengths are the year
+  before's, and the traffic of the administrations that sent no counts is estimated
+  ([`data_sources.md`](data_sources.md)).
 - **Kilometres by driver age**: not measured nationally. They are estimated from travel surveys
   (see the driver paragraph below).
 
@@ -487,9 +489,9 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
 - Vehicle-kilometres by vehicle type and age are held for 2022 only, and by type alone for
   2022-2025. DGT's kilometre estimates for 2022, 2023, 2024 and 2025 are four separate exercises:
   DGT says the 2024 one used a different method, which changed some values, and the 2025 one
-  changes the variables of that method's models for every category but cars and fits them to the
-  2025 inspections. They are not one series: only 2022 to 2023 compares estimates made by the same
-  approach ([`data_sources.md`](data_sources.md)). Kilometres by driver
+  follows that method but fits its models to the 2025 inspections, with other variables in the
+  model of every vehicle type but cars. They are not one series: only 2022 to 2023 compares
+  estimates made by the same approach ([`data_sources.md`](data_sources.md)). Kilometres by driver
   age are estimated from regional travel surveys and carried to Spain, and the public EMEF files
   stop at 65 and over.
 - The regional crash records have no measure of travel. The Catalan file holds only serious crashes.

@@ -225,7 +225,13 @@ def test_barcelona_counts_are_set_beside_dgt_s_records_of_the_city(
         f"{_fmt_int(total.gu_slight_injuries)} slightly injured" in text
     )
     assert "or some of each; the totals cannot tell which" in text
-    assert "by DGT's definition a slight injury needs medical care" in _plain(pages["data"])
+    # The definitions entry the note links to uses the note's words for DGT's definition.
+    definitions = _plain(pages["data"])
+    assert (
+        "count only injury crashes, and DGT's definition counts an injured person who was not in "
+        "hospital for more than 24 hours only if the health services attended them" in definitions
+    )
+    assert "a slight injury needs medical care" not in definitions
     # The month that differs most is named with its counts; agreement of the totals is not read
     # as agreement of the records.
     gap = months.gu_crashes_with_victim - months.dgt_crashes_with_victim_24h

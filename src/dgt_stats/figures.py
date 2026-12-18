@@ -264,9 +264,9 @@ def _long_run_figures(figures_dir: Path, captions: dict[str, str], summary) -> N
         "on fuel as a measure of traffic, over the road fuel sold for every road in Spain, towns "
         "included, with the trend's 95% prediction range shaded, which assumes the trend went "
         f"on ({held_note}), Spain, "
-        f"{int(check.year.min())}–{int(check.year.max())}; the kilometres leave out roads run "
-        f"by municipalities and other bodies, which account for {outside} of interurban deaths "
-        f"({covered})",
+        f"{int(check.year.min())}–{int(check.year.max())}; the kilometres, partly estimated for "
+        f"{int(check.year.max())}, leave out roads run by municipalities and other bodies, which "
+        f"account for {outside} of interurban deaths ({covered})",
         f"{SERIES_SOURCE}; {FUEL_SOURCE}; {ROAD_TRAFFIC_SOURCE}",
     )
 

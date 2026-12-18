@@ -21,7 +21,7 @@ import pandas as pd
 
 from dgt_stats.io_exposure import KM_SERIES_CATEGORIES, KM_TABLE_5_UNIT
 from dgt_stats.rates import rate_ratio
-from dgt_stats.risk_trends import t_quantile
+from dgt_stats.risk_trends import KM_LATER_EXERCISES, t_quantile
 from dgt_stats.site.components import (
     _change,
     _fmt_int,
@@ -400,6 +400,9 @@ def _facts() -> SimpleNamespace:
         and same_approach == [km_years[1]]
         and new_method == km_years[2:]
         and len(new_method) >= 1,
+        "each exercise after the change of method is described from its own report": all(
+            y in KM_LATER_EXERCISES for y in new_method[1:]
+        ),
     }
     failed = [claim for claim, holds in checks.items() if not holds]
     if failed:
@@ -574,8 +577,9 @@ def page_vehicles(captions: dict[str, str]) -> str:
         data=("q6_ratios_by_exercise", "ratios to cars on each year's kilometres"),
     )
     body += (
-        f"<p>The {_join([str(y) for y in others])} exercises used another method, and the "
-        f"{others[-1]} one changed the variables of the model of every vehicle type but cars. "
+        f"<p>The {_join([str(y) for y in others])} exercises used another method"
+        + "".join(f", the {y} one with {KM_LATER_EXERCISES[y][0]}" for y in others[1:])
+        + ". "
         f"They give motorcycles {_join([_fmt_pct(f.bike_km_shift[y], 0) for y in others])} "
         f"more kilometres per car kilometre than the {year} exercise does, so on those "
         "kilometres motorcycles' ratio to cars is "
@@ -647,11 +651,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         "refitted and some variables changed, and for "
         f"{_join([str(y) for y in f.new_method])}, by a different method that DGT says changed "
         "some values"
-        + (
-            f"; its {_join([str(y) for y in f.new_method[1:]])} exercise followed that method with "
-            "the variables of the model of every vehicle type but cars changed"
-            if f.new_method[1:]
-            else ""
+        + "".join(
+            f"; its {y} exercise followed that method but fitted its models to the inspections of "
+            f"{y}, with {KM_LATER_EXERCISES[y][0]}"
+            for y in f.new_method[1:]
         )
         + ' (<a href="sources.html#kilometre-estimates">kilometre estimates</a>). Table 5 of '
         f"its {f.release} release gives the vehicle-kilometres of all "

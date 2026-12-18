@@ -55,15 +55,6 @@ WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "sev
 TITLES = dict(ALL_PAGES)
 # The section of the methodology page that holds this page's technical notes.
 NOTES = "long-run-method"
-# What DGT's report on each kilometre exercise after the change of method says the exercise changed
-# besides the year of its inspections, and the pages that say it. The 2025 report keeps a separate
-# set of variables for each vehicle type's model where the 2024 one used one set for all: seats in
-# every model but the car's, standing places for buses, maximum authorised mass for trucks, and
-# the class of service only for cars, vans, motorcycles and buses (pp. 4 and 12), so only the car
-# model keeps the 2024 list. An exercise without an entry stops the build until its report is read.
-LATER_KM_EXERCISES = {
-    2025: ("other variables in the model of every vehicle type but cars", "pp. 4 and 12"),
-}
 
 
 def _years(values: list[int]) -> str:
@@ -1029,7 +1020,7 @@ def _facts() -> SimpleNamespace:
             )
         ),
         "each exercise after the change of method is described from its own report": all(
-            year in LATER_KM_EXERCISES for year in later_years
+            year in risk_trends.KM_LATER_EXERCISES for year in later_years
         ),
     }
     failed = [name for name, ok in checks.items() if not ok]
@@ -1313,8 +1304,9 @@ def page_long_run(captions: dict[str, str]) -> str:
         "their trend's range</h2>"
         "<p>The Ministerio de Transportes measures vehicle-kilometres on State, regional and "
         "provincial interurban roads. Per measured kilometre, interurban deaths in "
-        f"{f.km_last} were {_against(f.km_row.ratio)}, inside its range of "
-        f"±{_off(f.km_row.range_high)}. Roads run by municipalities and other bodies, with "
+        f"{f.km_last}, whose kilometres are partly estimated, were {_against(f.km_row.ratio)}, "
+        f"inside its range of ±{_off(f.km_row.range_high)}.</p>"
+        "<p>Roads run by municipalities and other bodies, with "
         f"{_fmt_pct(float(f.share.min()))} to {_fmt_pct(float(f.share.max()))} of interurban "
         f"deaths a year in {f.cov_first}–{f.cov_last}, are not measured; leaving out their "
         f"deaths would move the {f.km_last} comparison "
@@ -1538,10 +1530,11 @@ def technical_notes(captions: dict[str, str]) -> str:
     # change of method; the later exercises' steps are named, not compared.
     later = "".join(
         f" The {year} exercise follows the {year - 1} method but fits its models to the "
-        f"inspections of {year}, with {LATER_KM_EXERCISES[year][0]} (DGT, "
+        f"inspections of {year}, with {risk_trends.KM_LATER_EXERCISES[year][0]} (DGT, "
         f'<a href="{getattr(risk_trends, f"KM_REPORT_{year}_URL")}">'
         f"{getattr(risk_trends, f'KM_REPORT_{year}_TITLE')}</a>, "
-        f"{LATER_KM_EXERCISES[year][1]}), so its step from {year - 1} is not compared either."
+        f"{risk_trends.KM_LATER_EXERCISES[year][2]}), so its step from {year - 1} is not "
+        "compared either."
         for year in f.later_years
     )
     body += (

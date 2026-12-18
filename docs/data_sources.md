@@ -569,23 +569,24 @@ estimación", 2025 report, p. 14). They are not one series:
   above the 99.5th percentile of any numeric variable and new model variables, and keeps each
   vehicle's observed 2024 reading where a valid one exists, with the model's estimate elsewhere. DGT
   says the changes produced differences in some values.
-- 2025, by Applus IDIADA for DGT: "siguiendo la metodología introducida en la publicación del
-  parque circulante de 2024", with the inspections of 2025 only and the observed reading kept
-  where a valid one exists (2025 report, pp. 4 and 14). Where the 2024 models all had the same
-  variables, each category's model now has its own (p. 12): the number of seats in every model but
-  the car's, standing places in the bus model, the maximum authorised mass in the truck models,
-  and the class of service only in the car, van, motorcycle and bus models. Only the car model
-  keeps the 2024 list. Its filter is described as dropping records above the 99.5th or below the
-  0.5th percentile and filling missing values with the category mean (p. 7), and the report says
-  it is the same filter as in 2024, which described only the upper cut; the minima of its own
-  table 3 equal the fixed lower bounds, or lie just above them for buses and tractor units, which
-  suggests the lower cut was not applied to the kilometres. Its claim of comparability is for the
-  cleaned inspection statistics, not for the modelled kilometres.
+- 2025, by Applus IDIADA for DGT: "siguiendo la metodología introducida en la publicación del parque
+  circulante de 2024", with the inspections of 2025 only and the observed reading kept where a valid
+  one exists (2025 report, pp. 4 and 14). Where the 2024 models all had the same variables, each
+  category's model now has its own (p. 12), so the model of every vehicle type but cars has other
+  variables: the number of seats in every model but the car's, standing places in the bus model, the
+  maximum authorised mass in the truck models, and the class of service kept only in the car, van,
+  motorcycle and bus models. Only the car model keeps the 2024 list. Its filter is described as
+  dropping records above the 99.5th or below the 0.5th percentile and filling missing values with
+  the category mean (p. 7), and the report says it is the same filter as in 2024, which described
+  only the upper cut; the minima of its own table 3 equal the fixed lower bounds, or lie just above
+  them for buses and tractor units, which suggests the lower cut was not applied to the kilometres.
+  Its claim of comparability is for the cleaned inspection statistics, not for the modelled
+  kilometres.
 
 A step to 2024, or from 2024 to 2025, therefore mixes any change in travel with a change of method,
 and only 2022 to 2023 compares estimates made by the same approach. From 2024 to 2025 DGT's total
-falls 1.0% while the Ministry's measured interurban traffic rises 3.6% and road fuel sold 2.6%. The
-2025 release revises nothing: its tables 5 and 6 repeat the 2024 release's cells
+falls 1.0% while the Ministry's interurban traffic, partly estimated for 2025, rises 3.6% and road
+fuel sold 2.6%. The 2025 release revises nothing: its tables 5 and 6 repeat the 2024 release's cells
 for 2022-2024 exactly. `risk_trends.km_crosscheck` marks each step; its checks that table 6's 2022
 row equals the 2022 release, and that table 5 equals each release's own figure for its own year,
 show where the rows come from, not that the years compare. The same comparisons are reconciliation

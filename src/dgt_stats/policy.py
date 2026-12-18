@@ -110,16 +110,16 @@ def _pre_period(
 SEGMENTED_TERMS = {"post": "level change", "post_t": "slope change (per month)"}
 # The two-sided 95 % normal quantile of every interval in the case study.
 Z95 = 1.959963984540054
-# The method papers the technical notes cite, each as it is cited and its DOI link; neither
-# supplies a number. Linden simulated interrupted time series with a comparison group and
+# The method paper the technical notes cite on autocorrelated errors, as it is cited and its DOI
+# link; it supplies no number. Linden simulated interrupted time series with a comparison group and
 # autocorrelated errors, in which least-squares fits with Newey–West standard errors rejected too
-# often and covered too little; Cho, Kim and Hazlett give Gaussian-process intervals that widen
-# where extrapolation makes plausible fits diverge, with interrupted time series among their
-# examples. Both are read from the papers' abstracts.
+# often and covered too little. The notes also cite Cho, Kim and Hazlett, whose Gaussian-process
+# intervals widen where extrapolation makes plausible fits diverge, with interrupted time series
+# among their examples; that citation is defined once, in ``risk_trends``
+# (``CHO_KIM_HAZLETT_2026_CITATION``), which the long-run notes cite it from too. Both are read
+# from the papers' abstracts.
 LINDEN_2026_CITATION = "Linden, 2026"
 LINDEN_2026_URL = "https://doi.org/10.1080/00949655.2026.2697351"
-CHO_KIM_HAZLETT_2026_CITATION = "Cho, Kim and Hazlett, 2026"
-CHO_KIM_HAZLETT_2026_URL = "https://doi.org/10.1017/pan.2026.10032"
 
 
 @dataclass

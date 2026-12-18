@@ -27,11 +27,20 @@ from dgt_stats.site.components import (
 )
 from dgt_stats.site.numbers import _long_run_numbers, _policy_numbers
 
+
+def _number_word(value: int) -> str:
+    """A small count in words."""
+    words = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+    return words[value] if 0 <= value < len(words) else str(value)
+
+
+# The number of forms of pre-trend the model is fitted under, in words.
+FORMS = _number_word(len(policy.PRETREND_FORMS))
 # Human labels for the specifications of ``q8_points_sensitivity``, each weighted over the
 # pre-trends. The one whose label carries dates keeps the table's own wording, lightly rephrased
 # (see ``_specification_label``).
 SPECIFICATIONS = {
-    "main": "Main estimate: weighted over the six trends",
+    "main": f"Main estimate: weighted over the {FORMS} trends",
     "every_position": "Weighted over every position of every trend",
     "no_slope": "Step without a change of slope",
     "negative_binomial": "Negative binomial model",
@@ -49,12 +58,6 @@ def _specification_label(variant: str, label: str) -> str:
     if not label.startswith(old):
         raise ValueError(f"policy page: unexpected label for {variant}: {label}")
     return new + label[len(old) :]
-
-
-def _number_word(value: int) -> str:
-    """A small count in words."""
-    words = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
-    return words[value] if 0 <= value < len(words) else str(value)
 
 
 def _times(value: int) -> str:
@@ -638,8 +641,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         f'often (<a href="{policy.LINDEN_2026_URL}">{policy.LINDEN_2026_CITATION}</a>). The '
         "intervals are checked against the July placebos instead, and the spread of the placebo "
         "estimates sets an interval of its own (below).</p>"
-        "<p>The pre-trend takes one of six forms: a straight line; a quadratic curve; one bend, "
-        f"where the slope changes; two bends at least {policy.MIN_BEND_GAP} months apart; a "
+        f"<p>The pre-trend takes one of {FORMS} forms: a straight line; a quadratic curve; one "
+        f"bend, where the slope changes; two bends at least {policy.MIN_BEND_GAP} months apart; a "
         "one-off change of level; and a change of level with a bend in the same month, the form "
         "the model gives the change itself. A bend or change of level may fall in any month "
         f"from {_month(f.first_knot)} to {_month(f.last_knot)}, which leaves "
@@ -654,9 +657,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         "unconditional variance). Forms that fit the months before the change about as well can "
         "project very different paths after it. Gaussian-process regression widens its "
         "intervals where extrapolation makes such fits diverge ("
-        f'<a href="{policy.CHO_KIM_HAZLETT_2026_URL}">{policy.CHO_KIM_HAZLETT_2026_CITATION}</a>, '
+        f'<a href="{risk_trends.CHO_KIM_HAZLETT_2026_URL}">'
+        f"{risk_trends.CHO_KIM_HAZLETT_2026_CITATION}</a>, "
         "with interrupted time series among their examples); for the choice of trend, the "
-        "weighted interval here allows only for the spread across the six forms.</p>"
+        f"weighted interval here allows only for the spread across the {FORMS} forms.</p>"
         f"<p>The window opens in {_month(it.pre_start)}, {f.main_pre_months} months before the "
         "change. That is a judgement, so the weighted estimate is also given with the window "
         f"opening in every January from {f.first_start}, where the series begins, to "
@@ -726,7 +730,7 @@ def technical_notes(captions: dict[str, str]) -> str:
     body += table(
         shown,
         f"Change in deaths at {break_month} and averaged over the {post_months} months from "
-        "it under each specification, each weighted over the six pre-trends, with 95% intervals "
-        "that allow for not knowing which pre-trend is right.",
+        f"it under each specification, each weighted over the {FORMS} pre-trends, with 95% "
+        "intervals that allow for not knowing which pre-trend is right.",
     )
     return body
