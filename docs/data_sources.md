@@ -458,8 +458,9 @@ year and province by province.
   the Catalan provinces' records, the Basque Country's, Madrid city's of 2016-2018 and Andalusia's
   of 2016-2018 in turn (`models.REGIMES`; `reports/tables/q3_regime_sensitivity.csv`).
 - `NUDO = 1` (at a junction) rises from 38-40% of crashes in 2016-2022 to 43.5-43.7% in
-  2023-2025, and `NUDO_INFO = 999` (junction type not specified) from 1-2% of crashes a year in
-  2016-2022, except 7% in 2018, to 28-29% in 2023-2025. From 2023 the four Catalan provinces code
+  2023-2025, and `NUDO_INFO = 999` (junction type not specified) from 0.5-0.7% of crashes a year
+  in 2016-2022, except 2.8% in 2018, to 14.5-15.1% in 2023-2025 (1-2%, 7% and 28-29% of the
+  crashes whose junction-type field is not empty). From 2023 the four Catalan provinces code
   `NUDO` the wrong way round (their at-junction share goes from 35-42% to 62-64%, elsewhere it
   stays at 37-40%; on the crashes both files hold, DGT's 2023 Catalan crashes coded at a junction
   match the Servei Català de Trànsit file's crashes between junctions), and every crash they code
