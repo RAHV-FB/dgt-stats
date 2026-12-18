@@ -197,7 +197,7 @@ PREDICTORS: dict[str, dict[str, object]] = {
         },
         "fallback": NOT_SPECIFIED,
         # Code 4 is mostly Madrid city's: its records give it to 1,798 crashes in 2016-2018 and
-        # to eight from 2019, 65% of the code's crashes in 2016-2024. The severity page gives
+        # to eight from 2019, 62% of the code's crashes in 2016-2025. The severity page gives
         # the level and its location contrast beside the refit without those records
         # (``models.REGIMES``, ``q3_regime_sensitivity`` and ``q3_regime_locations``).
     },

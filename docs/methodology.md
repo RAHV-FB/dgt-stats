@@ -285,14 +285,14 @@ separation, and refits without each set of records that codes fields its own way
 provinces', the Basque Country's, and Madrid city's and Andalusia's of 2016-2018. Without each of
 the last three, the odds ratio of every recorded circumstance stays inside the full model's
 interval, in both regressions; the largest move is the urban-motorway zone's without Madrid city's
-records of 2016-2018, which hold 65% of all the crashes given that zone (the city's records give it
-to eight crashes from 2019). That zone on a dual carriageway is also the one contrast of zone and
-road type to leave its interval, in the regression for a death or a hospitalisation. One
-missing-value level, fitted but never read as an effect, leaves its interval without one of those
-sets: the weather "not specified", 99.5% of whose crashes are Madrid city's of 2016-2018, moves
-without those records from 0.64 to 1.77 for a death and from 1.28 to 1.07 for a death or a
-hospitalisation. The page notes the refit wherever most of a row's crashes come from one of these
-sets. The tables name each outcome in an `outcome_label` column: "serious" is a death or a
+records of 2016-2018, which hold 64% of all the crashes the regressions give that zone (the city's
+records give it to eight crashes from 2019). That zone on a dual carriageway is also the one
+contrast of zone and road type to leave its interval, in the regression for a death or a
+hospitalisation. One missing-value level, fitted but never read as an effect, leaves its interval
+without one of those sets: the weather "not specified", 99.5% of whose crashes are Madrid city's of
+2016-2018, moves without those records from 0.64 to 1.71 for a death and from 1.29 to 1.05 for a
+death or a hospitalisation. The page notes the refit wherever most of a row's crashes come from one
+of these sets. The tables name each outcome in an `outcome_label` column: "serious" is a death or a
 hospitalisation within 30 days, the deaths included.
 
 A missing value is a level of its own (one held by fewer than 500 crashes is merged into the field's
@@ -332,8 +332,8 @@ crashes of 2025 whose records carry placeholders for the crash's circumstances (
 and surface "not specified", one death after the first day and none within it). In the island field,
 which the regressions do not read, the code 0 marks about a quarter of the crashes outside the
 island provinces from March 2025, and is read there as "not applicable". Barcelona city's records
-give the crash type according to the outcome ("other crash type" is 0.5% of the crashes with a death
-or a hospital admission within 24 hours and 27% of the others), so the regressions do not read the
+give the crash type according to the outcome ("other crash type" is 0.6% of the crashes with a death
+or a hospital admission within 24 hours and 28% of the others), so the regressions do not read the
 crash type there. Outside Catalonia the same rule, applied to the crashes of each municipality, year
 and zone with at least 30 crashes with a death or a hospital admission within 24 hours, finds six
 city-years whose records fill the lighting, the weather or the road surface in according to the

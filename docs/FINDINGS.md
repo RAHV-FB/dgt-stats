@@ -4,11 +4,10 @@ This study covers road deaths and injuries in Spain from 1993 to 2025, police cr
 Catalonia (2010–2023) and Barcelona (2025), and the kilometres driven by drivers of each age. Every
 result is descriptive or an association in recorded data, not a causal effect. The pages with the
 full evidence are on the [site](https://rahv-fb.github.io/dgt-stats/); definitions, checks and
-technical notes are in the [methodology](https://rahv-fb.github.io/dgt-stats/data.html).
-
-Strength: **Strong** is counted, or an interval far from no effect that survives the checks.
-**Moderate** is clear on the central assumptions, open to a stated alternative. **Weak** is
-suggestive. **Not established**: the data cannot tell. Unnamed bracketed ranges are 95% intervals.
+technical notes are in the [methodology](https://rahv-fb.github.io/dgt-stats/data.html). Strength:
+**Strong** is counted, or an interval far from no effect that survives the checks. **Moderate** is
+clear on the central assumptions, open to a stated alternative. **Weak** is suggestive. **Not
+established**: the data cannot tell. Unnamed bracketed ranges are 95% intervals.
 
 ## 1. How have road deaths changed since 1993?
 
@@ -35,16 +34,15 @@ Deaths fell steeply to 2013 and have not fallen since. In 2025, 1,775 died.
 - **Not established.** A change in deaths since 2019. Deaths in 2025 are 1.1% above 2019 (95%
   interval of the change −8.9% to +12.2%); a real rise of 15% would be found four times in five.
 
-Main limit: traffic is measured by fuel sold and, from 2008, by kilometres on the measured
-interurban roads; neither measures all travel.
+Main limit: neither fuel sold nor, from 2008, the measured interurban kilometres measure all travel.
 
 ## 2. Which roads are deadliest per kilometre driven?
 
 Conventional roads, much more than motorways and autovías.
 
-- **Strong.** Per measured vehicle-kilometre, deaths on conventional interurban roads were 3.02 to
-  3.77 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.43 times
-  (2.98–3.94, taking the kilometres as exact).
+- **Strong.** Per measured vehicle-kilometre, deaths on conventional interurban roads were 3.03 to
+  3.78 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.45 times
+  (3.00–3.96, taking the kilometres as exact).
 
 Main limit: the measured network covers the State, regional and provincial interurban roads only, so
 urban streets and municipal roads are not compared.
@@ -145,16 +143,18 @@ urban ratio would need 5.3 times. The report excludes Catalonia and the Basque C
 The kind of crash and where it happens, much more than the weather or the light.
 
 - **Moderate.** Crash type and place dominate whether an injury crash is fatal. Against the
-  reference crash, a pedestrian struck has odds 6.6 times as high (95% interval 5.7–7.7), a head-on
-  collision 5.7 (5.2–6.2). These are averages weighted towards interurban roads, which have 70% of
-  the crashes with a death; on urban streets alone a head-on collision has 2.9 (2.2–3.6). By place,
-  a crash on a conventional interurban road has 5.3 times the odds of one on an urban street
-  (4.5–6.3), and 4.9 to 5.4 in the other fits that keep the outcome out of the predictors.
+  reference crash, a pedestrian struck has odds 6.3 times as high (95% interval 5.2–7.6), a head-on
+  collision 5.8 (5.3–6.3). These are averages weighted towards interurban roads, which have 70% of
+  the crashes with a death; on urban streets alone a head-on collision has 3.0 (2.4–3.6). By place,
+  a crash on a conventional interurban road has 5.0 times the odds of one on an urban street
+  (4.1–6.0), and 4.7 to 5.3 in the other fits that keep the outcome out of the predictors.
 
 Main limit: the records hold only crashes with victims and the circumstances the police code, so the
-odds ratios are associations conditional on a crash, with recording that differs by region: DGT's
-records for the Catalan provinces fill road alignment, road surface and lighting in according to the
-outcome, so the regressions do not read them there, nor the weather.
+odds ratios are associations conditional on a crash, and recording differs by region: the Catalan
+records fill alignment, road surface and lighting in according to the outcome, Barcelona city's the
+crash type and five cities' records the lighting, the weather or the road surface on their streets
+in a year or two; the regressions read none of them there, nor the Catalan records' weather, and are
+refitted without each set of records coding the crash type, zone or missing values its own way.
 
 ## 9. Which severe crashes in Catalonia were fatal?
 

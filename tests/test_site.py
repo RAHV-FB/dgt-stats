@@ -513,14 +513,22 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     for outcome, rows in calibration.groupby("outcome"):
         worst = rows[rows.decile < rows.decile.max()].miss.abs().idxmax()
         row = calibration.loc[worst]
-        # Two decimals, so that the shares as printed agree with the gap given beside them.
-        observed = re.escape(components._fmt_pct(float(row.observed), 2))
-        predicted = re.escape(components._fmt_pct(float(row.predicted), 2))
-        assert re.search(rf"{observed}( observed)? against {predicted}", notes), outcome
-        printed = float(components._fmt_pct(float(row.observed), 2)[:-1]) / float(
-            components._fmt_pct(float(row.predicted), 2)[:-1]
+        # Two decimals, or more where the shares are a few tenths of a per cent, so that the
+        # shares as printed agree with the gap given beside them.
+        printed = {
+            decimals: float(components._fmt_pct(float(row.observed), decimals)[:-1])
+            / float(components._fmt_pct(float(row.predicted), decimals)[:-1])
+            for decimals in range(2, 6)
+        }
+        decimals = next(
+            d for d, ratio in printed.items() if abs(ratio - 1 - float(row.miss)) < 0.01
         )
-        assert abs(printed - 1 - float(row.miss)) < 0.01, outcome
+        observed = re.escape(components._fmt_pct(float(row.observed), decimals))
+        predicted = re.escape(components._fmt_pct(float(row.predicted), decimals))
+        assert re.search(rf"{observed}( observed)? against {predicted}", notes), outcome
+        gap = components._fmt_pct(abs(float(row.miss)), 0)
+        more = "more" if float(row.miss) > 0 else "less"
+        assert re.search(rf"{predicted}( fitted)? \({re.escape(gap)} {more}\)", notes), outcome
     assert "every tenth's observed share is within half of its fitted share" in notes
     assert "improve little" not in text + notes
     # The full coefficient table is linked, not printed, and the download list stays short.

@@ -1156,6 +1156,8 @@ def _regional_breaks() -> str:
     after = slice(other_year, last)
     rest = "rest of Spain"
     overturn_until, fall_from = dgt_coding.BASQUE_OVERTURN_UNTIL, dgt_coding.BASQUE_FALL_FROM
+    # The one year of the Basque records' lighting, weather and surface "not specified".
+    blank_year = dgt_coding.basque_not_specified_year(places)
     # What the Basque records' crash types do to the regressions: each crash type's odds ratio
     # refitted without them (``models.REGIMES``), the largest move rounded up to a whole per cent.
     refits = read_table("q3_regime_sensitivity")
@@ -1331,9 +1333,10 @@ def _regional_breaks() -> str:
         "without the Basque Country's records, no crash type's odds ratio moves by more than "
         f"{_fmt_pct(basque_type_move, 0)} (for a death, a run-off or overturn "
         f"{_regime_move(basque_types, 'run-off or overturn')} and a fall "
-        f"{_regime_move(basque_types, 'fall')}). In {last} they give lighting, weather and "
+        f"{_regime_move(basque_types, 'fall')}). In {blank_year} they give lighting, weather and "
         "surface “not specified” to "
-        f"{_fmt_int(int(count(basque, 'lighting_not_specified').loc[last]))} crashes each.</li>"
+        f"{_fmt_int(int(count(basque, 'lighting_not_specified').loc[blank_year]))} crashes "
+        "each.</li>"
         "<li>Andalusia's records give the weather “unknown” to "
         f"{_pct_range(share(andalusia, 'weather_unknown').loc[early])} of their crashes a year "
         f"in {first}–{early_last} and the road surface to "

@@ -35,6 +35,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 1,Araba/Álava,00000,,2024,interurban road,weather,Weather,46,193,0,0,0,0,0,,False,1,False
 1,Araba/Álava,00000,,2024,interurban road,surface,Road surface,46,193,0,0,0,0,0,,False,1,False
 1,Araba/Álava,00000,,2024,interurban road,alignment,Alignment,46,193,2,5,7,0.0434783,0.0259067,1.67826,True,0.622562,False
+1,Araba/Álava,00000,,2025,interurban road,lighting,Lighting,55,222,0,0,0,0,0,,False,1,False
+1,Araba/Álava,00000,,2025,interurban road,weather,Weather,55,222,0,0,0,0,0,,False,1,False
+1,Araba/Álava,00000,,2025,interurban road,surface,Road surface,55,222,0,0,0,0,0,,False,1,False
+1,Araba/Álava,00000,,2025,interurban road,alignment,Alignment,55,222,0,6,6,0,0.027027,0,True,0.602462,False
 1,Araba/Álava,01059,Vitoria-Gasteiz,2017,street,lighting,Lighting,46,660,0,0,0,0,0,,False,1,False
 1,Araba/Álava,01059,Vitoria-Gasteiz,2017,street,weather,Weather,46,660,0,5,5,0,0.00757576,0,False,1,False
 1,Araba/Álava,01059,Vitoria-Gasteiz,2017,street,surface,Road surface,46,660,0,0,0,0,0,,False,1,False
@@ -67,6 +71,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 1,Araba/Álava,01059,Vitoria-Gasteiz,2024,street,weather,Weather,37,425,13,144,157,0.351351,0.338824,1.03697,False,0.858345,False
 1,Araba/Álava,01059,Vitoria-Gasteiz,2024,street,surface,Road surface,37,425,12,149,161,0.324324,0.350588,0.925086,False,0.857937,False
 1,Araba/Álava,01059,Vitoria-Gasteiz,2024,street,alignment,Alignment,37,425,0,0,0,0,0,,False,1,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2025,street,lighting,Lighting,40,239,0,0,0,0,0,,False,1,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2025,street,weather,Weather,40,239,29,169,198,0.725,0.707113,1.0253,False,1,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2025,street,surface,Road surface,40,239,35,196,231,0.875,0.820084,1.06696,False,0.500608,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2025,street,alignment,Alignment,40,239,0,0,0,0,0,,False,1,False
 2,Albacete,00000,,2017,interurban road,lighting,Lighting,31,52,0,0,0,0,0,,False,1,False
 2,Albacete,00000,,2017,interurban road,weather,Weather,31,52,0,0,0,0,0,,False,1,False
 2,Albacete,00000,,2017,interurban road,surface,Road surface,31,52,0,0,0,0,0,,False,1,False
@@ -79,6 +87,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 2,Albacete,00000,,2023,interurban road,weather,Weather,34,98,0,0,0,0,0,,False,1,False
 2,Albacete,00000,,2023,interurban road,surface,Road surface,34,98,0,1,1,0,0.0102041,0,True,1,False
 2,Albacete,00000,,2023,interurban road,alignment,Alignment,34,98,1,2,3,0.0294118,0.0204082,1.44118,False,1,False
+2,Albacete,00000,,2025,interurban road,lighting,Lighting,34,146,0,0,0,0,0,,False,1,False
+2,Albacete,00000,,2025,interurban road,weather,Weather,34,146,0,3,3,0,0.0205479,0,True,1,False
+2,Albacete,00000,,2025,interurban road,surface,Road surface,34,146,1,0,1,0.0294118,0,,False,0.188889,False
+2,Albacete,00000,,2025,interurban road,alignment,Alignment,34,146,0,2,2,0,0.0136986,0,True,1,False
 2,Albacete,02003,,2018,street,lighting,Lighting,36,356,0,0,0,0,0,,False,1,False
 2,Albacete,02003,,2018,street,weather,Weather,36,356,0,3,3,0,0.00842697,0,False,1,False
 2,Albacete,02003,,2018,street,surface,Road surface,36,356,0,2,2,0,0.00561798,0,False,1,False
@@ -95,10 +107,18 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 2,Albacete,02003,,2024,street,weather,Weather,36,392,0,7,7,0,0.0178571,0,True,1,False
 2,Albacete,02003,,2024,street,surface,Road surface,36,392,0,6,6,0,0.0153061,0,True,1,False
 2,Albacete,02003,,2024,street,alignment,Alignment,36,392,0,0,0,0,0,,False,1,False
+2,Albacete,02003,,2025,street,lighting,Lighting,39,385,0,0,0,0,0,,False,1,False
+2,Albacete,02003,,2025,street,weather,Weather,39,385,1,7,8,0.025641,0.0181818,1.41026,False,0.540995,False
+2,Albacete,02003,,2025,street,surface,Road surface,39,385,0,5,5,0,0.012987,0,True,1,False
+2,Albacete,02003,,2025,street,alignment,Alignment,39,385,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,00000,,2019,interurban road,lighting,Lighting,34,133,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,00000,,2019,interurban road,weather,Weather,34,133,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,00000,,2019,interurban road,surface,Road surface,34,133,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,00000,,2019,interurban road,alignment,Alignment,34,133,0,2,2,0,0.0150376,0,True,1,False
+3,Alicante/Alacant,00000,,2025,interurban road,lighting,Lighting,33,139,0,0,0,0,0,,False,1,False
+3,Alicante/Alacant,00000,,2025,interurban road,weather,Weather,33,139,0,0,0,0,0,,False,1,False
+3,Alicante/Alacant,00000,,2025,interurban road,surface,Road surface,33,139,1,0,1,0.030303,0,,False,0.19186,False
+3,Alicante/Alacant,00000,,2025,interurban road,alignment,Alignment,33,139,0,1,1,0,0.00719424,0,False,1,False
 3,Alicante/Alacant,03014,,2016,street,lighting,Lighting,34,11,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,03014,,2016,street,weather,Weather,34,11,1,0,1,0.0294118,0,,False,1,False
 3,Alicante/Alacant,03014,,2016,street,surface,Road surface,34,11,0,0,0,0,0,,False,1,False
@@ -131,6 +151,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 3,Alicante/Alacant,03014,,2024,street,weather,Weather,66,326,3,5,8,0.0454545,0.0153374,2.96364,True,0.136035,False
 3,Alicante/Alacant,03014,,2024,street,surface,Road surface,66,326,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,03014,,2024,street,alignment,Alignment,66,326,0,0,0,0,0,,False,1,False
+3,Alicante/Alacant,03014,,2025,street,lighting,Lighting,148,437,0,0,0,0,0,,False,1,False
+3,Alicante/Alacant,03014,,2025,street,weather,Weather,148,437,0,61,61,0,0.139588,0,True,8.81454e-09,False
+3,Alicante/Alacant,03014,,2025,street,surface,Road surface,148,437,0,12,12,0,0.02746,0,True,0.0433591,False
+3,Alicante/Alacant,03014,,2025,street,alignment,Alignment,148,437,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,03031,,2016,street,lighting,Lighting,34,259,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,03031,,2016,street,weather,Weather,34,259,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,03031,,2016,street,surface,Road surface,34,259,0,0,0,0,0,,False,1,False
@@ -139,6 +163,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 3,Alicante/Alacant,03031,,2017,street,weather,Weather,33,222,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,03031,,2017,street,surface,Road surface,33,222,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,03031,,2017,street,alignment,Alignment,33,222,0,0,0,0,0,,False,1,False
+3,Alicante/Alacant,03031,,2025,street,lighting,Lighting,32,240,0,0,0,0,0,,False,1,False
+3,Alicante/Alacant,03031,,2025,street,weather,Weather,32,240,0,1,1,0,0.00416667,0,False,1,False
+3,Alicante/Alacant,03031,,2025,street,surface,Road surface,32,240,0,1,1,0,0.00416667,0,False,1,False
+3,Alicante/Alacant,03031,,2025,street,alignment,Alignment,32,240,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,03065,,2017,street,lighting,Lighting,35,605,0,0,0,0,0,,False,1,False
 3,Alicante/Alacant,03065,,2017,street,weather,Weather,35,605,0,19,19,0,0.031405,0,True,0.61694,False
 3,Alicante/Alacant,03065,,2017,street,surface,Road surface,35,605,0,5,5,0,0.00826446,0,False,1,False
@@ -159,6 +187,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 4,Almería,04013,,2023,street,weather,Weather,32,319,0,2,2,0,0.00626959,0,False,1,False
 4,Almería,04013,,2023,street,surface,Road surface,32,319,0,2,2,0,0.00626959,0,False,1,False
 4,Almería,04013,,2023,street,alignment,Alignment,32,319,0,0,0,0,0,,False,1,False
+4,Almería,04013,,2025,street,lighting,Lighting,32,362,0,0,0,0,0,,False,1,False
+4,Almería,04013,,2025,street,weather,Weather,32,362,0,2,2,0,0.00552486,0,False,1,False
+4,Almería,04013,,2025,street,surface,Road surface,32,362,0,1,1,0,0.00276243,0,False,1,False
+4,Almería,04013,,2025,street,alignment,Alignment,32,362,0,0,0,0,0,,False,1,False
 5,Ávila,00000,,2016,interurban road,lighting,Lighting,36,176,0,0,0,0,0,,False,1,False
 5,Ávila,00000,,2016,interurban road,weather,Weather,36,176,0,0,0,0,0,,False,1,False
 5,Ávila,00000,,2016,interurban road,surface,Road surface,36,176,0,0,0,0,0,,False,1,False
@@ -211,6 +243,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 6,Badajoz,00000,,2024,interurban road,weather,Weather,43,145,0,1,1,0,0.00689655,0,False,1,False
 6,Badajoz,00000,,2024,interurban road,surface,Road surface,43,145,0,1,1,0,0.00689655,0,False,1,False
 6,Badajoz,00000,,2024,interurban road,alignment,Alignment,43,145,0,2,2,0,0.0137931,0,True,1,False
+6,Badajoz,00000,,2025,interurban road,lighting,Lighting,38,153,0,0,0,0,0,,False,1,False
+6,Badajoz,00000,,2025,interurban road,weather,Weather,38,153,0,2,2,0,0.0130719,0,True,1,False
+6,Badajoz,00000,,2025,interurban road,surface,Road surface,38,153,0,2,2,0,0.0130719,0,True,1,False
+6,Badajoz,00000,,2025,interurban road,alignment,Alignment,38,153,0,3,3,0,0.0196078,0,True,1,False
 6,Badajoz,06015,,2017,street,lighting,Lighting,33,342,0,0,0,0,0,,False,1,False
 6,Badajoz,06015,,2017,street,weather,Weather,33,342,0,0,0,0,0,,False,1,False
 6,Badajoz,06015,,2017,street,surface,Road surface,33,342,0,1,1,0,0.00292398,0,False,1,False
@@ -223,6 +259,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 6,Badajoz,06015,,2023,street,weather,Weather,30,307,0,1,1,0,0.00325733,0,False,1,False
 6,Badajoz,06015,,2023,street,surface,Road surface,30,307,0,2,2,0,0.00651466,0,False,1,False
 6,Badajoz,06015,,2023,street,alignment,Alignment,30,307,0,0,0,0,0,,False,1,False
+7,"Balears, Illes",00000,,2025,interurban road,lighting,Lighting,35,95,0,0,0,0,0,,False,1,False
+7,"Balears, Illes",00000,,2025,interurban road,weather,Weather,35,95,0,3,3,0,0.0315789,0,True,0.563185,False
+7,"Balears, Illes",00000,,2025,interurban road,surface,Road surface,35,95,0,1,1,0,0.0105263,0,True,1,False
+7,"Balears, Illes",00000,,2025,interurban road,alignment,Alignment,35,95,0,3,3,0,0.0315789,0,True,0.563185,False
 7,"Balears, Illes",07040,,2016,street,lighting,Lighting,61,1368,0,0,0,0,0,,False,1,False
 7,"Balears, Illes",07040,,2016,street,weather,Weather,61,1368,0,10,10,0,0.00730994,0,False,1,False
 7,"Balears, Illes",07040,,2016,street,surface,Road surface,61,1368,0,8,8,0,0.00584795,0,False,1,False
@@ -259,6 +299,14 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 7,"Balears, Illes",07040,,2024,street,weather,Weather,52,790,0,2,2,0,0.00253165,0,False,1,False
 7,"Balears, Illes",07040,,2024,street,surface,Road surface,52,790,0,2,2,0,0.00253165,0,False,1,False
 7,"Balears, Illes",07040,,2024,street,alignment,Alignment,52,790,0,0,0,0,0,,False,1,False
+7,"Balears, Illes",07040,,2025,interurban road,lighting,Lighting,37,222,0,0,0,0,0,,False,1,False
+7,"Balears, Illes",07040,,2025,interurban road,weather,Weather,37,222,0,1,1,0,0.0045045,0,False,1,False
+7,"Balears, Illes",07040,,2025,interurban road,surface,Road surface,37,222,0,1,1,0,0.0045045,0,False,1,False
+7,"Balears, Illes",07040,,2025,interurban road,alignment,Alignment,37,222,0,1,1,0,0.0045045,0,False,1,False
+7,"Balears, Illes",07040,,2025,street,lighting,Lighting,66,781,0,0,0,0,0,,False,1,False
+7,"Balears, Illes",07040,,2025,street,weather,Weather,66,781,0,17,17,0,0.021767,0,True,0.635744,False
+7,"Balears, Illes",07040,,2025,street,surface,Road surface,66,781,0,12,12,0,0.0153649,0,True,0.614025,False
+7,"Balears, Illes",07040,,2025,street,alignment,Alignment,66,781,0,0,0,0,0,,False,1,False
 9,Burgos,00000,,2016,interurban road,lighting,Lighting,79,181,0,0,0,0,0,,False,1,False
 9,Burgos,00000,,2016,interurban road,weather,Weather,79,181,1,1,2,0.0126582,0.00552486,2.29114,False,0.516187,False
 9,Burgos,00000,,2016,interurban road,surface,Road surface,79,181,1,1,2,0.0126582,0.00552486,2.29114,False,0.516187,False
@@ -295,6 +343,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 9,Burgos,00000,,2024,interurban road,weather,Weather,46,173,0,1,1,0,0.00578035,0,False,1,False
 9,Burgos,00000,,2024,interurban road,surface,Road surface,46,173,0,0,0,0,0,,False,1,False
 9,Burgos,00000,,2024,interurban road,alignment,Alignment,46,173,0,0,0,0,0,,False,1,False
+9,Burgos,00000,,2025,interurban road,lighting,Lighting,57,154,0,0,0,0,0,,False,1,False
+9,Burgos,00000,,2025,interurban road,weather,Weather,57,154,0,0,0,0,0,,False,1,False
+9,Burgos,00000,,2025,interurban road,surface,Road surface,57,154,0,0,0,0,0,,False,1,False
+9,Burgos,00000,,2025,interurban road,alignment,Alignment,57,154,0,0,0,0,0,,False,1,False
 9,Burgos,09059,,2016,street,lighting,Lighting,35,395,0,0,0,0,0,,False,1,False
 9,Burgos,09059,,2016,street,weather,Weather,35,395,0,5,5,0,0.0126582,0,True,1,False
 9,Burgos,09059,,2016,street,surface,Road surface,35,395,0,1,1,0,0.00253165,0,False,1,False
@@ -319,6 +371,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 9,Burgos,09059,,2024,street,weather,Weather,37,270,2,10,12,0.0540541,0.037037,1.45946,False,0.643843,False
 9,Burgos,09059,,2024,street,surface,Road surface,37,270,0,0,0,0,0,,False,1,False
 9,Burgos,09059,,2024,street,alignment,Alignment,37,270,0,0,0,0,0,,False,1,False
+9,Burgos,09059,,2025,street,lighting,Lighting,37,243,0,0,0,0,0,,False,1,False
+9,Burgos,09059,,2025,street,weather,Weather,37,243,0,9,9,0,0.037037,0,True,0.612101,False
+9,Burgos,09059,,2025,street,surface,Road surface,37,243,0,5,5,0,0.0205761,0,True,1,False
+9,Burgos,09059,,2025,street,alignment,Alignment,37,243,0,0,0,0,0,,False,1,False
 10,Cáceres,00000,,2016,interurban road,lighting,Lighting,31,157,0,0,0,0,0,,False,1,False
 10,Cáceres,00000,,2016,interurban road,weather,Weather,31,157,0,1,1,0,0.00636943,0,False,1,False
 10,Cáceres,00000,,2016,interurban road,surface,Road surface,31,157,0,0,0,0,0,,False,1,False
@@ -351,6 +407,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 10,Cáceres,00000,,2023,interurban road,weather,Weather,48,139,0,2,2,0,0.0143885,0,True,1,False
 10,Cáceres,00000,,2023,interurban road,surface,Road surface,48,139,0,1,1,0,0.00719424,0,False,1,False
 10,Cáceres,00000,,2023,interurban road,alignment,Alignment,48,139,0,2,2,0,0.0143885,0,True,1,False
+10,Cáceres,00000,,2025,interurban road,lighting,Lighting,37,131,0,0,0,0,0,,False,1,False
+10,Cáceres,00000,,2025,interurban road,weather,Weather,37,131,1,1,2,0.027027,0.00763359,3.54054,False,0.393,False
+10,Cáceres,00000,,2025,interurban road,surface,Road surface,37,131,1,1,2,0.027027,0.00763359,3.54054,False,0.393,False
+10,Cáceres,00000,,2025,interurban road,alignment,Alignment,37,131,0,0,0,0,0,,False,1,False
 11,Cádiz,11015,,2023,street,lighting,Lighting,30,77,0,0,0,0,0,,False,1,False
 11,Cádiz,11015,,2023,street,weather,Weather,30,77,0,0,0,0,0,,False,1,False
 11,Cádiz,11015,,2023,street,surface,Road surface,30,77,0,0,0,0,0,,False,1,False
@@ -411,6 +471,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 12,Castellón/Castelló,00000,,2024,interurban road,weather,Weather,48,157,1,2,3,0.0208333,0.0127389,1.63542,True,0.552827,False
 12,Castellón/Castelló,00000,,2024,interurban road,surface,Road surface,48,157,0,0,0,0,0,,False,1,False
 12,Castellón/Castelló,00000,,2024,interurban road,alignment,Alignment,48,157,0,2,2,0,0.0127389,0,True,1,False
+12,Castellón/Castelló,00000,,2025,interurban road,lighting,Lighting,41,162,0,0,0,0,0,,False,1,False
+12,Castellón/Castelló,00000,,2025,interurban road,weather,Weather,41,162,0,1,1,0,0.00617284,0,False,1,False
+12,Castellón/Castelló,00000,,2025,interurban road,surface,Road surface,41,162,0,0,0,0,0,,False,1,False
+12,Castellón/Castelló,00000,,2025,interurban road,alignment,Alignment,41,162,0,1,1,0,0.00617284,0,False,1,False
 12,Castellón/Castelló,12040,,2020,street,lighting,Lighting,38,10,0,0,0,0,0,,False,1,False
 12,Castellón/Castelló,12040,,2020,street,weather,Weather,38,10,0,0,0,0,0,,False,1,False
 12,Castellón/Castelló,12040,,2020,street,surface,Road surface,38,10,0,0,0,0,0,,False,1,False
@@ -431,6 +495,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 12,Castellón/Castelló,12040,,2024,street,weather,Weather,30,17,0,1,1,0,0.0588235,0,True,0.361702,False
 12,Castellón/Castelló,12040,,2024,street,surface,Road surface,30,17,0,0,0,0,0,,False,1,False
 12,Castellón/Castelló,12040,,2024,street,alignment,Alignment,30,17,0,0,0,0,0,,False,1,False
+12,Castellón/Castelló,12040,,2025,street,lighting,Lighting,40,24,0,0,0,0,0,,False,1,False
+12,Castellón/Castelló,12040,,2025,street,weather,Weather,40,24,0,0,0,0,0,,False,1,False
+12,Castellón/Castelló,12040,,2025,street,surface,Road surface,40,24,0,0,0,0,0,,False,1,False
+12,Castellón/Castelló,12040,,2025,street,alignment,Alignment,40,24,0,0,0,0,0,,False,1,False
 14,Córdoba,00000,,2019,interurban road,lighting,Lighting,37,141,0,0,0,0,0,,False,1,False
 14,Córdoba,00000,,2019,interurban road,weather,Weather,37,141,0,0,0,0,0,,False,1,False
 14,Córdoba,00000,,2019,interurban road,surface,Road surface,37,141,0,1,1,0,0.0070922,0,False,1,False
@@ -439,6 +507,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 14,Córdoba,00000,,2022,interurban road,weather,Weather,37,99,0,0,0,0,0,,False,1,False
 14,Córdoba,00000,,2022,interurban road,surface,Road surface,37,99,0,0,0,0,0,,False,1,False
 14,Córdoba,00000,,2022,interurban road,alignment,Alignment,37,99,1,1,2,0.027027,0.010101,2.67568,True,0.471569,False
+14,Córdoba,00000,,2025,interurban road,lighting,Lighting,35,116,0,0,0,0,0,,False,1,False
+14,Córdoba,00000,,2025,interurban road,weather,Weather,35,116,0,0,0,0,0,,False,1,False
+14,Córdoba,00000,,2025,interurban road,surface,Road surface,35,116,0,0,0,0,0,,False,1,False
+14,Córdoba,00000,,2025,interurban road,alignment,Alignment,35,116,0,0,0,0,0,,False,1,False
 14,Córdoba,14021,,2016,street,lighting,Lighting,67,599,0,0,0,0,0,,False,1,False
 14,Córdoba,14021,,2016,street,weather,Weather,67,599,0,9,9,0,0.015025,0,True,0.609471,False
 14,Córdoba,14021,,2016,street,surface,Road surface,67,599,0,8,8,0,0.0133556,0,True,1,False
@@ -471,6 +543,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 14,Córdoba,14021,,2023,street,weather,Weather,49,290,0,8,8,0,0.0275862,0,True,0.608325,False
 14,Córdoba,14021,,2023,street,surface,Road surface,49,290,0,6,6,0,0.0206897,0,True,0.598758,False
 14,Córdoba,14021,,2023,street,alignment,Alignment,49,290,0,0,0,0,0,,False,1,False
+14,Córdoba,14021,,2025,street,lighting,Lighting,37,209,0,0,0,0,0,,False,1,False
+14,Córdoba,14021,,2025,street,weather,Weather,37,209,0,1,1,0,0.00478469,0,False,1,False
+14,Córdoba,14021,,2025,street,surface,Road surface,37,209,0,2,2,0,0.00956938,0,False,1,False
+14,Córdoba,14021,,2025,street,alignment,Alignment,37,209,0,0,0,0,0,,False,1,False
 15,"Coruña, A",00000,,2016,interurban road,lighting,Lighting,64,134,0,0,0,0,0,,False,1,False
 15,"Coruña, A",00000,,2016,interurban road,weather,Weather,64,134,0,0,0,0,0,,False,1,False
 15,"Coruña, A",00000,,2016,interurban road,surface,Road surface,64,134,0,0,0,0,0,,False,1,False
@@ -507,6 +583,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 15,"Coruña, A",00000,,2024,interurban road,weather,Weather,43,179,0,4,4,0,0.0223464,0,True,1,False
 15,"Coruña, A",00000,,2024,interurban road,surface,Road surface,43,179,0,2,2,0,0.0111732,0,True,1,False
 15,"Coruña, A",00000,,2024,interurban road,alignment,Alignment,43,179,0,4,4,0,0.0223464,0,True,1,False
+15,"Coruña, A",00000,,2025,interurban road,lighting,Lighting,49,183,0,0,0,0,0,,False,1,False
+15,"Coruña, A",00000,,2025,interurban road,weather,Weather,49,183,0,0,0,0,0,,False,1,False
+15,"Coruña, A",00000,,2025,interurban road,surface,Road surface,49,183,0,0,0,0,0,,False,1,False
+15,"Coruña, A",00000,,2025,interurban road,alignment,Alignment,49,183,0,0,0,0,0,,False,1,False
 15,"Coruña, A",15030,,2016,street,lighting,Lighting,41,334,0,0,0,0,0,,False,1,False
 15,"Coruña, A",15030,,2016,street,weather,Weather,41,334,0,0,0,0,0,,False,1,False
 15,"Coruña, A",15030,,2016,street,surface,Road surface,41,334,0,0,0,0,0,,False,1,False
@@ -539,6 +619,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 15,"Coruña, A",15030,,2024,street,weather,Weather,33,214,0,8,8,0,0.0373832,0,True,0.602253,False
 15,"Coruña, A",15030,,2024,street,surface,Road surface,33,214,0,7,7,0,0.0327103,0,True,0.598429,False
 15,"Coruña, A",15030,,2024,street,alignment,Alignment,33,214,0,0,0,0,0,,False,1,False
+15,"Coruña, A",15030,,2025,street,lighting,Lighting,35,143,0,0,0,0,0,,False,1,False
+15,"Coruña, A",15030,,2025,street,weather,Weather,35,143,2,4,6,0.0571429,0.027972,2.04286,True,0.336217,False
+15,"Coruña, A",15030,,2025,street,surface,Road surface,35,143,1,3,4,0.0285714,0.020979,1.3619,False,1,False
+15,"Coruña, A",15030,,2025,street,alignment,Alignment,35,143,0,0,0,0,0,,False,1,False
 15,"Coruña, A",15078,,2017,street,lighting,Lighting,30,172,0,0,0,0,0,,False,1,False
 15,"Coruña, A",15078,,2017,street,weather,Weather,30,172,0,2,2,0,0.0116279,0,True,1,False
 15,"Coruña, A",15078,,2017,street,surface,Road surface,30,172,0,1,1,0,0.00581395,0,False,1,False
@@ -579,6 +663,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 16,Cuenca,00000,,2024,interurban road,weather,Weather,44,130,0,1,1,0,0.00769231,0,False,1,False
 16,Cuenca,00000,,2024,interurban road,surface,Road surface,44,130,0,0,0,0,0,,False,1,False
 16,Cuenca,00000,,2024,interurban road,alignment,Alignment,44,130,0,1,1,0,0.00769231,0,False,1,False
+16,Cuenca,00000,,2025,interurban road,lighting,Lighting,56,125,0,0,0,0,0,,False,1,False
+16,Cuenca,00000,,2025,interurban road,weather,Weather,56,125,0,0,0,0,0,,False,1,False
+16,Cuenca,00000,,2025,interurban road,surface,Road surface,56,125,0,0,0,0,0,,False,1,False
+16,Cuenca,00000,,2025,interurban road,alignment,Alignment,56,125,0,1,1,0,0.008,0,False,1,False
 18,Granada,00000,,2016,interurban road,lighting,Lighting,42,196,0,0,0,0,0,,False,1,False
 18,Granada,00000,,2016,interurban road,weather,Weather,42,196,0,0,0,0,0,,False,1,False
 18,Granada,00000,,2016,interurban road,surface,Road surface,42,196,0,0,0,0,0,,False,1,False
@@ -599,6 +687,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 18,Granada,00000,,2024,interurban road,weather,Weather,39,162,1,1,2,0.025641,0.00617284,4.15385,False,0.351194,False
 18,Granada,00000,,2024,interurban road,surface,Road surface,39,162,0,1,1,0,0.00617284,0,False,1,False
 18,Granada,00000,,2024,interurban road,alignment,Alignment,39,162,0,0,0,0,0,,False,1,False
+18,Granada,00000,,2025,interurban road,lighting,Lighting,37,193,0,0,0,0,0,,False,1,False
+18,Granada,00000,,2025,interurban road,weather,Weather,37,193,0,4,4,0,0.0207254,0,True,1,False
+18,Granada,00000,,2025,interurban road,surface,Road surface,37,193,0,0,0,0,0,,False,1,False
+18,Granada,00000,,2025,interurban road,alignment,Alignment,37,193,0,2,2,0,0.0103627,0,True,1,False
 18,Granada,18087,,2016,street,lighting,Lighting,56,659,0,0,0,0,0,,False,1,False
 18,Granada,18087,,2016,street,weather,Weather,56,659,0,1,1,0,0.00151745,0,False,1,False
 18,Granada,18087,,2016,street,surface,Road surface,56,659,0,0,0,0,0,,False,1,False
@@ -627,6 +719,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 18,Granada,18087,,2022,street,weather,Weather,33,507,0,3,3,0,0.00591716,0,False,1,False
 18,Granada,18087,,2022,street,surface,Road surface,33,507,0,1,1,0,0.00197239,0,False,1,False
 18,Granada,18087,,2022,street,alignment,Alignment,33,507,0,0,0,0,0,,False,1,False
+18,Granada,18087,,2025,street,lighting,Lighting,37,544,0,0,0,0,0,,False,1,False
+18,Granada,18087,,2025,street,weather,Weather,37,544,1,14,15,0.027027,0.0257353,1.05019,False,1,False
+18,Granada,18087,,2025,street,surface,Road surface,37,544,0,4,4,0,0.00735294,0,False,1,False
+18,Granada,18087,,2025,street,alignment,Alignment,37,544,0,0,0,0,0,,False,1,False
 20,Gipuzkoa,,,2016,interurban road,lighting,Lighting,128,818,0,0,0,0,0,,False,1,False
 20,Gipuzkoa,,,2016,interurban road,weather,Weather,128,818,30,193,223,0.234375,0.235941,0.993361,False,1,False
 20,Gipuzkoa,,,2016,interurban road,surface,Road surface,128,818,0,0,0,0,0,,False,1,False
@@ -647,6 +743,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 20,Gipuzkoa,00000,,2024,interurban road,weather,Weather,32,139,0,0,0,0,0,,False,1,False
 20,Gipuzkoa,00000,,2024,interurban road,surface,Road surface,32,139,0,0,0,0,0,,False,1,False
 20,Gipuzkoa,00000,,2024,interurban road,alignment,Alignment,32,139,1,3,4,0.03125,0.0215827,1.44792,False,0.566976,False
+20,Gipuzkoa,00000,,2025,interurban road,lighting,Lighting,35,145,0,0,0,0,0,,False,1,False
+20,Gipuzkoa,00000,,2025,interurban road,weather,Weather,35,145,0,0,0,0,0,,False,1,False
+20,Gipuzkoa,00000,,2025,interurban road,surface,Road surface,35,145,0,0,0,0,0,,False,1,False
+20,Gipuzkoa,00000,,2025,interurban road,alignment,Alignment,35,145,2,6,8,0.0571429,0.0413793,1.38095,False,0.653893,False
 20,Gipuzkoa,20069,Donostia/San Sebastián,2016,street,lighting,Lighting,45,846,0,0,0,0,0,,False,1,False
 20,Gipuzkoa,20069,Donostia/San Sebastián,2016,street,weather,Weather,45,846,45,844,889,1,0.997636,1.00237,False,1,False
 20,Gipuzkoa,20069,Donostia/San Sebastián,2016,street,surface,Road surface,45,846,45,844,889,1,0.997636,1.00237,False,1,False
@@ -683,6 +783,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 20,Gipuzkoa,20069,Donostia/San Sebastián,2024,street,weather,Weather,38,467,19,447,466,0.5,0.957173,0.522371,True,8.38209e-14,True
 20,Gipuzkoa,20069,Donostia/San Sebastián,2024,street,surface,Road surface,38,467,19,450,469,0.5,0.963597,0.518889,True,1.17599e-14,True
 20,Gipuzkoa,20069,Donostia/San Sebastián,2024,street,alignment,Alignment,38,467,0,0,0,0,0,,False,1,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2025,street,lighting,Lighting,45,288,0,0,0,0,0,,False,1,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2025,street,weather,Weather,45,288,12,116,128,0.266667,0.402778,0.662069,True,0.0992974,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2025,street,surface,Road surface,45,288,13,131,144,0.288889,0.454861,0.635115,True,0.0512664,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2025,street,alignment,Alignment,45,288,0,0,0,0,0,,False,1,False
 21,Huelva,00000,,2018,interurban road,lighting,Lighting,30,96,0,0,0,0,0,,False,1,False
 21,Huelva,00000,,2018,interurban road,weather,Weather,30,96,0,3,3,0,0.03125,0,True,1,False
 21,Huelva,00000,,2018,interurban road,surface,Road surface,30,96,0,1,1,0,0.0104167,0,True,1,False
@@ -695,6 +799,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 21,Huelva,00000,,2024,interurban road,weather,Weather,31,126,0,0,0,0,0,,False,1,False
 21,Huelva,00000,,2024,interurban road,surface,Road surface,31,126,1,0,1,0.0322581,0,,False,0.197452,False
 21,Huelva,00000,,2024,interurban road,alignment,Alignment,31,126,1,0,1,0.0322581,0,,False,0.197452,False
+21,Huelva,00000,,2025,interurban road,lighting,Lighting,30,107,0,0,0,0,0,,False,1,False
+21,Huelva,00000,,2025,interurban road,weather,Weather,30,107,0,0,0,0,0,,False,1,False
+21,Huelva,00000,,2025,interurban road,surface,Road surface,30,107,1,0,1,0.0333333,0,,False,0.218978,False
+21,Huelva,00000,,2025,interurban road,alignment,Alignment,30,107,0,0,0,0,0,,False,1,False
 22,Huesca,00000,,2016,interurban road,lighting,Lighting,55,157,0,0,0,0,0,,False,1,False
 22,Huesca,00000,,2016,interurban road,weather,Weather,55,157,3,0,3,0.0545455,0,,False,0.0167569,False
 22,Huesca,00000,,2016,interurban road,surface,Road surface,55,157,1,1,2,0.0181818,0.00636943,2.85455,False,0.452473,False
@@ -731,6 +839,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 22,Huesca,00000,,2024,interurban road,weather,Weather,53,156,1,2,3,0.0188679,0.0128205,1.4717,False,1,False
 22,Huesca,00000,,2024,interurban road,surface,Road surface,53,156,1,0,1,0.0188679,0,,False,0.253589,False
 22,Huesca,00000,,2024,interurban road,alignment,Alignment,53,156,0,1,1,0,0.00641026,0,False,1,False
+22,Huesca,00000,,2025,interurban road,lighting,Lighting,57,220,0,0,0,0,0,,False,1,False
+22,Huesca,00000,,2025,interurban road,weather,Weather,57,220,1,4,5,0.0175439,0.0181818,0.964912,False,1,False
+22,Huesca,00000,,2025,interurban road,surface,Road surface,57,220,1,1,2,0.0175439,0.00454545,3.85965,False,0.369801,False
+22,Huesca,00000,,2025,interurban road,alignment,Alignment,57,220,0,0,0,0,0,,False,1,False
 24,León,00000,,2016,interurban road,lighting,Lighting,88,313,0,0,0,0,0,,False,1,False
 24,León,00000,,2016,interurban road,weather,Weather,88,313,1,0,1,0.0113636,0,,False,0.219451,False
 24,León,00000,,2016,interurban road,surface,Road surface,88,313,1,2,3,0.0113636,0.00638978,1.77841,False,0.52545,False
@@ -767,6 +879,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 24,León,00000,,2024,interurban road,weather,Weather,63,181,0,0,0,0,0,,False,1,False
 24,León,00000,,2024,interurban road,surface,Road surface,63,181,0,1,1,0,0.00552486,0,False,1,False
 24,León,00000,,2024,interurban road,alignment,Alignment,63,181,0,1,1,0,0.00552486,0,False,1,False
+24,León,00000,,2025,interurban road,lighting,Lighting,49,139,0,0,0,0,0,,False,1,False
+24,León,00000,,2025,interurban road,weather,Weather,49,139,0,0,0,0,0,,False,1,False
+24,León,00000,,2025,interurban road,surface,Road surface,49,139,0,0,0,0,0,,False,1,False
+24,León,00000,,2025,interurban road,alignment,Alignment,49,139,1,0,1,0.0204082,0,,False,0.260638,False
 24,León,24089,,2016,street,lighting,Lighting,32,165,0,0,0,0,0,,False,1,False
 24,León,24089,,2016,street,weather,Weather,32,165,1,0,1,0.03125,0,,False,0.162437,False
 24,León,24089,,2016,street,surface,Road surface,32,165,0,0,0,0,0,,False,1,False
@@ -791,6 +907,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 26,"Rioja, La",00000,,2024,interurban road,weather,Weather,35,99,0,1,1,0,0.010101,0,True,1,False
 26,"Rioja, La",00000,,2024,interurban road,surface,Road surface,35,99,0,0,0,0,0,,False,1,False
 26,"Rioja, La",00000,,2024,interurban road,alignment,Alignment,35,99,0,0,0,0,0,,False,1,False
+26,"Rioja, La",00000,,2025,interurban road,lighting,Lighting,31,130,0,0,0,0,0,,False,1,False
+26,"Rioja, La",00000,,2025,interurban road,weather,Weather,31,130,0,2,2,0,0.0153846,0,True,1,False
+26,"Rioja, La",00000,,2025,interurban road,surface,Road surface,31,130,0,1,1,0,0.00769231,0,False,1,False
+26,"Rioja, La",00000,,2025,interurban road,alignment,Alignment,31,130,0,2,2,0,0.0153846,0,True,1,False
 26,"Rioja, La",26089,,2016,street,lighting,Lighting,32,342,0,0,0,0,0,,False,1,False
 26,"Rioja, La",26089,,2016,street,weather,Weather,32,342,0,2,2,0,0.00584795,0,False,1,False
 26,"Rioja, La",26089,,2016,street,surface,Road surface,32,342,0,0,0,0,0,,False,1,False
@@ -807,6 +927,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 26,"Rioja, La",26089,,2024,street,weather,Weather,30,318,1,1,2,0.0333333,0.00314465,10.6,False,0.165209,False
 26,"Rioja, La",26089,,2024,street,surface,Road surface,30,318,1,1,2,0.0333333,0.00314465,10.6,False,0.165209,False
 26,"Rioja, La",26089,,2024,street,alignment,Alignment,30,318,0,0,0,0,0,,False,1,False
+26,"Rioja, La",26089,,2025,street,lighting,Lighting,30,305,0,0,0,0,0,,False,1,False
+26,"Rioja, La",26089,,2025,street,weather,Weather,30,305,0,1,1,0,0.00327869,0,False,1,False
+26,"Rioja, La",26089,,2025,street,surface,Road surface,30,305,0,2,2,0,0.00655738,0,False,1,False
+26,"Rioja, La",26089,,2025,street,alignment,Alignment,30,305,0,0,0,0,0,,False,1,False
 27,Lugo,00000,,2016,interurban road,lighting,Lighting,62,170,0,0,0,0,0,,False,1,False
 27,Lugo,00000,,2016,interurban road,weather,Weather,62,170,0,3,3,0,0.0176471,0,True,0.566468,False
 27,Lugo,00000,,2016,interurban road,surface,Road surface,62,170,0,1,1,0,0.00588235,0,False,1,False
@@ -839,6 +963,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 27,Lugo,00000,,2024,interurban road,weather,Weather,35,113,1,2,3,0.0285714,0.0176991,1.61429,True,0.55773,False
 27,Lugo,00000,,2024,interurban road,surface,Road surface,35,113,0,1,1,0,0.00884956,0,False,1,False
 27,Lugo,00000,,2024,interurban road,alignment,Alignment,35,113,0,1,1,0,0.00884956,0,False,1,False
+27,Lugo,00000,,2025,interurban road,lighting,Lighting,43,116,0,0,0,0,0,,False,1,False
+27,Lugo,00000,,2025,interurban road,weather,Weather,43,116,0,1,1,0,0.00862069,0,False,1,False
+27,Lugo,00000,,2025,interurban road,surface,Road surface,43,116,0,0,0,0,0,,False,1,False
+27,Lugo,00000,,2025,interurban road,alignment,Alignment,43,116,0,0,0,0,0,,False,1,False
 28,Madrid,00000,,2016,interurban road,lighting,Lighting,41,278,0,0,0,0,0,,False,1,False
 28,Madrid,00000,,2016,interurban road,weather,Weather,41,278,0,0,0,0,0,,False,1,False
 28,Madrid,00000,,2016,interurban road,surface,Road surface,41,278,0,0,0,0,0,,False,1,False
@@ -875,6 +1003,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 28,Madrid,00000,,2024,interurban road,weather,Weather,61,271,1,2,3,0.0163934,0.00738007,2.22131,False,0.457243,False
 28,Madrid,00000,,2024,interurban road,surface,Road surface,61,271,0,0,0,0,0,,False,1,False
 28,Madrid,00000,,2024,interurban road,alignment,Alignment,61,271,0,4,4,0,0.0147601,0,True,1,False
+28,Madrid,00000,,2025,interurban road,lighting,Lighting,57,270,0,0,0,0,0,,False,1,False
+28,Madrid,00000,,2025,interurban road,weather,Weather,57,270,1,3,4,0.0175439,0.0111111,1.57895,True,0.537013,False
+28,Madrid,00000,,2025,interurban road,surface,Road surface,57,270,1,2,3,0.0175439,0.00740741,2.36842,False,0.438174,False
+28,Madrid,00000,,2025,interurban road,alignment,Alignment,57,270,0,2,2,0,0.00740741,0,False,1,False
 28,Madrid,28079,Madrid,2016,interurban road,lighting,Lighting,56,597,0,0,0,0,0,,False,1,False
 28,Madrid,28079,Madrid,2016,interurban road,weather,Weather,56,597,0,3,3,0,0.00502513,0,False,1,False
 28,Madrid,28079,Madrid,2016,interurban road,surface,Road surface,56,597,0,0,0,0,0,,False,1,False
@@ -947,6 +1079,14 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 28,Madrid,28079,Madrid,2024,street,weather,Weather,550,8496,4,55,59,0.00727273,0.00647363,1.12344,False,0.781615,False
 28,Madrid,28079,Madrid,2024,street,surface,Road surface,550,8496,2,40,42,0.00363636,0.0047081,0.772364,False,1,False
 28,Madrid,28079,Madrid,2024,street,alignment,Alignment,550,8496,0,0,0,0,0,,False,1,False
+28,Madrid,28079,Madrid,2025,interurban road,lighting,Lighting,47,407,0,0,0,0,0,,False,1,False
+28,Madrid,28079,Madrid,2025,interurban road,weather,Weather,47,407,1,16,17,0.0212766,0.039312,0.541223,True,1,False
+28,Madrid,28079,Madrid,2025,interurban road,surface,Road surface,47,407,0,1,1,0,0.002457,0,False,1,False
+28,Madrid,28079,Madrid,2025,interurban road,alignment,Alignment,47,407,1,5,6,0.0212766,0.012285,1.73191,True,0.482917,False
+28,Madrid,28079,Madrid,2025,street,lighting,Lighting,462,8691,0,0,0,0,0,,False,1,False
+28,Madrid,28079,Madrid,2025,street,weather,Weather,462,8691,1,42,43,0.0021645,0.00483259,0.447897,False,0.724238,False
+28,Madrid,28079,Madrid,2025,street,surface,Road surface,462,8691,1,45,46,0.0021645,0.00517777,0.418038,False,0.729435,False
+28,Madrid,28079,Madrid,2025,street,alignment,Alignment,462,8691,0,0,0,0,0,,False,1,False
 29,Málaga,00000,,2016,interurban road,lighting,Lighting,34,87,0,0,0,0,0,,False,1,False
 29,Málaga,00000,,2016,interurban road,weather,Weather,34,87,0,0,0,0,0,,False,1,False
 29,Málaga,00000,,2016,interurban road,surface,Road surface,34,87,0,0,0,0,0,,False,1,False
@@ -967,6 +1107,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 29,Málaga,00000,,2024,interurban road,weather,Weather,35,110,0,2,2,0,0.0181818,0,True,1,False
 29,Málaga,00000,,2024,interurban road,surface,Road surface,35,110,0,0,0,0,0,,False,1,False
 29,Málaga,00000,,2024,interurban road,alignment,Alignment,35,110,0,0,0,0,0,,False,1,False
+29,Málaga,00000,,2025,interurban road,lighting,Lighting,34,137,0,0,0,0,0,,False,1,False
+29,Málaga,00000,,2025,interurban road,weather,Weather,34,137,0,1,1,0,0.00729927,0,False,1,False
+29,Málaga,00000,,2025,interurban road,surface,Road surface,34,137,0,0,0,0,0,,False,1,False
+29,Málaga,00000,,2025,interurban road,alignment,Alignment,34,137,0,2,2,0,0.0145985,0,True,1,False
 29,Málaga,29067,Málaga,2016,street,lighting,Lighting,47,2,0,0,0,0,0,,False,1,False
 29,Málaga,29067,Málaga,2016,street,weather,Weather,47,2,2,0,2,0.0425532,0,,False,1,False
 29,Málaga,29067,Málaga,2016,street,surface,Road surface,47,2,1,0,1,0.0212766,0,,False,1,False
@@ -1003,6 +1147,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 29,Málaga,29067,Málaga,2024,street,weather,Weather,146,2867,1,24,25,0.00684932,0.00837112,0.818208,False,1,False
 29,Málaga,29067,Málaga,2024,street,surface,Road surface,146,2867,0,7,7,0,0.00244158,0,False,1,False
 29,Málaga,29067,Málaga,2024,street,alignment,Alignment,146,2867,0,0,0,0,0,,False,1,False
+29,Málaga,29067,Málaga,2025,street,lighting,Lighting,118,3036,0,0,0,0,0,,False,1,False
+29,Málaga,29067,Málaga,2025,street,weather,Weather,118,3036,1,18,19,0.00847458,0.00592885,1.42938,False,0.516449,False
+29,Málaga,29067,Málaga,2025,street,surface,Road surface,118,3036,0,7,7,0,0.00230567,0,False,1,False
+29,Málaga,29067,Málaga,2025,street,alignment,Alignment,118,3036,0,0,0,0,0,,False,1,False
 30,Murcia,30016,,2022,street,lighting,Lighting,36,320,0,0,0,0,0,,False,1,False
 30,Murcia,30016,,2022,street,weather,Weather,36,320,0,1,1,0,0.003125,0,False,1,False
 30,Murcia,30016,,2022,street,surface,Road surface,36,320,0,1,1,0,0.003125,0,False,1,False
@@ -1015,6 +1163,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 30,Murcia,30016,,2024,street,weather,Weather,41,524,0,0,0,0,0,,False,1,False
 30,Murcia,30016,,2024,street,surface,Road surface,41,524,0,0,0,0,0,,False,1,False
 30,Murcia,30016,,2024,street,alignment,Alignment,41,524,0,0,0,0,0,,False,1,False
+30,Murcia,30016,,2025,street,lighting,Lighting,31,456,0,0,0,0,0,,False,1,False
+30,Murcia,30016,,2025,street,weather,Weather,31,456,0,0,0,0,0,,False,1,False
+30,Murcia,30016,,2025,street,surface,Road surface,31,456,0,0,0,0,0,,False,1,False
+30,Murcia,30016,,2025,street,alignment,Alignment,31,456,0,0,0,0,0,,False,1,False
 30,Murcia,30030,,2016,street,lighting,Lighting,74,1409,0,0,0,0,0,,False,1,False
 30,Murcia,30030,,2016,street,weather,Weather,74,1409,0,0,0,0,0,,False,1,False
 30,Murcia,30030,,2016,street,surface,Road surface,74,1409,0,0,0,0,0,,False,1,False
@@ -1051,6 +1203,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 30,Murcia,30030,,2024,street,weather,Weather,124,1818,0,5,5,0,0.00275028,0,False,1,False
 30,Murcia,30030,,2024,street,surface,Road surface,124,1818,0,4,4,0,0.00220022,0,False,1,False
 30,Murcia,30030,,2024,street,alignment,Alignment,124,1818,0,0,0,0,0,,False,1,False
+30,Murcia,30030,,2025,street,lighting,Lighting,99,1995,0,0,0,0,0,,False,1,False
+30,Murcia,30030,,2025,street,weather,Weather,99,1995,0,6,6,0,0.00300752,0,False,1,False
+30,Murcia,30030,,2025,street,surface,Road surface,99,1995,1,4,5,0.010101,0.00200501,5.03788,False,0.215256,False
+30,Murcia,30030,,2025,street,alignment,Alignment,99,1995,0,0,0,0,0,,False,1,False
 31,Navarra,00000,,2016,interurban road,lighting,Lighting,54,123,0,0,0,0,0,,False,1,False
 31,Navarra,00000,,2016,interurban road,weather,Weather,54,123,0,0,0,0,0,,False,1,False
 31,Navarra,00000,,2016,interurban road,surface,Road surface,54,123,0,0,0,0,0,,False,1,False
@@ -1083,6 +1239,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 31,Navarra,00000,,2024,interurban road,weather,Weather,56,123,0,0,0,0,0,,False,1,False
 31,Navarra,00000,,2024,interurban road,surface,Road surface,56,123,0,1,1,0,0.00813008,0,False,1,False
 31,Navarra,00000,,2024,interurban road,alignment,Alignment,56,123,0,2,2,0,0.0162602,0,True,1,False
+31,Navarra,00000,,2025,interurban road,lighting,Lighting,64,106,0,0,0,0,0,,False,1,False
+31,Navarra,00000,,2025,interurban road,weather,Weather,64,106,0,1,1,0,0.00943396,0,False,1,False
+31,Navarra,00000,,2025,interurban road,surface,Road surface,64,106,0,0,0,0,0,,False,1,False
+31,Navarra,00000,,2025,interurban road,alignment,Alignment,64,106,0,3,3,0,0.0283019,0,True,0.291612,False
 31,Navarra,31201,,2016,street,lighting,Lighting,48,228,0,0,0,0,0,,False,1,False
 31,Navarra,31201,,2016,street,weather,Weather,48,228,1,2,3,0.0208333,0.00877193,2.375,False,0.437559,False
 31,Navarra,31201,,2016,street,surface,Road surface,48,228,1,1,2,0.0208333,0.00438596,4.75,False,0.318103,False
@@ -1119,6 +1279,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 31,Navarra,31201,,2024,street,weather,Weather,71,373,0,1,1,0,0.00268097,0,False,1,False
 31,Navarra,31201,,2024,street,surface,Road surface,71,373,0,0,0,0,0,,False,1,False
 31,Navarra,31201,,2024,street,alignment,Alignment,71,373,0,0,0,0,0,,False,1,False
+31,Navarra,31201,,2025,street,lighting,Lighting,51,396,0,0,0,0,0,,False,1,False
+31,Navarra,31201,,2025,street,weather,Weather,51,396,0,0,0,0,0,,False,1,False
+31,Navarra,31201,,2025,street,surface,Road surface,51,396,0,0,0,0,0,,False,1,False
+31,Navarra,31201,,2025,street,alignment,Alignment,51,396,0,0,0,0,0,,False,1,False
 32,Ourense,00000,,2016,interurban road,lighting,Lighting,35,95,0,0,0,0,0,,False,1,False
 32,Ourense,00000,,2016,interurban road,weather,Weather,35,95,0,0,0,0,0,,False,1,False
 32,Ourense,00000,,2016,interurban road,surface,Road surface,35,95,0,0,0,0,0,,False,1,False
@@ -1143,6 +1307,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 32,Ourense,00000,,2024,interurban road,weather,Weather,41,119,0,2,2,0,0.0168067,0,True,1,False
 32,Ourense,00000,,2024,interurban road,surface,Road surface,41,119,0,0,0,0,0,,False,1,False
 32,Ourense,00000,,2024,interurban road,alignment,Alignment,41,119,0,3,3,0,0.0252101,0,True,0.570305,False
+32,Ourense,00000,,2025,interurban road,lighting,Lighting,45,166,0,0,0,0,0,,False,1,False
+32,Ourense,00000,,2025,interurban road,weather,Weather,45,166,0,0,0,0,0,,False,1,False
+32,Ourense,00000,,2025,interurban road,surface,Road surface,45,166,0,0,0,0,0,,False,1,False
+32,Ourense,00000,,2025,interurban road,alignment,Alignment,45,166,0,3,3,0,0.0180723,0,True,1,False
 32,Ourense,32054,,2017,street,lighting,Lighting,35,116,0,0,0,0,0,,False,1,False
 32,Ourense,32054,,2017,street,weather,Weather,35,116,0,0,0,0,0,,False,1,False
 32,Ourense,32054,,2017,street,surface,Road surface,35,116,0,0,0,0,0,,False,1,False
@@ -1167,6 +1335,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 33,Asturias,00000,,2024,interurban road,weather,Weather,36,152,1,1,2,0.0277778,0.00657895,4.22222,False,0.347138,False
 33,Asturias,00000,,2024,interurban road,surface,Road surface,36,152,1,3,4,0.0277778,0.0197368,1.40741,False,0.575953,False
 33,Asturias,00000,,2024,interurban road,alignment,Alignment,36,152,0,0,0,0,0,,False,1,False
+33,Asturias,00000,,2025,interurban road,lighting,Lighting,42,184,0,0,0,0,0,,False,1,False
+33,Asturias,00000,,2025,interurban road,weather,Weather,42,184,0,2,2,0,0.0108696,0,True,1,False
+33,Asturias,00000,,2025,interurban road,surface,Road surface,42,184,0,0,0,0,0,,False,1,False
+33,Asturias,00000,,2025,interurban road,alignment,Alignment,42,184,1,1,2,0.0238095,0.00543478,4.38095,False,0.337817,False
 33,Asturias,33024,,2016,street,lighting,Lighting,49,544,0,0,0,0,0,,False,1,False
 33,Asturias,33024,,2016,street,weather,Weather,49,544,0,3,3,0,0.00551471,0,False,1,False
 33,Asturias,33024,,2016,street,surface,Road surface,49,544,0,1,1,0,0.00183824,0,False,1,False
@@ -1191,10 +1363,18 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 33,Asturias,33024,,2024,street,weather,Weather,36,481,0,7,7,0,0.014553,0,True,1,False
 33,Asturias,33024,,2024,street,surface,Road surface,36,481,0,4,4,0,0.00831601,0,False,1,False
 33,Asturias,33024,,2024,street,alignment,Alignment,36,481,0,0,0,0,0,,False,1,False
+33,Asturias,33024,,2025,street,lighting,Lighting,38,542,0,0,0,0,0,,False,1,False
+33,Asturias,33024,,2025,street,weather,Weather,38,542,1,13,14,0.0263158,0.0239852,1.09717,False,1,False
+33,Asturias,33024,,2025,street,surface,Road surface,38,542,0,8,8,0,0.0147601,0,True,1,False
+33,Asturias,33024,,2025,street,alignment,Alignment,38,542,0,0,0,0,0,,False,1,False
 33,Asturias,33044,,2024,street,lighting,Lighting,30,248,0,0,0,0,0,,False,1,False
 33,Asturias,33044,,2024,street,weather,Weather,30,248,0,12,12,0,0.0483871,0,True,0.374327,False
 33,Asturias,33044,,2024,street,surface,Road surface,30,248,0,5,5,0,0.0201613,0,True,1,False
 33,Asturias,33044,,2024,street,alignment,Alignment,30,248,0,0,0,0,0,,False,1,False
+33,Asturias,33044,,2025,street,lighting,Lighting,33,263,0,0,0,0,0,,False,1,False
+33,Asturias,33044,,2025,street,weather,Weather,33,263,0,5,5,0,0.0190114,0,True,1,False
+33,Asturias,33044,,2025,street,surface,Road surface,33,263,0,0,0,0,0,,False,1,False
+33,Asturias,33044,,2025,street,alignment,Alignment,33,263,0,0,0,0,0,,False,1,False
 34,Palencia,00000,,2018,interurban road,lighting,Lighting,36,78,0,0,0,0,0,,False,1,False
 34,Palencia,00000,,2018,interurban road,weather,Weather,36,78,0,1,1,0,0.0128205,0,True,1,False
 34,Palencia,00000,,2018,interurban road,surface,Road surface,36,78,0,0,0,0,0,,False,1,False
@@ -1219,6 +1399,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 35,"Palmas, Las",35016,,2021,street,weather,Weather,30,668,0,31,31,0,0.0464072,0,True,0.637907,False
 35,"Palmas, Las",35016,,2021,street,surface,Road surface,30,668,0,7,7,0,0.010479,0,True,1,False
 35,"Palmas, Las",35016,,2021,street,alignment,Alignment,30,668,0,0,0,0,0,,False,1,False
+36,Pontevedra,00000,,2025,interurban road,lighting,Lighting,31,102,0,0,0,0,0,,False,1,False
+36,Pontevedra,00000,,2025,interurban road,weather,Weather,31,102,0,0,0,0,0,,False,1,False
+36,Pontevedra,00000,,2025,interurban road,surface,Road surface,31,102,0,0,0,0,0,,False,1,False
+36,Pontevedra,00000,,2025,interurban road,alignment,Alignment,31,102,0,0,0,0,0,,False,1,False
 36,Pontevedra,36057,,2019,street,lighting,Lighting,47,363,0,0,0,0,0,,False,1,False
 36,Pontevedra,36057,,2019,street,weather,Weather,47,363,0,1,1,0,0.00275482,0,False,1,False
 36,Pontevedra,36057,,2019,street,surface,Road surface,47,363,0,1,1,0,0.00275482,0,False,1,False
@@ -1231,6 +1415,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 36,Pontevedra,36057,,2023,street,weather,Weather,39,428,0,0,0,0,0,,False,1,False
 36,Pontevedra,36057,,2023,street,surface,Road surface,39,428,0,1,1,0,0.00233645,0,False,1,False
 36,Pontevedra,36057,,2023,street,alignment,Alignment,39,428,0,0,0,0,0,,False,1,False
+36,Pontevedra,36057,,2025,street,lighting,Lighting,55,186,0,0,0,0,0,,False,1,False
+36,Pontevedra,36057,,2025,street,weather,Weather,55,186,0,1,1,0,0.00537634,0,False,1,False
+36,Pontevedra,36057,,2025,street,surface,Road surface,55,186,0,1,1,0,0.00537634,0,False,1,False
+36,Pontevedra,36057,,2025,street,alignment,Alignment,55,186,0,0,0,0,0,,False,1,False
 37,Salamanca,00000,,2016,interurban road,lighting,Lighting,30,155,0,0,0,0,0,,False,1,False
 37,Salamanca,00000,,2016,interurban road,weather,Weather,30,155,1,0,1,0.0333333,0,,False,0.162162,False
 37,Salamanca,00000,,2016,interurban road,surface,Road surface,30,155,1,1,2,0.0333333,0.00645161,5.16667,False,0.298766,False
@@ -1251,6 +1439,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 37,Salamanca,37274,,2023,street,weather,Weather,47,311,0,2,2,0,0.00643087,0,False,1,False
 37,Salamanca,37274,,2023,street,surface,Road surface,47,311,0,0,0,0,0,,False,1,False
 37,Salamanca,37274,,2023,street,alignment,Alignment,47,311,0,0,0,0,0,,False,1,False
+37,Salamanca,37274,,2025,street,lighting,Lighting,35,347,0,0,0,0,0,,False,1,False
+37,Salamanca,37274,,2025,street,weather,Weather,35,347,0,0,0,0,0,,False,1,False
+37,Salamanca,37274,,2025,street,surface,Road surface,35,347,0,1,1,0,0.00288184,0,False,1,False
+37,Salamanca,37274,,2025,street,alignment,Alignment,35,347,0,0,0,0,0,,False,1,False
 38,Santa Cruz de Tenerife,38006,,2017,street,lighting,Lighting,34,126,0,0,0,0,0,,False,1,False
 38,Santa Cruz de Tenerife,38006,,2017,street,weather,Weather,34,126,0,0,0,0,0,,False,1,False
 38,Santa Cruz de Tenerife,38006,,2017,street,surface,Road surface,34,126,0,0,0,0,0,,False,1,False
@@ -1331,6 +1523,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 39,Cantabria,00000,,2024,interurban road,weather,Weather,36,230,0,4,4,0,0.0173913,0,True,1,False
 39,Cantabria,00000,,2024,interurban road,surface,Road surface,36,230,0,2,2,0,0.00869565,0,False,1,False
 39,Cantabria,00000,,2024,interurban road,alignment,Alignment,36,230,1,5,6,0.0277778,0.0217391,1.27778,False,0.585823,False
+39,Cantabria,00000,,2025,interurban road,lighting,Lighting,31,256,0,0,0,0,0,,False,1,False
+39,Cantabria,00000,,2025,interurban road,weather,Weather,31,256,0,6,6,0,0.0234375,0,True,1,False
+39,Cantabria,00000,,2025,interurban road,surface,Road surface,31,256,1,4,5,0.0322581,0.015625,2.06452,True,0.43774,False
+39,Cantabria,00000,,2025,interurban road,alignment,Alignment,31,256,0,5,5,0,0.0195312,0,True,1,False
 39,Cantabria,39075,,2020,street,lighting,Lighting,34,302,0,0,0,0,0,,False,1,False
 39,Cantabria,39075,,2020,street,weather,Weather,34,302,1,1,2,0.0294118,0.00331126,8.88235,False,0.192413,False
 39,Cantabria,39075,,2020,street,surface,Road surface,34,302,1,2,3,0.0294118,0.00662252,4.44118,False,0.274622,False
@@ -1355,6 +1551,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 40,Segovia,00000,,2022,interurban road,weather,Weather,34,113,0,0,0,0,0,,False,1,False
 40,Segovia,00000,,2022,interurban road,surface,Road surface,34,113,0,0,0,0,0,,False,1,False
 40,Segovia,00000,,2022,interurban road,alignment,Alignment,34,113,0,1,1,0,0.00884956,0,False,1,False
+40,Segovia,00000,,2025,interurban road,lighting,Lighting,32,93,0,0,0,0,0,,False,1,False
+40,Segovia,00000,,2025,interurban road,weather,Weather,32,93,1,0,1,0.03125,0,,False,0.256,False
+40,Segovia,00000,,2025,interurban road,surface,Road surface,32,93,1,0,1,0.03125,0,,False,0.256,False
+40,Segovia,00000,,2025,interurban road,alignment,Alignment,32,93,2,1,3,0.0625,0.0107527,5.8125,True,0.16078,False
 41,Sevilla,41091,,2016,street,lighting,Lighting,106,2783,0,0,0,0,0,,False,1,False
 41,Sevilla,41091,,2016,street,weather,Weather,106,2783,104,2783,2887,0.981132,1,0.981132,False,0.00133398,False
 41,Sevilla,41091,,2016,street,surface,Road surface,106,2783,104,2783,2887,0.981132,1,0.981132,False,0.00133398,False
@@ -1391,6 +1591,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 41,Sevilla,41091,,2024,street,weather,Weather,164,2744,5,23,28,0.0304878,0.00838192,3.63733,False,0.0183252,False
 41,Sevilla,41091,,2024,street,surface,Road surface,164,2744,9,59,68,0.054878,0.0215015,2.55229,True,0.012877,False
 41,Sevilla,41091,,2024,street,alignment,Alignment,164,2744,0,0,0,0,0,,False,1,False
+41,Sevilla,41091,,2025,street,lighting,Lighting,194,2720,0,0,0,0,0,,False,1,False
+41,Sevilla,41091,,2025,street,weather,Weather,194,2720,1,21,22,0.00515464,0.00772059,0.667649,False,1,False
+41,Sevilla,41091,,2025,street,surface,Road surface,194,2720,2,62,64,0.0103093,0.0227941,0.452278,True,0.44026,False
+41,Sevilla,41091,,2025,street,alignment,Alignment,194,2720,0,0,0,0,0,,False,1,False
 44,Teruel,00000,,2016,interurban road,lighting,Lighting,49,76,0,0,0,0,0,,False,1,False
 44,Teruel,00000,,2016,interurban road,weather,Weather,49,76,0,0,0,0,0,,False,1,False
 44,Teruel,00000,,2016,interurban road,surface,Road surface,49,76,0,0,0,0,0,,False,1,False
@@ -1419,6 +1623,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 44,Teruel,00000,,2023,interurban road,weather,Weather,37,106,0,0,0,0,0,,False,1,False
 44,Teruel,00000,,2023,interurban road,surface,Road surface,37,106,0,0,0,0,0,,False,1,False
 44,Teruel,00000,,2023,interurban road,alignment,Alignment,37,106,0,0,0,0,0,,False,1,False
+44,Teruel,00000,,2025,interurban road,lighting,Lighting,36,142,0,0,0,0,0,,False,1,False
+44,Teruel,00000,,2025,interurban road,weather,Weather,36,142,0,0,0,0,0,,False,1,False
+44,Teruel,00000,,2025,interurban road,surface,Road surface,36,142,0,0,0,0,0,,False,1,False
+44,Teruel,00000,,2025,interurban road,alignment,Alignment,36,142,0,0,0,0,0,,False,1,False
 45,Toledo,00000,,2016,interurban road,lighting,Lighting,73,280,0,0,0,0,0,,False,1,False
 45,Toledo,00000,,2016,interurban road,weather,Weather,73,280,0,1,1,0,0.00357143,0,False,1,False
 45,Toledo,00000,,2016,interurban road,surface,Road surface,73,280,0,0,0,0,0,,False,1,False
@@ -1455,6 +1663,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 45,Toledo,00000,,2024,interurban road,weather,Weather,47,263,0,1,1,0,0.00380228,0,False,1,False
 45,Toledo,00000,,2024,interurban road,surface,Road surface,47,263,0,0,0,0,0,,False,1,False
 45,Toledo,00000,,2024,interurban road,alignment,Alignment,47,263,0,4,4,0,0.0152091,0,True,1,False
+45,Toledo,00000,,2025,interurban road,lighting,Lighting,48,241,0,0,0,0,0,,False,1,False
+45,Toledo,00000,,2025,interurban road,weather,Weather,48,241,1,4,5,0.0208333,0.0165975,1.25521,False,1,False
+45,Toledo,00000,,2025,interurban road,surface,Road surface,48,241,0,0,0,0,0,,False,1,False
+45,Toledo,00000,,2025,interurban road,alignment,Alignment,48,241,0,5,5,0,0.0207469,0,True,0.594462,False
 46,Valencia/València,00000,,2016,interurban road,lighting,Lighting,74,336,0,0,0,0,0,,False,1,False
 46,Valencia/València,00000,,2016,interurban road,weather,Weather,74,336,1,2,3,0.0135135,0.00595238,2.27027,False,0.450506,False
 46,Valencia/València,00000,,2016,interurban road,surface,Road surface,74,336,1,1,2,0.0135135,0.00297619,4.54054,False,0.328761,False
@@ -1491,10 +1703,18 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 46,Valencia/València,00000,,2024,interurban road,weather,Weather,69,286,2,10,12,0.0289855,0.034965,0.828986,False,1,False
 46,Valencia/València,00000,,2024,interurban road,surface,Road surface,69,286,0,2,2,0,0.00699301,0,False,1,False
 46,Valencia/València,00000,,2024,interurban road,alignment,Alignment,69,286,1,7,8,0.0144928,0.0244755,0.592133,True,1,False
+46,Valencia/València,00000,,2025,interurban road,lighting,Lighting,55,306,0,0,0,0,0,,False,1,False
+46,Valencia/València,00000,,2025,interurban road,weather,Weather,55,306,2,9,11,0.0363636,0.0294118,1.23636,False,0.677396,False
+46,Valencia/València,00000,,2025,interurban road,surface,Road surface,55,306,1,2,3,0.0181818,0.00653595,2.78182,False,0.391878,False
+46,Valencia/València,00000,,2025,interurban road,alignment,Alignment,55,306,0,6,6,0,0.0196078,0,True,0.596398,False
 46,Valencia/València,46190,,2023,street,lighting,Lighting,37,106,0,0,0,0,0,,False,1,False
 46,Valencia/València,46190,,2023,street,weather,Weather,37,106,0,1,1,0,0.00943396,0,False,1,False
 46,Valencia/València,46190,,2023,street,surface,Road surface,37,106,0,0,0,0,0,,False,1,False
 46,Valencia/València,46190,,2023,street,alignment,Alignment,37,106,0,0,0,0,0,,False,1,False
+46,Valencia/València,46190,,2025,street,lighting,Lighting,34,75,0,0,0,0,0,,False,1,False
+46,Valencia/València,46190,,2025,street,weather,Weather,34,75,0,0,0,0,0,,False,1,False
+46,Valencia/València,46190,,2025,street,surface,Road surface,34,75,0,0,0,0,0,,False,1,False
+46,Valencia/València,46190,,2025,street,alignment,Alignment,34,75,0,0,0,0,0,,False,1,False
 46,Valencia/València,46250,,2016,street,lighting,Lighting,126,1600,0,0,0,0,0,,False,1,False
 46,Valencia/València,46250,,2016,street,weather,Weather,126,1600,10,28,38,0.0793651,0.0175,4.53515,True,0.000245263,False
 46,Valencia/València,46250,,2016,street,surface,Road surface,126,1600,6,11,17,0.047619,0.006875,6.92641,False,0.000852355,False
@@ -1531,6 +1751,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 46,Valencia/València,46250,,2024,street,weather,Weather,168,2919,0,83,83,0,0.0284344,0,True,0.0224177,False
 46,Valencia/València,46250,,2024,street,surface,Road surface,168,2919,1,31,32,0.00595238,0.0106201,0.560484,True,1,False
 46,Valencia/València,46250,,2024,street,alignment,Alignment,168,2919,0,0,0,0,0,,False,1,False
+46,Valencia/València,46250,,2025,street,lighting,Lighting,194,3340,0,0,0,0,0,,False,1,False
+46,Valencia/València,46250,,2025,street,weather,Weather,194,3340,2,74,76,0.0103093,0.0221557,0.465311,True,0.43948,False
+46,Valencia/València,46250,,2025,street,surface,Road surface,194,3340,1,24,25,0.00515464,0.00718563,0.717354,False,1,False
+46,Valencia/València,46250,,2025,street,alignment,Alignment,194,3340,0,0,0,0,0,,False,1,False
 47,Valladolid,00000,,2016,interurban road,lighting,Lighting,37,161,0,0,0,0,0,,False,1,False
 47,Valladolid,00000,,2016,interurban road,weather,Weather,37,161,1,1,2,0.027027,0.00621118,4.35135,False,0.339589,False
 47,Valladolid,00000,,2016,interurban road,surface,Road surface,37,161,1,0,1,0.027027,0,,False,0.186869,False
@@ -1559,6 +1783,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 47,Valladolid,00000,,2023,interurban road,weather,Weather,35,142,0,1,1,0,0.00704225,0,False,1,False
 47,Valladolid,00000,,2023,interurban road,surface,Road surface,35,142,0,0,0,0,0,,False,1,False
 47,Valladolid,00000,,2023,interurban road,alignment,Alignment,35,142,0,1,1,0,0.00704225,0,False,1,False
+47,Valladolid,00000,,2025,interurban road,lighting,Lighting,35,138,0,0,0,0,0,,False,1,False
+47,Valladolid,00000,,2025,interurban road,weather,Weather,35,138,0,0,0,0,0,,False,1,False
+47,Valladolid,00000,,2025,interurban road,surface,Road surface,35,138,0,0,0,0,0,,False,1,False
+47,Valladolid,00000,,2025,interurban road,alignment,Alignment,35,138,0,0,0,0,0,,False,1,False
 47,Valladolid,47186,,2016,street,lighting,Lighting,36,459,0,0,0,0,0,,False,1,False
 47,Valladolid,47186,,2016,street,weather,Weather,36,459,0,5,5,0,0.0108932,0,True,1,False
 47,Valladolid,47186,,2016,street,surface,Road surface,36,459,0,1,1,0,0.00217865,0,False,1,False
@@ -1615,6 +1843,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 48,Bizkaia,00000,,2024,interurban road,weather,Weather,41,281,0,0,0,0,0,,False,1,False
 48,Bizkaia,00000,,2024,interurban road,surface,Road surface,41,281,0,0,0,0,0,,False,1,False
 48,Bizkaia,00000,,2024,interurban road,alignment,Alignment,41,281,3,3,6,0.0731707,0.0106762,6.85366,True,0.0292434,False
+48,Bizkaia,00000,,2025,interurban road,lighting,Lighting,33,307,0,0,0,0,0,,False,1,False
+48,Bizkaia,00000,,2025,interurban road,weather,Weather,33,307,0,0,0,0,0,,False,1,False
+48,Bizkaia,00000,,2025,interurban road,surface,Road surface,33,307,0,0,0,0,0,,False,1,False
+48,Bizkaia,00000,,2025,interurban road,alignment,Alignment,33,307,1,7,8,0.030303,0.0228013,1.329,False,0.562104,False
 48,Bizkaia,48020,,2016,street,lighting,Lighting,54,547,0,0,0,0,0,,False,1,False
 48,Bizkaia,48020,,2016,street,weather,Weather,54,547,54,547,601,1,1,1,False,1,False
 48,Bizkaia,48020,,2016,street,surface,Road surface,54,547,54,547,601,1,1,1,False,1,False
@@ -1639,6 +1871,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 48,Bizkaia,48020,,2024,street,weather,Weather,56,437,22,235,257,0.392857,0.537757,0.730547,False,0.0468165,False
 48,Bizkaia,48020,,2024,street,surface,Road surface,56,437,26,260,286,0.464286,0.594966,0.780357,False,0.0836545,False
 48,Bizkaia,48020,,2024,street,alignment,Alignment,56,437,0,0,0,0,0,,False,1,False
+48,Bizkaia,48020,,2025,street,lighting,Lighting,37,377,0,0,0,0,0,,False,1,False
+48,Bizkaia,48020,,2025,street,weather,Weather,37,377,15,184,199,0.405405,0.488064,0.83064,False,0.390375,False
+48,Bizkaia,48020,,2025,street,surface,Road surface,37,377,18,210,228,0.486486,0.557029,0.873359,False,0.489135,False
+48,Bizkaia,48020,,2025,street,alignment,Alignment,37,377,0,0,0,0,0,,False,1,False
 49,Zamora,00000,,2016,interurban road,lighting,Lighting,39,60,0,0,0,0,0,,False,1,False
 49,Zamora,00000,,2016,interurban road,weather,Weather,39,60,0,0,0,0,0,,False,1,False
 49,Zamora,00000,,2016,interurban road,surface,Road surface,39,60,0,0,0,0,0,,False,1,False
@@ -1699,6 +1935,10 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 50,Zaragoza,00000,,2024,interurban road,weather,Weather,66,187,0,1,1,0,0.00534759,0,False,1,False
 50,Zaragoza,00000,,2024,interurban road,surface,Road surface,66,187,0,1,1,0,0.00534759,0,False,1,False
 50,Zaragoza,00000,,2024,interurban road,alignment,Alignment,66,187,1,0,1,0.0151515,0,,False,0.26087,False
+50,Zaragoza,00000,,2025,interurban road,lighting,Lighting,61,242,0,0,0,0,0,,False,1,False
+50,Zaragoza,00000,,2025,interurban road,weather,Weather,61,242,3,8,11,0.0491803,0.0330579,1.4877,False,0.467521,False
+50,Zaragoza,00000,,2025,interurban road,surface,Road surface,61,242,0,2,2,0,0.00826446,0,False,1,False
+50,Zaragoza,00000,,2025,interurban road,alignment,Alignment,61,242,3,8,11,0.0491803,0.0330579,1.4877,False,0.467521,False
 50,Zaragoza,50297,,2016,street,lighting,Lighting,114,708,0,0,0,0,0,,False,1,False
 50,Zaragoza,50297,,2016,street,weather,Weather,114,708,4,17,21,0.0350877,0.0240113,1.4613,False,0.517314,False
 50,Zaragoza,50297,,2016,street,surface,Road surface,114,708,0,0,0,0,0,,False,1,False
@@ -1735,3 +1975,7 @@ province,province_name,municipality,city,year,zone,field,field_label,severe_cras
 50,Zaragoza,50297,,2024,street,weather,Weather,134,789,3,12,15,0.0223881,0.0152091,1.47201,False,0.468004,False
 50,Zaragoza,50297,,2024,street,surface,Road surface,134,789,2,8,10,0.0149254,0.0101394,1.47201,False,0.645072,False
 50,Zaragoza,50297,,2024,street,alignment,Alignment,134,789,0,0,0,0,0,,False,1,False
+50,Zaragoza,50297,,2025,street,lighting,Lighting,108,788,0,0,0,0,0,,False,1,False
+50,Zaragoza,50297,,2025,street,weather,Weather,108,788,2,18,20,0.0185185,0.0228426,0.8107,False,1,False
+50,Zaragoza,50297,,2025,street,surface,Road surface,108,788,0,10,10,0,0.0126904,0,True,0.618885,False
+50,Zaragoza,50297,,2025,street,alignment,Alignment,108,788,0,0,0,0,0,,False,1,False

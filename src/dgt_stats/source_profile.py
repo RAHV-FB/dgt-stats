@@ -272,7 +272,7 @@ def _dgt_artefacts() -> str:
     ]
     if failed:
         raise ValueError(f"source comparison: coding breaks no longer hold: {failed}")
-    first, last = int(places.year.min()), int(places.year.max())
+    first = int(places.year.min())
     catalan = places[places.place.isin(["Barcelona city", "Catalonia outside Barcelona city"])]
     animal = catalan.groupby("year")[f"code_{dgt_coding.ANIMAL_CODE}"].sum()
     early = dgt_coding.EARLY_LAST_YEAR
@@ -294,7 +294,8 @@ def _dgt_artefacts() -> str:
         f"run-offs in {first + 1}-{other_year - 1}, several times the rest of Spain's share of "
         f"crashes as other crash types until {other_year} (most in {other_year}) and as "
         f"overturns until {dgt_coding.BASQUE_OVERTURN_UNTIL}, more crashes as falls from "
-        f"{dgt_coding.BASQUE_FALL_FROM}, and more missing values in {first} and {last} "
+        f"{dgt_coding.BASQUE_FALL_FROM}, and more missing values in {first} and "
+        f"{dgt_coding.basque_not_specified_year(places)} "
         "(`dgt_audit_place_coding`, `dgt_audit_fall_coding` and `dgt_audit_city_coding`)"
     )
     recording, crash_types = _table("q3_outcome_recording"), _table("q3_crash_type_recording")

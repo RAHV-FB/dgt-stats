@@ -87,6 +87,9 @@ TENTHS = (
 # share by this much or more without the notes' account of the calibration failing.
 CLOSE_CALIBRATION = 0.1
 MAX_DECILE_MISS = 0.5
+# The shares of the tenth with the widest gap are printed to as many decimals, from two, as their
+# ratio needs to give that gap to within this (:func:`_shares_with_gap`).
+SHARE_GAP_AGREEMENT = 0.01
 # A province needs at least this many crashes in rain with a death or a hospital admission within
 # 24 hours for its share coded on a wet surface to be ranked against the others'.
 MIN_RAIN_CRASHES = 10
@@ -214,6 +217,19 @@ def _gap(miss: float) -> str:
     """An observed share's relative gap from the fitted one, in words: so many per cent "more"
     or "less"."""
     return f"{_fmt_pct(abs(miss), 0)} {'more' if miss > 0 else 'less'}"
+
+
+def _shares_with_gap(observed: float, predicted: float) -> tuple[str, str]:
+    """An observed and a fitted share as printed beside their gap (:func:`_gap`): to the fewest
+    decimals, from two, at which the ratio of the printed shares gives the gap to within
+    :data:`SHARE_GAP_AGREEMENT`, so that the shares as printed agree with it. Shares of a few
+    tenths of a per cent need three."""
+    miss = observed / predicted - 1
+    for decimals in range(2, 6):
+        shown = _fmt_pct(observed, decimals), _fmt_pct(predicted, decimals)
+        if abs(float(shown[0][:-1]) / float(shown[1][:-1]) - 1 - miss) < SHARE_GAP_AGREEMENT:
+            return shown
+    raise ValueError(f"no printing of {observed} against {predicted} agrees with their gap")
 
 
 def _ci_without(row: pd.Series) -> str:
@@ -1295,7 +1311,7 @@ def page_severity(captions: dict[str, str]) -> str:
         f"{_fmt_int(f.madrid_zone_before)} crashes in "
         f"{f.first_year}–{features.EARLY_REGIME_LAST_YEAR}, "
         f"{_fmt_pct(1 - float(madrid_zone.crashes_without) / float(madrid_zone.crashes), 0)} of "
-        f"all the crashes with that zone in {f.first_year}–{f.last_year}, and to "
+        f"all the crashes the regressions give that zone in {f.first_year}–{f.last_year}, and to "
         f"{_count(f.madrid_zone_after)} after. Refitted without those records, without the "
         "Basque Country's or "
         f"without Andalusia's of {f.first_year}–{features.EARLY_REGIME_LAST_YEAR}, the "
@@ -1381,6 +1397,8 @@ def technical_notes(captions: dict[str, str]) -> str:
     calibration = '<a href="tables/q3_calibration.csv">calibration by tenth</a>'
     death_worst = f.calibrated["fatal"].worst
     serious_worst = f.calibrated["serious"].worst
+    death_shares = _shares_with_gap(float(death_worst.observed), float(death_worst.predicted))
+    serious_shares = _shares_with_gap(float(serious_worst.observed), float(serious_worst.predicted))
 
     body = (
         f'<h2 id="{NOTES}">{TITLES["severity"]}: the regressions and their checks</h2>'
@@ -1513,13 +1531,11 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(float(f.top_decile.observed))} in that tenth. Tenth by tenth they are less "
         f"close ({calibration}), though every tenth's observed share is within half of its "
         "fitted share: the widest gap in the other tenths is in the "
-        f"{TENTHS[int(death_worst.decile) - 1]} for a death, "
-        f"{_fmt_pct(float(death_worst.observed), 2)} "
-        f"observed against {_fmt_pct(float(death_worst.predicted), 2)} fitted "
+        f"{TENTHS[int(death_worst.decile) - 1]} for a death, {death_shares[0]} "
+        f"observed against {death_shares[1]} fitted "
         f"({_gap(float(death_worst.miss))}), and in the {TENTHS[int(serious_worst.decile) - 1]} "
-        "for a death or a hospitalisation, "
-        f"{_fmt_pct(float(serious_worst.observed), 2)} against "
-        f"{_fmt_pct(float(serious_worst.predicted), 2)} ({_gap(float(serious_worst.miss))}). Their "
+        f"for a death or a hospitalisation, {serious_shares[0]} against "
+        f"{serious_shares[1]} ({_gap(float(serious_worst.miss))}). Their "
         "Brier score (mean "
         "squared error) is only "
         f"{_fmt_pct(float(fatal_holdout.brier_skill))} lower than giving every crash the "

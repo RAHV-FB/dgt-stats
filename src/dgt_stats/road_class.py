@@ -44,7 +44,7 @@ road's name is that of a numbered road (``dgt_coding.BASQUE_NUMBERED_ROAD``), an
 road the records do not name ("No inventariada") keeps the owner code. In 2016 the records for
 Álava and Gipuzkoa leave most of their roads unnamed, so there the owner code alone decides, and
 it puts almost all of those crashes on a provincial council's road. Over 2016-2025 the restriction
-removes 4% of the conventional roads' deaths and 6% of their injury crashes, and 2% and 4% of the
+removes 4% of the conventional roads' deaths and 5% of their injury crashes, and 1% and 4% of the
 motorways', so it matters little for deaths per kilometre and somewhat more for injury crashes per
 kilometre. A rule for another region's records belongs in :func:`dgt_coding.on_measured_network`
 too, so that the road types and the coverage share keep reading one rule.

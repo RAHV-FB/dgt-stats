@@ -1,486 +1,486 @@
 province,municipality,place,city,catalan,crash_type,severe,other,severe_crashes,other_crashes
-1,,Araba/Álava,False,False,side or front-side collision,166,1933,926,7472
-1,,Araba/Álava,False,False,rear-end or chain collision,88,1177,926,7472
-1,,Araba/Álava,False,False,pedestrian struck,160,747,926,7472
-1,,Araba/Álava,False,False,run-off or overturn,208,1462,926,7472
-1,,Araba/Álava,False,False,head-on collision,52,175,926,7472
-1,,Araba/Álava,False,False,fall,106,540,926,7472
-1,,Araba/Álava,False,False,object or animal struck,47,410,926,7472
-1,,Araba/Álava,False,False,other crash type,99,1028,926,7472
-2,,Albacete,False,False,side or front-side collision,164,1889,851,5528
-2,,Albacete,False,False,rear-end or chain collision,58,818,851,5528
-2,,Albacete,False,False,pedestrian struck,146,949,851,5528
-2,,Albacete,False,False,run-off or overturn,323,933,851,5528
-2,,Albacete,False,False,head-on collision,54,126,851,5528
-2,,Albacete,False,False,fall,68,510,851,5528
-2,,Albacete,False,False,object or animal struck,26,128,851,5528
-2,,Albacete,False,False,other crash type,12,175,851,5528
-3,,Alicante/Alacant,False,False,side or front-side collision,910,8031,3216,23894
-3,,Alicante/Alacant,False,False,rear-end or chain collision,252,5505,3216,23894
-3,,Alicante/Alacant,False,False,pedestrian struck,644,2653,3216,23894
-3,,Alicante/Alacant,False,False,run-off or overturn,753,3838,3216,23894
-3,,Alicante/Alacant,False,False,head-on collision,254,692,3216,23894
-3,,Alicante/Alacant,False,False,fall,262,2095,3216,23894
-3,,Alicante/Alacant,False,False,object or animal struck,70,513,3216,23894
-3,,Alicante/Alacant,False,False,other crash type,71,565,3216,23894
-3,,Alicante/Alacant,False,False,not specified,0,2,3216,23894
-4,,Almería,False,False,side or front-side collision,286,3348,1172,8871
-4,,Almería,False,False,rear-end or chain collision,82,1906,1172,8871
-4,,Almería,False,False,pedestrian struck,211,884,1172,8871
-4,,Almería,False,False,run-off or overturn,380,1829,1172,8871
-4,,Almería,False,False,head-on collision,131,331,1172,8871
-4,,Almería,False,False,fall,47,296,1172,8871
-4,,Almería,False,False,object or animal struck,20,147,1172,8871
-4,,Almería,False,False,other crash type,15,128,1172,8871
-4,,Almería,False,False,not specified,0,2,1172,8871
-5,,Ávila,False,False,side or front-side collision,64,496,441,2582
-5,,Ávila,False,False,rear-end or chain collision,9,285,441,2582
-5,,Ávila,False,False,pedestrian struck,68,346,441,2582
-5,,Ávila,False,False,run-off or overturn,204,1006,441,2582
-5,,Ávila,False,False,head-on collision,47,50,441,2582
-5,,Ávila,False,False,fall,33,219,441,2582
-5,,Ávila,False,False,object or animal struck,10,129,441,2582
-5,,Ávila,False,False,other crash type,6,51,441,2582
-6,,Badajoz,False,False,side or front-side collision,193,2069,1072,7262
-6,,Badajoz,False,False,rear-end or chain collision,67,1418,1072,7262
-6,,Badajoz,False,False,pedestrian struck,213,1069,1072,7262
-6,,Badajoz,False,False,run-off or overturn,383,1595,1072,7262
-6,,Badajoz,False,False,head-on collision,111,183,1072,7262
-6,,Badajoz,False,False,fall,52,533,1072,7262
-6,,Badajoz,False,False,object or animal struck,33,237,1072,7262
-6,,Badajoz,False,False,other crash type,20,158,1072,7262
-7,,"Balears, Illes",False,False,side or front-side collision,789,8933,2788,25299
-7,,"Balears, Illes",False,False,rear-end or chain collision,264,5994,2788,25299
-7,,"Balears, Illes",False,False,pedestrian struck,416,2586,2788,25299
-7,,"Balears, Illes",False,False,run-off or overturn,693,3261,2788,25299
-7,,"Balears, Illes",False,False,head-on collision,312,1037,2788,25299
-7,,"Balears, Illes",False,False,fall,201,2248,2788,25299
-7,,"Balears, Illes",False,False,object or animal struck,67,624,2788,25299
-7,,"Balears, Illes",False,False,other crash type,46,615,2788,25299
-7,,"Balears, Illes",False,False,not specified,0,1,2788,25299
-8,,"Barcelona, rest of province",False,True,side or front-side collision,1817,26736,7290,88146
-8,,"Barcelona, rest of province",False,True,rear-end or chain collision,710,20287,7290,88146
-8,,"Barcelona, rest of province",False,True,pedestrian struck,1430,9571,7290,88146
-8,,"Barcelona, rest of province",False,True,run-off or overturn,802,9878,7290,88146
-8,,"Barcelona, rest of province",False,True,head-on collision,604,2428,7290,88146
-8,,"Barcelona, rest of province",False,True,fall,759,12855,7290,88146
-8,,"Barcelona, rest of province",False,True,object or animal struck,360,3723,7290,88146
-8,,"Barcelona, rest of province",False,True,other crash type,808,2668,7290,88146
-8,08019,"Barcelona, municipality 08019",True,True,side or front-side collision,753,29451,1912,69130
-8,08019,"Barcelona, municipality 08019",True,True,rear-end or chain collision,197,3427,1912,69130
-8,08019,"Barcelona, municipality 08019",True,True,pedestrian struck,558,8377,1912,69130
-8,08019,"Barcelona, municipality 08019",True,True,run-off or overturn,22,1102,1912,69130
-8,08019,"Barcelona, municipality 08019",True,True,head-on collision,66,1140,1912,69130
-8,08019,"Barcelona, municipality 08019",True,True,fall,204,5206,1912,69130
-8,08019,"Barcelona, municipality 08019",True,True,object or animal struck,102,1638,1912,69130
-8,08019,"Barcelona, municipality 08019",True,True,other crash type,10,18789,1912,69130
-9,,Burgos,False,False,side or front-side collision,176,1336,945,4920
-9,,Burgos,False,False,rear-end or chain collision,61,850,945,4920
-9,,Burgos,False,False,pedestrian struck,190,753,945,4920
-9,,Burgos,False,False,run-off or overturn,346,1190,945,4920
-9,,Burgos,False,False,head-on collision,70,117,945,4920
-9,,Burgos,False,False,fall,57,408,945,4920
-9,,Burgos,False,False,object or animal struck,25,155,945,4920
-9,,Burgos,False,False,other crash type,20,111,945,4920
-10,,Cáceres,False,False,side or front-side collision,80,779,647,3600
-10,,Cáceres,False,False,rear-end or chain collision,34,610,647,3600
-10,,Cáceres,False,False,pedestrian struck,134,420,647,3600
-10,,Cáceres,False,False,run-off or overturn,295,1271,647,3600
-10,,Cáceres,False,False,head-on collision,45,104,647,3600
-10,,Cáceres,False,False,fall,28,165,647,3600
-10,,Cáceres,False,False,object or animal struck,23,199,647,3600
-10,,Cáceres,False,False,other crash type,8,52,647,3600
-11,,Cádiz,False,False,side or front-side collision,632,8049,2063,21682
-11,,Cádiz,False,False,rear-end or chain collision,193,4856,2063,21682
-11,,Cádiz,False,False,pedestrian struck,399,2523,2063,21682
-11,,Cádiz,False,False,run-off or overturn,426,2487,2063,21682
-11,,Cádiz,False,False,head-on collision,163,576,2063,21682
-11,,Cádiz,False,False,fall,161,2294,2063,21682
-11,,Cádiz,False,False,object or animal struck,56,413,2063,21682
-11,,Cádiz,False,False,other crash type,33,483,2063,21682
-11,,Cádiz,False,False,not specified,0,1,2063,21682
-12,,Castellón/Castelló,False,False,side or front-side collision,298,1806,1369,6640
-12,,Castellón/Castelló,False,False,rear-end or chain collision,116,1091,1369,6640
-12,,Castellón/Castelló,False,False,pedestrian struck,224,689,1369,6640
-12,,Castellón/Castelló,False,False,run-off or overturn,425,1837,1369,6640
-12,,Castellón/Castelló,False,False,head-on collision,120,175,1369,6640
-12,,Castellón/Castelló,False,False,fall,125,677,1369,6640
-12,,Castellón/Castelló,False,False,object or animal struck,41,210,1369,6640
-12,,Castellón/Castelló,False,False,other crash type,20,154,1369,6640
-12,,Castellón/Castelló,False,False,not specified,0,1,1369,6640
-13,,Ciudad Real,False,False,side or front-side collision,106,1051,574,3810
-13,,Ciudad Real,False,False,rear-end or chain collision,51,560,574,3810
-13,,Ciudad Real,False,False,pedestrian struck,72,337,574,3810
-13,,Ciudad Real,False,False,run-off or overturn,267,1416,574,3810
-13,,Ciudad Real,False,False,head-on collision,47,76,574,3810
-13,,Ciudad Real,False,False,fall,16,174,574,3810
-13,,Ciudad Real,False,False,object or animal struck,8,115,574,3810
-13,,Ciudad Real,False,False,other crash type,7,79,574,3810
-13,,Ciudad Real,False,False,not specified,0,2,574,3810
-14,,Córdoba,False,False,side or front-side collision,311,2452,1293,7918
-14,,Córdoba,False,False,rear-end or chain collision,101,1508,1293,7918
-14,,Córdoba,False,False,pedestrian struck,187,845,1293,7918
-14,,Córdoba,False,False,run-off or overturn,430,2011,1293,7918
-14,,Córdoba,False,False,head-on collision,119,227,1293,7918
-14,,Córdoba,False,False,fall,87,558,1293,7918
-14,,Córdoba,False,False,object or animal struck,31,199,1293,7918
-14,,Córdoba,False,False,other crash type,27,117,1293,7918
-14,,Córdoba,False,False,not specified,0,1,1293,7918
-15,,"Coruña, A",False,False,side or front-side collision,472,3310,2455,12909
-15,,"Coruña, A",False,False,rear-end or chain collision,135,2337,2455,12909
-15,,"Coruña, A",False,False,pedestrian struck,661,1944,2455,12909
-15,,"Coruña, A",False,False,run-off or overturn,734,3599,2455,12909
-15,,"Coruña, A",False,False,head-on collision,255,548,2455,12909
-15,,"Coruña, A",False,False,fall,115,511,2455,12909
-15,,"Coruña, A",False,False,object or animal struck,43,427,2455,12909
-15,,"Coruña, A",False,False,other crash type,40,232,2455,12909
-15,,"Coruña, A",False,False,not specified,0,1,2455,12909
-16,,Cuenca,False,False,side or front-side collision,78,322,583,1786
-16,,Cuenca,False,False,rear-end or chain collision,60,272,583,1786
-16,,Cuenca,False,False,pedestrian struck,53,139,583,1786
-16,,Cuenca,False,False,run-off or overturn,301,827,583,1786
-16,,Cuenca,False,False,head-on collision,45,52,583,1786
-16,,Cuenca,False,False,fall,21,67,583,1786
-16,,Cuenca,False,False,object or animal struck,13,75,583,1786
-16,,Cuenca,False,False,other crash type,12,32,583,1786
-17,,Girona,False,True,side or front-side collision,481,5202,1989,18898
-17,,Girona,False,True,rear-end or chain collision,122,3949,1989,18898
-17,,Girona,False,True,pedestrian struck,298,1516,1989,18898
-17,,Girona,False,True,run-off or overturn,356,3706,1989,18898
-17,,Girona,False,True,head-on collision,301,734,1989,18898
-17,,Girona,False,True,fall,150,2364,1989,18898
-17,,Girona,False,True,object or animal struck,73,481,1989,18898
-17,,Girona,False,True,other crash type,208,946,1989,18898
-18,,Granada,False,False,side or front-side collision,350,4565,1370,12724
-18,,Granada,False,False,rear-end or chain collision,121,2646,1370,12724
-18,,Granada,False,False,pedestrian struck,186,1267,1370,12724
-18,,Granada,False,False,run-off or overturn,495,2813,1370,12724
-18,,Granada,False,False,head-on collision,122,422,1370,12724
-18,,Granada,False,False,fall,37,614,1370,12724
-18,,Granada,False,False,object or animal struck,35,269,1370,12724
-18,,Granada,False,False,other crash type,24,127,1370,12724
-18,,Granada,False,False,not specified,0,1,1370,12724
-19,,Guadalajara,False,False,side or front-side collision,46,506,339,2584
-19,,Guadalajara,False,False,rear-end or chain collision,35,500,339,2584
-19,,Guadalajara,False,False,pedestrian struck,43,237,339,2584
-19,,Guadalajara,False,False,run-off or overturn,130,1006,339,2584
-19,,Guadalajara,False,False,head-on collision,41,86,339,2584
-19,,Guadalajara,False,False,fall,22,124,339,2584
-19,,Guadalajara,False,False,object or animal struck,15,94,339,2584
-19,,Guadalajara,False,False,other crash type,7,31,339,2584
-20,,Gipuzkoa,False,False,side or front-side collision,322,3013,1613,13687
-20,,Gipuzkoa,False,False,rear-end or chain collision,158,2884,1613,13687
-20,,Gipuzkoa,False,False,pedestrian struck,208,917,1613,13687
-20,,Gipuzkoa,False,False,run-off or overturn,372,3472,1613,13687
-20,,Gipuzkoa,False,False,head-on collision,126,326,1613,13687
-20,,Gipuzkoa,False,False,fall,167,951,1613,13687
-20,,Gipuzkoa,False,False,object or animal struck,88,907,1613,13687
-20,,Gipuzkoa,False,False,other crash type,172,1217,1613,13687
-21,,Huelva,False,False,side or front-side collision,157,1501,808,5460
-21,,Huelva,False,False,rear-end or chain collision,73,1212,808,5460
-21,,Huelva,False,False,pedestrian struck,130,586,808,5460
-21,,Huelva,False,False,run-off or overturn,269,1418,808,5460
-21,,Huelva,False,False,head-on collision,100,187,808,5460
-21,,Huelva,False,False,fall,41,274,808,5460
-21,,Huelva,False,False,object or animal struck,26,168,808,5460
-21,,Huelva,False,False,other crash type,12,112,808,5460
-21,,Huelva,False,False,not specified,0,2,808,5460
-22,,Huesca,False,False,side or front-side collision,145,659,770,2992
-22,,Huesca,False,False,rear-end or chain collision,46,475,770,2992
-22,,Huesca,False,False,pedestrian struck,93,339,770,2992
-22,,Huesca,False,False,run-off or overturn,328,1096,770,2992
-22,,Huesca,False,False,head-on collision,85,91,770,2992
-22,,Huesca,False,False,fall,48,176,770,2992
-22,,Huesca,False,False,object or animal struck,15,113,770,2992
-22,,Huesca,False,False,other crash type,10,43,770,2992
-23,,Jaén,False,False,side or front-side collision,165,1806,806,6645
-23,,Jaén,False,False,rear-end or chain collision,51,1322,806,6645
-23,,Jaén,False,False,pedestrian struck,133,778,806,6645
-23,,Jaén,False,False,run-off or overturn,313,1870,806,6645
-23,,Jaén,False,False,head-on collision,76,218,806,6645
-23,,Jaén,False,False,fall,32,238,806,6645
-23,,Jaén,False,False,object or animal struck,18,211,806,6645
-23,,Jaén,False,False,other crash type,18,200,806,6645
-23,,Jaén,False,False,not specified,0,2,806,6645
-24,,León,False,False,side or front-side collision,206,845,1189,4525
-24,,León,False,False,rear-end or chain collision,61,517,1189,4525
-24,,León,False,False,pedestrian struck,309,933,1189,4525
-24,,León,False,False,run-off or overturn,436,1651,1189,4525
-24,,León,False,False,head-on collision,84,142,1189,4525
-24,,León,False,False,fall,39,123,1189,4525
-24,,León,False,False,object or animal struck,26,240,1189,4525
-24,,León,False,False,other crash type,26,74,1189,4525
-24,,León,False,False,not specified,2,0,1189,4525
-25,,Lleida,False,True,side or front-side collision,300,2395,1536,10381
-25,,Lleida,False,True,rear-end or chain collision,105,1607,1536,10381
-25,,Lleida,False,True,pedestrian struck,212,892,1536,10381
-25,,Lleida,False,True,run-off or overturn,435,3254,1536,10381
-25,,Lleida,False,True,head-on collision,203,369,1536,10381
-25,,Lleida,False,True,fall,125,899,1536,10381
-25,,Lleida,False,True,object or animal struck,47,427,1536,10381
-25,,Lleida,False,True,other crash type,109,538,1536,10381
-26,,"Rioja, La",False,False,side or front-side collision,102,1211,669,4987
-26,,"Rioja, La",False,False,rear-end or chain collision,54,975,669,4987
-26,,"Rioja, La",False,False,pedestrian struck,191,901,669,4987
-26,,"Rioja, La",False,False,run-off or overturn,178,980,669,4987
-26,,"Rioja, La",False,False,head-on collision,72,101,669,4987
-26,,"Rioja, La",False,False,fall,58,517,669,4987
-26,,"Rioja, La",False,False,object or animal struck,7,126,669,4987
-26,,"Rioja, La",False,False,other crash type,7,176,669,4987
-27,,Lugo,False,False,side or front-side collision,125,819,782,3373
-27,,Lugo,False,False,rear-end or chain collision,37,448,782,3373
-27,,Lugo,False,False,pedestrian struck,187,499,782,3373
-27,,Lugo,False,False,run-off or overturn,276,1108,782,3373
-27,,Lugo,False,False,head-on collision,93,168,782,3373
-27,,Lugo,False,False,fall,36,109,782,3373
-27,,Lugo,False,False,object or animal struck,15,152,782,3373
-27,,Lugo,False,False,other crash type,13,69,782,3373
-27,,Lugo,False,False,not specified,0,1,782,3373
-28,,"Madrid, rest of province",False,False,side or front-side collision,490,9449,2864,41302
-28,,"Madrid, rest of province",False,False,rear-end or chain collision,290,11547,2864,41302
-28,,"Madrid, rest of province",False,False,pedestrian struck,786,6683,2864,41302
-28,,"Madrid, rest of province",False,False,run-off or overturn,681,6717,2864,41302
-28,,"Madrid, rest of province",False,False,head-on collision,251,892,2864,41302
-28,,"Madrid, rest of province",False,False,fall,240,4090,2864,41302
-28,,"Madrid, rest of province",False,False,object or animal struck,90,1066,2864,41302
-28,,"Madrid, rest of province",False,False,other crash type,35,857,2864,41302
-28,,"Madrid, rest of province",False,False,not specified,1,1,2864,41302
-28,28079,"Madrid, municipality 28079",True,False,side or front-side collision,1570,24714,6152,83521
-28,28079,"Madrid, municipality 28079",True,False,rear-end or chain collision,1062,24698,6152,83521
-28,28079,"Madrid, municipality 28079",True,False,pedestrian struck,1871,9683,6152,83521
-28,28079,"Madrid, municipality 28079",True,False,run-off or overturn,450,5146,6152,83521
-28,28079,"Madrid, municipality 28079",True,False,head-on collision,86,1073,6152,83521
-28,28079,"Madrid, municipality 28079",True,False,fall,763,13819,6152,83521
-28,28079,"Madrid, municipality 28079",True,False,object or animal struck,299,3493,6152,83521
-28,28079,"Madrid, municipality 28079",True,False,other crash type,51,895,6152,83521
-29,,"Málaga, rest of province",False,False,side or front-side collision,354,4862,1712,15500
-29,,"Málaga, rest of province",False,False,rear-end or chain collision,147,3579,1712,15500
-29,,"Málaga, rest of province",False,False,pedestrian struck,283,1866,1712,15500
-29,,"Málaga, rest of province",False,False,run-off or overturn,510,2364,1712,15500
-29,,"Málaga, rest of province",False,False,head-on collision,196,597,1712,15500
-29,,"Málaga, rest of province",False,False,fall,139,1420,1712,15500
-29,,"Málaga, rest of province",False,False,object or animal struck,51,365,1712,15500
-29,,"Málaga, rest of province",False,False,other crash type,32,446,1712,15500
-29,,"Málaga, rest of province",False,False,not specified,0,1,1712,15500
-29,29067,"Málaga, municipality 29067",True,False,side or front-side collision,291,7763,845,18635
-29,29067,"Málaga, municipality 29067",True,False,rear-end or chain collision,83,4357,845,18635
-29,29067,"Málaga, municipality 29067",True,False,pedestrian struck,195,1772,845,18635
-29,29067,"Málaga, municipality 29067",True,False,run-off or overturn,176,967,845,18635
-29,29067,"Málaga, municipality 29067",True,False,head-on collision,27,398,845,18635
-29,29067,"Málaga, municipality 29067",True,False,fall,43,2421,845,18635
-29,29067,"Málaga, municipality 29067",True,False,object or animal struck,15,216,845,18635
-29,29067,"Málaga, municipality 29067",True,False,other crash type,15,741,845,18635
-30,,"Murcia, rest of province",False,False,side or front-side collision,368,3088,1461,8530
-30,,"Murcia, rest of province",False,False,rear-end or chain collision,126,1521,1461,8530
-30,,"Murcia, rest of province",False,False,pedestrian struck,266,1053,1461,8530
-30,,"Murcia, rest of province",False,False,run-off or overturn,458,1718,1461,8530
-30,,"Murcia, rest of province",False,False,head-on collision,138,383,1461,8530
-30,,"Murcia, rest of province",False,False,fall,48,392,1461,8530
-30,,"Murcia, rest of province",False,False,object or animal struck,33,147,1461,8530
-30,,"Murcia, rest of province",False,False,other crash type,24,228,1461,8530
-30,30030,"Murcia, municipality 30030",True,False,side or front-side collision,355,5433,1092,13994
-30,30030,"Murcia, municipality 30030",True,False,rear-end or chain collision,108,2945,1092,13994
-30,30030,"Murcia, municipality 30030",True,False,pedestrian struck,183,1265,1092,13994
-30,30030,"Murcia, municipality 30030",True,False,run-off or overturn,208,1410,1092,13994
-30,30030,"Murcia, municipality 30030",True,False,head-on collision,63,468,1092,13994
-30,30030,"Murcia, municipality 30030",True,False,fall,127,1657,1092,13994
-30,30030,"Murcia, municipality 30030",True,False,object or animal struck,16,301,1092,13994
-30,30030,"Murcia, municipality 30030",True,False,other crash type,32,515,1092,13994
-31,,Navarra,False,False,side or front-side collision,257,1689,1235,5772
-31,,Navarra,False,False,rear-end or chain collision,64,1142,1235,5772
-31,,Navarra,False,False,pedestrian struck,331,1034,1235,5772
-31,,Navarra,False,False,run-off or overturn,288,943,1235,5772
-31,,Navarra,False,False,head-on collision,87,107,1235,5772
-31,,Navarra,False,False,fall,152,634,1235,5772
-31,,Navarra,False,False,object or animal struck,33,123,1235,5772
-31,,Navarra,False,False,other crash type,23,100,1235,5772
-32,,Ourense,False,False,side or front-side collision,135,657,780,2855
-32,,Ourense,False,False,rear-end or chain collision,43,442,780,2855
-32,,Ourense,False,False,pedestrian struck,208,454,780,2855
-32,,Ourense,False,False,run-off or overturn,252,888,780,2855
-32,,Ourense,False,False,head-on collision,70,112,780,2855
-32,,Ourense,False,False,fall,41,158,780,2855
-32,,Ourense,False,False,object or animal struck,14,79,780,2855
-32,,Ourense,False,False,other crash type,17,65,780,2855
-33,,Asturias,False,False,side or front-side collision,324,3986,1834,15683
-33,,Asturias,False,False,rear-end or chain collision,103,3132,1834,15683
-33,,Asturias,False,False,pedestrian struck,435,2413,1834,15683
-33,,Asturias,False,False,run-off or overturn,563,3194,1834,15683
-33,,Asturias,False,False,head-on collision,168,599,1834,15683
-33,,Asturias,False,False,fall,160,1380,1834,15683
-33,,Asturias,False,False,object or animal struck,44,542,1834,15683
-33,,Asturias,False,False,other crash type,36,437,1834,15683
-33,,Asturias,False,False,not specified,1,0,1834,15683
-34,,Palencia,False,False,side or front-side collision,62,251,409,1259
-34,,Palencia,False,False,rear-end or chain collision,23,166,409,1259
-34,,Palencia,False,False,pedestrian struck,72,177,409,1259
-34,,Palencia,False,False,run-off or overturn,186,511,409,1259
-34,,Palencia,False,False,head-on collision,33,27,409,1259
-34,,Palencia,False,False,fall,20,55,409,1259
-34,,Palencia,False,False,object or animal struck,6,52,409,1259
-34,,Palencia,False,False,other crash type,7,20,409,1259
-35,,"Palmas, Las",False,False,side or front-side collision,230,4365,1186,14798
-35,,"Palmas, Las",False,False,rear-end or chain collision,88,4349,1186,14798
-35,,"Palmas, Las",False,False,pedestrian struck,276,1456,1186,14798
-35,,"Palmas, Las",False,False,run-off or overturn,326,2529,1186,14798
-35,,"Palmas, Las",False,False,head-on collision,119,399,1186,14798
-35,,"Palmas, Las",False,False,fall,93,1135,1186,14798
-35,,"Palmas, Las",False,False,object or animal struck,31,197,1186,14798
-35,,"Palmas, Las",False,False,other crash type,23,365,1186,14798
-35,,"Palmas, Las",False,False,not specified,0,3,1186,14798
-36,,Pontevedra,False,False,side or front-side collision,407,3664,1695,14131
-36,,Pontevedra,False,False,rear-end or chain collision,123,3237,1695,14131
-36,,Pontevedra,False,False,pedestrian struck,379,1443,1695,14131
-36,,Pontevedra,False,False,run-off or overturn,487,3782,1695,14131
-36,,Pontevedra,False,False,head-on collision,164,637,1695,14131
-36,,Pontevedra,False,False,fall,87,737,1695,14131
-36,,Pontevedra,False,False,object or animal struck,15,311,1695,14131
-36,,Pontevedra,False,False,other crash type,33,319,1695,14131
-36,,Pontevedra,False,False,not specified,0,1,1695,14131
-37,,Salamanca,False,False,side or front-side collision,101,1021,573,4062
-37,,Salamanca,False,False,rear-end or chain collision,31,830,573,4062
-37,,Salamanca,False,False,pedestrian struck,135,574,573,4062
-37,,Salamanca,False,False,run-off or overturn,194,1014,573,4062
-37,,Salamanca,False,False,head-on collision,34,75,573,4062
-37,,Salamanca,False,False,fall,49,335,573,4062
-37,,Salamanca,False,False,object or animal struck,19,120,573,4062
-37,,Salamanca,False,False,other crash type,10,93,573,4062
-38,,Santa Cruz de Tenerife,False,False,side or front-side collision,605,4350,2546,16154
-38,,Santa Cruz de Tenerife,False,False,rear-end or chain collision,227,4793,2546,16154
-38,,Santa Cruz de Tenerife,False,False,pedestrian struck,530,1829,2546,16154
-38,,Santa Cruz de Tenerife,False,False,run-off or overturn,652,2804,2546,16154
-38,,Santa Cruz de Tenerife,False,False,head-on collision,215,575,2546,16154
-38,,Santa Cruz de Tenerife,False,False,fall,233,1134,2546,16154
-38,,Santa Cruz de Tenerife,False,False,object or animal struck,36,254,2546,16154
-38,,Santa Cruz de Tenerife,False,False,other crash type,48,415,2546,16154
-39,,Cantabria,False,False,side or front-side collision,200,1836,916,7252
-39,,Cantabria,False,False,rear-end or chain collision,68,1866,916,7252
-39,,Cantabria,False,False,pedestrian struck,203,795,916,7252
-39,,Cantabria,False,False,run-off or overturn,270,1646,916,7252
-39,,Cantabria,False,False,head-on collision,63,269,916,7252
-39,,Cantabria,False,False,fall,76,546,916,7252
-39,,Cantabria,False,False,object or animal struck,22,182,916,7252
-39,,Cantabria,False,False,other crash type,14,112,916,7252
-40,,Segovia,False,False,side or front-side collision,59,436,374,2326
-40,,Segovia,False,False,rear-end or chain collision,29,339,374,2326
-40,,Segovia,False,False,pedestrian struck,66,266,374,2326
-40,,Segovia,False,False,run-off or overturn,146,895,374,2326
-40,,Segovia,False,False,head-on collision,45,61,374,2326
-40,,Segovia,False,False,fall,15,177,374,2326
-40,,Segovia,False,False,object or animal struck,9,109,374,2326
-40,,Segovia,False,False,other crash type,5,43,374,2326
-41,,"Sevilla, rest of province",False,False,side or front-side collision,291,3558,1549,12837
-41,,"Sevilla, rest of province",False,False,rear-end or chain collision,177,2893,1549,12837
-41,,"Sevilla, rest of province",False,False,pedestrian struck,241,1367,1549,12837
-41,,"Sevilla, rest of province",False,False,run-off or overturn,519,3061,1549,12837
-41,,"Sevilla, rest of province",False,False,head-on collision,182,393,1549,12837
-41,,"Sevilla, rest of province",False,False,fall,72,870,1549,12837
-41,,"Sevilla, rest of province",False,False,object or animal struck,46,347,1549,12837
-41,,"Sevilla, rest of province",False,False,other crash type,21,346,1549,12837
-41,,"Sevilla, rest of province",False,False,not specified,0,2,1549,12837
-41,41091,"Sevilla, municipality 41091",True,False,side or front-side collision,401,8355,1228,22923
-41,41091,"Sevilla, municipality 41091",True,False,rear-end or chain collision,120,5947,1228,22923
-41,41091,"Sevilla, municipality 41091",True,False,pedestrian struck,317,3271,1228,22923
-41,41091,"Sevilla, municipality 41091",True,False,run-off or overturn,64,424,1228,22923
-41,41091,"Sevilla, municipality 41091",True,False,head-on collision,47,525,1228,22923
-41,41091,"Sevilla, municipality 41091",True,False,fall,220,3579,1228,22923
-41,41091,"Sevilla, municipality 41091",True,False,object or animal struck,50,599,1228,22923
-41,41091,"Sevilla, municipality 41091",True,False,other crash type,9,223,1228,22923
-42,,Soria,False,False,side or front-side collision,48,127,282,805
-42,,Soria,False,False,rear-end or chain collision,16,91,282,805
-42,,Soria,False,False,pedestrian struck,61,84,282,805
-42,,Soria,False,False,run-off or overturn,111,398,282,805
-42,,Soria,False,False,head-on collision,31,23,282,805
-42,,Soria,False,False,fall,8,29,282,805
-42,,Soria,False,False,object or animal struck,4,34,282,805
-42,,Soria,False,False,other crash type,3,19,282,805
-43,,Tarragona,False,True,side or front-side collision,486,4205,2085,16599
-43,,Tarragona,False,True,rear-end or chain collision,168,3770,2085,16599
-43,,Tarragona,False,True,pedestrian struck,412,1644,2085,16599
-43,,Tarragona,False,True,run-off or overturn,373,3405,2085,16599
-43,,Tarragona,False,True,head-on collision,218,540,2085,16599
-43,,Tarragona,False,True,fall,188,1728,2085,16599
-43,,Tarragona,False,True,object or animal struck,92,706,2085,16599
-43,,Tarragona,False,True,other crash type,148,601,2085,16599
-44,,Teruel,False,False,side or front-side collision,62,201,499,1326
-44,,Teruel,False,False,rear-end or chain collision,35,141,499,1326
-44,,Teruel,False,False,pedestrian struck,44,77,499,1326
-44,,Teruel,False,False,run-off or overturn,272,733,499,1326
-44,,Teruel,False,False,head-on collision,28,29,499,1326
-44,,Teruel,False,False,fall,38,79,499,1326
-44,,Teruel,False,False,object or animal struck,12,49,499,1326
-44,,Teruel,False,False,other crash type,8,17,499,1326
-45,,Toledo,False,False,side or front-side collision,152,1252,987,6318
-45,,Toledo,False,False,rear-end or chain collision,93,1492,987,6318
-45,,Toledo,False,False,pedestrian struck,136,499,987,6318
-45,,Toledo,False,False,run-off or overturn,428,2397,987,6318
-45,,Toledo,False,False,head-on collision,106,171,987,6318
-45,,Toledo,False,False,fall,32,238,987,6318
-45,,Toledo,False,False,object or animal struck,31,189,987,6318
-45,,Toledo,False,False,other crash type,8,77,987,6318
-45,,Toledo,False,False,not specified,1,3,987,6318
-46,,"Valencia/València, rest of province",False,False,side or front-side collision,507,5077,2293,18163
-46,,"Valencia/València, rest of province",False,False,rear-end or chain collision,282,4528,2293,18163
-46,,"Valencia/València, rest of province",False,False,pedestrian struck,296,1755,2293,18163
-46,,"Valencia/València, rest of province",False,False,run-off or overturn,780,4306,2293,18163
-46,,"Valencia/València, rest of province",False,False,head-on collision,209,532,2293,18163
-46,,"Valencia/València, rest of province",False,False,fall,108,1221,2293,18163
-46,,"Valencia/València, rest of province",False,False,object or animal struck,75,460,2293,18163
-46,,"Valencia/València, rest of province",False,False,other crash type,36,282,2293,18163
-46,,"Valencia/València, rest of province",False,False,not specified,0,2,2293,18163
-46,46250,"Valencia/València, municipality 46250",True,False,side or front-side collision,597,6882,1619,18502
-46,46250,"Valencia/València, municipality 46250",True,False,rear-end or chain collision,188,3631,1619,18502
-46,46250,"Valencia/València, municipality 46250",True,False,pedestrian struck,414,2395,1619,18502
-46,46250,"Valencia/València, municipality 46250",True,False,run-off or overturn,82,471,1619,18502
-46,46250,"Valencia/València, municipality 46250",True,False,head-on collision,34,420,1619,18502
-46,46250,"Valencia/València, municipality 46250",True,False,fall,178,3531,1619,18502
-46,46250,"Valencia/València, municipality 46250",True,False,object or animal struck,70,519,1619,18502
-46,46250,"Valencia/València, municipality 46250",True,False,other crash type,56,653,1619,18502
-47,,Valladolid,False,False,side or front-side collision,193,1748,911,6718
-47,,Valladolid,False,False,rear-end or chain collision,72,1592,911,6718
-47,,Valladolid,False,False,pedestrian struck,169,786,911,6718
-47,,Valladolid,False,False,run-off or overturn,332,1354,911,6718
-47,,Valladolid,False,False,head-on collision,59,117,911,6718
-47,,Valladolid,False,False,fall,53,646,911,6718
-47,,Valladolid,False,False,object or animal struck,20,187,911,6718
-47,,Valladolid,False,False,other crash type,13,288,911,6718
-48,,Bizkaia,False,False,side or front-side collision,218,2407,1444,15396
-48,,Bizkaia,False,False,rear-end or chain collision,139,4324,1444,15396
-48,,Bizkaia,False,False,pedestrian struck,239,1138,1444,15396
-48,,Bizkaia,False,False,run-off or overturn,225,2123,1444,15396
-48,,Bizkaia,False,False,head-on collision,103,578,1444,15396
-48,,Bizkaia,False,False,fall,203,1600,1444,15396
-48,,Bizkaia,False,False,object or animal struck,74,899,1444,15396
-48,,Bizkaia,False,False,other crash type,243,2327,1444,15396
-49,,Zamora,False,False,side or front-side collision,77,265,460,1349
-49,,Zamora,False,False,rear-end or chain collision,31,228,460,1349
-49,,Zamora,False,False,pedestrian struck,75,201,460,1349
-49,,Zamora,False,False,run-off or overturn,193,480,460,1349
-49,,Zamora,False,False,head-on collision,33,29,460,1349
-49,,Zamora,False,False,fall,22,67,460,1349
-49,,Zamora,False,False,object or animal struck,15,58,460,1349
-49,,Zamora,False,False,other crash type,14,21,460,1349
-50,,Zaragoza,False,False,side or front-side collision,441,3348,2017,11881
-50,,Zaragoza,False,False,rear-end or chain collision,198,2788,2017,11881
-50,,Zaragoza,False,False,pedestrian struck,542,1564,2017,11881
-50,,Zaragoza,False,False,run-off or overturn,452,2222,2017,11881
-50,,Zaragoza,False,False,head-on collision,115,210,2017,11881
-50,,Zaragoza,False,False,fall,180,1064,2017,11881
-50,,Zaragoza,False,False,object or animal struck,44,311,2017,11881
-50,,Zaragoza,False,False,other crash type,45,374,2017,11881
-51,,Ceuta,False,False,side or front-side collision,41,942,127,2589
-51,,Ceuta,False,False,rear-end or chain collision,10,771,127,2589
-51,,Ceuta,False,False,pedestrian struck,36,454,127,2589
-51,,Ceuta,False,False,run-off or overturn,11,68,127,2589
-51,,Ceuta,False,False,head-on collision,15,81,127,2589
-51,,Ceuta,False,False,fall,9,164,127,2589
-51,,Ceuta,False,False,object or animal struck,3,12,127,2589
-51,,Ceuta,False,False,other crash type,2,97,127,2589
-52,,Melilla,False,False,side or front-side collision,37,1468,140,3345
-52,,Melilla,False,False,rear-end or chain collision,4,513,140,3345
-52,,Melilla,False,False,pedestrian struck,65,850,140,3345
-52,,Melilla,False,False,run-off or overturn,10,99,140,3345
-52,,Melilla,False,False,head-on collision,13,148,140,3345
-52,,Melilla,False,False,fall,4,152,140,3345
-52,,Melilla,False,False,object or animal struck,4,34,140,3345
-52,,Melilla,False,False,other crash type,3,81,140,3345
+1,,Araba/Álava,False,False,side or front-side collision,188,2059,1047,8079
+1,,Araba/Álava,False,False,rear-end or chain collision,96,1282,1047,8079
+1,,Araba/Álava,False,False,pedestrian struck,176,789,1047,8079
+1,,Araba/Álava,False,False,run-off or overturn,258,1667,1047,8079
+1,,Araba/Álava,False,False,head-on collision,59,190,1047,8079
+1,,Araba/Álava,False,False,fall,119,621,1047,8079
+1,,Araba/Álava,False,False,object or animal struck,49,431,1047,8079
+1,,Araba/Álava,False,False,other crash type,102,1040,1047,8079
+2,,Albacete,False,False,side or front-side collision,194,2132,970,6310
+2,,Albacete,False,False,rear-end or chain collision,64,920,970,6310
+2,,Albacete,False,False,pedestrian struck,164,1055,970,6310
+2,,Albacete,False,False,run-off or overturn,369,1119,970,6310
+2,,Albacete,False,False,head-on collision,59,150,970,6310
+2,,Albacete,False,False,fall,78,587,970,6310
+2,,Albacete,False,False,object or animal struck,29,156,970,6310
+2,,Albacete,False,False,other crash type,13,191,970,6310
+3,,Alicante/Alacant,False,False,side or front-side collision,1076,9257,3773,27640
+3,,Alicante/Alacant,False,False,rear-end or chain collision,323,6276,3773,27640
+3,,Alicante/Alacant,False,False,pedestrian struck,735,3144,3773,27640
+3,,Alicante/Alacant,False,False,run-off or overturn,871,4330,3773,27640
+3,,Alicante/Alacant,False,False,head-on collision,282,788,3773,27640
+3,,Alicante/Alacant,False,False,fall,315,2533,3773,27640
+3,,Alicante/Alacant,False,False,object or animal struck,87,620,3773,27640
+3,,Alicante/Alacant,False,False,other crash type,84,690,3773,27640
+3,,Alicante/Alacant,False,False,not specified,0,2,3773,27640
+4,,Almería,False,False,side or front-side collision,331,3950,1326,10309
+4,,Almería,False,False,rear-end or chain collision,92,2179,1326,10309
+4,,Almería,False,False,pedestrian struck,241,1032,1326,10309
+4,,Almería,False,False,run-off or overturn,419,2063,1326,10309
+4,,Almería,False,False,head-on collision,143,386,1326,10309
+4,,Almería,False,False,fall,58,369,1326,10309
+4,,Almería,False,False,object or animal struck,24,171,1326,10309
+4,,Almería,False,False,other crash type,18,157,1326,10309
+4,,Almería,False,False,not specified,0,2,1326,10309
+5,,Ávila,False,False,side or front-side collision,70,562,495,2864
+5,,Ávila,False,False,rear-end or chain collision,11,317,495,2864
+5,,Ávila,False,False,pedestrian struck,79,397,495,2864
+5,,Ávila,False,False,run-off or overturn,230,1092,495,2864
+5,,Ávila,False,False,head-on collision,49,54,495,2864
+5,,Ávila,False,False,fall,36,243,495,2864
+5,,Ávila,False,False,object or animal struck,11,142,495,2864
+5,,Ávila,False,False,other crash type,9,57,495,2864
+6,,Badajoz,False,False,side or front-side collision,225,2324,1203,8143
+6,,Badajoz,False,False,rear-end or chain collision,74,1575,1203,8143
+6,,Badajoz,False,False,pedestrian struck,241,1207,1203,8143
+6,,Badajoz,False,False,run-off or overturn,421,1770,1203,8143
+6,,Badajoz,False,False,head-on collision,121,202,1203,8143
+6,,Badajoz,False,False,fall,62,599,1203,8143
+6,,Badajoz,False,False,object or animal struck,35,275,1203,8143
+6,,Badajoz,False,False,other crash type,24,191,1203,8143
+7,,"Balears, Illes",False,False,side or front-side collision,879,9776,3129,27668
+7,,"Balears, Illes",False,False,rear-end or chain collision,299,6513,3129,27668
+7,,"Balears, Illes",False,False,pedestrian struck,464,2836,3129,27668
+7,,"Balears, Illes",False,False,run-off or overturn,780,3573,3129,27668
+7,,"Balears, Illes",False,False,head-on collision,352,1147,3129,27668
+7,,"Balears, Illes",False,False,fall,228,2448,3129,27668
+7,,"Balears, Illes",False,False,object or animal struck,76,695,3129,27668
+7,,"Balears, Illes",False,False,other crash type,51,679,3129,27668
+7,,"Balears, Illes",False,False,not specified,0,1,3129,27668
+8,,"Barcelona, rest of province",False,True,side or front-side collision,2044,29664,8221,98272
+8,,"Barcelona, rest of province",False,True,rear-end or chain collision,788,22720,8221,98272
+8,,"Barcelona, rest of province",False,True,pedestrian struck,1589,10537,8221,98272
+8,,"Barcelona, rest of province",False,True,run-off or overturn,891,10850,8221,98272
+8,,"Barcelona, rest of province",False,True,head-on collision,673,2715,8221,98272
+8,,"Barcelona, rest of province",False,True,fall,858,14568,8221,98272
+8,,"Barcelona, rest of province",False,True,object or animal struck,410,4265,8221,98272
+8,,"Barcelona, rest of province",False,True,other crash type,968,2953,8221,98272
+8,08019,"Barcelona, municipality 08019",True,True,side or front-side collision,855,32177,2170,75699
+8,08019,"Barcelona, municipality 08019",True,True,rear-end or chain collision,227,3499,2170,75699
+8,08019,"Barcelona, municipality 08019",True,True,pedestrian struck,621,9175,2170,75699
+8,08019,"Barcelona, municipality 08019",True,True,run-off or overturn,26,1118,2170,75699
+8,08019,"Barcelona, municipality 08019",True,True,head-on collision,74,1271,2170,75699
+8,08019,"Barcelona, municipality 08019",True,True,fall,240,5668,2170,75699
+8,08019,"Barcelona, municipality 08019",True,True,object or animal struck,114,1807,2170,75699
+8,08019,"Barcelona, municipality 08019",True,True,other crash type,13,20984,2170,75699
+9,,Burgos,False,False,side or front-side collision,206,1473,1065,5448
+9,,Burgos,False,False,rear-end or chain collision,72,923,1065,5448
+9,,Burgos,False,False,pedestrian struck,211,837,1065,5448
+9,,Burgos,False,False,run-off or overturn,388,1319,1065,5448
+9,,Burgos,False,False,head-on collision,75,139,1065,5448
+9,,Burgos,False,False,fall,64,461,1065,5448
+9,,Burgos,False,False,object or animal struck,27,173,1065,5448
+9,,Burgos,False,False,other crash type,22,123,1065,5448
+10,,Cáceres,False,False,side or front-side collision,87,857,721,3941
+10,,Cáceres,False,False,rear-end or chain collision,38,667,721,3941
+10,,Cáceres,False,False,pedestrian struck,152,478,721,3941
+10,,Cáceres,False,False,run-off or overturn,326,1379,721,3941
+10,,Cáceres,False,False,head-on collision,53,117,721,3941
+10,,Cáceres,False,False,fall,31,177,721,3941
+10,,Cáceres,False,False,object or animal struck,26,210,721,3941
+10,,Cáceres,False,False,other crash type,8,56,721,3941
+11,,Cádiz,False,False,side or front-side collision,714,9030,2316,24167
+11,,Cádiz,False,False,rear-end or chain collision,214,5347,2316,24167
+11,,Cádiz,False,False,pedestrian struck,442,2840,2316,24167
+11,,Cádiz,False,False,run-off or overturn,470,2718,2316,24167
+11,,Cádiz,False,False,head-on collision,186,683,2316,24167
+11,,Cádiz,False,False,fall,187,2556,2316,24167
+11,,Cádiz,False,False,object or animal struck,66,453,2316,24167
+11,,Cádiz,False,False,other crash type,37,539,2316,24167
+11,,Cádiz,False,False,not specified,0,1,2316,24167
+12,,Castellón/Castelló,False,False,side or front-side collision,337,2065,1538,7562
+12,,Castellón/Castelló,False,False,rear-end or chain collision,133,1249,1538,7562
+12,,Castellón/Castelló,False,False,pedestrian struck,249,775,1538,7562
+12,,Castellón/Castelló,False,False,run-off or overturn,476,2082,1538,7562
+12,,Castellón/Castelló,False,False,head-on collision,136,218,1538,7562
+12,,Castellón/Castelló,False,False,fall,140,772,1538,7562
+12,,Castellón/Castelló,False,False,object or animal struck,44,230,1538,7562
+12,,Castellón/Castelló,False,False,other crash type,23,170,1538,7562
+12,,Castellón/Castelló,False,False,not specified,0,1,1538,7562
+13,,Ciudad Real,False,False,side or front-side collision,117,1191,635,4300
+13,,Ciudad Real,False,False,rear-end or chain collision,54,625,635,4300
+13,,Ciudad Real,False,False,pedestrian struck,83,403,635,4300
+13,,Ciudad Real,False,False,run-off or overturn,289,1566,635,4300
+13,,Ciudad Real,False,False,head-on collision,51,83,635,4300
+13,,Ciudad Real,False,False,fall,21,206,635,4300
+13,,Ciudad Real,False,False,object or animal struck,10,135,635,4300
+13,,Ciudad Real,False,False,other crash type,10,89,635,4300
+13,,Ciudad Real,False,False,not specified,0,2,635,4300
+14,,Córdoba,False,False,side or front-side collision,337,2691,1423,8662
+14,,Córdoba,False,False,rear-end or chain collision,115,1632,1423,8662
+14,,Córdoba,False,False,pedestrian struck,212,934,1423,8662
+14,,Córdoba,False,False,run-off or overturn,467,2201,1423,8662
+14,,Córdoba,False,False,head-on collision,134,240,1423,8662
+14,,Córdoba,False,False,fall,95,617,1423,8662
+14,,Córdoba,False,False,object or animal struck,34,218,1423,8662
+14,,Córdoba,False,False,other crash type,29,128,1423,8662
+14,,Córdoba,False,False,not specified,0,1,1423,8662
+15,,"Coruña, A",False,False,side or front-side collision,543,3634,2751,14322
+15,,"Coruña, A",False,False,rear-end or chain collision,150,2605,2751,14322
+15,,"Coruña, A",False,False,pedestrian struck,740,2117,2751,14322
+15,,"Coruña, A",False,False,run-off or overturn,824,4060,2751,14322
+15,,"Coruña, A",False,False,head-on collision,280,603,2751,14322
+15,,"Coruña, A",False,False,fall,126,567,2751,14322
+15,,"Coruña, A",False,False,object or animal struck,47,473,2751,14322
+15,,"Coruña, A",False,False,other crash type,41,262,2751,14322
+15,,"Coruña, A",False,False,not specified,0,1,2751,14322
+16,,Cuenca,False,False,side or front-side collision,84,368,654,2004
+16,,Cuenca,False,False,rear-end or chain collision,68,303,654,2004
+16,,Cuenca,False,False,pedestrian struck,59,149,654,2004
+16,,Cuenca,False,False,run-off or overturn,339,923,654,2004
+16,,Cuenca,False,False,head-on collision,50,60,654,2004
+16,,Cuenca,False,False,fall,24,75,654,2004
+16,,Cuenca,False,False,object or animal struck,18,93,654,2004
+16,,Cuenca,False,False,other crash type,12,33,654,2004
+17,,Girona,False,True,side or front-side collision,526,5769,2227,21039
+17,,Girona,False,True,rear-end or chain collision,135,4325,2227,21039
+17,,Girona,False,True,pedestrian struck,330,1682,2227,21039
+17,,Girona,False,True,run-off or overturn,391,4077,2227,21039
+17,,Girona,False,True,head-on collision,349,811,2227,21039
+17,,Girona,False,True,fall,166,2737,2227,21039
+17,,Girona,False,True,object or animal struck,80,577,2227,21039
+17,,Girona,False,True,other crash type,250,1061,2227,21039
+18,,Granada,False,False,side or front-side collision,379,5068,1529,14100
+18,,Granada,False,False,rear-end or chain collision,134,2905,1529,14100
+18,,Granada,False,False,pedestrian struck,213,1412,1529,14100
+18,,Granada,False,False,run-off or overturn,556,3061,1529,14100
+18,,Granada,False,False,head-on collision,138,469,1529,14100
+18,,Granada,False,False,fall,45,736,1529,14100
+18,,Granada,False,False,object or animal struck,40,306,1529,14100
+18,,Granada,False,False,other crash type,24,142,1529,14100
+18,,Granada,False,False,not specified,0,1,1529,14100
+19,,Guadalajara,False,False,side or front-side collision,55,561,376,2893
+19,,Guadalajara,False,False,rear-end or chain collision,41,556,376,2893
+19,,Guadalajara,False,False,pedestrian struck,51,266,376,2893
+19,,Guadalajara,False,False,run-off or overturn,137,1129,376,2893
+19,,Guadalajara,False,False,head-on collision,43,97,376,2893
+19,,Guadalajara,False,False,fall,25,135,376,2893
+19,,Guadalajara,False,False,object or animal struck,17,116,376,2893
+19,,Guadalajara,False,False,other crash type,7,33,376,2893
+20,,Gipuzkoa,False,False,side or front-side collision,360,3244,1802,14761
+20,,Gipuzkoa,False,False,rear-end or chain collision,172,3135,1802,14761
+20,,Gipuzkoa,False,False,pedestrian struck,244,985,1802,14761
+20,,Gipuzkoa,False,False,run-off or overturn,428,3792,1802,14761
+20,,Gipuzkoa,False,False,head-on collision,135,357,1802,14761
+20,,Gipuzkoa,False,False,fall,197,1057,1802,14761
+20,,Gipuzkoa,False,False,object or animal struck,92,937,1802,14761
+20,,Gipuzkoa,False,False,other crash type,174,1254,1802,14761
+21,,Huelva,False,False,side or front-side collision,175,1651,899,6006
+21,,Huelva,False,False,rear-end or chain collision,82,1330,899,6006
+21,,Huelva,False,False,pedestrian struck,140,641,899,6006
+21,,Huelva,False,False,run-off or overturn,297,1562,899,6006
+21,,Huelva,False,False,head-on collision,113,215,899,6006
+21,,Huelva,False,False,fall,48,306,899,6006
+21,,Huelva,False,False,object or animal struck,31,178,899,6006
+21,,Huelva,False,False,other crash type,13,121,899,6006
+21,,Huelva,False,False,not specified,0,2,899,6006
+22,,Huesca,False,False,side or front-side collision,159,745,857,3432
+22,,Huesca,False,False,rear-end or chain collision,50,538,857,3432
+22,,Huesca,False,False,pedestrian struck,109,384,857,3432
+22,,Huesca,False,False,run-off or overturn,363,1264,857,3432
+22,,Huesca,False,False,head-on collision,92,104,857,3432
+22,,Huesca,False,False,fall,54,207,857,3432
+22,,Huesca,False,False,object or animal struck,18,144,857,3432
+22,,Huesca,False,False,other crash type,12,46,857,3432
+23,,Jaén,False,False,side or front-side collision,189,2084,912,7548
+23,,Jaén,False,False,rear-end or chain collision,57,1491,912,7548
+23,,Jaén,False,False,pedestrian struck,154,897,912,7548
+23,,Jaén,False,False,run-off or overturn,344,2071,912,7548
+23,,Jaén,False,False,head-on collision,86,255,912,7548
+23,,Jaén,False,False,fall,40,278,912,7548
+23,,Jaén,False,False,object or animal struck,20,235,912,7548
+23,,Jaén,False,False,other crash type,22,235,912,7548
+23,,Jaén,False,False,not specified,0,2,912,7548
+24,,León,False,False,side or front-side collision,223,891,1296,4761
+24,,León,False,False,rear-end or chain collision,68,540,1296,4761
+24,,León,False,False,pedestrian struck,336,969,1296,4761
+24,,León,False,False,run-off or overturn,471,1754,1296,4761
+24,,León,False,False,head-on collision,95,148,1296,4761
+24,,León,False,False,fall,45,129,1296,4761
+24,,León,False,False,object or animal struck,29,256,1296,4761
+24,,León,False,False,other crash type,27,74,1296,4761
+24,,León,False,False,not specified,2,0,1296,4761
+25,,Lleida,False,True,side or front-side collision,348,2713,1759,11695
+25,,Lleida,False,True,rear-end or chain collision,116,1801,1759,11695
+25,,Lleida,False,True,pedestrian struck,241,1001,1759,11695
+25,,Lleida,False,True,run-off or overturn,501,3677,1759,11695
+25,,Lleida,False,True,head-on collision,231,419,1759,11695
+25,,Lleida,False,True,fall,143,1048,1759,11695
+25,,Lleida,False,True,object or animal struck,53,478,1759,11695
+25,,Lleida,False,True,other crash type,126,558,1759,11695
+26,,"Rioja, La",False,False,side or front-side collision,116,1382,756,5618
+26,,"Rioja, La",False,False,rear-end or chain collision,67,1077,756,5618
+26,,"Rioja, La",False,False,pedestrian struck,215,1008,756,5618
+26,,"Rioja, La",False,False,run-off or overturn,193,1085,756,5618
+26,,"Rioja, La",False,False,head-on collision,79,114,756,5618
+26,,"Rioja, La",False,False,fall,71,607,756,5618
+26,,"Rioja, La",False,False,object or animal struck,8,140,756,5618
+26,,"Rioja, La",False,False,other crash type,7,205,756,5618
+27,,Lugo,False,False,side or front-side collision,141,900,881,3677
+27,,Lugo,False,False,rear-end or chain collision,42,492,881,3677
+27,,Lugo,False,False,pedestrian struck,203,539,881,3677
+27,,Lugo,False,False,run-off or overturn,318,1204,881,3677
+27,,Lugo,False,False,head-on collision,107,188,881,3677
+27,,Lugo,False,False,fall,40,119,881,3677
+27,,Lugo,False,False,object or animal struck,15,160,881,3677
+27,,Lugo,False,False,other crash type,15,74,881,3677
+27,,Lugo,False,False,not specified,0,1,881,3677
+28,,"Madrid, rest of province",False,False,side or front-side collision,559,10467,3264,45533
+28,,"Madrid, rest of province",False,False,rear-end or chain collision,329,12715,3264,45533
+28,,"Madrid, rest of province",False,False,pedestrian struck,874,7380,3264,45533
+28,,"Madrid, rest of province",False,False,run-off or overturn,801,7310,3264,45533
+28,,"Madrid, rest of province",False,False,head-on collision,287,994,3264,45533
+28,,"Madrid, rest of province",False,False,fall,272,4505,3264,45533
+28,,"Madrid, rest of province",False,False,object or animal struck,104,1204,3264,45533
+28,,"Madrid, rest of province",False,False,other crash type,37,957,3264,45533
+28,,"Madrid, rest of province",False,False,not specified,1,1,3264,45533
+28,28079,"Madrid, municipality 28079",True,False,side or front-side collision,1724,27423,6661,92621
+28,28079,"Madrid, municipality 28079",True,False,rear-end or chain collision,1123,26969,6661,92621
+28,28079,"Madrid, municipality 28079",True,False,pedestrian struck,2029,10698,6661,92621
+28,28079,"Madrid, municipality 28079",True,False,run-off or overturn,505,6115,6661,92621
+28,28079,"Madrid, municipality 28079",True,False,head-on collision,102,1242,6661,92621
+28,28079,"Madrid, municipality 28079",True,False,fall,817,15390,6661,92621
+28,28079,"Madrid, municipality 28079",True,False,object or animal struck,307,3816,6661,92621
+28,28079,"Madrid, municipality 28079",True,False,other crash type,54,968,6661,92621
+29,,"Málaga, rest of province",False,False,side or front-side collision,393,5493,1911,17359
+29,,"Málaga, rest of province",False,False,rear-end or chain collision,168,3997,1911,17359
+29,,"Málaga, rest of province",False,False,pedestrian struck,306,2064,1911,17359
+29,,"Málaga, rest of province",False,False,run-off or overturn,571,2669,1911,17359
+29,,"Málaga, rest of province",False,False,head-on collision,222,658,1911,17359
+29,,"Málaga, rest of province",False,False,fall,157,1584,1911,17359
+29,,"Málaga, rest of province",False,False,object or animal struck,58,408,1911,17359
+29,,"Málaga, rest of province",False,False,other crash type,36,485,1911,17359
+29,,"Málaga, rest of province",False,False,not specified,0,1,1911,17359
+29,29067,"Málaga, municipality 29067",True,False,side or front-side collision,349,9008,982,21853
+29,29067,"Málaga, municipality 29067",True,False,rear-end or chain collision,93,5152,982,21853
+29,29067,"Málaga, municipality 29067",True,False,pedestrian struck,225,2045,982,21853
+29,29067,"Málaga, municipality 29067",True,False,run-off or overturn,198,1197,982,21853
+29,29067,"Málaga, municipality 29067",True,False,head-on collision,33,456,982,21853
+29,29067,"Málaga, municipality 29067",True,False,fall,50,2886,982,21853
+29,29067,"Málaga, municipality 29067",True,False,object or animal struck,16,252,982,21853
+29,29067,"Málaga, municipality 29067",True,False,other crash type,18,857,982,21853
+30,,"Murcia, rest of province",False,False,side or front-side collision,420,3797,1650,10255
+30,,"Murcia, rest of province",False,False,rear-end or chain collision,148,1828,1650,10255
+30,,"Murcia, rest of province",False,False,pedestrian struck,297,1266,1650,10255
+30,,"Murcia, rest of province",False,False,run-off or overturn,513,1992,1650,10255
+30,,"Murcia, rest of province",False,False,head-on collision,158,455,1650,10255
+30,,"Murcia, rest of province",False,False,fall,54,487,1650,10255
+30,,"Murcia, rest of province",False,False,object or animal struck,33,172,1650,10255
+30,,"Murcia, rest of province",False,False,other crash type,27,258,1650,10255
+30,30030,"Murcia, municipality 30030",True,False,side or front-side collision,394,6224,1207,16141
+30,30030,"Murcia, municipality 30030",True,False,rear-end or chain collision,120,3379,1207,16141
+30,30030,"Murcia, municipality 30030",True,False,pedestrian struck,198,1408,1207,16141
+30,30030,"Murcia, municipality 30030",True,False,run-off or overturn,237,1696,1207,16141
+30,30030,"Murcia, municipality 30030",True,False,head-on collision,67,537,1207,16141
+30,30030,"Murcia, municipality 30030",True,False,fall,140,1976,1207,16141
+30,30030,"Murcia, municipality 30030",True,False,object or animal struck,18,348,1207,16141
+30,30030,"Murcia, municipality 30030",True,False,other crash type,33,573,1207,16141
+31,,Navarra,False,False,side or front-side collision,286,1890,1390,6447
+31,,Navarra,False,False,rear-end or chain collision,76,1233,1390,6447
+31,,Navarra,False,False,pedestrian struck,359,1153,1390,6447
+31,,Navarra,False,False,run-off or overturn,333,1013,1390,6447
+31,,Navarra,False,False,head-on collision,102,121,1390,6447
+31,,Navarra,False,False,fall,169,786,1390,6447
+31,,Navarra,False,False,object or animal struck,35,142,1390,6447
+31,,Navarra,False,False,other crash type,30,109,1390,6447
+32,,Ourense,False,False,side or front-side collision,150,732,865,3211
+32,,Ourense,False,False,rear-end or chain collision,51,489,865,3211
+32,,Ourense,False,False,pedestrian struck,232,491,865,3211
+32,,Ourense,False,False,run-off or overturn,277,1030,865,3211
+32,,Ourense,False,False,head-on collision,76,128,865,3211
+32,,Ourense,False,False,fall,46,173,865,3211
+32,,Ourense,False,False,object or animal struck,14,94,865,3211
+32,,Ourense,False,False,other crash type,19,74,865,3211
+33,,Asturias,False,False,side or front-side collision,369,4508,2113,17617
+33,,Asturias,False,False,rear-end or chain collision,122,3491,2113,17617
+33,,Asturias,False,False,pedestrian struck,488,2694,2113,17617
+33,,Asturias,False,False,run-off or overturn,658,3551,2113,17617
+33,,Asturias,False,False,head-on collision,196,658,2113,17617
+33,,Asturias,False,False,fall,188,1616,2113,17617
+33,,Asturias,False,False,object or animal struck,52,607,2113,17617
+33,,Asturias,False,False,other crash type,39,492,2113,17617
+33,,Asturias,False,False,not specified,1,0,2113,17617
+34,,Palencia,False,False,side or front-side collision,66,276,448,1431
+34,,Palencia,False,False,rear-end or chain collision,27,190,448,1431
+34,,Palencia,False,False,pedestrian struck,77,198,448,1431
+34,,Palencia,False,False,run-off or overturn,205,578,448,1431
+34,,Palencia,False,False,head-on collision,36,32,448,1431
+34,,Palencia,False,False,fall,24,76,448,1431
+34,,Palencia,False,False,object or animal struck,6,60,448,1431
+34,,Palencia,False,False,other crash type,7,21,448,1431
+35,,"Palmas, Las",False,False,side or front-side collision,255,4824,1332,16482
+35,,"Palmas, Las",False,False,rear-end or chain collision,102,4847,1332,16482
+35,,"Palmas, Las",False,False,pedestrian struck,300,1635,1332,16482
+35,,"Palmas, Las",False,False,run-off or overturn,377,2848,1332,16482
+35,,"Palmas, Las",False,False,head-on collision,143,436,1332,16482
+35,,"Palmas, Las",False,False,fall,99,1270,1332,16482
+35,,"Palmas, Las",False,False,object or animal struck,32,222,1332,16482
+35,,"Palmas, Las",False,False,other crash type,24,397,1332,16482
+35,,"Palmas, Las",False,False,not specified,0,3,1332,16482
+36,,Pontevedra,False,False,side or front-side collision,461,3979,1949,15471
+36,,Pontevedra,False,False,rear-end or chain collision,136,3524,1949,15471
+36,,Pontevedra,False,False,pedestrian struck,433,1595,1949,15471
+36,,Pontevedra,False,False,run-off or overturn,554,4147,1949,15471
+36,,Pontevedra,False,False,head-on collision,202,694,1949,15471
+36,,Pontevedra,False,False,fall,105,834,1949,15471
+36,,Pontevedra,False,False,object or animal struck,20,350,1949,15471
+36,,Pontevedra,False,False,other crash type,38,347,1949,15471
+36,,Pontevedra,False,False,not specified,0,1,1949,15471
+37,,Salamanca,False,False,side or front-side collision,116,1200,653,4736
+37,,Salamanca,False,False,rear-end or chain collision,34,964,653,4736
+37,,Salamanca,False,False,pedestrian struck,160,682,653,4736
+37,,Salamanca,False,False,run-off or overturn,215,1136,653,4736
+37,,Salamanca,False,False,head-on collision,39,83,653,4736
+37,,Salamanca,False,False,fall,56,413,653,4736
+37,,Salamanca,False,False,object or animal struck,22,148,653,4736
+37,,Salamanca,False,False,other crash type,11,110,653,4736
+38,,Santa Cruz de Tenerife,False,False,side or front-side collision,664,4799,2826,17742
+38,,Santa Cruz de Tenerife,False,False,rear-end or chain collision,259,5225,2826,17742
+38,,Santa Cruz de Tenerife,False,False,pedestrian struck,588,2015,2826,17742
+38,,Santa Cruz de Tenerife,False,False,run-off or overturn,743,3116,2826,17742
+38,,Santa Cruz de Tenerife,False,False,head-on collision,232,625,2826,17742
+38,,Santa Cruz de Tenerife,False,False,fall,250,1249,2826,17742
+38,,Santa Cruz de Tenerife,False,False,object or animal struck,39,271,2826,17742
+38,,Santa Cruz de Tenerife,False,False,other crash type,51,442,2826,17742
+39,,Cantabria,False,False,side or front-side collision,214,2159,1006,8402
+39,,Cantabria,False,False,rear-end or chain collision,78,2137,1006,8402
+39,,Cantabria,False,False,pedestrian struck,221,944,1006,8402
+39,,Cantabria,False,False,run-off or overturn,295,1868,1006,8402
+39,,Cantabria,False,False,head-on collision,71,305,1006,8402
+39,,Cantabria,False,False,fall,86,647,1006,8402
+39,,Cantabria,False,False,object or animal struck,25,205,1006,8402
+39,,Cantabria,False,False,other crash type,16,137,1006,8402
+40,,Segovia,False,False,side or front-side collision,68,492,423,2575
+40,,Segovia,False,False,rear-end or chain collision,33,375,423,2575
+40,,Segovia,False,False,pedestrian struck,70,284,423,2575
+40,,Segovia,False,False,run-off or overturn,166,985,423,2575
+40,,Segovia,False,False,head-on collision,55,69,423,2575
+40,,Segovia,False,False,fall,16,198,423,2575
+40,,Segovia,False,False,object or animal struck,9,120,423,2575
+40,,Segovia,False,False,other crash type,6,52,423,2575
+41,,"Sevilla, rest of province",False,False,side or front-side collision,339,4015,1774,14448
+41,,"Sevilla, rest of province",False,False,rear-end or chain collision,203,3254,1774,14448
+41,,"Sevilla, rest of province",False,False,pedestrian struck,273,1554,1774,14448
+41,,"Sevilla, rest of province",False,False,run-off or overturn,597,3447,1774,14448
+41,,"Sevilla, rest of province",False,False,head-on collision,202,440,1774,14448
+41,,"Sevilla, rest of province",False,False,fall,84,970,1774,14448
+41,,"Sevilla, rest of province",False,False,object or animal struck,51,390,1774,14448
+41,,"Sevilla, rest of province",False,False,other crash type,25,376,1774,14448
+41,,"Sevilla, rest of province",False,False,not specified,0,2,1774,14448
+41,41091,"Sevilla, municipality 41091",True,False,side or front-side collision,461,9497,1440,25821
+41,41091,"Sevilla, municipality 41091",True,False,rear-end or chain collision,147,6597,1440,25821
+41,41091,"Sevilla, municipality 41091",True,False,pedestrian struck,352,3677,1440,25821
+41,41091,"Sevilla, municipality 41091",True,False,run-off or overturn,72,501,1440,25821
+41,41091,"Sevilla, municipality 41091",True,False,head-on collision,57,603,1440,25821
+41,41091,"Sevilla, municipality 41091",True,False,fall,279,4003,1440,25821
+41,41091,"Sevilla, municipality 41091",True,False,object or animal struck,55,673,1440,25821
+41,41091,"Sevilla, municipality 41091",True,False,other crash type,17,270,1440,25821
+42,,Soria,False,False,side or front-side collision,52,146,310,933
+42,,Soria,False,False,rear-end or chain collision,16,102,310,933
+42,,Soria,False,False,pedestrian struck,63,95,310,933
+42,,Soria,False,False,run-off or overturn,126,464,310,933
+42,,Soria,False,False,head-on collision,36,24,310,933
+42,,Soria,False,False,fall,9,41,310,933
+42,,Soria,False,False,object or animal struck,5,40,310,933
+42,,Soria,False,False,other crash type,3,21,310,933
+43,,Tarragona,False,True,side or front-side collision,546,4715,2350,18625
+43,,Tarragona,False,True,rear-end or chain collision,187,4225,2350,18625
+43,,Tarragona,False,True,pedestrian struck,459,1823,2350,18625
+43,,Tarragona,False,True,run-off or overturn,423,3806,2350,18625
+43,,Tarragona,False,True,head-on collision,242,611,2350,18625
+43,,Tarragona,False,True,fall,217,1968,2350,18625
+43,,Tarragona,False,True,object or animal struck,97,824,2350,18625
+43,,Tarragona,False,True,other crash type,179,653,2350,18625
+44,,Teruel,False,False,side or front-side collision,68,234,551,1529
+44,,Teruel,False,False,rear-end or chain collision,39,155,551,1529
+44,,Teruel,False,False,pedestrian struck,51,87,551,1529
+44,,Teruel,False,False,run-off or overturn,293,841,551,1529
+44,,Teruel,False,False,head-on collision,38,35,551,1529
+44,,Teruel,False,False,fall,42,99,551,1529
+44,,Teruel,False,False,object or animal struck,12,57,551,1529
+44,,Teruel,False,False,other crash type,8,21,551,1529
+45,,Toledo,False,False,side or front-side collision,165,1391,1094,7033
+45,,Toledo,False,False,rear-end or chain collision,105,1661,1094,7033
+45,,Toledo,False,False,pedestrian struck,153,574,1094,7033
+45,,Toledo,False,False,run-off or overturn,475,2650,1094,7033
+45,,Toledo,False,False,head-on collision,117,190,1094,7033
+45,,Toledo,False,False,fall,38,270,1094,7033
+45,,Toledo,False,False,object or animal struck,32,205,1094,7033
+45,,Toledo,False,False,other crash type,8,89,1094,7033
+45,,Toledo,False,False,not specified,1,3,1094,7033
+46,,"Valencia/València, rest of province",False,False,side or front-side collision,607,5860,2636,20619
+46,,"Valencia/València, rest of province",False,False,rear-end or chain collision,315,5076,2636,20619
+46,,"Valencia/València, rest of province",False,False,pedestrian struck,340,2041,2636,20619
+46,,"Valencia/València, rest of province",False,False,run-off or overturn,871,4754,2636,20619
+46,,"Valencia/València, rest of province",False,False,head-on collision,236,594,2636,20619
+46,,"Valencia/València, rest of province",False,False,fall,136,1439,2636,20619
+46,,"Valencia/València, rest of province",False,False,object or animal struck,86,520,2636,20619
+46,,"Valencia/València, rest of province",False,False,other crash type,45,333,2636,20619
+46,,"Valencia/València, rest of province",False,False,not specified,0,2,2636,20619
+46,46250,"Valencia/València, municipality 46250",True,False,side or front-side collision,673,8194,1823,21942
+46,46250,"Valencia/València, municipality 46250",True,False,rear-end or chain collision,201,4206,1823,21942
+46,46250,"Valencia/València, municipality 46250",True,False,pedestrian struck,470,2759,1823,21942
+46,46250,"Valencia/València, municipality 46250",True,False,run-off or overturn,89,494,1823,21942
+46,46250,"Valencia/València, municipality 46250",True,False,head-on collision,39,546,1823,21942
+46,46250,"Valencia/València, municipality 46250",True,False,fall,205,4304,1823,21942
+46,46250,"Valencia/València, municipality 46250",True,False,object or animal struck,82,620,1823,21942
+46,46250,"Valencia/València, municipality 46250",True,False,other crash type,64,819,1823,21942
+47,,Valladolid,False,False,side or front-side collision,213,1932,1009,7409
+47,,Valladolid,False,False,rear-end or chain collision,82,1727,1009,7409
+47,,Valladolid,False,False,pedestrian struck,186,847,1009,7409
+47,,Valladolid,False,False,run-off or overturn,363,1508,1009,7409
+47,,Valladolid,False,False,head-on collision,68,134,1009,7409
+47,,Valladolid,False,False,fall,59,738,1009,7409
+47,,Valladolid,False,False,object or animal struck,23,218,1009,7409
+47,,Valladolid,False,False,other crash type,15,305,1009,7409
+48,,Bizkaia,False,False,side or front-side collision,243,2694,1607,16985
+48,,Bizkaia,False,False,rear-end or chain collision,152,4682,1607,16985
+48,,Bizkaia,False,False,pedestrian struck,274,1312,1607,16985
+48,,Bizkaia,False,False,run-off or overturn,269,2525,1607,16985
+48,,Bizkaia,False,False,head-on collision,113,613,1607,16985
+48,,Bizkaia,False,False,fall,229,1818,1607,16985
+48,,Bizkaia,False,False,object or animal struck,81,961,1607,16985
+48,,Bizkaia,False,False,other crash type,246,2380,1607,16985
+49,,Zamora,False,False,side or front-side collision,84,290,498,1519
+49,,Zamora,False,False,rear-end or chain collision,35,261,498,1519
+49,,Zamora,False,False,pedestrian struck,80,232,498,1519
+49,,Zamora,False,False,run-off or overturn,209,529,498,1519
+49,,Zamora,False,False,head-on collision,38,34,498,1519
+49,,Zamora,False,False,fall,23,82,498,1519
+49,,Zamora,False,False,object or animal struck,15,65,498,1519
+49,,Zamora,False,False,other crash type,14,26,498,1519
+50,,Zaragoza,False,False,side or front-side collision,492,3730,2258,13303
+50,,Zaragoza,False,False,rear-end or chain collision,225,3108,2258,13303
+50,,Zaragoza,False,False,pedestrian struck,592,1761,2258,13303
+50,,Zaragoza,False,False,run-off or overturn,524,2477,2258,13303
+50,,Zaragoza,False,False,head-on collision,127,247,2258,13303
+50,,Zaragoza,False,False,fall,201,1204,2258,13303
+50,,Zaragoza,False,False,object or animal struck,50,346,2258,13303
+50,,Zaragoza,False,False,other crash type,47,430,2258,13303
+51,,Ceuta,False,False,side or front-side collision,46,1029,135,2847
+51,,Ceuta,False,False,rear-end or chain collision,10,833,135,2847
+51,,Ceuta,False,False,pedestrian struck,36,499,135,2847
+51,,Ceuta,False,False,run-off or overturn,11,71,135,2847
+51,,Ceuta,False,False,head-on collision,17,92,135,2847
+51,,Ceuta,False,False,fall,10,201,135,2847
+51,,Ceuta,False,False,object or animal struck,3,12,135,2847
+51,,Ceuta,False,False,other crash type,2,110,135,2847
+52,,Melilla,False,False,side or front-side collision,40,1631,151,3734
+52,,Melilla,False,False,rear-end or chain collision,4,574,151,3734
+52,,Melilla,False,False,pedestrian struck,68,906,151,3734
+52,,Melilla,False,False,run-off or overturn,12,118,151,3734
+52,,Melilla,False,False,head-on collision,14,170,151,3734
+52,,Melilla,False,False,fall,6,207,151,3734
+52,,Melilla,False,False,object or animal struck,4,39,151,3734
+52,,Melilla,False,False,other crash type,3,89,151,3734

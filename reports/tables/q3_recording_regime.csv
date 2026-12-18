@@ -1,11 +1,13 @@
-predictor,predictor_label,level,crashes,crashes_catalonia,crashes_elsewhere,share_of_catalan_crashes,share_of_other_crashes,catalan_share_of_level,catalan_share_of_all_crashes
-lighting,Lighting,not specified,897,0,897,0,0.00121787,0,0.247353
-lighting,Lighting,not read,242057,242057,0,1,0,1,0.247353
-weather,Weather,unknown,24438,0,24438,0,0.0331798,0,0.247353
-weather,Weather,not specified,32189,0,32189,0,0.0437034,0,0.247353
-weather,Weather,not read,242057,242057,0,1,0,1,0.247353
-surface,Road surface,unknown,19894,0,19894,0,0.0270103,0,0.247353
-surface,Road surface,not specified,547,0,547,0,0.000742669,0,0.247353
-surface,Road surface,not read,242057,242057,0,1,0,1,0.247353
-alignment,Alignment,unknown,3717,0,3717,0,0.00504662,0,0.247353
-alignment,Alignment,not read,242057,242057,0,1,0,1,0.247353
+predictor,predictor_label,level,crashes,crashes_catalonia,crashes_elsewhere,share_of_catalan_crashes,share_of_other_crashes,catalan_share_of_level,catalan_share_of_all_crashes,share_in_catalonia,share_in_basque_country,share_in_madrid_city_2016_2018,share_in_andalusia_2016_2018,main_province,main_year,main_province_year_share
+crash_type,Crash type,not read,77869,77869,0,0.321697,0,1,0.247353,1,0,0,0,8,2017,0.121358
+lighting,Lighting,not read,242057,242057,0,1,0,1,0.247353,1,0,0,0,8,2017,0.0866986
+lighting,Lighting,not read (city-year),867,0,867,0,0.00117714,0,0.247353,0,0.582468,0,0,20,2024,0.582468
+weather,Weather,unknown,22829,0,22829,0,0.0309952,0,0.247353,0,0.363529,0.000350431,0.246222,41,2016,0.12909
+weather,Weather,not specified,31416,0,31416,0,0.0426539,0,0.247353,0,6.36618e-05,0.995448,0,28,2018,0.339891
+weather,Weather,not read,242057,242057,0,1,0,1,0.247353,1,0,0,0,8,2017,0.0866986
+weather,Weather,not read (city-year),14525,0,14525,0,0.0197208,0,0.247353,0,0.0754561,0,0.165577,28,2019,0.734045
+surface,Road surface,unknown,18137,0,18137,0,0.0246248,0,0.247353,0,0.435905,5.51359e-05,0.297017,41,2016,0.161273
+surface,Road surface,not read,242057,242057,0,1,0,1,0.247353,1,0,0,0,8,2017,0.0866986
+surface,Road surface,not read (city-year),3973,0,3973,0,0.00539419,0,0.247353,0,0.394664,0,0.605336,29,2018,0.605336
+alignment,Alignment,unknown,3717,0,3717,0,0.00504662,0,0.247353,0,0.272532,0.0196395,0.0322841,20,2016,0.0796341
+alignment,Alignment,not read,242057,242057,0,1,0,1,0.247353,1,0,0,0,8,2017,0.0866986

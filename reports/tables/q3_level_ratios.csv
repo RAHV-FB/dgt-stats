@@ -1,7 +1,7 @@
 outcome,outcome_label,stratum,predictor,level,against,odds_ratio_level,odds_ratio_against,ratio,ratio_low,ratio_high,p_value,n,events
-fatal,death within 30 days,all zones,crash_type,run-off or overturn,pedestrian struck,2.16946,6.34482,0.341926,0.305819,0.382295,3.09381e-79,875013,14333
-fatal,death within 30 days,street,crash_type,run-off or overturn,pedestrian struck,3.88691,2.95702,1.31447,1.10039,1.57019,0.00257245,546619,3890
-fatal,death within 30 days,interurban road,crash_type,run-off or overturn,pedestrian struck,2.21529,11.5004,0.192627,0.162083,0.228927,5.2104e-78,312238,10093
-serious,death or hospitalisation within 30 days,all zones,crash_type,run-off or overturn,pedestrian struck,1.20288,2.50734,0.479743,0.447736,0.514038,1.53624e-96,875013,82932
-serious,death or hospitalisation within 30 days,street,crash_type,run-off or overturn,pedestrian struck,1.48659,1.74287,0.852954,0.740404,0.982613,0.0276019,546619,40571
-serious,death or hospitalisation within 30 days,interurban road,crash_type,run-off or overturn,pedestrian struck,1.38081,5.63921,0.244859,0.215253,0.278537,1.3317e-101,312238,40635
+fatal,death within 30 days,all zones,crash_type,run-off or overturn,pedestrian struck,2.1754,6.26736,0.347099,0.309818,0.388867,1.99336e-74,978590,15978
+fatal,death within 30 days,street,crash_type,run-off or overturn,pedestrian struck,3.90573,2.91963,1.33775,1.12566,1.5898,0.000953186,612520,4342
+fatal,death within 30 days,interurban road,crash_type,run-off or overturn,pedestrian struck,2.20774,11.2883,0.195578,0.166925,0.22915,1.22054e-90,348575,11257
+serious,death or hospitalisation within 30 days,all zones,crash_type,run-off or overturn,pedestrian struck,1.20069,2.48455,0.483264,0.448851,0.520315,6.06475e-83,978590,93208
+serious,death or hospitalisation within 30 days,street,crash_type,run-off or overturn,pedestrian struck,1.50276,1.73493,0.86618,0.746324,1.00528,0.0586755,612520,45661
+serious,death or hospitalisation within 30 days,interurban road,crash_type,run-off or overturn,pedestrian struck,1.36047,5.50198,0.247268,0.218471,0.279862,2.14861e-108,348575,45677

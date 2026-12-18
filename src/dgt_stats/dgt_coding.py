@@ -514,9 +514,9 @@ def numbered_network_road(frame: pd.DataFrame) -> pd.Series:
 BASQUE_PROVINCES = tuple(int(code) for code in features.BASQUE_PROVINCES)
 # A numbered road as the Basque records name it: A-, AP- and N- roads, and the provincial councils'
 # roads of Bizkaia (BI-) and Gipuzkoa (GI-); Álava's are A- roads. Roads the records do not name
-# ("No inventariada") do not match: a few per cent of the interurban crashes in most years, but in
-# 2016 most of Álava's and Gipuzkoa's, whose records that year name no GI- road and no A- road but
-# the A-1.
+# ("No inventariada") do not match: a few per cent of the interurban crashes in every year from
+# 2017, but in 2016 most of Álava's and Gipuzkoa's, whose records that year name no GI- road and no
+# A- road but the A-1.
 BASQUE_NUMBERED_ROAD = r"^(?:A|AP|N|BI|GI)-[0-9IVX]"
 
 
@@ -1197,6 +1197,14 @@ def run_off_share(places: pd.DataFrame, place: str) -> pd.Series:
     return rows[[f"code_{code}" for code in RUN_OFF_CODES]].sum(axis=1) / rows.crashes
 
 
+def basque_not_specified_year(places: pd.DataFrame) -> int:
+    """The year in which the Basque Country's records give lighting, weather and road surface "not
+    specified" (999) to most crashes, from :func:`place_coding`'s table: 2024, with as many crashes
+    each and far more than in all their other years together (:func:`regional_break_checks`)."""
+    rows = places[places.place.eq("Basque Country")].set_index("year")
+    return int(rows.lighting_not_specified.idxmax())
+
+
 def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str, bool]:
     """The coding breaks outside the Catalan road type and junction flag that data.html lists
     and sources.html names, each with the test that finds it in :func:`place_coding`'s table
@@ -1228,6 +1236,7 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
     basque_run_off = run_off_share(places, basque)
     rest = "rest of Spain"
     overturn, fall = f"code_{OVERTURN_CODE}", f"code_{FALL_CODE}"
+    blank_year = basque_not_specified_year(places)
     return {
         "the Catalan records never use the fall code or the chain-collision code": int(
             catalan[f"code_{FALL_CODE}"].sum()
@@ -1340,10 +1349,10 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
             > 1.5 * float(share(basque, column).loc[first + 1 :].max())
             for column in ("weather_unknown", "surface_unknown", "alignment_unknown")
         ),
-        "in the last year they give lighting, weather and surface 'not specified' to as many "
-        "crashes each, far more than in all earlier years": len(
+        "in one year they give lighting, weather and surface 'not specified' to as many crashes "
+        "each, far more than in all their other years together": len(
             {
-                int(count(basque, column).loc[last])
+                int(count(basque, column).loc[blank_year])
                 for column in (
                     "lighting_not_specified",
                     "weather_not_specified",
@@ -1352,8 +1361,8 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
             }
         )
         == 1
-        and int(count(basque, "lighting_not_specified").loc[last])
-        > 10 * int(count(basque, "lighting_not_specified").loc[: last - 1].sum()),
+        and int(count(basque, "lighting_not_specified").loc[blank_year])
+        > 10 * int(count(basque, "lighting_not_specified").drop(blank_year).sum()),
         f"Andalusia's records give the weather and surface 'unknown' to more than twice the "
         f"share until {EARLY_LAST_YEAR} that they do in any later year": all(
             float(share(andalusia, column).loc[early].min())
