@@ -435,17 +435,23 @@ checks between DGT's files (`validate.check_km_releases`, `validate.check_km_tab
 the 2025 release against that of 2024 for 2022-2024, and table 5 against each release's own
 vehicle-km, by category for 2024 and 2025 (the detail sheets) and for 2022 in total and for the
 five types the 2022 workbook shares with it. That workbook puts heavy trucks and tractor units
-together and counts 936 vehicles as light trucks that DGT's later tables count as heavy ones, so its
-trucks are checked only within the total. The repository holds one of the 2022 release's two
+together, and table 5's 2022 row counts a little more of the trucks' kilometres among the heavy
+ones than the workbook does: 2,652.1 against 2,646.8 tens of millions of km for heavy trucks and
+tractor units, and 2,664.5 against 2,669.8 for light trucks. So its trucks are checked only within
+the total. The repository holds one of the 2022 release's two
 workbooks, table 6 of the 2024 release and five of the 2025 release's seventeen tables. Table 5
 gives the 2023 total (409.7 billion vehicle-km), for which the study holds no fleet, so the step
 from 2022 to 2023 is a point value; until the 2025 release was added it was bounded with each
 category's fleet between its 2022 and 2024 counts, 401.6-414.4 billion, and the published total
-lies inside that bound. The study uses the later exercises' kilometres in two places. The driver-age
-rates use the 2025 car kilometres as a 2025 cross-section, never as a change from 2024. The vehicles
-page sets each year's crashes against that year's vehicle-km by type in table 5, each year marked by
-its exercise's method, and sets only 2023 against 2022; the 2024 and 2025 rows are shown on their
-own, as each mixes any change in travel with a change of method.
+lies inside that bound. The study uses the later exercises' kilometres in three places. The
+driver-age rates use the 2025 car kilometres as a 2025 cross-section, never as a change from 2024.
+The vehicles page sets each year's crashes against that year's vehicle-km by type in table 5, each
+year marked by its exercise's method, and sets only 2023 against 2022; the 2024 and 2025 rows are
+shown on their own, as each mixes any change in travel with a change of method. The long-run notes
+divide table 5's total for each exercise by the road fuel sold that year
+(`risk_trends.km_crosscheck`) and compare the kilometres per tonne from 2022 to 2023 only: the step
+to 2024 is given as one that cannot be told apart from the change of method, and the step to 2025
+is not compared.
 
 DGT's reports on the four exercises are not archived. They describe the methods; the study takes no
 figure from them.

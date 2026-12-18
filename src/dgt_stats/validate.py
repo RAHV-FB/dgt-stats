@@ -639,8 +639,9 @@ def check_km_table_5(
     total km by the same eight categories) or, for the first release, its fleet and mean km by
     vehicle type and age (``first_release``, ``io_exposure.read_km_mean_2022``). That release's
     types match table 5's categories only for the five of ``risk_trends.KM_SERIES_SAME_TYPES``: it
-    puts heavy trucks and tractor units together and counts 936 vehicles as light trucks that DGT's
-    later tables count as heavy ones, so its trucks are checked only within its total.
+    puts heavy trucks and tractor units together, and table 5 counts a little more of the trucks'
+    kilometres among the heavy ones and as much less among the light ones than it does, so its
+    trucks are checked only within its total.
 
     Values are in table 5's unit, tens of millions of km. One row per year and category that both
     give, with the release's own figure as ``expected`` and table 5's as ``actual``, which must be

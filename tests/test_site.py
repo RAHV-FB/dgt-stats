@@ -1571,7 +1571,8 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
 
 def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: Path) -> None:
     """DGT's latest kilometre release sets four estimation exercises side by side; its report on
-    2024 says that exercise used a different method, and the 2025 one adds variables to it.
+    2024 says that exercise used a different method, and the 2025 one follows it with other
+    variables in the model of every category but cars.
     Wherever the years are described the pages say so and cite the reports; the long-run notes
     compare only the step made by one approach, name the change on the others and say that the
     change over the whole span is not measured."""
