@@ -2496,7 +2496,7 @@ def _reproduce() -> str:
     steps = (
         (
             "ingest.py all",
-            "reads DGT's raw files into data/staging and runs the reconciliation checks",
+            "reads DGT's raw files into data/staging and runs the checks on the data",
         ),
         ("build_tables.py", "builds the processed table of DGT crash records"),
         ("model.py", "fits the associations in DGT's crash records"),
@@ -2804,7 +2804,7 @@ def page_data(captions: dict[str, str]) -> str:
     body += _technical_notes(captions)
     body += downloads(
         [
-            ("validation", "reconciliation checks"),
+            ("validation", "checks on the data"),
             ("missingness_by_year", "missing values by field and year"),
             ("dgt_audit_presence_coding", "fog and wind coding by province and year"),
             ("road_class_owner_coding", "road owner coding by region, year and outcome"),

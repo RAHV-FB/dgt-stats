@@ -340,11 +340,10 @@ year and province by province.
   more: in 2020, when the Catalan records' interurban crashes fell from 8,420 to 5,432, they code
   232 of them as "other" (`TIPO_VIA = 14`), against none in 2019 and 2021, and the rule does not
   flag that year. Never read a road group's series across those years in those regions.
-- `TIPO_VIA = 5` (dual-carriageway conventional road) falls from 6.8% to 1.8% of crashes between 2020
-  and 2021 while `TIPO_VIA = 6` rises from 17.9% to 21.4%, so that their sum goes from 24.7% to
-  23.2%: the
-  dual/single carriageway split is not comparable across 2020-2021, so conventional roads are
-  taken as codes 4 to 6 together.
+- `TIPO_VIA = 5` (dual-carriageway conventional road) falls from 6.8% to 1.8% of crashes between
+  2020 and 2021 while `TIPO_VIA = 6` rises from 17.9% to 21.4%, so that their sum goes from 24.7% to
+  23.2%: the dual/single carriageway split is not comparable across 2020-2021, so conventional roads
+  are taken as codes 4 to 6 together.
 - `ZONA = 4` (urban motorway or dual carriageway) falls from 0.6-0.7% of crashes in 2016-2018 to
   0.1% or less a year in 2019-2024, except 0.4% in 2021 (390 crashes, none of them in the four
   Catalan provinces), and is 0.15% in 2025, when 90 of the 154 are crashes on the B-10 and B-20
@@ -500,7 +499,14 @@ year and province by province.
   finds such a year in the regions no name rule reads (at least 10 crashes so coded and more than
   four times the most of the three years before), and the build stops unless the year after codes
   fewer than half as many so (`dgt_coding.detector_checks`). The coverage share keeps the owner
-  code in those records, and data.html lists the recoding with the coding breaks.
+  code in those records, and data.html lists the recoding with the coding breaks. The rule leaves
+  smaller rises unflagged. The largest of 2025 is in the Murcia records, which code 92 of their 610
+  interurban crashes on numbered roads off the networks, against at most 47 a year in 2022-2024; 27
+  of them are on the A-30 and MU-30 motorways (2 in 2024), so the road-type comparison counts about
+  25 fewer motorway crashes in 2025 (0.2%), too few to change its printed ratios, and none of the
+  92 had a death, so the share of interurban deaths outside the networks does not move. The largest
+  earlier one is Extremadura's of 2019: 20 crashes, against at most 9 a year before, with 1 death
+  (`numbered_coded_off` in `reports/tables/dgt_audit_detectors.csv`).
 - `CONDICION_VIENTO = 1` jumps from 0.2-1.2% in every other year to 24.6% in 2021 alone, nearly all
   of it the Catalan provinces' crashes, a reporting artefact to keep out of cross-year comparisons.
 - `KM` is null in about 62% of rows in most years but 46-48% in 2019, 2020 and 2022, where a
@@ -565,20 +571,21 @@ year and province by province.
   conventional roads of the road-type comparison. The association analysis's urban-crossing level,
   two thirds of whose crashes are Catalan, holds 1,275 crashes in 2025 against 1,411 and 1,523 in
   2023 and 2024 (`reports/tables/dgt_audit_recodings.csv`).
-- Outside Barcelona city, and the rondes aside, the Catalan records name no road ("No
-  inventariada") for 783 of their 8,237 interurban crashes in 2025 (`ZONA_AGRUPADA = 1`), 9.5%,
-  against 4.2-7.7% in each year of 2016-2024 (548 in 2024), and for 234 of their 719 crashes on
-  urban crossings, against 87 of 976; in the rest of Spain the interurban share falls from 1.4% to
-  1.2%. The rise is spread over the year. No rule finds it: the Catalan share rose by 2.5 points in
-  2025, but it also rose by 2.1 in 2020 and 2.3 in 2023. Nothing in the records says which of those roads carry
-  a number (see the "No inventariada" paragraph above for the fatal crashes' owner codes), and the
-  road type does not tell either: in 2025 the records code 769 of the 783 as conventional roads, as
-  they code most crashes on the numbered roads they name. The share of interurban deaths outside
-  the measured networks reads them by their owner code, and all 16 Catalan deaths it counts outside
-  the networks in 2025 are on them, against 4-15 a year in 2016-2024; were all 16 on numbered
-  roads, the share would be 6.1% rather than 7.3% (`catalan_interurban_*`, `catalan_crossing_*` and
-  `catalan_deaths_outside*` in `reports/tables/dgt_audit_recodings.csv`; data.html lists the change
-  with those of 2025).
+- Outside Barcelona city, and the rondes aside, the Catalan records name no road ("No inventariada")
+  for 783 of their 8,237 interurban crashes in 2025 (`ZONA_AGRUPADA = 1`), 9.5%, against 4.2-7.7% in
+  each year of 2016-2024 (548 in 2024), and for 234 of their 719 crashes on urban crossings, against
+  87 of 976; in the rest of Spain the interurban share falls from 1.4% to 1.2%. The rise is spread
+  over the year. No rule finds it: the Catalan share rose by 2.5 points in 2025, but it also rose by
+  2.1 in 2020 and 2.3 in 2023. Nothing in the records says which of those roads carry a number (see
+  the "No inventariada" paragraph above for the fatal crashes' owner codes), and the road type does
+  not tell either: in 2025 the records code 769 of the 783 as conventional roads, as they code most
+  crashes on the numbered roads they name. The share of interurban deaths outside the measured
+  networks reads them by their owner code, and all 16 Catalan deaths it counts outside the networks
+  in 2025 are on them, against 4-15 a year in 2016-2024; were all 16 on numbered roads, the share
+  would be 6.1% rather than 7.3%, which would move the 2025 comparison per measured kilometre 0.7%
+  higher rather than 0.7% lower, still inside the trend's range (`catalan_interurban_*`,
+  `catalan_crossing_*` and `catalan_deaths_outside*` in `reports/tables/dgt_audit_recodings.csv`;
+  data.html lists the change with those of 2025).
 - Fourteen Catalan records of 2025 (11 in Barcelona, 3 in Girona) each hold one victim, who died
   after the first day and not within it, and one vehicle, and none of them records a victim within
   the first 24 hours, which every other record of 2016-2025 but one does. They give a crash type

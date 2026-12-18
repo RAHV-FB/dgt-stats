@@ -196,7 +196,8 @@ interurban zone to 136. Any Catalan crashes on urban crossings that the same rec
 interurban cannot be picked out, and the technical notes say so. A road the records do not name
 keeps its owner code, and in 2025 they name no road for more Catalan interurban crashes than in any
 year before: all 16 Catalan deaths the share counts outside the networks that year are on such
-roads, and were they all on numbered roads, the share would be 6.1% rather than 7.3%.
+roads, and were they all on numbered roads, the share would be 6.1% rather than 7.3%, which would
+move the 2025 comparison 0.7% higher rather than 0.7% lower, still inside the trend's range.
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over 2014-2019 and 2022-2025,

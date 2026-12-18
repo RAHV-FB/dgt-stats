@@ -2538,6 +2538,26 @@ def test_the_coverage_shift_is_read_by_road_name_and_holds_without_catalonia(
         f"crash's circumstances, {long_run.WORDS[unnamed]} of them naming no road" in notes
     )
     assert "placeholders for the road" not in notes
+    # The Catalan deaths it counts outside the networks on roads the records do not name: were they
+    # on numbered roads, the share would be lower and the comparison would move the other way,
+    # still inside the trend's range.
+    outside_unnamed = int(counts.loc[last, "catalan_deaths_outside_unnamed"])
+    assert outside_unnamed == int(counts.loc[last, "catalan_deaths_outside"]) > 0
+    covered = coverage.loc[last]
+    bound = float(covered.deaths_outside - outside_unnamed) / float(
+        covered.deaths_outside + covered.deaths_counted_network
+    )
+    bound_shift = (1 - bound) / (1 - float(coverage.outside_share.loc[fit_end])) - 1
+    assert bound_shift > 0 > national_shift
+    assert (
+        f"In {last} all {outside_unnamed} Catalan deaths the share counts outside the networks are "
+        "on roads the records do not name: were they all on numbered roads, the share would be "
+        f"{components._fmt_pct(bound)} rather than "
+        f"{components._fmt_pct(float(coverage.outside_share.loc[last]))}, and counting only deaths "
+        f"on the measured roads would move the comparison {components._fmt_pct(bound_shift)} "
+        f"higher rather than {components._fmt_pct(abs(national_shift))} lower, still inside the "
+        "trend's range." in notes
+    )
     # The road types read the rondes coded as urban as interurban and say what no rule can mend:
     # the crashes on urban crossings the latest records may code as interurban.
     assert (

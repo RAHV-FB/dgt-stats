@@ -448,6 +448,15 @@ def _facts() -> SimpleNamespace:
     # The placeholder records' deaths the shares leave out, and those on roads the records do not
     # name (``dgt_coding.recodings_by_year``).
     placeholder_unnamed = int(recodings.placeholder_deaths_interurban_unnamed.sum())
+    # The Catalan deaths the latest share counts outside the networks on roads the records do not
+    # name, which may carry a number: were they all on numbered roads, the share and the shift of
+    # the comparison would be these.
+    outside_unnamed = int(recodings.loc[km_last, "catalan_deaths_outside_unnamed"])
+    outside_catalan = int(recodings.loc[km_last, "catalan_deaths_outside"])
+    share_if_numbered = float(coverage.deaths_outside.loc[km_last] - outside_unnamed) / float(
+        coverage.deaths_outside.loc[km_last] + coverage.deaths_counted_network.loc[km_last]
+    )
+    shift_if_numbered = (1 - share_if_numbered) / (1 - float(share.loc[fit_end])) - 1
     rondes_before = int(recodings.loc[crossing_year - 1, "barcelona_rondes_crashes"])
     rondes_month = calendar.month_name[
         int(recodings.loc[crossing_year, "barcelona_rondes_last_month"])
@@ -629,6 +638,13 @@ def _facts() -> SimpleNamespace:
             .all()
         )
         and placeholder_deaths / 2 < placeholder_unnamed <= placeholder_deaths,
+        "were the latest Catalan deaths outside the networks on unnamed roads all on numbered "
+        "roads, the share would be lower and the last year's comparison, moved by it, still "
+        "inside its range": 0 < outside_unnamed <= outside_catalan
+        and share_if_numbered < float(share.loc[km_last])
+        and float(km_row.range_low)
+        < float(km_row.ratio) * (1 + shift_if_numbered)
+        < float(km_row.range_high),
         "interurban km per tonne grew, and faster after the fit than before": 0
         < drift_before
         < drift_after,
@@ -1267,7 +1283,20 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_int(f.placeholder_deaths)} deaths recorded in {f.km_last} with placeholders for "
         "the crash's circumstances, "
         f"{WORDS.get(f.placeholder_unnamed, _fmt_int(f.placeholder_unnamed))} of them naming no "
-        f'road (<a href="data.html#coding-{f.km_last}">changes of {f.km_last}</a>). Measured '
+        f'road (<a href="data.html#coding-{f.km_last}">changes of {f.km_last}</a>). In '
+        f"{f.km_last} "
+        + (
+            f"all {_fmt_int(f.outside_unnamed)}"
+            if f.outside_unnamed == f.outside_catalan
+            else f"{_fmt_int(f.outside_unnamed)} of the {_fmt_int(f.outside_catalan)}"
+        )
+        + " Catalan deaths the share counts outside the networks are on roads the records do not "
+        "name: were they all on numbered roads, the share would be "
+        f"{_fmt_pct(f.share_if_numbered)} rather than {_fmt_pct(float(f.share.loc[f.km_last]))}, "
+        "and counting only deaths on the measured roads would move the comparison "
+        f"{_fmt_pct(abs(f.shift_if_numbered))} {'higher' if f.shift_if_numbered > 0 else 'lower'} "
+        f"rather than {_fmt_pct(abs(f.share_shift))} "
+        f"{'higher' if f.share_shift > 0 else 'lower'}, still inside the trend's range. Measured "
         "interurban kilometres per tonne of "
         f"national fuel grew {_fmt_pct(f.drift_before)} a year over {f.fuel_start}–{fit_end} "
         f"and {_fmt_pct(f.drift_after)} a year over {fit_end}–{f.km_last}.</p>"
