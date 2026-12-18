@@ -207,3 +207,20 @@ def test_the_drivers_section_reads_every_age_group_by_one_rule() -> None:
     assert "car drivers aged 30–44" in weak and "75 and over" in weak
     assert "the lowest alternative is within its own sampling error of 1" in weak
     assert "times on the same split" in section[section.index("**Not established.**") :]
+
+
+def test_guillen_et_al_is_cited_from_one_constant() -> None:
+    # One constant per paper, in an analysis module: the drivers section cites it from there, and
+    # the hand-written documents give the same author-year and DOI.
+    from dgt_stats.exposure_risk import national
+
+    flat = " ".join(findings.render().split())
+    section = flat[flat.index("## 5. ") : flat.index("## 6. ")]
+    assert f"time behind the wheel is an alternative ({national.GUILLEN_2026_CITATION})" in section
+    for doc in ("methodology.md", "DRIVER_AGE_EXPOSURE.md"):
+        text = " ".join((PROJECT_ROOT / "docs" / doc).read_text(encoding="utf-8").split())
+        assert f"[{national.GUILLEN_2026_CITATION}]({national.GUILLEN_2026_URL})" in text, doc
+    # No site page module types the paper: the drivers pages do not cite it.
+    for module in (PROJECT_ROOT / "src" / "dgt_stats" / "site").glob("*.py"):
+        text = module.read_text(encoding="utf-8")
+        assert "Guillén" not in text and "risa.70423" not in text, module.name

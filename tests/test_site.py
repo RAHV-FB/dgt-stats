@@ -787,9 +787,10 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert own.involved_ratio == pytest.approx(middle.range_min)
     assert own.involved_ratio_low < 1 < own.involved_ratio
     middle_bullet_30 = re.search(r"<li><strong>30–44</strong>(.*?)</li>", per_km, re.S).group(1)
+    # The range is printed to two decimals here, the precision of the lowest end beside it.
     assert middle_bullet_30 == (
         f": {middle.ratio:.1f} times the 45–64 rate, and above it under every alternative (range "
-        f"{span_text(middle.range_min, middle.range_max)}), but the lowest, "
+        f"{middle.range_min:.2f}–{middle.range_max:.2f}), but the lowest, "
         f"{middle.range_min:.2f}, comes from the Madrid survey carried per licence holder, whose "
         f"own 95% sampling interval, {own.involved_ratio_low:.2f}–{own.involved_ratio_high:.2f}, "
         "reaches 1 and is left out of the range, so the direction is only suggested."
@@ -1058,13 +1059,15 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     assert (
         f"DGT estimated its {national.YEAR} kilometres by refitting its {national.YEAR - 1} car "
         "model, with the same variables, filter of extreme readings and use of valid observed "
-        f"readings, to the inspections of {national.YEAR} (adding variables only for other "
-        f"vehicles): its {national.YEAR} mean per car is {components._fmt_pct(abs(step))} below "
+        f"readings, to the inspections of {national.YEAR} (with other variables in the model of "
+        f"every vehicle type but cars): its {national.YEAR} mean per car is "
+        f"{components._fmt_pct(abs(step))} below "
         f"its {national.YEAR - 1} estimate, a step that mixes any change in driving with the "
         f"refit, while the step from {national.YEAR - 2} to {national.YEAR - 1} crosses the change "
         "of method" in per_km.replace("&#x27;", "'")
     )
     assert "method with variables added" not in per_km
+    assert "adding variables only for other vehicles" not in per_km
     # The employed share of the survey's older respondents is mentioned once.
     assert per_km.count("were in work more often") == 1
     # Deaths per km: the 65-and-over ratio with its range.
@@ -3138,6 +3141,12 @@ def test_the_coverage_shift_is_read_by_road_name_and_holds_without_catalonia(
     )
     bound_shift = (1 - bound) / (1 - float(coverage.outside_share.loc[fit_end])) - 1
     assert bound_shift > 0 > national_shift
+    # The page gives the bound beside the study's reading, as the notes do.
+    assert (
+        f"In {last} all {outside_unnamed} Catalan deaths among them are on roads the records do "
+        "not name; were those all numbered roads, the comparison would move "
+        f"{components._fmt_pct(bound_shift)} higher, also inside the range." in page
+    )
     assert (
         f"In {last} all {outside_unnamed} Catalan deaths the share counts outside the networks are "
         "on roads the records do not name: were they all on numbered roads, the share would be "
@@ -3227,6 +3236,22 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
         "most crashes on roads named A-, AP- or N- off the measured networks: in the four Catalan "
         "provinces in 2025, and in Gipuzkoa from 2021 and Bizkaia from 2022, whose N- roads are "
         "coded to another body." in checks
+    )
+    # Below its factor the rule for a region's one-year owner recode leaves smaller rises
+    # unflagged, which the source register describes: the largest of the latest year and of the
+    # years before it, relative to the most of the years before, are named.
+    rises = dgt_coding.owner_code_rises(pd.read_csv(TABLES_DIR / "dgt_audit_detectors.csv"))
+    unflagged = rises[rises.ratio <= dgt_coding.OWNER_RECODE_FACTOR]
+    latest = unflagged[unflagged.year == 2025].sort_values("ratio").iloc[-1]
+    earlier = unflagged[unflagged.year < 2025].sort_values("ratio").iloc[-1]
+    assert (latest.community, latest.coded_off, latest.before_max) == ("Murcia", 92, 47)
+    assert (earlier.community, earlier.year, earlier.coded_off) == ("Extremadura", 2019, 20)
+    assert (
+        "The rule for a region's one-year owner recode leaves smaller rises unflagged: relative "
+        "to the three years before, the largest of 2025 is in Murcia's records, which code 92 of "
+        "their 610 interurban crashes on numbered roads off the measured networks against at most "
+        "47 a year before, and the largest earlier one in Extremadura's of 2019, 20 against at "
+        "most 9 (source register)." in checks
     )
     assert "as each item says" not in checks and "find most of the coding breaks" not in checks
     assert f"add up to the total in every year but {' and '.join(map(str, noted))}" in checks
@@ -3877,6 +3902,17 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
         assert (matched.odds_ratio - row.odds_ratio).abs().max() <= 1e-5 * row.odds_ratio or (
             row.is_reference and matched.empty
         ), key
+    # The urban crossing's Catalan share is that of the crashes its row rests on, not the zone's.
+    crossing = regimes[
+        (regimes.outcome == "fatal")
+        & (regimes.regime == "catalonia")
+        & (regimes.zone == "urban crossing")
+        & (regimes.road == "conventional")
+    ].iloc[0]
+    share = components._fmt_pct(crossing.crashes_in_regime / crossing.crashes, 0)
+    assert f"the Catalan crashes, {share} of the crashes it rests on: without them" in text
+    assert f"those are {share} of the crashes its row rests on." in notes
+    assert "of those on urban crossings" not in text
 
 
 def test_a_table_1_row_added_up_from_its_two_terms_stops_the_build(
@@ -3912,6 +3948,13 @@ def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None
         zip(held.regime, held.level, strict=True)
     )
     caption = captions["s1_forest_fatal"]
+    # Zone and road type are drawn as two terms, whose sum does not describe every location: the
+    # severity page's Table 1 reads each location on its own crashes.
+    assert (
+        "zone and road type describe a location only together; Table 1 reads each location on its "
+        "own crashes"
+    ) in caption
+    assert "zone and road type are read together" not in caption
     for row in held.itertuples():
         assert f"most “{row.level}”" in caption, row.level
         assert f"without them, {row.odds_ratio_without:.2f}" in caption or (
@@ -3928,6 +3971,29 @@ def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None
         "road surface and alignment, Barcelona city's crash type and some fields of "
         f"{severity._count(len(cells))} city-years), nor the Catalan weather"
     ) in caption
+
+
+def test_the_coding_breaks_name_the_catalan_urban_crossings_road_types(built: Path) -> None:
+    # The Catalan records' crashes on urban crossings not coded as on a conventional road are
+    # urban streets until the first move into "other", "other" until the street year, and urban
+    # streets again in the year of the move back, as the rule for moves between road groups finds.
+    counts = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
+    street, other = counts.catalan_crossing_street, counts.catalan_crossing_other
+    assert street.loc[:2022].gt(other.loc[:2022]).all() and street.loc[[2023, 2024]].eq(0).all()
+    moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
+    urban = moves[moves.community.eq("Catalonia") & moves.zone.eq("urban")]
+    assert {(2023, "other"), (2025, "urban_street")} <= set(
+        zip(urban.year, urban.road_group, strict=True)
+    )
+    data = _visible((built / "data.html").read_text(encoding="utf-8"))
+    assert (
+        f"On urban crossings they code {int(street.loc[:2022].min())}–"
+        f"{int(street.loc[:2022].max())} crashes a year as on urban streets in 2016–2022, none in "
+        f"2023 and 2024, when they code {int(other.loc[2023])} and {int(other.loc[2024])} as "
+        f"“other”, and {int(street.loc[2025])} in 2025, "
+        f"{int(counts.loc[2025, 'barcelona_rondes_urban_crossing'])} of them on Barcelona's "
+        f"rondes inside the city, against {int(other.loc[2025])} as “other”." in data
+    )
 
 
 def test_the_coding_breaks_name_the_records_outside_catalonia(built: Path) -> None:

@@ -2811,9 +2811,12 @@ TABLES: dict[str, Table] = {
             "gu_crashes": "Crashes the Guàrdia Urbana attended, with or without a victim.",
             "gu_crashes_with_victim": "Of them, crashes with at least one victim in its crash "
             "table.",
-            "dgt_crashes": "DGT's crash records in the municipality, each an injury crash.",
+            "dgt_crashes": "DGT's crash records in the municipality as DGT publishes them, the "
+            "records with placeholders for the crash's circumstances included, which the study "
+            "counts as deaths and not as crashes, as the coding audit tables count them.",
             "dgt_crashes_with_victim_24h": "Of them, records with a victim within 24 hours (a "
-            "record without one counts only a death after the first day).",
+            "record without one counts only a death after the first day, as the records with "
+            "placeholders do, so this count leaves them out).",
             "gu_victims": "Victims in the Guàrdia Urbana's crash table: deaths within 24 hours "
             "and serious and slight injuries.",
             "dgt_victims_24h": "DGT: victims counted at 24 hours (deaths, people in hospital for "

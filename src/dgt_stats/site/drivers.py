@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from dgt_stats import driver_risk, edm2018
+from dgt_stats import driver_risk, edm2018, risk_trends
 from dgt_stats.emef import exposure, publication
 from dgt_stats.emef import variables as emef_variables
 from dgt_stats.exposure_risk import barcelona as city_design
@@ -696,6 +696,16 @@ def _facts() -> SimpleNamespace:
         for year, comparable in exercises.comparable_with_year_before.astype(bool).items()
         if year > exercises.index.min() and not comparable
     )
+    # A later exercise of that method is described as its report gives it, in the words the other
+    # pages read (``risk_trends.KM_LATER_EXERCISES``): its car model refitted, every other vehicle
+    # type's with other variables.
+    _check(
+        YEAR == first_new_method or YEAR in risk_trends.KM_LATER_EXERCISES,
+        "a later exercise of DGT's new kilometre method has its description",
+    )
+    later_exercise = (
+        risk_trends.KM_LATER_EXERCISES[YEAR][0] if YEAR in risk_trends.KM_LATER_EXERCISES else ""
+    )
     survey = employment[employment.source.str.startswith("EMEF")].set_index("year")
     census = float(employment[employment.source.str.startswith("census")].employed_share.iloc[0])
     recent = survey.loc[list(exposure.CONTEMPORARY_YEARS), "employed_share"]
@@ -993,7 +1003,7 @@ def page_drivers(captions: dict[str, str]) -> str:
         "to those aged 45–64, so the estimate more likely errs high than low "
         f'(<a href="data.html#{NOTES_ANCHOR}">why</a>).</li>'
         f"<li><strong>30–44</strong>: {middle['ratio']} times the 45–64 rate, and above it under "
-        f"every alternative (range {middle['range']}), but the lowest, "
+        f"every alternative (range {_pair(middle['low'], middle['high'], 2)}), but the lowest, "
         f"{float(f.middle_end['end']):.2f}, comes from "
         f"{alternatives.PROFILE_TEXT[f.middle_end['profile']]}, whose own 95% sampling interval, "
         f"{_pair(f.middle_own.involved_ratio_low, f.middle_own.involved_ratio_high, 2)}, reaches "
@@ -1356,7 +1366,7 @@ def technical_notes(captions: dict[str, str]) -> str:
             if YEAR == f.first_new_method
             else f"by refitting its {f.first_new_method} car model, with the same variables, "
             f"filter of extreme readings and use of valid observed readings, to the inspections of "
-            f"{YEAR} (adding variables only for other vehicles): its {YEAR} mean per car is "
+            f"{YEAR} (with {f.later_exercise}): its {YEAR} mean per car is "
             f"{_fmt_pct(abs(f.method_step))} "
             f"{'below' if f.method_step < 0 else 'above'} its {YEAR - 1} estimate, a step that "
             "mixes any change in driving with the refit, while the step from "

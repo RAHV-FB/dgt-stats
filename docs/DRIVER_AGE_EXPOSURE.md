@@ -126,11 +126,11 @@ The scale sets the level of the rates and not their central ratios; the ranges d
 through the share of the total each part holds (below). DGT estimated the 2024 kilometres by a new
 method, which it says changed some values, and the 2025 kilometres by refitting that method's car
 model, with the same variables, filter of extreme readings and use of valid observed readings, to
-the inspections of 2025; it added variables only to the models of other vehicle types. Its mean per
-car is about 5% lower in 2024 than in 2023, a step that mixes any change in driving with the change
-of method, and about 4% lower in 2025 than in 2024, a step that mixes it with the refit to another
-year's inspections ([`data_sources.md`](data_sources.md)); the level of the rates, and the share of
-the kilometres the survey covers, carry that uncertainty.
+the inspections of 2025, with other variables in the model of every vehicle type but cars. Its mean
+per car is about 5% lower in 2024 than in 2023, a step that mixes any change in driving with the
+change of method, and about 4% lower in 2025 than in 2024, a step that mixes it with the refit to
+another year's inspections ([`data_sources.md`](data_sources.md)); the level of the rates, and the
+share of the kilometres the survey covers, carry that uncertainty.
 
 The numerator is DGT's count of private-car drivers involved in injury crashes in 2025 and of those
 killed within 30 days, by age band (`risk_national_numerator`). Drivers of unrecorded age are left

@@ -424,27 +424,27 @@ a hospital admission within 24 hours, finds five
 city-years whose records fill the lighting, the weather or the road surface in according to the
 outcome on the city's streets, with at least 150 crashes leaving the field unrecorded and a gap that
 a Fisher exact test of the two shares puts beyond chance, p below 1% once corrected by Holm's method
-for every field of every cell with as many crashes (49 in 2016-2025, all the cells the rule could
-name): Donostia/San Sebastián's of 2023 and 2024, and Málaga's, Santa Cruz de Tenerife's and
-Vitoria-Gasteiz's of one year each. The correction keeps the chance that sampling alone names any
-cell at most 1%, as the Catalan severity model's own scan of levels does; the two counts that make a
-cell eligible are margins the test holds fixed, while the factor is read from the same gap as the
-test, so the correction counts every eligible cell, not only those that pass the factor. Two cells
-pass the factor but not the corrected test, so the regressions read them: Madrid's street crashes of
-2019 (the weather unrecorded for 1.8% of the crashes without such an outcome and 0.2% of the 530
-with one; p = 0.0016, 0.06 once corrected) and Málaga's of 2019 (the road surface unrecorded for
-13.1% and for 7.0% of the 86 with one; p = 0.10). The test matters for small cells such as Málaga's,
-and the correction for a large one with a small share unrecorded such as Madrid's. The regressions
-do not read the fields of the five city-years: each crash of the cell takes a level "not read
-(city-year)" of its own. Read as recorded, those fields move no recorded circumstance's odds ratio
-by as much as 1% and leave the holdout's scores as they are to two decimals, but they make up most
-of the lighting's "not specified" level, which then has an odds ratio of a death of 0.42; left
-unread, too few crashes remain at that level for one of its own. Outside Catalonia the other
-missing-value levels sit in a few places and years (the weather "not specified" almost all in Madrid
-city's records of 2016-2018; the weather and surface "unknown" mostly in the Basque Country's and
-Andalusia's), and the crashes with a death leave the weather and the road surface unrecorded less
-often than the others, mostly because deaths are more common on interurban roads, whose crashes are
-recorded more fully. Those levels are fitted and reported but never read as an effect. These are
+for every field of every cell with as many crashes (49 fields of cells in 2016-2025, all the cells
+the rule could name): Donostia/San Sebastián's of 2023 and 2024, and Málaga's, Santa Cruz de
+Tenerife's and Vitoria-Gasteiz's of one year each. The correction keeps the chance that sampling
+alone names any cell at most 1%, as the Catalan severity model's own scan of levels does; the two
+counts that make a cell eligible are margins the test holds fixed, while the factor is read from the
+same gap as the test, so the correction counts every eligible cell, not only those that pass the
+factor. Two cells pass the factor but not the corrected test, so the regressions read them: Madrid's
+street crashes of 2019 (the weather unrecorded for 1.8% of the crashes without such an outcome and
+0.2% of the 530 with one; p = 0.0016, 0.06 once corrected) and Málaga's of 2019 (the road surface
+unrecorded for 13.1% and for 7.0% of the 86 with one; p = 0.10). The test matters for small cells
+such as Málaga's, and the correction for a large one with a small share unrecorded such as Madrid's.
+The regressions do not read the fields of the five city-years: each crash of the cell takes a level
+"not read (city-year)" of its own. Read as recorded, those fields move no recorded circumstance's
+odds ratio by as much as 1% and leave the holdout's scores as they are to two decimals, but they
+make up most of the lighting's "not specified" level, which then has an odds ratio of a death of
+0.42; left unread, too few crashes remain at that level for one of its own. Outside Catalonia the
+other missing-value levels sit in a few places and years (the weather "not specified" almost all in
+Madrid city's records of 2016-2018; the weather and surface "unknown" mostly in the Basque Country's
+and Andalusia's), and the crashes with a death leave the weather and the road surface unrecorded
+less often than the others, mostly because deaths are more common on interurban roads, whose crashes
+are recorded more fully. Those levels are fitted and reported but never read as an effect. These are
 associations, not a prediction tool: the national microdata hold no driver, vehicle or speed fields.
 
 **Catalonia and Barcelona** ([Catalonia](https://rahv-fb.github.io/dgt-stats/catalonia.html),
@@ -521,15 +521,15 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   before the licence.
 - Vehicle-kilometres by vehicle type and age are held for 2022 only, and by type alone for
   2022-2025. DGT's kilometre estimates for 2022, 2023, 2024 and 2025 are four separate exercises:
-  DGT says the 2024 one used a different method, which changed some values, and the 2025 one
-  follows that method but fits its models to the 2025 inspections, with other variables in the
-  model of every vehicle type but cars. They are not one series: only 2022 to 2023 compares
-  estimates made by the same approach ([`data_sources.md`](data_sources.md)). Kilometres by driver
-  age are estimated from regional travel surveys and carried to Spain, and the public EMEF files
-  stop at 65 and over. Rates per kilometre also take distance as the measure of exposure; time
-  behind the wheel is an alternative, and in one insurer's telematics records models of at-fault
-  crash frequency performed better with it than with distance when detailed location data, such
-  as the share of urban driving, were not available
-  ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).
+  DGT says the 2024 one used a different method, which changed some values, and the 2025 one follows
+  that method but fits its models to the 2025 inspections, with other variables in the model of
+  every vehicle type but cars, whose model keeps the 2024 variables (a refit). They are not one
+  series: only 2022 to 2023 compares estimates made by the same approach
+  ([`data_sources.md`](data_sources.md)). Kilometres by driver age are estimated from regional
+  travel surveys and carried to Spain, and the public EMEF files stop at 65 and over. Rates per
+  kilometre also take distance as the measure of exposure; time behind the wheel is an alternative,
+  and in one insurer's telematics records models of at-fault crash frequency performed better with
+  it than with distance when detailed location data, such as the share of urban driving, were not
+  available ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).
 - The regional crash records have no measure of travel. The Catalan file holds only serious crashes.
 - No record is linked across sources.

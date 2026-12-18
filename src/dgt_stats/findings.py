@@ -557,7 +557,7 @@ def _drivers() -> list[str]:
         "results other than for all motor-vehicle drivers are of private-car drivers. No "
         "national source counts kilometres by driver age or sex, so per-kilometre results rest on "
         "regional surveys and on distance as exposure, for which time behind the wheel is an "
-        "alternative (Guillén et al., 2026).",
+        f"alternative ({national_rates.GUILLEN_2026_CITATION}).",
     )
 
 

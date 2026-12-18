@@ -300,8 +300,12 @@ BCN_VS_DGT_COLUMNS = [
 
 def dgt_city_months(years: list[int]) -> pd.DataFrame:
     """DGT's crash records of Barcelona city (``dgt_coding.BARCELONA_CITY``) by year and month:
-    the records, those with a victim within 24 hours (a record without one counts only a death
-    after the first day), and their victims at 24 hours with the deaths within 30 days."""
+    the records as DGT publishes them, those with a victim within 24 hours (a record without one
+    counts only a death after the first day), and their victims at 24 hours with the deaths within
+    30 days. The records count, as the coding audit tables do, the records with placeholders for
+    the crash's circumstances (:func:`dgt_coding.placeholder_records`), which the study counts as
+    deaths and not as crashes: the city's one, of 2025, has no victim within 24 hours, so the
+    count of records with one, which the comparison reads, leaves it out."""
     columns = ["ANYO", "MES", "COD_MUNICIPIO", *DGT_CITY_COUNTS.values()]
     dgt = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=columns)
     city = dgt.COD_MUNICIPIO.astype("string").str.strip().eq(dgt_coding.BARCELONA_CITY)

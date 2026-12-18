@@ -83,28 +83,28 @@ Main limit: one national monthly series, a long downward trend and no comparison
 ## 5. Which drivers are at higher risk?
 
 Older car drivers are likeliest to die once in a crash. Per kilometre, those aged 18–29 are clearly
-in one more often than those aged 45–64; the comparison at 75 and over is not established.
+in one more often than those aged 45–64; at 30–44 and 75 and over it is only suggested, the lowest
+alternative being within its own sampling error of 1.
 
 - **Strong.** Counted, not estimated: car drivers aged 75 and over in an injury crash died 3.3 times
   as often as those aged 45–64 in 2025 (2.5–4.4), 2.9 times (2.2–3.8) between those of the same sex.
 - **Strong.** Male car drivers were killed 3.6 times as often as female ones per car-licence holder
   (2023–2025; 3.2–4.2), 3.4 times at equal age (3.0–3.9). For all motor-vehicle drivers,
   motorcyclists included, the ratio per holder of a licence of any class is 6.6 (5.9–7.4).
-- **Moderate.** Per kilometre, car drivers aged 18–29 were in injury crashes about 2.6 times as
-  often as those aged 45–64 (sampling interval 2.4–2.8; range across assumptions 1.5–3.6); both
-  surveys come from the two provinces where young adults hold car licences least often relative to
-  those aged 45–64, so the estimate more likely errs high than low. Those aged 30–44 were modestly
-  above (about 1.2 times; range 1.1–1.7). Per kilometre in 2025, neither male nor female car drivers
-  aged 18 and over are shown to be in injury crashes more often (men 0.94 times women's rate; range
-  across regional profiles 0.62–1.27), but men aged 18–29 are (1.4 times; range 1.3–1.7); men were
-  killed 2.4 times as often (range 1.6–3.3).
-- **Not established.** Car drivers aged 65–74 cannot be told apart from 45–64 per kilometre (1.1
-  times; range 0.6–1.7); this and the 75-and-over result (range 0.97–3.4) rest on Madrid's 2018
-  split of the 65-and-over kilometres at 75, which the EMEF's public files cannot check.
+- **Moderate.** Per kilometre, car drivers aged 18–29 were in injury crashes 2.6 times as often as
+  those aged 45–64 (sampling interval 2.4–2.8; range 1.5–3.3), more likely too high than too low:
+  both surveys come from the two provinces where young adults hold car licences least often relative
+  to 45–64. Neither sex is shown to be in them more often per kilometre at any age (men 0.93 times
+  women at 18 and over; range 0.65–1.12); men were killed 2.4 times as often (range 1.7–2.9).
+- **Weak.** Per kilometre, car drivers aged 30–44 (about 1.2 times; range 1.1–1.7) and 75 and over
+  (range 1.1–3.4, on an assumed split at 75) were above the 45–64 rate under every assumption
+  tested, but at each age the lowest alternative is within its own sampling error of 1.
+- **Not established.** A difference per kilometre between car drivers aged 65–74 and 45–64: 1.2
+  times on the same split, but the range across assumptions (0.7–1.7) includes 1.
 
-Main limit: every result but the one for all motor-vehicle drivers is for private-car drivers (no
-taxis or ride-hailing cars). No national source counts kilometres by driver age or sex, so
-per-kilometre results rest on regional surveys (the Barcelona area's EMEF and Madrid's 2018 survey).
+Main limit: results other than for all motor-vehicle drivers are of private-car drivers. No national
+source counts kilometres by driver age or sex, so per-kilometre results rest on regional surveys and
+on distance as exposure, for which time behind the wheel is an alternative (Guillén et al., 2026).
 
 ## 6. Which vehicles are in the most fatal crashes?
 
@@ -133,28 +133,28 @@ Crashes recorded with inappropriate speed are deadlier.
   where speed is rarely recorded, mostly in 2015, when recorded urban crashes rose 16%. A change in
   recording practice is not excluded, so the series is not read as a change in behaviour.
 
-Main limit: the factor is the police's judgement, recorded more or less often over time and by
-place, so the association is open to recording bias. If speed made no difference, recording it 1.2
-to 1.8 times as often in fatal crashes as in others would alone produce the interurban ratios; the
-urban ratio would need 5.3 times. The report excludes Catalonia and the Basque Country.
+Main limit: the factor is a police judgement, recorded more or less often by year and place, so the
+association is open to recording bias: if speed made no difference, recording it 1.2 to 1.8 times as
+often in fatal crashes as in others would alone give the interurban ratios, and 5.3 times the urban
+one. The report excludes Catalonia and the Basque Country and ends in 2023, and is not extended with
+DGT's provisional 2025 report on conventional roads, with many deaths' speed infraction pending.
 
 ## 8. What goes with a death in Spain's injury crashes?
 
 The kind of crash and where it happens, much more than the weather or the light.
 
-- **Moderate.** Crash type and place dominate whether an injury crash is fatal. Against the
-  reference crash, a pedestrian struck has odds 6.3 times as high (95% interval 5.2–7.6), a head-on
-  collision 5.8 (5.3–6.3). These are averages weighted towards interurban roads, which have 70% of
-  the crashes with a death; on urban streets alone a head-on collision has 3.0 (2.4–3.6). By place,
-  a crash on a conventional interurban road has 5.0 times the odds of one on an urban street
-  (4.1–6.0), and 4.7 to 5.3 in the other fits that keep the outcome out of the predictors.
+- **Moderate.** Crash type and place dominate whether an injury crash is fatal. In 2016–2025,
+  against the reference crash, a pedestrian struck has 6.3 times the odds (95% interval 5.2–7.6) and
+  a head-on collision 5.8 (5.3–6.3), averages weighted towards interurban roads, which have 70% of
+  the crashes with a death; on urban streets alone a head-on collision has 3.0 (2.5–3.7). A crash on
+  a conventional interurban road has 5.0 times the odds of one on an urban street (4.1–6.1), and 4.7
+  to 5.4 in the other fits that keep the outcome out of the predictors.
 
-Main limit: the records hold only crashes with victims and the circumstances the police code, so the
-odds ratios are associations conditional on a crash, and recording differs by region: the Catalan
-records fill alignment, road surface and lighting in according to the outcome, Barcelona city's the
-crash type and five cities' records the lighting, the weather or the road surface on their streets
-in a year or two; the regressions read none of them there, nor the Catalan records' weather, and are
-refitted without each set of records coding the crash type, zone or missing values its own way.
+Main limit: the records hold only injury crashes and what the police code, so the odds ratios are
+associations given a crash, and recording differs: the Catalan records fill alignment, road surface
+and lighting in according to the outcome, Barcelona city's the crash type and four cities' street
+records the lighting, the weather or the road surface in a year or two; the regressions read none of
+them there, nor the Catalan weather, and are refitted without each set coding a field its own way.
 
 ## 9. Which severe crashes in Catalonia were fatal?
 
@@ -192,7 +192,7 @@ Main limit: one year of the crashes the city police attended, as shares, not rat
 
 As counts, well; as measures of causes or of kilometres by age, only within the limits above.
 
-- **Strong.** All 1,139 checks against DGT's published totals pass, and all 642 between its files.
+- **Strong.** All 1,159 checks against DGT's totals and codes pass, and all 642 between its files.
 
 Main limit: the police records code circumstances unevenly across years and regions (the
 [methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).

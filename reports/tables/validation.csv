@@ -860,6 +860,26 @@ code_domain,,CONDICION_VIENTO,0,0,True,
 code_domain,,VISIB_RESTRINGIDA_POR,0,0,True,
 code_domain,,ACERA,0,0,True,
 code_domain,,TRAZADO_PLANTA,0,0,True,
+island_code,2016,mainland:island named,0,0,True,"no island named: 0 coded 0, 94970 empty"
+island_code,2016,island provinces:island of another province,0,0,True,"no island named: 0 coded 0, 376 empty"
+island_code,2017,mainland:island named,0,0,True,"no island named: 0 coded 0, 94932 empty"
+island_code,2017,island provinces:island of another province,0,0,True,"no island named: 0 coded 0, 396 empty"
+island_code,2018,mainland:island named,0,0,True,"no island named: 0 coded 0, 95410 empty"
+island_code,2018,island provinces:island of another province,0,0,True,"no island named: 7 coded 0, 378 empty"
+island_code,2019,mainland:island named,0,0,True,"no island named: 0 coded 0, 96324 empty"
+island_code,2019,island provinces:island of another province,0,0,True,"no island named: 102 coded 0, 814 empty"
+island_code,2020,mainland:island named,0,0,True,"no island named: 0 coded 0, 67408 empty"
+island_code,2020,island provinces:island of another province,0,0,True,"no island named: 129 coded 0, 963 empty"
+island_code,2021,mainland:island named,0,0,True,"no island named: 0 coded 0, 83149 empty"
+island_code,2021,island provinces:island of another province,0,0,True,"no island named: 320 coded 0, 1783 empty"
+island_code,2022,mainland:island named,0,0,True,"no island named: 0 coded 0, 90633 empty"
+island_code,2022,island provinces:island of another province,0,0,True,"no island named: 436 coded 0, 2076 empty"
+island_code,2023,mainland:island named,0,0,True,"no island named: 0 coded 0, 94165 empty"
+island_code,2023,island provinces:island of another province,0,0,True,"no island named: 547 coded 0, 2273 empty"
+island_code,2024,mainland:island named,0,0,True,"no island named: 70 coded 0, 95181 empty"
+island_code,2024,island provinces:island of another province,0,0,True,"no island named: 535 coded 0, 2371 empty"
+island_code,2025,mainland:island named,0,0,True,"no island named: 23371 coded 0, 73812 empty"
+island_code,2025,island provinces:island of another province,0,0,True,"no island named: 169 coded 0, 531 empty"
 census_2025,2025,drivers:total,28472636,28472636,True,difference +0
 census_2025,2025,drivers:araba/álava,197294,197294,True,difference +0
 census_2025,2025,drivers:albacete,242877,242877,True,difference +0

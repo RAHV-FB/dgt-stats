@@ -633,9 +633,9 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         raise ValueError(f"s1 forest plot: regimes without a name: {[r.regime for r in held]}")
     held_note = (
         "; "
-        + _join_words(
+        + ", ".join(
             [f"most “{held[0].level}” crashes are {records[held[0].regime]}"]
-            + [f"most “{row.level}” ones are {records[row.regime]}" for row in held[1:]]
+            + [f"most “{row.level}” ones {records[row.regime]}" for row in held[1:]]
         )
         + ": without them, "
         + _join_words([f"{row.odds_ratio_without:.2f}" for row in held])
@@ -643,11 +643,12 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         else ""
     )
     captions["s1_forest_fatal"] = _caption(
-        "Odds ratios for at least one death in an injury crash, by crash circumstance, from a "
-        "logistic regression with the year, against reference levels (hollow markers), with 95% "
-        f"intervals, Spain, {years.min()}–{years.max()}; zone and road type are read together"
+        "Odds ratios of a death from a year-adjusted logistic regression of injury crashes, "
+        "against reference levels (hollow markers), with 95% intervals, Spain, "
+        f"{years.min()}–{years.max()}; zone and road type describe a location only together; "
+        "Table 1 reads each location on its own crashes"
         + note
-        + ("; missing-value levels are fitted but not drawn" if len(nuisance) else "")
+        + ("; missing-value levels are fitted, not drawn" if len(nuisance) else "")
         + unread_note
         + held_note,
         MICRODATA_SOURCE,

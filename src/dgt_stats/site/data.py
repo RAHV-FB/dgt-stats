@@ -428,6 +428,18 @@ def _coding_breaks() -> str:
     # The move back, if the Catalan records code their urban streets as streets again after the
     # year they code none: the rule flags it as a move out of the "other" group.
     back = cat_moves[cat_moves.road_group.eq("urban_street") & cat_moves.year.gt(street_year)]
+    # The same records' crashes on urban crossings that they do not code as on a conventional
+    # road: as on urban streets before the moves, in the "other" group in the years from the first
+    # move to the street year, and as on urban streets again in the year of the move back
+    # (``dgt_coding.recodings_by_year``); the moves rule finds them with the urban zone's moves.
+    crossings = read_table("dgt_audit_recodings").set_index("year")
+    crossing_street, crossing_other = (
+        crossings.catalan_crossing_street,
+        crossings.catalan_crossing_other,
+    )
+    crossing_before = crossing_street.loc[: int(first_other) - 1]
+    crossing_moved = list(range(int(first_other), street_year + 1))
+    crossing_last = int(crossings.index.max())
     # A move the rule cannot flag: before the moves it does flag, the Catalan records' largest
     # count of code 14 comes in one year, in which their crashes fell by far more than it.
     early_other = cat.road_type_14_other.loc[: int(first_other) - 1]
@@ -530,6 +542,21 @@ def _coding_breaks() -> str:
             )
             > 10 * float(early_other.max()),
             "every region named has a move": len(regional) == elsewhere.community.nunique() > 0,
+            "the Catalan records code crashes on urban crossings as on urban streets in every "
+            "year before the first move, in none of the years to the street year, when the "
+            "'other' group holds them, and as on urban streets again, more than before and "
+            "mostly off Barcelona's rondes, in the latest year, that of the move back": bool(
+                (crossing_before > crossing_other.loc[: int(first_other) - 1]).all()
+            )
+            and bool((crossing_street.loc[crossing_moved] == 0).all())
+            and bool((crossing_other.loc[crossing_moved] > crossing_before.max()).all())
+            and not back.empty
+            and int(back.year.iloc[0]) == crossing_last
+            and int(crossing_street.loc[crossing_last]) > int(crossing_before.max())
+            and int(crossing_other.loc[crossing_last]) < int(crossing_before.min())
+            and 0
+            < int(crossings.loc[crossing_last, "barcelona_rondes_urban_crossing"])
+            < int(crossing_street.loc[crossing_last]) / 2,
         }
     )
     _require(
@@ -751,6 +778,15 @@ def _coding_breaks() -> str:
             if not after.empty
             else ""
         )
+        + ". On urban crossings they code "
+        + f"{_fmt_int(crossing_before.min())}–{_fmt_int(crossing_before.max())} crashes a year as "
+        + f"on urban streets in {_span(crossing_before.index.to_series())}, none in "
+        + f"{_join([str(y) for y in crossing_moved])}, when they code "
+        + f"{_join([_fmt_int(crossing_other.loc[y]) for y in crossing_moved])} as “other”, and "
+        + f"{_fmt_int(crossing_street.loc[crossing_last])} in {crossing_last}, "
+        + f"{_fmt_int(crossings.loc[crossing_last, 'barcelona_rondes_urban_crossing'])} of them on "
+        + "Barcelona's rondes inside the city, against "
+        + f"{_fmt_int(crossing_other.loc[crossing_last])} as “other”"
         + ". The association analysis reads code "
         + f"{features.OTHER_ROAD_CODE} as a street where it holds more than "
         + f"{_fmt_pct(features.STREETS_CODED_OTHER_SHARE, 0)} of a province-year's crashes on "
@@ -2371,6 +2407,31 @@ def _checks() -> str:
     presence = dgt_coding.presence_breaks(read_table("dgt_audit_presence_coding"))
     city_years = features.city_years_not_read(read_table("q3_city_year_recording"))
     town_falls = {int(fall["year"]) for fall in dgt_coding.basque_town_falls(recodings)}
+    # The rises in a region's numbered roads coded off the networks that the rule for a one-year
+    # owner recode leaves unflagged, below its factor: the largest, relative to the most of the
+    # years before, of the latest year and of the years before it (the source register gives both).
+    rises = dgt_coding.owner_code_rises(detectors)
+    recodes = dgt_coding.owner_recodes(detectors)
+    unflagged = rises[rises.ratio <= dgt_coding.OWNER_RECODE_FACTOR]
+    latest_rises = unflagged[unflagged.year == recoded_year].sort_values("ratio")
+    earlier_rises = unflagged[unflagged.year < recoded_year].sort_values("ratio")
+    _require(
+        {
+            "the rule for a region's one-year owner recode flags exactly the rises above its "
+            "factor, and leaves smaller rises unflagged in the latest year and before it": set(
+                zip(
+                    rises[rises.ratio > dgt_coding.OWNER_RECODE_FACTOR].community,
+                    rises[rises.ratio > dgt_coding.OWNER_RECODE_FACTOR].year,
+                    strict=True,
+                )
+            )
+            == set(zip(recodes.community, recodes.year, strict=True))
+            and not latest_rises.empty
+            and not earlier_rises.empty
+            and bool((unflagged.coded_off > unflagged.before_max).all()),
+        }
+    )
+    latest_rise, earlier_rise = latest_rises.iloc[-1], earlier_rises.iloc[-1]
     _require(
         {
             "every check against DGT's totals and codes passes": failing.empty,
@@ -2508,8 +2569,18 @@ def _checks() -> str:
         "only those that leave most crashes on roads named A-, AP- or N- off the measured "
         f"networks: in the four Catalan provinces in {recoded_year}, and in "
         + _join([f"{name} from {int(year)}" for name, year in basque_from.items()])
-        + ", whose N- roads are coded to another body. The checks of this page's statements "
-        "stop the build when the tables no longer support the counts given for them.</p>"
+        + ", whose N- roads are coded to another body. The rule for a region's one-year owner "
+        "recode leaves smaller rises unflagged: relative to the "
+        f"{_words(dgt_coding.OWNER_RECODE_YEARS)} years before, the largest of {recoded_year} is "
+        f"in {regions.possessive(latest_rise.community)} records, which code "
+        f"{_fmt_int(latest_rise.coded_off)} of their {_fmt_int(latest_rise.numbered_crashes)} "
+        "interurban crashes on numbered roads off the measured networks against at most "
+        f"{_fmt_int(latest_rise.before_max)} a year before, and the largest earlier one in "
+        f"{regions.possessive(earlier_rise.community)} of {int(earlier_rise.year)}, "
+        f"{_fmt_int(earlier_rise.coded_off)} against at most {_fmt_int(earlier_rise.before_max)} "
+        f'(<a href="{DOCS_URL}/data_sources.md">source register</a>). The checks of this page\'s '
+        "statements stop the build when the tables no longer support the counts given for them."
+        "</p>"
     )
 
 

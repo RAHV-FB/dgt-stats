@@ -709,8 +709,14 @@ def _facts() -> SimpleNamespace:
     recorded_conventional = place(as_recorded, "interurban road", "conventional").iloc[0]
     recorded_crossing = place(as_recorded, "urban crossing", "conventional").iloc[0]
     crossing_without = other_crossings.loc["without_catalonia"]
-    crossing_term = sensitivity.loc[("zone", "urban crossing")]
-    catalan_crossing_share = 1 - float(crossing_term.crashes_without) / float(crossing_term.crashes)
+    # The Catalan share of the crashes the urban crossing's row rests on, its own crashes now
+    # (``q3_regime_locations``), not those of the whole zone.
+    crossing_row = in_regimes[
+        in_regimes.regime.eq("catalonia")
+        & in_regimes.zone.eq("urban crossing")
+        & in_regimes.road.eq("conventional")
+    ]
+    catalan_crossing_share = float(crossing_row.regime_share.iloc[0])
     specifications = location_fits.specification.drop_duplicates().tolist()
 
     # The crash types fitted on urban streets alone and on interurban roads alone.
@@ -1068,7 +1074,8 @@ def _facts() -> SimpleNamespace:
             .odds_ratio.between(crossing.or_low, crossing.or_high)
             .all()
         ),
-        "most urban-crossing crashes are Catalan": catalan_crossing_share > 0.5,
+        "most of the crashes the urban crossing's row rests on are Catalan": len(crossing_row) == 1
+        and catalan_crossing_share > 0.5,
         "the rows the page quotes, the four interurban road types and the conventional road "
         "through a town, have crashes with a death in enough provinces for their clustered "
         "intervals": not set(zip(thin.zone, thin.road, strict=True))
@@ -1332,13 +1339,13 @@ def page_severity(captions: dict[str, str]) -> str:
         f"circumstances held equal, a head-on collision had {float(head_on.odds_ratio):.2f} "
         f"times the odds of a death within 30 days (against a {f.reference_crash}) and a crash "
         f"on a conventional interurban road {float(f.conventional.odds_ratio):.2f} times the "
-        "odds (against an urban street). With an inverted Catalan junction flag read the other "
+        "odds (against urban streets). With an inverted Catalan junction flag read the other "
         f"way round, crashes at junctions ({float(junction.odds_ratio):.2f}, "
         f"{_interval(junction)}) and on wet roads ({float(f.wet_full_row.odds_ratio):.2f}, "
         f"{_interval(f.wet_full_row)}) had lower odds; this says "
-        'nothing about how often crashes happen there. <a href="catalonia.html">Catalonia</a> '
-        '(deaths within 24 hours) and <a href="barcelona.html">Barcelona</a> cover other '
-        "crashes."
+        'nothing about how often crashes happen. <a href="catalonia.html">Catalonia</a> '
+        '(deaths within 24 hours) and <a href="barcelona.html">Barcelona</a> cover different '
+        "sets of crashes."
     )
     body += (
         '<p><a href="crash-explorer.html">Explore these records</a> by year, region, road type '
@@ -1445,8 +1452,8 @@ def page_severity(captions: dict[str, str]) -> str:
         "predictors, the conventional interurban contrast lies between "
         f"{float(f.other_conventional.odds_ratio.min()):.2f} and "
         f"{float(f.other_conventional.odds_ratio.max()):.2f}. The urban crossing's depends on "
-        f"the Catalan crashes, {_fmt_pct(f.catalan_crossing_share, 0)} of those on urban "
-        f"crossings: without them it is {float(f.crossing_without.odds_ratio):.2f}.</p>"
+        f"the Catalan crashes, {_fmt_pct(f.catalan_crossing_share, 0)} of the crashes it rests "
+        f"on: without them it is {float(f.crossing_without.odds_ratio):.2f}.</p>"
     )
     coding = '<a href="data.html#coding-breaks">coding breaks</a>'
     madrid_zone = f.madrid_zone
@@ -2003,8 +2010,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"({float(alternatives.odds_ratio.min()):.2f} to "
         f"{float(alternatives.odds_ratio.max()):.2f}). For the urban crossing they agree too, "
         f"except the fit without the Catalan crashes, {float(f.crossing_without.odds_ratio):.2f}: "
-        f"those are {_fmt_pct(f.catalan_crossing_share, 0)} of the crashes on urban "
-        "crossings.</p>"
+        f"those are {_fmt_pct(f.catalan_crossing_share, 0)} of the crashes its row rests "
+        "on.</p>"
     )
     body += table(
         pd.DataFrame(specification_rows),

@@ -1359,10 +1359,17 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"{_fmt_pct(float(f.share.min()))} to {_fmt_pct(float(f.share.max()))} of interurban "
         f"deaths a year in {f.cov_first}–{f.cov_last}, are not measured; leaving out their "
         f"deaths would move the {f.km_last} comparison "
-        f"{_higher_or_lower(f.share_shift)}, still inside the range. Where the owner code "
-        "depends on whether a crash was fatal (Catalan provinces) or on the year (Basque "
-        "provinces), a numbered road's owner is read from its name "
-        '(<a href="data.html#coding-breaks">coding breaks</a>).</p>'
+        f"{_higher_or_lower(f.share_shift)}, still inside the range. In {f.km_last} "
+        + (
+            f"all {_fmt_int(f.outside_unnamed)}"
+            if f.outside_unnamed == f.outside_catalan
+            else f"{_fmt_int(f.outside_unnamed)} of the {_fmt_int(f.outside_catalan)}"
+        )
+        + " Catalan deaths among them are on roads the records do not name; were those all "
+        f"numbered roads, the comparison would move {_higher_or_lower(f.shift_if_numbered)}, "
+        "also inside the range. Where the owner code depends on whether a crash was fatal (Catalan "
+        "provinces) or on the year (Basque provinces), a numbered road's owner is read from its "
+        'name (<a href="data.html#coding-breaks">coding breaks</a>).</p>'
     )
     body += (
         '<h2 id="road-fuel">Road fuel stands in for kilometres driven, which no source counts '

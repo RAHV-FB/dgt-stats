@@ -702,6 +702,7 @@ RECODING_COLUMNS = [
     "ZONA",
     "ZONA_AGRUPADA",
     "CARRETERA",
+    "TIPO_VIA",
     "TITULARIDAD_VIA",
     *PLACEHOLDER_FIELDS,
     "TOTAL_MU24H",
@@ -749,6 +750,11 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
       :func:`urban_crossing_falls` reads; ``catalan_crossing_crashes``, all the Catalan crashes
       outside Barcelona city coded as on an urban crossing, the rondes aside, and
       ``catalan_crossing_unnamed`` those on a road the records do not name ("No inventariada");
+      ``catalan_crossings``, every Catalan crash coded as on an urban crossing, Barcelona city's
+      and the rondes' included, and ``catalan_crossing_other`` and ``catalan_crossing_street``
+      those whose road type is in the "other" group or is an urban street
+      (``derive.ROAD_GROUP_BY_TYPE``): the records code the crossings off conventional roads as
+      urban streets until 2022, as "other" in 2023-2024 and as urban streets again in 2025;
     * ``catalan_interurban_crashes``, the Catalan crashes outside Barcelona city in DGT's interurban
       zone, the rondes aside, and ``catalan_interurban_unnamed`` those on a road the records do not
       name;
@@ -809,6 +815,7 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     rest_named = ~in_catalonia & _named(frame, NUMBERED_NAME)
     no_road = frame.CARRETERA.astype("string").str.strip().eq(codes.NO_ROAD).fillna(False)
     placeholders = placeholder_records(frame)
+    road_group = derive.road_group(frame.TIPO_VIA).fillna("")
     basque = province.isin(BASQUE_PROVINCES)
     municipality = frame.COD_MUNICIPIO.astype("string").str.strip()
     islands = province.isin(codes.ISLAND_PROVINCES)
@@ -848,6 +855,9 @@ def recodings_by_year(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             "rest_named_urban_crossing": rest_named & crossing,
             "catalan_crossing_crashes": in_catalonia & ~city & crossing & ~rondes,
             "catalan_crossing_unnamed": in_catalonia & ~city & crossing & no_road,
+            "catalan_crossings": in_catalonia & crossing,
+            "catalan_crossing_other": in_catalonia & crossing & road_group.eq("other"),
+            "catalan_crossing_street": in_catalonia & crossing & road_group.eq("urban_street"),
             "catalan_interurban_crashes": in_catalonia & ~city & interurban & ~rondes,
             "catalan_interurban_unnamed": in_catalonia & ~city & interurban & no_road,
             "rest_interurban_crashes": ~in_catalonia & interurban,
@@ -1195,6 +1205,52 @@ def owner_recodes(table: pd.DataFrame) -> pd.DataFrame:
         "coded_off",
         "before_max",
         "after",
+        "deaths_outside",
+    ]
+    return pd.DataFrame(out, columns=columns)
+
+
+def owner_code_rises(table: pd.DataFrame) -> pd.DataFrame:
+    """Every region-year whose records, in the provinces no name rule reads, code at least
+    :data:`OWNER_RECODE_MIN` of the region's interurban crashes on numbered roads as off the
+    measured networks and more than in any of the :data:`OWNER_RECODE_YEARS` years before (from
+    :func:`detector_table`), the rises :func:`owner_recodes` reads: one row per region and year,
+    with the crashes on numbered roads, those coded off the networks (``coded_off``), the most of
+    the years before (``before_max``), ``ratio``, the first over the second, and the deaths the
+    owner code leaves off the networks (``deaths_outside``). The rule flags a rise only where
+    ``ratio`` exceeds :data:`OWNER_RECODE_FACTOR`; it leaves the others, such as Murcia's records
+    of 2025 (92 against at most 47) and Extremadura's of 2019 (20 against 9), unflagged."""
+    rows = table[~table.name_rule.astype(bool)]
+    counts = rows.groupby(["community", "year"])[
+        ["numbered_crashes", "numbered_coded_off", "numbered_deaths_outside"]
+    ].sum()
+    out = []
+    for community, part in counts.groupby(level="community", sort=True):
+        part = part.droplevel("community").sort_index()
+        coded = part.numbered_coded_off
+        for year in part.index:
+            before = coded.loc[year - OWNER_RECODE_YEARS : year - 1]
+            count = int(coded.loc[year])
+            if before.empty or count < OWNER_RECODE_MIN or count <= int(before.max()):
+                continue
+            out.append(
+                {
+                    "community": community,
+                    "year": int(year),
+                    "numbered_crashes": int(part.numbered_crashes.loc[year]),
+                    "coded_off": count,
+                    "before_max": int(before.max()),
+                    "ratio": count / int(before.max()) if int(before.max()) else np.inf,
+                    "deaths_outside": int(part.numbered_deaths_outside.loc[year]),
+                }
+            )
+    columns = [
+        "community",
+        "year",
+        "numbered_crashes",
+        "coded_off",
+        "before_max",
+        "ratio",
         "deaths_outside",
     ]
     return pd.DataFrame(out, columns=columns)

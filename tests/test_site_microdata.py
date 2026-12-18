@@ -253,8 +253,9 @@ def test_barcelona_counts_are_set_beside_dgt_s_records_of_the_city(
     assert "close totals do not show that the two hold the same crashes" in page
     assert 'href="data.html#barcelona-dgt"' in pages["barcelona"]
     # Spain's figures come from DGT's records, which hold the city's crashes too (and Catalonia's):
-    # each regional summary says the other sources cover different sets of crashes, not other ones.
-    for slug in ("barcelona", "catalonia"):
+    # each regional summary, and the severity page's, says the other sources cover different sets
+    # of crashes, not other ones.
+    for slug in ("barcelona", "catalonia", "severity"):
         summary = _plain(re.search(r'<p class="summary">(.*?)</p>', pages[slug], re.S).group(1))
         assert "cover different sets of crashes" in summary, slug
         assert "cover other crashes" not in summary, slug

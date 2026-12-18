@@ -483,6 +483,26 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
         ["Canary Islands", 2019, 128, 17, 1],
         ["Navarre", 2019, 15, 1, 3],
     ]
+    # The rises the rule reads: those above its factor are the ones it flags, and it leaves the
+    # others, Murcia's of 2025 and Extremadura's of 2019 the largest, unflagged.
+    rises = dgt_coding.owner_code_rises(table)
+    flagged = rises[rises.ratio > dgt_coding.OWNER_RECODE_FACTOR]
+    assert set(zip(flagged.community, flagged.year, strict=True)) == set(
+        zip(recodes.community, recodes.year, strict=True)
+    )
+    unflagged = rises[rises.ratio <= dgt_coding.OWNER_RECODE_FACTOR].set_index(
+        ["community", "year"]
+    )
+    assert unflagged.loc[
+        ("Murcia", 2025), ["numbered_crashes", "coded_off", "before_max"]
+    ].tolist() == [
+        610,
+        92,
+        47,
+    ]
+    assert unflagged.loc[("Extremadura", 2019), ["coded_off", "before_max"]].tolist() == [20, 9]
+    assert (rises.coded_off >= dgt_coding.OWNER_RECODE_MIN).all()
+    assert (rises.coded_off > rises.before_max).all()
     junctions = pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv")
     recodings = dgt_coding.recodings_by_year(frame)
     checks = dgt_coding.detector_checks(table, junctions, recodings)
@@ -538,3 +558,28 @@ def test_the_basque_fall_of_2025_is_in_the_three_capitals() -> None:
     assert fall["interurban"] == (2_111, 2_114)
     assert fall["capitals_total"] == (1_461, 1_026) and fall["rest"] == (582, 603)
     assert fall["spain_urban"] == (66_224, 67_612)
+
+
+@processed
+def test_the_barcelona_comparison_counts_the_records_as_published() -> None:
+    # bcn_vs_dgt_month counts DGT's records of the city as published, as the coding audit tables
+    # do: the one record of 2025 with placeholders for the crash's circumstances is among them,
+    # and it is the only one with no victim within 24 hours, so the count of records with a
+    # victim, which the comparison reads, leaves it out.
+    from dgt_stats.microdata import crosssource
+
+    columns = ["ANYO", "COD_MUNICIPIO", "TOTAL_VICTIMAS_24H", *dgt_coding.RECODING_COLUMNS]
+    frame = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=list(dict.fromkeys(columns)))
+    city = frame.COD_MUNICIPIO.astype("string").str.strip().eq(dgt_coding.BARCELONA_CITY)
+    city = city.fillna(False).to_numpy(dtype=bool)
+    placeholders = dgt_coding.placeholder_records(frame).to_numpy(dtype=bool)
+    months = crosssource.dgt_city_months([2025])
+    records, with_victim = (
+        int(months.dgt_crashes.sum()),
+        int(months.dgt_crashes_with_victim_24h.sum()),
+    )
+    assert int((city & placeholders & frame.ANYO.eq(2025).to_numpy()).sum()) == 1
+    assert records - with_victim == 1 == int((city & placeholders).sum())
+    table = pd.read_csv(TABLES_DIR / "bcn_vs_dgt_month.csv")
+    assert int(table.dgt_crashes.sum()) == records
+    assert int(table.dgt_crashes_with_victim_24h.sum()) == with_victim
