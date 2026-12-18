@@ -37,21 +37,11 @@ from dgt_stats.site.components import (
     table,
 )
 from dgt_stats.validate import KM_TABLE_5_DECIMALS
-from dgt_stats.vehicles import MERGED_GROUP, RATE_GROUPS, REFERENCE_GROUP
+from dgt_stats.vehicles import FUEL_PRICE_STUDY, MERGED_GROUP, RATE_GROUPS, REFERENCE_GROUP
 from dgt_stats.vehicles import label as group_label
 
 # The section of the methodology page that holds this page's technical notes.
 NOTES_ANCHOR = "vehicle-kilometres"
-# Context for the motorcycle-car contrast from one year to the next; no figure is taken from it.
-FUEL_PRICE_STUDY = {
-    "authors": "Moreno González and Labeaga",
-    "title": "A matter of wheels: How fuel prices affect motorcyclists differently, evidence "
-    "from Spain",
-    "journal": "Accident Analysis & Prevention",
-    "volume": "241",
-    "year": "2026",
-    "url": "https://doi.org/10.1016/j.aap.2026.108895",
-}
 
 
 def _x(value: float) -> str:

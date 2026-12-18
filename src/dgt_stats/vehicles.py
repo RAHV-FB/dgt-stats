@@ -365,6 +365,20 @@ def summary_2022() -> pd.DataFrame:
 
 REFERENCE_GROUP = "car"
 
+# A study the vehicles page cites as context for the motorcycle-car ratio from one year to the next
+# (:func:`ratios_by_year`): across Spain's provinces, higher fuel prices went with fewer car crashes
+# and more motorcycle crashes, which its authors find consistent with, but not proof of, a shift of
+# travel between the two. It estimates crash counts, not kilometres, and no figure is taken from it.
+FUEL_PRICE_STUDY = {
+    "authors": "Moreno González and Labeaga",
+    "title": "A matter of wheels: How fuel prices affect motorcyclists differently, evidence "
+    "from Spain",
+    "journal": "Accident Analysis & Prevention",
+    "volume": "241",
+    "year": "2026",
+    "url": "https://doi.org/10.1016/j.aap.2026.108895",
+}
+
 
 def _pooled_interval(
     ratio: float, count: float, car_count: float, dispersion: float, df: int
