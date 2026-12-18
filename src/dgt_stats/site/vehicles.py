@@ -37,7 +37,13 @@ from dgt_stats.site.components import (
     table,
 )
 from dgt_stats.validate import KM_TABLE_5_DECIMALS
-from dgt_stats.vehicles import FUEL_PRICE_STUDY, MERGED_GROUP, RATE_GROUPS, REFERENCE_GROUP
+from dgt_stats.vehicles import (
+    MERGED_GROUP,
+    MORENO_GONZALEZ_LABEAGA_2026_CITATION,
+    MORENO_GONZALEZ_LABEAGA_2026_URL,
+    RATE_GROUPS,
+    REFERENCE_GROUP,
+)
 from dgt_stats.vehicles import label as group_label
 
 # The section of the methodology page that holds this page's technical notes.
@@ -88,10 +94,9 @@ def _change_interval(row: pd.Series) -> str:
 
 def _fuel_price_study() -> str:
     """The citation of the study of fuel prices and crashes by vehicle type, as context."""
-    study = FUEL_PRICE_STUDY
     return (
-        f'{study["authors"]}, <a href="{study["url"]}">{esc(study["title"])}</a>, '
-        f"{esc(study['journal'])} {study['volume']}, {study['year']}"
+        f'<a href="{MORENO_GONZALEZ_LABEAGA_2026_URL}">'
+        f"{esc(MORENO_GONZALEZ_LABEAGA_2026_CITATION)}</a>"
     )
 
 

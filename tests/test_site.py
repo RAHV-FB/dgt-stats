@@ -2453,12 +2453,14 @@ def test_vehicles_page_cites_the_fuel_price_study_as_context_only(built: Path) -
     ranking = page[page.index('id="ranking"') : page.index('id="frequency-severity"')]
     # Beside the motorcycle comparison across years, with a link to the paper; what the paper
     # finds is about crash counts, and the shift of travel is not established by it.
-    assert 'href="https://doi.org/10.1016/j.aap.2026.108895"' in ranking
+    assert (
+        '<a href="https://doi.org/10.1016/j.aap.2026.108895">Moreno González and Labeaga, 2026</a>'
+    ) in ranking
     assert (
         "A study of Spain's provinces found higher fuel prices going with fewer car crashes and "
         "more motorcycle crashes, consistent with, though not proof of, a shift of travel between "
-        "the two"
-    ) in text
+        "the two (Moreno González and Labeaga, 2026), so a change"
+    ) in components.html.unescape(_visible(ranking))
     assert (
         "so a change in this ratio from one year to the next can reflect the mix of travel as well "
         "as risk"

@@ -365,19 +365,15 @@ def summary_2022() -> pd.DataFrame:
 
 REFERENCE_GROUP = "car"
 
-# A study the vehicles page cites as context for the motorcycle-car ratio from one year to the next
-# (:func:`ratios_by_year`): across Spain's provinces, higher fuel prices went with fewer car crashes
-# and more motorcycle crashes, which its authors find consistent with, but not proof of, a shift of
-# travel between the two. It estimates crash counts, not kilometres, and no figure is taken from it.
-FUEL_PRICE_STUDY = {
-    "authors": "Moreno González and Labeaga",
-    "title": "A matter of wheels: How fuel prices affect motorcyclists differently, evidence "
-    "from Spain",
-    "journal": "Accident Analysis & Prevention",
-    "volume": "241",
-    "year": "2026",
-    "url": "https://doi.org/10.1016/j.aap.2026.108895",
-}
+# The study the vehicles page cites as context for the motorcycle-car ratio from one year to the
+# next (:func:`ratios_by_year`), as it is cited and its DOI link (Moreno González and Labeaga, "A
+# matter of wheels: How fuel prices affect motorcyclists differently, evidence from Spain",
+# Accident Analysis & Prevention 241, 108895). Across Spain's provinces, higher fuel prices went
+# with fewer car crashes and more motorcycle crashes, which its authors find consistent with, but
+# not proof of, a shift of travel between the two. It estimates crash counts, not kilometres; it is
+# read from its abstract, and no figure is taken from it.
+MORENO_GONZALEZ_LABEAGA_2026_CITATION = "Moreno González and Labeaga, 2026"
+MORENO_GONZALEZ_LABEAGA_2026_URL = "https://doi.org/10.1016/j.aap.2026.108895"
 
 
 def _widened_half(dispersion: float, df: int, *counts: float) -> float:
