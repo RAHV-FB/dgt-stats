@@ -1676,6 +1676,13 @@ def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: P
     assert f'href="{risk_trends.KM_REPORT_2023_URL}"' in sources
     assert f"{risk_trends.KM_REPORT_2023_TITLE}</a>, pp. 4, 11 and 12" in sources
     assert f"The {later_year} exercise followed the {changed_year} method" in sources
+    # The source register names both uses of the vehicle-kilometres by type: the rates on the
+    # first exercise's kilometres and each year's ratios on its own.
+    register = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", sources)).split())
+    assert (
+        f"rates per kilometre by vehicle type ({first}), and each year's ratios to cars on its "
+        f"own kilometres ({first}–{later_year})"
+    ) in register
 
 
 def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
@@ -2412,6 +2419,11 @@ def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None
     ) in text
     assert "so these ratios are not compared with 2022's or with each other" in text
     assert bike.loc[[2024, 2025], "change_from_base"].isna().all()
+    # The limitation says whose kilometres the page uses: the first exercise's but in this table.
+    assert (
+        "The kilometres are DGT's modelled estimates for its circulating fleet, those for 2022 "
+        "except in the table of each year on its own kilometres"
+    ) in text
 
 
 def test_vehicles_page_cites_the_fuel_price_study_as_context_only(built: Path) -> None:

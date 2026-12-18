@@ -125,6 +125,8 @@ def _source_table(numbers: dict[str, str]) -> str:
     km_years = _raw_years("dgt/km_itv_")
     km_owner = _span(_raw_years("dgt/km_itv_", "edad_propietario"))
     km_type = _span_of(read_table("q6_rates_2022").year)
+    # The years whose crashes the vehicles page also sets against their own kilometres (table 5).
+    km_own = _span_of(read_table("q6_ratios_by_exercise").year)
     _check(
         len(km_years) >= 2 and km_type != km_owner and int(km_owner) == max(km_years),
         "sources",
@@ -222,7 +224,8 @@ def _source_table(numbers: dict[str, str]) -> str:
             "the owner's age band.",
             f"The national car-kilometre total behind the rates per kilometre by driver age "
             f"({km_owner}), of which company-registered cars are a part; rates per kilometre by "
-            f"vehicle type ({km_type}).",
+            f"vehicle type ({km_type}), and each year's ratios to cars on its own kilometres "
+            f"({km_own}).",
         ),
         (
             "Resident population",

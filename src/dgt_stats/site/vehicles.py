@@ -548,9 +548,10 @@ def page_vehicles(captions: dict[str, str]) -> str:
         f"method, so these ratios are not compared with {year}'s or with each other.</p>"
     )
     body += limitation(
-        f"The kilometres are DGT's modelled estimates for {year} for its circulating fleet, which "
-        "counts every vehicle with a record such as an inspection, insurance or a change of "
-        "owner in the previous ten years and so can include vehicles no longer driven. They are "
+        "The kilometres are DGT's modelled estimates for its circulating fleet, those for "
+        f"{year} except in the table of each year on its own kilometres. The fleet counts every "
+        "vehicle with a record such as an inspection, insurance or a change of owner in the "
+        "previous ten years and so can include vehicles no longer driven. The kilometres are "
         "valid for aggregates rather than for individual vehicles and cover all roads, so rates "
         "per kilometre cannot be split between urban and interurban roads. The crash counts "
         "include foreign-registered vehicles, and the kilometres include Spanish vehicles' "
