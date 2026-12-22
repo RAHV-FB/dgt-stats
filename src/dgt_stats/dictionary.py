@@ -3507,6 +3507,10 @@ TABLES: dict[str, Table] = {
                 column: f"Deaths within 30 days: {label.lower()}."
                 for column, (label, _) in crash_cells.ROAD_USERS.items()
             },
+            crash_cells.PLACEHOLDER_DEATHS: "Of deaths_30d, those of the Catalan records with "
+            "placeholders for the crash's circumstances (dgt_coding.placeholder_records), one a "
+            "record, counted in the road user's column too; the records count as no crash and no "
+            "fatal crash.",
         },
     ),
 }

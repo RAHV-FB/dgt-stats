@@ -1,9 +1,10 @@
 """The crash explorer's table (``explore_dgt_crashes.csv``) and the data file the page reads.
 
 The table must reconcile exactly with DGT's published yearly totals, its road-user deaths must
-add up to its deaths, it must hold no empty cell, and the JSON the page loads must decode back to
-the table row for row. Its road types follow the documented grouping, and the moves between road
-types it names (``dgt_audit_road_breaks.csv``) are found by a rule that a change in crashes does
+add up to its deaths, it must hold no empty cell, the deaths of the records with placeholders for a
+crash's circumstances must be the ones no fatal crash holds, and the JSON the page loads must decode
+back to the table row for row. Its road types follow the documented grouping, and the moves between
+road types it names (``dgt_audit_road_breaks.csv``) are found by a rule that a change in crashes does
 not trigger. It reads the Catalan overturn code as a fall, as the association analysis does, and
 the records it names as coding the crash type their own way, with their years and what they do in
 them, are those the checks on the DGT microdata audit's place and city tables find
@@ -11,6 +12,8 @@ them, are those the checks on the DGT microdata audit's place and city tables fi
 """
 
 from __future__ import annotations
+
+import re
 
 import numpy as np
 import pandas as pd
@@ -25,7 +28,9 @@ BREAKS = TABLES_DIR / "dgt_audit_road_breaks.csv"
 PLACES = TABLES_DIR / "dgt_audit_place_coding.csv"
 FALLS = TABLES_DIR / "dgt_audit_fall_coding.csv"
 CITY = TABLES_DIR / "dgt_audit_city_coding.csv"
-needs_table = pytest.mark.skipif(not TABLE.exists(), reason="run `python scripts/model.py` first")
+needs_table = pytest.mark.skipif(
+    not TABLE.exists(), reason="run `python scripts/analyse.py tables` first"
+)
 needs_breaks = pytest.mark.skipif(
     not BREAKS.exists(), reason="run `python scripts/microdata.py analyse` first"
 )
@@ -138,6 +143,9 @@ def test_a_record_with_placeholders_counts_its_death_and_no_crash() -> None:
     first = out.iloc[0]
     assert (first.community, first.injury_crashes, first.fatal_crashes) == ("Catalonia", 1, 1)
     assert (first.deaths_30d, first.deaths_pedestrians) == (3, 3)
+    # Its death is also given on its own, and no other record's is.
+    assert first.placeholder_deaths == 1 and out.placeholder_deaths.sum() == 1
+    assert crash_cells.crash_cells(_crashes()).placeholder_deaths.sum() == 0
     # A cell that held only such records would have deaths and no crash, and stops the build.
     alone = _crashes(**placeholder).iloc[[1, 2, 3]]
     with pytest.raises(ValueError, match="placeholders"):
@@ -158,7 +166,11 @@ def test_the_table_has_one_row_per_non_empty_cell(table: pd.DataFrame) -> None:
     assert (table.injury_crashes >= 1).all()
     assert (table[list(crash_cells.COUNTS)] >= 0).all().all()
     assert (table.fatal_crashes <= table.injury_crashes).all()
-    assert (table.deaths_30d >= table.fatal_crashes).all()
+    # A fatal crash had at least one death, and the deaths of a cell that belong to no fatal crash
+    # are those of its records with placeholders for a crash's circumstances.
+    in_fatal = table.deaths_30d - table.placeholder_deaths
+    assert (in_fatal >= table.fatal_crashes).all()
+    assert ((in_fatal > 0) == (table.fatal_crashes > 0)).all()
     assert table.year.min() == 2016
     assert list(table.year.drop_duplicates()) == list(range(2016, table.year.max() + 1))
     assert set(table.community) == set(regions.COMMUNITIES)
@@ -171,8 +183,13 @@ def test_the_table_reconciles_with_the_published_yearly_totals(table: pd.DataFra
     # Its deaths are DGT's; its crashes are DGT's less the records with placeholders for a
     # crash's circumstances, which DGT counts as crashes (14 in 2025, none before).
     published = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year")
-    held = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year").placeholder_records
+    recodings = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
+    held = recodings.placeholder_records
     assert held[held > 0].to_dict() == {2025: 14}
+    # Each of those records holds one death, all in Catalonia, which the table also gives apart.
+    placeholders = table[table.placeholder_deaths > 0]
+    assert set(placeholders.community) == {"Catalonia"} and set(placeholders.year) == {2025}
+    assert placeholders.placeholder_deaths.sum() == recodings.loc[2025, "placeholder_deaths"] == 14
     yearly = table.groupby("year")[["injury_crashes", "deaths_30d"]].sum()
     assert set(yearly.index) <= set(published.index)
     for year, row in yearly.iterrows():
@@ -346,6 +363,32 @@ def test_the_catalan_jump_the_methodology_names_fails_only_the_zone_test() -> No
 
 
 @needs_table
+def test_the_page_says_what_the_conventional_road_codes_are_and_names_its_rates_by_their_base() -> (
+    None
+):
+    from dgt_stats.site import tool_crashes
+
+    page = tool_crashes.page_crash_explorer({})
+    text = " ".join(re.sub(r"<[^>]+>", "", page).split())
+    # DGT's code 4 is a "vía para automóviles", a road for motor vehicles; codes 5 and 6 are the
+    # conventional roads with one carriageway and with two.
+    assert (
+        "conventional roads codes 4–6 (roads for motor vehicles, vías para automóviles, and "
+        "conventional roads with one carriageway or two)"
+    ) in text
+    assert '<span lang="es">vías para automóviles</span>' in page
+    # Both rates are per 100 injury crashes, never per person, vehicle or kilometre.
+    rates = {
+        key: label for key, label in tool_crashes.OUTCOMES if key in ("fatal_share", "deaths_rate")
+    }
+    assert rates == {
+        "fatal_share": "Fatal per 100 injury crashes",
+        "deaths_rate": "Deaths per 100 injury crashes",
+    }
+    assert "Shares are among recorded injury crashes" in text
+
+
+@needs_table
 def test_the_data_file_names_the_latest_records_changes() -> None:
     from dgt_stats.site import tool_crashes
 
@@ -374,6 +417,12 @@ def test_the_data_file_names_the_latest_records_changes() -> None:
     ]
     assert changes["basque"] == falls and [fall["year"] for fall in falls] == [2025]
     assert falls[0]["where"]
+    # The records with placeholders for a crash's circumstances: whose they are and their year.
+    held = recodings.placeholder_records
+    assert changes["placeholders"] == {
+        "name": "Catalonia's",
+        "years": [int(year) for year in held.index[held > 0]],
+    }
 
 
 def test_the_catalan_overturn_code_counts_as_a_fall() -> None:

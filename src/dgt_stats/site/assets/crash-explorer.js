@@ -1,7 +1,9 @@
 /* The crash statistics explorer. It adds up the rows of tools/crash-explorer.json (built from
    reports/tables/explore_dgt_crashes.csv) that the reader selects, and shows the chosen outcome
-   as a headline, a chart, the figures behind it and one line per caveat that applies. Every
-   number comes from that file; this script only selects, adds and divides. */
+   as a headline, a chart, the figures behind it and one line per caveat that applies. A selection
+   under which no crash is counted says so, with the codings of the records that touch it, since
+   one of them can be what empties it. Every number comes from that file; this script only selects,
+   adds and divides. */
 (function () {
   "use strict";
 
@@ -9,8 +11,9 @@
   if (!root || !window.Tools) return;
   var T = window.Tools;
 
-  // A row: the positions of its year, region, road type and crash type in the label lists,
-  // then injury crashes, fatal crashes, deaths within 30 days and deaths by road-user group.
+  // A row: the positions of its year, region, road type and crash type in the label lists, then
+  // its counts: injury crashes, fatal crashes, deaths within 30 days, deaths by road-user group
+  // and, of the deaths, those of the records with placeholders for the crash's circumstances.
   var CRASHES = 0, FATAL = 1, DEATHS = 2, USERS = 3, FIRST_COUNT = 4;
   var PER = 100;
   var ALL = "all", EACH = "each";
@@ -47,6 +50,8 @@
     var caveats = root.querySelector("[data-caveats]");
     var announce = T.announcer(root.querySelector("[data-status]"));
     var saved = {};
+    // The count after the last road-user group.
+    var PLACEHOLDERS = USERS + data.users.length;
 
     function items(list) {
       return list.map(function (label, index) { return { value: String(index), label: String(label) }; });
@@ -132,19 +137,26 @@
       if (outcome === "user") return OUTCOMES.user.label + ": " + data.users[Number(controls.user.value)].toLowerCase();
       return OUTCOMES[outcome].label;
     }
+    function firstYear() { return data.years[Number(controls.from.value)]; }
+    function lastYear() { return data.years[Number(controls.to.value)]; }
+    // Whether the selected years hold a year.
+    function selected(year) { return year >= firstYear() && year <= lastYear(); }
     function yearSpan() {
-      var first = data.years[Number(controls.from.value)], last = data.years[Number(controls.to.value)];
-      return first === last ? String(first) : first + "–" + last;
+      return firstYear() === lastYear() ? String(firstYear()) : firstYear() + "–" + lastYear();
     }
-    function scopeText() {
-      var text = Object.keys(FILTERS).map(function (name) {
+    // The selected crashes in words, the breakdown's levels as "each" region, road type or crash
+    // type, or as "any" of them. "Not recorded" takes its noun: "road type not recorded".
+    function scopeOf(each) {
+      return Object.keys(FILTERS).map(function (name) {
         var select = controls[name];
         var label = select.options[select.selectedIndex].text;
-        if (select.value === EACH) return label.split(",")[0].toLowerCase();
+        if (select.value === EACH) return each + " " + NOUNS[name];
+        if (label === data.notRecorded) return NOUNS[name] + " " + label.toLowerCase();
         return name === "region" ? label : label.toLowerCase();
       }).concat([yearSpan()]).join(", ");
-      return text.charAt(0).toUpperCase() + text.slice(1);
     }
+    function capital(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
+    function scopeText() { return capital(scopeOf("each")); }
 
     function cell(tag, text, attributes) { return T.element(tag, attributes || {}, text); }
 
@@ -234,25 +246,40 @@
       return items.slice(0, -1).join(", ") + (serial ? ", and " : " and ") + items[items.length - 1];
     }
     function roadName(position) { return data.roads[position].toLowerCase(); }
+    // A count of records in running text: in words up to nine.
+    function counted(n) {
+      var words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+      return words[n] || T.number(n, 0);
+    }
+    // Whether the selection is read by a dimension the records code their own way: one of its
+    // levels is chosen or it is the breakdown. A crash with no code recorded is in no such coding.
+    function readBy(name, by) {
+      var level = chosen(name);
+      return by === name || (level !== null && data[FILTERS[name].list][level] !== data.notRecorded);
+    }
 
     // The moves between road types that the selection includes. data.breaks has one entry per
     // region and year in which the region's records move crashes from one road type to another;
-    // they matter only where a road type is chosen or is the breakdown.
+    // they matter only where a road type is chosen or is the breakdown, and in the selected years.
+    // The moves of one region's records alone, chosen or not, say between which road types; those
+    // of several name each region with its years.
     function drawRoadBreaks(by) {
       var road = chosen("road"), region = chosen("region");
-      if (road === null && by !== "road") return;
+      if (!readBy("road", by)) return;
       var moves = data.breaks.filter(function (move) {
-        return (region === null || move.region === region) && (road === null || move.roads.indexOf(road) >= 0);
+        return selected(move.year) && (region === null || move.region === region) &&
+          (road === null || move.roads.indexOf(road) >= 0);
       });
       if (!moves.length) return;
+      var several = moves.some(function (move) { return move.region !== moves[0].region; });
       var link = { href: "data.html#coding-breaks", text: "coding breaks" };
       var groups = [], keyed = {};
       moves.forEach(function (move) {
-        var key = region === null ? String(move.region) : move.roads.join(",") + "/" + move.none.join(",");
+        var key = several ? String(move.region) : move.roads.join(",") + "/" + move.none.join(",");
         if (!keyed[key]) groups.push(keyed[key] = { move: move, years: [] });
         keyed[key].years.push(String(move.year));
       });
-      if (region === null) {
+      if (several) {
         var named = groups.map(function (group) { return group.move.name + " in " + list(group.years); });
         var serial = named.some(function (item) { return item.indexOf(" and ") >= 0; });
         line([
@@ -268,29 +295,28 @@
         if (group.move.none.length) phrase += ", when they record none on " + list(group.move.none.map(roadName));
         return phrase;
       });
-      var name = moves[0].name;
-      line([name.charAt(0).toUpperCase() + name.slice(1) + " records move crashes " + phrases.join(", and ") + " (", link, ")."]);
+      line([capital(moves[0].name) + " records move crashes " + phrases.join(", and ") + " (", link, ")."]);
     }
 
-    // The other changes of the latest records that the data page lists and the counts are open
-    // to (data.recodings): Barcelona's ring roads coded as urban roads, which moves their crashes
-    // between road types, where a road type is chosen or is the breakdown and the Catalan records
-    // are in the selection; and the years with far fewer Basque crashes in towns, for the Basque
-    // Country or a breakdown by region.
+    // The other changes of the latest records that the data page lists and the counts are open to
+    // (data.recodings), each in the selected years only: Barcelona's ring roads coded as urban
+    // roads, which moves their crashes between road types, where a road type is chosen or is the
+    // breakdown and the Catalan records are in the selection; and the years with far fewer Basque
+    // crashes in towns, for the Basque Country or a breakdown by region.
     function drawRecodings(by) {
       var region = chosen("region"), recodings = data.recodings;
       var catalanRecords = region === null || region === data.catalonia;
-      var roadInvolved = chosen("road") !== null || by === "road";
-      if (recodings.rondes.length && catalanRecords && roadInvolved) {
-        var last = recodings.rondes[recodings.rondes.length - 1];
+      var rondes = recodings.rondes.filter(selected);
+      if (rondes.length && catalanRecords && readBy("road", by)) {
+        var last = rondes[rondes.length - 1];
         line([
-          "Catalonia's records code Barcelona's ring roads as urban roads in " + list(recodings.rondes.map(String)) +
+          "Catalonia's records code Barcelona's ring roads as urban roads in " + list(rondes.map(String)) +
             ", those inside the city with the road type of an urban street (",
           { href: "data.html#coding-" + last, text: "changes of " + last },
           ").",
         ]);
       }
-      var basque = recodings.basque;
+      var basque = recodings.basque.filter(function (fall) { return selected(fall.year); });
       if (basque.length && (region === data.basque || by === "region")) {
         var latest = basque[basque.length - 1].year;
         line([
@@ -307,6 +333,28 @@
       }
     }
 
+    // The records in the selection that carry placeholders for the crash's circumstances
+    // (data.recodings.placeholders: whose records and which years'), each with one death after the
+    // first day, so as many as those deaths. The deaths count, under the road user killed, and the
+    // records count as no crash.
+    function drawPlaceholders(deaths) {
+      if (!deaths) return;
+      var records = data.recodings.placeholders;
+      var years = records.years.filter(selected);
+      var last = years[years.length - 1];
+      var user = " under the road-user group of the person killed, but the ";
+      var none = " as no crash and no fatal crash (";
+      line([
+        "The selection holds " + counted(deaths) + " of " + records.name + " records of " +
+          list(years.map(String)) + " that carry placeholders for the crash's circumstances, " +
+          (deaths === 1
+            ? "with one death after the first day: the death counts," + user + "record counts" + none
+            : "each with one death after the first day: the deaths count, each" + user + "records count" + none),
+        { href: "data.html#coding-" + last, text: "changes of " + last },
+        ").",
+      ]);
+    }
+
     // The records that code the crash type their own way. data.typeRegimes has one entry per set
     // of records: its region, its name as an owner, the years in which it codes the crash type its
     // own way and those years in words, and what its records do, in parts that each hold in some
@@ -318,17 +366,13 @@
     // or each region the line names every set the selection includes, with its years; for one
     // region, one line per set says what its records do in the parts the selection includes.
     function drawTypeRegimes(by) {
-      var type = chosen("type"), region = chosen("region");
-      if (type === null && by !== "type") return;
-      var first = data.years[Number(controls.from.value)], last = data.years[Number(controls.to.value)];
-      function during(item) {
-        return item.years.some(function (year) { return year >= first && year <= last; });
-      }
+      var region = chosen("region");
+      if (!readBy("type", by)) return;
+      function during(item) { return item.years.some(selected); }
       function clause(item) {
         var exceptions = (item.exceptions || []).filter(during).map(function (exception) { return exception.text; });
         return [item.text].concat(exceptions).join(", ") + (item.tail || "");
       }
-      function capital(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
       var included = data.typeRegimes.filter(function (regime) {
         return during(regime) && (region === null || regime.region === region);
       });
@@ -354,7 +398,15 @@
       });
     }
 
-    function drawCaveats(results, by) {
+    // How the records code the selected crashes: the moves between road types, the latest records'
+    // other changes and the crash types coded their own way.
+    function drawCodings(by) {
+      drawRoadBreaks(by);
+      drawRecodings(by);
+      drawTypeRegimes(by);
+    }
+
+    function drawCaveats(results, by, placeholders) {
       caveats.textContent = "";
       var outcome = controls.outcome.value;
       if (outcome !== "crashes") {
@@ -365,30 +417,44 @@
       } else {
         line(["Only injury crashes recorded by the police are counted."]);
       }
-      drawRoadBreaks(by);
-      drawRecodings(by);
-      drawTypeRegimes(by);
+      drawPlaceholders(placeholders);
+      drawCodings(by);
       var low = results.some(lowSupport);
       if (low) {
         line(["Rows marked low support rest on fewer than " + data.minSupport + " injury crashes: numbers that small vary widely by chance."]);
       }
     }
 
-    function render() {
-      ["region", "road", "type"].forEach(fillFilter);
-      userField.hidden = controls.outcome.value !== "user";
-      var by = controls.by.value;
+    // The table needs a keyboard stop only while it is wider than its column, as site.js gives the
+    // tables of the other pages; site.js looks when the page loads, before this one is drawn.
+    function tableStop() {
+      if (figures.scrollWidth > figures.clientWidth + 1) figures.setAttribute("tabindex", "0");
+      else figures.removeAttribute("tabindex");
+    }
+
+    // The levels of the breakdown and the totals over them.
+    function result() {
       var levels = totals();
       var all = levels[0].sums.map(function (_, j) {
         return levels.reduce(function (sum, level) { return sum + level.sums[j]; }, 0);
       });
+      return { levels: levels, all: all };
+    }
+
+    function render() {
+      ["region", "road", "type"].forEach(fillFilter);
+      userField.hidden = controls.outcome.value !== "user";
+      var by = controls.by.value;
+      var shown = result(), levels = shown.levels, all = shown.all;
       if (!all[CRASHES]) {
-        headline.textContent = "No recorded crashes for this selection.";
+        headline.textContent = "No injury crash is counted for this selection.";
         scope.textContent = "The records cover " + data.years[0] + "–" + data.years[data.years.length - 1] +
-          "; none of their injury crashes matches " + scopeText() + ".";
+          "; none of their injury crashes is counted under " + scopeOf("any") + ".";
         chart.textContent = "";
         figures.textContent = "";
+        tableStop();
         caveats.textContent = "";
+        drawCodings(by);
         announce(headline.textContent);
         return;
       }
@@ -404,7 +470,8 @@
       var rows = figuresOf(levels, by);
       drawChart(rows, by);
       drawTable(rows, by);
-      drawCaveats(rows.map(function (row) { return row.result; }), by);
+      tableStop();
+      drawCaveats(rows.map(function (row) { return row.result; }), by, all[PLACEHOLDERS]);
       announce(headline.textContent + ". " + scope.textContent);
     }
 
@@ -421,8 +488,9 @@
     form.addEventListener("change", changed);
     form.addEventListener("submit", function (event) { event.preventDefault(); });
     T.onResize(function () {
-      var by = controls.by.value;
-      drawChart(figuresOf(totals(), by), by);
+      var by = controls.by.value, shown = result();
+      if (shown.all[CRASHES]) drawChart(figuresOf(shown.levels, by), by);
+      tableStop();
     });
     render();
   }
