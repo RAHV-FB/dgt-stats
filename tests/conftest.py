@@ -1,4 +1,4 @@
-"""What a skipped test means when the data are required.
+"""What a skipped test means when the data are required, and the guard tests' shared fixture.
 
 Many tests read the raw files, the data layers (``data/staging``, ``data/processed``,
 ``data/features``) or the result tables, and skip when these are missing, so that the suite also
@@ -8,15 +8,22 @@ With ``REQUIRE_DATA`` set, as the CI checks job sets it, every such skip fails i
 
 The browser tests are left out: they skip in a job without a browser, and ``REQUIRE_BROWSER`` turns
 their skips into failures where a browser is expected.
+
+``mutate`` changes a result table in memory, for the tests that a page, a tool or a document stops
+the build, or follows the table, when the table no longer supports what it says.
 """
 
 from __future__ import annotations
 
 import os
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 REQUIRE_DATA = bool(os.environ.get("REQUIRE_DATA"))
 BROWSER_MODULES = frozenset({"test_site_browser.py", "test_tools_browser.py"})
@@ -53,3 +60,23 @@ def pytest_make_collect_report(
         report.outcome = "failed"
         report.longrepr = f"REQUIRE_DATA is set, but the module skipped: {_reason(report)}"
     return report
+
+
+@pytest.fixture
+def mutate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[str, Callable[[pd.DataFrame], pd.DataFrame]], None]:
+    """``mutate(name, change)``: from now on in this test, every reader of ``name.csv`` gets
+    ``change`` applied to a copy of the table. No file is written."""
+    import pandas as pd
+
+    original = pd.read_csv
+    changes: dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {}
+
+    def read_csv(path: object, *args: object, **kwargs: object) -> pd.DataFrame:
+        frame = original(path, *args, **kwargs)
+        name = Path(path).stem if isinstance(path, (str, Path)) else ""
+        return changes[name](frame.copy()) if name in changes else frame
+
+    monkeypatch.setattr(pd, "read_csv", read_csv)
+    return changes.__setitem__

@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from dgt_stats.paths import PROJECT_ROOT
 
 WORKFLOWS = PROJECT_ROOT / ".github" / "workflows"
@@ -96,12 +98,117 @@ def test_ci_checks_the_raw_files_first_and_fails_a_test_that_skips() -> None:
     names = list(steps)
     checksums = "Check the raw files against their checksums"
     assert names.index(checksums) < names.index("Restore the data layers")
-    assert "run: pytest -m slow tests/test_paths.py" in steps[checksums]
+    # The whole module: the layers' cache is keyed on the manifest, so a raw file the manifest does
+    # not list must stop the job before the layers are restored, as a changed one does.
+    assert 'run: pytest -m "slow or not slow" tests/test_paths.py\n' in steps[checksums]
+    paths = (PROJECT_ROOT / "tests" / "test_paths.py").read_text("utf-8")
+    for test in ("test_manifest_lists_every_raw_file", "test_manifest_checksums_match"):
+        assert f"def {test}(" in paths
+    assert 'REQUIRE_DATA: "1"' in steps[checksums]
     assert 'REQUIRE_DATA: "1"' in steps["Test"]
     assert (
         'REQUIRE_BROWSER: "1"'
         in _steps(_jobs("ci.yml")["browser"])["Test the built site in a browser"]
     )
+
+
+def test_ci_runs_every_test_but_the_one_its_browser_job_covers() -> None:
+    checks, browser = (_steps(_jobs("ci.yml")[job]) for job in ("checks", "browser"))
+    left_out = "tests/test_findings.py::test_the_committed_document_is_the_build"
+    assert f'run: pytest -m "slow or not slow" --deselect {left_out}\n' in checks["Test"]
+    module, test = left_out.split("::")
+    assert f"def {test}(" in (PROJECT_ROOT / module).read_text("utf-8")
+    # The tables under reports/ are the runner's own by then. The browser job builds the document
+    # from the committed ones and compares it with the committed copy.
+    names = list(browser)
+    build, compare = "Build the site", "Check the committed pages and findings match the build"
+    assert names.index(build) < names.index(compare)
+    assert "git diff --exit-code -- site docs/FINDINGS.md" in browser[compare]
+    assert "analyse.py" not in "".join(browser.values())
+
+
+def test_the_workflows_install_only_hashed_locked_packages() -> None:
+    installs = {
+        (workflow, job): re.findall(r"^\s*(?:run: )?(.*\bpip install\b.*)$", text, flags=re.M)
+        for workflow in ("ci.yml", "pages.yml")
+        for job, text in _jobs(workflow).items()
+    }
+    locked = "pip install --require-hashes -r requirements.lock"
+    assert installs == {
+        ("ci.yml", "checks"): [locked],
+        ("ci.yml", "browser"): ["pip install --require-hashes -r requirements-browser.lock"],
+        ("pages.yml", "build"): [locked],
+        ("pages.yml", "deploy"): [],
+    }
+
+
+def _runs(shell: str) -> list[str]:
+    """The scripts and tests a shell text runs, in order, each with its options."""
+    commands = re.compile(r"^[^#\n]*?((?:python scripts/|pytest )[^#\n]*)", flags=re.M)
+    return [run.strip() for run in commands.findall(shell.replace("\\\n  ", ""))]
+
+
+def test_the_readme_reproduces_the_results_with_the_commands_ci_runs() -> None:
+    """In CI's order: the raw files first, and the site last, from the committed tables."""
+    readme = (PROJECT_ROOT / "README.md").read_text("utf-8")
+    block = re.search(r"^## Reproduce\n\n```bash\n(.*?)^```$", readme, flags=re.M | re.S)[1]
+    checks, browser = (_jobs("ci.yml")[job] for job in ("checks", "browser"))
+    # CI also has the comparison check that the pipeline rewrote every committed file.
+    checks = checks.replace(' --rebuilt-after "$RUNNER_TEMP/pipeline-start"', "")
+    assert _runs(block) == _runs(checks) + _runs(browser)
+    assert len(_runs(block)) > 15
+    # CI's second job starts from a fresh checkout; here the committed tables are put back.
+    compared, restored, built = map(
+        block.index, ("compare_reports.py", "git checkout -- reports\n", "build_site.py")
+    )
+    assert compared < restored < built
+    # A test that skips fails, as in CI.
+    for run in re.findall(r"^.*\bpytest .*$", block, flags=re.M):
+        assert run.startswith(("REQUIRE_DATA=1 ", "REQUIRE_BROWSER=1 ")), run
+
+
+THREADS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+ONE_THREAD = ("analyse", "emef", "exposure_risk", "microdata", "model", "severity_model")
+
+
+def test_ci_runs_the_fitting_scripts_on_one_blas_thread() -> None:
+    found: set[str] = set()
+    for name, step in _steps(_jobs("ci.yml")["checks"]).items():
+        scripts = set(re.findall(r"python scripts/(\w+)\.py", step))
+        if all(f'{variable}: "1"' in step for variable in THREADS):
+            found |= scripts
+        else:
+            assert not scripts & set(ONE_THREAD), name
+    assert found == set(ONE_THREAD)
+
+
+# Runs a script up to its first import of numpy, and prints the thread variables it finds there.
+PROBE = f"""
+import os, runpy, sys
+
+
+class StopAtNumpy:
+    def find_spec(self, name, path=None, target=None):
+        if name == "numpy":
+            print(*(os.environ.get(variable) for variable in {THREADS!r}), flush=True)
+            os._exit(0)
+
+
+sys.meta_path.insert(0, StopAtNumpy())
+runpy.run_path(sys.argv[1])
+"""
+
+
+@pytest.mark.parametrize("script", ONE_THREAD)
+def test_a_fitting_script_sets_one_blas_thread_before_numpy_loads(script: str) -> None:
+    """Whatever the reader's environment holds: the libraries read the variables when they load."""
+    result = subprocess.run(
+        [sys.executable, "-c", PROBE, str(PROJECT_ROOT / "scripts" / f"{script}.py")],
+        env=os.environ | dict.fromkeys(THREADS, "4"),
+        capture_output=True,
+        encoding="utf-8",
+    )
+    assert result.stdout == "1 1 1\n", result.stderr
 
 
 def _module_file(parts: list[str]) -> Path | None:

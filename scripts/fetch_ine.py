@@ -106,7 +106,9 @@ TABLES = {"provinces": (TABLE_ID, extract), "single_age": (SINGLE_AGE_TABLE_ID, 
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--table", choices=tuple(TABLES), help="one table only (default: both)")
     parser.add_argument("--from-file", type=Path, help="filter this CSV instead of downloading")
     args = parser.parse_args(argv)

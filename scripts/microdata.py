@@ -21,15 +21,28 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 import time
 from pathlib import Path
 
+# One BLAS thread, set before numpy loads: the thread count sets the order in which the libraries
+# add numbers up, and with it the last digits of a fit. With one thread a machine rebuilds every
+# table byte for byte; scripts/compare_reports.py says what still differs between processors.
+for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[variable] = "1"
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from dgt_stats import dgt_coding, source_profile
-from dgt_stats.microdata import barcelona, catalonia, crosssource, descriptive, quality
-from dgt_stats.microdata.ml import features, recording
+from dgt_stats import dgt_coding, source_profile  # noqa: E402
+from dgt_stats.microdata import (  # noqa: E402
+    barcelona,
+    catalonia,
+    crosssource,
+    descriptive,
+    quality,
+)
+from dgt_stats.microdata.ml import features, recording  # noqa: E402
 
 log = logging.getLogger("microdata")
 

@@ -16,9 +16,16 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 import time
 from pathlib import Path
+
+# One BLAS thread, set before numpy loads: the thread count sets the order in which the libraries
+# add numbers up, and with it the last digits of a fit. With one thread a machine rebuilds every
+# table byte for byte; scripts/compare_reports.py says what still differs between processors.
+for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[variable] = "1"
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -52,7 +59,9 @@ def run_figures(frames: dict[str, pd.DataFrame] | None = None) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("step", choices=("tables", "figures", "all"))
     args = parser.parse_args(argv)
     logging.basicConfig(

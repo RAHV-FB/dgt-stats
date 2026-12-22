@@ -1,11 +1,12 @@
-"""Build the staging layer of the national DGT data from the raw DGT files and run the validation checks.
+"""Build the staging layer of the national data from the raw files and run the validation checks.
 
 Usage:
     python scripts/ingest.py all
     python scripts/ingest.py microdata --years 2020 2024
     python scripts/ingest.py validate
 
-``all`` takes about 4-5 minutes. Each sub-command is idempotent. Existing outputs are skipped unless --force is given.
+``all`` takes about four minutes in CI. Each sub-command is idempotent: an output that exists is
+kept unless --force is given.
 """
 
 from __future__ import annotations
