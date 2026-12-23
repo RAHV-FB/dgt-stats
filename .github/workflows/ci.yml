@@ -173,8 +173,8 @@ jobs:
           python -m playwright install --with-deps chromium
 
       # The site is built from the committed result tables and figures and a few tracked raw files
-      # (the manifest, DGT's dictionary, the INE population and toll-motorway files), so this job
-      # needs none of the data layers.
+      # (the manifest, DGT's dictionary, the INE population files, the toll-motorway series and the
+      # date in the CORES workbook), so this job needs none of the data layers.
       - name: Build the site
         run: python scripts/build_site.py
 

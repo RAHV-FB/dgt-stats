@@ -1,4 +1,5 @@
-"""The CI and publishing workflows: what may reach the live site, and what CI may not skip.
+"""The CI and publishing workflows: what may reach the live site, what CI may not skip, and which
+files its site build needs.
 
 GitHub starts the publishing workflow after every Checks run on a branch called main, a pull
 request's from a fork's main included, so its gate, not its trigger, decides what is published.
@@ -149,6 +150,61 @@ def test_the_data_layer_cache_is_keyed_on_everything_that_builds_the_layers() ->
     scripts = [PROJECT_ROOT / "scripts" / "ingest.py", PROJECT_ROOT / "scripts" / "build_tables.py"]
     needed = {*scripts, *_imported_modules(*scripts)}
     assert needed <= keyed, sorted(str(path.relative_to(PROJECT_ROOT)) for path in needed - keyed)
+
+
+# Builds the pages and the findings, as scripts/build_site.py does, in a folder of its own, and
+# prints the files under data/ it opened. The hook comes before the first import of the package, so
+# that a file read when a module loads counts too.
+TRACE = """
+import os
+import sys
+from pathlib import Path
+
+opened = set()
+
+
+def hook(event, args):
+    if event == "open" and isinstance(args[0], (str, os.PathLike)):
+        opened.add(os.path.abspath(args[0]))
+
+
+sys.addaudithook(hook)
+
+from dgt_stats import findings, paths, site
+
+site.build(Path(sys.argv[1]))
+findings.render()
+data = os.path.join(paths.DATA_DIR, "")
+print(*sorted(name.removeprefix(data) for name in opened if name.startswith(data)), sep="\\n")
+"""
+# The raw files the site build opens, as ci.yml and the documents name them.
+SITE_RAW_FILES = {
+    "raw/manifest.csv": "the manifest",
+    "raw/dgt/microdata/diccionario.xlsx": "DGT's dictionary",
+    "raw/ine/ine_poblacion_edad_simple_sexo.csv": "the INE population files",
+    "raw/ine/ine_poblacion_provincias_edad_sexo.csv": "the INE population files",
+    "raw/transportes/peaje_trafico_total.xls": "the toll-motorway series",
+    "raw/cores/cores_consumos_pp.xlsx": "the date in the CORES workbook",
+}
+
+
+def test_the_site_build_opens_the_raw_files_it_is_said_to_and_no_data_layer(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, "-c", TRACE, str(tmp_path)],
+        env=os.environ | {"PYTHONPATH": str(SRC)},
+        capture_output=True,
+        encoding="utf-8",
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == sorted(SITE_RAW_FILES)
+    # The comment of the job that builds the site and the two documents give the same list.
+    *names, last = dict.fromkeys(SITE_RAW_FILES.values())
+    listed = f"({', '.join(names)} and {last})"
+    said = {"ci.yml": re.sub(r"^ *#", "", _jobs("ci.yml")["browser"], flags=re.M)}
+    for name in ("docs/methodology.md", "reports/README.md"):
+        said[name] = (PROJECT_ROOT / name).read_text("utf-8")
+    for name, words in said.items():
+        assert listed in " ".join(words.split()), name
 
 
 # ----------------------------------------------------------------------------- tests/conftest.py
