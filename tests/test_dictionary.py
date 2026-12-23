@@ -512,6 +512,24 @@ def test_the_renamed_columns_say_what_they_hold() -> None:
     assert set(series[series.measure == "count"].rate_unit) == {"deaths"}
 
 
+def test_the_largest_place_is_said_to_hold_most_only_of_a_majority() -> None:
+    # The province, or the province and year, with more of the crashes of a level or a location
+    # than any other often holds a small part of them, so no entry says that it holds most.
+    found = set()
+    for name, entry in dictionary.TABLES.items():
+        for share in entry.columns:
+            place = re.match(r"((?:largest|main)_province)(?:_year)?_share$", share)
+            if place:
+                assert pd.read_csv(TABLES_DIR / f"{name}.csv")[share].min() < 0.5, name
+                assert re.search(r"more of .+ than any other", entry.columns[place.group(1)]), name
+                for text in (entry.about, *entry.columns.values()):
+                    assert not re.search(r"\bmost of (?:them|the)\b", text), (name, text)
+                found.add(name)
+    assert found == {"q3_location_contrasts", "q3_location_sensitivity", "q3_recording_regime"}
+    regime = dictionary.TABLES["q3_recording_regime"].about
+    assert "the province and year that hold more of them than any other." in regime
+
+
 def test_validation_writes_years_and_counts_as_whole_numbers() -> None:
     text = (TABLES_DIR / "validation.csv").read_text(encoding="utf-8")
     assert not re.search(r",\d+\.0,", text)

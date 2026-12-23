@@ -424,7 +424,8 @@ _LOCATION_COLUMNS = {
     "events": "Crashes at this location with the outcome.",
     "provinces_with_events": "Provinces with at least one such crash: the clusters the "
     f"location's interval rests on. With fewer than {models.MIN_EVENT_PROVINCES} it has none.",
-    "largest_province": "INE code of the province with most of the location's crashes.",
+    "largest_province": "INE code of the province with more of the location's crashes than any "
+    "other.",
     "largest_province_share": "That province's share of the location's crashes (0 to 1).",
     "log_odds": "Log odds ratio of the location against the reference: the coefficient of its "
     "own level in the model refitted with zone and road type as one factor (a level for each "
@@ -2558,7 +2559,8 @@ TABLES: dict[str, Table] = {
             "crashes_without": "Crashes at the level without that set of records.",
             "n": "Crashes of the full model.",
             "n_without": "Crashes of the refit.",
-            "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio.",
+            "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio; empty where either of "
+            "them is.",
             "within_full_interval": _WITHIN_FULL,
         },
     ),
@@ -2741,8 +2743,8 @@ TABLES: dict[str, Table] = {
         "published (the flagged_ columns) and as the association model reads it (at_junction and "
         "away_from_junction): the model takes the flag the other way round in the province-years "
         "where it reads inverted (dgt_audit_junction_coding). Each reading is set against the rest "
-        "of the record, where a junction type or a right-of-way flag points to a junction. "
-        f"{_NO_PLACEHOLDERS} One row per region and year.",
+        "of the record, where a junction type, or a right-of-way field filled in with yes or no, "
+        f"points to a junction. {_NO_PLACEHOLDERS} One row per region and year.",
         ("dgt",),
         {
             "region": "Catalonia (its four provinces) or rest of Spain.",
@@ -2753,24 +2755,24 @@ TABLES: dict[str, Table] = {
             "crashes_in_inverted_province_years": "The crashes of those provinces.",
             "flagged_at": "Crashes the flag places at a junction.",
             "flagged_at_with_junction_type": "Of them, those whose record gives a junction type.",
-            "flagged_at_with_right_of_way": "Of flagged_at, those whose record carries a "
-            "right-of-way flag.",
+            "flagged_at_with_right_of_way": "Of flagged_at, those whose record fills in a "
+            "right-of-way field.",
             "flagged_at_with_junction_fields": "Of flagged_at, those with either.",
             "flagged_away": "Crashes the flag places away from a junction.",
             "flagged_away_with_junction_type": "Of them, those whose record gives a junction type.",
-            "flagged_away_with_right_of_way": "Of flagged_away, those whose record carries a "
-            "right-of-way flag.",
+            "flagged_away_with_right_of_way": "Of flagged_away, those whose record fills in a "
+            "right-of-way field.",
             "flagged_away_with_junction_fields": "Of flagged_away, those with either.",
             "at_junction": "Crashes the model reads as at a junction.",
             "at_junction_with_junction_fields": "Of them, those with a junction type or a "
-            "right-of-way flag.",
+            "right-of-way field filled in.",
             "away_from_junction": "Crashes the model reads as away from a junction.",
             "away_with_junction_fields": "Of them, those with a junction type or a right-of-way "
-            "flag.",
+            "field filled in.",
             "recoded": "Crashes whose flag the model reads the other way round.",
             "near_junction_fields": "Catalan crashes flagged away from a junction, in the "
             "province-years whose flag does not read inverted, with a junction type or a "
-            "right-of-way flag; 0 for the rest of Spain.",
+            "right-of-way field filled in; 0 for the rest of Spain.",
             "share_flagged_at": "flagged_at ÷ crashes (0 to 1).",
             "share_at_junction": "at_junction ÷ crashes (0 to 1).",
         },
@@ -2780,7 +2782,7 @@ TABLES: dict[str, Table] = {
         "the record gives none or because the model leaves the field unread: their split between "
         "the four Catalan provinces and the rest of Spain, their share in each group of records "
         "the model is refitted without (q3_regime_sensitivity), and the province and year that "
-        f"hold most of them. {_NO_PLACEHOLDERS} One row per field and level.",
+        f"hold more of them than any other. {_NO_PLACEHOLDERS} One row per field and level.",
         ("dgt",),
         {
             "predictor": "The field's key in the model.",
@@ -2831,7 +2833,8 @@ TABLES: dict[str, Table] = {
             "or_high_as_recorded": CLUSTERED.high("odds_ratio_as_recorded"),
             "crashes": "Crashes at the level in the model.",
             "crashes_as_recorded": "Crashes at the level with the fields read as recorded.",
-            "ratio_as_recorded_to_model": "odds_ratio_as_recorded ÷ odds_ratio.",
+            "ratio_as_recorded_to_model": "odds_ratio_as_recorded ÷ odds_ratio; empty where "
+            "either of them is.",
             "within_model_interval": "True when odds_ratio_as_recorded lies within the model's "
             "interval, False when it does not or the reading as recorded lacks the level, and "
             "empty where the model gives the level no interval.",
@@ -3564,10 +3567,11 @@ TABLES: dict[str, Table] = {
         f"page lists, {_DGT_YEARS}: the island field, the owner codes of Catalan roads, the "
         "crashes on urban crossings, on roads the records do not name and on Barcelona's rondes "
         "(its ring roads, the B-10 and B-20), the records with placeholders, and the Basque "
-        "provinces' crashes. Zones and owners are DGT's codes. The crash counts leave out the Catalan records "
-        "with placeholders for the crash's circumstances (dgt_coding.placeholder_records), except "
-        "crashes, which counts every record; deaths are within 30 days and count every record's, "
-        "except in the two catalan_deaths_outside columns. One row per year.",
+        "provinces' crashes. Zones and owners are DGT's codes. The crash counts leave out the "
+        "Catalan records with placeholders for the crash's circumstances "
+        "(dgt_coding.placeholder_records), except crashes, which counts every record; deaths are "
+        "within 30 days and count every record's, except in the two catalan_deaths_outside "
+        "columns. One row per year.",
         ("dgt",),
         {
             "year": "Calendar year.",

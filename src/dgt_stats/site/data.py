@@ -2649,9 +2649,9 @@ def _reproduce() -> str:
         '<h2 id="reproduce">Reproducing the results</h2>'
         "<p>Every result is computed by the code in the repository from the raw published "
         "files, which are kept with their checksums and, where recorded, their download "
-        "addresses. The code also holds a few typed values. Some are definitions, such as the "
-        "public-holiday calendars that separate working days and the first year whose deaths "
-        "within 30 days DGT counted. Others are figures from documents archived in the "
+        "addresses. The code also holds a few values typed from documents. Some are definitions, "
+        "such as the public-holiday calendars that separate working days and the first year whose "
+        "deaths within 30 days DGT counted. Others are figures from documents archived in the "
         "repository, which the tests check against those documents. One set is an exception to "
         f'rule 1 of the <a href="{DOCS_URL}/DATA_CONTRACT.md">data contract</a>, that every '
         "result comes from archived files: the figures of the EMEF 2021 distance report.</p>"
@@ -2664,7 +2664,7 @@ def _reproduce() -> str:
         f"{_fmt_dec(straight, 1)} km in a straight line ({ca('Taula 1')}, p. 10), give the ratio "
         f"of {_fmt_dec(ratio, 2)} that turns the EMEF's straight-line distances into road "
         "kilometres. It is a ratio of 2021 means applied to every edition. It sets the level of "
-        "every kilometre taken from the EMEF, and hardly changes the ratios between ages. The "
+        "nearly every kilometre taken from the EMEF, and hardly changes the ratios between ages. The "
         f"report's other figures ({ca('Taula 1')}; {ca('Gràfic 2')}, p. 18; p. 19; "
         f"{ca('Taula 5')}, p. 26) only check the distance model.</p>"
         "<p>The scripts run in this order, from the repository root:</p>"

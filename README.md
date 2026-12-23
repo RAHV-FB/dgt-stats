@@ -9,8 +9,8 @@ A statistical study of road deaths and injuries in Spain, built only from publis
 how road safety has changed since 1993 and how it differs between drivers, vehicles and roads once
 each count of deaths or crashes is set against a measure of who could be on the road or how much
 they travel. Every number is computed by the code in this repository from the files in
-[`data/raw`](data/raw) and a few values typed in from cited documents (see
-[Methodological rules](#methodological-rules)).
+[`data/raw`](data/raw), a few values typed in from cited documents and the assumptions of each
+analysis (see [Methodological rules](#methodological-rules)).
 
 The numbers are not repeated here, where they could drift from the data. They are in
 [`docs/FINDINGS.md`](docs/FINDINGS.md) and on the site, both generated from the committed result
@@ -131,11 +131,11 @@ no merged crash database.
   `e07a445f50ba8c71fb9e871c00ae1bb12ff0c186b29c4bc45cfd5d8c77de738c`). Its mean distances of a
   driving trip, 12.9 km by road and 8.9 km in a straight line (Taula 1, p. 10), give the ratio of
   1.45 that turns the survey's straight-line distances into road kilometres. It is a ratio of 2021
-  means applied to every edition. It sets the level of every kilometre taken from the survey, and
-  hardly the ratios between ages. The 12.9 km mean also sets two of the variants in the ranges. The
-  report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the distance
-  model.
-- **Other typed values** come from documents archived in `data/raw`, and the tests check them
+  means applied to every edition. It sets the level of nearly every kilometre taken from the survey,
+  and hardly the ratios between ages. The 12.9 km mean also sets two of the variants in the ranges.
+  The report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the
+  distance model.
+- **Other values typed from documents** come from files archived in `data/raw`; the tests check them
   against those documents: Idescat's count of employed people aged 65 and over; the EMEF's yearly
   universes and samples, from its technical document of May 2026; the EMEF 2024 and 2025 executive
   summaries' published figures, which check the survey processing, and the 2024 summary's distances,
@@ -144,6 +144,9 @@ no merged crash database.
   working days, the years in which DGT revised its estimates of the deaths after the first 24 hours
   (1997 and 2001), and the year from which it has counted them (2011).
 - **Every rate names its denominator**, and the denominator is stated with what it misses.
+- **The assumptions and settings of each analysis** are typed in its code too. They are choices of
+  this study, not values from a document; [`docs/methodology.md`](docs/methodology.md) and the
+  documents it names state the main ones.
 - **The Catalan severity model is kept because it was tested.** It is compared with simple tables on
   later records it has not seen, and ranks fatal crashes better than they do, except on roads
   through towns. The rule is this model's alone: the others describe trends, distances and
