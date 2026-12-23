@@ -99,8 +99,9 @@ def test_the_deaths_dgt_estimated_change_with_the_admissions_where_it_revised_it
         parts = stretches(share, risk_trends.DEATHS_30D_FACTORS_REVISED)
         return max(part.max() / part.min() - 1 for part in parts)
 
-    # Outside towns, set against the deaths within 24 hours, the deaths added are far from level:
-    # they were not estimated from those.
+    # Outside towns the deaths added are level per person admitted within each stretch, the last to
+    # 2010 although DGT's yearbook of 2001 gave its percentages for use until 2004. Set against the
+    # deaths within 24 hours they are far from level: they were not estimated from those.
     outside_towns = added.loc["interurban"]
     assert widest(outside_towns / yearly.hospitalised_30d.loc["interurban"]) < 0.02
     assert widest(outside_towns / yearly.deaths_24h.loc["interurban"]) > 0.2

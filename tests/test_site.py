@@ -331,6 +331,15 @@ def test_table_formats_numbers() -> None:
     assert '<p class="table-note" aria-hidden="true">Each source used.</p>' in stacked
 
 
+def test_the_most_a_share_reaches_is_rounded_up() -> None:
+    # "At most 0.7%" would be false of 0.74%, so the sentences on the checks' gaps round upwards. A
+    # share that the printed decimals give exactly is not raised.
+    assert components._pct_at_most(0.0074) == "0.8%"
+    assert components._pct_at_most(0.00031, 2) == "0.04%"
+    assert components._pct_at_most(0.008) == "0.8%"
+    assert components._pct_at_most(0.011) == "1.1%"
+
+
 def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     text = (built / "severity.html").read_text(encoding="utf-8")
     # How the regressions are specified and checked, the junction flag's evidence, the model
@@ -3224,10 +3233,11 @@ def _visible(html_text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html_text))
 
 
-# The pages that name rates per resident or per licence holder and print none of their own: the
-# methodology defines them and states the rule, the downloads page describes their columns, and the
-# sources page says what each source is used for.
-NAMES_THE_RATES = {"data", "downloads", "sources"}
+# The pages that name rates per resident or per licence holder and print none: the downloads page
+# describes their columns, and the sources page says what each source is used for. The methodology
+# page is held to the clauses like the pages of the analyses: it defines both rates, and its notes
+# give ratios of rates per licence holder.
+NAMES_THE_RATES = {"downloads", "sources"}
 
 
 def test_every_page_with_a_rate_per_resident_or_licence_holder_says_whom_it_counts(
@@ -3255,8 +3265,8 @@ def test_every_page_with_a_rate_per_resident_or_licence_holder_says_whom_it_coun
                 printed[kind].add(page.stem)
                 assert clause[kind].search(main), (page.stem, wording.search(main))
     assert printed == {
-        "resident": {"catalonia", "long-run"},
-        "licence": {"driver-risk", "drivers"},
+        "resident": {"catalonia", "data", "long-run"},
+        "licence": {"data", "driver-risk", "drivers"},
     }
     rates = _visible((built / "data.html").read_text(encoding="utf-8"))
     assert (
