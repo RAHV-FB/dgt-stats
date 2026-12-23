@@ -162,9 +162,12 @@ never combined. Provisional figures are not used.
 
 Every rate names its denominator and what it misses.
 
-- **Residents** (INE): a population rate, not a risk. It ignores how much people travel.
+- **Residents** (INE): a population rate, not a risk. It ignores how much people travel. The deaths
+  and admissions are those of everyone hurt on Spain's roads, visitors included, while the residents
+  are Spain's population.
 - **Licence holders** (DGT census): counts who may drive, not who does. Drivers with a licence
-  differ by age and sex in how much they drive.
+  differ by age and sex in how much they drive. The drivers counted in crashes include those with a
+  foreign licence or none, who are not among the licence holders.
 - **Vehicles** (DGT register and ITV): the circulating fleet, every vehicle with an inspection,
   insurance, change of owner, re-registration or fine on record in the previous ten years, so it
   can include vehicles no longer driven; mean kilometres by type come from inspections. Crash

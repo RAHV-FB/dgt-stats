@@ -1153,8 +1153,9 @@ def _since_2019(f: SimpleNamespace) -> str:
     )
     body += table(
         pd.DataFrame(rows),
-        f"Deaths and hospital admissions in {last} against {base}. Each interval is that of the "
-        "change, widened for the ordinary year-to-year scatter around the "
+        f"Deaths and hospital admissions in {last} against {base}. They include those of "
+        "visitors, who are not among Spain's residents. Each interval is that of the change, "
+        "widened for the ordinary year-to-year scatter around the "
         f"{f.scatter_first}–{f.scatter_last} trend.",
     )
     body += (

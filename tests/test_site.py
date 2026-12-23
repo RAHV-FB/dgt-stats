@@ -3165,6 +3165,70 @@ def _visible(html_text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html_text))
 
 
+# The pages that name rates per resident or per licence holder and print none of their own: the
+# methodology defines them and states the rule, the downloads page describes their columns, and the
+# sources page says what each source is used for.
+NAMES_THE_RATES = {"data", "downloads", "sources"}
+
+
+def test_every_page_with_a_rate_per_resident_or_licence_holder_says_whom_it_counts(
+    built: Path,
+) -> None:
+    """Rule 4 of the data contract: visitors are hurt on Spain's roads and are not among its
+    residents, and drivers with a foreign licence or none are in the crash counts and not among
+    the licence holders. The methodology page says that the page of each analysis says so."""
+    rate = {
+        "resident": re.compile(r"(?<!kilometres )per (?:[\d,]+ residents|resident)\b", re.I),
+        "licence": re.compile(
+            r"per (?:[\d,]+ |million )?(?:car-)?licen[cs]e(?:s| holders?)?\b", re.I
+        ),
+    }
+    clause = {
+        "resident": re.compile(r"\bvisitors\b"),
+        "licence": re.compile(r"foreign licence or none|foreign and unlicensed drivers"),
+    }
+    printed: dict[str, set[str]] = {kind: set() for kind in rate}
+    for page in sorted(built.glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        main = _visible(text[text.index("<main") : text.index("</main>")])
+        for kind, wording in rate.items():
+            if wording.search(main) and page.stem not in NAMES_THE_RATES:
+                printed[kind].add(page.stem)
+                assert clause[kind].search(main), (page.stem, wording.search(main))
+    assert printed == {
+        "resident": {"catalonia", "long-run"},
+        "licence": {"driver-risk", "drivers"},
+    }
+    rates = _visible((built / "data.html").read_text(encoding="utf-8"))
+    assert (
+        "Some rates do not fully meet the rule, and the page of each analysis says so: rates per "
+        "resident count visitors' deaths, rates per licence holder count drivers with a foreign "
+        "licence or none, rates by vehicle type count foreign vehicles" in rates
+    )
+    assert (
+        "The drivers counted per licence holder include those with a foreign licence or none, who "
+        "are not among the licence holders."
+        in _visible((built / "driver-risk.html").read_text(encoding="utf-8"))
+    )
+
+
+def test_the_split_of_a_death_rate_does_not_say_that_every_death_was_counted(built: Path) -> None:
+    """The death rate is the firmer measure because the count of deaths does not depend on how
+    many slight injuries are recorded, not because every death was counted: until 2010 DGT
+    estimated the deaths after the first 24 hours."""
+    text = (built / "data.html").read_text(encoding="utf-8")
+    start = text.index("<h3>How often crashes happen and how deadly they are</h3>")
+    paragraph = _visible(text[start : text.index("</p>", start)].split("</h3>")[1])
+    assert (
+        "The count of deaths does not depend on that recording, so the death rate is the firmer "
+        "measure and its split the more fragile reading, though until "
+        f"{risk_trends.DEATHS_30D_COUNTED_FROM - 1} DGT estimated the deaths after the first 24 "
+        "hours." in paragraph
+    )
+    assert len(paragraph.split()) <= 100
+    assert "counted completely" not in _visible(text)
+
+
 def test_since_2019_says_how_far_each_denominator_moved(built: Path) -> None:
     # Deaths fell per resident because the population grew more than they did, and rose per tonne
     # of fuel because fuel sold grew less: each change read from the annual panel.
