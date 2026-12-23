@@ -628,6 +628,18 @@ LONG_RUN: list[Case] = [
     ),
     (
         long_run._facts,
+        [
+            set_rows(
+                "longrun_series",
+                {"measure": "count", "year": last},
+                "observed",
+                lambda row: row.observed + 1,
+            )
+        ],
+        "the table's counts are the annual counts",
+    ),
+    (
+        long_run._facts,
         [_refit("count", "deaths_24h", "breaks", "2003")],
         "the count on deaths within 24 hours: same turning points",
     ),
@@ -708,6 +720,13 @@ LONG_RUN: list[Case] = [
             )
         ],
         "DGT's kilometres have one step within one approach and one across a change of method",
+    ),
+    # The summary calls the last year's kilometres partly estimated, as the Ministry's current
+    # edition does those of its own year.
+    (
+        long_run._facts,
+        [("longrun_km_panel", lambda table: table[table.year < table.year.max()])],
+        "the current edition of the measured kilometres ends in its own year",
     ),
     # Against 2019, deaths changed by less than an ordinary year's variation, either way.
     (
@@ -925,11 +944,17 @@ def _all_years(group: str, measure: str, column: str, value: float) -> TableChan
     return set_rows("q6_ratios_by_year", rows, column, value)
 
 
-def _vehicle(group: str, column: str, value: float) -> TableChange:
+def _vehicle(group: str, column: str, value: object) -> TableChange:
     return set_rows("q6_summary_2022", {"group": group}, column, value)
 
 
 VEHICLES: list[Case] = [
+    # The summary gives a heavy truck's weight from the table's label.
+    (
+        vehicles._facts,
+        [_vehicle("heavy_truck", "label", "Heavy trucks")],
+        "the heavy-truck label names its weight class",
+    ),
     # Heavy trucks against cars: per vehicle and per kilometre, the year compared the highest.
     (
         vehicles._facts,
@@ -1287,7 +1312,7 @@ CATALONIA: list[Case] = [
 ]
 
 
-def _barcelona(table: str, dimension: str, level: str, column: str, value: float) -> TableChange:
+def _barcelona(table: str, dimension: str, level: str, column: str, value: object) -> TableChange:
     rows = {"dimension": dimension, "level": level}
     return set_rows(f"bcn_{table}_severity_share", rows, column, value)
 
@@ -1302,6 +1327,12 @@ def _trade_numbers(people: pd.DataFrame) -> pd.DataFrame:
 
 
 BARCELONA: list[Case] = [
+    # The shares are of the people whose outcome the police recorded.
+    (
+        regional._barcelona_facts,
+        [_barcelona("person", "road user", "motorcycle driver", "n", lambda row: row.n + 1)],
+        "the person shares leave out only people with no recorded outcome and natural deaths",
+    ),
     (
         regional._barcelona_facts,
         [_barcelona("person", "road user", "motorcycle driver", "share", 0.9)],
