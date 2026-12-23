@@ -287,8 +287,8 @@ def test_the_severity_contrasts_count_their_support_and_keep_to_what_the_model_c
     urban = additive.loc[("urban", True, "any")]
     collisions = additive.loc[("urban", False, "two or more")]
     assert urban.p_value < 0.001 and urban.ratio > collisions.ratio
-    # A zone's rows hold each of its fitted crashes once: those with a pedestrian or a rider, the
-    # other crashes of one vehicle, and the other collisions.
+    # A zone's rows hold each of its fitted crashes once: those with a pedestrian or a rider, and
+    # of the others those of one vehicle and those of two or more.
     population = _table("sev_population").set_index(["zone", "province", "period"])
     fitted = population[population.population.str.startswith("fitted")]
     interurban = additive.loc["interurban"]

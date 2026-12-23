@@ -342,7 +342,10 @@ _CONTRAST_COLUMNS = {
     "so on; users for a road user added).",
     "level": f"The value it is changed to ({_SIDESWIPE}). A pedestrian struck brings a "
     "pedestrian, a car off the road, an object hit or a fall leaves one vehicle, and rain, hail or "
-    "snow wets the surface.",
+    "snow wets the surface. A change of the lighting keeps the time of day, 10:00-13:59, and a "
+    "change of the time of day keeps the daylight, so the rows for dawn or dusk, for night and for "
+    "22:00-05:59 pair conditions that do not occur together: they show what the model's terms do, "
+    "not a crash that can happen.",
     "probability": "The model's predicted fatal share for the reference crash with that change "
     "(0 to 1). For a road through a town it is the regression's estimate, in place of which the "
     "published model gives the average fatal share of such roads in the province.",
@@ -3229,7 +3232,8 @@ TABLES: dict[str, Table] = {
             "crashes_with_level": "Fitted crashes with the changed level (on the changed road, "
             "or in the base's zone), whatever their other circumstances.",
             "crashes_like_scenario": "Of them, those that also share the base's lighting and "
-            f"time of day; empty on {_ON_AVERAGE}.",
+            "time of day or, on a row that changes one of these, the other; empty on "
+            f"{_ON_AVERAGE}.",
             "base": f"The reference crash, interurban or urban, {_AVERAGE_BASE}.",
         },
     ),
@@ -3274,8 +3278,7 @@ TABLES: dict[str, Table] = {
         "Whether a heavy vehicle's term adds to the other road users' terms as the severity "
         "model assumes: fatal shares with and without a heavy vehicle, by zone, among crashes "
         "with a pedestrian, cyclist, moped or motorcycle involved, and among the others the "
-        "crashes of one vehicle apart from the collisions of two or more. One row per zone and "
-        "group.",
+        "crashes of one vehicle apart from those of two or more. One row per zone and group.",
         ("sct",),
         {
             "zone": "urban or interurban.",

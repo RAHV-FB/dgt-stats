@@ -1215,9 +1215,11 @@ def scenario_frame(scenario: dict[str, object]) -> pd.DataFrame:
 # --------------------------------------------------------------------------- findings
 
 # The reference crash: a front-side collision between two cars or vans on a regional conventional
-# road, in daylight, fine and dry, between junctions, no posted limit recorded, late morning. The
-# model puts collisions of this kind too low (:func:`nearest_crashes`), which raises every ratio to
-# the reference; :func:`sensitivity` refits it with terms for them.
+# road, between junctions, at 10:00-13:59 in daylight and fine weather on a dry surface, with no
+# posted limit recorded. The model puts collisions of this kind too low (:func:`nearest_crashes`),
+# which raises the ratios to the reference. The urban street's lies below that of the recorded
+# shares all the same, within chance: the model puts that crash too low by a larger factor.
+# :func:`sensitivity` refits the model with terms for the reference's kind of collision.
 REFERENCE_SCENARIO: dict[str, object] = {
     "road": "conventional_regional",
     "province": REFERENCE_PROVINCE,
@@ -1235,10 +1237,10 @@ URBAN_REFERENCE: dict[str, object] = REFERENCE_SCENARIO | {"road": "urban_street
 # The base of the rows that average over the crashes a model was fitted on instead of starting
 # from a reference crash.
 AVERAGE_BASE = "every fitted crash"
-# The changes of the interurban reference crash that the model page quotes, as (input, level). The
-# reference is in daylight at 10:00-13:59, so a change of the hour or of the lighting alone would
-# describe conditions that cannot go together, and one to heavy rain would rest on a single crash
-# recorded in that light and at that time; none of them is quoted.
+# The changes of the interurban reference crash that the model page quotes, as (input, level). None
+# is a change of the light or of the hour, some of which pair conditions that do not occur together
+# (:func:`_variants`), or one to heavy rain, which would rest on a single crash recorded in the
+# reference's light and hours.
 WORKED_EXAMPLES: tuple[tuple[str, str], ...] = (
     ("users", "heavy_vehicle"),
     ("crash_type", "run_off_road"),
@@ -1248,10 +1250,10 @@ WORKED_EXAMPLES: tuple[tuple[str, str], ...] = (
     ("speed_limit", "40_50"),
     ("road", "urban_street"),
 )
-# What a change of the reference crash brings with it, so that no row describes a crash that
-# cannot happen or hardly ever does: a pedestrian struck involves a pedestrian; most run-offs,
-# collisions with an object and falls in the records involve one vehicle; and the road is wet in
-# rain and in hail or snow.
+# What a change of the reference crash brings with it: a pedestrian struck involves a pedestrian;
+# most run-offs, collisions with an object and falls in the records involve one vehicle; and the
+# road is wet in rain and in hail or snow. A change of the light brings no change of the hour with
+# it, nor one of the hour a change of the light (:func:`_variants`).
 IMPLIED: dict[tuple[str, str], dict[str, object]] = {
     ("crash_type", "pedestrian_struck"): {"pedestrian": 1},
     ("crash_type", "run_off_road"): {"units": "1"},
@@ -1264,10 +1266,10 @@ IMPLIED: dict[tuple[str, str], dict[str, object]] = {
 
 def _variants(base: dict[str, object]) -> list[tuple[str, str, dict[str, object]]]:
     """``base`` with one circumstance changed at a time, and with it what the change implies
-    (``IMPLIED``). A lighting term is the same at every time of day, so a change such as night at
-    10:00-13:59 keeps its row although the two are inconsistent: the contrasts compare the model's
-    terms one at a time, and the support columns of :func:`scenario_contrasts` count how many
-    recorded crashes have each changed level in the base's light and hours.
+    (``IMPLIED``). The light and the hour are changed one without the other, so the rows for dawn
+    or dusk, for night and for 22:00-05:59 pair conditions that do not occur together, such as
+    night at 10:00-13:59. They show what a term of the model does to the estimate, not a crash that
+    can happen; no page quotes one (``WORKED_EXAMPLES``).
 
     The road users enter as flags whose terms add up. On urban streets the records reject that for
     heavy vehicles: with a pedestrian, cyclist, moped or motorcycle involved, a heavy vehicle goes
@@ -1302,8 +1304,9 @@ def _support(
 ) -> tuple[int, int]:
     """How many recorded crashes have the changed level of a row of :func:`scenario_contrasts` (on
     the changed road, or in the base's zone), and how many of them also share the base's lighting
-    and time of day, the two inputs that only some combinations allow. Their crash type, number of
-    vehicles and road users may differ from the row's; :func:`nearest_crashes` matches those."""
+    and time of day, the two inputs that only some combinations allow; where the row changes one
+    of these, they share the other. Their crash type, number of vehicles and road users may differ
+    from the row's; :func:`nearest_crashes` matches those."""
     zones = zone_of(scenarios.road).to_numpy()
     if name == "road":
         with_level = (scenarios.road == level).to_numpy()
@@ -1396,8 +1399,9 @@ def nearest_crashes(rec: Records, estimates: np.ndarray) -> pd.DataFrame:
     Nearest means the same zone, crash type, position at a junction, number of vehicles and road
     users, and the changed level where it is none of these, such as a posted limit. The road, the
     province, the light, the weather, the surface and the hour are as recorded: with all of them
-    held too, one or two crashes would be left. A model mean outside the 95% interval of the
-    recorded share says that the model puts that kind of crash too high or too low."""
+    held too, two crashes would be left for the reference and none for a pedestrian struck. A model
+    mean outside the 95% interval of the recorded share says that the model puts that kind of crash
+    too high or too low."""
     from dgt_stats.metrics import wilson
 
     scenarios = {(name, level): s for name, level, s in _variants(REFERENCE_SCENARIO)}
@@ -1437,10 +1441,9 @@ def additivity(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
 
     For each zone, the fatal share of crashes with and without a heavy vehicle: among those with a
     pedestrian, cyclist, moped or motorcycle involved, and among those without, the crashes of one
-    vehicle apart from the collisions of two or more, whose shares differ whether or not a heavy
-    vehicle is involved. And the likelihood-ratio test of one term for a heavy vehicle together
-    with such a road user in that zone, added to the published design, both fits without a
-    penalty."""
+    vehicle apart from those of two or more, which on urban streets are fatal less often. And the
+    likelihood-ratio test of one term for a heavy vehicle together with such a road user in that
+    zone, added to the published design, both fits without a penalty."""
     from scipy import stats
 
     from dgt_stats.metrics import share_ratio, wilson
