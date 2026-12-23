@@ -418,16 +418,19 @@ def test_the_severity_sections_word_ratios_as_associations() -> None:
         "weighted towards interurban roads"
     ) in section
     # The answer sets the kind of crash and the place against the weather and the light, and the
-    # claim gives the odds ratios of both, each with its interval.
+    # claim gives the odds ratios of both, each with its interval and the condition it is taken
+    # against, the reference level of the fit.
     assert "The kind of crash and where it happens, much more than the weather or the light." in (
         section
     )
     odds = f.fatal
     dark, rain = odds.loc[("lighting", "dark, no lighting")], odds.loc[("weather", "rain")]
+    for condition in (("lighting", "daylight"), ("weather", "clear")):
+        assert bool(odds.loc[condition].is_reference), condition
     assert (
-        f"The odds differ less by light and weather: {dark.odds_ratio:.1f} times in unlit darkness "
-        f"({dark.or_low:.1f}–{dark.or_high:.1f}), {rain.odds_ratio:.1f} in rain "
-        f"({rain.or_low:.1f}–{rain.or_high:.1f})."
+        f"Unlit darkness has {dark.odds_ratio:.1f} times daylight's odds "
+        f"({dark.or_low:.1f}–{dark.or_high:.1f}) and rain {rain.odds_ratio:.1f} times clear "
+        f"weather's ({rain.or_low:.1f}–{rain.or_high:.1f})."
     ) in section
     # The model's estimate for a heavy vehicle is its average over the crashes recorded, and the
     # range is that of the same average in every other fit the page gives. The reference crash,
