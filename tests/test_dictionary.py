@@ -407,6 +407,28 @@ def test_the_ratios_the_definitions_state_hold_on_every_row() -> None:
     assert "that row and the four age groups from 18-29 up together" in text
 
 
+# Two codes of one field, so that neither is a part of the other: "them" is the whole they share.
+SAME_WHOLE = {("q3_road_coding", "street_coded_other")}
+
+
+def test_no_part_is_larger_than_the_whole_it_is_of() -> None:
+    # "Of <column>, …" and "Of the crashes, …" name the whole a column is a part of. "Of them" and
+    # "Of those" mean the column before, as a reader takes them, so a second part of the same whole
+    # has to name it.
+    held = 0
+    for name, entry in dictionary.TABLES.items():
+        frame = pd.read_csv(TABLES_DIR / f"{name}.csv", low_memory=False)
+        before = ""
+        for column in frame.columns:
+            part = re.match(r"Of (?:(?:them|those)\b|(?:the )?(\w+),)", entry.columns[column])
+            whole = (part.group(1) or before) if part else ""
+            if whole in frame.columns and (name, column) not in SAME_WHOLE:
+                assert not (frame[column] > frame[whole]).any(), (name, column, whole)
+                held += 1
+            before = column
+    assert held >= 130
+
+
 def test_the_definitions_name_the_keys_and_the_years_of_each_file() -> None:
     columns = {name: entry.columns for name, entry in dictionary.TABLES.items()}
     about = {name: entry.about for name, entry in dictionary.TABLES.items()}
@@ -852,6 +874,19 @@ def test_the_survey_rule_is_stated_in_full(built: Path) -> None:
     assert any(citation in cell for cell in cells)
     # The rule itself, in the same sheet: a requirement, not a request.
     assert any("no publicables s'han de marcar amb" in cell.replace("’", "'") for cell in cells)
+
+
+def test_the_format_says_what_a_range_is_in_every_file_that_has_one(built: Path) -> None:
+    text = _section((built / "downloads.html").read_text(encoding="utf-8"), "format")
+    assert "begin with <code>longrun_</code>" in text
+    found = set()
+    for name, entry in dictionary.TABLES.items():
+        for column in entry.columns:
+            if re.search(r"range_(?:low|high|min|max)$", column):
+                named = name.startswith("longrun_") or f"<code>{name}</code>" in text
+                assert named and f"<code>{column}</code>" in text, (name, column)
+                found.add(name)
+    assert {"longrun_series", "risk_trend_reading_backtest", "risk_sex_per_km_by_age"} <= found
 
 
 def test_the_format_says_which_columns_are_rounded(built: Path) -> None:

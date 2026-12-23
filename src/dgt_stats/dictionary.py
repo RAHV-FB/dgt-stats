@@ -3071,7 +3071,8 @@ TABLES: dict[str, Table] = {
             "crashes_fatal_or_serious_24h": "Crashes with a death or serious injury within 24 "
             "hours (the Catalan file's population).",
             "fatal_share_24h": "Of them, the share with a death within 24 hours.",
-            "fatal_share_30d": "Of them, the share with a death within 30 days.",
+            "fatal_share_30d": "Of crashes_fatal_or_serious_24h, the share with a death within 30 "
+            "days.",
         },
     ),
     "ml_recording_artefacts": Table(
@@ -3813,10 +3814,11 @@ TABLES: dict[str, Table] = {
             f"{features.STREETS_CODED_OTHER_SHARE:.0%} of the time (features.streets_coded_other).",
             "state_road_crashes": "Interurban crashes on roads named A-, AP- or N-.",
             "state_road_coded_state": "Of them, coded as the State's road.",
-            "state_road_coded_off": "Of them, coded off the measured networks: a municipality's, "
-            "another body's or no stated owner's road.",
-            "state_road_on_networks": "Of them, those the road-owner rule puts on the measured "
-            "networks, by the owner code or by the road's name (dgt_coding.on_measured_network).",
+            "state_road_coded_off": "Of state_road_crashes, coded off the measured networks: a "
+            "municipality's, another body's or no stated owner's road.",
+            "state_road_on_networks": "Of state_road_crashes, those the road-owner rule puts on "
+            "the measured networks, by the owner code or by the road's name "
+            "(dgt_coding.on_measured_network).",
             "numbered_crashes": "Interurban crashes on a road whose name carries a number.",
             "numbered_coded_off": "Of them, coded off the measured networks.",
             "numbered_deaths_outside": "Deaths within 30 days of the numbered_crashes the "
@@ -3939,11 +3941,11 @@ TABLES: dict[str, Table] = {
             "province_name": "The province.",
             "year": "Calendar year.",
             "crashes": "The province's injury crashes in DGT's records.",
-            "code_9": "Of them, coded 9, an overturn on the carriageway.",
-            "code_10": "Of them, coded 10, a fall.",
-            "severe_crashes": f"Of them, {_SEVERE_24H}.",
-            "severe_code_9": "Of those, coded 9.",
-            "severe_code_10": "Of those, coded 10.",
+            "code_9": "Of the crashes, coded 9, an overturn on the carriageway.",
+            "code_10": "Of the crashes, coded 10, a fall.",
+            "severe_crashes": f"Of the crashes, those {_SEVERE_24H}.",
+            "severe_code_9": "Of severe_crashes, coded 9.",
+            "severe_code_10": "Of severe_crashes, coded 10.",
             "cat_file_severe_crashes": "The province's crashes in the Servei Català de Trànsit's "
             "file; empty in the years it does not cover.",
             "cat_file_falls": "Of them, falls on the road (subtype “Caiguda en la via”); empty "

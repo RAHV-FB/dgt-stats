@@ -405,11 +405,12 @@ def test_the_growth_in_kilometres_per_tonne_is_also_given_before_the_estimated_y
     bring the admissions rise within ordinary variation beside the growth on the measured
     interurban roads, to the last year and to the year before, leaving out the last year's partly
     estimated kilometres. The second growth is read from the table, and a table in which
-    kilometres per tonne grew to that year by less than the first stops the build."""
+    kilometres per tonne grew to that year by less than the first stops the build. Where the two
+    growths print alike, the page gives the figure once."""
     page = _text(long_run.page_long_run(captions))
     assert (
-        "hardly changed over 2013–2019. From 2019 they grew 1.1% a year to 2024, and 1.1% a year "
-        "to 2025, whose kilometres are partly estimated." in page
+        "hardly changed over 2013–2019. From 2019 they grew 1.1% a year, both to 2024 and to 2025, "
+        "whose kilometres are partly estimated." in page
     )
     panel = _table("longrun_km_panel").set_index("year")
 
@@ -628,6 +629,18 @@ LONG_RUN: list[Case] = [
     ),
     (
         long_run._facts,
+        [
+            set_rows(
+                "longrun_series",
+                {"measure": "count", "year": last},
+                "observed",
+                lambda row: row.observed + 1,
+            )
+        ],
+        "the table's counts are the annual counts",
+    ),
+    (
+        long_run._facts,
         [_refit("count", "deaths_24h", "breaks", "2003")],
         "the count on deaths within 24 hours: same turning points",
     ),
@@ -708,6 +721,13 @@ LONG_RUN: list[Case] = [
             )
         ],
         "DGT's kilometres have one step within one approach and one across a change of method",
+    ),
+    # The summary calls the last year's kilometres partly estimated, as the Ministry's current
+    # edition does those of its own year.
+    (
+        long_run._facts,
+        [("longrun_km_panel", lambda table: table[table.year < table.year.max()])],
+        "the current edition of the measured kilometres ends in its own year",
     ),
     # Against 2019, deaths changed by less than an ordinary year's variation, either way.
     (
@@ -925,7 +945,7 @@ def _all_years(group: str, measure: str, column: str, value: float) -> TableChan
     return set_rows("q6_ratios_by_year", rows, column, value)
 
 
-def _vehicle(group: str, column: str, value: float) -> TableChange:
+def _vehicle(group: str, column: str, value: object) -> TableChange:
     return set_rows("q6_summary_2022", {"group": group}, column, value)
 
 
@@ -935,6 +955,12 @@ def _killed(group: str, column: str, value: object) -> TableChange:
 
 
 VEHICLES: list[Case] = [
+    # The summary gives a heavy truck's weight from the table's label.
+    (
+        vehicles._facts,
+        [_vehicle("heavy_truck", "label", "Heavy trucks")],
+        "the heavy-truck label names its weight class",
+    ),
     # Heavy trucks against cars: per vehicle and per kilometre, the year compared the highest.
     (
         vehicles._facts,
@@ -1313,7 +1339,7 @@ CATALONIA: list[Case] = [
 ]
 
 
-def _barcelona(table: str, dimension: str, level: str, column: str, value: float) -> TableChange:
+def _barcelona(table: str, dimension: str, level: str, column: str, value: object) -> TableChange:
     rows = {"dimension": dimension, "level": level}
     return set_rows(f"bcn_{table}_severity_share", rows, column, value)
 
@@ -1328,6 +1354,12 @@ def _trade_numbers(people: pd.DataFrame) -> pd.DataFrame:
 
 
 BARCELONA: list[Case] = [
+    # The shares are of the people whose outcome the police recorded.
+    (
+        regional._barcelona_facts,
+        [_barcelona("person", "road user", "motorcycle driver", "n", lambda row: row.n + 1)],
+        "the person shares leave out only people with no recorded outcome and natural deaths",
+    ),
     (
         regional._barcelona_facts,
         [_barcelona("person", "road user", "motorcycle driver", "share", 0.9)],
