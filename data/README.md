@@ -35,11 +35,13 @@ The raw sources:
 | `raw/emef/docs/` | IERMB (now Institut Metròpoli); Institut Metròpoli for the ATM | the EMEF methodology report 2003–2018 (universes, samples and sampling strata by year) and the survey's technical document of May 2026 (Table 1: every edition's universe and final sample, 2003–2025) |
 | `raw/emef/<year>/` | Autoritat del Transport Metropolità (ATM), Idescat and Institut Metròpoli, published on the Observatori de la Mobilitat de Catalunya (omc.cat) | EMEF working-day mobility survey, public-use microdata 2014–2025: one trip file, one respondent file (published as `Individus` or, in 2018–2020 and 2023, `Opinió`) and one dictionary per year |
 
-The EMEF files were downloaded from the survey's page on omc.cat and renamed `emef_<year>_trips.csv`,
-`emef_<year>_persons.csv` and `emef_<year>_dictionary.xlsx`; each file of 2014–2024 is byte-identical
-to the file the page served on 7 October 2026, and each 2025 file, the 2025 executive summary and the
-technical document to a second download from omc.cat on 17 December 2026. Each original name is in
-`downloaded_as`.
+The EMEF files were downloaded from the survey's page on omc.cat and renamed
+`emef_<year>_trips.csv`, `emef_<year>_persons.csv` and `emef_<year>_dictionary.xlsx`; each file of
+2014–2024 is byte-identical to the file the page served on 7 October 2026, and each 2025 file, the
+2025 executive summary and the technical document to a second download from omc.cat on
+17 December 2026. Each original name is in `downloaded_as`. The survey's report on distances in
+2021, from which the ratio of road to straight-line distance is typed, is not among them: its reuse
+rights are unresolved, and its figures are the one exception to rule 1 of the data contract.
 
 The regional files were renamed from their browser download names to names that say what they
 hold; the original names are kept in the manifest's `downloaded_as` column. Each table is read
@@ -50,17 +52,23 @@ text.
 ## Building the layers
 
 ```bash
-python scripts/ingest.py all          # raw/dgt -> staging/dgt, reconciliation checks (about 5 minutes)
-python scripts/build_tables.py        # processed/dgt_accidentes.parquet: national crashes + derived fields
+python scripts/ingest.py all          # raw/dgt -> staging/dgt, and the checks of DGT's files
+python scripts/build_tables.py        # processed/dgt_accidentes.parquet: crashes + derived fields
 python scripts/microdata.py build     # Catalonia and Barcelona: staging and processed tables
-python scripts/microdata.py features  # model matrices (after `quality`)
-python scripts/emef.py build          # raw/emef -> processed/emef_persons.parquet and emef_trips.parquet
+python scripts/microdata.py features  # the severity model's matrix, from the processed table
+python scripts/emef.py build          # raw/emef -> processed/emef_persons and emef_trips
 ```
 
-The data layers have separate roles (`docs/DATA_CONTRACT.md`): DGT and INE are
-the national context; the Catalan file is the crash microdata the severity model is fitted to; the
-Barcelona files are the person-level microdata; the EMEF survey gives car-driving kilometres by
-age. Records are never merged across sources.
+The first takes about four minutes in CI and the others under a minute each. Its checks are those of
+`reports/tables/validation.csv`: DGT's files against DGT's published totals, against each other and
+against the code dictionary.
+
+The sources have separate roles ([`docs/DATA_CONTRACT.md`](../docs/DATA_CONTRACT.md)). DGT's files
+are the national record, and its crash records are what the association analysis of severity is
+fitted to; INE's residents are a denominator; the traffic and fuel series measure or stand in for
+travel; the Catalan file is what the severity model is fitted to; the Barcelona files are the only
+person-level crash records; and the EMEF and Madrid surveys give car-driving kilometres by age.
+Records are never merged across sources.
 
 | Output | Unit | Notes |
 |---|---|---|

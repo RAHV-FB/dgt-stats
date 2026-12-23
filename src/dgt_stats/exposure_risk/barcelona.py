@@ -52,8 +52,9 @@ The first and the last are extremes, since every crossing trip lies partly, and 
 inside the city: they bound the survey area's residents' kilometres inside the city. The
 kilometres rise from each denominator to the next, but the ratios between ages do not follow:
 drivers aged 45-64 make more of their city driving on crossing trips, and the crossing trips of
-drivers aged 65 and over are longer, so both extremes give the older drivers a lower ratio than
-the three denominators between them, though a cap near zero would not. No denominator bounds the
+drivers aged 65 and over are longer, so counting none of each crossing trip gives the older
+drivers the lowest ratio, and on the editions pooled neither extreme gives the highest (on the
+latest edition alone, counting the crossing trips in full does). No denominator bounds the
 kilometres of all drivers in the city, because every one of them omits the traffic named above.
 Only the ratio of each age group's rate to that of drivers aged 45-64 is read.
 

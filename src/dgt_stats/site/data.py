@@ -29,6 +29,7 @@ from dgt_stats import (
 from dgt_stats import figures as figure_data
 from dgt_stats.derive import ROAD_GROUP_BY_TYPE
 from dgt_stats.edm2018 import SURVEY_YEAR as MADRID_SURVEY_YEAR
+from dgt_stats.emef import distance
 from dgt_stats.microdata.ml import features as catalan_features
 from dgt_stats.microdata.ml import recording
 from dgt_stats.paths import KM_RELEASE_YEARS, MICRODATA_YEARS, RAW_DATA_DIR
@@ -49,7 +50,7 @@ from dgt_stats.site.components import (
     summary,
 )
 from dgt_stats.site.regional import _road_type_facts
-from dgt_stats.site.regional_common import _year_label
+from dgt_stats.site.regional_common import _year_label, ca
 
 TITLES = dict(ALL_PAGES)
 # A circumstance field unrecorded in more than this share of crashes counts as often unrecorded.
@@ -2612,14 +2613,31 @@ def _reproduce() -> str:
     rows = "".join(
         f"<li><code>python scripts/{command}</code> {what}.</li>" for command, what in steps
     )
+    straight = distance.REPORT_STRAIGHT_LINE_KM["driving"]
+    ratio = distance.ROAD_RATIO["driving"]
     return (
         '<h2 id="reproduce">Reproducing the results</h2>'
         "<p>Every result is computed by the code in the repository from the raw published "
         "files, which are kept with their checksums and, where recorded, their download "
-        "addresses. The code also holds a few values typed from cited documents: definitions "
-        "such as the public-holiday calendars that separate working days, figures read from "
-        "archived files, and the road-to-straight-line ratio and benchmarks of the EMEF's 2021 "
-        "distance report. Run in this order, from the repository root:</p>"
+        "addresses. The code also holds a few typed values. Some are definitions, such as the "
+        "public-holiday calendars that separate working days and the first year whose deaths "
+        "within 30 days DGT counted. Others are figures from documents archived in the "
+        "repository, which the tests check against those documents. One set is an exception to "
+        f'rule 1 of the <a href="{DOCS_URL}/DATA_CONTRACT.md">data contract</a>, that every '
+        "result comes from archived files: the figures of the EMEF 2021 distance report.</p>"
+        "<p>The report is not archived because its reuse rights are unresolved, so a reader has to "
+        "check the figures against the publisher's copy: "
+        f'<a href="{distance.REPORT_2021_URL}">{ca(distance.REPORT_2021_TITLE)}</a>, '
+        f"{ca(distance.REPORT_2021_PRODUCER)}, {distance.REPORT_2021_DATE} (PDF on omc.cat, "
+        f'SHA-256 <code class="file-name">{distance.REPORT_2021_SHA256}</code>). Its mean '
+        f"distances of a driving trip, {_fmt_dec(straight * ratio, 1)} km by road and "
+        f"{_fmt_dec(straight, 1)} km in a straight line ({ca('Taula 1')}, p. 10), give the ratio "
+        f"of {_fmt_dec(ratio, 2)} that turns the EMEF's straight-line distances into road "
+        "kilometres. It is a ratio of 2021 means applied to every edition. It sets the level of "
+        "every kilometre taken from the EMEF, and hardly changes the ratios between ages. The "
+        f"report's other figures ({ca('Taula 1')}; {ca('Gràfic 2')}, p. 18; p. 19; "
+        f"{ca('Taula 5')}, p. 26) only check the distance model.</p>"
+        "<p>The scripts run in this order, from the repository root:</p>"
         f"<ol>{rows}</ol>"
         "<p>Each page reads its numbers from the result tables and checks many of its "
         "statements against them: the build stops if a table no longer supports a checked "
@@ -2829,8 +2847,8 @@ def _reuse() -> str:
         "observations, and a table only if at least "
         f"{publication.MIN_VALID_CELL_SHARE:.0%} of its cells do, and ask that a cell that may "
         "not be published be marked “..”. The published tables meet both conditions; a cell "
-        "the rule withholds is left empty, with beside it the count of respondents it would "
-        "rest on.</p>"
+        "the rule withholds is left empty, with beside it the count of sample observations it "
+        "would rest on.</p>"
         "<p>The census count of employed people aged 65 and over in Catalonia comes from Idescat's "
         f"release of {idescat_release}, reused under Idescat's "
         '<a href="https://www.idescat.cat/institut/web/?lang=en">legal notice</a>, which allows '

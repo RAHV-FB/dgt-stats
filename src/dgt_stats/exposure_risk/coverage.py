@@ -334,7 +334,7 @@ def _cumulative(setting: dict[str, float]) -> dict[str, float]:
 def _mix_samples() -> dict[str, pd.Series]:
     """The respondents each mix's shares rest on, by group: those who drove on the reference day
     for the working-day mix, the mobility professionals who reported work trips for theirs."""
-    frame, _ = national._emef_frame()
+    frame, _ = national.emef_respondents()
     groups = list(GROUPS)
     return {
         WORKING_DAY_MIX: frame[frame.drove].groupby("age4").size().reindex(groups, fill_value=0),

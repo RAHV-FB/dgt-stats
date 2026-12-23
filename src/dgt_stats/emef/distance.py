@@ -25,24 +25,29 @@ trip takes the 30-44 and 45-64 effects in proportion to the two groups' shares o
 respondents aged 30-64). One model is fitted per mode group (walking, cycling, public transport,
 driving), because speed differs by mode.
 
-**From straight line to road.** The EMEF 2021 distance report (Institut Metròpoli for the ATM,
-October 2022, Table 1) computed, for every trip with coordinates, both the straight-line distance
-and the road distance from Google's Distance Matrix API: driving trips averaged 8.9 km in a
-straight line and 12.9 km by road, a ratio of 1.45 (walking 1.32, cycling 1.41, public transport
-1.50, all trips 1.44). The report is not archived in this repository and could not be found online
-again, so these constants rest on the transcription; the EMEF 2024 executive summary, which is
-archived (``data/raw/emef/2024``), gives a mean straight-line trip of 4.7 km and daily
-straight-line km per mobile person by age, and the model reproduces them within 3.1%
-(:func:`validate_against_report`). These ratios are applied to the expected straight-line
-distances. They are ratios of means for 2021 trips; the ratio for any one trip is unknown, so two
-alternatives bound long trips' road distance by a speed and recalibrate the driving ratio
-(:func:`dgt_stats.emef.exposure.trip_km_variants`). Because a common factor multiplies every age
-group's kilometres alike, it changes absolute rates per kilometre but hardly the ratio of one age
-group's rate to another's (not exactly, because trips without a band are bounded by a
-door-to-door speed whatever the ratio).
+**From straight line to road.** The EMEF 2021 distance report (:data:`REPORT_2021_TITLE`, Taula 1,
+p. 10) computed, for every trip with coordinates, both the straight-line distance and the road
+distance from Google's Distance Matrix API: driving trips averaged 8.9 km in a straight line and
+12.9 km by road, a ratio of 1.45 (walking 1.32, cycling 1.41, public transport 1.50 with the walk
+to the stop included, all trips 1.44). The report is not archived in this repository because its
+reuse rights are unresolved, so its figures are an exception to rule 1 of
+``docs/DATA_CONTRACT.md``, the only one: its producer, date, address and SHA-256 are typed below
+with the page of every figure, so that a reader can check them.
 
-:func:`validate_against_report` reproduces the report's mean straight-line distances by mode and
-its daily road distance per mobile person by age, the only published benchmarks for the method.
+The driving ratio is a ratio of 2021 means, applied to the expected straight-line distance of
+every edition. It sets the level of every kilometre taken from the survey, and with it the share
+of DGT's kilometres that the survey's working days account for
+(:mod:`dgt_stats.exposure_risk.coverage`) and the rates per kilometre inside Barcelona
+(:mod:`dgt_stats.exposure_risk.barcelona`). Because a common factor multiplies every age group's
+kilometres alike, it hardly changes the ratio of one age group's rate to another's (not exactly,
+because trips without a band are bounded by a door-to-door speed whatever the ratio). The ratio
+for any one trip is unknown, so two alternatives bound long trips' road distance by a speed and
+recalibrate the ratio to the same 12.9 km mean
+(:func:`dgt_stats.emef.exposure.trip_km_variants`).
+
+The report's other figures set nothing. :func:`validate_against_report` compares the model with
+them (mean straight-line distances by mode, daily road distance per mobile person by age) and with
+the distances of the EMEF 2024 executive summary, which is archived (``data/raw/emef/2024``).
 """
 
 from __future__ import annotations
@@ -56,12 +61,29 @@ from scipy import linalg, optimize, stats
 
 from dgt_stats.emef import variables as v
 
-# EMEF 2021 distance report, Table 1: road (Google) over straight-line distance by mode, as the
-# report states them. The table's mean distances are rounded to 0.1 km, so their ratio departs
-# from the stated one where the means are short (walking: 1.4 / 1.0 = 1.40 against 1.32). Driving
-# is the ratio of its two means, 12.9 / 8.9 = 1.449, which the report rounds to 1.45: it
-# reproduces the report's mean road distance of a driving trip (12.9 km) from its mean
-# straight-line one, which :func:`dgt_stats.emef.exposure.bounded_road_ratio` targets.
+# The EMEF 2021 distance report, "Estudi exploratori a partir de l'Enquesta de Mobilitat en Dia
+# Feiner 2021 (EMEF 2021)", by the institute that is now the Institut Metròpoli, under its agreement
+# with the ATM (p. 8). It is not in data/raw because its reuse rights are unresolved: the file at
+# this address, 56 pages, was read on 22 December 2026 and has this checksum. The survey's page,
+# https://www.omc.cat/ca/w/enquesta-emef, links to it.
+REPORT_2021_TITLE = (
+    "Anàlisi de les distàncies i velocitats en la mobilitat a l'àmbit Sistema Integrat de "
+    "Mobilitat Metropolitana de Barcelona (SIMMB)"
+)
+REPORT_2021_PRODUCER = "Institut d'Estudis Regionals i Metropolitans de Barcelona"
+REPORT_2021_DATE = "October 2022"
+REPORT_2021_URL = (
+    "https://www.omc.cat/documents/662112/1025112/Informe_Dist%C3%A0ncies_EMEF21_octubre22.pdf/"
+    "970a54c7-f15c-4c87-ae10-7716b3802bb0"
+)
+REPORT_2021_SHA256 = "e07a445f50ba8c71fb9e871c00ae1bb12ff0c186b29c4bc45cfd5d8c77de738c"
+
+# Taula 1, p. 10: road (Google) over straight-line distance by main mode, as the report states
+# them. The table's mean distances are rounded to 0.1 km, so their ratio departs from the stated
+# one where the means are short (walking: 1.4 / 1.0 = 1.40 against 1.32). Driving is the ratio of
+# its two means, 12.9 / 8.9 = 1.449, which the report rounds to 1.45: it reproduces the report's
+# mean road distance of a driving trip (12.9 km) from its mean straight-line one, which
+# :func:`dgt_stats.emef.exposure.bounded_road_ratio` targets.
 ROAD_RATIO: dict[str, float] = {
     "walking": 1.32,
     "cycling": 1.41,
@@ -77,20 +99,20 @@ REPORT_STRAIGHT_LINE_KM: dict[str, float] = {
     "all": 4.7,
 }
 # Its daily road distance per mobile person (km, Google distance), by the survey's three age
-# groups and overall (section 4.1, text and table).
-REPORT_DAILY_ROAD_KM: dict[str, float] = {"16-29": 29.7, "30-64": 29.2, "65+": 14.7, "all": 26.5}
+# groups and overall: Gràfic 2 (p. 18), the text of p. 19 and the last row of Taula 5 (p. 26).
+REPORT_DAILY_ROAD_KM: dict[str, float] = {"16-29": 29.2, "30-64": 29.7, "65+": 14.7, "all": 26.5}
 # The EMEF 2024 executive summary (data/raw/emef/2024/emef_2024_executive_summary.pdf, sections
 # 2.4 and 3.2): mean straight-line distance of a trip, all modes, and daily straight-line km per
 # person by the survey's three age groups.
 REPORT_2024_STRAIGHT_LINE_KM = 4.7
 REPORT_2024_DAILY_STRAIGHT_KM: dict[str, float] = {"16-29": 22.5, "30-64": 22.0, "65+": 12.3}
 
-# The report's mode groups (Table 1 note): "Driving" is car, motorcycle, moped, lorry, van, other
-# private vehicles, works bus, school bus, coach and taxi; "Transit" is bus, metro, tram, FGC,
-# Rodalies, regional rail and other public transport; "Cycling" is bicycle and other non-motorised
-# means. From the 2022 dictionaries (23 other bus, 24 other public transport, 25 other private
-# vehicle); in 2020 and 2021, 23 is other public transport and 24 another private vehicle, with no
-# code 25 (:data:`MODE_GROUP_CODES_TO_2021`).
+# The 2021 report's mode groups (Taula 1, note): "Driving" is car, motorcycle, moped, lorry, van,
+# other private vehicles, works bus, school bus, coach and taxi; "Transit" is bus, metro, tram,
+# FGC, Rodalies, regional rail and other public transport; "Cycling" is bicycle and other
+# non-motorised means. From the 2022 dictionaries (23 other bus, 24 other public transport, 25
+# other private vehicle); in 2020 and 2021, 23 is other public transport and 24 another private
+# vehicle, with no code 25 (:data:`MODE_GROUP_CODES_TO_2021`).
 MODE_GROUP_CODES: dict[str, tuple[int, ...]] = {
     "walking": (1,),
     "cycling": (17, 18, 19),
@@ -441,8 +463,10 @@ def fit(trips: pd.DataFrame, columns: tuple[str, ...] | None = None) -> Interval
 
 
 def validate_against_report() -> pd.DataFrame:
-    """The model's 2021 means beside the EMEF 2021 distance report's: mean straight-line distance
-    of a trip by mode group, and daily road distance per mobile person by age group."""
+    """The model's means beside the published ones. For 2021, the EMEF 2021 distance report's:
+    mean straight-line distance of a trip by mode group, and daily road distance per mobile person
+    by age group. For 2024, the archived executive summary's: mean straight-line distance of a
+    trip, and daily straight-line distance per mobile person by age group."""
     from dgt_stats.emef import ingest
 
     trips = ingest.trips()

@@ -3,10 +3,11 @@
 A penalised logistic regression of whether a crash in Catalonia with a death or a serious injury
 was fatal. Code: `src/dgt_stats/severity_model.py` (specification, selection, fitting),
 `src/dgt_stats/severity_tests.py` (tests on crashes left out) and `src/dgt_stats/metrics.py`
-(scores). Run with `python scripts/severity_model.py` (about five minutes on one core); it reads
-the feature table written by `python scripts/microdata.py features` and writes `reports/tables/sev_*.csv`.
-The results are on the site's "Crash severity model" page (`severity-models.html`); this note gives
-the question, the data, the model, the evaluation and the limits.
+(scores). Run with `python scripts/severity_model.py` (about three minutes in CI); it reads the
+feature table written by `python scripts/microdata.py features` and writes
+`reports/tables/sev_*.csv`. The results are on the site's "Catalan crash severity model" page
+(`severity-models.html`); this note gives the question, the data, the model, the evaluation and the
+limits.
 
 ## Question
 
@@ -31,7 +32,8 @@ these records, not the effect of changing a road or a condition.
 
 The Servei Català de Trànsit file of crashes with a death or serious injury, 2010-2023
 (24,478 crashes, 3,093 fatal), staged and processed by `scripts/microdata.py build` and turned into
-the feature table `data/features/catalonia_crash_severity.parquet` by `scripts/microdata.py features`.
+the feature table `data/features/catalonia_crash_severity.parquet` by
+`scripts/microdata.py features`.
 
 **Crashes left out.** Crashes on conventional roads whose owner network is recorded as "other"
 (1,410 crashes, 3% fatal) or left blank (430 crashes, 53% fatal) are not used: 1,840 crashes in all.
@@ -40,7 +42,8 @@ The named networks have fatal shares of 13-26% (local 13%, provincial 15%, regio
 on non-fatal ones, so the field records how a crash was documented, not the road
 (`ml_recording_levels`, `sev_population`). The model and its tests therefore describe 22,638 crashes
 (2,822 fatal) on roads with a named owning network or of another type. With the 1,840 crashes the
-overall fatal share would be 12.6% instead of 12.5%, and the interurban share 19.2% instead of 20.0%.
+overall fatal share would be 12.6% instead of 12.5%, and the interurban share 19.2% instead of
+20.0%.
 
 The choice to leave them out was made after earlier results on every year, the test years included,
 had been seen. The crashes left out were 6-12% of each province's interurban crashes in 2010-2015
@@ -180,8 +183,8 @@ other source records the inputs, so there is no test outside the Catalan file.
 
 - Associations in police records between a modelled scenario and a fatal outcome among severe
   crashes. A smaller share in heavy rain or at a junction does not make those crashes safer.
-- A moderate ranking: it separates fatal from non-fatal severe crashes better than the table but
-  not sharply, and not at all on roads through towns.
+- A moderate ranking: over all crashes it separates fatal from non-fatal severe crashes better than
+  the table, but not sharply. On roads through towns it does not do better than the table.
 - Estimates for a province or a kind of road can be off; the model has been tested only within
   Catalonia and should not be used for another place.
 - The 1,840 crashes with an outcome-dependent road-owner field are excluded, so the results do

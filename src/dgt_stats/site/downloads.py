@@ -200,7 +200,7 @@ def _format() -> str:
         f"least {_fmt_pct(publication.MIN_VALID_CELL_SHARE, 0)} of its cells do, and they ask "
         "that a cell that may not be published be marked “..”. These files leave such a cell "
         "empty instead, so that the column stays numeric, and give beside it the count of "
-        "respondents it would rest on.</p>"
+        "sample observations it would rest on.</p>"
         "<p>A column whose name ends in <code>_low</code> or <code>_high</code> is one end of "
         "an interval, and the definitions say which kind for each file: the same name is a "
         "sampling interval in one file and a prediction interval read against a trend in "
