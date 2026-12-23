@@ -31,10 +31,11 @@ earlier ones (``ROAD_TRAFFIC_REVISIONS``), and its latest year is partly estimat
 edition the regional and provincial networks keep their 2024 lengths, the latest published, and
 the traffic of the administrations that sent no counts (regions, provincial councils and island
 councils) is estimated from the others' growth or counts. It leaves out interurban roads run by
-municipalities, which the Ministry puts at up to a tenth of traffic, and it is not comparable
-across 2007–2008, when the road inventory was redone. It is used by ``risk_trends`` (interurban
-deaths per measured kilometre, the long-run page's check of road fuel as a measure of traffic) and
-by ``road_class`` (deaths per measured kilometre on motorways and conventional roads).
+municipalities and other bodies, which the Ministry estimates may carry 10% of all traffic, and it
+is not comparable across 2007–2008, when the road inventory was redone. It is used by
+``risk_trends`` (interurban deaths per measured kilometre, the long-run page's check of road fuel as
+a measure of traffic) and by ``road_class`` (deaths per measured kilometre on motorways and
+conventional roads).
 """
 
 from __future__ import annotations

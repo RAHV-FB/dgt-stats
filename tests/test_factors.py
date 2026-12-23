@@ -260,6 +260,42 @@ def test_share_trends_fit_a_steady_change_within_each_run() -> None:
     assert row.trend_low < row.trend_change < row.trend_high
 
 
+def test_neighbouring_years_that_go_together_show_in_the_trend_s_residuals() -> None:
+    """A share that moves in one step keeps neighbouring years on the same side of the line, and
+    one that alternates does not; both have a trend, and only the second has years that can be
+    taken as independent."""
+
+    def lag1(counts: list[int]) -> float:
+        shares = _shares({2014 + i: (count, 40000) for i, count in enumerate(counts)})
+        row = factors.share_trends(shares).iloc[0]
+        assert row.trend_change > 0 and row.df == len(counts) - 2
+        fit = np.polyfit(range(len(counts)), np.log(counts), 1)
+        rough = np.log(counts) - np.polyval(fit, range(len(counts)))
+        # A log-linear line's residuals, found another way, give about the same correlation.
+        assert row.residual_lag1 == pytest.approx(
+            (rough[1:] * rough[:-1]).sum() / (rough**2).sum(), abs=0.05
+        )
+        return row.residual_lag1
+
+    step = [1000, 1010, 990, 1200, 1210, 1190, 1205, 1195, 1200, 1210]
+    alternating = [1000, 1080, 1010, 1100, 1040, 1130, 1060, 1150, 1090, 1170]
+    assert lag1(alternating) < -0.2 < factors.MAX_RESIDUAL_LAG1 < lag1(step)
+
+
+def test_independent_years_seldom_pass_the_limit_on_the_residuals_correlation() -> None:
+    """The limit's own reason: a straight line fitted to independent years leaves residuals whose
+    lag-one correlation is negative on average, −2/n, and above the limit less than one time in
+    twenty, for every length of run a trend can be fitted to."""
+    rng = np.random.default_rng(2023)
+    for years in range(3, 11):
+        line = np.column_stack([np.ones(years), np.arange(years)])
+        hat = line @ np.linalg.solve(line.T @ line, line.T)
+        residuals = rng.standard_normal((100_000, years)) @ (np.eye(years) - hat)
+        lag1 = (residuals[:, 1:] * residuals[:, :-1]).sum(axis=1) / (residuals**2).sum(axis=1)
+        assert lag1.mean() == pytest.approx(-2 / years, abs=0.01)
+        assert (lag1 > factors.MAX_RESIDUAL_LAG1).mean() < 0.05
+
+
 @pytestmark_data
 def test_known_recording_breaks_are_found() -> None:
     changes = factors.factor_consistency()

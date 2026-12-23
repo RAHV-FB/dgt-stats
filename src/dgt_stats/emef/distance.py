@@ -102,8 +102,8 @@ REPORT_STRAIGHT_LINE_KM: dict[str, float] = {
 # groups and overall: Gràfic 2 (p. 18), the text of p. 19 and the last row of Taula 5 (p. 26).
 REPORT_DAILY_ROAD_KM: dict[str, float] = {"16-29": 29.2, "30-64": 29.7, "65+": 14.7, "all": 26.5}
 # The EMEF 2024 executive summary (data/raw/emef/2024/emef_2024_executive_summary.pdf, sections
-# 2.4 and 3.2): mean straight-line distance of a trip, all modes, and daily straight-line km per
-# person by the survey's three age groups.
+# 1.7 (p. 41) and 3.2 (p. 52)): mean straight-line distance of a trip, all modes, and daily
+# straight-line km per person by the survey's three age groups.
 REPORT_2024_STRAIGHT_LINE_KM = 4.7
 REPORT_2024_DAILY_STRAIGHT_KM: dict[str, float] = {"16-29": 22.5, "30-64": 22.0, "65+": 12.3}
 

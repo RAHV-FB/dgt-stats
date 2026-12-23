@@ -4,7 +4,10 @@ DGT's speed report (``io_reports``) publishes, for Spain without Cataluña and P
 2014–2023, the injury crashes in which the police recorded each of five *concurrent factors*
 (inappropriate speed, distraction, alcohol, drugs, illegal manoeuvres; the drug series is left
 out, as every change in it is a break), and for speed alone the
-deaths in those crashes by road type. Two uses follow, each with its own limit.
+deaths in those crashes by road type. The officers judge every factor but alcohol: DGT counts a
+crash as an alcohol crash only where every driver was tested and at least one tested positive, so
+that share moves with testing too (docs/data_sources.md gives DGT's definitions and where they
+stand). Two uses follow, each with its own limit.
 
 **Speed as a severity factor.** The deaths per 100 injury crashes in which speed was recorded are
 set against the same ratio for the crashes in which it was not, within the same scope. The scope's
@@ -28,7 +31,8 @@ the cause: the data do not establish whether a break is behavioural or recording
 shift that moves every series of a zone a little in the same year breaks none of them.
 ``comparable_windows`` lists the runs of years between breaks, within which a change in share is
 compared; ``threshold_robustness`` gives the range of thresholds over which those runs stay the
-same, and ``share_trends`` a trend with an interval within each run.
+same, and ``share_trends`` a trend within each run, with an interval that takes the run's years as
+independent and the correlation of neighbouring years' residuals, which shows where they are not.
 """
 
 from __future__ import annotations
@@ -71,15 +75,19 @@ FACTOR_LABELS = {
 # The drug series is not published: every year-to-year change in it breaks the rule below, so it
 # supports no comparison.
 OMITTED_FACTORS = ("Drogas",)
-# The year of DGT's provisional report on conventional roads (its "Informe rápido" on them, v10,
-# Table 10; docs/data_sources.md), cited as context only: it lists the speed infraction of many of
-# that year's deaths as pending confirmation, so the speed series stop at the definitive report's
-# last year rather than being extended with it. The factors page holds it after that year and
-# within the crash records (``site.factors._facts``), so a definitive report for it stops the
-# build until the sentence is revisited.
+# The speed series stop at the definitive speed report's last year. DGT's annual reports for later
+# years give final counts of the crashes with speed recorded, on all roads together, with the fatal
+# crashes among them but not the deaths, and the share on interurban roads in whole per cent only:
+# they extend neither the ratios nor the shares by kind of road. This is the year of DGT's
+# provisional report on conventional roads (its "Informe rápido" on them, v10, Table 10), which
+# lists the speed infraction of many of that year's deaths as pending confirmation. All are cited as
+# context only (docs/data_sources.md). The factors page holds this year after the speed report's
+# last and within the crash records (``site.factors._facts``), so a definitive report for it stops
+# the build until the sentences are revisited.
 PROVISIONAL_SPEED_YEAR = 2025
 ZONE_LABELS = {"all": "All roads", "interurban": "Interurban roads", "urban": "Urban streets"}
-# A single-year change in a factor's share beyond this ratio (either way) is a recording break.
+# A single-year change in a factor's share beyond this ratio (either way) is a break in
+# comparability, whatever its cause.
 BREAK_RATIO = 1.25
 # The stricter ratio the factors page tries on the interurban run of illegal manoeuvres, whose
 # largest one-year rise sits just under the break rule.
@@ -88,6 +96,11 @@ STRICTER_BREAK_RATIO = 1.20
 MIN_CRASHES = 200
 # The years a series must stay down before its fall is read as one (``turning_year``).
 FALL_YEARS = 2
+# A trend's interval takes the years of its run as independent. Above this lag-one correlation of
+# the fit's residuals, neighbouring years are read as going together, and the pages give the trend's
+# direction but no interval. A line fitted to n independent years, n from 3 to 10, leaves −2/n on
+# average and more than this less than one time in twenty (tests/test_factors.py).
+MAX_RESIDUAL_LAG1 = 0.25
 # The records' zone codes (ZONA) within DGT's urban zone, which the report's "vías urbanas", the
 # site's urban streets, cover whole.
 URBAN_PARTS = {
@@ -149,7 +162,7 @@ def _report() -> pd.DataFrame:
 
 
 def report_totals() -> pd.DataFrame:
-    """The report's own totals: injury crashes and deaths per year and zone (Tables 1–3)."""
+    """The report's own totals: injury crashes and deaths per year and zone (Tables 1, 3 and 5)."""
     report = _report()
     series = report[report.breakdown == "series"]
     names = {"Siniestros con víctimas": "crashes", "Personas fallecidas": "deaths"}
@@ -574,7 +587,7 @@ def factor_consistency(
     min_crashes: int = MIN_CRASHES,
     shares: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Every year-to-year change in each factor's share, and whether it is a recording break.
+    """Every year-to-year change in each factor's share, and whether it is a break in comparability.
 
     ``shares`` is ``factor_shares()`` unless given (the site passes the committed table).
     """
@@ -614,7 +627,7 @@ def comparable_windows(
     min_crashes: int = MIN_CRASHES,
     shares: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Runs of consecutive years with no recording break, per factor and zone.
+    """Runs of consecutive years with no break in comparability, per factor and zone.
 
     A single-year run whose count is below ``min_crashes`` is marked ``too_few``: it is too small
     to test against its neighbours and is not compared with anything.
@@ -706,12 +719,17 @@ def share_trends(shares: pd.DataFrame | None = None) -> pd.DataFrame:
 
     A quasi-Poisson model of the crashes with the factor recorded, on year, with the log of all
     injury crashes as offset, so that its slope is a steady change in share. The Pearson
-    dispersion (``pearson_dispersion``) says how many times more the shares scatter around that
-    trend than chance alone would make them; the interval uses it floored at 1 (``dispersion``)
+    dispersion (``pearson_dispersion``) is the variance of the shares around that trend over the
+    variance chance alone would give; the interval uses it floored at 1 (``dispersion``)
     with Student's t on the run's residual degrees of freedom (``df``), because it is estimated
     from the same few years. ``trend_change`` is the fitted change in share from the run's first
     year to its last, with its 95% interval (``trend_low``, ``trend_high``); ``change_in_share``
     is the change between those two years alone, for comparison.
+
+    The interval takes the years as independent. A share that moves in a step, or that drifts,
+    leaves neighbouring years on the same side of the line, and the interval is then too narrow.
+    ``residual_lag1``, the lag-one autocorrelation of the fit's Pearson residuals, shows it as far
+    as so few years can; above ``MAX_RESIDUAL_LAG1`` the pages read no interval.
     """
     shares = factor_shares() if shares is None else shares
     windows = comparable_windows(shares=shares)
@@ -750,6 +768,7 @@ def share_trends(shares: pd.DataFrame | None = None) -> pd.DataFrame:
                 "pearson_dispersion": pearson,
                 "dispersion": max(pearson, 1.0),
                 "df": int(fit.df_resid),
+                "residual_lag1": float(sm.tsa.acf(fit.resid_pearson, nlags=1, fft=False)[1]),
             }
         )
     return pd.DataFrame.from_records(records)

@@ -1,6 +1,7 @@
 """Reader for the DGT speed-factor report (``dgt_factor_velocidad_2023.pdf``).
 
-The report's annex tables are transcribed from the PDF text: each table is a caption, a header of
+The report's tables are transcribed from the PDF text, except the three year-on-year variation
+tables (2, 4 and 6) and the fatality-index row of Tables 1, 3 and 5. Each is a caption, a header of
 years (or weekdays), and rows of a label followed by one value per header cell. Every row carries
 the report's regional scope, which excludes Cataluña and País Vasco, so the figures are never added
 to the yearbook tables.
@@ -182,7 +183,7 @@ def _parse_table(lines: list[str], start: int) -> tuple[_Table | None, int]:
 
 
 def parse_speed_report(path: Path = SPEED_REPORT_PATH) -> list[_Table]:
-    """Every annex table of the report in document order."""
+    """Every table of the report in document order, except the three year-on-year variation tables."""
     import pymupdf  # imported here: only the ingest step needs it
 
     document = pymupdf.open(path)
