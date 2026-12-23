@@ -322,7 +322,11 @@ def test_the_distance_report_is_cited_as_the_one_exception_to_rule_1() -> None:
     road = straight * ratio
     level = "{} km by road and {} km in a straight line (Taula 1, p. 10), give the ratio of {} that"
     checks = "(Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the distance model"
-    applied = "It is a ratio of 2021 means applied to every edition."
+    # Not every kilometre: tests/test_emef.py measures those held to a maximum speed.
+    applied = (
+        "It is a ratio of 2021 means applied to every edition. It sets the level of nearly every "
+        "kilometre taken from the"
+    )
     report = f"{distance.REPORT_2021_PRODUCER}, {distance.REPORT_2021_DATE}"
     for name in (README, CONTRACT, METHODS, DRIVER_AGE):
         _quotes(
@@ -378,6 +382,26 @@ def test_the_distance_report_s_figures_are_those_of_its_pages() -> None:
     manifest = paths.MANIFEST.read_text(encoding="utf-8")
     assert distance.REPORT_2021_SHA256 not in manifest
     assert distance.REPORT_2021_URL not in manifest
+
+
+def test_only_the_values_typed_from_documents_are_said_to_come_from_them() -> None:
+    """The code types assumptions and settings too, such as a weekend day's driving against a
+    working day's. No document gives them, so the sentences on documents must leave them out."""
+    _quotes(CONTRACT, "The values typed from documents are of three kinds:")
+    _quotes(
+        README, "a few values typed in from cited documents and the assumptions of each analysis"
+    )
+    _quotes(README, "**Other values typed from documents** come from files archived in `data/raw`;")
+    _quotes(
+        METHODS, "The other values typed from documents come from files archived in `data/raw`,"
+    )
+    _quotes(
+        "data.html",
+        "The code also holds a few values typed from documents. Some are definitions",
+        text=_plain(_page("data")),
+    )
+    for name in (CONTRACT, README, METHODS):
+        _quotes(name, "They are choices of this study, not values from a document")
 
 
 def test_the_scripts_are_listed_in_the_order_they_run() -> None:

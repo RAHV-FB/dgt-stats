@@ -23,14 +23,14 @@ Metropolitans de Barcelona, October 2022 ([PDF on omc.cat][emef-2021-report], SH
 `e07a445f50ba8c71fb9e871c00ae1bb12ff0c186b29c4bc45cfd5d8c77de738c`). Its mean distances of a driving
 trip, 12.9 km by road and 8.9 km in a straight line (Taula 1, p. 10), give the ratio of 1.45 that
 turns the survey's straight-line distances into road kilometres. It is a ratio of 2021 means applied
-to every edition. It sets the level of every kilometre taken from the survey: the share of DGT's
-kilometres that the survey's working days account for (`risk_coverage`) and the rates per kilometre
-inside Barcelona (`risk_barcelona_rates`) rest on it, and the ratios between ages hardly do. The two
-variants of the ranges that bound road distance by speed are set to the same 12.9 km mean. The
-report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the distance
-model.
+to every edition. It sets the level of nearly every kilometre taken from the survey: the share of
+DGT's kilometres that the survey's working days account for (`risk_coverage`) and the rates per
+kilometre inside Barcelona (`risk_barcelona_rates`) rest on it, and the ratios between ages hardly
+do. The two variants of the ranges that bound road distance by speed are set to the same 12.9 km
+mean. The report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the
+distance model.
 
-The other values typed in the code come from documents archived in `data/raw`, and the tests check
+The other values typed from documents come from files archived in `data/raw`, and the tests check
 them against those documents: Idescat's count of employed people aged 65 and over; the EMEF's yearly
 universes and samples, from Table 1 of the survey's technical document of May 2026; the EMEF 2024
 and 2025 executive summaries' published figures, which check the survey processing, and the 2024
@@ -38,6 +38,11 @@ summary's distances, which check the distance model; and the 2025 fieldwork date
 seasonal part of the kilometre-coverage ranges. Definitions are typed too: the public-holiday
 calendars that separate working days, and the year from which DGT has counted deaths within 30
 days, 2011.
+
+The assumptions and settings of each analysis are typed in its code too. They are choices of this
+study, not values from a document. The sections below and the documents they name state the main
+ones, such as how much of a working day's driving a weekend day or holiday is taken to carry
+([`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md)).
 
 ## Units and records
 

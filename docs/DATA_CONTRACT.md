@@ -9,8 +9,10 @@ the national files against the published statistics is `reports/tables/validatio
 
 1. **The data define the analysis.** Every result comes from rows and columns of files under
    `data/raw`. External publications may define a variable or a method; they never supply an
-   observation, a coefficient, a missing variable or a join. The values typed in the code are of
-   three kinds:
+   observation, a coefficient, a missing variable or a join. The assumptions and settings of each
+   analysis are typed in its code. They are choices of this study, not values from a document;
+   [`methodology.md`](methodology.md) and the documents it names state the main ones. The values
+   typed from documents are of three kinds:
    - **One exception to this rule**, the figures of the EMEF 2021 distance report. The report is not
      archived here because its reuse rights are unresolved, so a reader has to check the figures
      against the publisher's copy: *Anàlisi de les distàncies i velocitats en la mobilitat a l'àmbit
@@ -19,7 +21,7 @@ the national files against the published statistics is `reports/tables/validatio
      `e07a445f50ba8c71fb9e871c00ae1bb12ff0c186b29c4bc45cfd5d8c77de738c`). Its mean distances of a
      driving trip, 12.9 km by road and 8.9 km in a straight line (Taula 1, p. 10), give the ratio of
      1.45 that turns the survey's straight-line distances into road kilometres. It is a ratio of
-     2021 means applied to every edition. It sets the level of every kilometre taken from the
+     2021 means applied to every edition. It sets the level of nearly every kilometre taken from the
      survey: the share of DGT's kilometres that the survey's working days account for
      (`risk_coverage`) and the rates per kilometre inside Barcelona (`risk_barcelona_rates`) rest on
      it, and the ratios between ages hardly do. The two variants of the ranges that bound road

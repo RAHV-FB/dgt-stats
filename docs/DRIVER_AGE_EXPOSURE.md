@@ -105,15 +105,16 @@ straight-line distance and, with Google's Distance Matrix API, the distance by r
 
 [emef-2021-report]: https://www.omc.cat/documents/662112/1025112/Informe_Dist%C3%A0ncies_EMEF21_octubre22.pdf/970a54c7-f15c-4c87-ae10-7716b3802bb0
 
-It is a ratio of 2021 means applied to every edition. It multiplies every age group's kilometres
-alike, so the ratios between ages hardly depend on it. It sets the level of every kilometre taken
-from the survey, and so the share of DGT's kilometres that its working days account for
-(`risk_coverage`) and the rates per kilometre inside Barcelona (`risk_barcelona_rates`); the level
-of the rates for Spain comes from DGT's total instead (next section). The 12.9 km mean also sets the
-two variants of the ranges that bound road distance by speed. The report's other figures (the
-straight-line means by mode in Taula 1; the daily road kilometres per person by age in Gràfic 2,
-p. 18, the text of p. 19 and Taula 5, p. 26) only check the model. All are transcribed in
-`emef/distance.py`.
+It is a ratio of 2021 means applied to every edition. It sets the level of nearly every kilometre
+taken from the survey (only the trips held to a maximum speed, below, do not follow it), and so the
+share of DGT's kilometres that its working days account for (`risk_coverage`) and the rates per
+kilometre inside Barcelona (`risk_barcelona_rates`); the level of the rates for Spain comes from
+DGT's total instead (next section). It multiplies the kilometres of every age group almost alike, so
+the ratios between ages hardly depend on it. The 12.9 km mean also sets the two variants of the
+ranges that bound road distance by a door-to-door speed, 80 or 100 km/h. The report's other figures
+(the straight-line means by mode in Taula 1; the daily road kilometres, by age, of the people who
+made a trip, in Gràfic 2, p. 18, the text of p. 19 and Taula 5, p. 26) only check the model. All are
+transcribed in `emef/distance.py`.
 
 The 2025 trip file also gives the straight-line distance itself (`DISTANCIA`, in metres; not a
 distance by road), which the model never reads, so it checks the model against a measure the model
