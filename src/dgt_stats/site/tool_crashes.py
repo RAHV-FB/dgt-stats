@@ -777,9 +777,9 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "coding of their own; notes under the result name the listed moves and records that a "
         "selection includes, in the years selected, and the "
         f'<a href="data.html#coding-{changed}">changes in the records of {changed}</a> that touch '
-        "its counts, and stay where no crash is counted, since a coding can leave a selection "
-        "empty. Deaths of riders of personal mobility vehicles count under others and not "
-        "specified.</p>"
+        "its counts. The notes stay where no crash is counted, since a coding can leave a "
+        "selection empty. Deaths of riders of personal mobility vehicles count under others and "
+        "not specified.</p>"
         f"<p>{_city_years()}</p>"
         f'<p>The <a href="tables/{TABLE}">full table (CSV)</a> has one row per year, region, '
         "road type and crash type with at least one recorded crash. Its deaths of each year add "
