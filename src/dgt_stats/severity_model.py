@@ -191,7 +191,7 @@ USERS: dict[str, str] = {
     "moped": "A moped",
     "motorcycle": "A motorcycle",
     "light_vehicle": "A car or van",
-    "heavy_vehicle": "A heavy vehicle (lorry, bus)",
+    "heavy_vehicle": "A heavy vehicle (truck, bus)",
     "other_unit": "Another vehicle (tram, tractor, other)",
 }
 # The road users without a vehicle's body around them.
@@ -1274,7 +1274,7 @@ def _variants(base: dict[str, object]) -> list[tuple[str, str, dict[str, object]
     The road users enter as flags whose terms add up. On urban streets the records reject that for
     heavy vehicles: with a pedestrian, cyclist, moped or motorcycle involved, a heavy vehicle goes
     with a higher fatal share than the terms add up to (:func:`additivity`). A road-user row from
-    an urban base, such as a lorry added to a collision between two cars, would carry the average
+    an urban base, such as a truck added to a collision between two cars, would carry the average
     of unlike urban crashes to one kind of them, so none is written."""
     out = []
     zone = ROADS[str(base["road"])][1]

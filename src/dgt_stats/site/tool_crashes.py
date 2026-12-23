@@ -789,7 +789,7 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         'person, vehicle or kilometre driven; the <a href="long-run.html">long-run trends</a> '
         "set deaths against residents, road fuel sold and, on interurban roads, the kilometres "
         "measured.</p>"
-        f"<p>The {definition_link('Sampling interval', '95% interval')} of a fatal share allows "
+        f"<p>The {definition_link('95% interval')} of a fatal share allows "
         "for chance only, taking each crash as independent; it does not cover ordinary "
         "differences between years or changes in how crashes are recorded.</p>"
         "<p>Region is the autonomous community of the province where the crash happened. The "

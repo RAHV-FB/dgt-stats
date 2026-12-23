@@ -600,7 +600,8 @@ MADRID_LICENCE_METHOD = "C: Madrid survey 2018, per licence holder"
 AVERAGE_LICENCE_METHOD = "Average of Barcelona and Madrid, per licence holder"
 # The published estimate: each age group's share of Spain's kilometres is the mean of its shares
 # under the Barcelona (EMEF) and Madrid (2018) profiles (:func:`average_profile`). Every other
-# profile, Barcelona's and Madrid's alone included, is an alternative in the sensitivity range.
+# profile, Barcelona's and Madrid's alone included, is an alternative in the range under other
+# assumptions.
 CENTRAL_METHOD = AVERAGE_METHOD
 
 
