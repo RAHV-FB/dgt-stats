@@ -537,6 +537,48 @@ def test_the_readme_s_answers_agree_with_the_tables() -> None:
     _quotes(CONTRACT, "from the deaths within 24 hours, {}, from annex II of its yearbook", counted)
 
 
+def test_the_readme_s_answers_without_a_number_agree_with_the_tables() -> None:
+    """They say which group is highest, so each rests on the order of a table's rows."""
+    says = partial(_quotes, README)
+    per_km = _table("road_class_risk").pivot(
+        index="year", columns="road_class", values="deaths_per_bn_km"
+    )
+    assert (per_km.conventional > 2 * per_km.motorway).all()
+    says("Conventional roads, much more than motorways and autovías.")
+    for _, months in _table("season_month_effects").groupby("exposure"):
+        assert set(months.nlargest(3, "rate_ratio").month) == {7, 8, 9}
+    says("In July, August and September, even per tonne of road fuel sold.")
+
+    drivers = _table("risk_severity_and_licences").set_index("group")
+    assert drivers.killed_per_1000_involved.idxmax() == "75+"
+    says("Older car drivers are the most likely to die once in an injury crash (counted).")
+    ranges = _rows("risk_national_ranges", measure="involved per km").set_index("group")
+    assert list(ranges.index[ranges.range_min > 1]) == ["18-29", "30-44", "75+"]
+    says("for drivers aged 30-44 and 75 and over that is only suggested")
+    men = _row("drivers_sex_ratios", scope="car", band="18+", measure="deaths_per_million_licences")
+    assert men.low > 1 and men.age_adjusted_low > 1
+    says("Male car drivers die more often than female ones per car-licence holder.")
+
+    fatal = _rows("q6_rates_2022", measure="fatal_involvement").set_index("group")
+    assert fatal.per_billion_km.idxmax() == "motorcycle"
+    assert fatal.per_billion_km["motorcycle"] > 5 * fatal.per_billion_km["car"]
+    assert list(fatal.per_100k_vehicles.nlargest(2).index) == ["bus", "heavy_truck"]
+    says("Per kilometre, motorcycles, far more often than cars, on DGT's modelled kilometres.")
+    says("Per vehicle on the road, buses and heavy trucks.")
+
+    severe = _table("cat_fatal_share").set_index(["dimension", "label"]).share
+    assert severe["zone"].idxmax() == "interurban road"
+    assert severe["unit type involved"].idxmax() == "heavy vehicle"
+    assert severe["crash subtype"].idxmax() == "head-on collision"
+    says("those on interurban roads, those involving a heavy vehicle and head-on collisions.")
+    hurt = _rows("bcn_person_severity_share", outcome="serious or fatal injury")
+    hurt = hurt.set_index(["dimension", "level"]).share
+    users = hurt["road user"]
+    assert users[["pedestrian", "motorcycle driver"]].min() > 10 * users["car driver"]
+    assert hurt["age band"].idxmax() == "75+"
+    says("Pedestrians and motorcyclists far more often than car drivers, and people aged 75 and")
+
+
 # ------------------------------------------------------------------ docs/methodology.md
 
 
