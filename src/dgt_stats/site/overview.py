@@ -14,7 +14,7 @@ from __future__ import annotations
 from dgt_stats.exposure_risk import national as national_rates
 from dgt_stats.policy import INTERVENTIONS
 from dgt_stats.risk_trends import BASE_YEAR, DEATHS_30D_COUNTED_FROM
-from dgt_stats.seasonality import LOCKDOWN_YEAR
+from dgt_stats.seasonality import LOCKDOWN_YEAR, PANDEMIC_YEARS
 from dgt_stats.site.components import (
     ALL_PAGES,
     NAV_GROUPS,
@@ -126,11 +126,16 @@ def _deaths() -> str:
             "deaths fell by about three quarters to the steep fall's end": 0.7 < fall < 0.8,
             "the steepest segment of the count ends where the last starts": end == int(flat.start),
             "the count fell in the steepest segment": float(steep.high) < 0,
-            "deaths have not fallen since the steep fall ended": float(headline.loc[last])
-            > float(headline.loc[end])
-            and float(alone.annual_change) > 0,
+            "outside the pandemic years no year since the steep fall ended has had fewer deaths, "
+            "and the last year had more": all(
+                float(headline.loc[year]) >= float(headline.loc[end])
+                for year in range(end, last + 1)
+                if year not in PANDEMIC_YEARS
+            )
+            and float(headline.loc[last]) > float(headline.loc[end]),
             "the last segment refitted alone rises without a clear trend": int(alone.segment_start)
             == end
+            and float(alone.annual_change) > 0
             and float(alone.annual_change_low) < 0 < float(alone.annual_change_high),
             # DGT estimated the deaths within 30 days of the first years from those within 24
             # hours, and counts them since.
@@ -140,8 +145,8 @@ def _deaths() -> str:
         },
     )
     return _finding(
-        f"Road deaths fell by about three quarters between {first} and {end} and have not fallen "
-        "since",
+        f"Road deaths fell by about three quarters between {first} and {end} and, outside the "
+        "pandemic years, have not been lower since",
         f"{_fmt_int(headline.loc[first])} people died in {first} (DGT's estimate), "
         f"{_fmt_int(headline.loc[end])} in {end} and {_fmt_int(headline.loc[last])} in {last}, "
         f"and fitted alone the count of {end}–{refit_end} rises "

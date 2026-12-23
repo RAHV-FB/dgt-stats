@@ -83,6 +83,11 @@ def _segment(start: int, column: str, value: float):
     return set_rows("longrun_segments", {"measure": "count", "start": start}, column, value)
 
 
+def _without_the_last_reading(backtest: pd.DataFrame) -> pd.DataFrame:
+    fuel = backtest[backtest.measure == "road_fuel"].sort_values(["origin", "horizon"])
+    return backtest.drop(index=fuel.index[-1])
+
+
 def _last_index(outcome: str, denominator: str, column: str, value: float):
     rows = {"year": last, "outcome": outcome, "denominator": denominator}
     return set_rows("risk_index", rows, column, value)
@@ -239,7 +244,7 @@ OWN: list[Case] = [
                 False,
             )
         ],
-        "the per-fuel projection's ranges missed most pre-pandemic years",
+        "the per-fuel projection's ranges missed most pre-pandemic readings",
     ),
     (
         findings._road_classes,
@@ -350,7 +355,8 @@ LEFT_TO_THE_PAGE: list[Case] = [
             set_rows("risk_annual_panel", {"year": last}, "deaths_30d", 1600),
             set_rows("longrun_series", {"measure": "count", "year": last}, "observed", 1600),
         ],
-        "the count has not fallen since its last turning point",
+        "outside the pandemic years no year since the count's last turning point has had fewer "
+        "deaths",
     ),
     (
         findings._long_run,
@@ -409,7 +415,12 @@ LEFT_TO_THE_PAGE: list[Case] = [
             )
         ],
         "the rebuilt per-fuel projections were at least as far off as the last two years in most "
-        "pre-pandemic years",
+        "pre-pandemic readings",
+    ),
+    (
+        findings._long_run,
+        [("longrun_projection_backtest", _without_the_last_reading)],
+        "each rebuilt per-fuel projection is read once at each of the last two years' horizons",
     ),
     (
         findings._long_run,

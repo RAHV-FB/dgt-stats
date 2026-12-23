@@ -666,7 +666,8 @@ def _by_year(year: int, column: str, value: int) -> TableChange:
 
 
 LONG_RUN: list[Case] = [
-    # Deaths fell steeply from 2003 to 2013 and have not fallen since.
+    # Deaths fell steeply from 2003 to 2013 and, outside the pandemic years, have not been lower
+    # since.
     (
         long_run._facts,
         [_by_year(2003, "deaths_30d", 3500)],
@@ -681,6 +682,11 @@ LONG_RUN: list[Case] = [
         long_run._facts,
         [_refit("count", "deaths_24h", "breaks", "2003")],
         "the count on deaths within 24 hours: same turning points",
+    ),
+    (
+        long_run._facts,
+        [_by_year(2016, "deaths_30d", 1650)],
+        "outside the pandemic years no year since the count's last turning point has had fewer",
     ),
     # Per tonne of fuel the last two years lie above the trend, and how far depends on where the
     # trend starts and on the kilometres a tonne stands for.
@@ -706,7 +712,7 @@ LONG_RUN: list[Case] = [
                 "longrun_projection_backtest", {"measure": "road_fuel"}, "outside_interval", False
             )
         ],
-        "the per-fuel projection's ranges missed far more pre-pandemic years at the last two "
+        "the per-fuel projection's ranges missed far more pre-pandemic readings at the last two "
         "years' horizons than a 95% range would",
     ),
     (
@@ -1577,7 +1583,14 @@ HOME: list[Case] = [
     (
         overview._deaths,
         [_by_year(2025, "deaths_30d", 1500)],
-        "deaths have not fallen since the steep fall ended",
+        "outside the pandemic years no year since the steep fall ended has had fewer deaths, and "
+        "the last year had more",
+    ),
+    # A single ordinary year in between with fewer deaths stops it too.
+    (
+        overview._deaths,
+        [_by_year(2016, "deaths_30d", 1650)],
+        "outside the pandemic years no year since the steep fall ended has had fewer deaths",
     ),
     (
         overview._deaths,

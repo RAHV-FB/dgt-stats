@@ -526,7 +526,16 @@ def test_the_readme_s_answers_agree_with_the_tables() -> None:
     says("in every province and year from {} to {}, the years both", *_ends(counts.year))
     deaths = _rows("longrun_segments", measure="count").sort_values("start")
     assert deaths.high.iloc[-2] < 0 and deaths.low.iloc[-1] < 0 < deaths.high.iloc[-1]
-    says("They fell steeply until {} and have not fallen since", deaths.start.iloc[-1])
+    # Outside the pandemic years no year since the last turning point has had fewer deaths.
+    yearly = _table("risk_annual_panel").set_index("year").deaths_30d
+    turn = int(deaths.start.iloc[-1])
+    since = yearly.loc[turn + 1 :].drop(list(seasonality.PANDEMIC_YEARS))
+    assert since.min() >= yearly[turn] > yearly[list(seasonality.PANDEMIC_YEARS)].max()
+    says(
+        "They fell steeply until {} and, outside the pandemic years, have not been lower since; a "
+        "rise is not statistically clear.",
+        turn,
+    )
     assert set(_table("q8_points_pretrends").nsmallest(2, "delta_qaic").knot1) == {"2004-01-01"}
     says("the trends that fit it best place a fall of about as much in January 2004")
     checks = _table("validation")
@@ -680,6 +689,11 @@ def test_the_methods_give_the_windows_of_the_long_run_and_the_seasons() -> None:
         seasonality.PROFILE_FIRST_YEAR,
         *seasonality.PANDEMIC_YEARS,
         last,
+    )
+    # tests/test_seasonality.py checks every row of the tables for it.
+    says(
+        "Their 95% intervals are for each month alone, and like the p-values use Student's t on "
+        "the model's residual degrees of freedom;"
     )
     says("or pooling every year from {},", risk_trends.DEATHS_30D_COUNTED_FROM)
     says("with the same months of {}-{},", *_ends(seasonality.LOCKDOWN_BASELINE))

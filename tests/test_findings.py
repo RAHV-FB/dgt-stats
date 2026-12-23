@@ -43,7 +43,9 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
     first, last, end = int(f.panel.index.min()), int(f.panel.index.max()), int(f.steep.end)
     # The question, the answer and the opening carry the years of the tables, not typed ones.
     assert section.startswith(f"## 1. How have road deaths changed since {first}?")
-    assert f"Deaths fell steeply to {end} and have not fallen since." in section
+    assert (
+        f"Deaths fell steeply to {end} and, outside the pandemic years, have not been lower since."
+    ) in section
     assert f"in Spain from {first} to {last}," in flat
     # How the long-run fall divides between crashes and deaths per crash is labelled as something
     # the data cannot tell, apart from the fall itself, and names both steps in the recorded
@@ -53,11 +55,17 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
     assert f"{f.urban_from}–{f.urban_to}" in section
     split = "**Not established.** How that fall divides between fewer crashes and less deadly ones."
     assert f"between {f.split_first} and {f.split_last}. - {split}" in section
-    # The first year's deaths within 30 days are DGT's estimate from the deaths of the first 24
-    # hours, and the interval of the yearly fall holds for the turning points found.
+    # The first year's deaths within 30 days are DGT's estimate, and the interval of the yearly
+    # fall holds for the turning points found and for years that scatter independently.
     counted = f"{components._fmt_int(f.panel.deaths_30d.loc[first])} in {first}"
     assert f"by about three quarters, from an estimated {counted} to" in section
-    assert ", given the turning points)." in section
+    assert ", turning points taken as known and years as independent)." in section
+    # The last segment refitted alone and the last year's count, whose change since the base year
+    # is not established.
+    alone = findings._signed(f.count_alone.annual_change)
+    assert f"Fitted alone, {f.flat.start}–{f.flat.end} gives {alone} a year (" in section
+    died = components._fmt_int(f.panel.deaths_30d.loc[last])
+    assert f"A change in deaths since {f.base_year}. The {died} deaths of {last} are " in section
     # The rise in admissions since the base year is one of several comparisons made with it, and
     # is not beyond ordinary variation once all are allowed for: the bullet says so, as the page.
     assert f.hosp_p < 0.05 < f.hosp_p_together
@@ -108,17 +116,22 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
     ) in section
     assert "**Weak.** Hospital admissions per tonne of fuel" in section
     # The per-fuel gaps of the last two years are not read against a range that, that far ahead,
-    # missed most pre-pandemic years: the section says how often the projections rebuilt before
-    # the pandemic were at least as far off, and the label stays Not established.
+    # missed most pre-pandemic readings: the section says how often the projections rebuilt before
+    # the pandemic were at least as far off, and the label stays Not established. Each of them is
+    # read twice, over years they share, so the readings are not as many years.
     ahead = f"{long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead"
-    assert f"at least as far off {ahead} in {f.further} of {f.backtest_years} years." in section
+    assert (
+        f"{f.backtest_projections} projections rebuilt before {f.pandemic} were at least as far "
+        f"off in {f.further} of {f.backtest_readings} readings ({ahead}, over "
+        f"{f.backtest_years_read} different years)."
+    ) in section
     assert "outside a range" not in section and "outside its range" not in section
     assert "**Not established.** A post-pandemic rise in risk." in section
     # The Ministry's latest edition estimates part of its last year's kilometres, so the rate per
     # measured kilometre of that year says so.
     assert (
-        f"Deaths per measured interurban kilometre, partly estimated in {f.km_last}, are "
-        f"{components._fmt_pct(float(f.km_row.ratio) - 1, 0)} above trend, inside its range."
+        f"Per measured interurban kilometre, partly estimated, {f.km_last} is "
+        f"{components._fmt_pct(float(f.km_row.ratio) - 1, 0)} above trend, within range."
     ) in section
     # Admissions are the police records' count, not the hospital-coded MAIS3+ definition.
     assert "police-recorded admissions, not DGT's hospital-coded serious injuries (MAIS3+)" in (

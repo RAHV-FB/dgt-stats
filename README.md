@@ -21,12 +21,12 @@ tables.
 The questions are those of [`docs/FINDINGS.md`](docs/FINDINGS.md), in its order. No answer is
 causal. The national data reconcile with DGT's published totals.
 
-1. **How have road deaths changed since 1993?** They fell steeply until 2013 and have not fallen
-   since, though a rise is not statistically clear. A post-pandemic rise in risk is not established:
-   how far deaths per tonne of fuel stand above their pre-pandemic trend depends on where the trend
-   starts, projections made the same way before the pandemic were often as far off that many years
-   ahead, and deaths per measured kilometre on interurban roads stayed within the range of their
-   trend (the latest year's kilometres are partly estimated).
+1. **How have road deaths changed since 1993?** They fell steeply until 2013 and, outside the
+   pandemic years, have not been lower since; a rise is not statistically clear. A post-pandemic
+   rise in risk is not established: how far deaths per tonne of fuel stand above their pre-pandemic
+   trend depends on where the trend starts, projections made the same way before the pandemic were
+   often as far off that many years ahead, and deaths per measured kilometre on interurban roads
+   stayed within the range of their trend (the latest year's kilometres are partly estimated).
    [Long-run trends](https://rahv-fb.github.io/dgt-stats/long-run.html).
 2. **Which roads are deadliest per kilometre driven?** Conventional roads, much more than motorways
    and autovías. The comparison covers the interurban networks whose traffic is measured, so it says

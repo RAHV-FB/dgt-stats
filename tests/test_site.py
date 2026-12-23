@@ -15,6 +15,7 @@ from dgt_stats import (
     features,
     policy,
     risk_trends,
+    seasonality,
     site,
     summaries,
 )
@@ -1967,18 +1968,29 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
         "hospitalised_30d",
         "hospitalised_without_pmv_other",
     }
-    # Since the count's last turning point, deaths have not fallen and a rise is not clear; the
-    # 24-hour count, which the police count directly, rose less, and the years back inside the
-    # range lie near the plateau's average.
+    # Since the count's last turning point no year but the pandemic ones has had fewer deaths, and
+    # a rise is not clear; the 24-hour count, which the police count directly, rose less, and the
+    # years back inside the range lie near the plateau's average.
     projections = pd.read_csv(TABLES_DIR / "longrun_projection_sensitivity.csv")
     first_years = projections.groupby(["measure", "variant"]).first()
     alone, alone_24h = first_years.loc[("count", "main")], first_years.loc[("count", "deaths_24h")]
     turn = int(alone.segment_start)
     assert alone.annual_change_low < 0 < alone.annual_change < alone.annual_change_high
-    assert f"and have not fallen since: {components._fmt_int(panel.deaths_30d[turn])}" in long_run
+    pandemic = list(seasonality.PANDEMIC_YEARS)
+    ordinary = panel.deaths_30d.loc[turn + 1 :].drop(pandemic)
+    assert ordinary.min() >= panel.deaths_30d[turn] > panel.deaths_30d[pandemic].max()
+    assert (
+        "and, outside the pandemic years, have not been lower since: "
+        f"{components._fmt_int(panel.deaths_30d[turn])} died in {turn}"
+    ) in long_run
+    assert (
+        f"Outside the pandemic years, {components._join([str(year) for year in pandemic])}, no "
+        f"year since {turn} has had fewer deaths."
+    ) in long_run
     for page in (long_run, (built / "index.html").read_text(encoding="utf-8")):
         assert "no clear rise or fall" not in page and "levelled off" not in page
-        assert "have not fallen since" in page
+        assert "not fallen since" not in page
+        assert "outside the pandemic years, have not been lower since" in page
         assert f"(95% interval {site._signed_pct(alone.annual_change_low, 1)} to" in page
     last_year = int(index.year.max())
     assert (
@@ -1998,6 +2010,8 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert 'src="figures/l4_km_against_fuel.svg"' in notes and "l4_km" not in long_run
     assert "l2_observed_over_trend" not in long_run + notes
     assert 'href="tables/longrun_segments.csv"' in notes
+    # What the segments' intervals take for granted.
+    assert "take the turning points as known and the years as independent (<a" in notes
     assert 'href="data.html#long-run-method"' in long_run
     # The notes say what the section on the last year sets against the trend, admissions per
     # tonne of fuel and not every count, and why the trend table leaves injury crashes out.
@@ -2073,8 +2087,16 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     far = backtest[
         (backtest.measure == "road_fuel") & backtest.horizon.isin(last_two.year - fit_end)
     ]
-    assert f"at least that far off in {further} of those {len(far)} years" in recent
-    assert f"{int(far.outside_interval.sum())} of the {len(far)} years" in recent
+    # Each of those projections is read twice, five and six years ahead, and two of them can read
+    # one year: the counts are of readings, and the page says of how many projections and years.
+    projections_read, years_read = far.origin.nunique(), far.year.nunique()
+    assert len(far) == 2 * projections_read > years_read > projections_read
+    assert f"at least that far off in {further} of those {len(far)} readings" in recent
+    assert (
+        f"per tonne of fuel {int(far.outside_interval.sum())} of the {len(far)} readings five and "
+        f"six years ahead ({projections_read} projections over {years_read} different years), "
+        "where a 95% range would miss about one."
+    ) in recent
     # Only a year no further ahead than the ranges held is flagged outside its range: the count's
     # first projected year, not the per-fuel years beyond the range years ahead.
     projected = series[series.period == "projected"]
@@ -3811,7 +3833,7 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     from dgt_stats.site.long_run import WORDS
 
     assert (
-        f"per tonne of fuel {int(far.outside_interval.sum())} of the {len(far)} years "
+        f"per tonne of fuel {int(far.outside_interval.sum())} of the {len(far)} readings "
         f"{WORDS[horizon - 1]} and {WORDS[horizon]} years ahead" in recent
     )
     assert horizon == 6

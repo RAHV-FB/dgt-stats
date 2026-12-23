@@ -121,16 +121,18 @@ def _long_run() -> list[str]:
     far_without, _ = f.far_admissions["hospitalised_without_pmv_other"]
     # The page's checks behind the other claims. The count: "each segment of the count's fall ends
     # where the next starts", "the steep segment is the steepest and the count fell in it", "the
-    # count refitted alone rises without a clear trend", "the count has not fallen since its last
-    # turning point", "no change in deaths lies beyond an ordinary year", "deaths rose as a count",
-    # "a real rise of the size printed would be found as often as the page says".
+    # count refitted alone rises without a clear trend", "outside the pandemic years no year since
+    # the count's last turning point has had fewer deaths", "no change in deaths lies beyond an
+    # ordinary year", "deaths rose as a count", "a real rise of the size printed would be found as
+    # often as the page says".
     # Per tonne and its split: "deaths fell by about three quarters", "by injury crashes most of
     # the fall is severity", "by admissions all of the fall is frequency". After the pandemic: "per
     # fuel inside its range in the pandemic years and above the trend every year from a later year
     # to the last", "per fuel projected from the count's last turning point: smaller gaps above the
     # trend", "before the pandemic, ranges built this way held one year ahead and not two", "the
     # rebuilt per-fuel projections were at least as far off as the last two years in most
-    # pre-pandemic years", "per km inside and above trend in the last year". Admissions: "against
+    # pre-pandemic readings", "each rebuilt per-fuel projection is read once at each of the last two
+    # years' horizons", "per km inside and above trend in the last year". Admissions: "against
     # the base year, admissions rise beyond ordinary variation", "the admissions excess is just
     # beyond ordinary variation", "without personal mobility and other vehicles, admissions per
     # tonne rose within ordinary variation", "admissions had been falling, and against that trend
@@ -150,8 +152,8 @@ def _long_run() -> list[str]:
             and float(f.urban_step) > 0,
             # Why the gaps to the per-fuel trend are set beside the rebuilt projections and not
             # read against a range.
-            "the per-fuel projection's ranges missed most pre-pandemic years at the last two "
-            "years' horizons": f.backtest_misses > f.backtest_years / 2,
+            "the per-fuel projection's ranges missed most pre-pandemic readings at the last two "
+            "years' horizons": f.backtest_misses > f.backtest_readings / 2,
         },
     )
     claims = [
@@ -160,9 +162,9 @@ def _long_run() -> list[str]:
             "Deaths within 30 days fell by about three quarters, from an estimated "
             f"{_fmt_int(deaths.loc[first])} in {first} to {_fmt_int(deaths.loc[end])} in {end}, "
             f"fastest in {f.steep.start}–{end}: {_signed(f.steep.annual_change)} a year "
-            f"({_signed(f.steep.low)} to {_signed(f.steep.high)}, given the turning points). "
-            f"That fall then ended: fitted alone, the {f.flat.start}–{f.flat.end} count "
-            f"changes {_signed(alone.annual_change)} a year "
+            f"({_signed(f.steep.low)} to {_signed(f.steep.high)}, turning points taken as known "
+            "and years as independent). "
+            f"Fitted alone, {f.flat.start}–{f.flat.end} gives {_signed(alone.annual_change)} a year "
             f"({_signed(alone.annual_change_low)} to {_signed(alone.annual_change_high)}).",
         ),
         _claim(
@@ -186,13 +188,14 @@ def _long_run() -> list[str]:
             f"A post-pandemic rise in risk. Per tonne of fuel, {fuel_years[0]} and {fuel_years[1]} "
             f"are {_fmt_pct(f.fuel[fuel_years[0]].ratio - 1, 0)} and "
             f"{_fmt_pct(f.fuel[fuel_years[1]].ratio - 1, 0)} above the {f.fuel_start}–{f.fit_end} "
-            f"trend and {_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
-            f"{_fmt_pct(later[fuel_years[1]].ratio - 1, 0)} above one started in "
-            f"{f.plateau_start}; projections rebuilt before {f.pandemic} were at least as far off "
-            f"{long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead in "
-            f"{f.further} of {f.backtest_years} years. Deaths per measured interurban kilometre, "
-            f"partly estimated in {f.km_last}, are {_fmt_pct(km.ratio - 1, 0)} above trend, "
-            "inside its range.",
+            f"trend, {_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
+            f"{_fmt_pct(later[fuel_years[1]].ratio - 1, 0)} above one from {f.plateau_start}; "
+            f"{f.backtest_projections} projections rebuilt before {f.pandemic} were at least as far "
+            f"off in {f.further} of {f.backtest_readings} readings "
+            f"({long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead, "
+            f"over {f.backtest_years_read} different years). Per measured interurban kilometre, "
+            f"partly estimated, {f.km_last} is {_fmt_pct(km.ratio - 1, 0)} above trend, within "
+            "range.",
         ),
         _claim(
             "Weak",
@@ -215,18 +218,16 @@ def _long_run() -> list[str]:
         ),
         _claim(
             "Not established",
-            f"A change in deaths since {f.base_year}. Deaths in {last} are "
-            f"{_fmt_pct(count_ratio.ratio_to_base - 1, 1)} above {f.base_year} (95% interval of "
-            "the change "
-            f"{_signed(count_ratio.ratio_low_yty - 1)} to {_signed(count_ratio.ratio_high_yty - 1)}"
+            f"A change in deaths since {f.base_year}. The {_fmt_int(deaths.loc[last])} deaths of "
+            f"{last} are {_fmt_pct(count_ratio.ratio_to_base - 1, 1)} above {f.base_year} "
+            f"({_signed(count_ratio.ratio_low_yty - 1)} to {_signed(count_ratio.ratio_high_yty - 1)}"
             f"); a real rise of {_fmt_pct(f.detectable)} would be found {long_run.TIMES[long_run.POWER]}.",
         ),
     ]
     return _section(
         1,
         f"How have road deaths changed since {first}?",
-        f"Deaths fell steeply to {end} and have not fallen since. In {last}, "
-        f"{_fmt_int(deaths.loc[last])} died.",
+        f"Deaths fell steeply to {end} and, outside the pandemic years, have not been lower since.",
         claims,
         f"neither fuel sold nor, from {f.km_first}, the measured interurban kilometres measure all "
         "travel.",

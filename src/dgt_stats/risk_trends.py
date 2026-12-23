@@ -814,8 +814,9 @@ def segment_changes(fit: Joinpoint) -> pd.DataFrame:
     """Annual percentage change in each segment, with a 95 % interval from the scaled covariance.
 
     The interval uses the Student-t quantile with the fit's residual degrees of freedom, because
-    the dispersion is estimated, and it takes the turning points as known: the uncertainty of
-    where they fall is not in it.
+    the dispersion is estimated. It takes the turning points as known, so the uncertainty of where
+    they fall is not in it, and the years as independent, so it is too narrow where neighbouring
+    years depart from the trend together.
     """
     params = fit.result.params
     cov = fit.result.cov_params()

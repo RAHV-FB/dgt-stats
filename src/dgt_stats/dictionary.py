@@ -706,7 +706,8 @@ TABLES: dict[str, Table] = {
             "annual_change": "Fitted annual change of deaths (or of deaths per tonne) in the "
             "segment (−0.05 = −5% a year).",
             "low": "Lower end of the 95% interval of annual_change (quasi-Poisson, Student's t "
-            "on the fit's residual degrees of freedom).",
+            "on the fit's residual degrees of freedom), the turning points taken as known and the "
+            "years as independent.",
             "high": "Upper end of that interval.",
             "dispersion": "Pearson dispersion of the whole fit (at least 1).",
         },

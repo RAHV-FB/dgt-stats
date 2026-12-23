@@ -288,14 +288,14 @@ deaths are divided by the mean month of their own year and averaged over every y
 the last year of the yearbook series except the pandemic years 2020 and 2021 (with the 2025
 edition, 2014-2019 and 2022-2025). A pooled year without all twelve months of deaths and of each
 traffic series stops the analysis rather than entering as part of a year. Month effects come from
-quasi-Poisson models with year effects. Their 95% intervals are for each month alone; p-values
-adjusted by Holm's method allow for the twelve months compared, and refits leaving out one year at
-a time, or pooling every year from 2011, show how far the pattern rests on the years pooled.
-Deaths per tonne of road fuel show whether the summer peak survives a traffic denominator. Fuel
-sold is not distance, and monthly sales also move with when fuel is bought, so the page cannot say
-whether summer is riskier per kilometre. The 2020 lockdown months are compared per day with the
-same months of 2017-2019, with a 95% interval for the change in deaths per tonne of fuel and the
-change against other baselines.
+quasi-Poisson models with year effects. Their 95% intervals are for each month alone, and like the
+p-values use Student's t on the model's residual degrees of freedom; p-values adjusted by Holm's
+method allow for the twelve months compared, and refits leaving out one year at a time, or pooling
+every year from 2011, show how far the pattern rests on the years pooled. Deaths per tonne of road
+fuel show whether the summer peak survives a traffic denominator. Fuel sold is not distance, and
+monthly sales also move with when fuel is bought, so the page cannot say whether summer is riskier
+per kilometre. The 2020 lockdown months are compared per day with the same months of 2017-2019, with
+a 95% interval for the change in deaths per tonne of fuel and the change against other baselines.
 
 **The 2006 points licence**
 ([The 2006 points licence](https://rahv-fb.github.io/dgt-stats/policy.html),

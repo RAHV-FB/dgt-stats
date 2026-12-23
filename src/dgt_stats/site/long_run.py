@@ -14,7 +14,15 @@ from types import SimpleNamespace
 import pandas as pd
 from scipy import stats
 
-from dgt_stats import dgt_coding, io_traffic, labels, regions, risk_trends, road_class
+from dgt_stats import (
+    dgt_coding,
+    io_traffic,
+    labels,
+    regions,
+    risk_trends,
+    road_class,
+    seasonality,
+)
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -198,8 +206,9 @@ def _facts() -> SimpleNamespace:
     fuel_turns = [int(year) for year in fuel_segments.start.iloc[1:]]
     # How the projection's ranges fared before the pandemic: for each measure, how many years they
     # missed at each horizon; per tonne of fuel, as far ahead as the last two years lie from the
-    # end of the fit, how many they missed and how many years the rebuilt projections were at
-    # least as far off as the last two years are.
+    # end of the fit, how many readings they missed and in how many the rebuilt projections were
+    # at least as far off as the last two years are. Each of those projections is read twice, five
+    # and six years ahead, so that a year can be read from two of them.
     backtest = read_table("longrun_projection_backtest")
     backtest_coverage = risk_trends.projection_coverage(backtest).set_index(["measure", "horizon"])
     fuel_backtest = backtest[backtest.measure == "road_fuel"]
@@ -207,13 +216,15 @@ def _facts() -> SimpleNamespace:
     horizons = [year - fit_end for year in recent]
     backtest_far = fuel_backtest[fuel_backtest.horizon.isin(horizons)]
     backtest_misses = int(backtest_far.outside_interval.astype(bool).sum())
-    backtest_years = len(backtest_far)
+    backtest_readings = len(backtest_far)
+    backtest_projections = int(backtest_far.origin.nunique())
+    backtest_years_read = int(backtest_far.year.nunique())
     backtest_first, backtest_last = (
         int(fuel_backtest.origin.min()),
         int(fuel_backtest.origin.max()),
     )
     count_first, count_last = int(count_backtest.origin.min()), int(count_backtest.origin.max())
-    backtest_expected = round((1 - risk_trends.COVERAGE) * backtest_years)
+    backtest_expected = round((1 - risk_trends.COVERAGE) * backtest_readings)
     backtest_nearest, backtest_horizon = int(backtest.horizon.min()), int(backtest.horizon.max())
     further = sum(
         risk_trends.as_far_off(backtest, "road_fuel", year - fit_end, float(fuel[year].ratio))[0]
@@ -719,13 +730,14 @@ def _facts() -> SimpleNamespace:
         < float(last_segments["count"].high),
         "the count refitted alone rises without a clear trend": float(count_alone.annual_change) > 0
         and float(count_alone.annual_change_low) < 0 < float(count_alone.annual_change_high),
-        "the count has not fallen since its last turning point: no year after it but the "
-        "pandemic years below the range had fewer deaths, and the last year had more": all(
+        "outside the pandemic years no year since the count's last turning point has had fewer "
+        "deaths, and the last year had more": all(
             float(panel.loc[year, "deaths_30d"]) >= float(panel.loc[plateau_start, "deaths_30d"])
             for year in range(plateau_start, last + 1)
-            if year not in count_out
+            if year not in seasonality.PANDEMIC_YEARS
         )
-        and float(panel.loc[last, "deaths_30d"]) > float(panel.loc[plateau_start, "deaths_30d"]),
+        and float(panel.loc[last, "deaths_30d"]) > float(panel.loc[plateau_start, "deaths_30d"])
+        and seasonality.PANDEMIC_YEARS == (pandemic, second),
         "deaths within 24 hours rose less than within 30 days, from the same turning point, "
         "without a clear trend": float(within_day.loc[last] / within_day.loc[plateau_start])
         < float(panel.loc[last, "deaths_30d"] / panel.loc[plateau_start, "deaths_30d"])
@@ -892,12 +904,16 @@ def _facts() -> SimpleNamespace:
         "measured interurban km per tonne already grew faster up to the year before the last, "
         "before its partly estimated kilometres, by a drift that prints": 0 < drift_extra_earlier
         and f"{drift_extra_earlier * 100:.1f}" != f"{0:.1f}",
-        "the per-fuel projection's ranges missed far more pre-pandemic years at the last two "
+        "the per-fuel projection's ranges missed far more pre-pandemic readings at the last two "
         "years' horizons than a 95% range would": sorted(set(backtest_far.horizon)) == horizons
-        and backtest_misses > 0.25 * backtest_years > backtest_expected
+        and backtest_misses > 0.25 * backtest_readings > backtest_expected
         and max(horizons) == backtest_horizon,
+        "each rebuilt per-fuel projection is read once at each of the last two years' horizons, "
+        "over fewer different years than readings": backtest_readings
+        == len(horizons) * backtest_projections
+        and backtest_projections < backtest_years_read < backtest_readings,
         "the rebuilt per-fuel projections were at least as far off as the last two years in most "
-        "pre-pandemic years at the same horizons": further > backtest_years / 2,
+        "pre-pandemic readings at the same horizons": further > backtest_readings / 2,
         "the per-fuel trend changed course at two turning points before the pandemic": len(
             fuel_turns
         )
@@ -1230,13 +1246,13 @@ def page_long_run(captions: dict[str, str]) -> str:
 
     body = summary(
         f"Road deaths in Spain fell {_fmt_pct(-float(steep.annual_change))} a year over "
-        f"{int(steep.start)}–{int(steep.end)} and have not fallen since: "
-        f"{_fmt_int(f.count_observed.loc[plateau_start])} died in {plateau_start} and "
+        f"{int(steep.start)}–{int(steep.end)} and, outside the pandemic years, have not been "
+        f"lower since: {_fmt_int(f.count_observed.loc[plateau_start])} died in {plateau_start}, "
         f"{_fmt_int(f.count_observed.loc[last])} in {last}. Deaths per tonne of road fuel sold, "
-        f"which stands in for traffic, were {_off(fuel[last - 1].ratio)} and "
+        f"a stand-in for traffic, were {_off(fuel[last - 1].ratio)} and "
         f"{_off(fuel[last].ratio)} above their pre-pandemic trend in {last - 1} and {last}: "
-        "gaps smaller than most such projections left that far ahead before the pandemic, and "
-        "dependent on where the trend starts and on the kilometres a tonne of fuel represents. "
+        f"gaps smaller than most such projections left that far ahead before {f.pandemic}, and "
+        "dependent on where the trend starts and on the kilometres a tonne represents. "
         # The latest measured kilometres are partly estimated (table 1.2.15's notes), as the
         # interurban section and the notes say.
         f"Per measured interurban kilometre, partly estimated for {f.km_last}, deaths stayed "
@@ -1245,13 +1261,14 @@ def page_long_run(captions: dict[str, str]) -> str:
 
     headline = f.panel.deaths_30d
     body += (
-        f'<h2 id="trend">Deaths fell steeply from {int(steep.start)} to {int(steep.end)} and '
-        "have not fallen since</h2>"
+        f'<h2 id="trend">Deaths fell steeply from {int(steep.start)} to {int(steep.end)} and, '
+        "outside the pandemic years, have not been lower since</h2>"
         f"<p>Between {f.peak} and {plateau_start} the annual count of deaths fell "
         f"{_fmt_pct(1 - float(headline.loc[plateau_start]) / float(headline.loc[f.peak]), 0)}, "
         f"from {_fmt_int(headline.loc[f.peak])} to {_fmt_int(headline.loc[plateau_start])}, "
-        f"most of it after {int(steep.start)}. Since {plateau_start} the count has not fallen: "
-        f"fitted alone, the count of {plateau_start}–{fit_end} rises "
+        f"most of it after {int(steep.start)}. Outside the pandemic years, "
+        f"{_year_list(list(seasonality.PANDEMIC_YEARS))}, no year since {plateau_start} has had "
+        f"fewer deaths. Fitted alone, the count of {plateau_start}–{fit_end} rises "
         f"{_fmt_pct(float(f.count_alone.annual_change))} a year "
         f"(95% interval {_signed_pct(float(f.count_alone.annual_change_low), 1)} to "
         f"{_signed_pct(float(f.count_alone.annual_change_high), 1)}), a rise that is not "
@@ -1298,8 +1315,9 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"<p>{WORDS[f.held['count'] + 1].capitalize()} years ahead they missed "
         f"{f.missed('count', f.held['count'] + 1)} and "
         f"{f.missed('road_fuel', f.held['road_fuel'] + 1)}, and per tonne of fuel "
-        f"{f.backtest_misses} of the {f.backtest_years} years {WORDS[f.horizons[0]]} and "
-        f"{WORDS[f.horizons[1]]} years ahead, where a 95% range would miss about "
+        f"{f.backtest_misses} of the {f.backtest_readings} readings {WORDS[f.horizons[0]]} and "
+        f"{WORDS[f.horizons[1]]} years ahead ({f.backtest_projections} projections over "
+        f"{f.backtest_years_read} different years), where a 95% range would miss about "
         f"{WORDS[f.backtest_expected]}. So a year is read against its range only "
         f"{WORDS[f.held['count']]} year ahead, and later years by their distance from the "
         "trend.</p>"
@@ -1313,7 +1331,7 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"{_off(fuel[last - 1].ratio)} and {_off(fuel[last].ratio)} in {last - 1} and {last}. "
         f"{WORDS[f.horizons[0]].capitalize()} and {WORDS[f.horizons[1]]} years ahead, the "
         f"per-fuel projections rebuilt before {f.pandemic} were at least that far off in "
-        f"{f.further} of those {f.backtest_years} years, so gaps of this size do not by "
+        f"{f.further} of those {f.backtest_readings} readings, so gaps of this size do not by "
         "themselves show a change after the pandemic.</p>"
     )
     yearly = []
@@ -1518,7 +1536,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_years(f.decade)} years, after which deaths "
         f"per tonne of fuel kept falling, {_fmt_pct(-float(f.fuel_flat.annual_change))} a year "
         f"from {f.fuel_start} to {fit_end}. Segment intervals use Student's t and take the "
-        "turning points as known "
+        "turning points as known and the years as independent "
         '(<a href="tables/longrun_segments.csv">segments</a>).</p>'
         "<p>The projection continues the last segment, refitted on its own years, so it "
         "carries the scatter of those years: "
