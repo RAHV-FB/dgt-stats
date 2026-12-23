@@ -319,6 +319,19 @@ EXPLORER: list[Case] = [
         ],
         "the explorer's table holds those deaths, each year, in one region's cells",
     ),
+    # The notes on the latest records' changes link to the data page, which sets out one year's.
+    (
+        tool_crashes.data_files,
+        [
+            set_rows(
+                "dgt_audit_recodings",
+                {"year": lambda year: year == year.max() - 1},
+                "rondes_read_interurban",
+                1,
+            )
+        ],
+        "the data page sets out the changes of every year the notes link to",
+    ),
     (
         _explorer_notes,
         [set_rows("risk_annual_panel", {"year": last}, "deaths_30d", _one_more("deaths_30d"))],

@@ -609,12 +609,15 @@ def _recodings(table: pd.DataFrame) -> dict[str, object]:
     circumstances (``dgt_coding.placeholder_records``), whose region's they are, as an owner, and
     their years. The explorer's table must hold as many of those records' deaths each year as the
     data page's table of changes, one a record, so that the deaths of a selection say how many of
-    the records it holds."""
+    the records it holds. A note links to the changes of its last selected year, and the data page
+    sets out those of the records' latest year alone, so none of the lists may hold another year."""
     recodings = read_table("dgt_audit_recodings")
     rondes = sorted(int(year) for year in recodings[recodings.rondes_read_interurban > 0].year)
+    basque = _basque_falls(recodings)
     held = recodings.set_index("year")
     records, deaths = held.placeholder_records, held.placeholder_deaths
     cells = table[table[crash_cells.PLACEHOLDER_DEATHS] > 0]
+    years = sorted(int(year) for year in cells.year.unique())
     yearly = table.groupby("year")[crash_cells.PLACEHOLDER_DEATHS].sum()
     _require(
         {
@@ -626,14 +629,20 @@ def _recodings(table: pd.DataFrame) -> dict[str, object]:
                 yearly.reindex(deaths.index, fill_value=0).eq(deaths).all()
             )
             and cells.community.nunique() == 1,
+            "the data page sets out the changes of every year the notes link to": {
+                *rondes,
+                *(fall["year"] for fall in basque),
+                *years,
+            }
+            <= {int(recodings.year.max())},
         }
     )
     return {
         "rondes": rondes,
-        "basque": _basque_falls(recodings),
+        "basque": basque,
         "placeholders": {
             "name": regions.possessive(str(cells.community.iloc[0])),
-            "years": sorted(int(year) for year in cells.year.unique()),
+            "years": years,
         },
     }
 
