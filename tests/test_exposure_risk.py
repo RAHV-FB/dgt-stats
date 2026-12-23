@@ -668,14 +668,30 @@ def test_a_range_end_carries_the_sampling_error_of_the_profile_it_comes_from(
     # A range that includes 1 has no such end.
     assert ranges.end_reach(involved.loc["65-74"], rates_table) is None
     assert ranges.end_reach(involved.loc["65+"], rates_table) is None
-    # Deaths per km follow the same rule, with the surveys' sampling error measured by
-    # involvement: at 18-29 and at 65 and over the direction holds, and every end read as
-    # holding stands clear of 1 by more than three Monte Carlo errors of the scaled end.
+    # Deaths per km follow the same rule, read with the profile's own interval of deaths per km,
+    # much wider than its interval of involvement: at 65 and over the direction holds; at 18-29
+    # every alternative lies above 1, but the lowest, from one part of the province alone, is
+    # taken below 1 by it, though the same profile's interval of involvement would not take it
+    # there. Every end read as holding stands clear of 1 by more than three Monte Carlo errors of
+    # the scaled end, and so does the one at 18-29 on its other side.
     killed = ranges_table[ranges_table.measure == "killed per km"].set_index("group")
-    ends = [ranges.end_reach(killed.loc[g], rates_table) for g in ("16-29", "65+")]
     assert ranges.end_reach(killed.loc["30-44"], rates_table) is None
-    for end in (*ends, young):
+    older = ranges.end_reach(killed.loc["65+"], rates_table)
+    for end in (older, young):
         assert not end["crosses"] and end["reach"] - 1 > 3 * end["reach_mc_se"]
+    deaths = ranges.end_reach(killed.loc["16-29"], rates_table)
+    assert deaths["profile"] in {ranges.part_alone(area) for area in exposure.AREAS}
+    own = rates_table[
+        (rates_table.method == ranges.PROFILE_METHODS[deaths["profile"]])
+        & (rates_table.group == "16-29")
+    ].iloc[0]
+    assert deaths["end"] == killed.loc["16-29", "range_min"] > 1
+    assert deaths["reach"] == pytest.approx(deaths["end"] * own.killed_ratio_low / own.killed_ratio)
+    assert deaths["reach_mc_se"] == pytest.approx(
+        deaths["end"] * own.killed_ratio_mc_se_low / own.killed_ratio
+    )
+    assert deaths["crosses"] and 1 - deaths["reach"] > 3 * deaths["reach_mc_se"]
+    assert deaths["end"] * own.involved_ratio_low / own.involved_ratio > 1
     # The pages name each profile in prose, and say why the direction is only suggested.
     assert ranges.lowest_text([("30–44", middle["profile"])]) == (
         "the lowest comes from the Madrid survey carried per licence holder, whose own sampling "
@@ -688,6 +704,49 @@ def test_a_range_end_carries_the_sampling_error_of_the_profile_it_comes_from(
         "range, takes it to 1 (the Madrid survey carried per licence holder at 30–44; one part "
         "of the Barcelona area alone at 75 and over)"
     )
+
+
+def test_the_end_of_men_against_women_carries_its_profile_s_own_sampling_error() -> None:
+    # The ranges of men against women are the spread of the regional profiles alone, so the end
+    # nearest 1 is one profile's own ratio, and its reach that profile's own interval of the same
+    # measure, group and kind of ratio.
+    table = national.sex_per_km_by_age()
+    rows = table.set_index(["profile", "measure", "group"])
+    for kind, (ratio, interval, error, span) in ranges.SEX_RATIO_COLUMNS.items():
+        end = ranges.sex_end_reach(table, "killed per km", national.ADULT, kind)
+        own = rows.loc[(ranges.PROFILE_METHODS[end["profile"]], "killed per km", national.ADULT)]
+        central = rows.loc[(national.CENTRAL_METHOD, "killed per km", national.ADULT)]
+        # Men are killed more often per km under every profile, and the profile with the lowest
+        # ratio, Barcelona city alone, has its own interval above 1, clear of its Monte Carlo
+        # error, crude and at equal age.
+        assert end["profile"] == ranges.part_alone(next(iter(exposure.AREAS))), kind
+        assert end["end"] == central[f"{span}_low"] == own[ratio] > 1, kind
+        assert end["reach"] == own[f"{interval}_low"], kind
+        assert end["reach_mc_se"] == own[f"{error}_low"], kind
+        assert not end["crosses"] and end["reach"] - 1 > 3 * end["reach_mc_se"], kind
+        # Involvement per km has a range on both sides of 1: no end nearest it.
+        assert ranges.sex_end_reach(table, "involved per km", national.ADULT, kind) is None, kind
+    # By age, the lowest profile's own interval takes some of the ends to 1.
+    crossing = {
+        group: ranges.sex_end_reach(table, "killed per km", group)["crosses"]
+        for group in ("16-29", "30-44", "45-64")
+    }
+    assert crossing == {"16-29": True, "30-44": False, "45-64": True}
+    assert ranges.sex_end_reach(table, "killed per km", "65+") is None
+    # A range below 1 is read at its other end.
+    below = table.copy()
+    columns = ["ratio_men_to_women", "ratio_low", "ratio_high", "range_low", "range_high"]
+    below[columns] = 1 / table[columns].to_numpy()
+    below[["ratio_low", "ratio_high"]] = below[["ratio_high", "ratio_low"]].to_numpy()
+    below[["range_low", "range_high"]] = below[["range_high", "range_low"]].to_numpy()
+    end = ranges.sex_end_reach(below, "killed per km", "16-29")
+    assert end["end"] < 1 < end["reach"] and end["crosses"]
+    assert end["profile"] == ranges.part_alone(next(iter(exposure.AREAS)))
+    # A range that is not the spread of the profiles is refused.
+    broken = table.copy()
+    broken.loc[broken.profile == national.CENTRAL_METHOD, "range_low"] += 0.01
+    with pytest.raises(ValueError, match="not its profiles'"):
+        ranges.sex_end_reach(broken, "killed per km", national.ADULT)
 
 
 def test_the_grid_of_alternatives_contains_the_central_combination_once() -> None:

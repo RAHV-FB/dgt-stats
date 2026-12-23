@@ -1,18 +1,20 @@
 """The crash explorer's table: DGT's injury crashes counted by year, region, road type and crash type.
 
 One row per cell of year x autonomous community x road type x crash type that holds at least one
-recorded injury crash (``reports/tables/explore_dgt_crashes.csv``, written by ``scripts/analyse.py tables``
-from the processed records). Each row counts the injury
-crashes, the crashes with at least one death within 30 days and those deaths, in total and by
-road-user type. No cell is filled with zeros and nothing is interpolated: a combination with no
-recorded crash has no row.
+recorded injury crash (``reports/tables/explore_dgt_crashes.csv``, written by
+``scripts/analyse.py tables`` from the processed records). Each row counts the injury crashes, the
+crashes with at least one death within 30 days and those deaths, in total and by road-user type,
+and the deaths among them of the records with placeholders for the crash's circumstances (below).
+No cell is filled with zeros and nothing is interpolated: a combination with no recorded crash has
+no row.
 
 The groupings:
 
 * region: the province's autonomous community (:mod:`dgt_stats.regions`);
-* road type: ``derive.road_group``, with both kinds of conventional road (codes 5 and 6, which the
-  Catalan records swap in 2021) in one group, as the data page's coding breaks describe; the moves
-  between groups that some regions' records make from one year to the next are listed there;
+* road type: ``derive.road_group``, with the roads for motor vehicles (code 4) and both kinds of
+  conventional road (codes 5 and 6, which the Catalan records swap in 2021) in one group, as the
+  data page's coding breaks describe; the moves between groups that some regions' records make from
+  one year to the next are listed there;
 * crash type: DGT's ``TIPO_ACCIDENTE`` as labelled, except that its nine run-off-road codes
   (11-19, by side and outcome) form one type, so the list stays readable, and that code 9, an
   overturn on the carriageway, is a fall in the four Catalan provinces' records, which never use
@@ -29,8 +31,10 @@ A record without a road type or a crash type counts under "Not recorded", so the
 equal the published ones. So do the yearly crashes, but for the Catalan records of 2025 that carry
 placeholders for the crash's circumstances (``dgt_coding.placeholder_records``): each holds one
 victim, who died after the first day, and its circumstances are placeholders, so its death counts,
-in the cell of the road and crash type it gives, and it counts as no crash and no fatal crash.
-DGT's totals count it as a crash.
+in the cell of the road and crash type it gives and under the road user killed, and it counts as no
+crash and no fatal crash. DGT's totals count it as a crash. ``placeholder_deaths`` gives those deaths
+on their own as well, so that the explorer can name them under every selection that holds them: they
+belong to no fatal crash the table counts.
 """
 
 from __future__ import annotations
@@ -88,7 +92,10 @@ ROAD_USERS: dict[str, tuple[str, tuple[str, ...]]] = {
         ("TOT_VMP_MU30DF", "TOT_OTRO_MU30DF", "TOT_SINESPECIF_MU30DF"),
     ),
 }
-COUNTS = ("injury_crashes", "fatal_crashes", "deaths_30d", *ROAD_USERS)
+# The deaths of the records with placeholders for the crash's circumstances, which count in
+# ``deaths_30d`` and in the road users' columns too, while the records count as no crash.
+PLACEHOLDER_DEATHS = "placeholder_deaths"
+COUNTS = ("injury_crashes", "fatal_crashes", "deaths_30d", *ROAD_USERS, PLACEHOLDER_DEATHS)
 COLUMNS = (
     "ANYO",
     "COD_PROVINCIA",
@@ -142,6 +149,7 @@ def crash_cells(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
     by_user = frame[list(ROAD_USERS)].sum(axis=1)
     if not by_user.eq(frame.deaths_30d).all():
         raise ValueError("the road-user deaths of some crashes do not add up to their deaths")
+    frame[PLACEHOLDER_DEATHS] = frame.deaths_30d.where(~crash, 0)
     order = {
         "community": list(regions.COMMUNITIES),
         "road_type": [*ROAD_TYPES.values(), NOT_RECORDED],

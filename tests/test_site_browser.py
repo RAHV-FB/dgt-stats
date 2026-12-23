@@ -298,6 +298,7 @@ CRASH_COUNTS = [
     "deaths_van_light_truck",
     "deaths_heavy_vehicle",
     "deaths_other",
+    "placeholder_deaths",
 ]
 
 
@@ -463,7 +464,9 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     explorer.select_option('[name="region"]', "all")
     explorer.select_option('[name="road"]', "all")
     explorer.select_option('[name="by"]', "region")
-    assert "Basque Country's records" in caveats() and "Catalonia's records" not in caveats()
+    assert "Basque Country's records" in caveats()
+    for moved in ("move crashes", "ring roads", "coding breaks"):
+        assert moved not in caveats(), moved
     # Barcelona's ring roads coded as urban roads move crashes between road types, so they are
     # named where a road type is chosen and the Catalan records are in the selection.
     (rondes,) = data["recodings"]["rondes"]
@@ -657,14 +660,270 @@ def test_the_crash_explorer_warns_where_records_code_the_crash_type_their_own_wa
     assert not any(entry["name"] in caveats() for entry in entries.values())
 
 
-def test_the_crash_explorer_says_when_nothing_was_recorded(explorer) -> None:
+NOTHING_COUNTED = "No injury crash is counted for this selection."
+
+
+def _show(page, data: dict, **choice: str) -> None:
+    """Select everything, year by year, and then what ``choice`` names, by the options' labels: a
+    region, a road type, a crash type, the first and last year, an outcome, a road user or a
+    breakdown."""
+    page.select_option('[name="by"]', "year")
+    selected = {
+        "from": "0",
+        "to": str(len(data["years"]) - 1),
+        **{name: "all" for name in ("region", "road", "type")},
+        "outcome": "crashes",
+    }
+    lists = {"region": "regions", "road": "roads", "type": "types", "user": "users"}
+    for name, value in choice.items():
+        if name in ("first", "last"):
+            selected[{"first": "from", "last": "to"}[name]] = str(data["years"].index(int(value)))
+        elif name in lists:
+            selected[name] = str(data[lists[name]].index(value))
+        else:
+            selected[name] = value
+    # The end year before the start year, so that neither moves the other.
+    for name in ("to", "from", "region", "road", "type", "outcome", "user", "by"):
+        if name in selected:
+            page.select_option(f'[name="{name}"]', selected[name])
+
+
+def _caveats(page) -> list[str]:
+    return [
+        re.sub(r"\s+", " ", item.text_content())
+        for item in page.query_selector_all("[data-caveats] li")
+    ]
+
+
+def test_the_crash_explorer_says_when_no_crash_is_counted_and_which_coding_empties_it(
+    explorer,
+) -> None:
+    import pandas as pd
+
     data = _explorer_data()
-    explorer.select_option('[name="region"]', str(data["regions"].index("Ceuta")))
-    explorer.select_option('[name="road"]', str(data["roads"].index("Motorways")))
+    first, last = data["years"][0], data["years"][-1]
+    # No crash on a motorway in Ceuta: nothing in the records' coding explains it.
+    _show(explorer, data, region="Ceuta", road="Motorways")
     text = _explorer_result(explorer)
-    assert "No recorded crashes for this selection" in text
-    assert f"The records cover {data['years'][0]}–{data['years'][-1]}" in text
+    assert NOTHING_COUNTED in text and "No recorded crashes" not in text
+    assert (
+        f"The records cover {first}–{last}; none of their injury crashes is counted under Ceuta, "
+        f"motorways, all crash types, {first}–{last}."
+    ) in text
     assert _explorer_rows(explorer) == [] and explorer.query_selector("[data-chart] svg") is None
+    assert _caveats(explorer) == []
+    # A change of width draws no chart of zeros for it.
+    explorer.set_viewport_size({"width": 1000, "height": 760})
+    explorer.wait_for_timeout(400)
+    assert explorer.query_selector("[data-chart] svg") is None
+    explorer.set_viewport_size(LAPTOP)
+    # The Catalan records' own codings leave three crash types with no crash: the overturns, read
+    # as falls, the chain collisions, and the animals struck before the year they first use that
+    # code. The note says so in each case.
+    catalan = next(e for e in data["typeRegimes"] if e["key"] == "catalan_provinces")
+    animals_from = int(re.search(r"animal struck only from (\d{4})", str(catalan)).group(1))
+    for kind, until in (
+        ("Overturn", last),
+        ("Multiple or chain collision", last),
+        ("Animal struck", animals_from - 1),
+    ):
+        _show(explorer, data, region="Catalonia", type=kind, last=str(until))
+        assert NOTHING_COUNTED in _explorer_result(explorer), kind
+        notes = _caveats(explorer)
+        assert _regime_line(catalan, first, until) in notes, kind
+        assert "never use DGT's codes for a fall or a chain collision" in notes[0]
+        assert "the code for an overturn counts as a fall here" in notes[0]
+        assert explorer.query_selector('[data-caveats] a[href="data.html#coding-breaks"]')
+    _show(explorer, data, region="Catalonia", type="Animal struck")
+    assert NOTHING_COUNTED not in _explorer_result(explorer)
+    # And their urban streets of the year in which they code none.
+    (none_year,) = [move["year"] for move in data["breaks"] if move["none"]]
+    _show(
+        explorer,
+        data,
+        region="Catalonia",
+        road="Urban streets",
+        first=str(none_year),
+        last=str(none_year),
+    )
+    assert NOTHING_COUNTED in _explorer_result(explorer)
+    assert _caveats(explorer) == [
+        "Catalonia's records move crashes between urban streets and other roads in "
+        f"{none_year}, when they record none on urban streets (coding breaks)."
+    ]
+    # By region, an empty selection is empty under any region: a year in which every crash has its
+    # road type or its crash type recorded.
+    table = pd.read_csv(CRASH_TABLE)
+    neither = table[(table.road_type == "Not recorded") & (table.crash_type == "Not recorded")]
+    year = min(set(data["years"]) - set(neither[neither.injury_crashes > 0].year))
+    neither_recorded = dict(road="Not recorded", type="Not recorded", by="region")
+    _show(explorer, data, first=str(year), last=str(year), **neither_recorded)
+    assert (
+        f"The records cover {first}–{last}; none of their injury crashes is counted under any "
+        f"region, road type not recorded, crash type not recorded, {year}."
+    ) in _explorer_result(explorer)
+
+
+def test_the_crash_explorer_names_a_coding_only_in_the_years_selected(explorer) -> None:
+    from dgt_stats import regions
+
+    data = _explorer_data()
+    first, last = data["years"][0], data["years"][-1]
+
+    def moved(road: str, years: range) -> dict[str, list[int]]:
+        """The regions whose records move crashes to or from ``road`` in ``years``."""
+        out: dict[str, list[int]] = {}
+        for move in data["breaks"]:
+            if move["year"] in years and data["roads"].index(road) in move["roads"]:
+                out.setdefault(data["regions"][move["region"]], []).append(move["year"])
+        return out
+
+    # A road type over four spans of years: a region is named with the years selected in which its
+    # records move crashes, and with no other year.
+    several = "Some regions' records move crashes from one road type to another"
+    for road in ("Urban streets", "Motorways", "Other roads"):
+        for start, end in ((first, last), (first, first + 1), (last - 1, last), (last, last)):
+            _show(explorer, data, road=road, first=str(start), last=str(end))
+            expected = moved(road, range(start, end + 1))
+            notes = [note for note in _caveats(explorer) if "(coding breaks)" in note]
+            assert len(notes) == (1 if expected else 0), (road, start, end, notes)
+            if len(expected) > 1:
+                assert notes[0].startswith(several), (road, start, end)
+                for community, years in expected.items():
+                    listed = _listed([str(year) for year in years])
+                    assert f"{regions.possessive(community)} in {listed}" in notes[0]
+            elif expected:
+                # One region's records alone: its own sentence, naming the road types.
+                (community,) = expected
+                name = regions.possessive(community)
+                name = name[0].upper() + name[1:]
+                assert notes[0].startswith(f"{name} records move crashes between "), notes
+                assert several not in notes[0]
+    # Madrid's motorways in the last year, for Spain and for Madrid alone: the same sentence.
+    _show(explorer, data, road="Motorways", first=str(last), last=str(last))
+    madrid = (
+        "Madrid's records move crashes between dual carriageways and motorways in "
+        f"{last} (coding breaks)."
+    )
+    assert madrid in _caveats(explorer)
+    _show(explorer, data, road="Motorways", first=str(last), last=str(last), region="Madrid")
+    assert madrid in _caveats(explorer)
+    # Barcelona's ring roads and the Basque fall in crashes in towns: only with their year.
+    (rondes,), (fall,) = data["recodings"]["rondes"], data["recodings"]["basque"]
+    for choice, text, year in (
+        (dict(road="Urban streets"), "Barcelona's ring roads", rondes),
+        (dict(region="Catalonia", road="Motorways"), "Barcelona's ring roads", rondes),
+        (dict(region="Basque Country"), "fewer crashes in towns", fall["year"]),
+        (dict(by="region"), "fewer crashes in towns", fall["year"]),
+    ):
+        _show(explorer, data, **choice)
+        assert any(text in note for note in _caveats(explorer)), choice
+        _show(explorer, data, last=str(year - 1), **choice)
+        assert not any(text in note for note in _caveats(explorer)), choice
+    # A crash with no road type or crash type recorded is in no coding of them.
+    for choice in (dict(road="Not recorded"), dict(type="Not recorded")):
+        _show(explorer, data, **choice)
+        assert len(_caveats(explorer)) == 1, choice
+
+
+def test_the_crash_explorer_gives_not_recorded_its_noun(explorer) -> None:
+    data = _explorer_data()
+    first, last = data["years"][0], data["years"][-1]
+    _show(explorer, data, road="Not recorded")
+    scope = explorer.text_content("[data-scope]")
+    assert scope == f"Spain, road type not recorded, all crash types, {first}–{last}."
+    _show(explorer, data, type="Not recorded", by="road")
+    scope = explorer.text_content("[data-scope]")
+    assert scope == f"Spain, each road type, crash type not recorded, {first}–{last}."
+
+
+def test_the_crash_explorer_names_the_records_with_placeholders_it_counts(explorer) -> None:
+    import pandas as pd
+
+    table = pd.read_csv(CRASH_TABLE)
+    data = _explorer_data()
+    (year,) = data["recodings"]["placeholders"]["years"]
+    held = table[table.placeholder_deaths > 0]
+    assert set(held.year) == {year} and set(held.community) == {"Catalonia"}
+    words = "one two three four five six seven eight nine".split()
+
+    def note(count: int) -> str:
+        shown = words[count - 1] if count < 10 else str(count)
+        if count == 1:
+            counts = (
+                "with one death after the first day: the death counts, under the road-user group "
+                "of the person killed, but the record counts as no crash and no fatal crash"
+            )
+        else:
+            counts = (
+                "each with one death after the first day: the deaths count, each under the "
+                "road-user group of the person killed, but the records count as no crash and no "
+                "fatal crash"
+            )
+        return (
+            f"The selection holds {shown} of Catalonia's records of {year} that carry placeholders "
+            f"for the crash's circumstances, {counts} (changes of {year})."
+        )
+
+    def shown() -> list[str]:
+        return [text for text in _caveats(explorer) if "placeholders" in text]
+
+    # Spain and Catalonia in their year hold them all, whatever is shown, one road user's deaths
+    # included; the years before hold none, and nor does another region.
+    total = int(held.placeholder_deaths.sum())
+    for choice in (
+        {},
+        dict(region="Catalonia"),
+        dict(first=str(year), outcome="deaths_rate"),
+        dict(first=str(year), outcome="user", user="Moped riders"),
+        dict(region="Catalonia", by="type"),
+    ):
+        _show(explorer, data, **choice)
+        assert shown() == [note(total)], choice
+    link = explorer.query_selector(f'[data-caveats] a[href="data.html#coding-{year}"]')
+    assert link and link.text_content() == f"changes of {year}"
+    for choice in (dict(last=str(year - 1)), dict(region="Madrid"), dict(road="Other roads")):
+        _show(explorer, data, **choice)
+        assert shown() == [], choice
+    # Each road type and crash type that holds some, with the table's own count: one, or several.
+    seen = set()
+    for column, name in (("road_type", "road"), ("crash_type", "type")):
+        for level, count in held.groupby(column).placeholder_deaths.sum().items():
+            _show(explorer, data, **{name: level})
+            assert shown() == [note(int(count))], (column, level)
+            seen.add(count > 1)
+    assert seen == {True, False}
+
+
+def test_the_crash_explorer_s_table_has_a_keyboard_stop_only_while_it_overflows(
+    browser, server
+) -> None:
+    data = _explorer_data()
+    seen = set()
+    for width in (320, 390, 1280):
+        page, errors = _open_explorer(browser, server, size={"width": width, "height": 800})
+        # By region and by road type, the share of crashes that were fatal has the widest table; one
+        # that fits follows each, and the last selection counts no crash.
+        for choice in (
+            {},
+            dict(by="region", outcome="fatal_share"),
+            dict(by="type"),
+            dict(by="road", outcome="fatal_share"),
+            dict(region="Ceuta", road="Motorways"),
+        ):
+            _show(page, data, **choice)
+            overflows, stop = page.evaluate(
+                """() => {
+                    const table = document.querySelector("[data-table]");
+                    return [table.scrollWidth > table.clientWidth + 1, table.getAttribute("tabindex")];
+                }"""
+            )
+            assert stop == ("0" if overflows else None), (width, choice, overflows, stop)
+            seen.add((width, overflows))
+        assert errors == []
+        page.close()
+    # Both cases occur on the narrowest screen, so a stop that is not recomputed fails there.
+    assert seen == {(320, True), (320, False), (390, False), (1280, False)}
 
 
 def _expected(table, data: dict, choice: dict):
@@ -739,7 +998,7 @@ def test_crash_explorer_selections_match_the_table(explorer) -> None:
         assert explorer.input_value('[name="from"]') == choice["from"], choice
         grouped, total = _expected(table, data, choice)
         if not total["injury_crashes"]:
-            assert "No recorded crashes" in _explorer_result(explorer), choice
+            assert NOTHING_COUNTED in _explorer_result(explorer), choice
             continue
         value, interval = _outcome(total, choice)
         headline = explorer.text_content("[data-headline] strong")

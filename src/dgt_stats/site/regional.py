@@ -26,6 +26,7 @@ from dgt_stats.site.components import (
     downloads,
     esc,
     figure,
+    figure_ref,
     limitation,
     read_table,
     render_page,
@@ -513,9 +514,9 @@ def _catalonia_facts() -> SimpleNamespace:
         "below that limit the fatal share rises with the limit, and the limit just below it is "
         "clearly lower than the limits from it up taken together",
     )
-    # Figure 3 groups the limits in bands. The band that holds both the limit just below the level
-    # and the level's first limit lies between them, and the banded shares rise most steeply up
-    # to it.
+    # The page's figure groups the limits in bands. The band that holds both the limit just below
+    # the level and the level's first limit lies between them, and the banded shares rise most
+    # steeply up to it.
     posted = shares[
         (shares.dimension == "speed limit")
         & shares.level.str.startswith("posted ")
@@ -530,7 +531,7 @@ def _catalonia_facts() -> SimpleNamespace:
         and posted.share.is_monotonic_increasing
         and posted.share.diff().idxmax() == mixed.index[0],
         "catalonia",
-        "the band of Figure 3 that holds the limit below the level and the level's first limit "
+        "the band of the figure that holds the limit below the level and the level's first limit "
         "lies between the two, and the banded shares rise most steeply up to that band",
     )
     mixed = mixed.iloc[0]
@@ -653,8 +654,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
     )
 
     body += (
-        "<h2>Crashes were most often fatal on interurban roads, with a heavy vehicle and on "
-        "unlit roads at night</h2>"
+        '<h2 id="circumstances">Crashes were most often fatal on interurban roads, with a heavy '
+        "vehicle and on unlit roads at night</h2>"
     )
     body += (
         "<p>Each share looks at one circumstance at a time, and the groups overlap: a crash on "
@@ -676,7 +677,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"{_fmt_int(example.crashes_coded_years)} of its crashes in {road.coded_period} and as a "
         f"conventional road in {_fmt_int(example.conventional_other_years)} of its "
         f"{_fmt_int(example.crashes_other_years)} crashes in the other years. Road types are "
-        f"therefore compared within {road.coded_period} only (Figure 1).</p>"
+        f"therefore compared within {road.coded_period} only "
+        f"(Figure {figure_ref('cat1_fatal_by_road')}).</p>"
         f"<p>In those years about half of the fatal crashes were on conventional roads "
         f"({_fmt_int(road.conventional.events)} of {_fmt_int(road.coded_fatal)}), where "
         f"{_fmt_pct(road.conventional.share)} of serious crashes were fatal (95% interval "
@@ -747,7 +749,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
     )
 
     body += (
-        f"<h2>The fatal share rises with the posted speed limit up to {_limit(f.first_level)}</h2>"
+        '<h2 id="speed-limits">The fatal share rises with the posted speed limit up to '
+        f"{_limit(f.first_level)}</h2>"
     )
     body += (
         "<p>The speed-limit field records the limit signposted on the road, not how fast anyone "
@@ -760,7 +763,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"{_fmt_pct(f.level.share.min(), 0).removesuffix('%')}–"
         f"{_fmt_pct(f.level.share.max(), 0)} from {f.first_level.limit} to "
         f"{_limit(f.level.iloc[-1])}, where the differences between limits are within chance. "
-        f"Figure 3 groups the limits in bands, so its {_limit(f.mixed)} band "
+        f"Figure {figure_ref('cat2_fatal_by_speed_limit')} groups the limits in bands, so its "
+        f"{_limit(f.mixed)} band "
         f"({_fmt_pct(f.mixed.share)}) lies between the share at {_limit(f.below)} and the level "
         f"from {_limit(f.first_level)}. Higher limits are posted on faster, mostly interurban "
         "roads, so the rise describes the roads as much as the limits.</p>"
@@ -775,7 +779,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
 
     crashes = f.by_year.crashes
     body += (
-        f"<h2>Fewest crashes in {f.low_year}, most per resident in {esc(f.pooled.index[0])}</h2>"
+        f'<h2 id="frequency">Fewest crashes in {f.low_year}, most per resident in '
+        f"{esc(f.pooled.index[0])}</h2>"
     )
     body += (
         "<p>The number of crashes with a death or serious injury fell from "
@@ -865,8 +870,9 @@ def _catalonia_notes(captions: dict[str, str]) -> str:
         "types by year</a>, and the roads it codes as motorways or dual carriageways in "
         f'{road.coded_period} in the <a href="tables/cat_road_type_by_road.csv">table of '
         "motorways and dual carriageways</a>.</p>"
-        "<p>Figure 3 on that page groups the posted speed limits in bands, and the table of fatal "
-        "shares also gives each limit on its own. From "
+        '<p>The <a href="catalonia.html#speed-limits">figure of fatal shares by posted speed '
+        "limit</a> on that page groups the limits in bands, and the table of fatal shares also "
+        "gives each limit on its own. From "
         f"{f.first_level.limit} to {_limit(f.level.iloc[-1])}, the "
         f"shares at the limits with at least {MIN_N} crashes differ by no more than chance: a "
         f"chi-square test of equal shares gives {f.level_tests.chi2:.1f} on "
@@ -1436,7 +1442,8 @@ def page_barcelona(captions: dict[str, str]) -> str:
     # the age bands, the facts check that it does).
     tied_users, pedestrian = f.tied_road_users, f.pedestrian
     body += (
-        f"<h2>Pedestrians were {'among the road users' if len(tied_users) else 'the road users'} "
+        '<h2 id="road-users">Pedestrians were '
+        f"{'among the road users' if len(tied_users) else 'the road users'} "
         "most often seriously hurt, and people aged 75 and over were the age group most often "
         "so</h2>"
     )
@@ -1534,7 +1541,10 @@ def page_barcelona(captions: dict[str, str]) -> str:
         else ""
     )
     alc_ratio, alc_low, alc_high = (_fmt_dec(value, 2) for value in f.alc_ratio)
-    body += f"<h2>The police recorded {esc(most_recorded)} more often than any other cause</h2>"
+    body += (
+        f'<h2 id="causes">The police recorded {esc(most_recorded)} more often than any other '
+        "cause</h2>"
+    )
     body += (
         "<p>For most crashes the Guàrdia Urbana records one or more causes or contributing "
         "factors, such as lack of attention, alcohol or the state of the road. They are the "

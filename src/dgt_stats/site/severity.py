@@ -141,6 +141,9 @@ CLOSE_SHARE = 0.02
 TITLES = dict(ALL_PAGES)
 # The section of the methodology page that holds this page's technical notes.
 NOTES = "severity-method"
+# The page's section on crash type and location, which holds the table of zone and road type
+# together.
+LOCATION_SECTION = "type-and-location"
 
 
 def _bounds(low: float, high: float) -> str:
@@ -1401,7 +1404,9 @@ def page_severity(captions: dict[str, str]) -> str:
         "and crash type.</p>"
     )
 
-    body += "<h2>Crash type and location go most strongly with a death</h2>"
+    body += (
+        f'<h2 id="{LOCATION_SECTION}">Crash type and location go most strongly with a death</h2>'
+    )
     body += (
         f"<p>Of the {_fmt_int(f.numbers['n'])} injury crashes in DGT's national records for "
         f"{f.first_year}–{f.last_year}"
@@ -1539,7 +1544,9 @@ def page_severity(captions: dict[str, str]) -> str:
 
     as_published = f.treatments.loc["as published"]
     as_published_later = f.from_break.loc["as published"]
-    body += "<h2>Lower odds of a death on wet roads and at junctions</h2>"
+    body += (
+        '<h2 id="wet-roads-and-junctions">Lower odds of a death on wet roads and at junctions</h2>'
+    )
     body += (
         f"<p>In the full model a wet surface had {_ci_of(f.wet_full_row)} times the odds of a "
         f"death and rain {_ci_of(f.rain_full_row)}. Weather and road surface record much the "
@@ -1562,7 +1569,8 @@ def page_severity(captions: dict[str, str]) -> str:
     )
 
     body += (
-        "<h2>The records show which crashes were deadlier, not how often crashes happen or why</h2>"
+        '<h2 id="what-the-records-show">The records show which crashes were deadlier, not how '
+        "often crashes happen or why</h2>"
     )
     body += (
         "<p>A circumstance can raise the number of crashes and lower the share that are fatal "
@@ -1593,7 +1601,7 @@ def page_severity(captions: dict[str, str]) -> str:
     )
     return render_page(
         "severity",
-        "Crash circumstances and fatal outcomes",
+        "Crash circumstances and fatal outcomes in Spain",
         "Which circumstances recorded by the police go with a death once an injury crash has "
         f"happened, in DGT's national records for {f.first_year}–{f.last_year}: an analysis of "
         "associations, not a predictive model.",
@@ -1630,12 +1638,13 @@ def _city_years_read(f: SimpleNamespace) -> str:
 
 
 def _location_reading(f: SimpleNamespace) -> str:
-    """How Table 1 reads zone and road type, one factor in place of their two terms, and the rows
-    of the regression for a death whose own odds ratio and the sum of the two terms of the model
-    lie outside each other's interval (``apart``)."""
+    """How the page's table reads zone and road type, one factor in place of their two terms, and
+    the rows of the regression for a death whose own odds ratio and the sum of the two terms of
+    the model lie outside each other's interval (``apart``)."""
     text = (
-        "<p>Zone and road type describe one location between them. Table 1 of the page reads "
-        "each location from the regressions refitted with the two as one factor, a level for "
+        "<p>Zone and road type describe one location between them. The page's "
+        f'<a href="severity.html#{LOCATION_SECTION}">table of zone and road type together</a> '
+        "reads each location from the regressions refitted with the two as one factor, a level for "
         f"each combination with at least {_fmt_int(features.MIN_LEVEL_CRASHES)} crashes in place "
         "of their two terms (the rarer combinations pooled in one level, fitted but not shown), "
         "every other circumstance as before, so that each location rests on its own crashes. The "

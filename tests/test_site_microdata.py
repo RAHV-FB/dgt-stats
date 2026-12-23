@@ -767,8 +767,8 @@ def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
         "How the motorways and dual carriageways of 2013–2015 are coded then and in the other "
         "years" in text
     )
-    # Figure 1 shows the zone over every year and road type over the years that code it, and
-    # its caption names both periods.
+    # The page's first figure shows the zone over every year and road type over the years that
+    # code it, and its caption names both periods.
     import json
 
     from dgt_stats.paths import FIGURES_DIR
@@ -794,7 +794,7 @@ def test_catalonia_states_where_a_pooled_ranking_reverses_or_levels_off(
         f"were fatal, against {_fmt_pct(others.share)} of the others" in text
     )
     # The fatal share rises with the posted limit up to 70 km/h and is level from there. The
-    # bands of Figure 3 put 60 with 70 km/h, so the page reads the shape from each limit on its
+    # bands of the figure put 60 with 70 km/h, so the page reads the shape from each limit on its
     # own; overlapping band intervals are not taken to show that the share stops rising.
     exact = shares[(shares.dimension == "posted speed limit") & ~shares.small_n.astype(bool)]
     exact = exact.set_index("level").share

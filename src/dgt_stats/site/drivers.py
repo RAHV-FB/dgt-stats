@@ -329,15 +329,6 @@ def _facts() -> SimpleNamespace:
     suggested = [g for g in one_side if ends[g]["crosses"]]
     robust = [g for g in one_side if g not in suggested]
     unsettled = [g for g in OLDER_ROWS if g not in one_side]
-    # Deaths per km, by the same rule: the notes state the 65-and-over ratio as a fact, and the
-    # driver risk comparison reads every group's.
-    killed_one_side = [
-        g
-        for g in ("18-29", "30-44", "65+")
-        if float(killed_ranges.loc[g, "range_min"]) > 1
-        or float(killed_ranges.loc[g, "range_max"]) < 1
-    ]
-    killed_ends = {g: end_reach(numbers, g, "killed per km") for g in killed_one_side}
     _check(
         robust == ["18-29"]
         and suggested == ["30-44", "75+"]
@@ -346,23 +337,42 @@ def _facts() -> SimpleNamespace:
         and all(
             float(involved.loc[g, "range_min"]) < 1 < float(involved.loc[g, "range_max"])
             for g in unsettled
-        )
-        and killed_one_side == ["18-29", "65+"]
-        and not any(end["crosses"] for end in killed_ends.values()),
+        ),
         "the direction holds under every alternative at 18-29, above 45-64; at 30-44 and at 75 "
         "and over every alternative lies above 1 but the range's lower end comes from a profile "
         "whose own sampling interval takes it to 1; at 65 and over taken together and at 65-74 "
-        "the ranges include 1; deaths per km at 18-29 and 65 and over hold by the same rule",
+        "the ranges include 1",
+    )
+    # Deaths per km, by the same rule, read with each profile's own interval of deaths per km: the
+    # notes state the 65-and-over ratio as a fact, and the driver risk comparison reads every
+    # group's. At 18-29 every alternative lies above 1 too, but the lowest comes from one part of
+    # the Barcelona area alone, whose sampling error takes it below 1.
+    killed_one_side = [
+        g
+        for g in ("18-29", "30-44", "65+")
+        if float(killed_ranges.loc[g, "range_min"]) > 1
+        or float(killed_ranges.loc[g, "range_max"]) < 1
+    ]
+    killed_ends = {g: end_reach(numbers, g, "killed per km") for g in killed_one_side}
+    _check(
+        killed_one_side == ["18-29", "65+"]
+        and all(float(end["end"]) > 1 for end in killed_ends.values())
+        and [g for g in killed_one_side if killed_ends[g]["crosses"]] == ["18-29"],
+        "deaths per km hold above 45-64 at 65 and over under every alternative, and are only "
+        "suggested above it at 18-29, where the range's lower end comes from a profile whose own "
+        "sampling interval of deaths takes it to 1",
     )
     # No reading rests on Monte Carlo error: every end that the profile's sampling error leaves
-    # on its side of 1 stands clear of 1 by MC_MARGIN errors of the scaled end.
+    # on its side of 1 stands clear of 1 by MC_MARGIN errors of the scaled end, and so does the
+    # end of deaths per km at 18-29, which it takes to the other side.
     _check(
         all(
             abs(float(end["reach"]) - 1) >= MC_MARGIN * float(end["reach_mc_se"])
             for end in (*ends.values(), *killed_ends.values())
-            if not end["crosses"]
+            if not end["crosses"] or end is killed_ends["18-29"]
         ),
-        "every range end read as holding stands clear of 1 by its Monte Carlo error",
+        "every range end read as holding, and that of deaths per km at 18-29, stands clear of 1 "
+        "by its Monte Carlo error",
     )
     # At 30-44 the lowest alternative is that profile alone, as published in the rates, so the
     # page can give the profile's own interval.
@@ -540,19 +550,13 @@ def _facts() -> SimpleNamespace:
         "men are killed far more often",
     )
     # Men killed per km under every regional profile, by the rule the ages follow
-    # (:func:`end_reach`): the sampling error of the profile that gives the lowest ratio, measured
-    # by its interval of involvement, leaves it above 1.
-    sex_killed = sex_by_age[
-        (sex_by_age.group == national.ADULT) & (sex_by_age.measure == "killed per km")
-    ].set_index("profile")
-    sex_lowest = sex_killed.ratio_men_to_women.idxmin()
-    sex_reach = float(sex_killed.loc[sex_lowest, "ratio_men_to_women"]) * float(
-        sex_profiles.loc[sex_lowest, "ratio_low"]
-        / sex_profiles.loc[sex_lowest, "ratio_men_to_women"]
-    )
+    # (:func:`dgt_stats.exposure_risk.ranges.sex_end_reach`): the profile that gives the lowest
+    # ratio has its own 95% interval of that ratio above 1, clear of its Monte Carlo error.
+    sex_end = alternatives.sex_end_reach(sex_by_age, "killed per km", national.ADULT)
     _check(
-        np.isclose(float(killed_sex.range_low), float(sex_killed.ratio_men_to_women.min()))
-        and sex_reach > 1,
+        sex_end is not None
+        and float(sex_end["end"]) > 1
+        and float(sex_end["reach"]) - 1 >= MC_MARGIN * float(sex_end["reach_mc_se"]),
         "men are killed more often per km under every regional profile, and the sampling error "
         "of the profile that gives the lowest ratio leaves it above 1",
     )

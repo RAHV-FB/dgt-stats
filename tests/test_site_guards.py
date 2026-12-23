@@ -2,10 +2,16 @@
 
 Each test changes one result table in memory, as the page reads it (the ``mutate`` fixture of
 tests/conftest.py), and builds the section that describes it: either the section's check stops the
-build, or the sentence follows the table. No file is written. The sentences are the methodology
-page's on the checks on the data, the rates and their denominators, the speed report, the long-run
-trends, the drivers of unrecorded age, the fields the missing-values figure leaves out and
-Barcelona's records against DGT's, and the sources page's on unrecorded fields in DGT's records.
+build, or the sentence follows the table. No file is written. The first tests are on the methodology
+page's sentences on the checks on the data, the rates and their denominators, the speed report, the
+long-run trends, the drivers of unrecorded age, the fields the missing-values figure leaves out and
+Barcelona's records against DGT's, and on the sources page's on unrecorded fields in DGT's records.
+
+``HEADLINES`` then holds what the analysis pages say in their summaries and headings and what the
+home page says: a case names the page's section, the changes to its tables and the claim that no
+longer holds. The claims that ``docs/FINDINGS.md`` makes too are in ``test_findings_guards.py``, and
+those of the tools and of the ranges per kilometre in ``test_tool_guards.py``. Every other check of
+a page is a statement in its body or its technical notes.
 """
 
 from __future__ import annotations
@@ -13,12 +19,15 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Callable
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
+from table_changes import Case, TableChange, last, names, set_rows, why_stopped
 
 from dgt_stats import risk_trends, summaries
+from dgt_stats.exposure_risk import national
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
 from dgt_stats.site import (
     components,
@@ -26,7 +35,12 @@ from dgt_stats.site import (
     drivers,
     factors,
     long_run,
+    models,
+    overview,
+    policy,
     regional,
+    seasons,
+    severity,
     sources,
     vehicles,
 )
@@ -586,3 +600,1067 @@ def test_the_slight_injuries_sentence_needs_dgt_s_count_near_the_force_s(
     mutate("bcn_vs_dgt_month", short_of_refusals)
     with pytest.raises(ValueError, match="about as many injured people not in hospital"):
         regional._barcelona_dgt_facts()
+
+
+# What the pages say in their summaries and headings, and what the home page says: each case is a
+# section, the changes to its tables and the claim that fails.
+
+
+def _refit(measure: str, variant: str, column: str, value: object) -> TableChange:
+    """The last year of a projection fitted another way."""
+    rows = {"measure": measure, "variant": variant, "year": last}
+    return set_rows("longrun_projection_sensitivity", rows, column, value)
+
+
+def _by_year(year: int, column: str, value: int) -> TableChange:
+    return set_rows("risk_annual_panel", {"year": year}, column, value)
+
+
+LONG_RUN: list[Case] = [
+    # Deaths fell steeply from 2003 to 2013 and have not fallen since.
+    (
+        long_run._facts,
+        [_by_year(2003, "deaths_30d", 3500)],
+        "most of the count's fall to the plateau came in the steep segment",
+    ),
+    (
+        long_run._facts,
+        [set_rows("longrun_segments", {"measure": "count", "start": 2013}, "low", 0.001)],
+        "plateau flat as a count",
+    ),
+    (
+        long_run._facts,
+        [_refit("count", "deaths_24h", "breaks", "2003")],
+        "the count on deaths within 24 hours: same turning points",
+    ),
+    # Per tonne of fuel the last two years lie above the trend, and how far depends on where the
+    # trend starts and on the kilometres a tonne stands for.
+    (
+        long_run._facts,
+        [set_rows("longrun_segments", {"measure": "road_fuel", "start": 2011}, "high", 0.001)],
+        "per fuel last segment falls",
+    ),
+    (
+        long_run._facts,
+        [_refit("road_fuel", "deaths_24h", "ratio", 0.99)],
+        "per fuel on deaths within 24 hours: same turning points, last two years above the trend",
+    ),
+    (
+        long_run._facts,
+        [_refit("road_fuel", "start_2012", "ratio", 0.99)],
+        "per fuel above trend in the last two years with the last segment a year either side",
+    ),
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "longrun_projection_backtest", {"measure": "road_fuel"}, "outside_interval", False
+            )
+        ],
+        "the per-fuel projection's ranges missed far more pre-pandemic years at the last two "
+        "years' horizons than a 95% range would",
+    ),
+    (
+        long_run._facts,
+        [set_rows("longrun_series", {"measure": "road_fuel", "year": last}, "ratio", 1.005)],
+        "the measured roads' faster growth in km per tonne would close part of the last",
+    ),
+    (
+        long_run._facts,
+        [set_rows("longrun_km_panel", {"year": last}, "km_per_tonne", 1e3)],
+        "interurban km per tonne grew, and faster after the fit than before",
+    ),
+    (
+        long_run._facts,
+        [_by_year(2020, "road_fuel_tonnes", 10**8)],
+        "deaths and road fuel both fell in the first pandemic year",
+    ),
+    (
+        long_run._facts,
+        [set_rows("longrun_series", {"measure": "count", "year": last}, "outside_interval", True)],
+        "count below its range in the first pandemic year, the one year read against it, below "
+        "the trend outside its range in the second, and inside its range from then on",
+    ),
+    # Per measured kilometre deaths stayed within their trend's range.
+    (
+        long_run._facts,
+        [set_rows("longrun_km_check", {"measure": "per_km", "year": 2020}, "ratio", 1.2)],
+        "per km on trend in the first pandemic year while kilometres fell",
+    ),
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "longrun_km_check",
+                {"measure": "per_km", "year": last},
+                "range_low",
+                lambda row: 0.9999 * row.ratio,
+            )
+        ],
+        "counting only deaths on the measured roads keeps the last year inside its range",
+    ),
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "risk_km_crosscheck",
+                {"year": lambda year: year > 0},
+                "comparable_with_year_before",
+                False,
+            )
+        ],
+        "DGT's kilometres have one step within one approach and one across a change of method",
+    ),
+    # Against 2019, deaths changed by less than an ordinary year's variation, either way.
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "risk_index",
+                {"year": last, "outcome": "deaths_30d", "denominator": "count"},
+                "ratio_high_yty",
+                1.3,
+            )
+        ],
+        "an ordinary year moves deaths about the same either way",
+    ),
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "risk_index",
+                {"year": last, "outcome": "deaths_30d", "denominator": "road_fuel"},
+                "ratio_low_yty",
+                1.01,
+            )
+        ],
+        "per fuel within ordinary variation of its own base year",
+    ),
+    (
+        long_run._facts,
+        [set_rows("risk_dispersion", {"outcome": "deaths_30d"}, "dispersion", 0.9)],
+        "annual counts scatter more than Poisson chance",
+    ),
+    (
+        long_run._facts,
+        [_by_year(2025, "hospitalised_urban", 0)],
+        "most of the extra admissions were on urban streets",
+    ),
+    # Conventional roads have several times the deaths per vehicle-kilometre of motorways.
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "road_class_risk",
+                {"year": last, "road_class": "conventional"},
+                "injury_crashes_per_bn_km",
+                60.0,
+            )
+        ],
+        "conventional roads have more crashes per km, more of them deadly, crashes the larger",
+    ),
+]
+
+
+def _month(exposure: str, month: int, column: str, value: float) -> TableChange:
+    rows = {"exposure": exposure, "month": month}
+    return set_rows("season_month_effects", rows, column, value)
+
+
+def _index(month: int, column: str, value: float) -> TableChange:
+    return set_rows("season_profile", {"month": month}, column, value)
+
+
+SEASONS: list[Case] = [
+    # Deaths peak in summer, also per tonne of fuel.
+    (
+        seasons._facts,
+        [_month("none", 9, "rate_ratio", 1.15)],
+        "deaths are highest in July and next in August",
+    ),
+    (
+        seasons._facts,
+        [_month("road_fuel_tonnes", 8, "low", 0.99)],
+        "July and August above the average month per tonne of fuel",
+    ),
+    (
+        seasons._facts,
+        [_month("road_fuel_tonnes", 7, "rate_ratio", 1.3)],
+        "the summer excess smaller per tonne than",
+    ),
+    (
+        seasons._facts,
+        [_index(8, "road_fuel_tonnes", 99.0)],
+        "more road fuel is sold in July and August than in the average month",
+    ),
+    (
+        seasons._facts,
+        [_index(7, "road_fuel_tonnes", 125.0)],
+        "deaths above road fuel sold in July and August on the index",
+    ),
+    (
+        seasons._facts,
+        [
+            set_rows(
+                "season_month_windows",
+                {"window": "without_2019", "exposure": "road_fuel_tonnes", "month": 7},
+                "low",
+                0.99,
+            )
+        ],
+        "no month set apart but that one loses its side when a pooled year is left out",
+    ),
+    (
+        seasons._facts,
+        [
+            set_rows(
+                "season_month_effects",
+                {"exposure": "road_fuel_tonnes", "month": lambda month: month.between(2, 5)},
+                "high",
+                1.01,
+            )
+        ],
+        "months below the average month per tonne of fuel",
+    ),
+    # The measures of traffic disagree about February, July and August.
+    (
+        seasons._facts,
+        [_index(2, "toll_intensity", 100.0)],
+        "February's shortfall per tonne: barely there against petrol, gone against toll",
+    ),
+    (
+        seasons._facts,
+        [_index(9, "toll_intensity", 115.0)],
+        "the summer months the lead calls disputed are the months above the average month",
+    ),
+    (
+        seasons._facts,
+        [_index(3, "toll_intensity", 100.0)],
+        "toll traffic alone disagrees about March and July",
+    ),
+    (
+        seasons._facts,
+        [_index(7, "toll_intensity", 120.0)],
+        "deaths above toll traffic in neither summer month",
+    ),
+    # Whether deaths per kilometre fell in the lockdown cannot be told, on any baseline.
+    (
+        seasons._facts,
+        [
+            set_rows(
+                "season_lockdown_baselines",
+                {"published": False},
+                "deaths_per_road_fuel_tonnes_change",
+                0.1,
+            )
+        ],
+        "every other baseline gives a fall per tonne, each interval including no change",
+    ),
+]
+
+
+def _july(year: int, column: str, value: float) -> TableChange:
+    rows = {"design": "weighted", "year": year}
+    return set_rows("q8_points_calendar_placebo", rows, column, value)
+
+
+def _calibrated(measure: str, column: str, value: float) -> TableChange:
+    rows = {"design": "weighted", "measure": measure}
+    return set_rows("q8_points_calibration", rows, column, value)
+
+
+POINTS: list[Case] = [
+    # Deaths fell around the change under every trend tried, and from every window start.
+    (
+        policy._facts,
+        [set_rows("q8_points_transitions", {"year": 2006}, "twelve_month_ratio", 0.01)],
+        "deaths fell across the July of the change",
+    ),
+    (
+        policy._facts,
+        [set_rows("q8_points_pretrends", {"form": "shift_bend"}, "level_shift", 0.05)],
+        "both best forms drop",
+    ),
+    (
+        policy._facts,
+        [set_rows("q8_points_window_starts", {"start_year": 1995}, "level_change", 0.01)],
+        "every window start gives a step down",
+    ),
+    (
+        policy._facts,
+        [_calibrated("step", "calibrated_high", 0.01)],
+        "the calibrated step interval lies below zero",
+    ),
+    # Whether the fall lasted is open.
+    (
+        policy._facts,
+        [_calibrated("mean", "calibrated_high", -0.01)],
+        "the calibrated 17-month interval includes no change",
+    ),
+    (
+        policy._facts,
+        [set_rows("q8_points_pretrends", {"form": "bend"}, "delta_qaic", 8.0)],
+        "a form under which the fall wears off is within seven QAIC points",
+    ),
+    # Falls nearly as large follow other Julys.
+    (
+        policy._facts,
+        [_july(2016, "mean_change", 0.0)],
+        "more than one other July was followed by a 17-month fall nearly as large",
+    ),
+    (policy._facts, [_july(2006, "level_change", -0.9)], "its step is"),
+    (
+        policy._facts,
+        [_july(2006, "n_fits", 25)],
+        "rank 1 of the July placebos falls short of conventional significance",
+    ),
+]
+
+
+def _to_cars(group: str, measure: str, period: str, column: str, value: float) -> TableChange:
+    rows = {"group": group, "measure": measure, "period": period}
+    return set_rows("q6_ratios_by_year", rows, column, value)
+
+
+def _all_years(group: str, measure: str, column: str, value: float) -> TableChange:
+    rows = {"group": group, "measure": measure, "pooled": True}
+    return set_rows("q6_ratios_by_year", rows, column, value)
+
+
+def _vehicle(group: str, column: str, value: float) -> TableChange:
+    return set_rows("q6_summary_2022", {"group": group}, column, value)
+
+
+VEHICLES: list[Case] = [
+    # Heavy trucks against cars: per vehicle and per kilometre, the year compared the highest.
+    (
+        vehicles._facts,
+        [_vehicle("heavy_truck", "fatal_involvement_per_100k_vehicles", 5.0)],
+        "heavy trucks exceed cars both ways, by less per kilometre",
+    ),
+    (
+        vehicles._facts,
+        [_vehicle("heavy_truck", "km_per_vehicle", 9000.0)],
+        "a heavy truck is driven further than a car",
+    ),
+    (
+        vehicles._facts,
+        [_to_cars("heavy_truck", "fatal_involvement", "2021", "ratio_per_bn_km", 9.0)],
+        "the year compared here gave heavy trucks their highest ratios to cars",
+    ),
+    (
+        vehicles._facts,
+        [_all_years("heavy_truck", "fatal_involvement", "ratio_per_bn_km_low", 0.99)],
+        "pooled over the years, heavy trucks still exceed cars both ways",
+    ),
+    (
+        vehicles._facts,
+        [_all_years("heavy_truck", "occupant_deaths", "ratio_per_bn_km_high", 1.1)],
+        "heavy trucks' own occupants killed per km: below cars' over the years",
+    ),
+    # Motorcycles: driven less, so further ahead per kilometre; less so on another method's.
+    (
+        vehicles._facts,
+        [_vehicle("motorcycle", "km_per_vehicle", 90000.0)],
+        "a motorcycle is driven less than a car, and its ratio rises per kilometre",
+    ),
+    (
+        vehicles._facts,
+        [
+            set_rows(
+                "q6_ratios_by_exercise",
+                {"group": "motorcycle", "measure": "fatal_involvement", "year": 2025},
+                "ratio_per_bn_km",
+                11.0,
+            )
+        ],
+        "the exercises made by another method give motorcycles more kilometres per car kilometre",
+    ),
+    (
+        vehicles._facts,
+        [
+            set_rows(
+                "q6_km_by_age_2022",
+                {"group": "bus", "age_band": lambda band: ~band.str.startswith(("15", "20"))},
+                column,
+                0,
+            )
+            for column in ("n_vehicles", "vehicle_km")
+        ],
+        "mopeds have the oldest fleet and the largest share of kilometres in old vehicles",
+    ),
+]
+
+
+def _speed(road_type: str, column: str, value: object) -> TableChange:
+    return set_rows("speed_severity_pooled", {"road_type": road_type}, column, value)
+
+
+def _trend(zone: str, factor: str, column: str, value: float) -> TableChange:
+    return set_rows("factor_trends", {"zone": zone, "factor": factor}, column, value)
+
+
+FACTORS: list[Case] = [
+    # More deaths per crash where speed is recorded; a weighted summary of about two.
+    (
+        factors._facts,
+        [_speed("adjusted", "ratio_low", 0.9)],
+        "the adjusted ratio's interval excludes no difference",
+    ),
+    (
+        factors._facts,
+        [_speed("adjusted", "crude_ratio", 1.5)],
+        "the adjusted ratio is above one and below the crude one",
+    ),
+    (factors._facts, [_speed("adjusted", "rate_ratio", 1.7)], "the adjusted ratio is about two"),
+    (
+        factors._facts,
+        [_speed("adjusted", "heterogeneity_p", 0.01)],
+        "the road-type ratios differ by more than chance",
+    ),
+    # Recorded alcohol rose; recorded speed fell late.
+    (
+        factors._facts,
+        [
+            set_rows(
+                "factor_shares",
+                {"zone": "interurban", "factor": "Alcohol"},
+                "share",
+                lambda rows: 0.08 * 0.99 ** (rows.year - rows.year.min()),
+            )
+        ],
+        "recorded alcohol rose on interurban roads across the whole series",
+    ),
+    (
+        factors._facts,
+        [
+            set_rows(
+                "factor_shares",
+                {"zone": "urban", "factor": "Alcohol", "segment": 1},
+                "share",
+                lambda rows: 0.03 * 0.99 ** (rows.year - rows.year.min()),
+            )
+        ],
+        "urban alcohol rose after its break",
+    ),
+    (
+        factors._facts,
+        [_trend("interurban", "Alcohol", "trend_low", -0.1)],
+        "every rise the page states is that of the run's trend, its interval wholly above zero",
+    ),
+    (
+        factors._facts,
+        [_trend("interurban", "Inappropriate speed", "trend_high", 0.1)],
+        "every fall the page states is that of the run's trend, its interval wholly below zero",
+    ),
+]
+
+
+def _term(predictor: str, level: str, column: str, value: float) -> TableChange:
+    rows = {"outcome": "fatal", "predictor": predictor, "level": level}
+    return set_rows("q3_model_coefficients", rows, column, value)
+
+
+def _place(zone: str, column: str, value: float, **more: object) -> TableChange:
+    rows = {"outcome": "fatal", "zone": zone, **more}
+    return set_rows("q3_location_contrasts", rows, column, value)
+
+
+def _adverse(variant: str, level: str, column: str, value: float) -> TableChange:
+    rows = {"outcome": "fatal", "variant": variant, "level": level}
+    return set_rows("q3_adverse_conditions", rows, column, value)
+
+
+SEVERITY: list[Case] = [
+    # Crash type and location go most strongly with a death.
+    (
+        severity._facts,
+        [_term("junction", "at a junction", "odds_ratio", 0.11)],
+        "outside zone and road type the two strongest terms are the same two crash types",
+    ),
+    (
+        severity._facts,
+        [_place("urban crossing", "or_low", 0.9)],
+        "a conventional road through a town goes with higher odds than an urban street",
+    ),
+    (
+        severity._facts,
+        [
+            set_rows(
+                "q3_location_sensitivity",
+                {
+                    "outcome": "fatal",
+                    "specification": "missing_folded",
+                    "zone": "interurban road",
+                    "road": "conventional",
+                },
+                "odds_ratio",
+                20.0,
+            )
+        ],
+        "the other specifications that keep the outcome out agree on the conventional interurban",
+    ),
+    (
+        severity._facts,
+        [
+            set_rows(
+                "q3_zone_strata",
+                {
+                    "outcome": "fatal",
+                    "stratum": "street",
+                    "predictor": "crash_type",
+                    "level": "head-on collision",
+                },
+                "or_high",
+                9.0,
+            )
+        ],
+        "on urban streets a head-on collision goes with a death less strongly than on interurban",
+    ),
+    (
+        severity._facts,
+        [set_rows("q3_level_ratios", {"stratum": "street"}, "ratio_low", 0.95)],
+        "on urban streets alone a run-off goes with a death more strongly than a pedestrian",
+    ),
+    (
+        severity._facts,
+        [
+            set_rows(
+                "q3_level_ratios", {"stratum": "all zones", "outcome": "fatal"}, "ratio_high", 1.05
+            )
+        ],
+        "over all zones a pedestrian struck goes with a death more strongly than a run-off",
+    ),
+    # Lower odds of a death on wet roads and at junctions, the Catalan flag read the other way.
+    (
+        severity._facts,
+        [
+            set_rows(
+                "dgt_audit_junction_coding",
+                {"catalan": True, "year": last},
+                "junction_flag_inverted",
+                False,
+            )
+        ],
+        "the junction flag is no longer inverted in the Catalan provinces alone, from one year to",
+    ),
+    (
+        severity._facts,
+        [_term("junction", "at a junction", "or_high", 1.05)],
+        "a junction goes with lower odds of a death",
+    ),
+    (
+        severity._facts,
+        [_adverse("full", "wet", "or_high", 1.05)],
+        "a wet surface goes with lower odds of a death in the full model",
+    ),
+    (
+        severity._facts,
+        [_adverse("street", "at a junction", "or_high", 1.05)],
+        "the junction association is present in every variant",
+    ),
+    (
+        severity._facts,
+        [_adverse("street", "wet", "or_high", 1.05)],
+        "the wet-surface odds ratio is below 1 in every variant that has it",
+    ),
+    (
+        severity._facts,
+        [
+            set_rows(
+                "q3_junction_coding",
+                {"region": "Catalonia", "year": 2019},
+                "share_flagged_at",
+                0.6,
+            )
+        ],
+        "as published, the Catalan share coded at a junction jumps at the break",
+    ),
+    (
+        severity._facts,
+        [
+            set_rows(
+                "q3_junction_coding",
+                {"region": "Catalonia", "year": last},
+                "share_at_junction",
+                0.7,
+            )
+        ],
+        "corrected, the Catalan share at a junction is close to the rest of Spain's",
+    ),
+    (
+        severity._facts,
+        [
+            set_rows(
+                "q3_junction_sensitivity",
+                {"outcome": "fatal", "treatment": "flip", "fit": "full"},
+                "recoded",
+                1,
+            )
+        ],
+        "the model reads the flag the other way round in the inverted years alone",
+    ),
+    (
+        severity._facts,
+        [
+            set_rows(
+                "q3_junction_sensitivity",
+                {"outcome": "fatal", "treatment": "as published", "fit": "full"},
+                "odds_ratio",
+                0.5,
+            )
+        ],
+        "the flag as published gives the odds ratio closest to 1",
+    ),
+    (
+        severity._facts,
+        [set_rows("q3_calibration", {"decile": last, "outcome": "fatal"}, "observed", 0.5)],
+        "overall and in the top tenth the fitted probabilities of both regressions are close",
+    ),
+]
+
+
+def _catalan(dimension: str, label: str, column: str, value: float) -> TableChange:
+    rows = {"dimension": dimension, "label": label}
+    return set_rows("cat_fatal_share", rows, column, value)
+
+
+CATALONIA: list[Case] = [
+    # The fatal share by zone, vehicle, light and junction.
+    (
+        regional._catalonia_facts,
+        [_catalan("zone", "urban street", "share", 0.03)],
+        "interurban crashes are almost three times as often fatal as urban ones",
+    ),
+    (
+        regional._catalonia_facts,
+        [_catalan("unit type involved", "pedestrian", "share", 0.9)],
+        "crashes involving a heavy vehicle have the highest fatal share of any vehicle",
+    ),
+    (
+        regional._catalonia_facts,
+        [_catalan("unit type involved", "motorcycle", "ci_high", 0.9)],
+        "crashes involving a motorcycle are less often fatal than average",
+    ),
+    (
+        regional._catalonia_facts,
+        [_catalan("lighting", "night, no street lighting", "share", 0.1)],
+        "unlit night crashes are the most often fatal",
+    ),
+    (
+        regional._catalonia_facts,
+        [_catalan("intersection", "inside a junction", "ci_high", 0.3)],
+        "crashes away from a junction are more often fatal than crashes inside one",
+    ),
+    # It rises with the posted speed limit up to a limit.
+    (
+        regional._catalonia_facts,
+        [_catalan("posted speed limit", "posted 120 km/h", "events", 100)],
+        "the fatal share is level, within chance, from one posted limit up",
+    ),
+    (
+        regional._catalonia_facts,
+        [_catalan("posted speed limit", "posted 60 km/h", "ci_high", 0.5)],
+        "below that limit the fatal share rises with the limit",
+    ),
+    (
+        regional._catalonia_facts,
+        [_catalan("speed limit", "posted 10-30 km/h", "share", 0.3)],
+        "the band of the figure that holds the limit below the level",
+    ),
+    # Fewest crashes in one year inside the period, most per resident in one province.
+    (
+        regional._catalonia_facts,
+        [set_rows("cat_frequency", {"year": 2010, "zone": "urban"}, "crashes", 0)],
+        "the yearly count falls to its lowest inside the period",
+    ),
+    (
+        regional._catalonia_facts,
+        [
+            set_rows(
+                "cat_per_resident_province_year",
+                {"year": 2015, "demarcation": "Barcelona"},
+                "crashes_fatal_or_serious_per_100k_residents",
+                1e3,
+            )
+        ],
+        "the same province has the highest rate per resident in every year",
+    ),
+]
+
+
+def _barcelona(table: str, dimension: str, level: str, column: str, value: float) -> TableChange:
+    rows = {"dimension": dimension, "level": level}
+    return set_rows(f"bcn_{table}_severity_share", rows, column, value)
+
+
+def _trade_numbers(people: pd.DataFrame) -> pd.DataFrame:
+    """The car drivers' and the motorcyclists' numbers of people, one for the other: the total,
+    which the page checks against the records, stays the same."""
+    road_users = people[people.dimension == "road user"].reset_index().set_index("level")
+    car, motorcycle = (road_users["index"][f"{kind} driver"] for kind in ("car", "motorcycle"))
+    people.loc[[car, motorcycle], "n"] = people.loc[[motorcycle, car], "n"].to_numpy()
+    return people
+
+
+BARCELONA: list[Case] = [
+    (
+        regional._barcelona_facts,
+        [_barcelona("person", "road user", "motorcycle driver", "share", 0.9)],
+        "pedestrians have the highest share of any road user",
+    ),
+    (
+        regional._barcelona_facts,
+        [("bcn_person_severity_share", _trade_numbers)],
+        "car drivers are the largest group of road users in the person records",
+    ),
+    (
+        regional._barcelona_facts,
+        [_barcelona("crash", "crash type", "head-on collision", "share", 0.5)],
+        "among crash types with enough crashes, a pedestrian struck has the highest share",
+    ),
+    (
+        regional._barcelona_facts,
+        [_barcelona("crash", "crash type", "rear-end collision", "ci_high", 0.5)],
+        "rear-end collisions are less often serious than the average crash",
+    ),
+]
+
+
+def _scores(subset: object, column: str, value: float) -> TableChange:
+    rows = {"subset": subset, "estimator": "model"}
+    return set_rows("sev_rolling_scores", rows, column, value)
+
+
+def _heavy_vehicle(base: str, column: str, value: float) -> TableChange:
+    rows = {"input": "users", "level": "heavy_vehicle", "base": base}
+    return set_rows("sev_contrasts", rows, column, value)
+
+
+CATALAN_MODEL: list[Case] = [
+    # A heavy vehicle goes with about twice the fatal share.
+    (
+        models._facts,
+        [
+            set_rows(
+                "sev_sensitivity",
+                {
+                    "input": "users",
+                    "level": "heavy_vehicle",
+                    "variant": lambda variant: variant != "published",
+                },
+                "ratio",
+                3.0,
+            )
+        ],
+        "in every variant",
+    ),
+    (
+        models._facts,
+        [set_rows("sev_contrasts", {"input": "road", "base": "interurban"}, "ratio", 3.0)],
+        "a heavy vehicle brings the largest",
+    ),
+    (
+        models._facts,
+        [
+            set_rows(
+                "sev_contrasts",
+                {"input": "weather", "level": "heavy_rain_snow", "base": "interurban"},
+                "ratio",
+                0.1,
+            )
+        ],
+        "a heavy vehicle has the largest contrast of any input the two-way table leaves out",
+    ),
+    (
+        models._facts,
+        [
+            set_rows(
+                "sev_stability",
+                {"input": "users", "level": "heavy_vehicle", "subset": "2010-2016"},
+                "ratio_low",
+                0.9,
+            )
+        ],
+        "of the worked examples, only heavy rain or snow",
+    ),
+    # It matched the overall share and ranks crashes better than a table, but only moderately.
+    (
+        models._facts,
+        [
+            set_rows(
+                "sev_rolling_scores",
+                {
+                    "subset": "2016-2023",
+                    "estimator": lambda name: name.isin(["model", "model_without_province_option"]),
+                },
+                "roc_auc",
+                0.85,
+            )
+        ],
+        "the model ranks crashes only moderately well",
+    ),
+    (
+        models._facts,
+        [_scores("2016-2023", "mean_predicted", 0.2)],
+        "the pooled estimates are calibrated on the nested test, within the project's rule",
+    ),
+    (
+        models._facts,
+        [_scores(lambda subset: subset.str.contains("-"), "calibration_slope", 0.7)],
+        "the pooled estimates are calibrated on the nested test, within the project's rule",
+    ),
+    (
+        models._facts,
+        [_scores("zone: interurban", "roc_auc", 0.6)],
+        "the model ranks interurban crashes best, urban ones less well",
+    ),
+    (
+        models._facts,
+        [_scores("zone: interurban", "roc_auc", 0.9)],
+        "the pooled score is above every zone's",
+    ),
+    (
+        models._facts,
+        [set_rows("sev_calibration", {"estimator": "model", "group": last}, "positives", 1)],
+        "the model separates the extremes better",
+    ),
+    (
+        models._facts,
+        [
+            set_rows(
+                "sev_comparison",
+                {"estimator": "boosted_trees", "metric": "roc_auc_minus_model"},
+                "high",
+                0.05,
+            )
+        ],
+        "the trees rank no more than slightly better",
+    ),
+    (
+        models._facts,
+        [
+            set_rows(
+                "sev_tests",
+                {"experiment": lambda experiment: experiment.str.startswith("temporal")},
+                "roc_auc",
+                0.5,
+            )
+        ],
+        "in every held-out test the model ranks the held-out crashes above the table",
+    ),
+    # The estimates matched the later years overall, but not in every province. Without a miss, the
+    # check on what the left-out crashes explain of the misses fails first.
+    (
+        models._facts,
+        [
+            _scores(lambda subset: subset.str.contains(":"), "observed_low", 0.0),
+            _scores(lambda subset: subset.str.contains(":"), "observed_high", 1.0),
+        ],
+        "with the left-out crashes scored under either network rule, the interurban misses fall",
+    ),
+]
+
+
+def _per_km_18_29(table: str, column: str, value: float) -> TableChange:
+    rows = {"group": "18-29"}
+    if table == "risk_national_rates":
+        rows["method"] = national.CENTRAL_METHOD
+    else:
+        rows["measure"] = "involved per km"
+    return set_rows(table, rows, column, value)
+
+
+def _once_involved(column: str, value: float) -> TableChange:
+    return set_rows("risk_severity_and_licences", {"group": "75+"}, column, value)
+
+
+HOME: list[Case] = [
+    # Road deaths.
+    (
+        overview._deaths,
+        [_by_year(2013, "deaths_30d", 2500)],
+        "deaths fell by about three quarters to the steep fall's end",
+    ),
+    (
+        overview._deaths,
+        [set_rows("longrun_segments", {"measure": "count", "start": 2003}, "end", 2012)],
+        "the steepest segment of the count ends where the last starts",
+    ),
+    (
+        overview._deaths,
+        [set_rows("longrun_segments", {"measure": "count", "start": 2003}, "high", 0.001)],
+        "the count fell in the steepest segment",
+    ),
+    (
+        overview._deaths,
+        [_by_year(2025, "deaths_30d", 1500)],
+        "deaths have not fallen since the steep fall ended",
+    ),
+    (
+        overview._deaths,
+        [
+            set_rows(
+                "longrun_projection_sensitivity",
+                {"measure": "count", "variant": "main"},
+                "annual_change_low",
+                0.002,
+            )
+        ],
+        "the last segment refitted alone rises without a clear trend",
+    ),
+    # Drivers.
+    (
+        overview._drivers,
+        [_per_km_18_29("risk_national_rates", "involved_ratio_low", 1.9)],
+        "the youngest drivers are involved more per km on every assumption",
+    ),
+    (
+        overview._drivers,
+        [_per_km_18_29("risk_national_ranges", "range_min", 1.1)],
+        "the youngest drivers are involved more per km on every assumption",
+    ),
+    (
+        overview._drivers,
+        [_once_involved("killed_ratio_low", 1.9)],
+        "drivers aged 75 and over die far more often once involved, clearly",
+    ),
+    (
+        overview._drivers,
+        [_once_involved("killed_ratio_same_sex_low", 1.9)],
+        "and between drivers of the same sex",
+    ),
+    # Recorded speed.
+    (
+        overview._speed,
+        [_speed("adjusted", "ratio_low", 0.9)],
+        "more deaths per crash where speed is recorded, clearly",
+    ),
+    (
+        overview._speed,
+        [_speed("adjusted", "year", "2016-2022")],
+        "the pooled ratios and the adjusted one cover the same years",
+    ),
+    (
+        overview._speed,
+        [_speed("motorway", "ratio_low", 0.9)],
+        "every road type has more deaths per crash where speed is recorded",
+    ),
+    (
+        overview._speed,
+        [_speed("dual_carriageway", "ratio_low", 1.01)],
+        "clearly on all but dual carriageways, whose interval reaches below one",
+    ),
+    (
+        overview._speed,
+        [_speed("other_interurban", "rate_ratio", 9.0)],
+        "the lowest ratio is on dual carriageways and the highest on urban streets",
+    ),
+    (
+        overview._speed,
+        [_speed("adjusted", "rate_ratio", 1.0)],
+        "the adjusted ratio lies between the road-type ratios",
+    ),
+    # Heavy vehicles in Catalonia.
+    (
+        overview._heavy_vehicles,
+        [_heavy_vehicle(overview.AVERAGE_BASE, "ratio_low", 1.4)],
+        "a heavy vehicle about doubles the fatal share, clearly",
+    ),
+    (
+        overview._heavy_vehicles,
+        [_heavy_vehicle("interurban", "ratio", 2.3)],
+        "averaged over every crash, as for the model page's reference crash",
+    ),
+]
+
+
+def _audited(fields: object, column: str, value: object) -> TableChange:
+    return set_rows("dgt_audit_regional", {"field": fields}, column, value)
+
+
+SOURCES: list[Case] = [
+    # Provinces record some fields unevenly.
+    (
+        sources._audit,
+        [_audited(lambda field: field.str.len() > 0, "comparable_across_provinces", False)],
+        "some fields are recorded alike and some are not",
+    ),
+    (
+        sources._audit,
+        [
+            _audited(
+                lambda field: field.str.startswith("PRIORI_"), "comparable_across_provinces", True
+            )
+        ],
+        "the right-of-way fields are not recorded alike across provinces",
+    ),
+    (
+        sources._audit,
+        [
+            _audited(
+                lambda field: field.str.startswith("PRIORI_"),
+                "province_max_without_inverted_junction_years",
+                0.0,
+            )
+        ],
+        "without the inverted years the right-of-way fields are still recorded unevenly",
+    ),
+]
+
+HEADLINES = [
+    *LONG_RUN,
+    *SEASONS,
+    *POINTS,
+    *VEHICLES,
+    *FACTORS,
+    *SEVERITY,
+    *CATALONIA,
+    *BARCELONA,
+    *CATALAN_MODEL,
+    *HOME,
+    *SOURCES,
+]
+
+
+@pytest.mark.skipif(
+    not all(
+        (TABLES_DIR / f"{table}.csv").exists()
+        for _, changes, _ in HEADLINES
+        for table, _ in changes
+    ),
+    reason="run the pipeline first (`python scripts/analyse.py all` and the steps before it)",
+)
+@pytest.mark.parametrize("section, changes, claim", HEADLINES, ids=names(HEADLINES))
+def test_a_headline_claim_stops_its_page_when_its_table_no_longer_holds_it(
+    mutate: Callable[[str, Change], None],
+    section: Callable[[], object],
+    changes: list[TableChange],
+    claim: str,
+) -> None:
+    assert claim in why_stopped(mutate, section, changes)
+
+
+def test_the_home_page_calls_only_the_first_year_s_deaths_an_estimate(monkeypatch) -> None:
+    # The deaths of the first year were estimated by DGT from the deaths within 24 hours, and the
+    # sentence says so of that year alone: the count at the end of the steep fall is a count.
+    claim = "the first year's deaths are DGT's estimate and the steep fall's end is counted"
+    first = int(_table("risk_annual_panel").year.min())
+    count = _table("longrun_segments").query("measure == 'count'")
+    steep_end = int(count.loc[count.annual_change.idxmin(), "end"])
+    assert first < overview.DEATHS_30D_COUNTED_FROM <= steep_end
+    for counted_from in (first, steep_end + 1):
+        monkeypatch.setattr(overview, "DEATHS_30D_COUNTED_FROM", counted_from)
+        with pytest.raises(ValueError, match=claim):
+            overview._deaths()
+
+
+def test_the_home_page_checks_the_motorcycles_ratio_it_prints(monkeypatch) -> None:
+    # The vehicles page's own check, on every year, stops the build before the home page's: the
+    # home page reads that page's facts, so its check is driven through them.
+    f = vehicles._facts()
+    monkeypatch.setattr(
+        overview, "_vehicle_facts", lambda: SimpleNamespace(**{**vars(f), "bike_per_km": 4.9})
+    )
+    with pytest.raises(ValueError, match="motorcycles are in fatal crashes far more often per km"):
+        overview._vehicles()

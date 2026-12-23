@@ -531,7 +531,7 @@ def _factor_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
 FOREST_LEVELS = {"autovía": "dual carriageway"}
 # A level with more than this share of its crashes in one recording regime's records
 # (``models.REGIMES``) is named in the caption beside its odds ratio refitted without them, as the
-# severity page's ``MAX_REGIME_SHARE`` notes Table 1's rows.
+# severity page's ``MAX_REGIME_SHARE`` notes the rows of its table of locations.
 CONCENTRATED_SHARE = 0.5
 
 
@@ -655,7 +655,7 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         "Odds ratios of a death from a year-adjusted logistic regression of injury crashes, "
         f"against reference levels (hollow markers), with 95% intervals{no_interval}, Spain, "
         f"{years.min()}–{years.max()}; zone and road type describe a location only together; "
-        "Table 1 reads each location on its own crashes"
+        "the location table reads each on its own crashes"
         + note
         + ("; missing-value levels are fitted, not drawn" if len(nuisance) else "")
         + unread_note

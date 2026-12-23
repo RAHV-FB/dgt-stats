@@ -17,12 +17,15 @@
     note: root.querySelector("[data-note]"),
   };
   var announce = T.announcer(root.querySelector("[data-status]"));
+  var groupFields = root.querySelector("[data-groups]");
   var data = null;
   var PER_KM = { involved_per_km: true, killed_per_km: true };
   var DIFFERENT = "Choose two different groups to compare them.";
 
+  // The menu gives each measure its short name, which the closed list shows whole; the chart
+  // carries the full one.
   function measures() {
-    var list = data.age.map(function (m) { return { value: m.id, label: m.label }; });
+    var list = data.age.map(function (m) { return { value: m.id, label: m.menu }; });
     if (field("mode").value === "sex") {
       return list.filter(function (m) { return PER_KM[m.value] || data.sex.observed[m.value]; });
     }
@@ -34,8 +37,6 @@
     return null;
   }
   function ratio(v) { return T.number(v, 2); }
-  // Ratios per kilometre to one decimal, as the drivers page prints them.
-  function perKm(v) { return T.number(v, 1); }
   function ageLabel(g) { return data.age_labels[g]; }
   function drivers(g) { return "drivers aged " + ageLabel(g); }
 
@@ -43,14 +44,28 @@
     var mode = field("mode").value;
     T.options(field("measure"), measures(), keep ? undefined : "involved_per_km");
     var m = measure();
-    var sex = mode === "sex";
+    var sex = mode === "sex", bands = sex && !PER_KM[m.id];
     show("a", !sex); show("b", !sex);
-    show("band", sex && !PER_KM[m.id]);
-    if (!sex) {
-      var groups = data.ages.filter(function (g) { return m.groups[g]; }).map(function (g) { return { value: g, label: ageLabel(g) }; });
-      T.options(field("a"), groups, keep ? undefined : "18-29");
-      T.options(field("b"), groups, keep ? undefined : data.reference);
-    }
+    show("band", bands);
+    // Men against women per kilometre is at 18 and over: no group is left to choose.
+    groupFields.hidden = sex && !bands;
+    if (!sex) chooseGroups(m, keep);
+  }
+
+  // The age groups a measure offers. A choice it still offers is kept. One it does not goes back to
+  // its list's first choice or, where the other list holds that, to the first group that differs,
+  // so that a change of measure never leaves a group compared with itself.
+  function chooseGroups(m, keep) {
+    var first = { a: "18-29", b: data.reference };
+    var offered = data.ages.filter(function (g) { return m.groups[g]; });
+    var chosen = keep ? { a: field("a").value, b: field("b").value } : { a: first.a, b: first.b };
+    [["a", "b"], ["b", "a"]].forEach(function (pair) {
+      if (offered.indexOf(chosen[pair[0]]) >= 0) return;
+      chosen[pair[0]] = [first[pair[0]]].concat(offered).filter(function (g) { return g !== chosen[pair[1]]; })[0];
+    });
+    var items = offered.map(function (g) { return { value: g, label: ageLabel(g) }; });
+    T.options(field("a"), items, chosen.a);
+    T.options(field("b"), items, chosen.b);
   }
 
   // The figures a chart draws, as a table that a screen reader can read in full. A table takes
@@ -95,11 +110,11 @@
     var groups = data.ages.filter(function (g) { return m.groups[g]; });
     var bars = groups.map(function (g) {
       var e = m.groups[g];
-      return { label: ageLabel(g), value: e.value, low: e.low, high: e.high,
+      return { label: ageLabel(g), value: e.value, low: e.low, high: e.high, shown: g === data.reference ? "1" : e.ratio,
         rangeLow: e.range_low, rangeHigh: e.range_high, muted: g !== a && g !== b };
     });
     var description = m.label + " by age, as a ratio to drivers aged " + ageLabel(data.reference);
-    T.barChart(out.chart, { bars: bars, format: perKm, log: true, reference: 1, style: "dot",
+    T.barChart(out.chart, { bars: bars, log: true, reference: 1, style: "dot",
       xLabel: "Times the rate of drivers aged " + ageLabel(data.reference) + " (log scale). Line: 95% sampling interval; band: range under other assumptions.",
       description: description });
     // The table quotes every group, the conditional ones included, so its caption carries the
@@ -152,14 +167,18 @@
   function renderSex(m) {
     if (PER_KM[m.id]) {
       var k = data.sex.per_km[m.id];
-      // The headline says what the ratio establishes; the detail gives its interval and range.
+      // The headline says what the ratio establishes; the detail gives its interval and range, and
+      // the ratio at equal age. The chart draws the ratios the text states, and no other.
       out.headline.textContent = k.sentence;
       out.detail.textContent = k.detail + (k.by_age ? " " + k.by_age : "");
-      var bar = function (label, e) { return { label: label, value: e.ratio, low: e.low, high: e.high, rangeLow: e.range_low, rangeHigh: e.range_high }; };
-      var bars = [bar("18 and over", k)].concat(data.ages.filter(function (g) { return k.groups[g]; }).map(function (g) { return bar(k.groups[g].label, k.groups[g]); }));
-      T.barChart(out.chart, { bars: bars, format: ratio, log: true, reference: 1, style: "dot",
+      var about = m.label + ", men against women, at 18 and over" + (k.by_age ? " and by age" : "");
+      T.barChart(out.chart, { bars: k.rows.map(function (e) {
+        return { label: e.label, value: e.ratio, low: e.low, high: e.high, rangeLow: e.range_low, rangeHigh: e.range_high, shown: e.shown };
+      }), log: true, reference: 1, style: "dot",
         xLabel: "Ratio of men to women (log scale). Line: 95% sampling interval; band: range across the regional profiles.",
-        description: m.label + ", men against women, at 18 and over and by age" });
+        description: about });
+      figures(about + ".", ["Age", "Times women's rate", "95% sampling interval", "Range across the regional profiles"],
+        k.rows.map(function (e) { return [e.label, e.shown, e.interval, e.range]; }));
       out.note.textContent = "Estimate for Spain, " + data.year + ", private-car drivers aged 18 and over.";
       return;
     }
@@ -167,11 +186,15 @@
     var f = function (v) { return T.number(v, m.decimals); };
     var part = function (who, x) { return who + " " + f(x[0]) + " (95% interval " + f(x[1]) + "–" + f(x[2]) + ")"; };
     out.headline.textContent = band.label + ": " + part("men", band.men) + ", " + part("women", band.women) + " " + m.scale + ".";
-    out.detail.textContent = "Men against women: " + ratio(band.ratio[0]) + " times (95% interval " + ratio(band.ratio[1]) + "–" + ratio(band.ratio[2]) + ").";
-    T.barChart(out.chart, { bars: [
-      { label: "Men", value: band.men[0], low: band.men[1], high: band.men[2] },
-      { label: "Women", value: band.women[0], low: band.women[1], high: band.women[2] },
-    ], format: f, xLabel: m.label + ", " + band.label + ". Line: 95% interval.", description: m.label + ", men and women aged " + band.label });
+    out.detail.textContent = "Men against women: " + ratio(band.ratio[0]) + " times (95% interval " + ratio(band.ratio[1]) + "–" + ratio(band.ratio[2]) + ")." +
+      (band.equal_age ? " " + band.equal_age : "");
+    var pair = [["Men", band.men], ["Women", band.women]];
+    var description = m.label + ", men and women aged " + band.label;
+    T.barChart(out.chart, { bars: pair.map(function (p) { return { label: p[0], value: p[1][0], low: p[1][1], high: p[1][2] }; }),
+      format: f, xLabel: m.label + ", " + band.label + ". Line: 95% interval.", description: description });
+    figures(description + ".", ["Sex", "Rate " + m.scale, "95% interval"], pair.map(function (p) {
+      return [p[0], f(p[1][0]), f(p[1][1]) + "–" + f(p[1][2])];
+    }));
     out.note.textContent = "Observed, Spain, " + data.sex.years + " pooled, private-car drivers.";
   }
 

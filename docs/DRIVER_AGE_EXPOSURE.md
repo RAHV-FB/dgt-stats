@@ -171,19 +171,17 @@ age group. The first three are crossed; the last two are each tried alone, since
 extremes with every other choice would compound them. The table also names what produces each end. A
 range is the spread of the alternatives tried; it is not a confidence interval and not a bound, and
 other choices would widen it. It also leaves out each alternative's own sampling error. One rule
-reads every age group: where every alternative puts a ratio on one side of 1, the end nearest 1 is
-scaled by the relative 95% sampling interval of the profile it rests on (the regional profile its
-label names, or the central average; `risk_national_rates`, involvement at the same ages, at 65 and
-over for 65-74 and 75 and over), and where that takes the end to 1 the direction is only suggested
-(`exposure_risk/ranges.py`, `end_reach`). Involvement measures that error for deaths per kilometre
-too, since the chance in the death counts is common to every alternative and is in the central
-interval. The sampling interval holds every such choice fixed; it comes from resampling respondents
-within strata (and households for Madrid) crossed with Poisson error in the crash counts, and is
-probably too narrow because the public files carry neither the sampling units nor the calibration of
-the weights. As the interval of an equal-weight average of the two surveys it is also narrower than
-either survey's own, and it does not measure how far either region stands for Spain: at 30-44 and at
-65 and over the two surveys' estimates differ by more than chance, and only the range covers that
-difference.
+reads every age group and both measures: where every alternative puts a ratio on one side of 1, the
+end nearest 1 is scaled by the relative 95% sampling interval of the profile it rests on (the
+regional profile its label names, or the central average; `risk_national_rates`, the same measure at
+the same ages, at 65 and over for 65-74 and 75 and over), and where that takes the end to 1 the
+direction is only suggested (`exposure_risk/ranges.py`, `end_reach`). The sampling interval holds
+every such choice fixed; it comes from resampling respondents within strata (and households for
+Madrid) crossed with Poisson error in the crash counts, and is probably too narrow because the
+public files carry neither the sampling units nor the calibration of the weights. As the interval of
+an equal-weight average of the two surveys it is also narrower than either survey's own, and it does
+not measure how far either region stands for Spain: at 30-44 and at 65 and over the two surveys'
+estimates differ by more than chance, and only the range covers that difference.
 
 What the tables show: the direction at 18-29 holds under every alternative, its lowest end staying
 above 1 within the sampling error of the profile it comes from (the rest of the province alone). At
@@ -192,8 +190,9 @@ licence holder, whose own 95% sampling interval reaches 1, so the direction is o
 and over as a whole the range includes 1; at 65-74 the sampling interval lies above 1 but the range
 includes 1, so a difference is not established; and for 75 and over, on the splits tried, the range
 lies above 1 but its lower end rests on one part of the Barcelona area alone, so the direction is
-only suggested (next section). Deaths per kilometre at 18-29 and at 65 and over stay above 1 by the
-same rule.
+only suggested (next section). Deaths per kilometre at 65 and over stay above 1 by the same rule; at
+18-29 every alternative lies above 1 too, but the lowest rests on the rest of the province alone,
+whose own sampling error in deaths takes it to 1, so there the direction is only suggested.
 
 ## Drivers aged 75 and over
 

@@ -2525,9 +2525,13 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     first = int(counts.index.min())
     assert "fell by about three quarters" in sections["Main findings"]
     assert (
-        f"{components._fmt_int(counts.loc[first])} people died in {first}, "
-        f"{components._fmt_int(counts.loc[steep_end])} in {steep_end}"
-    ) in sections["Main findings"]
+        f"{components._fmt_int(counts.loc[first])} people died in {first} (DGT's estimate), "
+        f"{components._fmt_int(counts.loc[steep_end])} in {steep_end} and "
+        f"{components._fmt_int(counts.iloc[-1])} in {counts.index.max()}"
+    ) in components.html.unescape(sections["Main findings"])
+    # DGT estimated the first year's deaths within 30 days from those within 24 hours; the other
+    # two counts it made, so the sentence says it of the first alone.
+    assert first < risk_trends.DEATHS_30D_COUNTED_FROM <= steep_end
     # The heavy-vehicle ratio is the model's average over the recorded crashes, with the scope
     # of its interval, not the ratio of one reference crash presented as general.
     heavy = (
@@ -2586,15 +2590,13 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     assert len(body) < 8_500
 
 
-def test_any_closing_synthesis_follows_the_evidence(built: Path) -> None:
-    # A page keeps a closing synthesis only where it adds to the summary; where it has one, the
-    # synthesis is the last thing in the argument, not a box in the middle of it.
+def test_no_page_closes_with_a_synthesis(built: Path) -> None:
+    # The summary at the top carries a page's result, and no page repeats it in a box after the
+    # evidence.
     for slug in ANALYSIS_PAGES + ("severity", "policy") + REGIONAL_PAGES:
         text = (built / f"{slug}.html").read_text(encoding="utf-8")
-        body = text[text.find("<main>") : text.find("</main>")]
-        assert body.count('<div class="conclusion">') <= 1, slug
-        if '<div class="conclusion">' in body:
-            assert body.rfind('<div class="conclusion">') > body.rfind("<table>"), slug
+        assert '<p class="summary">' in text, slug
+        assert not re.search(r'class="[^"]*\bconclusion\b', text), slug
 
 
 def test_supporting_pages_name_their_group(built: Path) -> None:
@@ -3013,11 +3015,7 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
         "estimated from the six years alone, on five degrees of freedom, so these intervals use "
         "Student's t on those degrees of freedom rather than the normal quantile"
     ) in notes
-    # At most one closing synthesis, and only after the evidence; no generic heading.
-    conclusions = text.count('<div class="conclusion">')
-    assert conclusions <= 1
-    if conclusions:
-        assert text.rfind("</table>") < text.find('<div class="conclusion">')
+    # No section of its own interprets the numbers after the evidence.
     assert "Interpretation" not in text
 
 
@@ -3977,9 +3975,9 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
     # The notes say how the table reads the locations and name each row whose own odds ratio and
     # the sum of its two terms lie outside each other's interval, with both.
     assert (
-        "Table 1 of the page reads each location from the regressions refitted with the two as "
-        "one factor" in notes
-    )
+        'The page\'s <a href="severity.html#type-and-location">table of zone and road type '
+        "together</a> reads each location from the regressions refitted with the two as one factor"
+    ) in notes
     own, terms = fatal.or_low.notna(), fatal.or_low_terms.notna()
     apart = fatal[
         (own & ~fatal.odds_ratio_terms.between(fatal.or_low, fatal.or_high))
@@ -4004,7 +4002,7 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
     road = {"autovía": "dual carriageway"}.get(neither.iloc[0].road, neither.iloc[0].road)
     assert f"neither reading of “{neither.iloc[0].zone}, {road}” has an interval" in notes
     # The specifications and the refits without each set of records read the locations the same
-    # way: their model rows are Table 1's.
+    # way: their model rows are those of the page's table.
     specifications = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
     used = specifications[specifications.used.astype(bool)].set_index(["outcome", "zone", "road"])
     regimes = pd.read_csv(TABLES_DIR / "q3_regime_locations.csv")
@@ -4041,7 +4039,7 @@ def test_a_table_1_row_added_up_from_its_two_terms_stops_the_build(
 
     def change(table: pd.DataFrame) -> pd.DataFrame:
         # One location of the regression for a death read off the sum of its zone and road-type
-        # terms, as Table 1 used to be, in place of its own level.
+        # terms, as the page's table used to be, in place of its own level.
         row = table.index[(table.outcome == "fatal") & ~table.is_reference.astype(bool)][-1]
         for own, summed in (
             ("odds_ratio", "odds_ratio_terms"),
@@ -4240,10 +4238,10 @@ def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None
         "few provinces)" in caption
     )
     # Zone and road type are drawn as two terms, whose sum does not describe every location: the
-    # severity page's Table 1 reads each location on its own crashes.
+    # severity page's table of locations reads each on its own crashes.
     assert (
-        "zone and road type describe a location only together; Table 1 reads each location on its "
-        "own crashes"
+        "zone and road type describe a location only together; the location table reads each on "
+        "its own crashes"
     ) in caption
     assert "zone and road type are read together" not in caption
     for row in held.itertuples():

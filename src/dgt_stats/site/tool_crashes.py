@@ -6,13 +6,15 @@ are the non-empty cells of year x autonomous community x road type x crash type,
 compactly as ``tools/crash-explorer.json``: one label list per dimension and each row as the
 positions of its labels followed by its counts. The page script (``assets/crash-explorer.js``)
 adds up the rows the reader selects; the interval of a fatal share is the Wilson interval of
-``Tools.wilson`` with the normal quantile published here. The moves between road types it names
-come from the table that lists them under coding breaks on the methodology page
-(``dgt_audit_road_breaks``), the other changes of the latest records it names from the table of
-those changes (``dgt_audit_recodings``), and the records that code the crash type their own way,
-with their years and what they do in them, from the claims of ``dgt_coding``
-(``crash_type_codings``, on ``dgt_audit_place_coding`` and ``dgt_audit_fall_coding``, and
-``city_checks``, on ``dgt_audit_city_coding``).
+``Tools.wilson`` with the normal quantile published here. It names how the records code the crashes
+of a selection, in the years selected, and does so too where no crash is counted, since a coding can
+be what empties the selection. The moves between road types it names come from the table that lists
+them under coding breaks on the methodology page (``dgt_audit_road_breaks``), the other changes of
+the latest records from the table of those changes (``dgt_audit_recodings``), the records with
+placeholders for the crash's circumstances from the explorer's own column of their deaths, and the
+records that code the crash type their own way, with their years and what they do in them, from the
+claims of ``dgt_coding`` (``crash_type_codings``, on ``dgt_audit_place_coding`` and
+``dgt_audit_fall_coding``, and ``city_checks``, on ``dgt_audit_city_coding``).
 """
 
 from __future__ import annotations
@@ -45,8 +47,8 @@ OUTCOMES = (
     ("crashes", "Injury crashes"),
     ("fatal", "Fatal crashes"),
     ("deaths", "Deaths within 30 days"),
-    ("fatal_share", "Fatal crashes per 100 crashes"),
-    ("deaths_rate", "Deaths per 100 crashes"),
+    ("fatal_share", "Fatal per 100 injury crashes"),
+    ("deaths_rate", "Deaths per 100 injury crashes"),
     ("user", "Deaths of one road-user group"),
 )
 BREAKDOWNS = (
@@ -598,15 +600,51 @@ def _codes(group: str) -> str:
     return f"code{'s' if len(numbers) > 1 else ''} {_join(items)}"
 
 
-def _recodings() -> dict[str, object]:
+def _recodings(table: pd.DataFrame) -> dict[str, object]:
     """The changes of DGT's latest records that the data page lists apart from the moves between
     road groups (``data._recodings``) and that touch the explorer's counts: the years whose records
     code Barcelona's rondes as urban roads, the crashes on them inside the city with the road type
-    of an urban street, and the years whose Basque records hold far fewer crashes in towns while
-    their interurban crashes hold steady."""
+    of an urban street; the years whose Basque records hold far fewer crashes in towns while
+    their interurban crashes hold steady; and the records with placeholders for the crash's
+    circumstances (``dgt_coding.placeholder_records``), whose region's they are, as an owner, and
+    their years. The explorer's table must hold as many of those records' deaths each year as the
+    data page's table of changes, one a record, so that the deaths of a selection say how many of
+    the records it holds. A note links to the changes of its last selected year, and the data page
+    sets out those of the records' latest year alone, so none of the lists may hold another year."""
     recodings = read_table("dgt_audit_recodings")
     rondes = sorted(int(year) for year in recodings[recodings.rondes_read_interurban > 0].year)
-    return {"rondes": rondes, "basque": _basque_falls(recodings)}
+    basque = _basque_falls(recodings)
+    held = recodings.set_index("year")
+    records, deaths = held.placeholder_records, held.placeholder_deaths
+    cells = table[table[crash_cells.PLACEHOLDER_DEATHS] > 0]
+    years = sorted(int(year) for year in cells.year.unique())
+    yearly = table.groupby("year")[crash_cells.PLACEHOLDER_DEATHS].sum()
+    _require(
+        {
+            "each record with placeholders for the crash's circumstances holds one death": bool(
+                (records > 0).any()
+            )
+            and bool((records == deaths).all()),
+            "the explorer's table holds those deaths, each year, in one region's cells": bool(
+                yearly.reindex(deaths.index, fill_value=0).eq(deaths).all()
+            )
+            and cells.community.nunique() == 1,
+            "the data page sets out the changes of every year the notes link to": {
+                *rondes,
+                *(fall["year"] for fall in basque),
+                *years,
+            }
+            <= {int(recodings.year.max())},
+        }
+    )
+    return {
+        "rondes": rondes,
+        "basque": basque,
+        "placeholders": {
+            "name": regions.possessive(str(cells.community.iloc[0])),
+            "years": years,
+        },
+    }
 
 
 def data_files() -> dict[str, object]:
@@ -640,7 +678,7 @@ def data_files() -> dict[str, object]:
             "catalonia": dimensions["regions"].index("Catalonia"),
             "basque": dimensions["regions"].index("Basque Country"),
             "breaks": _coding_breaks(table, dimensions),
-            "recodings": _recodings(),
+            "recodings": _recodings(table),
             "typeRegimes": _type_regimes(table, dimensions["regions"]),
             "minSupport": MIN_SUPPORT,
             "z": float(stats.norm.ppf(0.975)),
@@ -718,8 +756,10 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "set deaths against vehicles and distance driven.</p>"
         "<p>Region is the autonomous community of the province where the crash happened. Road "
         f"types group DGT's road codes: urban streets are {_codes('urban_street')}, "
-        f"conventional roads {_codes('conventional')}, whether they have one carriageway or "
-        f'two, dual carriageways (<span lang="es">autovías</span>) {_codes("dual_carriageway")}, '
+        f"conventional roads {_codes('conventional')} (roads for motor vehicles, "
+        '<span lang="es">vías para automóviles</span>, and conventional roads with one '
+        'carriageway or two), dual carriageways (<span lang="es">autovías</span>) '
+        f"{_codes('dual_carriageway')}, "
         f"motorways {_codes('motorway')}, and other roads {_codes('other')} (service roads, "
         "slip roads, local tracks, enclosed areas, cycle paths and roads DGT records only as "
         "“other”). Some regions' records move crashes from one road type to another from one "
@@ -734,10 +774,11 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "years, and Barcelona city's give it according to the outcome. The methodology lists "
         'under <a href="data.html#coding-breaks">coding breaks</a> the moves between road types '
         "that a rule finds, saying what the rule can miss, and the records with a crash-type "
-        "coding of their own; a note under the result names the listed moves and records that a "
-        "selection includes, and the "
+        "coding of their own; notes under the result name the listed moves and records that a "
+        "selection includes, in the years selected, and the "
         f'<a href="data.html#coding-{changed}">changes in the records of {changed}</a> that touch '
-        "its counts. Deaths of riders of personal mobility vehicles count under others and not "
+        "its counts, and stay where no crash is counted, since a coding can leave a selection "
+        "empty. Deaths of riders of personal mobility vehicles count under others and not "
         "specified.</p>"
         f"<p>{_city_years()}</p>"
         f'<p>The <a href="tables/{TABLE}">full table (CSV)</a> has one row per year, region, '
