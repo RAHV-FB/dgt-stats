@@ -186,12 +186,12 @@ The methodology report, the technical document and the 2025 executive summary ca
 name no rights holder. The first is the work of the IERMB's team, now Institut Metròpoli. The other
 two say that the ATM promotes the survey. The technical document says that Institut Metròpoli
 carries it out; the summary credits Institut Opinòmetre with the fieldwork, and Institut Metròpoli
-with its supervision, the processing of the data and their analysis (page 78). If Institut Metròpoli
-kept the rights, they are contents that are not the ATM's own, and their publication on the website
-does not entitle others to use them. Whether they may be redistributed here is therefore an open
-question. This project has obtained no permission for them, and the repository's owner may ask the
-ATM. They are used only to check the processing of the survey, its universes and samples, and for
-the dates of its 2025 fieldwork, and no table reproduces them.
+with its supervision, the coding and processing of the data and the analysis of the results (page
+78). If Institut Metròpoli kept the rights, they are contents that are not the ATM's own, and their
+publication on the website does not entitle others to use them. Whether they may be redistributed
+here is therefore an open question. This project has obtained no permission for them, and the
+repository's owner may ask the ATM. They are used only to check the processing of the survey, its
+universes and samples, and for the dates of its 2025 fieldwork, and no table reproduces them.
 
 ### Dates of last update
 
