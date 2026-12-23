@@ -785,11 +785,14 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     notes = (
         "<p>The counts are the injury crashes the police recorded in DGT's crash records, "
-        f"{first}–{last}: crashes in which at least one person was killed or injured "
+        f"{first}–{last}: crashes in which at least one person was killed or injured. DGT's "
+        "definition counts an injured person who was not in hospital for more than 24 hours only "
+        "if the health services attended them "
         '(<a href="data.html#definitions">definitions</a>). A fatal crash is one with at least '
         "one death within 30 days. Shares are among recorded injury crashes, not rates per "
         'person, vehicle or kilometre driven; the <a href="long-run.html">long-run trends</a> '
-        "set deaths against vehicles and distance driven.</p>"
+        "set deaths against residents, road fuel sold and, on interurban roads, the kilometres "
+        "measured.</p>"
         "<p>Region is the autonomous community of the province where the crash happened. The "
         "towns whose crashes its records cover can change from one year to the next. Road "
         f"types group DGT's road codes: urban streets are {_codes('urban_street')}, "

@@ -474,6 +474,39 @@ def test_the_page_says_what_the_conventional_road_codes_are_and_names_its_rates_
 
 
 @needs_table
+def test_the_page_gives_dgt_s_definition_of_an_injury_and_the_long_run_page_s_denominators() -> (
+    None
+):
+    from dgt_stats.site import tool_crashes
+
+    page = tool_crashes.page_crash_explorer({})
+    text = " ".join(re.sub(r"<[^>]+>", "", page).split())
+    # Not everyone hurt counts: DGT's definition, in the words of the definitions it links to.
+    rule = (
+        "counts an injured person who was not in hospital for more than 24 hours only if the "
+        "health services attended them"
+    )
+    assert (
+        "crashes in which at least one person was killed or injured. DGT's definition "
+        f"{rule} (definitions). A fatal crash is one with at least one death within 30 days."
+    ) in text
+    site = PROJECT_ROOT / "site"
+    definitions = (site / "data.html").read_text(encoding="utf-8")
+    assert rule in " ".join(definitions.split())
+    # The long-run trends divide deaths by residents and by road fuel, and on interurban roads by
+    # the kilometres measured there; no table of theirs divides them by vehicles.
+    assert (
+        "the long-run trends set deaths against residents, road fuel sold and, on interurban "
+        "roads, the kilometres measured."
+    ) in text
+    index = pd.read_csv(TABLES_DIR / "risk_index.csv")
+    deaths = index[index.outcome == "deaths_30d"]
+    assert set(deaths.denominator) == {"count", "residents", "road_fuel"}
+    kilometres = pd.read_csv(TABLES_DIR / "longrun_km_panel.csv")
+    assert {"deaths_interurban", "vehicle_km"} <= set(kilometres.columns)
+
+
+@needs_table
 def test_the_data_file_names_the_latest_records_changes() -> None:
     from dgt_stats.site import tool_crashes
 
