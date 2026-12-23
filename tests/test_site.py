@@ -483,11 +483,12 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     assessed = others.within_full_interval.notna()
     assert others[assessed].within_full_interval.eq(True).all()
     assert (
-        "Without each of the other three sets the odds ratio of every recorded circumstance in "
-        "the regression for a death that has an interval stays inside the full model's" in notes
+        "Without each of the other three sets the regression for a death keeps each recorded "
+        "circumstance's odds ratio inside the full model's interval, where there is one" in notes
     )
     assert (
-        "keeps the odds ratio of every recorded circumstance that has an interval inside it" in text
+        "the regression for a death keeps each recorded circumstance's odds ratio inside its "
+        "interval, where it has one" in text
     )
     # The one recorded circumstance without an interval is named on both pages, with its move.
     zone = others[~assessed]

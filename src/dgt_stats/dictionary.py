@@ -2394,7 +2394,7 @@ TABLES: dict[str, Table] = {
             "empty where either level has no interval.",
             "ratio_high": "Upper end of that interval.",
             "p_value": "Two-sided p-value of the difference of the two log odds ratios "
-            "(clustered).",
+            "(clustered); empty where the ratio has no interval.",
             "n": "Crashes the fit is fitted on. The interurban fits leave out the crashes that "
             "q3_zone_strata's entry names.",
             "events": "Of them, crashes with the outcome.",

@@ -1531,8 +1531,8 @@ def page_severity(captions: dict[str, str]) -> str:
         f"{_count(f.madrid_zone_after)} after. Refitted without those records, without the "
         "Basque Country's or "
         f"without Andalusia's of {f.first_year}–{features.EARLY_REGIME_LAST_YEAR}, the "
-        "regression for a death keeps the odds ratio of every recorded circumstance that has an "
-        "interval inside it. The urban-motorway zone has none, and moves most, from "
+        "regression for a death keeps each recorded circumstance's odds ratio inside its interval, "
+        "where it has one. The urban-motorway zone has none, and moves most, from "
         f"{float(madrid_zone.odds_ratio):.2f} to {float(madrid_zone.odds_ratio_without):.2f} "
         f"without Madrid city's records ({notes}).</p>"
     )
@@ -2267,9 +2267,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{float(without(('surface', 'wet')).odds_ratio_without):.2f} and the junction odds "
         f"ratio {float(without(('junction', 'at a junction')).odds_ratio_without):.2f}, both "
         "still below 1.</p>"
-        "<p>Without each of the other three sets the odds ratio of every recorded "
-        "circumstance in the regression for a death that has an interval stays inside the full "
-        "model's. The urban-motorway zone has none, and moves most, from "
+        "<p>Without each of the other three sets the regression for a death keeps each recorded "
+        "circumstance's odds ratio inside the full model's interval, where there is one. The "
+        "urban-motorway zone has none, and moves most, from "
         f"{float(madrid_zone.odds_ratio):.2f} to {float(madrid_zone.odds_ratio_without):.2f} "
         f"without Madrid city's records. {nuisance_text}{location_text} "
         '(<a href="tables/q3_regime_locations.csv">zone and road type with and without each '

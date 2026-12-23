@@ -48,10 +48,10 @@ PROFILE_YEAR = str(MICRODATA_YEARS[-1])
 MIN_EVENT_PROVINCES = 20
 # A fit that no longer has a finite estimate stops the run (:func:`_check_fit`,
 # :func:`_refuse_thin_reference`). Across every fit of ``scripts/model.py`` the log odds ratio
-# furthest from 0 is 2.4, and where two levels part the outcomes between them it runs past 20; the
-# smallest reciprocal condition number of the scaled information matrix is 5e-5, with a term for
-# each province, against 1e-7 to 1e-9 there; and no reference cell holds fewer than 471 crashes
-# with the outcome.
+# furthest from 0 is 2.4, and in trial fits where two levels part the outcomes between them it runs
+# to between 10.7 and 22; the smallest reciprocal condition number of the scaled information matrix
+# is 5e-5, with a term for each province, against 2e-9 to 1e-7 in those trials; and no reference
+# cell holds fewer than 471 crashes with the outcome.
 MAX_LOG_ODDS = 10.0
 MIN_RCOND = 1e-6
 MIN_REFERENCE_CRASHES = 10
