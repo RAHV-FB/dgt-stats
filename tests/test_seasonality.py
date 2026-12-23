@@ -126,6 +126,9 @@ def test_lockdown_compares_each_month_with_the_same_month_before() -> None:
     ).all()
 
 
+# The panel has no scatter, so that the comparison can be exact, and the month model fits it
+# exactly, which statsmodels reports as perfect separation.
+@pytest.mark.filterwarnings("ignore:Perfect separation or prediction detected")
 def test_lockdown_compares_per_day_so_the_leap_day_is_no_rise(monkeypatch) -> None:
     # Deaths and fuel proportional to the days in the month: per day nothing changes, and February
     # 2020, which had 29 days, is not a twenty-eighth above the Februaries of 2017-2019. The panel
@@ -268,6 +271,8 @@ def test_month_effect_windows_leave_out_one_year_at_a_time() -> None:
     )
 
 
+# As above: a panel with no scatter, which the model fits exactly.
+@pytest.mark.filterwarnings("ignore:Perfect separation or prediction detected")
 def test_raw_month_effects_allow_for_the_length_of_the_month(monkeypatch) -> None:
     # Deaths proportional to the days in the month, with no other seasonality: per day, every
     # month is the same, and February is not low just for being short.

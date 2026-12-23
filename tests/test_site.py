@@ -2502,15 +2502,13 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     assert len(body) < 8_500
 
 
-def test_any_closing_synthesis_follows_the_evidence(built: Path) -> None:
-    # A page keeps a closing synthesis only where it adds to the summary; where it has one, the
-    # synthesis is the last thing in the argument, not a box in the middle of it.
+def test_no_page_closes_with_a_synthesis(built: Path) -> None:
+    # The summary at the top carries a page's result, and no page repeats it in a box after the
+    # evidence.
     for slug in ANALYSIS_PAGES + ("severity", "policy") + REGIONAL_PAGES:
         text = (built / f"{slug}.html").read_text(encoding="utf-8")
-        body = text[text.find("<main>") : text.find("</main>")]
-        assert body.count('<div class="conclusion">') <= 1, slug
-        if '<div class="conclusion">' in body:
-            assert body.rfind('<div class="conclusion">') > body.rfind("<table>"), slug
+        assert '<p class="summary">' in text, slug
+        assert not re.search(r'class="[^"]*\bconclusion\b', text), slug
 
 
 def test_supporting_pages_name_their_group(built: Path) -> None:
@@ -2929,11 +2927,7 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
         "estimated from the six years alone, on five degrees of freedom, so these intervals use "
         "Student's t on those degrees of freedom rather than the normal quantile"
     ) in notes
-    # At most one closing synthesis, and only after the evidence; no generic heading.
-    conclusions = text.count('<div class="conclusion">')
-    assert conclusions <= 1
-    if conclusions:
-        assert text.rfind("</table>") < text.find('<div class="conclusion">')
+    # No section of its own interprets the numbers after the evidence.
     assert "Interpretation" not in text
 
 

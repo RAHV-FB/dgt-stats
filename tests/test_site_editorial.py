@@ -235,8 +235,12 @@ def test_pages_carry_no_template_furniture(built: dict[str, str]) -> None:
     for slug in LIVE:
         main = _main(built[slug])
         assert 'class="figures"' not in main and 'class="keyfig"' not in main, slug
-        for heading in ("Conclusion", "Interpretation", "Limits"):
-            assert f"<h2>{heading}</h2>" not in main, (slug, heading)
+        headings = {
+            re.sub(r"<[^>]+>", "", heading).strip()
+            for heading in re.findall(r"<h2\b[^>]*>(.*?)</h2>", main, re.S)
+        }
+        assert not headings & {"Conclusion", "Interpretation", "Limits"}, slug
+        assert headings or slug in components.TOOL_SLUGS, slug
         prose = main.replace('<p class="eyebrow">Spain · supporting analysis</p>', "")
         assert "upporting analysis" not in prose, slug
         if slug not in components.TOOL_SLUGS:
