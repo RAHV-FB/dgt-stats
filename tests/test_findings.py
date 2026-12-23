@@ -155,26 +155,24 @@ def test_the_summer_answer_is_a_count_and_leaves_the_risk_open() -> None:
     section = _section_text(3)
     left_out = components._join([str(year) for year in f.left_out])
 
-    def months(exposure: str, of: str) -> str:
+    def summer(exposure: str) -> str:
         """The three summer months against the average month, each with its interval, which lies
         above it; in no other month does the interval do so."""
         rows = {month: f.effect(exposure, month) for month in range(1, 13)}
         assert [month for month, row in rows.items() if float(row.low) > 1] == [7, 8, 9]
-        july, august, september = (
-            f"{rows[month].rate_ratio:.2f}{words} ({rows[month].low:.2f}–{rows[month].high:.2f})"
-            for month, words in ((7, of), (8, ""), (9, ""))
+        return components._join(
+            [
+                f"{rows[month].rate_ratio:.2f} ({rows[month].low:.2f}–{rows[month].high:.2f})"
+                for month in (7, 8, 9)
+            ]
         )
-        return f"{july}, August {august} and September {september}."
 
-    per_day = months("none", " times the average month's deaths per day")
     assert section.startswith(
         "## 3. When in the year are deaths highest? In July, August and September. - **Strong.** "
-        f"Over {f.first}–{f.last} without {left_out}, July had {per_day}"
+        f"Over {f.first}–{f.last} without {left_out}, deaths per day in July, August and "
+        f"September were {summer('none')} times the average month's. - **Moderate.** Per tonne of "
+        f"fuel they were {summer(seasons.FUEL)}."
     )
-    assert (
-        "**Moderate.** Per tonne of road fuel sold, the same months exceed the average: July "
-        f"{months(seasons.FUEL, ' times')}"
-    ) in section
     assert "not only because" not in section
     assert section.endswith("so whether summer is riskier per kilometre is unknown. ")
 

@@ -50,10 +50,9 @@ Main limit: urban streets and municipal roads, whose kilometres are not measured
 
 In July, August and September.
 
-- **Strong.** Over 2014–2025 without 2020 and 2021, July had 1.20 times the average month's deaths
-  per day (1.14–1.26), August 1.12 (1.06–1.18) and September 1.11 (1.06–1.17).
-- **Moderate.** Per tonne of road fuel sold, the same months exceed the average: July 1.11 times
-  (1.06–1.17), August 1.09 (1.04–1.15) and September 1.10 (1.04–1.16).
+- **Strong.** Over 2014–2025 without 2020 and 2021, deaths per day in July, August and September
+  were 1.20 (1.14–1.26), 1.12 (1.06–1.18) and 1.11 (1.06–1.17) times the average month's.
+- **Moderate.** Per tonne of fuel they were 1.11 (1.06–1.17), 1.09 (1.04–1.15) and 1.10 (1.04–1.16).
 - **Not established.** A fall in deaths per unit of traffic in the April 2020 lockdown. Against the
   Aprils of 2017–2019, deaths fell 68% and road fuel sold 58%, deaths per tonne 24% (−48% to +10%).
   Diesel, nearly all lorries' fuel, fell 54% and petrol 76%, changing what a tonne stood for.

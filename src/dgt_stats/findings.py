@@ -315,25 +315,23 @@ def _seasons() -> list[str]:
         },
     )
 
-    def ratio(row: pd.Series, of: str = "") -> str:
-        """A month against the average month, with its interval: '1.11 times (1.06–1.17)'."""
-        return f"{_times(row.rate_ratio, 2)}{of} ({_ci(row.low, row.high, 2)})"
+    def ratios(*rows: pd.Series) -> str:
+        """Months against the average month, each with its interval: '1.11 (1.06–1.17) and …'."""
+        return _join([f"{_times(row.rate_ratio, 2)} ({_ci(row.low, row.high, 2)})" for row in rows])
 
     # The months above the average month are the same per day and per tonne of fuel (the page's
     # checks): July, August and September.
+    summer = _join([MONTHS[month - 1] for month in f.day_above])
     claims = [
         _claim(
             "Strong",
-            f"Over {f.first}–{f.last} without {_join([str(year) for year in f.left_out])}, "
-            f"{MONTHS[6]} had "
-            + ratio(f.july, " times the average month's deaths per day")
-            + f", {MONTHS[7]} {ratio(f.august)} and {MONTHS[8]} {ratio(f.effect('none', 9))}.",
+            f"Over {f.first}–{f.last} without {_join([str(year) for year in f.left_out])}, deaths "
+            f"per day in {summer} were {ratios(f.july, f.august, f.effect('none', 9))} times the "
+            "average month's.",
         ),
         _claim(
             "Moderate",
-            "Per tonne of road fuel sold, the same months exceed the average: "
-            f"{MONTHS[6]} {ratio(july, ' times')}, {MONTHS[7]} {ratio(august)} and "
-            f"{MONTHS[8]} {ratio(f.effect(seasons.FUEL, 9))}.",
+            f"Per tonne of fuel they were {ratios(july, august, f.effect(seasons.FUEL, 9))}.",
         ),
         _claim(
             "Not established",
@@ -349,7 +347,7 @@ def _seasons() -> list[str]:
     return _section(
         3,
         "When in the year are deaths highest?",
-        f"In {_join([MONTHS[month - 1] for month in f.day_above])}.",
+        f"In {summer}.",
         claims,
         "road fuel sold, not kilometres driven, is the only monthly stand-in for traffic that "
         "covers all roads; petrol sold and toll-motorway traffic, peaking in August, disagree "
