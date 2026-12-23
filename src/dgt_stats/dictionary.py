@@ -993,7 +993,7 @@ TABLES: dict[str, Table] = {
         f"{risk_trends.BASE_YEAR}, with the change against {risk_trends.BASE_YEAR}. One row per "
         "outcome, denominator and year. The pages judge a change by the interval that allows "
         "for an ordinary year's variation (ratio_low_yty, ratio_high_yty); the Poisson intervals "
-        f"allow for chance alone, which the counts exceed. In the rows of {risk_trends.BASE_YEAR}, "
+        f"allow for chance alone. In the rows of {risk_trends.BASE_YEAR}, "
         "which compare the year with itself, the ratio and both its intervals are 1.",
         ("dgt", "ine", "cores"),
         {
@@ -1062,8 +1062,8 @@ TABLES: dict[str, Table] = {
         },
     ),
     "risk_dispersion": Table(
-        f"How much more each annual count scattered around its trend in {_SCATTER} than "
-        "Poisson chance allows. One row per outcome.",
+        f"How much each annual count scattered around its trend in {_SCATTER}, against what "
+        "Poisson chance alone gives. One row per outcome.",
         ("dgt",),
         {
             "outcome": _RISK_OUTCOMES,

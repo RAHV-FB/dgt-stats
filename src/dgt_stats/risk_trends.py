@@ -20,8 +20,9 @@ Two questions share this module because they share the denominators.
   ``long_run_projection_sensitivity`` shows how the reading of those years moves with the choices
   behind the projection, and ``long_run_projection_backtest`` how ranges built the same way fared
   before the pandemic: ``projection_coverage`` and ``held_horizon`` say how many years ahead they
-  held. A projected year is read against its range only that far ahead; the range assumes the
-  last segment went on, and further ahead it misses far more years than a 95% range would.
+  held. Further ahead a year outside its range is not called unusual, only given its distance
+  from the trend: the range assumes the last segment went on, and there it misses far more years
+  than a 95% range would. A year inside its range would be inside a wider one too.
   ``as_far_off`` counts the rebuilt projections at least as far off as a year, and
   ``outside_ranges`` reads them against the published ranges, which are narrower where the
   rebuilt ones were fitted to years that scattered more.
@@ -220,12 +221,12 @@ def annual_panel() -> pd.DataFrame:
 
 
 def year_to_year_dispersion(years: tuple[int, int] = SCATTER_YEARS) -> pd.DataFrame:
-    """How much more each annual count scatters around its trend than Poisson chance allows.
+    """How much each annual count scatters around its trend, against what Poisson chance gives.
 
     A log-linear Poisson trend is fitted to each outcome over ``years`` and the Pearson dispersion
-    is kept (at least 1). A dispersion of 8 means a year's count varies eight times as much as a
-    Poisson count of the same size: recording practice, weather and the calendar all move a year,
-    and the pure Poisson interval does not see them. Crashes, whose count depends on how
+    is kept (at least 1). A dispersion of 8 means that a year's count has eight times the variance
+    of a Poisson count of the same size: recording practice, weather and the calendar can all move
+    a year, and the pure Poisson interval does not see them. Crashes, whose count depends on how
     completely slight injuries are recorded, scatter far more than deaths. One row per numerator
     in ``OUTCOMES``.
 
@@ -270,8 +271,8 @@ def risk_index(base_year: int = BASE_YEAR) -> pd.DataFrame:
     ``ratio_to_base`` is (rate this year) / (rate in ``base_year``), with a log-normal interval
     that treats both counts as Poisson and the denominators as known (``ratio_poisson_low``,
     ``ratio_poisson_high``). For the count itself the "denominator" is 1 and the ratio is the
-    change in the count. Both pairs allow for chance alone, which the counts exceed, and are named
-    for it, so that a reuser does not read a change against them. ``ratio_low_yty`` and
+    change in the count. Both pairs allow for chance alone and are named for it, so that a reuser
+    does not read a change against them. ``ratio_low_yty`` and
     ``ratio_high_yty`` widen the ratio's interval by the numerator's ``year_to_year_dispersion``,
     so they cover an ordinary year's variation and not just Poisson chance; the pages read changes
     against these. Because that dispersion is estimated from seven years, they use the Student-t

@@ -244,11 +244,6 @@ OWN: list[Case] = [
     ),
     (
         findings._long_run,
-        [set_rows("risk_annual_panel", {"year": 1993}, "deaths_30d", 5500)],
-        "deaths fell by about three quarters to the end of the steep fall",
-    ),
-    (
-        findings._long_run,
         [set_rows("risk_annual_panel", {"year": 1998}, "crashes", 80000)],
         "both steps in the recorded injury-crash series lie inside the split's years",
     ),
@@ -380,6 +375,11 @@ LEFT_TO_THE_PAGE: list[Case] = [
     # 1. The long run
     (
         findings._long_run,
+        [set_rows("risk_annual_panel", {"year": 1993}, "deaths_30d", 5500)],
+        "deaths fell by about three quarters from the first year to the count's last turning point",
+    ),
+    (
+        findings._long_run,
         [_segment(2003, "end", 2012)],
         "each segment of the count's fall ends where the next starts",
     ),
@@ -420,7 +420,7 @@ LEFT_TO_THE_PAGE: list[Case] = [
     (
         findings._long_run,
         [_split("deaths_per_fuel_index", 35.0)],
-        "deaths fell by about three quarters",
+        "deaths per tonne of fuel fell by about three quarters",
     ),
     (
         findings._long_run,

@@ -106,7 +106,6 @@ def _long_run() -> list[str]:
     f = long_run._facts()
     deaths = f.panel.deaths_30d
     first, end, last = int(f.first), int(f.steep.end), int(f.last)
-    fall = 1 - float(deaths.loc[end]) / float(deaths.loc[first])
     per_tonne_fall = 1 - float(f.per_fuel)
     crash_gain = 1 - float(f.frequency)
     count_ratio = f.deaths.loc["count"]
@@ -118,18 +117,19 @@ def _long_run() -> list[str]:
     # all and without personal mobility and other vehicles, as far ahead as the last year.
     far_all, far_years = f.far_admissions["hospitalised_30d"]
     far_without, _ = f.far_admissions["hospitalised_without_pmv_other"]
-    # The page's checks behind the other claims. The count: "each segment of the count's fall ends
+    # The page's checks behind the other claims. The count: "deaths fell by about three quarters
+    # from the first year to the count's last turning point", "each segment of the count's fall ends
     # where the next starts", "the steep segment is the steepest and the count fell in it", "the
     # count refitted alone rises without a clear trend", "outside the pandemic years no year since
     # the count's last turning point has had fewer deaths", "no change in deaths lies beyond an
     # ordinary year", "deaths rose as a count", "a real rise of the size printed would be found as
     # often as the page says".
-    # Per tonne and its split: "deaths fell by about three quarters", "by injury crashes most of
-    # the fall is severity", "by admissions all of the fall is frequency". After the pandemic: "per
-    # fuel inside its range in the pandemic years and above the trend every year from a later year
-    # to the last", "per fuel projected from the count's last turning point: smaller gaps above the
-    # trend", "before the pandemic, ranges built this way held one year ahead and not two", "the
-    # rebuilt per-fuel projections were at least as far off as the last two years in most
+    # Per tonne and its split: "deaths per tonne of fuel fell by about three quarters", "by injury
+    # crashes most of the fall is severity", "by admissions all of the fall is frequency". After the
+    # pandemic: "per fuel inside its range in the pandemic years and above the trend every year from
+    # a later year to the last", "per fuel projected from the count's last turning point: smaller
+    # gaps above the trend", "before the pandemic, ranges built this way held one year ahead and not
+    # two", "the rebuilt per-fuel projections were at least as far off as the last two years in most
     # pre-pandemic readings", "each rebuilt per-fuel projection is read once at each of the last two
     # years' horizons", "per km inside and above trend in the last year". Admissions: "against
     # the base year, admissions rise beyond ordinary variation", "the admissions excess is just
@@ -142,7 +142,6 @@ def _long_run() -> list[str]:
         {
             "the steep fall ended: the refitted last segment's interval lies wholly above the "
             "steepest segment's": float(alone.annual_change_low) > float(f.steep.high),
-            "deaths fell by about three quarters to the end of the steep fall": 0.7 < fall < 0.8,
             "both steps in the recorded injury-crash series lie inside the split's years": int(
                 f.split_first
             )

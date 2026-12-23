@@ -249,11 +249,12 @@ one year ahead to as many as the latest year lies from 2019, and the ranges of a
 they missed no more years than chance leaves a 95% range (an exact binomial test at 5%). At one
 horizon each origin reads a different year, but neighbouring origins are fitted to nearly the same
 years and consecutive years depart from a trend together, so their misses are correlated and the
-test is approximate. Before the pandemic the ranges held one year ahead only, so a later year is
-read by its distance from the trend, and by how often the rebuilt projections were at least as far
-off at the same horizon, never as outside its range. The rebuilt ranges carry the scatter of their
-own years and were mostly wider than the published ones, so a year read against its range is also
-set against how far the rebuilt projections strayed as far ahead (`risk_trends.as_far_off`,
+test is approximate. Before the pandemic the ranges held one year ahead only, so beyond that a year
+outside its range is not called unusual, only given its distance from the trend, beside how often
+the rebuilt projections were at least as far off at the same horizon; a year inside its range would
+be inside a wider one too. The rebuilt ranges carry the scatter of their own years and were mostly
+wider than the published ones, so the year read as outside its range, one year ahead, is also set
+against how far the rebuilt projections strayed (`risk_trends.as_far_off`,
 `risk_trends.outside_ranges`). Because the choice of last segment moves the projection, the page
 shows more than one. Interurban deaths are fitted the same way from 2008 against the
 vehicle-kilometres the Ministry measures on interurban roads (`risk_trends.km_trend_check`), as a
