@@ -115,9 +115,10 @@ def _quotes(
     for match in found:
         for printed, value in zip(match.groups(), values, strict=True):
             number, decimals = float(printed.replace(",", "")), len(printed.partition(".")[2])
-            rounding = 0 if float(value).is_integer() else 0.5 * 10**-decimals
-            assert abs(number - value) <= rounding + within * abs(value) + 1e-9, (
-                f"{name}: {match[0]!r}, but the data give {value:g} for {printed}"
+            whole = float(value).is_integer()
+            apart = 0 if whole else 0.5 * 10**-decimals + within * abs(value)
+            assert abs(number - value) <= apart + 1e-9, (
+                f"{name}: {match[0]!r}, but the data give {value:.9g} for {printed}"
             )
 
 
@@ -796,9 +797,13 @@ def test_the_methods_give_the_refits_without_madrid_city_s_first_years() -> None
     )
     _quotes(
         METHODS,
-        "{}% of whose crashes are Madrid city's of 2016-2018, moves without those records from {} to "
-        "{} for a death and from {} to {} for a death or a hospitalisation",
+        "{}% of whose crashes are Madrid city's of 2016-2018, moves",
         _percent(fatal.crashes - fatal.crashes_without, fatal.crashes),
+    )
+    _quotes(
+        METHODS,
+        "moves without those records from {} to {} for a death and from {} to {} for a death or a "
+        "hospitalisation",
         *(fatal.odds_ratio, fatal.odds_ratio_without),
         *(serious.odds_ratio, serious.odds_ratio_without),
         within=REBUILT,
@@ -832,6 +837,8 @@ def test_the_driver_age_method_gives_the_survey_s_years_and_limits() -> None:
     far = bands.loc[("over 100 km", "16+")]
     assert far.model_to_measured > 1.25 and 24 <= far.sample_trips <= 60
     says("that band holds a few dozen trips, so over all bands the model is a little high")
+    reported = WORDS[len(_rows("emef_sensitivity", variant="distance"))]
+    says(f"are tried in the ranges ({reported} of them are reported in `emef_sensitivity`)")
 
 
 def test_the_driver_age_method_describes_the_transfer_to_spain() -> None:
