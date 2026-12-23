@@ -48,9 +48,10 @@ the national files against the published statistics is `reports/tables/validatio
    files in `data/staging`, `data/processed` and `data/features`; nothing is edited by hand.
 3. **A join needs a real key.** Records are joined only on an identifier both tables carry.
    Datasets without a shared identifier meet only at an aggregation level both really have, with
-   the definitions checked: Spain and year, province and year, road type and year in Catalonia, the
-   month in Barcelona city, or age group and sex where drivers are set against travel surveys. The
-   result is a comparison of aggregates, never a record-level link.
+   the definitions checked. Examples are Spain by month; Spain by year, alone or by type of road,
+   type of vehicle, or age band and sex; a province by year, alone or by age band and sex; road type
+   and year in Catalonia; the month in Barcelona city; and age group and sex where drivers are set
+   against travel surveys. The result is a comparison of aggregates, never a record-level link.
 4. **A denominator must match its numerator** in population, geography, scope and period. A
    national or provincial denominator is never attached to an individual crash or person.
 5. **Frequency, severity and risk are different questions.** Counts answer frequency; shares of an
@@ -81,8 +82,8 @@ not by itself a duplicate. There are no person records: no driver age, sex, alco
 The records count victims at 30 days and at 24 hours in separate columns: results use the 30-day
 counts, and the 24-hour ones serve the comparisons with the two regional sources and the checks of
 DGT's totals, recording and coding.
-Allowed: the code dictionary by code; aggregation to the levels of rule 3 and comparison with other
-aggregates at the same level.
+Allowed: the code dictionary by code; aggregation to a level that rule 3 allows and comparison with
+other aggregates at the same level.
 Forbidden: linking a crash to a Catalan or Barcelona record by date, place or counts; reading
 deaths by road-user type as vehicle involvement.
 
@@ -197,6 +198,9 @@ population denominator is held); any person-level use of the cause tables.
 
 The sources meet as aggregates only, and no record is matched in any of these comparisons:
 
+- DGT's national counts and licence holders, and the denominators that other bodies publish: INE's
+  residents, CORES's road fuel and the Ministry's measured traffic (deaths per resident, per tonne
+  of fuel and per measured kilometre; licence holders per resident);
 - the Catalan file and the DGT microdata by province and year (2016-2023; counts compared, 24-hour
   definition validated) and by year and road type (each source in its own coding);
 - the Catalan file per resident of the province, from INE (a rate per resident, not risk);

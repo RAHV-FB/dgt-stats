@@ -427,8 +427,9 @@ def _meeting(cat_dgt: pd.DataFrame) -> str:
         '(<a href="data.html#barcelona-dgt">methodology</a>). The Catalan severity model\'s '
         "inputs are recorded in no other source, so it is tested only within the Catalan file "
         f'(<a href="severity-models.html">{esc(TITLES["severity-models"])}</a>). The rates per '
-        "kilometre by driver age divide the number of drivers in each age group by the kilometres "
-        "that the travel surveys give the group "
+        "kilometre by driver age divide the number of drivers in each age group by the group's "
+        "kilometres: for Spain, DGT's car kilometres shared out between the ages by two travel "
+        "surveys; inside Barcelona, kilometres estimated from one of them "
         '(<a href="drivers.html">Drivers</a>).</p>'
     )
 

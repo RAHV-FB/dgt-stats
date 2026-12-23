@@ -37,6 +37,7 @@ from dgt_stats import (
     severity_model,
     vehicles,
 )
+from dgt_stats.dictionary import TABLES
 from dgt_stats.emef import distance, exposure, publication
 from dgt_stats.exposure_risk import barcelona, coverage, national
 from dgt_stats.site import models
@@ -402,6 +403,37 @@ def test_only_the_values_typed_from_documents_are_said_to_come_from_them() -> No
     )
     for name in (CONTRACT, README, METHODS):
         _quotes(name, "They are choices of this study, not values from a document")
+
+
+def test_the_contract_gives_examples_of_the_levels_at_which_sources_meet() -> None:
+    """Rule 3's levels are examples, because the tables use more than any list there would keep up
+    with. What the microdata allow refers to the rule, not to the list."""
+    _quotes(CONTRACT, "meet only at an aggregation level both really have, with the definitions")
+    _quotes(CONTRACT, "with the definitions checked. Examples are Spain by month; Spain by year,")
+    _quotes(
+        CONTRACT, "aggregation to a level that rule 3 allows and comparison with other aggregates"
+    )
+
+
+def test_the_documents_name_the_bodies_whose_figures_the_rates_divide_by() -> None:
+    sources = {name: set(entry.sources) for name, entry in TABLES.items()}
+    assert sources["risk_index"] >= {"dgt", "ine", "cores"}
+    assert sources["road_class_risk"] == {"dgt", "transportes"}
+    assert sources["risk_licence_18_29"] == {"dgt", "ine"}
+    _quotes(
+        CONTRACT,
+        "INE's residents, CORES's road fuel and the Ministry's measured traffic (deaths per "
+        "resident, per tonne of fuel and per measured kilometre; licence holders per resident)",
+    )
+    surveys = {"emef", "crtm"}
+    assert sources["risk_national_rates"] >= {"dgt", *surveys}
+    assert sources["risk_barcelona_rates"] & surveys == {"emef"}
+    _quotes(
+        "sources.html",
+        "for Spain, DGT's car kilometres shared out between the ages by two travel surveys; inside "
+        "Barcelona, kilometres estimated from one of them",
+        text=_plain(_page("sources")),
+    )
 
 
 def test_the_scripts_are_listed_in_the_order_they_run() -> None:
