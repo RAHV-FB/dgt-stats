@@ -72,13 +72,13 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
         f"ordinary year-to-year variation ({change(f.hosp.loc['road_fuel'])}), but not once the {made} "
         "comparisons made are allowed for;"
     ) in section
-    # Without personal mobility and other vehicles, admissions per tonne are within ordinary
+    # Without personal mobility and “other” vehicles, admissions per tonne are within ordinary
     # variation of the base year but still above their own falling trend: both readings, as on
     # the page, so the subset is not read as explaining the excess.
     without, trend = f.without, f.without_trend
     assert without.ratio_low_yty < 1 < without.ratio_to_base and trend.ratio_to_trend > 1
     assert (
-        "without riders of personal mobility and other vehicles, "
+        "without riders of personal mobility and “other” vehicles, "
         f"{components._fmt_pct(without.ratio_to_base - 1, 1)} ({change(without)}), within it."
     ) in section
     # The rise that the count of deaths would show is printed to the decimal at which the
@@ -330,6 +330,8 @@ def test_the_severity_sections_word_ratios_as_associations() -> None:
     section = _section_text(8)
     assert "dominate" not in findings.render().lower()
     assert "reference crash" not in section
+    # The fields the limit names are left unread in those records alone, and read elsewhere.
+    assert "the regressions read none of them there, nor the Catalan weather." in section
     assert (
         f"**Moderate.** In {f.first_year}–{f.last_year}, against a {f.reference_crash}, a "
         f"pedestrian struck has {f.pedestrian.odds_ratio:.1f} times the odds of a death "
