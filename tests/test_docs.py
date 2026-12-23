@@ -38,7 +38,7 @@ from dgt_stats import (
     vehicles,
 )
 from dgt_stats.emef import distance, exposure, publication
-from dgt_stats.exposure_risk import barcelona, national
+from dgt_stats.exposure_risk import barcelona, coverage, national
 from dgt_stats.site import models
 from dgt_stats.site.components import ALL_PAGES, SITE_URL
 from dgt_stats.site.numbers import MC_MARGIN
@@ -780,6 +780,20 @@ def test_the_methods_give_the_rules_and_the_shares_of_the_kilometre_estimates() 
             *(100 * weekends[settings]),
             within=REBUILT,
         )
+        _quotes(
+            name,
+            " weekend day or holiday is taken to carry {}% of a working day's driving at the first "
+            "setting and {}% at the second",
+            *(100 * ratio for ratio in national.NON_WORKING_RATIOS),
+        )
+    # The weekends' two shares are that assumption's: a working day's kilometres at the level of
+    # driving per resident of each setting, times its ratio and the days.
+    working, other = national.working_days()
+    for setting, ratio, level in zip(
+        settings, national.NON_WORKING_RATIOS, coverage.regional_factors(), strict=True
+    ):
+        assumed = parts.loc["working days", setting] / working * level * ratio * other
+        assert weekends[setting] == pytest.approx(assumed, rel=REBUILT)
 
 
 # The outcome these passages speak of is a death or a hospital admission within 24 hours.
@@ -971,6 +985,43 @@ def test_the_driver_age_method_gives_the_survey_s_years_and_limits() -> None:
     says(f"are tried in the ranges ({reported} of them are reported in `emef_sensitivity`)")
 
 
+def test_the_driver_age_method_states_its_assumptions() -> None:
+    says = partial(_quotes, DRIVER_AGE)
+    assert exposure.MULTIMODAL_SHARE == 0.5
+    says("Trips that combine driving with another vehicle count for half their distance in the")
+    says("cannot be reached in their duration at {} km/h door to door", exposure.BAND_SPEED_LIMIT)
+    says("no more than the duration allows at {} km/h door to door", exposure.UNBANDED_MAX_SPEED)
+    unbanded = exposure.TRIP_VARIANTS.values()
+    says(
+        "a bound of {} or of {} km/h, durations capped at "
+        f"{WORDS[int(max(v.get('max_minutes', 0) for v in unbanded)) // 60]} hours, no bound, and "
+        "leaving the trips out",
+        *sorted(v["max_speed"] for v in unbanded if "max_speed" in v),
+    )
+    assert [v["unbanded"] for v in unbanded if "unbanded" in v] == ["uncapped", "excluded"]
+    says("bound road distance by a door-to-door speed, {} or {} km/h", *exposure.BOUNDED_SPEEDS)
+    says(
+        "Of the work trips that the survey counts but does not describe, {}% at the first setting "
+        "and {}% at the second are taken to be trips as a car driver",
+        *(100 * share for share in exposure.PROFESSIONAL_CAR_SHARES),
+    )
+    # MOVILIA's trips whose main mode is a car or motorcycle, in Spain on an average weekend day
+    # and on an average working day.
+    trips = {}
+    for sheet, day in (("T61-1", "I. En día medio laborable"), ("T61-5", "V. En día medio de fin")):
+        table = pd.read_excel(national.MOVILIA_PATH, sheet, header=None)
+        labels = table[0].astype(str).str.strip()
+        assert labels.str.startswith(day).any() and list(table[3][11:13]) == ["Coche", "o moto"]
+        trips[sheet] = float(table[3][labels[labels == "Total"].index[0]])
+    ratio = trips["T61-5"] / trips["T61-1"]
+    says(
+        "MOVILIA 2006's {} trips by car or motorcycle, drivers and passengers together, on an "
+        "average weekend day for each one on a working day",
+        ratio,
+    )
+    assert national.NON_WORKING_RATIOS[0] < ratio < national.NON_WORKING_RATIOS[1]
+
+
 def test_the_driver_age_method_describes_the_transfer_to_spain() -> None:
     says = partial(_quotes, DRIVER_AGE)
     ranked = _table("risk_licence_18_29").dropna(subset="rank").sort_values("rank")
@@ -990,6 +1041,9 @@ def test_the_driver_age_method_describes_the_transfer_to_spain() -> None:
     parts = _table("risk_coverage").set_index("component")
     assert 0.45 < parts.loc["working days", "share_least_explained"] < 0.55
     says("its working days account for about half of DGT's car kilometres")
+    months = parts.loc["months outside the fieldwork"]
+    assert -0.02 < months.share_least_explained < months.share_most_explained < 0
+    says("the months outside the fieldwork take a little off")
     per_holder = _table("risk_older_per_licence_holder").set_index("sex")
     men, women = per_holder.loc["male"], per_holder.loc["female"]
     assert 0.45 < men.ratio_per_dgt_holder < 0.55

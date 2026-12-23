@@ -338,8 +338,10 @@ distance band bounded at another speed, with their durations capped, unbounded o
 stage of a trip with another vehicle counted as nothing or in full; fixed midpoints of the bands;
 and a road distance bounded by speed), and all the drivers of unrecorded age placed in one group.
 The kilometres the surveys do not cover are weighted as at the setting of `risk_coverage` that
-explains least. That setting gives the part no source explains its largest share, 27% of DGT's car
+explains least. That setting gives the part left unexplained its largest share, 27% of DGT's car
 kilometres, and the weekends and public holidays 15%, against 31% at the setting that explains most.
+These shares rest on assumptions, mainly this one: a weekend day or holiday is taken to carry 60% of
+a working day's driving at the first setting and 100% at the second.
 
 A working-day comparison inside Barcelona is separate evidence about a different population and
 cannot confirm or bound the national ratios. The estimates, their bootstrap intervals and the ranges
