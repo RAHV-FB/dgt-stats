@@ -136,7 +136,8 @@ def _long_run() -> list[str]:
     # the base year, admissions rise beyond ordinary variation", "the admissions excess is just
     # beyond ordinary variation", "without personal mobility and other vehicles, admissions per
     # tonne rose within ordinary variation", "admissions had been falling, and against that trend
-    # continued they are above it", "in at least one in twenty stretches".
+    # continued they are above it", "in at least one in twenty stretches". The limit: "kilometre
+    # trend starts at the first comparable year".
     _require(
         "long run",
         {
@@ -493,7 +494,9 @@ def _vehicles() -> list[str]:
     bike_pooled = float(f.bike_fatal.loc[f.span, "ratio_per_bn_km"])
     fatal_shares = f.truck_fatal_shares
     years = f"{f.first_year}–{f.last_year}"
-    # The one later year whose kilometres DGT estimated by the approach of the year compared.
+    # The one later year whose kilometres DGT estimated by the approach of the year compared, by
+    # the page's check "DGT's first kilometre exercise is the year compared here; of the later
+    # ones, the first followed the same approach and each one after it used another method".
     (later,) = f.later
     bike_later = f.bike_own.loc[later]
     per_vehicle = f.rates.fatal_involvement_per_100k_vehicles.map(_times)
@@ -668,6 +671,18 @@ def _circumstances() -> list[str]:
             f"({_ci(rain.or_low, rain.or_high)}).",
         ),
     ]
+    # The page's checks behind the limit. What the records fill in by the outcome: "the Catalan
+    # records give alignment unknown to almost every crash off urban streets without the outcome
+    # and to a minority of those with it", "in rain the Catalan records code most crashes with
+    # the outcome on a dry surface and almost all others on a wet one", "between 01:00 and 04:59
+    # the Catalan records code crashes with the outcome in daylight several times as often as the
+    # others", "Barcelona city's records give 'other crash type' to a far smaller share of the
+    # crashes with a death or a hospital admission within 24 hours than of the others, as no other
+    # place's do", "outside Catalonia the cells whose records fill a field in according to the
+    # outcome, with enough crashes, are each one named city's urban streets in one year". What the
+    # regressions leave unread there: "the not-read levels hold every Catalan crash and no other",
+    # "the regressions leave crash type unread in Barcelona city's crashes and no others", "the
+    # regressions leave unread exactly those cells' fields, every crash of each cell".
     return _section(
         8,
         "What goes with a death in Spain's injury crashes?",
@@ -733,6 +748,9 @@ def _catalonia() -> list[str]:
             f"through towns ({_times(through_model, 2)} against {_times(through_table, 2)}).",
         ),
     ]
+    # The limit, on the first of the two pages: "deaths after the first 24 hours are commoner after
+    # urban and pedestrian crashes, so a 30-day count lowers the ratio of the interurban fatal
+    # share to the urban-street one".
     return _section(
         9,
         "Which severe crashes in Catalonia were fatal?",
@@ -750,7 +768,8 @@ def _catalonia() -> list[str]:
 # ----------------------------------------------------------------------------- 9. Barcelona
 def _barcelona() -> list[str]:
     b = regional._barcelona_facts()
-    # Every claim of this section is one of the page's, whose checks stop the build first:
+    # Every claim of this section is one of the page's, whose checks stop the build first: "the
+    # person shares leave out only people with no recorded outcome and natural deaths",
     # "pedestrians are more often seriously hurt than car drivers", "motorcyclists are more often
     # seriously hurt than car drivers", "pedestrians and motorcyclists are far more often seriously
     # hurt than car drivers", "people aged 75 and over are more often seriously hurt than any
