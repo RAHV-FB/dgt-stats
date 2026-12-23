@@ -283,7 +283,8 @@ whether summer is riskier per kilometre. The 2020 lockdown months are compared p
 same months of 2017-2019, with a 95% interval for the change in deaths per tonne of fuel and the
 change against other baselines.
 
-**The 2006 points licence** ([policy](https://rahv-fb.github.io/dgt-stats/policy.html),
+**The 2006 points licence**
+([The 2006 points licence](https://rahv-fb.github.io/dgt-stats/policy.html),
 `policy.py`). A segmented Poisson regression of monthly deaths on a pre-trend, month-of-year terms,
 a level change at July 2006 and a slope change, fitted to January 2000 to November 2007 with
 quasi-Poisson standard errors; its residuals show no serial correlation, so no correction for it
@@ -368,7 +369,8 @@ change between years is read against the ratio's ordinary variation from year to
 intervals treat each vehicle as independent, although several vehicles of one type can be in the
 same crash, so they understate the uncertainty.
 
-**Speed and other recorded factors** ([factors](https://rahv-fb.github.io/dgt-stats/factors.html),
+**Speed and other recorded factors**
+([Speed and other recorded factors](https://rahv-fb.github.io/dgt-stats/factors.html),
 `factors.py`, `speed.py`). From DGT's speed-factor report and yearly tables: the share of crashes
 with each factor recorded, the share of deaths in crashes with speed recorded, and deaths per 100
 crashes with and without inappropriate speed on the same kind of road. The report covers all
@@ -388,7 +390,8 @@ each run is checked against a trend fitted with an interval. A change that moves
 zone in the same year, each by less than the rule's threshold, such as the 2015 step in recorded
 urban crashes, is not a jump in any of them.
 
-**Crash circumstances in Spain** ([severity](https://rahv-fb.github.io/dgt-stats/severity.html),
+**Crash circumstances in Spain**
+([Crash circumstances and fatal outcomes in Spain](https://rahv-fb.github.io/dgt-stats/severity.html),
 `features.py`, `models.py`, `scripts/model.py`). Logistic regressions on all injury crashes in the
 microdata, 2016-2025, give the odds that a crash is fatal or serious, given the zone, road type,
 crash type, junction, lighting, weather, surface, alignment, time of day, weekend, number of
@@ -519,8 +522,9 @@ within 2013-2015, and the zone, which the break does not touch, over every year.
 a measure of travel, so both describe severity among recorded crashes.
 
 **The Catalan severity model**
-([model page](https://rahv-fb.github.io/dgt-stats/severity-models.html), `severity_model.py`,
-`scripts/severity_model.py`; described in [`SEVERITY_MODEL.md`](SEVERITY_MODEL.md)).
+([Catalan crash severity model](https://rahv-fb.github.io/dgt-stats/severity-models.html),
+`severity_model.py`, `scripts/severity_model.py`; described in
+[`SEVERITY_MODEL.md`](SEVERITY_MODEL.md)).
 A penalised logistic model of whether a Catalan severe crash was fatal. It is evaluated by nested
 rolling origin: each year's penalty and specification are chosen on earlier years only. It is
 compared on unseen later years with a simple table of outcome shares by crash type and place, and
@@ -553,11 +557,11 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   labels, numbers and titles, and draw the same elements, each within a point of where the committed
   copy has it. In a separate job CI builds the site and `FINDINGS.md` from the committed tables and
   requires both to match the committed copies byte for byte.
-- No step writes the hand-written documents. `tests/test_docs.py` checks the README's questions
-  against `FINDINGS.md`, the quotations of rule 1 and of the EMEF 2021 report, the page names, and
-  the numbers of these documents that a committed table or a constant of the code holds, where the
-  comparison is cheap. A few other tests pin single statements. Nothing else checks the documents'
-  sentences against the code.
+- No step writes the hand-written documents. `tests/test_docs.py` checks their layout and links, the
+  README's questions against `FINDINGS.md`, the quotations of rule 1 and of the EMEF 2021 report,
+  the page names, the order of the scripts, and many of the numbers that a committed table or a
+  constant of the code also holds. A few other tests pin single statements. Nothing else checks the
+  documents' sentences against the code.
 - `pytest` runs the reconciliation, the data-contract, analysis, document and site tests.
   `pytest -m slow` checks every raw file against its checksum in `data/raw/manifest.csv`; CI does so
   before the pipeline. In CI a test that skips because a layer or table is missing fails instead

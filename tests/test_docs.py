@@ -1,0 +1,1838 @@
+"""The hand-written documents, checked against the tables, the code and one another.
+
+``docs/FINDINGS.md`` and the pages are generated, and their builders stop when a table no longer
+supports a guarded sentence. No step writes the documents in ``DOCUMENTS``, so only a test can
+notice when one of them stops agreeing with the rest of the repository. These check:
+
+- the layout (prose wrapped, no line that a reader would see as an item of a list by accident) and
+  the links;
+- what several documents say in common: the study's questions, rule 1 of the data contract and its
+  one exception, the names of the pages, the order of the scripts, and the files and tables listed;
+- many of the numbers the documents type. ``_quotes`` looks for a phrase with a number at every
+  ``{}`` and compares each number with the one a committed table or a constant of the code gives.
+
+Not every typed number is here: some come from the microdata or from a publisher's document, and no
+committed table holds them.
+"""
+
+from __future__ import annotations
+
+import html
+import math
+import re
+from collections.abc import Iterable
+from functools import lru_cache, partial
+
+import pandas as pd
+import pytest
+
+from dgt_stats import (
+    edm2018,
+    io_traffic,
+    paths,
+    policy,
+    risk_trends,
+    seasonality,
+    severity_model,
+    vehicles,
+)
+from dgt_stats.emef import distance, exposure, publication
+from dgt_stats.exposure_risk import barcelona, national
+from dgt_stats.site import models
+from dgt_stats.site.components import ALL_PAGES, SITE_URL
+from dgt_stats.site.numbers import MC_MARGIN
+
+GENERATED = "docs/FINDINGS.md"
+README = "README.md"
+CONTRACT = "docs/DATA_CONTRACT.md"
+DRIVER_AGE = "docs/DRIVER_AGE_EXPOSURE.md"
+SEVERITY = "docs/SEVERITY_MODEL.md"
+SOURCES = "docs/data_sources.md"
+METHODS = "docs/methodology.md"
+DATA = "data/README.md"
+REPORTS = "reports/README.md"
+SCRIPTS = "scripts/README.md"
+DOCUMENTS = (README, CONTRACT, DRIVER_AGE, SEVERITY, SOURCES, METHODS, DATA, REPORTS, SCRIPTS)
+WIDTH = 100
+WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split()
+CATALAN_PROVINCES = ("Barcelona", "Girona", "Lleida", "Tarragona")
+
+
+# ----------------------------------------------------------------- reading the documents
+
+
+@lru_cache(maxsize=None)
+def _text(name: str) -> str:
+    return (paths.PROJECT_ROOT / name).read_text(encoding="utf-8")
+
+
+@lru_cache(maxsize=None)
+def _flat(name: str) -> str:
+    """The document on one line, so that a phrase is found however it is wrapped."""
+    return " ".join(_text(name).split())
+
+
+@lru_cache(maxsize=None)
+def _page(slug: str) -> str:
+    return (paths.PROJECT_ROOT / "site" / f"{slug}.html").read_text(encoding="utf-8")
+
+
+def _plain(markup: str) -> str:
+    """The text of a piece of a page, on one line."""
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", markup)).split())
+
+
+def _prose(name: str) -> list[tuple[int, str]]:
+    """The numbered lines of a document outside its code blocks and tables."""
+    lines, fenced = [], False
+    for number, line in enumerate(_text(name).splitlines(), start=1):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced and not line.lstrip().startswith("|"):
+            lines.append((number, line))
+    return lines
+
+
+# ------------------------------------------------------------- the numbers they should hold
+
+# A number as the documents print it, not the head or the tail of another.
+NUMBER = r"(?<![\d.,])(\d+(?:,\d{3})*(?:\.\d+)?)(?!\d|[.,]\d)"
+# How far a fitted number may lie from the table's, as a share of it. CI runs these tests on the
+# tables its own machine has just rebuilt, and scripts/compare_reports.py accepts this much there.
+REBUILT = 1e-3
+
+
+def _quotes(
+    name: str, phrase: str, *values: float, within: float = 0, text: str | None = None
+) -> None:
+    """``phrase`` stands in the document with a number at each ``{}``, and wherever it stands each
+    of those numbers is the one ``values`` gives for it: a whole number exactly, any other rounded
+    to the decimals printed, give or take ``within`` of its size. ``text`` is read in place of the
+    document."""
+    pattern = NUMBER.join(re.escape(part) for part in phrase.split("{}"))
+    found = list(re.finditer(pattern, _flat(name) if text is None else text))
+    assert found, f"{name} does not say: {phrase}"
+    for match in found:
+        for printed, value in zip(match.groups(), values, strict=True):
+            number, decimals = float(printed.replace(",", "")), len(printed.partition(".")[2])
+            rounding = 0 if float(value).is_integer() else 0.5 * 10**-decimals
+            assert abs(number - value) <= rounding + within * abs(value) + 1e-9, (
+                f"{name}: {match[0]!r}, but the data give {value:g} for {printed}"
+            )
+
+
+@lru_cache(maxsize=None)
+def _table(name: str) -> pd.DataFrame:
+    return pd.read_csv(paths.TABLES_DIR / f"{name}.csv")
+
+
+def _rows(name: str, **where: object) -> pd.DataFrame:
+    """The rows of a committed table that hold these values, at least one."""
+    rows = _table(name)
+    for column, value in where.items():
+        rows = rows[rows[column] == value]
+    assert len(rows), (name, where)
+    return rows
+
+
+def _row(name: str, **where: object) -> pd.Series:
+    """The one row of a committed table that holds these values."""
+    rows = _rows(name, **where)
+    assert len(rows) == 1, (name, where)
+    return rows.iloc[0]
+
+
+def _percent(part, whole):
+    return 100 * part / whole
+
+
+def _over(values: pd.Series, first: int, last: int) -> tuple[float, float]:
+    """The lowest and the highest value of a run of years, for a series indexed by year."""
+    return values.loc[first:last].min(), values.loc[first:last].max()
+
+
+def _ends(years: Iterable[int]) -> tuple[int, int]:
+    """The first and the last of a run of years without a gap."""
+    run = sorted({int(year) for year in years})
+    assert run == list(range(run[0], run[-1] + 1)), run
+    return run[0], run[-1]
+
+
+def _span(years: Iterable[int]) -> str:
+    """Years as the documents print them: "2014-2019 and 2022-2025", "2014-2017, 2024 and 2025"."""
+    runs: list[list[int]] = []
+    for year in sorted({int(year) for year in years}):
+        if runs and year == runs[-1][-1] + 1:
+            runs[-1].append(year)
+        else:
+            runs.append([year])
+    parts = []
+    for run in runs:
+        parts += [f"{run[0]}-{run[-1]}"] if len(run) > 2 else map(str, run)
+    return " and ".join(filter(None, (", ".join(parts[:-1]), parts[-1])))
+
+
+# ------------------------------------------------------------------------------ layout
+
+# A line that holds nothing but a link cannot be wrapped: an address in angle brackets, a link with
+# its text (a badge's is an image), or the address that a reference stands for.
+ONLY_A_LINK = re.compile(
+    r"\s*(?:[-*] )?\(?"
+    r"(?:<\S+>|\[(?:[^\[\]]*|!\[[^\]]*\]\(\S+\))\]\(\S+\)|\[[^\]]+\]: \S+)"
+    r"[.,;)]*"
+)
+ITEM = re.compile(r"( *)(\d+)[.)] ")
+
+
+def test_these_are_all_the_documents() -> None:
+    found = {
+        path.relative_to(paths.PROJECT_ROOT).as_posix()
+        for pattern in ("*.md", "[!.]*/*.md")
+        for path in paths.PROJECT_ROOT.glob(pattern)
+    }
+    assert found == {*DOCUMENTS, GENERATED}
+
+
+@pytest.mark.parametrize("name", DOCUMENTS)
+def test_prose_is_wrapped_and_no_line_ends_in_a_space(name: str) -> None:
+    wide = [n for n, line in _prose(name) if len(line) > WIDTH and not ONLY_A_LINK.fullmatch(line)]
+    assert not wide, f"{name}: lines over {WIDTH} columns: {wide}"
+    trailing = [n for n, line in enumerate(_text(name).split("\n"), 1) if line != line.rstrip()]
+    assert not trailing, f"{name}: lines that end in a space: {trailing}"
+
+
+@pytest.mark.parametrize("name", DOCUMENTS)
+def test_no_line_of_prose_reads_as_an_item_of_a_list(name: str) -> None:
+    """A wrapped line that starts with "2019. " shows as an item of a list. An item is "1." after a
+    blank line, or the next number of the list at the same indentation."""
+    following: dict[int, int] = {}
+    stray, before = [], ""
+    for number, line in _prose(name):
+        if item := ITEM.match(line):
+            indent, value = len(item[1]), int(item[2])
+            if value != following.get(indent) and (value != 1 or before.strip()):
+                stray.append(number)
+            following[indent] = value + 1
+        elif line and not line.startswith(" "):
+            following.clear()
+        before = line
+    assert not stray, f"{name}: lines that start with a number and a full stop: {stray}"
+
+
+# ------------------------------------------------------------------------------- links
+
+LINK = re.compile(r"\[([^\[\]]+)\]\(([^()\s]+)\)")
+
+
+def _links(name: str) -> list[tuple[str, str, str]]:
+    """The text, the address and the fragment of every link of a document, tables included."""
+    prose = re.sub(r"^```.*?^```", "", _text(name), flags=re.M | re.S)
+    return [
+        (" ".join(text.split()), *target.partition("#")[::2])
+        for text, target in LINK.findall(prose)
+    ]
+
+
+def _slug(address: str) -> str | None:
+    """The page of the site an address leads to, if it leads to one."""
+    if not address.startswith(f"{SITE_URL}/"):
+        return None
+    return address.removeprefix(f"{SITE_URL}/").removesuffix(".html") or "index"
+
+
+def _anchors(name: str) -> set[str]:
+    """The fragments GitHub gives a document's headings."""
+    headings = re.findall(r"^#+ (.+)$", _text(name), re.M)
+    return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
+
+
+@pytest.mark.parametrize("name", DOCUMENTS)
+def test_links_lead_to_files_pages_and_sections_that_exist(name: str) -> None:
+    folder = (paths.PROJECT_ROOT / name).parent
+    for link in _links(name):
+        _, address, fragment = link
+        if slug := _slug(address):
+            page = _page(slug)
+            assert not fragment or f'id="{fragment}"' in page, (name, link)
+        elif not address.startswith("https://"):
+            file = (folder / address).resolve() if address else paths.PROJECT_ROOT / name
+            assert file.exists(), (name, link)
+            if fragment:
+                document = file.relative_to(paths.PROJECT_ROOT).as_posix()
+                assert fragment in _anchors(document), (name, link)
+    used = set(re.findall(r"\]\[([^\[\]]+)\]", _flat(name)))
+    defined = set(re.findall(r"^\[([^\]]+)\]: https://\S+$", _text(name), re.M))
+    assert used == defined, (name, used, defined)
+
+
+def test_a_link_to_a_page_carries_the_page_s_name() -> None:
+    """The name is the page's in the navigation, but for the two pages on severity: there it is the
+    heading, which says that one covers Spain and the other models Catalonia's crashes."""
+    headings = {
+        "severity": "Crash circumstances and fatal outcomes in Spain",
+        "severity-models": "Catalan crash severity model",
+    }
+    for slug, heading in headings.items():
+        printed = _plain(re.search(r"<h1[^>]*>(.+?)</h1>", _page(slug), re.S)[1])
+        assert printed.lower() in heading.lower(), (slug, printed)
+    names = {slug: name for slug, name in ALL_PAGES} | headings
+    linked = set()
+    for document in DOCUMENTS:
+        for text, address, fragment in _links(document):
+            slug = _slug(address)
+            if slug and slug != "index" and not fragment:
+                assert text.lower().removesuffix(" page") == names[slug].lower(), (document, text)
+                linked.add(slug)
+    assert linked >= set(headings)
+    _quotes(SEVERITY, f'"{headings["severity-models"]}" page (`severity-models.html`)')
+
+
+# ----------------------------------------------------------- what the documents have in common
+
+
+def test_the_readme_asks_the_questions_of_the_findings_in_their_order() -> None:
+    asked = re.findall(r"^(\d+)\. \*\*(.+?)\*\*", _text(README), re.M | re.S)
+    answered = re.findall(r"^## (\d+)\. (.+)$", _text(GENERATED), re.M)
+    # The findings may ask whether the licence cut deaths; what the series can answer is whether
+    # they fell when it began.
+    reworded = {
+        "Did the 2006 points licence cut deaths?": (
+            "Did deaths fall when the 2006 points licence began?"
+        )
+    }
+    assert [(number, " ".join(question.split())) for number, question in asked] == [
+        (number, reworded.get(question, question)) for number, question in answered
+    ]
+    assert len(asked) == 11
+
+
+def test_rule_1_is_quoted_as_the_data_contract_states_it() -> None:
+    rule = re.search(
+        r"1\. (\*\*The data define the analysis\.\*\* .+? or a join\.)", _flat(CONTRACT)
+    )
+    assert rule is not None
+    for name in (CONTRACT, README, METHODS):
+        assert _flat(name).count(rule[1]) == 1, name
+
+
+def test_the_distance_report_is_cited_as_the_one_exception_to_rule_1() -> None:
+    straight, ratio = distance.REPORT_STRAIGHT_LINE_KM["driving"], distance.ROAD_RATIO["driving"]
+    road = straight * ratio
+    level = "{} km by road and {} km in a straight line (Taula 1, p. 10), give the ratio of {} that"
+    checks = "(Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the distance model"
+    applied = "It is a ratio of 2021 means applied to every edition."
+    report = f"{distance.REPORT_2021_PRODUCER}, {distance.REPORT_2021_DATE}"
+    for name in (README, CONTRACT, METHODS, DRIVER_AGE):
+        _quotes(
+            name,
+            f"*{distance.REPORT_2021_TITLE}*, {report} ([PDF on omc.cat][emef-2021-report], "
+            f"SHA-256 `{distance.REPORT_2021_SHA256}`)",
+        )
+        assert f"\n[emef-2021-report]: {distance.REPORT_2021_URL}\n" in _text(name), name
+        _quotes(name, "The report is not archived here because its reuse rights are unresolved")
+        _quotes(name, applied)
+    for name in (README, CONTRACT, METHODS):
+        _quotes(
+            name, "**One exception to this rule**, the figures of the EMEF 2021 distance report."
+        )
+        _quotes(name, level, road, straight, ratio)
+        _quotes(name, checks)
+    says = partial(_quotes, DRIVER_AGE)
+    says("whose figures are the one exception to rule 1 of the [data contract](DATA_CONTRACT.md)")
+    says("with one typed input, the ratio of **{}**", ratio)
+    says("{} km and {} km for the mean driving trip (Taula 1, p. 10)", straight, road)
+    says("Gràfic 2, p. 18, the text of p. 19 and Taula 5, p. 26) only check the model")
+    _quotes(
+        DATA, "its reuse rights are unresolved, and its figures are the one exception to rule 1"
+    )
+    _quotes(
+        SOURCES, "Its reuse rights are unresolved, so it is not kept here: its figures are the one"
+    )
+
+    says = partial(_quotes, "data.html", text=_plain(_page("data")))
+    assert distance.REPORT_2021_URL in html.unescape(_page("data"))
+    says(
+        f"{distance.REPORT_2021_TITLE}, {report} (PDF on omc.cat, "
+        f"SHA-256 {distance.REPORT_2021_SHA256})"
+    )
+    says("One set is an exception to rule 1 of the data contract")
+    says("The report is not archived because its reuse rights are unresolved")
+    says(applied)
+    says(level, road, straight, ratio)
+    says(checks)
+
+
+def test_the_distance_report_s_figures_are_those_of_its_pages() -> None:
+    """No file of the repository holds the report, so its figures are typed here once more: a slip
+    in ``emef/distance.py`` cannot pass unseen, as two ages that stood in each other's place did.
+    Nor does the manifest say that a file of the repository is the report."""
+    # Taula 1, p. 10: mean kilometres of a trip in a straight line, and by road over straight line.
+    straight = {"walking": 1.0, "cycling": 3.2, "driving": 8.9, "transit": 6.9, "all": 4.7}
+    assert distance.REPORT_STRAIGHT_LINE_KM == straight
+    ratios = {"walking": 1.32, "cycling": 1.41, "driving": 12.9 / 8.9, "transit": 1.50}
+    assert distance.ROAD_RATIO == ratios
+    # Gràfic 2, p. 18, the text of p. 19 and Taula 5, p. 26: road kilometres per person and day.
+    assert distance.REPORT_DAILY_ROAD_KM == {"16-29": 29.2, "30-64": 29.7, "65+": 14.7, "all": 26.5}
+    manifest = paths.MANIFEST.read_text(encoding="utf-8")
+    assert distance.REPORT_2021_SHA256 not in manifest
+    assert distance.REPORT_2021_URL not in manifest
+
+
+def test_the_scripts_are_listed_in_the_order_they_run() -> None:
+    """The README's commands, the methodology page's steps and the list of scripts agree. The check
+    that compares a rebuild with the committed copies writes nothing, so only the README and the
+    list may name it: it comes after the figures and before the site."""
+    reproduce = _text(README).split("\n## Reproduce\n")[1].split("\n## ")[0]
+    commands = [
+        " ".join(command.split())
+        for block in re.findall(r"^```bash\n(.*?)^```", reproduce, re.M | re.S)
+        for command in re.findall(r"^python scripts/([^#\n]+)", block, re.M)
+    ]
+    steps = re.findall(r"<li><code>python scripts/(.+?)</code>", _page("data"))
+    assert [c for c in commands if not c.startswith("compare_reports.py")] == steps
+    listed = re.findall(r"^- `(\w+\.py)", _text(SCRIPTS), re.M)
+    assert sorted(listed) == sorted(p.name for p in (paths.PROJECT_ROOT / "scripts").glob("*.py"))
+    *build, site = dict.fromkeys(step.split()[0] for step in steps)
+    outside = ["fetch_ine.py", "fetch_edm.py", "build_fonts.py"]
+    assert listed == [*build, "compare_reports.py", site, *outside]
+    _quotes(SCRIPTS, "`fetch_ine.py`, `fetch_edm.py` and `build_fonts.py` stand outside the build")
+
+
+def test_the_table_families_cover_the_committed_tables() -> None:
+    """Every committed table has a script in the list of reports/README.md, every name of the list
+    stands for a table, and the tables named for the yearly rates are those that
+    scripts/exposure_risk.py, which writes the other ``risk_`` tables, does not write."""
+    families = {
+        re.search(r"`scripts/([\w.]+)", scripts)[1]: re.findall(r"`([a-z]\w*\*?)`", tables)
+        for scripts, tables in re.findall(r"^\| (`scripts/[^|]+) \| (.+) \|$", _text(REPORTS), re.M)
+    }
+    written = {path.stem for path in paths.TABLES_DIR.glob("*.csv")}
+    named: set[str] = set()
+    for script, names in families.items():
+        for name in names:
+            pattern = re.compile(name.replace("*", ".*"))
+            members = {table for table in written if pattern.fullmatch(table)}
+            assert members, (script, name)
+            named |= members
+    assert named == written
+    source = (paths.PROJECT_ROOT / "scripts" / "exposure_risk.py").read_text(encoding="utf-8")
+    elsewhere = set(re.findall(r'"(risk_\w+)"', source))
+    yearly = {name for name in families["analyse.py"] if name.startswith("risk_")}
+    assert yearly == {table for table in written if table.startswith("risk_")} - elsewhere
+
+
+def test_the_survey_s_publication_rule_is_quoted_with_its_two_limits() -> None:
+    for name in (README, CONTRACT, DRIVER_AGE, REPORTS):
+        _quotes(name, "{} sample observations", publication.MIN_SAMPLE_OBSERVATIONS)
+        _quotes(name, "{}% of its cells", 100 * publication.MIN_VALID_CELL_SHARE)
+
+
+# ------------------------------------------------------------------ files and years of the sources
+
+
+def _catalan_file() -> pd.DataFrame:
+    return _rows("cat_road_type_by_year", source="Servei Català de Trànsit")
+
+
+def test_the_documents_give_the_years_of_the_files() -> None:
+    crashes = _ends(paths.MICRODATA_YEARS)
+    series = risk_trends.FIRST_YEAR, paths.SERIES_YEAR
+    emef = _ends(paths.EMEF_YEARS)
+    catalan = _ends(_catalan_file().year)
+    *published, latest = sorted(paths.CENSUS_TABLE_YEARS)
+    census = _ends({*paths.CENSUS_TABLE_YEARS, *paths.CENSUS_YEARS})
+
+    says = partial(_quotes, METHODS)
+    says("| DGT crash microdata | injury crash | {}-{} |", *crashes)
+    says("| DGT yearbook series | year, month or province totals | {}-{} |", *series)
+    says("| DGT yearly statistical tables | aggregate cells | {}-{} |", *_ends(paths.TABLE_YEARS))
+    says("| licence holders by province, sex and age | {}-{} |", *census)
+    says("| crash with a death or serious injury | {}-{} | Catalonia |", *catalan)
+    says("| EMEF (Barcelona area) | respondent; trip | {}-{} |", *emef)
+    says("| EDM2018 (Madrid region) | respondent; trip | {} |", edm2018.SURVEY_YEAR)
+
+    says = partial(_quotes, README)
+    says("crashes with a death or serious injury, {}-{} |", *catalan)
+    says("mobility survey of the Barcelona area, {}-{};", *emef)
+    says("Madrid household travel survey {};", edm2018.SURVEY_YEAR)
+
+    says = partial(_quotes, CONTRACT)
+    says("**DGT crash microdata, {}-{} (`dgt/microdata/`).**", *crashes)
+    says("**Catalonia, {}-{} (`catalonia/`).**", *catalan)
+    says("(EMEF: a working day in the Barcelona area, {}-{};", *emef)
+    says("in the Community of Madrid, {})", edm2018.SURVEY_YEAR)
+    says("the releases kept here ({}, {} and {})", *paths.KM_RELEASE_YEARS)
+    _quotes(DRIVER_AGE, "**EMEF, {}-{}.**", *emef)
+
+    says = partial(_quotes, DATA)
+    says("crash microdata {}–{} (one row per crash with victims)", *crashes)
+    says("yearbook historical series {}–{} (the {} edition", *series, paths.SERIES_YEAR)
+    says(
+        "statistical tables as {}–{} workbooks plus the {}–{} chapters",
+        *_ends(paths.TABLE_WORKBOOK_YEARS),
+        *_ends(paths.TABLE_CHAPTER_YEARS),
+    )
+    says("by class and by age (text extracts {}–{})", *_ends(paths.CENSUS_YEARS))
+    says("published census tables {}–{} and {}", *_ends(published), latest)
+    says("public-use microdata {}–{}: one trip file", *emef)
+    says("| one DGT crash with victims, {}–{} |", *crashes)
+    says("{}–{} harmonised across the editions", *emef)
+
+
+def test_the_documents_name_the_files_as_the_manifest_does() -> None:
+    manifest = pd.read_csv(paths.MANIFEST)
+    extracts = WORDS[manifest.path.str.match("ine/|crtm/").sum()]
+    for name in (README, CONTRACT, DATA):
+        _quotes(name, f"apart from {extracts} extracts written by `scripts/fetch_ine.py`")
+    in_barcelona = WORDS[manifest.path.str.match("barcelona/").sum()]
+    _quotes(DATA, f"{in_barcelona} crash tables for 2025")
+
+    def downloads(kind: str) -> dict[int, str]:
+        files = manifest[manifest.path.str.match(rf"emef/\d{{4}}/emef_\d{{4}}_{kind}\.csv")]
+        return dict(zip(files.path.str[5:9].astype(int), files.downloaded_as, strict=True))
+
+    def years(files: dict[int, str], mark: str) -> str:
+        return _span(year for year, file in files.items() if mark in file)
+
+    trips, persons = downloads("trips"), downloads("persons")
+    assert sorted(trips) == sorted(persons) == list(paths.EMEF_YEARS)
+    _quotes(
+        SOURCES,
+        f"(`Microdades_OMC_Despl_EMEF<year>.csv` for {years(trips, 'OMC_Despl')}; "
+        f"`Microdades Ús públic_EMEF<year>_Desplaçaments.csv` for {years(trips, 'Desplaçaments')}, "
+        f"{years(trips, ' (1)')}'s with ` (1)` before the extension)",
+    )
+    first = {year: file for year, file in persons.items() if "Opinió" not in file}
+    assert all("_Indivi_" in file or "_Individus" in file for file in first.values())
+    _quotes(
+        SOURCES,
+        f"(`..._Indivi_...` or `..._Individus.csv` for {_span(first)}, {years(persons, ' (1)')}'s "
+        f"with ` (1)` before the extension; `..._Opinió.csv` for {years(persons, 'Opinió')})",
+    )
+
+
+# ------------------------------------------------------------------------ README.md
+
+
+def test_the_readme_s_answers_agree_with_the_tables() -> None:
+    says = partial(_quotes, README)
+    both = _ends(_rows("validation", check="speed_report_scope").year)
+    assert "{}-{}".format(*both) == _table("speed_severity_pooled").year.unique()[0]
+    says("over {} to {}, the years that both DGT's speed report and its", *both)
+    counts = _table("cat_vs_dgt_province_year")
+    assert (counts.cat_crashes_fatal == counts.dgt_crashes_fatal_24h).all()
+    says("in every province and year from {} to {}, the years both", *_ends(counts.year))
+    deaths = _rows("longrun_segments", measure="count").sort_values("start")
+    assert deaths.high.iloc[-2] < 0 and deaths.low.iloc[-1] < 0 < deaths.high.iloc[-1]
+    says("They fell steeply until {} and have not fallen since", deaths.start.iloc[-1])
+    assert set(_table("q8_points_pretrends").nsmallest(2, "delta_qaic").knot1) == {"2004-01-01"}
+    says("the trends that fit it best place a fall of about as much in January 2004")
+    assert _table("validation").passed.all()
+    says("every check against DGT's published totals and codes, and between its files, passes")
+    says(f"the EMEF's {WORDS[len(exposure.CONTEMPORARY_YEARS)]} latest editions")
+    counted = risk_trends.DEATHS_30D_COUNTED_FROM
+    says("the year from which DGT has counted deaths within 30 days ({})", counted)
+    _quotes(METHODS, "from which DGT has counted deaths within 30 days, {}.", counted)
+    _quotes(CONTRACT, "from the deaths within 24 hours, {}, from annex II of its yearbook", counted)
+
+
+# ------------------------------------------------------------------ docs/methodology.md
+
+
+def test_the_methods_say_what_is_reconciled_with_dgt_s_totals() -> None:
+    says = partial(_quotes, METHODS)
+    checks = _table("validation")
+    exact = checks[
+        checks.check.isin(["row_count", "victim_total", "table_1_1_province", "table_3_1_month"])
+    ]
+    assert (exact.expected == exact.actual).all()
+    people = {"deaths_30d", "hospitalised_30d", "non_hospitalised_30d", "victims_30d", "deaths_24h"}
+    assert set(exact.unit[exact.check == "victim_total"]) == people
+    says(
+        "crashes, deaths, hospitalised and non-hospitalised people per year with the yearbook at "
+        "30 days, and deaths also at 24 hours, exactly"
+    )
+    provinces, months = (
+        _ends(exact.year[exact.check == check])
+        for check in ("table_1_1_province", "table_3_1_month")
+    )
+    assert provinces == months
+    says("by province and by month with that year's tables, {}-{}, exactly", *provinces)
+    tolerance = io_traffic.ROAD_TRAFFIC_SUM_TOLERANCE
+    says("to within {} million vehicle-kilometres", tolerance)
+    _quotes(SOURCES, "to within {} million vehicle-km", tolerance)
+
+
+def test_the_methods_give_the_windows_of_the_long_run_and_the_seasons() -> None:
+    says = partial(_quotes, METHODS)
+    base, last = risk_trends.BASE_YEAR, paths.SERIES_YEAR
+    segments = _table("longrun_segments").groupby("measure").start.min()
+    assert set(segments.index) == {"count", "road_fuel"}
+    says("is fitted to 30-day deaths, {}-{}, in two forms", segments["count"], base)
+    says("the count with road fuel as offset (from {})", segments["road_fuel"])
+    says("From {} each measure is projected from its last segment", base + 1)
+    says("Interurban deaths are fitted the same way from {}", risk_trends.KM_FIRST_YEAR)
+    first, end = risk_trends.SCATTER_YEARS
+    says("set against their own {}-{} trend continued", first, end)
+    says(f"over every earlier stretch of {WORDS[end - first + 1]} years")
+    assert max(seasonality.PROFILE_YEARS) == last
+    says(
+        "from {} to the last year of the yearbook series except the pandemic years {} and {} (with "
+        f"the {{}} edition, {_span(seasonality.PROFILE_YEARS)})",
+        seasonality.PROFILE_FIRST_YEAR,
+        *seasonality.PANDEMIC_YEARS,
+        last,
+    )
+    says("or pooling every year from {},", risk_trends.DEATHS_30D_COUNTED_FROM)
+    says("with the same months of {}-{},", *_ends(seasonality.LOCKDOWN_BASELINE))
+
+
+def test_the_methods_give_the_windows_of_the_points_licence() -> None:
+    says = partial(_quotes, METHODS)
+    licence = policy.INTERVENTIONS["points_licence"]
+    says(f"a level change at {licence.date:%B %Y} and a slope change")
+    says(f"fitted to {licence.pre_start:%B %Y} to {licence.post_end:%B %Y} with")
+    says(f"fitted under {WORDS[len(policy.PRETREND_FORMS)]} forms of pre-trend")
+    starts = _table("q8_points_window_starts")
+    assert tuple(starts.start_year) == policy.WINDOW_STARTS
+    assert policy.WINDOW_STARTS[0] == risk_trends.FIRST_YEAR
+    says(
+        "in each January from {}, where the series begins, to {}, the last",
+        *_ends(policy.WINDOW_STARTS),
+    )
+    (after,) = starts.post_months.unique()
+    says("the {} months before a July and the {} after", policy.CALENDAR_PRE_MONTHS, after)
+    placebos = _rows("q8_points_calendar_placebo", design="weighted").nsmallest(2, "mean_rank")
+    assert set(placebos.year) == {2004, licence.date.year}
+    says("falls nearly as large follow other Julys, including July 2004, two years before")
+
+
+def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None:
+    says = partial(_quotes, METHODS)
+    km_year = vehicles.KM_YEAR
+    periods = _table("q6_ratios_by_year").period
+    counts = _ends(periods[periods.str.isdigit()].astype(int))
+    says("`vehicles.py`). A {} cross-section.", km_year)
+    says(f"for {WORDS[len(vehicles.RATE_GROUPS)]} groups: motorcycles, mopeds, cars,")
+    says("every year from {} to {} set against the {} fleet and kilometres", *counts, km_year)
+    says("across {}-{} on the {} kilometres", *counts, km_year)
+    _quotes(
+        CONTRACT,
+        "hold the {} fleet and kilometres fixed for the crashes of every year from {}",
+        km_year,
+        counts[0],
+    )
+    speed = _rows("speed_severity_pooled", totals_source="pooled")
+    says(f"Each road type's ratio pools {speed.year.unique()[0]};")
+    says("Student's t on the dispersion's {} degrees of freedom", *speed.df.unique())
+    says(f"roads over {_table('speed_time_of_week').years.unique()[0]}, shows how much")
+
+
+def test_the_methods_give_the_rules_and_the_shares_of_the_kilometre_estimates() -> None:
+    years = exposure.CONTEMPORARY_YEARS
+    assert list(years) == sorted(paths.EMEF_YEARS)[-len(years) :]
+    _quotes(METHODS, "the EMEF survey's (Barcelona area, {}-{}) and the Madrid", *_ends(years))
+    _quotes(METHODS, "the Madrid survey's ({}), after splitting", edm2018.SURVEY_YEAR)
+    _quotes(METHODS, "({}-{} carried to Spain)", *_ends(years))
+    parts = _table("risk_coverage").set_index("component")
+    settings = ["share_least_explained", "share_most_explained"]
+    left, weekends = parts.loc["remainder (not explained)"], parts.loc["non-working days"]
+    assert left[settings].idxmax() == settings[0]
+    for name in (METHODS, DRIVER_AGE):
+        _quotes(name, "from {} resamples of", national.MC_RESAMPLES)
+        _quotes(name, f"at least {WORDS[MC_MARGIN]} such errors from 1")
+        _quotes(
+            name,
+            "its largest share, {}% of DGT's car kilometres, and the weekends and public holidays "
+            "{}%, against {}% at the setting that explains most",
+            100 * left[settings[0]],
+            *(100 * weekends[settings]),
+            within=REBUILT,
+        )
+
+
+# The outcome these passages speak of is a death or a hospital admission within 24 hours.
+SUCH = "of the crashes with such an outcome and {}% of the others"
+
+
+def _by_outcome(part: str, whole: str) -> list[float]:
+    """In per cent, how many of the crashes in ``whole`` are in ``part``, among those with the
+    outcome and among the others: in the four Catalan provinces, then elsewhere."""
+    sums = _table("q3_outcome_recording").groupby("catalan").sum(numeric_only=True)
+    return [
+        _percent(sums.loc[catalan, f"{crashes}_{part}"], sums.loc[catalan, f"{crashes}_{whole}"])
+        for catalan in (True, False)
+        for crashes in ("severe", "other")
+    ]
+
+
+def test_the_methods_and_the_sources_give_the_fields_filled_in_by_the_outcome() -> None:
+    severe, other, severe_else, other_else = _by_outcome(
+        "off_street_alignment_unknown", "off_street"
+    )
+    _, _, *rain = dry = _by_outcome("rain_dry", "rain")
+    daylight = _by_outcome("dark_hours_daylight", "dark_hours")
+    for name, is_dry, is_daylight in (
+        (METHODS, "is coded dry", "is coded daylight"),
+        (SOURCES, "is `1` (dry)", "is `1` (daylight)"),
+    ):
+        _quotes(
+            name,
+            "for {}% of the crashes without a death or a hospital admission within 24 hours and for "
+            "{}% of those with one ({}% and {}% elsewhere)",
+            other,
+            severe,
+            other_else,
+            severe_else,
+        )
+        _quotes(
+            name,
+            f"{is_dry} for {{}}% {SUCH} ({{}}-{{}}% of both elsewhere)",
+            *dry[:2],
+            min(rain),
+            max(rain),
+        )
+        _quotes(name, f"{is_daylight} for {{}}% {SUCH} ({{}}% and {{}}% elsewhere)", *daylight)
+
+    severe, other, severe_else, other_else = _by_outcome("rain", "crashes")
+    _quotes(
+        METHODS,
+        "Rain is {} times as common among those records' crashes with such an outcome as among the "
+        "others, against {} in the rest of Spain",
+        severe / other,
+        severe_else / other_else,
+    )
+    places = _table("q3_outcome_recording").query("severe_rain >= 10").set_index("province_name")
+    ratio = (places.severe_rain / places.severe_crashes) / (
+        places.other_rain / places.other_crashes
+    )
+    catalan, others = ratio[places.catalan], ratio[~places.catalan]
+    assert list(catalan.index[~catalan.between(others.min(), others.max())]) == ["Lleida"]
+    assert len(catalan) == 4 and catalan.max() < others.median()
+    _quotes(METHODS, "three of the four Catalan ones lie within the range of the others and Lleida")
+
+    city = _rows("q3_crash_type_recording", place="Barcelona, municipality 08019")
+    city = city.set_index("crash_type")
+    unclassed, chain = (
+        [_percent(city.loc[kind, n], city.loc[kind, f"{n}_crashes"]) for n in ("severe", "other")]
+        for kind in ("other crash type", "rear-end or chain collision")
+    )
+    whose = "crashes with a death or a hospital admission within 24 hours and {}% of the others"
+    _quotes(METHODS, f'("other crash type" is {{}}% of the {whose})', *unclassed)
+    _quotes(
+        SOURCES,
+        f'"other" is {{}}% of their {whose}, and rear-end and chain collisions {{}}% and {{}}%',
+        *unclassed,
+        *chain,
+    )
+
+
+def test_the_methods_and_the_sources_give_the_city_years_left_unread() -> None:
+    methods, sources = partial(_quotes, METHODS), partial(_quotes, SOURCES)
+    cells = _table("q3_city_year_recording")
+    tested = cells.p_holm.notna().sum()
+    methods("({} fields of cells in {}-{},", tested, *_ends(paths.MICRODATA_YEARS))
+    sources("for the {} fields of cells with as many crashes", tested)
+    unread = cells[cells.not_read].drop_duplicates(["municipality", "year", "zone"])
+    assert set(unread.zone) == {"street"}
+    methods(f"finds {WORDS[len(unread)]} city-years whose records fill the lighting,")
+    sources(f"in {WORDS[len(unread)]} city-years, each on the city's urban streets")
+    crashes = (unread.severe_crashes + unread.other_crashes).sum()
+    sources("every crash of the city's streets that year, {} in all,", crashes)
+
+    def cell(city: str, year: int, field: str) -> tuple[pd.Series, float, float]:
+        """The cell, and in per cent its unrecorded shares without and with the outcome."""
+        row = _row("q3_city_year_recording", city=city, year=year, zone="street", field=field)
+        return row, 100 * row.unrecorded_share_other, 100 * row.unrecorded_share_severe
+
+    madrid, others, severe = cell("Madrid", 2019, "weather")
+    assert not madrid.not_read
+    methods(
+        "for {}% of the crashes without such an outcome and {}% of the {} with one; p = {}, {} once "
+        "corrected)",
+        *(others, severe, madrid.severe_crashes, madrid.p_value, madrid.p_holm),
+    )
+    sources(
+        "({}% of the {} without such an outcome, {}% of the {} with one, p = {}) but not once "
+        "corrected ({})",
+        *(others, madrid.other_crashes, severe, madrid.severe_crashes),
+        *(madrid.p_value, madrid.p_holm),
+    )
+    malaga, others, severe = cell("Málaga", 2019, "surface")
+    assert not malaga.not_read
+    methods(
+        "unrecorded for {}% and for {}% of the {} with one; p = {})",
+        *(others, severe, malaga.severe_crashes, malaga.p_value),
+    )
+    sources(
+        "({}% of the {} crashes without such an outcome unrecorded, {}% of the {} with one)",
+        *(others, malaga.other_crashes, severe, malaga.severe_crashes),
+    )
+    _, others, severe = cell("Donostia/San Sebastián", 2023, "surface")
+    sources(
+        "is `9` for {}% of the crashes without such an outcome and {}% of those with one",
+        *(others, severe),
+    )
+
+    fits = _table("q3_city_year_sensitivity")
+    assert (fits[~fits.is_nuisance].ratio_as_recorded_to_model - 1).abs().max() < 0.01
+    odds = _row(
+        "q3_city_year_sensitivity", outcome="fatal", predictor="lighting", level="not specified"
+    ).odds_ratio_as_recorded
+    methods("has an odds ratio of a death of {};", odds, within=REBUILT)
+    sources("whose odds ratio of a death is then {}", odds, within=REBUILT)
+
+
+def test_the_methods_give_the_refits_without_madrid_city_s_first_years() -> None:
+    refits = _rows("q3_regime_sensitivity", regime="madrid_city_2016_2018").set_index(
+        ["predictor", "level", "outcome"]
+    )
+    zone = refits.loc[("zone", "urban motorway or dual carriageway", "fatal")]
+    of_madrid = _percent(zone.crashes - zone.crashes_without, zone.crashes)
+    _quotes(METHODS, "which hold {}% of all the crashes the regressions give that zone", of_madrid)
+    _quotes(SOURCES, "{}% of the {} that the association analysis reads", of_madrid, zone.crashes)
+    fatal, serious = (
+        refits.loc[("weather", "not specified", outcome)] for outcome in ("fatal", "serious")
+    )
+    _quotes(
+        METHODS,
+        "{}% of whose crashes are Madrid city's of 2016-2018, moves without those records from {} to "
+        "{} for a death and from {} to {} for a death or a hospitalisation",
+        _percent(fatal.crashes - fatal.crashes_without, fatal.crashes),
+        *(fatal.odds_ratio, fatal.odds_ratio_without),
+        *(serious.odds_ratio, serious.odds_ratio_without),
+        within=REBUILT,
+    )
+
+
+# ------------------------------------------------------------ docs/DRIVER_AGE_EXPOSURE.md
+
+
+def _lies_above_1(row: pd.Series) -> bool:
+    """The three-error rule, for an interval's lower end."""
+    return row.ratio_low - 1 >= MC_MARGIN * row.mc_se_low
+
+
+def test_the_driver_age_method_gives_the_survey_s_years_and_limits() -> None:
+    says = partial(_quotes, DRIVER_AGE)
+    contemporary = exposure.CONTEMPORARY_YEARS
+    years, editions = _ends(contemporary), WORDS[len(contemporary)]
+    says(f"The estimates for Spain use the {editions} latest editions ({{}}-{{}}),", *years)
+    says("on a working day (`emef_exposure_contemporary`, {}-{})", *years)
+    says("the few recorded distances over {} km are taken as errors", edm2018.DISTANCE_LIMIT_KM)
+    benchmark = _table("emef_employment_benchmark")
+    census = benchmark[benchmark.source.str.startswith("census")]
+    survey = benchmark[benchmark.source.str.startswith("EMEF")].set_index("year")
+    assert survey.employed_share[list(contemporary)].min() > census.employed_share.item()
+    says("are in work more often in {}-{} than the census counts for Catalonia", *years)
+    bands = _table("emef_band_validation").set_index(["distance_band", "age4"])
+    ages = bands.loc["all bands"].drop("16+")
+    assert (ages.model_to_measured - 1).abs().max() < 0.05
+    says("Each age group's distance is within a few per cent of the measured one")
+    far = bands.loc[("over 100 km", "16+")]
+    assert far.model_to_measured > 1.25 and 24 <= far.sample_trips <= 60
+    says("that band holds a few dozen trips, so over all bands the model is a little high")
+
+
+def test_the_driver_age_method_describes_the_transfer_to_spain() -> None:
+    says = partial(_quotes, DRIVER_AGE)
+    ranked = _table("risk_licence_18_29").dropna(subset="rank").sort_values("rank")
+    assert set(ranked.name[:2]) == {"Barcelona", "Madrid"} and len(ranked) == 50 + 2
+    says("of Spain's 50 provinces and two autonomous cities they have the lowest")
+    change = 100 * _table("risk_km_crosscheck").set_index("year").car_mean_change
+    says("Its mean per car is about {}% lower in 2024 than in 2023, a step that", -change[2024])
+    says("and about {}% lower in 2025 than in 2024", -change[2025])
+    fled = _table("risk_fled_drivers").set_index("band")
+    young = 100 * fled.loc["0-13":"25-44"].sum(numeric_only=True)
+    says(
+        "in {}, {}% of them were under 45, against {}% of those involved",
+        *fled.year.unique(),
+        young.share_of_recorded_fled,
+        young.share_of_recorded_involved,
+    )
+    parts = _table("risk_coverage").set_index("component")
+    assert 0.45 < parts.loc["working days", "share_least_explained"] < 0.55
+    says("its working days account for about half of DGT's car kilometres")
+    per_holder = _table("risk_older_per_licence_holder").set_index("sex")
+    men, women = per_holder.loc["male"], per_holder.loc["female"]
+    assert 0.45 < men.ratio_per_dgt_holder < 0.55
+    says("Madrid's men aged 75 and over drive about half as far as those aged 65-74")
+    assert 90 <= women.drivers_75_plus <= 110 and women.ratio_low < 1 < women.ratio_high
+    says("rests on about a hundred drivers aged 75 and over and its 95% interval includes 1")
+    splits = _table("risk_older_split").assumption.nunique()
+    says(f"{WORDS[splits - 1].capitalize()} other splits are tried (`risk_older_split`)")
+
+
+def test_the_range_at_75_and_over_rests_on_the_profile_the_document_names() -> None:
+    says = partial(_quotes, DRIVER_AGE)
+    end = _row("risk_national_ranges", measure="involved per km", group="75+")
+    assert end.range_min_from == (
+        "Rest of the metropolitan area (AMB) alone; weekends and holidays: MOVILIA weekend trips; "
+        "remainder: MOVILIA weekend trips; split at 75: equal km per licence holder"
+    )
+    says(
+        "the profile of one part of the Barcelona area alone (the rest of the metropolitan area), "
+        "MOVILIA's weekend trips as the age mix of both the weekends and holidays and the "
+        "remainder, and equal kilometres per licence holder at 65-74 and 75 and over"
+    )
+    own = _row(
+        "risk_national_rates", method="C: EMEF, rest of the metropolitan area (AMB)", group="65+"
+    )
+    assert end.range_min * own.involved_ratio_low / own.involved_ratio < 1 < end.range_min
+    says(
+        "own 95% sampling interval at 65 and over (`risk_national_rates`), the lower end would fall"
+    )
+
+
+def test_the_driver_age_method_describes_the_comparison_inside_barcelona() -> None:
+    says = partial(_quotes, DRIVER_AGE)
+    named = {
+        0: "none",
+        None: "the mean length of a trip inside the city",
+        math.inf: "or the whole trip",
+    }
+    caps = ", ".join(named.get(cap) or f"{cap:g} km" for cap in barcelona.CROSSING_CAPS.values())
+    says(f"up to a set number of kilometres: {caps} (`crossing_cap_km`)")
+
+    pooled, alone = _table("risk_barcelona_rates"), _table("risk_barcelona_latest_survey")
+    assert pooled.groupby("numerator").motive_not_recorded_share.mean().between(0.45, 0.65).all()
+    says("the police record no motive for about half of the drivers")
+    withheld = alone[alone.suppressed]
+    assert withheld[["denominator", "age4"]].values.tolist() == [["internal trips only", "18-29"]]
+    assert set(alone.survey_year) == {max(exposure.CONTEMPORARY_YEARS)}
+    assert len(exposure.CONTEMPORARY_YEARS) == 3
+    says(
+        "with a third of the sample, the version that counts only trips inside the city rests at "
+        "18-29 on too few respondents for the survey's rule, and its rate there is left empty"
+    )
+    older = pooled[pooled.age4 == "65+"]
+    above = older[older.apply(_lies_above_1, axis=1)]
+    assert above[["numerator", "denominator"]].values.tolist() == [
+        ["on-duty drivers also left out", "crossing trips at most 10 km inside the city"]
+    ]
+    says(
+        "except with on-duty drivers left out and at most 10 km of each crossing trip counted, "
+        "where it lies above 1"
+    )
+    alone = alone[alone.age4 == "65+"].set_index("denominator")
+    assert list(alone.index[alone.apply(_lies_above_1, axis=1)]) == ["crossing trips in full"]
+    says(
+        "at 65 and over the version that counts crossing trips in full has an interval above 1, "
+        "while the other versions' intervals include 1 or reach it"
+    )
+    same = older[older.numerator == alone.numerator.iloc[0]].set_index("denominator")
+    assert (alone.ratio_to_45_64 > same.ratio_to_45_64[alone.index]).all()
+    says("that edition alone gives the older drivers a higher ratio than the three editions pooled")
+
+
+# ------------------------------------------------------------------ docs/SEVERITY_MODEL.md
+
+ALL = "all crashes in the file"
+NAMED = "fitted (named owner network or not a conventional road)"
+LEFT_OUT = "excluded: both"
+INTERURBAN = "interurban roads"
+CELL = "province and zone: "
+
+
+def _population(
+    name: str, zone: str = "all zones", province: str = "all", period: str = "all"
+) -> pd.Series:
+    return _row("sev_population", population=name, zone=zone, province=province, period=period)
+
+
+def _contrasts() -> pd.DataFrame:
+    """The contrasts from the reference crash."""
+    return _rows("sev_contrasts", base="interurban").set_index(["input", "level"])
+
+
+def test_the_severity_note_gives_its_crashes_and_those_left_out() -> None:
+    says = partial(_quotes, SEVERITY)
+    crashes, fitted, left_out = (_population(name) for name in (ALL, NAMED, LEFT_OUT))
+    says(
+        "with a death or serious injury, {}-{} ({} crashes, {} fatal)",
+        *(*_ends(_catalan_file().year), crashes.crashes, crashes.fatal),
+    )
+    _quotes(SOURCES, "({} rows, the same date of last update)", crashes.crashes)
+    says("describe {} crashes ({} fatal) on roads with a named", fitted.crashes, fitted.fatal)
+    other, blank = (_population(f"excluded: owner {n}") for n in ("recorded as other", "blank"))
+    says(
+        "({} crashes, {}% fatal) or left blank ({} crashes, {}% fatal) are not used: {} crashes in",
+        *(other.crashes, 100 * other.fatal_share),
+        *(blank.crashes, 100 * blank.fatal_share),
+        left_out.crashes,
+    )
+    says("The {} crashes with an outcome-dependent road-owner field", left_out.crashes)
+    says(
+        "With the {} crashes the overall fatal share would be {}% instead of {}%, and the "
+        "interurban share {}% instead of {}%",
+        left_out.crashes,
+        *(
+            100 * _population(name, zone).fatal_share
+            for zone in ("all zones", INTERURBAN)
+            for name in (ALL, NAMED)
+        ),
+    )
+    roads = _table("sev_road_levels").groupby("road")[["crashes", "fatal"]].sum()
+    owners = roads.loc[
+        [f"conventional_{owner}" for owner in ("local", "provincial", "regional", "state")]
+    ]
+    shares = _percent(owners.fatal, owners.crashes)
+    says(
+        "fatal shares of {}-{}% (local {}%, provincial {}%, regional {}%, State {}%;",
+        *(shares.min(), shares.max(), *shares),
+    )
+
+    early, late = "2010-2015", "2016-2023"
+    parts = {
+        period: [
+            _percent(
+                *(_population(name, INTERURBAN, place, period).crashes for name in (LEFT_OUT, ALL))
+            )
+            for place in CATALAN_PROVINCES
+        ]
+        for period in (early, late)
+    }
+    says(
+        f"were {{}}-{{}}% of each province's interurban crashes in {early} and {{}}-{{}}% in {late}",
+        *(min(parts[early]), max(parts[early]), min(parts[late]), max(parts[late])),
+    )
+    says(
+        "lowers its interurban fatal share from {}% to {}%; elsewhere it raises the share, from "
+        "{}% to {}% in Girona, {}% to {}% in Lleida and {}% to {}% in Tarragona",
+        *(
+            100 * _population(name, INTERURBAN, place, late).fatal_share
+            for place in CATALAN_PROVINCES
+            for name in (ALL, NAMED)
+        ),
+    )
+
+
+def test_the_severity_note_gives_the_deaths_after_the_first_day() -> None:
+    says = partial(_quotes, SEVERITY)
+    late = _table("cat_dgt_late_deaths").set_index("level")
+    late = late.loc[["interurban road", "urban street", "pedestrian struck"]]
+    says(
+        "{}% of interurban crashes with a death within 30 days had one within 24 hours, against "
+        "{}% on urban streets and {}% of crashes in which a pedestrian was struck",
+        *(100 * late.share_fatal_within_24h),
+    )
+    day, month = 100 * late.fatal_share_24h, 100 * late.fatal_share_30d
+    says(
+        "is {} times the urban-street share counting deaths within 24 hours and {} times counting",
+        *(shares.iloc[0] / shares.iloc[1] for shares in (day, month)),
+    )
+    says(
+        "from {}% to {}% on urban streets and from {}% to {}% for crashes in which a pedestrian was "
+        "struck (by about a third), against {}% to {}% on interurban roads (by about a tenth)",
+        *(shares.iloc[level] for level in (1, 2, 0) for shares in (day, month)),
+    )
+    rise = month - day
+    says("the rise is {} on urban streets and {} on interurban roads", rise.iloc[1], rise.iloc[0])
+
+
+def test_the_severity_note_gives_the_other_choices_and_the_road_coding() -> None:
+    says = partial(_quotes, SEVERITY, within=REBUILT)
+    lorry = _rows("sev_sensitivity", input="users", level="heavy_vehicle").set_index("variant")
+    lorry = lorry.assign(base=100 * lorry.base_probability, share=100 * lorry.probability)
+    published = lorry.loc["published"]
+    by_name = lorry.loc["kept, network read from the road's name"]
+    says(
+        "would put the reference crash at {}% instead of {}% and the same crash with a heavy "
+        "vehicle at {}% instead of {}%, a ratio of {} instead of {}",
+        *(by_name.base, published.base, by_name.share, published.share),
+        *(by_name.ratio, published.ratio),
+    )
+    rest = lorry[lorry.index.str.contains("kept,")].drop(by_name.name)
+    assert len(rest) == 3
+    says(
+        "the reference crash lies between {}% and {}% and the ratio between {} and {}",
+        *(rest.base.min(), rest.base.max(), rest.ratio.min(), rest.ratio.max()),
+    )
+    together = lorry.loc["with a term for a heavy vehicle together with a vulnerable road user"]
+    says("heavy-vehicle ratio would be {} instead of {}", together.ratio, published.ratio)
+    common = lorry.loc["the other specification at its own best penalty"]
+    says(
+        "puts the reference crash at {}% and the same crash with a heavy vehicle at {}% (ratio {};",
+        *(common.base, common.share, common.ratio),
+    )
+    others = lorry.ratio.drop("published")
+    says("the reference crash's ratio lies between {} and {}", others.min(), others.max())
+
+    crashes = _table("sev_road_levels").set_index(["road", "year"]).crashes
+    roads = [crashes[road] for road in ("motorway", "dual_carriageway")]
+    says(
+        "{} of the {} at the motorway level and {} of the {} at the dual-carriageway level are from "
+        "2013-2015, and the test years 2016-2023 hold only {} and {}",
+        *(count for road in roads for count in (road.loc[2013:2015].sum(), road.sum())),
+        *(road.loc[2016:2023].sum() for road in roads),
+    )
+    examples = [(name, level) for name, level, _ in models.EXAMPLES]
+    recoded = _table("sev_road_coding").set_index(["input", "level"]).loc[examples]
+    moves = recoded.ratio - _contrasts().ratio[examples]
+    says(
+        "ratios move by at most {} and the reference crash's fatal share from {}% to {}%",
+        *(moves.abs().max(), published.base, 100 * recoded.base_probability.iloc[0]),
+    )
+
+
+def test_the_severity_note_gives_the_choices_made_on_data() -> None:
+    says = partial(_quotes, SEVERITY, within=REBUILT)
+    chosen = _row("sev_choices", fit="published model")
+    says(f"fitted on {chosen.train_years} and scored on {chosen.validation_years}")
+    assert chosen.specification == "by_zone" and chosen.through_town == "average"
+    says(
+        "a log loss of {} against {} for common ones, and on the {} crashes on roads through towns "
+        "the provincial average scored {} against {} for the model",
+        *(chosen.validation_log_loss_by_zone, chosen.validation_log_loss_common),
+        chosen.through_town_validation_crashes,
+        *(chosen.through_town_log_loss_average, chosen.through_town_log_loss_model),
+    )
+    for choice in ("specification", "through_town"):
+        assert chosen[f"{choice}_margin_low"] < 0 < chosen[f"{choice}_margin_high"], choice
+    assert chosen.provinces and chosen.provinces_margin_low > 0
+    says(
+        "Province intercepts ({} against {}) won by more than chance",
+        chosen.validation_log_loss_with_provinces,
+        chosen.validation_log_loss_without_provinces,
+    )
+    urban, interurban = (_rows("sev_additivity", zone=zone) for zone in ("urban", "interurban"))
+    assert list(urban.vulnerable_user) == [True, False] and urban.p_value.max() < 0.001
+    says(
+        "{}% of crashes with a lorry or bus were fatal against {}% without one; between motor "
+        "vehicles alone, {}% against {}%",
+        *(100 * urban[["share_with_heavy_vehicle", "share_without_heavy_vehicle"]]).values.ravel(),
+    )
+    says(
+        "(likelihood-ratio statistic {} on 1 degree of freedom, p < 0.001) and less clearly on "
+        "interurban roads ({}, p = {};",
+        urban.likelihood_ratio.iloc[0],
+        *interurban[["likelihood_ratio", "p_value"]].iloc[0],
+    )
+
+
+def test_the_severity_note_gives_the_contrasts() -> None:
+    says = partial(_quotes, SEVERITY, within=REBUILT)
+    says("Intervals come from {} refits", severity_model.N_BOOTSTRAP)
+    contrasts, interval = _contrasts(), ["ratio", "ratio_low", "ratio_high"]
+    lorry = contrasts.loc[("users", "heavy_vehicle")]
+    says("(ratio {}; 95% interval {}-{})", *lorry[interval])
+    average = _row("sev_contrasts", base="every fitted crash", input="users", level="heavy_vehicle")
+    says("the ratio is {} ({}-{});", *average[interval])
+    examples = contrasts.loc[[(name, level) for name, level, _ in models.EXAMPLES]]
+    rain = ("weather", "heavy_rain_snow")
+    says(
+        "rests on at least {} such crashes except heavy rain, hail or snow, recorded in clear "
+        "daylight between 10:00 and 13:59 in {} of {} interurban crashes",
+        examples.crashes_like_scenario.drop(rain).min(),
+        *examples.loc[rain, ["crashes_like_scenario", "crashes_with_level"]],
+    )
+
+
+def _missed(scores: pd.DataFrame) -> set[str]:
+    """The cells whose mean estimate lies outside the 95% interval of the observed share, by more
+    than two machines can differ."""
+    below = scores.mean_predicted < scores.observed_low * (1 - REBUILT)
+    above = scores.mean_predicted > scores.observed_high * (1 + REBUILT)
+    return {cell.removeprefix(CELL) for cell in scores.index[below | above]}
+
+
+def test_the_severity_note_gives_the_ranking_on_later_years() -> None:
+    says = partial(_quotes, SEVERITY, within=REBUILT)
+    scores = _table("sev_rolling_scores").set_index(["estimator", "subset"])
+    every, years = "2016-2023", [str(year) for year in range(2016, 2024)]
+    auc = scores.roc_auc
+    model, table, with_lorries = (
+        auc[name] for name in ("model", "road_x_crash_table", "road_x_crash_x_heavy_table")
+    )
+    margins = _rows("sev_comparison", metric="roc_auc_minus_model").set_index("estimator")
+    lead = -margins[["high", "low"]]
+    says(
+        "Over the {} crashes of 2016-2023 the ROC-AUC is {}, against {} for the table (difference "
+        "{}-{}, 95% interval), ahead in each year",
+        *(scores.n["model", every], model[every], table[every]),
+        *lead.loc["road_x_crash_table"],
+    )
+    assert (model[years] > table[years]).all()
+    ahead = (model[years] > with_lorries[years]).sum()
+    says(
+        "({}) the lead is {}-{} and the model is ahead in "
+        f"{WORDS[ahead]} of the {WORDS[len(years)]} years",
+        with_lorries[every],
+        *lead.loc["road_x_crash_x_heavy_table"],
+    )
+    says(
+        "{} on interurban roads, {} on urban streets and {} on roads through towns, where it does "
+        "not beat the table ({})",
+        *(model[f"zone: {zone}"] for zone in ("interurban", "urban", "through_town")),
+        table["zone: through_town"],
+    )
+    says("Gradient-boosted trees reach {},", auc["boosted_trees", every])
+
+
+def test_the_severity_note_gives_the_calibration_on_later_years() -> None:
+    says = partial(_quotes, SEVERITY, within=REBUILT)
+    scores = _table("sev_rolling_scores").set_index(["estimator", "subset"])
+    model = scores.loc["model"]
+    model = model.assign(estimate=100 * model.mean_predicted, observed=100 * model.prevalence)
+    pooled = model.loc["2016-2023"]
+    says(
+        "the mean estimate ({}%) is close to the observed share ({}%) and the calibration slope is "
+        "{}.",
+        *pooled[["estimate", "observed", "calibration_slope"]],
+    )
+    cells = model[model.index.str.startswith(CELL)]
+    missed, without = (
+        _missed(rows)
+        for rows in (cells, scores.loc["model_without_province_option"].loc[cells.index])
+    )
+    assert missed == {"Barcelona|urban", "Girona|interurban", "Tarragona|interurban"}
+    says(
+        f"in {WORDS[len(missed)]} of the {WORDS[len(cells)]} cells (urban streets in the province "
+        "of Barcelona, interurban roads in Girona and in Tarragona)"
+    )
+    says(
+        f"{WORDS[len(without)]} of the {WORDS[len(cells)]} cells miss instead of "
+        f"{WORDS[len(missed)]}"
+    )
+    barcelona_roads = f"{CELL}Barcelona|interurban"
+    share, interval = ["mean_predicted", "prevalence"], ["observed_low", "observed_high"]
+    says("({}% against {}-{}%)", *(100 * cells.loc[barcelona_roads, [share[0], *interval]]))
+    city = model.loc["Barcelona city, urban streets"]
+    outside = model.loc["urban streets in the province of Barcelona outside the city"]
+    says(
+        "in Barcelona city itself the estimates are close ({}% against {}%), on the province's "
+        "other urban streets high ({}% against {}%)",
+        *(100 * city[share]),
+        *(100 * outside[share]),
+    )
+    left_out = _rows("sev_left_out_scores", estimator="model").set_index(["network", "subset"])
+    by_name, regional = (
+        left_out.loc[rule].loc[cells.index]
+        for rule in ("read from the road's name", "all on the regional network")
+    )
+    for rows in (by_name, regional):
+        assert not {"Girona|interurban", "Tarragona|interurban"} & _missed(rows)
+    assert "Barcelona|interurban" in _missed(by_name)
+    says(
+        "read from the road's name ({}% against {}%, {}-{}%) and just inside it with all of them on "
+        "the regional network ({}%)",
+        *(100 * by_name.loc[barcelona_roads, [*share, *interval]]),
+        100 * regional.mean_predicted[barcelona_roads],
+    )
+
+
+# --------------------------------------------- docs/data_sources.md, the audits of DGT's coding
+
+
+def _recodings() -> pd.DataFrame:
+    return _table("dgt_audit_recodings").set_index("year")
+
+
+def _coded(place: str) -> pd.DataFrame:
+    """The crashes a place's records give each code, by year."""
+    return _rows("dgt_audit_place_coding", place=place).set_index("year")
+
+
+def test_the_sources_give_how_the_catalan_records_code_the_owner() -> None:
+    says = partial(_quotes, SOURCES)
+    records = _recodings()
+    past, now = records.loc[:2024].sum(), records.loc[2025]
+    off, fatal_off = past.catalan_numbered_read_in, past.catalan_numbered_fatal_read_in
+    numbered, fatal = past.catalan_numbered_crashes, past.catalan_numbered_fatal
+    says(
+        "code {}% of their non-fatal interurban crashes on numbered roads",
+        _percent(off - fatal_off, numbered - fatal),
+    )
+    says("4, 5 or 999), against {}% of the fatal ones", _percent(fatal_off, fatal))
+    owners, codes = _rows("road_class_owner_coding", region="Catalonia"), ["municipal", "other"]
+    owners = owners.rename(columns=lambda column: column.removeprefix("owner_"))
+    by_outcome = owners.groupby("fatal")[["crashes", *codes]].sum()
+    says(
+        "{}% of all their non-fatal interurban crashes as 4 or 5, against {}% of the fatal ones",
+        *_percent(by_outcome[codes].sum(axis=1), by_outcome.crashes),
+    )
+    by_year = owners.groupby("year")[codes].sum()
+    says(
+        "({} crashes coded 4 and {} coded 5 in 2020; {} and {} in 2021;",
+        *(*by_year.loc[2020], *by_year.loc[2021]),
+    )
+
+    detectors = _table("dgt_audit_detectors").set_index(["province_name", "year"])
+    found = detectors.index[detectors.state_roads_coded_other].to_frame(index=False)
+    assert found.groupby("province_name").year.agg(_span).to_dict() == {
+        **dict.fromkeys(CATALAN_PROVINCES, "2025"),
+        "Gipuzkoa": "2021-2025",
+        "Bizkaia": "2022-2025",
+    }
+    coded_off = _percent(detectors.state_road_coded_off, detectors.state_road_crashes)
+    catalan = [coded_off[province, 2025] for province in CATALAN_PROVINCES]
+    says(
+        "provinces in 2025 ({}-{}% of those crashes), and Gipuzkoa in 2021-2025 and Bizkaia in "
+        "2022-2025",
+        *(min(catalan), max(catalan)),
+    )
+    bizkaia, alava = coded_off["Bizkaia", 2021], coded_off["Araba/Álava"].max()
+    says("(below; Bizkaia's share in 2021 is {}%)", bizkaia)
+    says("not in Bizkaia in 2021 ({}%) or in Álava in any year (at most {}%,", bizkaia, alava)
+
+    crashes, state = records.catalan_state_road_crashes, records.catalan_state_road_coded_state
+    severe, severe_state = (
+        records[f"catalan_state_road_severe{suffix}"] for suffix in ("", "_coded_state")
+    )
+    shares = _percent(state, crashes)
+    says(
+        "{}-{}% a year are coded `TITULARIDAD_VIA = 1` in 2016-2024 and {}% in 2025 ({} of {})",
+        *(*_over(shares, 2016, 2024), shares[2025], state[2025], crashes[2025]),
+    )
+    with_one, without = (
+        _percent(severe_state, severe),
+        _percent(state - severe_state, crashes - severe),
+    )
+    says(
+        "{} of the {}, or {}% of the crashes with such an outcome and {}% of the others, against "
+        "{}-{}% and {}-{}% a year before",
+        *(severe_state[2025], state[2025], with_one[2025], without[2025]),
+        *(*_over(with_one, 2016, 2024), *_over(without, 2016, 2024)),
+    )
+    deaths, regional = records.catalan_c_road_deaths, records.catalan_c_road_deaths_regional
+    local, shares = records.catalan_c_road_deaths_local_other, _percent(regional, deaths)
+    says(
+        "{}-{}% a year are coded `TITULARIDAD_VIA = 2` in 2016-2024 and {} of {} ({}%) in 2025, and "
+        "those coded municipal or other rise from {}-{} a year to {} in 2025",
+        *(*_over(shares, 2016, 2024), regional[2025], deaths[2025], shares[2025]),
+        *(*_over(local, 2016, 2024), local[2025]),
+    )
+    unnamed = _percent(records.catalan_unnamed_other_on_networks, records.catalan_unnamed_other)
+    says(
+        "even among the fatal ones: {} of the {} fatal crashes of 2016-2024 and {}-{}% of the "
+        "others a year",
+        *(past.catalan_unnamed_fatal_on_networks, past.catalan_unnamed_fatal),
+        *_over(unnamed, 2016, 2024),
+    )
+    says(
+        "code {} of the {} fatal ones to the networks' owners against {}% of those on the named "
+        "numbered roads",
+        *(now.catalan_unnamed_fatal_on_networks, now.catalan_unnamed_fatal),
+        100 - _percent(now.catalan_numbered_fatal_read_in, now.catalan_numbered_fatal),
+    )
+
+
+def test_the_sources_give_how_other_records_code_the_owner() -> None:
+    says = partial(_quotes, SOURCES)
+    basque = _table("road_class_basque_owner_coding")
+    national = basque[basque.road_group == "N"].set_index("year")
+    says(
+        "({}-{} interurban crashes a year coded 3, then {}-{} coded 5)",
+        *_over(national.owner_provincial, 2016, 2020),
+        *_over(national.owner_other, 2021, 2025),
+    )
+    numbered = basque[basque.road_group != "unnumbered"].groupby("year").sum(numeric_only=True)
+    municipal = _percent(numbered.owner_municipal, numbered.crashes)
+    says(
+        "{}-{}% of the interurban crashes on numbered roads are coded 4 (municipal), against at "
+        "most {}% in the other years",
+        *_over(municipal, 2017, 2020),
+        municipal.drop(range(2017, 2021)).max(),
+    )
+
+    regions = _table("dgt_audit_detectors").groupby(["community", "year"]).sum(numeric_only=True)
+    off, deaths = regions.numbered_coded_off, regions.numbered_deaths_outside
+    names = ("Balearic Islands", "Canary Islands", "Navarre")
+    says(
+        "code {}, {} and {} of their interurban crashes on numbered roads as off the measured",
+        *(off[name, 2019] for name in names),
+    )
+    assert off["Navarre", 2020] == 0
+    says(
+        "against at most {}, {} and {} a year in 2016-2018 and {}, {} and none in 2020",
+        *(off[name].loc[:2018].max() for name in names),
+        *(off[name, 2020] for name in names[:2]),
+    )
+    moved, year = [deaths[name, 2019] for name in names], _row("longrun_km_coverage", year=2019)
+    says(f"puts {WORDS[sum(moved)]} deaths of 2019 off the networks ({{}}, {{}} and {{}})", *moved)
+    on, outside = year.deaths_counted_network, year.deaths_outside
+    says(
+        "{}% of that year's interurban deaths would be outside the networks rather than {}%, and "
+        "the deaths on them {}% more",
+        *(_percent(outside - sum(moved), on + outside), 100 * year.outside_share),
+        _percent(sum(moved), on),
+    )
+    says(
+        "code {} of their {} interurban crashes on numbered roads off the networks, against at most "
+        "{} a year in 2022-2024",
+        *(off["Murcia", 2025], regions.numbered_crashes["Murcia", 2025]),
+        off["Murcia"].loc[2022:2024].max(),
+    )
+    extremadura = off["Extremadura"]
+    says(
+        "Extremadura's of 2019: {} crashes, against at most {} a year before, with {} death",
+        *(extremadura[2019], extremadura.loc[:2018].max(), deaths["Extremadura", 2019]),
+    )
+
+
+def test_the_sources_give_the_moves_between_road_groups() -> None:
+    says = partial(_quotes, SOURCES)
+    moves = _table("dgt_audit_road_breaks").set_index(["community", "zone", "year", "road_group"])
+    moves = moves[["before", "after", "partner_before", "partner_after"]]
+
+    def move(*of: object) -> list[int]:
+        """The crashes of a road group before and after, and those of the group they move with."""
+        return moves.loc[of].tolist()
+
+    regions = {"Basque Country", "Catalonia", "Madrid", "Murcia"}
+    assert set(moves.index.get_level_values("community")) == regions
+    for year in (2017, 2021):
+        says(
+            f"in {year} (other {{}} to {{}}, conventional {{}} to {{}})",
+            *move("Basque Country", "interurban", year, "other"),
+        )
+    says("in 2017 (other {} to {}, streets {} to {})", *move("Murcia", "urban", 2017, "other"))
+    says(
+        "{} in 2018, all of them in `ZONA = 4` and most of that code's crashes that year (below), "
+        "and {} in 2019, while streets go from {} to {};",
+        *move("Madrid", "urban", 2019, "dual_carriageway"),
+    )
+    says(
+        "in 2025 (motorways {} to {}, autovías {} to {})",
+        *move("Madrid", "interurban", 2025, "motorway"),
+    )
+    none, interurban, *_ = move("Catalonia", "interurban", 2023, "other")
+    streets, none_left, *_ = move("Catalonia", "urban", 2024, "urban_street")
+    assert none == none_left == 0
+    _, *crossings = move("Catalonia", "urban", 2023, "other")
+    _, streets_again, *other = move("Catalonia", "urban", 2025, "urban_street")
+    says(
+        'put {} interurban crashes in "other" in 2023, against none in 2022, and {} on roads '
+        "through towns, where conventional roads fall from {} to {}; in 2024 their streets go from "
+        '{} crashes to none, and in 2025 back to {}, while their urban crashes in "other" fall from '
+        "{} to {}.",
+        *(interurban, *crossings, streets, streets_again, *other),
+    )
+    records = _recodings()
+    as_street, as_other = records.catalan_crossing_street, records.catalan_crossing_other
+    assert as_street[2023] == as_street[2024] == 0
+    says(
+        "code {}-{} crashes a year as on urban streets in 2016-2022, none in 2023 and 2024, when "
+        'they code {} and {} as "other", and {} in 2025, {} of them on Barcelona\'s rondes inside '
+        'the city, against {} as "other"',
+        *(*_over(as_street, 2016, 2022), as_other[2023], as_other[2024]),
+        *(as_street[2025], records.catalan_crossing_street_rondes[2025], as_other[2025]),
+    )
+
+
+def test_the_sources_give_the_urban_motorways_and_the_junctions() -> None:
+    says = partial(_quotes, SOURCES)
+    spain = _table("dgt_audit_place_coding").groupby("year").zone_4.sum()
+    madrid = _coded("Madrid city").zone_4
+    first, later = madrid.loc[:2018], WORDS[madrid.loc[2019:].sum()]
+    says("Madrid city's records give it to {}, {} and {} crashes in 2016-2018", *first)
+    says(f"crashes in 2016-2018 and to {later} from 2019")
+    _quotes(METHODS, f"(the city's records give it to {later} crashes from 2019)")
+    says(
+        "{}% of all the crashes with that zone in 2016-2025 are Madrid city's of 2016-2018",
+        _percent(first.sum(), spain.sum()),
+    )
+    says("except 0.4% in 2021 ({} crashes, none of them", spain[2021])
+    says("Spain's crashes on urban motorways from {} to {}", spain[2024], spain[2025])
+
+    junctions = _table("dgt_audit_junction_coding")
+    regions = junctions.groupby(["catalan", "year"])[["at_junction", "crashes"]].sum()
+    total = regions.groupby("year").sum()
+    shares = _percent(total.at_junction, total.crashes)
+    says(
+        "rises from {}-{}% of crashes in 2016-2022 to {}-{}% in 2023-2025",
+        *(*_over(shares, 2016, 2022), *_over(shares, 2023, 2025)),
+    )
+    shares = _percent(regions.at_junction, regions.crashes)
+    says(
+        "(their at-junction share goes from {}-{}% to {}-{}%, elsewhere it stays at {}-{}%;",
+        *(*_over(shares[True], 2016, 2022), *_over(shares[True], 2023, 2025)),
+        *_over(shares[False], 2016, 2025),
+    )
+
+
+def _types(place: pd.DataFrame, *codes: int) -> pd.Series:
+    """In per cent, the crashes a place's records give these crash types, by year."""
+    return _percent(place[[f"code_{code}" for code in codes]].sum(axis=1), place.crashes)
+
+
+def test_the_sources_give_the_crash_types_of_barcelona_and_madrid() -> None:
+    says = partial(_quotes, SOURCES)
+    barcelona_city, madrid = _coded("Barcelona city"), _coded("Madrid city")
+    rear_end, other = barcelona_city.code_4, _types(barcelona_city, 20)
+    says(
+        "{} rear-end collisions in 2016, {} in 2017 and at most {} a year after, while",
+        *(rear_end[2016], rear_end[2017], rear_end.loc[2018:].max()),
+    )
+    says(
+        '"other" goes from {}% of the city\'s crashes to {}% and then at least {}%',
+        *(other[2016], other[2017], other.loc[2018:].min()),
+    )
+    city = _table("dgt_audit_city_coding").set_index("year")
+    first, later = city.loc[2016], city.loc[2017:]
+    says("Code 9 goes from {} crashes in 2016 to {} in 2017", *city.code_9.loc[:2017])
+    says("code 19 (other run-offs to the right) from {} to {}", *city.code_19.loc[:2017])
+    assert first.severe_code_9 == first.cat_file_falls
+    says(
+        "{} of the {} crashes coded 9 had such an outcome, as many as the Servei Català de Trànsit "
+        "file counts falls in the city that year",
+        *(first.severe_code_9, first.code_9),
+    )
+    says(
+        f"the other {WORDS[int(first.code_9 - first.severe_code_9)]} had neither, against {{}} of "
+        "the {} coded 19 and {}-{}% of those coded 9 in each later year",
+        *(first.severe_code_19, first.code_19),
+        *_over(_percent(later.severe_code_9, later.code_9), 2017, 2025),
+    )
+    says(
+        "codes 9 and 19 together hold {} to {} crashes a year in 2016-2018",
+        *_over(city.code_9 + city.code_19, 2016, 2018),
+    )
+    others = later.code_20 - later.severe_code_20, later.crashes - later.severe_crashes
+    says(
+        '"other" to at most {}% of their crashes with such an outcome a year and to {}-{}% of the '
+        "others",
+        _percent(later.severe_code_20, later.severe_crashes).max(),
+        *_over(_percent(*others), 2017, 2025),
+    )
+    run_offs = _types(madrid, *range(11, 20))
+    fewest, most = _over(madrid.code_1, 2016, 2018)
+    says(
+        f"code {WORDS[fewest]} to {WORDS[most]} head-on (1) and {{}} to {{}} side collisions (3) a "
+        "year in 2016-2018, against {} to {} and {} to {} from 2019",
+        *_over(madrid.code_3, 2016, 2018),
+        *(*_over(madrid.code_1, 2019, 2025), *_over(madrid.code_3, 2019, 2025)),
+    )
+    says(
+        "give the run-off codes (11 to 19) to {}-{}% of their crashes a year, against {}-{}% from",
+        *(*_over(run_offs, 2016, 2018), *_over(run_offs, 2019, 2025)),
+    )
+
+
+def test_the_sources_give_the_crash_types_of_the_basque_country() -> None:
+    says = partial(_quotes, SOURCES)
+    basque, rest = _coded("Basque Country"), _coded("rest of Spain")
+    falls, chain = basque.code_10, _types(basque, 5)
+    assert falls[2016] == 0
+    says(
+        "no crash code 10 (fall) in 2016, against {} to {} a year after", *_over(falls, 2017, 2025)
+    )
+    says(
+        "code 5 (chain collision) to {}% of their crashes in 2016, against at most {}% later",
+        *(chain[2016], chain.loc[2017:].max()),
+    )
+    obstacle, run_off = _types(basque, 6), _types(basque, *range(11, 20))
+    says(
+        "In 2017-2020 they give code 6 (collision with an obstacle) to {}-{}% of their crashes a "
+        "year and the run-off codes to {}-{}%, against {}% and {}% in 2016 and {}-{}% and {}-{}% "
+        "from 2021",
+        *(*_over(obstacle, 2017, 2020), *_over(run_off, 2017, 2020)),
+        *(obstacle[2016], run_off[2016]),
+        *(*_over(obstacle, 2021, 2025), *_over(run_off, 2021, 2025)),
+    )
+    other = _types(basque, 20)
+    says(
+        'They give "other" (20) to {}-{}% of their crashes a year in 2016-2020, against {}% in the '
+        "rest of Spain's records, then to {}% in 2021 and to {}-{}% from 2022",
+        *(*_over(other, 2016, 2020), _types(rest, 20).loc[:2020].mean(), other[2021]),
+        *_over(other, 2022, 2025),
+    )
+    overturn, fall, fall_rest = _types(basque, 9), _types(basque, 10), _types(rest, 10)
+    says(
+        "They give code 9 (overturn on the carriageway) to {}-{}% of their crashes a year in "
+        "2016-2022, against {}-{}% in the rest of Spain's records, and to {}-{}% from 2023",
+        *(*_over(overturn, 2016, 2022), *_over(_types(rest, 9), 2016, 2022)),
+        *_over(overturn, 2023, 2025),
+    )
+    says(
+        "code 10 (fall) goes from {}-{}% of their crashes a year in 2017-2021 to {}-{}% from 2022, "
+        "against {}-{}% and {}-{}% in the rest of Spain's records in the same years ({}% against "
+        "{}% in 2025)",
+        *(*_over(fall, 2017, 2021), *_over(fall, 2022, 2025)),
+        *(*_over(fall_rest, 2017, 2021), *_over(fall_rest, 2022, 2025)),
+        *(fall[2025], fall_rest[2025]),
+    )
+    refits = _rows("q3_regime_sensitivity", regime="basque_country", predictor="crash_type")
+    fatal = refits[refits.outcome == "fatal"].set_index("level")
+    says(
+        "no crash type's odds ratio moves by more than {}% (for a death, a run-off or overturn from "
+        "{} to {} and a fall from {} to {};",
+        100 * (refits.ratio_without_to_full[~refits.is_nuisance] - 1).abs().max(),
+        *fatal.loc["run-off or overturn", ["odds_ratio", "odds_ratio_without"]],
+        *fatal.loc["fall", ["odds_ratio", "odds_ratio_without"]],
+        within=REBUILT,
+    )
+
+
+def test_the_sources_give_the_values_some_records_leave_missing() -> None:
+    says = partial(_quotes, SOURCES)
+    basque, andalusia, madrid = map(_coded, ("Basque Country", "Andalusia", "Madrid city"))
+    unknown = [
+        _percent(basque[f"{field}_unknown"], basque.crashes)
+        for field in ("weather", "surface", "alignment")
+    ]
+    says(
+        '"unknown" to {}%, {}% and {}% of their 2016 crashes, against at most {}%, {}% and {}% later',
+        *(share[2016] for share in unknown),
+        *(share.loc[2017:].max() for share in unknown),
+    )
+    same = {basque[f"{f}_not_specified"][2024] for f in ("lighting", "weather", "surface")}
+    says('"not specified" to {} crashes each in 2024', *same)
+    weather, surface = (
+        _percent(andalusia[f"{field}_unknown"], andalusia.crashes)
+        for field in ("weather", "surface")
+    )
+    says(
+        'Andalusia\'s give the weather "unknown" to {}-{}% and the road surface to {}-{}% of their '
+        "crashes a year in 2016-2018, against at most {}% and {}% from 2019",
+        *(*_over(weather, 2016, 2018), *_over(surface, 2016, 2018)),
+        *(weather.loc[2019:].max(), surface.loc[2019:].max()),
+    )
+    not_specified = _percent(madrid.weather_not_specified, madrid.crashes)
+    assert not_specified.loc[2019:].max() == 0
+    for share in not_specified.loc[:2018]:
+        says("give it to {}% of their crashes a year in 2016-2018 and to none after", share)
+
+    records = _recodings()
+    zero, empty = records.island_zero_islands, records.island_empty_islands
+    says(
+        "{} crashes that year, {}-{} a year in 2019-2020, {}-{} a year in 2021-2024 and {} in 2025",
+        *(zero[2018], *_over(zero, 2019, 2020), *_over(zero, 2021, 2024), zero[2025]),
+    )
+    says(
+        "({}-{} crashes a year in 2016-2024 and {} in 2025)", *_over(empty, 2016, 2024), empty[2025]
+    )
+    mainland, crashes = records.island_zero_mainland, records.mainland_crashes
+    says(
+        "the code appears on {} crashes in 2024 and on {} of the {} of 2025 ({}%)",
+        *(mainland[2024], mainland[2025], crashes[2025], _percent(mainland[2025], crashes[2025])),
+    )
+
+    audit = _table("dgt_audit_outcome_recording")
+    rest = audit[audit.region == "rest of Spain"].set_index(["zone", "field"])
+    shares = 100 * rest[["unrecorded_share_fatal", "unrecorded_share_not_fatal"]]
+    fields = ["CONDICION_METEO", "CONDICION_FIRME"]
+    says(
+        "leave the weather unrecorded in {}% of cases against {}% of the others, and the road "
+        "surface in {}% against {}%",
+        *shares.loc["all zones"].loc[fields].values.ravel(),
+    )
+    says(
+        "the shares are {}% and {}% for the weather and {}% and {}% for the surface",
+        *shares.loc["urban streets"].loc[fields].values.ravel(),
+    )
+    passing = audit[audit.outcome_dependent & (audit.zone == "all zones")]
+    says(f"{WORDS[passing.field_group.nunique()].capitalize()} fields pass the recording rule")
+
+
+def test_the_sources_give_where_the_records_of_2025_put_barcelona_s_ring_roads() -> None:
+    says, methods = partial(_quotes, SOURCES), partial(_quotes, METHODS)
+    records = _recodings()
+    before, now = records.loc[2024], records.loc[2025]
+    named, read = now.barcelona_rondes_crashes, now.rondes_read_interurban
+    says(
+        "code {} of the {} named crashes inside the city as urban crossings",
+        *(now.barcelona_rondes_urban_crossing, named),
+    )
+    says(
+        "{} of the {} on the sections outside it",
+        now.rondes_outside_urban,
+        now.rondes_outside_crashes,
+    )
+    says("moves those {} crashes into towns", read)
+    says("Spain's interurban crashes lose all {}.", read)
+    says(
+        "Barcelona's crashes on urban crossings rise from {} to {}",
+        *(before.barcelona_urban_crossing, now.barcelona_urban_crossing),
+    )
+    assert now.barcelona_rondes_last_month == 10
+    in_2024 = before.barcelona_rondes_crashes
+    says("none in November and December, {} in all against {} in 2024", named, in_2024)
+    for roads in ("the rondes", "them"):
+        methods(
+            f"name {{}} crashes on {roads} in 2025, none after October, against {{}} in 2024",
+            *(named, in_2024),
+        )
+    zone = before.barcelona_interurban_zone, now.barcelona_interurban_zone
+    says(
+        "fall from {} in 2024 to {} in 2025, {} with those the rule reads as interurban",
+        *(*zone, now.barcelona_read_interurban),
+    )
+    methods(
+        "fall from {} in 2024 to {}, and those in DGT's interurban zone to {}",
+        *(zone[0], now.barcelona_read_interurban, zone[1]),
+    )
+
+
+def test_the_sources_give_the_urban_crossings_and_the_unnamed_roads_of_2025() -> None:
+    says, methods = partial(_quotes, SOURCES), partial(_quotes, METHODS)
+    records = _recodings()
+    before, now = records.loc[2024], records.loc[2025]
+    crossing, rest = (
+        _percent(records[f"{region}_named_urban_crossing"], records[f"{region}_named_crashes"])
+        for region in ("catalan", "rest")
+    )
+    assert crossing.loc[2017:2019].max() == 0
+    says(
+        "code {} of their {} crashes on numbered roads in 2025 as urban crossings (`ZONA = 2`), "
+        "{}%, against {}-{}% in each year from 2020 to 2024 ({}% in 2016; none in 2017-2019, when "
+        "they name no road on an urban crossing, {}-{} a year)",
+        *(now.catalan_named_urban_crossing, now.catalan_named_crashes, crossing[2025]),
+        *(*_over(crossing, 2020, 2024), crossing[2016]),
+        *_over(records.catalan_crossing_unnamed, 2017, 2019),
+    )
+    says(
+        "in the rest of Spain the share is {}% in 2025 and {}-{}% in 2020-2024",
+        *(rest[2025], *_over(rest, 2020, 2024)),
+    )
+    deaths = records.catalan_named_crossing_deaths
+    says("fall from {}-{} a year in 2022-2024 to {}", *_over(deaths, 2022, 2024), deaths[2025])
+    unnamed, rest = (
+        _percent(records[f"{region}_interurban_unnamed"], records[f"{region}_interurban_crashes"])
+        for region in ("catalan", "rest")
+    )
+    says(
+        "{} of their {} interurban crashes in 2025 (`ZONA_AGRUPADA = 1`), {}%, against {}-{}% in "
+        "each year of 2016-2024 ({} in 2024)",
+        *(now.catalan_interurban_unnamed, now.catalan_interurban_crashes, unnamed[2025]),
+        *(*_over(unnamed, 2016, 2024), before.catalan_interurban_unnamed),
+    )
+    says(
+        "{} of their {} crashes on urban crossings, against {} of {}; in the rest of Spain the "
+        "interurban share falls from {}% to {}%",
+        *(now.catalan_crossing_unnamed, now.catalan_crossing_crashes),
+        *(before.catalan_crossing_unnamed, before.catalan_crossing_crashes),
+        *(rest[2024], rest[2025]),
+    )
+    rises = unnamed.diff()
+    says(
+        "rose by {} points in 2025, but it also rose by {} in 2020 and {} in 2023",
+        *(rises[2025], rises[2020], rises[2023]),
+    )
+
+    outside = records.catalan_deaths_outside_unnamed
+    assert outside[2025] == now.catalan_deaths_outside
+    cover = _table("longrun_km_coverage").set_index("year")
+    says("{}%-{}% of interurban deaths", *_over(100 * cover.outside_share, 2016, 2025))
+    says("all {} Catalan deaths it counts outside the networks in 2025 are on them", outside[2025])
+    says("are on them, against {}-{} a year in 2016-2024", *_over(outside, 2016, 2024))
+    methods("all {} Catalan deaths the share counts outside the networks that year", outside[2025])
+    year = cover.loc[2025]
+    share = 100 * year.outside_share
+    named_share = _percent(
+        year.deaths_outside - outside[2025], year.deaths_counted_network + year.deaths_outside
+    )
+    base = 1 - cover.outside_share[risk_trends.BASE_YEAR]
+    higher, lower = (100 - named_share) / base - 100, 100 - (100 - share) / base
+    says(
+        "the share would be {}% rather than {}%, which would move the 2025 comparison per measured "
+        "kilometre {}% higher rather than {}% lower",
+        *(named_share, share, higher, lower),
+    )
+    methods(
+        "the share would be {}% rather than {}%, which would move the 2025 comparison {}% higher "
+        "rather than {}% lower",
+        *(named_share, share, higher, lower),
+    )
+
+
+def test_the_sources_give_the_placeholder_records_and_the_basque_towns_of_2025() -> None:
+    says = partial(_quotes, SOURCES)
+    records = _recodings()
+    held = _rows("dgt_audit_detectors", year=2025).set_index("province_name").placeholder_records
+    total = records.placeholder_records[2025]
+    assert held["Barcelona"] + held["Girona"] == held.sum() == total == 14
+    says(
+        "Fourteen Catalan records of 2025 ({} in Barcelona, {} in Girona)",
+        *(held["Barcelona"], held["Girona"]),
+    )
+    says("DGT's less these {} while its deaths are DGT's", total)
+    _quotes(METHODS, "leave out {} Catalan crashes of 2025 whose records carry", total)
+
+    years = records.loc[[2024, 2025]]
+    towns = years.basque_urban_crashes
+    capitals = years[[f"basque_urban_{c}" for c in ("vitoria_gasteiz", "donostia", "bilbao")]]
+    says(
+        "The Basque records hold {} crashes in towns in 2025, {}% fewer than the {} of 2024",
+        *(towns[2025], 100 - _percent(towns[2025], towns[2024]), towns[2024]),
+    )
+    says(
+        "(Vitoria-Gasteiz {} to {}, Donostia/San Sebastián {} to {}, Bilbao {} to {}) while the "
+        "other Basque towns go from {} to {}",
+        *(*capitals.values.T.ravel(), *(towns - capitals.sum(axis=1))),
+    )
+    says(
+        "their interurban crashes go from {} to {}, their deaths at 30 days from {} to {}, and "
+        "Spain's crashes in towns rise from {} to {}",
+        *(*years.basque_interurban_crashes, *years.basque_deaths, *years.urban_crashes),
+    )
+
+
+def test_the_documents_give_the_kilometres_and_the_catalan_road_types() -> None:
+    says = partial(_quotes, SOURCES)
+    estimates = _table("risk_km_crosscheck").set_index("year")
+    says("the 2023 total, {} billion,", estimates.billion_km[2023])
+    says("the 2023 total ({} billion vehicle-km)", estimates.billion_km[2023])
+    traffic = _table("longrun_km_panel").set_index("year").vehicle_km
+    total, interurban, fuel = (
+        100 * (series[2025] / series[2024] - 1)
+        for series in (estimates.billion_km, traffic, estimates.road_fuel_tonnes)
+    )
+    says(
+        "DGT's total falls {}% while the Ministry's interurban traffic, partly estimated for 2025, "
+        "rises {}% and road fuel sold {}%",
+        *(-total, interurban, fuel),
+    )
+
+    file = _catalan_file()
+    coded = file[file.file_codes_motorways.astype(bool)]
+    years = _ends(coded.year)
+    crashes = [rows.groupby("label").crashes.sum() for rows in (coded, file)]
+    says(
+        "in {}-{}: {} of its {} motorway crashes and {} of its {} dual-carriageway crashes",
+        *years,
+        *(count[road] for road in ("motorway", "dual carriageway") for count in crashes),
+    )
+    road = _row("cat_road_type_by_road", road="AP-7")
+    says(
+        "the AP-7 is a motorway in {} of its {} crashes of 2013-2015 and a conventional road in {} "
+        "of its {} crashes of the other years",
+        *(road.motorway_coded_years, road.crashes_coded_years),
+        *(road.conventional_other_years, road.crashes_other_years),
+    )
+    for name in (METHODS, CONTRACT, SEVERITY):
+        _quotes(name, "as such almost only in {}-{}", *years)
+    employed = exposure.CENSUS_EMPLOYED_65_PLUS_CATALONIA
+    says("({} employed people aged 65 and over in Catalonia)", employed)
+    says("employed people aged 65 and over in Catalonia ({})", employed)
+
+
+def test_the_sources_set_barcelona_s_records_beside_dgt_s() -> None:
+    says = partial(_quotes, SOURCES)
+    months = _table("bcn_vs_dgt_month").set_index("month")
+    force, dgt = months.gu_crashes_with_victim, months.dgt_crashes_with_victim_24h
+    year = months.sum()
+    says(
+        "In 2025 the force's crashes with a victim number {}, of the {} it attended, and DGT's "
+        "records with a victim within 24 hours {}; the victims {} and {}",
+        *(force.sum(), year.gu_crashes, dgt.sum(), year.gu_victims, year.dgt_victims_24h),
+    )
+    says(
+        "the seriously injured {} and the people in hospital for more than 24 hours {}; the deaths "
+        "within 24 hours {} and {}, and DGT's within 30 days {}.",
+        *(year.gu_serious_injuries, year.dgt_hospitalised_24h),
+        *(year.gu_deaths_24h, year.dgt_deaths_24h, year.dgt_deaths_30d),
+    )
+    apart = (force - dgt).abs()
+    assert apart.idxmax() == 7
+    says(
+        "the crashes differ by at most {}, except in July ({} against {})",
+        *(apart.drop(7).max(), force[7], dgt[7]),
+    )
+    says(
+        "slightly injured {} people who refused medical care, the only casualties its person table "
+        "records in {} crashes, yet DGT's records hold {} injured people who were not in hospital "
+        "for more than 24 hours against the force's {} slightly injured",
+        *(year.gu_refused_care, year.gu_crashes_refused_care_only),
+        *(year.dgt_not_hospitalised_24h, year.gu_slight_injuries),
+    )

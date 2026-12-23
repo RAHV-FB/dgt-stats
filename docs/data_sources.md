@@ -321,7 +321,7 @@ year and province by province.
   roads named A-, AP- or N-, 80-87% a year are coded `TITULARIDAD_VIA = 1` in 2016-2024 and 6% in
   2025 (124 of 2,086), and in 2025 the records keep that code almost only for crashes with a death
   or a hospital admission within 30 days: 120 of the 124, or 57% of the crashes with such an outcome
-  and 0.2% of the others, against 79-86% and 80-88% a year before. The State's roads with other
+  and 0.2% of the others, against 80-86% and 80-88% a year before. The State's roads with other
   names change the same way: the B-23, B-30, T-11, B-40, B-24, B-22 and LL-11, coded the State's in
   78-100% of their interurban crashes over 2016-2024 and in 0-3% in 2025, and the B-10 and B-20
   outside Barcelona city, 121 of their 174 crashes in 2024 and 3 of 206 in 2025. So do the deaths on
