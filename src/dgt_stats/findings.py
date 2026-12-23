@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from dgt_stats import validate
+from dgt_stats import io_traffic, validate
 from dgt_stats.exposure_risk import national as national_rates
 from dgt_stats.factors import PROVISIONAL_SPEED_YEAR
 from dgt_stats.paths import PROJECT_ROOT
@@ -277,8 +277,7 @@ def _road_classes() -> list[str]:
         "Which roads are deadliest per kilometre driven?",
         "Conventional roads, much more than motorways and autovías.",
         claims,
-        "the measured network covers the State, regional and provincial interurban roads only, "
-        "so urban streets and municipal roads are not compared.",
+        "urban streets and municipal roads are outside the measured network and not compared.",
     )
 
 
@@ -919,8 +918,7 @@ def _data() -> list[str]:
         claims,
         "the police records code circumstances unevenly across years and regions (the "
         f"[methodology]({SITE_URL}/data.html#coding-breaks) lists the coding breaks). The study "
-        "would gain most from kilometres driven by age on a national basis, from a measure of "
-        "exposure for the regional records and from exact age above 65 in the EMEF.",
+        "lacks national kilometres by age, a regional measure of exposure and exact ages over 65.",
     )
 
 
@@ -971,8 +969,9 @@ def render() -> str:
         _data,
     ):
         lines += section()
-    while lines and lines[-1] == "":
-        lines.pop()
+    # CORES's terms: its source notice ends whatever is written with its data, here the results per
+    # tonne of road fuel and, in part, the ranges of the ratios per kilometre by age.
+    lines.append(f"Road-fuel statistics: {io_traffic.cores_notice()}.")
     return "\n".join(_wrap(line) for line in lines) + "\n"
 
 

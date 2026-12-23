@@ -193,20 +193,34 @@ table or column is not described there.
   statistics carry no reuse licence of their own and are redistributed as public-sector information
   under Ley 37/2007 with the datos.gob.es conditions applied.
 - INE population is CC BY 4.0.
-- The Ministerio de Transportes' files are reused under its legal notice, and the CORES series as
-  public-sector information on the datos.gob.es conditions.
+- The Ministerio de Transportes' files are reused under its legal notice.
+- CORES's legal notice allows its fuel statistics to be used if their meaning is not distorted,
+  nothing suggests that CORES supports the conclusions, the date of last update is given and a
+  source line in fixed words ends whatever uses them. It prohibits reproducing them without CORES's
+  prior written authorisation, which this project has not obtained for the file in
+  `data/raw/cores/`; the repository's owner may ask for it. The results above per tonne of road fuel
+  are computed from them. Fuente CORES (www.cores.es), last updated 14 September 2026.
 - The Catalan file is published on the Generalitat's open-data portal under the Llicència oberta
   d'ús d'informació - Catalunya, which allows derived works but not sublicensing: the file, and the
-  data in the tables computed from it, stay under that licence. The Barcelona files are on Open Data
-  BCN under CC BY 4.0.
-- The EMEF microdata, its 2025 executive summary and its technical document are reused under the
-  open-data clause of the Observatori de la Mobilitat de Catalunya. The survey's dictionaries allow
+  data in the tables computed from it, stay under that licence. It requires data supplied anonymised
+  to carry a prohibition: no one may try to reverse the anonymisation by adding data from other
+  sources. The Barcelona files are on Open Data BCN under CC BY 4.0.
+- The EMEF microdata and their dictionaries are on the Observatori de la Mobilitat de Catalunya.
+  This project relies on the open-data clause of its legal notice, another section of which
+  prohibits using or reproducing the website's contents without permission. The dictionaries allow
   an estimate to be published only if it rests on at least 20 sample observations, and a table only
-  if at least 60% of its cells do, and ask that a cell that may not be published be marked "..".
-  Every published table built from the survey meets both conditions; a withheld cell is left empty,
-  with the count of respondents it would rest on beside it. The EMEF 2024 executive summary is kept
-  unchanged under its CC BY-NC-ND 4.0 licence, and Idescat's census release under Idescat's legal
-  notice.
+  if at least 60% of its cells do, and require a cell that may not be published to be marked "..".
+  Every published table built from the survey meets the first two conditions. The files depart from
+  the third: a withheld cell is left empty, so that its column stays numeric, with the count of
+  respondents it would rest on beside it.
+- Three documents on the survey from the same website, its methodology report 2003-2018, its
+  technical document of May 2026 and its 2025 executive summary, carry no notice and name no rights
+  holder. If Institut Metròpoli, which carries out the survey, kept the rights, the website's legal
+  notice does not extend them to others. Whether the three may be redistributed here is therefore an
+  open question, and this project has obtained no permission for them; the repository's owner may
+  ask the ATM. No table reproduces them.
+- The EMEF 2024 executive summary is kept unchanged under its CC BY-NC-ND 4.0 licence, and Idescat's
+  census release under Idescat's legal notice.
 - The Madrid household survey extracts are the CRTM's own data, reused and shared under the CRTM's
   open-data licence, which asks that the CRTM be cited as the source, saying whether the data are
   raw or processed, that "Powered by CRTM" be shown with a link to its website, and that the date of

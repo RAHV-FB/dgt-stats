@@ -89,16 +89,10 @@ def test_chapter_years_require_a_chapter() -> None:
 
 
 def test_the_manifest_records_the_update_date_the_cores_file_states() -> None:
-    import pandas as pd
+    from dgt_stats import io_traffic
 
-    path = RAW_DATA_DIR / "cores" / "cores_consumos_pp.xlsx"
-    stated = {
-        str(pd.read_excel(path, sheet_name=sheet, header=None, nrows=5).iat[3, 0])
-        for sheet in ("Gasolinas", "Gasoleos")
-    }
     row = next(r for r in _manifest_rows() if r["path"] == "cores/cores_consumos_pp.xlsx")
-    assert len(stated) == 1
-    assert stated.pop() in row["description"]
+    assert f"Actualizado el {io_traffic.cores_updated():%d-%m-%Y}" in row["description"]
 
 
 def test_the_manifest_records_the_dates_the_road_traffic_pdf_carries() -> None:

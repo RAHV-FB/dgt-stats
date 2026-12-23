@@ -44,8 +44,7 @@ Conventional roads, much more than motorways and autovías.
   3.78 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.45 times
   (3.00–3.96, taking the kilometres as exact; those of 2025 are partly estimated).
 
-Main limit: the measured network covers the State, regional and provincial interurban roads only, so
-urban streets and municipal roads are not compared.
+Main limit: urban streets and municipal roads are outside the measured network and not compared.
 
 ## 3. When in the year are deaths highest?
 
@@ -104,7 +103,7 @@ alternative being within its own sampling error of 1.
 
 Main limit: results other than for all motor-vehicle drivers are of private-car drivers. No national
 source counts kilometres by driver age or sex, so per-kilometre results rest on regional surveys and
-on distance as exposure, for which time behind the wheel is an alternative (Guillén et al., 2026).
+on distance as exposure, for which time behind the wheel is an alternative (Guillen et al., 2026).
 
 ## 6. Which vehicles are in the most fatal crashes?
 
@@ -196,5 +195,6 @@ As counts, well; as measures of causes or of kilometres by age, only within the 
 
 Main limit: the police records code circumstances unevenly across years and regions (the
 [methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).
-The study would gain most from kilometres driven by age on a national basis, from a measure of
-exposure for the regional records and from exact age above 65 in the EMEF.
+The study lacks national kilometres by age, a regional measure of exposure and exact ages over 65.
+
+Road-fuel statistics: Fuente CORES (www.cores.es), last updated 14 September 2026.

@@ -139,7 +139,7 @@ Every rate names its denominator and what it misses.
   so deaths per tonne are a proxy rate and are labelled so. Deaths per tonne can also move with
   the mix of vehicles, not only with risk: in Spain, dearer fuel has gone with fewer car crashes
   and more motorcycle crashes, consistent with, but not proof of, a shift from cars to motorcycles
-  ([Moreno González and Labeaga, 2026](https://doi.org/10.1016/j.aap.2026.108895), who observed
+  ([Moreno-González and Labeaga, 2027](https://doi.org/10.1016/j.aap.2026.108895), who observed
   counts of crashes, not kilometres).
 - **Measured kilometres** (Ministerio de Transportes): vehicle-kilometres on the state, regional
   and provincial interurban networks only. Urban streets and some interurban roads are outside
@@ -530,6 +530,6 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   kilometre also take distance as the measure of exposure; time behind the wheel is an alternative,
   and in one insurer's telematics records models of at-fault crash frequency performed better with
   it than with distance when detailed location data, such as the share of urban driving, were not
-  available ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).
+  available ([Guillen et al., 2026](https://doi.org/10.1111/risa.70423)).
 - The regional crash records have no measure of travel. The Catalan file holds only serious crashes.
 - No record is linked across sources.

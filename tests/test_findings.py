@@ -209,9 +209,51 @@ def test_the_drivers_section_reads_every_age_group_by_one_rule() -> None:
     assert "times on the same split" in section[section.index("**Not established.**") :]
 
 
-def test_guillen_et_al_is_cited_from_one_constant() -> None:
-    # One constant per paper, in an analysis module: the drivers section cites it from there, and
-    # the hand-written documents give the same author-year and DOI.
+def test_every_paper_is_cited_by_one_rule_from_one_constant() -> None:
+    # The names are spelled as in the paper's byline and the year is the journal issue's
+    # (Crossref's records): Moreno-González is hyphenated and his paper is in the January 2027
+    # issue, though its DOI says 2026; Guillen has no accent. Each paper is one constant in the
+    # module of the analysis it bears on, and nothing else types it.
+    from dgt_stats import policy, risk_trends, vehicles
+    from dgt_stats.exposure_risk import national
+
+    papers = {
+        "Moreno-González and Labeaga, 2027": (vehicles, "10.1016/j.aap.2026.108895"),
+        "Guillen et al., 2026": (national, "10.1111/risa.70423"),
+        "Linden, 2026": (policy, "10.1080/00949655.2026.2697351"),
+        "Cho, Kim and Hazlett, 2026": (risk_trends, "10.1017/pan.2026.10032"),
+    }
+    source = PROJECT_ROOT / "src" / "dgt_stats"
+    code = {path: path.read_text(encoding="utf-8") for path in source.rglob("*.py")}
+    documents = {
+        path: path.read_text(encoding="utf-8")
+        for path in [PROJECT_ROOT / "README.md", *(PROJECT_ROOT / "docs").glob("*.md")]
+    }
+    for citation, (module, doi) in papers.items():
+        constants = {
+            name: value
+            for name, value in vars(module).items()
+            if name.endswith("_CITATION") and value == citation
+        }
+        assert len(constants) == 1, citation
+        url = getattr(module, next(iter(constants)).replace("_CITATION", "_URL"))
+        assert url == f"https://doi.org/{doi}", citation
+        assert sum(text.count(f'"{citation}"') for text in code.values()) == 1, citation
+        assert sum(text.count(doi) for text in code.values()) == 1, citation
+        # Wherever a document links the paper, the link's text is the citation.
+        for path, text in documents.items():
+            flat = " ".join(text.split())
+            for link in re.findall(rf"\[([^\]]+)\]\(https://doi\.org/{re.escape(doi)}\)", flat):
+                assert link == citation, (path.name, link)
+    # The spellings and the year that the rule replaces are nowhere left.
+    for path, text in {**code, **documents}.items():
+        for old in ("Moreno González", "Guillén", "Labeaga, 2026", "Labeaga (2026)"):
+            assert old not in text, (path.name, old)
+
+
+def test_guillen_et_al_is_cited_where_the_distance_is_qualified() -> None:
+    # The drivers section cites the paper from its constant, and the hand-written documents give
+    # the same author-year and DOI.
     from dgt_stats.exposure_risk import national
 
     flat = " ".join(findings.render().split())
@@ -223,4 +265,4 @@ def test_guillen_et_al_is_cited_from_one_constant() -> None:
     # No site page module types the paper: the drivers pages do not cite it.
     for module in (PROJECT_ROOT / "src" / "dgt_stats" / "site").glob("*.py"):
         text = module.read_text(encoding="utf-8")
-        assert "Guillén" not in text and "risa.70423" not in text, module.name
+        assert "Guillen" not in text and "risa.70423" not in text, module.name

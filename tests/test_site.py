@@ -177,6 +177,8 @@ def test_reuse_names_each_provider_its_terms_and_its_dates(built: Path) -> None:
         "https://www.transportes.gob.es/ministerio/aviso-legal",
         "https://www.omc.cat/ca/avis-legal",
         "https://www.idescat.cat/institut/web/?lang=en",
+        "https://www.cores.es/es/aviso-legal",
+        "https://web.gencat.cat/ca/generalitat/dades-indicadors/dades-obertes/llicencies",
     ):
         assert f'href="{terms}"' in reuse, terms
     assert "CORES" in reuse and "Idescat" in reuse
@@ -3027,12 +3029,12 @@ def test_vehicles_page_cites_the_fuel_price_study_as_context_only(built: Path) -
     # Beside the motorcycle comparison across years, with a link to the paper; what the paper
     # finds is about crash counts, and the shift of travel is not established by it.
     assert (
-        '<a href="https://doi.org/10.1016/j.aap.2026.108895">Moreno González and Labeaga, 2026</a>'
+        '<a href="https://doi.org/10.1016/j.aap.2026.108895">Moreno-González and Labeaga, 2027</a>'
     ) in ranking
     assert (
         "A study of Spain's provinces found higher fuel prices going with fewer car crashes and "
         "more motorcycle crashes, consistent with, though not proof of, a shift of travel between "
-        "the two (Moreno González and Labeaga, 2026), so a change"
+        "the two (Moreno-González and Labeaga, 2027), so a change"
     ) in components.html.unescape(_visible(ranking))
     assert (
         "so a change in this ratio from one year to the next can reflect the mix of travel as well "

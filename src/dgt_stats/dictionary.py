@@ -28,6 +28,7 @@ from dgt_stats import (
     edm2018,
     factors,
     features,
+    io_traffic,
     labels,
     metrics,
     models,
@@ -116,23 +117,26 @@ SOURCES: dict[str, Source] = {
     ),
     "cores": Source(
         "Corporación de Reservas Estratégicas de Productos Petrolíferos (CORES)",
-        "CORES names no licence for its statistics, which are public-sector information reusable "
-        f"under {REUSE_LAW}; this study applies the datos.gob.es conditions to them: name CORES as "
-        "the source, keep the date of update the file states, do not distort the meaning and do "
-        "not suggest endorsement.",
-        "https://www.cores.es/es/estadisticas",
-        unlicensed="the CORES fuel statistics",
+        "CORES's legal notice allows its information to be used on these conditions: do not "
+        f"distort its meaning; end whatever uses it with the words “{io_traffic.CORES_NOTICE}”, "
+        "plainly visible and in the type of the text that uses it; give the date of last update "
+        "where the information refers to a date; and do not suggest that CORES supports, confirms "
+        "or agrees with the conclusions. The notice prohibits reproducing the information without "
+        "CORES's prior written authorisation, which this study has not obtained for the copy of "
+        "the file in its repository.",
+        "https://www.cores.es/es/aviso-legal",
     ),
     "sct": Source(
         "Servei Català de Trànsit (Generalitat de Catalunya)",
         "The Llicència oberta d'ús d'informació - Catalunya allows reuse, distribution and "
         "transformation into derived works: do not alter the content or its meaning, cite "
-        "“Generalitat de Catalunya. Departament d'Interior i Seguretat Pública. Servei Català de "
-        "Trànsit” and give the date of last update. The licence does not allow the data to be "
-        "sublicensed, and this study grants no licence over them: whoever reuses a table built "
-        "from them holds the data under the Llicència oberta itself.",
-        "https://administraciodigital.gencat.cat/ca/dades/dades-obertes/informacio-practica/"
-        "llicencies/",
+        f"“{labels.SCT_CITATION}” and give the date of last update. Data supplied anonymised must "
+        "carry a prohibition, which this study applies to the crash file and to the tables built "
+        "from it: no one may try to reverse the anonymisation by adding data from other sources. "
+        "The licence does not allow the data to be sublicensed, and this study grants no licence "
+        "over them: whoever reuses a table built from them holds the data under the Llicència "
+        "oberta itself.",
+        "https://web.gencat.cat/ca/generalitat/dades-indicadors/dades-obertes/llicencies",
     ),
     "bcn": Source(
         "Ajuntament de Barcelona (Open Data BCN)",
@@ -143,19 +147,23 @@ SOURCES: dict[str, Source] = {
     ),
     "emef": Source(
         "ATM, Idescat and Institut Metròpoli (EMEF survey)",
-        "The open-data clause of the Observatori de la Mobilitat de Catalunya's legal notice "
-        "allows reproduction, distribution and transformation: cite the rights holder (Consorci "
-        "de l'Autoritat del Transport Metropolità de l'àrea de Barcelona) and the source, give "
-        "the date of last update and do not distort the meaning. Results computed from the "
-        "public-use files are the user's, not official statistics, and the survey's "
-        "dictionaries ask that they be cited as “ATM, Idescat i Institut Metròpoli, "
+        "The survey's public-use files are on the Observatori de la Mobilitat de Catalunya. This "
+        "study relies on the open-data clause of its legal notice, which allows reproduction, "
+        "distribution and transformation unless a work's own licence or notice says otherwise: "
+        "cite the rights holder (Consorci de l'Autoritat del Transport Metropolità de l'àrea de "
+        "Barcelona) and the source, give the date of last update and do not distort the meaning. "
+        "Another section of the same notice prohibits using or reproducing the website's contents "
+        "without permission, and the notice does not say how the two sections fit together. "
+        "Results computed from the public-use files are the user's, not official statistics, and "
+        "the survey's dictionaries ask that they be cited as “ATM, Idescat i Institut Metròpoli, "
         f"{_CITED_EMEF_YEAR}. Enquesta de mobilitat en dia feiner {_CITED_EMEF_YEAR}. Autoritat "
         f"del Transport Metropolità” for the {_CITED_EMEF_YEAR} edition, and likewise for each "
         "edition used. The dictionaries allow a table made from them to publish an estimate only "
         f"if it rests on at least {publication.MIN_SAMPLE_OBSERVATIONS} sample observations, "
-        f"and only if at least {publication.MIN_VALID_CELL_SHARE:.0%} of its cells do, and ask "
-        "that a cell that may not be published be marked “..”. The files here leave such a cell "
-        "empty instead, with the count of respondents it would rest on beside it.",
+        f"and only if at least {publication.MIN_VALID_CELL_SHARE:.0%} of its cells do, and "
+        "require a cell that may not be published to be marked “..”. The files here depart from "
+        "that last rule: they leave such a cell empty, so that its column stays numeric, with the "
+        "count of respondents it would rest on beside it.",
         "https://www.omc.cat/ca/avis-legal",
     ),
     "idescat": Source(
@@ -1509,8 +1517,9 @@ TABLES: dict[str, Table] = {
             "under that mix (0 to 1); empty where the part has no mix or the share is withheld.",
             "mix_share_65_plus": "The same at 65 and over. Empty where the share rests on fewer "
             f"than {publication.MIN_SAMPLE_OBSERVATIONS} respondents (its count is in "
-            "mix_sample_65_plus): the EMEF's rule withholds it. The survey's dictionaries ask "
-            "that such a cell be marked '..'; this file leaves it empty instead.",
+            "mix_sample_65_plus): the EMEF's rule withholds it. The survey's dictionaries "
+            "require such a cell to be marked '..'; this file leaves it empty, so that the "
+            "column stays numeric.",
             "mix_sample_18_29": "Respondents aged 16-29 the share rests on: who drove on the "
             "reference day, or who reported professional work trips.",
             "mix_sample_65_plus": "Respondents aged 65 and over the share rests on.",

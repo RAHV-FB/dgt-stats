@@ -11,10 +11,10 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from dgt_stats import dictionary, site, summaries
+from dgt_stats import dictionary, io_traffic, labels, site, summaries
 from dgt_stats.emef import publication
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
-from dgt_stats.site import downloads
+from dgt_stats.site import components, downloads
 
 pytestmark = pytest.mark.skipif(
     not (FIGURES_DIR / "captions.json").exists()
@@ -311,12 +311,12 @@ def test_the_terms_of_reuse_are_stated_for_every_source_and_file(built: Path) ->
     assert "explotados" in register and "27 February 2020" in register
 
 
-def test_the_emef_summaries_are_reused_on_their_own_terms(built: Path) -> None:
+def test_the_emef_documents_are_used_on_the_terms_they_carry(built: Path) -> None:
     # The EMEF 2024 executive summary, from the AMB's repository under CC BY-NC-ND 4.0, only
-    # checks the processing, the universes (2019-2024, p. 10) and the distances; the 2025 summary
-    # and the technical document, from
-    # omc.cat with no notice of their own, come under the OMC's open-data clause, and the 2025
-    # summary gives the fieldwork dates of the kilometre coverage. The page says each.
+    # checks the processing, the universes (2019-2024, p. 10) and the distances. The methodology
+    # report, the technical document and the 2025 summary, from omc.cat, carry no notice and name
+    # no rights holder, so whether they may be reused is an open question; the 2025 summary gives
+    # the fieldwork dates of the kilometre coverage. The page says each.
     from dgt_stats.exposure_risk import coverage
 
     terms = _flat(_reuse((built / "downloads.html").read_text(encoding="utf-8")))
@@ -326,22 +326,164 @@ def test_the_emef_summaries_are_reused_on_their_own_terms(built: Path) -> None:
         "only to check the survey's processing, its universes and its distances."
     ) in terms
     assert (
-        "Its 2025 executive summary and its technical document, published on the Observatori de "
-        "la Mobilitat de Catalunya with no notice of their own and so under the open-data clause "
-        "of its legal notice, are used to check the processing, the universes and the samples, "
-        "and the 2025 summary for the dates of its fieldwork. No file here reproduces any of "
-        "them."
+        "The survey's methodology report of 2003–2018, its technical document and its 2025 "
+        "executive summary are used only to check the processing, the universes and the samples, "
+        "and the 2025 summary for the dates of its fieldwork. The Observatori de la Mobilitat de "
+        "Catalunya publishes these with no notice of their own and no rights holder named. If "
+        "Institut Metròpoli, which carries out the survey, kept the rights, the legal notice of "
+        "that website does not extend them to others. Whether they may be reused is therefore an "
+        "open question, and this study has obtained no permission for them. No file here "
+        "reproduces any of these documents."
     ) in terms
+    # The README and the register say the same of the three, and no document says that the
+    # open-data clause covers them.
+    for name in ("README.md", "docs/data_sources.md"):
+        text = " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())
+        assert "carry no notice and name no rights holder" in text, name
+        assert re.search(r"Whether the(?:y| three) may be redistributed here is therefore", text)
+        assert "obtained no permission for them" in text, name
+        assert "the repository's owner may ask the ATM" in text, name
+        for document in ("methodology report", "technical document", "2025 executive summary"):
+            assert document in text, (name, document)
+    data = _flat(_reuse((built / "data.html").read_text(encoding="utf-8")))
+    assert "documents on the survey kept in the repository is an open question" in re.sub(
+        r"<[^>]+>", "", data
+    )
     manifest = pd.read_csv(PROJECT_ROOT / "data" / "raw" / "manifest.csv").set_index("path")
     url = manifest.source_url
     assert "recam.amb.cat" in url["emef/2024/emef_2024_executive_summary.pdf"]
     assert "omc.cat" in url["emef/docs/emef_technical_document_2025.pdf"]
+    assert "omc.cat" in url["emef/docs/emef_methodology_2003_2018.pdf"]
     # The fieldwork dates come only from summaries published on omc.cat: the 2025 one. The page
     # reads each summary's year and host from the manifest, and stops where they disagree.
     assert list(coverage.FIELDWORK) == [2025]
     for year in coverage.FIELDWORK:
         assert "omc.cat" in url[f"emef/{year}/emef_{year}_executive_summary.pdf"], year
     assert "omc.cat" in url[downloads.EMEF_TECHNICAL_DOCUMENT]
+
+
+def test_cores_data_carry_the_notice_its_terms_require(built: Path) -> None:
+    # CORES's legal notice requires its own words at the end of whatever uses its information, in
+    # the type of the text, with the date of last update. They end the description of every table
+    # computed from its data and every page that links one, and the home page, whose range at
+    # 18-29 rests on one of them; the date is read from the workbook.
+    notice = f"{io_traffic.cores_notice()}."
+    marked = f'<span lang="es">{io_traffic.CORES_NOTICE}</span>'
+    from_cores = {name for name, entry in dictionary.TABLES.items() if "cores" in entry.sources}
+    assert {"longrun_series", "season_profile", "risk_index", "risk_national_ranges"} <= from_cores
+    text = (built / "downloads.html").read_text(encoding="utf-8")
+    entries = re.split(r'<h3 class="file-name" id="', text)[1:]
+    assert len(entries) == len(dictionary.TABLES)
+    for entry in entries:
+        name, block = entry.split('"', 1)
+        block = re.split(r"<h2|</main>|<nav", block)[0]
+        closes = _flat(re.sub(r"<[^>]+>", "", block)).endswith(notice)
+        assert closes == (name in from_cores), name
+        assert (marked in block) == (name in from_cores), name
+    carrying = set()
+    for slug, page in _pages(built).items():
+        main = page[page.index("<main") : page.index("</main>")]
+        links = from_cores & set(components.TABLE_LINK.findall(main))
+        lines = re.findall(r'<p class="cores-source">(.*?)</p>', main)
+        assert len(lines) == bool(links or slug == "index"), slug
+        if lines:
+            carrying.add(slug)
+            assert _flat(re.sub(r"<[^>]+>", "", lines[0])).endswith(notice), slug
+            # Nothing of the page's own text follows it.
+            rest = main[main.index(lines[0]) + len(lines[0]) :]
+            assert not re.search(r"<(?:h2|h3|table|figure|ul|dl)\b", rest), slug
+    assert carrying == {"index", "long-run", "seasons", "drivers", "driver-risk", "data"}
+    # The documents that print results from the data end with it too, or give it with the terms.
+    for name in ("docs/FINDINGS.md", "docs/DRIVER_AGE_EXPOSURE.md", "reports/README.md"):
+        document = " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())
+        assert document.endswith(notice), name
+    for name in ("README.md", "docs/data_sources.md"):
+        document = " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())
+        assert notice in document, name
+    assert _flat(re.sub(r"<[^>]+>", "", _reuse((built / "data.html").read_text("utf-8")))).count(
+        notice
+    )
+
+
+def test_the_terms_say_that_the_cores_file_is_copied_without_authorisation(built: Path) -> None:
+    # The notice lets CORES's information be used on conditions and prohibits reproducing it
+    # without prior written authorisation, which the project does not have for the copy of the
+    # workbook under data/raw. The register quotes the prohibition; no text says that the file is
+    # reused on the datos.gob.es conditions, or under no terms.
+    source = dictionary.SOURCES["cores"]
+    assert source.link == "https://www.cores.es/es/aviso-legal"
+    for clause in (
+        "do not distort its meaning",
+        f"with the words “{io_traffic.CORES_NOTICE}”, plainly visible and in the type of the text",
+        "give the date of last update where the information refers to a date",
+        "do not suggest that CORES supports, confirms or agrees with the conclusions",
+        "The notice prohibits reproducing the information without CORES's prior written "
+        "authorisation, which this study has not obtained for the copy of the file in its "
+        "repository.",
+    ):
+        assert clause in source.terms, clause
+    assert "Ley 37/2007" not in source.terms and "datos.gob.es" not in source.terms
+    documents = {
+        name: " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())
+        for name in ("README.md", "docs/data_sources.md", "data/README.md")
+    }
+    documents["data.html"] = _flat(_reuse((built / "data.html").read_text(encoding="utf-8")))
+    for name, text in documents.items():
+        assert "prior written authorisation" in text, name
+        assert re.search(r"which this (?:project|study) has not obtained", text), name
+    register = documents["docs/data_sources.md"]
+    assert (
+        '"Queda prohibido reproducir, transmitir, modificar o suprimir la información, contenido u '
+        'advertencias de estas Webs sin la previa autorización escrita de CORES."' in register
+    )
+    assert "the repository's owner may ask CORES for it" in register
+    assert source.link in register
+
+
+def test_the_register_quotes_both_sections_of_the_omc_notice() -> None:
+    register = " ".join((PROJECT_ROOT / "docs/data_sources.md").read_text("utf-8").split())
+    for quoted in (
+        "En queda prohibida la utilització sense permís previ de l'ATM.",
+        "Es prohibeix la modificació, còpia, reproducció, descàrrega, transmissió, distribució o "
+        "transformació dels continguts sense l'autorització del titular.",
+        "La seva publicació per part de l'ATM no legitima l'ús per part de 3ers.",
+        "L'Administració permet la reutilització dels continguts i de les dades per a tot el món",
+        "i sempre que no es contradigui amb la llicència o avís que pugui tenir una obra i que és "
+        "la que preval.",
+    ):
+        assert quoted in register, quoted
+    # The terms on the downloads page name both, and say which one the study relies on.
+    terms = dictionary.SOURCES["emef"].terms
+    assert "relies on the open-data clause" in terms
+    assert "unless a work's own licence or notice says otherwise" in terms
+    assert "prohibits using or reproducing the website's contents without permission" in terms
+
+
+def test_the_catalan_prohibition_on_undoing_the_anonymisation_is_stated(built: Path) -> None:
+    # The Llicència oberta requires information supplied anonymised to carry the prohibition.
+    texts = {
+        "SOURCES": dictionary.SOURCES["sct"].terms,
+        "data.html": _flat(_reuse((built / "data.html").read_text(encoding="utf-8"))),
+        **{
+            name: " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())
+            for name in ("README.md", "docs/data_sources.md", "data/README.md")
+        },
+    }
+    manifest = pd.read_csv(PROJECT_ROOT / "data" / "raw" / "manifest.csv").set_index("path")
+    texts["manifest.csv"] = manifest.description[
+        "catalonia/accidents_morts_ferits_greus_catalunya_2010_2023.csv"
+    ]
+    for name, text in texts.items():
+        assert re.search(
+            r"(?:no one may try|no attempt) to reverse the anonymisation by adding data from "
+            r"other sources",
+            text,
+        ), name
+    # The source is cited in the licence's own form, from one constant.
+    for name in ("SOURCES", "data.html", "docs/data_sources.md", "manifest.csv"):
+        assert labels.SCT_CITATION in texts[name], name
+    assert dictionary.SOURCES["sct"].link in texts["docs/data_sources.md"]
+    assert dictionary.SOURCES["sct"].link in texts["manifest.csv"]
 
 
 def test_the_crtm_misstatements_are_caught() -> None:
@@ -370,7 +512,7 @@ def test_the_terms_name_the_data_that_carry_no_licence(built: Path) -> None:
     assert "Every one of those sources" not in terms
     assert "The published terms of most of those sources allow their data" in terms
     unlicensed = {key for key, source in dictionary.SOURCES.items() if source.unlicensed}
-    assert unlicensed == {"dgt", "cores"}
+    assert unlicensed == {"dgt"}
     for key, source in dictionary.SOURCES.items():
         names_none = re.search(r"names? no licence", source.terms)
         if key in unlicensed:
@@ -379,15 +521,15 @@ def test_the_terms_name_the_data_that_carry_no_licence(built: Path) -> None:
         else:
             assert not names_none, key
     assert (
-        "DGT's statistics other than its crash microdata, and the CORES fuel statistics, carry no "
-        "licence: they are reused as public-sector information under Ley 37/2007" in terms
+        "DGT's statistics other than its crash microdata carry no licence: they are reused as "
+        "public-sector information under Ley 37/2007" in terms
     )
     # The register says the same, and sets the executive summary of the EMEF 2024 apart: its
     # licence allows neither derived works nor commercial use.
     register = " ".join((PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8").split())
     assert "Every source below allows" not in register
     assert "The published terms of most sources below allow their data" in register
-    assert "DGT's statistics other than the crash microdata, and the CORES file, carry" in register
+    assert "DGT's statistics other than the crash microdata carry no licence." in register
     assert "allows neither derived works nor commercial use (CC BY-NC-ND 4.0)" in register
 
 
@@ -417,14 +559,17 @@ def test_the_survey_rule_is_stated_in_full(built: Path) -> None:
         flat = _flat(text)
         assert f"at least {publication.MIN_SAMPLE_OBSERVATIONS} sample observations" in flat, name
         assert f"{publication.MIN_VALID_CELL_SHARE:.0%} of its cells" in flat, name
-        # The dictionaries ask whoever publishes to mark a withheld cell ".."; these files leave
-        # it empty instead, and every statement says both.
-        assert re.search(r"marked [\"“]\.\.[\"”]", flat), name
-        assert re.search(r"(?:left|leaves?) (?:such a cell )?empty", flat), name
+        # The dictionaries require whoever publishes to mark a withheld cell ".." ("s'han de
+        # marcar"); these files depart from that and leave it empty, and every statement says so.
+        assert re.search(
+            r"require a cell that may not be published to be marked [\"“]\.\.[\"”]", flat
+        ), name
+        assert "depart from" in flat and re.search(r"(?:left|leave)[^.]* empty", flat), name
+        assert "column stays numeric" in flat, name
         assert "survey's own tables" not in flat, name
     coverage = dictionary.TABLES["risk_coverage"].columns["mix_share_65_plus"]
-    assert "dictionaries ask that such a cell be marked '..'" in coverage
-    assert "leaves it empty instead" in coverage and "own tables" not in coverage
+    assert "dictionaries require such a cell to be marked '..'" in coverage
+    assert "leaves it empty, so that the column stays numeric" in coverage
     # The citation the dictionaries give, with the body that publishes the survey, for the
     # latest edition the tables read, in the words of that edition's dictionary (its Sumari
     # sheet).
@@ -434,7 +579,10 @@ def test_the_survey_rule_is_stated_in_full(built: Path) -> None:
     citation = f"Enquesta de mobilitat en dia feiner {latest}. Autoritat del Transport Metropolità"
     assert citation in dictionary.SOURCES["emef"].terms
     sumari = pd.read_excel(ingest.raw_path(latest, "dictionary"), sheet_name="Sumari", header=None)
-    assert any(citation in str(cell) for cell in sumari.to_numpy().ravel())
+    cells = [" ".join(str(cell).split()) for cell in sumari.to_numpy().ravel()]
+    assert any(citation in cell for cell in cells)
+    # The rule itself, in the same sheet: a requirement, not a request.
+    assert any("no publicables s'han de marcar amb" in cell.replace("’", "'") for cell in cells)
 
 
 def test_the_format_says_which_columns_are_rounded(built: Path) -> None:

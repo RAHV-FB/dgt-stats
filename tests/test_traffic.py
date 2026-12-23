@@ -1,3 +1,4 @@
+import datetime as dt
 import re
 
 import pandas as pd
@@ -257,3 +258,42 @@ def test_road_fuel_does_not_depend_on_the_columns_it_does_not_read(tmp_path, mon
     workbook.save(copy)
     monkeypatch.setattr(io_traffic, "CORES_FUEL_PATH", copy)
     pd.testing.assert_frame_equal(io_traffic.read_cores_fuel(), fuel)
+
+
+def test_the_cores_update_date_is_the_one_every_sheet_states(tmp_path, monkeypatch) -> None:
+    """CORES's legal notice requires the date of last update beside its source notice. The date is
+    read from the workbook, whose sheets all state it: a sheet with another date, or without the
+    line, stops the reader rather than being passed over."""
+    import openpyxl
+
+    # The values as saved: the data sheets repeat the cover's line through a formula.
+    workbook = openpyxl.load_workbook(CORES_FUEL_PATH, data_only=True)
+    stated = {
+        sheet.title: {
+            str(row[0])
+            for row in sheet.iter_rows(max_row=30, max_col=1, values_only=True)
+            if "Actualizado" in str(row[0])
+        }
+        for sheet in workbook
+    }
+    updated = io_traffic.cores_updated()
+    assert set(io_traffic.CORES_SHEETS) < set(stated)
+    assert all(lines == {f"Actualizado el {updated:%d-%m-%Y}"} for lines in stated.values()), stated
+    assert io_traffic.CORES_NOTICE == "Fuente CORES (www.cores.es)"
+    assert io_traffic.cores_notice() == (
+        f"Fuente CORES (www.cores.es), last updated {updated.day} {updated:%B %Y}"
+    )
+
+    read = io_traffic.cores_updated.__wrapped__
+    for number, second in enumerate(("Actualizado el 14-09-2026", "Actualizado el 01-01-2020", "")):
+        copy = tmp_path / f"{number}.xlsx"
+        with pd.ExcelWriter(copy) as writer:
+            for sheet, line in (("Inicio", "Actualizado el 14-09-2026"), ("Gasolinas", second)):
+                frame = pd.DataFrame([["", ""], ["", "Consumo"], [line, ""], ["Año", "Mes"]])
+                frame.to_excel(writer, sheet_name=sheet, header=False, index=False)
+        monkeypatch.setattr(io_traffic, "CORES_FUEL_PATH", copy)
+        if second == "Actualizado el 14-09-2026":
+            assert read() == dt.date(2026, 9, 14)
+        else:
+            with pytest.raises(ValueError, match="do not state one date of last update"):
+                read()

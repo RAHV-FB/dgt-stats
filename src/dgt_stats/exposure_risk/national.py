@@ -72,11 +72,14 @@ from dgt_stats.rates import mh_rate_ratio
 YEAR = min(TABLE_YEARS[-1], CENSUS_YEARS[-1], KM_RELEASE_YEARS[-1])
 REFERENCE_DATE = "1 July"
 BILLION = 1e9
-# The rates per kilometre take distance driven as the measure of exposure. Guillén et al. (2026), in
+# The rates per kilometre take distance driven as the measure of exposure. Guillen et al. (2026), in
 # one insurer's telematics records, find time behind the wheel an alternative that modelled at-fault
 # crash frequency better when detailed location data were missing; it is cited as context, and no
-# number from it enters a result.
-GUILLEN_2026_CITATION = "Guillén et al., 2026"
+# number from it enters a result. Every paper the site or the documents cite is named as its byline
+# spells its authors (here Montserrat Guillen, without an accent), with the year of the journal
+# issue it is in (Risk Analysis 46(12), December 2026), and defined once, beside the analysis it
+# bears on.
+GUILLEN_2026_CITATION = "Guillen et al., 2026"
 GUILLEN_2026_URL = "https://doi.org/10.1111/risa.70423"
 SEED = 20261008
 SEXES = ("male", "female")

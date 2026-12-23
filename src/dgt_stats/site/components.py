@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from dgt_stats import labels
-from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
+from dgt_stats import dictionary, io_traffic, labels
+from dgt_stats.paths import CENSUS_YEARS, FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 from dgt_stats.site.script import CONTENT_SECURITY_POLICY, JS_FLAG
 from dgt_stats.site.style import FIGURE_SWITCH_REMS
 
@@ -231,6 +231,8 @@ SPANISH_RUNS: tuple[str, ...] = (
     labels.ROAD_TRAFFIC_TITLE,
     "Estadística Continua de Población",
     "Censo de conductores 2014–2025",
+    f"Censo de conductores {CENSUS_YEARS[-1]}",
+    io_traffic.CORES_NOTICE,
     "Informe temático Factor Velocidad",
     "parque circulante",
 )
@@ -502,6 +504,26 @@ def summary(text: str) -> str:
     return f'<p class="summary">{text}</p>'
 
 
+# A link to a published result table.
+TABLE_LINK = re.compile(r'href="tables/([^"/]+)\.csv"')
+
+
+def cores_source() -> str:
+    """The line that closes a page whose results use CORES's fuel statistics: the source notice
+    CORES's terms require at the end of anything written with its data, in its own words and in the
+    type of the page's text, with the date of last update the file states."""
+    return (
+        '<p class="cores-source">Some of the results on this page are computed from CORES\'s '
+        f"road-fuel statistics. {mark_spanish(esc(io_traffic.cores_notice()))}.</p>"
+    )
+
+
+def _links_cores_table(body: str) -> bool:
+    """Whether a page links a result table computed from CORES's data."""
+    entries = (dictionary.TABLES.get(name) for name in TABLE_LINK.findall(body))
+    return any("cores" in entry.sources for entry in entries if entry)
+
+
 # Terms of the methodology page's definitions that other pages link to at their first use, and
 # their anchors there.
 DEFINITION_IDS = {
@@ -734,9 +756,13 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
 
     ``lead`` is one sentence on what the page covers. It is the page's search description, and it
     is shown under the title only where no summary follows to state the result: on the home page,
-    which it introduces, and on the tool pages, where it says what the tool computes."""
+    which it introduces, and on the tool pages, where it says what the tool computes.
+
+    A page that links a table computed from CORES's data closes with :func:`cores_source`. On the
+    downloads page the description of each such table does."""
     eyebrow, pager = _place(slug)
     page_title = SITE_TITLE if slug == "index" else esc(title) + " · " + SITE_TITLE
+    notice = cores_source() if slug != "downloads" and _links_cores_table(body) else ""
     body = body.replace(DOWNLOADS_MARKER, f"downloads.html#tables-on-{slug}")
     body, entries = _sections(_number(body))
     visible = len(re.sub(r"<[^>]+>", "", body))
@@ -786,7 +812,7 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
 <header class="page-header" id="content">
 {eyebrow}<h1>{esc(title)}</h1>{shown_lead}
 </header>
-{body}
+{body}{notice}
 {pager}</main>{rail}
 </div>
 <footer class="site-footer">

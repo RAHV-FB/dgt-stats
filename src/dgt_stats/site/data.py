@@ -17,8 +17,10 @@ from dgt_stats import (
     codes,
     crash_cells,
     dgt_coding,
+    dictionary,
     features,
     io_exposure,
+    io_traffic,
     labels,
     regions,
     risk_trends,
@@ -42,8 +44,10 @@ from dgt_stats.site.components import (
     _fmt_pct,
     _join,
     downloads,
+    esc,
     facts,
     figure,
+    mark_spanish,
     read_table,
     render_page,
     summary,
@@ -2756,9 +2760,6 @@ def _reuse() -> str:
         dayfirst=True,
     )
     transport_downloaded = _downloaded(("transportes/peaje_", "transportes/movilia_2006"))
-    cores_update = _date(
-        _manifest_note("cores/", r"Actualizado el (\d{2}-\d{2}-\d{4})"), dayfirst=True
-    )
     idescat_release = _date(_manifest_note("idescat/", r"\((\d{1,2} [A-Z][a-z]+ \d{4})\)"))
     crtm_update = _date(_manifest_note("crtm/", r"last updated (\d{4}-\d{2}-\d{2})"))
     return (
@@ -2802,35 +2803,44 @@ def _reuse() -> str:
         f"{yearbook_modified}. The toll-motorway series and "
         "the MOVILIA tables carry no date of last update; they were downloaded "
         f"{transport_downloaded}.</p>"
-        "<p>CORES, the corporation of public law that publishes Spain's petroleum statistics, "
-        "names no licence for them. They are reused as public-sector information under Ley "
-        "37/2007, on the datos.gob.es conditions above. Source: Corporación de Reservas "
-        "Estratégicas de Productos Petrolíferos; the file states that it was updated on "
-        f"{cores_update}.</p>"
+        "<p>The fuel statistics are from CORES, the Corporación de Reservas Estratégicas de "
+        f'Productos Petrolíferos. Its <a href="{dictionary.SOURCES["cores"].link}">legal '
+        "notice</a> allows its information to be used if the meaning is not distorted, no "
+        "endorsement is implied, the date of last update is given and a source line in fixed "
+        "words ends whatever uses the information. That line, with the date the file states, ends "
+        "each page and figure caption that uses the data, and the description of each table "
+        "computed from them. The legal notice prohibits reproducing the information without "
+        "CORES's prior written authorisation, which this study has not obtained for the copy of "
+        f"the file in its repository. {mark_spanish(esc(io_traffic.cores_notice()))}.</p>"
         "<p>The Catalan crash file is reused under the "
-        '<a href="https://administraciodigital.gencat.cat/ca/dades/dades-obertes/informacio-'
-        "practica/llicencies/\">Llicència oberta d'ús d'informació - Catalunya</a>. Source: "
-        "Generalitat de Catalunya. Departament d'Interior i Seguretat Pública. Servei Català "
-        f"de Trànsit; data last updated on {catalan_update}. The Barcelona crash records are "
+        f"<a href=\"{dictionary.SOURCES['sct'].link}\">Llicència oberta d'ús d'informació - "
+        f"Catalunya</a>. Source: {labels.SCT_CITATION}; data last updated on {catalan_update}. "
+        "The licence requires data supplied anonymised to carry a prohibition: no one may try to "
+        "reverse the anonymisation by adding data from other sources. The Barcelona crash records "
+        "are "
         "published by the Ajuntament de Barcelona on Open Data BCN under the "
         '<a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution '
         f"4.0</a> licence ({barcelona_year} files last modified on {barcelona_update}); the "
         "site reads them into its own tables and does not alter the files.</p>"
         "<p>The EMEF figures are this study's own calculations from the public-use microdata "
         f"(ATM, Idescat and Institut Metròpoli, Enquesta de mobilitat en dia feiner {emef_span}, "
-        "Autoritat del Transport Metropolità); they are not official results. They are reused "
-        'under the open-data clause of the <a href="https://www.omc.cat/ca/avis-legal">legal '
+        "Autoritat del Transport Metropolità); they are not official results. This study relies "
+        'on the open-data clause of the <a href="https://www.omc.cat/ca/avis-legal">legal '
         "notice</a> of the Observatori de la Mobilitat de Catalunya, which requires the rights "
-        "holder, the Consorci de l'Autoritat del Transport Metropolità, and the source to be "
-        "cited and the date of last update to be given. The files were last updated on "
+        "holder, the Consorci de l'Autoritat del Transport Metropolità de l'àrea de Barcelona, "
+        "and the source to be cited, the meaning to be kept and the date of last update to be "
+        "given. Another section of the notice prohibits using or reproducing the website's "
+        "contents without permission, and the notice does not say how the two fit together. "
+        'Whether the clause covers the <a href="downloads.html#reuse">documents on the '
+        "survey</a> kept in the repository is an open question. The files were last updated on "
         f"omc.cat between {_date(emef_dates[0])} and {_date(emef_dates[-1])}, and the register "
         "gives each file's date. The survey's dictionaries allow an estimate to be published "
         f"only if it rests on at least {publication.MIN_SAMPLE_OBSERVATIONS} sample "
         "observations, and a table only if at least "
-        f"{publication.MIN_VALID_CELL_SHARE:.0%} of its cells do, and ask that a cell that may "
-        "not be published be marked “..”. The published tables meet both conditions; a cell "
-        "the rule withholds is left empty, with beside it the count of respondents it would "
-        "rest on.</p>"
+        f"{publication.MIN_VALID_CELL_SHARE:.0%} of its cells do, and require a cell that may "
+        "not be published to be marked “..”. The published tables meet the first two conditions "
+        "and depart from the third: the files leave a cell the rule withholds empty, so that its "
+        "column stays numeric, with beside it the count of respondents it would rest on.</p>"
         "<p>The census count of employed people aged 65 and over in Catalonia comes from Idescat's "
         f"release of {idescat_release}, reused under Idescat's "
         '<a href="https://www.idescat.cat/institut/web/?lang=en">legal notice</a>, which allows '

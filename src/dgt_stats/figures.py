@@ -19,7 +19,17 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from dgt_stats import codes, factors, features, labels, plots, policy, seasonality, summaries
+from dgt_stats import (
+    codes,
+    factors,
+    features,
+    io_traffic,
+    labels,
+    plots,
+    policy,
+    seasonality,
+    summaries,
+)
 from dgt_stats.emef import exposure as emef_exposure
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
@@ -41,17 +51,21 @@ ROAD_TRAFFIC_SOURCE = (
     f"Ministerio de Transportes y Movilidad Sostenible, {labels.ROAD_TRAFFIC_TITLE}, tabla 1.2.14"
 )
 TRAFFIC_SOURCE = (
-    "CORES, consumo de productos petrolíferos; Ministerio de Transportes y Movilidad Sostenible, "
+    f"{FUEL_SOURCE}; Ministerio de Transportes y Movilidad Sostenible, "
     "tráfico en autopistas estatales de peaje"
 )
 
 
 def _caption(shown: str, source: str, n: str | int | None = None) -> str:
     """A figure caption: what is shown (population and period included, and at most one short
-    clause a reader needs to read the chart), then the source and the count."""
+    clause a reader needs to read the chart), then the source and the count. A caption that names
+    CORES's fuel series among its sources closes with the notice and the date of last update
+    CORES's terms require."""
     text = f"{shown}. Source: {source}."
     if n is not None:
         text += f" n = {n:,}." if isinstance(n, int) else f" n = {n}."
+    if FUEL_SOURCE in source:
+        text += f" {io_traffic.cores_notice()}."
     return text
 
 
@@ -667,6 +681,7 @@ EMEF_SOURCE = (
     f"{min(emef_exposure.CONTEMPORARY_YEARS)}–{max(emef_exposure.CONTEMPORARY_YEARS)}"
 )
 EDM_SOURCE = "CRTM, Encuesta Domiciliaria de Movilidad 2018 (Powered by CRTM)"
+MOVILIA_SOURCE = "Ministerio de Transportes y Movilidad Sostenible, MOVILIA 2006 and 2007"
 GROUP_LABELS = {
     "18-29": "18–29",
     "30-44": "30–44",
@@ -808,8 +823,12 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
         "profiles; at 65–74 and 75 and over (hollow dots) they also use the Madrid survey's split "
         "of the 65-and-over kilometres, and those figures are conditional on it. Ranges: "
         f"{shown}{settled}",
+        # The estimates' sources, then the range's: the driver census behind the alternatives per
+        # licence holder, and the Ministry's MOVILIA surveys and CORES's fuel series behind those
+        # that give the kilometres the surveys do not cover another age mix.
         f"{TABLES_SOURCE}; {EMEF_SOURCE}; {EDM_SOURCE}; "
-        f"DGT, {labels.km_release_title(national.YEAR)}; {POPULATION_SOURCE}",
+        f"DGT, {labels.km_release_title(national.YEAR)}; {POPULATION_SOURCE}; "
+        f"DGT, Censo de conductores {national.YEAR}; {MOVILIA_SOURCE}; {FUEL_SOURCE}",
         f"{int(sum(counts[group] for group in ('18-29', '30-44', '45-64', '65+'))):,} drivers "
         "involved",
     )
@@ -1168,6 +1187,6 @@ def _severity_model_figures(figures_dir: Path, captions: dict[str, str]) -> None
         f"(about {int(model.n.median()):,} crashes each), and separately by the table's. Each dot "
         "is the share of a group's crashes that were fatal (someone died within 24 hours), with "
         "its 95% interval, against the group's average prediction",
-        "Servei Català de Trànsit, crashes with a death or serious injury",
+        microdata_charts.CAT_SOURCE,
         int(model.n.sum()),
     )
