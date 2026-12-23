@@ -962,7 +962,7 @@ the report defines none of its other factors. DGT's other reports, listed below,
 them. They are cited for these definitions only: they are not archived and no figure from them
 enters a result.
 
-- **Speed**: officers marked a speed infraction as an influence on the crash or its severity, or
+- **Speed**: officers marked a speed infraction as an influence on the crash and its severity, or
   named inappropriate speed as a determining factor. Either way it is the officer's opinion (2018
   annual report, p. 64, note 2, which adds that before 2014 only the second could be recorded).
 - **Distraction**: officers recorded at least one of ten circumstances (using a telephone, a
