@@ -2035,6 +2035,15 @@ def test_the_documents_give_the_kilometres_and_the_catalan_road_types() -> None:
     estimates = _table("risk_km_crosscheck").set_index("year")
     says("the 2023 total, {} billion,", estimates.billion_km[2023])
     says("the 2023 total ({} billion vehicle-km)", estimates.billion_km[2023])
+    # Which of DGT's yearly exercises the study compares.
+    (like,) = estimates.index[estimates.comparable_with_year_before]
+    _quotes(
+        METHODS,
+        "this study compares only {} with {}: the {} exercise followed the approach of {},",
+        *(like - 1, like, like, like - 1),
+    )
+    _quotes(CONTRACT, "only {} and {} are compared", like - 1, like)
+    says("only {} to {} compares estimates made by the same approach", like - 1, like)
     traffic = _table("longrun_km_panel").set_index("year").vehicle_km
     total, interurban, fuel = (
         100 * (series[2025] / series[2024] - 1)
