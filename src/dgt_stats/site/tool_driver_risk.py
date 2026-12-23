@@ -371,7 +371,7 @@ def _pairs(groups: dict[str, dict]) -> dict[str, list[float]]:
     65-74 or 75 and over takes the variance by the delta method over the parts, which share none
     (1/x_part - 1/x_whole)."""
     for whole, parts in PARTS.items():
-        for k, name in enumerate(("events", "exposure")):
+        for k, name in enumerate(("events", "exposures")):
             _check(
                 math.isclose(
                     groups[whole]["counts"][k], sum(groups[part]["counts"][k] for part in parts)

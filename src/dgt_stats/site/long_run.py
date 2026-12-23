@@ -163,10 +163,15 @@ def _facts() -> SimpleNamespace:
 
     count_out = [year for year in after if bool(count[year].outside_interval)]
     fuel_out = [year for year in after if bool(fuel[year].outside_interval)]
+    # The first year from which the count stays inside its range to the last: none, if the last
+    # year lies outside it.
     count_back = min(
-        year
-        for year in after
-        if not any(bool(count[later].outside_interval) for later in range(year, last + 1))
+        (
+            year
+            for year in after
+            if not any(bool(count[later].outside_interval) for later in range(year, last + 1))
+        ),
+        default=last + 1,
     )
     # How many years ahead ranges built this way held before the pandemic, for each measure
     # (``risk_trends.held_horizon``): a year outside its range is read as such only that far

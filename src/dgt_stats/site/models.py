@@ -588,6 +588,9 @@ def _facts() -> SimpleNamespace:
         and float(later.roc_auc) > float(later.table_roc_auc),
         "in every held-out test the model ranks the held-out crashes above the table",
     )
+    # The summary and a heading call the ranking moderate: 0.5 is no better than chance and 1 is
+    # perfect, and the score lies between 0.7 and 0.8.
+    _check(0.7 < float(calc.roc_auc) < 0.8, "the model ranks crashes only moderately well")
     _check(
         not left_out_misses.empty and len(left_out_misses) < len(left_out),
         "with a province left out, the estimates miss in some provinces and not in others",
