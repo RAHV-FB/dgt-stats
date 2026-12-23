@@ -2909,6 +2909,9 @@ def page_data(captions: dict[str, str]) -> str:
         [
             ("validation", "checks on the data"),
             ("missingness_by_year", "missing values by field and year"),
+            ("dgt_audit_recodings", "yearly counts behind the coding changes"),
+            ("gen_coding_by_region", "road-type and junction codes by region and year"),
+            ("q2_other_road_by_period", "crashes on “other” roads by run of years"),
             ("dgt_audit_presence_coding", "fog and wind coding by province and year"),
             ("road_class_owner_coding", "road owner coding by region, year and outcome"),
             (

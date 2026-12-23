@@ -186,8 +186,9 @@ Each data file keeps the terms of the body that publishes it, listed by provider
 `data/raw/manifest.csv`. Each result table may be reused on the terms of the sources it is computed
 from. The site's [downloads page](https://rahv-fb.github.io/dgt-stats/downloads.html) names those
 sources for every published table, sets out the conditions each one attaches, and says what every
-column holds; it is built from `src/dgt_stats/dictionary.py`, and the site build stops if a linked
-table or column is not described there.
+column holds; it is built from `src/dgt_stats/dictionary.py`. The site build stops if a page or a
+tool takes its numbers from a table that no page links, or if a linked table or column is not
+described there.
 
 - DGT's crash microdata are catalogued on datos.gob.es under its legal notice. DGT's other
   statistics carry no reuse licence of their own and are redistributed as public-sector information

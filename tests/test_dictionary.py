@@ -5,16 +5,19 @@ import dataclasses
 import html
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import dictionary, io_traffic, labels, site, summaries
+from dgt_stats import dictionary, findings, io_traffic, labels, site, summaries
 from dgt_stats.emef import publication
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
-from dgt_stats.site import components, downloads
+from dgt_stats.site import components, downloads, tool_driver_risk
 
 pytestmark = pytest.mark.skipif(
     not (FIGURES_DIR / "captions.json").exists()
@@ -26,11 +29,51 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+@contextmanager
+def _tables_opened() -> Iterator[set[str]]:
+    """The committed result tables pandas opens inside the block, whoever asks for them."""
+    opened: set[str] = set()
+    read_csv = pd.read_csv
+
+    def watched(source, *args, **kwargs):
+        if isinstance(source, (str, Path)) and Path(source).parent == TABLES_DIR:
+            opened.add(Path(source).stem)
+        return read_csv(source, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(pd, "read_csv", watched)
+        yield opened
+
+
+@dataclasses.dataclass
+class Build:
+    """A build of the site: its folder, the tables the build recorded for each page and tool,
+    and every result table pandas opened while it ran."""
+
+    folder: Path
+    read: dict[str, set[str]]
+    opened: set[str]
+
+
 @pytest.fixture(scope="module")
-def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def build(tmp_path_factory: pytest.TempPathFactory) -> Build:
+    record: dict[str, set[str]] = {}
+    page_downloads = site.page_downloads
+
+    def watched(pages, read):
+        record.update(read)
+        return page_downloads(pages, read)
+
     target = tmp_path_factory.mktemp("site")
-    site.build(target)
-    return target
+    with _tables_opened() as opened, pytest.MonkeyPatch.context() as patch:
+        patch.setattr(site, "page_downloads", watched)
+        site.build(target)
+    return Build(target, record, opened)
+
+
+@pytest.fixture(scope="module")
+def built(build: Build) -> Path:
+    return build.folder
 
 
 def _pages(built: Path) -> dict[str, str]:
@@ -119,6 +162,102 @@ def test_a_column_without_a_description_is_reported() -> None:
     ]
 
 
+def test_every_table_a_page_or_a_tool_reads_is_linked_and_described(build: Build) -> None:
+    # The build records the tables behind each page and each tool's data file. Every result table
+    # pandas opened while it ran is in those records, but for the linked tables that no page or
+    # tool reads, whose columns alone the downloads page looks up: no page takes a number from a
+    # table the build does not know of.
+    pages = {path.name for path in build.folder.glob("*.html")}
+    assert {address for address in build.read if not address.startswith("tools/")} <= pages
+    assert {"index.html", "drivers.html", "data.html", "driver-risk.html"} <= set(build.read)
+    recorded = {name for names in build.read.values() for name in names}
+    fuller = set(downloads.fuller_tables(_pages(build.folder), build.read))
+    assert not recorded & fuller
+    unread = build.opened - recorded
+    assert unread <= set(dictionary.TABLES) and fuller <= unread
+    figures = {name for names in dictionary.FIGURE_TABLES.values() for name in names}
+    assert unread - fuller <= figures
+    # Each of them is linked by a page and described; so is every table FINDINGS.md quotes.
+    assert recorded <= set(dictionary.TABLES)
+    with _tables_opened() as opened:
+        findings.render()
+    assert {"risk_index", "q3_model_coefficients"} <= opened <= set(dictionary.TABLES)
+    # The tables pages print from without having linked them, now offered under those pages.
+    linked = downloads.linked_tables(_pages(build.folder))
+    for slug, name in (
+        ("data", "dgt_audit_recodings"),
+        ("data", "gen_coding_by_region"),
+        ("data", "q2_other_road_by_period"),
+        ("long-run", "risk_annual_panel"),
+        ("long-run", "longrun_km_panel"),
+        ("long-run", "risk_km_crosscheck"),
+        ("vehicles", "risk_km_crosscheck"),
+        ("drivers", "emef_sensitivity"),
+        ("barcelona", "mq_bcn_count_semantics"),
+        ("severity", "q3_junction_coding"),
+        ("severity", "q3_recording_regime"),
+        ("sources", "dgt_audit_recodings"),
+    ):
+        assert name in build.read[f"{slug}.html"], (slug, name)
+        assert name in linked[slug], (slug, name)
+
+
+def test_a_table_read_but_not_linked_stops_the_build() -> None:
+    page = "".join(f'<a href="tables/{name}.csv">{name} (CSV)</a>' for name in dictionary.TABLES)
+    read = {"long-run.html": {"risk_index"}}
+    downloads.check({"long-run": page}, read)
+    # A table no page links stops it, whether a page or a tool's data file reads it.
+    message = "takes its numbers from no_such_table, which no page links"
+    for address in ("long-run.html", "tools/driver-risk.json"):
+        with pytest.raises(ValueError, match=f"{re.escape(address)}: {message}"):
+            downloads.check({"long-run": page}, {**read, address: {"risk_index", "no_such_table"}})
+    # Linking it is not enough: it needs a description too.
+    linked = page + '<a href="tables/no_such_table.csv">x (CSV)</a>'
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            downloads,
+            "table_columns",
+            lambda name: (
+                list(dictionary.TABLES[name].columns) if name in dictionary.TABLES else ["value"]
+            ),
+        )
+        with pytest.raises(ValueError, match="no_such_table: linked but not described"):
+            downloads.check({"long-run": linked}, {"long-run.html": {"no_such_table"}})
+
+
+def test_recording_notes_the_tables_read_inside_it() -> None:
+    components.read_table("risk_index")
+    with components.recording() as outer:
+        components.read_table("risk_coverage")
+        with components.recording() as inner:
+            components.read_table("risk_dispersion")
+    components.read_table("q3_profiles")
+    assert inner == {"risk_dispersion"}
+    assert outer == {"risk_coverage", "risk_dispersion"}
+    # An error inside the block closes the record too.
+    with pytest.raises(RuntimeError), components.recording() as broken:
+        raise RuntimeError
+    components.read_table("risk_index")
+    assert broken == set()
+
+
+def test_the_downloads_page_names_the_tables_behind_each_tool(build: Build) -> None:
+    terms = _reuse((build.folder / "downloads.html").read_text(encoding="utf-8"))
+    entries = dict(re.findall(r"<li><code>(tools/[a-z-]+\.json)</code>: (.*?)</li>", terms, re.S))
+    assert set(entries) == {"tools/driver-risk.json", "tools/crash-explorer.json"}
+    assert set(entries) == {address for address in build.read if address.startswith("tools/")}
+    for address, entry in entries.items():
+        assert (build.folder / address).is_file(), address
+        tables, sources = entry.split("Sources:")
+        assert set(re.findall(r'href="#([a-z0-9_]+)"', tables)) == build.read[address], address
+        keys = {key for name in build.read[address] for key in dictionary.TABLES[name].sources}
+        assert set(re.findall(r'href="#terms-([a-z]+)"', sources)) == keys, address
+    # The driver-risk tool's page links exactly the tables its data file is computed from, and the
+    # crash explorer's data file carries the Catalan file's terms for the falls it counts there.
+    assert build.read["tools/driver-risk.json"] == {n for n, _ in tool_driver_risk.DATA_TABLES}
+    assert dictionary.SOURCES["sct"].name in html.unescape(entries["tools/crash-explorer.json"])
+
+
 def test_every_figure_names_the_tables_it_is_drawn_from(built: Path) -> None:
     captions = json.loads((FIGURES_DIR / "captions.json").read_text(encoding="utf-8"))
     assert set(captions) == set(dictionary.FIGURE_TABLES)
@@ -203,7 +342,7 @@ def test_the_definitions_name_the_traps_of_each_file() -> None:
     assert "chance in the counts alone" in columns["risk_index"]["ratio_poisson_low"]
     # A prediction interval read as a ratio is not a range across assumptions, and the reverse.
     assert "not a range across assumptions" in columns["longrun_series"]["range_low"]
-    assert "not a confidence interval" in columns["risk_sex_per_km"]["range_low"]
+    assert "not a confidence interval" in columns["risk_sex_per_km_by_age"]["range_low"]
     # The seasonal profile holds indices, with the years they average.
     assert "average month = 100" in columns["season_profile"]["deaths_all"]
     assert "2014–2019 and 2022–2025" in dictionary.TABLES["season_profile"].about
@@ -222,6 +361,133 @@ def test_the_definitions_name_the_traps_of_each_file() -> None:
     method, same = exercise["method"], exercise["same_approach_as_base"]
     assert "the later of them with the models refitted and some variables changed" in method
     assert "refitted the models and changed some of their variables" in same
+
+
+# Columns of the association model's tables with empty cells their definitions do not explain yet.
+# A column whose definition says when it is empty comes off this list.
+UNEXPLAINED = {
+    ("q3_city_year_recording", "municipality"),
+    ("q3_holdout_summary", "levels_merged_on_training_years"),
+    *(
+        ("q3_model_coefficients", column)
+        for column in ("log_odds", "se", "odds_ratio", "or_low", "or_high", "p_value")
+    ),
+    *(
+        ("q3_period_refits", column)
+        for column in ("ratio_to_before_low", "ratio_to_before_high", "p_value_change")
+    ),
+    *(
+        (name, column)
+        for name in ("q3_regime_sensitivity", "q3_regime_locations")
+        for column in ("or_low_without", "or_high_without", "ratio_without_to_full")
+    ),
+}
+
+
+def test_every_empty_cell_is_accounted_for() -> None:
+    # The page says that an empty cell holds a value that does not apply or cannot be computed. A
+    # column with one says which rows, or the table's description does; the definition of an
+    # interval's lower end speaks for its upper end.
+    silent = set()
+    for name, entry in dictionary.TABLES.items():
+        frame = pd.read_csv(TABLES_DIR / f"{name}.csv", dtype=str, keep_default_na=False)
+        for column in frame.columns[(frame == "").any()]:
+            lower = entry.columns.get(column.replace("high", "low"), "")
+            said = f"{entry.about} {entry.columns[column]} {lower}"
+            if not re.search(r"\b(?:empty|blank)\b", said):
+                silent.add((name, column))
+    assert silent == UNEXPLAINED
+
+
+def test_the_ratios_the_definitions_state_hold_on_every_row() -> None:
+    # A definition that opens with one column divided by another is recomputed from the file, to
+    # the four decimals it is rounded to where it says so.
+    ratio = re.compile(r"^(\w+) ÷ (\w+)(?: \(0 to 1[^)]*\))?(?=[ .;,:])(?! [×÷−+(])")
+    held = []
+    for name, entry in dictionary.TABLES.items():
+        frame = pd.read_csv(TABLES_DIR / f"{name}.csv")
+        for column, text in entry.columns.items():
+            parts = ratio.match(text)
+            if parts is None or not set(parts.groups()) <= set(frame.columns):
+                continue
+            above, below = (frame[part] for part in parts.groups())
+            again = above / below.where(below != 0)
+            both = again.notna() & frame[column].notna()
+            assert both.any(), (name, column)
+            rounded = 5.1e-5 if "four decimals" in text else 0
+            close = np.allclose(again[both], frame.loc[both, column], rtol=2e-3, atol=rounded)
+            assert close, (name, column)
+            held.append((name, column))
+    assert len(held) >= 70
+    assert ("emef_employment_benchmark", "employed_share") in held
+    # A ratio between the rows of one column: drivers aged 15-17 are in neither part of it.
+    groups = pd.read_csv(TABLES_DIR / "risk_national_numerator.csv").set_index("group")
+    adults = groups.involved[["18-29", "30-44", "45-64", "65+", "unknown"]]
+    assert np.allclose(groups.unknown_share, adults["unknown"] / adults.sum(), rtol=1e-6)
+    text = dictionary.TABLES["risk_national_numerator"].columns["unknown_share"]
+    assert "that row and the four age groups from 18-29 up together" in text
+
+
+def test_the_definitions_name_the_keys_and_the_years_of_each_file() -> None:
+    columns = {name: entry.columns for name, entry in dictionary.TABLES.items()}
+    about = {name: entry.about for name, entry in dictionary.TABLES.items()}
+
+    def values(name: str, column: str) -> set[str]:
+        frame = pd.read_csv(TABLES_DIR / f"{name}.csv", dtype=str, keep_default_na=False)
+        return set(frame[column]) - {""}
+
+    # The pooled speed table has an adjusted row fitted by a model, and no row for every road type.
+    for column in ("road_type", "totals_source"):
+        for name in ("speed_severity", "speed_severity_pooled"):
+            named = set(re.findall(r"[a-z_]+", columns[name][column]))
+            assert values(name, column) <= named, (name, column)
+    assert {"adjusted", "model"} <= values("speed_severity_pooled", "road_type") | values(
+        "speed_severity_pooled", "totals_source"
+    )
+    # Barcelona's outcomes are spelt as the file spells them.
+    text = columns["bcn_people_by_severity"]["injury_severity"]
+    assert all(
+        re.search(rf"\b{key}\b", text)
+        for key in values("bcn_people_by_severity", "injury_severity")
+    )
+    # Breakdowns have a name on every row: the three Barcelona crashes without a crash-type code
+    # are "blank", and every label is in English.
+    shares = pd.read_csv(TABLES_DIR / "bcn_crash_severity_share.csv", keep_default_na=False)
+    assert (shares.level != "").all() and (shares.label != "").all()
+    # The fuel measure's segments start later than the others'.
+    first = pd.read_csv(TABLES_DIR / "longrun_segments.csv").groupby("measure").start.min()
+    assert first["road_fuel"] > first["count"]
+    assert f"fuel from {int(first['road_fuel'])}" in about["longrun_segments"]
+    # The recording audit reads the Catalan file but for its last year, and keeps the file's own
+    # "NA" as text: its rows by demarcation are the crashes of the years before the last.
+    for name in ("ml_recording_artefacts", "ml_recording_levels"):
+        assert "The file's last year" in about[name] and "is left out" in about[name], name
+        assert "NA" in values(name, "level"), name
+        assert "keep_default_na=False" in columns[name]["level"], name
+    levels = pd.read_csv(TABLES_DIR / "ml_recording_levels.csv").set_index("column").rows
+    crashes = pd.read_csv(TABLES_DIR / "cat_per_resident_province_year.csv")
+    before = crashes[crashes.year < crashes.year.max()]
+    assert levels["demarcation"].sum() == before.crashes_fatal_or_serious.sum()
+    # Monte Carlo errors are not interval ends, and rounded whole numbers say so.
+    for name, entry in dictionary.TABLES.items():
+        for column, text in entry.columns.items():
+            if re.search(r"mc_se_(?:low|high)$", column):
+                assert text.startswith("Monte Carlo standard error of"), (name, column)
+            elif re.search(r"(?:^|_)(?:low|high)$", column):
+                assert "Monte Carlo standard error" not in text, (name, column)
+    assert "rounded to whole kilometres" in columns["q6_summary_2022"]["km_per_vehicle"]
+    # The other kinds of road are the ones the file counts, enclosed areas and cycle paths among
+    # them, in both tables' definitions and in the label the file gives them.
+    label = " ".join(values("road_class_risk", "road_class_label"))
+    for kind in (
+        "service and slip roads",
+        "local tracks",
+        "enclosed areas",
+        "cycle paths and tracks",
+    ):
+        assert kind in about["road_class_other_roads"], kind
+        assert kind in columns["road_class_risk"]["road_class"], kind
+        assert kind in label, kind
 
 
 def test_the_renamed_columns_say_what_they_hold() -> None:
@@ -392,7 +658,15 @@ def test_cores_data_carry_the_notice_its_terms_require(built: Path) -> None:
             # Nothing of the page's own text follows it.
             rest = main[main.index(lines[0]) + len(lines[0]) :]
             assert not re.search(r"<(?:h2|h3|table|figure|ul|dl)\b", rest), slug
-    assert carrying == {"index", "long-run", "seasons", "drivers", "driver-risk", "data"}
+    assert carrying == {
+        "index",
+        "long-run",
+        "seasons",
+        "drivers",
+        "driver-risk",
+        "vehicles",
+        "data",
+    }
     # The documents that print results from the data end with it too, or give it with the terms.
     for name in ("docs/FINDINGS.md", "docs/DRIVER_AGE_EXPOSURE.md", "reports/README.md"):
         document = " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())

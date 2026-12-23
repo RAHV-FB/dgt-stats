@@ -254,9 +254,12 @@ def test_the_severity_tests_sit_beside_a_reference_and_the_table() -> None:
     assert tests.in_domain_cv_roc_auc.notna().all() and tests.table_roc_auc.notna().all()
     gap = tests.roc_auc - tests.in_domain_cv_roc_auc
     assert np.allclose(gap, tests.transfer_gap, rtol=0, atol=1e-9)
-    assert (tests.roc_auc_low <= tests.roc_auc).all() and (
-        tests.roc_auc <= tests.roc_auc_high
-    ).all()
+    # Each estimate is given beside its interval and lies in it.
+    for score in ("roc_auc", "pr_auc"):
+        assert (tests[f"{score}_low"] <= tests[score]).all(), score
+        assert (tests[score] <= tests[f"{score}_high"]).all(), score
+    # A score that ranks no better than chance has the average precision of the fatal share.
+    assert (tests.pr_auc > tests.test_prevalence).all()
 
 
 def test_the_severity_contrasts_count_their_support_and_keep_to_what_the_model_can_say() -> None:

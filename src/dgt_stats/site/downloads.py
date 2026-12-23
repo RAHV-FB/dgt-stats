@@ -1,17 +1,18 @@
 """The downloads page: every result table the site offers as a CSV file, what each of its
 columns holds, and on what terms it may be reused.
 
-It is built after the other pages, from the tables they link and the figures they show
-(:func:`page_downloads`), and the descriptions come from :mod:`dgt_stats.dictionary`. The build
-stops if a linked table, or a column of one, has no description, if a description names a column
-the table no longer has, or if a page shows a figure without linking the tables it is drawn
-from. Each table is described once, under the first page in reading order that links it.
+It is built after the other pages, from the tables they link, the figures they show and the tables
+the build saw each page and tool read (:func:`page_downloads`), and the descriptions come from
+:mod:`dgt_stats.dictionary`. The build stops if a page or a tool reads a table that no page links,
+if a linked table, or a column of one, has no description, if a description names a column the
+table no longer has, or if a page shows a figure without linking the tables it is drawn from. Each
+table is described once, under the first page in reading order that links it.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 import pandas as pd
 
@@ -24,6 +25,7 @@ from dgt_stats.site.components import (
     REPO_URL,
     TABLE_LINK,
     _fmt_pct,
+    _join,
     esc,
     mark_spanish,
     render_page,
@@ -55,13 +57,17 @@ def table_columns(name: str) -> list[str]:
     return list(pd.read_csv(TABLES_DIR / f"{name}.csv", nrows=0).columns)
 
 
-def check(pages: Mapping[str, str]) -> None:
-    """Stop the build where the dictionary and the pages disagree: a linked table or column
-    without a description, a description of a table or column that is not published, or a
-    figure shown on a page that does not link the tables it is drawn from."""
+def check(pages: Mapping[str, str], read: Mapping[str, Collection[str]] | None = None) -> None:
+    """Stop the build where the dictionary and the pages disagree: a page or a tool's data file
+    that reads a table no page links (``read``, the tables each reads by its address on the site),
+    a linked table or column without a description, a description of a table or column that is not
+    published, or a figure shown on a page that does not link the tables it is drawn from."""
     linked = linked_tables(pages)
     every = {name for names in linked.values() for name in names}
     found = dictionary.problems({name: table_columns(name) for name in sorted(every)})
+    for address, names in (read or {}).items():
+        for name in sorted(set(names) - every):
+            found.append(f"{address}: takes its numbers from {name}, which no page links")
     for slug, figures in shown_figures(pages).items():
         for figure in figures:
             if figure not in dictionary.FIGURE_TABLES:
@@ -165,7 +171,27 @@ def _join_years(years: list[int]) -> str:
     return " and ".join(str(year) for year in years)
 
 
-def _terms() -> str:
+def _tool_data(read: Mapping[str, Collection[str]]) -> str:
+    """The data file of each tool, with the tables it is computed from, as the build saw it read
+    them, and the sources whose terms it therefore carries."""
+    items = []
+    for address, names in read.items():
+        if not address.startswith("tools/"):
+            continue
+        keys = [
+            key
+            for key in dictionary.SOURCES
+            if any(key in dictionary.TABLES[name].sources for name in names)
+        ]
+        tables = _join([f'<a href="#{name}">{esc(name)}</a>' for name in sorted(names)])
+        sources = _join(
+            [f'<a href="#terms-{key}">{esc(dictionary.SOURCES[key].name)}</a>' for key in keys]
+        )
+        items.append(f"<li><code>{esc(address)}</code>: from {tables}. Sources: {sources}.</li>")
+    return f"<ul>{''.join(items)}</ul>" if items else ""
+
+
+def _terms(read: Mapping[str, Collection[str]] | None = None) -> str:
     rows = "".join(
         f'<div><dt id="terms-{key}">{esc(source.name)}</dt><dd>{esc(source.terms)} '
         f'<a href="{esc(source.link)}">Terms as published</a>.</dd></div>'
@@ -185,19 +211,23 @@ def _terms() -> str:
         f"conditions. {esc(_unlicensed())} Whoever reuses a table must meet the conditions of "
         "each of its sources:</p>"
         f'<dl class="facts terms" aria-label="Conditions of reuse by source">{rows}</dl>'
-        "<p>Each figure is drawn from tables its page links, and the data files of the two "
-        "tools (<code>tools/driver-risk.json</code> and <code>tools/crash-explorer.json</code>) "
-        "are computed from the tables their pages link: both carry the terms of those tables' "
-        f"sources. {_emef_documents()} The dates "
+        "<p>Each figure is drawn from tables its page links and carries the terms of those "
+        "tables' sources. The data file of each tool carries the terms of the sources of the "
+        "tables it is computed from:</p>"
+        f"{_tool_data(read or {})}"
+        f"<p>{_emef_documents()} The dates "
         'of last update the conditions require are on the <a href="data.html#reuse">methodology '
         f'page</a> and, file by file, in the <a href="{DOCS_URL}/data_sources.md">source '
         "register</a>.</p>"
     )
 
 
-def _format() -> str:
+def _format(fuller: Collection[str] = ()) -> str:
+    """How the files are written and read, and which of them (``fuller``) no page or tool takes a
+    number from."""
     from dgt_stats.emef import publication
 
+    behind = _join([f'<a href="#{name}">{esc(name)}</a>' for name in fuller])
     return (
         '<h2 id="format">Format</h2>'
         "<p>Each file is a comma-separated table in "
@@ -209,7 +239,13 @@ def _format() -> str:
         "<code>True</code> and <code>False</code> mark yes-or-no columns. The copies of the "
         "files in the repository's <code>reports/tables</code> folder hold the same data "
         "without the byte-order mark.</p>"
-        "<p>An empty cell holds a value that does not apply to the row or cannot be computed, "
+        + (
+            "<p>No page or tool takes a number from these files, which hold fuller results: "
+            f"{behind}.</p>"
+            if fuller
+            else ""
+        )
+        + "<p>An empty cell holds a value that does not apply to the row or cannot be computed, "
         "such as a ratio whose reference count is zero. In the tables built from the EMEF "
         "travel survey it can also be an estimate the survey's rule withholds: the survey's "
         f"dictionaries allow an estimate to be published only if it rests on at least "
@@ -218,14 +254,17 @@ def _format() -> str:
         "require a cell that may not be published to be marked “..”. These files depart from "
         "that last rule: they leave such a cell empty, so that the column stays numeric, and give "
         "beside it the count of respondents it would rest on.</p>"
-        "<p>A column whose name ends in <code>_low</code> or <code>_high</code> is one end of "
-        "an interval, and the definitions say which kind for each file: the same name is a "
-        "sampling interval in one file and a prediction interval read against a trend in "
-        "another. Unless a definition says otherwise, an interval is a 95% interval that allows "
+        "<p>A column named <code>low</code> or <code>high</code>, or whose name ends in "
+        "<code>_low</code> or <code>_high</code>, is one end of an interval or of a range, and "
+        "the definitions say of which kind in each file: the same name is a sampling interval in "
+        "one file and a prediction interval read against a trend in another. The columns with "
+        "<code>mc_se</code> in their names are the exception: they give the Monte Carlo standard "
+        "error of such an end, how far it would move with other random draws. Unless a "
+        "definition says otherwise, an interval is a 95% interval that allows "
         "for chance alone, not for the year-to-year variation the counts show or for the "
         "assumptions behind an estimate. The word range is used two ways. In "
-        "<code>risk_national_ranges</code> (<code>range_min</code>, <code>range_max</code>), "
-        "<code>risk_sex_per_km</code> and <code>risk_sex_per_km_by_age</code> "
+        "<code>risk_national_ranges</code> (<code>range_min</code>, <code>range_max</code>) and "
+        "<code>risk_sex_per_km_by_age</code> "
         "(<code>range_low</code>, <code>range_high</code>) a range is the lowest and highest "
         "value under the alternative assumptions tried: not a confidence interval and not a "
         "bound. In the long-run files and <code>risk_trend_reading</code>, "
@@ -269,9 +308,20 @@ def _table(name: str, pages: list[str], titles: dict[str, str]) -> str:
     )
 
 
-def page_downloads(pages: Mapping[str, str]) -> str:
-    """The downloads page, from the other pages' HTML (``{slug: html}``)."""
-    check(pages)
+def fuller_tables(pages: Mapping[str, str], read: Mapping[str, Collection[str]]) -> list[str]:
+    """The linked tables no page or tool takes a number from, whether in its text (``read``) or in
+    a figure it shows: they hold fuller results than the site prints."""
+    linked = linked_tables(pages)
+    used = {name for names in read.values() for name in names}
+    for figures in shown_figures(pages).values():
+        used.update(name for figure in figures for name in dictionary.FIGURE_TABLES[figure])
+    return sorted({name for names in linked.values() for name in names} - used)
+
+
+def page_downloads(pages: Mapping[str, str], read: Mapping[str, Collection[str]]) -> str:
+    """The downloads page, from the other pages' HTML (``{slug: html}``) and the tables each page
+    and each tool's data file reads (``{address: tables}``)."""
+    check(pages, read)
     titles = dict(ALL_PAGES)
     linked = linked_tables(pages)
     order = [slug for slug in READING_ORDER if linked.get(slug)]
@@ -280,14 +330,16 @@ def page_downloads(pages: Mapping[str, str]) -> str:
     for slug in order:
         for name in linked[slug]:
             where.setdefault(name, []).append(slug)
+    fuller = fuller_tables(pages, read)
+    also = ", and so can the few that hold fuller results than the site prints" if fuller else ""
     body = summary(
-        f"Every result table the pages link can be downloaded as a CSV file: "
-        f"{len(where)} files in all. This page says what each file holds, what each of its "
-        "columns means and on what terms it may be reused. Each file is described under the "
-        "first page that links it."
+        "Every result table that a page or a tool of this site takes its numbers from can be "
+        f"downloaded as a CSV file{also}: {len(where)} files in all. This page says what each file "
+        "holds, what each of its columns means and on what terms it may be reused. Each file is "
+        "described under the first page that links it."
     )
-    body += _format()
-    body += _terms()
+    body += _format(fuller)
+    body += _terms(read)
     described: set[str] = set()
     for slug in order:
         parts = []

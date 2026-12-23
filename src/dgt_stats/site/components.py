@@ -6,6 +6,8 @@ import html
 import json
 import math
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
@@ -109,8 +111,8 @@ PAGE_QUESTIONS = {
     "sources": "Where every figure comes from, what it covers and what it cannot show.",
     "data": "Definitions, rates and intervals, the checks on the data, how to reproduce the "
     "results and each page's technical notes.",
-    "downloads": "Every result table as a CSV file: what each column holds and on what terms it "
-    "may be reused.",
+    "downloads": "The result tables behind every page as CSV files: what each column holds and on "
+    "what terms it may be reused.",
 }
 
 
@@ -180,8 +182,30 @@ def esc(text: object) -> str:
     return html.escape(str(text))
 
 
+# The records :func:`recording` has open; :func:`read_table` adds the tables it reads to each.
+_RECORDS: list[set[str]] = []
+
+
 def read_table(name: str) -> pd.DataFrame:
+    """A committed result table. Every page and tool that takes a number from ``reports/tables``
+    reads it here, so that the build knows which tables the number can come from
+    (:func:`recording`)."""
+    for record in _RECORDS:
+        record.add(name)
     return pd.read_csv(TABLES_DIR / f"{name}.csv")
+
+
+@contextmanager
+def recording() -> Iterator[set[str]]:
+    """The names of the result tables :func:`read_table` reads inside the block. The build records
+    what each page and tool reads, and stops if one of them reads a table that no page links or
+    that :mod:`dgt_stats.dictionary` does not describe (``downloads.check``)."""
+    record: set[str] = set()
+    _RECORDS.append(record)
+    try:
+        yield record
+    finally:
+        _RECORDS.pop()
 
 
 def read_captions() -> dict[str, str]:
@@ -509,12 +533,14 @@ TABLE_LINK = re.compile(r'href="tables/([^"/]+)\.csv"')
 
 
 def cores_source() -> str:
-    """The line that closes a page whose results use CORES's fuel statistics: the source notice
-    CORES's terms require at the end of anything written with its data, in its own words and in the
-    type of the page's text, with the date of last update the file states."""
+    """The line that closes a page whose results, or whose linked tables, use CORES's fuel
+    statistics: the source notice CORES's terms require at the end of anything written with its
+    data, in its own words and in the type of the page's text, with the date of last update the
+    file states."""
     return (
-        '<p class="cores-source">Some of the results on this page are computed from CORES\'s '
-        f"road-fuel statistics. {mark_spanish(esc(io_traffic.cores_notice()))}.</p>"
+        '<p class="cores-source">Some of the results on this page or in the tables it links are '
+        "computed from CORES's road-fuel statistics. "
+        f"{mark_spanish(esc(io_traffic.cores_notice()))}.</p>"
     )
 
 

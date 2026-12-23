@@ -39,11 +39,12 @@ committed table is read by a page, a figure, the findings document or a test.
 
 The site's downloads page (`site/downloads.html`) describes every table a page links: what one row
 is, which sources it is computed from, and what each column holds, with its unit, death window and
-the kind of each interval. The descriptions are in `src/dgt_stats/dictionary.py`. The build stops
-if a linked table, or a column of one, has no description, if a description names a column the
-table no longer has, or if a page shows a figure without linking the tables the figure is drawn
-from (`dictionary.FIGURE_TABLES`), so that the result behind every figure can be downloaded from
-the page that shows it.
+the kind of each interval. The descriptions are in `src/dgt_stats/dictionary.py`. The build records
+the tables each page and each tool's data file reads, and stops if one of them is linked by no
+page, if a linked table, or a column of one, has no description, if a description names a column
+the table no longer has, or if a page shows a figure without linking the tables the figure is drawn
+from (`dictionary.FIGURE_TABLES`). Every table a page or a tool takes its numbers from can
+therefore be downloaded, and the result behind every figure from the page that shows it.
 
 ## Reuse
 

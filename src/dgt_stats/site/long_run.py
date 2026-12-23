@@ -1431,13 +1431,16 @@ def page_long_run(captions: dict[str, str]) -> str:
     )
     body += downloads(
         [
+            ("risk_annual_panel", "the yearly counts, residents and road fuel"),
             ("longrun_series", "deaths against trend"),
             ("longrun_segments", "trend segments"),
             ("longrun_projection_sensitivity", "the projection under other choices"),
             ("longrun_projection_backtest", f"the projection's ranges tried before {f.pandemic}"),
             ("longrun_efficiency", "hypothetical fuel drifts"),
+            ("longrun_km_panel", "interurban deaths, kilometres and road fuel by year"),
             ("longrun_km_check", "trend per measured kilometre, with the fuel check"),
             ("longrun_km_coverage", "interurban deaths on roads the kilometres leave out"),
+            ("risk_km_crosscheck", "DGT's yearly kilometre estimates, by method"),
             ("risk_index", f"{f.base_year} to {last} under each denominator"),
             ("risk_dispersion", "the year-to-year scatter of each count"),
             (

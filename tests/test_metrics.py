@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from dgt_stats import metrics
+from dgt_stats.microdata.common import wilson
 
 
 def test_constant_prediction_has_no_calibration_slope() -> None:
@@ -37,3 +38,10 @@ def test_wilson_interval_stays_inside_zero_and_one() -> None:
     low, high = metrics.wilson(20, 20)
     assert high == 1.0 and 0.8 < low < 1
     assert all(np.isnan(v) for v in metrics.wilson(0, 0))
+    # With no event the lower end is exactly 0, and with nothing but events the upper end exactly
+    # 1, for every size of group: a residue of 1e-17 would put the share outside its own interval.
+    totals = np.arange(1, 5_000)
+    low, high = wilson(np.zeros(totals.size), totals)
+    assert (low == 0.0).all() and (high > 0).all() and (high < 1).all()
+    low, high = wilson(totals, totals)
+    assert (high == 1.0).all() and (low > 0).all() and (low < 1).all()

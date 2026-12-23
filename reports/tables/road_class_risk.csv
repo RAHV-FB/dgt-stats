@@ -1,31 +1,31 @@
 year,road_class,road_class_label,billion_vehicle_km,deaths,deaths_squared_sum,injury_crashes,deaths_per_bn_km,injury_crashes_per_bn_km
 2016,conventional,Conventional roads,106.935,843,1053,20465,7.88329359,191.3779399
 2016,motorway,Autopistas and autovías,132.417,323,577,11561,2.439263841,87.30752094
-2016,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,30,36,1625,,
+2016,other,"Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and tracks, other), no kilometres",,30,36,1625,,
 2017,conventional,Conventional roads,109.083,912,1172,22062,8.360606144,202.2496631
 2017,motorway,Autopistas and autovías,135.577,305,401,11936,2.249644114,88.03853161
-2017,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,9,11,533,,
+2017,other,"Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and tracks, other), no kilometres",,9,11,533,,
 2018,conventional,Conventional roads,110.248,893,1115,21939,8.09992018,198.9968072
 2018,motorway,Autopistas and autovías,139.945,319,379,12515,2.279466933,89.42798957
-2018,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,8,8,571,,
+2018,other,"Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and tracks, other), no kilometres",,8,8,571,,
 2019,conventional,Conventional roads,109.091,806,996,21828,7.388327176,200.0898333
 2019,motorway,Autopistas and autovías,142.964,333,385,11804,2.329257715,82.56624045
-2019,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,14,14,671,,
+2019,other,"Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and tracks, other), no kilometres",,14,14,671,,
 2020,conventional,Conventional roads,86.468,658,818,16331,7.609751584,188.8675579
 2020,motorway,Autopistas and autovías,109.219,220,256,7571,2.014301541,69.31944076
-2020,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,10,10,518,,
+2020,other,"Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and tracks, other), no kilometres",,10,10,518,,
 2021,conventional,Conventional roads,100.766,703,839,18500,6.976559554,183.5936725
 2021,motorway,Autopistas and autovías,142.275,314,384,9863,2.206993499,69.32349323
-2021,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,20,20,1073,,
+2021,other,"Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and tracks, other), no kilometres",,20,20,1073,,
 2022,conventional,Conventional roads,112.778,826,1034,19123,7.324123499,169.5632127
 2022,motorway,Autopistas and autovías,141.68,342,428,10835,2.413890457,76.47515528
-2022,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,25,29,1067,,
+2022,other,"Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and tracks, other), no kilometres",,25,29,1067,,
 2023,conventional,Conventional roads,109.979,837,1043,19770,7.610543831,179.7615908
 2023,motorway,Autopistas and autovías,150.32,340,398,11320,2.261841405,75.30601384
-2023,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,28,36,1486,,
+2023,other,"Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and tracks, other), no kilometres",,28,36,1486,,
 2024,conventional,Conventional roads,111.772,819,1005,20226,7.327416527,180.9576638
 2024,motorway,Autopistas and autovías,150.247,356,478,11719,2.369431669,77.99822958
-2024,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,19,21,1056,,
+2024,other,"Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and tracks, other), no kilometres",,19,21,1056,,
 2025,conventional,Conventional roads,114.394,829,1025,20512,7.246883578,179.3101037
 2025,motorway,Autopistas and autovías,156.959,330,382,11766,2.102459878,74.96225129
-2025,other,"Other kinds of road (service and slip roads, tracks, other), no kilometres",,21,23,1114,,
+2025,other,"Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and tracks, other), no kilometres",,21,23,1114,,

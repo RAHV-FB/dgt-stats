@@ -1,6 +1,7 @@
 """What every published result table holds, and on what terms it may be reused.
 
-The site offers as CSV files the result tables its pages link (``site.publish_tables``). This
+The site offers as CSV files the result tables its pages link (``site.publish_tables``), which are
+all those a page or a tool takes its numbers from, with a few that hold fuller results. This
 module describes each of them: what one row is, which sources it is computed from (and so whose
 terms of reuse apply to it), and what every column means, with its unit or scale, the death
 window where a column counts deaths, and the kind of interval where a pair of columns ends in
@@ -8,11 +9,11 @@ window where a column counts deaths, and the kind of interval where a pair of co
 ``ratio_low`` is a sampling interval in one, a prediction interval read against a trend in
 another), so every definition belongs to its table.
 
-The site's downloads page is built from it (``site.downloads``), and the build stops if a page
-links a table this module does not describe, if a column of a linked table has no definition, or
-if a definition names a column the table no longer has, so the descriptions cannot drift from the
-files. ``FIGURE_TABLES`` names the tables each figure is drawn from, and the build stops if a page
-shows a figure without linking them.
+The site's downloads page is built from it (``site.downloads``), and the build stops if a page or a
+tool reads a table no page links, if a page links a table this module does not describe, if a
+column of a linked table has no definition, or if a definition names a column the table no longer
+has, so the descriptions cannot drift from the files. ``FIGURE_TABLES`` names the tables each
+figure is drawn from, and the build stops if a page shows a figure without linking them.
 """
 
 from __future__ import annotations
@@ -247,6 +248,11 @@ def _bounds(stem: str, of: str, kind: Interval | str) -> dict[str, str]:
     return {f"{stem}_low": kind.low(of), f"{stem}_high": kind.high(of)}
 
 
+def _empty_on(rows: str, columns: Mapping[str, str]) -> dict[str, str]:
+    """``columns`` with each definition saying that ``rows`` leave the column empty."""
+    return {name: f"{text.removesuffix('.')}; empty on {rows}." for name, text in columns.items()}
+
+
 # --------------------------------------------------------------------------- tables
 
 
@@ -265,15 +271,23 @@ _SHARE_COLUMNS = {
     "unit": "What is counted: a crash or a person record.",
     "outcome": "The outcome whose share is given.",
     "dimension": "The breakdown the row belongs to (zone, crash type, road user and so on).",
-    "level": "The level of the breakdown, as the source file records it.",
+    "level": "The level of the breakdown: the file's own term, or the English name of a group "
+    "this study has translated or formed; blank where the file leaves the field empty.",
     "n": "Units at this level (the denominator of the share).",
     "events": "Units at this level with the outcome (the numerator).",
-    "label": "The level in English, where the file's own term is Catalan or coded.",
+    "label": "The level in English.",
     "share": "events ÷ n, the share with the outcome (0 to 1).",
     "ci_low": WILSON.low("share"),
     "ci_high": WILSON.high("share"),
     "small_n": f"True when n is below {descriptive.MIN_N}; the site does not quote such a share.",
 }
+
+# The recording audit reads no crash of the last year, on which the severity model is tested.
+_BUT_LAST = "The file's last year, kept for testing the severity model, is left out."
+_NA_IS_TEXT = (
+    "NA is the file's own text, not a missing value: pandas reads the column as written with "
+    "keep_default_na=False."
+)
 
 _CAT_DEATHS = (
     "The Catalan file records crashes with at least one death or serious injury; a fatal crash "
@@ -333,6 +347,10 @@ _REGIMES = "; ".join(regime.label for regime in models.REGIMES.values())
 # A crash with a death or a hospital admission within 24 hours: the counts the police have when
 # they fill in the form, by which the model judges whether a field is filled in by the outcome.
 _SEVERE_24H = "with a death or a hospital admission within 24 hours"
+# The rows of the audit tables that the Catalan file has nothing for.
+_CAT_FILE_LACKS = (
+    "the rows outside the four Catalan provinces and the years the file does not cover"
+)
 # The Catalan severity model's rule for a field filled in according to the outcome, as the city-year
 # and outcome-recording tables apply it.
 _RULE = (
@@ -398,12 +416,8 @@ _LOCATION_COLUMNS = {
     "or_high": _ODDS_COLUMNS["or_high"],
 }
 
-_SPEED_COLUMNS = {
-    "year": "Year, or the years pooled.",
-    "road_type": "Road type key: all, interurban, urban, or an interurban road type.",
-    "road_type_label": "The road type in words.",
-    "totals_source": "Where the totals come from: report (the speed report's own totals), "
-    "microdata (DGT's crash records of the same provinces) or pooled (years summed).",
+# The counts and rates of the speed tables, for one row's roads and years.
+_SPEED_RATES = {
     "speed_crashes": "Injury crashes in which the police recorded inappropriate speed as a "
     "concurrent factor.",
     "speed_deaths": "Deaths within 30 days in those crashes.",
@@ -415,15 +429,11 @@ _SPEED_COLUMNS = {
     **_bounds("speed", "speed_deaths_per_100", GARWOOD),
     "other_deaths_per_100": "Deaths per 100 injury crashes without speed recorded.",
     **_bounds("other", "other_deaths_per_100", GARWOOD),
-    "rate_ratio": "speed_deaths_per_100 ÷ other_deaths_per_100: an association open to "
-    "recording bias, not the effect of speed.",
-    "ratio_low": LOG_POISSON.low("rate_ratio"),
-    "ratio_high": LOG_POISSON.high("rate_ratio"),
 }
-_SPEED_ABOUT = (
-    "DGT's speed-factor report covers Spain without Cataluña and País Vasco; deaths are within 30 "
-    "days of the crash."
-)
+_SPEED_SCOPE = "DGT's speed-factor report covers Spain without Cataluña and País Vasco."
+_SPEED_ABOUT = f"{_SPEED_SCOPE} Deaths are within 30 days of the crash."
+# The first year of the crash records, and so of every row that takes its totals from them.
+_RECORDS_FROM = min(MICRODATA_YEARS)
 
 _TREND_COLUMNS = {
     "observed": "Deaths within 30 days in the year.",
@@ -456,6 +466,22 @@ _AS_PUBLISHED = (
     "crash's circumstances among them (dgt_coding.placeholder_records), which the study's counts "
     "of crashes leave out."
 )
+# The tables of the association model leave them out, as the model does.
+_NO_PLACEHOLDERS = (
+    "The Catalan records with placeholders for the crash's circumstances "
+    "(dgt_coding.placeholder_records) are left out."
+)
+# The road types of the group "other" (derive.ROAD_GROUP_BY_TYPE).
+_OTHER_ROADS = (
+    "service and slip roads, local tracks, enclosed areas, cycle paths and tracks, and roads coded "
+    "other"
+)
+# How DGT estimated a year's kilometres (risk_trends.KM_METHODS).
+_KM_METHOD = (
+    "How DGT estimated that year's kilometres, from its reports; years with the same words were "
+    "estimated by the same approach, the later of them with the models refitted and some "
+    "variables changed."
+)
 _ROLLING = _span(min(severity_model.ROLLING_TEST_YEARS), max(severity_model.ROLLING_TEST_YEARS))
 _EMEF_YEARS = _span(min(exposure.CONTEMPORARY_YEARS), max(exposure.CONTEMPORARY_YEARS))
 _BCN_YEAR = barcelona.YEAR
@@ -475,13 +501,14 @@ _POINTS_INTERVAL = Interval(
 )
 _KNOT_COLUMNS = {
     "knot1": "Month of the first bend or change of level (empty for a straight line or a curve).",
-    "knot2": "Month of the second bend (two bends only).",
+    "knot2": "Month of the second bend (two bends only; empty for the other forms).",
 }
 _TREND_SHAPE_COLUMNS = {
     "slope_before": "The fitted pre-trend's change per year at the start of the window "
     "(proportional).",
     "slope_after": "Its change per year in the last month before the break.",
-    "level_shift": "Its change of level at the knot (proportional), for the forms with one.",
+    "level_shift": "Its change of level at the knot (proportional), for the forms with one; "
+    "empty for the others.",
 }
 # The changes every estimate of the points licence reports, as proportional changes.
 _POINTS_CHANGE_COLUMNS = {
@@ -527,6 +554,11 @@ _TREND_READING_COLUMNS = {
     "trend_annual_change": "The trend's change per year (−0.02 = −2% a year).",
 }
 _SEX_YEARS = _span(min(driver_risk.SEX_POOL_YEARS), max(driver_risk.SEX_POOL_YEARS))
+# Whom the counts of drivers by sex and age hold (driver_risk.driver_counts_by_sex).
+_SEX_COUNTED = (
+    "Drivers whose sex or age is not recorded are left out; foreign and unlicensed drivers count "
+    "among the drivers involved and killed."
+)
 _PROFILE_YEARS = _years(seasonality.PROFILE_YEARS)
 _LOCKDOWN_BASE = _years(seasonality.LOCKDOWN_BASELINE)
 _KM_YEAR = vehicles.KM_YEAR
@@ -543,7 +575,7 @@ _MONTH_EFFECT_COLUMNS = {
     "p_value": "Two-sided p-value of the month's difference from the average month, on the normal "
     "scale the interval uses.",
     "p_holm": "p_value adjusted by Holm's method for the twelve months compared under the same "
-    "exposure.",
+    "exposure and over the same years.",
     "dispersion": "Pearson dispersion of the model.",
     "first_year": "First year pooled.",
     "last_year": "Last year pooled.",
@@ -596,24 +628,6 @@ _RISK_OUTCOMES = (
 # Men against women per km: the ratio, its sampling interval and Monte Carlo errors, the range
 # across the regional profiles (central profile's rows only) and, at 18 and over, the ratio at
 # equal age with the same.
-_SEX_PER_KM_COLUMNS = {
-    "ratio_men_to_women": "Men's rate per km ÷ women's.",
-    **_bounds("ratio", "ratio_men_to_women", CROSSED),
-    "mc_se_low": _mc_se("ratio_low"),
-    "mc_se_high": _mc_se("ratio_high"),
-    "profile": "The kilometre profile of the estimate.",
-    "range_low": "In the published profile's rows, the lowest ratio of the same measure and group "
-    "under the other kilometre profiles: a range across assumptions, not a confidence interval.",
-    "range_high": "The highest ratio under the other profiles.",
-    "ratio_age_adjusted": "At 18 and over, men against women at equal age: the Mantel-Haenszel "
-    "ratio over the age groups, each group weighted by its kilometres; empty for an age group.",
-    **_bounds("age_adjusted", "ratio_age_adjusted", CROSSED),
-    "age_adjusted_mc_se_low": _mc_se("age_adjusted_low"),
-    "age_adjusted_mc_se_high": _mc_se("age_adjusted_high"),
-    "age_adjusted_range_low": "In the published profile's 18+ rows, the lowest ratio at equal "
-    "age under the other profiles: a range across assumptions.",
-    "age_adjusted_range_high": "The highest ratio at equal age under the other profiles.",
-}
 
 TABLES: dict[str, Table] = {
     # ------------------------------------------------------------------ long-run trends
@@ -661,7 +675,8 @@ TABLES: dict[str, Table] = {
     ),
     "longrun_segments": Table(
         "The turning points the joinpoint search chose for each measure, and each segment's "
-        f"annual change, fitted to {_FIT_YEARS}. One row per measure and segment.",
+        f"annual change, fitted to {_FIT_YEARS} (fuel from {_FUEL_FROM}). One row per measure and "
+        "segment.",
         ("dgt", "cores"),
         {
             "measure": "count, or road_fuel (deaths per tonne of road fuel sold).",
@@ -678,14 +693,14 @@ TABLES: dict[str, Table] = {
     ),
     "longrun_projection_sensitivity": Table(
         f"How the reading of each year after {_BASE} moves under other reasonable projections: the "
-        "main one, the last segment started where the other measure puts its turning point, and "
-        "deaths within 24 hours with their own turning points. One row per measure, variant and "
-        "projected year.",
+        "main one, the last segment started a year before or after the measure's own turning point "
+        "or where the other measure puts its own, and deaths within 24 hours with their own "
+        "turning points. One row per measure, variant and projected year.",
         ("dgt", "cores"),
         {
             "measure": "count, or road_fuel (deaths per tonne of road fuel sold).",
             "measure_label": "The measure in words.",
-            "variant": "main, start_<year> or deaths_24h.",
+            "variant": "main, start_<year> (the last segment started in that year) or deaths_24h.",
             "variant_label": "The variant in words.",
             "deaths": "The deaths counted: within 30 days, or within 24 hours.",
             "breaks": "Turning points of the joinpoint fit the variant uses.",
@@ -713,7 +728,8 @@ TABLES: dict[str, Table] = {
             "measure": "count, or road_fuel (deaths per tonne of road fuel sold).",
             "measure_label": "The measure in words.",
             "origin": "The last year of the data the projection is built from.",
-            "breaks": "Turning points the joinpoint search chose on the years up to origin.",
+            "breaks": "Turning points the joinpoint search chose on the years up to origin; "
+            "empty where it chose none.",
             "segment_start": "First year of the last segment, refitted alone and projected.",
             "annual_change": "Annual change of that refit (0.01 = 1% a year).",
             "dispersion": "Pearson dispersion of the refit.",
@@ -744,6 +760,29 @@ TABLES: dict[str, Table] = {
             "ratio_high": "observed ÷ (the lower end of that interval × the factor).",
             "outside_interval": "True when the year lies outside the trend's prediction "
             "interval under that gain." + _BEYOND_HELD,
+        },
+    ),
+    "longrun_km_panel": Table(
+        "Interurban deaths within 30 days beside the measured vehicle-kilometres of the "
+        "interurban roads of the State, the regions and the provincial councils, and beside the "
+        "road fuel sold in the whole of Spain, every year DGT's yearbook and the Ministry's table "
+        "1.2.14 both cover. The deaths include those on interurban roads run by municipalities and "
+        "other bodies, whose kilometres the Ministry does not count (longrun_km_coverage gives "
+        "their share). longrun_km_check fits its trends to these figures. One row per year.",
+        ("dgt", "transportes", "cores"),
+        {
+            "year": "Calendar year.",
+            "deaths_interurban": "Interurban deaths within 30 days, from DGT's yearbook.",
+            "vehicle_km": "Vehicle-kilometres on those roads in the year.",
+            "road_fuel_tonnes": "Petrol and diesel for road use sold in Spain, tonnes: fuel for "
+            "every road, streets included.",
+            "km_per_tonne": "vehicle_km ÷ road_fuel_tonnes. It sets interurban kilometres against "
+            "the fuel of every road: it shows how the two exposures diverge and is not a measure "
+            "of fuel economy.",
+            "deaths_per_bn_km": "deaths_interurban per billion vehicle_km.",
+            "comparable": f"True from {risk_trends.KM_FIRST_YEAR}, when the Ministry's figures "
+            "begin to follow a new road inventory: the kilometres of the years before are not "
+            "comparable with the later ones.",
         },
     ),
     "longrun_km_check": Table(
@@ -806,6 +845,40 @@ TABLES: dict[str, Table] = {
             "without the Catalan and Basque provinces.",
             "deaths_series": "DGT's yearbook count of interurban deaths, against which the "
             "records are checked.",
+        },
+    ),
+    "risk_annual_panel": Table(
+        "DGT's yearly counts of injury crashes, deaths and people admitted to hospital beside the "
+        "two national denominators, residents and road fuel, every year from "
+        f"{risk_trends.FIRST_YEAR}: the counts and exposures risk_index and longrun_series are "
+        "computed from. One row per year.",
+        ("dgt", "ine", "cores"),
+        {
+            "year": "Calendar year.",
+            "deaths_30d": "Deaths within 30 days: counted from "
+            f"{risk_trends.DEATHS_30D_COUNTED_FROM}; before then DGT estimated them from the "
+            "deaths within 24 hours with correction factors.",
+            "hospitalised_30d": "People admitted to hospital for more than 24 hours, counted "
+            "at 30 days.",
+            "crashes": "Injury crashes.",
+            "crashes_interurban": "Of them, those on interurban roads.",
+            "crashes_urban": "Of the crashes, those in towns.",
+            "deaths_24h": "Deaths within 24 hours, which the police counted in every year.",
+            "hospitalised_interurban": "Of hospitalised_30d, those in crashes on interurban roads.",
+            "hospitalised_urban": "Of hospitalised_30d, those in crashes in towns.",
+            "hospitalised_pmv": "Of hospitalised_30d, the riders of personal mobility vehicles "
+            "(electric scooters and the like); empty in the years before the yearbook gives them "
+            "a column.",
+            "hospitalised_pmv_other": "Of hospitalised_30d, those riders and the drivers and "
+            "passengers of other vehicles, the group most likely to have held them before they "
+            "had a column.",
+            "hospitalised_motorcycle": "Of hospitalised_30d, the drivers and passengers of "
+            "motorcycles.",
+            "hospitalised_without_pmv_other": "hospitalised_30d − hospitalised_pmv_other.",
+            "residents": "Residents on 1 July; empty in the years before INE's series read here "
+            "starts.",
+            "road_fuel_tonnes": "Petrol and diesel for road use sold in Spain, tonnes; empty in "
+            "the years before CORES's series starts.",
         },
     ),
     "risk_index": Table(
@@ -946,7 +1019,7 @@ TABLES: dict[str, Table] = {
             "year": "Calendar year.",
             "road_class": "motorway (toll motorways, autovías and free motorways), conventional "
             "(conventional and multi-lane roads) or other (the same networks' other kinds of "
-            "road: service and slip roads, tracks and roads coded other, with no kilometres).",
+            f"road: {_OTHER_ROADS}, with no kilometres).",
             "road_class_label": "The class in words.",
             "billion_vehicle_km": "Vehicle-kilometres on the class, billions (Ministry, table "
             "1.2.14); empty for other.",
@@ -956,14 +1029,14 @@ TABLES: dict[str, Table] = {
             "the variance of the death count when one crash can kill several people, which the "
             "intervals of a ratio between the classes use.",
             "injury_crashes": "Injury crashes there (the placeholder records counted as none).",
-            "deaths_per_bn_km": "deaths per billion vehicle-km.",
-            "injury_crashes_per_bn_km": "injury_crashes per billion vehicle-km.",
+            "deaths_per_bn_km": "deaths per billion vehicle-km; empty for other.",
+            "injury_crashes_per_bn_km": "injury_crashes per billion vehicle-km; empty for other.",
         },
     ),
     "road_class_other_roads": Table(
         "The interurban injury crashes on the networks whose kilometres the Ministry counts that "
-        "are in neither road class of road_class_risk (service and slip roads, tracks and roads "
-        "coded other, which have no kilometres), by DGT road-type code and autonomous community, "
+        f"are in neither road class of road_class_risk ({_OTHER_ROADS}, "
+        "which have no kilometres), by DGT road-type code and autonomous community, "
         "over the years of the kilometres, read as road_class_risk reads them. Deaths are within "
         "30 days. One row per year, road type and community.",
         ("dgt",),
@@ -980,12 +1053,12 @@ TABLES: dict[str, Table] = {
         },
     ),
     "road_class_owner_coding": Table(
-        "How DGT's crash records code the owner of an interurban road, by year, region (the four "
-        "Catalan provinces, and the rest of Spain) and outcome, and how many crashes the "
-        "measured networks' coverage counts, without the records with placeholders for the "
-        "crash's circumstances (dgt_coding.placeholder_records). "
-        "In the Catalan rows the share coded to a municipality or another body differs between "
-        "fatal and other crashes. One row per year, region and outcome.",
+        "How DGT's crash records code the owner of an interurban road (in DGT's interurban zone), "
+        "by year, region (the four Catalan provinces, and the rest of Spain) and outcome, and how "
+        "many crashes the measured networks' coverage counts, without the records with "
+        "placeholders for the crash's circumstances (dgt_coding.placeholder_records). In the "
+        "Catalan rows the share coded to a municipality or another body differs between fatal and "
+        "other crashes. One row per year, region and outcome.",
         ("dgt",),
         {
             "year": "Calendar year.",
@@ -1004,10 +1077,10 @@ TABLES: dict[str, Table] = {
         },
     ),
     "road_class_basque_owner_coding": Table(
-        "How DGT's crash records code the owner of an interurban road in the three Basque "
-        "provinces, by year and group of road: the same roads carry different owner codes in "
-        "different years, so the measured networks' coverage reads a numbered Basque road from "
-        "its name. Deaths are within 30 days. One row per year and group of road.",
+        "How DGT's crash records code the owner of an interurban road (in DGT's interurban zone) "
+        "in the three Basque provinces, by year and group of road: the same roads carry different "
+        "owner codes in different years, so the measured networks' coverage reads a numbered "
+        "Basque road from its name. Deaths are within 30 days. One row per year and group of road.",
         ("dgt",),
         {
             "year": "Calendar year.",
@@ -1168,8 +1241,9 @@ TABLES: dict[str, Table] = {
         f"takes the knots that fit the months before {_BREAK} best by QAIC; its row gives that "
         f"fit to the earlier months, the segmented model under it over {_POINTS_WINDOW} and the "
         "serial correlation of the model's residuals. The last row, weighted, averages the six "
-        "forms with their weights. Changes are proportional (−0.10 = 10% fewer deaths than "
-        "projected). One row per form, then the average.",
+        "forms with their weights; the columns that describe one fit are empty there. Changes are "
+        "proportional (−0.10 = 10% fewer deaths than projected). One row per form, then the "
+        "average.",
         ("dgt",),
         {
             "form": f"The form of pre-trend ({_FORMS}), or weighted for the average.",
@@ -1193,7 +1267,8 @@ TABLES: dict[str, Table] = {
     ),
     "q8_points_sensitivity": Table(
         f"The weighted estimate of the change from {_BREAK} under each specification of the "
-        "model. Changes are proportional (−0.10 = 10% fewer deaths than projected). One row per "
+        "model. Changes are proportional (−0.10 = 10% fewer deaths than projected). The "
+        "specification with no slope term leaves the three slope columns empty. One row per "
         "specification.",
         ("dgt",),
         {
@@ -1204,7 +1279,7 @@ TABLES: dict[str, Table] = {
             "n_months": "Number of months fitted.",
             **_POINTS_CHANGE_COLUMNS,
             "second_break_change": f"Change at the second break, {_POINTS.second_break:%B %Y}, "
-            "in the long variant only, averaged over the forms.",
+            "in the long variant only (empty in the others), averaged over the forms.",
         },
     ),
     "q8_points_trend_choice": Table(
@@ -1293,7 +1368,8 @@ TABLES: dict[str, Table] = {
             "excluded": "True where the 24 months compared share a month with the pandemic "
             f"({policy.EXCLUDED_WINDOW[0]:%B %Y} to {policy.EXCLUDED_WINDOW[1]:%B %Y}); such "
             "years are left out of the ranking.",
-            "rank": "Rank of twelve_month_ratio from the largest fall (1).",
+            "rank": "Rank of twelve_month_ratio from the largest fall (1); empty for the years "
+            "left out and those with a month missing.",
             "n_ranked": "Years ranked.",
         },
     ),
@@ -1330,7 +1406,7 @@ TABLES: dict[str, Table] = {
             "best_label": "That pre-trend in words, with the month or months in which it changes.",
             "best_knot1": "Month of its first bend or change of level (empty for a straight line "
             "or a curve).",
-            "best_knot2": "Month of its second bend (two bends only).",
+            "best_knot2": "Month of its second bend (two bends only; empty for the other forms).",
             **_POINTS_CHANGE_COLUMNS,
         },
     ),
@@ -1422,18 +1498,18 @@ TABLES: dict[str, Table] = {
             "recorded).",
             "involved": "Drivers involved in injury crashes.",
             "killed": "Drivers killed within 30 days.",
-            "unknown_share": "Drivers of unrecorded age as a share of all those involved (the "
-            "same on every row).",
+            "unknown_share": "involved on the unknown row ÷ involved on that row and the four "
+            "age groups from 18-29 up together (0 to 1; the same on every row).",
             "public_service_drivers_left_out": "Drivers of public-service cars (taxi and "
             "ride-hailing) involved, left out (the same on every row).",
         },
     ),
     "risk_older_split": Table(
         "The kilometres of drivers aged 65 and over divided between 65-74 and 75 and over under "
-        "five splits, and each part's involvement per kilometre against drivers aged 45-64. The "
-        "surveys used for Spain's profile stop at 65 and over in the Barcelona area, so every "
-        "figure for 65-74 and 75+ is conditional on the split. One row per profile, split and "
-        "group.",
+        "each of the splits tried (assumption), and each part's involvement per kilometre against "
+        "drivers aged 45-64. The surveys used for Spain's profile stop at 65 and over in the "
+        "Barcelona area, so every figure for 65-74 and 75+ is conditional on the split. One row "
+        "per profile, split and group.",
         ("dgt", "emef", "crtm", "ine"),
         {
             "profile": "The kilometre profile: the published average of the two surveys, or "
@@ -1464,10 +1540,12 @@ TABLES: dict[str, Table] = {
     "risk_severity_and_licences": Table(
         f"Measures that need no kilometres, for private-car drivers in Spain in {_RISK_YEAR}: "
         "drivers killed within 30 days per 1,000 involved in an injury crash, and drivers "
-        "involved per 1,000 B-licence holders. One row per age group.",
+        "involved per 1,000 B-licence holders. Drivers whose age is not recorded are left out; "
+        "foreign and unlicensed drivers count among those involved. One row per age group.",
         ("dgt",),
         {
-            "group": "Driver age group.",
+            "group": "Driver age group. The rows overlap: 65+ is 65-74 and 75+ together. The "
+            "ratios compare each group with drivers aged 45-64, so that group's own are 1.",
             "involved": "Drivers involved in injury crashes.",
             "killed": "Drivers killed within 30 days.",
             "killed_per_1000_involved": "killed per 1,000 involved.",
@@ -1521,8 +1599,10 @@ TABLES: dict[str, Table] = {
             "require such a cell to be marked '..'; this file leaves it empty, so that the "
             "column stays numeric.",
             "mix_sample_18_29": "Respondents aged 16-29 the share rests on: who drove on the "
-            "reference day, or who reported professional work trips.",
-            "mix_sample_65_plus": "Respondents aged 65 and over the share rests on.",
+            "reference day, or who reported professional work trips; empty where the part has no "
+            "mix.",
+            "mix_sample_65_plus": "Respondents aged 65 and over the share rests on; empty where "
+            "the part has no mix.",
             "dgt_total_bn_km": f"DGT's {_RISK_YEAR} car kilometres less taxis and ride-hailing "
             "cars, billions.",
         },
@@ -1550,8 +1630,9 @@ TABLES: dict[str, Table] = {
             "respondents_with_km": "Survey respondents with kilometres in the group under that "
             "version; the survey's rule needs at least "
             f"{publication.MIN_SAMPLE_OBSERVATIONS} behind an estimate.",
-            "drivers_involved": "Drivers involved, of recorded age.",
-            "drivers_age_not_recorded": "Drivers involved whose age is not recorded.",
+            "drivers_involved": "Drivers involved, of recorded age, in the group.",
+            "drivers_age_not_recorded": "Drivers involved whose age is not recorded, of every age "
+            "together (the same on each age group's row).",
             "drivers_allocated": "drivers_involved with those of unrecorded age spread in "
             "proportion to the recorded ages.",
             "billion_km": f"Working-day kilometres inside the city in {_BCN_YEAR}, billions.",
@@ -1616,6 +1697,42 @@ TABLES: dict[str, Table] = {
             **_bounds("minutes_per_resident", "minutes_per_resident", RAO_WU),
         },
     ),
+    "emef_sensitivity": Table(
+        "Kilometres driven per resident, and each age group's share of them, on an average "
+        "working day in the Barcelona area, under the EMEF's central treatment and with one "
+        "choice changed at a time: a single survey year, the metropolitan region alone, three "
+        "other treatments of trip distances, professionals' work driving added, and the "
+        "respondents aged 65 and over reweighted to the census share in work. Each figure is the "
+        "mean of the yearly ones, so the central row differs slightly from "
+        "emef_exposure_contemporary, which divides pooled totals. An estimate on fewer than "
+        f"{publication.MIN_SAMPLE_OBSERVATIONS} respondents who drove would be left empty under "
+        "the survey's rule; none is. One row per choice.",
+        ("emef", "idescat", "ine"),
+        {
+            "variant": "What the row changes: central (nothing), years, area, distance (three "
+            "rows), professionals' work driving or older sample. It repeats, so choice is the "
+            "row's key.",
+            "choice": "The treatment in words. The central row names the years pooled, the speed "
+            "that bounds the kilometres of a trip without a usable distance band (unbanded), and "
+            "the half of its distance that a trip which also used another vehicle (multimodal) "
+            "counts.",
+            **{
+                f"km_per_resident_{age}": f"Car-driver kilometres per resident aged {age} on an "
+                "average working day."
+                for age in emef_variables.AGE4_LABELS.values()
+            },
+            **{
+                f"share_of_km_{age}": f"The kilometres of residents aged {age} as a share of all "
+                "car-driver kilometres (0 to 1)."
+                for age in emef_variables.AGE4_LABELS.values()
+            },
+            **{
+                f"respondents_driving_{age}": f"Respondents aged {age} who drove on the reference "
+                "day, on whom the row's two estimates for them rest."
+                for age in emef_variables.AGE4_LABELS.values()
+            },
+        },
+    ),
     "emef_employment_benchmark": Table(
         "The EMEF's weighted share of residents aged 65 and over in work, each year, beside the "
         "census share for Catalonia (Idescat's count of the employed, INE's residents of the four "
@@ -1625,7 +1742,7 @@ TABLES: dict[str, Table] = {
             "year": "Survey year, or the census year.",
             "source": "EMEF (survey area), or the census for Catalonia.",
             "respondents_65_plus": "Respondents aged 65 and over (empty for the census).",
-            "employed_respondents_65_plus": "Of them, those in work.",
+            "employed_respondents_65_plus": "Of them, those in work (empty for the census).",
             "employed_65_plus": "Weighted residents aged 65 and over in work (for the census, "
             "Idescat's count).",
             "residents_65_plus": "Weighted residents aged 65 and over (for the census, INE's "
@@ -1639,8 +1756,9 @@ TABLES: dict[str, Table] = {
         f"{emef_variables.STRAIGHT_LINE_FROM} (DISTANCIA, a great-circle distance in metres, "
         "not a distance by road) and the model never reads: car-driver trips whose band the "
         "model uses, by distance band and age group, weighted by PESAIX. A row on fewer than "
-        f"{publication.MIN_SAMPLE_OBSERVATIONS} sample trips is left empty under the survey's "
-        "rule. One row per band and age group, with every band together and every age together.",
+        f"{publication.MIN_SAMPLE_OBSERVATIONS} sample trips has its three estimates left empty "
+        "under the survey's rule. One row per band and age group, with every band together and "
+        "every age together.",
         ("emef",),
         {
             "years": "The survey years compared.",
@@ -1661,8 +1779,8 @@ TABLES: dict[str, Table] = {
         f"Men's rate against women's, for drivers in {_SEX_YEARS} pooled, by age band: three "
         "measures, for drivers of motor vehicles and of private cars. Deaths are within 30 days; "
         "car drivers are counted against holders of a car (B) licence and drivers of motor "
-        "vehicles against holders of a licence of any class. One row per scope, band and "
-        "measure.",
+        f"vehicles against holders of a licence of any class. {_SEX_COUNTED} One row per scope, "
+        "band and measure.",
         ("dgt",),
         {
             "scope": "motor (drivers of motor vehicles) or car (private cars; taxis and "
@@ -1681,7 +1799,7 @@ TABLES: dict[str, Table] = {
             "exposure; empty in the band rows.",
             **_bounds(
                 "age_adjusted",
-                "ratio_age_adjusted",
+                "ratio_age_adjusted (empty in the band rows)",
                 Interval("95% log-normal interval", "Greenland and Robins's variance"),
             ),
         },
@@ -1690,7 +1808,7 @@ TABLES: dict[str, Table] = {
         f"Drivers involved in injury crashes and killed within 30 days, by sex and age band, "
         f"{_SEX_YEARS} pooled, against licence holders (licence-holder-years: car-licence "
         "holders for car drivers, holders of a licence of any class for drivers of motor "
-        "vehicles) and against drivers involved. One row per scope, sex and band.",
+        f"vehicles) and against drivers involved. {_SEX_COUNTED} One row per scope, sex and band.",
         ("dgt",),
         {
             "scope": "motor (drivers of motor vehicles) or car (private cars; taxis and "
@@ -1723,7 +1841,8 @@ TABLES: dict[str, Table] = {
         f"Private-car drivers, men against women per licence holder, {_SEX_YEARS} pooled, by age "
         "band and at 18 and over, counted two ways: against holders of a car (B) licence, the "
         "published measure, and against holders of a licence of any class, which adds people "
-        "whose licences are all for other vehicles. One row per denominator, band and measure.",
+        f"whose licences are all for other vehicles. {_SEX_COUNTED} One row per denominator, band "
+        "and measure.",
         ("dgt",),
         {
             "years": "The years pooled.",
@@ -1741,26 +1860,14 @@ TABLES: dict[str, Table] = {
             "high": "Upper end of that interval.",
         },
     ),
-    "risk_sex_per_km": Table(
-        f"Men against women aged 18 and over driving private cars in {_RISK_YEAR}: drivers "
-        "involved and killed per kilometre, with the kilometres split by sex from the published "
-        "average profile, and the ratio at equal age. One row per measure.",
-        ("dgt", "emef", "crtm", "ine"),
-        {
-            "measure": "involved per km, or killed per km.",
-            "men_share_of_km": "Men's share of the kilometres (0 to 1).",
-            "men": "Men drivers involved, or killed within 30 days.",
-            "women": "Women drivers involved, or killed within 30 days.",
-            **_SEX_PER_KM_COLUMNS,
-        },
-    ),
     "risk_sex_per_km_by_age": Table(
         f"Men against women driving private cars in {_RISK_YEAR}, involved and killed per "
         "kilometre, at 18 and over and in each age group, under every kilometre profile the "
         "range spans: the published average of the two surveys, each survey alone, each "
         "carried per licence holder, and each part of the Barcelona area. Only the regional "
         "profile varies; the kilometres outside the surveys' working days keep the working-day "
-        "split by sex. One row per profile, measure and group.",
+        "split by sex. Drivers whose sex or age is not recorded are left out. One row per "
+        "profile, measure and group.",
         ("dgt", "emef", "crtm", "ine"),
         {
             "profile": "The kilometre profile of the row.",
@@ -1769,7 +1876,38 @@ TABLES: dict[str, Table] = {
             "men": "Men drivers involved, or killed within 30 days, in the group.",
             "women": "Women drivers involved, or killed within 30 days, in the group.",
             "men_share_of_km": "Men's share of the group's kilometres under the profile (0 to 1).",
-            **_SEX_PER_KM_COLUMNS,
+            "ratio_men_to_women": "Men's rate per km ÷ women's.",
+            **_bounds("ratio", "ratio_men_to_women", CROSSED),
+            "mc_se_low": _mc_se("ratio_low"),
+            "mc_se_high": _mc_se("ratio_high"),
+            **_empty_on(
+                "the other profiles' rows",
+                {
+                    "range_low": "The lowest ratio of the same measure and group under the other "
+                    "kilometre profiles: a range across assumptions, not a confidence interval.",
+                    "range_high": "The highest ratio under the other profiles.",
+                },
+            ),
+            **_empty_on(
+                "the age groups' rows",
+                {
+                    "ratio_age_adjusted": "Men against women at 18 and over at equal age: the "
+                    "Mantel-Haenszel ratio over the age groups, each group weighted by its "
+                    "kilometres.",
+                    **_bounds("age_adjusted", "ratio_age_adjusted", CROSSED),
+                    "age_adjusted_mc_se_low": _mc_se("age_adjusted_low"),
+                    "age_adjusted_mc_se_high": _mc_se("age_adjusted_high"),
+                },
+            ),
+            **_empty_on(
+                "every row but the published profile's 18+ rows",
+                {
+                    "age_adjusted_range_low": "The lowest ratio at equal age under the other "
+                    "profiles: a range across assumptions, not a confidence interval.",
+                    "age_adjusted_range_high": "The highest ratio at equal age under the other "
+                    "profiles.",
+                },
+            ),
         },
     ),
     "risk_licence_18_29": Table(
@@ -1842,7 +1980,8 @@ TABLES: dict[str, Table] = {
             "group": "Vehicle group key.",
             "label": "The group in words.",
             "n_vehicles": f"Circulating fleet in {_KM_YEAR} (DGT's kilometre estimates).",
-            "km_per_vehicle": "Mean kilometres per vehicle in the year.",
+            "km_per_vehicle": "Mean kilometres per vehicle in the year, rounded to whole "
+            "kilometres.",
             "vehicle_km_bn": "Vehicle-kilometres, billions.",
             "injury_involvement": "Vehicles involved in injury crashes.",
             "injury_involvement_per_bn_km": "injury_involvement per billion vehicle-km.",
@@ -1907,12 +2046,17 @@ TABLES: dict[str, Table] = {
                 "ratio_per_100k_vehicles (for a pooled row widened likewise)",
                 LOG_POISSON,
             ),
-            "dispersion": "Pooled rows: the chi-square of the group's and cars' counts by year ÷ "
-            "its degrees of freedom, at least 1.",
-            "df": "Pooled rows: those degrees of freedom, the number of years less one, on which "
-            "the pooled interval's Student's t rests.",
-            "homogeneity_p": "Pooled rows: p-value of that chi-square's test of one ratio for "
-            "every year.",
+            **_empty_on(
+                "the single years' rows",
+                {
+                    "dispersion": "The chi-square of the group's and cars' counts by year ÷ its "
+                    "degrees of freedom, at least 1.",
+                    "df": "Those degrees of freedom, the number of years less one, on which the "
+                    "pooled interval's Student's t rests.",
+                    "homogeneity_p": "p-value of that chi-square's test of one ratio for every "
+                    "year.",
+                },
+            ),
             "denominator": "The denominators in words.",
         },
     ),
@@ -1926,9 +2070,7 @@ TABLES: dict[str, Table] = {
         {
             "year": "The year of the crashes and of DGT's estimation exercise for its kilometres.",
             "release": "The year of DGT's kilometre release whose table 5 gives the kilometres.",
-            "method": "How DGT estimated that year's kilometres, from its reports; years with "
-            "the same words were estimated by the same approach, the later of them with the "
-            "models refitted and some variables changed.",
+            "method": _KM_METHOD,
             "same_approach_as_base": f"True for a year estimated by the approach of the "
             f"{_KM_YEAR} exercise, whose kilometres the main rates use; the later exercise made "
             "by that approach refitted the models and changed some of their variables.",
@@ -1944,25 +2086,50 @@ TABLES: dict[str, Table] = {
             "car_vehicle_km": "Cars' vehicle-kilometres in the year.",
             "ratio_per_bn_km": "The group's rate per billion vehicle-km ÷ cars'.",
             **_bounds("ratio_per_bn_km", "ratio_per_bn_km", LOG_POISSON),
-            "change_from_base": f"ratio_per_bn_km ÷ the {_KM_YEAR} row's, given only for a later "
-            "year with same_approach_as_base true.",
-            **_bounds(
-                "change_from_base",
-                "change_from_base",
-                Interval(
-                    "95% log-normal interval",
-                    "from the four counts, the kilometres taken as exact, widened by the square "
-                    "root of dispersion with Student's t on df, so that it allows for the ratio's "
-                    "ordinary variation from year to year as well as for chance",
-                ),
+            **_empty_on(
+                f"every row but those of a year after {_KM_YEAR} with same_approach_as_base true",
+                {
+                    "change_from_base": f"ratio_per_bn_km ÷ the {_KM_YEAR} row's.",
+                    **_bounds(
+                        "change_from_base",
+                        "change_from_base",
+                        Interval(
+                            "95% log-normal interval",
+                            "from the four counts, the kilometres taken as exact, widened by the "
+                            "square root of dispersion with Student's t on df, so that it allows "
+                            "for the ratio's ordinary variation from year to year as well as for "
+                            "chance",
+                        ),
+                    ),
+                    "dispersion": "The chi-square of the group's and cars' counts by year over "
+                    "the yearbook years ÷ its degrees of freedom, at least 1, the ratio's "
+                    f"year-to-year scatter beyond Poisson chance on the {_KM_YEAR} kilometres "
+                    "(the pooled row of q6_ratios_by_year for the same group and measure).",
+                    "df": "Those degrees of freedom, the number of years less one, on which the "
+                    "interval's Student's t rests.",
+                },
             ),
-            "dispersion": "Rows with change_from_base: the chi-square of the group's and cars' "
-            "counts by year over the yearbook years ÷ its degrees of freedom, at least 1, the "
-            f"ratio's year-to-year scatter beyond Poisson chance on the {_KM_YEAR} kilometres "
-            "(the pooled row of q6_ratios_by_year for the same group and measure).",
-            "df": "Rows with change_from_base: those degrees of freedom, the number of years less "
-            "one, on which the interval's Student's t rests.",
             "denominator": "The denominators in words.",
+        },
+    ),
+    "risk_km_crosscheck": Table(
+        "DGT's kilometres for each year it has estimated, from tables 5 and 6 of its latest "
+        "kilometre release, beside road fuel, with each year's change from the year before. Each "
+        "year is an estimation exercise of its own and DGT changed its method between some of "
+        "them, so the years are not one series: a change between two methods mixes any change in "
+        "travel with the change of method. One row per year.",
+        ("dgt", "cores"),
+        {
+            "year": "Calendar year.",
+            "method": _KM_METHOD,
+            "comparable_with_year_before": "True where the year was estimated by the same approach "
+            "as the year before (method); False for the first year.",
+            "car_mean_km": "Mean annual kilometres per car (table 6).",
+            "billion_km": "Vehicle-kilometres of every vehicle type together, billions (table 5).",
+            "road_fuel_tonnes": "Petrol and diesel for road use sold in Spain, tonnes.",
+            "car_mean_change": "car_mean_km ÷ the year before's − 1; empty for the first year.",
+            "km_per_tonne_change": "Vehicle-kilometres per tonne of road fuel ÷ the year "
+            "before's − 1; empty for the first year.",
         },
     ),
     "q6_vehicle_km_2022": Table(
@@ -1997,9 +2164,26 @@ TABLES: dict[str, Table] = {
     # ------------------------------------------------------------------ speed and factors
     "speed_severity": Table(
         f"Deaths per 100 injury crashes with and without inappropriate speed recorded, by year "
-        f"and road type. {_SPEED_ABOUT} One row per year and road type.",
+        f"and road type. {_SPEED_ABOUT} The rows for all, interurban and urban roads cover every "
+        f"year of the report; those for the interurban road types start in {_RECORDS_FROM} "
+        "(totals_source). One row per year and road type.",
         ("dgt",),
-        dict(_SPEED_COLUMNS),
+        {
+            "year": "Calendar year.",
+            "road_type": "all, interurban or urban, or one of the interurban road types: motorway, "
+            "dual_carriageway or other_interurban.",
+            "road_type_label": "The road type in words.",
+            "totals_source": "Where all the crashes and deaths of the row's roads are counted, "
+            "those without speed recorded being the rest: report (the speed report's own totals) "
+            "for all, interurban and urban roads, or microdata (DGT's crash records of the same "
+            f"provinces, which start in {_RECORDS_FROM}) for the interurban road types. The "
+            "crashes and deaths with speed recorded are the report's on every row.",
+            **_SPEED_RATES,
+            "rate_ratio": "speed_deaths_per_100 ÷ other_deaths_per_100: an association open to "
+            "recording bias, not the effect of speed.",
+            "ratio_low": LOG_POISSON.low("rate_ratio"),
+            "ratio_high": LOG_POISSON.high("rate_ratio"),
+        },
     ),
     "speed_severity_pooled": Table(
         "The ratio of speed_severity with the years pooled by road type, and adjusted for road "
@@ -2008,7 +2192,19 @@ TABLES: dict[str, Table] = {
         "unequal road-type ratios. One row per road type and one adjusted row.",
         ("dgt",),
         {
-            **_SPEED_COLUMNS,
+            "year": f"The years pooled, from {_RECORDS_FROM}, the first year for which "
+            "speed_severity has every road type.",
+            "road_type": "urban, motorway, dual_carriageway or other_interurban; or adjusted, the "
+            "row of the model of those four together.",
+            "road_type_label": "The road type in words.",
+            "totals_source": "pooled (the yearly rows of speed_severity summed: the speed "
+            "report's totals for urban roads, the crash records' for the interurban road types) "
+            "or model (the adjusted row).",
+            **_empty_on("the adjusted row", _SPEED_RATES),
+            "rate_ratio": "speed_deaths_per_100 ÷ other_deaths_per_100; on the adjusted row, the "
+            "ratio of the two death rates in a quasi-Poisson model of the yearly deaths with "
+            "crashes as exposure and road type and year as factors, which gives every road type "
+            "one ratio. An association open to recording bias, not the effect of speed.",
             "ratio_low": "Lower end of the 95% interval of rate_ratio: the log-normal Poisson "
             "interval widened by the square root of dispersion, with Student's t on df; on the "
             "adjusted row, the quasi-Poisson model's interval.",
@@ -2016,14 +2212,21 @@ TABLES: dict[str, Table] = {
             "dispersion": "Pearson dispersion of a Poisson model of the road type's deaths with "
             "speed and year terms, at least 1; on the adjusted row, of the common-ratio model.",
             "df": "Its residual degrees of freedom.",
-            "crude_ratio": "Adjusted row: the unadjusted ratio over the four road types.",
-            "heterogeneity_lr": "Adjusted row: likelihood-ratio statistic for letting the ratio "
-            "differ by road type.",
-            "heterogeneity_df": "Its degrees of freedom.",
-            "heterogeneity_f": "The statistic scaled by dispersion_by_road_type (an F statistic).",
-            "heterogeneity_df_resid": "Residual degrees of freedom of the varying-ratio model.",
-            "heterogeneity_p": "p-value of the F test.",
-            "dispersion_by_road_type": "Pearson dispersion of the varying-ratio model.",
+            **_empty_on(
+                "the pooled rows",
+                {
+                    "crude_ratio": "The unadjusted ratio over the four road types.",
+                    "heterogeneity_lr": "Likelihood-ratio statistic for letting the ratio differ "
+                    "by road type.",
+                    "heterogeneity_df": "Its degrees of freedom.",
+                    "heterogeneity_f": "heterogeneity_lr ÷ heterogeneity_df ÷ "
+                    "dispersion_by_road_type: an F statistic.",
+                    "heterogeneity_df_resid": "Residual degrees of freedom of the varying-ratio "
+                    "model.",
+                    "heterogeneity_p": "p-value of the F test.",
+                    "dispersion_by_road_type": "Pearson dispersion of the varying-ratio model.",
+                },
+            ),
         },
     ),
     "speed_time_of_week": Table(
@@ -2068,9 +2271,10 @@ TABLES: dict[str, Table] = {
     ),
     "factor_shares": Table(
         "Injury crashes in which the police recorded each concurrent factor, and their share of "
-        f"all injury crashes, by year and zone. {_SPEED_ABOUT} A change in a factor's share is "
-        "compared only within a run of years with no recording break (segment). One row per "
-        "year, zone and factor.",
+        f"all injury crashes, by year and zone. {_SPEED_SCOPE} A change in a factor's share is "
+        "compared only within a run of years with no recording break (segment). The report also "
+        "gives drugs; that factor is left out, because every change in its share is such a break. "
+        "One row per year, zone and factor.",
         ("dgt",),
         {
             "year": "Calendar year.",
@@ -2081,13 +2285,15 @@ TABLES: dict[str, Table] = {
             "share": "crashes ÷ all_crashes (0 to 1).",
             "zone_label": "The zone in words.",
             "segment": "The run of comparable years the year belongs to, numbered from 0 within "
-            f"each zone and factor; a new run starts after a change in share larger than a factor "
-            f"of {factors.BREAK_RATIO} or a year with fewer than {factors.MIN_CRASHES} crashes.",
+            "each zone and factor. A new run starts where the share changes from one year to the "
+            f"next by more than a factor of {factors.BREAK_RATIO}, either way, or where either of "
+            f"the two years has fewer than {factors.MIN_CRASHES} crashes with the factor.",
         },
     ),
     "factor_trends": Table(
-        "A log-linear trend in each factor's share within each run of comparable years of three "
-        f"years or more. {_SPEED_ABOUT} One row per zone, factor and run.",
+        "A log-linear trend in each factor's share within each run of comparable years "
+        f"(factor_shares' segment) of three years or more. {_SPEED_SCOPE} One row per zone, "
+        "factor and run.",
         ("dgt",),
         {
             "zone": "all, interurban or urban.",
@@ -2491,6 +2697,79 @@ TABLES: dict[str, Table] = {
             f"p_holm below {features.CELL_ALPHA:.0%}.",
         },
     ),
+    "q3_junction_coding": Table(
+        "DGT's junction flag by year, in the four Catalan provinces and in the rest of Spain, as "
+        "published (the flagged_ columns) and as the association model reads it (at_junction and "
+        "away_from_junction): the model takes the flag the other way round in the province-years "
+        "where it reads inverted (dgt_audit_junction_coding). Each reading is set against the rest "
+        "of the record, where a junction type or a right-of-way flag points to a junction. "
+        f"{_NO_PLACEHOLDERS} One row per region and year.",
+        ("dgt",),
+        {
+            "region": "Catalonia (its four provinces) or rest of Spain.",
+            "year": "Calendar year.",
+            "crashes": "Injury crashes.",
+            "inverted_province_years": "The region's provinces whose flag reads inverted that "
+            "year.",
+            "crashes_in_inverted_province_years": "The crashes of those provinces.",
+            "flagged_at": "Crashes the flag places at a junction.",
+            "flagged_at_with_junction_type": "Of them, those whose record gives a junction type.",
+            "flagged_at_with_right_of_way": "Of flagged_at, those whose record carries a "
+            "right-of-way flag.",
+            "flagged_at_with_junction_fields": "Of flagged_at, those with either.",
+            "flagged_away": "Crashes the flag places away from a junction.",
+            "flagged_away_with_junction_type": "Of them, those whose record gives a junction type.",
+            "flagged_away_with_right_of_way": "Of flagged_away, those whose record carries a "
+            "right-of-way flag.",
+            "flagged_away_with_junction_fields": "Of flagged_away, those with either.",
+            "at_junction": "Crashes the model reads as at a junction.",
+            "at_junction_with_junction_fields": "Of them, those with a junction type or a "
+            "right-of-way flag.",
+            "away_from_junction": "Crashes the model reads as away from a junction.",
+            "away_with_junction_fields": "Of them, those with a junction type or a right-of-way "
+            "flag.",
+            "recoded": "Crashes whose flag the model reads the other way round.",
+            "near_junction_fields": "Catalan crashes flagged away from a junction, in the "
+            "province-years whose flag does not read inverted, with a junction type or a "
+            "right-of-way flag; 0 for the rest of Spain.",
+            "share_flagged_at": "flagged_at ÷ crashes (0 to 1).",
+            "share_at_junction": "at_junction ÷ crashes (0 to 1).",
+        },
+    ),
+    "q3_recording_regime": Table(
+        "Where the crashes are for which the association model has no value of a field, because "
+        "the record gives none or because the model leaves the field unread: their split between "
+        "the four Catalan provinces and the rest of Spain, their share in each group of records "
+        "the model is refitted without (q3_regime_sensitivity), and the province and year that "
+        f"hold most of them. {_NO_PLACEHOLDERS} One row per field and level.",
+        ("dgt",),
+        {
+            "predictor": "The field's key in the model.",
+            "predictor_label": "The field in words.",
+            "level": "unknown or not specified, as the record says; not read, in the records "
+            "whose field the model leaves unread as a whole (Catalonia's, and for the crash type "
+            "Barcelona city's); not read (city-year), in the cities' years it leaves unread "
+            "(q3_city_year_recording).",
+            "crashes": "The model's crashes at the level.",
+            "crashes_catalonia": "Of them, those in the four Catalan provinces.",
+            "crashes_elsewhere": "Of the crashes, those in the rest of Spain.",
+            "share_of_catalan_crashes": "crashes_catalonia as a share of the model's Catalan "
+            "crashes (0 to 1).",
+            "share_of_other_crashes": "crashes_elsewhere as a share of the model's other crashes "
+            "(0 to 1).",
+            "catalan_share_of_level": "crashes_catalonia ÷ crashes (0 to 1).",
+            "catalan_share_of_all_crashes": "The Catalan provinces' share of all the model's "
+            "crashes, to set beside catalan_share_of_level.",
+            **{
+                f"share_in_{key}": f"Share of the level's crashes in {regime.label} (0 to 1)."
+                for key, regime in models.REGIMES.items()
+            },
+            "main_province": "INE code of the province that, in main_year, holds more of the "
+            "level's crashes than any other province in one year.",
+            "main_year": "That year.",
+            "main_province_year_share": "Its share of the level's crashes (0 to 1).",
+        },
+    ),
     "q3_city_year_sensitivity": Table(
         "Every odds ratio of the association model beside the same model with the fields it "
         "leaves unread in some city-years (not_read in q3_city_year_recording) read as recorded "
@@ -2702,39 +2981,45 @@ TABLES: dict[str, Table] = {
     "ml_recording_artefacts": Table(
         "Whether a field's placeholder in the Catalan file ('not specified' or an unexplained "
         "'NA') records a circumstance or how fully a crash was recorded: its rate among fatal and "
-        "serious crashes, by year and by place. One row per field and placeholder.",
+        f"serious crashes, by year and by place. {_BUT_LAST} One row per field and placeholder.",
         ("sct",),
         {
             "column": "The file's field.",
-            "level": "The placeholder.",
+            "level": f"The placeholder, as the file writes it. {_NA_IS_TEXT}",
             "rows": "Crashes carrying it.",
             "rate": "rows ÷ all crashes.",
             "rate_fatal": "Its rate among fatal crashes.",
             "rate_serious": "Its rate among serious (non-fatal) crashes.",
             "ratio_fatal_to_serious": "rate_fatal ÷ rate_serious.",
-            "rate_first_year": "Its rate in the first year.",
-            "rate_last_year": "Its rate in the last year.",
+            "rate_first_year": "Its rate in the first year scanned.",
+            "rate_last_year": "Its rate in the last year scanned.",
             "rate_min_year": "Its lowest yearly rate.",
             "rate_max_year": "Its highest yearly rate.",
             "rate_barcelona_municipality": "Its rate in Barcelona municipality.",
             "rate_rest_of_catalonia": "Its rate in the rest of Catalonia.",
             "rate_min_demarcation": "Its lowest rate in a demarcation.",
             "rate_max_demarcation": "Its highest rate in a demarcation.",
-            "structural_explanation": "The condition that explains the placeholder, where one "
-            "does.",
-            "structural_coverage": "Share of the placeholder's crashes that meet that condition.",
-            "verdict": "structural, too rare to matter, outcome-dependent recording or no strong "
-            "outcome dependence.",
+            "structural_explanation": "The condition that explains the placeholder; empty where "
+            "none does.",
+            "structural_coverage": "Share of the placeholder's crashes that meet that condition; "
+            "empty where there is none.",
+            "verdict": "structural (the condition covers at least "
+            f"{recording.STRUCTURAL_COVERAGE:.0%} of its crashes), too rare to matter (under "
+            f"{recording.MIN_RATE:.0%} of crashes), outcome-dependent recording "
+            f"(ratio_fatal_to_serious is {recording.RATIO_LIMIT:g} or more, or its inverse or "
+            "less) or no strong outcome dependence.",
         },
     ),
     "ml_recording_levels": Table(
-        "Every recorded level of the fields the Catalan severity model reads: its fatal crashes "
-        "against the number expected from the fatal share of the other crashes in the same "
-        "zone. One row per field and level.",
+        f"Every level with at least {recording.LEVEL_MIN_ROWS} crashes of the fields the Catalan "
+        "severity model reads: its fatal crashes against the number expected from the fatal share "
+        f"of the other crashes in the same zone. {_BUT_LAST} One row per field and level.",
         ("sct",),
         {
-            "column": "The file's field.",
-            "level": "The level as recorded.",
+            "column": "The file's field, or a field this study forms from it (involves_ and a "
+            "kind of vehicle or person, hour_band, speed_limit_category, n_units, demarcation).",
+            "level": "The level as recorded or formed; involved for the involves_ fields, whose "
+            f"other crashes are not scanned. {_NA_IS_TEXT}",
             "rows": "Crashes at the level.",
             "fatal": "Of them, fatal.",
             "expected_fatal": "Fatal crashes expected from the other crashes of the same zone.",
@@ -2777,8 +3062,8 @@ TABLES: dict[str, Table] = {
         ("bcn",),
         {
             "person_role": "driver, passenger or pedestrian.",
-            "injury_severity": "fatal, serious, minor, uninjured, not recorded, or a natural "
-            "death (left out of the shares).",
+            "injury_severity": "fatal, serious, minor, uninjured, not_recorded (no outcome in the "
+            "record) or excluded_natural_death (a natural death, left out of the shares).",
             "person_records": "Person records.",
         },
     ),
@@ -2815,6 +3100,19 @@ TABLES: dict[str, Table] = {
             "min_rows_per_crash": "Fewest rows for a crash.",
             "max_rows_per_crash": "Most rows for a crash.",
             "crashes_with_more_than_one_row": "Crashes with more than one row.",
+        },
+    ),
+    "mq_bcn_count_semantics": Table(
+        f"How the Guàrdia Urbana's crash table for {_BCN_YEAR} counts people and vehicles: its "
+        "count columns hold no explicit zero, so a blank is read as zero, and the counts are set "
+        "against the person table crash by crash. The crash table counts deaths within 24 hours, "
+        "so a person who died later is among its serious injuries. One row per check.",
+        ("bcn",),
+        {
+            "check": "What is counted, in words. The columns it names are the file's: Numero_morts "
+            "(deaths), Numero_lesionats_greus (serious injuries), Numero_lesionats_lleus (minor "
+            "injuries), Numero_victimes (victims) and Numero_vehicles_implicats (vehicles).",
+            "value": "The count, of cells, crashes, people or vehicles as the check says.",
         },
     ),
     "bcn_vs_dgt_month": Table(
@@ -2871,13 +3169,17 @@ TABLES: dict[str, Table] = {
         ("sct",),
         {
             **_CONTRAST_COLUMNS,
-            **_bounds("probability", "probability", _SEV_DELTA),
+            **_empty_on(
+                "the every-fitted-crash row", _bounds("probability", "probability", _SEV_DELTA)
+            ),
             **_bounds("ratio", "ratio", _SEV_DELTA),
             "crashes_with_level": "Fitted crashes with the changed level (on the changed road, "
             "or in the base's zone).",
             "crashes_like_scenario": "Of them, those that also share the base's lighting and "
-            "time of day.",
-            "base": "The reference crash: interurban, urban, or every fitted crash.",
+            "time of day; empty on the every-fitted-crash row.",
+            "base": "The reference crash: interurban or urban; or every fitted crash, the row "
+            "whose probability and base_probability are the model's mean estimates over the "
+            "crashes as recorded, each read with a heavy vehicle involved and with none.",
         },
     ),
     "sev_sensitivity": Table(
@@ -3026,7 +3328,9 @@ TABLES: dict[str, Table] = {
         ("sct",),
         {
             "experiment": "The test.",
-            "evidence_level": "The kind of test.",
+            "evidence_level": "The kind of test: 2 temporal, scored on a later year than those "
+            "fitted, or 3 geographic, scored on places left out of the fit. The numbers only put "
+            "the kinds in order.",
             "train_domain": "The crashes fitted.",
             "test_domain": "The crashes scored.",
             "test_n": "Crashes scored.",
@@ -3044,9 +3348,10 @@ TABLES: dict[str, Table] = {
                     f"from {severity_tests.N_BOOT} bootstrap resamples of the test crashes",
                 ),
             ),
+            "pr_auc": "Area under the precision-recall curve (average precision).",
             **_bounds(
                 "pr_auc",
-                "the area under the precision-recall curve",
+                "pr_auc",
                 Interval(
                     "95% percentile interval",
                     f"from {severity_tests.N_BOOT} bootstrap resamples of the test crashes",
@@ -3175,6 +3480,162 @@ TABLES: dict[str, Table] = {
             "file (read off its columns or codes) or documentation (the publisher's).",
         },
     ),
+    "gen_coding_by_region": Table(
+        "The road-type and junction-type codes whose use in DGT's crash records changes from one "
+        f"year to another, in the four Catalan provinces and in the rest of Spain, {_DGT_YEARS}. "
+        f"{_AS_PUBLISHED} One row per year and region.",
+        ("dgt",),
+        {
+            "year": "Calendar year.",
+            "region": "Catalonia (its four provinces) or Spain outside Catalonia.",
+            "crashes": "Injury crashes.",
+            "road_type_5_dual_carriageway": "Of them, on road type 5, a conventional road with a "
+            "dual carriageway.",
+            "road_type_6_single_carriageway": "Of the crashes, on road type 6, a conventional road "
+            "with a single carriageway.",
+            "road_type_14_other": "Of the crashes, on road type 14, 'other'.",
+            "junction_type_blank": "Of the crashes, those with a blank junction type.",
+            "junction_type_not_specified": "Of the crashes, those whose junction type is coded "
+            "999, 'not specified'.",
+        },
+    ),
+    "q2_other_road_by_period": Table(
+        f"The injury crashes of the road group 'other' ({_OTHER_ROADS}) in the years whose records "
+        f"code the four Catalan provinces' urban streets as road type {features.OTHER_ROAD_CODE}, "
+        f"'other', and in the years before and after, {_DGT_YEARS}. {_AS_PUBLISHED} One row per "
+        "run of consecutive years with or without that coding.",
+        ("dgt",),
+        {
+            "period": "The years of the run.",
+            "recoded": "True for the years whose records code those streets as 'other'.",
+            "first_year": "First year of the run.",
+            "last_year": "Last year of the run.",
+            "crashes": "Injury crashes in the group.",
+            "fatal_crashes": "Of them, those with a death within 30 days.",
+            "street_crashes": "Of the crashes, those DGT's zone field puts on a street (ZONA 3).",
+            "share_of_row": "crashes ÷ the crashes of every run (0 to 1, four decimals).",
+            "street_share": "street_crashes ÷ crashes (0 to 1, four decimals).",
+            "fatal_share": "fatal_crashes ÷ crashes (0 to 1, four decimals).",
+        },
+    ),
+    "dgt_audit_recodings": Table(
+        "The yearly counts behind the coding changes in DGT's crash records that the methodology "
+        f"page lists, {_DGT_YEARS}: the island field, the owner codes of Catalan roads, the "
+        "crashes on urban crossings, on roads the records do not name and on Barcelona's rondes "
+        "(its ring roads, the B-10 and B-20), the records with placeholders, and the Basque "
+        "provinces' crashes. Zones and owners are DGT's codes. The crash counts leave out the Catalan records "
+        "with placeholders for the crash's circumstances (dgt_coding.placeholder_records), except "
+        "crashes, which counts every record; deaths are within 30 days and count every record's, "
+        "except in the two catalan_deaths_outside columns. One row per year.",
+        ("dgt",),
+        {
+            "year": "Calendar year.",
+            "crashes": "Every injury-crash record of the year, as DGT's published totals count "
+            "them.",
+            "mainland_crashes": "Crashes outside the island provinces (Illes Balears, Las Palmas "
+            "and Santa Cruz de Tenerife).",
+            "island_zero_mainland": "Of them, those whose island field holds 0, a code DGT's "
+            "dictionary does not list.",
+            "catalan_state_road_crashes": "Interurban crashes in the four Catalan provinces on "
+            "roads named A-, AP- or N-, most of them the State's.",
+            "catalan_state_road_coded_state": "Of them, those coded as on a road of the State.",
+            "catalan_state_road_severe": "Of catalan_state_road_crashes, those with a death or a "
+            "hospital admission, counted at 30 days.",
+            "catalan_state_road_severe_coded_state": "Of catalan_state_road_severe, those coded as "
+            "on a road of the State.",
+            "catalan_c_road_deaths": "Interurban deaths in the Catalan provinces on the "
+            "Generalitat's C- roads.",
+            "catalan_c_road_deaths_regional": "Of them, on roads coded as an autonomous "
+            "community's.",
+            "catalan_c_road_deaths_local_other": "Of catalan_c_road_deaths, on roads coded as a "
+            "municipality's or another body's.",
+            "catalan_numbered_crashes": "Interurban crashes in the Catalan provinces on a numbered "
+            "road of the State, the Generalitat or a provincial council, read from the road's "
+            "name, the rondes inside Barcelona city left out.",
+            "catalan_numbered_fatal": "Of them, those with a death within 30 days.",
+            "catalan_numbered_read_in": "Of catalan_numbered_crashes, those whose owner code is "
+            "not the State, a region or a provincial council, and which the study puts on their "
+            "measured networks by the road's name (dgt_coding.on_measured_network).",
+            "catalan_numbered_fatal_read_in": "Of catalan_numbered_read_in, those with a death "
+            "within 30 days.",
+            "catalan_numbered_deaths_read_in": "The deaths on the roads the study so puts on the "
+            "measured networks.",
+            "catalan_unnamed_fatal": "Interurban crashes in the Catalan provinces with a death "
+            "within 30 days on a road the records do not name ('No inventariada').",
+            "catalan_unnamed_fatal_on_networks": "Of them, those coded as on a road of the State, "
+            "a region or a provincial council.",
+            "catalan_unnamed_other": "The interurban crashes without such a death on roads those "
+            "records do not name.",
+            "catalan_unnamed_other_on_networks": "Of them, those coded as on a road of the State, "
+            "a region or a provincial council.",
+            "barcelona_rondes_crashes": "Crashes inside Barcelona city on a ronda the records "
+            "name.",
+            "barcelona_rondes_urban_crossing": "Of them, those coded as on an urban crossing "
+            f"(ZONA {dgt_coding.URBAN_CROSSING_ZONE}).",
+            "barcelona_urban_crossing": "All the city's crashes coded as on an urban crossing, "
+            "the rondes' included.",
+            "rondes_outside_crashes": "Crashes outside Barcelona city on a ronda the records name.",
+            "rondes_outside_urban": "Of them, those coded as on an urban crossing or an urban "
+            f"motorway or dual carriageway (ZONA {dgt_coding.URBAN_CROSSING_ZONE} or "
+            f"{dgt_coding.URBAN_MOTORWAY_ZONE}).",
+            "rondes_read_interurban": "Crashes on a named ronda, inside the city or outside it, "
+            "that the study reads as interurban although the records put them in one of those two "
+            "urban zones: those of the years that code the rondes as urban roads "
+            "(dgt_coding.read_as_interurban).",
+            "catalan_named_crashes": "Crashes of every zone in the Catalan provinces, outside "
+            "Barcelona city, on a numbered road, the rondes left out.",
+            "catalan_named_urban_crossing": "Of them, those coded as on an urban crossing.",
+            "catalan_named_crossing_deaths": "The deaths in those crossings' records.",
+            "rest_named_crashes": "Crashes outside Catalonia on a road whose name is letters, a "
+            "hyphen and a number.",
+            "rest_named_urban_crossing": "Of them, those coded as on an urban crossing.",
+            "catalan_crossing_crashes": "All the crashes coded as on an urban crossing in the "
+            "Catalan provinces outside Barcelona city, the rondes left out.",
+            "catalan_crossing_unnamed": "Of them, those on a road the records do not name.",
+            "catalan_crossings": "Every crash coded as on an urban crossing in the Catalan "
+            "provinces, Barcelona city's and the rondes' included.",
+            "catalan_crossing_other": "Of catalan_crossings, those whose road type is in the group "
+            f"'other' ({_OTHER_ROADS}).",
+            "catalan_crossing_street": "Of catalan_crossings, those whose road type is an urban "
+            "street.",
+            "catalan_crossing_street_rondes": "Of catalan_crossing_street, those on a named ronda "
+            "inside Barcelona city.",
+            "catalan_interurban_crashes": "Interurban crashes in the Catalan provinces outside "
+            "Barcelona city, the rondes left out.",
+            "catalan_interurban_unnamed": "Of them, those on a road the records do not name.",
+            "rest_interurban_crashes": "Interurban crashes outside Catalonia.",
+            "rest_interurban_unnamed": "Of them, those on a road the records do not name.",
+            "catalan_deaths_outside": "The Catalan provinces' interurban deaths on roads the "
+            "measured networks leave out, as longrun_km_coverage reads them, without the records "
+            "with placeholders.",
+            "catalan_deaths_outside_unnamed": "Of them, those on a road the records do not name.",
+            "placeholder_records": "The Catalan records with placeholders for the crash's "
+            "circumstances: lighting, weather and road surface all 'not specified', and a death "
+            "within 30 days but none within 24 hours.",
+            "placeholder_deaths": "Their deaths.",
+            "placeholder_deaths_interurban": "Of placeholder_deaths, those the study reads as "
+            "interurban, which longrun_km_coverage counts apart.",
+            "placeholder_deaths_interurban_unnamed": "Of placeholder_deaths_interurban, those on a "
+            "road the records do not name.",
+            "basque_interurban_crashes": "Interurban crashes in the three Basque provinces.",
+            "basque_urban_crashes": "The Basque provinces' other crashes, in DGT's urban zone.",
+            "basque_deaths": "Deaths in the Basque provinces, in both zones.",
+            **{
+                f"basque_urban_{key}": f"Of basque_urban_crashes, those in {name}."
+                for key, (_, name) in dgt_coding.BASQUE_CAPITALS.items()
+            },
+            "urban_crashes": "Spain's crashes in DGT's urban zone.",
+            "island_crashes": "Crashes in the island provinces.",
+            "island_zero_islands": "Of them, those whose island field holds 0.",
+            "island_empty_islands": "Of island_crashes, those whose island field is empty.",
+            "barcelona_interurban_zone": "Barcelona city's crashes that DGT puts on an interurban "
+            f"road (ZONA {dgt_coding.INTERURBAN_ZONE}).",
+            "barcelona_read_interurban": "Barcelona city's crashes that the study reads as "
+            "interurban: those, and the rondes' in the years that code them as urban roads.",
+            "barcelona_rondes_last_month": "The last month of the year (1 to 12) with a crash in "
+            "barcelona_rondes_crashes.",
+        },
+    ),
     "dgt_audit_regional": Table(
         "The share of each circumstance field of DGT's crash records left unrecorded ('not "
         "specified', 'unknown' or blank), among the crashes it applies to, and how far the "
@@ -3190,10 +3651,11 @@ TABLES: dict[str, Table] = {
             f"{dgt_coding.MIN_PROVINCE_CRASHES:,} crashes.",
             "province_max": "Highest provincial share.",
             "province_spread": "province_max − province_min.",
-            "province_max_without_inverted_junction_years": "Junction fields: province_max "
-            "without the province-years whose junction flag reads inverted.",
-            "province_spread_without_inverted_junction_years": "Junction fields: the spread "
-            "without them.",
+            "province_max_without_inverted_junction_years": "For the junction fields, province_max "
+            "without the province-years whose junction flag reads inverted; empty for the other "
+            "fields.",
+            "province_spread_without_inverted_junction_years": "For the junction fields, the "
+            "spread without them; empty for the other fields.",
             "highest_provinces": "The three provinces with the highest shares.",
             "catalan_provinces_in_top_five": "Catalan provinces among the five highest.",
             "provinces_compared": "Provinces compared.",
@@ -3296,14 +3758,21 @@ TABLES: dict[str, Table] = {
             "at_junction_type_not_specified": "Of them, with the junction type not specified.",
             "away_from_junction": "Crashes the flag places away from a junction.",
             "away_with_junction_type": "Of them, carrying a junction type.",
-            "severe_crashes": "Crashes with a death or serious injury within 24 hours.",
+            "severe_crashes": f"Crashes {_SEVERE_24H}.",
             "severe_at_junction": "Of them, at a junction.",
             "junction_flag_inverted": "True when most crashes away from a junction carry a "
             "junction type: the flag reads the wrong way round.",
-            "cat_file_severe_crashes": "Catalan file: crashes with a death or serious injury.",
-            "cat_file_within_junction": "Of them, inside a junction.",
-            "cat_file_near_junction": "Within 50 m of a junction.",
-            "cat_file_between_junctions": "Between junctions.",
+            **_empty_on(
+                _CAT_FILE_LACKS,
+                {
+                    "cat_file_severe_crashes": "The province's crashes in the Servei Català de "
+                    "Trànsit's file, which holds those with a death or a serious injury.",
+                    "cat_file_within_junction": "Of them, inside a junction.",
+                    "cat_file_near_junction": "Of cat_file_severe_crashes, within 50 m of a "
+                    "junction.",
+                    "cat_file_between_junctions": "Of cat_file_severe_crashes, between junctions.",
+                },
+            ),
         },
     ),
     "dgt_audit_presence_coding": Table(
@@ -3319,7 +3788,7 @@ TABLES: dict[str, Table] = {
             "crashes": "Crashes.",
             "CONDICION_NIEBLA_recorded": "Crashes with fog recorded.",
             "CONDICION_VIENTO_recorded": "Crashes with strong wind recorded.",
-            "severe_crashes": "Crashes with a death or serious injury within 24 hours.",
+            "severe_crashes": f"Crashes {_SEVERE_24H}.",
             "severe_CONDICION_NIEBLA_recorded": "Of them, with fog recorded.",
             "CONDICION_NIEBLA_share": "CONDICION_NIEBLA_recorded ÷ crashes.",
             "CONDICION_NIEBLA_coding_break": "True when the share is above "
@@ -3328,8 +3797,14 @@ TABLES: dict[str, Table] = {
             "CONDICION_VIENTO_share": "CONDICION_VIENTO_recorded ÷ crashes.",
             "CONDICION_VIENTO_coding_break": "True when that share is above "
             f"{dgt_coding.MAX_PRESENCE_SHARE:.0%}.",
-            "cat_file_severe_crashes": "Catalan file: crashes with a death or serious injury.",
-            "cat_file_fog": "Of them, with fog recorded.",
+            **_empty_on(
+                _CAT_FILE_LACKS,
+                {
+                    "cat_file_severe_crashes": "The province's crashes in the Servei Català de "
+                    "Trànsit's file, which holds those with a death or a serious injury.",
+                    "cat_file_fog": "Of them, with fog recorded.",
+                },
+            ),
         },
     ),
     "dgt_audit_place_coding": Table(
@@ -3425,9 +3900,12 @@ TABLES: dict[str, Table] = {
             "fatal_crashes": "Crashes with a death within 30 days that the field applies to.",
             "other_crashes": "The other crashes it applies to.",
             "unrecorded_share_fatal": "Share of fatal_crashes that leave the field unrecorded "
-            "(not specified, unknown or blank; 0 to 1).",
-            "unrecorded_share_not_fatal": "Share of other_crashes that leave it unrecorded.",
-            "ratio_fatal_to_not_fatal": "unrecorded_share_fatal ÷ unrecorded_share_not_fatal.",
+            "(not specified, unknown or blank; 0 to 1); empty where the field applies to no "
+            "crash.",
+            "unrecorded_share_not_fatal": "Share of other_crashes that leave it unrecorded; empty "
+            "where the field applies to no crash.",
+            "ratio_fatal_to_not_fatal": "unrecorded_share_fatal ÷ unrecorded_share_not_fatal; "
+            "empty where no other crash leaves the field unrecorded.",
             "outcome_dependent": f"True when at least {dgt_coding.OUTCOME_MIN_SHARE:.0%} of the "
             "other crashes leave the field unrecorded and the ratio is "
             f"{dgt_coding.OUTCOME_RATIO_LIMIT} or more, or 1/{dgt_coding.OUTCOME_RATIO_LIMIT} or "
@@ -3525,8 +4003,8 @@ TABLES: dict[str, Table] = {
 TABLES["risk_barcelona_latest_survey"] = Table(
     "The separate comparison inside Barcelona city on working days (risk_barcelona_rates), with "
     "the kilometres of the latest EMEF edition alone, the crashes' year, instead of the editions "
-    f"of {_EMEF_YEARS} pooled: about a third of the sample, so a rate whose kilometres rest on "
-    f"fewer than {publication.MIN_SAMPLE_OBSERVATIONS} respondents is left empty, and so is every "
+    f"of {_EMEF_YEARS} pooled: about a third of the sample, so kilometres that rest on fewer than "
+    f"{publication.MIN_SAMPLE_OBSERVATIONS} respondents are left empty, with their rate and every "
     "ratio it enters. Taxis and ride-hailing cars left out. One row per version of the kilometres "
     "and age group.",
     ("bcn", "emef"),
@@ -3535,7 +4013,8 @@ TABLES["risk_barcelona_latest_survey"] = Table(
         **TABLES["risk_barcelona_rates"].columns,
         "numerator": "Which drivers are counted: the central count, taxis and ride-hailing cars "
         "left out.",
-        "suppressed": "True where the rate or the ratio is left empty under the survey's rule.",
+        "suppressed": "True where the kilometres and the rate, or the ratio alone, are left empty "
+        "under the survey's rule.",
     },
 )
 
@@ -3559,7 +4038,11 @@ FIGURE_TABLES: dict[str, tuple[str, ...]] = {
     "v1_per_vehicle_vs_per_km": ("q6_rates_2022",),
     "f1_speed_severity": ("speed_severity_pooled",),
     "f2_factor_shares": ("factor_shares",),
-    "s1_forest_fatal": ("q3_model_coefficients",),
+    "s1_forest_fatal": (
+        "q3_model_coefficients",
+        "q3_city_year_recording",
+        "q3_regime_sensitivity",
+    ),
     "p1_points_series": ("q8_points_series", "q8_points_pretrends"),
     "p2_july_placebos": ("q8_points_calendar_placebo",),
     "cat1_fatal_by_road": ("cat_fatal_share",),

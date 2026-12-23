@@ -139,7 +139,10 @@ def _facts() -> SimpleNamespace:
     that the sentences built on them still hold."""
     numbers = _driver_numbers()
     central, older, severity = numbers["central"], numbers["older"], numbers["severity"]
-    involved, city, city_all = numbers["involved_ranges"], numbers["city"], numbers["city_all"]
+    involved = numbers["involved_ranges"]
+    # The working-day comparison inside Barcelona: every count of its drivers, and the central one.
+    city_all = read_table("risk_barcelona_rates")
+    city = city_all[city_all.numerator == city_all.numerator.iloc[0]]
     killed_ranges = numbers["ranges"][numbers["ranges"].measure == "killed per km"].set_index(
         "group"
     )
@@ -1148,10 +1151,10 @@ def page_drivers(captions: dict[str, str]) -> str:
             ("risk_coverage", "what DGT's car kilometres are made of"),
             ("risk_barcelona_rates", "Barcelona working days, every version of the kilometres"),
             ("emef_exposure_contemporary", "car-driving kilometres per resident, EMEF"),
+            ("emef_sensitivity", "those kilometres with one choice changed at a time"),
             ("emef_employment_benchmark", "the survey's employed share at 65 and over"),
             ("drivers_sex_ratios", "men against women per car-licence holder and once involved"),
             ("drivers_sex_rates", "the rates of men and women behind those ratios"),
-            ("risk_sex_per_km", "men against women per kilometre"),
             ("risk_sex_per_km_by_age", "men against women per km, by age and regional profile"),
         ],
         method=(EXPOSURE_DOC, "how the kilometres by age were estimated"),

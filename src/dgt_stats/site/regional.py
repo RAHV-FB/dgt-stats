@@ -1578,6 +1578,7 @@ def page_barcelona(captions: dict[str, str]) -> str:
             ("bcn_crash_severity_share", "crashes with a serious or fatal injury"),
             ("bcn_cause_profiles", "alcohol- and speed-recorded crashes"),
             ("mq_bcn_structure", "record counts by table"),
+            ("mq_bcn_count_semantics", "how the crash table's counts are read"),
             ("bcn_vs_dgt_month", "counts beside DGT's records of the city, by month"),
         ],
         method=(

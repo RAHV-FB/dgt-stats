@@ -350,6 +350,18 @@ def test_barcelona_rear_end_group_takes_in_all_three_codes(pages: dict[str, str]
     types = crashes[crashes.dimension == "crash type"].set_index("level")
     codes = crashes[crashes.dimension == "crash-type code as recorded"].set_index("level")
     three = codes.loc[["Abast", "Abast multiple", "Encalç"]]
+    # The codes keep the file's own terms, each with its English beside it, and the crashes with
+    # no code are a level of their own rather than an empty cell.
+    assert set(three.label) == {
+        "rear-end collision",
+        "multiple rear-end collision",
+        "rear collision while catching up",
+    }
+    assert codes.label["blank"] == "not recorded" and "" not in codes.index
+    assert codes.n["blank"] == types.n["not recorded"]
+    by_vehicles = crashes[crashes.dimension == "rear-end code by vehicles involved"]
+    assert by_vehicles.label.str.contains("rear").all()
+    assert not by_vehicles.label.str.contains("Abast|Encalç").any()
     rear_end = types.loc["rear-end collision"]
     assert rear_end.n == three.n.sum() and rear_end.events == three.events.sum()
     assert "multiple rear-end collision" not in types.index

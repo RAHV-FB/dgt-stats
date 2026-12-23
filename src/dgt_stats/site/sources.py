@@ -888,6 +888,8 @@ def page_sources(captions: dict[str, str]) -> str:
             ("dgt_audit_junction_coding", "junction coding by province and year"),
             ("dgt_audit_place_coding", "crash type, zone and missing codes by place and year"),
             ("dgt_audit_outcome_recording", "unrecorded shares by outcome"),
+            ("gen_coding_by_region", "road-type and junction codes by region and year"),
+            ("dgt_audit_recodings", "yearly counts behind the coding changes"),
         ],
         method=("data.html#records", "reading police crash records"),
     )

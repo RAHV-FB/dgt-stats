@@ -188,8 +188,8 @@ two say that the ATM promotes the survey and that Institut Metròpoli carries it
 Metròpoli kept the rights, they are contents that are not the ATM's own, and their publication on
 the website does not entitle others to use them. Whether they may be redistributed here is therefore
 an open question. This project has obtained no permission for them, and the repository's owner may
-ask the ATM. They are used only to check the processing of the survey, its universes and samples, and
-for the dates of its 2025 fieldwork, and no table reproduces them.
+ask the ATM. They are used only to check the processing of the survey, its universes and samples,
+and for the dates of its 2025 fieldwork, and no table reproduces them.
 
 ### Dates of last update
 
