@@ -143,26 +143,26 @@ The central object is the car-driver kilometres per resident, by sex and age gro
 population of Spain by sex and single year of age (INE, 1 July 2025), which gives each age group's
 share of the car kilometres (`risk_national_shares`). This assumes that residents of Spain of a
 given age and sex drive in the same proportion to one another as the survey's residents. Neither the
-province of Barcelona nor the Madrid region stands for Spain, and the two disagree most at 65 and
-over, so the central estimate takes the average of the two shares. Both are also untypical of
-Spain's young drivers: of Spain's 50 provinces and two autonomous cities they have the lowest
-car-licence holding at 18-29 relative to 45-64, each counted over the residents of those ages
-(`risk_licence_18_29`). Carried per licence holder instead of per resident, the two surveys give a
-lower ratio at 18-29 ("per licence holder" in `risk_national_rates`), so the transfer more likely
-overstates that ratio than understates it. Until October 2026 the published estimates used the
-Barcelona-area profile alone; its estimates remain in the tables (`risk_national_rates`,
-`risk_older_split`) and lie inside the ranges. The shares are applied to DGT's 2025 car kilometres
-from inspection odometer readings, less taxis and ride-hailing cars, whose drivers drive for a
-living and are in neither the survey nor the numerator. The scale sets the level of the rates and
-not their central ratios; the ranges depend on it only through the share of the total each part
-holds (below). DGT estimated the 2024 kilometres by a new method, which it says changed some values,
-and the 2025 kilometres by refitting that method's car model, with the same variables, filter of
-extreme readings and use of valid observed readings, to the inspections of 2025, with other
-variables in the model of every vehicle type but cars. Its mean per car is about 5% lower in 2024
-than in 2023, a step that mixes any change in driving with the change of method, and about 4% lower
-in 2025 than in 2024, a step that mixes it with the refit to another year's inspections
-([`data_sources.md`](data_sources.md)); the level of the rates, and the share of the kilometres the
-survey covers, carry that uncertainty.
+province of Barcelona nor the Madrid region stands for Spain, and the two disagree most, relative to
+the size of the share, at 65 and over (12.6% of the kilometres against 8.9%), so the central
+estimate takes the average of the two shares. Both are also untypical of Spain's young drivers: of
+Spain's 50 provinces and two autonomous cities they have the lowest car-licence holding at 18-29
+relative to 45-64, each counted over the residents of those ages (`risk_licence_18_29`). Carried per
+licence holder instead of per resident, the two surveys give a lower ratio at 18-29 ("per licence
+holder" in `risk_national_rates`), so the transfer more likely overstates that ratio than
+understates it. Until October 2026 the published estimates used the Barcelona-area profile alone;
+its estimates remain in the tables (`risk_national_rates`, `risk_older_split`) and lie inside the
+ranges. The shares are applied to DGT's 2025 car kilometres from inspection odometer readings, less
+taxis and ride-hailing cars, whose drivers drive for a living and are in neither the survey nor the
+numerator. The scale sets the level of the rates and not their central ratios; the ranges depend on
+it only through the share of the total each part holds (below). DGT estimated the 2024 kilometres by
+a new method, which it says changed some values, and the 2025 kilometres by refitting that method's
+car model, with the same variables, filter of extreme readings and use of valid observed readings,
+to the inspections of 2025, with other variables in the model of every vehicle type but cars. Its
+mean per car is about 5% lower in 2024 than in 2023, a step that mixes any change in driving with
+the change of method, and about 4% lower in 2025 than in 2024, a step that mixes it with the refit
+to another year's inspections ([`data_sources.md`](data_sources.md)); the level of the rates, and
+the share of the kilometres the survey covers, carry that uncertainty.
 
 The numerator is DGT's count of private-car drivers involved in injury crashes in 2025 and of those
 killed within 30 days, by age band (`risk_national_numerator`). Two groups are left out of every
@@ -255,25 +255,25 @@ if people aged 75 and over in Spain in 2025 drive as much less than those aged 6
 in 2018. Four other splits are tried (`risk_older_split`). Madrid's kilometres per licence holder
 applied to Spain's licence holders stay close to the central split, because licence holding falls
 from 65-74 to 75 and over about as much in the province of Madrid as in Spain; equal kilometres per
-licence holder at both ages give the lowest ratios. Per licence holder, Madrid's men aged 75 and
-over drive about half as far as those aged 65-74; its women's ratio rests on about a hundred drivers
-aged 75 and over and its 95% interval includes 1, so the survey cannot tell whether their driving
-falls at all (`risk_older_per_licence_holder`). Giving women men's fall raises the estimate and sets
-the top of the range. The Madrid survey is of 2018, and car-licence holding at 75 and over has grown
-faster than at 65-74 since; moving the survey's ratio forward with that growth, as if driving per
-licence holder had kept the 2018 pattern, lowers the estimate. The Madrid survey also counts only
-people living in households, not in care homes; if care-home residents drive less than people of
-their age at home, the estimate is too low, so the top of the range is not a limit. The range for 75
-and over lies above 1 under every split and alternative tried, but its lower end lies near 1 and
-comes from one combination: the profile of one part of the Barcelona area alone (the rest of the
-metropolitan area), MOVILIA's weekend trips as the age mix of both the weekends and holidays and the
-remainder, and equal kilometres per licence holder at 65-74 and 75 and over (`range_min_from`). A
-profile of one part alone rests on a fraction of the survey's respondents, and the range leaves out
-its sampling error: scaled by that part's own 95% sampling interval at 65 and over
-(`risk_national_rates`), the lower end would fall below 1. So the data only suggest that these
-drivers are involved more often per kilometre, by an amount that depends on the split, which no
-survey here measures. What they show with no kilometres is that a crash is far more often fatal for
-them.
+licence holder at both ages give the lowest ratio at 75 and over and the highest at 65-74. Per
+licence holder, Madrid's men aged 75 and over drive about half as far as those aged 65-74; its
+women's ratio rests on about a hundred drivers aged 75 and over and its 95% interval includes 1, so
+the survey cannot tell whether their driving falls at all (`risk_older_per_licence_holder`). Giving
+women men's fall raises the estimate and sets the top of the range. The Madrid survey is of 2018,
+and car-licence holding at 75 and over has grown faster than at 65-74 since; moving the survey's
+ratio forward with that growth, as if driving per licence holder had kept the 2018 pattern, lowers
+the estimate. The Madrid survey also counts only people living in households, not in care homes; if
+care-home residents drive less than people of their age at home, the estimate is too low, so the top
+of the range is not a limit. The range for 75 and over lies above 1 under every split and
+alternative tried, but its lower end lies near 1 and comes from one combination: the profile of one
+part of the Barcelona area alone (the rest of the metropolitan area), MOVILIA's weekend trips as the
+age mix of both the weekends and holidays and the remainder, and equal kilometres per licence holder
+at 65-74 and 75 and over (`range_min_from`). A profile of one part alone rests on a fraction of the
+survey's respondents, and the range leaves out its sampling error: scaled by that part's own 95%
+sampling interval at 65 and over (`risk_national_rates`), the lower end would fall below 1. So the
+data only suggest that these drivers are involved more often per kilometre, by an amount that
+depends on the split, which no survey here measures. What they show with no kilometres is that a
+crash is far more often fatal for them.
 
 The EMEF's respondents aged 65 and over are in work more often in 2023-2025 than the census counts
 for Catalonia (`emef_employment_benchmark`); setting the share to the census lowers the 65-and-over
@@ -325,14 +325,15 @@ ratio than the three editions pooled (`risk_barcelona_rates`).
 
 ## Men and women
 
-The survey's kilometres are split by sex and carried to Spain in the same way (`risk_sex_per_km`;
-by age group and under every profile, `risk_sex_per_km_by_age`). The range for men against women
-varies only the regional profile, each survey also carried per licence holder; in every profile the
+The survey's kilometres are split by sex and carried to Spain in the same way (`risk_sex_per_km`; by
+age group and under every profile, `risk_sex_per_km_by_age`). The range for men against women varies
+only the regional profile, each survey also carried per licence holder; in every profile the
 kilometres outside the surveys' working days keep the working-day split by sex. At 18 and over,
 neither sex is shown to be involved more often per kilometre (the range spans 1), crude or at equal
 age, while men are killed far more often. By age, the central estimate puts men aged 18-29 above
-women per kilometre and men aged 30-64 below them, but at every age some regional profile gives the
-other side of 1 (at 18-29, Barcelona city alone).
+women per kilometre and men aged 30-64 below them, and its interval at 65 and over includes 1. At
+every one of these ages the regional profiles lie on both sides of 1 (at 18-29, only Barcelona
+city's lies below it).
 
 Both surveys describe metropolitan areas. Within the Barcelona-area survey men drive a smaller share
 of the car kilometres the farther from the city, and the ratio of men's involvement per kilometre to

@@ -722,16 +722,17 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
     ``risk_*`` tables (``scripts/exposure_risk.py``): the central estimate with its 95% sampling
     interval and, as a band behind it, the range across alternative assumptions
     (``risk_national_ranges``). The figures for 65-74 and 75 and over rest on the Madrid survey's
-    split of the 65-and-over kilometres at 75, so they are drawn hollow, and the caption says
-    which differences the ranges leave not established."""
+    split of the 65-and-over kilometres at 75, so they are drawn hollow. The drivers page gives the
+    ratios and ranges in the table, the list and the alternative text beside the chart, with what
+    each difference establishes, so the caption says only what the marks are."""
     from dgt_stats.exposure_risk import national
 
     path = TABLES_DIR / "risk_national_rates.csv"
     if not path.exists():
         log.warning("risk_national_rates.csv missing: run scripts/exposure_risk.py national")
         return
-    every_profile = pd.read_csv(path)
-    rates = every_profile[every_profile.method == national.CENTRAL_METHOD].set_index("group")
+    rates = pd.read_csv(path)
+    rates = rates[rates.method == national.CENTRAL_METHOD].set_index("group")
     ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
     ranges = ranges[ranges.measure == "involved per km"].set_index("group")
     split = pd.read_csv(TABLES_DIR / "risk_older_split.csv")
@@ -798,55 +799,13 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
             "range": "Range under other assumptions",
         },
     )
-    from dgt_stats.exposure_risk.ranges import end_reach, lowest_text, span_text
-
-    shown = "; ".join(
-        f"{GROUP_LABELS[group]} {ranges.loc[group, 'ratio']:.1f} "
-        f"(range {span_text(ranges.loc[group, 'range_min'], ranges.loc[group, 'range_max'])})"
-        for group in ("18-29", "30-44", "65-74", "75+")
-    )
-    # Where a range includes 1 the chart cannot say on which side of the 45-64 rate the group
-    # lies, and the caption says so.
-    unsettled = [
-        f"at {GROUP_LABELS[group]}"
-        for group in ("18-29", "30-44", *OLDER_GROUPS)
-        if ranges.loc[group, "range_min"] < 1 < ranges.loc[group, "range_max"]
-    ]
-    where = " and ".join(unsettled)
-    settled = (
-        f". {where[:1].upper()}{where[1:]} the range includes 1, so a difference from drivers "
-        "aged 45–64 is not established"
-        if unsettled
-        else ""
-    )
-    # Where every alternative lies above 1 but the sampling error of the profile the lowest comes
-    # from takes it to 1 (``ranges.end_reach``, one rule for every age group), a higher rate is
-    # only suggested, as the drivers page says.
-    ends = {
-        group: end_reach(ranges.loc[group], every_profile)
-        for group in ("18-29", "30-44", *OLDER_GROUPS)
-    }
-    suggested = [
-        group
-        for group, end in ends.items()
-        if end is not None and end["crosses"] and end["end"] > 1
-    ]
-    hinted = " and ".join(f"at {GROUP_LABELS[group]}" for group in suggested)
-    if hinted:
-        lowest = lowest_text([(GROUP_LABELS[g], str(ends[g]["profile"])) for g in suggested])
-        settled += (
-            f". {hinted[:1].upper()}{hinted[1:]} every alternative lies above 1, but {lowest}, so "
-            "a higher rate is only suggested"
-        )
     captions["dr1_involved_per_km"] = _caption(
         f"Car drivers involved in injury crashes in Spain in {national.YEAR} per kilometre driven, "
-        "as ratios "
-        "to drivers aged 45–64 (log scale): each estimate with its 95% sampling interval (line) "
-        "and its range across alternative assumptions (band). The kilometres by age share out "
-        "DGT's car kilometres with the average of the Barcelona and Madrid travel surveys' age "
-        "profiles; at 65–74 and 75 and over (hollow dots) they also use the Madrid survey's split "
-        "of the 65-and-over kilometres, and those figures are conditional on it. Ranges: "
-        f"{shown}{settled}",
+        "as ratios to drivers aged 45–64 (log scale): each estimate with its 95% sampling interval "
+        "(line) and its range under other assumptions (band). The kilometres by age are estimated "
+        "from two travel surveys, as in the table on this page; at 65–74 and 75 and over (hollow "
+        "dots) they also rest on the Madrid survey's split of the 65-and-over kilometres at 75, so "
+        "those figures are conditional on it",
         # The estimates' sources, then the range's: the driver census behind the alternatives per
         # licence holder, and the Ministry's MOVILIA surveys and CORES's fuel series behind those
         # that give the kilometres the surveys do not cover another age mix.

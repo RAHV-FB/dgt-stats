@@ -713,6 +713,11 @@ LEFT_TO_THE_PAGE: list[Case] = [
     ),
     (
         findings._drivers,
+        [_men_to_women_per_km("involved per km", "65+", "range_high", 0.95)],
+        "at every age the range across the regional profiles includes 1",
+    ),
+    (
+        findings._drivers,
         [
             set_rows(
                 "risk_sex_per_km_by_age",

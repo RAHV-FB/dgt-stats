@@ -467,12 +467,16 @@ def test_men_against_women_per_km_are_read_by_the_rule_of_the_ages(drivers: dict
     )
     assert killed["detail"].count("above 1 under every profile") == 2
     # The chart draws the ratios the text states and no other: by age for involvement, where the
-    # central estimate puts men above women at 18-29 and below them at 30-44 and 45-64 and every
-    # age's range includes 1; none by age for deaths.
+    # central estimate puts men above women at 18-29 and below them at 30-44 and 45-64, its
+    # interval at 65 and over includes 1 and so does every age's range; none by age for deaths.
     assert "by_age" not in killed and len(killed["rows"]) == 2
     ages = {row["label"]: row for row in involved["rows"][2:]}
-    assert list(ages) == ["18–29", "30–44", "45–64"]
-    for label, group in (("18–29", "18-29"), ("30–44", "30-44"), ("45–64", "45-64")):
+    labels = dict(zip(ages, tool_driver_risk.PROFILE_GROUPS, strict=True))
+    assert list(labels) == ["18–29", "30–44", "45–64", "65 and over"]
+    # Every age the table holds, so that "every age" leaves none out.
+    held = by_age[(by_age.measure == "involved per km") & (by_age.group != national.ADULT)]
+    assert set(labels.values()) == set(held.group)
+    for label, group in labels.items():
         shown, row = ages[label], central.loc[("involved per km", group)]
         assert shown["ratio"] == pytest.approx(row.ratio_men_to_women)
         assert (shown["range_low"], shown["range_high"]) == pytest.approx(
@@ -482,7 +486,14 @@ def test_men_against_women_per_km_are_read_by_the_rule_of_the_ages(drivers: dict
         for part in ("shown", "interval", "range"):
             assert shown[part] in involved["by_age"], (group, part)
     assert ages["18–29"]["low"] > 1 and ages["30–44"]["high"] < 1 and ages["45–64"]["high"] < 1
-    assert "every age's range across the regional profiles includes 1" in involved["by_age"]
+    older = ages["65 and over"]
+    assert older["low"] < 1 < older["high"]
+    assert (
+        f"At 65 and over it is {older['shown']} times, with an interval that includes 1 "
+        f"({older['interval']}). Every age's range across the regional profiles includes 1: "
+        f"{ages['18–29']['range']} at 18–29, {ages['30–44']['range']} at 30–44, "
+        f"{ages['45–64']['range']} at 45–64 and {older['range']} at 65 and over."
+    ) in involved["by_age"]
 
 
 def test_a_ratio_of_men_to_women_can_be_only_suggested() -> None:
