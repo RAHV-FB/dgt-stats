@@ -1,4 +1,4 @@
-"""Crash circumstances and fatal outcomes: associations in DGT's national crash records.
+"""Crash circumstances and fatal outcomes in Spain: associations in DGT's national crash records.
 
 A description of which recorded circumstances go with a fatal outcome in DGT's injury-crash
 records (the crash-severity regressions). The regressions describe associations and are not used

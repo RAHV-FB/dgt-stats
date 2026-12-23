@@ -363,27 +363,6 @@ def test_the_definitions_name_the_traps_of_each_file() -> None:
     assert "refitted the models and changed some of their variables" in same
 
 
-# Columns of the association model's tables with empty cells their definitions do not explain yet.
-# A column whose definition says when it is empty comes off this list.
-UNEXPLAINED = {
-    ("q3_city_year_recording", "municipality"),
-    ("q3_holdout_summary", "levels_merged_on_training_years"),
-    *(
-        ("q3_model_coefficients", column)
-        for column in ("log_odds", "se", "odds_ratio", "or_low", "or_high", "p_value")
-    ),
-    *(
-        ("q3_period_refits", column)
-        for column in ("ratio_to_before_low", "ratio_to_before_high", "p_value_change")
-    ),
-    *(
-        (name, column)
-        for name in ("q3_regime_sensitivity", "q3_regime_locations")
-        for column in ("or_low_without", "or_high_without", "ratio_without_to_full")
-    ),
-}
-
-
 def test_every_empty_cell_is_accounted_for() -> None:
     # The page says that an empty cell holds a value that does not apply or cannot be computed. A
     # column with one says which rows, or the table's description does; the definition of an
@@ -396,7 +375,7 @@ def test_every_empty_cell_is_accounted_for() -> None:
             said = f"{entry.about} {entry.columns[column]} {lower}"
             if not re.search(r"\b(?:empty|blank)\b", said):
                 silent.add((name, column))
-    assert silent == UNEXPLAINED
+    assert not silent
 
 
 def test_the_ratios_the_definitions_state_hold_on_every_row() -> None:

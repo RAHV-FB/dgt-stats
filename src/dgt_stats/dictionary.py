@@ -647,10 +647,6 @@ _RISK_OUTCOMES = (
     "column of their own only from 2020) or crashes (injury crashes)."
 )
 
-# Men against women per km: the ratio, its sampling interval and Monte Carlo errors, the range
-# across the regional profiles (central profile's rows only) and, at 18 and over, the ratio at
-# equal age with the same.
-
 TABLES: dict[str, Table] = {
     # ------------------------------------------------------------------ long-run trends
     "longrun_series": Table(
@@ -2582,7 +2578,8 @@ TABLES: dict[str, Table] = {
             "level of its own, or the refit cannot estimate it.",
             "or_low_without": CLUSTERED.low("odds_ratio_without"),
             "or_high_without": CLUSTERED.high("odds_ratio_without"),
-            "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio.",
+            "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio; empty where "
+            "odds_ratio_without is.",
             "within_full_interval": _WITHIN_FULL,
         },
     ),
@@ -2649,7 +2646,7 @@ TABLES: dict[str, Table] = {
             "city-years (not_read in q3_city_year_recording) read as recorded there: the ranking "
             "those fields add, their outcome-filled recording included.",
             "levels_merged_on_training_years": "Levels too small on the years fitted, merged "
-            "into their reference.",
+            "into their reference; empty where there are none.",
             "levels_left_out_on_training_years": "Levels the fit on those years leaves out: those "
             "whose crashes there all have the outcome or all lack it, and those that mark the same "
             "crashes as levels of other predictors.",
@@ -2701,7 +2698,7 @@ TABLES: dict[str, Table] = {
             "province": "INE province code.",
             "province_name": "The province.",
             "municipality": "INE municipality code as DGT records it, its codes for small towns "
-            "pooled by province included.",
+            "pooled by province included; empty where the records give none.",
             "city": "The city's name where the pages name it; empty otherwise.",
             "year": "Calendar year.",
             "zone": "The zone as the association model reads it (street, interurban road and so "
