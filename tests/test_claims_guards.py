@@ -16,11 +16,12 @@ import html
 import re
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
-from dgt_stats import figures, labels, policy, summaries
+from dgt_stats import figures, findings, labels, policy, summaries
 from dgt_stats.microdata.common import wilson
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
 from dgt_stats.site import (
@@ -34,6 +35,7 @@ from dgt_stats.site import (
     overview,
     regional,
     seasons,
+    severity,
     vehicles,
 )
 from dgt_stats.site import policy as policy_page
@@ -44,6 +46,7 @@ NEEDED = (
     "cat_road_type_by_year",
     "dgt_audit_recodings",
     "emef_exposure_contemporary",
+    "q3_location_contrasts",
     "q6_rates_2022",
     "q6_summary_2022",
     "q8_points_calendar_placebo",
@@ -264,18 +267,20 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         _set({"group": "heavy_truck"}, "fatal_involvement_per_bn_km", 30.0),
         "buses and heavy trucks lead per vehicle, and each ranks lower per kilometre",
     ),
-    # Seasons: the lead's summer peak is read per day.
-    "July per day not clear of the average month": (
+    # Seasons: the lead names every month whose deaths per day are clearly above the average.
+    "September per day not clear of the average month": (
         seasons.page_seasons,
         "season_month_effects",
-        _set({"exposure": "none", "month": 7}, "low", 0.99),
-        "the intervals of July and August per day lie above the average month",
+        _set({"exposure": "none", "month": 9}, "low", 0.99),
+        "per day the months whose intervals lie above the average month are July, August and "
+        "September, as per tonne of fuel",
     ),
-    "August per day not clear of the average month": (
+    "October per day clear of the average month too": (
         seasons.page_seasons,
         "season_month_effects",
-        _set({"exposure": "none", "month": 8}, "low", 0.99),
-        "the intervals of July and August per day lie above the average month",
+        _set({"exposure": "none", "month": 10}, "low", 1.01),
+        "per day the months whose intervals lie above the average month are July, August and "
+        "September, as per tonne of fuel",
     ),
     # The points licence: the placebo July nearest the true one.
     "no other July with a step near the true one's": (
@@ -307,6 +312,15 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         "emef_exposure_contemporary",
         lambda table: table.assign(minutes_per_resident=1.5 * table.km_per_resident),
         "the minutes driven per kilometre differ by age and sex",
+    ),
+    # The national records: the heading sets location beside the crash type, above all else.
+    "a conventional road's interval no clearer than the next term's": (
+        severity.page_severity,
+        "q3_location_contrasts",
+        _set(
+            {"outcome": "fatal", "zone": "interurban road", "road": "conventional"}, "or_low", 2.5
+        ),
+        "has an interval that reaches as far from 1 as the conventional interurban contrast's begins",
     ),
     # Factors: the heading names dual carriageways as the one road type that is not clear.
     "speed's ratio clear on dual carriageways too": (
@@ -446,6 +460,27 @@ def test_the_vehicles_caption_names_the_pairs_it_cannot_tell_apart(tmp_path: Pat
         figures._vehicle_figures(tmp_path, {}, summary)
 
 
+@pytest.mark.parametrize("column", ["ratio_per_bn_km", "ratio_per_bn_km_low"])
+def test_the_findings_give_the_motorcycle_ratio_on_other_kilometres_only_as_lower(
+    column: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The limit of the vehicles section in FINDINGS gives the motorcycles' ratio to cars on the
+    kilometres DGT estimated by another method: lower than in the year compared, still large."""
+    facts = vehicles._facts()
+    assert "made by another method" in " ".join(findings._vehicles())
+    changed = facts.bike_own.copy()
+    other = ~changed.same_approach_as_base.astype(bool)
+    changed.loc[other, column] = {
+        "ratio_per_bn_km": facts.bike_per_km + 0.1,
+        "ratio_per_bn_km_low": 4.9,
+    }[column]
+    monkeypatch.setattr(
+        vehicles, "_facts", lambda: SimpleNamespace(**{**vars(facts), "bike_own": changed})
+    )
+    with pytest.raises(ValueError, match="by another method, motorcycles lead by less"):
+        findings._vehicles()
+
+
 def test_the_drivers_notes_say_when_an_interval_end_is_read(captions: dict[str, str]) -> None:
     from dgt_stats.site.numbers import MC_MARGIN, REACHES, side_of_one
 
@@ -482,7 +517,7 @@ def test_the_names_quoted_in_another_language_are_marked_with_theirs(
     traffic = components.mark_spanish(components.esc(figures.ROAD_TRAFFIC_SOURCE))
     assert f'<span lang="es">{labels.ROAD_TRAFFIC_TABLE}</span>' in traffic
     page = pages["downloads"]
-    (cited,) = components.CATALAN_RUNS
+    cited = "ATM, Idescat i Institut Metròpoli"
     assert f'<span lang="ca">{cited}</span>' in page
     assert page.count(cited) == page.count(f'<span lang="ca">{cited}</span>')
     runs = (*components.SPANISH_RUNS, *components.CATALAN_RUNS)

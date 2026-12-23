@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Any
 
 from dgt_stats import findings
 from dgt_stats.paths import PROJECT_ROOT
@@ -22,6 +23,14 @@ def test_the_document_has_every_section_with_strength_and_limit() -> None:
     assert text.count("Main limit:") == SECTIONS
     for section in re.split(r"^## ", text, flags=re.M)[1:]:
         assert re.search(r"\*\*(Strong|Moderate|Weak|Not established)\.\*\*", section)
+
+
+def _section_text(number: int) -> str:
+    """One numbered section of the document, on one line."""
+    flat = " ".join(findings.render().split())
+    start = flat.index(f"## {number}. ")
+    end = flat.find(f"## {number + 1}. ")
+    return flat[start : end if end > 0 else None]
 
 
 def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> None:
@@ -44,12 +53,40 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
     assert f"{f.urban_from}–{f.urban_to}" in section
     split = "**Not established.** How that fall divides between fewer crashes and less deadly ones."
     assert f"between {f.split_first} and {f.split_last}. - {split}" in section
+    # The first year's deaths within 30 days are DGT's estimate from the deaths of the first 24
+    # hours, and the interval of the yearly fall holds for the turning points found.
+    counted = f"{components._fmt_int(f.panel.deaths_30d.loc[first])} in {first}"
+    assert f"by about three quarters, from an estimated {counted} to" in section
+    assert ", given the turning points)." in section
+    # The rise in admissions since the base year is one of several comparisons made with it, and
+    # is not beyond ordinary variation once all are allowed for: the bullet says so, as the page.
+    assert f.hosp_p < 0.05 < f.hosp_p_together
+
+    def change(row: Any) -> str:
+        return " to ".join(
+            findings._signed(end - 1) for end in (row.ratio_low_yty, row.ratio_high_yty)
+        )
+
+    made = long_run.WORDS[len(long_run.SINCE_ROWS)]
+    assert (
+        f"ordinary year-to-year variation ({change(f.hosp.loc['road_fuel'])}), but not once the {made} "
+        "comparisons made are allowed for;"
+    ) in section
     # Without personal mobility and other vehicles, admissions per tonne are within ordinary
     # variation of the base year but still above their own falling trend: both readings, as on
     # the page, so the subset is not read as explaining the excess.
     without, trend = f.without, f.without_trend
     assert without.ratio_low_yty < 1 < without.ratio_to_base and trend.ratio_to_trend > 1
-    assert f"are {components._fmt_pct(without.ratio_to_base - 1, 1)} above {f.base_year}" in section
+    assert (
+        "without riders of personal mobility and other vehicles, "
+        f"{components._fmt_pct(without.ratio_to_base - 1, 1)} ({change(without)}), within it."
+    ) in section
+    # The rise that the count of deaths would show is printed to the decimal at which the
+    # statement of its chance holds, as on the page.
+    assert (
+        f"a real rise of {components._fmt_pct(f.detectable)} would be found "
+        f"{long_run.TIMES[long_run.POWER]}."
+    ) in section
     gaps = (
         f"The two are {components._fmt_pct(f.hosp_trend.ratio_to_trend - 1, 0)} and "
         f"{components._fmt_pct(trend.ratio_to_trend - 1, 0)} above their falling "
@@ -107,6 +144,58 @@ def test_the_road_types_say_that_the_last_years_kilometres_are_partly_estimated(
         f"in {f.road_year}, {f.road_deaths:.2f} times ({f.road_low:.2f}–{f.road_high:.2f}, taking "
         f"the kilometres as exact; those of {f.road_year} are partly estimated)."
     ) in section
+
+
+def test_the_summer_answer_is_a_count_and_leaves_the_risk_open() -> None:
+    # Deaths per day are counted. Whether summer is riskier than its traffic explains is what the
+    # section's limit leaves unknown, so the answer does not say that more fuel is not the reason.
+    from dgt_stats.site import components, seasons
+
+    f = seasons._facts()
+    section = _section_text(3)
+    left_out = components._join([str(year) for year in f.left_out])
+
+    def months(exposure: str, of: str) -> str:
+        """The three summer months against the average month, each with its interval, which lies
+        above it; in no other month does the interval do so."""
+        rows = {month: f.effect(exposure, month) for month in range(1, 13)}
+        assert [month for month, row in rows.items() if float(row.low) > 1] == [7, 8, 9]
+        july, august, september = (
+            f"{rows[month].rate_ratio:.2f}{words} ({rows[month].low:.2f}–{rows[month].high:.2f})"
+            for month, words in ((7, of), (8, ""), (9, ""))
+        )
+        return f"{july}, August {august} and September {september}."
+
+    per_day = months("none", " times the average month's deaths per day")
+    assert section.startswith(
+        "## 3. When in the year are deaths highest? In July, August and September. - **Strong.** "
+        f"Over {f.first}–{f.last} without {left_out}, July had {per_day}"
+    )
+    assert (
+        "**Moderate.** Per tonne of road fuel sold, the same months exceed the average: July "
+        f"{months(seasons.FUEL, ' times')}"
+    ) in section
+    assert "not only because" not in section
+    assert section.endswith("so whether summer is riskier per kilometre is unknown. ")
+
+
+def test_the_licence_section_asks_no_causal_question_and_gives_its_years() -> None:
+    # The series can show when deaths fell, not why, so the heading asks when. The window of the
+    # model and the years of the Julys it is refitted at come from the tables.
+    from dgt_stats.site import policy
+
+    p = policy._facts()
+    section = _section_text(4)
+    assert section.startswith(
+        f"## 4. Did deaths fall when the {p.it.date.year} points licence began? They fell around "
+        "its introduction; the series cannot show it caused the fall or whether it lasted."
+    )
+    assert "cut deaths" not in section
+    window = f"{p.it.pre_start:%B %Y} to {p.it.post_end:%B %Y}"
+    assert f"**Weak.** Over {window}, under every trend tried for the earlier months" in section
+    julys = p.placebo_years
+    assert int(p.true_july.n_fits) == len(julys) and p.it.date.year in julys
+    assert f"each of {len(julys)} Julys of {julys[0]}–{julys[-1]}, July {p.it.date.year}" in section
 
 
 def test_the_document_is_short_plain_markdown() -> None:
@@ -171,6 +260,36 @@ def test_every_driver_result_names_car_drivers() -> None:
     assert "private-car drivers" in section.split("\nMain limit:")[1]
 
 
+def test_each_comparison_of_the_sexes_stands_under_its_own_strength() -> None:
+    # Per kilometre men are killed more often on every regional profile, which is Moderate. That
+    # men and women differ in how often they are in injury crashes is not established, so it is
+    # not given within a claim labelled Moderate.
+    from dgt_stats.exposure_risk import national
+    from dgt_stats.site import drivers
+
+    f = drivers._facts()
+    section = _section_text(5)
+    moderate = section[section.index("**Moderate.**") : section.index("**Weak.**")]
+    unknown = section[section.index("**Not established.**") : section.index("Main limit:")]
+    involved, killed = f.involved_sex, f.killed_sex
+    assert float(killed.range_low) > 1 and float(involved.range_low) < 1 < float(
+        involved.range_high
+    )
+    assert (
+        f"Men were killed {killed.ratio_men_to_women:.1f} times as often as women per kilometre "
+        f"(range {killed.range_low:.1f}–{killed.range_high:.1f})."
+    ) in moderate
+    assert "injury crashes" not in moderate.split("Men were killed")[1]
+    assert (
+        f"or, at any age, men and women ({involved.ratio_men_to_women:.2f} times at 18 and over; "
+        f"range {involved.range_low:.2f}–{involved.range_high:.2f})."
+    ) in unknown
+    # Each result per kilometre names its year.
+    for claim in (moderate, section[section.index("**Weak.**") : section.index("**Not est")]):
+        assert f"Per kilometre in {national.YEAR}, car drivers aged" in claim
+    assert f"were in injury crashes in {national.YEAR} (" in unknown
+
+
 def test_the_vehicles_section_says_how_the_later_kilometres_were_estimated() -> None:
     # The 2023 ratio is on 2023's own kilometres, which DGT estimated by the approach of 2022 with
     # its models refitted and some variables changed (its 2023 report, p. 11, note 4): the bullet
@@ -184,6 +303,89 @@ def test_the_vehicles_section_says_how_the_later_kilometres_were_estimated() -> 
     ratio = findings._times(f.bike_own.loc[later, "ratio_per_bn_km"])
     assert f"{ratio} in {later} on {later}'s (same approach, some variables changed)." in section
     assert "(estimated by the same approach)" not in section
+    # On the kilometres of the years DGT estimated by another method the ratio is lower, and the
+    # limit says so: the size of the lead depends on the kilometres.
+    changed = f.bike_own[~f.bike_own.same_approach_as_base.astype(bool)]
+    assert len(changed) == 2 and float(changed.ratio_per_bn_km.max()) < f.bike_per_km
+    years = " and ".join(str(year) for year in changed.index)
+    ratios = " and ".join(f"{value:.1f}" for value in changed.ratio_per_bn_km)
+    limit = section[section.index("Main limit:") :]
+    assert (
+        f"on those of {years}, made by another method, the motorcycles' ratio in those years is "
+        f"{ratios}."
+    ) in limit
+    # The heavy trucks' ratios are those of the year compared; the pooled ones are named as such.
+    assert (
+        f"**Moderate.** In {f.year}, per kilometre, heavy trucks had {f.truck_crashes:.2f} times "
+        f"cars' injury crashes, but their fatal share was {f.truck_fatal_share:.1f} times a car's, "
+        f"the highest of {f.first_year}–{f.last_year}, and {f.truck_fatal_shares[f.span]:.1f} "
+        "times over those years."
+    ) in section
+
+
+def test_the_severity_sections_word_ratios_as_associations() -> None:
+    # Odds ratios say what goes with a death once a crash has happened, not what decides it, and
+    # those of the crash types name the type they are taken against.
+    from dgt_stats.site import models, severity
+
+    f = severity._facts()
+    section = _section_text(8)
+    assert "dominate" not in findings.render().lower()
+    assert "reference crash" not in section
+    assert (
+        f"**Moderate.** In {f.first_year}–{f.last_year}, against a {f.reference_crash}, a "
+        f"pedestrian struck has {f.pedestrian.odds_ratio:.1f} times the odds of a death "
+        f"({f.pedestrian.or_low:.1f}–{f.pedestrian.or_high:.1f}) and a head-on collision "
+        f"{f.head_on.odds_ratio:.1f} ({f.head_on.or_low:.1f}–{f.head_on.or_high:.1f}), averages "
+        "weighted towards interurban roads"
+    ) in section
+    # The second ratio is that of a heavy vehicle too, against the same collision between two
+    # cars, and its range covers every other fit the page gives.
+    m = models._facts()
+    section = _section_text(9)
+    assert m.variant_heavy.ratio.isin(m.heavy_refits).all() and len(m.heavy_refits) == (
+        len(m.variant_heavy) + 2
+    )
+    assert (
+        f"the model puts the fatal share with a heavy vehicle involved at "
+        f"{m.average_heavy.ratio:.1f} times that without one"
+    ) in section
+    assert (
+        f"for a side collision on a regional road, at {m.heavy.ratio:.1f} times that between two "
+        f"cars ({m.heavy.ratio_low:.1f}–{m.heavy.ratio_high:.1f}), and at "
+        f"{m.heavy_refits.min():.1f} to {m.heavy_refits.max():.1f} times in the model's variants "
+        "and its refits on two periods."
+    ) in section
+
+
+def test_the_data_section_gives_the_years_of_the_checks_and_the_two_police_counts() -> None:
+    from dgt_stats import validate
+    from dgt_stats.site import components, regional
+
+    checks = components.read_table("validation")
+    between = checks.check.isin(validate.CONSISTENCY_CHECKS)
+    spans = [
+        f"{int(part.year.min())}–{int(part.year.max())}"
+        for part in (checks[~between], checks[between])
+    ]
+    section = _section_text(11)
+    assert f"The first cover {spans[0]}, the second {spans[1]}." in section
+    # The checks without a year are those of the codes, which read the crash records of the
+    # years the other checks of those records cover.
+    undated = checks[checks.year.isna()]
+    records = checks[checks.check == "row_count"].year
+    assert set(undated.check) == {"code_domain"}
+    assert checks[~between].year.min() <= records.min() <= records.max() == checks.year.max()
+    # One city and year is recorded by two police sources: the counts differ little over the year
+    # and clearly in one month, and both are given.
+    city = regional._barcelona_dgt_facts()
+    total, month = city.total, city.exception
+    assert (
+        f"In Barcelona in {city.year} DGT's records hold "
+        f"{total.dgt_crashes_with_victim_24h:,} crashes with a victim and the city police's "
+        f"{total.gu_crashes_with_victim:,}, but {month.dgt_crashes_with_victim_24h} and "
+        f"{month.gu_crashes_with_victim} in {city.exception_month}."
+    ) in section
 
 
 def test_the_drivers_section_reads_every_age_group_by_one_rule() -> None:

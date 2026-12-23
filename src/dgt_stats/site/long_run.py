@@ -1435,10 +1435,11 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"interval {f.road_low:.2f}–{f.road_high:.2f}, which allows for crashes with several "
         f"deaths but takes the kilometres as exact; those of {f.road_year} are partly "
         f"estimated). Over {int(f.road_years.index.min())}–{int(f.road_years.index.max())} the "
-        f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}. The "
-        f"{f.road_year} records code far fewer Catalan crashes on numbered roads as on urban "
-        "crossings than before, so that year's conventional roads may include some of them "
-        f'(<a href="data.html#coding-{f.road_year}">changes of {f.road_year}</a>).</p>'
+        f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}. In the "
+        f"{f.road_year} records far fewer of the Catalan crashes on numbered roads than before are "
+        "coded as on urban crossings, so that year's conventional roads may include some crashes "
+        f'on such crossings (<a href="data.html#coding-{f.road_year}">changes of '
+        f"{f.road_year}</a>).</p>"
     )
 
     body += limitation(
