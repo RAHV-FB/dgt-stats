@@ -708,8 +708,13 @@ PERIODS = ["2010-2016", "2017-2023"]
 
 
 def _prose(page: str) -> str:
-    """A page's main text without its tags, as a reader sees it."""
-    return " ".join(re.sub(r"<[^>]+>", " ", _main(page)).split()).replace(" ,", ",")
+    """A page's main text without its tags, as a reader sees it.
+
+    The tags go before the entities are read: the sign in “p < 0.001” opens none, and would take
+    the rest of its paragraph with it.
+    """
+    main = page[page.find("<main>") : page.find("</main>")]
+    return _plain(main).replace(" ,", ",")
 
 
 def _ratio(row: pd.Series, between: str = " (") -> str:
@@ -964,7 +969,7 @@ def test_the_model_page_reads_urban_collisions_within_chance(pages: dict[str, st
     assert riders.p_value < 0.001 < interurban.p_value < 0.05
     assert (
         "A term for a heavy vehicle together with such a road user improves the fit on urban "
-        "streets (p &lt; 0.001) and, less clearly, on interurban roads "
+        "streets (p < 0.001) and, less clearly, on interurban roads "
         f"(p = {interurban.p_value:.2f})" in text
     )
     assert "likelihood" not in text
