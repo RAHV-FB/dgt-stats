@@ -137,7 +137,8 @@ def test_the_checks_on_the_data_give_each_checks_own_years(
         return data._runs(validation[validation.check == check].year)
 
     text = _text(data._checks())
-    assert f"deaths per year with the yearbook ({years('row_count')})" in text
+    yearly = "The records' crashes, victims and deaths per year are compared with the yearbook"
+    assert f"{yearly} ({years('row_count')})" in text
     assert f"by province and by month for {years('table_1_1_province')}" in text
     assert f"the total of vehicles involved for {years('table_2_2_deaths')}" in text
     assert f"the crashes and deaths of its provinces for {years('speed_report_scope')}" in text
