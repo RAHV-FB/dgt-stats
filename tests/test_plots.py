@@ -1042,7 +1042,9 @@ def test_a_share_chart_draws_every_group_it_does_not_declare_left_out(tmp_path: 
     not (TABLES_DIR / "bcn_person_severity_share.csv").exists(),
     reason="run `python scripts/microdata.py analyse` first",
 )
-def test_the_age_chart_says_whom_it_leaves_out(every_drawing: EveryDrawing, mutate) -> None:
+def test_the_age_chart_says_whom_it_leaves_out(
+    every_drawing: EveryDrawing, mutate, tmp_path: Path
+) -> None:
     people = pd.read_csv(TABLES_DIR / "bcn_person_severity_share.csv")
     bands = people[people.dimension == "age band"].set_index("level")
     unknown = bands.loc["not recorded"]
@@ -1070,11 +1072,11 @@ def test_the_age_chart_says_whom_it_leaves_out(every_drawing: EveryDrawing, muta
 
     # The clause follows the table, and a band that the chart does not know stops the build.
     mutate("bcn_person_severity_share", ages("not recorded", "events", 2))
-    microdata_charts.barcelona_figures(every_drawing.folder / "narrow", captions)
+    microdata_charts.barcelona_figures(tmp_path, captions)
     assert "not recorded, 2 of them seriously" in captions["bcn2_severity_by_age"]
     mutate("bcn_person_severity_share", ages("not recorded", "level", "over 100"))
     with pytest.raises(ValueError, match="bcn2: an age band is new, missing or too small"):
-        microdata_charts.barcelona_figures(every_drawing.folder / "narrow", captions)
+        microdata_charts.barcelona_figures(tmp_path, captions)
 
 
 def test_the_regional_charts_say_what_they_draw(every_drawing: EveryDrawing) -> None:
