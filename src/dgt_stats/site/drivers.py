@@ -1652,6 +1652,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         "data only suggest that drivers aged 75 and over are involved more often per kilometre "
         "than those aged 45–64, by an amount that depends on the split. What the "
         "data show with no kilometres is that a crash is far more often fatal "
-        'for them (<a href="drivers.html#deaths-once-a-crash-has-happened">drivers page</a>).</p>'
+        'for them (see <a href="drivers.html#deaths-once-a-crash-has-happened">the drivers '
+        "page</a>).</p>"
     )
     return body
