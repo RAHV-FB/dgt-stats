@@ -861,6 +861,14 @@ def test_the_methods_give_the_windows_of_the_long_run_and_the_seasons() -> None:
     says("is fitted to 30-day deaths, {}-{}, in two forms", segments["count"], base)
     says("the count with road fuel as offset (from {})", segments["road_fuel"])
     says("From {} each measure is projected from its last segment", base + 1)
+    # One rule for a year beyond the horizon at which the ranges held before the pandemic, the one
+    # the long-run page follows (tests/test_site.py).
+    assert set(_table("longrun_series").held_horizon.dropna()) == {1}
+    says(
+        "Before the pandemic the ranges held one year ahead only, so beyond that a year outside its "
+        "range is not called unusual, only given its distance from the trend,"
+    )
+    says("a year inside its range would be inside a wider one too.")
     says("Interurban deaths are fitted the same way from {}", risk_trends.KM_FIRST_YEAR)
     first, end = risk_trends.SCATTER_YEARS
     says("set against their own {}-{} trend continued", first, end)
