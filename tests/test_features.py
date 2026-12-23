@@ -591,6 +591,27 @@ def test_the_rule_needs_the_24_hour_counts() -> None:
         features.model_frame(crashes)
 
 
+def test_a_value_with_no_level_raises_where_the_fallback_is_not_specified() -> None:
+    """A new code of DGT's does not pass for "not specified"; the number of vehicles, whose fallback
+    is a level of its own, keeps it for every larger number."""
+    crash_type = features.PREDICTORS["crash_type"]
+    read = features._level_series(pd.Series([7, 999, 998, None], dtype="object"), crash_type)
+    assert list(read) == [
+        "pedestrian struck",
+        features.NOT_SPECIFIED,
+        read.iloc[2],
+        features.NOT_SPECIFIED,
+    ]
+    for name, code in (("crash_type", 21), ("surface", 10), ("road", 15)):
+        spec = features.PREDICTORS[name]
+        assert spec["fallback"] == features.NOT_SPECIFIED
+        with pytest.raises(ValueError, match=rf"{spec['source']} values with no level: \[{code}"):
+            features._level_series(pd.Series([1, code], dtype="object"), spec)
+    vehicles = features.PREDICTORS["vehicles"]
+    assert vehicles["fallback"] != features.NOT_SPECIFIED
+    assert set(features._level_series(pd.Series([4, 97]), vehicles)) == {vehicles["fallback"]}
+
+
 def test_the_catalan_overturn_code_is_read_as_a_fall() -> None:
     # The Catalan provinces' records give falls code 9 (an overturn on the carriageway) and never
     # code 10; elsewhere code 9 is an overturn.

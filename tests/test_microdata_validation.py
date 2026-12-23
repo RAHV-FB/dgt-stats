@@ -142,6 +142,51 @@ def test_unrecorded_shares_are_taken_over_the_crashes_a_field_applies_to(monkeyp
     assert row.province_max == pytest.approx(1 / 4) and row.province_min == 0
 
 
+def test_a_tie_between_provinces_names_and_counts_none_by_its_order(monkeypatch) -> None:
+    from dgt_stats import dgt_coding
+
+    monkeypatch.setattr(dgt_coding, "MIN_PROVINCE_CRASHES", 1)
+    provinces = [8, 17, 25, 43, 28, 41, 46]
+    frame = pd.DataFrame({c: ["1"] * 20 * len(provinces) for c in dgt_coding.CANDIDATES})
+    frame["COD_PROVINCIA"] = np.repeat(provinces, 20)
+    frame["ANYO"] = 2020
+    # The weather: unrecorded in one Madrid crash of twenty and nowhere else. The surface: in every
+    # Catalan crash. The lighting: in 6, 5, 4, 3, 2 and 1 of six provinces' crashes.
+    weather, surface, lighting = (np.ones(len(frame), dtype=int) for _ in range(3))
+    weather[np.flatnonzero(frame.COD_PROVINCIA.eq(28))[0]] = 999
+    surface[frame.COD_PROVINCIA.isin([8, 17, 25, 43])] = 999
+    for province, count in zip([28, 8, 41, 17, 46, 25], range(6, 0, -1)):
+        lighting[np.flatnonzero(frame.COD_PROVINCIA.eq(province))[:count]] = 999
+    frame["CONDICION_METEO"], frame["CONDICION_FIRME"] = weather, surface
+    frame["CONDICION_ILUMINACION"] = lighting
+    coding = pd.DataFrame(
+        {"province": provinces, "year": 2020, "junction_flag_inverted": [False] * len(provinces)}
+    )
+    table = dgt_coding.regional_recording(frame, dgt_coding.statuses(frame), coding)
+    rows = table.set_index("field")
+    named, counted = rows.highest_provinces, rows.catalan_provinces_in_top_five
+    # Every province at zero: no name, no count.
+    assert (named["DIA_SEMANA"], counted["DIA_SEMANA"]) == ("", 0)
+    assert (named["CONDICION_METEO"], counted["CONDICION_METEO"]) == ("Madrid 5%", 0)
+    # Four provinces tie at the top: all four are named, and all four are above the sixth.
+    assert named["CONDICION_FIRME"] == ("Barcelona 100%; Girona 100%; Lleida 100%; Tarragona 100%")
+    assert counted["CONDICION_FIRME"] == 4
+    assert named["CONDICION_ILUMINACION"] == "Madrid 30%; Barcelona 25%; Sevilla 20%"
+    assert counted["CONDICION_ILUMINACION"] == 2
+
+
+def test_the_visibility_code_for_other_restrictions_reads_as_unknown_by_province_year() -> None:
+    from dgt_stats import dgt_coding
+
+    frame = pd.DataFrame({c: ["1"] * 40 for c in dgt_coding.CANDIDATES})
+    frame["VISIB_RESTRINGIDA_POR"] = [17] * 8 + [1] * 12 + [17] + [1] * 19
+    # Without the province and the year the code is read as DGT's list gives it.
+    assert (dgt_coding.statuses(frame).VISIB_RESTRINGIDA_POR == "observed").all()
+    frame["COD_PROVINCIA"], frame["ANYO"] = [8] * 20 + [28] * 20, 2023
+    status = dgt_coding.statuses(frame).VISIB_RESTRINGIDA_POR
+    assert list(status) == ["unknown"] * 8 + ["observed"] * 32
+
+
 def test_catalan_junction_years_name_the_place_dgt_counts_match() -> None:
     from dgt_stats import dgt_coding
 

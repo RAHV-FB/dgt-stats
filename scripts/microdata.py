@@ -34,7 +34,7 @@ for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from dgt_stats import dgt_coding, source_profile  # noqa: E402
+from dgt_stats import dgt_coding, dgt_places, source_profile  # noqa: E402
 from dgt_stats.microdata import (  # noqa: E402
     barcelona,
     catalonia,
@@ -64,6 +64,7 @@ def run(step: str, force: bool) -> None:
         descriptive.write()
         crosssource.write()
         dgt_coding.write()
+        dgt_places.write()
     elif step == "sources":
         source_profile.write()
 

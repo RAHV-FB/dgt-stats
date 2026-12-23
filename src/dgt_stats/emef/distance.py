@@ -123,16 +123,31 @@ MODE_GROUP_CODES_TO_2021: dict[str, tuple[int, ...]] = MODE_GROUP_CODES | {
     "transit": (5, 6, 7, 8, 9, 10, 23),
     "driving": (2, 3, 4, 11, 12, 13, 14, 15, 16, 20, 21, 22, 24),
 }
+# The dictionaries' "Altres mitjans", a means of transport none of the report's groups holds. No
+# trip from 2021 gives it.
+OTHER_MODE = 98
 
 
 def mode_group(trips: pd.DataFrame) -> pd.Series:
     """The report's main-mode group for trips from 2021: public transport first, then driving.
 
     The survey's main mode gives public transport priority over private vehicles and motorised
-    over non-motorised means; the same order is applied across the three recorded stages.
+    over non-motorised means; the same order is applied across the three recorded stages. A trip
+    with a stage by an unrecorded or another means (:data:`OTHER_MODE`), neither of which has a
+    group, is "unknown" or "other" unless another stage was driven or by public transport. A stage
+    code outside the year's groups raises, and so does a trip with no stage: no trip is taken for
+    a walk because nothing else fits.
     """
     stages = trips[["mode1", "mode2", "mode3"]]
     early = (trips.year <= 2021).to_numpy()
+    for codes, rows in ((MODE_GROUP_CODES_TO_2021, early), (MODE_GROUP_CODES, ~early)):
+        listed = {code for group in codes.values() for code in group}
+        given = stages[rows].stack().dropna().unique()
+        stray = sorted(int(code) for code in set(given) - listed - {OTHER_MODE, v.MISSING_MODE})
+        if stray:
+            raise ValueError(f"EMEF means of transport with no group: {stray}")
+    if stages.isna().all(axis=1).any():
+        raise ValueError("EMEF trips with no means of transport")
     has = {
         name: pd.Series(
             np.where(
@@ -144,11 +159,13 @@ def mode_group(trips: pd.DataFrame) -> pd.Series:
         )
         for name, codes in MODE_GROUP_CODES.items()
     }
-    out = pd.Series("walking", index=trips.index, dtype="object")
+    out = pd.Series(pd.NA, index=trips.index, dtype="object")
+    out[has["walking"]] = "walking"
     out[has["cycling"]] = "cycling"
+    out[stages.isin([OTHER_MODE]).any(axis=1)] = "other"
+    out[stages.isin([v.MISSING_MODE]).any(axis=1)] = "unknown"
     out[has["driving"]] = "driving"
     out[has["transit"]] = "transit"
-    out[stages.isin([v.MISSING_MODE]).any(axis=1) & ~(has["driving"] | has["transit"])] = "unknown"
     return out.astype("string")
 
 

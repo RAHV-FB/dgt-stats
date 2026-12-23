@@ -96,6 +96,15 @@ def test_basque_coverage_reads_a_numbered_road_from_its_name() -> None:
     assert not dgt_coding.basque_numbered_road(outside).any()
 
 
+def test_one_pattern_says_which_road_names_carry_a_number() -> None:
+    """The counts of the coding audits and of the roads outside the two classes read the same one,
+    so a page cannot print two numbers of "crashes on numbered roads" that differ in it."""
+    assert road_class.NUMBERED_NAME is dgt_coding.NUMBERED_NAME
+    names = pd.DataFrame({"CARRETERA": ["RM-D14", "EX-A1", "LU-P-1611", "CV103", "PAM-VILLAZ"]})
+    assert list(dgt_coding._named(names, dgt_coding.NUMBERED_NAME)) == [True] * 4 + [False]
+    assert list(road_class.numbered_name(names.CARRETERA)) == [True] * 4 + [False]
+
+
 def test_numbered_names_anywhere_carry_a_number() -> None:
     numbered = pd.Series(
         ["N-634", "BI-637", "A-2128", "LU-P-1601", "RM-E22", "EX-A1", "CV103", "N-II", "n-iia "]

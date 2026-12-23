@@ -46,9 +46,24 @@ def hour_band(hours: pd.Series) -> pd.Series:
     return out.astype("string")
 
 
+def _grouped(values: pd.Series, groups: dict[int, str], field: str) -> pd.Series:
+    """Each code's group: an empty cell has none, and a code no group holds raises, so that no
+    crash leaves the groups unseen."""
+    out = pd.to_numeric(values, errors="coerce").map(groups).astype("string")
+    stray = values.notna() & out.isna()
+    if stray.any():
+        raise ValueError(f"{field} codes with no group: {sorted(set(values[stray]), key=str)}")
+    return out
+
+
 def road_group(tipo_via: pd.Series) -> pd.Series:
-    numeric = pd.to_numeric(tipo_via, errors="coerce")
-    return numeric.map(ROAD_GROUP_BY_TYPE).astype("string")
+    """The road group of each road-type code (:data:`ROAD_GROUP_BY_TYPE`)."""
+    return _grouped(tipo_via, ROAD_GROUP_BY_TYPE, "TIPO_VIA")
+
+
+def zone(zona_agrupada: pd.Series) -> pd.Series:
+    """The zone of each code of the grouped zone field (:data:`ZONE_BY_CODE`)."""
+    return _grouped(zona_agrupada, ZONE_BY_CODE, "ZONA_AGRUPADA")
 
 
 def add_fields(df: pd.DataFrame) -> pd.DataFrame:
@@ -63,8 +78,7 @@ def add_fields(df: pd.DataFrame) -> pd.DataFrame:
     vulnerable = sum(out[column].fillna(0).astype("int32") for column in labels.VULNERABLE_TYPES)
     out["n_vulnerable_deaths"] = vulnerable.astype("int32")
 
-    out["zone"] = pd.to_numeric(out["ZONA_AGRUPADA"], errors="coerce").map(ZONE_BY_CODE)
-    out["zone"] = out["zone"].astype("string")
+    out["zone"] = zone(out["ZONA_AGRUPADA"])
     out["road_group"] = road_group(out["TIPO_VIA"])
     out["hour_band"] = hour_band(out["HORA"])
 

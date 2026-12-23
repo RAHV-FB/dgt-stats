@@ -372,6 +372,47 @@ def test_the_distance_model_is_fitted_to_its_optimum(trips: pd.DataFrame) -> Non
     assert np.abs(gradient).max() < 1e-8
 
 
+def _stages(*modes: tuple[int | None, ...], year: int = 2024) -> pd.DataFrame:
+    rows = [dict(zip(("mode1", "mode2", "mode3"), (*mode, None, None))) for mode in modes]
+    return pd.DataFrame(rows).assign(year=year).astype({"mode1": "Int64"})
+
+
+def test_every_trip_has_a_means_of_transport_with_a_group() -> None:
+    """Public transport first, then driving; a stage by another means (98) or an unrecorded one (99)
+    gives the trip no group of the report's unless another stage does."""
+    walk, cycle = (distance.MODE_GROUP_CODES[name][0] for name in ("walking", "cycling"))
+    drive, ride = (distance.MODE_GROUP_CODES[name][0] for name in ("driving", "transit"))
+    trips = _stages(
+        (walk,), (walk, cycle), (cycle, drive), (drive, ride), (98,), (walk, 98), (98, drive), (99,)
+    )
+    assert list(distance.mode_group(trips)) == [
+        "walking",
+        "cycling",
+        "driving",
+        "transit",
+        "other",
+        "other",
+        "driving",
+        "unknown",
+    ]
+
+
+def test_a_means_of_transport_with_no_group_raises() -> None:
+    """An unlisted code, or a trip with no stage, is not taken for a walk."""
+    walk = distance.MODE_GROUP_CODES["walking"][0]
+    with pytest.raises(ValueError, match=r"means of transport with no group: \[77\]"):
+        distance.mode_group(_stages((walk,), (walk, 77)))
+    # The other private vehicle of the editions from 2022 has a code that the edition of 2021 lacks.
+    later = {code for group in distance.MODE_GROUP_CODES.values() for code in group}
+    early = {code for group in distance.MODE_GROUP_CODES_TO_2021.values() for code in group}
+    (added,) = later - early
+    assert list(distance.mode_group(_stages((added,), year=2022))) == ["driving"]
+    with pytest.raises(ValueError, match=rf"no group: \[{added}\]"):
+        distance.mode_group(_stages((added,), year=2021))
+    with pytest.raises(ValueError, match="trips with no means of transport"):
+        distance.mode_group(_stages((walk,), (None,)))
+
+
 def test_distance_model_reproduces_the_report_for_driving() -> None:
     table = distance.validate_against_report().set_index("measure")
     driving = table.loc["mean straight-line km per trip: driving"]

@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from dgt_stats import codes, derive, labels
 from dgt_stats.io_microdata import CANONICAL_COLUMNS
@@ -60,6 +61,24 @@ def test_add_fields_outcomes_and_groupings() -> None:
     ]
     assert list(out.night) == [False, True, True, True, False, False]
     assert list(out.weekend) == [False, False, False, True, True, False]
+
+
+def test_a_code_no_group_holds_raises_and_an_empty_cell_does_not() -> None:
+    """A new code of DGT's stops the build instead of leaving the groups as if it were empty."""
+    empty = pd.Series([9, None], dtype="Int16")
+    assert list(derive.road_group(empty).fillna("<NA>")) == ["urban_street", "<NA>"]
+    assert list(derive.zone(pd.Series([1, 2, None])).fillna("<NA>")) == [
+        "interurban",
+        "urban",
+        "<NA>",
+    ]
+    for code in (15, 999):
+        with pytest.raises(ValueError, match=rf"TIPO_VIA codes with no group: \[{code}"):
+            derive.road_group(pd.Series([9, code]))
+    with pytest.raises(ValueError, match=r"ZONA_AGRUPADA codes with no group: \[3"):
+        derive.zone(pd.Series([1, 3]))
+    with pytest.raises(ValueError, match="TIPO_VIA"):
+        derive.add_fields(_frame().assign(TIPO_VIA=[1, 3, 6, 9, 14, 15]))
 
 
 def test_add_fields_keeps_the_canonical_columns_first() -> None:

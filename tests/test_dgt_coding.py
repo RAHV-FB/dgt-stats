@@ -4,7 +4,7 @@ processed table."""
 import pandas as pd
 import pytest
 
-from dgt_stats import dgt_coding, validate
+from dgt_stats import codes, dgt_coding, validate
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
 processed = pytest.mark.skipif(
@@ -394,6 +394,7 @@ def _detectors() -> pd.DataFrame:
         "street_crashes": 50,
         "street_coded_other": 0,
         "street_read_as_street": 0,
+        "street_owner_not_specified": 0,
         "state_road_crashes": 10,
         "state_road_coded_state": 9,
         "state_road_coded_off": 1,
@@ -405,6 +406,10 @@ def _detectors() -> pd.DataFrame:
         "placeholder_single": 0,
         "island_zero": 0,
         "island_empty": 100,
+        "visibility_other": 0,
+        "visibility_unknown": 60,
+        "visibility_not_specified": 20,
+        "visibility_other_unknown": False,
         "streets_coded_other": False,
         "state_roads_coded_other": False,
     }
@@ -481,9 +486,9 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
     assert recodes[
         ["community", "year", "coded_off", "before_max", "deaths_outside"]
     ].values.tolist() == [
-        ["Balearic Islands", 2019, 84, 5, 3],
-        ["Canary Islands", 2019, 128, 17, 1],
-        ["Navarre", 2019, 15, 1, 3],
+        ["Balearic Islands", 2019, 84, 7, 3],
+        ["Canary Islands", 2019, 129, 18, 1],
+        ["Navarre", 2019, 15, 2, 3],
     ]
     # The rises the rule reads: those above its factor are the ones it flags, and it leaves the
     # others, Murcia's of 2025 and Extremadura's of 2019 the largest, unflagged.
@@ -498,17 +503,32 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
     assert unflagged.loc[
         ("Murcia", 2025), ["numbered_crashes", "coded_off", "before_max"]
     ].tolist() == [
-        610,
-        92,
+        781,
+        93,
         47,
     ]
-    assert unflagged.loc[("Extremadura", 2019), ["coded_off", "before_max"]].tolist() == [20, 9]
+    assert unflagged.loc[("Extremadura", 2019), ["coded_off", "before_max"]].tolist() == [23, 9]
     assert (rises.coded_off >= dgt_coding.OWNER_RECODE_MIN).all()
     assert (rises.coded_off > rises.before_max).all()
     junctions = pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv")
     recodings = dgt_coding.recodings_by_year(frame)
     checks = dgt_coding.detector_checks(table, junctions, recodings)
-    assert len(checks) == 9 and all(checks.values())
+    assert len(checks) == 10 and all(checks.values())
+    # The visibility code for other restrictions stands for "unknown" in the Catalan records of
+    # 2021 and from 2023, on a third or more of their crashes and on few anywhere else.
+    other = table[table.visibility_other_unknown.astype(bool)]
+    assert sorted(zip(other.province_name, other.year, strict=True)) == [
+        (name, year) for name in catalan for year in (2021, 2023, 2024, 2025)
+    ]
+    assert (other.visibility_other / other.crashes).between(0.32, 0.46).all()
+    rest = table[~table.visibility_other_unknown.astype(bool)]
+    assert (rest.visibility_other / rest.crashes).max() < 0.03 < codes.OTHER_CODE_SHARE
+    # The owner "not specified" on a street is the Catalan records' of 2021 but for a few crashes.
+    unowned = table.assign(catalan=table.community.eq("Catalonia")).pivot_table(
+        index="year", columns="catalan", values="street_owner_not_specified", aggfunc="sum"
+    )
+    assert unowned[True][unowned[True] > 0].to_dict() == {2021: 13_279}
+    assert unowned[False][unowned[False] > 0].to_dict() == {2021: 1, 2024: 28}
     # A record outside Catalonia with the same placeholders is counted in its province, as no
     # crash, and stops the build.
     madrid = frame.index[(frame.ANYO == 2025) & (frame.COD_PROVINCIA == 28)][0]
@@ -540,6 +560,15 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
     assert not all(dgt_coding.detector_checks(table, junctions, blank).values())
     back = recodings.assign(rondes_read_interurban=0)
     assert not all(dgt_coding.detector_checks(table, junctions, back).values())
+    # Or one Catalan province's visibility coded as in its other years.
+    one = table.copy()
+    one.loc[(one.province == 25) & (one.year == 2025), "visibility_other_unknown"] = False
+    failed = [
+        claim
+        for claim, holds in dgt_coding.detector_checks(one, junctions, recodings).items()
+        if not holds
+    ]
+    assert len(failed) == 1 and "visibility code" in failed[0]
     # Or the Catalan records' crashes on urban crossings back at the year before's share.
     usual = recodings.copy()
     usual.loc[usual.year == 2025, "catalan_named_urban_crossing"] = 889
@@ -549,6 +578,29 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
         if not holds
     ]
     assert len(failed) == 1 and "urban crossings" in failed[0]
+
+
+@processed
+def test_barcelonas_records_swap_one_lighting_code_for_another_in_april_2017() -> None:
+    """The city's crashes in the dark under artificial light go from the code for light on (4) to
+    the code for light not on (5) in one month, and Spain's count of the second rises with them."""
+    city = dgt_coding.city_coding(dgt_coding.read())
+    assert dgt_coding.city_lighting_change(city) == (2017, 4)
+    rows = city.set_index("year")
+    assert rows.dark_lit.loc[2016:2018].tolist() == [2_438, 799, 11]
+    assert rows.dark_not_lit.loc[2016:2018].tolist() == [7, 1_675, 2_420]
+    outside = rows.spain_dark_not_lit - rows.dark_not_lit
+    assert outside.loc[2016:2018].tolist() == [1_342, 1_317, 1_267]
+    # The change is read only while one code replaces the other: records that went back to the
+    # first code for a year, or changed twice, stop the build.
+    back = city.copy()
+    back.loc[back.year == 2020, ["dark_lit", "dark_not_lit"]] = [1_487, 5]
+    with pytest.raises(ValueError, match="do not swap"):
+        dgt_coding.city_lighting_change(back)
+    twice = city.copy()
+    twice.loc[twice.year == 2021, "dark_lit_months"] = 6
+    with pytest.raises(ValueError, match="not in one year"):
+        dgt_coding.city_lighting_change(twice)
 
 
 @processed
