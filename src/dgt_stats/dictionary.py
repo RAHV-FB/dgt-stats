@@ -2872,7 +2872,7 @@ TABLES: dict[str, Table] = {
             "year": "Calendar year.",
             "street_crashes": "Crashes in the street zone.",
             "street_coded_urban_street": "Of them, coded as an urban street.",
-            "street_coded_other": "Of them, coded 14, 'other'.",
+            "street_coded_other": "Of street_crashes, coded 14, 'other'.",
             "recoded": "Crashes the model reads as urban streets instead.",
             "recoded_province_years": "Province-years in which it does.",
         },
