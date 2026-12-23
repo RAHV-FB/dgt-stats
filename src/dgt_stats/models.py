@@ -4,8 +4,8 @@ The design is main effects only, built by hand from the ordered categoricals of
 :mod:`dgt_stats.features` (reference level dropped), fitted by iteratively reweighted least squares
 with cluster-robust covariance by province. Zone and road type describe one location between them,
 and the locations are read from the same model refitted with the two as one factor
-(:func:`fit_locations`), so that each rests on its own crashes. The fits take about half a minute on
-the full table and live behind ``scripts/model.py``, which writes the result tables the site reads.
+(:func:`fit_locations`), so that each rests on its own crashes. The fits live behind
+``scripts/model.py`` (about four minutes in CI), which writes the result tables the site reads.
 """
 
 from __future__ import annotations
