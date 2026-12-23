@@ -559,9 +559,9 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   requires both to match the committed copies byte for byte.
 - No step writes the hand-written documents. `tests/test_docs.py` checks their layout and links, the
   README's questions against `FINDINGS.md`, the quotations of rule 1 and of the EMEF 2021 report,
-  the page names, the order of the scripts, and many of the numbers that a committed table or a
-  constant of the code also holds. A few other tests pin single statements. Nothing else checks the
-  documents' sentences against the code.
+  the page names, the scripts with their order and steps, the files and tables listed, and many of
+  the numbers that a committed table or a constant of the code also holds. A few other tests pin
+  single statements. Nothing else checks the documents' sentences against the code.
 - `pytest` runs the reconciliation, the data-contract, analysis, document and site tests.
   `pytest -m slow` checks every raw file against its checksum in `data/raw/manifest.csv`; CI does so
   before the pipeline. In CI a test that skips because a layer or table is missing fails instead
