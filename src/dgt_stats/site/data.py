@@ -175,7 +175,7 @@ def _definitions() -> str:
             "Injury crash",
             "A crash on a public road in which at least one person is killed or injured. The "
             "national records and series of DGT, Spain's traffic authority, count only injury "
-            "crashes, and its definition counts an injured person who was not in hospital for "
+            "crashes, and DGT's definition counts an injured person who was not in hospital for "
             "more than 24 hours only if the health services attended them. Barcelona's crash "
             "table also holds crashes the "
             f"Guàrdia Urbana attended in which nobody was hurt ({_fmt_int(no_victim)} in its "
