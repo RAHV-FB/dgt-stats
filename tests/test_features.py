@@ -663,7 +663,7 @@ def test_the_city_rules_find_a_jump_of_the_junction_flag_and_a_filled_hour() -> 
         [
             # A fall from half to a fifth of the crashes at a junction: 150 crashes moved. The
             # year after, no smaller than the first but short of the size the jump asks for, is
-            # not judged; the third is low again.
+            # not judged; the third is low again; the last lies as low on too few crashes.
             _city_years(
                 "28079",
                 {
@@ -671,8 +671,11 @@ def test_the_city_rules_find_a_jump_of_the_junction_flag_and_a_filled_hour() -> 
                     2017: (500, 100, 5, 0),
                     2018: (299, 150, 5, 0),
                     2019: (400, 90, 5, 0),
+                    2020: (299, 60, 5, 0),
                 },
             ),
+            # The same fall over a year without a row: no change from the year before to judge.
+            _city_years("30030", {2016: (500, 250, 5, 0), 2018: (500, 100, 5, 0)}),
             # A change of fourteen points, and one of twenty on too few crashes.
             _city_years("41091", {2016: (900, 450, 9, 0), 2017: (900, 324, 9, 0)}),
             _city_years("48044", {2016: (299, 150, 3, 0), 2017: (299, 90, 3, 0)}),
@@ -699,6 +702,7 @@ def test_the_city_rules_find_a_jump_of_the_junction_flag_and_a_filled_hour() -> 
     assert list(rows.index[rows.junction_jump]) == [("28079", 2017)]
     assert rows.loc[("28079", 2017), "junction_change"] == pytest.approx(-0.3)
     assert np.isnan(rows.loc[("28079", 2016), "junction_change"])
+    assert np.isnan(rows.loc[("30030", 2018), "junction_change"])
     # Low: the years with enough crashes that lie the threshold or more below the city's highest.
     assert list(rows.index[rows.junction_low]) == [("28079", 2017), ("28079", 2019)]
     assert list(rows.index[rows.hour_filled]) == [("48020", 2016)]
