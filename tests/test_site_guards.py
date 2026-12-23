@@ -959,7 +959,7 @@ def _to_cars(group: str, measure: str, period: str, column: str, value: float) -
     return set_rows("q6_ratios_by_year", rows, column, value)
 
 
-def _all_years(group: str, measure: str, column: str, value: float) -> TableChange:
+def _all_years(group: str, measure: str, column: str, value: object) -> TableChange:
     rows = {"group": group, "measure": measure, "pooled": True}
     return set_rows("q6_ratios_by_year", rows, column, value)
 
@@ -971,6 +971,17 @@ def _vehicle(group: str, column: str, value: object) -> TableChange:
 def _killed(group: str, column: str, value: object) -> TableChange:
     rows = {"group": group, "measure": "occupant_deaths"}
     return set_rows("q6_rates_2022", rows, column, value)
+
+
+# The buses' kilometres, and the rate and the ratio to cars over them, were each kilometre counted
+# once for every one of ten people aboard.
+TEN_ABOARD: dict[str, TableChange] = {
+    "kilometres": _killed("bus", "vehicle_km", lambda rows: rows.vehicle_km * 10),
+    "rate": _killed("bus", "per_billion_km", lambda rows: rows.per_billion_km / 10),
+    "ratio": _all_years(
+        "bus", "occupant_deaths", "ratio_per_bn_km", lambda rows: rows.ratio_per_bn_km / 10
+    ),
+}
 
 
 VEHICLES: list[Case] = [
@@ -1017,21 +1028,21 @@ VEHICLES: list[Case] = [
         [_killed("moped", "most_killed_in_one_crash", 20)],
         "more than half the bus occupants killed in the year compared here died in one crash",
     ),
-    # The deaths are over the vehicles' kilometres, not over those their occupants travelled: a
-    # bus carrying ten people would have a tenth of the rate, and so of the ratio to cars.
+    # The deaths are over the vehicles' kilometres, not over those their occupants travelled.
+    # Counted per person in both tables alike, only the fleet's kilometres tell them apart.
     (
         vehicles._facts,
-        [_killed("bus", "per_billion_km", 0.48)],
+        list(TEN_ABOARD.values()),
         "are per kilometre driven by the vehicles, the fleet times its mean",
     ),
     (
         vehicles._facts,
-        [_killed("bus", "vehicle_km", 2.7e10), _killed("bus", "per_billion_km", 0.48)],
+        [TEN_ABOARD["rate"]],
         "are per kilometre driven by the vehicles, the fleet times its mean",
     ),
     (
         vehicles._facts,
-        [_all_years("bus", "occupant_deaths", "ratio_per_bn_km", 0.1)],
+        [TEN_ABOARD["ratio"]],
         "are per kilometre driven by the vehicles, the fleet times its mean",
     ),
     (
