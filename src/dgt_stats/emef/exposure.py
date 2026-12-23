@@ -8,15 +8,16 @@ drove that day is not necessarily a regular driver, and one who did not may be o
 
 **Kilometres.** From 2021, each car-driver trip's straight-line distance is the mean of the
 fitted distance model within the trip's band (:mod:`distance`, the driving model, fitted on the
-banded trips of every edition from 2021), times 1.45, the road-to-straight-line ratio the EMEF
-2021 distance report measured for driving trips. The distance itself, which the files give from
-2025, is not used, so that every edition is estimated alike; :func:`band_validation` sets the
-model's distances against it. A trip that combines car driving with walking only is counted in
-full; a trip that combines it with public transport or another vehicle counts for half its
-distance in the central estimate (the car leg is not recorded), and for nothing or all of it in two
-of the alternatives (:data:`TRIP_VARIANTS`). Before 2021 the files have no distance band, so the
-distance is the same model's mean given the trip's duration, flows and the respondent's age
-without the band: *modelled*, not measured, and labelled so.
+banded trips of every edition from 2021), times 1.45, the ratio of the mean road distance to the
+mean straight-line distance that the EMEF 2021 distance report gives for driving trips
+(:mod:`distance` says where the report is and why it is not archived). The distance itself, which
+the files give from 2025, is not used, so that every edition is estimated alike;
+:func:`band_validation` sets the model's distances against it. A trip that combines car driving
+with walking only is counted in full; a trip that combines it with public transport or another
+vehicle counts for half its distance in the central estimate (the car leg is not recorded), and
+for nothing or all of it in two of the alternatives (:data:`TRIP_VARIANTS`). Before 2021 the
+files have no distance band, so the distance is the same model's mean given the trip's duration,
+flows and the respondent's age without the band: *modelled*, not measured, and labelled so.
 
 **Trips without a band.** From 2021, about 1% of car-driver trips have no band; most go to or
 from places outside the survey area and many are long (in 2021-2025, 183 of the 703 lasted three
@@ -51,12 +52,15 @@ clustering above the respondent and the calibration of the weights are not refle
 intervals are probably too narrow.
 
 **Publication.** Every table applies the survey's own rule (:mod:`publication`): an estimate
-resting on fewer than 20 sample observations (respondents, drivers or trips, whichever the cell
-counts) is left empty, with its sample count kept. The profiles carried to Spain
+resting on fewer than 20 sample observations is left empty, with its sample count kept. The
+observations are respondents, respondents who drove, or, in :func:`band_validation` and
+:func:`imputation_check`, trips. The profiles carried to Spain
 (:func:`dgt_stats.exposure_risk.national.emef_profile`) raise instead, since a profile with an
 empty cell gives no share of the kilometres at all. The Barcelona working-day rates
-(``risk_barcelona_rates``) carry no sample count; a test checks that each of their denominators
-rests on at least 20 respondents.
+(``risk_barcelona_rates``) carry the number of respondents with kilometres behind each of them,
+and :func:`dgt_stats.exposure_risk.barcelona.rates` raises if one rests on fewer than 20; the
+rates on the latest edition alone (``risk_barcelona_latest_survey``) leave such a rate empty, with
+its count kept.
 """
 
 from __future__ import annotations
@@ -511,7 +515,8 @@ MIDPOINTS: dict[str, dict[int, float]] = {
 }
 # Mobility professionals' trips in the course of work are counted but not described. If a share of
 # them were car-driver trips of the group's mean car-driver length, these are the extra
-# kilometres; professionals commute as car drivers in about half of cases (vans most of the rest).
+# kilometres; professionals travel to work as car drivers in about 45% of cases and in a van or
+# lorry in about a fifth (2023-2025, weighted).
 PROFESSIONAL_CAR_SHARES: tuple[float, ...] = (0.25, 0.5)
 # Employed residents aged 65 and over: the census of 1 January 2024 counts 67,143 in Catalonia
 # (Idescat; data/raw/idescat/idescat_census_2024_activity_release.html).

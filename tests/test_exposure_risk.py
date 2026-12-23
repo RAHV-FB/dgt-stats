@@ -864,7 +864,7 @@ def test_no_published_emef_cell_rests_on_fewer_than_twenty_observations() -> Non
         assert rows.loc[rows[sample] < minimum, share].isna().all(), share
     # The profiles carried to Spain, whose shares feed every per-km table and the driver risk
     # comparison: every cell of every EMEF profile rests on the minimum of respondents who drove.
-    frame, _ = national._emef_frame()
+    frame, _ = national.emef_respondents()
     drivers = frame[frame.drove]
     cells = [drivers.groupby(["sex", "age4"]).size()]
     for zones in exposure.AREAS.values():

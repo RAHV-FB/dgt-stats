@@ -192,10 +192,14 @@ def _professional_column(fraction: float) -> str:
 
 
 @cache
-def _emef_frame(
+def emef_respondents(
     area: str | None = None,
     years: tuple[int, ...] = exposure.CONTEMPORARY_YEARS,
 ) -> tuple[pd.DataFrame, np.ndarray]:
+    """The EMEF's respondents of ``years``, in the whole province or in one of
+    ``exposure.AREAS``, with the reference day's car-driver km under each treatment of the trips,
+    and the bootstrap factors of their weights. The result is cached: callers must not change
+    it."""
     frame = _person_frame()
     frame = frame[frame.year.isin(years)]
     if area is not None:
@@ -214,7 +218,7 @@ def emef_profile(
     Under the survey's publication rule (:mod:`dgt_stats.emef.publication`) every cell must rest
     on at least 20 respondents who drove; a profile with a smaller cell raises, since leaving the
     cell empty would leave the profile no share of the kilometres for that group."""
-    frame, factors = _emef_frame(area, years)
+    frame, factors = emef_respondents(area, years)
     out = {}
     for sex in SEXES:
         for group in GROUPS:
@@ -350,7 +354,7 @@ def edm_profile() -> dict:
     province of Barcelona for profiles A and A2, slightly older than Spain's), carried to Spain
     as it stands. Standardising it would need the 75+/65-74 ratio that each split assumes and
     would no longer give 65-74 and 75+ km that add up to the unsplit 65+ km; for profile A,
-    under the Madrid split, it would lower the 65+, 65-74 and 75+ ratios by under 1%. The
+    under the Madrid split, it would lower the 65+, 65-74 and 75+ ratios by about 1.3%. The
     four sub-area profiles are split between 65-74 and 75+ with the province's population
     (:func:`_older_mean_population`), an approximation: no population by single age is
     archived for Barcelona city or the other sub-areas. The drivers page says which profile is
@@ -447,8 +451,8 @@ def _average_profile_crossed() -> dict:
     bootstrap i with the Madrid survey's household bootstrap j, the EMEF's 65+ km being split at
     75 with Madrid resample j's ratio. Crossing the two independent surveys gives 300 x 300
     cells instead of 300 pairs, so the interval ends of the 75+ estimate carry Monte Carlo errors
-    as small as Method A's; a Madrid split drawn along the second axis then uses the same
-    households as the Madrid half of the profile in every cell."""
+    of the same order as Method A's (``risk_older_split``); a Madrid split drawn along the second
+    axis then uses the same households as the Madrid half of the profile in every cell."""
     emef, madrid = emef_profile(), edm_profile()
     ratios = edm2018.older_ratio_replicates()
     spain = population_by_group().set_index(["sex", "group"]).population
