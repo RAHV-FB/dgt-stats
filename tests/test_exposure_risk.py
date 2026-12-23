@@ -913,7 +913,7 @@ def test_the_barcelona_comparison_on_the_latest_survey_edition_alone(city_rates_
     frame = barcelona.city_person_day((year,))
     assert set(frame.year) == {year}
     # Under the survey's rule a rate on fewer than 20 respondents with kilometres is left empty,
-    # its count kept: at 18-29, the inside-city kilometres; every ratio it enters goes with it.
+    # its count kept: at 18-29, the inside-city version alone; every ratio it enters goes with it.
     small = latest.respondents_with_km < publication.MIN_SAMPLE_OBSERVATIONS
     assert small.sum() == 1
     row = latest[small].iloc[0]

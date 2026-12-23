@@ -20,6 +20,7 @@ from dgt_stats import (
     summaries,
 )
 from dgt_stats.emef import exposure as emef_exposure
+from dgt_stats.emef import variables as emef_variables
 from dgt_stats.exposure_risk import barcelona as city_design
 from dgt_stats.exposure_risk import national
 from dgt_stats.exposure_risk import ranges as alternatives
@@ -219,6 +220,30 @@ def test_sources_date_the_mobility_survey_by_its_microdata(built: Path) -> None:
         "of residents aged 16 and over (of the area of the ATM's integrated fares to 2018, of the "
         "province of Barcelona since 2019):"
     ) in text.replace("&#x27;", "'")
+
+
+def test_sources_say_which_editions_give_the_survey_s_distances_and_kilometres(
+    built: Path,
+) -> None:
+    # Not every edition holds a distance, and the kilometres are not those of every edition: the
+    # trips carry a band of straight-line distance from one year on, the model of the trips
+    # without one is fitted on them, and only the latest editions' respondents give the profile.
+    text = _plain((built / "sources.html").read_text(encoding="utf-8"))
+    first = emef_variables.DISTANCE_FROM
+    editions = emef_exposure.CONTEMPORARY_YEARS
+    assert editions == tuple(range(editions[0], editions[-1] + 1)) and editions[0] > first
+    assert editions[-1] == max(emef_variables.YEARS) and first > min(emef_variables.YEARS)
+    assert (
+        "one row per respondent and per trip, with sex, age group and mode and, from "
+        f"{first}, the trip's straight-line distance in bands."
+    ) in text
+    assert (
+        "Car-driving kilometres by age, from the respondents of the "
+        f"{editions[0]}–{editions[-1]} editions, their trip distances estimated by a model fitted "
+        f"on every edition from {first}: the age profile behind the national rates per kilometre "
+        "by driver age, and the kilometres driven inside Barcelona city behind its working-day "
+        "rates."
+    ) in text
 
 
 def test_sources_give_the_census_tables_car_licence_holders_from_2015(built: Path) -> None:
@@ -1220,7 +1245,8 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     # of trip-distance treatments moved to the technical documentation. It rose again, to 17,200,
     # to say how the Madrid survey's kilometres differ from the EMEF's and at which setting of the
     # coverage table the ranges weight its parts; and to 17,300, to name every type of vehicle
-    # counted among all motor-vehicle drivers.
+    # counted among all motor-vehicle drivers and to state in that table the two assumptions its
+    # parts rest on.
     assert not re.search(r"<(?![a-zA-Z/!])", per_km)
     assert len(re.sub(r"<[^>]+>", "", per_km)) < 17_300
     # The coverage of DGT's kilometres: the working days' share and the table of its parts.
@@ -1231,12 +1257,32 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         f"the table gives the other parts, weekends and public holidays ({non_working} days) "
         "among them" in per_km
     )
-    # The assumption behind their share stands in their row.
-    least, most = (components._fmt_pct(ratio, 0) for ratio in national.NON_WORKING_RATIOS)
-    assert (
-        f"Weekends and public holidays (each day taken as {least} to {most} of a working day's "
-        "driving)" in _plain(per_km)
-    )
+    # No data size two of the parts: each rests on an assumption at either setting, and its row
+    # says which beside its kilometres and its share.
+    rows = {
+        components.html.unescape(name): cells
+        for name, cells in re.findall(r"<tr><th[^>]*>([^<]*)</th>(.*?)</tr>", per_km)
+    }
+    for part, label, assumed in (
+        (
+            "non-working days",
+            "Weekends and public holidays (each day assumed to carry {} or {} of a working day's "
+            "driving)",
+            national.NON_WORKING_RATIOS,
+        ),
+        (
+            "professionals' work driving",
+            "Work trips of people who drive for a living (counted, not described; {} or {} "
+            "assumed to be by car)",
+            emef_exposure.PROFESSIONAL_CAR_SHARES,
+        ),
+    ):
+        row = rows[label.format(*(components._fmt_pct(share, 0) for share in assumed))]
+        for setting in ("least", "most"):
+            km = parts.loc[part, f"bn_km_{setting}_explained"]
+            assert components._fmt_dec(km) in row, (part, setting)
+            share = parts.loc[part, f"share_{setting}_explained"]
+            assert components._fmt_pct(share, 0) in row, (part, setting)
     assert "What DGT&#x27;s kilometres are made of" in per_km or "What DGT's kilometres" in per_km
     # The two surveys measure driving differently, and the notes say how.
     assert "gives the same measure" not in per_km
@@ -1383,7 +1429,8 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     )
     # The latest survey edition alone, the crashes' year: the older drivers' ratio across the
     # five versions, the highest with its interval, which lies above 1 while every other version's
-    # includes 1 or starts at 1.0 as printed, and the young respondents too few to publish.
+    # includes 1 or starts at 1.0 as printed, and the one version of the five whose respondents
+    # at 18-29 are too few to publish.
     latest = pd.read_csv(TABLES_DIR / "risk_barcelona_latest_survey.csv")
     latest_older = latest[latest.age4 == "65+"].set_index("denominator")
     latest_top = latest_older.loc[latest_older.ratio_to_45_64.idxmax()]
@@ -1393,6 +1440,10 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         assert row.ratio_low < 1 < row.ratio_high or shown.startswith("1.0–"), name
     empty = latest[latest.suppressed]
     assert list(empty.age4) == ["18-29"] and empty.ratio_to_45_64.isna().all()
+    assert list(empty.denominator) == [city_design.VERSIONS[0]] == ["internal trips only"]
+    published = latest[(latest.age4 == "18-29") & ~latest.suppressed]
+    assert len(published) == latest.denominator.nunique() - 1 == 4
+    assert published.ratio_to_45_64.notna().all()
     # That edition alone raises the older drivers' ratio above its pooled value in every version
     # of the kilometres, and the notes say so beside it.
     pooled = older.ratio_to_45_64
@@ -1405,7 +1456,7 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         f"({latest_older.ratio_to_45_64.min():.1f}–{latest_older.ratio_to_45_64.max():.1f} "
         f"against {pooled.min():.1f}–{pooled.max():.1f}), highest counting each crossing trip in "
         f"full (interval {site_numbers.joint_interval(latest_top)}; the others include 1 or start "
-        f"at 1.0); at 18–29 the inside-city kilometres rest on "
+        f"at 1.0); at 18–29 the inside-city version rests on "
         f"{int(empty.respondents_with_km.iloc[0])} respondents, too few to publish"
     ) in bcn
     assert 'href="tables/risk_barcelona_latest_survey.csv"' in bcn
