@@ -253,6 +253,16 @@ def _count(value: int) -> str:
     return NUMBER_WORDS[value] if 0 <= value < len(NUMBER_WORDS) else _fmt_int(value)
 
 
+def _by_outcome(ratios: pd.Series) -> str:
+    """A level's odds ratio in each regression, and the regression that gives it none: '0.42 for a
+    death and 0.16 for a death or a hospitalisation', '2.41 for a death or a hospitalisation and
+    none for a death'."""
+    names = {"fatal": "a death", "serious": "a death or a hospitalisation"}
+    values = {name: float(ratios[outcome]) for outcome, name in names.items()}
+    given = [f"{value:.2f} for {name}" for name, value in values.items() if not math.isnan(value)]
+    return _join(given + [f"none for {name}" for name, v in values.items() if math.isnan(v)])
+
+
 def _gap(miss: float) -> str:
     """An observed share's relative gap from the fitted one, in words: so many per cent "more"
     or "less"."""
@@ -512,9 +522,6 @@ def _facts() -> SimpleNamespace:
         columns="outcome",
         values="odds_ratio_as_recorded",
     )
-    gone_lighting = as_recorded[
-        (as_recorded.predictor == "lighting") & (as_recorded.level == features.NOT_SPECIFIED)
-    ].set_index("outcome")
 
     # Barcelona city's crash type: the shares its records give "other crash type" and the rear-end
     # or chain collision among the crashes with a death or a hospital admission within 24 hours and
@@ -1043,6 +1050,13 @@ def _facts() -> SimpleNamespace:
             nuisance_unassessed.iloc[0].level,
         )
         == ("madrid_city_2016_2018", "weather", features.NOT_SPECIFIED),
+        "a missing-value level that one of those refits gives no odds ratio has crashes there, and "
+        "is left out of the fit": bool(
+            (
+                nuisance_unassessed.crashes_without[nuisance_unassessed.odds_ratio_without.isna()]
+                > 0
+            ).all()
+        ),
         "of those refits the urban-motorway zone without Madrid city moves most": (
             other_moves.iloc[0].regime,
             other_moves.iloc[0].predictor,
@@ -1280,12 +1294,13 @@ def _facts() -> SimpleNamespace:
         "either regression": set(recorded_terms.outcome) == set(features.OUTCOMES)
         and bool(recorded_terms.odds_ratio_as_recorded.notna().all())
         and cell_move < CELL_MOVE,
-        "read as recorded, the lighting's 'not specified' is a level of the regressions without an "
-        "interval, and left unread too few crashes remain for one": ("lighting", "not specified")
-        in {(p, v) for p, _, v in gone_levels.index}
-        and ("lighting", "not specified") not in set(fatal.index)
-        and set(gone_lighting.index) == set(features.OUTCOMES)
-        and bool(gone_lighting.or_low_as_recorded.isna().all()),
+        "read as recorded, the lighting's and the road surface's 'not specified' are levels of the "
+        "regressions without an interval, and left unread too few crashes remain for either": {
+            (predictor, level) for predictor, _, level in gone_levels.index
+        }
+        == {("lighting", features.NOT_SPECIFIED), ("surface", features.NOT_SPECIFIED)}
+        and set(gone_levels.columns) == set(features.OUTCOMES)
+        and bool(recorded_levels.or_low_as_recorded.isna().all()),
         "outside Catalonia the crashes with a death leave the weather and the road surface "
         "unrecorded less often than the others, by the recording rule's factor": all(
             bool(gaps[field]["all zones"].outcome_dependent)
@@ -2124,7 +2139,11 @@ def technical_notes(captions: dict[str, str]) -> str:
     flagged, cells = f.flagged, f.cells
     gap = flagged.unrecorded_share_other - flagged.unrecorded_share_severe
     example = flagged.loc[gap.idxmax()]
-    lighting = f.gone_lighting
+    read_as_recorded = ", and ".join(
+        f"the {str(label).lower()} “{level}” {'one' if i else 'has an odds ratio'} of "
+        f"{_by_outcome(ratios)}"
+        for i, ((_, label, level), ratios) in enumerate(f.gone_levels.iterrows())
+    )
     gone = _join(
         [f"the {str(label).lower()}'s “{level}”" for _, label, level in f.gone_levels.index]
     )
@@ -2207,10 +2226,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"either regression, by as much as {_fmt_pct(CELL_MOVE, 0)} "
         '(<a href="tables/q3_city_year_sensitivity.csv">odds ratios with those fields read as '
         "recorded</a>). Their unrecorded crashes went into the missing-value levels: read as "
-        "recorded, the lighting “not specified” has an odds ratio of "
-        f"{float(lighting.loc['fatal'].odds_ratio_as_recorded):.2f} for a death and "
-        f"{float(lighting.loc['serious'].odds_ratio_as_recorded):.2f} for a death or a "
-        "hospitalisation, both without an interval. Left "
+        f"recorded, {read_as_recorded}. These odds ratios have no interval. Left "
         f"unread, too few crashes remain at {gone} for levels of their own, and they are merged "
         "into the reference levels.</p>"
     )
@@ -2240,6 +2256,16 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{float(furthest.odds_ratio):.2f} to {float(furthest.odds_ratio_without):.2f} without "
         f"{features.REGIME_RECORDS[furthest.regime]}. "
     )
+    # A level that a refit leaves out has no move at all there.
+    without_ratio = f.nuisance_unassessed[f.nuisance_unassessed.odds_ratio_without.isna()]
+    for key, rows in without_ratio.groupby("regime", sort=False):
+        names = [
+            f"the {str(row.predictor_label).lower()} “{row.level}”" for row in rows.itertuples()
+        ]
+        nuisance_text += (
+            f"The refit without {features.REGIME_RECORDS[key]} leaves out {_join(names)}, which "
+            f"{'has' if len(rows) == 1 else 'have'} no odds ratio there. "
+        )
     location_moves, no_interval = f.location_moves, f.locations_unassessed
     outcome_names = {"fatal": "a death", "serious": "a death or a hospitalisation"}
 
