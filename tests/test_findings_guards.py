@@ -808,6 +808,11 @@ LEFT_TO_THE_PAGE: list[Case] = [
     ),
     (
         findings._factors,
+        [_speed_recorded("urban", {2015: 0.0395})],
+        "about half of the urban speed fall came that year",
+    ),
+    (
+        findings._factors,
         [_speed_recorded("urban", {2023: 0.034})],
         "urban speed fell again after the step",
     ),
