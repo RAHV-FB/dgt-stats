@@ -271,8 +271,8 @@ _SHARE_COLUMNS = {
     "unit": "What is counted: a crash or a person record.",
     "outcome": "The outcome whose share is given.",
     "dimension": "The breakdown the row belongs to (zone, crash type, road user and so on).",
-    "level": "The level of the breakdown: the file's own term, the English name of a group this "
-    "study has translated or formed, or the word blank where the file leaves the field empty.",
+    "level": "The level of the breakdown: the file's own term or the English name of a group this "
+    "study has translated or formed.",
     "n": "Units at this level (the denominator of the share).",
     "events": "Units at this level with the outcome (the numerator).",
     "label": "The level in English.",
@@ -3042,6 +3042,8 @@ TABLES: dict[str, Table] = {
         ("bcn",),
         {
             **_SHARE_COLUMNS,
+            "level": f"{_SHARE_COLUMNS['level']} A field the file leaves empty has the level not "
+            "recorded.",
             "n_incl_unrecorded": "n with the people whose outcome was not recorded counted in, "
             "as not seriously hurt.",
             "share_incl_unrecorded": "events ÷ n_incl_unrecorded.",
@@ -3052,7 +3054,11 @@ TABLES: dict[str, Table] = {
         "seriously hurt or killed, by crash type and other breakdowns. One row per breakdown and "
         "level.",
         ("bcn",),
-        dict(_SHARE_COLUMNS),
+        {
+            **_SHARE_COLUMNS,
+            "level": f"{_SHARE_COLUMNS['level']} A field the file leaves empty has the level "
+            "blank, not recorded, none recorded or none_recorded, depending on the breakdown.",
+        },
     ),
     "bcn_people_by_severity": Table(
         f"Person records of the Barcelona {_BCN_YEAR} crashes by role and injury severity: counts, not "

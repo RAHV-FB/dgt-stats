@@ -476,6 +476,19 @@ def test_the_definitions_name_the_keys_and_the_years_of_each_file() -> None:
     # are "blank", and every label is in English.
     shares = pd.read_csv(TABLES_DIR / "bcn_crash_severity_share.csv", keep_default_na=False)
     assert (shares.level != "").all() and (shares.label != "").all()
+    # The definitions give the names the level of an empty field has in each Barcelona file; the
+    # Catalan file leaves none of its breakdowns' fields empty.
+    empty = {"blank", "not recorded", "none recorded", "none_recorded"}
+    assert empty <= values("bcn_crash_severity_share", "level")
+    assert values("bcn_person_severity_share", "level") & empty == {"not recorded"}
+    assert not values("cat_fatal_share", "level") & empty
+    said = "A field the file leaves empty has the level "
+    assert (
+        f"{said}blank, not recorded, none recorded or none_recorded, "
+        in columns["bcn_crash_severity_share"]["level"]
+    )
+    assert columns["bcn_person_severity_share"]["level"].endswith(f"{said}not recorded.")
+    assert "empty" not in columns["cat_fatal_share"]["level"]
     # The fuel measure's segments start later than the others'.
     first = pd.read_csv(TABLES_DIR / "longrun_segments.csv").groupby("measure").start.min()
     assert first["road_fuel"] > first["count"]
