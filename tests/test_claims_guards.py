@@ -418,9 +418,9 @@ def test_catalonia_says_how_the_citys_lit_streets_are_coded(captions: dict[str, 
     page = _text(regional.page_catalonia(captions))
     assert (
         "From 2017 the file codes nearly all night crashes on Barcelona city's lit streets as under "
-        "inadequate lighting, and none before (coding breaks); without those streets the shares are "
-        f"{elsewhere[0]:.1f}% under adequate lighting, still the lowest, and {elsewhere[1]:.1f}% "
-        f"rather than {100 * poor.share:.1f}% under inadequate lighting."
+        "inadequate lighting, and none before ( coding breaks ); without those streets the shares "
+        f"are {elsewhere[0]:.1f}% under adequate lighting, still the lowest, and "
+        f"{elsewhere[1]:.1f}% rather than {100 * poor.share:.1f}% under inadequate lighting."
     ) in page
 
 

@@ -1235,7 +1235,7 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     least, most = (components._fmt_pct(ratio, 0) for ratio in national.NON_WORKING_RATIOS)
     assert (
         f"Weekends and public holidays (each day taken as {least} to {most} of a working day's "
-        "driving)" in _visible(per_km)
+        "driving)" in _plain(per_km)
     )
     assert "What DGT&#x27;s kilometres are made of" in per_km or "What DGT's kilometres" in per_km
     # The two surveys measure driving differently, and the notes say how.
