@@ -1540,7 +1540,8 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     )
     motor = motor.loc[("motor", "18+", "deaths_per_million_licences")]
     assert (
-        f"{motor.ratio:.2f} times as often as women per licence holder "
+        "Across them the gaps per licence holder are wider: men were killed "
+        f"{motor.ratio:.2f} times as often as women "
         f"({min(driver_risk.SEX_POOL_YEARS)}–{max(driver_risk.SEX_POOL_YEARS)}; 95% interval "
         f"{motor.low:.2f}–{motor.high:.2f})"
     ) in per_km
