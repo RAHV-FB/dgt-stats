@@ -20,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from dgt_stats import figures, labels, policy, summaries
+from dgt_stats import figures, io_traffic, labels, policy, risk_trends, summaries
 from dgt_stats.microdata.common import wilson
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
 from dgt_stats.severity_model import AVERAGE_BASE, CITY_CODED_POOR, WORKED_EXAMPLES
@@ -36,6 +36,7 @@ from dgt_stats.site import (
     regional,
     seasons,
     severity,
+    tool_crashes,
     vehicles,
 )
 from dgt_stats.site import policy as policy_page
@@ -674,3 +675,75 @@ def test_every_page_opens_with_a_summary_of_ninety_words_at_most(pages: dict[str
             lengths[slug] = len(_text(text).split())
     too_long = {slug: words for slug, words in lengths.items() if words > SUMMARY_WORDS}
     assert not too_long
+
+
+def test_the_policy_page_gives_the_estimated_deaths_among_its_limits(
+    pages: dict[str, str],
+) -> None:
+    """DGT counted deaths within 30 days only after the window closed, so every one the page reads
+    is an estimate."""
+    licence = policy.INTERVENTIONS["points_licence"]
+    assert licence.post_end.year < risk_trends.DEATHS_30D_COUNTED_FROM
+    limits = re.findall(r'<aside class="limit".*?</aside>', pages["policy"], re.S)
+    (limit,) = [text for text in map(_text, limits) if "DGT estimated the deaths" in text]
+    assert f"window, {licence.pre_start:%B %Y} to {licence.post_end:%B %Y}," in limit
+    assert f"it has counted them only since {risk_trends.DEATHS_30D_COUNTED_FROM}." in limit
+
+
+def test_the_drivers_page_names_its_exposure_as_distance(pages: dict[str, str]) -> None:
+    assert (
+        "Exposure here is distance: per hour at the wheel the ratios would differ, as the minutes "
+        "driven per kilometre, estimated from the Barcelona-area survey, differ by age and sex."
+    ) in _text(pages["drivers"])
+
+
+def test_the_factors_page_ranks_the_road_types_by_their_estimated_ratios(
+    pages: dict[str, str],
+) -> None:
+    ratios = _table("speed_severity_pooled").set_index("road_type").rate_ratio.drop("adjusted")
+    assert (ratios.idxmax(), ratios.idxmin()) == ("urban", "dual_carriageway")
+    page = _text(pages["factors"])
+    assert "The estimated ratio was largest on urban streets, where" in page
+    assert ", and smallest on dual carriageways, where it is not clearly above one (" in page
+
+
+def test_the_home_page_lists_what_the_crash_explorer_shows(pages: dict[str, str]) -> None:
+    counts = dict(tool_crashes.OUTCOMES)
+    assert counts["deaths"].startswith("Deaths ")
+    *others, last = [label.lower() for _, label in tool_crashes.BREAKDOWNS]
+    assert (
+        f"crash statistics explorer shows Spain's recorded {counts['crashes'].lower()}, "
+        f"{counts['fatal'].lower()} and deaths by {', '.join(others)} and {last}."
+    ) in _text(pages["index"])
+
+
+def test_the_severity_figure_is_described_by_its_groups_and_their_intervals(
+    pages: dict[str, str],
+) -> None:
+    groups = _table("sev_calibration")
+    drawn = groups[groups.estimator.isin(("model", "road_x_crash_table"))]
+    assert drawn.mean_predicted.between(drawn.observed_low, drawn.observed_high).all()
+    alt = re.search(r'alt="(Dot chart of the observed share[^"]*)"', pages["severity-models"])
+    assert html.unescape(alt.group(1)).endswith(
+        "; every group's prediction lies within the 95% interval of the share observed."
+    )
+
+
+def test_the_speed_figure_cites_each_source_for_the_years_it_reads(tmp_path: Path) -> None:
+    """DGT's report, which counts the crashes with a factor recorded, starts before the years the
+    comparison pools; the crash records, which give the totals by road type, run on after them."""
+    written: dict[str, str] = {}
+    figures._factor_figures(tmp_path, written, _table)
+    caption = written["f1_speed_severity"]
+    assert caption == components.read_captions()["f1_speed_severity"]
+    (pooled,) = _table("speed_severity_pooled").year.unique()
+    counted = _table("factor_shares").year
+    assert (
+        f" Source: DGT, {labels.SPEED_REPORT_NAME} {counted.min()}–{counted.max()}; "
+        f"DGT, {labels.MICRODATA_NAME} {pooled.replace('-', '–')}. n = " in caption
+    )
+
+
+def test_the_road_traffic_table_is_cited_by_the_number_its_reader_looks_for() -> None:
+    """The file writes its title in capitals, the captions in running text."""
+    assert io_traffic.ROAD_TRAFFIC_TABLE == labels.ROAD_TRAFFIC_TABLE.upper()

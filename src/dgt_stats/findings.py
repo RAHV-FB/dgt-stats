@@ -204,7 +204,7 @@ def _long_run() -> list[str]:
             "ordinary year-to-year variation ("
             f"{_signed(hosp_fuel.ratio_low_yty - 1)} to {_signed(hosp_fuel.ratio_high_yty - 1)}), "
             f"but not once the {long_run.WORDS[len(long_run.SINCE_ROWS)]} comparisons made are "
-            "allowed for; without riders of personal mobility and other vehicles, "
+            "allowed for; without riders of personal mobility and “other” vehicles, "
             f"{_fmt_pct(f.without.ratio_to_base - 1, 1)} "
             f"({_signed(f.without.ratio_low_yty - 1)} to "
             f"{_signed(f.without.ratio_high_yty - 1)}), within it. The two are "
@@ -692,7 +692,7 @@ def _circumstances() -> list[str]:
         "the outcome, Barcelona city's the "
         f"crash type and {severity._count(f.cells.city.nunique())} cities' street records "
         f"{severity._fields_or(f.cell_fields)} in a year or two; the regressions read none of "
-        "these, nor the Catalan weather.",
+        "them there, nor the Catalan weather.",
     )
 
 
