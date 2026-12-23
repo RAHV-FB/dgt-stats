@@ -34,6 +34,17 @@ crash:
   so no road-user contrast is written from an urban base (:func:`_variants`);
 * *province*: Barcelona, Girona, Lleida or Tarragona.
 
+A value the file gives as not specified ("Sense especificar") is read as its field's reference
+level: daylight, fine weather or a dry surface; for the crash type, as "other". A posted limit
+that cannot be right (0 or 99 km/h, say) is read as none recorded. A handful of crashes have such
+a value and none of them was fatal, so no term for it could be estimated
+(:func:`unspecified_values` counts them).
+
+The file codes the surface and the lighting unreliably, and differently from one year to another
+(:func:`condition_coding`): since 2012, for one, most crashes in rain on interurban roads are
+coded as on a dry surface. The miscoding does not follow the outcome beyond chance, as the owner
+field's does, so both inputs stay in; :func:`sensitivity` refits the model without them.
+
 Police judgements of what influenced the crash, whether a driver fled, the date and the fog field
 (recorded present in a tenth of urban crashes) are left out.
 
@@ -61,6 +72,7 @@ combinations of inputs.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -79,6 +91,9 @@ VALIDATION_SPAN = 2
 C_EXPONENTS: tuple[int, ...] = tuple(range(-6, 4))
 C_LIMITS = (1e-4, 1e3)
 N_BOOTSTRAP = 500
+# The four fits on part of the crashes (:func:`stability`) take fewer draws each, which keeps the
+# step short.
+N_BOOTSTRAP_STABILITY = 200
 
 # --------------------------------------------------------------------------- inputs
 
@@ -122,9 +137,9 @@ EXCLUDED_ROADS = ("conventional_owner_other", "conventional_owner_blank")
 CRASH_TYPES: dict[str, str] = {
     "pedestrian_struck": "Pedestrian struck",
     "head_on": "Head-on collision",
-    "side_impact": "Side or angle collision",
+    "side_impact": "Front-side collision",
     "rear_end": "Rear-end collision",
-    "sideswipe": "Sideswipe",
+    "sideswipe": "Side collision",
     "run_off_road": "Ran off the road",
     "fixed_object": "Hit an object on the road",
     "fall": "Rider or occupant fell (no collision)",
@@ -179,10 +194,8 @@ USERS: dict[str, str] = {
     "heavy_vehicle": "A heavy vehicle (lorry, bus)",
     "other_unit": "Another vehicle (tram, tractor, other)",
 }
-# The road users without a vehicle's body around them, and a term that the published model does
-# not have: a heavy vehicle together with one of them (:func:`additivity`, :func:`sensitivity`).
+# The road users without a vehicle's body around them.
 VULNERABLE_USERS = ("pedestrian", "bicycle", "moped", "motorcycle")
-HEAVY_WITH_VULNERABLE = "heavy_vehicle_with_vulnerable_user"
 
 CATEGORICAL: dict[str, dict[str, str]] = {
     "crash_type": CRASH_TYPES,
@@ -424,6 +437,43 @@ def specification_columns(specification: str = "common", provinces: bool = True)
     return columns
 
 
+def _involved(scenarios: pd.DataFrame, *users: str) -> np.ndarray:
+    """Whether at least one of ``users`` is involved in each crash."""
+    return (scenarios[list(users)].to_numpy() == 1).any(axis=1)
+
+
+def _front_side_of_two(scenarios: pd.DataFrame) -> np.ndarray:
+    """The front-side collisions of two vehicles with no pedestrian or rider involved."""
+    return (
+        (scenarios.crash_type.astype(str).to_numpy() == "side_impact")
+        & (scenarios.units.astype(str).to_numpy() == "2")
+        & ~_involved(scenarios, *VULNERABLE_USERS)
+    )
+
+
+# Combinations of inputs that the published model has no term for: with one, a combination goes
+# with more or less than its inputs' terms add up to. :func:`additivity` tests the first and
+# :func:`sensitivity` refits the model with each. A column names the zone and the combination, as
+# in "interurban:front_side_two_cars".
+HEAVY_WITH_VULNERABLE = "heavy_vehicle_with_vulnerable_user"
+FRONT_SIDE_CARS = "front_side_two_cars"
+FRONT_SIDE_VEHICLES = "front_side_two_vehicles"
+FRONT_SIDE_WITH_HEAVY = "front_side_two_vehicles_one_heavy"
+COMBINATIONS: dict[str, Callable[[pd.DataFrame], np.ndarray]] = {
+    HEAVY_WITH_VULNERABLE: lambda s: (
+        _involved(s, "heavy_vehicle") & _involved(s, *VULNERABLE_USERS)
+    ),
+    # Two units, a car or van among them and no other road user: both are cars or vans.
+    FRONT_SIDE_CARS: lambda s: (
+        _front_side_of_two(s)
+        & _involved(s, "light_vehicle")
+        & ~_involved(s, "heavy_vehicle", "other_unit")
+    ),
+    FRONT_SIDE_VEHICLES: _front_side_of_two,
+    FRONT_SIDE_WITH_HEAVY: lambda s: _front_side_of_two(s) & _involved(s, "heavy_vehicle"),
+}
+
+
 def design_matrix(scenarios: pd.DataFrame, columns: list[str] | None = None) -> np.ndarray:
     """The 0/1 design of each scenario; one row of 0/1 per scenario."""
     columns = columns or design_columns()
@@ -443,14 +493,13 @@ def design_matrix(scenarios: pd.DataFrame, columns: list[str] | None = None) -> 
             continue
         prefix, term = column.split(":", 1)
         in_zone = np.ones(len(scenarios), bool) if prefix == "all" else zones == prefix
-        if term == HEAVY_WITH_VULNERABLE:
-            vulnerable = (scenarios[list(VULNERABLE_USERS)].to_numpy() == 1).any(axis=1)
-            x[:, j] = in_zone & (scenarios.heavy_vehicle.to_numpy() == 1) & vulnerable
+        if term in COMBINATIONS:
+            x[:, j] = in_zone & COMBINATIONS[term](scenarios)
         elif "=" in term:
             name, level = term.split("=", 1)
             x[:, j] = in_zone & (scenarios[name].astype(str).to_numpy() == level)
         else:
-            x[:, j] = in_zone & (scenarios[term].to_numpy() == 1)
+            x[:, j] = in_zone & _involved(scenarios, term)
     return x
 
 
@@ -922,14 +971,17 @@ def predict_chosen(
 # nested_rolling checks.
 ROLLING_TEST_YEARS: tuple[int, ...] = tuple(range(2016, 2024))
 # The benchmark table, declared before the test: fatal shares by road and crash type. A second
-# table also splits by whether a heavy vehicle was involved, the largest contrast of any input the
-# first leaves out, which was picked after results on every year had been seen: it shows how much
-# of the model's lead a single further column takes.
+# table also splits by whether a heavy vehicle was involved, which the model associates with about
+# twice the fatal share. That input was picked after results on every year had been seen: the
+# table shows how much of the model's lead a single further column takes.
 TABLE_KEYS = ("road", "crash_type")
 HEAVY_TABLE_KEYS = (*TABLE_KEYS, "heavy_vehicle")
 
 
 def _trees(seed: int = SEED):
+    """Gradient-boosted trees on the model's inputs, with settings set in advance. Each fit stops
+    adding rounds, at most 250, once ten in a row bring no gain on a random tenth of its training
+    crashes: scikit-learn's default for this many crashes, written out here."""
     from sklearn.compose import ColumnTransformer
     from sklearn.ensemble import HistGradientBoostingClassifier
     from sklearn.pipeline import Pipeline
@@ -953,6 +1005,9 @@ def _trees(seed: int = SEED):
         min_samples_leaf=40,
         l2_regularization=1.0,
         max_iter=250,
+        early_stopping=True,
+        validation_fraction=0.1,
+        n_iter_no_change=10,
         random_state=seed,
     )
     return Pipeline([("prep", prep), ("model", model)])
@@ -1001,10 +1056,10 @@ def nested_rolling(rec: Records | None = None, comparators: bool = True) -> Nest
     two, score those two), the model is refitted on all years before ``t`` and predicts ``t``.
     The table of fatal shares by road and crash type is fitted on the same years. With
     ``comparators``, also the table that splits by heavy vehicle as well, gradient-boosted trees
-    on the same inputs (fixed settings, fitted on the same years), the model chosen by the same
-    rule without the option of province intercepts, and the crashes left out for their owner
-    field, scored by each year's fit under each rule of ``LEFT_OUT_NETWORKS`` for placing them on
-    a network."""
+    on the same inputs and years (settings set in advance; at most 250 rounds, stopped early on a
+    random tenth of each year's training crashes), the model chosen by the same rule without the
+    option of province intercepts, and the crashes left out for their owner field, scored by each
+    year's fit under each rule of ``LEFT_OUT_NETWORKS`` for placing them on a network."""
     rec = rec or records()
     if rec.years.max() != ROLLING_TEST_YEARS[-1]:
         raise ValueError(
@@ -1065,7 +1120,10 @@ def geography(rec: Records | None = None) -> pd.DataFrame:
     """How the model and the road x crash-type table hold in places they were not
     fitted on: each demarcation predicted from the other three, and Barcelona city's urban
     streets predicted from the urban streets of the rest of Catalonia (all years). Every choice
-    is made by :func:`select` on the training crashes alone."""
+    is made by :func:`select` on the training crashes alone, and every test here is fitted
+    without province intercepts: a demarcation left out has none to learn. Barcelona city's
+    streets could have one, from the rest of the province; the test of the whole city in
+    :func:`severity_tests.held_out_tests` keeps it."""
     from dgt_stats.metrics import scores, wilson
 
     rec = rec or records()
@@ -1083,7 +1141,6 @@ def geography(rec: Records | None = None) -> pd.DataFrame:
     )
     out = []
     for label, train, test in rows:
-        # A province left out has no intercept of its own to learn, so the test uses none.
         choice, _ = select(rec, train, provinces=False, label=label)
         predictions = {
             "model": predict_chosen(rec, choice, train, test),
@@ -1157,8 +1214,10 @@ def scenario_frame(scenario: dict[str, object]) -> pd.DataFrame:
 
 # --------------------------------------------------------------------------- findings
 
-# A reference crash: two vehicles colliding side-on on a regional conventional road, in daylight,
-# fine and dry, between junctions, no posted limit recorded, late morning, a car or van involved.
+# The reference crash: a front-side collision between two cars or vans on a regional conventional
+# road, in daylight, fine and dry, between junctions, no posted limit recorded, late morning. The
+# model puts collisions of this kind too low (:func:`nearest_crashes`), which raises every ratio to
+# the reference; :func:`sensitivity` refits it with terms for them.
 REFERENCE_SCENARIO: dict[str, object] = {
     "road": "conventional_regional",
     "province": REFERENCE_PROVINCE,
@@ -1173,20 +1232,48 @@ REFERENCE_SCENARIO: dict[str, object] = {
     "light_vehicle": 1,
 }
 URBAN_REFERENCE: dict[str, object] = REFERENCE_SCENARIO | {"road": "urban_street"}
+# The base of the rows that average over the crashes a model was fitted on instead of starting
+# from a reference crash.
+AVERAGE_BASE = "every fitted crash"
+# The changes of the interurban reference crash that the model page quotes, as (input, level). The
+# reference is in daylight at 10:00-13:59, so a change of the hour or of the lighting alone would
+# describe conditions that cannot go together, and one to heavy rain would rest on a single crash
+# recorded in that light and at that time; none of them is quoted.
+WORKED_EXAMPLES: tuple[tuple[str, str], ...] = (
+    ("users", "heavy_vehicle"),
+    ("crash_type", "run_off_road"),
+    ("crash_type", "pedestrian_struck"),
+    ("crash_type", "head_on"),
+    ("junction", "junction"),
+    ("speed_limit", "40_50"),
+    ("road", "urban_street"),
+)
+# What a change of the reference crash brings with it, so that no row describes a crash that
+# cannot happen or hardly ever does: a pedestrian struck involves a pedestrian; most run-offs,
+# collisions with an object and falls in the records involve one vehicle; and the road is wet in
+# rain and in hail or snow.
+IMPLIED: dict[tuple[str, str], dict[str, object]] = {
+    ("crash_type", "pedestrian_struck"): {"pedestrian": 1},
+    ("crash_type", "run_off_road"): {"units": "1"},
+    ("crash_type", "fixed_object"): {"units": "1"},
+    ("crash_type", "fall"): {"units": "1"},
+    ("weather", "light_rain"): {"surface": "wet"},
+    ("weather", "heavy_rain_snow"): {"surface": "wet"},
+}
 
 
 def _variants(base: dict[str, object]) -> list[tuple[str, str, dict[str, object]]]:
-    """``base`` with one input changed at a time. A lighting term is the same at every time of
-    day, so a change such as night at 10:00-13:59 keeps its row although the two are
-    inconsistent: the contrasts compare the model's terms one at a time, and the support columns
-    of :func:`scenario_contrasts` count how many recorded crashes are like each row.
+    """``base`` with one circumstance changed at a time, and with it what the change implies
+    (``IMPLIED``). A lighting term is the same at every time of day, so a change such as night at
+    10:00-13:59 keeps its row although the two are inconsistent: the contrasts compare the model's
+    terms one at a time, and the support columns of :func:`scenario_contrasts` count how many
+    recorded crashes have each changed level in the base's light and hours.
 
     The road users enter as flags whose terms add up. On urban streets the records reject that for
-    heavy vehicles: a heavy vehicle goes with a much higher fatal share when a pedestrian,
-    cyclist, moped or motorcycle is involved, and with none between motor vehicles alone
-    (:func:`additivity`). A road-user row from an urban base, such as a lorry added to a collision
-    between two cars, would carry the urban average to crashes it does not describe, so none is
-    written."""
+    heavy vehicles: with a pedestrian, cyclist, moped or motorcycle involved, a heavy vehicle goes
+    with a higher fatal share than the terms add up to (:func:`additivity`). A road-user row from
+    an urban base, such as a lorry added to a collision between two cars, would carry the average
+    of unlike urban crashes to one kind of them, so none is written."""
     out = []
     zone = ROADS[str(base["road"])][1]
     for road, (_, road_zone) in ROADS.items():
@@ -1202,10 +1289,7 @@ def _variants(base: dict[str, object]) -> list[tuple[str, str, dict[str, object]
         for level in levels:
             if level == base[name] or name == "units":
                 continue
-            scenario = base | {name: level}
-            if level == "pedestrian_struck":
-                scenario = scenario | {"pedestrian": 1}
-            out.append((name, level, scenario))
+            out.append((name, level, base | {name: level} | IMPLIED.get((name, level), {})))
     for user in USERS:
         if user == "light_vehicle" or zone == "urban":
             continue
@@ -1216,9 +1300,10 @@ def _variants(base: dict[str, object]) -> list[tuple[str, str, dict[str, object]
 def _support(
     scenarios: pd.DataFrame, base: dict[str, object], name: str, level: str
 ) -> tuple[int, int]:
-    """How many recorded crashes are like a row of :func:`scenario_contrasts`: those with the
-    changed level (on the changed road, or in the base's zone), and of them those that also share
-    the base's lighting and time of day, the two inputs that only some combinations allow."""
+    """How many recorded crashes have the changed level of a row of :func:`scenario_contrasts` (on
+    the changed road, or in the base's zone), and how many of them also share the base's lighting
+    and time of day, the two inputs that only some combinations allow. Their crash type, number of
+    vehicles and road users may differ from the row's; :func:`nearest_crashes` matches those."""
     zones = zone_of(scenarios.road).to_numpy()
     if name == "road":
         with_level = (scenarios.road == level).to_numpy()
@@ -1240,10 +1325,12 @@ def scenario_contrasts(
     base: dict[str, object],
     scenarios: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Predicted fatal share of ``base`` and of each one-input change, and the ratio of the two,
-    with the intervals of :func:`prediction_interval` and :func:`contrast`; given the fitted
-    crashes' ``scenarios``, also how many of them are like each row (:func:`_support`).
-    Associations between modelled scenarios, not effects."""
+    """Predicted fatal share of ``base`` and of each change of it (:func:`_variants`), and the
+    ratio of the two, with the intervals of :func:`prediction_interval` and :func:`contrast`;
+    given the fitted crashes' ``scenarios``, also how many of them have each changed level
+    (:func:`_support`). Every row is the regression's estimate, that of a road through a town too,
+    even where the published model gives such crashes the average of their province. Associations
+    between modelled scenarios, not effects."""
     variants = _variants(base)
     frames = [scenario_frame(base)] + [scenario_frame(s) for _, _, s in variants]
     x = design_matrix(pd.concat(frames, ignore_index=True), fitted.columns)
@@ -1259,6 +1346,8 @@ def scenario_contrasts(
                 "probability_low": low[i],
                 "probability_high": high[i],
                 "base_probability": point[0],
+                "base_probability_low": low[0],
+                "base_probability_high": high[0],
                 "ratio": compared["ratio"],
                 "ratio_low": compared["ratio_low"],
                 "ratio_high": compared["ratio_high"],
@@ -1296,6 +1385,48 @@ def standardised_contrast(
     }
 
 
+# The inputs that make a recorded crash one of the kind a scenario describes, besides its zone.
+KIND_OF_CRASH = ("crash_type", "junction", "units", *USERS)
+
+
+def nearest_crashes(rec: Records, estimates: np.ndarray) -> pd.DataFrame:
+    """The recorded crashes nearest the interurban reference crash and each worked example, beside
+    the model's mean estimate (``estimates``, one per crash of ``rec``) for the same crashes.
+
+    Nearest means the same zone, crash type, position at a junction, number of vehicles and road
+    users, and the changed level where it is none of these, such as a posted limit. The road, the
+    province, the light, the weather, the surface and the hour are as recorded: with all of them
+    held too, one or two crashes would be left. A model mean outside the 95% interval of the
+    recorded share says that the model puts that kind of crash too high or too low."""
+    from dgt_stats.metrics import wilson
+
+    scenarios = {(name, level): s for name, level, s in _variants(REFERENCE_SCENARIO)}
+    crashes = {("reference", "reference"): REFERENCE_SCENARIO}
+    crashes |= {example: scenarios[example] for example in WORKED_EXAMPLES}
+    rows = []
+    for (name, level), scenario in crashes.items():
+        wanted = scenario_frame(scenario).iloc[0]
+        changed = [name] if name in rec.scenarios and name not in KIND_OF_CRASH else []
+        like = rec.zones == ROADS[str(scenario["road"])][1]
+        for column in (*KIND_OF_CRASH, *changed):
+            like &= rec.scenarios[column].astype(str).to_numpy() == str(wanted[column])
+        n, k = int(like.sum()), int(rec.y[like].sum())
+        low, high = wilson(k, n)
+        rows.append(
+            {
+                "input": name,
+                "level": level,
+                "crashes": n,
+                "fatal": k,
+                "fatal_share": k / n,
+                "fatal_share_low": low,
+                "fatal_share_high": high,
+                "model_mean": float(estimates[like].mean()),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 # Fitted without a penalty for the likelihood-ratio test of :func:`additivity`: at this C the
 # penalty no longer changes the log-likelihood to the precision shown.
 UNPENALISED_C = 1e6
@@ -1304,16 +1435,26 @@ UNPENALISED_C = 1e6
 def additivity(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
     """Whether a heavy vehicle's term adds to the other road users' terms as the model assumes.
 
-    For each zone, the fatal share of crashes with and without a heavy vehicle among those with a
-    pedestrian, cyclist, moped or motorcycle involved and among those without; and the
-    likelihood-ratio test of one term for a heavy vehicle together with such a road user in that
-    zone, added to the published design, both fits without a penalty."""
+    For each zone, the fatal share of crashes with and without a heavy vehicle: among those with a
+    pedestrian, cyclist, moped or motorcycle involved, and among those without, the crashes of one
+    vehicle apart from the collisions of two or more, whose shares differ whether or not a heavy
+    vehicle is involved. And the likelihood-ratio test of one term for a heavy vehicle together
+    with such a road user in that zone, added to the published design, both fits without a
+    penalty."""
     from scipy import stats
+
+    from dgt_stats.metrics import share_ratio, wilson
 
     rec = rec or records()
     columns, x = rec.design(choice.specification, choice.provinces)
-    vulnerable = (rec.scenarios[list(VULNERABLE_USERS)].to_numpy() == 1).any(axis=1)
-    heavy = rec.scenarios.heavy_vehicle.to_numpy() == 1
+    vulnerable = _involved(rec.scenarios, *VULNERABLE_USERS)
+    heavy = _involved(rec.scenarios, "heavy_vehicle")
+    alone = rec.scenarios.units.astype(str).to_numpy() == "1"
+    groups = [
+        (True, "any", vulnerable),
+        (False, "one", ~vulnerable & alone),
+        (False, "two or more", ~vulnerable & ~alone),
+    ]
 
     def log_likelihood(extra: list[str]) -> float:
         design = np.hstack([x, design_matrix(rec.scenarios, extra)]) if extra else x
@@ -1325,20 +1466,32 @@ def additivity(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
     rows = []
     for zone in DEVIATION_ZONES:
         statistic = 2 * (log_likelihood([f"{zone}:{HEAVY_WITH_VULNERABLE}"]) - baseline)
-        for with_vulnerable in (True, False):
-            group = (rec.zones == zone) & (vulnerable == with_vulnerable)
-            with_heavy, without = group & heavy, group & ~heavy
+        for with_vulnerable, units, crashes in groups:
+            group = (rec.zones == zone) & crashes
+            row: dict[str, object] = {
+                "zone": zone,
+                "vulnerable_user": with_vulnerable,
+                "units": units,
+            }
+            counts = []
+            for name, part in (("with", group & heavy), ("without", group & ~heavy)):
+                n, k = int(part.sum()), int(rec.y[part].sum())
+                low, high = wilson(k, n)
+                counts += [k, n]
+                row |= {
+                    f"crashes_{name}_heavy_vehicle": n,
+                    f"fatal_{name}_heavy_vehicle": k,
+                    f"share_{name}_heavy_vehicle": k / n,
+                    f"share_{name}_heavy_vehicle_low": low,
+                    f"share_{name}_heavy_vehicle_high": high,
+                }
+            ratio, ratio_low, ratio_high = share_ratio(*counts)
             rows.append(
-                {
-                    "zone": zone,
-                    "vulnerable_user": with_vulnerable,
-                    "crashes_with_heavy_vehicle": int(with_heavy.sum()),
-                    "fatal_with_heavy_vehicle": int(rec.y[with_heavy].sum()),
-                    "crashes_without_heavy_vehicle": int(without.sum()),
-                    "fatal_without_heavy_vehicle": int(rec.y[without].sum()),
-                    "share_with_heavy_vehicle": float(rec.y[with_heavy].mean()),
-                    "share_without_heavy_vehicle": float(rec.y[without].mean()),
-                    "ratio": float(rec.y[with_heavy].mean() / rec.y[without].mean()),
+                row
+                | {
+                    "ratio": ratio,
+                    "ratio_low": ratio_low,
+                    "ratio_high": ratio_high,
                     "likelihood_ratio": statistic,
                     "p_value": float(stats.chi2.sf(statistic, 1)),
                 }
@@ -1346,41 +1499,86 @@ def additivity(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def average_contrast(
+    fitted: Fitted, covariance: np.ndarray, scenarios: pd.DataFrame, user: str = "heavy_vehicle"
+) -> dict[str, object]:
+    """:func:`standardised_contrast` as a row of the contrast tables."""
+    return {"base": AVERAGE_BASE, "input": "users", "level": user} | standardised_contrast(
+        fitted, covariance, scenarios, user
+    )
+
+
+# The variants of :func:`sensitivity`, as the ``variant`` column of ``sev_sensitivity`` names them,
+# beside the ways of keeping the crashes left out (``LEFT_OUT_HANDLINGS``).
+PUBLISHED = "published"
+WITH_HEAVY_AND_VULNERABLE = "with a term for a heavy vehicle together with a vulnerable road user"
+WITH_FRONT_SIDE_CARS = (
+    "with a term for a front-side collision between two cars or vans on an interurban road"
+)
+WITH_FRONT_SIDE_VEHICLES = (
+    "with terms for a front-side collision between two vehicles on an interurban road, with no "
+    "pedestrian or rider, and for a heavy vehicle in it"
+)
+WITHOUT_SURFACE_AND_LIGHTING = "without road surface and lighting"
+OTHER_SPECIFICATION = "the other specification at its own best penalty"
+UNRELIABLE_INPUTS = ("surface", "lighting")
+
+
 def sensitivity(choice: Choice, other_c: float, rec: Records | None = None) -> pd.DataFrame:
-    """The contrasts from the interurban reference crash when one choice is made otherwise, each
-    model refitted on every year with the published penalty: the crashes left out for their owner
-    field kept in each of the ways of ``LEFT_OUT_HANDLINGS``; a term for a heavy vehicle together
-    with a pedestrian, cyclist, moped or motorcycle in each zone (:func:`additivity`); and the
-    other specification at its own best penalty ``other_c`` on the published validation years.
-    Point estimates, beside the published model's."""
+    """The contrasts from the interurban reference crash, and a heavy vehicle's averaged over the
+    crashes fitted, when one choice is made otherwise. Each model is refitted on every year with
+    the published penalty: with the crashes left out for their owner field kept in each of the
+    ways of ``LEFT_OUT_HANDLINGS``; with a term for a heavy vehicle together with a pedestrian,
+    cyclist, moped or motorcycle in each zone (:func:`additivity`); with terms, written in two
+    ways, for the reference crash's kind of collision, which the published form puts too low
+    (:func:`nearest_crashes`); without the two inputs that the file codes unreliably
+    (:func:`condition_coding`); and in the other specification, at its own best penalty ``other_c``
+    on the published validation years. Point estimates, beside the published model's.
+
+    No term is added to the published model: each was found on every year, the test years
+    included."""
     rec = rec or records()
     other = next(s for s in SPECIFICATIONS if s != choice.specification)
-    interaction = [f"{zone}:{HEAVY_WITH_VULNERABLE}" for zone in DEVIATION_ZONES]
-    variants: dict[str, tuple[Records, str, float, list[str]]] = {
-        "published": (rec, choice.specification, choice.c, []),
+    columns = choice.columns
+    unreliable = tuple(f"{name}=" for name in UNRELIABLE_INPUTS)
+    refits: dict[str, tuple[Records, list[str]]] = {
+        PUBLISHED: (rec, columns),
         **{
-            label: (records_keeping(keep, network), choice.specification, choice.c, [])
+            label: (records_keeping(keep, network), columns)
             for label, (keep, network) in LEFT_OUT_HANDLINGS.items()
         },
-        "with a term for a heavy vehicle together with a vulnerable road user": (
+        WITH_HEAVY_AND_VULNERABLE: (
             rec,
-            choice.specification,
-            choice.c,
-            interaction,
+            columns + [f"{zone}:{HEAVY_WITH_VULNERABLE}" for zone in DEVIATION_ZONES],
         ),
-        "the other specification at its own best penalty": (rec, other, other_c, []),
+        WITH_FRONT_SIDE_CARS: (rec, columns + [f"interurban:{FRONT_SIDE_CARS}"]),
+        WITH_FRONT_SIDE_VEHICLES: (
+            rec,
+            columns + [f"interurban:{FRONT_SIDE_VEHICLES}", f"interurban:{FRONT_SIDE_WITH_HEAVY}"],
+        ),
+        WITHOUT_SURFACE_AND_LIGHTING: (
+            rec,
+            [col for col in columns if not col.split(":", 1)[-1].startswith(unreliable)],
+        ),
+        OTHER_SPECIFICATION: (rec, specification_columns(other, choice.provinces)),
     }
     tables = []
-    for label, (records_, specification, c, extra) in variants.items():
-        columns = specification_columns(specification, choice.provinces) + extra
-        fitted = fit_logistic(design_matrix(records_.scenarios, columns), records_.y, c, columns)
-        table = scenario_contrasts(
-            fitted, np.zeros((len(columns), len(columns))), REFERENCE_SCENARIO
+    for label, (records_, design) in refits.items():
+        alternative = label == OTHER_SPECIFICATION
+        c = other_c if alternative else choice.c
+        fitted = fit_logistic(design_matrix(records_.scenarios, design), records_.y, c, design)
+        no_covariance = np.zeros((len(design), len(design)))
+        table = scenario_contrasts(fitted, no_covariance, REFERENCE_SCENARIO)
+        if label == WITHOUT_SURFACE_AND_LIGHTING:  # which says nothing of either
+            table = table[~table.input.isin(UNRELIABLE_INPUTS)]
+        average = average_contrast(fitted, no_covariance, records_.scenarios)
+        table = pd.concat(
+            [table.assign(base="interurban"), pd.DataFrame([average])], ignore_index=True
         )
         tables.append(
-            table[["input", "level", "probability", "base_probability", "ratio"]].assign(
+            table[["base", "input", "level", "probability", "base_probability", "ratio"]].assign(
                 variant=label,
-                specification=specification,
+                specification=other if alternative else choice.specification,
                 c=c,
                 crashes=len(records_.y),
                 fatal=int(records_.y.sum()),
@@ -1392,8 +1590,9 @@ def sensitivity(choice: Choice, other_c: float, rec: Records | None = None) -> p
 
 
 def stability(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
-    """Key contrasts from models fitted separately on two periods, the halves of the file's years,
-    and on two areas, with the published model's specification and penalty."""
+    """Key contrasts, and a heavy vehicle's averaged over the crashes fitted, from models fitted
+    separately on two periods, the halves of the file's years, and on two areas, with the published
+    model's specification and penalty."""
     rec = rec or records()
     years, y, frame = rec.years, rec.y, rec.frame
     first, last = years.min(), years.max()
@@ -1409,14 +1608,17 @@ def stability(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
     rows = []
     for label, mask in splits.items():
         fitted = fit_logistic(x[mask], y[mask], c, columns)
-        covariance = np.cov(bootstrap_draws(x[mask], y[mask], c, columns, n_boot=200), rowvar=False)
+        draws = bootstrap_draws(x[mask], y[mask], c, columns, n_boot=N_BOOTSTRAP_STABILITY)
+        covariance = np.cov(draws, rowvar=False)
         for base_name, base in (("interurban", REFERENCE_SCENARIO), ("urban", URBAN_REFERENCE)):
             table = scenario_contrasts(fitted, covariance, base)
             table.insert(0, "base", base_name)
-            table.insert(0, "subset", label)
-            table["crashes"] = int(mask.sum())
-            rows.append(table)
-    return pd.concat(rows, ignore_index=True)
+            rows.append(table.assign(subset=label, crashes=int(mask.sum())))
+        average = average_contrast(fitted, covariance, rec.scenarios[mask])
+        del average["crashes_with_level"]
+        rows.append(pd.DataFrame([average]).assign(subset=label, crashes=int(mask.sum())))
+    out = pd.concat(rows, ignore_index=True)
+    return out[["subset", *[col for col in out.columns if col != "subset"]]]
 
 
 # --------------------------------------------------------------------------- road-type coding
@@ -1463,6 +1665,87 @@ def road_coding_check(choice: Choice) -> pd.DataFrame:
     return table[["input", "level", "probability", "base_probability", "ratio"]].assign(
         crashes=len(y), fatal=int(y.sum())
     )
+
+
+# --------------------------------------------------------------------------- other coding
+
+# What :func:`condition_coding` counts, as the ``check`` column of ``sev_condition_coding`` says.
+RAIN_CODED_DRY = "in rain on interurban roads: surface coded as dry"
+NIGHT_CODED_DAY = "from 01:00 to 04:59: lighting coded as daylight"
+CITY_CODED_POOR = "at night on Barcelona city's lit streets: lighting coded as poor"
+
+
+def condition_coding() -> pd.DataFrame:
+    """How the file codes the road surface and the lighting, by year, over all its crashes.
+
+    Three groups of crashes, and those of each that are coded in a way that the rest of the record
+    contradicts or that changes from one year to another: crashes in rain on interurban roads,
+    coded as on a dry surface; crashes from 01:00 to 04:59, when it is dark all year, coded as in
+    daylight; and night crashes on Barcelona city's lit streets, coded as poorly lit. Each count is
+    also given for the fatal crashes, which shows whether the coding follows the outcome, and for
+    the crashes the model is fitted on."""
+    from dgt_stats.microdata import catalonia
+
+    frame = catalonia.read()
+    road = road_of(frame)
+    city = (road == "urban_street") & (frame.municipality == "Barcelona")
+    adequate, poor = (
+        frame.D_LLUMINOSITAT == f"De nit, il·luminació artificial {level}"
+        for level in ("suficient", "insuficient")
+    )
+    checks = {
+        RAIN_CODED_DRY: (
+            (frame.D_SUBZONA == "Carretera")
+            & frame.D_CLIMATOLOGIA.isin(["Pluja dèbil", "Pluja forta"]),
+            frame.D_SUPERFICIE == "Sec i net",
+        ),
+        NIGHT_CODED_DAY: (
+            frame.hour.between(1, 4).fillna(False).astype(bool),
+            frame.D_LLUMINOSITAT.isin(["De dia, dia clar", "De dia, dia fosc"]),
+        ),
+        CITY_CODED_POOR: (city & (adequate | poor), poor),
+    }
+    of_which = {
+        "crashes": pd.Series(True, index=frame.index),
+        "fatal": frame.fatal == 1,
+        "fitted": ~road.isin(EXCLUDED_ROADS),
+    }
+    rows = []
+    for check, (group, coded) in checks.items():
+        for year in sorted(frame.year.unique()):
+            row: dict[str, object] = {"check": check, "year": int(year)}
+            for name, part in of_which.items():
+                counted = group & part & (frame.year == year)
+                row[name] = int(counted.sum())
+                row[f"{name}_coded_so"] = int((counted & coded).sum())
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+# The values by which the file says that a field was not specified, or that cannot be right: the
+# field, the value and the levels it is read into.
+_UNSPECIFIED = {
+    "lighting": ("D_LLUMINOSITAT", "Sense especificar", _LIGHT),
+    "weather": ("D_CLIMATOLOGIA", "Sense especificar", _WEATHER),
+    "surface": ("D_SUPERFICIE", "Sense especificar", _SURFACE),
+    "crash_type": ("D_SUBTIPUS_ACCIDENT", "Sense Especificar", _CRASH),
+    "speed_limit": ("speed_limit_category", "posted, implausible value", _LIMIT),
+}
+ANY_UNSPECIFIED = "any of these"
+
+
+def unspecified_values(rec: Records | None = None) -> pd.DataFrame:
+    """The fitted crashes with a field the file gives as not specified, or with a posted limit
+    that cannot be right, and the level of the input each is read as; and the crashes with any of
+    them, each counted once."""
+    rec = rec or records()
+    rows, found = [], np.zeros(len(rec.y), dtype=bool)
+    for name, (column, value, levels) in _UNSPECIFIED.items():
+        given = (rec.frame[column] == value).to_numpy()
+        found |= given
+        rows.append((name, value, levels[value], int(given.sum()), int(rec.y[given].sum())))
+    rows.append((ANY_UNSPECIFIED, "", "", int(found.sum()), int(rec.y[found].sum())))
+    return pd.DataFrame(rows, columns=["input", "recorded_as", "read_as", "crashes", "fatal"])
 
 
 def contrast(

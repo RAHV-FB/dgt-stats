@@ -45,3 +45,17 @@ def test_wilson_interval_stays_inside_zero_and_one() -> None:
     assert (low == 0.0).all() and (high > 0).all() and (high < 1).all()
     low, high = wilson(totals, totals)
     assert (high == 1.0).all() and (low > 0).all() and (low < 1).all()
+
+
+def test_the_ratio_of_two_shares_has_an_interval_that_turns_with_it() -> None:
+    ratio, low, high = metrics.share_ratio(30, 100, 60, 400)
+    assert ratio == pytest.approx(2.0)
+    # The interval is symmetric on the logarithm, and the other way round it is its inverse.
+    assert low * high == pytest.approx(ratio**2) and low < ratio < high
+    other_way = metrics.share_ratio(60, 400, 30, 100)
+    assert other_way == pytest.approx((1 / ratio, 1 / high, 1 / low))
+    # Its spread is that of the delta method: 1/k - 1/n of each share, added up.
+    spread = 1.96 * np.sqrt(1 / 30 - 1 / 100 + 1 / 60 - 1 / 400)
+    assert np.log(high / ratio) == pytest.approx(spread)
+    with pytest.raises(ValueError, match="an event on both sides"):
+        metrics.share_ratio(0, 100, 60, 400)

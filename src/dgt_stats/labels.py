@@ -50,7 +50,7 @@ ROAD_TRAFFIC_TABLE = "tabla 1.2.14"
 ENGLISH: dict[str, dict[str, str]] = {
     "TIPO_ACCIDENTE": {
         "1": "Head-on collision",
-        "2": "Head-on/side collision",
+        "2": "Front-side collision",
         "3": "Side collision",
         "4": "Rear-end collision",
         "5": "Multiple or chain collision",

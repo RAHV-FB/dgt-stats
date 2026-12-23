@@ -348,6 +348,214 @@ def test_the_severity_model_refuses_a_value_it_does_not_know(
         severity_model.scenarios_from_records(frame)
 
 
+def _scenarios(*changes: dict[str, object]) -> pd.DataFrame:
+    """The interurban reference crash with each set of changes, as recoded crashes."""
+    from dgt_stats import severity_model
+
+    return pd.concat(
+        [
+            severity_model.scenario_frame(severity_model.REFERENCE_SCENARIO | change)
+            for change in changes
+        ],
+        ignore_index=True,
+    )
+
+
+@pytest.mark.parametrize("name", ["REFERENCE_SCENARIO", "URBAN_REFERENCE"])
+def test_each_change_of_the_reference_crash_is_a_crash_that_can_happen(name: str) -> None:
+    from dgt_stats import severity_model
+
+    base = getattr(severity_model, name)
+    variants = {(input_, level): s for input_, level, s in severity_model._variants(base)}
+    assert set(severity_model.IMPLIED) <= set(variants)
+    for (input_, level), scenario in variants.items():
+        changed = {key for key in scenario if scenario[key] != base.get(key)}
+        named = level if input_ == "users" else input_
+        implied = severity_model.IMPLIED.get((input_, level), {})
+        # One circumstance changes, and with it only what it implies.
+        assert changed == {named} | set(implied), (input_, level)
+    # A pedestrian struck involves one, one car alone runs off the road, and rain wets it.
+    assert variants[("crash_type", "pedestrian_struck")]["pedestrian"] == 1
+    for level in ("run_off_road", "fixed_object", "fall"):
+        assert variants[("crash_type", level)]["units"] == "1", level
+    for level in ("light_rain", "heavy_rain_snow"):
+        assert variants[("weather", level)]["surface"] == "wet", level
+    # From an urban crash no road user is added; the page's examples start from the other one.
+    users = {level for input_, level in variants if input_ == "users"}
+    assert bool(users) == (name == "REFERENCE_SCENARIO")
+    if name == "REFERENCE_SCENARIO":
+        assert set(severity_model.WORKED_EXAMPLES) <= set(variants)
+
+
+def test_the_added_terms_pick_out_the_crashes_they_name() -> None:
+    from dgt_stats import severity_model as sev
+
+    crashes = {
+        "two cars": {},
+        "two cars, within a junction": {"junction": "junction"},
+        "a car and a lorry": {"heavy_vehicle": 1},
+        "two lorries": {"light_vehicle": 0, "heavy_vehicle": 1},
+        "a car and a tractor": {"other_unit": 1},
+        "a car and a motorcycle": {"motorcycle": 1},
+        "a lorry and a cyclist": {"light_vehicle": 0, "heavy_vehicle": 1, "bicycle": 1},
+        "three cars": {"units": "3"},
+        "two cars head-on": {"crash_type": "head_on"},
+        "two cars on an urban street": {"road": "urban_street"},
+    }
+    terms = (sev.FRONT_SIDE_CARS, sev.FRONT_SIDE_VEHICLES, sev.FRONT_SIDE_WITH_HEAVY)
+    columns = [f"interurban:{term}" for term in terms]
+    columns += [f"{zone}:{sev.HEAVY_WITH_VULNERABLE}" for zone in ("interurban", "urban")]
+    x = sev.design_matrix(_scenarios(*crashes.values()), columns)
+    picked = {
+        column: {crash for crash, on in zip(crashes, x[:, j]) if on}
+        for j, column in enumerate(columns)
+    }
+    cars, vehicles, heavy, with_vulnerable, urban = picked.values()
+    assert cars == {"two cars", "two cars, within a junction"}
+    assert vehicles == cars | {"a car and a lorry", "two lorries", "a car and a tractor"}
+    assert heavy == {"a car and a lorry", "two lorries"}
+    assert with_vulnerable == {"a lorry and a cyclist"} and not urban
+    # None of them is in the published design.
+    published = sev.specification_columns("by_zone")
+    assert not {c.split(":", 1)[-1] for c in published} & set(sev.COMBINATIONS)
+
+
+def test_the_nearest_crashes_are_of_the_same_kind_as_the_row() -> None:
+    from dgt_stats import severity_model as sev
+
+    # Four crashes like the reference in kind, on another road, in another province, at night and
+    # in rain; one of each worked example; and three that differ in what must match.
+    unlike = [{"units": "3"}, {"junction": "approach"}, {"crash_type": "rear_end"}]
+    like = [
+        {"road": "conventional_state"},
+        {"province": "Girona"},
+        {"lighting": "night_unlit", "hour": "00-05"},
+        {"weather": "light_rain", "surface": "wet"},
+    ]
+    variants = {(name, level): s for name, level, s in sev._variants(sev.REFERENCE_SCENARIO)}
+    examples = [variants[example] for example in sev.WORKED_EXAMPLES]
+    scenarios = _scenarios(*like, *examples, *unlike)
+    fatal = np.array([1, 0, 0, 0] + [1] * len(examples) + [1] * len(unlike))
+    rec = sev.Records(pd.DataFrame(), scenarios, np.zeros(len(fatal)), fatal)
+    estimates = np.arange(len(fatal)) / 100
+    table = sev.nearest_crashes(rec, estimates).set_index(["input", "level"])
+    assert list(table.index) == [("reference", "reference"), *sev.WORKED_EXAMPLES]
+    # A posted limit is no part of the kind of crash: the crash posted at 40-50 km/h is like the
+    # reference in kind too, and only its own row asks for the limit.
+    limit = len(like) + sev.WORKED_EXAMPLES.index(("speed_limit", "40_50"))
+    reference = table.loc[("reference", "reference")]
+    assert (reference.crashes, reference.fatal) == (5, 2)
+    assert reference.model_mean == pytest.approx((0 + 0.01 + 0.02 + 0.03 + limit / 100) / 5)
+    assert (table.drop(index=("reference", "reference")).crashes == 1).all()
+    assert (table.fatal_share_low < table.fatal_share).all()
+    assert (table.fatal_share <= table.fatal_share_high).all()
+
+
+def test_the_coding_counts_set_each_code_beside_what_contradicts_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats import severity_model as sev
+
+    rain, dry = {"D_CLIMATOLOGIA": "Pluja forta"}, {"D_SUPERFICIE": "Sec i net"}
+    wet = {"D_SUPERFICIE": "Mullat"}
+    named = {"D_TITULARITAT_VIA": "Estatal"}
+    city = {"D_SUBZONA": "Zona urbana", "municipality": "Barcelona", "hour": 23}
+    lit = {"D_LLUMINOSITAT": "De nit, il·luminació artificial suficient"}
+    poorly_lit = {"D_LLUMINOSITAT": "De nit, il·luminació artificial insuficient"}
+    unlit = {"D_LLUMINOSITAT": "De nit, sense llum artificial"}
+    changes = [
+        named | rain | dry | {"fatal": 1},
+        rain | dry,  # its road has no named owner, so the model leaves it out
+        named | rain | wet,
+        rain | dry | {"D_SUBZONA": "Zona urbana"},  # an urban street
+        named | {"hour": 3},  # daylight at three in the morning
+        named | unlit | {"hour": 3},
+        named | {"hour": None},
+        city | lit,
+        city | poorly_lit,
+        city | unlit,
+        city | poorly_lit | {"municipality": "Girona"},
+        named | rain | dry | {"year": 2011},
+    ]
+    crash = CATALAN_CRASH | {"municipality": "Olot", "hour": 12, "year": 2010, "fatal": 0}
+    frame = pd.DataFrame([crash | change for change in changes])
+    frame["hour"] = frame.hour.astype("Int64")
+    monkeypatch.setattr(catalonia, "read", lambda: frame)
+    table = sev.condition_coding().set_index(["check", "year"])
+    assert len(table) == 6
+    columns = ["crashes", "crashes_coded_so", "fatal", "fatal_coded_so", "fitted"]
+    columns.append("fitted_coded_so")
+    assert list(table.columns) == columns
+    assert table.loc[(sev.RAIN_CODED_DRY, 2010)].tolist() == [3, 2, 1, 1, 2, 1]
+    assert table.loc[(sev.RAIN_CODED_DRY, 2011)].tolist() == [1, 1, 0, 0, 1, 1]
+    assert table.loc[(sev.NIGHT_CODED_DAY, 2010)].tolist() == [2, 1, 0, 0, 2, 1]
+    assert table.loc[(sev.CITY_CODED_POOR, 2010)].tolist() == [2, 1, 0, 0, 2, 1]
+
+
+def test_a_value_not_specified_is_counted_beside_the_level_it_is_read_as() -> None:
+    from dgt_stats import severity_model as sev
+
+    changes = [
+        {"D_LLUMINOSITAT": "Sense especificar", "D_CLIMATOLOGIA": "Sense especificar"},
+        {"D_LLUMINOSITAT": "Sense especificar"},
+        {"D_SUBTIPUS_ACCIDENT": "Sense Especificar"},
+        {"speed_limit_category": "posted, implausible value"},
+        {},
+    ]
+    frame = pd.DataFrame([CATALAN_CRASH | change for change in changes])
+    scenarios = sev.scenarios_from_records(frame)
+    rec = sev.Records(frame, scenarios, np.zeros(5), np.array([0, 1, 0, 0, 1]))
+    table = sev.unspecified_values(rec).set_index("input")
+    assert table.crashes.to_dict() == {
+        "lighting": 2,
+        "weather": 1,
+        "surface": 0,
+        "crash_type": 1,
+        "speed_limit": 1,
+        sev.ANY_UNSPECIFIED: 4,
+    }
+    assert table.fatal.to_dict() == dict.fromkeys(table.index, 0) | {
+        "lighting": 1,
+        sev.ANY_UNSPECIFIED: 1,
+    }
+    # Each is read as the level the table names: the input's reference, or "other".
+    for name, row in table.drop(index=sev.ANY_UNSPECIFIED).iterrows():
+        expected = "other" if name == "crash_type" else sev.REFERENCE[name]
+        assert row.read_as == expected, name
+    assert scenarios.lighting[1] == "day" and scenarios.crash_type[2] == "other"
+    assert scenarios.weather[0] == "fine" and scenarios.speed_limit[3] == "not_recorded"
+
+
+def test_each_type_of_collision_has_one_name_in_every_source() -> None:
+    """DGT's code 2 and the Catalan "Envestida (frontal lateral)" are the same collision, and so
+    are code 3 and the "Fregament o col·lisió lateral": each is named alike wherever it is."""
+    from dgt_stats import labels, severity_model
+    from dgt_stats.microdata import descriptive
+
+    codes = labels.ENGLISH["TIPO_ACCIDENTE"]
+    kinds = {
+        "front-side collision": ("2", "Envestida (frontal lateral)", "Col.lisió fronto-lateral"),
+        "side collision": ("3", "Fregament o col·lisió lateral", "Col.lisió lateral"),
+        "head-on collision": ("1", "Col·lisió frontal", "Col.lisió frontal"),
+    }
+    for name, (code, catalan, city) in kinds.items():
+        modelled = severity_model.CRASH_TYPES[severity_model._CRASH[catalan]]
+        assert codes[code].lower() == modelled.lower() == name, name
+        assert descriptive.CATALAN_LABELS[catalan] == name, name
+        assert barcelona.ACCIDENT_TYPES[city] == name, name
+
+
+def test_the_trees_say_that_they_stop_early() -> None:
+    """scikit-learn would stop them early anyway with this many crashes, without a word in the
+    code: the settings name the ceiling, the share held out and the patience."""
+    from dgt_stats import severity_model
+
+    settings = severity_model._trees().named_steps["model"].get_params()
+    assert settings["early_stopping"] is True
+    assert (settings["max_iter"], settings["validation_fraction"]) == (250, 0.1)
+    assert settings["n_iter_no_change"] == 10
+
+
 def test_the_severity_model_is_tested_up_to_the_last_year_of_its_file() -> None:
     from dgt_stats import severity_model
 
