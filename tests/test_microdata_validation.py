@@ -512,7 +512,7 @@ def test_the_regional_coding_breaks_hold_in_the_audit_tables() -> None:
 
 
 def test_the_dgt_artefacts_name_the_outcome_recording_and_the_coding_breaks() -> None:
-    from dgt_stats import dgt_coding, features, source_profile
+    from dgt_stats import dgt_coding, dgt_places, features, source_profile
 
     comparison = _table("source_comparison")
     row = comparison[
@@ -531,6 +531,37 @@ def test_the_dgt_artefacts_name_the_outcome_recording_and_the_coding_breaks() ->
     for name in ("dgt_audit_outcome_recording", "dgt_audit_place_coding", "dgt_audit_fall_coding"):
         assert f"`{name}`" in answer, name
     assert "the Catalan provinces code falls as overturns" in answer
+    # It opens with what moves a count: the towns the records cover, with every region and year of
+    # the rule, and the cities whose people admitted step down, each with the table behind it.
+    moves = dgt_places.region_moves(_table("dgt_audit_town_coverage"))
+    steps = dgt_places.admission_steps(_table("dgt_audit_town_admissions"))
+    covered, admitted = answer.split("; ")[:2]
+    assert covered.startswith("the towns whose crashes the records cover change from year to year")
+    assert admitted.startswith(
+        "the people admitted to hospital per crash fall by more than a third"
+    )
+    assert "`dgt_audit_town_coverage`" in covered and "`dgt_audit_town_admissions`" in admitted
+    for clause, rows, place in ((covered, moves, "community"), (admitted, steps, "name")):
+        for name, part in rows.groupby(place):
+            years = source_profile._join_words([str(year) for year in sorted(set(part.year))])
+            assert f"{name} ({years})" in clause, name
+        assert clause.count(" (2") == rows[place].nunique() > 1, clause
+    # The visibility's code for a value not known, the lighting codes that change places and the
+    # scan of every code are named, and part of the Basque fall is said to be in its recording.
+    assert (
+        "in 2021, 2023, 2024 and 2025 the Catalan provinces give a visibility they do not know as "
+        "not specified or as limited by other restrictions, and none as unknown" in answer
+    )
+    assert "from April 2017 its records give lit streets at night the code for unlit ones" in answer
+    assert (
+        "(`dgt_audit_code_jumps` lists the changes of at least 20 points and 150 crashes from one "
+        "year to the next)" in answer
+    )
+    assert (
+        "the Basque records hold far fewer crashes in towns in 2025, part of the fall in their "
+        "recording, which is not read as a change in safety" in answer
+    )
+    assert "caveated" not in answer
     # The Basque Country's middle years differ from both sides, and the city-years that fill a
     # field in according to the outcome are named.
     assert "collisions with an obstacle where their other years code run-offs" in answer

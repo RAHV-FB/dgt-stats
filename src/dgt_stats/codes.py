@@ -87,6 +87,13 @@ NUMERIC_PLACEHOLDERS: dict[str, dict[float, str]] = {
     "KM": {0.0: "not_specified", 1000.0: "not_specified", 9999.0: "not_specified"}
 }
 
+
+def blank_posts() -> str:
+    """The kilometre posts that stand for none on a road with no name, in running text."""
+    *others, last = (f"{value:.0f}" for value in sorted(NUMERIC_PLACEHOLDERS["KM"]))
+    return f"{', '.join(others)} or {last}"
+
+
 # Code that means "unknown" inside a column's own code list.
 EXPLICIT_UNKNOWN: dict[str, int] = {
     "SENTIDO_1F": 4,

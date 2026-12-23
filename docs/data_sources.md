@@ -772,8 +772,9 @@ year and province by province.
   validation checks the records against, count them as crashes, and so do the audit tables of
   DGT's coding, which describe how DGT codes its records (`dgt_audit_place_coding`,
   `dgt_audit_junction_coding` and the others); `dgt_audit_detectors` counts them apart from the
-  crashes (`placeholder_records`), and `dgt_audit_recodings` leaves them out of every count of
-  crashes but its total of DGT's records (`crashes`). The detectors count the records with
+  crashes (`placeholder_records`), `dgt_audit_recodings` leaves them out of every count of crashes
+  but its total of DGT's records (`crashes`), and `dgt_audit_town_coverage` and
+  `dgt_audit_town_admissions` leave them out altogether. The detectors count the records with
   these placeholders in every province (`dgt_coding.placeholder_pattern`), and a rule read on every
   year stops the build if one appears outside the Catalan provinces, with more than one victim or
   vehicle, or in years that do not run to the last (`dgt_coding.detector_checks`).

@@ -3249,6 +3249,15 @@ def test_the_missing_values_figure_leaves_not_applicable_out(built: Path) -> Non
         "when the road is 'No inventariada' (no road number) anywhere but on an interurban road "
         "coded to the State, a region or a provincial council" in caption
     )
+    # The placeholders are those the table counts: a kilometre post of 0 beside 1000 and 9999, on a
+    # road with no name, and the visibility's code for other restrictions where a province gives it
+    # in place of the unknown one.
+    assert "a kilometre post of 0, 1000 or 9999 on a road with no name" in caption
+    assert (
+        "for the visibility also 17, other restrictions, where a province's records give it to "
+        "more than 10% of their crashes in a year" in caption
+    )
+    assert "1000 in 2019" not in caption
 
 
 def test_navigation_groups_its_pages_under_labels(built: Path) -> None:
@@ -3816,6 +3825,9 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
 
 
 def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -> None:
+    from dgt_stats import dgt_places
+    from dgt_stats.site import sources as sources_page
+
     pct, fmt = components._fmt_pct, components._fmt_int
     counts = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
     year = int(counts.index.max())
@@ -3971,7 +3983,22 @@ def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -
         "hold 14 records whose one victim died after the first day, with placeholders for the "
         "crash's circumstances, which count as deaths and not as crashes" in sources
     )
-    assert "the Basque records hold far fewer crashes in towns than the year before" in sources
+    assert (
+        "the Basque records hold far fewer crashes in towns than the year before, a fall that is "
+        "partly in their recording and is not read as a change in safety" in sources
+    )
+    assert "caveated" not in sources
+    # It opens with the three things that differ, the towns covered first, with the number of
+    # regions they move read from the table by town and year.
+    moves = dgt_places.region_moves(pd.read_csv(TABLES_DIR / "dgt_audit_town_coverage.csv"))
+    regions_moved = sources_page._words(moves.community.nunique())
+    assert (
+        "three things differ: the towns whose crashes the records cover change from year to year, "
+        f"enough to move the crashes in towns of {regions_moved} regions by 10% or more in some "
+        "years (coding breaks); provinces leave fields unrecorded at very different rates; and "
+        "some records code some fields their own way" in sources
+    )
+    assert "two things differ" not in sources
     # The urban crossings and the unnamed roads as the records show them, not as a recoding the
     # records cannot show.
     assert (
