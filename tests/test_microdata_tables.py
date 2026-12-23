@@ -181,7 +181,10 @@ def test_the_cause_profiles_keep_every_crash_type_tied_for_the_last_place() -> N
 
     crashes = barcelona.read_crashes()
     types = crashes.accident_type.replace(descriptive.BCN_REAR_END_TYPES)
-    profiles = pd.read_csv(TABLES_DIR / "bcn_cause_profiles.csv")
+    profiles = descriptive.cause_profiles()
+    committed = pd.read_csv(TABLES_DIR / "bcn_cause_profiles.csv")
+    assert list(committed.measure) == list(profiles.measure)
+    assert list(committed.events) == list(profiles.events)
     lengths = {}
     for (cause, group), rows in profiles.groupby(["cause", "group"]):
         recorded = crashes[f"mediate_{cause}_recorded"].astype(bool)
@@ -218,6 +221,15 @@ def test_the_labels_of_the_share_tables_are_english_words(table: str) -> None:
     assert labels.str.strip().str.len().gt(0).all()
     terms = tuple(term for term in (*barcelona.ACCIDENT_TYPES, *descriptive.CATALAN_LABELS) if term)
     assert not [label for label in labels.unique() if "_" in label or label.startswith(terms)]
+
+
+def test_a_level_named_by_a_key_is_labelled_in_words() -> None:
+    from dgt_stats.microdata import descriptive
+
+    levels = ["Zona urbana", "heavy_truck", "none_recorded", "motorway"]
+    rows = descriptive._finish(pd.DataFrame({"level": levels, "n": [40] * 4, "events": [4] * 4}))
+    assert list(rows.level) == levels
+    assert list(rows.label) == ["urban street", "heavy truck", "none recorded", "motorway"]
 
 
 def test_same_minute_records_are_counted_beside_the_matches_a_minute_apart() -> None:

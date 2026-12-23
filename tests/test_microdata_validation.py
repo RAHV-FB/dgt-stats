@@ -217,13 +217,14 @@ def test_every_source_answers_every_question() -> None:
 
 
 def test_the_register_names_the_published_cells_that_hold_no_number() -> None:
+    from dgt_stats import source_profile
+
     # The register's row on the published tables' missing cells, against the files themselves.
     openpyxl = pytest.importorskip("openpyxl")
-    answer = (
-        _table("source_comparison")
-        .set_index(["source", "question"])
-        .answer[("DGT and INE published aggregates", "missing and not specified")]
-    )
+    question = "missing and not specified"
+    (answer,) = (a for q, a, _ in source_profile.dgt_aggregates() if q == question)
+    register = _table("source_comparison").set_index(["source", "question"]).answer
+    assert register[("DGT and INE published aggregates", question)] == answer
 
     def sheets(path, *names: str) -> dict[str, list[tuple]]:
         book = openpyxl.load_workbook(path, read_only=True, data_only=True)
@@ -284,6 +285,35 @@ def test_the_register_names_the_published_cells_that_hold_no_number() -> None:
     assert (residents.population.isna() == (oldest & before)).all()
     assert "no residents by single year of age from 100 before July 2012" in answer
     assert "no missing cells" not in answer
+
+
+def test_the_catalan_place_counts_say_that_a_renamed_place_counts_twice() -> None:
+    from dgt_stats.microdata import catalonia, quality
+    from dgt_stats.microdata.ml import features
+
+    if not catalonia.PROCESSED.exists():
+        pytest.skip("run `python scripts/microdata.py build` first")
+    frame = catalonia.read()
+    # The file writes the name of the crash's year. Val d'Aran became Aran in 2016, so its 42
+    # comarques stand under 43 names.
+    years = frame.groupby("comarca").year.agg(["min", "max"])
+    assert years.loc["Val d'Aran", "max"] == 2015 and years.loc["Aran", "min"] == 2016
+    checks = quality.cat_checks(frame)
+    counts = checks.set_index("check").value
+    renamed = "(a municipality renamed in the period counts under each name)"
+    municipalities = frame.municipality.nunique()
+    assert counts[f"municipality names {renamed}"] == municipalities
+    assert (
+        counts["comarca names (Val d'Aran, later named Aran, counts under each name)"]
+        == len(years)
+        == 43
+    )
+    assert list(_table("mq_cat_checks").check) == list(checks.check)
+    answers = _table("source_comparison").set_index(["source", "question"]).answer
+    geography = answers.loc[("Catalonia, Servei Català de Trànsit", "geography")]
+    assert f"{municipalities} municipality names {renamed}" in geography
+    (comarca,) = (f for f in features.CATALONIA_CATALOGUE if f.column == "comarca")
+    assert comarca.reason == "comarca (42): finer geography"
 
 
 def test_the_catalan_files_artefacts_include_its_road_type_break() -> None:
