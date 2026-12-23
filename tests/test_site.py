@@ -19,6 +19,7 @@ from dgt_stats import (
     summaries,
 )
 from dgt_stats.emef import exposure as emef_exposure
+from dgt_stats.emef import variables as emef_variables
 from dgt_stats.exposure_risk import barcelona as city_design
 from dgt_stats.exposure_risk import national
 from dgt_stats.exposure_risk import ranges as alternatives
@@ -212,6 +213,30 @@ def test_sources_date_the_mobility_survey_by_its_microdata(built: Path) -> None:
     assert years == list(range(years[0], years[-1] + 1))
     text = (built / "sources.html").read_text(encoding="utf-8")
     assert f"Barcelona area, working days, {years[0]}–{years[-1]}" in text
+
+
+def test_sources_say_which_editions_give_the_survey_s_distances_and_kilometres(
+    built: Path,
+) -> None:
+    # Not every edition holds a distance, and the kilometres are not those of every edition: the
+    # trips carry a band of straight-line distance from one year on, the model of the trips
+    # without one is fitted on them, and only the latest editions' respondents give the profile.
+    text = _plain((built / "sources.html").read_text(encoding="utf-8"))
+    first = emef_variables.DISTANCE_FROM
+    editions = emef_exposure.CONTEMPORARY_YEARS
+    assert editions == tuple(range(editions[0], editions[-1] + 1)) and editions[0] > first
+    assert editions[-1] == max(emef_variables.YEARS) and first > min(emef_variables.YEARS)
+    assert (
+        "one row per respondent and per trip, with sex, age group and mode and, from "
+        f"{first}, the trip's straight-line distance in bands."
+    ) in text
+    assert (
+        "Car-driving kilometres by age, from the respondents of the "
+        f"{editions[0]}–{editions[-1]} editions, their trip distances estimated by a model fitted "
+        f"on every edition from {first}: the age profile behind the national rates per kilometre "
+        "by driver age, and the kilometres driven inside Barcelona city behind its working-day "
+        "rates."
+    ) in text
 
 
 def test_sources_give_the_census_tables_car_licence_holders_from_2015(built: Path) -> None:
@@ -582,6 +607,18 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         f"that of the {furthest.predictor_label.lower()} “{furthest.level}”, from "
         f"{furthest.odds_ratio:.2f} to {furthest.odds_ratio_without:.2f} without "
         f"{features.REGIME_RECORDS[furthest.regime]}" in notes
+    )
+    # A level that one of the refits leaves out has no move there, and the notes name it.
+    left_out = without_one[without_one.odds_ratio_without.isna()]
+    assert set(left_out.regime) == {"basque_country"} and (left_out.crashes_without > 0).all()
+    names = [
+        f"the {label.lower()} “{level}”"
+        for label, level in left_out[["predictor_label", "level"]].itertuples(index=False)
+    ]
+    assert f"the road surface “{features.NOT_READ_CITY_YEAR}”" in names
+    assert (
+        f"The refit without the Basque Country's records leaves out {' and '.join(names)}, which "
+        f"{'has' if len(names) == 1 else 'have'} no odds ratio there." in notes
     )
     for phrase in ("less stable", "report but do not read", "leaves its interval"):
         assert phrase not in notes, phrase
@@ -1171,9 +1208,10 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     # version of the comparison inside Barcelona above its pooled value. To make room, the list
     # of trip-distance treatments moved to the technical documentation. It rose again, to 17,200,
     # to say how the Madrid survey's kilometres differ from the EMEF's and at which setting of the
-    # coverage table the ranges weight its parts.
+    # coverage table the ranges weight its parts; and to 17,300, to state in that table the two
+    # assumptions its parts rest on.
     assert not re.search(r"<(?![a-zA-Z/!])", per_km)
-    assert len(re.sub(r"<[^>]+>", "", per_km)) < 17_200
+    assert len(re.sub(r"<[^>]+>", "", per_km)) < 17_300
     # The coverage of DGT's kilometres: the working days' share and the table of its parts.
     parts = pd.read_csv(TABLES_DIR / "risk_coverage.csv").set_index("component")
     assert components._fmt_pct(parts.loc["working days", "share_least_explained"], 0) in per_km
@@ -1182,6 +1220,32 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         f"the table gives the other parts, weekends and public holidays ({non_working} days) "
         "among them" in per_km
     )
+    # No data size two of the parts: each rests on an assumption at either setting, and its row
+    # says which beside its kilometres and its share.
+    rows = {
+        components.html.unescape(name): cells
+        for name, cells in re.findall(r"<tr><th[^>]*>([^<]*)</th>(.*?)</tr>", per_km)
+    }
+    for part, label, assumed in (
+        (
+            "non-working days",
+            "Weekends and public holidays (each day assumed to carry {} or {} of a working day's "
+            "driving)",
+            national.NON_WORKING_RATIOS,
+        ),
+        (
+            "professionals' work driving",
+            "Work trips of people who drive for a living (counted, not described; {} or {} "
+            "assumed to be by car)",
+            emef_exposure.PROFESSIONAL_CAR_SHARES,
+        ),
+    ):
+        row = rows[label.format(*(components._fmt_pct(share, 0) for share in assumed))]
+        for setting in ("least", "most"):
+            km = parts.loc[part, f"bn_km_{setting}_explained"]
+            assert components._fmt_dec(km) in row, (part, setting)
+            share = parts.loc[part, f"share_{setting}_explained"]
+            assert components._fmt_pct(share, 0) in row, (part, setting)
     assert "What DGT&#x27;s kilometres are made of" in per_km or "What DGT's kilometres" in per_km
     # The two surveys measure driving differently, and the notes say how.
     assert "gives the same measure" not in per_km
@@ -1328,7 +1392,8 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     )
     # The latest survey edition alone, the crashes' year: the older drivers' ratio across the
     # five versions, the highest with its interval, which lies above 1 while every other version's
-    # includes 1 or starts at 1.0 as printed, and the young respondents too few to publish.
+    # includes 1 or starts at 1.0 as printed, and the one version of the five whose respondents
+    # at 18-29 are too few to publish.
     latest = pd.read_csv(TABLES_DIR / "risk_barcelona_latest_survey.csv")
     latest_older = latest[latest.age4 == "65+"].set_index("denominator")
     latest_top = latest_older.loc[latest_older.ratio_to_45_64.idxmax()]
@@ -1338,6 +1403,10 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         assert row.ratio_low < 1 < row.ratio_high or shown.startswith("1.0–"), name
     empty = latest[latest.suppressed]
     assert list(empty.age4) == ["18-29"] and empty.ratio_to_45_64.isna().all()
+    assert list(empty.denominator) == [city_design.VERSIONS[0]] == ["internal trips only"]
+    published = latest[(latest.age4 == "18-29") & ~latest.suppressed]
+    assert len(published) == latest.denominator.nunique() - 1 == 4
+    assert published.ratio_to_45_64.notna().all()
     # That edition alone raises the older drivers' ratio above its pooled value in every version
     # of the kilometres, and the notes say so beside it.
     pooled = older.ratio_to_45_64
@@ -1350,7 +1419,7 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         f"({latest_older.ratio_to_45_64.min():.1f}–{latest_older.ratio_to_45_64.max():.1f} "
         f"against {pooled.min():.1f}–{pooled.max():.1f}), highest counting each crossing trip in "
         f"full (interval {site_numbers.joint_interval(latest_top)}; the others include 1 or start "
-        f"at 1.0); at 18–29 the inside-city kilometres rest on "
+        f"at 1.0); at 18–29 the inside-city version rests on "
         f"{int(empty.respondents_with_km.iloc[0])} respondents, too few to publish"
     ) in bcn
     assert 'href="tables/risk_barcelona_latest_survey.csv"' in bcn
@@ -1973,7 +2042,10 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     rise = panel.loc[int(index.year.max())] - panel.loc[2019]
     assert f"{components._fmt_int(rise.hospitalised_30d)} more people admitted" in since
     assert f"{components._fmt_int(rise.hospitalised_urban)} were hurt on urban streets" in since
-    assert f"other vehicles account for {components._fmt_int(rise.hospitalised_pmv_other)}" in since
+    assert (
+        "vehicles DGT groups as “other” account for "
+        f"{components._fmt_int(rise.hospitalised_pmv_other)} of the rise"
+    ) in since
     assert f"motorcyclists for {components._fmt_int(rise.hospitalised_motorcycle)}" in since
     without = latest.loc[("hospitalised_without_pmv_other", "road_fuel")]
     assert without.ratio_low_yty < 1 < without.ratio_to_base
@@ -1994,7 +2066,7 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     subset = trend.loc[("hospitalised_without_pmv_other", "road_fuel")]
     above = components._fmt_pct(subset.ratio_to_trend - 1, 0)
     assert subset.ratio_to_trend > 1
-    assert f"other vehicles {above} above their own." in since
+    assert f"“other” vehicles {above} above their own." in since
     for row in (per_tonne, subset):
         for value in (row.ratio_to_trend_low, row.ratio_to_trend_high):
             assert components._change(float(value), 0) not in since
@@ -3362,6 +3434,10 @@ def test_the_coverage_shift_is_read_by_road_name_and_holds_without_catalonia(
     # The road types read the rondes coded as urban as interurban and say what no rule can mend:
     # the crashes on urban crossings the latest records may code as interurban.
     assert (
+        f"that the {last} records name and code as urban as interurban, as the other years code "
+        "nearly all of them; inside the city" in notes
+    )
+    assert (
         "no rule can tell which of the crashes they code as interurban were on one, so that "
         "year's conventional roads may include some" in notes
     )
@@ -4325,6 +4401,14 @@ BROKEN_INTERVALS = {
         "neither it nor the levels that mark Barcelona city's crash type and the unread vehicle "
         "count have an interval",
     ),
+    "a level left out of a refit has no crashes there": (
+        "q3_regime_sensitivity",
+        _change_rows(
+            {**WITHOUT_BASQUES, "predictor": "surface", "level": "not read (city-year)"},
+            crashes_without=0,
+        ),
+        "a missing-value level that one of those refits gives no odds ratio has crashes there",
+    ),
     "the lighting read as recorded has an interval": (
         "q3_city_year_sensitivity",
         _change_rows(
@@ -4332,7 +4416,24 @@ BROKEN_INTERVALS = {
             or_low_as_recorded=0.13,
             or_high_as_recorded=1.36,
         ),
-        "the lighting's 'not specified' is a level of the regressions without an interval",
+        "'not specified' are levels of the regressions without an interval",
+    ),
+    "the road surface read as recorded has an interval": (
+        "q3_city_year_sensitivity",
+        _change_rows(
+            {"outcome": "serious", "predictor": "surface", "level": "not specified"},
+            or_low_as_recorded=1.27,
+            or_high_as_recorded=4.59,
+        ),
+        "'not specified' are levels of the regressions without an interval",
+    ),
+    "the road surface read as recorded has no odds ratio": (
+        "q3_city_year_sensitivity",
+        _change_rows(
+            {"outcome": "serious", "predictor": "surface", "level": "not specified"},
+            odds_ratio_as_recorded=np.nan,
+        ),
+        "'not specified' are levels of the regressions without an interval",
     ),
     "the flag as published is fitted on another period than the page's": (
         "q3_junction_sensitivity",
@@ -5258,6 +5359,29 @@ def test_every_page_that_tells_who_fills_fields_in_with_the_outcome_names_the_ci
         for page in (severity, sources, breaks[: breaks.index("Missing values and regional")]):
             assert not named.search(page), row.city
     assert 'href="tables/q3_city_year_recording.csv"' in (built / "data.html").read_text("utf-8")
+
+
+def test_the_notes_give_the_levels_read_as_recorded_with_their_odds_ratios(built: Path) -> None:
+    from dgt_stats.site import severity
+
+    # Read as recorded, the city-years' unrecorded crashes make two levels that the regressions
+    # lack: the lighting's has an odds ratio in both, the road surface's in one alone.
+    table = pd.read_csv(TABLES_DIR / "q3_city_year_sensitivity.csv")
+    table = table[(table.level == features.NOT_SPECIFIED) & (table.crashes == 0)]
+    assert set(table.predictor) == {"lighting", "surface"} and table.odds_ratio.isna().all()
+    assert table.or_low_as_recorded.isna().all()
+    ratios = table.set_index(["predictor", "outcome"]).odds_ratio_as_recorded
+    assert np.isnan(ratios["surface", "fatal"])
+    assert (
+        "read as recorded, the lighting “not specified” has an odds ratio of "
+        f"{ratios['lighting', 'fatal']:.2f} for a death and {ratios['lighting', 'serious']:.2f} "
+        "for a death or a hospitalisation, and the road surface “not specified” one of "
+        f"{ratios['surface', 'serious']:.2f} for a death or a hospitalisation and none for a "
+        "death. These odds ratios have no interval."
+    ) in _plain((built / "data.html").read_text(encoding="utf-8"))
+    assert severity._by_outcome(pd.Series({"serious": 2.0, "fatal": np.nan})) == (
+        "2.00 for a death or a hospitalisation and none for a death"
+    )
 
 
 def components_count(value: int) -> str:

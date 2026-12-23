@@ -615,6 +615,7 @@ def _facts() -> SimpleNamespace:
     )
     shift_if_numbered = (1 - share_if_numbered) / (1 - float(share.loc[fit_end])) - 1
     rondes_before = int(recodings.loc[crossing_year - 1, "barcelona_rondes_crashes"])
+    rondes_earlier = recodings.loc[: crossing_year - 1]
     rondes_month = calendar.month_name[
         int(recodings.loc[crossing_year, "barcelona_rondes_last_month"])
     ]
@@ -858,6 +859,15 @@ def _facts() -> SimpleNamespace:
         > 0
         and int(recodings.loc[crossing_year, "barcelona_rondes_last_month"]) < 12
         and rondes_now < rondes_before,
+        "the years before code nearly all the crashes on the rondes as on interurban roads": int(
+            rondes_earlier.barcelona_rondes_urban_crossing.sum()
+            + rondes_earlier.rondes_outside_urban.sum()
+        )
+        < 0.01
+        * int(
+            rondes_earlier.barcelona_rondes_crashes.sum()
+            + rondes_earlier.rondes_outside_crashes.sum()
+        ),
         "in the road-type comparison's last year the Catalan records code far fewer crashes on "
         "numbered roads as on urban crossings than in any year since they last coded none so, "
         "every year of the span up to it": crossing_year == road_year
@@ -1200,11 +1210,11 @@ def _since_2019(f: SimpleNamespace) -> str:
         "recorded.</p>"
         f"<p>Of the {_fmt_int(rise['hospitalised_30d'])} more people admitted in {last} than in "
         f"{base}, {_fmt_int(rise['hospitalised_urban'])} were hurt on urban streets. Riders of "
-        "personal mobility vehicles, such as electric scooters, and of other vehicles account for "
-        f"{_fmt_int(rise['hospitalised_pmv_other'])} of the rise, and motorcyclists for "
-        f"{_fmt_int(rise['hospitalised_motorcycle'])}. Personal mobility vehicles burn no road "
-        f"fuel and have their own column in DGT's yearbook only from {f.pmv_from}; without them "
-        "and the other vehicles, admissions per tonne rose "
+        "personal mobility vehicles, such as electric scooters, and of vehicles DGT groups as "
+        f"“other” account for {_fmt_int(rise['hospitalised_pmv_other'])} of the rise, and "
+        f"motorcyclists for {_fmt_int(rise['hospitalised_motorcycle'])}. Personal mobility "
+        "vehicles burn no road fuel and have their own column in DGT's yearbook only from "
+        f"{f.pmv_from}; without them and the “other” vehicles, admissions per tonne rose "
         f"{size(f.without)} (95% interval of the change "
         f"{interval(f.without.ratio_low_yty, f.without.ratio_high_yty)}), within ordinary "
         "variation.</p>"
@@ -1218,7 +1228,7 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"{_fmt_pct(-float(trend.trend_annual_change))} a year per tonne of fuel over "
         f"{int(trend.first_year)}–{int(trend.last_year)}. Against that trend continued, "
         f"admissions per tonne in {last} were {_off(trend.ratio_to_trend)} above it, and "
-        "without personal mobility and other vehicles "
+        "without personal mobility and “other” vehicles "
         f"{_off(f.without_trend.ratio_to_trend)} above their own. Kilometres per tonne would "
         f"have had to grow {_points_up(f.hosp_trend_drift)}% a year faster than over "
         f"{int(trend.first_year)}–{int(trend.last_year)} to close the gap.</p>"
@@ -1577,7 +1587,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(-f.refit_slope, 0)} a year and {_fmt_pct(f.trend_fall, 0)} in all by "
         f"{last}.</p>"
         f"<p>The section on {last} against {f.base_year} also sets hospital admissions per "
-        "tonne of fuel, all and without riders of personal mobility and other vehicles, against "
+        "tonne of fuel, all and without riders of personal mobility and “other” vehicles, against "
         f"their own {f.scatter_first}–{f.scatter_last} trend, continued. Each reading's range "
         "allows for the trend's uncertainty and for an ordinary year's scatter around it, with "
         f"the scatter factor of the count and Student's t, as in the comparison with "
@@ -1700,10 +1710,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{f.road_deadly:.2f} times the deaths per injury "
         f"crash. The road types and the share of interurban deaths outside the measured "
         f"networks read the crashes on Barcelona's rondes that the {f.road_year} records name "
-        "and code as urban as interurban, as every other year codes them; inside the city those "
-        f"records name no crash on them after {f.rondes_month} ({_fmt_int(f.rondes_now)} in all, "
-        f"against {_fmt_int(f.rondes_before)} the year before), so the later crashes there stay "
-        "in towns. The "
+        "and code as urban as interurban, as the other years code nearly all of them; inside the "
+        f"city those records name no crash on them after {f.rondes_month} "
+        f"({_fmt_int(f.rondes_now)} in all, against {_fmt_int(f.rondes_before)} the year before), "
+        "so the later crashes there stay in towns. The "
         f"{f.road_year} records also code far fewer Catalan crashes on numbered roads as on "
         f"urban crossings than those of {f.crossing_before[0]}–{f.crossing_before[-1]}, and no "
         "rule can tell which of the crashes they code as interurban were on one, so that year's "

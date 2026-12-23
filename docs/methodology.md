@@ -23,14 +23,14 @@ Metropolitans de Barcelona, October 2022 ([PDF on omc.cat][emef-2021-report], SH
 `e07a445f50ba8c71fb9e871c00ae1bb12ff0c186b29c4bc45cfd5d8c77de738c`). Its mean distances of a driving
 trip, 12.9 km by road and 8.9 km in a straight line (Taula 1, p. 10), give the ratio of 1.45 that
 turns the survey's straight-line distances into road kilometres. It is a ratio of 2021 means applied
-to every edition. It sets the level of every kilometre taken from the survey: the share of DGT's
-kilometres that the survey's working days account for (`risk_coverage`) and the rates per kilometre
-inside Barcelona (`risk_barcelona_rates`) rest on it, and the ratios between ages hardly do. The two
-variants of the ranges that bound road distance by speed are set to the same 12.9 km mean. The
-report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the distance
-model.
+to every edition. It sets the level of nearly every kilometre taken from the survey: the share of
+DGT's kilometres that the survey's working days account for (`risk_coverage`) and the rates per
+kilometre inside Barcelona (`risk_barcelona_rates`) rest on it, and the ratios between ages hardly
+do. The two variants of the ranges that bound road distance by speed are set to the same 12.9 km
+mean. The report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the
+distance model.
 
-The other values typed in the code come from documents archived in `data/raw`, and the tests check
+The other values typed from documents come from files archived in `data/raw`, and the tests check
 them against those documents: Idescat's count of employed people aged 65 and over; the EMEF's yearly
 universes and samples, from Table 1 of the survey's technical document of May 2026; the EMEF 2024
 and 2025 executive summaries' published figures, which check the survey processing, and the 2024
@@ -38,6 +38,11 @@ summary's distances, which check the distance model; and the 2025 fieldwork date
 seasonal part of the kilometre-coverage ranges. Definitions are typed too: the public-holiday
 calendars that separate working days, and the year from which DGT has counted deaths within 30
 days, 2011.
+
+The assumptions and settings of each analysis are typed in its code too. They are choices of this
+study, not values from a document. The sections below and the documents they name state the main
+ones, such as how much of a working day's driving a weekend day or holiday is taken to carry
+([`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md)).
 
 ## Units and records
 
@@ -187,11 +192,11 @@ deadly they are once they happen (severity).
 - Trends use quasi-Poisson models. The dispersion is estimated from year-to-year scatter and floored
   at 1, so a series that scatters less than chance does not get an interval narrower than Poisson
   noise.
-- The fatal share of a group of Catalan crashes, the share of people seriously hurt in Barcelona and
-  the fatal share in the crash explorer carry a 95% Wilson interval. The shares of a year's crashes
-  or drivers with a factor or an infraction recorded are DGT's full counts and are printed without
-  one; the trend of a factor's share within a run of comparable years has its own
-  (`factor_trends`).
+- A 95% Wilson interval goes with the fatal share in the crash explorer, the Catalan table of fatal
+  shares by circumstance, the Barcelona tables of shares by group and by cause, and the observed
+  fatal shares that the Catalan severity model is checked against. Shares that only describe a
+  source's records, such as how often each factor is recorded, carry no interval; the trend of a
+  factor's share within a run of comparable years has its own (`factor_trends`).
 - Involvement per kilometre by driver age uses survey-based kilometres. Its interval comes from
   bootstrap replicates of both surveys (EMEF respondents within strata, Madrid households) crossed
   with draws of the crash counts. As the interval of an average of two surveys it is narrower than
@@ -334,8 +339,10 @@ distance band bounded at another speed, with their durations capped, unbounded o
 stage of a trip with another vehicle counted as nothing or in full; fixed midpoints of the bands;
 and a road distance bounded by speed), and all the drivers of unrecorded age placed in one group.
 The kilometres the surveys do not cover are weighted as at the setting of `risk_coverage` that
-explains least. That setting gives the part no source explains its largest share, 27% of DGT's car
+explains least. That setting gives the part left unexplained its largest share, 27% of DGT's car
 kilometres, and the weekends and public holidays 15%, against 31% at the setting that explains most.
+These shares rest on assumptions, mainly this one: a weekend day or holiday is taken to carry 60% of
+a working day's driving at the first setting and 100% at the second.
 
 A working-day comparison inside Barcelona is separate evidence about a different population and
 cannot confirm or bound the national ratios. The estimates, their bootstrap intervals and the ranges
@@ -432,24 +439,27 @@ crashes with the outcome or without it), and refits without each set of records 
 its own way: the Catalan provinces', the Basque Country's, and Madrid city's and Andalusia's of
 2016-2018. Without each of the last three, the odds ratio of every recorded circumstance and of
 every contrast of zone and road type stays inside the full model's interval wherever there is one,
-in both regressions. The urban-motorway zone has none: its crashes with a death come from 10
-provinces, and those with a death or a hospitalisation from 19. It moves most, from 1.01 to 1.60 for
-a death and from 0.76 to 1.17 for a death or a hospitalisation, without Madrid city's records of
-2016-2018, which hold 64% of all the crashes the regressions give that zone (the city's records give
-it to eight crashes from 2019). Two codings of single cities are read as recorded and tested the
-same way (`features.city_coding_table`): a junction flag whose share of the city's crashes jumps
-from one year to the next, as Madrid's, Sevilla's and Bilbao's do, and hour 0 where a city's records
-seem to give it to crashes whose hour was not recorded. Without the crashes concerned the junction's
-odds ratio goes from 0.70 to 0.69 for a death and from 0.88 to 0.87 for a death or a
-hospitalisation, and that of the hours from midnight to 06:59 stays at 1.45 and at 1.25. Of the
-levels for a missing value or a field not read, fitted but never read as effects, those with an
-interval stay inside it: the weather's and the road surface's "unknown" in both regressions and the
-alignment's in the one for a death or a hospitalisation. The others have none to judge their moves
-by. The weather "not specified", 99.5% of whose crashes are Madrid city's of 2016-2018, moves
-without those records from 0.64 to 1.71 for a death and from 1.29 to 1.05 for a death or a
-hospitalisation. The page notes the refit wherever most of a row's crashes come from one of these
-sets. The tables name each outcome in an `outcome_label` column: "serious" is a death or a
-hospitalisation within 30 days, the deaths included.
+in both regressions. Of the recorded circumstances only the urban-motorway zone has none: its
+crashes with a death come from 10 provinces, and those with a death or a hospitalisation from 19. It
+is also the one that moves most, from 1.01 to 1.60 for a death and from 0.76 to 1.17 for a death or
+a hospitalisation, without Madrid city's records of 2016-2018, which hold 64% of all the crashes the
+regressions give that zone (the city's records give it to eight crashes from 2019). Three of the
+nine contrasts have no interval in either regression. The one that moves most, again without Madrid
+city's records of 2016-2018, is the urban motorway or dual carriageway coded autovía, from 2.95 to
+5.12 for a death and from 0.85 to 1.37 for a death or a hospitalisation. Two codings of single
+cities are read as recorded and tested the same way (`features.city_coding_table`): a junction flag
+whose share of the city's crashes jumps from one year to the next, as Madrid's, Sevilla's and
+Bilbao's do, and hour 0 where a city's records seem to give it to crashes whose hour was not
+recorded. Without the crashes concerned the junction's odds ratio goes from 0.70 to 0.69 for a death
+and from 0.88 to 0.87 for a death or a hospitalisation, and that of the hours from midnight to 06:59
+stays at 1.45 and at 1.25. Of the levels for a missing value or a field not read, fitted but never
+read as effects, those with an interval stay inside it: the weather's and the road surface's
+"unknown" in both regressions and the alignment's in the one for a death or a hospitalisation. The
+others have none to judge their moves by. The weather "not specified", 99.5% of whose crashes are
+Madrid city's of 2016-2018, moves without those records from 0.64 to 1.71 for a death and from 1.29
+to 1.05 for a death or a hospitalisation. The page notes the refit wherever most of a row's crashes
+come from one of these sets. The tables name each outcome in an `outcome_label` column: "serious" is
+a death or a hospitalisation within 30 days, the deaths included.
 
 A missing value is a level of its own (one held by fewer than 500 crashes is merged into the field's
 reference level), and no level may stand in for the outcome. In the four Catalan provinces' records,
@@ -484,38 +494,37 @@ crashes with a pedestrian struck have one vehicle, against 96-98% a year in thei
 92-94% in the rest of Spain. The files do not say how many pedestrians a crash struck, so the
 regressions leave the vehicle count of those crashes unread, as a level of its own. In 2025 the
 records code Barcelona's ring roads, the B-10 and B-20, as urban crossings inside the city, and
-nearly half of their crashes outside it as urban motorways or urban crossings, where every earlier
-year codes them as interurban roads: the regressions read the crashes that name those roads and that
-the 2025 records put in an urban zone, inside the city or outside it, as on interurban roads; inside
-the city the records name 281 crashes on them in 2025, none after October, against 574 in 2024, so
-the later crashes on them stay in towns. The same records code fewer crashes on numbered roads as on
-urban crossings than any year since 2020, and no rule can pick out the others.
-The regressions leave out
-14 Catalan crashes of 2025 whose records carry placeholders for the crash's circumstances (lighting,
-weather and surface "not specified", one death after the first day and none within it). In the
-island field, which the regressions do not read, the code 0 marks 14% of the crashes outside the
-island provinces in March 2025 and 26-31% a month from April, and is read there as "not
-applicable"; in the island provinces it is read, as an empty island field is, as the island not
-recorded. Barcelona city's records give the crash type according to the outcome ("other crash
-type" is 0.6% of the crashes with a death or a hospital admission within 24 hours and 28% of the
-others), so the regressions do not read the crash type there. Outside Catalonia the same rule,
-applied to the crashes of each municipality, year and zone with at least 30 crashes with a death or
-a hospital admission within 24 hours, finds five city-years whose records fill the junction, the
-lighting, the weather or the road surface in according to the outcome on the city's streets, with at
-least 150 crashes leaving the field unrecorded and a gap that a Fisher exact test of the two shares
-puts beyond chance, p below 1% once corrected by Holm's method for every field of every cell with as
-many crashes (50 fields of cells in 2016-2025, all the cells the rule could name): Donostia/San
-Sebastián's of 2023 and 2024, and Málaga's, Santa Cruz de Tenerife's and Vitoria-Gasteiz's of one
-year each. The correction keeps the chance that sampling alone names any cell at most 1%, as the
-Catalan severity model's own scan of levels does; the two counts that make a cell eligible are
-margins the test holds fixed, while the factor is read from the same gap as the test, so the
-correction counts every eligible cell, not only those that pass the factor. Two cells pass the
-factor but not the corrected test, so the regressions read them: Madrid's street crashes of 2019
-(the weather unrecorded for 1.8% of the crashes without such an outcome and 0.2% of the 530 with
-one; p = 0.0016, 0.06 once corrected) and Málaga's of 2019 (the road surface unrecorded for 13.1%
-and for 7.0% of the 86 with one; p = 0.10). The test matters for small cells such as Málaga's, and
-the correction for a large one with a small share unrecorded such as Madrid's. The regressions do
-not read the fields of the five city-years: each crash of the cell takes a level "not read
+nearly half of their crashes outside it as urban motorways or urban crossings, where the earlier
+years code nearly all of them as on interurban roads: the regressions read the crashes that name
+those roads and that the 2025 records put in an urban zone, inside the city or outside it, as on
+interurban roads; inside the city the records name 281 crashes on them in 2025, none after October,
+against 574 in 2024, so the later crashes on them stay in towns. The same records code fewer crashes
+on numbered roads as on urban crossings than any year since 2020, and no rule can pick out the
+others. The regressions leave out 14 Catalan crashes of 2025 whose records carry placeholders for
+the crash's circumstances (lighting, weather and surface "not specified", one death after the first
+day and none within it). In the island field, which the regressions do not read, the code 0 marks
+14% of the crashes outside the island provinces in March 2025 and 26-31% a month from April, and is
+read there as "not applicable"; in the island provinces it is read, as an empty island field is, as
+the island not recorded. Barcelona city's records give the crash type according to the outcome
+("other crash type" is 0.6% of the crashes with a death or a hospital admission within 24 hours and
+28% of the others), so the regressions do not read the crash type there. Outside Catalonia the same
+rule, applied to the crashes of each municipality, year and zone with at least 30 crashes with a
+death or a hospital admission within 24 hours, finds five city-years whose records fill the
+junction, the lighting, the weather or the road surface in according to the outcome on the city's
+streets, with at least 150 crashes leaving the field unrecorded and a gap that a Fisher exact test
+of the two shares puts beyond chance, p below 1% once corrected by Holm's method for every field of
+every cell with as many crashes (50 fields of cells in 2016-2025, all the cells the rule could
+name): Donostia/San Sebastián's of 2023 and 2024, and Málaga's, Santa Cruz de Tenerife's and
+Vitoria-Gasteiz's of one year each. The correction keeps the chance that sampling alone names any
+cell at most 1%, as the Catalan severity model's own scan of levels does; the two counts that make a
+cell eligible are margins the test holds fixed, while the factor is read from the same gap as the
+test, so the correction counts every eligible cell, not only those that pass the factor. Two cells
+pass the factor but not the corrected test, so the regressions read them: Madrid's street crashes of
+2019 (the weather unrecorded for 1.8% of the crashes without such an outcome and 0.2% of the 530
+with one; p = 0.0016, 0.06 once corrected) and Málaga's of 2019 (the road surface unrecorded for
+13.1% and for 7.0% of the 86 with one; p = 0.10). The test matters for small cells such as Málaga's,
+and the correction for a large one with a small share unrecorded such as Madrid's. The regressions
+do not read the fields of the five city-years: each crash of the cell takes a level "not read
 (city-year)" of its own. Read as recorded, those fields move no recorded circumstance's odds ratio
 by as much as 1% and leave the holdout's scores as they are to two decimals, but they make up most
 of the lighting's "not specified" level, which then has an odds ratio of a death of 0.42; left
@@ -616,9 +625,10 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   DGT says the 2024 one used a different method, which changed some values, and the 2025 one follows
   that method but fits its models to the 2025 inspections, with other variables in the model of
   every vehicle type but cars, whose model keeps the 2024 variables (a refit). They are not one
-  series: only 2022 and 2023 compare estimates made by one approach, and the 2023 exercise refitted
-  the models with some variables changed ([`data_sources.md`](data_sources.md)).
-  Kilometres by driver age are estimated from regional
+  series, and this study compares only 2022 with 2023: the 2023 exercise followed the approach of
+  2022, though it refitted the models with some variables changed
+  ([`data_sources.md`](data_sources.md)).
+- No national source gives kilometres by driver age, so they are estimated here from regional
   travel surveys and carried to Spain, and the public EMEF files stop at 65 and over. Rates per
   kilometre also take distance as the measure of exposure; time behind the wheel is an alternative,
   and in one insurer's telematics records models of at-fault crash frequency performed better with
