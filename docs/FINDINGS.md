@@ -193,8 +193,8 @@ As counts, well; as measures of causes or of kilometres by age, only within the 
 
 - **Strong.** All 1,159 checks against DGT's totals and codes pass, and all 642 between its files.
 
-Main limit: the police records code circumstances unevenly across years and regions (the
-[methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).
-The study lacks national kilometres by age, a regional measure of exposure and exact ages over 65.
+Main limit: the [police coding](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) of
+circumstances is uneven across years and regions. The study lacks national kilometres by driver age,
+a measure of travel in the regional crash records and exact ages over 65 in the Barcelona survey.
 
 Road-fuel statistics: Fuente CORES (www.cores.es), last updated 14 September 2026.

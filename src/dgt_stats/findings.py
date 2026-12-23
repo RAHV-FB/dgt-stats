@@ -916,9 +916,12 @@ def _data() -> list[str]:
         "As counts, well; as measures of causes or of kilometres by age, only within the limits "
         "above.",
         claims,
-        "the police records code circumstances unevenly across years and regions (the "
-        f"[methodology]({SITE_URL}/data.html#coding-breaks) lists the coding breaks). The study "
-        "lacks national kilometres by age, a regional measure of exposure and exact ages over 65.",
+        # What the study lacks, each with the words that make it true. It holds kilometres by the
+        # vehicle's age, rates per kilometre in Barcelona on a survey's kilometres, and exact ages
+        # over 65 in Madrid's survey.
+        f"the [police coding]({SITE_URL}/data.html#coding-breaks) of circumstances is uneven "
+        "across years and regions. The study lacks national kilometres by driver age, a measure "
+        "of travel in the regional crash records and exact ages over 65 in the Barcelona survey.",
     )
 
 

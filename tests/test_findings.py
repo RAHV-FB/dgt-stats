@@ -150,7 +150,7 @@ def test_every_link_in_the_document_resolves() -> None:
             assert not anchor or f'id="{anchor}"' in html, link
         else:
             assert (findings.DOCUMENT.parent / link).is_file(), link
-    cited = re.search(r"\]\(([^)\s]+)\)\s+lists\s+the\s+coding\s+breaks", text)
+    cited = re.search(r"\[police\s+coding\]\(([^)\s]+)\)", text)
     assert cited and cited.group(1).startswith(findings.SITE_URL)
     html, anchor = page_and_anchor(cited.group(1))
     heading = re.search(rf'<h[2-4] id="{anchor}">([^<]*)<', html)
@@ -266,3 +266,25 @@ def test_guillen_et_al_is_cited_where_the_distance_is_qualified() -> None:
     for module in (PROJECT_ROOT / "src" / "dgt_stats" / "site").glob("*.py"):
         text = module.read_text(encoding="utf-8")
         assert "Guillen" not in text and "risa.70423" not in text, module.name
+
+
+def test_the_data_section_says_which_data_lack_what() -> None:
+    # Each gap is true only with the words that say whose it is, because the study holds the rest:
+    # national kilometres by the vehicle's age, rates per kilometre in Barcelona (on the
+    # survey's kilometres, not the crash records') and exact ages over 65 in Madrid's survey.
+    from dgt_stats import edm2018
+    from dgt_stats.site.components import read_table
+
+    flat = " ".join(findings.render().split())
+    section = flat[flat.index("## 11. ") :]
+    assert (
+        "The study lacks national kilometres by driver age, a measure of travel in the regional "
+        "crash records and exact ages over 65 in the Barcelona survey."
+    ) in section
+    assert read_table("q6_km_by_age_2022").groupby("group").age_band.nunique().min() > 1
+    assert read_table("risk_barcelona_rates").rate_per_bn_km.notna().all()
+    madrid = edm2018.person_day().EDAD_FIN
+    assert set(range(65, 100)) <= set(madrid)
+    # The Barcelona survey's files stop at one open group, which is why its split is assumed.
+    groups = read_table("emef_exposure_contemporary").age4.unique()
+    assert [group for group in groups if int(group[:2]) >= 65] == ["65+"]
