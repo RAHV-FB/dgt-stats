@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 from dgt_stats import dictionary, io_traffic, labels
-from dgt_stats.paths import CENSUS_YEARS, FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
+from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 from dgt_stats.site.script import CONTENT_SECURITY_POLICY, JS_FLAG
 from dgt_stats.site.style import FIGURE_SWITCH_REMS
 
@@ -247,6 +247,7 @@ def _svg_size(name: str, directory: Path = FIGURES_DIR) -> tuple[float, float] |
 # The Spanish titles and terms the pages quote inside English sentences. Organisations, places and
 # publication names are proper names, which WCAG 2.1 SC 3.1.2 exempts, so they are not listed here.
 SPANISH_RUNS: tuple[str, ...] = (
+    io_traffic.CORES_NOTICE,
     labels.SERIES_TITLE,
     labels.MICRODATA_TITLE,
     labels.TABLES_TITLE,
@@ -254,9 +255,7 @@ SPANISH_RUNS: tuple[str, ...] = (
     *labels.KM_RELEASE_TITLES,
     labels.ROAD_TRAFFIC_TITLE,
     "Estadística Continua de Población",
-    "Censo de conductores 2014–2025",
-    f"Censo de conductores {CENSUS_YEARS[-1]}",
-    io_traffic.CORES_NOTICE,
+    "Censo de conductores",
     "Informe temático Factor Velocidad",
     "parque circulante",
 )
@@ -778,14 +777,13 @@ SITE_TITLE = "Road safety in Spain"
 
 def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> str:
     """A whole page: the site header and navigation, the page's opening (section and title), its
-    argument with a contents list when it is long, the reading-order links and the footer.
+    argument with a contents list when it is long, the reading-order links and the footer. A page
+    that links a table computed from CORES's data closes with :func:`cores_source`; on the
+    downloads page the description of each such table does.
 
     ``lead`` is one sentence on what the page covers. It is the page's search description, and it
     is shown under the title only where no summary follows to state the result: on the home page,
-    which it introduces, and on the tool pages, where it says what the tool computes.
-
-    A page that links a table computed from CORES's data closes with :func:`cores_source`. On the
-    downloads page the description of each such table does."""
+    which it introduces, and on the tool pages, where it says what the tool computes."""
     eyebrow, pager = _place(slug)
     page_title = SITE_TITLE if slug == "index" else esc(title) + " · " + SITE_TITLE
     notice = cores_source() if slug != "downloads" and _links_cores_table(body) else ""

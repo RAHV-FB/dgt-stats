@@ -19,7 +19,7 @@ The EMEF survey's dictionaries allow an estimate to be published only if it rest
 sample observations, and a table only if at least 60% of its cells do, and require a cell that may
 not be published to be marked "..". The tables built from the survey meet the first two conditions
 and depart from the third: a cell the rule withholds is left empty, so that its column stays
-numeric, with the count of respondents it would rest on beside it.
+numeric, with the count of sample observations it would rest on beside it.
 
 ## Figures (`figures/`)
 

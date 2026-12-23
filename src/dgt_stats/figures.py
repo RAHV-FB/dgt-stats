@@ -19,18 +19,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from dgt_stats import (
-    codes,
-    factors,
-    features,
-    io_traffic,
-    labels,
-    plots,
-    policy,
-    seasonality,
-    summaries,
-)
+from dgt_stats import codes, factors, features, labels, plots, policy, seasonality, summaries
 from dgt_stats.emef import exposure as emef_exposure
+from dgt_stats.io_traffic import cores_notice
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 
@@ -65,7 +56,7 @@ def _caption(shown: str, source: str, n: str | int | None = None) -> str:
     if n is not None:
         text += f" n = {n:,}." if isinstance(n, int) else f" n = {n}."
     if FUEL_SOURCE in source:
-        text += f" {io_traffic.cores_notice()}."
+        text += f" {cores_notice()}."
     return text
 
 
@@ -675,13 +666,13 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
 
 # --------------------------------------------------------------------------- driver age per km
 
+MOVILIA_SOURCE = "Ministerio de Transportes y Movilidad Sostenible, MOVILIA 2006 and 2007"
 # The EMEF editions the kilometres pool (``emef.exposure.CONTEMPORARY_YEARS``).
 EMEF_SOURCE = (
     "ATM, Idescat and Institut Metròpoli, Enquesta de mobilitat en dia feiner "
     f"{min(emef_exposure.CONTEMPORARY_YEARS)}–{max(emef_exposure.CONTEMPORARY_YEARS)}"
 )
 EDM_SOURCE = "CRTM, Encuesta Domiciliaria de Movilidad 2018 (Powered by CRTM)"
-MOVILIA_SOURCE = "Ministerio de Transportes y Movilidad Sostenible, MOVILIA 2006 and 2007"
 GROUP_LABELS = {
     "18-29": "18–29",
     "30-44": "30–44",

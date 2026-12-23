@@ -26,16 +26,16 @@ def km_release_title(year: int) -> str:
 
 
 KM_RELEASE_TITLES = tuple(km_release_title(year) for year in KM_RELEASE_YEARS if year >= 2024)
-# The Ministry's road-traffic series: the tables of the year's edition of its yearbook Los
-# transportes y las infraestructuras that its Dirección General de Carreteras publishes as a
-# "Serie histórica".
-ROAD_TRAFFIC_YEAR = int(ROAD_TRAFFIC_PATH.stem.rsplit("_", 1)[-1])
-ROAD_TRAFFIC_TITLE = f"Los transportes y las infraestructuras {ROAD_TRAFFIC_YEAR}"
 # How the Llicència oberta d'ús d'informació - Catalunya requires the Catalan crash file to be
 # cited: the Generalitat, the department and the body under it.
 SCT_CITATION = (
     "Generalitat de Catalunya. Departament d'Interior i Seguretat Pública. Servei Català de Trànsit"
 )
+# The Ministry's road-traffic series: the tables of the year's edition of its yearbook Los
+# transportes y las infraestructuras that its Dirección General de Carreteras publishes as a
+# "Serie histórica".
+ROAD_TRAFFIC_YEAR = int(ROAD_TRAFFIC_PATH.stem.rsplit("_", 1)[-1])
+ROAD_TRAFFIC_TITLE = f"Los transportes y las infraestructuras {ROAD_TRAFFIC_YEAR}"
 
 ENGLISH: dict[str, dict[str, str]] = {
     "TIPO_ACCIDENTE": {

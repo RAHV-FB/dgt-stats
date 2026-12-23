@@ -2840,7 +2840,8 @@ def _reuse() -> str:
         f"{publication.MIN_VALID_CELL_SHARE:.0%} of its cells do, and require a cell that may "
         "not be published to be marked “..”. The published tables meet the first two conditions "
         "and depart from the third: the files leave a cell the rule withholds empty, so that its "
-        "column stays numeric, with beside it the count of respondents it would rest on.</p>"
+        "column stays numeric, with beside it the count of sample observations it would rest "
+        "on.</p>"
         "<p>The census count of employed people aged 65 and over in Catalonia comes from Idescat's "
         f"release of {idescat_release}, reused under Idescat's "
         '<a href="https://www.idescat.cat/institut/web/?lang=en">legal notice</a>, which allows '

@@ -164,7 +164,7 @@ SOURCES: dict[str, Source] = {
         f"and only if at least {publication.MIN_VALID_CELL_SHARE:.0%} of its cells do, and "
         "require a cell that may not be published to be marked “..”. The files here depart from "
         "that last rule: they leave such a cell empty, so that its column stays numeric, with the "
-        "count of respondents it would rest on beside it.",
+        "count of sample observations it would rest on beside it.",
         "https://www.omc.cat/ca/avis-legal",
     ),
     "idescat": Source(
@@ -430,7 +430,7 @@ _SPEED_RATES = {
     "other_deaths_per_100": "Deaths per 100 injury crashes without speed recorded.",
     **_bounds("other", "other_deaths_per_100", GARWOOD),
 }
-_SPEED_SCOPE = "DGT's speed-factor report covers Spain without Cataluña and País Vasco."
+_SPEED_SCOPE = "DGT's speed-factor report covers Spain without Catalonia and the Basque Country."
 _SPEED_ABOUT = f"{_SPEED_SCOPE} Deaths are within 30 days of the crash."
 # The first year of the crash records, and so of every row that takes its totals from them.
 _RECORDS_FROM = min(MICRODATA_YEARS)
@@ -1240,7 +1240,7 @@ TABLES: dict[str, Table] = {
         "The estimate under each form of pre-trend and under their weighted average. Each form "
         f"takes the knots that fit the months before {_BREAK} best by QAIC; its row gives that "
         f"fit to the earlier months, the segmented model under it over {_POINTS_WINDOW} and the "
-        "serial correlation of the model's residuals. The last row, weighted, averages the six "
+        "serial correlation of the model's residuals. The last row, weighted, averages the "
         "forms with their weights; the columns that describe one fit are empty there. Changes are "
         "proportional (−0.10 = 10% fewer deaths than projected). One row per form, then the "
         "average.",

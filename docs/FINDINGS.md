@@ -44,7 +44,7 @@ Conventional roads, much more than motorways and autovías.
   3.78 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.45 times
   (3.00–3.96, taking the kilometres as exact; those of 2025 are partly estimated).
 
-Main limit: urban streets and municipal roads are outside the measured network and not compared.
+Main limit: urban streets and municipal roads, whose kilometres are not measured, are not compared.
 
 ## 3. When in the year are deaths highest?
 

@@ -213,7 +213,7 @@ described there.
   if at least 60% of its cells do, and require a cell that may not be published to be marked "..".
   Every published table built from the survey meets the first two conditions. The files depart from
   the third: a withheld cell is left empty, so that its column stays numeric, with the count of
-  respondents it would rest on beside it.
+  sample observations it would rest on beside it.
 - Three documents on the survey from the same website, its methodology report 2003-2018, its
   technical document of May 2026 and its 2025 executive summary, carry no notice and name no rights
   holder. If Institut Metròpoli, which carries out the survey, kept the rights, the website's legal

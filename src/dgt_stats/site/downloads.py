@@ -253,7 +253,7 @@ def _format(fuller: Collection[str] = ()) -> str:
         f"least {_fmt_pct(publication.MIN_VALID_CELL_SHARE, 0)} of its cells do, and they "
         "require a cell that may not be published to be marked “..”. These files depart from "
         "that last rule: they leave such a cell empty, so that the column stays numeric, and give "
-        "beside it the count of respondents it would rest on.</p>"
+        "beside it the count of sample observations it would rest on.</p>"
         "<p>A column named <code>low</code> or <code>high</code>, or whose name ends in "
         "<code>_low</code> or <code>_high</code>, is one end of an interval or of a range, and "
         "the definitions say of which kind in each file: the same name is a sampling interval in "
