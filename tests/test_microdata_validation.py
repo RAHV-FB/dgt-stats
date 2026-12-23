@@ -467,7 +467,9 @@ def test_the_severity_contrasts_count_their_support_and_keep_to_what_the_model_c
     # A row for the province compares two provinces, so a model fitted without the crashes of one
     # has none: the two areas hold no such row, and each period those of the three other provinces.
     stability = _table("sev_stability")
-    between = stability[stability.input == "province"].groupby(["subset", "base"]).level.nunique()
+    between = (
+        stability[stability.input == "province"].groupby(["subset", "base"])["level"].nunique()
+    )
     areas = {"Barcelona province", "Girona, Lleida, Tarragona"}
     periods = set(stability.subset) - areas
     assert areas < set(stability.subset) and len(periods) == 2
