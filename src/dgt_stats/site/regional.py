@@ -553,6 +553,13 @@ def _catalonia_facts() -> SimpleNamespace:
     late_town = late.loc[("zone", "road through a town")]
     late_pedestrian = late.loc[("crash type", "pedestrian struck")]
     late_other = late.loc[("crash type", "other")]
+    overlap = f"{int(dgt.year.min())}–{int(dgt.year.max())}"
+    _check(
+        set(late.years.map(_dash)) == {overlap},
+        "catalonia",
+        "the fatal shares under both definitions come from DGT's records of the years in which "
+        "the file's counts are compared with DGT's",
+    )
     zone_ratio_24h = float(late_interurban.fatal_share_24h / late_street.fatal_share_24h)
     zone_ratio_30d = float(late_interurban.fatal_share_30d / late_street.fatal_share_30d)
     _check(
@@ -578,7 +585,6 @@ def _catalonia_facts() -> SimpleNamespace:
         "less often than the others, and counting deaths within 30 days their share rises "
         "further relative to the others'",
     )
-    overlap = f"{int(dgt.year.min())}–{int(dgt.year.max())}"
     ratio30 = dgt.ratio_fatal_30d
 
     limits_ = shares[shares.dimension == "speed limit"].set_index("level")
@@ -771,8 +777,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"{esc(example.road)} motorway, for example, is coded as a motorway in all "
         f"{_fmt_int(example.crashes_coded_years)} of its crashes in {road.coded_period} and as a "
         f"conventional road in {_fmt_int(example.conventional_other_years)} of its "
-        f"{_fmt_int(example.crashes_other_years)} crashes in the other years. Road types are "
-        f"therefore compared within {road.coded_period} only "
+        f"{_fmt_int(example.crashes_other_years)} crashes in the other years. The file's road "
+        f"types are therefore compared within {road.coded_period} only "
         f"(Figure {figure_ref('cat1_fatal_by_road')}).</p>"
         f"<p>In those years about half of the fatal crashes were on conventional roads "
         f"({_fmt_int(road.conventional.events)} of {_fmt_int(road.coded_fatal)}), where "
@@ -785,20 +791,22 @@ def page_catalonia(captions: dict[str, str]) -> str:
         "can be told apart only from the share on urban streets "
         f"({_fmt_pct(road.street.share)}).</p>"
         f"<p>DGT's records hold the same crashes from {road.dgt_first} and code motorways and "
-        f"dual carriageways in every year. In their coding of {road.dgt_period}, crashes on "
-        "motorways were more often fatal than crashes on conventional roads: "
+        "dual carriageways in every year. Among the crashes with a death or serious injury within "
+        f"24 hours in those records of {road.dgt_period}, crashes on motorways were more often "
+        "fatal than crashes on conventional roads: "
         f"{_fmt_pct(road.dgt_motorway.fatal_share)} against "
         f"{_fmt_pct(road.dgt_motorway.fatal_share_reference)}, "
         f"{_fmt_dec(road.dgt_motorway.ratio, 2)} times (95% interval "
-        f"{_ratio_interval(road.dgt_motorway)}). On dual carriageways the share was "
-        f"{_fmt_pct(road.dgt_dual.fatal_share)}, but it ran from "
-        f"{_fmt_pct(road.dual_yearly.min())} to {_fmt_pct(road.dual_yearly.max())} between "
-        "years, and allowing for that the data cannot tell it from the conventional roads' share "
-        f"({_fmt_dec(road.dgt_dual.ratio, 2)} times, {_ratio_interval(road.dgt_dual)}). "
-        f"Counting the {_fmt_int(road.dgt_other)} crashes they code on “other” roads, "
+        f"{_ratio_interval(road.dgt_motorway)}).</p>"
+        f"<p>On dual carriageways the fatal share was {_fmt_pct(road.dgt_dual.fatal_share)}, but "
+        f"it ran from {_fmt_pct(road.dual_yearly.min())} to {_fmt_pct(road.dual_yearly.max())} "
+        "between years, and allowing for that the data cannot tell it from the conventional "
+        f"roads' share ({_fmt_dec(road.dgt_dual.ratio, 2)} times, "
+        f"{_ratio_interval(road.dgt_dual)}). "
+        f"Counting the {_fmt_int(road.dgt_other)} crashes DGT codes on “other” roads, "
         f"{_fmt_int(road.dgt_other_most)} of them in {road.dgt_other_year} "
         '(<a href="data.html#coding-breaks">coding breaks</a>), as on conventional roads changes '
-        "neither reading.</p>"
+        "neither this result nor the one for motorways.</p>"
     )
     body += figure(
         "cat1_fatal_by_road",
@@ -830,8 +838,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"streets {_fmt_pct(f.ped_urban.share)} against {_fmt_pct(f.rest_urban.share)}. On roads "
         f"through towns the difference ({_fmt_pct(f.ped_town.share)} against "
         f"{_fmt_pct(f.rest_town.share)}) is within chance.</p>"
-        "<p>The 24-hour definition also lowers the share of crashes involving a pedestrian. Among "
-        "the crashes with a death or serious injury within 24 hours in DGT's records for "
+        "<p>The 24-hour definition also lowers the fatal share of crashes involving a pedestrian. "
+        "Among the crashes with a death or serious injury within 24 hours in DGT's records for "
         f"Catalonia in {_dash(f.late_pedestrian.years)}, "
         f"{_fmt_pct(f.late_pedestrian.fatal_share_24h)} of "
         "crashes in which a pedestrian was struck were fatal within 24 hours against "
@@ -914,10 +922,10 @@ def page_catalonia(captions: dict[str, str]) -> str:
         "crashes equal DGT's crashes with a death within 24 hours. The file does not state its "
         "definition of a fatal crash; this agreement shows it.</p>"
         "<p>Counted within 30 days, the ratio between zones would be smaller: among the crashes "
-        "with a death or serious injury within 24 hours in the same records, the interurban "
-        f"share is {_fmt_dec(f.zone_ratio_24h)} times the urban one counting deaths within 24 "
-        f"hours and {_fmt_dec(f.zone_ratio_30d)} times counting deaths within 30 days, as later "
-        "deaths are commoner after urban crashes.</p>"
+        "with a death or serious injury within 24 hours in DGT's records of the same provinces "
+        f"and years, the interurban fatal share is {_fmt_dec(f.zone_ratio_24h)} times the urban "
+        f"one counting deaths within 24 hours and {_fmt_dec(f.zone_ratio_30d)} times counting "
+        "deaths within 30 days, as later deaths are commoner after urban crashes.</p>"
         "<p>Relative to population, crashes with a death or serious injury were most frequent in "
         f"the province of {esc(f.pooled.index[0])} in every year"
         + (

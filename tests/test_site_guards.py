@@ -1609,6 +1609,12 @@ CATALONIA: list[Case] = [
         ],
         "the same province has the highest rate per resident in every year",
     ),
+    # What a 30-day count would change is taken from DGT's records of the years compared.
+    (
+        regional._catalonia_facts,
+        [set_rows("cat_dgt_late_deaths", {"level": "urban street"}, "years", "2016-2025")],
+        "the fatal shares under both definitions come from DGT's records of the years in which",
+    ),
 ]
 
 

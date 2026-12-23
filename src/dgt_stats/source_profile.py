@@ -531,8 +531,8 @@ def dgt_aggregates() -> list[tuple[str, str, str]]:
         ),
         (
             "missing and not specified",
-            "some published cells hold no number: DGT's historical series put '.' for "
-            "personal mobility vehicles before 2020, its census tables of women drivers put "
+            "some published cells hold no number: for example, DGT's historical series put "
+            "'.' for personal mobility vehicles before 2020, its census tables of women drivers put "
             "'.' where none is of unknown age (2014, 2015 and 2017-2020), its 2024 table of "
             "urban victims by age leaves the cyclists' columns blank, and INE gives no "
             "residents by single year of age from 100 before July 2012; categories such as "

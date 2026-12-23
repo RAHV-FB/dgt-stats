@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats.microdata import barcelona, crosssource
-from dgt_stats.paths import TABLES_DIR
+from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
 KEY = barcelona.KEY
 DGT_COLUMNS = [
@@ -203,3 +203,15 @@ def test_the_committed_road_type_ratios_come_from_the_yearly_counts() -> None:
     plain, wider = (rows for _, rows in ratios.groupby("reference", sort=False))
     assert set(plain.crashes_reference) == {dgt.crashes["conventional road"]}
     assert set(wider.crashes_reference) == {dgt.crashes[["conventional road", "other"]].sum()}
+
+
+def test_the_committed_late_deaths_come_from_dgt_s_records() -> None:
+    path = TABLES_DIR / "cat_dgt_late_deaths.csv"
+    if not (path.exists() and DGT_PROCESSED_CRASHES.exists()):
+        pytest.skip("run `python scripts/microdata.py build` and `analyse` first")
+    table, again = pd.read_csv(path), crosssource.late_deaths()
+    assert table.columns.tolist() == again.columns.tolist()
+    shares = [column for column in table if "share_" in column]
+    assert len(shares) == 3
+    assert table.drop(columns=shares).equals(again.drop(columns=shares))
+    assert table[shares].to_numpy() == pytest.approx(again[shares].to_numpy(), rel=1e-5)
