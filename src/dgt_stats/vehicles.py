@@ -7,16 +7,21 @@ tables (vehicles involved, occupant deaths) with the 2022 kilometre estimates (f
 Each type's ratio to cars is also given for every year of the yearbook tables, with the 2022 fleet
 and kilometres held fixed, to show how far 2022 stands for the other years; and for every year DGT
 estimated the kilometres for, on that year's own kilometres, each marked by the method of DGT's
-estimation exercise (``ratios_by_exercise``).
+estimation exercise (``ratios_by_exercise``). The crash records give what the tables do not: how
+many occupants each crash killed, which the intervals of a year's occupant deaths allow for
+(``_deaths_per_crash``).
 """
 
 from __future__ import annotations
+
+from functools import cache
 
 import numpy as np
 import pandas as pd
 from scipy import stats
 
 from dgt_stats import io_exposure, io_tables, rates, risk_trends
+from dgt_stats.paths import DGT_PROCESSED_CRASHES
 
 KM_YEAR = 2022
 BILLION = 1_000_000_000
@@ -276,6 +281,60 @@ def _counts(year: int) -> pd.DataFrame:
     return out.rename_axis(columns=None)
 
 
+@cache
+def _occupants_killed() -> pd.DataFrame:
+    """Occupants of each rate group killed within 30 days in every crash of the yearbook tables'
+    years, from the crash records: one row per crash, with its year and a column per group."""
+    fields = {name: str(VEHICLE_GROUPS[name]["microdata"]) for name in KM_GROUPS}
+    records = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=["ANYO", *fields.values()])
+    records = records[records.ANYO.isin(io_tables.VEHICLE_TABLE_YEARS)].astype("int64")
+    return pd.DataFrame(
+        {"year": records.ANYO}
+        | {
+            group: sum(records[fields[name]] for name in KM_GROUPS if RATE_GROUP_OF[name] == group)
+            for group in RATE_GROUPS
+        }
+    )
+
+
+@cache
+def _deaths_per_crash(year: int) -> pd.DataFrame:
+    """How each rate group's occupant deaths of ``year`` fall into crashes, by group: the crashes
+    that killed at least one, the most killed in one crash, and ``dispersion``, the sum of the
+    squared deaths per crash ÷ the deaths. One crash can kill several occupants, so the variance of
+    the count of deaths is that sum of squares (each crash, not each death, happens on its own):
+    ``dispersion`` times a Poisson count's. The records' deaths must be the yearbook tables'."""
+    killed = _occupants_killed()
+    killed = killed[killed.year == year]
+    counts = _counts(year).set_index("group").occupant_deaths
+    rows = []
+    for group in RATE_GROUPS:
+        deaths = killed[group]
+        total = int(deaths.sum())
+        if total != counts[group]:
+            raise ValueError(
+                f"{year}, {label(group)}: the crash records count {total} occupants killed and the "
+                f"yearbook tables {counts[group]:g}"
+            )
+        rows.append(
+            {
+                "group": group,
+                "crashes_with_occupant_killed": int((deaths > 0).sum()),
+                "most_killed_in_one_crash": int(deaths.max()),
+                "dispersion": float((deaths**2).sum()) / total if total else 1.0,
+            }
+        )
+    return pd.DataFrame(rows).set_index("group")
+
+
+def _clustered_interval(count: float, dispersion: float) -> tuple[float, float]:
+    """The exact 95% interval of a count whose variance is ``dispersion`` times a Poisson count's:
+    that of the ``count`` ÷ ``dispersion`` independent events it amounts to, times ``dispersion``.
+    At a dispersion of 1 it is the count's Poisson interval."""
+    low, high = rates.poisson_interval(count / dispersion)
+    return (low * dispersion, high * dispersion)
+
+
 DENOMINATOR = "circulating fleet and vehicle-km on all roads, 2022"
 
 
@@ -285,7 +344,9 @@ def rates_2022() -> pd.DataFrame:
 
     The fleet and the kilometres are national. Per 100,000 circulating vehicles and per billion
     vehicle-km are both given. The intervals cover the counts only, not the uncertainty of the
-    modelled kilometres.
+    modelled kilometres. Those of the occupant deaths allow for several deaths in one crash
+    (:func:`_clustered_interval`); their rows give the crashes and the most killed in one, with the
+    ``dispersion`` that follows (:func:`_deaths_per_crash`).
     """
     counts = _counts(KM_YEAR)
     km = vehicle_km(by_rate_group=True).set_index("group")
@@ -303,6 +364,21 @@ def rates_2022() -> pd.DataFrame:
     out = pd.concat(records, ignore_index=True)
     out = rates.add_rate(out, "count", "vehicle_km", "per_billion_km", per=BILLION)
     out = rates.add_rate(out, "count", "n_vehicles", "per_100k_vehicles", per=PER_VEHICLES)
+    by_crash = _deaths_per_crash(KM_YEAR)
+    killed = out.measure == "occupant_deaths"
+    for column in by_crash:
+        out[column] = out.group.map(by_crash[column]).where(killed)
+    for column in ("crashes_with_occupant_killed", "most_killed_in_one_crash"):
+        out[column] = out[column].astype("Int64")
+    for row in out[killed].itertuples():
+        ends = _clustered_interval(float(out.loc[row.Index, "count"]), row.dispersion)
+        for name, exposure, per in (
+            ("per_billion_km", row.vehicle_km, BILLION),
+            ("per_100k_vehicles", row.n_vehicles, PER_VEHICLES),
+        ):
+            out.loc[row.Index, [f"{name}_low", f"{name}_high"]] = [
+                end * per / exposure for end in ends
+            ]
     out["label"] = out.group.map(label)
     out["measure_label"] = out.measure.map(MEASURES)
     out["denominator"] = DENOMINATOR
@@ -326,6 +402,9 @@ def rates_2022() -> pd.DataFrame:
         "per_100k_vehicles",
         "per_100k_vehicles_low",
         "per_100k_vehicles_high",
+        "crashes_with_occupant_killed",
+        "most_killed_in_one_crash",
+        "dispersion",
         "denominator",
     ]
     out["year"] = KM_YEAR
@@ -401,6 +480,26 @@ def _pooled_interval(
     return (ratio, float(ratio * np.exp(-half)), float(ratio * np.exp(half)))
 
 
+def _ratio_dispersion(year: int, group: str, counts: tuple[float, float]) -> float:
+    """What several deaths in one crash do to the ratio of a group's occupant deaths of ``year`` to
+    cars': the variance of its logarithm, each count's by its own ``dispersion``
+    (:func:`_deaths_per_crash`), over that of two Poisson ``counts`` (the group's and the cars')."""
+    dispersion = _deaths_per_crash(year).dispersion
+    count, car_count = counts
+    return float(
+        (dispersion[group] / count + dispersion[REFERENCE_GROUP] / car_count)
+        / (1 / count + 1 / car_count)
+    )
+
+
+def _widened(ratio: tuple[float, float, float], dispersion: float) -> tuple[float, float, float]:
+    """A ratio with its log-normal interval widened, on the log scale, by the square root of
+    ``dispersion``."""
+    value, low, high = ratio
+    power = np.sqrt(dispersion)
+    return (value, float(value * (low / value) ** power), float(value * (high / value) ** power))
+
+
 def ratios_by_year() -> pd.DataFrame:
     """Each type's ratio to cars in every year of the yearbook tables and over all of them, with
     the fleet and the kilometres held at 2022.
@@ -411,13 +510,16 @@ def ratios_by_year() -> pd.DataFrame:
     that each type's share of the fleet and of the kilometres stayed as in 2022. In 2022 the
     ratios are those of :func:`summary_2022`.
 
-    The intervals are log-normal (95%). A year's interval is Poisson. The pooled interval is
-    widened by the square root of ``dispersion``: the Pearson chi-square of the type's and the
-    cars' counts by year, divided by its degrees of freedom (``df``, the number of years less one)
-    and floored at 1, so it allows for the ratio varying from year to year by more than chance.
-    That dispersion is estimated from the same few years, so the pooled interval uses Student's t
-    on ``df`` (:func:`risk_trends.t_quantile`) rather than the normal quantile. ``homogeneity_p``
-    is that chi-square's test of one ratio for every year.
+    The intervals are log-normal (95%). A year's interval is Poisson, except that of its occupant
+    deaths, widened by the square root of a ``dispersion`` for the several people one crash can
+    kill (:func:`_ratio_dispersion`). The pooled interval is widened by the square root of another
+    ``dispersion``: the Pearson chi-square of the type's and the cars' counts by year, divided by
+    its degrees of freedom (``df``, the number of years less one) and floored at 1, so it allows
+    for the ratio varying from year to year by more than chance, crashes that killed several
+    included: widening it for them too would count them twice. That dispersion is estimated from
+    the same few years, so the pooled interval uses Student's t on ``df``
+    (:func:`risk_trends.t_quantile`) rather than the normal quantile. ``homogeneity_p`` is that
+    chi-square's test of one ratio for every year.
     """
     units = io_tables.read_table("tables_units_by_type")
     years = sorted(int(year) for year in units.year.unique())
@@ -443,10 +545,15 @@ def ratios_by_year() -> pd.DataFrame:
                 per_vehicle = rates.rate_ratio(
                     count, km.n_vehicles[group], car_count, km.n_vehicles[REFERENCE_GROUP]
                 )
-                dispersion = max(1.0, chi2 / df) if pooled else np.nan
+                dispersion = np.nan
                 if pooled:
+                    dispersion = max(1.0, chi2 / df)
                     per_km = _pooled_interval(per_km[0], count, car_count, dispersion, df)
                     per_vehicle = _pooled_interval(per_vehicle[0], count, car_count, dispersion, df)
+                elif measure == "occupant_deaths":
+                    dispersion = _ratio_dispersion(int(period), group, (count, car_count))
+                    per_km = _widened(per_km, dispersion)
+                    per_vehicle = _widened(per_vehicle, dispersion)
                 records.append(
                     {
                         "period": period,
@@ -524,8 +631,8 @@ def ratios_by_exercise() -> pd.DataFrame:
     """Each group's rate per kilometre against cars' in every year DGT estimated the kilometres
     for, on that year's own kilometres, each year marked by the method of its exercise.
 
-    Long table: year × measure × group. A year's counts (the yearbook tables, as in
-    :func:`ratios_by_year`) are set against the same year's vehicle-kilometres from table 5 of DGT's
+    Long table: year × measure × group. A year's counts, and its intervals, are those of
+    :func:`ratios_by_year`, set against the same year's vehicle-kilometres from table 5 of DGT's
     latest kilometre release (:func:`km_by_exercise`). The years are separate estimation exercises
     (``method``, from ``risk_trends.KM_METHODS``): ``same_approach_as_base`` is true for a year
     estimated by the approach of the ``KM_YEAR`` exercise, whose kilometres the main rates use (the
@@ -575,6 +682,8 @@ def ratios_by_exercise() -> pd.DataFrame:
                 ratio = rates.rate_ratio(
                     count, km[(year, group)], car_count, km[(year, REFERENCE_GROUP)]
                 )
+                if measure == "occupant_deaths":
+                    ratio = _widened(ratio, _ratio_dispersion(year, group, (count, car_count)))
                 same = methods[year] == methods[KM_YEAR]
                 change = (np.nan, np.nan, np.nan)
                 dispersion, df = np.nan, np.nan

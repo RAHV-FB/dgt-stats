@@ -51,6 +51,11 @@ UNIVERSE: dict[int, tuple[int, int]] = {
     2025: (5_117_048, 10_109),
 }
 
+# The first edition whose area is the province of Barcelona, the ATM's planning area. The editions
+# before it cover the area of the ATM's integrated fare system (STI), extended to the Berguedà in
+# 2017 and 2018: each edition's territorial scope ("Àmbit territorial") in the same Table 1.
+PROVINCE_FROM = 2019
+
 # Residence zone (``CAMB``), identical codes in every year. Zones 1-4 make up the seven-comarca
 # Barcelona Metropolitan Region (RMB), the only area every edition covers in full; zone 5 is the
 # rest of the survey area, which grew in 2015 and 2017 and shrank in 2019.
@@ -153,7 +158,7 @@ EMPLOYMENT_LABELS_BY_YEAR: dict[int, dict[int, str]] = {y: EMPLOYMENT_LABELS for
 EMPLOYMENT_MISSING: dict[int, int] = {y: 9 for y in YEARS} | {2025: 99}
 
 # Means of transport of each stage (V03G, V03H, V03I). The codes named here have the same meaning
-# in every year's dictionary. Codes 20-25 change meaning between years; the distance model's mode
+# in every year's dictionary. Codes 18-25 change meaning between years; the distance model's mode
 # groups (distance.mode_group) read them year by year.
 MODE_CAR_DRIVER = 12
 MODE_CAR_PASSENGER = 13
@@ -201,9 +206,10 @@ CAR_DRIVER_FREQUENCY: dict[int, tuple[str, str]] = {
     2025: ("OG_02_4", "eight_point"),
 }
 
-# Holds a car driving licence, asked in 2016 (V21A: 1 yes, 2 no, 9 no answer) and 2025 (S05B: 1
-# yes, 2 no; blank for 303 respondents, all aged 16-29, which the dictionary does not explain). No
-# other edition asks it: V21 is another question in 2017-2024. No table reads it.
+# Holds a car driving licence, asked in 2016 (V21A: 1 yes, 2 no, 9 no answer; blank for 2,201
+# respondents, whose household's cars and motorcycles, V20A and V20B, are blank too) and 2025 (S05B:
+# 1 yes, 2 no; blank for 303 respondents, all aged 16-29). Neither dictionary explains the blanks.
+# No other edition asks it: V21 is another question in 2017-2024. No table reads it.
 LICENCE_COLUMN: dict[int, str] = {2016: "V21A", 2025: "S05B"}
 
 # Trip purpose in three groups (V03A_R1); identical codes in every year.
@@ -216,9 +222,7 @@ PURPOSE3_LABELS: dict[int, str] = {1: "return home", 2: "work or study", 3: "per
 PROFESSIONAL_COLUMN: dict[int, str] = {y: "V02A_2R" for y in YEARS} | {2024: "TIPOL"}
 PROFESSIONAL_CODE = 2
 # Mobility professionals' trips in the course of work on the reference day: counted but not
-# described (V02C_3 in 2020-2023, V02D1 from 2024; "Número de desplaçaments professionals").
-WORK_TRIPS_COLUMN: dict[int, str] = {y: "V02C_3" for y in range(2020, 2024)} | {
-    y: "V02D1" for y in YEARS if y >= 2024
-}
+# described ("Número de desplaçaments professionals": V02C_3 in 2020-2023, V02D1 in the other years).
+WORK_TRIPS_COLUMN: dict[int, str] = {y: "V02C_3" if 2020 <= y <= 2023 else "V02D1" for y in YEARS}
 # The respondent's reported number of trips that are recorded in the trip file.
 REPORTED_TRIPS_COLUMN: dict[int, str] = {y: "V02C_2" for y in YEARS} | {2017: "V02C"}

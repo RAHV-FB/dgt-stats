@@ -31,6 +31,7 @@ from dgt_stats import (
     codes,
     dgt_coding,
     dgt_places,
+    driver_risk,
     edm2018,
     features,
     io_tables,
@@ -822,6 +823,11 @@ def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None
     says(f"for {WORDS[len(vehicles.RATE_GROUPS)]} groups: motorcycles, mopeds, cars,")
     says("every year from {} to {} set against the {} fleet and kilometres", *counts, km_year)
     says("across {}-{} on the {} kilometres", *counts, km_year)
+    says(f"all motor-vehicle drivers, those of {driver_risk.MOTOR_SCOPE};")
+    # A year's occupant deaths carry the factor, and no other row of the rates does.
+    rates = _table("q6_rates_2022")
+    assert (rates.dispersion.notna() == (rates.measure == "occupant_deaths")).all()
+    says("(the `dispersion` of `q6_rates_{}.csv`)", km_year)
     _quotes(
         CONTRACT,
         "hold the {} fleet and kilometres fixed for the crashes of every year from {}",

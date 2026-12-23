@@ -558,6 +558,15 @@ def trip_variant_names() -> list[str]:
     return [c for c in trip_km_variants().columns if c not in meta and c != "central"]
 
 
+def work_trips(people: pd.DataFrame) -> np.ndarray:
+    """Each respondent's trips in the course of work on the reference day: 0 for everyone but the
+    mobility professionals, whose count the survey records. A missing count is refused, not read as
+    no trips."""
+    if people.work_trips.isna().any():
+        raise ValueError("EMEF: a respondent's number of work trips is missing")
+    return people.work_trips.to_numpy(dtype=float)
+
+
 def professional_km(fraction: float, years: tuple[int, ...] = CONTEMPORARY_YEARS) -> pd.Series:
     """Extra working-day car km per respondent if ``fraction`` of each mobility professional's
     work trips were car-driver trips of the mean length of their age group's car-driver trips."""
@@ -567,8 +576,8 @@ def professional_km(fraction: float, years: tuple[int, ...] = CONTEMPORARY_YEARS
     mean_trip = trips.groupby("age4").apply(
         lambda g: float(np.average(g.central, weights=g.weight)), include_groups=False
     )
-    work = people.work_trips.astype(float).fillna(0.0).to_numpy()
-    return pd.Series(fraction * work * people.age4.map(mean_trip).to_numpy(), index=people.index)
+    km = fraction * work_trips(people) * people.age4.map(mean_trip).to_numpy()
+    return pd.Series(km, index=people.index)
 
 
 def employment_benchmark() -> pd.DataFrame:

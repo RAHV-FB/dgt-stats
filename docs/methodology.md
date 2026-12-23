@@ -361,10 +361,14 @@ across assumptions are described in [`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSU
 table of ranges is `risk_national_ranges.csv`. A range leaves out each alternative's own sampling
 error; by one rule for every age group, where that of the profile giving the end nearest 1 takes the
 end to 1, the direction is read as only suggested. Rates by sex are per holder of a car (B) licence
-for car drivers and per holder of a licence of any class for all motor-vehicle drivers; men are
-compared with women both crude and at equal age (Mantel-Haenszel over age bands). Per kilometre, the
-survey's kilometres are split by sex, and the range for men against women varies only the regional
-profile. Deaths once involved by age are also compared between drivers of the same sex.
+for car drivers and per holder of a licence of any class for all motor-vehicle drivers, those of
+cars, taxis and ride-hailing cars, motorcycles, mopeds, quadricycles, vans, trucks, buses, tractors
+and other machinery, and vehicles DGT leaves unclassified; men are compared with women both crude
+and at equal age (Mantel-Haenszel over age bands). The intervals of those ratios allow for chance in
+the counts only. Involvement per licence holder differs by more than that between the pooled years,
+so its ratio is given with the lowest and the highest year's. Per kilometre, the survey's kilometres
+are split by sex, and the range for men against women varies only the regional profile. Deaths once
+involved by age are also compared between drivers of the same sex.
 
 **Vehicles** ([Vehicles](https://rahv-fb.github.io/dgt-stats/vehicles.html), `vehicles.py`). A 2022
 cross-section. Vehicles involved in injury and fatal crashes by type are divided by
@@ -384,9 +388,13 @@ ratios, and the 2024 and 2025 rows are shown on their own. The ratios carry log-
 Over the years together, and for the change from 2022 to 2023, the interval is widened by the square
 root of the Pearson dispersion of the counts across 2020-2025 on the 2022 kilometres, floored at 1,
 and uses Student's t on the dispersion's degrees of freedom, the number of years less one, so that a
-change between years is read against the ratio's ordinary variation from year to year. These
-intervals treat each vehicle as independent, although several vehicles of one type can be in the
-same crash, so they understate the uncertainty.
+change between years is read against the ratio's ordinary variation from year to year. A year's
+intervals of involvement treat each vehicle as independent, although several vehicles of one type
+can be in the same crash, so they understate the uncertainty. Those of a year's occupant deaths
+allow for several deaths in one crash: the variance of a Poisson count is multiplied by the sum of
+the squared deaths per crash over the deaths, from the crash records (the `dispersion` of
+`q6_rates_2022.csv`). The ratios over the years together need no such factor, since their dispersion
+between years already includes it.
 
 **Speed and other recorded factors**
 ([Speed and other recorded factors](https://rahv-fb.github.io/dgt-stats/factors.html),

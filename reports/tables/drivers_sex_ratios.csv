@@ -1,43 +1,43 @@
-scope,scope_label,band,band_label,measure,measure_label,ratio,low,high,ratio_age_adjusted,age_adjusted_low,age_adjusted_high
-motor,Drivers of motor vehicles,18-24,18–24,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",2.0397962,2.001207413,2.079129086,,,
-motor,Drivers of motor vehicles,18-24,18–24,deaths_per_million_licences,"Killed, per million licence holders of any class",5.764085872,4.01105927,8.283269757,,,
-motor,Drivers of motor vehicles,18-24,18–24,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.825814594,1.966401971,4.060832036,,,
-motor,Drivers of motor vehicles,25-34,25–34,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",1.97899391,1.951073213,2.007314164,,,
-motor,Drivers of motor vehicles,25-34,25–34,deaths_per_million_licences,"Killed, per million licence holders of any class",5.942437611,4.529836212,7.795550017,,,
-motor,Drivers of motor vehicles,25-34,25–34,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",3.002756896,2.288959147,3.939148058,,,
-motor,Drivers of motor vehicles,35-54,35–54,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",2.102514653,2.082303664,2.122921812,,,
-motor,Drivers of motor vehicles,35-54,35–54,deaths_per_million_licences,"Killed, per million licence holders of any class",7.389887107,6.16450836,8.8588462,,,
-motor,Drivers of motor vehicles,35-54,35–54,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",3.514785067,2.931969273,4.213452775,,,
-motor,Drivers of motor vehicles,55-64,55–64,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",2.531771793,2.487144824,2.577199506,,,
-motor,Drivers of motor vehicles,55-64,55–64,deaths_per_million_licences,"Killed, per million licence holders of any class",7.267378425,5.543330492,9.527627704,,,
-motor,Drivers of motor vehicles,55-64,55–64,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.870471361,2.189506379,3.763225316,,,
-motor,Drivers of motor vehicles,65-74,65–74,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",2.366913457,2.298525744,2.437335901,,,
-motor,Drivers of motor vehicles,65-74,65–74,deaths_per_million_licences,"Killed, per million licence holders of any class",6.222681394,4.249631697,9.111792853,,,
-motor,Drivers of motor vehicles,65-74,65–74,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.629027848,1.795431803,3.849651885,,,
-motor,Drivers of motor vehicles,75+,75 and over,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",1.633666131,1.561058016,1.709651404,,,
-motor,Drivers of motor vehicles,75+,75 and over,deaths_per_million_licences,"Killed, per million licence holders of any class",4.225803004,2.587876806,6.900410016,,,
-motor,Drivers of motor vehicles,75+,75 and over,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.586699279,1.584091606,4.223880194,,,
-motor,Drivers of motor vehicles,18+,18 and over,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",2.004200752,1.99114527,2.017341836,2.126640985,2.11273689,2.140636584
-motor,Drivers of motor vehicles,18+,18 and over,deaths_per_million_licences,"Killed, per million licence holders of any class",6.638231208,5.921215844,7.44207182,6.606704946,5.893074134,7.406753972
-motor,Drivers of motor vehicles,18+,18 and over,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",3.312158825,2.954402565,3.713236717,3.095657727,2.761115247,3.470734071
-car,Drivers of private cars (taxis and ride-hailing cars excluded),18-24,18–24,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.535101923,1.501692954,1.569254159,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),18-24,18–24,deaths_per_million_licences,"Killed, per million car-licence holders",3.980019112,2.594832904,6.104652098,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),18-24,18–24,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.592674176,1.690332652,3.976708001,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),25-34,25–34,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.398348959,1.374690148,1.422414945,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),25-34,25–34,deaths_per_million_licences,"Killed, per million car-licence holders",3.409975058,2.436819829,4.771764311,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),25-34,25–34,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.438572315,1.742640715,3.412427406,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),35-54,35–54,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.397634213,1.381719866,1.413731858,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),35-54,35–54,deaths_per_million_licences,"Killed, per million car-licence holders",3.458789421,2.766359638,4.324536874,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),35-54,35–54,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.474745817,1.979315913,3.09418361,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),55-64,55–64,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.63586701,1.602633253,1.669789936,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),55-64,55–64,deaths_per_million_licences,"Killed, per million car-licence holders",3.233436981,2.350762903,4.447541136,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),55-64,55–64,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",1.976589149,1.437013454,2.718766934,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),65-74,65–74,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.865877794,1.808650918,1.924915366,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),65-74,65–74,deaths_per_million_licences,"Killed, per million car-licence holders",3.25869994,2.142679646,4.95600232,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),65-74,65–74,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",1.746470187,1.148349401,2.656123748,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),75+,75 and over,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.620910225,1.546972756,1.698381531,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),75+,75 and over,deaths_per_million_licences,"Killed, per million car-licence holders",3.289672866,2.001838611,5.406004013,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),75+,75 and over,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.029521941,1.235008935,3.335165594,,,
-car,Drivers of private cars (taxis and ride-hailing cars excluded),18+,18 and over,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.436243001,1.425353035,1.447216169,1.48023028,1.468921735,1.491625885
-car,Drivers of private cars (taxis and ride-hailing cars excluded),18+,18 and over,deaths_per_million_licences,"Killed, per million car-licence holders",3.638241553,3.177737178,4.165480295,3.423576435,2.987151175,3.923763786
-car,Drivers of private cars (taxis and ride-hailing cars excluded),18+,18 and over,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.533165732,2.212534492,2.900261511,2.263511338,1.975808235,2.593107716
+scope,scope_label,band,band_label,measure,measure_label,ratio,low,high,ratio_age_adjusted,age_adjusted_low,age_adjusted_high,ratio_lowest_year,ratio_highest_year,dispersion,homogeneity_p,age_adjusted_lowest_year,age_adjusted_highest_year,age_adjusted_dispersion,age_adjusted_homogeneity_p,df
+motor,Drivers of motor vehicles,18-24,18–24,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",2.0397962,2.001207413,2.079129086,,,,2.004512104,2.102407039,2.37550674,0.09296736696,,,,,2
+motor,Drivers of motor vehicles,18-24,18–24,deaths_per_million_licences,"Killed, per million licence holders of any class",5.764085872,4.01105927,8.283269757,,,,,,,,,,,,
+motor,Drivers of motor vehicles,18-24,18–24,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.825814594,1.966401971,4.060832036,,,,,,,,,,,,
+motor,Drivers of motor vehicles,25-34,25–34,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",1.97899391,1.951073213,2.007314164,,,,1.953367711,2.008831414,1.266494907,0.2818176898,,,,,2
+motor,Drivers of motor vehicles,25-34,25–34,deaths_per_million_licences,"Killed, per million licence holders of any class",5.942437611,4.529836212,7.795550017,,,,,,,,,,,,
+motor,Drivers of motor vehicles,25-34,25–34,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",3.002756896,2.288959147,3.939148058,,,,,,,,,,,,
+motor,Drivers of motor vehicles,35-54,35–54,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",2.102514653,2.082303664,2.122921812,,,,2.08261145,2.120495639,1.132281042,0.3222972437,,,,,2
+motor,Drivers of motor vehicles,35-54,35–54,deaths_per_million_licences,"Killed, per million licence holders of any class",7.389887107,6.16450836,8.8588462,,,,,,,,,,,,
+motor,Drivers of motor vehicles,35-54,35–54,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",3.514785067,2.931969273,4.213452775,,,,,,,,,,,,
+motor,Drivers of motor vehicles,55-64,55–64,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",2.531771793,2.487144824,2.577199506,,,,2.498640924,2.587604473,1.373739645,0.2531584643,,,,,2
+motor,Drivers of motor vehicles,55-64,55–64,deaths_per_million_licences,"Killed, per million licence holders of any class",7.267378425,5.543330492,9.527627704,,,,,,,,,,,,
+motor,Drivers of motor vehicles,55-64,55–64,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.870471361,2.189506379,3.763225316,,,,,,,,,,,,
+motor,Drivers of motor vehicles,65-74,65–74,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",2.366913457,2.298525744,2.437335901,,,,2.356152188,2.377023982,0.02813741935,0.972254751,,,,,2
+motor,Drivers of motor vehicles,65-74,65–74,deaths_per_million_licences,"Killed, per million licence holders of any class",6.222681394,4.249631697,9.111792853,,,,,,,,,,,,
+motor,Drivers of motor vehicles,65-74,65–74,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.629027848,1.795431803,3.849651885,,,,,,,,,,,,
+motor,Drivers of motor vehicles,75+,75 and over,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",1.633666131,1.561058016,1.709651404,,,,1.598918827,1.659164567,0.2169460254,0.8049734163,,,,,2
+motor,Drivers of motor vehicles,75+,75 and over,deaths_per_million_licences,"Killed, per million licence holders of any class",4.225803004,2.587876806,6.900410016,,,,,,,,,,,,
+motor,Drivers of motor vehicles,75+,75 and over,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.586699279,1.584091606,4.223880194,,,,,,,,,,,,
+motor,Drivers of motor vehicles,18+,18 and over,involved_per_1000_licences,"Involved in an injury crash, per 1,000 licence holders of any class",2.004200752,1.99114527,2.017341836,2.126640985,2.11273689,2.140636584,1.987908681,2.032475576,4.472684417,0.0114166277,2.114764362,2.14235198,1.309146013,0.2700505777,2
+motor,Drivers of motor vehicles,18+,18 and over,deaths_per_million_licences,"Killed, per million licence holders of any class",6.638231208,5.921215844,7.44207182,6.606704946,5.893074134,7.406753972,,,,,,,,,
+motor,Drivers of motor vehicles,18+,18 and over,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",3.312158825,2.954402565,3.713236717,3.095657727,2.761115247,3.470734071,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),18-24,18–24,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.535101923,1.501692954,1.569254159,,,,1.489198095,1.584341931,2.522726898,0.08024050046,,,,,2
+car,Drivers of private cars (taxis and ride-hailing cars excluded),18-24,18–24,deaths_per_million_licences,"Killed, per million car-licence holders",3.980019112,2.594832904,6.104652098,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),18-24,18–24,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.592674176,1.690332652,3.976708001,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),25-34,25–34,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.398348959,1.374690148,1.422414945,,,,1.371918305,1.422447701,1.442068691,0.236438135,,,,,2
+car,Drivers of private cars (taxis and ride-hailing cars excluded),25-34,25–34,deaths_per_million_licences,"Killed, per million car-licence holders",3.409975058,2.436819829,4.771764311,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),25-34,25–34,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.438572315,1.742640715,3.412427406,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),35-54,35–54,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.397634213,1.381719866,1.413731858,,,,1.375647742,1.434689765,5.010878604,0.006665044796,,,,,2
+car,Drivers of private cars (taxis and ride-hailing cars excluded),35-54,35–54,deaths_per_million_licences,"Killed, per million car-licence holders",3.458789421,2.766359638,4.324536874,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),35-54,35–54,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.474745817,1.979315913,3.09418361,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),55-64,55–64,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.63586701,1.602633253,1.669789936,,,,1.618915994,1.653583568,0.3335573822,0.7163707905,,,,,2
+car,Drivers of private cars (taxis and ride-hailing cars excluded),55-64,55–64,deaths_per_million_licences,"Killed, per million car-licence holders",3.233436981,2.350762903,4.447541136,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),55-64,55–64,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",1.976589149,1.437013454,2.718766934,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),65-74,65–74,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.865877794,1.808650918,1.924915366,,,,1.846318954,1.889310878,0.1789726158,0.8361287958,,,,,2
+car,Drivers of private cars (taxis and ride-hailing cars excluded),65-74,65–74,deaths_per_million_licences,"Killed, per million car-licence holders",3.25869994,2.142679646,4.95600232,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),65-74,65–74,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",1.746470187,1.148349401,2.656123748,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),75+,75 and over,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.620910225,1.546972756,1.698381531,,,,1.576221112,1.647408506,0.3150558966,0.7297480827,,,,,2
+car,Drivers of private cars (taxis and ride-hailing cars excluded),75+,75 and over,deaths_per_million_licences,"Killed, per million car-licence holders",3.289672866,2.001838611,5.406004013,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),75+,75 and over,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.029521941,1.235008935,3.335165594,,,,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),18+,18 and over,involved_per_1000_licences,"Involved in an injury crash, per 1,000 car-licence holders",1.436243001,1.425353035,1.447216169,1.48023028,1.468921735,1.491625885,1.414019008,1.472840158,10.77601296,2.0894743e-05,1.464435038,1.510053466,6.585685835,0.001379980604,2
+car,Drivers of private cars (taxis and ride-hailing cars excluded),18+,18 and over,deaths_per_million_licences,"Killed, per million car-licence holders",3.638241553,3.177737178,4.165480295,3.423576435,2.987151175,3.923763786,,,,,,,,,
+car,Drivers of private cars (taxis and ride-hailing cars excluded),18+,18 and over,deaths_per_1000_involved,"Killed, per 1,000 drivers involved",2.533165732,2.212534492,2.900261511,2.263511338,1.975808235,2.593107716,,,,,,,,,

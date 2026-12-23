@@ -4,10 +4,10 @@ reads from the ranges per kilometre that both it and the driver risk comparison 
 Each case changes a result table in memory, as a revised source could change it, and expects the
 section that reads it to stop, naming the claim. ``PER_KM`` holds the drivers page's checks on the
 ends of its ranges per kilometre, on the sampling error behind them, on the two surveys and on the
-setting at which the ranges weight the parts of DGT's kilometres;
-``DRIVER_RISK`` those of the driver risk comparison; ``EXPLORER`` those of the crash statistics
-explorer. The checks on what the pages say in their summaries and headings are in
-``test_site_guards.py``.
+setting at which the ranges weight the parts of DGT's kilometres; ``PER_LICENCE`` those on men
+against women per licence holder, year by year; ``DRIVER_RISK`` those of the driver risk
+comparison; ``EXPLORER`` those of the crash statistics explorer. The checks on what the pages say
+in their summaries and headings are in ``test_site_guards.py``.
 """
 
 from __future__ import annotations
@@ -155,6 +155,27 @@ def _sexes(group: str, column: str, value: object) -> TableChange:
 def _sex_ratio(band: str, column: str, value: object) -> TableChange:
     rows = {"scope": "car", "band": band, "measure": "deaths_per_million_licences"}
     return set_rows("drivers_sex_ratios", rows, column, value)
+
+
+def _involved(scope: str, band: str, column: str, value: object) -> TableChange:
+    """Men against women involved per licence holder, whose pooled years the page gives apart."""
+    rows = {"scope": scope, "band": band, "measure": "involved_per_1000_licences"}
+    return set_rows("drivers_sex_ratios", rows, column, value)
+
+
+_EACH_YEAR = "men are involved more often than women per licence holder in each of the pooled years"
+PER_LICENCE: list[Case] = [
+    (drivers._facts, [_involved("car", "65-74", "ratio_lowest_year", 0.99)], _EACH_YEAR),
+    (drivers._facts, [_involved("car", "18+", "age_adjusted_lowest_year", 0.99)], _EACH_YEAR),
+    (drivers._facts, [_involved("car", "18+", "ratio_highest_year", 1.43)], _EACH_YEAR),
+    (drivers._facts, [_involved("car", "18+", "age_adjusted_highest_year", 1.47)], _EACH_YEAR),
+    (drivers._facts, [_involved("car", "18+", "homogeneity_p", 0.2)], _EACH_YEAR),
+    (
+        drivers._facts,
+        [_involved("motor", "18+", "ratio_lowest_year", 1.45)],
+        "across all motor-vehicle drivers the gaps between men and women per licence holder are",
+    ),
+]
 
 
 DRIVER_RISK: list[Case] = [
@@ -339,7 +360,7 @@ EXPLORER: list[Case] = [
     ),
 ]
 
-CASES = [*PER_KM, *DRIVER_RISK, *EXPLORER]
+CASES = [*PER_KM, *PER_LICENCE, *DRIVER_RISK, *EXPLORER]
 pytestmark = pytest.mark.skipif(
     not all(
         (TABLES_DIR / f"{table}.csv").exists() for _, changes, _ in CASES for table, _ in changes

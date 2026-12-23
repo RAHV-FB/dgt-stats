@@ -303,6 +303,10 @@ def risk_index(base_year: int = BASE_YEAR) -> pd.DataFrame:
                 )
                 error = np.sqrt(float(dispersion[numerator]) * (1 / count + 1 / base_count))
                 spread = float(quantile[numerator]) * error
+                if year == base_year:
+                    # The year against itself: 1 whatever its count, not a ratio of two counts.
+                    ratio_low = ratio_high = 1.0
+                    spread = 0.0
                 df = float(scatter.loc[numerator, "df_resid"])
                 records.append(
                     {

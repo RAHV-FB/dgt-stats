@@ -213,6 +213,12 @@ def test_sources_date_the_mobility_survey_by_its_microdata(built: Path) -> None:
     assert years == list(range(years[0], years[-1] + 1))
     text = (built / "sources.html").read_text(encoding="utf-8")
     assert f"Barcelona area, working days, {years[0]}–{years[-1]}" in text
+    # The area is each edition's own (Table 1 of the survey's technical document, which
+    # tests/test_emef.py reads), not the latest one's for them all.
+    assert (
+        "of residents aged 16 and over (of the area of the ATM's integrated fares to 2018, of the "
+        "province of Barcelona since 2019):"
+    ) in text.replace("&#x27;", "'")
 
 
 def test_sources_give_the_census_tables_car_licence_holders_from_2015(built: Path) -> None:
@@ -1049,9 +1055,20 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     pooled = f"{min(driver_risk.SEX_POOL_YEARS)}–{max(driver_risk.SEX_POOL_YEARS)}"
     assert (
         f"Per car-licence holder, pooling {pooled}, men were involved {involved_men.ratio:.2f} "
-        f"times as often as women ({involved_men.low:.2f}–{involved_men.high:.2f})"
+        f"times as often as women ({involved_men.ratio_lowest_year:.2f} to "
+        f"{involved_men.ratio_highest_year:.2f} in the three years), and "
+        f"{involved_men.ratio_age_adjusted:.2f} times at equal age "
+        f"({involved_men.age_adjusted_lowest_year:.2f} to "
+        f"{involved_men.age_adjusted_highest_year:.2f}), since men holding a car licence are older."
     ) in sexes
-    assert f"{involved_men.ratio_age_adjusted:.2f} times at equal age" in sexes
+    # The three years differ by more than chance in the counts, so no interval of the pooled counts
+    # is printed for them, and the page and the figure say what the other intervals leave out.
+    assert len(driver_risk.SEX_POOL_YEARS) == 3
+    assert f"({involved_men.low:.2f}–{involved_men.high:.2f})" not in sexes
+    only_chance = "allow for chance in the counts only, not for differences between years"
+    assert f"the intervals below and in Figure {order['a3_sex_ratios']} {only_chance}" in sexes
+    caption = sexes[sexes.index('id="figure-a3_sex_ratios"') :].split("</figcaption>")[0]
+    assert f"with 95% intervals, which {only_chance}" in caption
     once = sex.xs(("car", "deaths_per_1000_involved"), level=("scope", "measure")).drop("18+")
     least = once.loc[once.ratio.idxmin()]
     assert f"{least.ratio:.2f} at {least.band_label} (95% interval {least.low:.2f}–" in sexes
@@ -1095,6 +1112,14 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert "men aged 18–29 were involved" not in sexes
     assert "On the central estimate of the kilometres" in sexes
     assert f"Per kilometre in {national.YEAR}" in sexes
+    # The limitation names both groups of drivers whom no rate counts.
+    numerator = pd.read_csv(TABLES_DIR / "risk_national_numerator.csv").set_index("group")
+    assert (
+        "Every rate leaves out the drivers whose age is not recorded "
+        f"({components._fmt_pct(numerator.unknown_share.iloc[0])} of those involved in "
+        f"{national.YEAR}) and the {numerator.loc[national.UNDER_18, 'involved']:.0f} under 18, "
+        "who cannot hold a car licence."
+    ) in body
     assert 'src="figures/a3_sex_ratios.svg"' in sexes
     # About a dozen tables are offered for download, among them the ones behind the comparison of
     # men and women: the rates the figure counts and the per-kilometre ratio the text quotes.
@@ -1172,9 +1197,10 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     # version of the comparison inside Barcelona above its pooled value. To make room, the list
     # of trip-distance treatments moved to the technical documentation. It rose again, to 17,200,
     # to say how the Madrid survey's kilometres differ from the EMEF's and at which setting of the
-    # coverage table the ranges weight its parts.
+    # coverage table the ranges weight its parts; and to 17,300, to name every type of vehicle
+    # counted among all motor-vehicle drivers.
     assert not re.search(r"<(?![a-zA-Z/!])", per_km)
-    assert len(re.sub(r"<[^>]+>", "", per_km)) < 17_200
+    assert len(re.sub(r"<[^>]+>", "", per_km)) < 17_300
     # The coverage of DGT's kilometres: the working days' share and the table of its parts.
     parts = pd.read_csv(TABLES_DIR / "risk_coverage.csv").set_index("component")
     assert components._fmt_pct(parts.loc["working days", "share_least_explained"], 0) in per_km
@@ -1418,6 +1444,12 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     assert "holders of a car (B) licence" in per_km
     # The pooled years' car-licence holders: the census tables to 2023, the text files after.
     assert "census tables for 2023 and the census text files for 2024 and 2025" in per_km
+    # Every type counted among all motor-vehicle drivers, the unclassified ones included.
+    assert (
+        "All motor-vehicle drivers are those of cars, taxis and ride-hailing cars, motorcycles, "
+        "mopeds, quadricycles, vans, trucks, buses, tractors and other machinery, and vehicles DGT "
+        "leaves unclassified."
+    ) in per_km
     classes = pd.read_csv(TABLES_DIR / "drivers_sex_licence_class.csv")
     classes = classes[classes.measure == "involved_per_1000_licences"]
     oldest = classes[classes.band == "75+"].set_index("denominator").ratio
@@ -3432,8 +3464,12 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     # only: not the clustering of vehicles in one crash, nor the error of the kilometres.
     rates = pd.read_csv(TABLES_DIR / "q6_rates_2022.csv")
     assert "zone" not in rates.columns and rates.per_billion_km.notna().all()
-    assert "treat each vehicle as independent" in text
-    assert "take the modelled kilometres as exact" in text
+    assert (
+        "The 95% intervals cover only the variation of the crash counts and take the modelled "
+        "kilometres as exact. A year's intervals of involvement treat each vehicle as independent, "
+        "although several vehicles of one type can be in the same crash; those of occupant deaths "
+        "allow for several deaths in one crash"
+    ) in text
     # The registration mismatch is named on both sides, and the fleet is defined.
     assert "kilometres include Spanish vehicles' driving abroad" in text
     assert "the direction of the net effect is unknown" in text
@@ -3456,6 +3492,20 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     assert (
         f"{pooled.ratio_per_100k_vehicles:.1f} times per vehicle and "
         f"{pooled.ratio_per_bn_km:.1f} times per kilometre ({interval(pooled)})"
+    ) in text
+    # The buses' rate in the table of occupant deaths rests on few crashes, one of which killed
+    # seven: the note under it gives the counts, the interval that allows for them and the ratio
+    # over all the years.
+    killed = rates[rates.measure == "occupant_deaths"].set_index("group")
+    buses, buses_pooled = killed.loc["bus"], ratio("bus", "occupant_deaths", span)
+    assert buses[["count", "crashes_with_occupant_killed"]].tolist() == [13, 6]
+    assert buses.most_killed_in_one_crash == 7
+    assert (
+        "The buses' rate rests on 13 deaths in six crashes, seven of them in one, so its 95% "
+        f"interval runs from {buses.per_billion_km_low:.1f} to {buses.per_billion_km_high:.1f}. "
+        f"Over {span.replace('-', '–')} bus occupants were killed "
+        f"{buses_pooled.ratio_per_bn_km:.1f} times as often per kilometre as car occupants "
+        f"({interval(buses_pooled)})."
     ) in text
     # Occupant deaths: the ratio of the two rates is tested, not the overlap of their intervals.
     occupants = ratio("heavy_truck", "occupant_deaths", span)
@@ -3498,6 +3548,13 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
         "estimated from the six years alone, on five degrees of freedom, so these intervals use "
         "Student's t on those degrees of freedom rather than the normal quantile"
     ) in notes
+    # A year's occupant deaths carry a factor for the crashes that killed several, given here.
+    factors = killed.dispersion
+    assert f"{factors['bus']:.1f}" == "4.4" and f"{factors.drop('bus').max():.1f}" == "1.3"
+    assert "crash over the deaths, 4.4 for buses in 2022 and at most 1.3 for the other types" in (
+        notes
+    )
+    assert "A year's interval of involvement treats each vehicle as independent" in notes
     # No section of its own interprets the numbers after the evidence.
     assert "Interpretation" not in text
 

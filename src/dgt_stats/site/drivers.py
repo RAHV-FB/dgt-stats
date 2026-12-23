@@ -170,6 +170,7 @@ def _facts() -> SimpleNamespace:
     men_share = float(sex_km.loc[("involved per km", national.ADULT), "men_share_of_km"])
     killed = {g: float(severity.loc[g, "killed_per_1000_involved"]) for g in severity.index}
     unknown_share = float(numerator.unknown_share.iloc[0])
+    under_18 = int(numerator.loc[national.UNDER_18, "involved"])
     # The rates leave the drivers of unrecorded age out of the involved and the killed alike, so
     # each count's own share is what its rates lose.
     known, unrecorded = numerator.loc[list(GROUPS)].sum(), numerator.loc["unknown"]
@@ -552,6 +553,22 @@ def _facts() -> SimpleNamespace:
         "at equal age; per km the range for involvement spans 1, crude and at equal age, while "
         "men are killed far more often",
     )
+    # The pooled years' ratios of involvement per licence holder differ by more than chance in the
+    # counts, so the page prints the lowest and the highest year's in place of a 95% interval.
+    by_year = car.xs(driver_risk.YEARLY_MEASURE, level="measure")
+    over_years = by_year.loc[driver_risk.ADULT_BAND]
+    _check(
+        float(by_year.ratio_lowest_year.min()) > 1
+        and float(over_years.age_adjusted_lowest_year) > 1
+        and over_years.ratio_lowest_year < over_years.ratio < over_years.ratio_highest_year
+        and over_years.age_adjusted_lowest_year
+        < over_years.ratio_age_adjusted
+        < over_years.age_adjusted_highest_year
+        and max(over_years.homogeneity_p, over_years.age_adjusted_homogeneity_p) < 0.05,
+        "men are involved more often than women per licence holder in each of the pooled years, in "
+        "every age band and at equal age; at 18 and over those years' ratios differ by more than "
+        "chance in the counts, crude and at equal age, and the pooled ratio lies between them",
+    )
     # Men killed per km under every regional profile, by the rule the ages follow
     # (:func:`dgt_stats.exposure_risk.ranges.sex_end_reach`): the profile that gives the lowest
     # ratio has its own 95% interval of that ratio above 1, clear of its Monte Carlo error.
@@ -576,7 +593,7 @@ def _facts() -> SimpleNamespace:
         .ratio_men_to_women.idxmin()
     )
     _check(
-        float(involved_sex.ratio_high) < float(adult.loc["involved_per_1000_licences", "low"])
+        float(involved_sex.ratio_high) < float(over_years.ratio_lowest_year)
         and float(young_sex.ratio_low) > 1
         and float(young_sex.range_low) < 1 < float(young_sex.range_high)
         and young_low_from == f"C: EMEF, {list(exposure.AREAS)[0]}"
@@ -650,7 +667,9 @@ def _facts() -> SimpleNamespace:
         all(
             float(sex_ratios.loc[("motor", "18+", m), "low"]) > float(adult.loc[m, "high"])
             for m in driver_risk.PER_LICENCE_MEASURES
-        ),
+        )
+        and float(sex_ratios.loc[("motor", "18+", driver_risk.YEARLY_MEASURE), "ratio_lowest_year"])
+        > float(over_years.ratio_highest_year),
         "across all motor-vehicle drivers the gaps between men and women per licence holder are "
         "wider than among car drivers",
     )
@@ -1117,10 +1136,16 @@ def page_drivers(captions: dict[str, str]) -> str:
         f"{_pair(f.middle_sex[1].range_low, f.middle_sex[1].range_high, 2)}.</p>"
         f"<p>Per car-licence holder, pooling {f.sex_years}, men were involved "
         f"{float(men_involved.ratio):.2f} times as often as women "
-        f"({_pair(men_involved.low, men_involved.high, 2)}), and "
+        f"({float(men_involved.ratio_lowest_year):.2f} to "
+        f"{float(men_involved.ratio_highest_year):.2f} in the "
+        f"{WORDS[len(driver_risk.SEX_POOL_YEARS)]} years), and "
         f"{float(men_involved.ratio_age_adjusted):.2f} times at equal age "
-        f"({_pair(men_involved.age_adjusted_low, men_involved.age_adjusted_high, 2)}), since men "
-        "holding a car licence are older. On the central estimate of the kilometres, men's "
+        f"({float(men_involved.age_adjusted_lowest_year):.2f} to "
+        f"{float(men_involved.age_adjusted_highest_year):.2f}), since men holding a car licence "
+        "are older. Both ratios differ between the years by more than chance in the counts, so "
+        "the lowest and the highest year stand in place of a 95% interval; the intervals below "
+        f"and in Figure {figure_ref('a3_sex_ratios')} allow for chance in the counts only, not "
+        "for differences between years. On the central estimate of the kilometres, men's "
         "excess per licence holder at 30–64 is accounted for by their driving further; at "
         "18–29 men were also involved more often per kilometre. Once involved, men died "
         f"{float(men_fatality.ratio):.2f} times as often "
@@ -1151,9 +1176,9 @@ def page_drivers(captions: dict[str, str]) -> str:
         "Exposure here is distance: per hour at the wheel the ratios would differ, as the minutes "
         "driven per kilometre, estimated from the Barcelona-area survey, differ by age and sex. "
         "The kilometres by age and sex share out DGT's kilometre totals, which DGT describes as "
-        "valid only in aggregate. The crash counts include foreign and unlicensed drivers, and "
-        f"drivers whose age is not recorded ({_fmt_pct(f.unknown_share)} of those involved) are "
-        "left out of every rate."
+        "valid only in aggregate. The crash counts include foreign and unlicensed drivers. Every "
+        f"rate leaves out the drivers whose age is not recorded ({_fmt_pct(f.unknown_share)} of "
+        f"those involved in {YEAR}) and the {f.under_18} under 18, who cannot hold a car licence."
     )
     body += downloads(
         [
@@ -1550,9 +1575,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         "<p>Car drivers are counted against holders of a car (B) licence, from the census "
         f"tables for {_join(table_years)} and the census text "
         f"file{'s' if len(text_years) > 1 else ''} for {_join(text_years)}, and all "
-        "motor-vehicle drivers, which adds motorcyclists, "
-        "moped riders and the drivers of vans, trucks and buses, against holders of a licence of "
-        "any class. Across all motor-vehicle drivers the gaps per licence holder are wider: men "
+        "motor-vehicle drivers against holders of a licence of any class. All motor-vehicle "
+        f"drivers are those of {driver_risk.MOTOR_SCOPE}. Across them the gaps per licence holder "
+        "are wider: men "
         f"were killed {float(f.motor.ratio):.2f} times as often as women per licence holder "
         f"({f.sex_years}; 95% interval {_pair(f.motor.low, f.motor.high, 2)}), against "
         f"{float(f.adult.loc['deaths_per_million_licences', 'ratio']):.2f} for car drivers per "

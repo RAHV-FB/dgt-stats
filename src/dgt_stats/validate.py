@@ -328,9 +328,6 @@ CRASH_TOTAL_CHECKS = (
 )
 # The words of the note on a series row whose bicycle column leaves out cyclists.
 LEFT_OUT_NOTE = "column leaves out"
-# The series' column for cyclists and TABLA 2.2's row for them.
-SERIES_BICYCLES = "Bicicletas"
-TABLE_BICYCLES = "Bicicleta"
 SERIES_ROLES = {"drivers": ("driver",), "drivers_and_passengers": ("driver", "passenger")}
 
 
@@ -342,16 +339,23 @@ def check_series_road_users(road_users: pd.DataFrame, victims: pd.DataFrame) -> 
     ``TOTAL`` and ``actual`` the sum of the vehicle columns. In the 2025 edition the
     ``Bicicletas`` column leaves out, from 2024, cyclists that ``TOTAL`` counts and that TABLA 2.2
     counts as cyclists. No column of the series names them, in the workbook or in the series
-    tables of the 2025 yearbook's PDF, which fall short in the same way. That PDF prints an
+    tables of the yearbook's PDF (DGT, *Anuario estadístico de accidentes 2025*; its address and
+    pages are in docs/data_sources.md), which fall short in the same way. That PDF prints an
     unlabelled column headed "43" only in three tables of the drivers and vehicles involved in
     2025 (53, 59 and 59.1), whose drivers and vehicles the workbook's TABLA 6.1.I, 8.1.I and 8.1.U
     count as bicycles; its table 54 leaves such drivers out of its columns and its total. A year
     whose columns fall short passes only if the shortfall equals TABLA 2.2's cyclists of the same
-    roles, zone and severity less the series column, and the note records it; so cyclists are
-    counted from the microdata or TABLA 2.2, never from the series column.
+    roles, zone and severity less the series column, which may not exceed them, and the note
+    records it; so cyclists are counted from the microdata or TABLA 2.2, never from the series
+    column.
+
+    The bicycle column stands on both sides of that comparison, so what a pass establishes is that
+    ``TOTAL`` less the other columns equals TABLA 2.2's cyclists. An error in the bicycle column
+    that keeps it below them would only change the shortfall in the note: tests/test_validate.py
+    pins the national ones.
     """
     results: list[Result] = []
-    bicycles = victims[(victims.unit_type == TABLE_BICYCLES) & ~victims.is_total]
+    bicycles = victims[(victims.unit_type == io_tables.TABLE_BICYCLES) & ~victims.is_total]
     keys = ["year", "population", "severity", "zone"]
     for (year, population, severity, zone), block in road_users.groupby(keys):
         values = block.value.fillna(0)
@@ -368,11 +372,11 @@ def check_series_road_users(road_users: pd.DataFrame, victims: pd.DataFrame) -> 
                 & bicycles.zone.isin(zones)
                 & (bicycles.metric == severity)
             ].value.sum()
-            column = float(values[block.vehicle_type == SERIES_BICYCLES].sum())
+            column = float(values[block.vehicle_type == io_tables.SERIES_BICYCLES].sum())
             left_out = float(counted) - column
-            passed = shortfall == left_out
+            passed = shortfall == left_out and left_out > 0
             note = (
-                f"the {SERIES_BICYCLES} {LEFT_OUT_NOTE} {left_out:.0f} "
+                f"the {io_tables.SERIES_BICYCLES} {LEFT_OUT_NOTE} {left_out:.0f} "
                 f"cyclist{'' if left_out == 1 else 's'} that TOTAL and TABLA 2.2 count"
             )
         results.append(
@@ -390,7 +394,11 @@ def check_series_road_users(road_users: pd.DataFrame, victims: pd.DataFrame) -> 
 
 
 def check_driver_tables(driver_victims: pd.DataFrame, road_users: pd.DataFrame) -> list[Result]:
-    """driver deaths in tables 4.1.1 equal the yearbook series of driver deaths, by zone."""
+    """driver deaths in tables 4.1.1 equal the yearbook series of driver deaths, by zone.
+
+    It compares the tables' ``Total``. That their vehicle columns add up to it is required where
+    they are read (``io_tables.read_table_4_1_1``, and ``read_table_4_2`` for the drivers involved).
+    """
     results: list[Result] = []
     deaths = driver_victims[driver_victims.is_total & (driver_victims.severity == "deaths_30d")]
     actual = deaths.groupby(["year", "zone"]).value.sum()

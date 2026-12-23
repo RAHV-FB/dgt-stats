@@ -470,7 +470,8 @@ def _sex_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
         "excluded), by age band and at 18 and over, crude and at equal age (men and women "
         "compared within each band): involvement in injury crashes and death within 30 days per "
         f"holder of a car (B) licence, and death per driver involved, Spain, {pooled} pooled, "
-        "with 95% intervals. The estimates per kilometre are given in the text",
+        "with 95% intervals, which allow for chance in the counts only, not for differences "
+        "between years. The estimates per kilometre are given in the text",
         f"{TABLES_SOURCE}; {CENSUS_SOURCE}",
         f"{int(adults.drivers_involved.sum()):,} drivers involved",
     )

@@ -21,7 +21,7 @@ import pandas as pd
 
 from dgt_stats.io_exposure import KM_SERIES_CATEGORIES, KM_TABLE_5_UNIT
 from dgt_stats.rates import rate_ratio
-from dgt_stats.risk_trends import KM_LATER_EXERCISES, t_quantile
+from dgt_stats.risk_trends import KM_LATER_EXERCISES, NORMAL_QUANTILE, t_quantile
 from dgt_stats.site.components import (
     _change,
     _fmt_int,
@@ -198,6 +198,16 @@ def _facts() -> SimpleNamespace:
     )
     occupants = ratios("heavy_truck", "occupant_deaths")
     occupants_this_year, occupants_pooled = occupants.loc[str(year)], occupants.loc[span]
+    # How each type's occupants killed in the year compared here fell into crashes, and the
+    # intervals of single years: Poisson for involvement; for occupant deaths, widened by the
+    # dispersion that crashes killing several give.
+    killed = intervals.loc["occupant_deaths"]
+    bus_killed, bus_pooled = killed.loc["bus"], ratios("bus", "occupant_deaths").loc[span]
+    yearly = by_year[~by_year.pooled]
+    of_deaths = yearly.measure == "occupant_deaths"
+    yearly_half = NORMAL_QUANTILE * np.sqrt(
+        yearly.dispersion.where(of_deaths, 1.0) * (1 / yearly["count"] + 1 / yearly.car_count)
+    )
     bike_fatal = ratios("motorcycle", "fatal_involvement")
     bike_years = bike_fatal.loc[~bike_fatal.pooled, "ratio_per_bn_km"]
     # The share of each type's fleet, and of its kilometres, in vehicles 15 or more years old.
@@ -322,6 +332,23 @@ def _facts() -> SimpleNamespace:
                 for ratio in ("ratio_per_bn_km", "ratio_per_100k_vehicles")
             )
         ),
+        "a year's intervals of involvement take each vehicle as independent, and those of "
+        "occupant deaths are widened for the crashes that killed several": bool(
+            (yearly.dispersion.notna() == of_deaths).all()
+            and yearly.dispersion[of_deaths].min() >= 1
+            and yearly.dispersion[of_deaths].max() > 1
+            and all(
+                np.allclose(np.log(yearly[f"{ratio}_high"] / yearly[ratio]), yearly_half)
+                and np.allclose(np.log(yearly[ratio] / yearly[f"{ratio}_low"]), yearly_half)
+                for ratio in ("ratio_per_bn_km", "ratio_per_100k_vehicles")
+            )
+        ),
+        "more than half the bus occupants killed in the year compared here died in one crash, as "
+        "in no other type": list(
+            killed.index[killed.most_killed_in_one_crash > killed["count"] / 2]
+        )
+        == ["bus"]
+        and killed.dispersion.idxmax() == "bus",
         "the heavy truck's fatal share against a car's is highest in the year compared here and "
         "still a severity excess over the years": truck_fatal_shares.drop(span).idxmax()
         == str(year)
@@ -538,7 +565,15 @@ def page_vehicles(captions: dict[str, str]) -> str:
         },
     )
     occupants, occupants_this_year = f.occupants_pooled, f.occupants_this_year
+    bus = f.bus_killed
     body += (
+        f"<p>The buses' rate rests on {_fmt_int(bus['count'])} deaths in "
+        f"{WORDS[int(bus.crashes_with_occupant_killed)]} crashes, "
+        f"{WORDS[int(bus.most_killed_in_one_crash)]} of them in one, so its 95% interval runs "
+        f"from {bus.per_billion_km_low:.1f} to {bus.per_billion_km_high:.1f}. Over "
+        f"{f.first_year}–{f.last_year} bus occupants were killed "
+        f"{_x(f.bus_pooled.ratio_per_bn_km)} as often per kilometre as car occupants "
+        f"({_interval(f.bus_pooled)}).</p>"
         "<p>Counted by the deaths of their own occupants, heavy trucks had a lower rate per "
         f"kilometre than cars: {_x(occupants.ratio_per_bn_km)} a car's over "
         f"{f.first_year}–{f.last_year} ({_interval(occupants)}). In {year} alone the two rates "
@@ -629,9 +664,10 @@ def page_vehicles(captions: dict[str, str]) -> str:
         f"{_join([str(y) for y in f.later])} is set against {year}, the "
         f"{'only year' if len(f.later) == 1 else 'years'} DGT estimated by the {year} approach, "
         "though with the models refitted and some variables changed. "
-        "The 95% intervals cover only the variation of the crash counts: they treat each "
-        "vehicle as independent, although several vehicles of one type "
-        "can be in the same crash, and take the modelled kilometres as exact "
+        "The 95% intervals cover only the variation of the crash counts and take the modelled "
+        "kilometres as exact. A year's intervals of involvement treat each vehicle as "
+        "independent, although several vehicles of one type can be in the same crash; those of "
+        "occupant deaths allow for several deaths in one crash "
         f'(<a href="data.html#{NOTES_ANCHOR}">how counts and kilometres are matched</a>).'
     )
     body += downloads(
@@ -730,7 +766,13 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"at 1). That scatter is estimated from the {WORDS[f.n_years]} years alone, on "
         f"{WORDS[f.pooled_df]} degrees of freedom, so these intervals use Student's t on those "
         "degrees of freedom rather than the normal quantile. Every interval covers only the "
-        "variation of the crash counts: it treats each vehicle "
-        "as independent, although several vehicles of one type can be in the same crash, which "
-        "makes the true uncertainty larger, and it takes DGT's kilometres as exact.</p>"
+        "variation of the crash counts and takes DGT's kilometres as exact. A year's interval of "
+        "involvement treats each vehicle as independent, although several vehicles of one type "
+        "can be in the same crash, which makes the true uncertainty larger. A year's interval of "
+        "occupant deaths allows for several deaths in one crash, as DGT's crash records count "
+        "them: the variance is that of a Poisson count times the sum of the squared deaths per "
+        "crash over the deaths, "
+        f"{f.killed.dispersion['bus']:.1f} for buses in {year} and at most "
+        f"{f.killed.dispersion.drop('bus').max():.1f} for the other types. The ratios over all "
+        "the years need no such factor: their scatter between years already includes it.</p>"
     )

@@ -14,7 +14,16 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import dictionary, findings, io_traffic, labels, site, summaries, validate
+from dgt_stats import (
+    dictionary,
+    driver_risk,
+    findings,
+    io_traffic,
+    labels,
+    site,
+    summaries,
+    validate,
+)
 from dgt_stats.emef import publication
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components, downloads, tool_driver_risk
@@ -401,7 +410,7 @@ def test_the_ratios_the_definitions_state_hold_on_every_row() -> None:
             held.append((name, column))
     assert len(held) >= 70
     assert ("emef_employment_benchmark", "employed_share") in held
-    # A ratio between the rows of one column: drivers aged 15-17 are in neither part of it.
+    # A ratio between the rows of one column: drivers under 18 are in neither part of it.
     groups = pd.read_csv(TABLES_DIR / "risk_national_numerator.csv").set_index("group")
     adults = groups.involved[["18-29", "30-44", "45-64", "65+", "unknown"]]
     assert np.allclose(groups.unknown_share, adults["unknown"] / adults.sum(), rtol=1e-6)
@@ -443,6 +452,20 @@ def test_the_definitions_name_the_keys_and_the_years_of_each_file() -> None:
     assert {"adjusted", "model"} <= values("speed_severity_pooled", "road_type") | values(
         "speed_severity_pooled", "totals_source"
     )
+    # All motor-vehicle drivers are named by what is counted, DGT's unclassified vehicles included;
+    # the drivers the rates per kilometre leave out have rows of their own.
+    for name in ("drivers_sex_ratios", "drivers_sex_rates"):
+        scope = columns[name]["scope"]
+        assert driver_risk.MOTOR_SCOPE in scope and "vehicles DGT leaves unclassified" in scope
+    assert {"under 18", "unknown"} <= values("risk_national_numerator", "group")
+    assert "under 18 (who cannot hold a car licence)" in columns["risk_national_numerator"]["group"]
+    # The men-to-women ranges name no profile at their ends, and the definition says where it is.
+    ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
+    sexes = ranges[ranges.group == "men to women"]
+    assert set(sexes.range_min_from) == set(sexes.range_max_from) == {"other regional profiles"}
+    ends = columns["risk_national_ranges"]
+    assert "risk_sex_per_km_by_age has the ratio under each profile" in ends["range_min_from"]
+    assert "for men to women as for range_min_from" in ends["range_max_from"]
     # Barcelona's outcomes are spelt as the file spells them.
     text = columns["bcn_people_by_severity"]["injury_severity"]
     assert all(
@@ -616,6 +639,8 @@ def test_the_renamed_columns_say_what_they_hold() -> None:
         "ratio_high_yty",
     } <= set(index.columns)
     assert not {"rate_low", "rate_high", "ratio_low", "ratio_high"} & set(index.columns)
+    base = f"In the rows of {index.year.min()}, which compare the year with itself, the ratio and"
+    assert f"{base} both its intervals are 1." in dictionary.TABLES["risk_index"].about
     calibration = pd.read_csv(TABLES_DIR / "sev_calibration.csv")
     assert {"predicted_min", "predicted_max"} <= set(calibration.columns)
     assert (calibration.predicted_min <= calibration.mean_predicted).all()

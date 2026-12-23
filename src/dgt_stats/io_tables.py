@@ -95,6 +95,10 @@ ROAD_USER_SHEETS: dict[str, tuple[str, str, str]] = {
     "Cond_HL_U": ("drivers", "non_hospitalised_30d", "urban"),
 }
 
+# The series' column for cyclists, and the name for them in TABLA 2.2 and 4.1.1.
+SERIES_BICYCLES = "Bicicletas"
+TABLE_BICYCLES = "Bicicleta"
+
 _WORKBOOKS: dict[Path, openpyxl.Workbook] = {}
 
 
@@ -662,12 +666,51 @@ def _driver_body(rows: list[tuple], first_index: int) -> tuple[list[tuple[str, s
     return body, grand_total
 
 
+def _cyclists_counted_twice(year: int, zone: str, frame: pd.DataFrame) -> dict[str, float]:
+    """By severity, how many drivers the bicycle column of table 4.1.1 (``frame``) holds beyond the
+    cyclist drivers of TABLA 2.2, where the yearbook series' columns fall short of its ``TOTAL``
+    by as many; 0 elsewhere.
+
+    The 2024 workbook's interurban sheet is so: 5 drivers killed, 5 hospitalised and 13 not
+    hospitalised, the cyclists the series' own bicycle column leaves out. Both comparisons are
+    needed. The first alone would accept any slip of the bicycle column, and the second alone a slip
+    of another column that one of the bicycle column makes up for.
+    """
+    if year not in VEHICLE_TABLE_YEARS:
+        return dict.fromkeys(DRIVER_SEVERITIES, 0.0)
+    column = frame[frame.vehicle_type == TABLE_BICYCLES].groupby("severity").value.sum()
+    victims = read_table_2_2(year)
+    cyclists = (
+        victims[
+            (victims.unit_type == TABLE_BICYCLES)
+            & (victims.role == "driver")
+            & (victims.zone == zone)
+        ]
+        .groupby("metric")
+        .value.sum()
+    )
+    series = read_series_road_users()
+    drivers = series[
+        (series.year == year) & (series.population == "drivers") & (series.zone == zone)
+    ]
+    twice = {}
+    for severity in DRIVER_SEVERITIES:
+        block = drivers[drivers.severity == severity]
+        shortfall = block.value[block.is_total].sum() - block.value[~block.is_total].sum()
+        beyond = column.get(severity, 0.0) - cyclists.get(severity, 0.0)
+        twice[severity] = float(beyond) if beyond == shortfall else 0.0
+    return twice
+
+
 def read_table_4_1_1(year: int) -> pd.DataFrame:
     """Table 4.1.1: driver victims by age band, sex and vehicle type, interurban and urban.
 
     One row per age × sex × vehicle type × severity (killed, hospitalised, not hospitalised, all
-    30-day). Sexes are recorded as published (male, female, unknown); totals are not stored, they
-    are sums. The parsed rows must reproduce the published grand total of each severity.
+    30-day). Sexes are recorded as published (male, female, unknown). Totals by age and sex are not
+    stored, they are sums; the vehicle ``Total`` is stored as published. The parsed rows must
+    reproduce the published grand total of each severity, and the vehicle types must add up to
+    ``Total``. They do in every sheet but 2024's interurban one, whose bicycle column is too high
+    by the drivers of :func:`_cyclists_counted_twice`, the only excess accepted.
     """
     frames: list[pd.DataFrame] = []
     for suffix, zone in DRIVER_ZONES.items():
@@ -715,6 +758,15 @@ def read_table_4_1_1(year: int) -> pd.DataFrame:
                     f"table 4.1.1 {year} {zone}: parsed {severity} {parsed[severity]} != "
                     f"published {published}"
                 )
+        excess = frame[~frame.is_total].groupby("severity").value.sum() - parsed
+        if excess.any():
+            twice = _cyclists_counted_twice(year, zone, frame)
+            for severity in DRIVER_SEVERITIES:
+                if excess[severity] != twice[severity]:
+                    raise ValueError(
+                        f"table 4.1.1 {year} {zone}: the vehicle types do not add up, {severity} "
+                        f"{excess[severity]:+.0f} on the total"
+                    )
         frames.append(frame)
     return _driver_frame(pd.concat(frames, ignore_index=True))
 

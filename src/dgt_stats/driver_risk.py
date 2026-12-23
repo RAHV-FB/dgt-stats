@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from dgt_stats import agebands, io_exposure, io_tables, rates
 from dgt_stats.paths import TABLE_YEARS
@@ -66,8 +67,56 @@ LICENCE_HOLDERS = {
 }
 CAR_LICENCE = "car-licence holders"
 ANY_LICENCE = "licence holders of any class"
-# Rows of DGT's driver tables that are not a licensed motor vehicle: cyclists and personal
-# mobility vehicles need no licence, and the rest are not vehicles or not known.
+# The vehicle types of DGT's driver tables whose drivers are drivers of motor vehicles, in every
+# spelling the tables print (in lower case). "Otro vehículo", the type DGT gives a vehicle that is
+# none of the others, is among them, and what describes the scope says so.
+MOTOR_TYPES = frozenset(
+    {
+        # Cars, the taxis and ride-hailing cars of the public service ("de SP") among them.
+        "turismo sin remolque",
+        "turismo con remolque",
+        "turismo de sp hasta 9 plazas",
+        # Motorcycles, mopeds and quadricycles.
+        "motocicleta",
+        "ciclomotor",
+        "cuadriciclo",
+        "quad",
+        # Vans, trucks, tractor units, buses and motorhomes.
+        "furgoneta",
+        "camión <=3.500 kg sin remolque",
+        "camión <=3.500 kg con remolque",
+        "camión <=3500 kg sin remolque",
+        "camión <=3500 kg con remolque",
+        "camión >3.500 kg sin remolque",
+        "camión >3.500 kg con remolque",
+        "camión >3500 kg sin remolque",
+        "camión >3500 kg con remolque",
+        "tractocamión (cabeza tractora)",
+        "vehículo articulado",
+        "autobús (no escolar)",
+        "autobus (no escolar)",
+        "autobús no escolar",
+        "autobús escolar",
+        "autobus escolar",
+        "microbús",
+        "microbus",
+        "autocaravana",
+        # Tractors and farm and works machinery.
+        "maquinaria obras y agrícola y tractores agrícolas",
+        "maquinaria obras y agrícola y tractores grícolas",
+        "maquinaria de obras y agrícola y tractores agricolas",
+        "maquinaria de obras y agricola y tractores agrícolas",
+        # Vehicles DGT leaves unclassified.
+        "otro vehículo",
+    }
+)
+# Those of the pooled years' tables in words, which every description of the scope uses.
+MOTOR_SCOPE = (
+    "cars, taxis and ride-hailing cars, motorcycles, mopeds, quadricycles, vans, trucks, buses, "
+    "tractors and other machinery, and vehicles DGT leaves unclassified"
+)
+# The rows that are not a licensed motor vehicle: cyclists and personal mobility vehicles need no
+# licence, and the rest are not vehicles or not known.
 NOT_MOTOR = frozenset(
     {
         "bicicleta",
@@ -101,9 +150,16 @@ def measure_label(measure: str, scope: str) -> str:
 
 
 def _in_scope(vehicle_type: pd.Series, scope: str) -> pd.Series:
+    """Whether each row's vehicle type is in ``scope``. A type (or a spelling) in neither
+    :data:`MOTOR_TYPES` nor :data:`NOT_MOTOR` is refused: its drivers would be counted, or left out,
+    without anyone deciding it."""
+    types = vehicle_type.str.casefold()
+    unplaced = sorted(map(str, set(types) - MOTOR_TYPES - NOT_MOTOR))
+    if unplaced:
+        raise ValueError(f"driver tables: vehicle types neither motor nor not: {unplaced}")
     if scope == "car":
         return vehicle_type.isin(PRIVATE_CAR_TYPES)
-    return ~vehicle_type.str.casefold().isin(NOT_MOTOR)
+    return types.isin(MOTOR_TYPES)
 
 
 def licence_holders(years: tuple[int, ...], holders: str) -> pd.DataFrame:
@@ -207,17 +263,45 @@ def age_adjusted_ratio(
     return rates.mh_rate_ratio(strata)
 
 
+# The measure whose ratio of men to women is also given for each pooled year: with tens of
+# thousands of drivers a year, its differences between years stand out from chance in the counts.
+# The deaths' yearly ratios rest on far fewer women and scatter widely by chance alone.
+YEARLY_MEASURE = "involved_per_1000_licences"
+
+
+def _across_years(ratios: list[tuple[float, float, float]]) -> tuple[float, float, float, float]:
+    """The lowest and the highest of single years' ratios, each given with its 95 % log-normal
+    interval, and how far they scatter: Cochran's Q of their logarithms about their
+    inverse-variance mean, divided by its degrees of freedom (the years less one), and the p-value
+    of that test of one ratio for every year."""
+    points, _, highs = (np.array(column) for column in zip(*ratios, strict=True))
+    weights = (stats.norm.ppf(0.975) / np.log(highs / points)) ** 2
+    logs = np.log(points)
+    q = float(np.sum(weights * (logs - np.average(logs, weights=weights)) ** 2))
+    df = len(ratios) - 1
+    return float(points.min()), float(points.max()), q / df, float(stats.chi2.sf(q, df))
+
+
 def sex_ratios(years: tuple[int, ...] = SEX_POOL_YEARS) -> pd.DataFrame:
     """Men against women on each measure, by band, with 95 % log-normal intervals.
 
     The 18-and-over rows also carry the ratio at equal age (``ratio_age_adjusted``, with
     ``age_adjusted_low`` and ``age_adjusted_high``; :func:`age_adjusted_ratio`): the crude ratio
     sums over bands in which men and women are of different ages. The band rows leave them empty.
+
+    The intervals allow for chance in the counts of the years pooled, not for differences between
+    those years. The rows of :data:`YEARLY_MEASURE` therefore carry the lowest and the highest of
+    the single years' ratios too, with their scatter relative to chance (``dispersion``, on ``df``
+    degrees of freedom) and its test (``homogeneity_p``; :func:`_across_years`), crude and, at 18
+    and over, at equal age.
     """
     table = sex_age_rates(years).set_index(["scope", "band", "sex"])
     records = []
     for scope, scope_label in VEHICLE_SCOPES.items():
         part = table.xs(scope, level="scope")
+        single_years = [
+            driver_counts_by_sex((year,), scope).set_index(["band", "sex"]) for year in years
+        ]
         for band in (*SEX_BANDS, ADULT_BAND):
             for measure, (count, exposure, _) in SEX_MEASURES.items():
                 ratio, low, high = _men_against_women(part, band, count, exposure)
@@ -226,6 +310,16 @@ def sex_ratios(years: tuple[int, ...] = SEX_POOL_YEARS) -> pd.DataFrame:
                     if band == ADULT_BAND
                     else (np.nan, np.nan, np.nan)
                 )
+                across = across_adjusted = (np.nan, np.nan, np.nan, np.nan)
+                yearly = measure == YEARLY_MEASURE and len(years) > 1
+                if yearly:
+                    across = _across_years(
+                        [_men_against_women(year, band, count, exposure) for year in single_years]
+                    )
+                if yearly and band == ADULT_BAND:
+                    across_adjusted = _across_years(
+                        [age_adjusted_ratio(year, count, exposure) for year in single_years]
+                    )
                 records.append(
                     {
                         "scope": scope,
@@ -240,6 +334,15 @@ def sex_ratios(years: tuple[int, ...] = SEX_POOL_YEARS) -> pd.DataFrame:
                         "ratio_age_adjusted": adjusted[0],
                         "age_adjusted_low": adjusted[1],
                         "age_adjusted_high": adjusted[2],
+                        "ratio_lowest_year": across[0],
+                        "ratio_highest_year": across[1],
+                        "dispersion": across[2],
+                        "homogeneity_p": across[3],
+                        "age_adjusted_lowest_year": across_adjusted[0],
+                        "age_adjusted_highest_year": across_adjusted[1],
+                        "age_adjusted_dispersion": across_adjusted[2],
+                        "age_adjusted_homogeneity_p": across_adjusted[3],
+                        "df": len(years) - 1 if yearly else np.nan,
                     }
                 )
     return pd.DataFrame.from_records(records)

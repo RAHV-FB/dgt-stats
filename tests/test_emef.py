@@ -16,6 +16,7 @@ import pytest
 
 from dgt_stats.emef import distance, exposure, ingest, publication
 from dgt_stats.emef import variables as v
+from dgt_stats.paths import MANIFEST, PROJECT_ROOT
 
 
 @pytest.fixture(scope="module")
@@ -93,15 +94,42 @@ def test_typed_survey_figures_are_in_the_archived_documents() -> None:
     document = ingest.RAW_EMEF_DIR / "docs" / "emef_technical_document_2025.pdf"
     table = page(document, 3) + " " + page(document, 4)
     assert set(v.UNIVERSE) == set(v.YEARS)
+    scope = {}
     for year, (population, sample) in v.UNIVERSE.items():
         numbers = (re.escape(_spanish(population)), re.escape(_spanish(sample)))
-        assert re.search(rf"{year} [^0-9]*{numbers[0]} [\d.]+ {numbers[1]}(?![\d.])", table), year
+        row = re.search(rf"{year} ([^0-9]*) {numbers[0]} [\d.]+ {numbers[1]}(?![\d.])", table)
+        assert row, year
+        scope[year] = row[1]
+    # The area: that of the integrated fares (STI), then the province of Barcelona.
+    assert [y for y in v.YEARS if scope[y].endswith("(Prov. Barcelona)")] == list(
+        range(v.PROVINCE_FROM, v.YEARS[-1] + 1)
+    )
+    fares = {y: scope[y] for y in v.YEARS if y < v.PROVINCE_FROM}
+    assert fares == {
+        **dict.fromkeys((2014, 2015, 2016), "STI"),
+        **dict.fromkeys((2017, 2018), "STI ampliat al Berguedà"),
+    }
     # The 2014-2018 universes and final samples, Taula 4 of the methodology report.
     table = page(ingest.RAW_EMEF_DIR / "docs" / "emef_methodology_2003_2018.pdf", 17)
     for year in range(2014, 2019):
         population, sample = v.UNIVERSE[year]
         numbers = (re.escape(_spanish(population)), re.escape(_spanish(sample)))
         assert re.search(rf"{year} [^0-9]*{numbers[0]} [\d.]+ {numbers[1]} ", table), year
+
+
+def test_the_manifest_and_the_register_name_each_edition_s_area() -> None:
+    described = pd.read_csv(MANIFEST).set_index("path").description
+    for year in v.YEARS:
+        text = described[f"emef/{year}/emef_{year}_trips.csv"]
+        fares = "resident in the area of the integrated fare system (STI)" in text
+        assert fares == (year < v.PROVINCE_FROM), year
+        assert ("extended to the Berguedà" in text) == (year in (2017, 2018)), year
+    register = (PROJECT_ROOT / "docs" / "data_sources.md").read_text(encoding="utf-8")
+    assert (
+        "The editions of 2014-2018 cover the area of the ATM's integrated fare system (STI), "
+        "extended to the Berguedà in 2017 and 2018; those since 2019 cover the province of "
+        "Barcelona, the ATM's planning area."
+    ) in " ".join(register.split())
 
 
 def test_every_year_is_present_with_both_files(people: pd.DataFrame, trips: pd.DataFrame) -> None:
@@ -141,6 +169,7 @@ def test_the_editions_are_the_raw_directories_and_the_estimates_pool_the_latest_
         v.EMPLOYMENT_COLUMN,
         v.EMPLOYMENT_LABELS_BY_YEAR,
         v.PROFESSIONAL_COLUMN,
+        v.WORK_TRIPS_COLUMN,
         v.REPORTED_TRIPS_COLUMN,
     ):
         assert set(table) == set(v.YEARS)
@@ -576,9 +605,34 @@ def test_professional_status_comes_from_the_respondent_file() -> None:
     counts = people.groupby("year").mobility_professional.sum()
     # The respondent file's count for 2016, not the 626 the trip file's TIPOL gives.
     assert counts.loc[2016] == 122
-    work = people[people.year.isin(exposure.CONTEMPORARY_YEARS)]
-    assert (work.loc[~work.mobility_professional, "work_trips"].fillna(0) == 0).all()
-    assert work.loc[work.mobility_professional, "work_trips"].notna().all()
+    # Every edition counts the professionals' trips in the course of work, and nobody else has any.
+    assert dict(counts) == {
+        **{2014: 93, 2015: 102, 2016: 122, 2017: 110, 2018: 187, 2019: 172},
+        **{2020: 121, 2021: 136, 2022: 197, 2023: 185, 2024: 184, 2025: 169},
+    }
+    trips = exposure.work_trips(people)
+    professional = people.mobility_professional.to_numpy()
+    assert (trips[professional] > 0).all() and (trips[~professional] == 0).all()
+
+
+def test_the_professionals_work_trips_are_the_ones_the_summaries_print() -> None:
+    # Page 23 of each summary gives the trips in the course of work it leaves out of its results.
+    import pymupdf
+
+    people = ingest.persons()
+    weighted = (people.weight * exposure.work_trips(people)).groupby(people.year).sum()
+    for year in ingest.PUBLISHED:
+        path = ingest.RAW_EMEF_DIR / str(year) / f"emef_{year}_executive_summary.pdf"
+        with pymupdf.open(path) as document:
+            text = " ".join(document[22].get_text().split())
+        assert f"{_spanish(weighted[year])} desplaçaments in labore" in text, year
+
+
+def test_a_missing_number_of_work_trips_is_refused() -> None:
+    people = pd.DataFrame({"work_trips": pd.array([0, 9, pd.NA], dtype="Float64")})
+    assert exposure.work_trips(people.head(2)).tolist() == [0.0, 9.0]
+    with pytest.raises(ValueError, match="number of work trips is missing"):
+        exposure.work_trips(people)
 
 
 def test_the_sensitivity_table_has_the_central_row_and_one_row_per_alternative() -> None:

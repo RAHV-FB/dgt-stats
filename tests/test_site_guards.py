@@ -1090,6 +1090,11 @@ def _vehicle(group: str, column: str, value: object) -> TableChange:
     return set_rows("q6_summary_2022", {"group": group}, column, value)
 
 
+def _killed(group: str, column: str, value: object) -> TableChange:
+    rows = {"group": group, "measure": "occupant_deaths"}
+    return set_rows("q6_rates_2022", rows, column, value)
+
+
 VEHICLES: list[Case] = [
     # The summary gives a heavy truck's weight from the table's label.
     (
@@ -1122,6 +1127,27 @@ VEHICLES: list[Case] = [
         vehicles._facts,
         [_all_years("heavy_truck", "occupant_deaths", "ratio_per_bn_km_high", 1.1)],
         "heavy trucks' own occupants killed per km: below cars' over the years",
+    ),
+    # Occupants killed: the note on the buses' few crashes, and what a year's intervals allow for.
+    (
+        vehicles._facts,
+        [_killed("bus", "most_killed_in_one_crash", 6)],
+        "more than half the bus occupants killed in the year compared here died in one crash",
+    ),
+    (
+        vehicles._facts,
+        [_killed("moped", "most_killed_in_one_crash", 20)],
+        "more than half the bus occupants killed in the year compared here died in one crash",
+    ),
+    (
+        vehicles._facts,
+        [_to_cars("bus", "occupant_deaths", "2022", "dispersion", 1.0)],
+        "those of occupant deaths are widened for the crashes that killed several",
+    ),
+    (
+        vehicles._facts,
+        [_to_cars("bus", "fatal_involvement", "2022", "ratio_per_bn_km_high", 9.0)],
+        "a year's intervals of involvement take each vehicle as independent",
     ),
     # Motorcycles: driven less, so further ahead per kilometre; less so on another method's.
     (

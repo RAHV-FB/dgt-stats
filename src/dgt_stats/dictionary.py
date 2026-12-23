@@ -622,10 +622,17 @@ _TREND_READING_COLUMNS = {
     "trend_annual_change": "The trend's change per year (−0.02 = −2% a year).",
 }
 _SEX_YEARS = _span(min(driver_risk.SEX_POOL_YEARS), max(driver_risk.SEX_POOL_YEARS))
-# Whom the counts of drivers by sex and age hold (driver_risk.driver_counts_by_sex).
+# Whom the counts of drivers by sex and age hold (driver_risk.driver_counts_by_sex), and what the
+# intervals of their rates and ratios allow for.
 _SEX_COUNTED = (
     "Drivers whose sex or age is not recorded are left out; foreign and unlicensed drivers count "
-    "among the drivers involved and killed."
+    "among the drivers involved and killed. The intervals allow for chance in the counts only, not "
+    "for differences between the years pooled."
+)
+_DRIVER_SCOPE = (
+    f"motor (drivers of motor vehicles: {driver_risk.MOTOR_SCOPE}; cyclists, riders of personal "
+    "mobility vehicles, and drivers of trams, trains and unknown vehicles left out) or car "
+    "(private cars; taxis and ride-hailing cars left out)."
 )
 _PROFILE_YEARS = _years(seasonality.PROFILE_YEARS)
 _LOCKDOWN_BASE = _years(seasonality.LOCKDOWN_BASELINE)
@@ -957,7 +964,8 @@ TABLES: dict[str, Table] = {
         f"{risk_trends.BASE_YEAR}, with the change against {risk_trends.BASE_YEAR}. One row per "
         "outcome, denominator and year. The pages judge a change by the interval that allows "
         "for an ordinary year's variation (ratio_low_yty, ratio_high_yty); the Poisson intervals "
-        "allow for chance alone, which the counts exceed.",
+        f"allow for chance alone, which the counts exceed. In the rows of {risk_trends.BASE_YEAR}, "
+        "which compare the year with itself, the ratio and both its intervals are 1.",
         ("dgt", "ine", "cores"),
         {
             "outcome": _RISK_OUTCOMES,
@@ -1559,8 +1567,11 @@ TABLES: dict[str, Table] = {
             **_bounds("ratio", "ratio", CROSSED),
             "range_min": "Lowest ratio under the alternative assumptions.",
             "range_max": "Highest ratio under the alternative assumptions.",
-            "range_min_from": "The assumptions that give range_min.",
-            "range_max_from": "The assumptions that give range_max.",
+            "range_min_from": "The assumptions that give range_min. For men to women, whose range "
+            "varies the regional profile alone, it says only that another profile gives it: "
+            "risk_sex_per_km_by_age has the ratio under each profile.",
+            "range_max_from": "The assumptions that give range_max; for men to women as for "
+            "range_min_from.",
         },
     ),
     "risk_national_numerator": Table(
@@ -1569,8 +1580,8 @@ TABLES: dict[str, Table] = {
         "left out. One row per group.",
         ("dgt",),
         {
-            "group": "Driver age group, 15-17 (left out of the rates) or unknown (age not "
-            "recorded).",
+            "group": f"Driver age group, or a row left out of every rate: {national.UNDER_18} "
+            "(who cannot hold a car licence) or unknown (age not recorded).",
             "involved": "Drivers involved in injury crashes.",
             "killed": "Drivers killed within 30 days.",
             "unknown_share": "involved on the unknown row ÷ involved on that row and the four "
@@ -1858,8 +1869,7 @@ TABLES: dict[str, Table] = {
         "band and measure.",
         ("dgt",),
         {
-            "scope": "motor (drivers of motor vehicles) or car (private cars; taxis and "
-            "ride-hailing cars left out).",
+            "scope": _DRIVER_SCOPE,
             "scope_label": "The scope in words.",
             "band": "Age band key (18+ for all adults).",
             "band_label": "The age band in words.",
@@ -1877,6 +1887,28 @@ TABLES: dict[str, Table] = {
                 "ratio_age_adjusted (empty in the band rows)",
                 Interval("95% log-normal interval", "Greenland and Robins's variance"),
             ),
+            **_empty_on(
+                "the rows of deaths",
+                {
+                    "ratio_lowest_year": "The lowest of the pooled years' own ratios.",
+                    "ratio_highest_year": "The highest of the pooled years' own ratios.",
+                    "dispersion": "How far those ratios scatter, relative to chance in the counts "
+                    "(about 1 where chance accounts for it): Cochran's Q of their logarithms ÷ df.",
+                    "homogeneity_p": "p-value of that Q as a test of one ratio for every year.",
+                },
+            ),
+            **_empty_on(
+                "the rows of deaths and on the band rows",
+                {
+                    "age_adjusted_lowest_year": "ratio_lowest_year at equal age.",
+                    "age_adjusted_highest_year": "ratio_highest_year at equal age.",
+                    "age_adjusted_dispersion": "dispersion at equal age.",
+                    "age_adjusted_homogeneity_p": "homogeneity_p at equal age.",
+                },
+            ),
+            **_empty_on(
+                "the rows of deaths", {"df": "Degrees of freedom of the Q: the years pooled − 1."}
+            ),
         },
     ),
     "drivers_sex_rates": Table(
@@ -1886,8 +1918,7 @@ TABLES: dict[str, Table] = {
         f"vehicles) and against drivers involved. {_SEX_COUNTED} One row per scope, sex and band.",
         ("dgt",),
         {
-            "scope": "motor (drivers of motor vehicles) or car (private cars; taxis and "
-            "ride-hailing cars left out).",
+            "scope": _DRIVER_SCOPE,
             "scope_label": "The scope in words.",
             "sex": "male or female.",
             "band": "Age band key (18+ for all adults).",
@@ -2076,7 +2107,8 @@ TABLES: dict[str, Table] = {
     "q6_rates_2022": Table(
         f"The {_KM_YEAR} rates of q6_summary_2022 in long form, each with its interval. The "
         "intervals cover chance in the counts only, not the uncertainty of the modelled "
-        "kilometres. One row per measure and vehicle group.",
+        "kilometres; those of occupant deaths allow for several deaths in one crash. One row per "
+        "measure and vehicle group.",
         ("dgt",),
         {
             "year": "The year of the counts and the kilometres.",
@@ -2088,9 +2120,30 @@ TABLES: dict[str, Table] = {
             "n_vehicles": "Circulating fleet.",
             "vehicle_km": "Vehicle-kilometres.",
             "per_billion_km": "count per billion vehicle-km.",
-            **_bounds("per_billion_km", "per_billion_km", GARWOOD),
+            **_bounds(
+                "per_billion_km",
+                "per_billion_km (for occupant deaths, that of count ÷ dispersion, multiplied by "
+                "dispersion)",
+                GARWOOD,
+            ),
             "per_100k_vehicles": "count per 100,000 vehicles.",
-            **_bounds("per_100k_vehicles", "per_100k_vehicles", GARWOOD),
+            **_bounds(
+                "per_100k_vehicles",
+                "per_100k_vehicles (for occupant deaths likewise)",
+                GARWOOD,
+            ),
+            **_empty_on(
+                "the rows of involvement",
+                {
+                    "crashes_with_occupant_killed": "Crashes that killed at least one occupant of "
+                    "the group's vehicles within 30 days (DGT's crash records).",
+                    "most_killed_in_one_crash": "The most of the group's occupants killed in one "
+                    "crash.",
+                    "dispersion": "The sum of the squared deaths per crash ÷ count: how many "
+                    "times a Poisson count's variance several deaths in one crash give the count "
+                    "(1 where no crash killed two).",
+                },
+            ),
             "denominator": "The denominators in words.",
         },
     ),
@@ -2111,23 +2164,31 @@ TABLES: dict[str, Table] = {
             "ratio_per_bn_km": "The group's rate per billion vehicle-km ÷ cars'.",
             **_bounds(
                 "ratio_per_bn_km",
-                "ratio_per_bn_km (for a pooled row widened by the square root of dispersion, "
-                "with Student's t on df)",
+                "ratio_per_bn_km (where there is a dispersion widened by its square root, for a "
+                "pooled row with Student's t on df)",
                 LOG_POISSON,
             ),
             "ratio_per_100k_vehicles": "The group's rate per 100,000 vehicles ÷ cars'.",
             **_bounds(
                 "ratio_per_100k_vehicles",
-                "ratio_per_100k_vehicles (for a pooled row widened likewise)",
+                "ratio_per_100k_vehicles (widened likewise)",
                 LOG_POISSON,
+            ),
+            **_empty_on(
+                "the single years' rows of involvement",
+                {
+                    "dispersion": "In a pooled row, the chi-square of the group's and cars' "
+                    "counts by year ÷ its degrees of freedom, at least 1; in a single year's row "
+                    "of occupant deaths, how many times that of two Poisson counts the variance "
+                    "of the ratio's logarithm is, because one crash can kill several (each "
+                    "type's count by its own factor, as in q6_rates_2022).",
+                },
             ),
             **_empty_on(
                 "the single years' rows",
                 {
-                    "dispersion": "The chi-square of the group's and cars' counts by year ÷ its "
-                    "degrees of freedom, at least 1.",
-                    "df": "Those degrees of freedom, the number of years less one, on which the "
-                    "pooled interval's Student's t rests.",
+                    "df": "The degrees of freedom of the pooled row's chi-square, the number of "
+                    "years less one, on which its interval's Student's t rests.",
                     "homogeneity_p": "p-value of that chi-square's test of one ratio for every "
                     "year.",
                 },
@@ -2160,7 +2221,12 @@ TABLES: dict[str, Table] = {
             "in tens of millions).",
             "car_vehicle_km": "Cars' vehicle-kilometres in the year.",
             "ratio_per_bn_km": "The group's rate per billion vehicle-km ÷ cars'.",
-            **_bounds("ratio_per_bn_km", "ratio_per_bn_km", LOG_POISSON),
+            **_bounds(
+                "ratio_per_bn_km",
+                "ratio_per_bn_km (for occupant deaths widened as in the year's row of "
+                "q6_ratios_by_year)",
+                LOG_POISSON,
+            ),
             **_empty_on(
                 f"every row but those of a year after {_KM_YEAR} with same_approach_as_base true",
                 {

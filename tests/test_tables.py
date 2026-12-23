@@ -5,6 +5,7 @@ import pytest
 
 from dgt_stats import io_tables as tables
 from dgt_stats import vehicles
+from dgt_stats.paths import PROJECT_ROOT, TABLE_CHAPTER_YEARS, tables_raw_path
 
 
 @pytest.fixture(scope="module")
@@ -133,11 +134,21 @@ def test_tables_2024_units() -> None:
     assert set(units.year) == {2024}
 
 
+@pytest.fixture(scope="module")
+def driver_victims() -> pd.DataFrame:
+    return tables.read_driver_victims_all()
+
+
+@pytest.fixture(scope="module")
+def drivers_involved() -> pd.DataFrame:
+    return tables.read_drivers_involved_all()
+
+
 DRIVER_DEATHS_INTERURBAN = {2014: 836, 2015: 884, 2020: 701, 2024: 935, 2025: 921}
 
 
-def test_driver_victims_every_year_reconciles_with_the_series() -> None:
-    victims = tables.read_driver_victims_all()
+def test_driver_victims_every_year_reconciles_with_the_series(driver_victims) -> None:
+    victims = driver_victims
     assert sorted(victims.year.unique()) == list(tables.TABLE_YEARS)
     assert set(victims.sex.unique()) == {"male", "female", "unknown"}
     assert set(victims.severity.unique()) == set(tables.DRIVER_SEVERITIES)
@@ -160,8 +171,91 @@ def test_driver_victims_every_year_reconciles_with_the_series() -> None:
     assert bands == {*tables.agebands.DGT_BANDS, tables.CHILD_BAND, tables.agebands.UNKNOWN}
 
 
-def test_drivers_involved_every_year() -> None:
-    involved = tables.read_drivers_involved_all()
+def test_the_vehicle_columns_add_up_but_for_the_cyclists_of_2024(
+    driver_victims, drivers_involved
+) -> None:
+    """In tables 4.1.1 and 4.2 the vehicle columns add up to ``Total`` in every year, zone and
+    severity but the three of 2024's interurban 4.1.1. Its bicycle column holds 5, 5 and 13 drivers
+    more than TABLA 2.2 counts cyclists, the ones the series' bicycle column leaves out."""
+
+    def sums(frame: pd.DataFrame, *keys: str) -> pd.DataFrame:
+        kind = frame.is_total.map({True: "total", False: "columns"})
+        return frame.assign(kind=kind).pivot_table(
+            index=list(keys), columns="kind", values="value", aggfunc="sum"
+        )
+
+    cells = sums(driver_victims, "year", "zone", "severity")
+    involved = sums(drivers_involved, "year", "zone")
+    assert len(cells) + len(involved) == 96
+    assert (involved["columns"] == involved.total).all()
+    off = cells[cells["columns"] != cells.total]
+    severities = list(tables.DRIVER_SEVERITIES)
+    assert list(off.index) == [(2024, "interurban", severity) for severity in severities]
+    assert off["columns"].tolist() == [940, 3_319, 33_250]
+    assert off.total.tolist() == [935, 3_314, 33_237]
+
+    def cyclists(frame: pd.DataFrame, severity: str, where: pd.Series) -> list[float]:
+        rows = frame[where & (frame.year == 2024) & (frame.zone == "interurban")]
+        return rows.groupby(severity).value.sum().loc[severities].tolist()
+
+    column = driver_victims.vehicle_type == "Bicicleta"
+    assert cyclists(driver_victims, "severity", column) == [69, 356, 2_020]
+    victims = tables.read_table_2_2(2024)
+    counted = (victims.unit_type == "Bicicleta") & (victims.role == "driver")
+    assert cyclists(victims, "metric", counted) == [64, 351, 2_007]
+    users = tables.read_series_road_users()
+    left_in = (users.vehicle_type == "Bicicletas") & (users.population == "drivers")
+    assert cyclists(users, "severity", left_in) == [59, 346, 1_994]
+    assert (
+        "too high by exactly the 5, 5 and 13 interurban drivers the series leaves out, as if it "
+        "counted them twice: 69 killed, 356 hospitalised and 2,020 not hospitalised, against 64, "
+        "351 and 2,007 in TABLA 2.2.I."
+    ) in _register()
+
+
+def _register() -> str:
+    text = (PROJECT_ROOT / "docs" / "data_sources.md").read_text(encoding="utf-8")
+    return " ".join(text.split())
+
+
+def test_the_2024_workbook_prints_a_vehicle_column_it_does_not_label() -> None:
+    """TABLA 8.3 of 2024 heads its last column only "43", and its totals include it; 2025's has no
+    such column. docs/data_sources.md gives its counts."""
+
+    def sheet(year: int) -> list[list[str]]:
+        frame = pd.read_excel(tables_raw_path(year), sheet_name="TABLA 8.3", header=None, dtype=str)
+        return frame.fillna("").values.tolist()
+
+    rows = sheet(2024)
+    header = next(row for row in rows if "Turismo" in row)
+    column, total = header.index("43"), header.index("Total")
+    totals = [[int(cell) for cell in row[total:]] for row in rows if row[1] == "Total"]
+    assert all(row[0] == sum(row[1:]) for row in totals)
+    interurban, urban, both = (row[column - total] for row in totals)
+    assert (interurban, urban, both) == (24, 63, 87)
+    assert (
+        f"({both} vehicles: {interurban} on interurban and {urban} on urban roads)" in _register()
+    )
+    assert not any("43" in row for row in sheet(2025)[:3])
+
+
+def test_only_chapter_4_of_2015_to_2018_leaves_the_year_out_of_its_titles() -> None:
+    """What docs/data_sources.md says of the chapter workbooks' titles, which no reader uses."""
+    for year in TABLE_CHAPTER_YEARS:
+        capitals = 2015 <= year <= 2018
+        for chapter in (4, 6):
+            sheets = pd.read_excel(
+                tables_raw_path(year, chapter), sheet_name=None, header=None, nrows=3, dtype=str
+            )
+            for name, frame in sheets.items():
+                title, *rest = [cell for cell in frame.fillna("").to_numpy().ravel() if cell]
+                assert title.isupper() == capitals, (year, name)
+                dated = f"Año {year}".casefold() in " ".join([title, *rest[:1]]).casefold()
+                assert dated == (not capitals or chapter == 6), (year, name)
+
+
+def test_drivers_involved_every_year(drivers_involved) -> None:
+    involved = drivers_involved
     assert sorted(involved.year.unique()) == list(tables.TABLE_YEARS)
     totals = involved[involved.is_total].groupby(["year", "zone"]).value.sum()
     assert totals[(2024, "interurban")] == 61_428
@@ -318,6 +412,41 @@ def test_a_row_or_column_a_reader_does_not_know_stops_it(
     _change_sheet(monkeypatch, sheet, change)
     with pytest.raises(ValueError, match=message):
         read()
+
+
+def _killed(more: dict[str, int]) -> Callable[[Rows], Rows]:
+    """Table 4.1.1 with this many more drivers of each vehicle killed, in its first row of men."""
+
+    def change(rows: Rows) -> Rows:
+        header = [tables._text(cell) for cell in rows[tables._driver_header(rows)]]
+        first = next(i for i, row in enumerate(rows) if tables._text(row[1]).lower() == "hombre")
+        row = list(rows[first])
+        for vehicle, number in more.items():
+            row[header.index(vehicle)] = (row[header.index(vehicle)] or 0) + number
+        return [*rows[:first], tuple(row), *rows[first + 1 :]]
+
+    return change
+
+
+@pytest.mark.parametrize(
+    ("year", "more"),
+    [
+        (2024, {"Bicicleta": 1}),
+        (2022, {"Bicicleta": 1}),
+        (2024, {"Turismo sin remolque": 1}),
+        (2024, {"Bicicleta": 1, "Turismo sin remolque": -1}),
+    ],
+)
+def test_no_other_excess_of_the_vehicle_columns_passes(
+    year: int, more: dict[str, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The one excess allowed is the cyclists that two other tables explain, so a slip of any
+    column stops the reader, in the sheet with that excess too, even where two slips cancel."""
+    _change_sheet(monkeypatch, "4.1.1.I", _killed(more))
+    with pytest.raises(
+        ValueError, match=f"table 4.1.1 {year} interurban: the vehicle types do not"
+    ):
+        tables.read_table_4_1_1(year)
 
 
 def test_road_user_columns_are_read_under_their_own_headers(

@@ -121,6 +121,9 @@ def test_risk_index_is_relative_to_the_base_year_under_every_denominator() -> No
     index = risk_trends.risk_index()
     base = index[index.year == risk_trends.BASE_YEAR]
     assert (base.ratio_to_base == 1.0).all() and (base["index"] == 100).all()
+    # The year against itself is 1 whatever its count, so neither interval has a width.
+    intervals = ["ratio_poisson_low", "ratio_poisson_high", "ratio_low_yty", "ratio_high_yty"]
+    assert (base[intervals] == 1.0).all(axis=None) and (base.p_value == 1.0).all()
     assert set(index.denominator) == set(risk_trends.DENOMINATORS)
     last = index[index.year == index.year.max()].set_index(["outcome", "denominator"])
     # The count's ratio is the ratio of counts; the others divide by the exposure ratio.

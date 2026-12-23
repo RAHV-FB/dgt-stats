@@ -98,13 +98,24 @@ def test_single_age_population_has_no_overlapping_aggregates() -> None:
         assert groups[(sex, "65+")] == pytest.approx(groups[(sex, "65-74")] + groups[(sex, "75+")])
 
 
+def test_a_date_with_ages_ine_leaves_blank_is_refused() -> None:
+    # INE gives the single ages from 100 only after 1 January 2012; before, a sum over the ages
+    # would leave out everyone aged 100 and over.
+    with pytest.raises(ValueError, match="ages without a count at 1 July 2011"):
+        national.single_age_population(2011)
+    assert national.single_age_population(2018).population.sum() == 46_715_383
+    assert national.single_age_population(2025).population.sum() == 49_358_208
+
+
 def test_numerator_covers_every_private_car_driver_once() -> None:
     counts = national.drivers_involved().set_index("group")
     table = io_tables.read_table("tables_drivers_involved")
     cars = table[(table.year == national.YEAR) & table.vehicle_type.isin(national.PRIVATE_CARS)]
-    under_15 = cars[cars.band == "0-14"].value.sum()
-    covered = counts.loc[[*national.GROUPS, "15-17", "unknown"], "involved"].sum()
-    assert covered + under_15 == pytest.approx(cars.value.sum())
+    # The drivers left out of every rate have rows of their own: 51 aged 15-17, one of them killed,
+    # and 3 under 15 in 2025, and those of unrecorded age.
+    covered = counts.loc[[*national.GROUPS, *national.LEFT_OUT_BANDS], "involved"].sum()
+    assert covered == cars.value.sum()
+    assert counts.loc[national.UNDER_18, ["involved", "killed"]].tolist() == [51 + 3, 1]
     assert (
         counts.loc["65+", "involved"]
         == counts.loc["65-74", "involved"] + counts.loc["75+", "involved"]

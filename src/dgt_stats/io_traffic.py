@@ -16,7 +16,7 @@ by the road fuel sold each year. Two published Spanish series are monthly and re
   :func:`cores_notice` gives both, the date read from the workbook.
 * The **Ministerio de Transportes** publishes monthly average daily intensity and
   vehicle-kilometres on the network of state toll motorways from January 1990. That is a direct
-  measurement of traffic, but on 1,400-2,500 km of motorway rather than on the roads where most
+  measurement of traffic, but on 1,400-2,600 km of motorway rather than on the roads where most
   deaths happen, and the network itself changes as concessions expire.
 
 Neither is vehicle-kilometres on all Spanish roads by month, which does not exist. What each is

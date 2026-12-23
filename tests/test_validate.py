@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import codes, io_exposure, io_microdata, validate
-from dgt_stats.paths import MICRODATA_YEARS, TABLE_YEARS
+from dgt_stats.paths import MICRODATA_YEARS, PROJECT_ROOT, TABLE_YEARS
 
 pytestmark = pytest.mark.skipif(
     not io_microdata.all_years_path().exists(),
@@ -191,15 +191,25 @@ def test_series_road_user_columns_add_up_but_for_the_cyclists_left_out(
     results: pd.DataFrame,
 ) -> None:
     """From 2024 the 2025 edition's bicycle column falls short of TOTAL by exactly the cyclists
-    TABLA 2.2 counts beyond it (the code-43 gap), and every earlier year adds up."""
+    TABLA 2.2 counts beyond it (the code-43 gap), and every earlier year adds up. The check cannot
+    see an error in that column, which is on both sides of it, so the national gaps are pinned: the
+    ones data.html prints and docs/data_sources.md gives."""
     rows = results[results.check == "series_road_users"]
     gap = rows[rows.expected != rows.actual]
     assert sorted(gap.year.unique()) == [2024, 2025]
     assert gap.note.str.contains("leaves out").all() and gap.passed.all()
-    deaths = rows[(rows.unit == "drivers_and_passengers:deaths_30d:all")].set_index("year")
-    assert deaths.loc[2025, "expected"] - deaths.loc[2025, "actual"] == 4
-    assert deaths.loc[2024, "expected"] - deaths.loc[2024, "actual"] == 5
     assert (rows[rows.year < 2024].expected == rows[rows.year < 2024].actual).all()
+    national = gap.assign(short=gap.expected - gap.actual).set_index(["year", "unit"]).short
+    severities = ("deaths_30d", "hospitalised_30d", "non_hospitalised_30d")
+    for year, short in {2024: (5, 13, 61), 2025: (4, 25, 143)}.items():
+        for severity, expected in zip(severities, short, strict=True):
+            unit = f"drivers_and_passengers:{severity}:all"
+            assert national[(year, unit)] == expected, (year, unit)
+    register = (PROJECT_ROOT / "docs" / "data_sources.md").read_text(encoding="utf-8")
+    assert (
+        "in 2025 by 4 deaths, 25 hospitalised and 143 not hospitalised among drivers and "
+        "passengers, in 2024 by 5, 13 and 61."
+    ) in " ".join(register.split())
 
 
 def test_series_road_user_check_fails_a_gap_the_cyclists_do_not_explain() -> None:
@@ -229,6 +239,9 @@ def test_series_road_user_check_fails_a_gap_the_cyclists_do_not_explain() -> Non
     assert len(explained) == 1 and not explained[0].passed  # gap 5, cyclists left out 4
     users.loc[users.vehicle_type == "TOTAL", "value"] = 679.0
     assert validate.check_series_road_users(users, victims)[0].passed
+    # A bicycle column above TABLA 2.2's 79 cyclists leaves none out, although the totals agree.
+    users.loc[users.vehicle_type == "Bicicletas", "value"] = 81.0
+    assert not validate.check_series_road_users(users, victims)[0].passed
 
 
 def test_km_releases_repeat_the_earlier_table_6(results: pd.DataFrame) -> None:
