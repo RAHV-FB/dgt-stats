@@ -1,5 +1,6 @@
 """Scores for a probability forecast of a yes/no outcome: ranking, calibration, bootstrap and
-Wilson intervals. Used to evaluate the Catalan severity model (:mod:`dgt_stats.severity_model`)."""
+Wilson intervals, and the ratio of two shares. Used to evaluate the Catalan severity model
+(:mod:`dgt_stats.severity_model`)."""
 
 from __future__ import annotations
 
@@ -101,6 +102,18 @@ def wilson(k: float, n: float, z: float = 1.96) -> tuple[float, float]:
     """Wilson 95% interval of a share, as two floats."""
     low, high = _wilson(k, n, z)
     return float(low), float(high)
+
+
+def share_ratio(
+    k1: float, n1: float, k2: float, n2: float, z: float = 1.96
+) -> tuple[float, float, float]:
+    """The share ``k1 / n1`` as a multiple of the share ``k2 / n2`` of other crashes, and its 95%
+    interval from the delta method on its logarithm. Both counts must be above zero."""
+    if min(k1, k2) <= 0:
+        raise ValueError("a ratio of shares needs an event on both sides")
+    ratio = (k1 / n1) / (k2 / n2)
+    spread = np.exp(z * np.sqrt(1 / k1 - 1 / n1 + 1 / k2 - 1 / n2))
+    return float(ratio), float(ratio / spread), float(ratio * spread)
 
 
 def calibration_groups(y: np.ndarray, p: np.ndarray, n_groups: int = 10) -> pd.DataFrame:

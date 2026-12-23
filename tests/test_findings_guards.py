@@ -72,7 +72,7 @@ NEEDED = [
     "season_profile",
     "sev_comparison",
     "sev_contrasts",
-    "sev_rolling_scores",
+    "sev_nearest_crashes",
     "sev_stability",
     "speed_severity_pooled",
     "validation",
@@ -978,21 +978,22 @@ LEFT_TO_THE_PAGE: list[Case] = [
     ),
     (
         findings._catalonia,
-        [_heavy_vehicle("interurban", "ratio_low", 1.4)],
-        "a heavy vehicle goes with about twice the estimated share",
-    ),
-    (
-        findings._catalonia,
         [
             set_rows(
                 "sev_stability",
-                {"subset": "2010-2016", "base": "interurban", "level": "heavy_vehicle"},
+                {"subset": "2010-2016", "base": "every fitted crash", "level": "heavy_vehicle"},
                 "ratio",
                 1.6,
             )
         ],
         "in every variant and in both periods' refits a heavy vehicle goes with about twice the "
-        "estimated share",
+        "estimate, averaged over every crash fitted",
+    ),
+    (
+        findings._catalonia,
+        [set_rows("sev_nearest_crashes", {"level": "reference"}, "model_mean", 0.3)],
+        "the model's mean lies outside the recorded interval for the crashes nearest the reference "
+        "and the urban street, below it, and for no other row of the table",
     ),
     (
         findings._catalonia,
@@ -1009,13 +1010,14 @@ LEFT_TO_THE_PAGE: list[Case] = [
         findings._catalonia,
         [
             set_rows(
-                "sev_rolling_scores",
-                {"subset": "zone: through_town", "estimator": "model"},
-                "roc_auc",
-                0.99,
+                "sev_comparison",
+                {"subset": "zone: through_town", "metric": "roc_auc_minus_model"},
+                "low",
+                0.01,
             )
         ],
-        "on roads through towns the model ranks no better than the table",
+        "on roads through towns the crashes are too few to tell whether the model or the table "
+        "ranks better",
     ),
     (
         findings._catalonia,

@@ -1446,9 +1446,29 @@ def _population(
     return _row("sev_population", population=name, zone=zone, province=province, period=period)
 
 
-def _contrasts() -> pd.DataFrame:
-    """The contrasts from the reference crash."""
-    return _rows("sev_contrasts", base="interurban").set_index(["input", "level"])
+HEAVY, RUN_OFF = ("users", "heavy_vehicle"), ("crash_type", "run_off_road")
+HEAD_ON, STRUCK = ("crash_type", "head_on"), ("crash_type", "pedestrian_struck")
+STREET, SLIPPERY = ("road", "urban_street"), ("surface", "slippery")
+KEPT_BY_NAME = "kept, network read from the road's name"
+WITH_RATIO = ["ratio", "ratio_low", "ratio_high"]
+
+
+def _contrasts(base: str = "interurban") -> pd.DataFrame:
+    """The contrasts from the reference crash, or from another base."""
+    return _rows("sev_contrasts", base=base).set_index(["input", "level"])
+
+
+def _under(variant: str, base: str = "interurban") -> pd.DataFrame:
+    """The contrasts from the reference crash, or from another base, with one choice made
+    otherwise."""
+    return _rows("sev_sensitivity", variant=variant, base=base).set_index(["input", "level"])
+
+
+def _averages() -> pd.Series:
+    """The heavy vehicle's ratio averaged over the crashes, by variant."""
+    rows = _rows("sev_sensitivity", base=severity_model.AVERAGE_BASE).set_index("variant")
+    assert set(rows.level) == {"heavy_vehicle"} and rows.index.is_unique
+    return rows.ratio
 
 
 def test_the_severity_note_gives_its_crashes_and_those_left_out() -> None:
@@ -1541,10 +1561,11 @@ def test_the_severity_note_gives_the_deaths_after_the_first_day() -> None:
 
 def test_the_severity_note_gives_the_other_choices_and_the_road_coding() -> None:
     says = partial(_quotes, SEVERITY, within=REBUILT)
-    lorry = _rows("sev_sensitivity", input="users", level="heavy_vehicle").set_index("variant")
+    lorry = _rows("sev_sensitivity", base="interurban", input="users", level="heavy_vehicle")
+    lorry = lorry.set_index("variant")
     lorry = lorry.assign(base=100 * lorry.base_probability, share=100 * lorry.probability)
     published = lorry.loc["published"]
-    by_name = lorry.loc["kept, network read from the road's name"]
+    by_name = lorry.loc[KEPT_BY_NAME]
     says(
         "would put the reference crash at {}% instead of {}% and the same crash with a heavy "
         "vehicle at {}% instead of {}%, a ratio of {} instead of {}",
@@ -1557,15 +1578,44 @@ def test_the_severity_note_gives_the_other_choices_and_the_road_coding() -> None
         "the reference crash lies between {}% and {}% and the ratio between {} and {}",
         *(rest.base.min(), rest.base.max(), rest.ratio.min(), rest.ratio.max()),
     )
-    together = lorry.loc["with a term for a heavy vehicle together with a vulnerable road user"]
-    says("heavy-vehicle ratio would be {} instead of {}", together.ratio, published.ratio)
-    common = lorry.loc["the other specification at its own best penalty"]
+    # The two sets of contrasts that depend on leaving those crashes out.
+    contrasts, girona = _contrasts(), ("province", "Girona")
+    kept = _under(KEPT_BY_NAME).ratio
     says(
-        "puts the reference crash at {}% and the same crash with a heavy vehicle at {}% (ratio {};",
+        "The ratio of a car running off the road, {} ({}-{}) as published, is {} with the crashes "
+        "kept by the road's name",
+        *(*contrasts.loc[RUN_OFF, WITH_RATIO], kept[RUN_OFF]),
+    )
+    says("Girona's from {} ({}-{}) to {}", *contrasts.loc[girona, WITH_RATIO], kept[girona])
+    provinces = contrasts.loc["province"]
+    assert len(provinces) == 3 and (kept.loc["province"] < provinces.ratio_low).all()
+
+    averages = _averages()
+    together = "with a term for a heavy vehicle together with a vulnerable road user"
+    says(
+        "the averaged heavy-vehicle ratio would be {} instead of {}, and the reference crash's {} "
+        "instead of {}",
+        *(averages[together], averages["published"]),
+        *(lorry.ratio[together], published.ratio),
+    )
+    other = "the other specification at its own best penalty"
+    common = lorry.loc[other]
+    says(
+        "puts the reference crash at {}% and the same crash with a heavy vehicle at {}% (ratio {})",
         *(common.base, common.share, common.ratio),
     )
-    others = lorry.ratio.drop("published")
-    says("the reference crash's ratio lies between {} and {}", others.min(), others.max())
+    # Under it, two of the worked examples leave their intervals.
+    examples = list(severity_model.WORKED_EXAMPLES)
+    ratios, rows = _under(other).ratio[examples], contrasts.loc[examples]
+    outside = ratios[(ratios < rows.ratio_low) | (ratios > rows.ratio_high)]
+    limit = ("speed_limit", "40_50")
+    assert set(outside.index) == {STREET, limit}
+    says(
+        "and two worked examples outside their intervals: an urban street at {} times the "
+        "reference's share instead of {}, and a posted limit of 40-50 km/h at {} times instead of "
+        "{}",
+        *(value for row in (STREET, limit) for value in (ratios[row], contrasts.ratio[row])),
+    )
 
     crashes = _table("sev_road_levels").set_index(["road", "year"]).crashes
     roads = [crashes[road] for road in ("motorway", "dual_carriageway")]
@@ -1575,7 +1625,7 @@ def test_the_severity_note_gives_the_other_choices_and_the_road_coding() -> None
         *(count for road in roads for count in (road.loc[2013:2015].sum(), road.sum())),
         *(road.loc[2016:2023].sum() for road in roads),
     )
-    examples = [(name, level) for name, level, _ in models.EXAMPLES]
+    assert examples == [(name, level) for name, level, _ in models.EXAMPLES]
     recoded = _table("sev_road_coding").set_index(["input", "level"]).loc[examples]
     moves = recoded.ratio - _contrasts().ratio[examples]
     says(
@@ -1604,36 +1654,204 @@ def test_the_severity_note_gives_the_choices_made_on_data() -> None:
         chosen.validation_log_loss_with_provinces,
         chosen.validation_log_loss_without_provinces,
     )
-    urban, interurban = (_rows("sev_additivity", zone=zone) for zone in ("urban", "interurban"))
-    assert list(urban.vulnerable_user) == [True, False] and urban.p_value.max() < 0.001
+    additive = _table("sev_additivity").set_index(["zone", "vulnerable_user", "units"])
+    additive = additive.sort_index()
+    riders = additive.loc[("urban", True, "any")]
+    collisions = additive.loc[("urban", False, "two or more")]
+    withs, withouts = "share_with_heavy_vehicle", "share_without_heavy_vehicle"
     says(
-        "{}% of crashes with a lorry or bus were fatal against {}% without one; between motor "
-        "vehicles alone, {}% against {}%",
-        *(100 * urban[["share_with_heavy_vehicle", "share_without_heavy_vehicle"]]).values.ravel(),
+        "{}% of crashes with a lorry or bus were fatal against {}% without one, while in "
+        "collisions with no such road user the shares were {}% ({}-{}%) and {}% ({}-{}%), a "
+        "difference within chance",
+        *(100 * riders[[withs, withouts]]),
+        *(
+            100 * collisions[f"{share}{end}"]
+            for share in (withs, withouts)
+            for end in ("", "_low", "_high")
+        ),
     )
+    assert riders.ratio_low > 1 and collisions.ratio_low < 1 < collisions.ratio_high
+    interurban = additive.loc[("interurban", True, "any")]
+    assert riders.p_value < 0.001
     says(
         "(likelihood-ratio statistic {} on 1 degree of freedom, p < 0.001) and less clearly on "
         "interurban roads ({}, p = {};",
-        urban.likelihood_ratio.iloc[0],
-        *interurban[["likelihood_ratio", "p_value"]].iloc[0],
+        riders.likelihood_ratio,
+        *interurban[["likelihood_ratio", "p_value"]],
     )
 
 
 def test_the_severity_note_gives_the_contrasts() -> None:
     says = partial(_quotes, SEVERITY, within=REBUILT)
-    says("Intervals come from {} refits", severity_model.N_BOOTSTRAP)
-    contrasts, interval = _contrasts(), ["ratio", "ratio_low", "ratio_high"]
-    lorry = contrasts.loc[("users", "heavy_vehicle")]
-    says("(ratio {}; 95% interval {}-{})", *lorry[interval])
-    average = _row("sev_contrasts", base="every fitted crash", input="users", level="heavy_vehicle")
-    says("the ratio is {} ({}-{});", *average[interval])
-    examples = contrasts.loc[[(name, level) for name, level, _ in models.EXAMPLES]]
-    rain = ("weather", "heavy_rain_snow")
     says(
-        "rests on at least {} such crashes except heavy rain, hail or snow, recorded in clear "
-        "daylight between 10:00 and 13:59 in {} of {} interurban crashes",
-        examples.crashes_like_scenario.drop(rain).min(),
-        *examples.loc[rain, ["crashes_like_scenario", "crashes_with_level"]],
+        "Intervals come from {} refits on crashes resampled with replacement ({} for each period",
+        *(severity_model.N_BOOTSTRAP, severity_model.N_BOOTSTRAP_STABILITY),
+    )
+    # The heavy vehicle, averaged over the crashes: the headline and its range over the variants and
+    # the refits on the two periods.
+    average = _contrasts(severity_model.AVERAGE_BASE).loc[HEAVY]
+    stability = _table("sev_stability").set_index(["base", "input", "level", "subset"]).sort_index()
+    periods = ["2010-2016", "2017-2023"]
+    refits = stability.loc[(severity_model.AVERAGE_BASE, *HEAVY)].loc[periods].ratio
+    every = pd.concat([_averages(), refits])
+    says(
+        "the estimated fatal share with one involved is {} times that without one (95% interval "
+        "{}-{}), and between {} and {} times in the variants of `sev_sensitivity` and the refits on "
+        "2010-2016 and on 2017-2023",
+        *(*average[WITH_RATIO], every.min(), every.max()),
+    )
+    assert "largest increase of any" not in _flat(SEVERITY)
+
+    contrasts, urban = _contrasts(), _contrasts("urban")
+    examples = contrasts.loc[list(severity_model.WORKED_EXAMPLES)]
+    says("at least {} for every worked example on the site", examples.crashes_like_scenario.min())
+    says(
+        "finds no clear difference within a junction ({}, {}-{}) or for a head-on collision ({}, "
+        "{}-{}), and a higher share at a posted limit of 40-50 km/h ({}, {}-{})",
+        *(
+            value
+            for row in (("junction", "junction"), HEAD_ON, ("speed_limit", "40_50"))
+            for value in urban.loc[row, WITH_RATIO]
+        ),
+    )
+    # Clear of 1 in one period only, and the one contrast clear of 1 on opposite sides.
+    by_period = {
+        row: [stability.loc[("interurban", *row, period), WITH_RATIO] for period in periods]
+        for row in contrasts.index
+    }
+    sides = {
+        row: [1 if low > 1 else -1 if high < 1 else 0 for _, low, high in refits]
+        for row, refits in by_period.items()
+    }
+    assert sides[RUN_OFF] == [0, 1]
+    assert [row for row, (first, then) in sides.items() if first * then < 0] == [SLIPPERY]
+    says(
+        "running off the road among them ({}, {}-{}, then {}, {}-{}), and one, a slippery, "
+        "flooded, icy or snowy surface, is clear of 1 on opposite sides: {} ({}-{}), then {} "
+        "({}-{}).",
+        *(value for row in (RUN_OFF, SLIPPERY) for refit in by_period[row] for value in refit),
+    )
+    assert "do not keep their direction" not in _flat(SEVERITY)
+
+
+def test_the_severity_note_sets_the_reference_crash_beside_the_records() -> None:
+    says = partial(_quotes, SEVERITY, within=REBUILT)
+    nearest = _table("sev_nearest_crashes").set_index(["input", "level"])
+    reference, street = nearest.loc[("reference", "reference")], nearest.loc[STREET]
+    share = ["fatal_share", "fatal_share_low", "fatal_share_high", "model_mean"]
+    says(
+        "of the {} recorded collisions like it (front-side, of two cars or vans, between junctions "
+        "on an interurban road, whatever the other circumstances), {}% were fatal ({}-{}%), "
+        "against a mean estimate of {}% for the same crashes",
+        *(reference.crashes, *(100 * reference[share])),
+    )
+    says(
+        "{}% of {} such collisions were fatal ({}-{}%), against a mean estimate of {}%.",
+        *(100 * street.fatal_share, street.crashes, *(100 * street[share[1:]])),
+    )
+    # The mean lies outside the recorded interval in those two rows, and in no other.
+    low, high = nearest.fatal_share_low, nearest.fatal_share_high
+    outside = nearest.index[(nearest.model_mean < low) | (nearest.model_mean > high)]
+    assert list(outside) == [("reference", "reference"), STREET]
+
+    contrasts, raised = _contrasts(), [HEAD_ON, RUN_OFF, STRUCK]
+    cars, vehicles = (
+        _under(variant).ratio
+        for variant in (
+            severity_model.WITH_FRONT_SIDE_CARS,
+            severity_model.WITH_FRONT_SIDE_VEHICLES,
+        )
+    )
+    says("From it a heavy vehicle's ratio is {} ({}-{})", *contrasts.loc[HEAVY, WITH_RATIO])
+    without = contrasts.ratio[raised]
+    says("a pedestrian struck lie between {} and {}", without.min(), without.max())
+    with_terms, averages = pd.concat([cars[raised], vehicles[raised]]), _averages()
+    says(
+        "the heavy vehicle's would be {} or {} and the other three between {} and {}, while the "
+        "averaged heavy-vehicle ratio would be {} or {}",
+        *(cars[HEAVY], vehicles[HEAVY], with_terms.min(), with_terms.max()),
+        *(
+            averages[variant]
+            for variant in (
+                severity_model.WITH_FRONT_SIDE_CARS,
+                severity_model.WITH_FRONT_SIDE_VEHICLES,
+            )
+        ),
+    )
+    shares = [
+        100 * _under(variant).base_probability.iloc[0]
+        for variant in (
+            severity_model.WITH_FRONT_SIDE_CARS,
+            severity_model.WITH_FRONT_SIDE_VEHICLES,
+            "published",
+        )
+    ]
+    says("reference crash's fatal share would be {}% or {}% instead of {}%", *shares)
+
+
+def test_the_documents_give_how_the_catalan_file_codes_surfaces_lighting_and_missing_values():
+    from scipy import stats
+
+    says = partial(_quotes, SEVERITY, within=REBUILT)
+    coding = _table("sev_condition_coding").set_index(["check", "year"])
+    rain, night, city = (
+        coding.loc[check]
+        for check in (
+            severity_model.RAIN_CODED_DRY,
+            severity_model.NIGHT_CODED_DAY,
+            severity_model.CITY_CODED_POOR,
+        )
+    )
+    before, since, dark = rain.loc[:2011].sum(), rain.loc[2012:].sum(), night.sum()
+    turned, settled = city.loc[2017], city.loc[2018:].sum()
+    assert city.loc[:2016].crashes_coded_so.sum() == 0
+    assert settled.crashes - settled.crashes_coded_so == 1
+    # The document on the sources gives the same counts beside the file's road types.
+    for name in (SEVERITY, SOURCES):
+        _quotes(
+            name,
+            "in rain, {} of {} in 2010-2011 and {} of {} in 2012-2023 are coded as on a dry "
+            "surface",
+            *(before.crashes_coded_so, before.crashes, since.crashes_coded_so, since.crashes),
+        )
+        _quotes(
+            name,
+            "dark all year, {} of {} are coded as in daylight",
+            *(dark.crashes_coded_so, dark.crashes),
+        )
+        _quotes(
+            name,
+            "none is coded as poorly lit up to 2016, {} of {} in 2017 and all but one since",
+            *(turned.crashes_coded_so, turned.crashes),
+        )
+    for group, phrase in (
+        (
+            since,
+            "in {} of {} fatal interurban crashes and {} of {} others (Fisher's exact test, p = {})",
+        ),
+        (dark, "in {} of {} fatal crashes and {} of {} others (p = {})"),
+    ):
+        coded = (group.fatal_coded_so, group.crashes_coded_so - group.fatal_coded_so)
+        whole = (group.fatal, group.crashes - group.fatal)
+        table = [[part, all_ - part] for part, all_ in zip(coded, whole)]
+        p = float(stats.fisher_exact(table).pvalue)
+        assert p > 0.05
+        says(phrase, coded[0], whole[0], coded[1], whole[1], p)
+    published = _under("published")
+    without = _under(severity_model.WITHOUT_SURFACE_AND_LIGHTING)
+    examples = list(severity_model.WORKED_EXAMPLES)
+    says(
+        "the reference crash's fatal share goes from {}% to {}% and the worked examples' ratios "
+        "move by at most {}",
+        *(100 * rows.base_probability.iloc[0] for rows in (published, without)),
+        (without.ratio[examples] - published.ratio[examples]).abs().max(),
+    )
+
+    unspecified = _table("sev_unspecified").set_index("input").loc[severity_model.ANY_UNSPECIFIED]
+    assert unspecified.fatal == 0
+    says(
+        "{} of the {} crashes have such a value, none of them fatal",
+        *(unspecified.crashes, _population(NAMED).crashes),
     )
 
 
@@ -1653,8 +1871,9 @@ def test_the_severity_note_gives_the_ranking_on_later_years() -> None:
     model, table, with_lorries = (
         auc[name] for name in ("model", "road_x_crash_table", "road_x_crash_x_heavy_table")
     )
-    margins = _rows("sev_comparison", metric="roc_auc_minus_model").set_index("estimator")
-    lead = -margins[["high", "low"]]
+    margins = _rows("sev_comparison", metric="roc_auc_minus_model")
+    margins = margins.set_index(["subset", "estimator"])
+    lead = -margins.loc[every][["high", "low"]]
     says(
         "Over the {} crashes of 2016-2023 the ROC-AUC is {}, against {} for the table (difference "
         "{}-{}, 95% interval), ahead in each year",
@@ -1669,12 +1888,17 @@ def test_the_severity_note_gives_the_ranking_on_later_years() -> None:
         with_lorries[every],
         *lead.loc["road_x_crash_x_heavy_table"],
     )
+    towns = "zone: through_town"
     says(
-        "{} on interurban roads, {} on urban streets and {} on roads through towns, where it does "
-        "not beat the table ({})",
-        *(model[f"zone: {zone}"] for zone in ("interurban", "urban", "through_town")),
-        table["zone: through_town"],
+        "{} on interurban roads and {} on urban streets. On roads through towns it is {}, against "
+        "{} for the table, and the {} crashes there, {} of them fatal, are too few to tell",
+        *(model[subset] for subset in ("zone: interurban", "zone: urban", towns)),
+        *(table[towns], *scores.loc[("model", towns), ["n", "positives"]]),
     )
+    gap = margins.loc[(towns, "road_x_crash_table")]
+    assert gap.low < 0 < gap.high
+    says("the model's lead lies between -{} and {}.", gap.high, -gap.low)
+    assert "not beat the table" not in _flat(SEVERITY)
     says("Gradient-boosted trees reach {},", auc["boosted_trees", every])
 
 
@@ -1688,6 +1912,12 @@ def test_the_severity_note_gives_the_calibration_on_later_years() -> None:
         "the mean estimate ({}%) is close to the observed share ({}%) and the calibration slope is "
         "{}.",
         *pooled[["estimate", "observed", "calibration_slope"]],
+    )
+    years = model.loc[[str(year) for year in range(2016, 2024)]]
+    assert _missed(years) == {"2016"}
+    says(
+        "falls outside the observed interval in 2016 only ({}% against {}-{}%)",
+        *(100 * years.loc["2016", ["mean_predicted", "observed_low", "observed_high"]]),
     )
     cells = model[model.index.str.startswith(CELL)]
     missed, without = (
@@ -1705,7 +1935,11 @@ def test_the_severity_note_gives_the_calibration_on_later_years() -> None:
     )
     barcelona_roads = f"{CELL}Barcelona|interurban"
     share, interval = ["mean_predicted", "prevalence"], ["observed_low", "observed_high"]
-    says("({}% against {}-{}%)", *(100 * cells.loc[barcelona_roads, [share[0], *interval]]))
+    says(
+        "on interurban roads in Barcelona it lies just inside the upper end of its interval ({}% "
+        "against {}-{}%)",
+        *(100 * cells.loc[barcelona_roads, [share[0], *interval]]),
+    )
     city = model.loc["Barcelona city, urban streets"]
     outside = model.loc["urban streets in the province of Barcelona outside the city"]
     says(

@@ -32,9 +32,6 @@ from dgt_stats import metrics, severity_model, severity_tests  # noqa: E402
 from dgt_stats.paths import TABLES_DIR  # noqa: E402
 
 log = logging.getLogger("severity_model")
-# The base of the sev_contrasts row that averages over the fitted crashes instead of starting from
-# a reference crash.
-AVERAGE_BASE = "every fitted crash"
 
 
 def write(frame: pd.DataFrame, name: str) -> None:
@@ -82,6 +79,26 @@ def _scores(rolling: pd.DataFrame, estimators: list[str]) -> pd.DataFrame:
                 | {"observed_low": low, "observed_high": high}
             )
     return pd.DataFrame(rows)
+
+
+def _comparison(rolling: pd.DataFrame, estimators: list[str]) -> pd.DataFrame:
+    """Each estimator's scores and their difference from the model's, with paired bootstrap
+    intervals: every estimator over the test years, and the table by road and crash type in each
+    zone, where the crashes may be too few to tell the two apart."""
+    subsets = _subsets(rolling)
+    compared = {next(iter(subsets)): estimators}
+    compared |= {f"zone: {zone}": ["model", "road_x_crash_table"] for zone in severity_model.ZONES}
+    tables = []
+    for subset, names in compared.items():
+        part = rolling[subsets[subset]]
+        table = metrics.bootstrap_intervals(
+            part.fatal.to_numpy(),
+            {name: part[name].to_numpy() for name in names},
+            reference="model",
+        )
+        table.insert(0, "subset", subset)
+        tables.append(table)
+    return pd.concat(tables, ignore_index=True)
 
 
 def _population(rec: severity_model.Records) -> pd.DataFrame:
@@ -187,11 +204,8 @@ def main(argv: list[str] | None = None) -> None:
     ]
     with_left_out = pd.concat(with_left_out, ignore_index=True)
     write(with_left_out[["network", *with_left_out.columns[:-1]]], "sev_left_out_scores")
+    write(_comparison(rolling, estimators), "sev_comparison")
     y = rolling.fatal.to_numpy()
-    comparison = metrics.bootstrap_intervals(
-        y, {name: rolling[name].to_numpy() for name in estimators}, reference="model"
-    )
-    write(comparison, "sev_comparison")
     calibration = []
     for name in estimators:
         table = metrics.calibration_groups(y, rolling[name].to_numpy())
@@ -218,19 +232,11 @@ def main(argv: list[str] | None = None) -> None:
         ignore_index=True,
     )
     # A heavy vehicle involved against none, averaged over every fitted crash as recorded.
-    average = severity_model.standardised_contrast(
-        fitted, covariance, rec.scenarios, "heavy_vehicle"
-    )
-    contrasts = pd.concat(
-        [
-            contrasts,
-            pd.DataFrame(
-                [{"input": "users", "level": "heavy_vehicle", "base": AVERAGE_BASE} | average]
-            ),
-        ],
-        ignore_index=True,
-    )
-    write(contrasts, "sev_contrasts")
+    average = severity_model.average_contrast(fitted, covariance, rec.scenarios)
+    write(pd.concat([contrasts, pd.DataFrame([average])], ignore_index=True), "sev_contrasts")
+    # What was recorded of the crashes nearest the reference and each worked example.
+    estimates = severity_model.expit(x @ fitted.coef)
+    write(severity_model.nearest_crashes(rec, estimates), "sev_nearest_crashes")
     write(severity_model.additivity(final, rec), "sev_additivity")
     best = final_grid[final_grid.best_for_specification].set_index("specification").c
     other = next(s for s in severity_model.SPECIFICATIONS if s != final.specification)
@@ -240,6 +246,10 @@ def main(argv: list[str] | None = None) -> None:
     # levels by year, and the contrasts refitted with one coding for every year.
     write(severity_model.road_levels(rec), "sev_road_levels")
     write(severity_model.road_coding_check(final), "sev_road_coding")
+    # The surface and the lighting, which it codes unreliably, and the values read as a reference
+    # level because the field was not specified.
+    write(severity_model.condition_coding(), "sev_condition_coding")
+    write(severity_model.unspecified_values(rec), "sev_unspecified")
     coefficients = pd.DataFrame(
         {
             "column": fitted.columns,

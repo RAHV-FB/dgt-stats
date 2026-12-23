@@ -1018,7 +1018,9 @@ def _coding_breaks() -> str:
         f"{road.coded_period}, {_fmt_int(road.switched)} of the {_fmt_int(road.other_years)} "
         "crashes of the other years are coded as on conventional roads. DGT's records hold the "
         f"same crashes for {road.dgt_period} and code {_fmt_int(road.dgt_high)} of them as on "
-        f"motorways or dual carriageways, against the file's {_fmt_int(road.file_high)}.</li></ul>"
+        f"motorways or dual carriageways, against the file's {_fmt_int(road.file_high)}.</li>"
+        + _condition_break()
+        + "</ul>"
         + "<p>Road-type series are therefore read year by year and alongside zone, and no road-type "
         "trend is fitted. Every conventional road, with one carriageway or two, forms one group with "
         'the roads for motor vehicles (<span lang="es">vías para automóviles</span>), in comparisons '
@@ -1046,6 +1048,60 @@ def _coding_breaks() -> str:
         + recodings
         + _regional_breaks()
         + _unread_fields()
+    )
+
+
+def _condition_break() -> str:
+    """The road surface and the lighting in the Servei Català de Trànsit's file, from the table by
+    year that the Catalan severity model's notes rest on (``severity_model.condition_coding``)."""
+    coding = read_table("sev_condition_coding").set_index(["check", "year"])
+    rain, night, city = (
+        coding.loc[check]
+        for check in (
+            severity_model.RAIN_CODED_DRY,
+            severity_model.NIGHT_CODED_DAY,
+            severity_model.CITY_CODED_POOR,
+        )
+    )
+    dry = rain.crashes_coded_so / rain.crashes
+    # The first such year, or the first of all if there is none, which the checks refuse.
+    dry_from = int((dry > 0.5).idxmax())
+    poor_from = int((city.crashes_coded_so > 0).idxmax())
+    wet, since = rain.loc[: dry_from - 1], rain.loc[dry_from:]
+    turned, settled = city.loc[poor_from], city.loc[poor_from + 1 :]
+    _require(
+        {
+            "from one year on the Catalan file codes most interurban crashes in rain as on a dry "
+            "surface, and hardly any before it": bool((dry.loc[dry_from:] > 0.5).all())
+            and not wet.empty
+            and bool((dry.loc[: dry_from - 1] < 0.05).all()),
+            "from one year on it codes nearly every night crash on Barcelona city's lit streets "
+            "as poorly lit, most of them in that year and none before it": poor_from
+            > int(city.index.min())
+            and 0.5 * turned.crashes < turned.crashes_coded_so < turned.crashes
+            and not settled.empty
+            and bool((settled.crashes_coded_so >= settled.crashes - 1).all()),
+            "in every year it codes some crashes between 01:00 and 04:59 as in daylight": bool(
+                (night.crashes_coded_so > 0).all()
+            ),
+        }
+    )
+    model = TITLES["severity-models"]
+    return (
+        "<li>The Servei Català de Trànsit's file also codes the road surface and the lighting in "
+        "ways that change from one year to another or that the rest of the record contradicts "
+        '(<a href="tables/sev_condition_coding.csv">coding by year</a>). Of its crashes in rain on '
+        f"interurban roads, {_fmt_int(wet.crashes_coded_so.sum())} of {_fmt_int(wet.crashes.sum())} "
+        f"in {_span(wet.index.to_series())} and {_fmt_int(since.crashes_coded_so.sum())} of "
+        f"{_fmt_int(since.crashes.sum())} in {_span(since.index.to_series())} are coded as on a dry "
+        "surface; of its crashes at night on Barcelona city's lit streets, none before "
+        f"{poor_from}, {_fmt_int(turned.crashes_coded_so)} of {_fmt_int(turned.crashes)} in that "
+        f"year and {_fmt_int(settled.crashes_coded_so.sum())} of {_fmt_int(settled.crashes.sum())} "
+        "since are coded as poorly lit; and of all its crashes between 01:00 and 04:59, when it is "
+        f"dark all year, {_fmt_int(night.crashes_coded_so.sum())} of "
+        f"{_fmt_int(night.crashes.sum())} are coded as in daylight. The "
+        f'<a href="severity-models.html">{model}</a> reads both fields, and is refitted without '
+        'them as a check (<a href="#how-the-model-was-built">how the model was built</a>).</li>'
     )
 
 
@@ -2376,6 +2432,12 @@ def _records(captions: dict[str, str]) -> str:
         'another way (<a href="#coding-breaks">coding breaks</a>). In Barcelona\'s crash table '
         "a blank count also means zero: no cell holds an explicit zero, and with blanks read as "
         "zero the victims add up in every crash.</p>"
+        "<p>The severity models merge the missing values too rare to estimate a term of their own. "
+        "The regressions on DGT's records read one that fewer than "
+        f"{_fmt_int(features.MIN_LEVEL_CRASHES)} crashes have as its field's reference category "
+        '(<a href="#severity-regressions">notes</a>), and the Catalan severity model reads the few '
+        "values its crashes have as not specified as the reference category or as “other” "
+        '(<a href="#how-the-model-was-built">notes</a>).</p>'
         "<p>The audit of DGT's records counts a field as unrecorded when it is “not specified”, "
         "“unknown” or empty in a crash it applies to: the junction type and the right-of-way "
         "flags, for instance, do not apply to a crash away from a junction unless a value is "

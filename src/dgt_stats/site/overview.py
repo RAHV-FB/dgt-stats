@@ -15,6 +15,7 @@ from dgt_stats.exposure_risk import national as national_rates
 from dgt_stats.policy import INTERVENTIONS
 from dgt_stats.risk_trends import BASE_YEAR, DEATHS_30D_COUNTED_FROM
 from dgt_stats.seasonality import LOCKDOWN_YEAR, PANDEMIC_YEARS
+from dgt_stats.severity_model import AVERAGE_BASE
 from dgt_stats.site.components import (
     ALL_PAGES,
     NAV_GROUPS,
@@ -268,24 +269,15 @@ def _speed() -> str:
     )
 
 
-# The sev_contrasts row that averages over every fitted crash instead of one reference crash.
-AVERAGE_BASE = "every fitted crash"
-
-
 def _heavy_vehicles() -> str:
     contrasts = read_table("sev_contrasts")
     rows = contrasts[contrasts.input == "users"].set_index(["base", "level"])
     heavy = rows.loc[(AVERAGE_BASE, "heavy_vehicle")]
-    reference = rows.loc[("interurban", "heavy_vehicle")]
     _require(
         "heavy vehicles",
         {
-            "a heavy vehicle about doubles the fatal share, clearly": 1.7 < float(heavy.ratio) < 2.3
-            and float(heavy.ratio_low) > 1.5,
-            "averaged over every crash, as for the model page's reference crash": abs(
-                float(heavy.ratio) - float(reference.ratio)
-            )
-            < 0.1,
+            "averaged over every fitted crash, a heavy vehicle goes with about twice the fatal "
+            "share, clearly": 1.7 < float(heavy.ratio) < 2.3 and float(heavy.ratio_low) > 1.5,
         },
     )
     return _finding(

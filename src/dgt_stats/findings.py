@@ -700,7 +700,6 @@ def _circumstances() -> list[str]:
 def _catalonia() -> list[str]:
     c = regional._catalonia_facts()
     m = models._facts()
-    heavy_ratio = m.heavy
     through_model = float(m.zone["through_town"].roc_auc)
     through_table = float(m.zone_table["through_town"].roc_auc)
     pooled = m.pooled
@@ -709,12 +708,13 @@ def _catalonia() -> list[str]:
     # interurban roads are more often fatal than on urban streets", "crashes involving a heavy
     # vehicle are fatal more than twice as often as average", "head-on collisions are the most
     # often fatal type of crash, by a test against each other type". The model: "averaged over
-    # every fitted crash, a heavy vehicle goes with about twice the estimate", "a heavy vehicle
-    # goes with about twice the estimated share", "in every variant and in both periods' refits a
-    # heavy vehicle goes with about twice the estimated share", "the model ranks crashes better
-    # than the table", "the model ranks crashes better than the table that also splits by heavy
-    # vehicle, by less than it beats the two-way table", "on roads through towns the model ranks no
-    # better than the table".
+    # every fitted crash, a heavy vehicle goes with about twice the estimate", "in every variant
+    # and in both periods' refits a heavy vehicle goes with about twice the estimate, averaged over
+    # every crash fitted", "the model's mean lies outside the recorded interval for the crashes
+    # nearest the reference and the urban street, below it, and for no other row of the table",
+    # "the model ranks crashes better than the table", "the model ranks crashes better than the
+    # table that also splits by heavy vehicle, by less than it beats the two-way table", "on roads
+    # through towns the crashes are too few to tell whether the model or the table ranks better".
     claims = [
         _claim(
             "Strong",
@@ -729,22 +729,23 @@ def _catalonia() -> list[str]:
         ),
         _claim(
             "Moderate",
-            "With the other recorded circumstances held equal, the model puts the fatal share "
-            f"with a heavy vehicle involved at {_times(m.average_heavy.ratio)} times that without "
-            f"one ({_ci(m.average_heavy.ratio_low, m.average_heavy.ratio_high)}), averaged over "
-            "the recorded crashes; for a side collision on a regional road, at "
-            f"{_times(heavy_ratio.ratio)} times that between two cars "
-            f"({_ci(heavy_ratio.ratio_low, heavy_ratio.ratio_high)}), and at "
-            f"{_times(m.heavy_refits.min())} to {_times(m.heavy_refits.max())} times in the "
-            "model's variants and its refits on two periods. The intervals cover coefficient "
-            "uncertainty only. "
-            f"Predicting each year of {_dash(m.span)} from earlier ones, the model ranks fatal "
+            "Averaged over the crashes, other recorded circumstances held equal, the model puts "
+            f"the fatal share with a heavy vehicle involved at {_times(m.average_heavy.ratio)} "
+            "times that without one "
+            f"({_ci(m.average_heavy.ratio_low, m.average_heavy.ratio_high)}, coefficient "
+            f"uncertainty only; {_times(m.average_refits.min())} to "
+            f"{_times(m.average_refits.max())} times in its variants and refits on two periods). "
+            "It puts interurban front-side collisions of two cars or vans between junctions too "
+            f"low ({_fmt_pct(m.like_reference.model_mean)} against "
+            f"{_fmt_pct(m.like_reference.fatal_share)} recorded). "
+            f"Predicting each year of {_dash(m.span)} from earlier ones, it ranks fatal "
             "crashes better than a table by road and crash type "
             f"(ROC-AUC {_times(pooled.loc['model'].roc_auc, 2)} against "
             f"{_times(pooled.loc['road_x_crash_table'].roc_auc, 2)}) and, by less, than one also "
             "split by heavy vehicle "
-            f"({_times(pooled.loc['road_x_crash_x_heavy_table'].roc_auc, 2)}), but not on roads "
-            f"through towns ({_times(through_model, 2)} against {_times(through_table, 2)}).",
+            f"({_times(pooled.loc['road_x_crash_x_heavy_table'].roc_auc, 2)}); on roads through "
+            f"towns ({_times(through_model, 2)} against {_times(through_table, 2)}) crashes are "
+            "too few to tell.",
         ),
     ]
     # The limit, on the first of the two pages: "deaths after the first 24 hours are commoner after

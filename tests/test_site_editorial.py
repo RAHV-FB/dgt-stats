@@ -184,8 +184,9 @@ def test_the_models_page_states_its_contrasts_ranking_and_limits(built: dict[str
         "Tested only within Catalonia",
     ]
     assert main.find("sev1_predicted_observed") < main.find("sev2_held_out")
-    # On roads through towns the model does not beat the table, said next to the pooled score.
-    assert "On roads through towns it does not beat the table" in visible
+    # On roads through towns the crashes cannot tell which ranks better, said beside the pooled
+    # score.
+    assert "are too few to tell which ranks better" in visible
     assert "cannot say whether a crash will happen" in visible
     assert "a posted limit is not a speed" in visible.lower()
     assert "died within 24 hours" in visible
@@ -226,6 +227,17 @@ def test_record_pages_are_short_and_keep_their_detail_on_the_methodology_page(
     assert f"crashes in {year}:" in opening
     visible = " ".join(_visible(built["barcelona"]).split())
     assert "one year in one city" in visible
+
+
+def test_the_severity_model_page_keeps_its_paragraphs_short(built: dict[str, str]) -> None:
+    # Its argument and its limits; the notes under its tables and figures are read for a detail,
+    # and may run longer.
+    page = re.sub(r"<figcaption\b.*?</figcaption>", "", built["severity-models"], flags=re.S)
+    page = re.sub(r'<p class="table-note".*?</p>', "", page, flags=re.S)
+    blocks = _blocks(page, "p")
+    assert len(blocks) > 20
+    for block in blocks:
+        assert len(block.split()) <= 100, block[:80]
 
 
 def test_pages_carry_no_template_furniture(built: dict[str, str]) -> None:

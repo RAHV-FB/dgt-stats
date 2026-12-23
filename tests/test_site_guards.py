@@ -26,7 +26,7 @@ import pandas as pd
 import pytest
 from table_changes import Case, TableChange, last, names, set_rows, why_stopped
 
-from dgt_stats import dgt_places, risk_trends, summaries
+from dgt_stats import dgt_places, risk_trends, severity_model, summaries
 from dgt_stats.exposure_risk import national
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
 from dgt_stats.site import (
@@ -1622,40 +1622,83 @@ def _heavy_vehicle(base: str, column: str, value: float) -> TableChange:
     return set_rows("sev_contrasts", rows, column, value)
 
 
+def _sensitivity(variant: object, level: str, value: float, base: str = "interurban"):
+    rows = {"variant": variant, "level": level, "base": base}
+    return set_rows("sev_sensitivity", rows, "ratio", value)
+
+
+def _nearest(level: str, column: str, value: float) -> TableChange:
+    return set_rows("sev_nearest_crashes", {"level": level}, column, value)
+
+
+def _additivity(zone: str, vulnerable: bool, units: str, column: str, value: float) -> TableChange:
+    rows = {"zone": zone, "vulnerable_user": vulnerable, "units": units}
+    return set_rows("sev_additivity", rows, column, value)
+
+
+def _coding(check: str, column: str, value: object) -> TableChange:
+    return set_rows("sev_condition_coding", {"check": check}, column, value)
+
+
 CATALAN_MODEL: list[Case] = [
-    # A heavy vehicle goes with about twice the fatal share.
+    # A heavy vehicle goes with about twice the fatal share, averaged over the crashes.
+    (
+        models._facts,
+        [_heavy_vehicle(severity_model.AVERAGE_BASE, "ratio", 2.4)],
+        "averaged over every fitted crash, a heavy vehicle goes with about twice the estimate",
+    ),
     (
         models._facts,
         [
-            set_rows(
-                "sev_sensitivity",
-                {
-                    "input": "users",
-                    "level": "heavy_vehicle",
-                    "variant": lambda variant: variant != "published",
-                },
-                "ratio",
+            _sensitivity(
+                lambda variant: variant != "published",
+                "heavy_vehicle",
                 3.0,
+                severity_model.AVERAGE_BASE,
             )
         ],
-        "in every variant",
+        "in every variant and in both periods' refits a heavy vehicle goes with about twice",
     ),
     (
         models._facts,
-        [set_rows("sev_contrasts", {"input": "road", "base": "interurban"}, "ratio", 3.0)],
-        "a heavy vehicle brings the largest",
+        [_sensitivity("published", "heavy_vehicle", 3.0)],
+        "the sensitivity table starts from the published model",
+    ),
+    # The worked examples beside the crashes recorded like them, and what moves them.
+    (
+        models._facts,
+        [_sensitivity(severity_model.OTHER_SPECIFICATION, "head_on", 3.0)],
+        "under the other specification the ratios of a posted limit",
     ),
     (
         models._facts,
-        [
-            set_rows(
-                "sev_contrasts",
-                {"input": "weather", "level": "heavy_rain_snow", "base": "interurban"},
-                "ratio",
-                0.1,
-            )
-        ],
-        "a heavy vehicle has the largest contrast of any input the two-way table leaves out",
+        [_sensitivity(models.KEPT_BY_NAME, "run_off_road", 1.2)],
+        "with the left-out crashes kept by their road's name, the ratio of a car running off",
+    ),
+    (
+        models._facts,
+        [_nearest("head_on", "model_mean", 0.5)],
+        "the model's mean lies outside the recorded interval for the crashes nearest the reference",
+    ),
+    (
+        models._facts,
+        [_nearest("reference", "model_mean", 0.32)],
+        "the model's mean lies outside the recorded interval for the crashes nearest the reference",
+    ),
+    (
+        models._facts,
+        [_nearest("head_on", "fatal", 200)],
+        "in the records, head-on collisions and single cars running off the road were less often",
+    ),
+    (
+        models._facts,
+        [_sensitivity(severity_model.WITH_FRONT_SIDE_CARS, "pedestrian_struck", 1.4)],
+        "with a term for collisions like the reference, the ratios of a head-on collision",
+    ),
+    (
+        models._facts,
+        [set_rows("sev_contrasts", {"level": "junction", "base": "urban"}, "ratio_low", 1.05)],
+        "on an urban street the model finds no clear difference within a junction",
     ),
     (
         models._facts,
@@ -1667,7 +1710,57 @@ CATALAN_MODEL: list[Case] = [
                 0.9,
             )
         ],
-        "of the worked examples, only heavy rain or snow",
+        "of the worked examples, only running off the road is clear in one period alone",
+    ),
+    # A heavy vehicle beside the other road users, on urban streets.
+    (
+        models._facts,
+        [_additivity("urban", True, "any", "ratio_low", 1.5)],
+        "on urban streets a heavy vehicle goes with a far higher fatal share where a pedestrian",
+    ),
+    (
+        models._facts,
+        [_additivity("urban", False, "two or more", "ratio_low", 1.1)],
+        "in urban collisions without such a road user, the fatal shares with and without a heavy",
+    ),
+    # How the file codes the inputs.
+    (
+        models._facts,
+        [_coding(severity_model.RAIN_CODED_DRY, "fitted_coded_so", 0)],
+        "from one year on the file codes most crashes in rain on interurban roads as on a dry",
+    ),
+    (
+        models._facts,
+        [_coding(severity_model.NIGHT_CODED_DAY, "fatal_coded_so", 0)],
+        "neither rain coded as a dry surface nor the night coded as daylight is commoner or rarer",
+    ),
+    (
+        models._facts,
+        [_sensitivity(severity_model.WITHOUT_SURFACE_AND_LIGHTING, "junction", 0.9)],
+        "without the road surface and the lighting, and with one road coding for every year, the",
+    ),
+    (
+        models._facts,
+        [set_rows("sev_road_coding", {"level": "heavy_vehicle"}, "ratio", 1.5)],
+        "without the road surface and the lighting, and with one road coding for every year, the",
+    ),
+    (
+        models._facts,
+        [set_rows("sev_unspecified", {"input": severity_model.ANY_UNSPECIFIED}, "fatal", 1)],
+        "hardly any fitted crash has a value read as a reference level",
+    ),
+    # On roads through towns, too few crashes to tell which ranks better.
+    (
+        models._facts,
+        [
+            set_rows(
+                "sev_comparison",
+                {"subset": "zone: through_town", "metric": "roc_auc_minus_model"},
+                "low",
+                0.01,
+            )
+        ],
+        "on roads through towns the crashes are too few to tell whether the model or the table",
     ),
     # It matched the overall share and ranks crashes better than a table, but only moderately.
     (
@@ -1715,7 +1808,11 @@ CATALAN_MODEL: list[Case] = [
         [
             set_rows(
                 "sev_comparison",
-                {"estimator": "boosted_trees", "metric": "roc_auc_minus_model"},
+                {
+                    "subset": "2016-2023",
+                    "estimator": "boosted_trees",
+                    "metric": "roc_auc_minus_model",
+                },
                 "high",
                 0.05,
             )
@@ -1856,13 +1953,13 @@ HOME: list[Case] = [
     # Heavy vehicles in Catalonia.
     (
         overview._heavy_vehicles,
-        [_heavy_vehicle(overview.AVERAGE_BASE, "ratio_low", 1.4)],
-        "a heavy vehicle about doubles the fatal share, clearly",
+        [_heavy_vehicle(severity_model.AVERAGE_BASE, "ratio_low", 1.4)],
+        "averaged over every fitted crash, a heavy vehicle goes with about twice the fatal share",
     ),
     (
         overview._heavy_vehicles,
-        [_heavy_vehicle("interurban", "ratio", 2.3)],
-        "averaged over every crash, as for the model page's reference crash",
+        [_heavy_vehicle(severity_model.AVERAGE_BASE, "ratio", 2.4)],
+        "averaged over every fitted crash, a heavy vehicle goes with about twice the fatal share",
     ),
 ]
 
@@ -1922,6 +2019,50 @@ SOURCES: list[Case] = [
     ),
 ]
 
+# How the Servei Català de Trànsit's file codes the road surface and the lighting, the last item of
+# the methodology page's first list of coding breaks.
+CONDITION_BREAK: list[Case] = [
+    (
+        data._condition_break,
+        [_coding(severity_model.RAIN_CODED_DRY, "crashes_coded_so", 0)],
+        "from one year on the Catalan file codes most interurban crashes in rain as on a dry",
+    ),
+    (
+        data._condition_break,
+        [_coding(severity_model.RAIN_CODED_DRY, "crashes_coded_so", lambda rows: rows.crashes)],
+        "from one year on the Catalan file codes most interurban crashes in rain as on a dry",
+    ),
+    (
+        data._condition_break,
+        [_coding(severity_model.CITY_CODED_POOR, "crashes_coded_so", 0)],
+        "from one year on it codes nearly every night crash on Barcelona city's lit streets as",
+    ),
+    (
+        data._condition_break,
+        [
+            set_rows(
+                "sev_condition_coding",
+                {"check": severity_model.CITY_CODED_POOR, "year": last},
+                "crashes_coded_so",
+                0,
+            )
+        ],
+        "from one year on it codes nearly every night crash on Barcelona city's lit streets as",
+    ),
+    (
+        data._condition_break,
+        [
+            set_rows(
+                "sev_condition_coding",
+                {"check": severity_model.NIGHT_CODED_DAY, "year": last},
+                "crashes_coded_so",
+                0,
+            )
+        ],
+        "in every year it codes some crashes between 01:00 and 04:59 as in daylight",
+    ),
+]
+
 HEADLINES = [
     *LONG_RUN,
     *SEASONS,
@@ -1934,6 +2075,7 @@ HEADLINES = [
     *CATALAN_MODEL,
     *HOME,
     *SOURCES,
+    *CONDITION_BREAK,
 ]
 
 

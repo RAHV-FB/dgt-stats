@@ -458,6 +458,7 @@ tr.is-reference > th { font-weight: 600; }
    weigh a result, so they are not set apart as asides. */
 .limit { margin: var(--space-6) 0; max-width: var(--measure); }
 .limit p { margin: 0; }
+.limit p + p { margin-top: var(--space-4); }
 .limit-label { font-weight: 600; }
 .evidence-note { margin: 0 0 var(--space-4); max-width: var(--measure); }
 .evidence-note p { margin: 0; }

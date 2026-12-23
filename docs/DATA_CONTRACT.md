@@ -60,7 +60,9 @@ the national files against the published statistics is `reports/tables/validatio
    per kilometre that the EMEF puts inside the city, read as ratios between ages.
 6. **Recorded is not caused.** A cause flag means the police recorded that cause for the crash.
 7. **Missing is not "no".** Blank, `NA`, "Sense especificar" and "not recorded" stay as their own
-   states unless the source's own structure proves what they mean.
+   states unless the source's own structure proves what they mean. The severity models make one
+   exception, each naming it in its note: a state too rare to estimate a term of its own is read as
+   its field's reference level or, for the Catalan crash type, as "other".
 
 ## Layers
 
