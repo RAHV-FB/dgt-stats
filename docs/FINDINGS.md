@@ -27,8 +27,8 @@ Deaths fell steeply to 2013 and have not fallen since. In 2025, 1,775 died.
   interurban kilometre, partly estimated in 2025, are 4% above trend, inside its range.
 - **Weak.** Hospital admissions per tonne of fuel in 2025 are 14% above 2019, just beyond ordinary
   year-to-year variation (+2.5% to +26.5%), but not once the four comparisons made are allowed for;
-  without riders of personal mobility and other vehicles, 9.4% (−1.9% to +22.1%), within it. The two
-  are 48% and 42% above their falling 2013–2019 trends continued; trends fitted to 12 earlier
+  without riders of personal mobility and “other” vehicles, 9.4% (−1.9% to +22.1%), within it. The
+  two are 48% and 42% above their falling 2013–2019 trends continued; trends fitted to 12 earlier
   stretches were at least as far off six years ahead in 3 and 4. These police-recorded admissions,
   not DGT's hospital-coded serious injuries (MAIS3+), depend on how fully they are recorded.
 - **Not established.** A change in deaths since 2019. Deaths in 2025 are 1.1% above 2019 (95%
@@ -153,7 +153,7 @@ The kind of crash and where it happens, much more than the weather or the light.
 Main limit: the records hold only injury crashes, so odds ratios are associations given a crash, and
 recording differs: the Catalan records fill in alignment, road surface and lighting by the outcome,
 Barcelona city's the crash type and four cities' street records the lighting, the weather or the
-road surface in a year or two; the regressions read none of these, nor the Catalan weather.
+road surface in a year or two; the regressions read none of them there, nor the Catalan weather.
 
 ## 9. Which severe crashes in Catalonia were fatal?
 
@@ -193,8 +193,8 @@ As counts, well; as measures of causes or of kilometres by age, only within the 
   The first cover 2014–2025, the second 1993–2025. In Barcelona in 2025 DGT's records hold 6,827
   crashes with a victim and the city police's 6,851, but 619 and 689 in July.
 
-Main limit: the police records code circumstances unevenly across years and regions (the
-[methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).
-The study lacks national kilometres by age, a regional measure of exposure and exact ages over 65.
+Main limit: the [police coding](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) of
+circumstances is uneven across years and regions. The study lacks national kilometres by driver age,
+a measure of travel in the regional crash records and exact ages over 65 in the Barcelona survey.
 
 Road-fuel statistics: Fuente CORES (www.cores.es), last updated 14 September 2026.
