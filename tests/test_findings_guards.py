@@ -329,6 +329,17 @@ OWN: list[Case] = [
         ],
         "a head-on collision raises the odds on urban streets alone too",
     ),
+    # The sentence compares with daylight and clear weather, so the fit must take its odds against
+    # them.
+    (
+        findings._circumstances,
+        [
+            _odds("clear", "is_reference", False, "weather"),
+            _odds("cloudy", "is_reference", True, "weather"),
+        ],
+        "the odds of light are taken against daylight's and those of weather against clear "
+        "weather's",
+    ),
     # The page checks the other three, so this case lowers the head-on collision's on urban streets.
     (
         findings._circumstances,
