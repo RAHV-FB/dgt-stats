@@ -97,8 +97,13 @@ HARDLY_CODED = 0.05
 # province's rate leads another's by no more than chance when a test of equal rates finds none.
 CHANCE_P = 0.05
 
-# Barcelona's two cause lists: causes attached to a driver's action, and contributing factors.
-BCN_CAUSE_KINDS = {" (driver)": "driver cause", " (mediate)": "contributing factor"}
+# Barcelona's three cause lists: causes attached to a driver's action, contributing factors, and
+# causes attached to a pedestrian's.
+BCN_CAUSE_KINDS = {
+    " (driver)": "driver cause",
+    " (mediate)": "contributing factor",
+    " (pedestrian)": "pedestrian cause",
+}
 # Barcelona's crash types as a sentence names a group of crashes.
 BCN_CRASH_TYPES = {
     "pedestrian struck": "crashes in which a pedestrian was struck",
@@ -1059,6 +1064,23 @@ def _cause(label: str) -> tuple[str, str]:
     return label.removesuffix(suffix), BCN_CAUSE_KINDS[suffix]
 
 
+def _causes_by_list(causes: pd.DataFrame) -> str:
+    """Recorded causes as a sentence lists them, each with its share, under the list each comes
+    from: the drivers' and the pedestrians' lists share names, and a cause named alone would not
+    say whose it was."""
+    lists: dict[str, list[str]] = {}
+    for row in causes.itertuples():
+        name, kind = _cause(row.label)
+        lists.setdefault(kind, []).append(
+            f"{esc(name)} ({_fmt_pct(row.share)} of {_fmt_int(row.n)})"
+        )
+    parts = [
+        f"the {kind}{'' if len(names) == 1 else 's'} {_join(names)}"
+        for kind, names in lists.items()
+    ]
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + ", and " + parts[-1]
+
+
 def _cause_rows(causes: pd.DataFrame) -> pd.DataFrame:
     named = [_cause(label) for label in causes.label]
     return pd.DataFrame(
@@ -1220,16 +1242,30 @@ def _barcelona_facts() -> SimpleNamespace:
     )
     riders = road_users.loc[["bicycle driver", "moped driver", "personal mobility vehicle driver"]]
     _check(
-        bool(riders.share.between(car_driver.share, motorcycle.share, inclusive="neither").all()),
+        all(
+            row.share > car_driver.share and _fisher(row, car_driver) < APART
+            for _, row in riders.iterrows()
+        ),
         "barcelona",
-        "cyclists, moped riders and personal mobility vehicle riders fall between car drivers "
-        "and motorcyclists",
+        "cyclists, moped riders and personal mobility vehicle riders are more often seriously "
+        "hurt than car drivers, by a test of each against them",
+    )
+    # Which of the three a test tells apart from motorcyclists.
+    apart = [_fisher(row, motorcycle) < APART for _, row in riders.iterrows()]
+    riders_below = riders[apart]
+    _check(
+        bool((riders_below.share < motorcycle.share).all()),
+        "barcelona",
+        "no test puts the share of cyclists, moped riders or personal mobility vehicle riders "
+        "above that of motorcyclists",
     )
     rider_shares = [
         f"{ROAD_USER_LABELS[level]}s ({_fmt_pct(row.share)})" for level, row in riders.iterrows()
     ]
     ages = _dimension(people, "age band")
     ages = ages[ages.level != "not recorded"].set_index("level")
+    of_no_age = people[(people.dimension == "age band") & (people.level == "not recorded")]
+    no_age, no_age_severe = int(of_no_age.n.sum()), int(of_no_age.events.sum())
     oldest = ages.loc["75+"]
     younger = ages.drop(index="75+")
     _check(
@@ -1318,19 +1354,24 @@ def _barcelona_facts() -> SimpleNamespace:
         "the share of alcohol-recorded crashes that were serious cannot be told apart from the "
         "other crashes' share",
     )
-    # "Not determined" says that no driver cause was established; it is not a cause.
-    causes = crashes[
-        (crashes.dimension == "cause recorded")
-        & (crashes.level != "all")
-        & (crashes.n >= MIN_N)
-        & ~crashes.level.str.startswith("not determined")
-    ].sort_values("n", ascending=False)
+    # The causes come from three lists: drivers', contributing factors and, with one entry for
+    # each crash, pedestrians'. "None recorded" and "not determined" name no cause.
+    of_pedestrians = crashes[crashes.dimension == "pedestrian cause"]
+    of_pedestrians = of_pedestrians.assign(label=of_pedestrians.label + " (pedestrian)")
+    named = of_pedestrians[of_pedestrians.level != "none recorded"]
+    with_pedestrian_cause = int(named.n.sum())
+    others = crashes[(crashes.dimension == "cause recorded") & (crashes.level != "all")]
+    named = pd.concat([others[~others.level.str.startswith("not determined")], named])
+    causes = named[named.n >= MIN_N].sort_values("n", ascending=False, kind="stable")
     driver_status = crashes[crashes.dimension == "driver causes recorded"].set_index("level").n
     mediate_status = crashes[crashes.dimension == "mediate causes recorded"].set_index("level").n
     _check(
-        int(driver_status.sum()) == n_crashes and int(mediate_status.sum()) == n_crashes,
+        int(driver_status.sum())
+        == int(mediate_status.sum())
+        == int(of_pedestrians.n.sum())
+        == n_crashes,
         "barcelona",
-        "every crash has one driver-cause and one contributing-factor status",
+        "every crash has one driver-cause, one contributing-factor and one pedestrian-cause status",
     )
     most_recorded = causes.iloc[0]
     by_share = causes.sort_values("share", ascending=False, kind="stable")
@@ -1562,10 +1603,22 @@ def page_barcelona(captions: dict[str, str]) -> str:
             " With these numbers that share cannot be told apart from "
             f"{_apart_from(tied_users, f.road_users)} {_join(next_users)}."
         )
+    below = [_road_users(level) for level in f.riders_below.index]
+    if len(below) == len(f.riders):
+        riders_text = " and lower than that of motorcyclists, each beyond chance"
+    elif below:
+        riders_text = (
+            f"; of the {_count_word(len(f.riders))}, only "
+            f"{'that' if len(below) == 1 else 'those'} of {_join(below)} "
+            f"{'is' if len(below) == 1 else 'are'} lower than that of motorcyclists beyond "
+            "chance"
+        )
+    else:
+        riders_text = ", but none of them can be told apart from that of motorcyclists"
     sex_ratio, sex_low, sex_high = (_fmt_dec(value, 2) for value in f.sex_ratio)
     body += (
-        f"<p>{users_ranking} The shares for {_join(f.rider_shares)} lie between those of car "
-        "drivers and motorcyclists.</p>"
+        f"<p>{users_ranking} The shares for {_join(f.rider_shares)} are higher than that of car "
+        f"drivers{riders_text}.</p>"
         "<p>By age, the share is highest among people aged 75 and over "
         f"({_fmt_pct(f.oldest.share)}); in every younger age band it lies between "
         f"{_fmt_pct(f.younger.share.min())} and {_fmt_pct(f.younger.share.max())}. The shares "
@@ -1625,13 +1678,9 @@ def page_barcelona(captions: dict[str, str]) -> str:
 
     most_recorded = _cause(f.most_recorded.label)[0]
     most_serious, tied_causes = f.most_serious, f.tied_causes
-    next_causes = [
-        f"{esc(_cause(row.label)[0])} ({_fmt_pct(row.share)} of {_fmt_int(row.n)})"
-        for _, row in tied_causes.iterrows()
-    ]
     next_text = (
         " With so few crashes that share cannot be told apart from "
-        f"{_apart_from(tied_causes, f.by_share)} {_join(next_causes)}."
+        f"{_apart_from(tied_causes, f.by_share)} {_causes_by_list(tied_causes)}."
         if len(tied_causes)
         else ""
     )
@@ -1641,16 +1690,16 @@ def page_barcelona(captions: dict[str, str]) -> str:
         "cause</h2>"
     )
     body += (
-        "<p>For most crashes the Guàrdia Urbana records one or more causes or contributing "
-        "factors, such as lack of attention, alcohol or the state of the road. They are the "
-        "police's classification after attending the crash, not causal estimates. They are "
-        "also recorded for the crash as a whole, so a cause cannot be tied to the driver or "
-        "vehicle concerned, or to the person who was hurt.</p>"
-        f"<p>{esc(most_recorded[:1].upper() + most_recorded[1:])} was recorded in "
-        f"{_fmt_int(f.most_recorded.n)} crashes. Among causes recorded in at least {MIN_N} "
-        "crashes, the share with a serious or fatal injury was highest where "
-        f"{esc(_cause(most_serious.label)[0])} was recorded: {_fmt_pct(most_serious.share)} of "
-        f"{_fmt_int(most_serious.n)} crashes (95% interval "
+        "<p>For most crashes the Guàrdia Urbana records one or more driver or pedestrian causes, "
+        "such as lack of attention, or contributing factors, such as alcohol or the state of the "
+        "road. They are the police's classification after attending the crash, not causal "
+        "estimates. They are also recorded for the crash as a whole, so a cause cannot be tied "
+        "to the driver or vehicle concerned, or to the person who was hurt. "
+        f"{esc(most_recorded[:1].upper() + most_recorded[1:])} was recorded in "
+        f"{_fmt_int(f.most_recorded.n)} crashes.</p>"
+        f"<p>Among causes recorded in at least {MIN_N} crashes, the share with a serious or "
+        f"fatal injury was highest for {esc(_cause(most_serious.label)[0])}: "
+        f"{_fmt_pct(most_serious.share)} of {_fmt_int(most_serious.n)} crashes (95% interval "
         f"{_interval(most_serious.ci_low, most_serious.ci_high)}, or "
         f"{_interval(f.selected_low, f.selected_high)} allowing for its being the highest of "
         f"{_fmt_int(len(f.causes))} causes), against {_fmt_pct(crash_all.share)} of all "
@@ -1661,8 +1710,10 @@ def page_barcelona(captions: dict[str, str]) -> str:
         f"were serious or fatal in {_fmt_pct(f.alc_serious.share)} of cases "
         f"({_fmt_int(f.alc_serious.events)} of {_fmt_int(f.alc_serious.n)}), against "
         f"{_fmt_pct(f.other_serious.share)} of the other crashes, a difference the data cannot "
-        f"tell from chance (ratio {alc_ratio}, 95% interval {alc_low}–{alc_high}). Every "
-        f"recorded cause is listed in the {notes}.</p>"
+        f"tell from chance (ratio {alc_ratio}, 95% interval {alc_low}–{alc_high}). The {notes} "
+        f"list every cause recorded in at least {MIN_N} crashes; the others are in the "
+        '<a href="tables/bcn_crash_severity_share.csv">table of crashes with a serious or '
+        "fatal injury</a>.</p>"
     )
     d = _barcelona_dgt_facts()
     body += limitation(
@@ -1704,7 +1755,7 @@ def page_barcelona(captions: dict[str, str]) -> str:
 def _barcelona_notes() -> str:
     """The people the shares leave out, the counts by road user, age and sex, the crashes
     without a victim, the three rear-end codes, the counts against DGT's records of the city and
-    every recorded cause."""
+    every cause recorded in at least ``MIN_N`` crashes."""
     f = _barcelona_facts()
     page = f'<a href="barcelona.html">{TITLES["barcelona"]}</a>'
     left_out = f"the {_fmt_int(f.not_recorded)} people whose outcome was not recorded" + (
@@ -1727,7 +1778,7 @@ def _barcelona_notes() -> str:
     )
     return (
         f'<h2 id="{BCN_NOTES}">{TITLES["barcelona"]}: the people left out, the rear-end codes, '
-        "DGT's records of the city and every recorded cause</h2>"
+        "DGT's records of the city and the recorded causes</h2>"
         f"<p>These notes support {page}. How the records' blank counts and recorded causes are "
         'read is set out under <a href="#records">Reading police crash records</a>. The Guàrdia '
         "Urbana's crash, person, vehicle and cause tables are linked by a crash number; the "
@@ -1751,7 +1802,10 @@ def _barcelona_notes() -> str:
         + "<p>The shares for every road user, age band and sex, for groups of at least "
         f'{MIN_N} people, are in the <a href="tables/bcn_person_severity_share.csv">table of '
         "injury by person group</a>, with the shares that count in the people without a "
-        "recorded outcome.</p>"
+        f"recorded outcome. The figure by age leaves out the {_fmt_int(f.no_age)} people whose "
+        "outcome was recorded but not their age, "
+        f"{_count_word(f.no_age_severe) if f.no_age_severe else 'none'} of them seriously or "
+        "fatally injured.</p>"
         + '<h3 id="barcelona-crashes">Crashes without a victim, and the three rear-end codes</h3>'
         f"<p>The police recorded no victim in {_fmt_int(f.no_victim)} of the "
         f"{_fmt_int(f.n_crashes)} crashes they attended. Among the crashes with a victim, "
@@ -1769,11 +1823,14 @@ def _barcelona_notes() -> str:
         f"{_fmt_int(f.catching_up_several.events)} of them serious or fatal), so the force's "
         "code for a multiple collision belongs in the group as well.</p>"
         + _barcelona_dgt_notes()
-        + '<h3 id="barcelona-causes">Every recorded cause</h3>'
+        + f'<h3 id="barcelona-causes">Every cause recorded in at least {MIN_N} crashes</h3>'
         f"<p>No driver cause is recorded for {_fmt_int(driver_status.get('blank', 0))} crashes "
         f"and only “not determined” for {_fmt_int(driver_status.get('not_determined', 0))}; "
-        f"contributing factors are recorded for {_fmt_int(mediate_status.get('recorded', 0))}. "
-        "A crash can have several causes, recorded for the crash as a whole.</p>"
+        f"contributing factors are recorded for {_fmt_int(mediate_status.get('recorded', 0))} "
+        f"and a pedestrian cause for {_fmt_int(f.with_pedestrian_cause)}. A crash can have "
+        "several causes, recorded for the crash as a whole. The causes recorded in fewer than "
+        f'{MIN_N} crashes are in the <a href="tables/bcn_crash_severity_share.csv">table of '
+        "crashes with a serious or fatal injury</a>.</p>"
         + table(
             _cause_rows(f.causes),
             f"Crashes by recorded cause and the share with a serious or fatal injury, with 95% "

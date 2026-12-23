@@ -3,12 +3,14 @@
 import ast
 import calendar
 import html
+import json
 import math
 import re
 
 import numpy as np
 import pandas as pd
 import pytest
+from statsmodels.stats.proportion import proportion_confint
 
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site.components import _fmt_int, _fmt_pct
@@ -310,6 +312,17 @@ def _tied(frame: pd.DataFrame, dimension: str) -> tuple[pd.Series, list[pd.Serie
     return first, [row for _, row in groups.iloc[1:].iterrows() if _fisher(first, row) >= 0.05]
 
 
+def _causes(crashes: pd.DataFrame) -> pd.DataFrame:
+    """Every cause the police recorded in at least 30 crashes, from their three lists (driver
+    causes, contributing factors and pedestrian causes), the highest share first."""
+    named = crashes[
+        crashes.dimension.isin(["cause recorded", "pedestrian cause"])
+        & ~crashes.level.isin(["all", "not determined (driver)", "none recorded"])
+        & (crashes.n >= 30)
+    ]
+    return named.sort_values("share", ascending=False, kind="stable")
+
+
 def test_barcelona_ranks_only_what_a_test_of_the_difference_supports(
     pages: dict[str, str],
 ) -> None:
@@ -348,25 +361,139 @@ def test_barcelona_ranks_only_what_a_test_of_the_difference_supports(
         assert plain in text
     assert "more than twice the average" not in text
     # Recorded causes: the highest share is quoted with the interval that allows for its being
-    # the highest, and beside every cause a test cannot tell apart from it.
-    top, tied = _tied(crashes, "cause recorded")
-    causes = crashes[
-        (crashes.dimension == "cause recorded")
-        & (crashes.level != "all")
-        & (crashes.n >= 30)
-        & ~crashes.level.str.startswith("not determined")
-    ]
+    # the highest of every cause ranked, whichever list it comes from, and beside every cause a
+    # test cannot tell apart from it, each under its list, since the lists share names.
+    causes = _causes(crashes)
+    top = causes.iloc[0]
+    tied = [row for _, row in causes.iloc[1:].iterrows() if _fisher(top, row) >= 0.05]
     assert "a serious or fatal injury was most often recorded where" not in text
-    assert f"allowing for its being the highest of {len(causes)} causes" in text
+    low, high = proportion_confint(
+        int(top.events), int(top.n), alpha=0.05 / len(causes), method="wilson"
+    )
+    assert (
+        f"{100 * low:.1f}–{100 * high:.1f}% allowing for its being the highest of "
+        f"{len(causes)} causes" in text
+    )
     for row in tied:
         assert f"({_fmt_pct(row.share)} of {_fmt_int(row.n)})" in text, row.level
-    if tied:
-        assert "With so few crashes that share cannot be told apart from" in text
+    assert [(row.level, row.n) for row in tied] == [
+        ("crossing outside a pedestrian crossing", 140),
+        ("disobeying the traffic light", 204),
+        ("walking on the carriageway", 53),
+        ("not giving way to the right (driver)", 67),
+    ]
+    assert (
+        "With so few crashes that share cannot be told apart from the next four, the pedestrian "
+        "causes crossing outside a pedestrian crossing (" in text
+    )
+    assert "and the driver cause not giving way to the right (" in text
     # Shares whose difference a test cannot establish are not said to differ, or to be alike.
     assert "differ little" not in text
     assert "for women" in text and "cannot be told apart: their ratio is" in text
     assert "which reflects which drivers were tested" not in text
     assert "a difference the data cannot tell from chance" in text
+
+
+def test_barcelona_notes_list_every_cause_the_page_ranks(pages: dict[str, str]) -> None:
+    crashes = _table("bcn_crash_severity_share")
+    causes = _causes(crashes)
+    notes = _notes(pages["data"], "barcelona-method")
+    listed = notes[notes.index('<h3 id="barcelona-causes">') :]
+    kinds = {
+        " (driver)": "driver cause",
+        " (mediate)": "contributing factor",
+        "": "pedestrian cause",
+    }
+    wanted = set()
+    for row in causes.itertuples():
+        suffix = next(s for s in kinds if row.level.endswith(s))
+        name = row.level.removesuffix(suffix)
+        wanted.add((name[:1].upper() + name[1:], kinds[suffix], _fmt_int(row.n), str(row.events)))
+    rows = [
+        tuple(_plain(cell) for cell in re.findall(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", row, re.S)[:4])
+        for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", listed, re.S)
+    ]
+    # A header row, then one row for each cause: none is missing and none is added.
+    assert len(rows) == len(causes) + 1 and set(rows[1:]) == wanted
+    # What the list leaves out is said, with where to find it, on both pages; the list is not
+    # called every recorded cause.
+    rest = '<a href="tables/bcn_crash_severity_share.csv">table of crashes with a serious'
+    page = pages["barcelona"]
+    assert "Every cause recorded in at least 30 crashes</h3>" in listed and rest in listed
+    assert "list every cause recorded in at least 30 crashes; the others are in the" in page
+    assert rest in page
+    for source in (page, pages["data"]):
+        assert "very recorded cause" not in source
+    # The pedestrian causes are counted with the other lists, and named among the records'
+    # fields and beside the file that holds them.
+    of_pedestrians = crashes[crashes.dimension == "pedestrian cause"].set_index("level").n
+    held = int(of_pedestrians.drop("none recorded").sum())
+    assert held == int(of_pedestrians.sum() - of_pedestrians["none recorded"]) == 521
+    assert f"and a pedestrian cause for {_fmt_int(held)}." in listed
+    assert "contributing factors, driver causes and pedestrian causes" in _plain(pages["data"])
+    sources = (PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8")
+    assert "the cause recorded for a pedestrian, blank when none was" in sources
+
+
+def test_barcelona_compares_riders_by_tests_of_the_difference(
+    pages: dict[str, str], mutate
+) -> None:
+    from dgt_stats.site import regional
+
+    people = _table("bcn_person_severity_share")
+    users = people[people.dimension == "road user"].set_index("level")
+    car, motorcycle = users.loc["car driver"], users.loc["motorcycle driver"]
+    riders = {
+        "cyclists": "bicycle driver",
+        "moped riders": "moped driver",
+        "personal mobility vehicle riders": "personal mobility vehicle driver",
+    }
+    for level in riders.values():
+        row = users.loc[level]
+        assert row.share > car.share and _fisher(row, car) < 0.05, level
+    lower = [name for name, level in riders.items() if _fisher(users.loc[level], motorcycle) < 0.05]
+    assert lower == ["cyclists"]
+    shares = {name: _fmt_pct(users.share[level]) for name, level in riders.items()}
+    start = (
+        f"The shares for cyclists ({shares['cyclists']}), moped riders ({shares['moped riders']}) "
+        "and personal mobility vehicle riders "
+        f"({shares['personal mobility vehicle riders']}) are higher than that of car drivers"
+    )
+    assert (
+        f"{start}; of the three, only that of cyclists is lower than that of motorcyclists "
+        "beyond chance." in pages["barcelona"]
+    )
+    assert "lie between those of car drivers and motorcyclists" not in pages["barcelona"]
+
+    # The sentence follows the tests, whichever of the three they put below motorcyclists.
+    def with_events(events: dict[str, int]):
+        def change(frame: pd.DataFrame) -> pd.DataFrame:
+            for level, count in events.items():
+                row = (frame.dimension == "road user") & (frame.level == level)
+                frame.loc[row, "events"] = count
+                frame.loc[row, "share"] = count / frame.loc[row, "n"]
+            return frame
+
+        return change
+
+    captions = json.loads((FIGURES_DIR / "captions.json").read_text(encoding="utf-8"))
+    for events, ending in (
+        (
+            {"moped driver": 3, "personal mobility vehicle driver": 5},
+            " and lower than that of motorcyclists, each beyond chance.",
+        ),
+        (
+            {"moped driver": 3},
+            "; of the three, only those of cyclists and moped riders are lower than that of "
+            "motorcyclists beyond chance.",
+        ),
+        (
+            {"bicycle driver": 18},
+            ", but none of them can be told apart from that of motorcyclists.",
+        ),
+    ):
+        mutate("bcn_person_severity_share", with_events(events))
+        assert f"are higher than that of car drivers{ending}" in regional.page_barcelona(captions)
 
 
 def test_barcelona_rear_end_group_takes_in_all_three_codes(pages: dict[str, str]) -> None:
@@ -393,6 +520,22 @@ def test_barcelona_rear_end_group_takes_in_all_three_codes(pages: dict[str, str]
     notes = _notes(pages["data"], "barcelona-method")
     assert "a crash type of their own" not in notes
     assert "The rear-end group joins three codes" in notes
+
+
+def test_barcelona_says_how_many_people_the_figure_by_age_leaves_out(
+    pages: dict[str, str],
+) -> None:
+    people = _table("bcn_person_severity_share")
+    ages = people[people.dimension == "age band"].set_index("level")
+    no_age = ages.loc["not recorded"]
+    assert (no_age.n, no_age.events) == (101, 0)
+    drawn = int(ages.n.drop("not recorded").sum())
+    assert drawn + no_age.n == int(people[people.dimension == "road user"].n.sum())
+    notes = _notes(pages["data"], "barcelona-method")
+    assert (
+        f"The figure by age leaves out the {_fmt_int(no_age.n)} people whose outcome was "
+        "recorded but not their age, none of them seriously or fatally injured." in notes
+    )
 
 
 def test_barcelona_shares_with_the_unrecorded_people_counted_in() -> None:

@@ -1344,6 +1344,33 @@ BARCELONA: list[Case] = [
         [("bcn_person_severity_share", _trade_numbers)],
         "car drivers are the largest group of road users in the person records",
     ),
+    # The riders are set against car drivers, and motorcyclists, by a test of the numbers: the
+    # moped riders' share is left as it was.
+    (
+        regional._barcelona_facts,
+        [_barcelona("person", "road user", "moped driver", "events", 0)],
+        "vehicle riders are more often seriously hurt than car drivers, by a test of each",
+    ),
+    (
+        regional._barcelona_facts,
+        [
+            _barcelona("person", "road user", "personal mobility vehicle driver", "events", 31),
+            _barcelona(
+                "person",
+                "road user",
+                "personal mobility vehicle driver",
+                "share",
+                lambda row: row.events / row.n,
+            ),
+        ],
+        "no test puts the share of cyclists, moped riders or personal mobility vehicle riders above",
+    ),
+    # A crash has one pedestrian cause at most, so the crashes with one can be counted.
+    (
+        regional._barcelona_facts,
+        [_barcelona("crash", "pedestrian cause", "none recorded", "n", lambda row: row.n + 1)],
+        "one contributing-factor and one pedestrian-cause status",
+    ),
     (
         regional._barcelona_facts,
         [_barcelona("crash", "crash type", "head-on collision", "share", 0.5)],

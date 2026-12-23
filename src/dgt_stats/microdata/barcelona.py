@@ -65,7 +65,9 @@ def staging_path(role: str) -> Path:
 
 # ----------------------------------------------------------------------------- code lists
 # Every value below was read from the 2025 files. A value that is not listed stops the build
-# (victimisation) or is kept under its own slug (causes), so nothing is silently re-coded.
+# (weekday, shift, sex, role, vehicle type, victimisation), or is kept in the crash table under
+# its own name (crash type, causes) and stops the tables of shares, so nothing is silently
+# re-coded or left out.
 
 WEEKDAYS = {
     "Dilluns": "Monday",
@@ -240,6 +242,16 @@ def load(role: str) -> pd.DataFrame:
 
 
 # ----------------------------------------------------------------------------- crash table
+def _english(values: pd.Series, codes: dict[str, str], what: str) -> pd.Series:
+    """Each value's term in its code list: a blank has none unless the list gives it one, and a
+    value the list does not hold stops the build."""
+    text = values.mask(blank(values), "")
+    unlisted = sorted(set(text) - set(codes) - {""})
+    if unlisted:
+        raise ValueError(f"unlisted {what}: {unlisted}; review the code list")
+    return text.map(codes)
+
+
 def _date_fields(frame: pd.DataFrame, year: str, month: str, day: str) -> pd.DataFrame:
     out = pd.DataFrame(index=frame.index)
     out["year"] = to_int(frame[year])
@@ -255,10 +267,10 @@ def crash_core(accidents: pd.DataFrame) -> pd.DataFrame:
     out = accidents.copy()
     dates = _date_fields(out, "NK_Any", "Mes_any", "Dia_mes")
     out = pd.concat([out, dates], axis=1)
-    out["weekday"] = out["Descripcio_dia_setmana"].map(WEEKDAYS).astype("string")
+    out["weekday"] = _english(out["Descripcio_dia_setmana"], WEEKDAYS, "weekdays").astype("string")
     out["weekday_from_date"] = out["date"].dt.day_name().astype("string")
     out["hour"] = to_int(out["Hora_dia"])
-    out["shift"] = out["Descripcio_torn"].map(SHIFTS).astype("string")
+    out["shift"] = _english(out["Descripcio_torn"], SHIFTS, "shifts").astype("string")
     out["district_code"] = to_int(out["Codi_districte"])
     out["district"] = out["Nom_districte"].astype("string")
     out["neighbourhood_code"] = to_int(out["Codi_barri"])
@@ -381,7 +393,8 @@ def aggregate_driver_causes(driver: pd.DataFrame) -> pd.DataFrame:
 
 def person_composition(people: pd.DataFrame) -> pd.DataFrame:
     """One row per crash: how many person records of each role it has (records, not people)."""
-    roles = people["Descripcio_tipus_persona"].map(ROLES_OF_PERSON).fillna("other")
+    roles = _english(people["Descripcio_tipus_persona"], ROLES_OF_PERSON, "roles")
+    roles = roles.fillna("not recorded")
     counts = pd.crosstab(people[KEY], roles)
     counts = counts.reindex(columns=["driver", "passenger", "pedestrian"], fill_value=0)
     counts.columns = [f"n_{role}_records" for role in counts.columns]
@@ -442,11 +455,12 @@ def build_people(people: pd.DataFrame) -> pd.DataFrame:
     out = pd.concat([out, dates], axis=1)
     out["age"] = to_int(out["Edat"])
     out["age_band"] = age_band(out["age"])
-    out["sex"] = out["Descripcio_sexe"].map(SEXES).fillna("not recorded").astype("string")
-    out["person_role"] = out["Descripcio_tipus_persona"].map(ROLES_OF_PERSON).astype("string")
-    raw_vehicle = out["Desc_Tipus_vehicle_implicat"].fillna("")
-    out["associated_vehicle_group"] = raw_vehicle.map(VEHICLE_GROUPS).fillna("other")
-    out["associated_vehicle_group"] = out["associated_vehicle_group"].astype("string")
+    sex = _english(out["Descripcio_sexe"], SEXES, "sexes")
+    out["sex"] = sex.fillna("not recorded").astype("string")
+    role = _english(out["Descripcio_tipus_persona"], ROLES_OF_PERSON, "roles")
+    out["person_role"] = role.astype("string")
+    vehicle = _english(out["Desc_Tipus_vehicle_implicat"], VEHICLE_GROUPS, "vehicle types")
+    out["associated_vehicle_group"] = vehicle.astype("string")
     victim = out["Descripcio_victimitzacio"].fillna("")
     out["victimisation"] = victim.map(lambda v: VICTIMISATION[v][0]).astype("string")
     out["injury_severity"] = victim.map(lambda v: VICTIMISATION[v][1]).astype("string")

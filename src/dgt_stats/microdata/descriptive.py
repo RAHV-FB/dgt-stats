@@ -226,7 +226,8 @@ def flag_shares(
 
 
 def _finish(out: pd.DataFrame) -> pd.DataFrame:
-    out["label"] = out.level.map(CATALAN_LABELS).fillna(out.level)
+    """The rows with each level's label in English words, its share and the share's interval."""
+    out["label"] = out.level.map(CATALAN_LABELS).fillna(out.level.str.replace("_", " "))
     out["share"] = out.events / out.n
     low, high = wilson(out.events, out.n)
     out["ci_low"], out["ci_high"] = low, high
@@ -391,6 +392,25 @@ def barcelona_person_severity() -> pd.DataFrame:
     return out
 
 
+def _recorded_causes(crashes: pd.DataFrame) -> dict[str, str]:
+    """The crash table's flags of recorded causes, each with the cause's label and the list it
+    comes from. The crash table keeps a cause outside the code lists under its own name; the
+    shares would leave it out or print it untranslated, so it stops them."""
+    flags = {
+        f"mediate_{code}_recorded": f"{label} (mediate)"
+        for code, label in barcelona.MEDIATE_CAUSES.values()
+    } | {
+        f"driver_cause_{code}_recorded": f"{label} (driver)"
+        for code, label in barcelona.DRIVER_CAUSES.values()
+    }
+    held = crashes.columns[crashes.columns.str.fullmatch(r"(mediate|driver_cause)_.+_recorded")]
+    unlisted = sorted(set(held) - set(flags))
+    unlisted += sorted(set(crashes.pedestrian_cause) - set(barcelona.PEDESTRIAN_CAUSES.values()))
+    if unlisted:
+        raise ValueError(f"recorded causes outside the code lists: {unlisted}")
+    return flags
+
+
 def barcelona_crash_severity() -> pd.DataFrame:
     crashes = barcelona.read_crashes().copy()
     crashes["accident_type"] = _bcn_crash_type(crashes.accident_type)
@@ -428,21 +448,13 @@ def barcelona_crash_severity() -> pd.DataFrame:
     by_vehicles["label"] = [
         f"{barcelona.ACCIDENT_TYPES[c]}, {v}" for c, v in zip(code, vehicle_band)
     ]
-    mediate = {
-        f"mediate_{code}_recorded": f"{label} (mediate)"
-        for code, label in barcelona.MEDIATE_CAUSES.values()
-    }
-    driver = {
-        f"driver_cause_{code}_recorded": f"{label} (driver)"
-        for code, label in barcelona.DRIVER_CAUSES.values()
-    }
     parts = [
         out,
         by_vehicles,
         flag_shares(
             crashes,
             "serious_or_fatal_crash",
-            {**mediate, **driver},
+            _recorded_causes(crashes),
             _barcelona_label(crashes),
             "serious or fatal injury",
             "crash",
@@ -473,10 +485,15 @@ def catalonia_frequency() -> pd.DataFrame:
     )
 
 
+# The crash types the cause profiles list for each group: its most frequent ones, with any tied
+# for the last place.
+PROFILE_CRASH_TYPES = 5
+
+
 def cause_profiles() -> pd.DataFrame:
     """How crashes with a recorded cause differ from the rest: shares of time and type, with N.
 
-    A secondary analysis for the two mediate causes with the most cases. It describes recorded
+    A secondary analysis of two mediate causes, alcohol and speed. It describes recorded
     crashes; it does not say the cause made them happen at night or be of a given type.
     """
     crashes = barcelona.read_crashes().copy()
@@ -500,7 +517,8 @@ def cause_profiles() -> pd.DataFrame:
                         "events": events,
                     }
                 )
-            for crash_type, count in part.accident_type.value_counts().head(5).items():
+            types = part.accident_type.value_counts().sort_index()
+            for crash_type, count in types.nlargest(PROFILE_CRASH_TYPES, keep="all").items():
                 rows.append(
                     {
                         "cause": code,

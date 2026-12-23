@@ -3112,8 +3112,10 @@ TABLES: dict[str, Table] = {
     ),
     "bcn_crash_severity_share": Table(
         f"The share of crashes the Guàrdia Urbana attended in Barcelona in {_BCN_YEAR} with someone "
-        "seriously hurt or killed, by crash type and other breakdowns. One row per breakdown and "
-        "level.",
+        "seriously hurt or killed, by crash type, recorded cause and other breakdowns. Of the "
+        "causes, driver marks a driver cause and mediate a contributing factor, and pedestrian "
+        "causes are a breakdown of their own; a crash can have several. One row per breakdown "
+        "and level.",
         ("bcn",),
         dict(_SHARE_COLUMNS),
     ),
@@ -3137,8 +3139,10 @@ TABLES: dict[str, Table] = {
         {
             "cause": "alcohol or speed.",
             "group": "Crashes with the cause recorded, or without.",
-            "measure": "The share given (night shift, weekend, a single vehicle, someone "
-            "seriously hurt or killed, or a crash type).",
+            "measure": "The share given: night shift, weekend, a single vehicle, someone seriously "
+            f"hurt or killed, or one of the group's {descriptive.PROFILE_CRASH_TYPES} most frequent "
+            "crash types, with any tied for the last place. A type without a row is less frequent, "
+            "not necessarily zero.",
             **{k: v for k, v in _SHARE_COLUMNS.items() if k in ("n", "events", "share")},
             "n": "Crashes in the group.",
             "events": "Of them, with the measure.",

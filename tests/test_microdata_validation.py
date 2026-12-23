@@ -5,7 +5,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats.paths import TABLES_DIR
+from dgt_stats.paths import (
+    RAW_CENSUS_DIR,
+    RAW_INE_DIR,
+    RAW_TABLES_DIR,
+    SERIES_PATH,
+    TABLES_DIR,
+)
 
 
 def _table(name: str) -> pd.DataFrame:
@@ -208,6 +214,76 @@ def test_every_source_answers_every_question() -> None:
     assert set(frame.question) == set(source_profile.QUESTIONS)
     assert (frame.groupby("source").question.nunique() == len(source_profile.QUESTIONS)).all()
     assert set(frame.basis) <= {"measured", "reconciled", "file", "documentation"}
+
+
+def test_the_register_names_the_published_cells_that_hold_no_number() -> None:
+    # The register's row on the published tables' missing cells, against the files themselves.
+    openpyxl = pytest.importorskip("openpyxl")
+    answer = (
+        _table("source_comparison")
+        .set_index(["source", "question"])
+        .answer[("DGT and INE published aggregates", "missing and not specified")]
+    )
+
+    def sheets(path, *names: str) -> dict[str, list[tuple]]:
+        book = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        return {
+            name: list(book[name].iter_rows(values_only=True)) for name in names or book.sheetnames
+        }
+
+    # DGT's historical series: '.' for personal mobility vehicles in every year before 2020, and
+    # nowhere else.
+    assert "historical series put '.' for personal mobility vehicles before 2020" in answer
+    dotted = 0
+    for sheet, body in sheets(SERIES_PATH).items():
+        dots = [(row[0], j) for row in body for j, value in enumerate(row) if value == "."]
+        if dots:
+            header = next(row for row in body if any("VMP" in str(value) for value in row))
+            assert {"VMP" in str(header[j]) for _, j in dots} == {True}, sheet
+            assert sorted(year for year, _ in dots) == list(range(1993, 2020)), sheet
+            dotted += 1
+    assert dotted == 24
+
+    # The census tables of women drivers: '.' where the table of both sexes counts nobody of
+    # unknown age beyond the men's.
+    marked = []
+    for year in range(2014, 2021):
+        by_sex = sheets(
+            RAW_CENSUS_DIR / f"censo_tablas_{year}.xlsx", "P_6_1_1_7", "P_6_1_2_7", "P_6_1_3_7"
+        )
+        everyone, men, women = (
+            {str(row[0]).strip(): row[1] for row in body} for body in by_sex.values()
+        )
+        dots = [classes for classes, value in women.items() if value == "."]
+        assert all(everyone[c] == (men.get(c) or 0) for c in dots), year
+        if dots:
+            marked.append(year)
+    assert marked == [2014, 2015, 2017, 2018, 2019, 2020]
+    assert "women drivers put '.' where none is of unknown age (2014, 2015 and 2017-2020)" in answer
+
+    # The 2024 table of urban victims by age has no number under the cyclists' three columns; the
+    # next edition fills them.
+    filled = {}
+    for year in (2024, 2025):
+        (body,) = sheets(
+            RAW_TABLES_DIR / f"tablas_estadisticas_{year}.xlsx", "TABLA 4.1.U"
+        ).values()
+        first = next(row for row in body if "Bicicleta" in row).index("Bicicleta")
+        cells = [row[first : first + 3] for row in body[4:] if row[2] is not None]
+        filled[year] = sum(value is not None for row in cells for value in row) / (3 * len(cells))
+    assert filled == {2024: 0, 2025: 1}
+    assert "its 2024 table of urban victims by age leaves the cyclists' columns blank" in answer
+
+    # INE's residents by single year of age: no number from age 100 before 1 July 2012, and every
+    # other cell filled.
+    residents = pd.read_csv(RAW_INE_DIR / "ine_poblacion_edad_simple_sexo.csv")
+    oldest = residents.age.str.fullmatch(r"10[0-4] años|105 y más años")
+    before = (residents.year < 2012) | (
+        (residents.year == 2012) & (residents.reference == "1 January")
+    )
+    assert (residents.population.isna() == (oldest & before)).all()
+    assert "no residents by single year of age from 100 before July 2012" in answer
+    assert "no missing cells" not in answer
 
 
 def test_the_catalan_files_artefacts_include_its_road_type_break() -> None:
