@@ -9,8 +9,10 @@ the national files against the published statistics is `reports/tables/validatio
 
 1. **The data define the analysis.** Every result comes from rows and columns of files under
    `data/raw`. External publications may define a variable or a method; they never supply an
-   observation, a coefficient, a missing variable or a join. The values typed in the code are of
-   three kinds:
+   observation, a coefficient, a missing variable or a join. The assumptions and settings of each
+   analysis are typed in its code. They are choices of this study, not values from a document;
+   [`methodology.md`](methodology.md) and the documents it names state the main ones. The values
+   typed from documents are of three kinds:
    - **One exception to this rule**, the figures of the EMEF 2021 distance report. The report is not
      archived here because its reuse rights are unresolved, so a reader has to check the figures
      against the publisher's copy: *Anàlisi de les distàncies i velocitats en la mobilitat a l'àmbit
@@ -19,7 +21,7 @@ the national files against the published statistics is `reports/tables/validatio
      `e07a445f50ba8c71fb9e871c00ae1bb12ff0c186b29c4bc45cfd5d8c77de738c`). Its mean distances of a
      driving trip, 12.9 km by road and 8.9 km in a straight line (Taula 1, p. 10), give the ratio of
      1.45 that turns the survey's straight-line distances into road kilometres. It is a ratio of
-     2021 means applied to every edition. It sets the level of every kilometre taken from the
+     2021 means applied to every edition. It sets the level of nearly every kilometre taken from the
      survey: the share of DGT's kilometres that the survey's working days account for
      (`risk_coverage`) and the rates per kilometre inside Barcelona (`risk_barcelona_rates`) rest on
      it, and the ratios between ages hardly do. The two variants of the ranges that bound road
@@ -46,9 +48,10 @@ the national files against the published statistics is `reports/tables/validatio
    files in `data/staging`, `data/processed` and `data/features`; nothing is edited by hand.
 3. **A join needs a real key.** Records are joined only on an identifier both tables carry.
    Datasets without a shared identifier meet only at an aggregation level both really have, with
-   the definitions checked: Spain and year, province and year, road type and year in Catalonia, the
-   month in Barcelona city, or age group and sex where drivers are set against travel surveys. The
-   result is a comparison of aggregates, never a record-level link.
+   the definitions checked. Examples are Spain by month; Spain by year, alone or by type of road,
+   type of vehicle, or age band and sex; a province by year, alone or by age band and sex; road type
+   and year in Catalonia; the month in Barcelona city; and age group and sex where drivers are set
+   against travel surveys. The result is a comparison of aggregates, never a record-level link.
 4. **A denominator must match its numerator** in population, geography, scope and period. A
    national or provincial denominator is never attached to an individual crash or person.
 5. **Frequency, severity and risk are different questions.** Counts answer frequency; shares of an
@@ -79,8 +82,8 @@ not by itself a duplicate. There are no person records: no driver age, sex, alco
 The records count victims at 30 days and at 24 hours in separate columns: results use the 30-day
 counts, and the 24-hour ones serve the comparisons with the two regional sources and the checks of
 DGT's totals, recording and coding.
-Allowed: the code dictionary by code; aggregation to the levels of rule 3 and comparison with other
-aggregates at the same level.
+Allowed: the code dictionary by code; aggregation to a level that rule 3 allows and comparison with
+other aggregates at the same level.
 Forbidden: linking a crash to a Catalan or Barcelona record by date, place or counts; reading
 deaths by road-user type as vehicle involvement.
 
@@ -89,16 +92,17 @@ Allowed: comparison and denominators at the published aggregation and scope. For
 disaggregating to crashes or people. From 2024 the series' `Bicicletas` column leaves out cyclists
 that its `TOTAL` and TABLA 2.2 count, so cyclists are counted from the microdata or TABLA 2.2.
 
-**DGT driver census (`dgt/census/`).** Unit: licence holders by province, sex, licence class or
-age band, year; a year's census is the stock on 31 December, so it is the denominator of that
-year's crashes. The published class-by-age tables and the text files both count each driver once, so
-the holders by age and sex are read from the tables to 2023 and from the text files from 2024, and a
+**DGT driver census (`dgt/census/`).** Unit: licence holders by province, sex, licence class or age
+band, year; a year's census is the stock on 31 December, so it is the denominator of that year's
+crashes. The published class-by-age tables and the text files both count each driver once, so the
+holders by age and sex are read from the tables to 2023 and from the text files from 2024, and a
 check compares the two in 2023 (`validate.py`). Of the 2025 tables only the province totals of
-drivers are read, to check the text file; the tables of permits by class and year of issue count a
-driver once for each permit held, and are read in no year. Denominator for driver outcomes of the
-same sex, age band and year; not for passengers or pedestrians. The year of issue in the 2025 text
-file is not read: it has no 2025 category although the file's total counts the drivers first
-licensed in 2025.
+drivers are read, to check the text file; the tables' rows by class and year of issue, which from
+2021 count a driver once for each permit held, are read in no year. Denominator for driver outcomes
+of the same sex, age band and year; not for passengers or pedestrians. The text file by class and
+year of issue puts each driver under one class, which is not the highest held; DGT's specification
+does not say which it is, and neither that class nor that year enters a result
+([`data_sources.md`](data_sources.md)).
 
 **DGT kilometre estimates (`dgt/km_itv_2022/`, `dgt/km_itv_2024/`, `dgt/km_itv_2025/`).**
 Vehicle-kilometres from ITV odometer readings, by vehicle type, class of service, autonomous
@@ -194,6 +198,9 @@ population denominator is held); any person-level use of the cause tables.
 
 The sources meet as aggregates only, and no record is matched in any of these comparisons:
 
+- DGT's national counts and licence holders, and the denominators that other bodies publish: INE's
+  residents, CORES's road fuel and the Ministry's measured traffic (deaths per resident, per tonne
+  of fuel and per measured kilometre; licence holders per resident);
 - the Catalan file and the DGT microdata by province and year (2016-2023; counts compared, 24-hour
   definition validated) and by year and road type (each source in its own coding);
 - the Catalan file per resident of the province, from INE (a rate per resident, not risk);

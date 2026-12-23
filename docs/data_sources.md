@@ -189,13 +189,15 @@ public-use files ("Microdades d'ús públic"), and for their dictionaries. The d
 the table above, are those works' own notice, and prevail where they add to the clause.
 
 The methodology report, the technical document and the 2025 executive summary carry no notice and
-name no rights holder. The first is the work of the IERMB's team, now Institut Metròpoli; the other
-two say that the ATM promotes the survey and that Institut Metròpoli carries it out. If Institut
-Metròpoli kept the rights, they are contents that are not the ATM's own, and their publication on
-the website does not entitle others to use them. Whether they may be redistributed here is therefore
-an open question. This project has obtained no permission for them, and the repository's owner may
-ask the ATM. They are used only to check the processing of the survey, its universes and samples,
-and for the dates of its 2025 fieldwork, and no table reproduces them.
+name no rights holder. The first is the work of the IERMB's team, now Institut Metròpoli. The other
+two say that the ATM promotes the survey. The technical document says that Institut Metròpoli
+carries it out; the summary credits Institut Opinòmetre with the fieldwork, and Institut Metròpoli
+with its supervision, the coding and processing of the data and the analysis of the results (page
+78). If Institut Metròpoli kept the rights, they are contents that are not the ATM's own, and their
+publication on the website does not entitle others to use them. Whether they may be redistributed
+here is therefore an open question. This project has obtained no permission for them, and the
+repository's owner may ask the ATM. They are used only to check the processing of the survey, its
+universes and samples, and for the dates of its 2025 fieldwork, and no table reproduces them.
 
 ### Dates of last update
 
@@ -754,9 +756,9 @@ not the series' 75.
 
 | File | Coverage | Content |
 |---|---|---|
-| `dgt/census/censo_conductores_<2023..2025>.txt` | 2023-2025 | pipe-delimited: province x sex x licence class x year of issue -> drivers. Classes are each driver's single highest class and sum to the number of drivers; the 2025 workbook's tables by class and year of issue count permits, a different question. 2025 is UTF-8 with a byte-order mark. Its year of issue has no 2025 category although its total counts the drivers first licensed in 2025 (746,202 in the 2025 tables) and "Anterior_2014" grows by 360,359 on 2024: the year of issue of 2025 is not used, and nothing reads it |
+| `dgt/census/censo_conductores_<2023..2025>.txt` | 2023-2025 | pipe-delimited: province x sex x licence class x year of issue -> drivers. Each driver is counted once, under one class, so the file sums to the number of drivers. That class is not the highest the driver holds: the 2025 file puts 7,136,847 drivers under AM, while the 2025 tables count only 899,407 drivers without a B permit. DGT's specification of the file (cited below) does not say which class it is. It calls the year "Año del primer permiso", but the file counts fewer drivers by year than the tables, which date each driver by the earliest issue (586,496 against 684,341 for 2024 in the 2025 files). 2025 is UTF-8 with a byte-order mark; its year has no 2025 category although its total counts the drivers first licensed in 2025 (746,202 in the 2025 tables), and "Anterior_2014" grows by 360,359 on 2024. No result uses the class or the year |
 | `dgt/census/censo_conductores_edad_<2023..2025>.txt` | 2023-2025 | province x sex x age band (15-17, 18-20, 21-24, then five-year bands to 70-74, "Más de 74", "Se desconoce") -> permits and licences by class, including `NUM_PERMISOS_B`. 2023 and 2024 are Latin-1, 2025 UTF-8 with a byte-order mark |
-| `dgt/census/censo_tablas_<2014..2023>.xlsx`, `dgt/census/censo_tablas_2025.xlsx` | 2014-2023, 2025 | published census tables; 2014-2023 include drivers by licence class x age band (plus men and women sheets), which are read for licence holders by age, and from the 2025 workbook only the province totals are read (sheet `P_6_1_1_10`). The class rows give the holders of a car licence (B or a class that requires it) by sex and age in two layouts: for 2015-2020 a row for each combination of classes held, the rows adding up to `TOTAL`, read for 2018 (`io_exposure.car_licence_holders_from_tables`); from 2021 one block of rows per permit group, so that the holders are the census total less the row `Sin permiso grupo B`, read for 2021-2023 (in 2023 the same holders aged 18 and over as the text file). The 2014 tables put some combinations together as `Otras`. The 2024 workbook holds only province tables, which nothing reads, so it is not kept |
+| `dgt/census/censo_tablas_<2014..2023>.xlsx`, `dgt/census/censo_tablas_2025.xlsx` | 2014-2023, 2025 | published census tables. They count drivers in their totals, by province and by age band, and permits only in the rows by class and year of issue from 2021 (`P_6_1_1_8` and its sheets for men and women). The study takes its drivers from both sources: licence holders by age from the tables of 2014-2023 (sheets by licence class x age band, for all, men and women), and from the text files from 2024. In 2023, the year both cover, they agree within 1% in every age band (`census_age_2023` in `validation.csv`). From the 2025 workbook only the province totals are read (sheet `P_6_1_1_10`). The class rows give the holders of a car licence (B or a class that requires it) by sex and age in two layouts: for 2015-2020 a row for each combination of classes held, the rows adding up to `TOTAL`, read for 2018 (`io_exposure.car_licence_holders_from_tables`); from 2021 one block of rows per permit group, so that the holders are the census total less the row `Sin permiso grupo B`, read for 2021-2023 (in 2023 the same holders aged 18 and over as the text file). The 2014 tables put some combinations together as `Otras`. The 2024 workbook holds only province tables, which nothing reads, so it is not kept |
 | `dgt/km_itv_2022/media_km_antiguedad_tipo_2022.xlsx` | 2022 | circulating fleet ("parque circulante": vehicles with an ITV, insurance, ownership-change, re-registration or fine record in the previous ten years) and mean annual km by vehicle type (7) and age band (5); multiplied, total vehicle-km by type. The means are the models' estimates for every vehicle (the 2022 report's table 11, "Valor Estimado"), not the version of that table in which observed inspection readings replace most of them. Heavy trucks and tractor units are one type |
 | `dgt/km_itv_2024/km_medios_tipo_2024.xlsx` | 2022-2024 | table 6 of the 2024 release: mean annual km by category from DGT's three estimation exercises of 2022, 2023 and 2024, side by side (its 2022 row equals the 2022 release's means and its 2023 row the 2023 report's table 10; the 2024 exercise used a different method, below), and a 2024 detail sheet of vehicles and total km. It is kept for the check that the 2025 release repeats it unchanged (`validate.check_km_releases`) and for the 2024 detail sheet |
 | `dgt/km_itv_2025/km_medios_tipo_2025.xlsx` | 2022-2025 | table 6 of the 2025 release: the mean annual km of the four exercises, 2022 to 2025, with a 2025 detail sheet of vehicles and total km |
@@ -764,6 +766,13 @@ not the series' 75.
 | `dgt/km_itv_2025/km_edad_propietario_2025.xlsx` | 2025 | vehicle category x age band of the **registered owner** (and a row for vehicles in a company's name) -> vehicles, total and mean annual km. Summed over the bands it falls short of the release's own fleet and kilometres per category by at most 0.12%; the reader allows 0.5%. The owner's age is not the driver's: there are about 0.24 cars per B-permit holder at 18-24 and about 1.1 at 75 and over |
 | `dgt/km_itv_2025/km_servicio_2025.xlsx` | 2025 | vehicle category x class of service (private; public: taxi, car hire with and without driver, driving school...) -> vehicles, total and mean annual km; the national car-km total, less taxis and ride-hailing cars |
 | `dgt/km_itv_2025/km_comunidades_2025.xlsx` | 2025 | table 9: mean annual km by category and the owner's autonomous community, with a 2025 detail sheet of vehicles and total km |
+
+DGT's specification of the census text files by class is cited here and not archived.
+
+- DGT, Observatorio Nacional de Seguridad Vial, *Interfaz de salida. Fichero de Censo de Conductores
+  Anual: Clasificación por Clases y Antigüedad del Permiso*:
+  <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/matraba/Interfaz-de-Salida-Fichero-Censo-Conductores-Anual-por-Clases-y-Antigueedad-del-Permiso.pdf>.
+  The content of each field, table 3, p. 7.
 
 DGT has estimated the kilometres in four yearly exercises, and the 2025 release's tables 5 and 6
 set their vehicle-kilometres and mean kilometres side by side ("los cuatro ejercicios de
