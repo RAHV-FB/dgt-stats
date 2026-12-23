@@ -104,7 +104,7 @@ alternative being within its own sampling error of 1.
 
 Main limit: results other than for all motor-vehicle drivers are of private-car drivers. No national
 source counts kilometres by driver age or sex, so per-kilometre results rest on regional surveys and
-on distance as exposure, for which time behind the wheel is an alternative (Guillén et al., 2026).
+on distance as exposure, for which time behind the wheel is an alternative (Guillen et al., 2026).
 
 ## 6. Which vehicles are in the most fatal crashes?
 
@@ -195,5 +195,6 @@ As counts, well; as measures of causes or of kilometres by age, only within the 
 
 Main limit: the police records code circumstances unevenly across years and regions (the
 [methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).
-The study would gain most from kilometres driven by age on a national basis, from a measure of
-exposure for the regional records and from exact age above 65 in the EMEF.
+The study lacks national kilometres by age, a regional measure of exposure and exact ages over 65.
+
+Road-fuel statistics: Fuente CORES (www.cores.es), last updated 14 September 2026.
