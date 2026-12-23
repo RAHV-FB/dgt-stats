@@ -1875,20 +1875,20 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     window = policy.CALENDAR_PRE_MONTHS + policy.INTERVENTIONS["points_licence"].post_months
     assert f"Windows a year apart share {window - 12} of their {window} months" in notes
     # The window starts run from the first January of the series, 1993, to 2002, and the one
-    # start whose 17-month interval excludes no change is named with its interval.
+    # start whose 17-month interval excludes zero is named with its interval.
     starts = pd.read_csv(TABLES_DIR / "q8_points_window_starts.csv")
     assert list(starts.start_year) == list(range(1993, 2003))
     for year in starts.start_year:
         if year != 2000:
             assert f"Window from January {year}" in notes, year
     assert "every January from 1993, where the series begins, to 2002" in notes
-    assert "every interval of the average including no change" not in notes
+    assert "every interval of the average" not in notes
     clear = starts[(starts.mean_low > 0) | (starts.mean_high < 0)]
     assert list(clear.start_year) == [1993]
     first = clear.iloc[0]
     assert (
-        "The interval of the average includes no change for every start but January 1993, where "
-        f"the average is {signed(first.mean_change, 1)} ({signed(first.mean_low, 1)} to "
+        "The interval of the average includes zero for every start but January 1993, where the "
+        f"average is {signed(first.mean_change, 1)} ({signed(first.mean_low, 1)} to "
         f"{signed(first.mean_high, 1)}) and the best fit puts a bend in July 1994"
     ) in notes
     assert (
@@ -3036,8 +3036,8 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     )
     # Fuel sold is not fuel burnt.
     assert "It is fuel sold, not fuel burnt" in notes
-    # The April 2020 change per tonne carries its interval, which includes no change, and the
-    # heading no longer says deaths fell more than road fuel.
+    # The April 2020 change per tonne carries its interval, which includes zero, and the heading
+    # no longer says deaths fell more than road fuel.
     april = pd.read_csv(TABLES_DIR / "season_lockdown.csv").set_index("month").loc[4]
     low, high = (
         april.deaths_per_road_fuel_tonnes_change_low,
@@ -3047,6 +3047,16 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     interval = f"(95% interval {components._signed_pct(low)} to {components._signed_pct(high)})"
     assert interval in seasons
     assert "the data cannot tell this change from no change" in seasons
+    # So it is against every other baseline: a fall, with an interval that includes zero.
+    baselines = pd.read_csv(TABLES_DIR / "season_lockdown_baselines.csv")
+    others = baselines[~baselines.published]
+    per_tonne = "deaths_per_road_fuel_tonnes_change"
+    assert (others[f"{per_tonne}_low"] < 0).all() and (others[f"{per_tonne}_high"] > 0).all()
+    falls = [components._fmt_pct(-f(others[per_tonne]), 0) for f in (max, min)]
+    assert (
+        f"the fall per tonne ranges from {falls[0]} to {falls[1]}, and each interval includes zero."
+        in seasons
+    )
     assert "fell more than road fuel" not in seasons
     diesel = components._fmt_pct(-april.diesel_tonnes_change, 0)
     petrol = components._fmt_pct(-april.petrol_tonnes_change, 0)
@@ -4245,6 +4255,19 @@ def test_every_rate_names_its_denominator(built: Path) -> None:
     # The rule itself, on the sentence of the findings that broke it.
     assert _rates_without_a_unit("Vehicles in fatal crashes per 100,000 in 2022: buses 73.0")
     assert not _rates_without_a_unit("Vehicles in fatal crashes per 100,000 vehicles in 2022")
+
+
+def test_no_interval_is_said_to_include_or_exclude_no_change(built: Path) -> None:
+    """An interval that "includes no change" can be read as one that holds no change at all, the
+    opposite of what is meant. The pages, with their figures, and the documents say which value it
+    includes: zero, or one for a ratio."""
+    ambiguous = re.compile(r"\b(?:in|ex)clud(?:es?|ed|ing) no change\b")
+    drawn = [*built.glob("*.html"), *(built / "figures").rglob("*.svg")]
+    texts = {path: components.html.unescape(_visible(path.read_text("utf-8"))) for path in drawn}
+    for path in [PROJECT_ROOT / "README.md", *PROJECT_ROOT.glob("[!.]*/*.md")]:
+        texts[path] = " ".join(path.read_text(encoding="utf-8").split())
+    assert not [path for path, text in texts.items() if ambiguous.search(text)]
+    assert ambiguous.search("and each interval includes no change.")
 
 
 def test_the_pages_say_how_dgt_estimated_the_later_deaths_until_it_counted_them(

@@ -332,7 +332,7 @@ Calendar-matched placebos apply the same procedure on a shorter window, the 60 m
 and the 17 after, at July 2006 and at July of each other year whose window avoids July 2006 and the
 pandemic. Deaths usually peak in summer, so the change after one July is compared with the changes
 after the others. The placebos also size the intervals from the data: at Julys where no change is
-known to have been made they count how often an interval excludes no change, and the spread of their
+known to have been made they count how often an interval excludes zero, and the spread of their
 estimates sets an interval of its own. A correction such as Newey-West's is not relied on for
 this: in simulated interrupted time series with autocorrelated errors, Newey-West standard errors
 found a change where there was none too often and gave intervals that missed the true change too

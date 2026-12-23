@@ -583,7 +583,7 @@ def page_seasons(captions: dict[str, str]) -> str:
         f"Against the other baselines that end in {int(f.shortest.baseline_last)}, from "
         f"{_baseline(f.shortest)} to {_baseline(f.longest)}, the fall per tonne ranges from "
         f"{_fall(f.other_changes.max())} to {_fall(f.other_changes.min())}, and each interval "
-        "includes no change.</p>"
+        "includes zero.</p>"
         f"<p>Diesel, the fuel of nearly all trucks, fell {_fall(f.diesel_fall)} against April "
         f"{f.baseline} and petrol {_fall(f.petrol_fall)}, so diesel made up more of the fuel still "
         "sold than in an ordinary April, a sign that freight held up better than private travel. "
