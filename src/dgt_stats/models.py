@@ -42,9 +42,10 @@ PROFILE_YEAR = str(MICRODATA_YEARS[-1])
 # fit in one province and another, so they need many provinces with such crashes. With one or two
 # the fit follows those provinces and the clustered variance misses most of the uncertainty. In
 # the regressions for a death and for a death or a hospitalisation, and in the two with zone and
-# road type as one factor, leaving one province out moves 18 of the 35 levels under this number
-# beyond their own 95% interval, and none of the 171 at or over it. The severity page states the
-# same rule under its Table 1.
+# road type as one factor, leaving one province out (by one Newton step from the fit) moves 18 of
+# the 35 levels under this number beyond their own 95% interval and takes four more away with it,
+# and moves none of the 171 at or over it further than two thirds of the way to an end of theirs.
+# The severity page states the same rule under its Table 1.
 MIN_EVENT_PROVINCES = 20
 # A fit that no longer has a finite estimate stops the run (:func:`_check_fit`,
 # :func:`_refuse_thin_reference`). Across every fit of ``scripts/model.py`` the log odds ratio
