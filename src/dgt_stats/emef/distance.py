@@ -52,7 +52,7 @@ from functools import cache
 
 import numpy as np
 import pandas as pd
-from scipy import optimize, stats
+from scipy import linalg, optimize, stats
 
 from dgt_stats.emef import variables as v
 
@@ -298,14 +298,18 @@ def _log_diff_cdf(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 _HALF_LOG_2PI = 0.5 * np.log(2 * np.pi)
 
-# How far the fit is pushed. With the likelihood's own gradient, L-BFGS-B stops when an iteration
-# lowers the negative log-likelihood by less than this share of it, which at 1e-15 is at the
-# optimum to within rounding, whatever the processor's floating-point paths. With gradients by
-# finite differences and the default tolerances, the fit stopped short of the optimum, at a point
-# that depended on the processor: the tables built on it moved by up to about a thousandth from
-# one machine to another.
+# How far the fit is pushed. L-BFGS-B, given the likelihood's own gradient, stops when an iteration
+# lowers the negative log-likelihood by less than ``FIT_FTOL`` of its value. The likelihood is flat
+# near its optimum, so the point where that happens still depends on the processor's arithmetic:
+# with OpenBLAS's and numpy's AVX-512 kernels and with their AVX2 ones, the driving model's
+# coefficients there differed by up to 7e-7. Newton steps with the likelihood's own Hessian then
+# take them to the optimum, until a step moves none of them by more than ``NEWTON_STEP``. After
+# them the two sets of kernels give coefficients that agree to 2e-15, and every table that
+# scripts/emef.py and scripts/exposure_risk.py write is the same file.
 FIT_FTOL = 1e-15
 FIT_GTOL = 1e-6
+NEWTON_STEP = 1e-10
+NEWTON_STEPS = 10
 
 
 def negative_log_likelihood(
@@ -322,6 +326,23 @@ def negative_log_likelihood(
     -log(Phi(b) - Phi(a)) with a = (log low - mu) / sigma and b = (log high - mu) / sigma, whose
     derivatives are -(phi(a) - phi(b)) / (sigma P) in mu and -(a phi(a) - b phi(b)) / P in
     log sigma, with P = Phi(b) - Phi(a) and an infinite edge contributing nothing."""
+    a, b, density_a, density_b, sigma, log_p = _edges(theta, x, log_duration, log_low, log_high)
+    d_mu = (density_a - density_b) / sigma
+    d_log_sigma = a * density_a - b * density_b
+    gradient = -np.concatenate([x.T @ d_mu, [d_log_sigma.sum(), d_log_sigma @ log_duration]])
+    return -float(np.sum(log_p)), gradient
+
+
+def _edges(
+    theta: np.ndarray,
+    x: np.ndarray,
+    log_duration: np.ndarray,
+    log_low: np.ndarray,
+    log_high: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """What the likelihood's derivatives are made of, for each trip: the standardised edges a and
+    b, phi(a) / P and phi(b) / P, sigma and log P. An infinite edge has a density of 0, and is
+    given as 0 so that its products with the density are 0 too."""
     k = x.shape[1]
     beta, gamma = theta[:k], theta[k:]
     mu = x @ beta
@@ -332,51 +353,90 @@ def negative_log_likelihood(
     # phi(z) / P in log space; an infinite edge gives exp(-inf) = 0.
     density_a = np.exp(-0.5 * a * a - _HALF_LOG_2PI - log_p)
     density_b = np.exp(-0.5 * b * b - _HALF_LOG_2PI - log_p)
-    edge_a = np.where(np.isfinite(a), a * density_a, 0.0)
-    edge_b = np.where(np.isfinite(b), b * density_b, 0.0)
-    d_mu = (density_a - density_b) / sigma
-    d_log_sigma = edge_a - edge_b
-    gradient = -np.concatenate([x.T @ d_mu, [d_log_sigma.sum(), d_log_sigma @ log_duration]])
-    return -float(np.sum(log_p)), gradient
+    a = np.where(np.isfinite(a), a, 0.0)
+    b = np.where(np.isfinite(b), b, 0.0)
+    return a, b, density_a, density_b, sigma, log_p
 
 
-def fit(trips: pd.DataFrame, columns: tuple[str, ...] | None = None) -> IntervalModel:
-    """Maximum-likelihood fit on trips with a known band (unweighted: a model of the trip), with
-    the likelihood's analytic gradient and tolerances tight enough (``FIT_FTOL``, ``FIT_GTOL``)
-    that the fit does not depend on the machine's floating-point arithmetic."""
-    trips = trips[trips.distance_band.notna()]
-    columns = columns or design_columns(trips)
-    x = design(trips, columns)
-    log_duration = _log_duration(trips)
+def hessian(
+    theta: np.ndarray,
+    x: np.ndarray,
+    log_duration: np.ndarray,
+    log_low: np.ndarray,
+    log_high: np.ndarray,
+) -> np.ndarray:
+    """The second derivatives of :func:`negative_log_likelihood`.
+
+    With r(z) = phi(z) / P, D = r(a) - r(b) and E = a r(a) - b r(b), so that the first derivatives
+    of log P are D / sigma in mu and E in log sigma, the second are (E - D^2) / sigma^2 in mu,
+    a^3 r(a) - b^3 r(b) - E^2 - E in log sigma, and (a^2 r(a) - b^2 r(b) - D E - D) / sigma in
+    both."""
+    a, b, density_a, density_b, sigma, _ = _edges(theta, x, log_duration, log_low, log_high)
+    d = density_a - density_b
+    e = a * density_a - b * density_b
+    mu_mu = (e - d * d) / sigma**2
+    mu_scale = (a**2 * density_a - b**2 * density_b - d * e - d) / sigma
+    scale_scale = a**3 * density_a - b**3 * density_b - e * e - e
+    z = np.column_stack([np.ones_like(log_duration), log_duration])
+    location = x.T @ (mu_mu[:, None] * x)
+    cross = x.T @ (mu_scale[:, None] * z)
+    scale = z.T @ (scale_scale[:, None] * z)
+    return -np.block([[location, cross], [cross.T, scale]])
+
+
+def likelihood_data(trips: pd.DataFrame, columns: tuple[str, ...]) -> tuple[np.ndarray, ...]:
+    """What :func:`negative_log_likelihood` takes after ``theta``, for trips with a known band."""
     low, high = _band_limits(trips.distance_band)
     log_low = np.where(low > 0, np.log(np.maximum(low, 1e-12)), -np.inf)
     log_high = np.where(np.isinf(high), np.inf, np.log(high))
-    k = x.shape[1]
-    # Start from least squares on the log band midpoints.
+    return design(trips, columns), _log_duration(trips), log_low, log_high
+
+
+def _maximise(
+    x: np.ndarray, log_duration: np.ndarray, log_low: np.ndarray, log_high: np.ndarray
+) -> np.ndarray:
+    """The coefficients at which the likelihood is largest: L-BFGS-B from least squares on the log
+    band midpoints, then Newton steps. Raises if either does not settle."""
     middle = np.where(
         np.isinf(log_high),
         log_low + 0.25,
         (np.where(np.isinf(log_low), np.log(0.25), log_low) + log_high) / 2,
     )
     start_beta = np.linalg.lstsq(x, middle, rcond=None)[0]
-    start = np.concatenate([start_beta, [np.log(0.5), 0.0]])
-
+    data = (x, log_duration, log_low, log_high)
     result = optimize.minimize(
         negative_log_likelihood,
-        start,
-        args=(x, log_duration, log_low, log_high),
+        np.concatenate([start_beta, [np.log(0.5), 0.0]]),
+        args=data,
         jac=True,
         method="L-BFGS-B",
         options={"maxiter": 20000, "maxfun": 40000, "ftol": FIT_FTOL, "gtol": FIT_GTOL},
     )
     if not result.success:
         raise RuntimeError(f"distance model did not converge: {result.message}")
+    theta = result.x
+    for _ in range(NEWTON_STEPS):
+        _, gradient = negative_log_likelihood(theta, *data)
+        # The Cholesky factorisation stops the fit if the Hessian is not positive definite.
+        step = linalg.cho_solve(linalg.cho_factor(hessian(theta, *data)), gradient)
+        theta = theta - step
+        if np.abs(step).max() <= NEWTON_STEP:
+            return theta
+    raise RuntimeError(f"distance model did not settle in {NEWTON_STEPS} Newton steps")
+
+
+def fit(trips: pd.DataFrame, columns: tuple[str, ...] | None = None) -> IntervalModel:
+    """Maximum-likelihood fit on trips with a known band (unweighted: a model of the trip)."""
+    trips = trips[trips.distance_band.notna()]
+    columns = tuple(columns or design_columns(trips))
+    data = likelihood_data(trips, columns)
+    theta = _maximise(*data)
     return IntervalModel(
-        columns=tuple(columns),
-        beta=result.x[:k],
-        gamma=result.x[k:],
+        columns=columns,
+        beta=theta[: len(columns)],
+        gamma=theta[len(columns) :],
         n=len(trips),
-        log_likelihood=-float(result.fun),
+        log_likelihood=-negative_log_likelihood(theta, *data)[0],
     )
 
 
