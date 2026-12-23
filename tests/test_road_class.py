@@ -205,6 +205,19 @@ def test_the_deaths_on_urban_crossings_are_counted_by_the_rule_of_the_networks()
     owners = pd.to_numeric(crossings.TITULARIDAD_VIA, errors="coerce")
     by_owner = crossings[owners.isin(road_class.KM_COVERAGE_OWNERS)]
     assert by_owner.TOTAL_MU30DF.sum() < crossings.TOTAL_MU30DF.sum()
+    # The rest of the networks' crashes in towns on the two classes' kinds of road are on urban
+    # motorways, and no column has their deaths: one to four a year, all on autovías.
+    frame = road_class.crashes()
+    rest = frame[
+        frame.ANYO.isin(years)
+        & frame.in_km_coverage
+        & ~frame.interurban
+        & frame.kind_of_road.isin(road_class.RISK_CLASS_OF)
+        & ~frame.index.isin(crossings.index)
+    ]
+    assert set(rest.ZONA.astype(int)) == {dgt_coding.URBAN_MOTORWAY_ZONE}
+    assert rest.groupby("ANYO").TOTAL_MU30DF.sum().reindex(years).between(1, 4).all()
+    assert set(rest.kind_of_road[rest.TOTAL_MU30DF > 0]) == {"autovia"}
 
 
 @traffic

@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from dgt_stats.microdata import barcelona, crosssource
+from dgt_stats.microdata import barcelona, catalonia, crosssource
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
 KEY = barcelona.KEY
@@ -206,8 +206,10 @@ def test_the_committed_road_type_ratios_come_from_the_yearly_counts() -> None:
 
 
 def test_the_committed_late_deaths_come_from_dgt_s_records() -> None:
+    # The Catalan layer gives the years, those both sources hold. Reading it while it is missing
+    # would build it under data/, so the test skips then.
     path = TABLES_DIR / "cat_dgt_late_deaths.csv"
-    if not (path.exists() and DGT_PROCESSED_CRASHES.exists()):
+    if not all(file.exists() for file in (path, DGT_PROCESSED_CRASHES, catalonia.PROCESSED)):
         pytest.skip("run `python scripts/microdata.py build` and `analyse` first")
     table, again = pd.read_csv(path), crosssource.late_deaths()
     assert table.columns.tolist() == again.columns.tolist()
