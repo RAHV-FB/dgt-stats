@@ -2643,13 +2643,14 @@ def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
     # So the explorer names the moves listed here, not every move a selection includes.
     explorer = (built / "crash-explorer.html").read_text(encoding="utf-8")
     explorer = " ".join(components.html.unescape(re.sub(r"<[^>]+>", " ", explorer)).split())
-    assert "names the moves a selection includes" not in explorer
+    assert not re.search(r"names? the moves a selection includes", explorer)
     changed = int(pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").year.max())
     assert (
         "The methodology lists under coding breaks the moves between road types that a rule finds, "
-        "saying what the rule can miss, and the records with a crash-type coding of their own; a "
-        "note under the result names the listed moves and records that a selection includes, and "
-        f"the changes in the records of {changed} that touch its counts."
+        "saying what the rule can miss, and the records with a crash-type coding of their own; "
+        "notes under the result name the listed moves and records that a selection includes, in "
+        f"the years selected, and the changes in the records of {changed} that touch its counts. "
+        "The notes stay where no crash is counted, since a coding can leave a selection empty."
     ) in explorer
     names = {key: label.lower() for key, label in crash_cells.ROAD_TYPES.items()}
     elsewhere = moves[moves.community != "Catalonia"]
