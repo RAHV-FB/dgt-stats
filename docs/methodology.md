@@ -183,7 +183,8 @@ deadly they are once they happen (severity).
 
 - Counts of deaths, crashes or involved drivers are treated as Poisson with a known denominator,
   and a rate against a counted denominator carries an exact 95% (Garwood) interval. Ratios of two
-  rates carry a log-normal interval.
+  rates carry a log-normal interval. The intervals of a year's occupant deaths by vehicle type also
+  allow for several deaths in one crash (see the vehicles paragraph below).
 - Trends use quasi-Poisson models. The dispersion is estimated from year-to-year scatter and floored
   at 1, so a series that scatters less than chance does not get an interval narrower than Poisson
   noise.
@@ -353,11 +354,12 @@ are split by sex, and the range for men against women varies only the regional p
 involved by age are also compared between drivers of the same sex.
 
 **Vehicles** ([Vehicles](https://rahv-fb.github.io/dgt-stats/vehicles.html), `vehicles.py`). A 2022
-cross-section. Vehicles involved in injury and fatal crashes by type are divided by
+cross-section. Vehicles involved in injury and fatal crashes, and occupants killed, are divided by
 vehicle-kilometres from DGT's ITV estimates, for six groups: motorcycles, mopeds, cars, vans with
-light trucks, heavy trucks and buses. Rates are per billion vehicle-kilometres, with exact Poisson
-intervals. Kilometres by vehicle type exist for all roads only, so every rate covers all roads. The
-kilometres describe a normal year imputed from inspection readings, not 2022 travel. To show how far
+light trucks, heavy trucks and buses. Rates are per billion vehicle-kilometres, however many people
+the vehicles carried, with exact Poisson intervals, widened for occupant deaths (below). Kilometres
+by vehicle type exist for all roads only, so every rate covers all roads. The kilometres describe a
+normal year imputed from inspection readings, not 2022 travel. To show how far
 2022 stands for other years, each type's ratio to cars is also computed from the crash counts of
 every year from 2020 to 2025 set against the 2022 fleet and kilometres (`q6_ratios_by_year.csv`),
 which assumes that each type's share of travel did not change. Each year DGT estimated the

@@ -709,6 +709,12 @@ def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None
     rates = _table("q6_rates_2022")
     assert (rates.dispersion.notna() == (rates.measure == "occupant_deaths")).all()
     says("(the `dispersion` of `q6_rates_{}.csv`)", km_year)
+    says("Rates are per billion vehicle-kilometres, however many people the vehicles carried, with")
+    says("exact Poisson intervals, widened for occupant deaths (below)")
+    says(
+        "The intervals of a year's occupant deaths by vehicle type also allow for several deaths "
+        "in one crash (see the vehicles paragraph below)"
+    )
     _quotes(
         CONTRACT,
         "hold the {} fleet and kilometres fixed for the crashes of every year from {}",

@@ -165,6 +165,25 @@ def test_the_rates_name_only_the_denominators_the_pages_use(
         data._rates()
 
 
+def test_the_rates_name_the_intervals_that_are_not_plainly_poisson(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    assert (
+        "treat counts as Poisson with a known denominator, except those of a year's occupant "
+        "deaths by vehicle type, which also allow for several deaths in one crash"
+    ) in _text(data._rates())
+    # Were no crash to kill two occupants of one type, or were involvement widened too, the
+    # sentence would name the wrong exception.
+    mutate(
+        "q6_rates_2022", lambda r: r.assign(dispersion=r.dispersion.where(r.dispersion.isna(), 1))
+    )
+    with pytest.raises(ValueError, match="allow for several deaths in one crash"):
+        data._rates()
+    mutate("q6_rates_2022", lambda r: r.assign(dispersion=1.5))
+    with pytest.raises(ValueError, match="allow for several deaths in one crash"):
+        data._rates()
+
+
 def test_the_vehicles_page_sets_only_a_year_of_the_same_approach_against_the_first(
     mutate: Callable[[str, Change], None],
 ) -> None:
@@ -997,6 +1016,28 @@ VEHICLES: list[Case] = [
         vehicles._facts,
         [_killed("moped", "most_killed_in_one_crash", 20)],
         "more than half the bus occupants killed in the year compared here died in one crash",
+    ),
+    # The deaths are over the vehicles' kilometres, not over those their occupants travelled: a
+    # bus carrying ten people would have a tenth of the rate, and so of the ratio to cars.
+    (
+        vehicles._facts,
+        [_killed("bus", "per_billion_km", 0.48)],
+        "are per kilometre driven by the vehicles, the fleet times its mean",
+    ),
+    (
+        vehicles._facts,
+        [_killed("bus", "vehicle_km", 2.7e10), _killed("bus", "per_billion_km", 0.48)],
+        "are per kilometre driven by the vehicles, the fleet times its mean",
+    ),
+    (
+        vehicles._facts,
+        [_all_years("bus", "occupant_deaths", "ratio_per_bn_km", 0.1)],
+        "are per kilometre driven by the vehicles, the fleet times its mean",
+    ),
+    (
+        vehicles._facts,
+        [_all_years("bus", "occupant_deaths", "ratio_per_bn_km_high", 0.99)],
+        "cannot put buses and cars in order",
     ),
     (
         vehicles._facts,
