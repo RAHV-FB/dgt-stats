@@ -318,9 +318,12 @@ def fuller_tables(pages: Mapping[str, str], read: Mapping[str, Collection[str]])
     return sorted({name for names in linked.values() for name in names} - used)
 
 
-def page_downloads(pages: Mapping[str, str], read: Mapping[str, Collection[str]]) -> str:
+def page_downloads(
+    pages: Mapping[str, str], read: Mapping[str, Collection[str]] | None = None
+) -> str:
     """The downloads page, from the other pages' HTML (``{slug: html}``) and the tables each page
-    and each tool's data file reads (``{address: tables}``)."""
+    and each tool's data file reads (``{address: tables}``). The build gives both; without
+    ``read`` the page names neither the tables behind each tool nor those no page reads."""
     check(pages, read)
     titles = dict(ALL_PAGES)
     linked = linked_tables(pages)
@@ -330,7 +333,7 @@ def page_downloads(pages: Mapping[str, str], read: Mapping[str, Collection[str]]
     for slug in order:
         for name in linked[slug]:
             where.setdefault(name, []).append(slug)
-    fuller = fuller_tables(pages, read)
+    fuller = fuller_tables(pages, read) if read else []
     also = ", and so can the few that hold fuller results than the site prints" if fuller else ""
     body = summary(
         "Every result table that a page or a tool of this site takes its numbers from can be "
