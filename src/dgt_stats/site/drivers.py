@@ -560,7 +560,6 @@ def _facts() -> SimpleNamespace:
         "men are killed more often per km under every regional profile, and the sampling error "
         "of the profile that gives the lowest ratio leaves it above 1",
     )
-    sex_reach = float(sex_end["reach"])
     # By age the central estimate puts men above women at 18-29 and below them at 30-44 and
     # 45-64, but at every age some regional profile gives the other side of 1: the lowest at
     # 18-29 is Barcelona city's.

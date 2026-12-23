@@ -176,8 +176,8 @@ def _facts() -> SimpleNamespace:
     fall_to = flat_to + 2
     inter_flat = float(inter_series.loc[flat_to] / inter_series.loc[first] - 1)
     inter_late_fall = float(inter_series.loc[fall_to] / inter_series.loc[flat_to] - 1)
-    # How much of the all-roads fall in recorded speed is the shift of crashes towards urban
-    # streets: the last year's zone shares weighted by the first year's mix of crashes.
+    # Part of the all-roads fall in recorded speed is the shift of crashes towards urban streets,
+    # where speed is rarely recorded: the interurban roads' share of the crashes, first and last.
     crashes = numbers["shares"].all_crashes
     first_interurban = float(
         crashes.loc[("interurban", "Inappropriate speed", first)]
@@ -187,11 +187,7 @@ def _facts() -> SimpleNamespace:
         crashes.loc[("interurban", "Inappropriate speed", last)]
         / crashes.loc[("all", "Inappropriate speed", last)]
     )
-    speed_same_mix = first_interurban * float(speed_inter.share_last) + (
-        1 - first_interurban
-    ) * float(speed_urban.share_last)
     speed_all_fall = 1 - float(speed_all.share_last) / float(speed_all.share_first)
-    speed_same_mix_fall = 1 - speed_same_mix / float(speed_all.share_first)
     zone_breaks = changes[changes.is_break & (changes.zone != "all")].sort_values(
         ["zone", "factor", "to_year"]
     )
