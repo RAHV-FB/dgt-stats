@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 
 from dgt_stats import (
     dgt_coding,
@@ -679,28 +680,34 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     involved = ranges[ranges.measure == "involved per km"].set_index("group")
     severity = pd.read_csv(TABLES_DIR / "risk_severity_and_licences.csv").set_index("group")
     # The opening states the results in the order of how firmly they are known: deaths once
-    # involved at 75 and over, a count, with its interval; then involvement per km, an estimate,
-    # each ratio to one decimal with its sampling interval and the range beside it.
+    # involved at 75 and over, a count from DGT's statistical tables (the crash records hold no
+    # driver rows), with its interval; then involvement per km at 18-29, an estimate, to one
+    # decimal with its sampling interval and the range beside it.
     opening = re.search(r'<p class="summary">(.*?)</p>', body, re.S).group(1)
     old = severity.loc["75+"]
-    assert f"die {old.killed_ratio_to_45_64:.1f} times as often as drivers aged 45–64" in opening
+    assert (
+        f"In {national.YEAR}, by DGT's statistical tables, car drivers aged 75 and over" in opening
+    )
+    assert "crash records" not in opening
+    assert f"died {old.killed_ratio_to_45_64:.1f} times as often as drivers aged 45–64" in opening
     assert f"(95% interval {old.killed_ratio_low:.1f}–{old.killed_ratio_high:.1f})" in opening
-    for group in ("18-29", "30-44", "65-74"):
-        row = involved.loc[group]
-        assert f"{row.ratio:.1f} times" in opening, group
-        assert span_text(row.ratio_low, row.ratio_high) in opening, group
-        # A range end that one decimal would print as 1.0 gets two (0.95 lies below 1).
-        assert span_text(row.range_min, row.range_max) in opening, group
+    young = involved.loc["18-29"]
+    assert (
+        f"drivers aged 18–29 were involved in injury crashes {young.ratio:.1f} times as often as "
+        "drivers aged 45–64 (95% "
+    ) in opening
+    # A range end that one decimal would print as 1.0 gets two (0.95 lies below 1).
+    for low, high in ((young.ratio_low, young.ratio_high), (young.range_min, young.range_max)):
+        assert span_text(low, high) in opening
+    assert "whoever caused them" in opening
     # At 65-74 the range includes 1: a difference is not established, said in those words.
-    assert "For drivers aged 65–74 a difference from 45–64 is not established" in opening
+    assert "at 65–74 a difference is not established" in opening
     assert "cannot be told apart" not in opening
     # One rule for every age group. At 30-44 and at 75 and over every alternative lies above 1,
     # but the lowest rests on a profile whose own sampling interval, which the range leaves out,
     # takes that end to 1: the whole Madrid survey carried per licence holder at 30-44, one part
     # of the Barcelona area alone at 75 and over. The opening says the direction is only
-    # suggested at both; it gives 30-44's estimate with its interval and range, and for 75 and
-    # over, a conditional estimate, only the range (the section below gives the estimate with
-    # the condition).
+    # suggested at both; the figures and the reasons are in the first section's table and list.
     numbers = site_numbers._driver_numbers()
     middle, oldest = involved.loc["30-44"], involved.loc["75+"]
     ends = {g: site_numbers.end_reach(numbers, g) for g in ("30-44", "75+")}
@@ -709,23 +716,9 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert oldest.range_min_from.startswith(ends["75+"]["profile"])
     assert ends["75+"]["profile"] in {part_alone(area) for area in emef_exposure.AREAS}
     assert site_numbers.end_reach(numbers, "18-29")["crosses"] is False
-    assert (
-        f"For drivers aged 30–44 ({middle.ratio:.1f} times; 95% sampling interval "
-        f"{span_text(middle.ratio_low, middle.ratio_high)}; range "
-        f"{span_text(middle.range_min, middle.range_max)}) and 75 and over (range "
-        f"{span_text(oldest.range_min, oldest.range_max)}) a higher rate is only suggested: every "
-        "alternative tried puts them above the 45–64 rate, but at each age the lowest comes "
-        "from a profile whose own sampling error, left out of the range, takes it to 1 (the "
-        "Madrid survey carried per licence holder at 30–44; one part of the Barcelona area alone "
-        "at 75 and over)." in opening
-    )
+    assert "At 30–44 and 75 and over a higher rate is only suggested;" in opening
     assert "come out above the 45–64 rate under every assumption tested" not in opening
     assert f"drivers aged 30–44 {middle.ratio:.1f} times as often" not in opening
-    # The 65-74 figure it does quote rests on the same split at 75 as 75 and over, and it says so.
-    assert (
-        "the estimates at 65–74 and 75 and over rest on the Madrid survey's split of the "
-        "65-and-over kilometres at 75" in opening
-    )
     assert 'class="key-result"' not in body
     # Three sections whose headings state the findings.
     sections = _sections(body)
@@ -736,6 +729,25 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     ]
     per_km = sections["involvement-in-crashes-per-kilometre-driven"]
     deaths, sexes = sections["deaths-once-a-crash-has-happened"], sections["men-and-women"]
+    # The list gives what the opening leaves out: the range and the reason at each age whose
+    # direction is only suggested, and the split at 75 the 65-74 figure rests on too.
+    listed = components.html.unescape(re.sub(r"<[^>]+>", "", per_km))
+    assert (
+        f"30–44: {middle.ratio:.1f} times the 45–64 rate, and above it under every alternative "
+        f"(range {middle.range_min:.2f}–{middle.range_max:.2f}), but the lowest" in listed
+    )
+    between = involved.loc["65-74"]
+    assert (
+        f"65–74: not established. The estimate, {between.ratio:.1f} times, has a sampling interval "
+        f"above 1 ({span_text(between.ratio_low, between.ratio_high)}) but a range of "
+        f"{span_text(between.range_min, between.range_max)}, which includes 1; like the one for 75 "
+        "and over, it rests on the Madrid survey's split of the 65-and-over kilometres at 75"
+        in listed
+    )
+    assert (
+        "75 and over: every alternative tried lies above the 45–64 rate (range "
+        f"{span_text(oldest.range_min, oldest.range_max)}), but" in listed
+    )
     # Per km: one table with a row for every age group, each with its sampling interval and the
     # range under other assumptions; the method linked once; the caveat on 75 and over said in
     # plain words with the Madrid survey credited.
@@ -1628,7 +1640,8 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
     # below one: the page does not say every interval lies above one.
     assert dual.ratio_low < 1 < dual.rate_ratio
     assert "Every interval lies above one" not in text
-    assert "clearly on three" in plain
+    assert "every road type" not in _section(text, "road-types").split("</h2>")[0]
+    assert "More deaths per crash with speed recorded, clearly so on all but dual" in plain
     assert (
         "smallest on dual carriageways, where it is not clearly above one (95% interval "
         f"{dual.ratio_low:.2f}–{dual.ratio_high:.2f})"
@@ -1913,7 +1926,7 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert components._fmt_pct(float(coverage.outside_share.max())) in long_run
     assert "carries more traffic" not in long_run and "carried more traffic" not in long_run
     assert "diagnostic" not in long_run
-    assert "check on road fuel as a measure of traffic" in long_run
+    assert "Divided by national road fuel, to check it as a measure of traffic," in long_run
     # The long-run fall split into crashes per tonne of fuel and deaths per crash is one
     # paragraph and a table; the road-type comparison per measured kilometre lives on this page.
     assert "l3_frequency_severity" not in long_run
@@ -2960,8 +2973,11 @@ def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None
     assert bike.loc[2022, "method"] == bike.loc[2023, "method"]
     assert (
         "The 2022 and 2023 exercises followed one approach, the 2023 one with its models refitted "
-        "and some variables changed; the others were each made by another method."
+        "and some variables changed; the 2024 and 2025 exercises used another method, the 2025 one "
+        "with other variables in the model of every vehicle type but cars."
     ) in text
+    # The exercises of 2024 and 2025 share a method, so neither is said to have one of its own.
+    assert "each made by another method" not in text
     assert "followed one approach; the others" not in text
     # Only 2023 is set against 2022, as a change with its interval. The intervals allow for each
     # ratio's ordinary variation from year to year on the 2022 kilometres, and neither change can
@@ -3076,11 +3092,31 @@ def test_since_2019_says_how_far_each_denominator_moved(built: Path) -> None:
 
     assert km_last == last
     assert (
-        f"kilometres per tonne of fuel grew {components._fmt_pct(growth(km_last))} a year from "
-        f"2019 to {km_last}, after almost no growth over 2013–2019; to {km_last - 1}, before the "
-        f"partly estimated kilometres of {km_last}, they grew "
-        f"{components._fmt_pct(growth(km_last - 1))} a year."
+        "kilometres per tonne of fuel hardly changed over 2013–2019. From 2019 they grew "
+        f"{components._fmt_pct(growth(km_last - 1))} a year to {km_last - 1}, and "
+        f"{components._fmt_pct(growth(km_last))} a year to {km_last}, whose kilometres are partly "
+        "estimated."
     ) in since
+    # The rise the comparison would find four times in five is printed to the decimal that holds
+    # that power: at the whole number below it the power is short of it.
+    scatter = pd.read_csv(TABLES_DIR / "risk_dispersion.csv").set_index("outcome")
+    deaths_row = pd.read_csv(TABLES_DIR / "risk_index.csv")
+    deaths_row = deaths_row[
+        (deaths_row.year == last)
+        & (deaths_row.outcome == "deaths_30d")
+        & (deaths_row.denominator == "count")
+    ].iloc[0]
+    df, quantile = scatter.loc["deaths_30d", ["df_resid", "t_quantile"]]
+    error = np.log(deaths_row.ratio_high_yty / deaths_row.ratio_to_base) / quantile
+
+    def power(rise: float) -> float:
+        shift = np.log1p(rise) / error
+        return stats.nct.sf(quantile, df, shift) + stats.nct.cdf(-quantile, df, shift)
+
+    printed = re.search(r"a real rise of ([\d.]+)% would be found four times in five", since)
+    rise = float(printed.group(1)) / 100
+    assert power(rise) == pytest.approx(0.8, abs=0.005)
+    assert power(round(rise, 2)) < 0.79
     index = pd.read_csv(TABLES_DIR / "risk_index.csv")
     hosp = index[
         (index.year == last)
@@ -3432,9 +3468,15 @@ def _section(page: str, anchor: str) -> str:
 def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built: Path) -> None:
     long_run = (built / "long-run.html").read_text(encoding="utf-8")
     # The road-type comparison is per vehicle-kilometre, in the heading and the contents too;
-    # per kilometre of road it would run the other way.
-    assert "times the deaths per vehicle-kilometre of motorways" in long_run
+    # per kilometre of road it would run the other way. Its second class pools the roads other
+    # pages call motorways with the autovías they call dual carriageways, and each place says so.
+    pooled = '<span lang="es">autovías</span>'
+    assert long_run.count(f"times the deaths per vehicle-kilometre of motorways and {pooled}<") == 3
+    assert not re.search(r"vehicle-kilometre of motorways(?! and )", long_run)
     assert "deaths per kilometre of motorways" not in long_run
+    notes = (built / "data.html").read_text(encoding="utf-8")
+    assert f"the injury crashes per vehicle-kilometre of motorways and {pooled}," in notes
+    assert not re.search(r"vehicle-kilometre of motorways(?! and )", notes)
     roads = pd.read_csv(TABLES_DIR / "road_class_risk.csv")
     last = roads[roads.year == roads.year.max()].set_index("road_class")
     conventional, motorway = last.loc["conventional"], last.loc["motorway"]
@@ -3492,9 +3534,20 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     assert (
         "stand higher relative to their trend than per measured kilometre in every year from "
         f"2021, and both stand above their trends from 2022: {off(ratios.per_fuel[last_km])} "
-        f"against {off(ratios.per_km[last_km])} in {last_km}, and "
-        f"{off(ratios.per_fuel[2023])} against {off(ratios.per_km[2023])} in 2023"
+        f"against {off(ratios.per_km[last_km])} in {last_km}, whose kilometres are partly "
+        f"estimated, and {off(ratios.per_fuel[2023])} against {off(ratios.per_km[2023])} in 2023"
     ) in road_fuel
+    # Every place that reads the last year per measured kilometre says that its kilometres are
+    # partly estimated: the heading, and so its entry in the contents, as well as the text.
+    estimated = f"their trend's range, with {last_km}'s kilometres partly estimated"
+    assert long_run.count(f"deaths per measured kilometre stayed within {estimated}<") == 3
+    # The faster growth in kilometres per tonne is set against the years its rate comes from.
+    assert (
+        "Measured kilometres per tonne of fuel grew 0.5% a year over 2011–2019. From 2019 they "
+        "grew faster, by 0.6 percentage points a year to 2025 and by 0.7 points to 2024,"
+        in road_fuel
+    )
+    assert "than before" not in road_fuel
     assert "further above their trend than per measured kilometre" not in road_fuel
     assert "just above it" not in road_fuel and "within its range" not in road_fuel
     # The faster drift in kilometres per tonne is given to the year before the partly estimated

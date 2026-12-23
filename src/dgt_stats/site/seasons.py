@@ -259,7 +259,7 @@ def _facts() -> SimpleNamespace:
     # The page and the notes state each of these; stop if the tables stop supporting them.
     checks = {
         "July and August above the average month per tonne of fuel": 7 in above and 8 in above,
-        "the summer excess smaller per tonne than as a count": float(july_fuel.rate_ratio)
+        "the summer excess smaller per tonne than per day": float(july_fuel.rate_ratio)
         < float(july.rate_ratio)
         and float(august_fuel.rate_ratio) < float(august.rate_ratio),
         "more road fuel is sold in July and August than in the average month": float(
@@ -275,11 +275,14 @@ def _facts() -> SimpleNamespace:
             index["deaths_all"] > index[FUEL] for index in (july_index, august_index)
         ),
         "the pooled years leave out the lockdown year": lockdown_year in left_out,
-        "deaths are highest in July and next in August, as a count and on the index": sorted(
+        "deaths are highest in July and next in August, per day and on the index": sorted(
             range(1, 13), key=lambda m: -float(effect("none", m).rate_ratio)
         )[:2]
         == [7, 8]
         and list(profile.deaths_all.sort_values(ascending=False).index[:2]) == [7, 8],
+        # The lead's summer peak, per day: July and August are each clear of the average month.
+        "the intervals of July and August per day lie above the average month": float(july.low) > 1
+        and float(august.low) > 1,
         "road fuel sold peaks in July, petrol and toll traffic in August, toll traffic highest": (
             int(profile[FUEL].idxmax()) == 7
             and int(profile.petrol_tonnes.idxmax()) == 8
@@ -382,10 +385,11 @@ def page_seasons(captions: dict[str, str]) -> str:
     fuel_link = '<a href="long-run.html#road-fuel">road fuel as a measure of traffic</a>'
 
     body = summary(
-        "Road deaths in Spain peak in summer: July has "
+        f"Over {f.first}–{f.last} without {_join([str(year) for year in f.left_out])}, road "
+        "deaths in Spain peaked in summer: per day, July had "
         f"{_times(f.july.rate_ratio)} the deaths of the average month and August "
         f"{_times(f.august.rate_ratio)}. Per tonne of road fuel sold, the only monthly stand-in "
-        "for traffic that covers all roads, July and August stand at "
+        "for traffic that covers all roads, they stand at "
         f"{_times(f.july_fuel.rate_ratio)} and {_times(f.august_fuel.rate_ratio)} the average "
         "month, but other measures of traffic disagree about August, and toll-motorway traffic "
         "about July. In the April "

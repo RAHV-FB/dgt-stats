@@ -4,6 +4,7 @@ titles of the publications the captions and pages cite."""
 from __future__ import annotations
 
 from dgt_stats.paths import (
+    CENSUS_TABLE_YEARS,
     KM_RELEASE_YEARS,
     MICRODATA_YEARS,
     ROAD_TRAFFIC_PATH,
@@ -14,10 +15,16 @@ from dgt_stats.paths import (
 # The titles of the DGT publications the study reads, with the years of the editions and files it
 # holds, as the figure captions cite them and the pages mark them as Spanish.
 SERIES_TITLE = f"Series históricas del Anuario de Accidentes {SERIES_YEAR}"
-MICRODATA_TITLE = (
-    f"Ficheros de microdatos de accidentes con víctimas {MICRODATA_YEARS[0]}–{MICRODATA_YEARS[-1]}"
-)
+# The titles of the crash microdata, the driver census and the speed-factor report without their
+# years: a result that rests on some of the years cites those years.
+MICRODATA_NAME = "Ficheros de microdatos de accidentes con víctimas"
+CENSUS_NAME = "Censo de conductores"
+SPEED_REPORT_NAME = "Informe temático Factor Velocidad"
+MICRODATA_TITLE = f"{MICRODATA_NAME} {MICRODATA_YEARS[0]}–{MICRODATA_YEARS[-1]}"
+CENSUS_TITLE = f"{CENSUS_NAME} {CENSUS_TABLE_YEARS[0]}–{CENSUS_TABLE_YEARS[-1]}"
 TABLES_TITLE = f"Accidentes con víctimas, tablas estadísticas {TABLE_YEARS[0]}–{TABLE_YEARS[-1]}"
+# DGT's first kilometre release has a title of another form than the later ones.
+KM_FIRST_RELEASE_TITLE = f"Kilómetros recorridos estimados a partir de la ITV {KM_RELEASE_YEARS[0]}"
 
 
 def km_release_title(year: int) -> str:
@@ -31,6 +38,8 @@ KM_RELEASE_TITLES = tuple(km_release_title(year) for year in KM_RELEASE_YEARS if
 # "Serie histórica".
 ROAD_TRAFFIC_YEAR = int(ROAD_TRAFFIC_PATH.stem.rsplit("_", 1)[-1])
 ROAD_TRAFFIC_TITLE = f"Los transportes y las infraestructuras {ROAD_TRAFFIC_YEAR}"
+# The edition's table the study reads (``io_traffic.ROAD_TRAFFIC_TABLE``).
+ROAD_TRAFFIC_TABLE = "tabla 1.2.14"
 
 ENGLISH: dict[str, dict[str, str]] = {
     "TIPO_ACCIDENTE": {

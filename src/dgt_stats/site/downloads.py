@@ -24,6 +24,7 @@ from dgt_stats.site.components import (
     REPO_URL,
     _fmt_pct,
     esc,
+    mark_spanish,
     render_page,
     summary,
 )
@@ -150,7 +151,7 @@ def _join_years(years: list[int]) -> str:
 
 def _terms() -> str:
     rows = "".join(
-        f'<div><dt id="terms-{key}">{esc(source.name)}</dt><dd>{esc(source.terms)} '
+        f'<div><dt id="terms-{key}">{esc(source.name)}</dt><dd>{mark_spanish(esc(source.terms))} '
         f'<a href="{esc(source.link)}">Terms as published</a>.</dd></div>'
         for key, source in dictionary.SOURCES.items()
     )

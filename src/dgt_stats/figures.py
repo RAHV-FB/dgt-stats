@@ -19,10 +19,21 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from dgt_stats import codes, factors, features, labels, plots, policy, seasonality, summaries
+from dgt_stats import (
+    codes,
+    edm2018,
+    factors,
+    features,
+    labels,
+    plots,
+    policy,
+    seasonality,
+    summaries,
+)
 from dgt_stats.emef import exposure as emef_exposure
 from dgt_stats.microdata import charts as microdata_charts
-from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
+from dgt_stats.paths import FIGURES_DIR, KM_RELEASE_YEARS, NARROW_FIGURES_DIR, TABLES_DIR
+from dgt_stats.rates import rate_ratio
 
 CAPTIONS_PATH = FIGURES_DIR / "captions.json"
 # The title the page prints above each figure; the SVGs carry none (``plots.TITLES``).
@@ -32,13 +43,13 @@ log = logging.getLogger(__name__)
 SERIES_SOURCE = f"DGT, {labels.SERIES_TITLE}"
 MICRODATA_SOURCE = f"DGT, {labels.MICRODATA_TITLE}"
 TABLES_SOURCE = f"DGT, {labels.TABLES_TITLE}"
-KM_SOURCE = "DGT, Kilómetros recorridos estimados a partir de la ITV 2022"
-SPEED_REPORT_SOURCE = "DGT, Informe temático Factor Velocidad 2014–2023"
+KM_SOURCE = f"DGT, {labels.KM_FIRST_RELEASE_TITLE}"
 POPULATION_SOURCE = "INE, Estadística Continua de Población"
-CENSUS_SOURCE = "DGT, Censo de conductores 2014–2025"
+CENSUS_SOURCE = f"DGT, {labels.CENSUS_TITLE}"
 FUEL_SOURCE = "CORES, consumo de productos petrolíferos"
 ROAD_TRAFFIC_SOURCE = (
-    f"Ministerio de Transportes y Movilidad Sostenible, {labels.ROAD_TRAFFIC_TITLE}, tabla 1.2.14"
+    f"Ministerio de Transportes y Movilidad Sostenible, {labels.ROAD_TRAFFIC_TITLE}, "
+    f"{labels.ROAD_TRAFFIC_TABLE}"
 )
 TRAFFIC_SOURCE = (
     "CORES, consumo de productos petrolíferos; Ministerio de Transportes y Movilidad Sostenible, "
@@ -483,18 +494,24 @@ def _factor_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         group="block",
         log=True,
     )
+    # The comparison reads the crash records of the years it pools, so its source line cites those
+    # years alone.
+    (span,) = pooled.year.unique()
+    years = str(span).replace("-", "–")
+    shares = summary("factor_shares")
+    shares = shares[shares.zone != "all"]
+    report_years = f"{int(shares.year.min())}–{int(shares.year.max())}"
+    report_source = f"DGT, {labels.SPEED_REPORT_NAME} {report_years}"
     captions["f1_speed_severity"] = _caption(
         "Deaths within 30 days per 100 injury crashes in which the police recorded "
         "inappropriate speed, as a ratio to the same rate in the other injury crashes on the "
-        "same type of road, Spain outside Catalonia and the Basque Country, 2016–2023 pooled, "
+        f"same type of road, Spain outside Catalonia and the Basque Country, {years} pooled, "
         "with 95% intervals that allow for year-to-year variation; the adjusted ratio's interval "
         "holds for its weighting of the four road types and is not a range for any one of them",
-        f"{SPEED_REPORT_SOURCE}; {MICRODATA_SOURCE}",
+        f"{report_source}; DGT, {labels.MICRODATA_NAME} {years}",
         f"{int(pooled.speed_crashes.sum()):,} crashes with inappropriate speed recorded",
     )
 
-    shares = summary("factor_shares")
-    shares = shares[shares.zone != "all"]
     plots.segmented_small_multiples(
         shares,
         "factor",
@@ -515,11 +532,12 @@ def _factor_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
     captions["f2_factor_shares"] = _caption(
         "Injury crashes in which the police recorded each factor, as a share of all "
         "injury crashes on interurban roads and on urban streets, Spain outside Catalonia and "
-        "the Basque Country, 2014–2023; a line breaks, at a short vertical mark, where the share "
+        f"the Basque Country, {report_years}; a line breaks, at a short vertical mark, where the "
+        "share "
         f"rises by more than {factors.BREAK_RATIO - 1:.0%} or falls by more than "
         f"{1 - 1 / factors.BREAK_RATIO:.0%} in a year, or a year has fewer than "
         f"{factors.MIN_CRASHES} crashes",
-        SPEED_REPORT_SOURCE,
+        report_source,
     )
 
 
@@ -666,7 +684,7 @@ EMEF_SOURCE = (
     "ATM, Idescat and Institut Metròpoli, Enquesta de mobilitat en dia feiner "
     f"{min(emef_exposure.CONTEMPORARY_YEARS)}–{max(emef_exposure.CONTEMPORARY_YEARS)}"
 )
-EDM_SOURCE = "CRTM, Encuesta Domiciliaria de Movilidad 2018 (Powered by CRTM)"
+EDM_SOURCE = f"CRTM, Encuesta Domiciliaria de Movilidad {edm2018.SURVEY_YEAR} (Powered by CRTM)"
 GROUP_LABELS = {
     "18-29": "18–29",
     "30-44": "30–44",
@@ -842,8 +860,31 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
 # --------------------------------------------------------------------------- vehicles
 
 
+def _not_told_apart(ranked: pd.DataFrame) -> list[tuple[str, str]]:
+    """The pairs of vehicle types whose order the crash counts do not settle: ``ranked`` holds
+    the types from the highest rate per kilometre down, and a pair is kept when the 95% interval
+    of the ratio of the higher rate to the lower includes 1. Each type is tested against every
+    type ranked below it, since overlapping intervals of two rates are no test of their order."""
+    rows = [row for _, row in ranked.iterrows()]
+    pairs = []
+    for rank, higher in enumerate(rows):
+        for lower in rows[rank + 1 :]:
+            _, low, _ = rate_ratio(
+                float(higher["count"]),
+                float(higher.vehicle_km),
+                float(lower["count"]),
+                float(lower.vehicle_km),
+            )
+            if not low > 1:
+                pairs.append((str(higher.label).lower(), str(lower.label).lower()))
+    return pairs
+
+
 def _vehicle_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
     rates = summary("q6_rates_2022")
+    (year,) = rates.year.unique()
+    if year != KM_RELEASE_YEARS[0]:
+        raise ValueError(f"v1 caption: the rates of {year} do not rest on the release it cites")
     # Unrounded rates in the group order of the rates table, so the printed values round like the
     # page's table.
     slope_frame = rates[rates.measure == "fatal_involvement"][
@@ -855,28 +896,34 @@ def _vehicle_figures(figures_dir: Path, captions: dict[str, str], summary) -> No
         "per_100k_vehicles",
         "per_billion_km",
         figures_dir / "v1_per_vehicle_vs_per_km.svg",
-        "Vehicles in fatal crashes: the ranking per vehicle and per kilometre, 2022",
+        f"Vehicles in fatal crashes: the ranking per vehicle and per kilometre, {year}",
         "per 100,000 vehicles",
         "per billion km",
         highlight=["Motorcycles", "Trucks over 3,500 kg"],
     )
-    # The caption says that only the top rank per kilometre is clear of the intervals below it.
+    # The caption reads the ranking per kilometre rank by rank: it names every pair of types whose
+    # order the counts do not settle, and says that they settle every other.
     per_km = rates[rates.measure == "fatal_involvement"].sort_values(
         "per_billion_km", ascending=False
     )
-    top, rest = per_km.iloc[0], per_km.iloc[1:]
-    neighbours_overlap = (
-        rest.per_billion_km_high.to_numpy()[1:] >= rest.per_billion_km_low.to_numpy()[:-1]
-    )
-    if not (top.per_billion_km_low > rest.per_billion_km_high.max() and neighbours_overlap.any()):
-        raise ValueError("v1 caption: the per-km ranking no longer has one clear leader")
+    open_pairs = _not_told_apart(per_km)
+    pairs = len(per_km) * (len(per_km) - 1) // 2
+    if str(per_km.label.iloc[0]).lower() in {higher for higher, _ in open_pairs} or not (
+        0 < len(open_pairs) < pairs / 2
+    ):
+        raise ValueError(
+            "v1 caption: the crash counts no longer tell the first type per kilometre apart from "
+            "every other, or the order of most pairs of types"
+        )
     captions["v1_per_vehicle_vs_per_km"] = _caption(
         "Vehicles of each type involved in fatal crashes (deaths within 30 days) per 100,000 "
-        "circulating vehicles (left) and per billion vehicle-kilometres (right), Spain, 2022. "
+        f"circulating vehicles (left) and per billion vehicle-kilometres (right), Spain, {year}. "
         "The vertical position shows the rank only; each rate is printed beside its point. Per "
-        f"kilometre only the lead of {str(top.label).lower()} is clear of the 95% intervals of "
-        "the types below, some of which overlap (intervals and counts by type in the rates "
-        "table)",
+        "kilometre the crash counts tell each type apart from every type ranked below it (95% "
+        "interval of the ratio of the two rates above 1), except "
+        # A no-break space keeps a weight class on one line, as the page's own labels do.
+        f"{', and '.join(f'{a} from {b}' for a, b in open_pairs).replace(' kg', chr(0xA0) + 'kg')} "
+        "(counts and intervals by type in the rates table)",
         f"{TABLES_SOURCE}; {KM_SOURCE}",
         f"{int(per_km['count'].sum()):,} vehicles in fatal crashes",
     )
@@ -988,13 +1035,16 @@ def _policy_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         highlight="is_true",
         keep_order=True,
     )
+    month = calendar.month_name[points.date.month]
+    change = f"{month} {points.date.year}"
     captions["p2_july_placebos"] = _caption(
-        "Estimated change in the level of monthly deaths at 1 July 2006 and at every other "
-        f"July of {years.min()}–{years.max()} whose window avoids July 2006 and the pandemic, "
+        f"Estimated change in the level of monthly deaths at {points.date.day} {change} and at "
+        f"every other {month} of {years.min()}–{years.max()} whose window avoids {change} and the "
+        "pandemic, "
         f"each from the same segmented regression on {pre} months before and {post} after, its "
         f"trends for the earlier months chosen and weighted on those {pre} months, Spain, with "
-        "95% intervals; the filled marker is July 2006. The Julys of "
-        f"{_join_words(left_out)} are left out because their windows include July 2006",
+        f"95% intervals; the filled marker is {change}. The Julys of "
+        f"{_join_words(left_out)} are left out because their windows include {change}",
         SERIES_SOURCE,
         f"{int(placebo.n_fits.dropna().iloc[0])} fits",
     )
@@ -1158,8 +1208,12 @@ def _severity_model_figures(figures_dir: Path, captions: dict[str, str]) -> None
         ylabel="Share of the crashes that were fatal",
     )
     model = groups[groups.estimator == "model"]
+    # The scores table names the years pooled, as the groups' table does not.
+    subsets = pd.read_csv(TABLES_DIR / "sev_rolling_scores.csv").subset
+    (span,) = subsets[subsets.str.fullmatch(r"\d{4}-\d{4}")].unique()
     captions["sev1_predicted_observed"] = _caption(
-        "Crashes in Catalonia in which someone was killed or seriously injured, 2016–2023, on "
+        "Crashes in Catalonia in which someone was killed or seriously injured, "
+        f"{span.replace('-', '–')}, on "
         "the roads the model covers. Each year was predicted by a model fitted only on the "
         "years before it, with its penalty, form, roads-through-towns rule and whether each "
         "province has a starting level of its own also chosen on those years alone, from options "

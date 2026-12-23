@@ -12,6 +12,7 @@ import pandas as pd
 
 from dgt_stats import labels
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
+from dgt_stats.policy import INTERVENTIONS
 from dgt_stats.site.script import CONTENT_SECURITY_POLICY, JS_FLAG
 from dgt_stats.site.style import FIGURE_SWITCH_REMS
 
@@ -46,7 +47,7 @@ NAV_GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         (
             ("long-run", "Long-run trends"),
             ("seasons", "Seasons"),
-            ("policy", "The 2006 points licence"),
+            ("policy", f"The {INTERVENTIONS['points_licence'].date.year} points licence"),
         ),
     ),
     (
@@ -86,34 +87,6 @@ NAV_GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
 EYEBROWS = {group: group for group, _ in NAV_GROUPS}
 # The interactive tools, each on a page of its own.
 TOOL_SLUGS = ("driver-risk", "crash-explorer")
-# What each page answers, one line each, for the home page's list of pages.
-PAGE_QUESTIONS = {
-    "driver-risk": "Crash involvement and deaths of drivers of two age groups or sexes, side by "
-    "side.",
-    "crash-explorer": "Spain's recorded injury crashes and deaths by year, region, road and crash "
-    "type.",
-    "long-run": "How road deaths have changed since 1993 and since 2019, against fuel sold and "
-    "kilometres driven.",
-    "seasons": "Which months are deadliest, and how far deaths fell in the 2020 lockdown.",
-    "policy": "Whether the points-based licence of July 2006 changed monthly deaths.",
-    "drivers": "How often drivers of each age and sex are in crashes per kilometre, and how "
-    "often a crash kills them.",
-    "vehicles": "Crashes and deaths by type of vehicle, per vehicle and per kilometre.",
-    "factors": "Deaths in crashes where the police recorded inappropriate speed, and how often "
-    "they recorded speed, alcohol and other factors.",
-    "severity": "Which recorded circumstances go with a death in Spain's injury crashes.",
-    "catalonia": "Crashes with a death or serious injury in Catalonia, 2010–2023.",
-    "barcelona": "Every crash the Guàrdia Urbana attended in Barcelona in 2025.",
-    "severity-models": "A model of which severe crashes in Catalonia were fatal, and how well "
-    "it holds up.",
-    "sources": "Where every figure comes from, what it covers and what it cannot show.",
-    "data": "Definitions, rates and intervals, the checks on the data, how to reproduce the "
-    "results and each page's technical notes.",
-    "downloads": "Every result table as a CSV file: what each column holds and on what terms it "
-    "may be reused.",
-}
-
-
 # The two analyses that support the national argument rather than answer one of its questions.
 SUPPORTING_SLUGS = ("severity", "policy")
 PAGES: tuple[tuple[str, str], ...] = tuple(
@@ -224,22 +197,27 @@ def _svg_size(name: str, directory: Path = FIGURES_DIR) -> tuple[float, float] |
 # publication names are proper names, which WCAG 2.1 SC 3.1.2 exempts, so they are not listed here.
 SPANISH_RUNS: tuple[str, ...] = (
     labels.SERIES_TITLE,
-    labels.MICRODATA_TITLE,
+    labels.MICRODATA_NAME,
     labels.TABLES_TITLE,
-    "Kilómetros recorridos estimados a partir de la ITV 2022",
+    labels.KM_FIRST_RELEASE_TITLE,
     *labels.KM_RELEASE_TITLES,
     labels.ROAD_TRAFFIC_TITLE,
+    labels.ROAD_TRAFFIC_TABLE,
     "Estadística Continua de Población",
-    "Censo de conductores 2014–2025",
-    "Informe temático Factor Velocidad",
+    labels.CENSUS_NAME,
+    labels.SPEED_REPORT_NAME,
     "parque circulante",
 )
+# The Catalan ones: the authors as the EMEF survey's dictionaries ask that they be cited.
+CATALAN_RUNS: tuple[str, ...] = ("ATM, Idescat i Institut Metròpoli",)
 
 
 def mark_spanish(text: str) -> str:
-    """Mark the Spanish runs of an already escaped English string with ``lang="es"``."""
-    for run in SPANISH_RUNS:
-        text = text.replace(run, f'<span lang="es">{run}</span>')
+    """Mark the Spanish runs of an already escaped English string with ``lang="es"``, and the
+    Catalan ones with ``lang="ca"``."""
+    for language, runs in (("es", SPANISH_RUNS), ("ca", CATALAN_RUNS)):
+        for run in runs:
+            text = text.replace(run, f'<span lang="{language}">{run}</span>')
     return text
 
 
@@ -819,5 +797,9 @@ def _change(ratio: float, decimals: int = 1) -> str:
 
 
 def _ordinal(value: int) -> str:
+    """'first' to 'sixth' in words, then '7th', '11th', '21st', '22nd', '23rd'."""
     words = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth"}
-    return words.get(value, f"{value}th")
+    if value in words:
+        return words[value]
+    teen = value % 100 in (11, 12, 13)
+    return f"{value}{'th' if teen else {1: 'st', 2: 'nd', 3: 'rd'}.get(value % 10, 'th')}"

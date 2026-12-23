@@ -520,9 +520,18 @@ def test_model_page_gives_the_contrasts_under_other_choices(pages: dict[str, str
     other = heavy.loc["the other specification at its own best penalty"]
     assert f"it puts the reference crash at {_fmt_pct(other.base_probability)}" in text
     assert "a choice made after results on every year had been seen" in text
+    # The range the page gives is that of every ratio it prints: the variants' and those of the
+    # refits on the earlier and the later years, which lie outside the variants' range.
+    refits = _table("sev_stability").set_index(["base", "input", "level"]).sort_index()
+    refits = refits.loc[("interurban", "users", "heavy_vehicle")].set_index("subset").ratio
+    ratios = [*heavy.ratio, *refits[["2010-2016", "2017-2023"]]]
+    assert min(ratios) < heavy.ratio.min()
     assert (
-        f"from {heavy.ratio.min():.2f} to {heavy.ratio.max():.2f} times" in text
-        and 1.75 <= heavy.ratio.min() <= heavy.ratio.max() <= 2.25
+        "In all these variants, and refitted on either period, the model puts the share with a "
+        f"heavy vehicle at about twice that without, from {min(ratios):.2f} to {max(ratios):.2f} "
+        "times."
+        in text
+        and 1.75 <= min(ratios) <= max(ratios) <= 2.25
     )
     additive = _table("sev_additivity").set_index(["zone", "vulnerable_user"])
     urban = additive.loc[("urban", True)]
@@ -680,6 +689,11 @@ def _main(text: str) -> str:
     return html.unescape(text[text.find("<main>") : text.find("</main>")])
 
 
+def _interval(row: pd.Series) -> str:
+    """A share's 95% interval as the pages print it: '15.2–18.5%'."""
+    return f"{_fmt_pct(row.ci_low).removesuffix('%')}–{_fmt_pct(row.ci_high)}"
+
+
 def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
     pages: dict[str, str],
 ) -> None:
@@ -700,7 +714,25 @@ def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
         "about half of the fatal crashes were on conventional roads "
         f"({_fmt_int(conventional.events)} of {_fmt_int(roads.events.sum())})" in text
     )
-    assert f"highest on motorways, {_fmt_pct(motorway.share)} of {_fmt_int(motorway.n)}" in text
+    # Fisher's exact test tells the motorways' share, the highest, apart from the urban streets'
+    # alone, so the page says which of the differences it stands on.
+    from scipy import stats
+
+    def p_value(a: pd.Series, b: pd.Series) -> float:
+        table = [[int(r.events), int(r.n) - int(r.events)] for r in (a, b)]
+        return float(stats.fisher_exact(table)[1])
+
+    street = roads[roads.label == "urban street"].iloc[0]
+    assert motorway.share == roads.share.max() and street.share == roads.share.min()
+    assert p_value(motorway, street) < 0.05
+    assert all(
+        p_value(motorway, roads.loc[r]) >= 0.05 for r in ("Autovia", "Carretera convencional")
+    )
+    assert (
+        f"The share was highest on motorways, {_fmt_pct(motorway.share)} of "
+        f"{_fmt_int(motorway.n)} crashes ({_interval(motorway)}), but with so few crashes it can "
+        f"be told apart only from the share on urban streets ({_fmt_pct(street.share)})" in text
+    )
     # The motorway that switches coding is named with its counts.
     road = _table("cat_road_type_by_road").set_index("road").loc["AP-7"]
     assert (
@@ -711,9 +743,17 @@ def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
         f"conventional road in {_fmt_int(road.conventional_other_years)} of its "
         f"{_fmt_int(road.crashes_other_years)} crashes in the other years" in text
     )
-    # In those years dual carriageways were about level with conventional roads.
+    # In those years a test cannot tell the shares on conventional roads and on dual carriageways
+    # apart, which does not make them the same: the page prints both with their intervals and says
+    # what the numbers cannot tell.
     dual = roads.loc["Autovia"]
-    assert f"about the same share as on dual carriageways ({_fmt_pct(dual.share)})" in text
+    assert p_value(dual, conventional) >= 0.05
+    assert "about the same" not in text
+    assert (
+        f"where {_fmt_pct(conventional.share)} of serious crashes were fatal (95% interval "
+        f"{_interval(conventional)}), against {_fmt_pct(dual.share)} ({_interval(dual)}) on dual "
+        "carriageways, a difference these numbers cannot tell from chance." in text
+    )
     # DGT's coding of the same crashes, from 2016, with the shares and intervals computed from its
     # counts: motorways and dual carriageways both above conventional roads.
     from dgt_stats.microdata.common import wilson
@@ -738,6 +778,17 @@ def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
     assert "21.3% on dual carriageways (18.7–24.2%)" in text
     i, j = list(dgt.index).index("dual carriageway"), list(dgt.index).index("conventional road")
     assert low[i] > high[j]
+    # DGT codes some of these crashes only as "other", most of them in the last year: the page says
+    # how many the comparison leaves out, and the order holds with them on conventional roads.
+    other = years[(years.source == "DGT") & (years.label == "other")].set_index("year").crashes
+    assert other.idxmax() == 2023 and other[2023] > other.sum() / 2
+    assert (
+        f"That leaves out the {_fmt_int(other.sum())} crashes they code in the “other” road group, "
+        f"{_fmt_int(other[2023])} of them in 2023" in text
+    )
+    assert "counted as crashes on conventional roads, they do not change the order." in text
+    merged = dgt.loc[["conventional road", "other"]].sum()
+    assert merged.fatal_crashes / merged.crashes < min(on["motorway"], on["dual carriageway"])
     assert 'href="tables/cat_road_type_by_year.csv"' in pages["catalonia"]
     assert (
         "How the motorways and dual carriageways of 2013–2015 are coded then and in the other "
