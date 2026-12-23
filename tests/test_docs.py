@@ -1357,7 +1357,7 @@ def test_the_severity_note_sets_the_reference_crash_beside_the_records() -> None
     says("reference crash's fatal share would be {}% or {}% instead of {}%", *shares)
 
 
-def test_the_severity_note_gives_how_the_file_codes_surfaces_lighting_and_missing_values() -> None:
+def test_the_documents_give_how_the_catalan_file_codes_surfaces_lighting_and_missing_values():
     from scipy import stats
 
     says = partial(_quotes, SEVERITY, within=REBUILT)
@@ -1371,18 +1371,27 @@ def test_the_severity_note_gives_how_the_file_codes_surfaces_lighting_and_missin
         )
     )
     before, since, dark = rain.loc[:2011].sum(), rain.loc[2012:].sum(), night.sum()
-    says(
-        "in rain, {} of {} in 2010-2011 and {} of {} in 2012-2023 are coded as on a dry surface",
-        *(before.crashes_coded_so, before.crashes, since.crashes_coded_so, since.crashes),
-    )
-    says("dark all year, {} of {} are coded as in daylight", dark.crashes_coded_so, dark.crashes)
     turned, settled = city.loc[2017], city.loc[2018:].sum()
     assert city.loc[:2016].crashes_coded_so.sum() == 0
     assert settled.crashes - settled.crashes_coded_so == 1
-    says(
-        "none is coded as poorly lit up to 2016, {} of {} in 2017 and all but one since",
-        *(turned.crashes_coded_so, turned.crashes),
-    )
+    # The document on the sources gives the same counts beside the file's road types.
+    for name in (SEVERITY, SOURCES):
+        _quotes(
+            name,
+            "in rain, {} of {} in 2010-2011 and {} of {} in 2012-2023 are coded as on a dry "
+            "surface",
+            *(before.crashes_coded_so, before.crashes, since.crashes_coded_so, since.crashes),
+        )
+        _quotes(
+            name,
+            "dark all year, {} of {} are coded as in daylight",
+            *(dark.crashes_coded_so, dark.crashes),
+        )
+        _quotes(
+            name,
+            "none is coded as poorly lit up to 2016, {} of {} in 2017 and all but one since",
+            *(turned.crashes_coded_so, turned.crashes),
+        )
     for group, phrase in (
         (
             since,

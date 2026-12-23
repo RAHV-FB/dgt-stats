@@ -890,6 +890,15 @@ AP-7 is a motorway in 108 of its 108 crashes of 2013-2015 and a conventional roa
 crashes of the other years (`cat_road_type_by_year`, `cat_road_type_by_road`). Compare road types
 only within 2013-2015; the zone fields (`zona`, `D_SUBZONA`) do not change with it.
 
+The same file codes the road surface (`D_SUPERFICIE`) and the lighting (`D_LLUMINOSITAT`)
+unreliably, and in ways that change from one year to another (`sev_condition_coding`). Of its
+interurban crashes in rain, 2 of 134 in 2010-2011 and 462 of 503 in 2012-2023 are coded as on a dry
+surface (`Sec i net`). Of its crashes between 01:00 and 04:59, dark all year, 154 of 1,027 are coded
+as in daylight. Of its night crashes on Barcelona city's lit streets, none is coded as poorly lit up
+to 2016, 65 of 84 in 2017 and all but one since. Neither field is a reliable record of the
+conditions at the crash. The Catalan severity model reads both, and is refitted without them as a
+check ([`SEVERITY_MODEL.md`](SEVERITY_MODEL.md)).
+
 The Barcelona tables are set beside DGT's records of the city, municipality `08019` in
 `COD_MUNICIPIO`, in totals by month, each source under its own definitions (`bcn_vs_dgt_month`,
 written by `microdata.crosssource.barcelona_vs_dgt`). The field descriptions on Open Data BCN name
