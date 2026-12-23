@@ -521,6 +521,51 @@ def test_a_closed_list_of_the_crash_explorer_shows_every_choice_whole(
     page.close()
 
 
+# Each label of the chart that a line of its scale crosses or comes within a pixel of, with what
+# keeps the line off the words: whether the label is drawn later, and its outline.
+CROSSED_LABELS = """() => {
+  const marks = Array.from(document.querySelectorAll(".tool-svg .grid, .tool-svg .mark"));
+  const page = getComputedStyle(document.body).backgroundColor;
+  return Array.from(document.querySelectorAll(".tool-svg .label")).map((label) => {
+    const box = label.getBoundingClientRect();
+    const crossing = marks.filter((mark) => {
+      const line = mark.getBoundingClientRect();
+      return line.left <= box.right + 1 && line.right >= box.left - 1
+        && line.top < box.bottom && line.bottom > box.top;
+    });
+    const drawn = getComputedStyle(label);
+    return {
+      text: label.textContent,
+      crossed: crossing.length,
+      above: crossing.every((mark) =>
+        mark.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING),
+      outlined: drawn.paintOrder.startsWith("stroke") && drawn.stroke === page
+        && parseFloat(drawn.strokeWidth) >= 4,
+    };
+  });
+}"""
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("slug", ["driver-risk", "crash-explorer"])
+def test_no_line_of_the_scale_runs_through_a_label_on_a_phone(
+    browser, server, slug, scheme
+) -> None:
+    page, errors = _open(browser, server, slug, PHONE, scheme)
+    states = {
+        "driver-risk": [("mode", "age"), ("mode", "sex")],
+        "crash-explorer": [("by", "region"), ("by", "type")],
+    }
+    for control, value in states[slug]:
+        page.select_option(f"[name='{control}']", value)
+        labels = page.evaluate(CROSSED_LABELS)
+        assert any(label["crossed"] for label in labels), (control, value)
+        for label in labels:
+            assert not label["crossed"] or (label["above"] and label["outlined"]), label
+    assert not errors
+    page.close()
+
+
 def test_no_heading_of_the_controls_repeats_the_label_under_it(browser, server) -> None:
     # A screen reader reads a group's heading before its first control, so one that repeats the
     # control's label is heard twice.
