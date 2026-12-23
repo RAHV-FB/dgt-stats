@@ -4011,8 +4011,9 @@ def test_since_2019_says_what_a_step_in_one_citys_records_does_to_the_admissions
     low, high = per_resident * np.exp(-half), per_resident * np.exp(half)
     assert 1 <= low < 1.01
     assert (
-        "Part of that fall is in how the records were made. In 2019 the people admitted per crash "
-        f"in Madrid city's records drop by {pct(fall, 0)}, while the number of crashes holds "
+        "Part of the fall over 2013–2019 is in how the records were made. In 2019 the people "
+        "admitted per crash in Madrid city's records drop by "
+        f"{pct(fall, 0)}, while the number of crashes holds "
         "(coding breaks); had the city kept its rate of 2018, Spain's admissions would have fallen "
         f"by {pct(-change_without)} a year rather than {pct(-change)}. The step widens an ordinary "
         f"year's variation too: without it the variance is {spread_without:.1f} times what pure "
