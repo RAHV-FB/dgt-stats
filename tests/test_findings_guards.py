@@ -271,11 +271,6 @@ OWN: list[Case] = [
         "motorcycles still lead by far on the kilometres of the one later year",
     ),
     (
-        findings._vehicles,
-        [_motorcycles_by_another_method("ratio_per_bn_km_low", 4.9)],
-        "on the kilometres DGT estimated by another method, motorcycles lead by less",
-    ),
-    (
         findings._circumstances,
         [_odds("pedestrian struck", "or_low", 0.9)],
         "a pedestrian struck raises the odds of a death clearly",
@@ -716,6 +711,12 @@ LEFT_TO_THE_PAGE: list[Case] = [
         findings._vehicles,
         [_vehicle("moped", "fatal_involvement_per_100k_vehicles", 90.0)],
         "buses and heavy trucks lead per vehicle, and each ranks lower per kilometre",
+    ),
+    (
+        findings._vehicles,
+        [_motorcycles_by_another_method("ratio_per_bn_km_low", 4.9)],
+        "on the kilometres of the exercises made by another method, motorcycles' ratio to cars is "
+        "lower than in the year compared here, and still far above one",
     ),
     # 7. The recorded factors
     (

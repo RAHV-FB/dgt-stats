@@ -503,7 +503,9 @@ def _vehicles() -> list[str]:
     # by a wide margin", "the heavy truck's fatal share against a car's is highest in the year
     # compared here and still a severity excess over the years", "most deaths in heavy-truck fatal
     # crashes are outside the truck". The answer: "buses and heavy trucks lead per vehicle, and
-    # each ranks lower per kilometre".
+    # each ranks lower per kilometre". The limit: "on the kilometres of the exercises made by
+    # another method, motorcycles' ratio to cars is lower than in the year compared here, and still
+    # far above one".
     _require(
         "vehicles",
         {
@@ -531,8 +533,6 @@ def _vehicles() -> list[str]:
             "truck in a fatal crash, so most who died were outside it.",
         ),
     ]
-    # The page checks that the ratios on the kilometres DGT estimated by another method are lower
-    # than in the year compared, and still far above one.
     return _section(
         6,
         "Which vehicles are in the most fatal crashes?",
