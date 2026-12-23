@@ -137,8 +137,8 @@ def _deaths() -> str:
             == end
             and float(alone.annual_change) > 0
             and float(alone.annual_change_low) < 0 < float(alone.annual_change_high),
-            # DGT estimated the deaths within 30 days of the first years from those within 24
-            # hours, and counts them since.
+            # DGT estimated the first years' deaths after the first 24 hours, and counts them
+            # since.
             "the first year's deaths are DGT's estimate and the steep fall's end is counted": first
             < DEATHS_30D_COUNTED_FROM
             <= end,

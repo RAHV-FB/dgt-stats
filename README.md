@@ -30,7 +30,7 @@ causal. The national data reconcile with DGT's published totals.
    [Long-run trends](https://rahv-fb.github.io/dgt-stats/long-run.html).
 2. **Which roads are deadliest per kilometre driven?** Conventional roads, much more than motorways
    and autovías. The comparison covers the interurban networks whose traffic is measured, so it says
-   nothing of urban streets and municipal roads.
+   nothing of urban streets, urban crossings and municipal roads.
    [Road types](https://rahv-fb.github.io/dgt-stats/long-run.html#road-types).
 3. **When in the year are deaths highest?** In July, August and September, even per tonne of road
    fuel sold. Whether summer is riskier per kilometre is unknown: the monthly measures that stand in
@@ -141,7 +141,8 @@ no merged crash database.
   summaries' published figures, which check the survey processing, and the 2024 summary's distances,
   which check the distance model; and the 2025 fieldwork dates, which set the seasonal part of the
   kilometre-coverage ranges. Definitions are typed too: the public-holiday calendars that separate
-  working days, and the year from which DGT has counted deaths within 30 days (2011).
+  working days, the years in which DGT revised its estimates of the deaths after the first 24 hours
+  (1997 and 2001), and the year from which it has counted them (2011).
 - **Every rate names its denominator**, and the denominator is stated with what it misses.
 - **The Catalan severity model is kept because it was tested.** It is compared with simple tables on
   later records it has not seen, and ranks fatal crashes better than they do, except on roads

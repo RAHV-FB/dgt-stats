@@ -252,9 +252,11 @@ OWN: list[Case] = [
             set_rows(
                 "road_class_risk",
                 {"year": 2017, "road_class": "conventional"},
-                "deaths_per_bn_km",
-                lambda row: row.deaths_per_bn_km / 2,
+                column,
+                lambda row, column=column: row[column] / 2,
             )
+            # Both of the year's rates: without and with the deaths on urban crossings.
+            for column in ("deaths_per_bn_km", "deaths_per_bn_km_with_crossings")
         ],
         "conventional roads have at least three times the deaths per km of motorways",
     ),

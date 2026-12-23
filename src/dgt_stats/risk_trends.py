@@ -125,8 +125,8 @@ def annual_outcomes() -> pd.DataFrame:
 
     With injury crashes on interurban roads and in towns (``crashes_interurban``, ``crashes_urban``: recorded
     urban crashes rose in steps that the national count inherits), and deaths within 24 hours
-    (``deaths_24h``: counted directly by the police in every year, whereas DGT estimated the 30-day
-    deaths of 1993–2010 from them with correction factors).
+    (``deaths_24h``: counted directly by the police in every year, whereas DGT estimated the later
+    deaths of 1993–2010 from the people admitted to hospital).
 
     The hospitalised are also split by zone (``hospitalised_interurban``, ``hospitalised_urban``,
     from the monthly sheets) and by the vehicle of the admitted driver or passenger (the yearbook's
@@ -947,14 +947,30 @@ LONG_RUN_MEASURES: dict[str, tuple[str | None, str, int, str, str]] = {
 }
 
 
-# Deaths within 24 hours are counted by the police in every year. DGT estimated the 30-day deaths of
-# 1993–2010 from them with correction factors and has counted 30-day deaths by matching records
-# with the death register since 2011, so the long-run trends are refitted on them as a check.
+# Deaths within 24 hours are counted by the police in every year, so the long-run trends are
+# refitted on them as a check. The deaths between then and 30 days after the crash DGT estimated for
+# 1993–2010 and has counted since 2011.
+#
+# The estimates are percentages of the people admitted to hospital, by zone and road user, that
+# came from following up samples of them. They were first used in 1993 and replaced twice, for the
+# crashes of 1997 and again for those of 2001: DGT, Anuario estadístico de accidentes 2001, page 4
+# of the PDF,
+# https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Anuario-Estadistico-de-Accidentes/Anuario-estadistico-de-accidentes-2001.pdf
+# The method is in the Order of 18 February 1993 (BOE 47 of 24 February 1993, annex 1, 4.5,
+# https://www.boe.es/boe/dias/1993/02/24/pdfs/A06016-06020.pdf), in DGT's Anuario de accidentes 2025
+# (pages 1 and 6) and in the Health Ministry's EMAT-30 study of 2004 (page 23, table 2,
+# https://www.sanidad.gob.es/ciudadanos/accidentes/docs/morAccTrafico.pdf). None of them says
+# that the percentages multiply the people admitted: the Order and the yearbook of 2001 speak of a
+# factor on the deaths within 24 hours. The archived series shows that they do: outside towns the
+# deaths added are a steady share of the people admitted, which steps in both years below, while
+# their ratio to the deaths within 24 hours drifts (``tests/test_risk_trends.py``). The study takes
+# the years and none of the percentages.
 DEATHS_30D = "deaths_30d"
 DEATHS_24H = "deaths_24h"
-# The first year whose 30-day deaths DGT counted by matching crash records with the death register
-# rather than estimating them from 24-hour deaths (DGT, Anuario estadístico de accidentes 2014,
-# annex II, "Metodología revisada para el cálculo de fallecidos a 30 días").
+DEATHS_30D_FACTORS_REVISED = (1997, 2001)
+# The first year whose 30-day deaths DGT counted, from the mortality records (DGT, Anuario
+# estadístico de accidentes 2014, annex II, "Metodología revisada para el cálculo de fallecidos a
+# 30 días"; Anuario de accidentes 2025, page 265).
 DEATHS_30D_COUNTED_FROM = 2011
 DEATHS_LABELS = {DEATHS_30D: "within 30 days", DEATHS_24H: "within 24 hours"}
 

@@ -1,3 +1,5 @@
+from itertools import combinations, pairwise
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -67,6 +69,41 @@ def test_annual_panel_has_every_denominator_where_its_source_runs() -> None:
     # Plausibility of the magnitudes, so a unit slip cannot pass silently.
     assert 45e6 < panel.loc[2024, "residents"] < 52e6
     assert 20e6 < panel.loc[2024, "road_fuel_tonnes"] < 40e6
+
+
+@pytestmark_data
+def test_the_deaths_dgt_estimated_change_with_the_admissions_where_it_revised_its_factors() -> None:
+    """Until 2010 DGT added to the deaths within 24 hours a percentage of the people admitted to
+    hospital, by zone. In its own series the deaths added are, per person admitted, all but level
+    between the two years in which the study says DGT revised the percentages, and no other two
+    years split the estimated ones as well; from the year it counts them the share moves freely."""
+    monthly = io_tables.read_table("series_monthly")
+    yearly = monthly.groupby(["zone", "metric", "year"]).value.sum(min_count=12).unstack("metric")
+    added = yearly.deaths_30d - yearly.deaths_24h
+    first, counted = risk_trends.FIRST_YEAR, risk_trends.DEATHS_30D_COUNTED_FROM
+
+    def stretches(share: pd.Series, revised: tuple[int, ...]) -> list[pd.Series]:
+        return [share.loc[a : b - 1] for a, b in pairwise((first, *revised, counted))]
+
+    def scatter(share: pd.Series, revised: tuple[int, ...]) -> float:
+        return sum(((part - part.mean()) ** 2).sum() for part in stretches(share, revised))
+
+    for zone in ("interurban", "urban"):
+        share = (added / yearly.hospitalised_30d).loc[zone]
+        pairs = combinations(range(first + 1, counted), 2)
+        best = min(pairs, key=lambda revised: scatter(share, revised))
+        assert best == risk_trends.DEATHS_30D_FACTORS_REVISED, zone
+        assert share.loc[counted:].max() > 1.5 * share.loc[counted:].min(), zone
+
+    def widest(share: pd.Series) -> float:
+        parts = stretches(share, risk_trends.DEATHS_30D_FACTORS_REVISED)
+        return max(part.max() / part.min() - 1 for part in parts)
+
+    # Outside towns, set against the deaths within 24 hours, the deaths added are far from level:
+    # they were not estimated from those.
+    outside_towns = added.loc["interurban"]
+    assert widest(outside_towns / yearly.hospitalised_30d.loc["interurban"]) < 0.02
+    assert widest(outside_towns / yearly.deaths_24h.loc["interurban"]) > 0.2
 
 
 @pytestmark_data

@@ -877,8 +877,9 @@ TABLES: dict[str, Table] = {
         {
             "year": "Calendar year.",
             "deaths_30d": "Deaths within 30 days: counted from "
-            f"{risk_trends.DEATHS_30D_COUNTED_FROM}; before then DGT estimated them from the "
-            "deaths within 24 hours with correction factors.",
+            f"{risk_trends.DEATHS_30D_COUNTED_FROM}; before then DGT estimated those after the "
+            "first 24 hours as percentages of the people admitted to hospital, revised in "
+            f"{_years(risk_trends.DEATHS_30D_FACTORS_REVISED)}.",
             "hospitalised_30d": "People admitted to hospital for more than 24 hours, counted "
             "at 30 days.",
             "crashes": "Injury crashes.",
@@ -1052,6 +1053,12 @@ TABLES: dict[str, Table] = {
             "injury_crashes": "Injury crashes there (the placeholder records counted as none).",
             "deaths_per_bn_km": "deaths per billion vehicle-km; empty for other.",
             "injury_crashes_per_bn_km": "injury_crashes per billion vehicle-km; empty for other.",
+            "deaths_urban_crossings": "Deaths within 30 days on the class's roads of those owners "
+            "where they run through a town (DGT's zone 2, urban crossings; the rondes read as "
+            "interurban left out). They are not in deaths: the Ministry does not say whether its "
+            "kilometres include those stretches.",
+            "deaths_per_bn_km_with_crossings": "(deaths + deaths_urban_crossings) per billion "
+            "vehicle-km: the rate if they do; empty for other.",
         },
     ),
     "road_class_other_roads": Table(

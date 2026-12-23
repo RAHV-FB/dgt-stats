@@ -78,6 +78,18 @@ def _year_list(years: list[int]) -> str:
     return _join([str(year) for year in years])
 
 
+def _thirty_day_deaths(first: int) -> str:
+    """How DGT got the deaths after the first 24 hours before it counted them: a sentence without
+    its stop. ``risk_trends`` gives the sources."""
+    return (
+        f"For {first} to {risk_trends.DEATHS_30D_COUNTED_FROM - 1}, DGT estimated the deaths "
+        "between 24 hours and 30 days after the crash as percentages of the people admitted to "
+        "hospital, by zone and road user, taken from follow-up studies of samples of them and "
+        f"revised in {_year_list(list(risk_trends.DEATHS_30D_FACTORS_REVISED))}; since "
+        f"{risk_trends.DEATHS_30D_COUNTED_FROM} it has counted them"
+    )
+
+
 def _off(ratio: float) -> str:
     """How far a ratio to trend lies from 1, as an unsigned percentage."""
     return _fmt_pct(abs(float(ratio) - 1), 0)
@@ -602,6 +614,16 @@ def _facts() -> SimpleNamespace:
     road_high = road_deaths * math.exp(risk_trends.NORMAL_QUANTILE * road_log_se)
     all_roads = roads.pivot(index="year", columns="road_class", values="deaths_per_bn_km")
     road_years = all_roads.conventional / all_roads.motorway
+    # The deaths on the same networks' urban crossings, in neither rate because the Ministry does
+    # not say whether its kilometres include those stretches, and how far counting them would
+    # raise the ratio.
+    crossing_deaths = roads.pivot(
+        index="year", columns="road_class", values="deaths_urban_crossings"
+    )
+    with_crossings = roads.pivot(
+        index="year", columns="road_class", values="deaths_per_bn_km_with_crossings"
+    )
+    crossing_rise = with_crossings.conventional / with_crossings.motorway / road_years - 1
     # The Catalan records' crashes on numbered roads coded as on urban crossings, far fewer in the
     # latest records than before by the rule read on every year
     # (``dgt_coding.urban_crossing_falls``).
@@ -872,6 +894,10 @@ def _facts() -> SimpleNamespace:
         "in the road-type comparison's last year the Catalan records code far fewer crashes on "
         "numbered roads as on urban crossings than before": crossing_year == road_year
         and bool(crossing_falls.loc[road_year, "flagged"]),
+        "deaths on urban crossings lie almost all on conventional roads, and counting them would "
+        "raise the road-type ratio a little in every year": float(crossing_deaths.motorway.max())
+        <= 0.1 * float(crossing_deaths.conventional.min())
+        and 0 < float(crossing_rise.min()) <= float(crossing_rise.max()) < 0.05,
         "conventional roads have more crashes per km, more of them deadly, crashes the larger "
         "factor": road_crashes > road_deadly > 1,
         "crashes with several deaths widen the interval of the road-type ratio": road_log_se
@@ -1467,11 +1493,8 @@ def page_long_run(captions: dict[str, str]) -> str:
     )
 
     body += limitation(
-        f"DGT estimated the 30-day deaths of {f.first} to "
-        f"{risk_trends.DEATHS_30D_COUNTED_FROM - 1} from deaths within 24 hours, with correction "
-        f"factors; since {risk_trends.DEATHS_30D_COUNTED_FROM} it has counted them. Refitted on "
-        "deaths within 24 hours, which the police count directly throughout, the trends turn in "
-        "the same years."
+        f"{_thirty_day_deaths(f.first)}. Refitted on deaths within 24 hours, which the police "
+        "count directly throughout, the trends turn in the same years."
     )
     body += downloads(
         [
@@ -1740,9 +1763,15 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_int(f.coded_other_deaths)} deaths coded “other” in those years, "
         f"{_fmt_int(f.coded_other_numbered)} were on numbered roads, "
         f"{_fmt_int(f.coded_other_basque)} of them in the {BASQUE_COUNTRY}.</p>"
-        f"<p>DGT estimated the 30-day deaths of {first} to "
-        f"{risk_trends.DEATHS_30D_COUNTED_FROM - 1} from deaths within 24 hours, with "
-        f"correction factors, and has counted them since {risk_trends.DEATHS_30D_COUNTED_FROM} "
-        "by matching crash records with the register of deaths.</p>"
+        "<p>Deaths on urban crossings, where the roads of the measured networks run through a "
+        "town, are in none of the rates per measured kilometre: "
+        f"{_fmt_int(f.crossing_deaths.conventional.min())} to "
+        f"{_fmt_int(f.crossing_deaths.conventional.max())} a year on conventional roads in "
+        f"{int(f.road_years.index.min())}–{int(f.road_years.index.max())}. The Ministerio de "
+        "Transportes does not say whether its kilometres include those stretches. If they do, the "
+        "rates are too low, and counting those deaths would raise the ratio of conventional roads "
+        f"to motorways by {_fmt_pct(f.crossing_rise.min())} to {_fmt_pct(f.crossing_rise.max())} "
+        '(<a href="tables/road_class_risk.csv">road types per measured kilometre</a>).</p>'
+        f"<p>{_thirty_day_deaths(first)} from the mortality records.</p>"
     )
     return body

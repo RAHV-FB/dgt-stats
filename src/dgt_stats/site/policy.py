@@ -196,7 +196,7 @@ def _facts() -> SimpleNamespace:
     peaks = transitions.peak_month.dropna().astype(int)
     segments = _long_run_numbers()["segments"].query("measure == 'count'")
     steep = segments[(segments.start <= it.date.year) & (segments.end > it.date.year)].iloc[0]
-    # DGT estimated 30-day deaths from 24-hour deaths before this year.
+    # Before this year DGT estimated the deaths after the first 24 hours.
     counted_from = risk_trends.DEATHS_30D_COUNTED_FROM
     extended = sensitivity.loc["long"]
     # The window starts: every January from the first of the series to the last whose months
@@ -582,9 +582,9 @@ def page_policy(captions: dict[str, str]) -> str:
         f"specification tried, and the twelve-month comparisons, are in the {notes_link}.</p>"
     )
     body += limitation(
-        f"DGT estimated the deaths within 30 days of every month in the window, "
-        f"{_month(it.pre_start)} to {_month(it.post_end)}, from deaths within 24 hours, with "
-        f"correction factors; it has counted them only since {f.counted_from}."
+        f"In every month of the window, {_month(it.pre_start)} to {_month(it.post_end)}, DGT "
+        "estimated the deaths after the first 24 hours from the people admitted to hospital; it "
+        f"has counted them only since {f.counted_from}."
     )
     body += downloads(
         [
@@ -718,8 +718,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(abs(float(f.steep.annual_change)), 0)} a year anyway.</p>"
         f"<p>The window ends before the Penal Code reform of {_month(it.second_break)}. Extended "
         f"to {_month(it.long_post_end)} with a second step at the reform, the weighted step is "
-        f"{_interval(extended, 'level')}. DGT estimated 30-day deaths from 24-hour deaths until "
-        f"{f.counted_from - 1}, which the fitted window rests on.</p>"
+        f"{_interval(extended, 'level')}. DGT estimated the deaths after the first 24 hours from "
+        f"the people admitted to hospital until {f.counted_from - 1}, and every month of the "
+        "fitted window rests on those estimates.</p>"
     )
     rows = [
         (_specification_label(variant, str(row.label)), row)

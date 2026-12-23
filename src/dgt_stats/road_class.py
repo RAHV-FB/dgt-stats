@@ -55,11 +55,12 @@ interurban roads, as every other year codes them (:func:`dgt_coding.read_as_inte
 the share of interurban deaths outside the measured networks reads too); inside the city the
 records name no crash on them after October 2025, and those cannot be told from other crashes.
 One mismatch is left: crashes on these kinds of road recorded in the urban zone (urban crossings)
-are in neither numerator, while whether their kilometres are in the table is not stated; they are
-a few dozen deaths a year, almost all on conventional roads. In 2025 the Catalan records code fewer of their
-crashes on numbered roads as on urban crossings than any year since 2020, and no rule can tell
-which of the crashes they code as interurban were on one (``dgt_audit_recodings``). The 14 Catalan
-records of 2025 with placeholders for the crash's circumstances
+are in neither numerator, while whether their kilometres are in the table is not stated.
+:func:`class_risk` gives their deaths, a few dozen a year and almost all on conventional roads, and
+the deaths per kilometre with them. In 2025 the Catalan records code fewer of their crashes on
+numbered roads as on urban crossings than any year since 2020, and no rule can tell which of the
+crashes they code as interurban were on one (``dgt_audit_recodings``). The 14 Catalan records of
+2025 with placeholders for the crash's circumstances
 (:func:`dgt_coding.placeholder_records`) count as deaths and not as crashes: their deaths count in
 the class of the road they are coded to, and they count as no injury crash. Three of them name a
 numbered road, and the other eleven, which name none, are off the measured networks or urban.
@@ -211,6 +212,16 @@ def measured_crashes(years) -> pd.DataFrame:
     return frame[keep].copy()
 
 
+def crossing_crashes(years) -> pd.DataFrame:
+    """The crashes on urban crossings of the measured networks (:func:`km_coverage`) in ``years``,
+    less those on Barcelona's rondes that :func:`measured_crashes` reads as interurban."""
+    frame = crashes()
+    zone = pd.to_numeric(frame.ZONA, errors="coerce")
+    crossing = zone.eq(dgt_coding.URBAN_CROSSING_ZONE).fillna(False).to_numpy(dtype=bool)
+    keep = frame.ANYO.isin(years) & crossing & ~frame.interurban & frame.in_km_coverage
+    return frame[keep].copy()
+
+
 def class_risk() -> pd.DataFrame:
     """Deaths and injury crashes per billion vehicle-km, motorways against conventional roads.
 
@@ -221,12 +232,23 @@ def class_risk() -> pd.DataFrame:
     (:func:`dgt_coding.placeholder_records`) counting as deaths and not as crashes;
     ``deaths_squared_sum`` adds up the square of each record's
     deaths, which estimates the variance of the death count when one crash can kill several
-    people. A third row a year (:data:`OTHER_CLASS`) counts the crashes on the same
+    people. ``deaths_urban_crossings`` are the deaths on the same kinds of road where the networks
+    run through a town (:func:`crossing_crashes`), in no numerator because the Ministry does not say
+    whether its kilometres include those stretches; ``deaths_per_bn_km_with_crossings`` is the rate
+    with them. A third row a year (:data:`OTHER_CLASS`) counts the crashes on the same
     networks' other kinds of road, which are in neither class and have no kilometres.
     """
     traffic = io_traffic.read_road_traffic().set_index("year")
+
+    def risk_class(frame: pd.DataFrame) -> pd.Series:
+        return frame.kind_of_road.map(RISK_CLASS_OF).astype("object").fillna(OTHER_CLASS)
+
+    crossings = crossing_crashes(traffic.index)
+    crossing_deaths = (
+        crossings.TOTAL_MU30DF.astype(float).groupby([crossings.ANYO, risk_class(crossings)]).sum()
+    )
     frame = measured_crashes(traffic.index)
-    frame["risk_class"] = frame.kind_of_road.map(RISK_CLASS_OF).astype("object").fillna(OTHER_CLASS)
+    frame["risk_class"] = risk_class(frame)
     frame["deaths"] = frame.TOTAL_MU30DF.astype(float)
     frame["deaths_squared"] = frame.deaths**2
     counts = frame.groupby(["ANYO", "risk_class"]).agg(
@@ -241,7 +263,7 @@ def class_risk() -> pd.DataFrame:
             label = RISK_CLASSES[key]
         else:
             billion_km, label = np.nan, OTHER_CLASS_LABEL
-        deaths = float(row.deaths)
+        deaths, crossing = float(row.deaths), float(crossing_deaths.get((year, key), 0.0))
         records.append(
             {
                 "year": int(year),
@@ -253,6 +275,8 @@ def class_risk() -> pd.DataFrame:
                 "injury_crashes": float(row.injury_crashes),
                 "deaths_per_bn_km": deaths / billion_km,
                 "injury_crashes_per_bn_km": float(row.injury_crashes) / billion_km,
+                "deaths_urban_crossings": crossing,
+                "deaths_per_bn_km_with_crossings": (deaths + crossing) / billion_km,
             }
         )
     # Alphabetical: conventional, motorway, then the other kinds of road.

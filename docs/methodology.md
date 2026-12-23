@@ -36,8 +36,8 @@ universes and samples, from Table 1 of the survey's technical document of May 20
 and 2025 executive summaries' published figures, which check the survey processing, and the 2024
 summary's distances, which check the distance model; and the 2025 fieldwork dates, which set the
 seasonal part of the kilometre-coverage ranges. Definitions are typed too: the public-holiday
-calendars that separate working days, and the year from which DGT has counted deaths within 30
-days, 2011.
+calendars that separate working days, the years in which DGT revised its estimates of the deaths
+after the first 24 hours, 1997 and 2001, and the year from which it has counted them, 2011.
 
 ## Units and records
 
@@ -282,6 +282,10 @@ keeps its owner code, and in 2025 they name no road for more Catalan interurban 
 year before: all 16 Catalan deaths the share counts outside the networks that year are on such
 roads, and were they all on numbered roads, the share would be 6.1% rather than 7.3%, which would
 move the 2025 comparison 0.7% higher rather than 0.7% lower, still inside the trend's range.
+Deaths on urban crossings, where the roads of these networks run through a town, are in none of the
+rates per measured kilometre: 20 to 34 a year on conventional roads in 2016-2025. The Ministry does
+not say whether its kilometres include those stretches. If they do, counting the deaths would raise
+the ratio of conventional roads to motorways by 2.4% to 3.8% (`road_class.crossing_crashes`).
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over every year from 2014 to

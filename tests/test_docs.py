@@ -549,10 +549,31 @@ def test_the_readme_s_answers_agree_with_the_tables() -> None:
         round(100 * apart.relative_gap.max()),
     )
     says(f"the EMEF's {WORDS[len(exposure.CONTEMPORARY_YEARS)]} latest editions")
-    counted = risk_trends.DEATHS_30D_COUNTED_FROM
-    says("the year from which DGT has counted deaths within 30 days ({})", counted)
-    _quotes(METHODS, "from which DGT has counted deaths within 30 days, {}.", counted)
-    _quotes(CONTRACT, "from the deaths within 24 hours, {}, from annex II of its yearbook", counted)
+    revised, counted = risk_trends.DEATHS_30D_FACTORS_REVISED, risk_trends.DEATHS_30D_COUNTED_FROM
+    says(
+        "the years in which DGT revised its estimates of the deaths after the first 24 hours ({} "
+        "and {}), and the year from which it has counted them ({}).",
+        *revised,
+        counted,
+    )
+    _quotes(
+        METHODS,
+        "the years in which DGT revised its estimates of the deaths after the first 24 hours, {} "
+        "and {}, and the year from which it has counted them, {}.",
+        *revised,
+        counted,
+    )
+    _quotes(
+        CONTRACT,
+        "the years in which DGT revised the percentages of the people admitted to hospital by "
+        "which it estimated them, {} and {}, from its yearbook of 2001, and the year from which it "
+        "has counted them, {}, from annex II of its yearbook of 2014. The study takes the years, "
+        "not the percentages.",
+        *revised,
+        counted,
+    )
+    for name in (README, METHODS, CONTRACT):
+        assert "correction factor" not in (paths.PROJECT_ROOT / name).read_text(encoding="utf-8")
 
 
 def test_the_readme_s_answers_without_a_number_agree_with_the_tables() -> None:
@@ -563,6 +584,9 @@ def test_the_readme_s_answers_without_a_number_agree_with_the_tables() -> None:
     )
     assert (per_km.conventional > 2 * per_km.motorway).all()
     says("Conventional roads, much more than motorways and autovías.")
+    # Three kinds of road are in neither rate: towns' streets, the networks' stretches through a
+    # town and the municipal roads.
+    says("so it says nothing of urban streets, urban crossings and municipal roads.")
     for _, months in _table("season_month_effects").groupby("exposure"):
         assert set(months.nlargest(3, "rate_ratio").month) == {7, 8, 9}
     says("In July, August and September, even per tonne of road fuel sold.")
@@ -682,6 +706,27 @@ def test_the_methods_give_the_windows_of_the_long_run_and_the_seasons() -> None:
     first, end = risk_trends.SCATTER_YEARS
     says("set against their own {}-{} trend continued", first, end)
     says(f"over every earlier stretch of {WORDS[end - first + 1]} years")
+    # The deaths on the measured networks' urban crossings, in none of the rates, and what counting
+    # them would add to the ratio of the two road types.
+    roads = _table("road_class_risk").pivot(index="year", columns="road_class")
+    crossings = roads.deaths_urban_crossings.conventional
+    ratio = roads.deaths_per_bn_km.conventional / roads.deaths_per_bn_km.motorway
+    counted = roads.deaths_per_bn_km_with_crossings
+    raised = 100 * (counted.conventional / counted.motorway / ratio - 1)
+    says(
+        "are in none of the rates per measured kilometre: {} to {} a year on conventional roads in "
+        "{}-{}.",
+        crossings.min(),
+        crossings.max(),
+        *_ends(crossings.index),
+    )
+    says(
+        "The Ministry does not say whether its kilometres include those stretches. If they do, "
+        "counting the deaths would raise the ratio of conventional roads to motorways by {}% to "
+        "{}%",
+        raised.min(),
+        raised.max(),
+    )
     assert max(seasonality.PROFILE_YEARS) == last
     says(
         "from {} to the last year of the yearbook series except the pandemic years {} and {} (with "

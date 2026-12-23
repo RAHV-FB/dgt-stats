@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -154,6 +155,12 @@ def test_risk_numerator_covers_the_owners_the_kilometres_cover() -> None:
     assert set(other.index) == set(classes.year)
     assert other.billion_vehicle_km.isna().all() and other.deaths_per_bn_km.isna().all()
     assert (other.deaths < 0.05 * classes.groupby("year").deaths.sum()).all()
+    # The deaths where the same roads run through a town are counted beside the rate, not in it.
+    with_crossings = classes.deaths + classes.deaths_urban_crossings
+    assert np.allclose(
+        classes.deaths_per_bn_km_with_crossings, with_crossings / classes.billion_vehicle_km
+    )
+    assert other.deaths_per_bn_km_with_crossings.isna().all()
     assert set(risk.columns) == {
         "year",
         "road_class",
@@ -164,7 +171,31 @@ def test_risk_numerator_covers_the_owners_the_kilometres_cover() -> None:
         "injury_crashes",
         "deaths_per_bn_km",
         "injury_crashes_per_bn_km",
+        "deaths_urban_crossings",
+        "deaths_per_bn_km_with_crossings",
     }
+
+
+@traffic
+def test_the_deaths_on_urban_crossings_are_counted_by_the_rule_of_the_networks() -> None:
+    """The deaths left out of the rates because the Ministry does not say whether its kilometres
+    include the stretches where its networks run through a town."""
+    risk = road_class.class_risk().set_index(["year", "road_class"])
+    years = sorted(set(risk.index.get_level_values("year")))
+    crossings = road_class.crossing_crashes(years)
+    assert set(crossings.ZONA.astype(int)) == {dgt_coding.URBAN_CROSSING_ZONE}
+    assert not crossings.interurban.any() and crossings.in_km_coverage.all()
+    # None of them is in a numerator, and every row of the table holds its own.
+    assert crossings.index.intersection(road_class.measured_crashes(years).index).empty
+    assert risk.deaths_urban_crossings.sum() == crossings.TOTAL_MU30DF.sum()
+    # A few dozen a year, almost all on conventional roads; by the owner's code alone the Catalan
+    # and Basque ones on numbered roads would be missed.
+    conventional = risk.deaths_urban_crossings.xs("conventional", level="road_class")
+    assert conventional.between(15, 50).all()
+    assert risk.deaths_urban_crossings.xs("motorway", level="road_class").max() <= 2
+    owners = pd.to_numeric(crossings.TITULARIDAD_VIA, errors="coerce")
+    by_owner = crossings[owners.isin(road_class.KM_COVERAGE_OWNERS)]
+    assert by_owner.TOTAL_MU30DF.sum() < crossings.TOTAL_MU30DF.sum()
 
 
 @traffic

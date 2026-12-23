@@ -814,6 +814,25 @@ LONG_RUN: list[Case] = [
         ],
         "conventional roads have more crashes per km, more of them deadly, crashes the larger",
     ),
+    # The deaths where the measured networks run through a town, in neither rate.
+    (
+        long_run._facts,
+        [set_rows("road_class_risk", {"road_class": "motorway"}, "deaths_urban_crossings", 12.0)],
+        "deaths on urban crossings lie almost all on conventional roads",
+    ),
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "road_class_risk",
+                {"year": last, "road_class": "conventional"},
+                "deaths_per_bn_km_with_crossings",
+                lambda row: 1.2 * row.deaths_per_bn_km,
+            )
+        ],
+        "deaths on urban crossings lie almost all on conventional roads, and counting them would "
+        "raise the road-type ratio a little in every year",
+    ),
 ]
 
 
@@ -1737,8 +1756,8 @@ def test_a_headline_claim_stops_its_page_when_its_table_no_longer_holds_it(
 
 
 def test_the_home_page_calls_only_the_first_year_s_deaths_an_estimate(monkeypatch) -> None:
-    # The deaths of the first year were estimated by DGT from the deaths within 24 hours, and the
-    # sentence says so of that year alone: the count at the end of the steep fall is a count.
+    # The first year's deaths after the first 24 hours were estimated by DGT, and the sentence says
+    # so of that year alone: the count at the end of the steep fall is a count.
     claim = "the first year's deaths are DGT's estimate and the steep fall's end is counted"
     first = int(_table("risk_annual_panel").year.min())
     count = _table("longrun_segments").query("measure == 'count'")

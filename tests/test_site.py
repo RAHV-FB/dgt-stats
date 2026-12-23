@@ -2596,8 +2596,8 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
         f"{components._fmt_int(counts.loc[steep_end])} in {steep_end} and "
         f"{components._fmt_int(counts.iloc[-1])} in {counts.index.max()}"
     ) in components.html.unescape(sections["Main findings"])
-    # DGT estimated the first year's deaths within 30 days from those within 24 hours; the other
-    # two counts it made, so the sentence says it of the first alone.
+    # DGT estimated the first year's deaths after the first 24 hours; the other two counts it
+    # made, so the sentence says it of the first alone.
     assert first < risk_trends.DEATHS_30D_COUNTED_FROM <= steep_end
     # The heavy-vehicle ratio is the model's average over the recorded crashes, with the scope
     # of its interval, not the ratio of one reference crash presented as general.
@@ -3252,6 +3252,47 @@ def test_every_page_with_a_rate_per_resident_or_licence_holder_says_whom_it_coun
     )
 
 
+def test_the_pages_say_how_dgt_estimated_the_later_deaths_until_it_counted_them(
+    built: Path,
+) -> None:
+    """The deaths between 24 hours and 30 days after a crash were a percentage of the people
+    admitted to hospital, not of the deaths within 24 hours, and DGT revised the percentages
+    twice. The years come from :mod:`dgt_stats.risk_trends`, which tests/test_risk_trends.py holds
+    to the archived series."""
+    first, counted = risk_trends.FIRST_YEAR, risk_trends.DEATHS_30D_COUNTED_FROM
+    revised = " and ".join(str(year) for year in risk_trends.DEATHS_30D_FACTORS_REVISED)
+    method = (
+        f"For {first} to {counted - 1}, DGT estimated the deaths between 24 hours and 30 days "
+        "after the crash as percentages of the people admitted to hospital, by zone and road user, "
+        f"taken from follow-up studies of samples of them and revised in {revised}; since "
+        f"{counted} it has counted them"
+    )
+    pages = {
+        slug: _visible((built / f"{slug}.html").read_text(encoding="utf-8"))
+        for slug in ("long-run", "policy", "data")
+    }
+    assert (
+        f"{method}. Refitted on deaths within 24 hours, which the police count directly "
+        "throughout, the trends turn in the same years."
+    ) in pages["long-run"]
+    assert f"{method} from the mortality records." in pages["data"]
+    # Every month of the points licence's window rests on the estimates, which its page says and
+    # its notes repeat.
+    licence = policy.INTERVENTIONS["points_licence"]
+    assert first <= licence.pre_start.year and licence.post_end.year < counted
+    assert (
+        f"In every month of the window, {licence.pre_start:%B %Y} to {licence.post_end:%B %Y}, DGT "
+        "estimated the deaths after the first 24 hours from the people admitted to hospital; it has "
+        f"counted them only since {counted}."
+    ) in pages["policy"]
+    assert (
+        "DGT estimated the deaths after the first 24 hours from the people admitted to hospital "
+        f"until {counted - 1}, and every month of the fitted window rests on those estimates."
+    ) in pages["data"]
+    for page in sorted(built.glob("*.html")):
+        assert "correction factor" not in page.read_text(encoding="utf-8"), page.name
+
+
 def test_the_split_of_a_death_rate_does_not_say_that_every_death_was_counted(built: Path) -> None:
     """The death rate is the firmer measure because the count of deaths does not depend on how
     many slight injuries are recorded, not because every death was counted: until 2010 DGT
@@ -3853,6 +3894,24 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     notes = _section(data, "long-run-method")
     other = roads[roads.road_class == "other"].deaths
     assert f"{int(other.min())} to {int(other.max())} a year" in notes
+    # Neither road class counts the deaths where the measured networks run through a town, as the
+    # Ministry does not say whether its kilometres include those stretches: the notes give the
+    # deaths and what counting them would add to the ratio of the two.
+    classes = roads[roads.road_class != "other"].pivot(index="year", columns="road_class")
+    crossings = classes.deaths_urban_crossings.conventional
+    counted = classes.deaths + classes.deaths_urban_crossings
+    raised = (counted.conventional / counted.motorway) / (
+        classes.deaths.conventional / classes.deaths.motorway
+    ) - 1
+    assert (
+        "Deaths on urban crossings, where the roads of the measured networks run through a town, "
+        f"are in none of the rates per measured kilometre: {crossings.min():.0f} to "
+        f"{crossings.max():.0f} a year on conventional roads in {crossings.index.min()}–"
+        f"{crossings.index.max()}. The Ministerio de Transportes does not say whether its "
+        "kilometres include those stretches. If they do, the rates are too low, and counting those "
+        "deaths would raise the ratio of conventional roads to motorways by "
+        f"{components._fmt_pct(raised.min())} to {components._fmt_pct(raised.max())} ("
+    ) in _visible(notes)
     # The notes' ratio of injury crashes per vehicle-kilometre in the last year says, as the
     # road-type section does, that the Ministry estimates part of that year's kilometres.
     assert (

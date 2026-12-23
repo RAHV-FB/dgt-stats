@@ -157,6 +157,10 @@ def test_the_road_types_say_that_the_last_years_kilometres_are_partly_estimated(
         f"in {f.road_year}, {f.road_deaths:.2f} times ({f.road_low:.2f}–{f.road_high:.2f}, taking "
         f"the kilometres as exact; those of {f.road_year} are partly estimated)."
     ) in section
+    # The kinds of road in neither rate, the networks' stretches through a town among them.
+    assert section.endswith(
+        "Main limit: urban streets, urban crossings and municipal roads are not compared. "
+    )
 
 
 def test_the_summer_answer_is_a_count_and_leaves_the_risk_open() -> None:
