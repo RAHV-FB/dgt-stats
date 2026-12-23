@@ -1,10 +1,13 @@
 """Check that the result tables and figures just rebuilt match the committed ones.
 
-On one machine the pipeline reproduces every file byte for byte. Across machines the last digits
-of some results move: the fitted models, the survey's distance model and its bootstraps run on
-numerical libraries whose kernels depend on the processor (by up to 4 parts in 10,000 between two
-CI machines so far). A rebuilt table or caption file therefore counts as reproduced when its text,
-with the numbers set aside, is identical to the committed copy, and when each number passes:
+On one machine the pipeline reproduces every file byte for byte. On another processor the last
+digits of a few results move, because OpenBLAS and numpy have other kernels for it, which add
+numbers up in another order. Rebuilt with their kernels for AVX2 in place of the ones for AVX-512,
+no number of a table moved by more than ``ABSOLUTE``, and no coordinate of a figure by as much as a
+thousandth of a point. The limits below are wider. They were set while the survey's distance model
+stopped short of its optimum, at a point that moved by up to one part in a thousand between two CI
+machines. A rebuilt table or caption file counts as reproduced when its text, with the numbers set
+aside, is identical to the committed copy, and when each number passes:
 
 - a number written whole in both copies (a count, a year, a code) is identical;
 - a number written whole in one copy only is within ``ABSOLUTE`` of the other, so a count cannot
@@ -54,11 +57,9 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORTS = "reports"
 RELATIVE = 1e-3
 ABSOLUTE = 1e-6
-# A point is 1/72 inch. Redrawn here as other processors would draw them (numpy's and OpenBLAS's
-# kernels for AVX-512 and for Haswell), the figures moved by a millionth of a point at most, and
-# with every decimal of every table moved by 4 parts in 10,000, by a third of a point at most. How
-# far a CI runner moves them is known only from its log, where the check prints each redrawn
-# figure's largest move.
+# A point is 1/72 inch. Drawn from tables with every decimal moved by ``RELATIVE``, up or down at
+# random, the figures move by up to 0.9 points and print the same text. (One does not: it orders its
+# rows by ratios of counts, which no processor moves.)
 POINTS = 1.0
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:e[-+]?\d+)?")
 # A count, a year or a code, written with or without a zero fraction ("2016", "2016.0").

@@ -72,7 +72,8 @@ def _move_vertically(path_data: str, points: float) -> str:
     [
         # The last digits of a survey estimate, as they moved between two CI machines.
         ("years,share\n2022-2024,2.427233714\n", "years,share\n2022-2024,2.427273366\n"),
-        # The largest move seen between two CI machines: 4 parts in 10,000.
+        # A move of 4 parts in 10,000, seen between two CI machines while the survey's distance
+        # model stopped short of its optimum.
         ("x\n-0.03205548717\n", "x\n-0.03206821908\n"),
         # An interval end at zero, written as rounding noise on one machine.
         ("events,low\n0,1.38778e-17\n", "events,low\n0,0\n"),
