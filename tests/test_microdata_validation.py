@@ -587,3 +587,35 @@ def test_the_dgt_artefacts_name_the_outcome_recording_and_the_coding_breaks() ->
         _table("q3_outcome_recording"), _table("q3_crash_type_recording")
     )
     assert len(checks) == 4 and all(checks.values()), checks
+    # So are the codings of the vehicle count, the junction and the hour.
+    counted, cities = _table("dgt_audit_detectors"), _table("q3_city_junction_hour")
+    counted = counted[counted.pedestrians_among_vehicles]
+    assert set(counted.province) == set(dgt_coding.CATALAN_PROVINCES)
+    assert counted.year.nunique() == 1
+    jumps, filled = (
+        source_profile.NUMBER_WORDS[cities.city[cities[rule]].nunique()]
+        for rule in ("junction_jump", "hour_filled")
+    )
+    assert (
+        f"the Catalan provinces' records of {counted.year.iloc[0]} count the pedestrians struck "
+        "among the vehicles, so it leaves the vehicle count of those crashes unread "
+        "(`dgt_audit_detectors`); the share of crashes at a junction jumps from one year to the "
+        f"next in the records of {jumps} cities, and those of {filled} cities give hour 0 to "
+        "crashes coded in daylight (`q3_city_junction_hour`)"
+    ) in answer
+
+
+def test_a_coding_the_tables_no_longer_show_stops_the_source_comparison(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats import source_profile
+
+    read = source_profile._table
+
+    def without_hours(name: str) -> pd.DataFrame | None:
+        table = read(name)
+        return table.assign(hour_filled=False) if name == "q3_city_junction_hour" else table
+
+    monkeypatch.setattr(source_profile, "_table", without_hours)
+    with pytest.raises(ValueError, match="the vehicle count, the junction and the hour no longer"):
+        source_profile._dgt_artefacts()

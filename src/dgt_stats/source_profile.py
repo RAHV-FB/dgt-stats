@@ -429,8 +429,8 @@ def _dgt_artefacts() -> str:
         "(`dgt_audit_place_coding`, `dgt_audit_fall_coding` and `dgt_audit_city_coding`)"
     )
     recording, crash_types = _table("q3_outcome_recording"), _table("q3_crash_type_recording")
-    city_years = _table("q3_city_year_recording")
-    if recording is None or crash_types is None or city_years is None:
+    city_years, cities = _table("q3_city_year_recording"), _table("q3_city_junction_hour")
+    if recording is None or crash_types is None or city_years is None or cities is None:
         return text + "; run `scripts/model.py` for the fields recorded by the outcome"
     failed = [
         claim for claim, holds in _outcome_filled(recording, crash_types).items() if not holds
@@ -454,10 +454,28 @@ def _dgt_artefacts() -> str:
     fields = [features.PREDICTOR_LABELS[name].lower() for name in features.PREDICTORS]
     fields = [label for name, label in zip(features.PREDICTORS, fields) if name in flagged]
     named = fields[0] if len(fields) == 1 else ", ".join(fields[:-1]) + " or " + fields[-1]
-    return text + (
+    text += (
         f"; on their urban streets, {features.city_years_in_text(city_years, with_fields=False)} "
         f"fill the {named} in according to the outcome, {_count(len(cells))} city-years outside "
         "Catalonia whose fields it leaves unread as well (`q3_city_year_recording`)"
+    )
+    if detectors is None:
+        return text
+    counted = detectors[detectors.pedestrians_among_vehicles.astype(bool)]
+    jumps, filled = (cities[cities[rule].astype(bool)] for rule in ("junction_jump", "hour_filled"))
+    if set(counted.province) != set(dgt_coding.CATALAN_PROVINCES) or jumps.empty or filled.empty:
+        raise ValueError(
+            "source comparison: the codings of the vehicle count, the junction and the hour no "
+            "longer hold"
+        )
+    return text + (
+        "; the Catalan provinces' records of "
+        f"{_join_words(sorted(set(counted.year.astype(str))))} count the pedestrians struck among "
+        "the vehicles, so it leaves the vehicle count of those crashes unread "
+        "(`dgt_audit_detectors`); the share of crashes at a junction jumps from one year to the "
+        f"next in the records of {_count(jumps.city.nunique())} cities, and those of "
+        f"{_count(filled.city.nunique())} cities give hour 0 to crashes coded in daylight "
+        "(`q3_city_junction_hour`)"
     )
 
 

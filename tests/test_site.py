@@ -331,6 +331,8 @@ def test_table_formats_numbers() -> None:
 
 
 def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
+    from dgt_stats import models
+
     text = (built / "severity.html").read_text(encoding="utf-8")
     # How the regressions are specified and checked, the junction flag's evidence, the model
     # variants and the missing-value levels are the page's technical notes on the methodology
@@ -400,9 +402,16 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     assert "recorded there as elsewhere" not in notes
     regime = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv")
     unread = regime[regime.level == "not read"].set_index("predictor")
-    assert set(unread.index) == {"lighting", "weather", "surface", "alignment", "crash_type"}
+    assert set(unread.index) == {
+        "lighting",
+        "weather",
+        "surface",
+        "alignment",
+        "crash_type",
+        "vehicles",
+    }
     assert (unread.catalan_share_of_level == 1).all()
-    catalan_unread = unread.drop(index="crash_type")
+    catalan_unread = unread.drop(index=["crash_type", "vehicles"])
     assert (catalan_unread.share_of_catalan_crashes == 1).all()
     # The crash type is not read in Barcelona city's records alone, which give it according to
     # the outcome.
@@ -416,11 +425,26 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         .to_numpy()
         .sum()
     )
+    # Nor is the vehicle count, in the crashes with a pedestrian struck of the four provinces'
+    # records of the year that counts the pedestrians in it.
+    detectors = pd.read_csv(TABLES_DIR / "dgt_audit_detectors.csv")
+    counted = detectors[detectors.pedestrians_among_vehicles.astype(bool)]
+    assert {str(code) for code in counted.province} == set(features.CATALAN_PROVINCES)
+    assert counted.year.nunique() == 1
+    assert unread.loc["vehicles"].crashes == counted.pedestrian_crashes.sum()
+    assert (
+        f"In {int(counted.year.iloc[0])} the four provinces' records count the pedestrians struck "
+        "among the vehicles (coding breaks). The files do not say how many a crash struck, so the "
+        "regressions leave the vehicle count unread in those "
+        f"{int(counted.pedestrian_crashes.sum()):,} crashes, which take a level “not read” of "
+        "their own in it." in components.html.unescape(_visible(notes))
+    )
     unread_odds = coefficients[
         (coefficients.outcome == "fatal") & (coefficients.level == "not read")
     ].set_index("predictor")
-    # One coefficient for the four Catalan levels, reported under lighting, and the city's own.
-    assert set(unread_odds.odds_ratio.dropna().index) == {"lighting", "crash_type"}
+    # One coefficient for the four Catalan levels, reported under lighting, and the city's and the
+    # vehicle count's own.
+    assert set(unread_odds.odds_ratio.dropna().index) == {"lighting", "crash_type", "vehicles"}
     assert 'href="tables/q3_crash_type_recording.csv"' in notes
     # Read as recorded, the four fields would inflate the location contrasts; the page gives the
     # inflated values beside the model's and ranks no contrast as the largest.
@@ -448,9 +472,13 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     assert "weighted towards interurban roads" in text
     assert 'href="tables/q3_zone_strata.csv"' in text
     assert 'href="tables/q3_regime_sensitivity.csv"' in text
+    # The refits without one region's or city's records; the table also holds those without two
+    # codings of single cities, which the coding breaks give.
     sensitivity = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
-    sensitivity = sensitivity[sensitivity.outcome == "fatal"]
-    assert set(sensitivity.regime) == set(features.REGIME_RECORDS)
+    assert set(sensitivity.regime) == {*features.REGIME_RECORDS, *models.CITY_REGIMES}
+    sensitivity = sensitivity[
+        (sensitivity.outcome == "fatal") & sensitivity.regime.isin(list(features.REGIME_RECORDS))
+    ]
     catalonia = sensitivity[sensitivity.regime == "catalonia"]
     wet_row = catalonia[catalonia.level == "wet"].iloc[0]
     assert f"Without Catalonia the wet-surface odds ratio is {wet_row.odds_ratio_without:.2f}" in (
@@ -478,7 +506,27 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     # as its crashes with a death come from too few provinces, has an empty flag: it can neither
     # leave an interval nor stay inside one, and no claim of either kind counts it.
     left = kept[kept.within_full_interval.eq(False)]
-    assert len(left) == 1 and "the only one to leave the full model's interval" in notes
+    assert len(left) == 1
+    # It lies just above that interval, which rests on few provinces, and inside the one that allows
+    # for them: the interval as many times as wide on the log scale as the coefficient table gives.
+    crossing = coefficients[
+        (coefficients.outcome == "fatal") & (coefficients.level == left.level.iloc[0])
+    ].iloc[0]
+    reach = crossing.cr2_width_ratio * np.log(crossing.or_high / crossing.odds_ratio)
+    wide_low, wide_high = crossing.odds_ratio * np.exp([-reach, reach])
+    assert crossing.or_high < left.odds_ratio_without.iloc[0] < wide_high
+    assert (
+        "The first is the zone whose crashes are mostly Catalan: without them its odds ratio lies "
+        f"just above the full model's interval, {crossing.or_low:.2f}–{crossing.or_high:.2f}, and "
+        "inside the one that allows for the few provinces behind it, "
+        f"{wide_low:.2f}–{wide_high:.2f}." in notes
+    )
+    assert (
+        "Where the full model has an interval, every refit lies inside it except urban crossing "
+        "(zone) without Catalonia, which lies just above it and inside the one that allows for the "
+        "few provinces behind it." in notes
+    )
+    assert "the only one to leave the full model's interval" not in notes
     assert (sensitivity.within_full_interval.isna() == sensitivity.or_low.isna()).all()
     others = sensitivity[
         (sensitivity.regime != "catalonia") & ~sensitivity.is_nuisance.astype(bool)
@@ -3754,7 +3802,8 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
         "Rules read on every province and year of the crash records find some of the coding "
         "breaks listed above, and the build stops where a year of records breaks the pattern "
         "such a rule is expected to find: the junction flag the wrong way round, urban streets "
-        "coded “other”, roads named A-, AP- or N- coded off the measured networks, a region's "
+        "coded “other”, pedestrians struck counted among the vehicles, roads named A-, AP- or N- "
+        "coded off the measured networks, a region's "
         "one-year recoding of its numbered roads' owner, the records with placeholders for a "
         "crash's circumstances, the visibility code for “other restrictions” given in place of "
         "“unknown”, the island code 0 outside the island provinces, Barcelona's rondes coded as "
@@ -3778,9 +3827,10 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     assert (
         "Other rules, read on every region, town and year, find the towns whose crashes the "
         "records cover in some years only, the steps in the people admitted to hospital, the moves "
-        "between road groups, the fog and strong-wind fields coded another way, the city-years "
-        "whose records fill fields in according to the outcome and the Basque fall in crashes in "
-        "towns, and a scan of every code lists each jump of at least "
+        "between road groups, the fog and strong-wind fields coded another way, the jumps in "
+        "single cities' junction shares, the city-years with crashes at hour 0 in daylight or with "
+        "fields filled in according to the outcome, and the Basque fall in crashes in towns, and a "
+        "scan of every code lists each jump of at least "
         f"{100 * dgt_places.JUMP_SHARE:.0f} points and {dgt_places.JUMP_CRASHES} crashes in its "
         "share of a province's or a municipality's crashes." in checks
     )
@@ -4434,6 +4484,19 @@ def test_a_build_stopping_rule_the_checks_do_not_name_stops_the_build(
         data_page._checks()
 
 
+@pytest.mark.parametrize("rule", ["junction_jump", "hour_filled"])
+def test_a_rule_the_checks_name_that_finds_nothing_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch, rule: str
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    _mutated_table(
+        monkeypatch, data_page, "q3_city_junction_hour", lambda table: table.assign(**{rule: False})
+    )
+    with pytest.raises(ValueError, match="each of the other rules named finds a coding break"):
+        data_page._checks()
+
+
 def _raise(table: pd.DataFrame, rows: pd.Series, column: str, value: object) -> pd.DataFrame:
     """The table with one column of the rows given set to a value."""
     assert rows.any()
@@ -4533,6 +4596,45 @@ def _raise(table: pd.DataFrame, rows: pd.Series, column: str, value: object) -> 
             lambda t: t.assign(field="CONDICION_METEO"),
             "_code_scan",
             "most of the jumps the scan lists are in fields",
+        ),
+        (
+            # The crashes elsewhere with a pedestrian struck have more vehicles too.
+            "dgt_audit_detectors",
+            lambda t: t.assign(
+                pedestrian_one_vehicle=t.pedestrian_one_vehicle.where(
+                    t.year != 2019, t.pedestrian_crashes // 2
+                )
+            ),
+            "_coding_breaks",
+            "nearly all the crashes with a pedestrian struck have one vehicle",
+        ),
+        (
+            # The vehicle count left unread in another number of crashes.
+            "q3_recording_regime",
+            lambda t: t.assign(crashes=t.crashes + 1),
+            "_coding_breaks",
+            "leaves the vehicle count unread in exactly the crashes with a pedestrian struck",
+        ),
+        (
+            # A city with a jump that the page cannot name.
+            "q3_city_junction_hour",
+            lambda t: t.assign(city=t.city.where(t.city != "Sevilla")),
+            "_regional_breaks",
+            "each city one the page names",
+        ),
+        (
+            # The crashes at hour 0 mostly in the dark.
+            "q3_city_junction_hour",
+            lambda t: t.assign(hour_zero=t.hour_zero * 2),
+            "_regional_breaks",
+            "most of those city-years' crashes at hour 0 are coded in daylight",
+        ),
+        (
+            # The junction's refit outside the full model's interval.
+            "q3_regime_sensitivity",
+            lambda t: _raise(t, t.regime.eq("low_junction_years"), "within_full_interval", False),
+            "_regional_breaks",
+            "the junction's odds ratio stays inside the full model's interval and below 1",
         ),
     ],
 )
@@ -4706,11 +4808,23 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
         "combination in place of the two, every other circumstance as before, so that each row "
         "rests on that location's own crashes" in text
     )
-    assert "each a level of one factor in place of zone and road type in the full model" in text
+    assert (
+        "Odds ratio of a death by zone and road type together, against a crash on an urban street. "
+        f"Combinations with at least {features.MIN_LEVEL_CRASHES:,} crashes; 95% intervals "
+        "clustered by province." in text
+    )
     fatal = shown[shown.outcome == "fatal"]
-    # A row whose crashes with a death come from too few provinces has no interval in either
-    # regression, and every other row has one.
-    assert (shown.or_low.isna() == (shown.provinces_with_events < models.MIN_EVENT_PROVINCES)).all()
+    # A row whose crashes with the outcome come from too few provinces has no interval in either
+    # regression, nor has one whose standard error rests on too few effective degrees of freedom,
+    # and every other row has one. The second rule alone takes the interval of one row, which a
+    # count of provinces does not see.
+    few_provinces = shown.provinces_with_events < models.MIN_EVENT_PROVINCES
+    few_degrees = shown.effective_df < models.MIN_EFFECTIVE_DF
+    assert (shown.or_low.isna() == (few_provinces | few_degrees)).all()
+    by_degrees = shown[few_degrees & ~few_provinces]
+    assert [(row.outcome, row.zone, row.road) for row in by_degrees.itertuples()] == [
+        ("serious", "urban crossing", "other road")
+    ]
     cells = re.sub(r"<(td|th) [^>]*>", r"<\1>", text)
     for row in fatal.itertuples():
         road = {"autovía": "dual carriageway"}.get(row.road, row.road)
@@ -4733,6 +4847,25 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
         deaths, places = (severity._count(int(v)) for v in (row.events, row.provinces_with_events))
         provinces = " provinces" if i == 0 else ""
         assert f"{deaths} in {places}{provinces} for “{row.zone}, {road}”" in note, row
+    # The caption names the rows whose interval rests on a few provinces, those and no other, and
+    # says by how much it is probably too narrow.
+    few = fatal[fatal.or_low.notna() & (fatal.effective_df < severity.FEW_EFFECTIVE_DF)]
+    sentence = re.search(
+        r"A few provinces carry most of the estimates for (.+?), whose intervals are probably about "
+        r"(.+?) too narrow\.",
+        text,
+    )
+    assert re.findall(r"“([^”]+)”", sentence.group(1)) == [
+        f"{row.zone}, { {'autovía': 'dual carriageway'}.get(row.road, row.road) }"
+        for row in few.itertuples()
+    ]
+    assert sentence.group(2) == "a fifth"
+    assert (1 - 1 / few.cr2_width_ratio).between(0.15, 0.25).all()
+    # What the last road type holds is said beside the table, as the codes it pools are named.
+    assert (
+        "“Other road” holds service and slip roads, local tracks, enclosed areas, cycle paths and "
+        "tracks, and roads recorded only as “other”." in text
+    )
     # The notes say how the table reads the locations and name each row whose own odds ratio and
     # the sum of its two terms lie outside each other's interval, with both.
     assert (
@@ -4886,7 +5019,8 @@ BROKEN_INTERVALS = {
             or_low=0.51,
             or_high=0.90,
         ),
-        "neither it nor the level that marks Barcelona city's crash type has an interval",
+        "neither it nor the levels that mark Barcelona city's crash type and the unread vehicle "
+        "count have an interval",
     ),
     "the lighting read as recorded has an interval": (
         "q3_city_year_sensitivity",
@@ -4901,6 +5035,58 @@ BROKEN_INTERVALS = {
         "q3_junction_sensitivity",
         _change_rows({"outcome": "fatal", "fit": "from break"}, first_year=2024),
         "the page sets it over every year beside its own period's",
+    ),
+    "a location on few effective degrees of freedom has an interval": (
+        "q3_location_contrasts",
+        _change_rows(
+            {"outcome": "serious", "zone": "urban crossing", "road": "other road"},
+            or_low=1.62,
+            or_high=2.09,
+        ),
+        "the locations without an interval, in either regression, are those whose crashes with the",
+    ),
+    "a row of the table loses its interval to the effective degrees of freedom": (
+        "q3_location_contrasts",
+        _change_rows(
+            {"outcome": "fatal", "zone": "urban crossing", "road": "urban street"},
+            provinces_with_events=25,
+            effective_df=3.0,
+        ),
+        "in the regression for a death the first of the two rules alone takes them",
+    ),
+    "a few provinces carry a head-on collision's estimate on urban streets too": (
+        "q3_zone_strata",
+        _change_rows(
+            {"outcome": "fatal", "stratum": "street", "level": "head-on collision"},
+            effective_df=9.0,
+        ),
+        "of the odds ratios the page gives for urban streets alone, a few provinces carry most of",
+    ),
+    "a few provinces carry an estimate of another model variant": (
+        "q3_adverse_conditions",
+        _change_rows({"outcome": "fatal", "variant": "full", "level": "wet"}, effective_df=9.0),
+        "of the model variants, a few provinces carry every estimate on urban streets alone and",
+    ),
+    "a few provinces make an interval wide enough to hold 1": (
+        "q3_location_contrasts",
+        _change_rows(
+            {"outcome": "fatal", "zone": "urban crossing", "road": "conventional"},
+            cr2_width_ratio=5.0,
+        ),
+        "allowing for that, each of them, and each Table 1 row that rests on a few provinces,",
+    ),
+    "without Catalonia the urban crossing lies outside the wider interval too": (
+        "q3_model_coefficients",
+        _change_rows(
+            {"outcome": "fatal", "predictor": "zone", "level": "urban crossing"},
+            cr2_width_ratio=1.0,
+        ),
+        "without Catalonia no refit leaves its interval but the urban-crossing zone's",
+    ),
+    "the vehicle count is unread in another number of crashes": (
+        "q3_recording_regime",
+        _change_rows({"predictor": "vehicles", "level": "not read"}, crashes=2_305),
+        "the regressions leave the vehicle count unread in the crashes with a pedestrian struck of",
     ),
     "the fit from the break gives another odds ratio than the period's": (
         "q3_junction_sensitivity",
@@ -4999,6 +5185,92 @@ def test_the_note_on_the_rows_without_an_interval_follows_their_number() -> None
     )
 
 
+def test_the_note_on_the_rows_resting_on_a_few_provinces_follows_their_number() -> None:
+    from dgt_stats.site import severity
+
+    rows = pd.DataFrame(
+        {
+            "zone": ["interurban road", "urban crossing", "street"],
+            "road": ["autovía", "conventional", "other road"],
+            "or_low": [3.6, 3.2, np.nan],
+            "effective_df": [9.8, severity.FEW_EFFECTIVE_DF, 3.0],
+            "cr2_width_ratio": [1.23, 1.5, np.nan],
+        }
+    )
+    # A row on as many degrees of freedom as the limit is not one of them, nor is one without an
+    # interval.
+    assert list(severity._on_few(rows).road) == ["autovía"]
+    assert severity._few_note(rows.iloc[:0]) == ""
+    assert severity._few_note(rows.iloc[:1]) == (
+        " A few provinces carry most of the estimate for “interurban road, dual carriageway”, "
+        "whose interval is probably about a fifth too narrow."
+    )
+    assert severity._few_note(rows.iloc[:2]) == (
+        " A few provinces carry most of the estimates for “interurban road, dual carriageway” and "
+        "“urban crossing, conventional”, whose intervals are probably about a fifth to a third too "
+        "narrow."
+    )
+
+
+def test_how_much_too_narrow_an_interval_is_follows_its_width_ratio() -> None:
+    from dgt_stats.site import severity
+
+    # An interval that would be 1.25 times as wide is a fifth too narrow; the words are those of
+    # the nearest share, and of the two ends where the rows differ.
+    for ratio, words in (
+        (1.12, "a tenth"),
+        (1.25, "a fifth"),
+        (1.36, "a quarter"),
+        (1.5, "a third"),
+    ):
+        assert severity._too_narrow(pd.Series([ratio, ratio])) == f"about {words}"
+    assert severity._too_narrow(pd.Series([1.5, 1.12, 1.25])) == "about a tenth to a third"
+    # Allowing for it widens the interval by that ratio on the log scale, about the estimate.
+    row = pd.Series({"odds_ratio": 2.0, "or_low": 1.0, "or_high": 4.0, "cr2_width_ratio": 1.5})
+    assert severity._allowing_for_few(row) == pytest.approx((2 / 2**1.5, 2 * 2**1.5))
+
+
+def test_the_intervals_on_urban_streets_alone_are_said_to_rest_on_a_few_provinces(
+    built: Path,
+) -> None:
+    # Fitted on urban streets alone, a few provinces carry most of three of the four odds ratios
+    # the page gives. It says so once beside them, and the notes once under the table of the model
+    # variants, each with by how much the intervals are probably too narrow.
+    from dgt_stats.site import severity
+
+    text = _plain((built / "severity.html").read_text(encoding="utf-8"))
+    notes = _plain((built / "data.html").read_text(encoding="utf-8"))
+    strata = pd.read_csv(TABLES_DIR / "q3_zone_strata.csv")
+    street = strata[(strata.outcome == "fatal") & (strata.stratum == "street")].set_index("level")
+    named = ["run-off or overturn", "pedestrian struck", "wet"]
+    assert (street.loc[named, "effective_df"] < severity.FEW_EFFECTIVE_DF).all()
+    assert street.loc["head-on collision", "effective_df"] >= severity.FEW_EFFECTIVE_DF
+    assert (1 - 1 / street.loc[named, "cr2_width_ratio"]).between(0.15, 0.25).all()
+    sentence = (
+        "A few provinces carry most of the estimates fitted on urban streets alone for a run-off, "
+        "a pedestrian struck and, further down, a wet surface, so their intervals are probably "
+        "about a fifth too narrow."
+    )
+    assert text.count(sentence) == 1
+    variants = pd.read_csv(TABLES_DIR / "q3_adverse_conditions.csv")
+    few = variants.effective_df < severity.FEW_EFFECTIVE_DF
+    assert (few == (variants.variant == "street")).all()
+    assert (1 - 1 / variants.cr2_width_ratio[few]).between(0.08, 0.36).all()
+    assert (
+        "A blank cell is a condition the variant does not contain. On urban streets alone a few "
+        "provinces carry most of each estimate, so those intervals are probably about a tenth to a "
+        "third too narrow." in notes
+    )
+    # The same numbers stand in every table that gives the odds ratio.
+    keys = ["outcome", "variant", "predictor", "level"]
+    by_stratum = strata.assign(
+        variant=strata.stratum.map({"street": "street", "interurban road": "interurban"})
+    ).set_index(keys)
+    apart = variants[variants.variant.isin(["street", "interurban"])].set_index(keys)
+    for name in ("odds_ratio", "effective_df", "cr2_width_ratio"):
+        assert np.allclose(apart[name], by_stratum.loc[apart.index, name], rtol=1e-5), name
+
+
 def test_the_forest_caption_notes_the_level_held_by_one_set_of_records(built: Path) -> None:
     captions = site.read_captions()
     refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
@@ -5040,8 +5312,8 @@ def test_the_forest_caption_notes_the_level_held_by_one_set_of_records(built: Pa
 
     assert (
         "fields recorded according to the outcome are not read (the Catalan lighting, road "
-        "surface and alignment, Barcelona city's crash type and some fields of "
-        f"{severity._count(len(cells))} city-years), nor the Catalan weather"
+        "surface and alignment, Barcelona city's crash type and fields of "
+        f"{severity._count(len(cells))} city-years), nor the Catalan weather or some vehicle counts"
     ) in caption
 
 
@@ -5117,6 +5389,168 @@ def test_madrid_citys_unrecorded_conditions_are_named_with_their_years(built: Pa
         f"Madrid city's give the weather “not specified” to 94% of their crashes a year in 2016–"
         f"{last} and to none after, and the visibility and the traffic level to 94% in {last} and "
         f"at most {pct(ends.share.max())} in {last + 1}" in item
+    )
+
+
+def _coding_breaks_text(built: Path) -> str:
+    breaks = _plain((built / "data.html").read_text(encoding="utf-8"))
+    breaks = breaks[breaks.index("Coding breaks in the police records") :]
+    return breaks[: breaks.index("Missing values and regional recording")]
+
+
+def _shares(values: pd.Series) -> str:
+    """The range of some shares as the pages print it, to the whole per cent."""
+    low, high = (f"{100 * value:.0f}%" for value in (values.min(), values.max()))
+    return low if low == high else f"{low}–{high}"
+
+
+def test_the_coding_breaks_say_which_records_count_pedestrians_among_the_vehicles(
+    built: Path,
+) -> None:
+    # The share of the crashes with a pedestrian struck that have one vehicle, province by province
+    # and year by year from the detectors' counts: under half in the four Catalan provinces in one
+    # year, and at least 70% in every other province-year.
+    detectors = pd.read_csv(TABLES_DIR / "dgt_audit_detectors.csv")
+    share = detectors.pedestrian_one_vehicle / detectors.pedestrian_crashes
+    low = share < 0.5
+    assert (low == detectors.pedestrians_among_vehicles.astype(bool)).all()
+    counted = detectors[low]
+    assert sorted(counted.province_name) == ["Barcelona", "Girona", "Lleida", "Tarragona"]
+    (year,) = set(counted.year)
+    assert share[~low].min() > 0.7
+    catalan = detectors.province.astype(str).isin(features.CATALAN_PROVINCES)
+
+    def yearly(rows: pd.DataFrame) -> pd.Series:
+        sums = rows.groupby("year")[["pedestrian_one_vehicle", "pedestrian_crashes"]].sum()
+        return sums.pedestrian_one_vehicle / sums.pedestrian_crashes
+
+    breaks = _coding_breaks_text(built)
+    assert (
+        f"In {year} the Catalan records count the pedestrians struck among the vehicles: "
+        f"{counted.pedestrian_one_vehicle.sum()} of their {counted.pedestrian_crashes.sum():,} "
+        f"crashes with a pedestrian struck have one vehicle, against "
+        f"{_shares(yearly(detectors[catalan]).drop(year))} in their other years and "
+        f"{_shares(yearly(detectors[~catalan]))} a year elsewhere. A rule read on every province "
+        "and year, fewer than 50% of those crashes with one vehicle, finds the four Catalan "
+        "provinces that year and no other province-year" in breaks
+    )
+    assert "the association analysis leaves the vehicle count of those crashes unread." in breaks
+    # It is an item of the first list, of the changes that move a count a reader could compare.
+    items = _coding_items(built)
+    (place,) = [i for i, item in enumerate(items) if "count the pedestrians struck among" in item]
+    assert place < next(i for i, item in enumerate(items) if item.startswith("The island field"))
+
+
+def _named_years(rows: pd.DataFrame, words) -> str:
+    """Cities with their years, those in Catalonia last, as the coding breaks list them."""
+    texts = {
+        city: f"{city} in {words(part.sort_values('year'))}" for city, part in rows.groupby("city")
+    }
+    catalan = set(rows.city[rows.province.astype(str).isin(features.CATALAN_PROVINCES)])
+    others = ", ".join(texts[city] for city in sorted(set(texts) - catalan))
+    inside = components._join([texts[city] for city in sorted(catalan)])
+    return f"{others} and, in Catalonia, {inside}"
+
+
+def _refitted(level: str, regime: str) -> pd.DataFrame:
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
+    return refits[refits.level.eq(level) & refits.regime.eq(regime)].set_index("outcome")
+
+
+def test_the_coding_breaks_name_the_cities_whose_junction_share_jumps(built: Path) -> None:
+    # Spain's yearly share hides jumps of fifteen points or more in single cities' records, found
+    # here from the counts: at least 300 crashes in both years, and at least 100 of them moved.
+    table = pd.read_csv(TABLES_DIR / "q3_city_junction_hour.csv")
+    share = table.at_junction / table.crashes
+    before = table.assign(share=share).set_index(["municipality", "year"])[["crashes", "share"]]
+    last = before.reindex(pd.MultiIndex.from_arrays([table.municipality, table.year - 1]))
+    change = share - last.share.to_numpy()
+    smaller = np.minimum(table.crashes, last.crashes.to_numpy())
+    jumps = change.abs().ge(0.15) & (smaller >= 300) & (change.abs() * smaller >= 100)
+    assert (jumps == table.junction_jump.astype(bool)).all()
+    rows = table.assign(share=share, last=share - change)[jumps]
+    breaks = _coding_breaks_text(built)
+    assert (
+        "The share of a city's crashes coded at a junction changes by 15 points or more from one "
+        "year to the next in the records of "
+        + _named_years(
+            rows,
+            lambda part: components._join(
+                [
+                    f"{r.year} ({100 * r.last:.0f}% to {100 * r.share:.0f}%)"
+                    for r in part.itertuples()
+                ]
+            ),
+        )
+        + ", counting cities with at least 300 crashes in both years and 100 crashes moved"
+        in breaks
+    )
+    # The total of the junction item says that it hides them.
+    assert "a total that hides jumps in single cities' records (below)" in breaks
+    # The regressions are refitted without the years in which such a city's share lies that far
+    # below its highest: the odds ratios are the table's, and lie inside the published intervals.
+    refit = _refitted("at a junction", "low_junction_years")
+    assert refit.within_full_interval.eq(True).all() and (refit.odds_ratio_without < 1).all()
+    death, serious = refit.loc["fatal"], refit.loc["serious"]
+    assert (
+        "The association analysis reads the flag there as recorded: without the crashes of the "
+        "years in which such a city's share lies that far below its highest, the junction's odds "
+        f"ratio goes from {death.odds_ratio:.2f} to {death.odds_ratio_without:.2f} for a death and "
+        f"from {serious.odds_ratio:.2f} to {serious.odds_ratio_without:.2f} for a death or a "
+        "hospitalisation." in breaks
+    )
+
+
+def test_the_coding_breaks_name_the_records_that_give_hour_0_to_crashes_in_daylight(
+    built: Path,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    table = pd.read_csv(TABLES_DIR / "q3_city_junction_hour.csv")
+    filled = table.hour_zero_daylight.ge(5) & (table.hour_zero_daylight >= 0.03 * table.crashes)
+    assert (filled == table.hour_filled.astype(bool)).all()
+    rows = table[filled]
+    # A crash between midnight and 00:59 is not in daylight in Spain on any day of the year, and
+    # most of those city-years' crashes at hour 0 are coded so.
+    assert rows.hour_zero_daylight.sum() > 0.75 * rows.hour_zero.sum()
+    breaks = _coding_breaks_text(built)
+    refit = _refitted("00-06", "hour_zero_filled")
+    assert refit.within_full_interval.eq(True).all() and (refit.odds_ratio_without > 1).all()
+    assert (
+        "The records of "
+        + _named_years(rows, lambda part: data_page._runs(part.year))
+        + " seem to give hour 0 to crashes whose hour was not recorded: "
+        f"{rows.hour_zero_daylight.sum()} of their {rows.hour_zero.sum()} crashes at that hour are "
+        "coded in daylight. The association analysis reads them as crashes between midnight and "
+        "06:59; without them, the odds ratio of those hours " in breaks
+    )
+    moves = breaks[breaks.index("without them, the odds ratio of those hours ") :]
+    for outcome, words in (("fatal", "for a death"), ("serious", "for a death or a hospital")):
+        full, without = (
+            f"{refit.loc[outcome, name]:.2f}" for name in ("odds_ratio", "odds_ratio_without")
+        )
+        expected = f"at {full} {words}" if full == without else f"from {full} to {without} {words}"
+        assert expected in moves, outcome
+
+
+def test_an_odds_ratio_that_does_not_move_is_said_to_stay() -> None:
+    from dgt_stats.site import data as data_page
+
+    def moves(death: tuple[float, float], serious: tuple[float, float]) -> str:
+        rows = pd.DataFrame(
+            [death, serious],
+            columns=["odds_ratio", "odds_ratio_without"],
+            index=["fatal", "serious"],
+        )
+        return data_page._refit_moves(rows)
+
+    both = "for a death and {} for a death or a hospitalisation"
+    assert moves((0.7, 0.69), (0.88, 0.86)) == f"goes from 0.70 to 0.69 {both}".format(
+        "from 0.88 to 0.86"
+    )
+    assert moves((1.449, 1.453), (1.251, 1.25)) == f"stays at 1.45 {both}".format("at 1.25")
+    assert moves((0.7, 0.69), (1.251, 1.25)) == f"goes from 0.70 to 0.69 {both}".format(
+        "stays at 1.25"
     )
 
 
@@ -5447,8 +5881,9 @@ def test_every_page_that_tells_who_fills_fields_in_with_the_outcome_names_the_ci
     assert without_fields in severity and without_fields in sources
     assert without_fields in source_profile._dgt_artefacts()
     count = components_count(cells.city.nunique())
-    assert f"{count} cities' street records the lighting, the weather or the road surface" in (
-        " ".join(findings.split())
+    assert (
+        f"{count} cities' street records the junction, lighting, weather or road surface in a year "
+        "or two" in " ".join(findings.split())
     )
     # No page says the Catalan records alone fill fields in according to the outcome.
     assert f"some fields would in {components_count(len(cells))} city-years elsewhere" in missing

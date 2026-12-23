@@ -1079,6 +1079,7 @@ DETECTOR_COLUMNS = [
     "TOTAL_MU24H",
     "TOTAL_MU30DF",
     "TOTAL_VICTIMAS_30DF",
+    "TIPO_ACCIDENTE",
     "TOTAL_VEHICULOS",
 ]
 
@@ -1110,7 +1111,11 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     * ``visibility_other``, ``visibility_unknown`` and ``visibility_not_specified``, the crashes
       whose restricted visibility is "other restrictions" (17), "unknown" (18) and "not specified"
       (999), and ``visibility_other_unknown``, whether the province-year gives the first code to so
-      many of its crashes that it is read as "unknown" (``codes.coded_unknown_otherwise``).
+      many of its crashes that it is read as "unknown" (``codes.coded_unknown_otherwise``);
+    * ``pedestrian_crashes``, the crashes with a pedestrian struck, and ``pedestrian_one_vehicle``
+      those with one vehicle; ``pedestrians_among_vehicles`` flags the province-years that count
+      the pedestrians among the vehicles (``features.pedestrians_among_vehicles``), whose vehicle
+      count the severity regressions leave unread in those crashes.
 
     Interurban is as the study reads it (:func:`read_as_interurban`). The records with placeholders
     count only in their own columns, in every province: ``crashes`` and every other count of
@@ -1126,8 +1131,10 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     island = pd.to_numeric(frame.ISLA, errors="coerce")
     deaths = pd.to_numeric(frame.TOTAL_MU30DF, errors="coerce").fillna(0)
     visibility = pd.to_numeric(frame[VISIBILITY], errors="coerce")
+    vehicles = pd.to_numeric(frame.TOTAL_VEHICULOS, errors="coerce")
     placeholders = placeholder_pattern(frame).to_numpy(dtype=bool)
     crashes = ~placeholders
+    struck = features.pedestrian_struck(frame).to_numpy(dtype=bool) & crashes
     interurban = read_as_interurban(frame).to_numpy(dtype=bool) & crashes
     off = ~owner.isin(NETWORK_OWNERS).fillna(False).to_numpy(dtype=bool)
     on = on_measured_network(frame).to_numpy(dtype=bool)
@@ -1140,7 +1147,7 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     single = (
         (
             pd.to_numeric(frame.TOTAL_VICTIMAS_30DF, errors="coerce").eq(1)
-            & pd.to_numeric(frame.TOTAL_VEHICULOS, errors="coerce").eq(1)
+            & vehicles.eq(1)
             & deaths.eq(1)
         )
         .fillna(False)
@@ -1183,6 +1190,10 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             "visibility_other_unknown": codes.coded_unknown_otherwise(
                 VISIBILITY, frame[VISIBILITY], frame.COD_PROVINCIA, frame.ANYO
             ).to_numpy(dtype=bool),
+            "pedestrian_crashes": struck,
+            "pedestrian_one_vehicle": struck & vehicles.eq(1).fillna(False).to_numpy(dtype=bool),
+            "pedestrian_not_read": features.pedestrians_among_vehicles(frame).to_numpy(dtype=bool)
+            & crashes,
         }
     )
     out = parts.groupby(["province", "year"]).sum().astype(int).reset_index()
@@ -1197,6 +1208,7 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     out["state_roads_coded_other"] = out.state_road_coded_off > (
         STATE_ROADS_OFF_SHARE * out.state_road_crashes
     )
+    out["pedestrians_among_vehicles"] = out.pop("pedestrian_not_read") > 0
     return out.sort_values(["province", "year"]).reset_index(drop=True)
 
 
@@ -1324,7 +1336,8 @@ def detector_checks(
     :func:`recodings_by_year`'s, each claim read on every year of the records. A year of records
     that breaks one of these patterns stops the build until the change is read: the junction flag
     inverted in the four Catalan provinces together from one year to the last (2023-2025); their
-    streets coded "other" in one year (2024); the roads named A-, AP- or N- coded off the measured
+    streets coded "other" in one year (2024); the pedestrians struck counted among the vehicles
+    there in one year (2021); the roads named A-, AP- or N- coded off the measured
     networks only where a name rule reads the records back onto them, in the Catalan provinces
     together from one year to the last (2025); a region's recoding of its numbered roads' owner
     outside those provinces lasting one year (2019); the records with placeholders for the crash's
@@ -1341,6 +1354,7 @@ def detector_checks(
     inverted = junctions[junctions.junction_flag_inverted.astype(bool)]
     inverted_years = sorted({int(y) for y in inverted.year})
     streets = table[table.streets_coded_other.astype(bool)]
+    counted = table[table.pedestrians_among_vehicles.astype(bool)]
     state = state_roads_coded_other(table)
     catalan_state = state[state.province.isin(catalan)]
     catalan_state_years = sorted({int(y) for y in catalan_state.year})
@@ -1366,6 +1380,10 @@ def detector_checks(
         "year, and in no other province-year": set(streets.province) == catalan
         and len(streets) == len(catalan)
         and streets.year.nunique() == 1,
+        "the pedestrians struck are counted among the vehicles in the four Catalan provinces "
+        "together, in one year, and in no other province-year": set(counted.province) == catalan
+        and len(counted) == len(catalan)
+        and counted.year.nunique() == 1,
         "the roads named A-, AP- or N- are coded off the measured networks only in province-years "
         "whose records a name rule reads, which puts every one of those crashes on them": bool(
             state.name_rule.astype(bool).all()

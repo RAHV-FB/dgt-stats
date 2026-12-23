@@ -636,9 +636,9 @@ def _audit() -> str:
         "the test, most of the weather and surface gap comes from the mix of zones, and fewer "
         "fields pass the test within one zone",
     )
-    # The cities whose records fill the lighting, the weather or the road surface in according to
-    # the outcome on their streets in a year or two, which the association analysis leaves unread
-    # there (``features.city_year_rows``).
+    # The cities whose records fill the junction, the lighting, the weather or the road surface in
+    # according to the outcome on their streets in a year or two, which the association analysis
+    # leaves unread there (``features.city_year_rows``).
     city_years = read_table("q3_city_year_recording")
     flagged = city_years[city_years.not_read.astype(bool)]
     cells = features.city_years_not_read(city_years)
@@ -649,11 +649,12 @@ def _audit() -> str:
         and bool((flagged.zone == "street").all())
         and bool((flagged.ratio_severe_to_other < 1).all())
         and bool((features.cell_p_values(flagged) < features.CELL_ALPHA).all())
-        and set(cell_fields) <= set(features.NOT_READ_FIELDS)
+        and set(cell_fields) <= set(features.CITY_YEAR_FIELDS)
         and cells.year.groupby(cells.city).nunique().max() <= 2,
         "sources",
-        "some cities' records fill the lighting, the weather or the road surface in according to "
-        "the outcome on their streets, in a year or two each, by gaps too large to be chance",
+        "some cities' records fill the junction, the lighting, the weather or the road surface in "
+        "according to the outcome on their streets, in a year or two each, by gaps too large to be "
+        "chance",
     )
     # The source register says what the national records are used for; the page's closing
     # sentence must say the same.

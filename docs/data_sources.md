@@ -263,7 +263,8 @@ every yearly workbook, 2020-2025, agree with the microdata (`reports/tables/vali
 written by `scripts/ingest.py validate`, which `ingest.py all` runs). `TOTAL_VEHICULOS` falls
 short of table 2.3 by a few dozen vehicles in 2023 and 2024 (2020-2022 and 2025 are exact); the
 check accepts those years within 0.1% because the microdata hold no vehicle-level rows that could
-locate the missing units.
+locate the missing units. It cannot see the pedestrians that the Catalan records of 2021 count among
+the vehicles, since the table counts them too ("Coding breaks between years", below).
 
 The columns fall into six blocks: identity and time (`ID_ACCIDENTE`, `ANYO`, `MES`, `DIA_SEMANA`,
 `HORA`; no calendar day, so specific dates cannot be recovered); location (province, municipality,
@@ -322,20 +323,20 @@ Catalonia to each municipality (`COD_MUNICIPIO`), year and zone with at least 30
 death or a hospital admission within 24 hours ("severe" in the table below), finds a field
 unrecorded at least 1.5 times as often among the other crashes, with at least 150 crashes leaving it
 unrecorded and a gap that a Fisher exact test of the two shares (two-sided) puts beyond chance, p
-below 1% once corrected by Holm's method for the 49 fields of cells with as many crashes
+below 1% once corrected by Holm's method for the 50 fields of cells with as many crashes
 (`features.cell_p_values` and `features.cell_p_holm`, the table's `p_value` and `p_holm`), in five
 city-years, each on the city's urban streets: Donostia/San Sebastián (`20069`) in 2023 (weather and
 surface) and 2024 (lighting, weather and surface), Málaga (`29067`) in 2018 (weather and surface),
-Santa Cruz de Tenerife (`38038`) in 2019 (lighting and weather) and Vitoria-Gasteiz (`01059`) in
-2022 (surface). In Donostia/San Sebastián's 2023 street crashes, for example, `CONDICION_FIRME` is
-`9` for 99.8% of the crashes without such an outcome and 4.9% of those with one. The test keeps a
-small cell's sampling noise out of the list, and the correction keeps the chance that sampling alone
-names any cell at most 1%: Málaga's 2019 street crashes pass the factor for the surface (13.1% of
-the 2,415 crashes without such an outcome unrecorded, 7.0% of the 86 with one) but not the test
-(p = 0.10), and Madrid's (`28079`) pass it for the weather (1.8% of the 10,132 without such an
-outcome, 0.2% of the 530 with one, p = 0.0016) but not once corrected (0.06), so the analysis reads
-those fields there. It does not read the fields of the five city-years: every crash of the city's
-streets that year, 4,335 in all, takes the level "not read (city-year)" in the field
+Santa Cruz de Tenerife (`38038`) in 2019 (junction, lighting and weather) and Vitoria-Gasteiz
+(`01059`) in 2022 (surface). In Donostia/San Sebastián's 2023 street crashes, for example,
+`CONDICION_FIRME` is `9` for 99.8% of the crashes without such an outcome and 4.9% of those with
+one. The test keeps a small cell's sampling noise out of the list, and the correction keeps the
+chance that sampling alone names any cell at most 1%: Málaga's 2019 street crashes pass the factor
+for the surface (13.1% of the 2,415 crashes without such an outcome unrecorded, 7.0% of the 86 with
+one) but not the test (p = 0.10), and Madrid's (`28079`) pass it for the weather (1.8% of the 10,132
+without such an outcome, 0.2% of the 530 with one, p = 0.0016) but not once corrected (0.06), so the
+analysis reads those fields there. It does not read the fields of the five city-years: every crash
+of the city's streets that year, 4,335 in all, takes the level "not read (city-year)" in the field
 (`features.city_year_rows`; `reports/tables/q3_city_year_recording.csv`, every municipality, year
 and zone with at least 30 severe crashes). Read as recorded there, those fields move no recorded
 circumstance's odds ratio by as much as 1%, but they fill most of the lighting's "not specified"
@@ -545,8 +546,8 @@ year and province by province.
     do, but the Basque records use both codes in every year from 2017, so the two cannot be told
     apart crash by crash. The association analysis reads their code 9 as published, as a run-off
     or overturn; refitted without the Basque Country's records, no crash type's odds ratio moves
-    by more than 6% (for a death, a run-off or overturn from 2.17 to 2.17 and a fall from 0.77 to
-    0.79; `reports/tables/q3_regime_sensitivity.csv`).
+    by more than 6% (for a death, a run-off or overturn from 2.15 to 2.15 and a fall from 0.76 to
+    0.78; `reports/tables/q3_regime_sensitivity.csv`).
   - The crash explorer reads code 9 in the four Catalan provinces as a fall too (`crash_cells`,
     through `features.crash_type_codes`), so it counts no Catalan overturn; Barcelona city's crashes
     coded 19 in 2016, most of them falls without a death or a hospital admission within 24 hours,
@@ -565,7 +566,7 @@ year and province by province.
     the note prints to a tenth of a per cent because the gap narrows in the later years
     (`dgt_coding.crash_type_codings`, which takes those years from the checks on the place table,
     `regional_break_checks`). The city-years
-    whose lighting, weather or road surface the association analysis leaves unread
+    whose junction, lighting, weather or road surface the association analysis leaves unread
     (`q3_city_year_recording`) change none of the explorer's figures, which count crashes by none of
     those fields; the explorer's notes say so.
 - Some records code missing values their own way in some years. The Basque Country's give the
@@ -583,12 +584,40 @@ year and province by province.
   2023-2025, and `NUDO_INFO = 999` (junction type not specified) from 0.5-0.7% of crashes a year
   in 2016-2022, except 2.8% in 2018, to 14.5-15.1% in 2023-2025 (1-2%, 7% and 28-29% of the
   crashes whose junction-type field is not empty). From 2023 the four Catalan provinces code
-  `NUDO` the wrong way round (their at-junction share goes from 35-42% to 62-64%, elsewhere it
-  stays at 37-40%; on the crashes both files hold, DGT's 2023 Catalan crashes coded at a junction
-  match the Servei Català de Trànsit file's crashes between junctions), and every crash they code
-  at a junction carries `NUDO_INFO = 999`: 99.5% of the crashes with that code in 2023-2025 are
-  theirs. Never read the junction share as a trend across 2022-2023, and flip Catalan junction
-  codes from 2023 before using them.
+  `NUDO` the wrong way round (their at-junction share goes from 35-42% to 62-64%, elsewhere it stays
+  at 37-40%, a total that hides jumps in single cities' records, below; on the crashes both files
+  hold, DGT's 2023 Catalan crashes coded at a junction match the Servei Català de Trànsit file's
+  crashes between junctions), and every crash they code at a junction carries `NUDO_INFO = 999`:
+  99.5% of the crashes with that code in 2023-2025 are theirs. Never read the junction share as a
+  trend across 2022-2023, and flip Catalan junction codes from 2023 before using them.
+- The share of a city's crashes at a junction, with those Catalan codes flipped, changes by 15
+  points or more from one year to the next in some cities' records: outside Catalonia, Madrid's in
+  2017 (53% to 33%), Sevilla's in 2017 (2% to 18%) and 2018 (18% to 40%), Bilbao's in 2017 (0% to
+  34%) and 2021 (36% to 9%), Vitoria-Gasteiz's in 2021 (28% to 7%) and Donostia/San Sebastián's in
+  2023 (35% to 5%); in Catalonia, Terrassa's in 2017 (50% to 22%) and 2019 (28% to 49%). The rule
+  reads every municipality with at least 300 crashes in both years and asks that the change move at
+  least 100 crashes (`features.city_coding_table`; `reports/tables/q3_city_junction_hour.csv`). The
+  association analysis reads the flag there as recorded: refitted without the 26,240 crashes of the
+  years in which such a city's share lies 15 points or more below its highest, the junction's odds
+  ratio goes from 0.70 to 0.69 for a death and from 0.88 to 0.87 for a death or a hospitalisation
+  (`low_junction_years` in `reports/tables/q3_regime_sensitivity.csv`).
+- `HORA` has no code for an hour not recorded, and some records seem to use 0 for it: 262 of the 327
+  crashes at hour 0 in Bilbao's records of 2021-2024, Getxo's of 2021-2023, Ceuta's and El Puerto de
+  Santa María's of 2020 and Terrassa's of 2018 are coded in daylight. The rule reads every
+  municipality and year with at least 100 crashes, and finds those that code at least five of them,
+  and at least 3% of the year's, both at hour 0 and in daylight (`hour_filled` in the same table).
+  The association analysis reads the crashes at that hour as crashes between midnight and 06:59;
+  refitted without them, the odds ratio of those hours stays at 1.45 for a death and at 1.25 for a
+  death or a hospitalisation (`hour_zero_filled` in `reports/tables/q3_regime_sensitivity.csv`).
+- `TOTAL_VEHICULOS` counts the pedestrians struck among the vehicles in the four Catalan provinces'
+  records of 2021: 9 of their 2,306 crashes with a pedestrian struck (`TIPO_ACCIDENTE = 7`) have one
+  vehicle, against 96-98% a year in their other years and 92-94% in the rest of Spain. A rule read
+  on every province and year, fewer than half of those crashes with one vehicle, finds those four
+  province-years and no other (`features.pedestrians_among_vehicles`;
+  `reports/tables/dgt_audit_detectors.csv`); the next lowest share is 70%. DGT's yearly table 2.3
+  holds the same units among those of unknown type ("Se desconoce": 719 in 2020, 3,794 in 2021 and
+  1,221 in 2022). The files do not say how many pedestrians a crash struck, so the association
+  analysis leaves the vehicle count of those 2,306 crashes unread.
 - `VISIB_RESTRINGIDA_POR` and `CONDICION_NIVEL_CIRCULA` change their code for a value not known in
   the four Catalan provinces' records. Those give the visibility as `18` (unknown) on 96% of their
   crashes a year in 2016-2020 and 2022, and never in 2021 and 2023-2025, when 60-61% carry 999 and

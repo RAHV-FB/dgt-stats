@@ -33,6 +33,7 @@ from dgt_stats import (
     dgt_places,
     edm2018,
     features,
+    io_tables,
     io_traffic,
     paths,
     policy,
@@ -826,7 +827,13 @@ def test_the_methods_and_the_sources_give_the_city_years_left_unread() -> None:
     sources("for the {} fields of cells with as many crashes", tested)
     unread = cells[cells.not_read].drop_duplicates(["municipality", "year", "zone"])
     assert set(unread.zone) == {"street"}
-    methods(f"finds {WORDS[len(unread)]} city-years whose records fill the lighting,")
+    assert {field for field in cells.field[cells.not_read]} == set(features.CITY_YEAR_FIELDS) - {
+        "alignment"
+    }
+    methods(
+        f"finds {WORDS[len(unread)]} city-years whose records fill the junction, the lighting, the "
+        "weather or the road surface in according to the outcome"
+    )
     sources(f"in {WORDS[len(unread)]} city-years, each on the city's urban streets")
     crashes = (unread.severe_crashes + unread.other_crashes).sum()
     sources("every crash of the city's streets that year, {} in all,", crashes)
@@ -898,6 +905,198 @@ def test_the_methods_give_the_refits_without_madrid_city_s_first_years() -> None
         *(serious.odds_ratio, serious.odds_ratio_without),
         within=REBUILT,
     )
+
+
+def _one_vehicle() -> pd.DataFrame:
+    """In per cent, the crashes with a pedestrian struck that have one vehicle, by province and
+    year, with the detector's flag."""
+    table = _table("dgt_audit_detectors")
+    return table.assign(share=_percent(table.pedestrian_one_vehicle, table.pedestrian_crashes))
+
+
+def test_the_documents_give_the_vehicle_counts_that_hold_the_pedestrians_struck() -> None:
+    table = _one_vehicle()
+    counted = table[table.pedestrians_among_vehicles]
+    assert set(counted.province_name) == set(CATALAN_PROVINCES) and set(counted.year) == {2021}
+    assert counted.share.max() < 50 < table.share.drop(counted.index).min()
+    sums = table.groupby([table.province_name.isin(CATALAN_PROVINCES), "year"])[
+        ["pedestrian_one_vehicle", "pedestrian_crashes"]
+    ].sum()
+    by_year = _percent(sums.pedestrian_one_vehicle, sums.pedestrian_crashes)
+    catalan, elsewhere = by_year.loc[True].drop(2021), by_year.loc[False]
+    one, struck = counted.pedestrian_one_vehicle.sum(), counted.pedestrian_crashes.sum()
+    shares = "have one vehicle, against {}-{}% a year in their other years and {}-{}% in the rest"
+    given = (one, struck, catalan.min(), catalan.max(), elsewhere.min(), elsewhere.max())
+    _quotes(
+        METHODS,
+        "In 2021 they count the pedestrians struck among the vehicles: {} of their {} crashes with "
+        f"a pedestrian struck {shares} of Spain",
+        *given,
+    )
+    says = partial(_quotes, SOURCES)
+    says(
+        "provinces' records of 2021: {} of their {} crashes with a pedestrian struck "
+        f"(`TIPO_ACCIDENTE = 7`) {shares} of Spain",
+        *given,
+    )
+    says("the next lowest share is {}%", table.share.drop(counted.index).min())
+    says("leaves the vehicle count of those {} crashes unread", struck)
+    unread = _row("q3_recording_regime", predictor="vehicles", level="not read")
+    assert unread.crashes == struck
+
+
+@pytest.mark.skipif(
+    not io_tables.staging_path("tables_units_by_type").exists(),
+    reason="run `python scripts/ingest.py tables` first",
+)
+def test_the_sources_give_dgt_s_units_of_unknown_type() -> None:
+    # DGT's own table 2.3 holds the pedestrians that the Catalan records of 2021 count among the
+    # vehicles, so the check of the microdata's vehicles against it cannot see them.
+    units = io_tables.read_table("tables_units_by_type")
+    unknown = (
+        units[
+            units.unit_type.eq("Se desconoce") & units.metric.eq("crashes") & units.zone.eq("all")
+        ]
+        .set_index("year")
+        .value
+    )
+    assert unknown.idxmax() == 2021
+    _quotes(
+        SOURCES,
+        '("Se desconoce": {} in 2020, {} in 2021 and {} in 2022)',
+        *unknown.loc[2020:2022],
+    )
+
+
+def test_the_documents_give_the_codings_of_single_cities_and_their_refits() -> None:
+    table = _table("q3_city_junction_hour")
+    says = partial(_quotes, SOURCES)
+    jumps = table[table.junction_jump].set_index(["city", "year"])
+    named = [
+        *(("Madrid", 2017), ("Sevilla", 2017), ("Sevilla", 2018), ("Bilbao", 2017)),
+        *(("Bilbao", 2021), ("Vitoria-Gasteiz", 2021), ("Donostia/San Sebastián", 2023)),
+        *(("Terrassa", 2017), ("Terrassa", 2019)),
+    ]
+    assert set(jumps.index) == set(named)
+    says(
+        "outside Catalonia, Madrid's in 2017 ({}% to {}%), Sevilla's in 2017 ({}% to {}%) and 2018 "
+        "({}% to {}%), Bilbao's in 2017 ({}% to {}%) and 2021 ({}% to {}%), Vitoria-Gasteiz's in "
+        "2021 ({}% to {}%) and Donostia/San Sebastián's in 2023 ({}% to {}%); in Catalonia, "
+        "Terrassa's in 2017 ({}% to {}%) and 2019 ({}% to {}%)",
+        *(
+            100 * share
+            for key in named
+            for share in (
+                jumps.loc[key, "share_at_junction"] - jumps.loc[key, "junction_change"],
+                jumps.loc[key, "share_at_junction"],
+            )
+        ),
+    )
+    says("changes by {} points or more from one year", 100 * features.JUNCTION_JUMP)
+    says("at least {} crashes in both years", features.JUNCTION_JUMP_CRASHES)
+    says("the change move at least {} crashes", features.JUNCTION_JUMP_MOVED)
+    filled = table[table.hour_filled]
+    years = {city: _span(rows.year) for city, rows in filled.groupby("city")}
+    assert years == {
+        "Bilbao": "2021-2024",
+        "Getxo": "2021-2023",
+        "Ceuta": "2020",
+        "El Puerto de Santa María": "2020",
+        "Terrassa": "2018",
+    }
+    says(
+        "{} of the {} crashes at hour 0 in Bilbao's records of 2021-2024, Getxo's of 2021-2023, "
+        "Ceuta's and El Puerto de Santa María's of 2020 and Terrassa's of 2018 are coded in "
+        "daylight",
+        *(filled.hour_zero_daylight.sum(), filled.hour_zero.sum()),
+    )
+    says(
+        "at least {} crashes, and finds those that code at least five of them, and at least {}% of "
+        "the year's, both at hour 0 and in daylight",
+        *(features.CITY_YEAR_CRASHES, 100 * features.HOUR_FILLED_SHARE),
+    )
+    assert WORDS[features.HOUR_FILLED_CRASHES] == "five"
+
+    def refit(regime: str, level: str) -> pd.DataFrame:
+        rows = _rows("q3_regime_sensitivity", regime=regime, level=level).set_index("outcome")
+        assert rows.within_full_interval.eq(True).all()
+        return rows.loc[["fatal", "serious"], ["odds_ratio", "odds_ratio_without"]]
+
+    regime = _rows("q3_regime_sensitivity", regime="low_junction_years").iloc[0]
+    says("refitted without the {} crashes of the years in which", regime.n - regime.n_without)
+    junction = refit("low_junction_years", "at a junction")
+    night = refit("hour_zero_filled", "00-06")
+    for name in (METHODS, SOURCES):
+        _quotes(
+            name,
+            "the junction's odds ratio goes from {} to {} for a death and from {} to {} for a death "
+            "or a hospitalisation",
+            *junction.to_numpy().ravel(),
+            within=REBUILT,
+        )
+    for column in night:
+        _quotes(
+            METHODS,
+            "that of the hours from midnight to 06:59 stays at {} and at {}",
+            *night[column],
+            within=REBUILT,
+        )
+        says(
+            "the odds ratio of those hours stays at {} for a death and at {} for a death or a "
+            "hospitalisation",
+            *night[column],
+            within=REBUILT,
+        )
+
+
+def test_the_methods_define_the_levels_that_group_codes() -> None:
+    def codes(predictor: str, level: str) -> list[int]:
+        return sorted(
+            int(code)
+            for code, name in features.PREDICTORS[predictor]["map"].items()
+            if name == level
+        )
+
+    assert codes("road", "other road") == [7, 8, *range(10, 15)]
+    assert codes("surface", "wet") == [3]
+    assert codes("surface", "other surface") == [2, *range(4, 9)]
+    assert codes("lighting", "dark, no lighting") == [5, 6]
+    methods = _flat(METHODS)
+    assert (
+        '"other road" is road types 7, 8 and 10-14 (service and slip roads, local tracks, enclosed '
+        'areas, cycle paths and tracks, and "other"), "wet" is road surface 3 alone and "other '
+        'surface" 2 and 4-8, "dark, no lighting" is lighting 5 and 6 (street lighting not lit, or '
+        "none), and"
+    ) in methods
+
+
+def test_the_methods_give_the_two_rules_for_an_interval() -> None:
+    from dgt_stats import models as regressions
+    from dgt_stats.site import severity
+
+    limits = [regressions.MIN_EFFECTIVE_DF, severity.FEW_EFFECTIVE_DF]
+    _quotes(
+        METHODS,
+        "from fewer than {} provinces has an odds ratio and no interval",
+        regressions.MIN_EVENT_PROVINCES,
+    )
+    methods = _flat(METHODS)
+    assert f"fewer than {WORDS[limits[0]]} effective degrees of freedom" in methods
+    # By how much an interval on few degrees of freedom is probably too narrow, over every odds
+    # ratio the tables give one on fewer than the page's limit.
+    ratios = []
+    for name in ("q3_model_coefficients", "q3_location_contrasts", "q3_zone_strata"):
+        table = _table(name)
+        with_interval = table.or_low.notna()
+        assert (table.effective_df[with_interval].dropna() >= limits[0]).all(), name
+        ratios.append(table.cr2_width_ratio[with_interval & (table.effective_df < limits[1])])
+    ratios = pd.concat(ratios)
+    assert len(ratios) > 10
+    shares = 1 - 1 / ratios
+    assert 0.08 < shares.min() < 0.12 and 0.3 < shares.max() < 0.36
+    assert (
+        f"on fewer than {WORDS[limits[1]]} the interval is probably a tenth to a third too narrow"
+    ) in methods
 
 
 # ------------------------------------------------------------ docs/DRIVER_AGE_EXPOSURE.md
@@ -1583,7 +1782,8 @@ def test_the_sources_give_the_urban_motorways_and_the_junctions() -> None:
     )
     shares = _percent(regions.at_junction, regions.crashes)
     says(
-        "(their at-junction share goes from {}-{}% to {}-{}%, elsewhere it stays at {}-{}%;",
+        "(their at-junction share goes from {}-{}% to {}-{}%, elsewhere it stays at {}-{}%, a "
+        "total that hides jumps in single cities' records, below;",
         *(*_over(shares[True], 2016, 2022), *_over(shares[True], 2023, 2025)),
         *_over(shares[False], 2016, 2025),
     )

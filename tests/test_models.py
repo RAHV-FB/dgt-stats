@@ -108,6 +108,133 @@ def test_a_level_with_the_outcome_in_few_provinces_has_an_estimate_and_no_interv
     assert np.isfinite(list(models.level_ratio(fit, "x3", "enough", "base").values())).all()
 
 
+def _uneven() -> pd.DataFrame:
+    """A small frame in nine provinces of very different sizes."""
+    frame = _synthetic(1_800, seed=11)
+    sizes = np.array([400, 330, 260, 220, 200, 150, 120, 80, 40])
+    return frame.assign(province=np.repeat([str(i + 1) for i in range(len(sizes))], sizes))
+
+
+def test_the_effective_degrees_of_freedom_are_those_of_the_explicit_vectors() -> None:
+    # The bias-reduced standard error and Bell and McCaffrey's degrees of freedom worked out
+    # crash by crash: each province's residuals scaled by the inverse square root of what the fit
+    # leaves of them, and the variance of the estimator when the crashes are independent.
+    frame = _uneven()
+    names = ("x1", "x2")
+    fit = models.fit_severity(frame, "fatal", names)
+    design = models.design_matrix(frame, names)
+    matrix = design.to_numpy()
+    probability = models.predict(fit, design)
+    root = np.sqrt(probability * (1 - probability))
+    weighted = matrix * root[:, None]
+    residual = (frame.fatal.to_numpy(dtype=float) - probability) / root
+    bread = np.linalg.inv(weighted.T @ weighted)
+    hat = weighted @ bread @ weighted.T
+    groups = [np.flatnonzero(frame.province == name) for name in frame.province.unique()]
+
+    def explicit(contrast: np.ndarray) -> tuple[float, float]:
+        vectors, total = [], 0.0
+        for rows in groups:
+            values, axes = np.linalg.eigh(np.eye(len(rows)) - hat[np.ix_(rows, rows)])
+            scaled = (axes / np.sqrt(values)) @ axes.T @ (weighted[rows] @ bread @ contrast)
+            total += float(scaled @ residual[rows]) ** 2
+            vectors.append((np.eye(len(frame))[:, rows] - hat[:, rows]) @ scaled)
+        products = np.array(vectors) @ np.array(vectors).T
+        return float(np.trace(products) ** 2 / np.sum(products**2)), float(np.sqrt(total))
+
+    assert fit.effective is not None
+    for position, column in enumerate(design.columns):
+        df, se = explicit(np.eye(matrix.shape[1])[position])
+        assert fit.effective.df[column] == pytest.approx(df, rel=1e-9)
+        assert fit.effective.cr2_se[column] == pytest.approx(se, rel=1e-9)
+    # The ratio of two levels has its own, not either level's.
+    against = np.array([0.0, 1.0, -1.0, 0.0])
+    ratio = models.level_ratio(fit, "x1", "b", "c")
+    df, _ = explicit(against)
+    assert ratio["effective_df"] == pytest.approx(df, rel=1e-9)
+    assert min(abs(df - fit.effective.df[column]) for column in ("x1=b", "x1=c")) > 0.01
+
+
+def test_even_provinces_give_one_degree_of_freedom_fewer_than_their_number() -> None:
+    # The mean of ten provinces of the same size, each of the same weight.
+    n, provinces = 1_000, 10
+    groups = np.repeat(np.arange(provinces), n // provinces)
+    weights = np.full(n, 0.09)
+    ones = np.ones((n, 1))
+    information = models._cluster_information(ones, weights, groups)
+    assert information.sum() == pytest.approx(n * 0.09)
+    scores = np.random.default_rng(2).normal(size=(provinces, 1))
+    scores -= scores.mean()
+    bread = np.linalg.inv(information.sum(axis=0))
+    df, se = models._effective(bread, information, scores, np.eye(1))
+    assert df[0] == pytest.approx(provinces - 1)
+    # The bias-reduced variance is then the usual one of a mean of ten provinces' means.
+    means = scores[:, 0] / (n / provinces * 0.09)
+    assert se[0] == pytest.approx(means.std(ddof=1) / np.sqrt(provinces))
+    # A term that one province alone determines tells nothing of how provinces differ.
+    alone = np.column_stack([ones[:, 0], groups == 0]).astype(float)
+    information = models._cluster_information(alone, weights, groups)
+    bread = np.linalg.inv(information.sum(axis=0))
+    scores = np.column_stack([scores[:, 0], np.zeros(provinces)])
+    df, se = models._effective(bread, information, scores, np.eye(2))
+    assert df[0] == pytest.approx(provinces - 2) and np.isfinite(se).all()
+
+
+def _with_a_level_in_two_provinces() -> pd.DataFrame:
+    """:func:`_synthetic` with a third predictor whose level "two places" has deaths in every
+    province but nearly all of its crashes in two, and whose level "spread" lies everywhere."""
+    frame = _synthetic()
+    rng = np.random.default_rng(19)
+    held = np.where(frame.province.isin(PROVINCES[:2]), 0.8, 0.02)
+    level = np.where(rng.random(len(frame)) < held, "two places", "base")
+    level = np.where((level == "base") & (rng.random(len(frame)) < 0.2), "spread", level)
+    levels = ["base", "two places", "spread"]
+    return frame.assign(x3=pd.Categorical(level, categories=levels, ordered=True))
+
+
+def test_a_level_resting_on_a_few_provinces_has_no_interval_whatever_their_number(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _with_a_level_in_two_provinces()
+    deaths = frame[frame.fatal].groupby("x3", observed=True).province.nunique()
+    assert deaths.min() >= models.MIN_EVENT_PROVINCES
+    fit = models.fit_severity(frame, "fatal", ("x1", "x2", "x3"))
+    assert fit.without_interval == ["x3=two places"]
+    interval = ["se", "or_low", "or_high", "p_value", "cr2_width_ratio"]
+    table = models.odds_ratios(fit).set_index("level")
+    few = table.loc["two places"]
+    # Its effective degrees of freedom are published with the odds ratio, and are the reason.
+    assert few[interval].isna().all() and np.isfinite(few.odds_ratio)
+    assert 1 <= few.effective_df < models.MIN_EFFECTIVE_DF
+    others = table.drop(index="two places")
+    assert others[interval].notna().all(axis=None)
+    assert (others.effective_df >= models.MIN_EFFECTIVE_DF).all()
+    # An interval from the bias-reduced standard error and Student's t, beside the published one.
+    from scipy import stats
+
+    assert fit.effective is not None
+    spread = table.loc["spread"]
+    wider = stats.t.ppf(0.975, spread.effective_df) * fit.effective.cr2_se["x3=spread"]
+    published = (np.log(spread.or_high) - np.log(spread.or_low)) / 2
+    assert spread.cr2_width_ratio == pytest.approx(wider / published)
+    # A ratio with that level has no interval either.
+    ratio = models.level_ratio(fit, "x3", "spread", "two places")
+    assert np.isfinite([ratio["ratio"], ratio["effective_df"]]).all()
+    assert np.isnan([ratio[name] for name in ("ratio_low", "ratio_high", "cr2_width_ratio")]).all()
+    # A fit without clusters has neither, and every level its interval.
+    plain = models.fit_severity(frame, "fatal", ("x1", "x2", "x3"), cluster=None)
+    alone = models.odds_ratios(plain)
+    assert alone[["effective_df", "cr2_width_ratio"]].isna().all(axis=None)
+    assert alone.or_low.notna().all()
+    # And one of two levels with an interval each has none when its own degrees of freedom are
+    # too few.
+    ratio = models.level_ratio(fit, "x1", "b", "c")
+    assert np.isfinite(list(ratio.values())).all()
+    monkeypatch.setattr(models, "MIN_EFFECTIVE_DF", ratio["effective_df"] + 1)
+    ratio = models.level_ratio(fit, "x1", "b", "c")
+    assert np.isfinite(ratio["ratio"]) and np.isnan(ratio["ratio_low"])
+
+
 def _with_left_out_levels(frame: pd.DataFrame) -> pd.DataFrame:
     """``frame`` with two levels no fit can estimate: "d" of x1, a twentieth of the crashes and
     none with a death (separated), and "same" of x3, the crashes of level c (aliased)."""
@@ -581,8 +708,11 @@ def test_a_location_with_few_or_no_deaths_keeps_its_row_without_an_interval() ->
     assert few[["se", "or_low", "or_high"]].isna().all()
     assert none.events == 0 and none.crashes > 0
     assert none[["log_odds", "se", "odds_ratio", "or_low", "or_high"]].isna().all()
-    enough = out.provinces_with_events >= models.MIN_EVENT_PROVINCES
+    enough = (out.provinces_with_events >= models.MIN_EVENT_PROVINCES) & (
+        out.effective_df >= models.MIN_EFFECTIVE_DF
+    )
     assert (out.or_low.notna() == (enough | out.is_reference)).all()
+    assert (out.cr2_width_ratio.notna() == enough).all()
     # The sums keep their intervals: both terms have deaths in every province.
     assert out.loc[enough, "or_low_terms"].notna().all() and np.isfinite(few.or_low_terms)
 
@@ -910,13 +1040,14 @@ def test_model_frame_levels() -> None:
             "serious": [True, True, False],
             "ZONA": [3, 1, 999],
             "TIPO_VIA": [9, 5, 999],
-            "TIPO_ACCIDENTE": [2, 13, 7],
+            "TIPO_ACCIDENTE": [2, 7, 13],
             "NUDO": [2, 1, pd.NA],
             "NUDO_INFO": [pd.NA, 2, pd.NA],
             "CONDICION_ILUMINACION": [1, 6, 999],
             "CONDICION_METEO": [1, 4, 7],
             "CONDICION_FIRME": [1, 3, 9],
             "TRAZADO_PLANTA": [998, 2, 4],
+            "HORA": [12, 3, 21],
             "hour_band": ["10-13", "00-06", "20-23"],
             "weekend": [False, True, False],
             "TOTAL_VEHICULOS": [2, 1, 5],
@@ -932,8 +1063,8 @@ def test_model_frame_levels() -> None:
     assert features.PREDICTORS["road"]["map"][5] == features.PREDICTORS["road"]["map"][6]
     assert list(frame.crash_type) == [
         "side or front-side collision",
-        "run-off or overturn",
         "pedestrian struck",
+        "run-off or overturn",
     ]
     assert list(frame.junction) == ["not at a junction", "at a junction", "not specified"]
     assert list(frame.lighting) == ["daylight", "dark, no lighting", "not specified"]
@@ -990,6 +1121,7 @@ def test_small_levels_merge_into_the_reference() -> None:
             "CONDICION_METEO": [1] * n,
             "CONDICION_FIRME": [1] * n,
             "TRAZADO_PLANTA": [998] * n,
+            "HORA": [12] * n,
             "hour_band": ["10-13"] * n,
             "weekend": [False] * n,
             "TOTAL_VEHICULOS": [2] * n,
@@ -1246,6 +1378,16 @@ def test_a_regime_selects_its_records() -> None:
     assert list(regimes["andalusia_2016_2018"].rows(frame)) == [0, 0, 0, 0, 0, 1, 0]
     # The page names each regime's records from the same keys.
     assert list(regimes) == list(features.REGIME_RECORDS)
+    # The two codings of single cities are marked in the model frame, crash by crash.
+    marked = frame.assign(
+        **{
+            features.LOW_JUNCTION: frame.crash_year.eq(2018),
+            features.HOUR_FILLED: frame.municipality.eq("08019"),
+        }
+    )
+    assert list(models.CITY_REGIMES["low_junction_years"].rows(marked)) == [1, 0, 0, 1, 0, 0, 0]
+    assert list(models.CITY_REGIMES["hour_zero_filled"].rows(marked)) == [0, 0, 0, 1, 0, 0, 0]
+    assert not set(models.CITY_REGIMES) & set(regimes)
 
 
 def test_recording_regime_and_the_refit_without_some_provinces() -> None:
@@ -1452,7 +1594,9 @@ def test_the_published_intervals_rest_on_enough_provinces_and_the_methods_say_so
     )
     enough = held >= models.MIN_EVENT_PROVINCES
     assert enough.any() and not enough.all()
-    assert (table.or_low.notna() == enough).all()
+    assert (
+        table.or_low.notna() == (enough & (table.effective_df >= models.MIN_EFFECTIVE_DF))
+    ).all()
 
     # The methods document states the rule, the checks on each fit and what the refits without a
     # set of records show, with the numbers of the tables.

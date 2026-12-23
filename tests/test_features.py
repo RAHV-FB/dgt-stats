@@ -1,6 +1,7 @@
 """The model frame's corrections to DGT's coding: the inverted junction flag read the other way
-round, the Catalan urban streets coded "other" in 2024 read as urban streets, and the fields the
-Catalan records fill in according to the outcome not read there."""
+round, the Catalan urban streets coded "other" in 2024 read as urban streets, the fields the
+Catalan records fill in according to the outcome not read there, nor the vehicle count where it
+holds the pedestrians struck, and the marks on two codings of single cities."""
 
 import numpy as np
 import pandas as pd
@@ -64,7 +65,7 @@ def test_the_model_frame_reads_the_corrected_flag() -> None:
         crashes[column] = 1
     crashes["CONDICION_METEO"], crashes["CONDICION_FIRME"] = 1, 1
     crashes["TRAZADO_PLANTA"], crashes["TOTAL_VEHICULOS"] = 1, 2
-    crashes["hour_band"], crashes["weekend"] = "10-13", False
+    crashes["HORA"], crashes["hour_band"], crashes["weekend"] = 12, "10-13", False
     crashes["fatal"], crashes["serious"] = False, False
     frame = features.model_frame(crashes)
     assert list(frame.junction[:5]) == ["not at a junction"] * 2 + ["at a junction"] * 3
@@ -585,6 +586,146 @@ def test_the_model_frame_leaves_those_fields_unread_in_every_crash_of_the_cell()
     assert recorded.attrs["city_years_not_read"] == {}
 
 
+def test_the_junction_is_left_unread_where_a_city_fills_it_in_with_the_outcome() -> None:
+    # A city's street records of a year leave the junction empty for the crashes without the
+    # outcome; a Catalan city's do the same, where the rule does not look and the model reads it.
+    city = _cell(38, "38038", 3, severe=40, other=240, unknown_other=0)
+    catalan = _cell(8, "08279", 3, severe=40, other=240, unknown_other=0)
+    crashes = pd.concat([city, catalan], ignore_index=True)
+    crashes.loc[crashes.TOTAL_HG24H.eq(0), "NUDO"] = pd.NA
+    assert features.CITY_YEAR_FIELDS == ("junction", *features.NOT_READ_FIELDS)
+    table = features.city_year_recording_table(crashes)
+    found = table[table.not_read.astype(bool)]
+    assert list(zip(found.municipality, found.field, strict=True)) == [("38038", "junction")]
+    assert features.city_years_in_text(table) == (
+        "Santa Cruz de Tenerife's records of 2023 (junction)"
+    )
+    frame = features.model_frame(crashes)
+    inside = frame.municipality == "38038"
+    assert (frame.junction[inside] == features.NOT_READ_CITY_YEAR).all()
+    assert not (frame.junction[~inside] == features.NOT_READ_CITY_YEAR).any()
+    assert features.NOT_READ_CITY_YEAR in features.levels("junction")
+    assert frame.attrs["city_years_not_read"] == {"junction": 280}
+    # Read as recorded, for comparison only.
+    recorded = features.model_frame(crashes, city_years=False)
+    assert not (recorded.junction == features.NOT_READ_CITY_YEAR).any()
+
+
+def test_the_vehicle_count_is_left_unread_where_it_holds_the_pedestrians_struck() -> None:
+    # Province 8 counts the pedestrian as a vehicle in most of its crashes with one struck in 2021
+    # and in none in 2022; half of province 28's of 2021 have one vehicle, which the rule leaves.
+    struck = {(8, 2021): [2, 2, 2, 1], (8, 2022): [1, 1, 1, 2], (28, 2021): [1, 1, 2, 2]}
+    parts = []
+    for (province, year), vehicles in struck.items():
+        part = _plain_crashes([province] * 5, year=year)
+        part["TIPO_ACCIDENTE"] = [7] * 4 + [2]
+        part["TOTAL_VEHICULOS"] = [*vehicles, 2]
+        parts.append(part)
+    crashes = pd.concat(parts, ignore_index=True)
+    assert list(features.pedestrian_struck(crashes)) == ([True] * 4 + [False]) * 3
+    counted = features.pedestrians_among_vehicles(crashes)
+    # Every crash with a pedestrian struck in that province-year, the one with one vehicle
+    # included, and no other crash.
+    assert list(counted) == [True] * 4 + [False] * 11
+    frame = features.model_frame(crashes)
+    assert (frame.vehicles[counted] == features.NOT_READ).all()
+    assert list(frame.vehicles[~counted]) == [
+        "2 vehicles",
+        *(["1 vehicle"] * 3 + ["2 vehicles"] * 2),
+        *(["1 vehicle"] * 2 + ["2 vehicles"] * 3),
+    ]
+    assert features.PEDESTRIAN_NOT_READ_FIELDS == ("vehicles",)
+    assert features.levels("vehicles")[-1] == features.NOT_READ
+    assert frame.attrs["vehicles_not_read"] == [(8, 2021)]
+    assert frame.attrs["vehicles_not_read_crashes"] == 4
+    # A crash with no vehicle recorded counts with those with one, as the documents say.
+    others = ~features.pedestrian_struck(crashes)
+    crashes.loc[others, "TOTAL_VEHICULOS"] = 0
+    assert set(features.model_frame(crashes).vehicles[others]) == {"1 vehicle"}
+
+
+def _city_years(municipality: str, years: dict[int, tuple[int, int, int, int]]) -> pd.DataFrame:
+    """One city's crashes: per year, the crashes, those at a junction, those at hour 0 and those of
+    these coded in daylight."""
+    parts = []
+    for year, (crashes, at_junction, hour_zero, daylight) in years.items():
+        part = _plain_crashes([int(municipality[:2])] * crashes, year=year)
+        part[features.MUNICIPALITY] = municipality
+        part["NUDO"] = pd.array([1] * at_junction + [2] * (crashes - at_junction), dtype="Int16")
+        part["HORA"] = [0] * hour_zero + [12] * (crashes - hour_zero)
+        part["CONDICION_ILUMINACION"] = [1] * daylight + [5] * (crashes - daylight)
+        parts.append(part)
+    return pd.concat(parts, ignore_index=True)
+
+
+def test_the_city_rules_find_a_jump_of_the_junction_flag_and_a_filled_hour() -> None:
+    crashes = pd.concat(
+        [
+            # A fall from half to a fifth of the crashes at a junction: 150 crashes moved. The
+            # year after, no smaller than the first but short of the size the jump asks for, is
+            # not judged; the third is low again.
+            _city_years(
+                "28079",
+                {
+                    2016: (500, 250, 5, 0),
+                    2017: (500, 100, 5, 0),
+                    2018: (299, 150, 5, 0),
+                    2019: (400, 90, 5, 0),
+                },
+            ),
+            # A change of fourteen points, and one of twenty on too few crashes.
+            _city_years("41091", {2016: (900, 450, 9, 0), 2017: (900, 324, 9, 0)}),
+            _city_years("48044", {2016: (299, 150, 3, 0), 2017: (299, 90, 3, 0)}),
+            # A change of twenty points that moves 80 crashes.
+            _city_years("29067", {2016: (400, 200, 4, 0), 2017: (400, 120, 4, 0)}),
+            # A fall of twenty points in two years, ten in each: no jump, so no low year either.
+            _city_years(
+                "38038",
+                {2016: (900, 450, 9, 0), 2017: (900, 360, 9, 0), 2018: (900, 270, 9, 0)},
+            ),
+            # The same fall in the crashes of small towns, which one code pools.
+            _city_years("28000", {2016: (500, 250, 5, 0), 2017: (500, 100, 5, 0)}),
+            # Hour 0 in daylight: five crashes and 3% of them; four; and five of 200.
+            _city_years("48020", {2016: (150, 75, 9, 5), 2017: (100, 50, 9, 4)}),
+            _city_years("51001", {2016: (200, 100, 9, 5)}),
+            # Fewer crashes than the rules ask for.
+            _city_years("11027", {2016: (99, 50, 40, 40)}),
+        ],
+        ignore_index=True,
+    )
+    table = features.city_coding_table(crashes)
+    assert not table.municipality.isin(["28000", "11027"]).any()
+    rows = table.set_index(["municipality", "year"])
+    assert list(rows.index[rows.junction_jump]) == [("28079", 2017)]
+    assert rows.loc[("28079", 2017), "junction_change"] == pytest.approx(-0.3)
+    assert np.isnan(rows.loc[("28079", 2016), "junction_change"])
+    # Low: the years with enough crashes that lie the threshold or more below the city's highest.
+    assert list(rows.index[rows.junction_low]) == [("28079", 2017), ("28079", 2019)]
+    assert list(rows.index[rows.hour_filled]) == [("48020", 2016)]
+    assert rows.loc[("48020", 2016), ["hour_zero", "hour_zero_daylight"]].tolist() == [9, 5]
+    assert rows.loc[("48020", 2016), "city"] == features.CITY_NAMES["48020"]
+    # The frame marks the crashes of the low years, and those at hour 0 of the filled one, and
+    # reads every one of them as recorded.
+    frame = features.model_frame(crashes)
+    low = frame[features.LOW_JUNCTION]
+    assert int(low.sum()) == 900 and set(frame.municipality[low]) == {"28079"}
+    assert set(frame.crash_year[low]) == {2017, 2019}
+    filled = frame[features.HOUR_FILLED]
+    assert int(filled.sum()) == 9 and set(frame.municipality[filled]) == {"48020"}
+    assert int((frame.junction[low] == features.AT_JUNCTION).sum()) == 190
+    assert not {features.LOW_JUNCTION, features.HOUR_FILLED} & set(features.PREDICTORS)
+
+
+def test_an_inverted_junction_flag_is_no_jump_of_a_citys_own() -> None:
+    # Province 8's records turn the flag round in 2023: read the other way round there, the city's
+    # share at a junction is the same in both years.
+    crashes = _city_years("08279", {2022: (400, 160, 0, 0), 2023: (400, 240, 0, 0)})
+    turned = crashes.ANYO.eq(2023) & crashes.NUDO.eq(2)
+    crashes.loc[crashes.ANYO.eq(2022) & crashes.NUDO.eq(1) | turned, "NUDO_INFO"] = 4
+    table = features.city_coding_table(crashes)
+    assert list(table.at_junction) == [160, 160] and not table.junction_jump.any()
+
+
 def test_the_rule_needs_the_24_hour_counts() -> None:
     crashes = _city_year_crashes().drop(columns=list(features.RECORDING_OUTCOME))
     with pytest.raises(KeyError, match="24-hour counts"):
@@ -610,6 +751,90 @@ def test_a_value_with_no_level_raises_where_the_fallback_is_not_specified() -> N
     vehicles = features.PREDICTORS["vehicles"]
     assert vehicles["fallback"] != features.NOT_SPECIFIED
     assert set(features._level_series(pd.Series([4, 97]), vehicles)) == {vehicles["fallback"]}
+
+
+@pytest.fixture(scope="module")
+def recorded_crashes() -> pd.DataFrame:
+    """The crashes the regressions read, with the fields the two rules on cities and the one on the
+    vehicle count look at."""
+    columns = [
+        "ANYO",
+        "COD_PROVINCIA",
+        features.MUNICIPALITY,
+        "TIPO_ACCIDENTE",
+        "TOTAL_VEHICULOS",
+        features.HOUR,
+        "CONDICION_ILUMINACION",
+        "CONDICION_METEO",
+        "CONDICION_FIRME",
+        "TOTAL_MU24H",
+        "TOTAL_MU30DF",
+        "NUDO",
+        "NUDO_INFO",
+        *codes.PRIORI_COLUMNS,
+    ]
+    return features.model_crashes(_processed(columns))
+
+
+def test_the_vehicle_count_holds_the_pedestrians_in_the_catalan_records_of_2021(
+    recorded_crashes: pd.DataFrame,
+) -> None:
+    crashes = recorded_crashes
+    counted = features.pedestrians_among_vehicles(crashes)
+    found = crashes.loc[counted, ["COD_PROVINCIA", "ANYO"]].drop_duplicates()
+    assert set(zip(found.COD_PROVINCIA.astype(str), found.ANYO.astype(int))) == {
+        (province, 2021) for province in features.CATALAN_PROVINCES
+    }
+    # Every province-year but those four has one vehicle in most of its crashes with a pedestrian
+    # struck, by a margin that leaves the threshold no part in the choice.
+    struck = crashes[features.pedestrian_struck(crashes)]
+    one = struck.TOTAL_VEHICULOS.eq(1).groupby([struck.COD_PROVINCIA, struck.ANYO]).mean()
+    others = one.drop(index=list(found.itertuples(index=False, name=None)))
+    assert one.drop(index=others.index).max() < 0.02
+    assert others.min() > 0.7 > features.PEDESTRIAN_ONE_VEHICLE_SHARE + 0.1
+    # Their other crashes keep the vehicles of the years around: the pedestrians alone are added.
+    catalan = crashes.COD_PROVINCIA.astype(str).isin(features.CATALAN_PROVINCES)
+    rest = crashes[catalan & ~features.pedestrian_struck(crashes)]
+    single = rest.TOTAL_VEHICULOS.eq(1).groupby(rest.ANYO).mean()
+    assert single.loc[2020:2022].max() - single.loc[2020:2022].min() < 0.02
+
+
+def test_the_cities_whose_junction_flag_jumps_and_whose_hour_is_filled(
+    recorded_crashes: pd.DataFrame,
+) -> None:
+    table = features.city_coding_table(recorded_crashes)
+    jumps = table[table.junction_jump]
+    assert list(zip(jumps.city, jumps.year, strict=True)) == [
+        ("Vitoria-Gasteiz", 2021),
+        ("Terrassa", 2017),
+        ("Terrassa", 2019),
+        ("Donostia/San Sebastián", 2023),
+        ("Madrid", 2017),
+        ("Sevilla", 2017),
+        ("Sevilla", 2018),
+        ("Bilbao", 2017),
+        ("Bilbao", 2021),
+    ]
+    low = table[table.junction_low].groupby("city").year.agg(list).to_dict()
+    assert low == {
+        "Vitoria-Gasteiz": [2021, 2022, 2023, 2024, 2025],
+        "Terrassa": [2017, 2018],
+        "Donostia/San Sebastián": [2023, 2024, 2025],
+        "Madrid": [2017],
+        "Sevilla": [2016, 2017],
+        "Bilbao": [2016, 2021, 2022, 2023, 2024, 2025],
+    }
+    filled = table[table.hour_filled].groupby("city").year.agg(list).to_dict()
+    assert filled == {
+        "Terrassa": [2018],
+        "El Puerto de Santa María": [2020],
+        "Bilbao": [2021, 2022, 2023, 2024],
+        "Getxo": [2021, 2022, 2023],
+        "Ceuta": [2020],
+    }
+    # No other city-year comes near the hour's rule: the next has under half the share in daylight.
+    rest = table[~table.hour_filled & (table.hour_zero_daylight >= features.HOUR_FILLED_CRASHES)]
+    assert (rest.hour_zero_daylight / rest.crashes).max() < features.HOUR_FILLED_SHARE / 2
 
 
 def test_the_catalan_overturn_code_is_read_as_a_fall() -> None:
