@@ -244,6 +244,7 @@ SPANISH_RUNS: tuple[str, ...] = (
     "parque circulante",
     "autopistas",
     "autovías",
+    "vías para automóviles",
     "No inventariada",
 )
 CATALAN_RUNS: tuple[str, ...] = (

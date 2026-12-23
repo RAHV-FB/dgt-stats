@@ -216,6 +216,8 @@ def test_a_step_in_the_people_admitted_is_a_fall_that_the_crashes_do_not_share()
             *city("28079", (2_000, 1_980), (200, 100)),
             # Barcelona: both halve, so the people admitted per crash do not change.
             *city("08019", (2_000, 1_000), (200, 100)),
+            # Sevilla: the people admitted per crash halve, and the crashes fall by 15%.
+            *city("41091", (2_000, 1_700), (200, 85)),
             # Zaragoza: the crashes hold and the people admitted fall by a quarter.
             *city("50297", (2_000, 2_000), (200, 150)),
             # Bilbao: fewer than two thirds as many people, which so few let chance explain.
@@ -225,17 +227,25 @@ def test_a_step_in_the_people_admitted_is_a_fall_that_the_crashes_do_not_share()
         ]
     )
     admissions = dgt_places.town_admissions(frame)
-    assert sorted(admissions.name.unique()) == ["Barcelona", "Bilbao", "Madrid", "Zaragoza"]
+    assert sorted(admissions.name.unique()) == [
+        "Barcelona",
+        "Bilbao",
+        "Madrid",
+        "Sevilla",
+        "Zaragoza",
+    ]
     pairs = admissions[admissions.compared].set_index("name")
     assert pairs.year.eq(2019).all()
     assert pairs.ratio.round(3).to_dict() == {
         "Barcelona": 1.0,
         "Madrid": 0.505,
+        "Sevilla": 0.5,
         "Bilbao": 0.65,
         "Zaragoza": 0.75,
     }
-    # Bilbao's fall alone would pass a test of one pair at 5%, and there are four.
-    assert 0.05 / 4 < pairs.loc["Bilbao", "p_value"] < 0.05
+    # Bilbao's fall alone would pass a test of one pair at 5%, and there are five.
+    assert 0.05 / 5 < pairs.loc["Bilbao", "p_value"] < 0.05
+    assert pairs.loc["Sevilla", "p_value"] < 0.05 / 5
     assert admissions[admissions.step].name.tolist() == ["Madrid"]
     (step,) = dgt_places.admission_steps(admissions).itertuples()
     assert (step.crashes_before, step.crashes) == (2_000, 1_980)
@@ -324,10 +334,14 @@ def test_the_scan_finds_a_jump_in_any_field_place_and_year() -> None:
             place("29069", 2020, 9_000),
             place("00000", 2019, 9_000, COD_PROVINCIA=28),
             place("00000", 2020, 9_000, COD_PROVINCIA=28),
-            # A jump of a fifth of the crashes of a town with fewer than 150 in it.
-            place("41091", 2019, 400),
-            place("41091", 2020, 300),
-            place("41091", 2020, 100, NUDO=2),
+            # A quarter of Sevilla's crashes, which is 250 in 2020 but 125 at the 500 of 2019.
+            place("41091", 2019, 500),
+            place("41091", 2020, 750),
+            place("41091", 2020, 250, NUDO=2),
+            # 190 of Zaragoza's crashes, 19 points.
+            place("50297", 2019, 1_000),
+            place("50297", 2020, 810),
+            place("50297", 2020, 190, NUDO=2),
         ]
     )
     jumps = dgt_places.code_jumps(frame)
