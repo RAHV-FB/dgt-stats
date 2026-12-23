@@ -25,7 +25,8 @@ log = logging.getLogger(__name__)
 
 SEX_CODES = {"V": "male", "M": "female"}
 
-# Driver census by age: text-file encodings and the published class × age sheets by sex.
+# Driver census by age: the encoding of each year's text file (``paths.CENSUS_YEARS``) and the
+# published class × age sheets by sex.
 CENSUS_AGE_ENCODINGS = {2023: "latin-1", 2024: "latin-1", 2025: "utf-8-sig"}
 CENSUS_AGE_TABLE_YEARS = tuple(range(2014, 2024))
 CENSUS_AGE_SHEETS = {"P_6_1_1_7": "total", "P_6_1_2_7": "male", "P_6_1_3_7": "female"}
@@ -107,6 +108,8 @@ def read_census_age_year(year: int) -> pd.DataFrame:
     licence, counted once), which equals the published census total; ``n_permit_holders`` counts
     permit holders only and ``n_licence_only`` licence holders, some of whom also hold a permit.
     """
+    if year not in CENSUS_AGE_ENCODINGS:
+        raise ValueError(f"census by age {year}: its text encoding is not in CENSUS_AGE_ENCODINGS")
     raw = pd.read_csv(
         census_age_raw_path(year), sep="|", dtype=str, encoding=CENSUS_AGE_ENCODINGS[year]
     )

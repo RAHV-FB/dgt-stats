@@ -134,14 +134,20 @@ def _number(value: object) -> float | None:
     return float(value)
 
 
+def _has_number(cells: tuple) -> bool:
+    return any(isinstance(cell, (int, float)) for cell in cells)
+
+
 def _year_rows(rows: list[tuple], header_index: int) -> list[tuple]:
+    """The rows below the header that start with a year. Numbers under any other label raise: a
+    year with a note beside it, for one, would be left out of the series."""
     body = []
     for row in rows[header_index + 1 :]:
-        if not row or row[0] is None:
-            continue
         try:
             year = int(row[0])
-        except (TypeError, ValueError):
+        except (IndexError, TypeError, ValueError):
+            if _has_number(row[1:]):
+                raise ValueError(f"series: numbers in a row labelled {_text(row[0])!r}") from None
             continue
         body.append((year, *row[1:]))
     return body
@@ -266,9 +272,13 @@ def read_series_road_users() -> pd.DataFrame:
     for sheet, (population, severity, zone) in ROAD_USER_SHEETS.items():
         rows = _rows(SERIES_PATH, sheet)
         header = _find_header(rows, "Años")
-        types = [_text(cell) for cell in rows[header][1:] if cell is not None]
+        types = {
+            column: _text(cell)
+            for column, cell in enumerate(rows[header])
+            if column and _text(cell)
+        }
         for year, *values in _year_rows(rows, header):
-            for vehicle_type, value in zip(types, values):
+            for column, vehicle_type in types.items():
                 records.append(
                     {
                         "year": year,
@@ -277,7 +287,7 @@ def read_series_road_users() -> pd.DataFrame:
                         "vehicle_type": vehicle_type,
                         "is_total": vehicle_type.upper() == "TOTAL",
                         "zone": zone,
-                        "value": _number(value),
+                        "value": _number(values[column - 1]),
                         "source_sheet": sheet,
                     }
                 )
@@ -374,6 +384,8 @@ def read_table_3_1(year: int) -> pd.DataFrame:
         values = [_number(v) for v in row[1:19]]
         if all(v is None for v in values):
             continue
+        if month is None and name.upper() != "TOTAL":
+            raise ValueError(f"TABLA 3.1 {year}: {name!r} is neither a month nor the total")
         for zone_index, zone in enumerate(zones):
             block = values[zone_index * 6 : zone_index * 6 + 6]
             frames.append(
@@ -403,7 +415,18 @@ def read_table_3_1(year: int) -> pd.DataFrame:
     )
 
 
-VEHICLE_TABLE_METRICS = ("crashes", "fatal_crashes", "injury_crashes")
+# TABLA 2.3's zone blocks and the columns of each, by header. The crashes "con heridos" are those
+# with no death within 30 days: with the fatal ones they add up to the crashes "con víctimas".
+VEHICLE_TABLE_ZONES = {
+    "Total": "all",
+    "Vías interurbanas": "interurban",
+    "Vías urbanas": "urban",
+}
+VEHICLE_TABLE_METRICS = {
+    "Accidentes con víctimas": "crashes",
+    "Accidentes mortales a 30 días": "fatal_crashes",
+    "Accidentes con heridos": "non_fatal_crashes",
+}
 
 
 def read_province_tables_all(years: tuple[int, ...] = PROVINCE_MONTH_TABLE_YEARS) -> pd.DataFrame:
@@ -434,11 +457,15 @@ def read_table_2_3(year: int) -> pd.DataFrame:
     """TABLA 2.3: units (vehicles and pedestrians) involved, by type, zone and crash severity.
 
     The yearly workbooks from 2020 share the layout: one row per unit type, three zone blocks of
-    three severity columns (injury crashes, 30-day fatal crashes, crashes with injured only).
+    three severity columns (injury crashes, 30-day fatal crashes, crashes with injured only). The
+    headers are checked, because the columns are read by position.
     """
     rows = _rows(tables_raw_path(year), "TABLA 2.3")
     header = _find_header(rows, "TIPO VEHÍCULO")
-    zones = ("all", "interurban", "urban")
+    zone_labels = [_text(cell) for cell in rows[header][1:10:3]]
+    column_labels = [_text(cell) for cell in rows[header + 1][1:10]]
+    if zone_labels != list(VEHICLE_TABLE_ZONES) or column_labels != 3 * list(VEHICLE_TABLE_METRICS):
+        raise ValueError(f"TABLA 2.3 {year}: unexpected headers {zone_labels} {column_labels}")
     frames: list[pd.DataFrame] = []
     for row in rows[header + 2 :]:
         name = _text(row[0])
@@ -447,7 +474,7 @@ def read_table_2_3(year: int) -> pd.DataFrame:
         values = [_number(v) for v in row[1:10]]
         if all(v is None for v in values):
             continue
-        for zone_index, zone in enumerate(zones):
+        for zone_index, zone in enumerate(VEHICLE_TABLE_ZONES.values()):
             block = values[zone_index * 3 : zone_index * 3 + 3]
             frames.append(
                 pd.DataFrame(
@@ -456,7 +483,7 @@ def read_table_2_3(year: int) -> pd.DataFrame:
                         "unit_type": name,
                         "is_total": name.upper() == "TOTAL",
                         "zone": zone,
-                        "metric": list(VEHICLE_TABLE_METRICS),
+                        "metric": list(VEHICLE_TABLE_METRICS.values()),
                         "value": block,
                         "source_sheet": "TABLA 2.3",
                     }
@@ -506,6 +533,8 @@ def read_table_2_2(year: int) -> pd.DataFrame:
         for row in rows[header + 1 :]:
             name = _text(row[0])
             if not name or not isinstance(row[1], (int, float)):
+                if _has_number(row[1:]):
+                    raise ValueError(f"TABLA 2.2 {year}: {name!r} has numbers but no units")
                 continue
             values = [_number(v) for v in row[1 : 1 + width * len(zones)]]
             for zone_index, block_zone in enumerate(zones):
@@ -638,7 +667,7 @@ def read_table_4_1_1(year: int) -> pd.DataFrame:
 
     One row per age × sex × vehicle type × severity (killed, hospitalised, not hospitalised, all
     30-day). Sexes are recorded as published (male, female, unknown); totals are not stored, they
-    are sums. The parsed rows must reproduce the published grand total of deaths.
+    are sums. The parsed rows must reproduce the published grand total of each severity.
     """
     frames: list[pd.DataFrame] = []
     for suffix, zone in DRIVER_ZONES.items():
@@ -678,12 +707,14 @@ def read_table_4_1_1(year: int) -> pd.DataFrame:
                         }
                     )
         frame = pd.DataFrame.from_records(records)
-        parsed_deaths = frame[frame.is_total & (frame.severity == "deaths_30d")].value.sum()
-        published = _number(grand_total[blocks[0][0]])
-        if parsed_deaths != published:
-            raise ValueError(
-                f"table 4.1.1 {year} {zone}: parsed deaths {parsed_deaths} != published {published}"
-            )
+        parsed = frame[frame.is_total].groupby("severity").value.sum()
+        for offset, severity in enumerate(DRIVER_SEVERITIES):
+            published = _number(grand_total[blocks[0][0] + offset])
+            if parsed[severity] != published:
+                raise ValueError(
+                    f"table 4.1.1 {year} {zone}: parsed {severity} {parsed[severity]} != "
+                    f"published {published}"
+                )
         frames.append(frame)
     return _driver_frame(pd.concat(frames, ignore_index=True))
 
@@ -728,6 +759,8 @@ def read_table_4_2(year: int) -> pd.DataFrame:
             raise ValueError(
                 f"table 4.2 {year} {zone}: parsed total {parsed_total} != published {published}"
             )
+        if frame[~frame.is_total].value.sum() != parsed_total:
+            raise ValueError(f"table 4.2 {year} {zone}: the vehicle types do not add up")
         frames.append(frame)
     return _driver_frame(pd.concat(frames, ignore_index=True))
 
@@ -915,7 +948,8 @@ def read_table_6_1(year: int, zone: str) -> pd.DataFrame:
 
     Long format: ``year``, ``zone``, ``block`` (speed, driver, door, lighting, load, summary),
     ``item``, ``vehicle_group``, ``value``. The block totals are the drivers involved. Rows are
-    located by label, so the four layouts from 2014 parse the same way.
+    located by label, so the four layouts from 2014 parse the same way, and so are the vehicle
+    columns: their groups must add up to the total in every row, or a column was not recognised.
     """
     zone_code = {"interurban": "I", "urban": "U"}[zone]
     rows = _rows_any(tables_raw_path(year, 6), f"6.1.{zone_code}")
@@ -966,6 +1000,9 @@ def read_table_6_1(year: int, zone: str) -> pd.DataFrame:
     keys = ["year", "zone", "block", "item", "vehicle_group"]
     if out.duplicated(keys).any():
         raise ValueError(f"table 6.1 {year} {zone}: a row was assigned to a block twice")
+    wide = out.pivot(index=["block", "item"], columns="vehicle_group", values="value")
+    if (wide.drop(columns="total").sum(axis=1) != wide.total).any():
+        raise ValueError(f"table 6.1 {year} {zone}: the vehicle groups do not add up to the total")
     return out.astype(
         {
             "year": "int16",

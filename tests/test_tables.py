@@ -1,3 +1,6 @@
+from collections.abc import Callable
+
+import pandas as pd
 import pytest
 
 from dgt_stats import io_tables as tables
@@ -119,6 +122,10 @@ def test_tables_2024_units() -> None:
     units = tables.read_table_2_3(2024)
     total = units[units.is_total & (units.zone == "all")].set_index("metric").value
     assert total["crashes"] == 190_508
+    # The third column, "accidentes con heridos", counts the crashes without a death within 30
+    # days: with the fatal ones it adds up to all of them for every type and zone.
+    counts = units.pivot(index=["unit_type", "zone"], columns="metric", values="value")
+    assert (counts.fatal_crashes + counts.non_fatal_crashes == counts.crashes).all()
     pedestrians = units[
         (units.unit_type == "Peatón") & (units.zone == "all") & (units.metric == "crashes")
     ]
@@ -214,6 +221,112 @@ def test_vehicle_tables_from_2020_and_both_2_2_layouts() -> None:
         & (victims.role == "total")
     ]
     assert bikes.value.sum() == 79
+
+
+Rows = list[tuple]
+
+
+def _change_sheet(
+    monkeypatch: pytest.MonkeyPatch, sheet: str, change: Callable[[Rows], Rows]
+) -> None:
+    """Have the readers see one sheet's rows changed. ``sheet`` is its name in capitals, without
+    'TABLA'."""
+    read = tables._rows
+
+    def changed(path, name: str) -> Rows:
+        rows = read(path, name)
+        return change(rows) if tables._sheet_key(name) == sheet else rows
+
+    monkeypatch.setattr(tables, "_rows", changed)
+
+
+def _cells(old: str, new: str | None) -> Callable[[Rows], Rows]:
+    """Rows in which every cell that reads ``old`` reads ``new``."""
+    return lambda rows: [
+        tuple(new if tables._text(cell) == old else cell for cell in row) for row in rows
+    ]
+
+
+def _bicycles_without_units(rows: Rows) -> Rows:
+    return [(row[0], "-", *row[2:]) if tables._text(row[0]) == "Bicicleta" else row for row in rows]
+
+
+def _one_more_in_hospital(rows: Rows) -> Rows:
+    first = next(i for i, row in enumerate(rows) if tables._text(row[1]).lower() == "hombre")
+    row = rows[first]
+    return [*rows[:first], (*row[:3], (row[3] or 0) + 1, *row[4:]), *rows[first + 1 :]]
+
+
+@pytest.mark.parametrize(
+    ("sheet", "change", "read", "message"),
+    [
+        (
+            "ACC_VICT",
+            _cells("2025", "2025 (p)"),
+            tables.read_series_annual,
+            r"numbers in a row labelled '2025 \(p\)'",
+        ),
+        (
+            "3.1",
+            _cells("Marzo", "Mar."),
+            lambda: tables.read_table_3_1(2024),
+            "'Mar.' is neither a month nor the total",
+        ),
+        (
+            "2.3",
+            _cells("Accidentes con heridos", "Accidentes graves"),
+            lambda: tables.read_table_2_3(2024),
+            "TABLA 2.3 2024: unexpected headers",
+        ),
+        (
+            "2.2.I",
+            _bicycles_without_units,
+            lambda: tables.read_table_2_2(2024),
+            "'Bicicleta' has numbers but no units",
+        ),
+        (
+            "4.1.1.I",
+            _one_more_in_hospital,
+            lambda: tables.read_table_4_1_1(2025),
+            "table 4.1.1 2025 interurban: parsed hospitalised_30d",
+        ),
+        (
+            "4.2.I",
+            _cells("Furgoneta", None),
+            lambda: tables.read_table_4_2(2025),
+            "table 4.2 2025 interurban: the vehicle types do not add up",
+        ),
+        (
+            "6.1.I",
+            _cells("Furgoneta", "Monovolumen"),
+            lambda: tables.read_table_6_1(2025, "interurban"),
+            "table 6.1 2025 interurban: the vehicle groups do not add up",
+        ),
+    ],
+    ids=("series", "3.1", "2.3", "2.2", "4.1.1", "4.2", "6.1"),
+)
+def test_a_row_or_column_a_reader_does_not_know_stops_it(
+    sheet: str,
+    change: Callable[[Rows], Rows],
+    read: Callable[[], pd.DataFrame],
+    message: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The readers find rows and columns by their labels. One whose label they do not know must
+    not be left out, or taken for another, without a word."""
+    read()
+    _change_sheet(monkeypatch, sheet, change)
+    with pytest.raises(ValueError, match=message):
+        read()
+
+
+def test_road_user_columns_are_read_under_their_own_headers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # An empty column in the middle of a sheet moves the later ones one place to the right.
+    published = tables.read_series_road_users()
+    _change_sheet(monkeypatch, "COND_MU_I-U", lambda rows: [(*r[:3], None, *r[3:]) for r in rows])
+    pd.testing.assert_frame_equal(tables.read_series_road_users(), published)
 
 
 def test_vehicle_groups_cover_every_source_once() -> None:

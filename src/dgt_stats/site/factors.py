@@ -170,10 +170,10 @@ def _facts() -> SimpleNamespace:
     alcohol_shared = alcohol_changes.loc[int(rise.to_year)]
     alcohol_shares = shares.xs(("interurban", "Alcohol"))
     alcohol_since = float(alcohol_shares.loc[last] / alcohol_shares.loc[int(rise.to_year)] - 1)
-    # The interurban speed series: flat to 2020, then a fall.
+    # The interurban speed series: flat to its turning year, then a fall.
     inter_series = shares.xs(("interurban", "Inappropriate speed"))
-    flat_to = 2020
-    fall_to = flat_to + 2
+    flat_to = factors.turning_year(inter_series)
+    fall_to = flat_to + factors.FALL_YEARS
     inter_flat = float(inter_series.loc[flat_to] / inter_series.loc[first] - 1)
     inter_late_fall = float(inter_series.loc[fall_to] / inter_series.loc[flat_to] - 1)
     # How much of the all-roads fall in recorded speed is the shift of crashes towards urban
@@ -205,13 +205,13 @@ def _facts() -> SimpleNamespace:
     unknown_after = status.loc[status_jump:]
     speed_changes = changes[changes.factor == "Inappropriate speed"]
     # Interurban illegal manoeuvres: the run holds only because its largest one-year rise sits
-    # just under the break rule. Under a 20% rule it splits there.
+    # just under the break rule. Under the stricter rule it splits there.
     manoeuvre_changes = changes[
         (changes.zone == "interurban") & (changes.factor == "Illegal manoeuvres")
     ].set_index("to_year")
     manoeuvre_step_year = int(manoeuvre_changes.share_ratio.idxmax())
     manoeuvre_step = float(manoeuvre_changes.share_ratio.max())
-    stricter_ratio = 1.20
+    stricter_ratio = factors.STRICTER_BREAK_RATIO
     stricter = factors.comparable_windows(
         break_ratio=stricter_ratio, shares=numbers["shares"].reset_index()
     )
@@ -382,7 +382,9 @@ def _facts() -> SimpleNamespace:
             int(run.first_year) == first and int(run.last_year) == last
             for run in (speed_inter, speed_urban)
         ),
-        "interurban speed was flat until the turning year": abs(inter_flat) < 0.05,
+        "interurban speed was flat for some years until the turning year": (
+            flat_to - first >= factors.FALL_YEARS and abs(inter_flat) < 0.05
+        ),
         "interurban speed fell by a fifth or more over the two years after it": inter_late_fall
         < -0.2,
         "interurban speed fell the year after and did not recover by the last year": bool(

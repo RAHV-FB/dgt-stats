@@ -42,8 +42,14 @@ DAY_TYPES = (WORKING_DAY, SATURDAY, SUNDAY_OR_HOLIDAY)
 def day_type(dates: pd.Series, holidays: dict[dt.date, str] = HOLIDAYS_BARCELONA_2025) -> pd.Series:
     """Each date as a working day, a Saturday, or a Sunday or public holiday.
 
-    A holiday that falls on a Saturday is counted as a holiday."""
+    A holiday that falls on a Saturday is counted as a holiday. A missing date, or one in a year
+    ``holidays`` does not cover, raises: either would pass for a working day."""
     days = pd.to_datetime(dates)
+    if days.isna().any():
+        raise ValueError(f"{int(days.isna().sum()):,} missing dates have no type of day")
+    uncovered = sorted(set(days.dt.year) - {holiday.year for holiday in holidays})
+    if uncovered:
+        raise ValueError(f"no public holidays are listed for {uncovered}")
     holiday = days.dt.date.isin(set(holidays))
     weekday = days.dt.dayofweek
     out = np.where(
@@ -53,7 +59,7 @@ def day_type(dates: pd.Series, holidays: dict[dt.date, str] = HOLIDAYS_BARCELONA
 
 
 def days_in_year(
-    year: int = 2025, holidays: dict[dt.date, str] = HOLIDAYS_BARCELONA_2025
+    year: int, holidays: dict[dt.date, str] = HOLIDAYS_BARCELONA_2025
 ) -> dict[str, int]:
     """How many days of each type the year has."""
     dates = pd.Series(pd.date_range(f"{year}-01-01", f"{year}-12-31", freq="D"))

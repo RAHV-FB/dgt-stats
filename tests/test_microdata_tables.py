@@ -306,6 +306,58 @@ def test_the_severity_model_can_read_every_year_as_the_file_codes_most_of_them()
     ]
 
 
+CATALAN_CRASH = {
+    "D_SUBZONA": "Carretera",
+    "D_TIPUS_VIA": "Carretera convencional",
+    "D_TITULARITAT_VIA": "NA",
+    "demarcation": "Girona",
+    "D_SUBTIPUS_ACCIDENT": "Encalç",
+    "D_LLUMINOSITAT": "De dia, dia clar",
+    "D_CLIMATOLOGIA": "Bon temps",
+    "D_SUPERFICIE": "Sec i net",
+    "D_INTER_SECCIO": "En secció",
+    "speed_limit_category": "posted 80-90 km/h",
+    "hour_band": "14-17",
+    "n_units": 2,
+} | {flag: flag == "involves_light_vehicle" for flag in catalonia.UNIT_FLAGS.values()}
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "message"),
+    [
+        ("D_SUBZONA", "Polígon", r"zone: unmapped source values \['Polígon'\]"),
+        ("D_TIPUS_VIA", "Via verda", r"road type: unmapped source values \['Via verda'\]"),
+        ("D_TITULARITAT_VIA", "Comarcal", r"road owner: unmapped source values \['Comarcal'\]"),
+        ("demarcation", "Ebre", r"province: unmapped source values \['Ebre'\]"),
+        ("hour_band", None, "hour: unmapped source values"),
+        ("involves_moped", None, r"no record of a road user: \{'involves_moped': 1\}"),
+    ],
+)
+def test_the_severity_model_refuses_a_value_it_does_not_know(
+    column: str, value: str | None, message: str
+) -> None:
+    """Unread, such a value would count as a blank owner or as the input's reference level."""
+    from dgt_stats import severity_model
+
+    frame = pd.DataFrame([CATALAN_CRASH] * 2)
+    scenario = severity_model.scenarios_from_records(frame).iloc[0]
+    assert (scenario.road, scenario.province) == ("conventional_owner_blank", "Girona")
+    assert (scenario.hour, scenario.light_vehicle, scenario.moped) == ("14-17", 1, 0)
+    frame[column] = pd.Series([CATALAN_CRASH[column], value], dtype=object)
+    with pytest.raises(ValueError, match=message):
+        severity_model.scenarios_from_records(frame)
+
+
+def test_the_severity_model_is_tested_up_to_the_last_year_of_its_file() -> None:
+    from dgt_stats import severity_model
+
+    last = severity_model.ROLLING_TEST_YEARS[-1]
+    years = np.arange(2010, last + 2)
+    later = severity_model.Records(pd.DataFrame(), pd.DataFrame(), years, years * 0)
+    with pytest.raises(ValueError, match=f"crashes run to {last + 1}, the test years to {last}"):
+        severity_model.nested_rolling(later)
+
+
 def test_crashes_left_out_for_their_owner_field_can_be_placed_by_the_road_s_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -206,6 +206,8 @@ _SVG_SIZE = re.compile(r'<svg[^>]*?\swidth="([\d.]+)pt"[^>]*?\sheight="([\d.]+)p
 
 
 _SVG_VIEWBOX = re.compile(r'<svg[^>]*?\sviewBox="[\d.\-]+ [\d.\-]+ ([\d.]+) ([\d.]+)"')
+# The characters of an SVG file read to find its size: its opening tag stands well within them.
+SVG_HEAD_CHARACTERS = 2000
 
 
 def _svg_size(name: str, directory: Path = FIGURES_DIR) -> tuple[float, float] | None:
@@ -213,7 +215,7 @@ def _svg_size(name: str, directory: Path = FIGURES_DIR) -> tuple[float, float] |
     path = directory / f"{name}.svg"
     if not path.exists():
         return None
-    head = path.read_text(encoding="utf-8")[:2000]
+    head = path.read_text(encoding="utf-8")[:SVG_HEAD_CHARACTERS]
     match = _SVG_SIZE.search(head) or _SVG_VIEWBOX.search(head)
     if not match:
         return None
