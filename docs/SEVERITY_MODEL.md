@@ -56,9 +56,13 @@ regional network where none is named), they would put the reference crash at 15.
 and the same crash with a heavy vehicle at 31.4% instead of 26.5%, a ratio of 2.08 instead of 1.98.
 Kept in the other ways tried (all on the regional network, or only one of the two groups kept), the
 reference crash lies between 11.5% and 17.5% and the ratio between 1.90 and 2.16
-(`sev_sensitivity`). Two sets of contrasts depend on the choice. The ratio of a car running off the
-road, 1.25 (1.06-1.48) as published, is 1.04 with the crashes kept by the road's name, and the
-provinces' ratios to Barcelona fall below their intervals, Girona's from 1.49 (1.33-1.68) to 1.25.
+(`sev_sensitivity`). With all of them kept, by either network rule, two sets of contrasts fall below
+their intervals: the ratio of a car running off the road, 1.25 (1.06-1.48) as published, is 1.04 or
+1.03, and the provinces' ratios to Barcelona fall too, Girona's from 1.49 (1.33-1.68) to 1.25. With
+only the blank owners kept, the provinces' ratios do so as well, with those of dawn or dusk, of
+night however lit and of posted limits of 80 km/h or more, while those of the hours from 18:00 to
+05:59 rise above theirs. With only the owners recorded as "other" kept, the ratio of an unlit night
+alone leaves its interval, from 1.33 (1.15-1.53) to 1.64.
 
 **Inputs.** Zone (urban street, road through a town, interurban road) and, for interurban roads, the
 type of road and the owning network; crash type; lighting; weather; road surface; junction; posted
@@ -71,7 +75,7 @@ such a value, none of them fatal, too few to estimate a term of their own (`sev_
 used are the police's judgements of what influenced the crash, whether a driver fled, the date, the
 fog and wind fields, the junction's type and right of way, the road's special function, special
 lanes, traffic measures and direction of traffic, its vertical alignment and roadside, and the
-municipality, road name and kilometre point.
+county, municipality, road name and kilometre point.
 
 **Road type by year.** The file codes motorways and dual carriageways as such almost only in
 2013-2015. In the other years it codes crashes on the same roads as crashes on conventional roads,
@@ -95,12 +99,12 @@ and 462 of 503 in 2012-2023 are coded as on a dry surface. Of its crashes betwee
 dark all year, 154 of 1,027 are coded as in daylight. Of its night crashes on Barcelona city's lit
 streets, none is coded as poorly lit up to 2016, 65 of 84 in 2017 and all but one since. The errors
 do not clearly follow the outcome: since 2012 rain is coded with a dry surface in 105 of 110 fatal
-interurban crashes and 357 of 393 others (Fisher's exact test, p = 0.17), and the hours before 05:00
-with daylight in 41 of 246 fatal crashes and 113 of 781 others (p = 0.41). The model therefore reads
-both fields, where the national regressions leave them out of DGT's Catalan records, whose coding
-does follow the outcome ([methodology](methodology.md)). Refitted without them (`sev_sensitivity`),
-the reference crash's fatal share goes from 13.4% to 13.8% and the worked examples' ratios move by
-at most 0.02.
+interurban crashes and 357 of 393 others (Fisher's exact test, p = 0.17), and the hours from 01:00
+to 04:59 with daylight in 41 of 246 fatal crashes and 113 of 781 others (p = 0.41). The model
+therefore reads both fields, where the national regressions leave them out of DGT's Catalan records,
+whose coding does follow the outcome ([methodology](methodology.md)). Refitted without them
+(`sev_sensitivity`), the reference crash's fatal share goes from 13.4% to 13.8% and the worked
+examples' ratios move by at most 0.02.
 
 ## Model
 
@@ -126,22 +130,25 @@ that holds zero. Province intercepts (0.3321 against 0.3350) won by more than ch
 
 Road users enter as flags whose terms add up. On urban streets the records reject that for heavy
 vehicles: with a pedestrian, cyclist, moped or motorcycle involved, 19.8% of crashes with a lorry or
-bus were fatal against 5.6% without one, while in collisions with no such road user the shares were
-8.1% (4.6-14.0%) and 6.8% (5.1-9.1%), a difference within chance. A term for a heavy vehicle
-together with such a road user improves the unpenalised fit on urban streets (likelihood-ratio
-statistic 17.5 on 1 degree of freedom, p < 0.001) and less clearly on interurban roads (4.7, p =
-0.03; `sev_additivity`). The model's urban heavy-vehicle contrast therefore does not describe
-crashes between cars and lorries, and `sev_contrasts` and `sev_stability` give no road-user contrast
-from the urban reference crash. With the term in both zones the averaged heavy-vehicle ratio would
-be 2.11 instead of 1.97, and the reference crash's 1.89 instead of 1.98 (`sev_sensitivity`).
+bus were fatal against 5.6% without one, while in crashes of two or more vehicles with no such road
+user the shares were 8.1% (4.6-14.0%) and 6.8% (5.1-9.1%), a difference within chance. A term for a
+heavy vehicle together with such a road user improves the unpenalised fit on urban streets
+(likelihood-ratio statistic 17.5 on 1 degree of freedom, p < 0.001) and less clearly on interurban
+roads (4.7, p = 0.03; `sev_additivity`). The model's urban heavy-vehicle contrast therefore does not
+describe crashes between cars and lorries, and `sev_contrasts` and `sev_stability` give no road-user
+contrast from the urban reference crash. With the term in both zones the averaged heavy-vehicle
+ratio would be 2.11 instead of 1.97, and the reference crash's 1.89 instead of 1.98
+(`sev_sensitivity`).
 
 A crash type has one term too, whoever collides, and that does not fit the reference crash: a
 front-side collision of two cars or vans on a regional road in the province of Barcelona, between
-junctions, late on a fine morning, with no posted limit recorded. The model puts such collisions too
-low (Results). With a term for front-side collisions of cars alone, or of motor vehicles alone, the
-reference crash's fatal share would be 18.3% or 18.2% instead of 13.4%. Neither these terms nor the
-one above are added to the published model: they were found on every year, the test years included,
-so no year is left to test them on.
+junctions, from 10:00 to 13:59 in daylight and fine weather on a dry surface, with no posted limit
+recorded. The model puts such collisions too low (Results). Two variants of `sev_sensitivity` add
+terms for them on interurban roads: one for front-side collisions of two cars or vans; the other for
+those of two vehicles with no pedestrian, cyclist, moped or motorcycle, with a further term for a
+heavy vehicle among them. With them the reference crash's fatal share would be 18.3% or 18.2%
+instead of 13.4%. Neither these terms nor the one above are added to the published model: they were
+found on every year, the test years included, so no year is left to test them on.
 
 Intervals come from 500 refits on crashes resampled with replacement (200 for each period and area
 of `sev_stability`); each is `expit(x'b +- 1.96 sqrt(x'Vx))` or its delta-method extension to a
@@ -152,8 +159,11 @@ street at 0.52 times the reference's share instead of 0.27, and a posted limit o
 times instead of 0.66 (`sev_sensitivity`). Centred on coefficients the penalty shrinks, they can
 also cover the model's own share less often than 95% for unusual combinations of inputs. For each
 row, `sev_contrasts` counts the fitted crashes with the changed circumstance and, of those, the ones
-with the reference crash's lighting and time of day: at least 67 for every worked example on the
-site, whatever their crash type and road users.
+with the reference crash's lighting and time of day (on a row that changes one of these, with the
+other): at least 67 for every worked example on the site, whatever their crash type and road users.
+A change of the lighting keeps the time of day and a change of the time of day keeps the daylight,
+so the rows for dawn or dusk, for night and for 22:00-05:59 pair conditions that do not occur
+together: they show what the model's terms do, not a crash that can happen.
 
 ## Evaluation
 
@@ -183,17 +193,18 @@ other source records the inputs, so there is no test outside the Catalan file.
   in the variants of `sev_sensitivity` and the refits on 2010-2016 and on 2017-2023. Crashes on
   roads through towns enter the average at the regression's estimate, not at the provincial average
   the published model gives them, which does not change with the vehicles involved.
-- **The reference crash** (`sev_contrasts`, `sev_nearest_crashes`). The model puts it too low, which
-  raises every ratio to it: of the 203 recorded collisions like it (front-side, of two cars or vans,
-  between junctions on an interurban road, whatever the other circumstances), 32.0% were fatal
-  (26.0-38.7%), against a mean estimate of 19.7% for the same crashes. From it a heavy vehicle's
-  ratio is 1.98 (1.75-2.24), and those of a head-on collision, a car running off the road and a
-  pedestrian struck lie between 1.25 and 1.50. With a term for front-side collisions of cars alone
-  or of motor vehicles alone, the heavy vehicle's would be 1.32 or 1.70 and the other three between
-  0.91 and 1.08, while the averaged heavy-vehicle ratio would be 2.02 or 2.01. The model puts the
-  reference crash on an urban street too low as well: 12.3% of 57 such collisions were fatal
-  (6.1-23.2%), against a mean estimate of 4.1%. For the other worked examples the mean lies inside
-  the recorded interval.
+- **The reference crash** (`sev_contrasts`, `sev_nearest_crashes`). The model puts it too low: of
+  the 203 recorded collisions like it (front-side, of two cars or vans, between junctions on an
+  interurban road, whatever the other circumstances), 32.0% were fatal (26.0-38.7%), against a mean
+  estimate of 19.7% for the same crashes. That raises the ratios to it: for six of the seven worked
+  examples the ratio lies above that of the recorded shares. The urban street's lies below: the
+  model puts that crash too low by a larger factor, at 4.1% on average against 12.3% of 57 recorded
+  (6.1-23.2%), and its ratio is 0.27, against 0.38 (0.19-0.79) from the recorded shares, a gap
+  within chance. For the other worked examples the mean lies inside the recorded interval. From the
+  reference crash a heavy vehicle's ratio is 1.98 (1.75-2.24), and those of a head-on collision, a
+  car running off the road and a pedestrian struck lie between 1.25 and 1.50. With the terms added
+  for collisions like it (Model, above), the heavy vehicle's would be 1.32 or 1.70 and the other
+  three between 0.91 and 1.08, while the averaged heavy-vehicle ratio would be 2.02 or 2.01.
 - **Other contrasts** (`sev_contrasts`, `sev_stability`, `sev_coefficients`). From the reference
   crash on an urban street the model finds no clear difference within a junction (1.00, 0.86-1.16)
   or for a head-on collision (0.93, 0.68-1.26), and a higher share at a posted limit of 40-50 km/h

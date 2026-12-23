@@ -517,7 +517,7 @@ def _scenarios(*changes: dict[str, object]) -> pd.DataFrame:
 
 
 @pytest.mark.parametrize("name", ["REFERENCE_SCENARIO", "URBAN_REFERENCE"])
-def test_each_change_of_the_reference_crash_is_a_crash_that_can_happen(name: str) -> None:
+def test_each_change_of_the_reference_crash_brings_only_what_it_implies(name: str) -> None:
     from dgt_stats import severity_model
 
     base = getattr(severity_model, name)
@@ -540,6 +540,71 @@ def test_each_change_of_the_reference_crash_is_a_crash_that_can_happen(name: str
     assert bool(users) == (name == "REFERENCE_SCENARIO")
     if name == "REFERENCE_SCENARIO":
         assert set(severity_model.WORKED_EXAMPLES) <= set(variants)
+
+
+def test_a_change_of_the_light_keeps_the_hour_and_a_change_of_the_hour_the_daylight() -> None:
+    """So some rows pair conditions that do not occur together, which the dictionary says of each
+    table that holds them and the page never quotes."""
+    from dgt_stats import dictionary
+    from dgt_stats import severity_model as sev
+
+    dark_all_year = {"22-23", "00-05"}
+    lights = {level for level in sev.LIGHTING if level not in ("day", "overcast")}
+    for base in (sev.REFERENCE_SCENARIO, sev.URBAN_REFERENCE):
+        assert (base["lighting"], base["hour"]) == ("day", "10-13")
+        apart = {
+            (name, level)
+            for name, level, crash in sev._variants(base)
+            if (crash["lighting"] in lights) != (crash["hour"] in dark_all_year)
+        }
+        assert apart == {("lighting", light) for light in lights} | {
+            ("hour", band) for band in dark_all_year
+        }
+        assert not apart & set(sev.WORKED_EXAMPLES)
+    for name in ("sev_contrasts", "sev_sensitivity", "sev_stability", "sev_road_coding"):
+        assert (
+            "A change of the lighting keeps the time of day, 10:00-13:59, and a change of the time "
+            "of day keeps the daylight, so the rows for dawn or dusk, for night and for "
+            "22:00-05:59 pair conditions that do not occur together"
+        ) in dictionary.TABLES[name].columns["level"], name
+
+
+def test_a_row_counts_the_crashes_that_share_what_it_does_not_change() -> None:
+    from dgt_stats import severity_model as sev
+
+    at_noon, at_night = {}, {"lighting": "night_unlit", "hour": "00-05"}
+    crashes = _scenarios(
+        at_noon,
+        at_night,
+        at_night,
+        {"lighting": "night_unlit"},  # coded as night at noon
+        {"hour": "00-05"},  # coded as daylight after midnight
+        {"junction": "junction"},
+        {"junction": "junction"} | at_night,
+        {"junction": "junction", "road": "urban_street"},
+        {"heavy_vehicle": 1},
+        {"road": "urban_street"} | at_night,
+    )
+    support = {
+        row: sev._support(crashes, sev.REFERENCE_SCENARIO, *row)
+        for row in (
+            ("junction", "junction"),
+            ("users", "heavy_vehicle"),
+            ("lighting", "night_unlit"),
+            ("hour", "00-05"),
+            ("road", "urban_street"),
+        )
+    }
+    # The crashes with the level in the base's zone, and of them those in daylight at 10:00-13:59;
+    # on a row that changes the light, those at that hour, and on one that changes the hour, those
+    # in daylight.
+    assert support == {
+        ("junction", "junction"): (2, 1),
+        ("users", "heavy_vehicle"): (1, 1),
+        ("lighting", "night_unlit"): (4, 1),
+        ("hour", "00-05"): (4, 1),
+        ("road", "urban_street"): (2, 1),
+    }
 
 
 def test_the_added_terms_pick_out_the_crashes_they_name() -> None:

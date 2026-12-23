@@ -187,8 +187,7 @@ def _examples_table(contrasts: pd.DataFrame, nearest: pd.DataFrame) -> str:
         "the pedestrian it implies. The nearest crashes are those recorded in the same zone "
         "(interurban roads or urban streets) with the row's crash type, position at a junction, "
         "number of vehicles and road users, and in the row that changes it the posted limit; "
-        "their other circumstances vary. The estimates' intervals cover the uncertainty of the "
-        "model's coefficients only, for the form and penalty the model was chosen with.",
+        "their other circumstances vary.",
     )
 
 
@@ -447,6 +446,30 @@ def _facts() -> SimpleNamespace:
         "in the records, head-on collisions and single cars running off the road were less often "
         "fatal than collisions like the reference, beyond chance",
     )
+    # Each worked example's ratio as the records alone would give it, with its interval.
+    recorded_ratios = {
+        example: share_ratio(
+            nearest.loc[example].fatal,
+            nearest.loc[example].crashes,
+            like_reference.fatal,
+            like_reference.crashes,
+        )
+        for example in WORKED_EXAMPLES
+    }
+    _check(
+        [
+            example
+            for example, (recorded, _, _) in recorded_ratios.items()
+            if float(interurban.loc[example].ratio) <= recorded
+        ]
+        == [URBAN_STREET]
+        and float(interurban.loc[URBAN_STREET].ratio) > recorded_ratios[URBAN_STREET][1]
+        and float(like_urban.model_mean / like_urban.fatal_share)
+        < float(like_reference.model_mean / like_reference.fatal_share),
+        "every worked example's ratio lies above that of the recorded shares but the urban "
+        "street's, which lies below it within chance, that crash being put too low by a larger "
+        "factor than the reference",
+    )
     with_term = [WITH_FRONT_SIDE_CARS, WITH_FRONT_SIDE_VEHICLES]
     raised = interurban.loc[[HEAD_ON, RUN_OFF, PEDESTRIAN]]
     term_ratios = {
@@ -465,6 +488,11 @@ def _facts() -> SimpleNamespace:
         "running off the road, a pedestrian struck and a heavy vehicle fall below their "
         "intervals, a heavy vehicle's to above 1",
     )
+    _check(
+        all(abs(float(averages[name] / averages[PUBLISHED]) - 1) < 0.05 for name in with_term),
+        "with such a term the ratio averaged over every fitted crash moves by less than a "
+        "twentieth",
+    )
     # Whether a heavy vehicle's term adds to the other road users' as the model assumes.
     additive = read_table("sev_additivity").set_index(["zone", "vulnerable_user", "units"])
     urban_vulnerable = additive.loc[("urban", True, "any")]
@@ -476,14 +504,14 @@ def _facts() -> SimpleNamespace:
         and float(urban_collisions.ratio) < float(urban_vulnerable.ratio) / 2
         and float(interurban_additive.p_value) > float(urban_vulnerable.p_value),
         "on urban streets a heavy vehicle goes with a far higher fatal share where a pedestrian, "
-        "cyclist, moped or motorcycle is involved and with less than half that ratio in "
-        "collisions without one, and a term for it improves the fit there more clearly than on "
-        "interurban roads",
+        "cyclist, moped or motorcycle is involved and with less than half that ratio in crashes "
+        "of two or more vehicles without one, and a term for it improves the fit there more "
+        "clearly than on interurban roads",
     )
     _check(
         float(urban_collisions.ratio_low) <= 1 <= float(urban_collisions.ratio_high),
-        "in urban collisions without such a road user, the fatal shares with and without a heavy "
-        "vehicle differ within chance",
+        "in urban crashes of two or more vehicles without such a road user, the fatal shares with "
+        "and without a heavy vehicle differ within chance",
     )
     # How many recorded crashes share the reference's light and hours, whatever else they are.
     examples = interurban.loc[list(WORKED_EXAMPLES)]
@@ -918,23 +946,26 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "<p>The model puts the reference crash too low: of the "
         f"{_fmt_int(f.like_reference.crashes)} recorded collisions like it "
         f"{_fmt_pct(f.like_reference.fatal_share)} were fatal, against a mean estimate of "
-        f"{_fmt_pct(f.like_reference.model_mean)}. That raises every ratio to it. In the records, "
-        "head-on collisions and single cars running off the road were fatal less often than such "
-        "collisions, not more. The model puts the crash on an urban street too low as well "
+        f"{_fmt_pct(f.like_reference.model_mean)}. That raises the ratios to it, except the urban "
+        "street's: the model puts that crash too low by a larger factor "
         f"({_fmt_pct(f.like_urban.fatal_share)} of {_fmt_int(f.like_urban.crashes)} recorded, "
-        f"{_fmt_pct(f.like_urban.model_mean)} estimated).</p>"
+        f"{_fmt_pct(f.like_urban.model_mean)} estimated), so its ratio lies below that of the "
+        "recorded shares, though the gap is within chance. In the records, head-on collisions and "
+        "single cars running off the road were fatal less often than collisions like the "
+        "reference, not more.</p>"
     )
     body += (
-        "<p>With a term for such collisions in the model, the ratios of a head-on collision, a "
-        "car running off the road and a pedestrian struck are "
+        "<p>With terms for such collisions added to the model, the ratios of a head-on collision, "
+        "a car running off the road and a pedestrian struck are "
         f"{min(f.without_rise):.2f}–{max(f.without_rise):.2f} instead of "
         f"{float(f.raised.ratio.min()):.2f}–{float(f.raised.ratio.max()):.2f}, and that of a "
         f"heavy vehicle is {' or '.join(f'{ratio:.2f}' for ratio in f.term_ratios[HEAVY])}, "
-        "depending on how the term is written, instead of "
-        f"{float(f.heavy.ratio):.2f}. The published model has no such term: it was found on every "
-        "year, the test years included, so none is left to test it on. The average over all "
-        "crashes hardly depends on it ("
-        f"{' or '.join(f'{float(f.averages[name]):.2f}' for name in f.with_term)} with it).</p>"
+        "depending on the terms, instead of "
+        f"{float(f.heavy.ratio):.2f}. The published model has no such terms: they were found on "
+        "every year, the test years included, so none is left to test them on. The average over "
+        "all crashes hardly depends on them ("
+        f"{' or '.join(f'{float(f.averages[name]):.2f}' for name in f.with_term)} with them, "
+        f"{float(f.average_heavy.ratio):.2f} without).</p>"
     )
     body += '<h3 id="other-choices">What else moves these estimates</h3>'
     body += (
@@ -956,8 +987,8 @@ def page_severity_models(captions: dict[str, str]) -> str:
         return f"{float(f.variant_ratios.loc[(variant, *example)]):.2f}"
 
     body += (
-        "<p>The intervals cover only the uncertainty of the coefficients, for the choices the "
-        "model was built with, and some of those choices move the estimates. The "
+        "<p>The estimates' intervals cover only the uncertainty of the model's coefficients, for "
+        "the choices it was built with, and some of those choices move the estimates. The "
         f"{other_words} predicted the validation years "
         + ("less well" if f.clear["specification"] else "slightly less well")
         + f", {f.chance['specification']} (log loss {f.losses['specification'][1]:.4f} against "
@@ -986,8 +1017,9 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "On urban streets the records do not bear that out. With a pedestrian, cyclist, moped "
         f"or motorcycle involved, {_fmt_pct(vulnerable.share_with_heavy_vehicle)} of "
         "crashes with a lorry or bus were fatal against "
-        f"{_fmt_pct(vulnerable.share_without_heavy_vehicle)} of those without one; in collisions "
-        f"with no such road user, {_fmt_pct(collisions.share_with_heavy_vehicle)} ("
+        f"{_fmt_pct(vulnerable.share_without_heavy_vehicle)} of those without one; in crashes of "
+        "two or more vehicles with no such road user, "
+        f"{_fmt_pct(collisions.share_with_heavy_vehicle)} ("
         + _range(collisions.share_with_heavy_vehicle_low, collisions.share_with_heavy_vehicle_high)
         + f") against {_fmt_pct(collisions.share_without_heavy_vehicle)} ("
         + _range(
