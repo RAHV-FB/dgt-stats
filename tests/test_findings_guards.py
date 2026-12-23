@@ -590,6 +590,11 @@ LEFT_TO_THE_PAGE: list[Case] = [
     ),
     (
         findings._policy,
+        [_pretrend("shift", "level_high", 0.01)],
+        "the step's interval includes zero under the bend and the curve and under no other trend",
+    ),
+    (
+        findings._policy,
         [_pretrend("weighted", "level_high", 0.01)],
         "the weighted step's interval lies below zero",
     ),
@@ -632,6 +637,11 @@ LEFT_TO_THE_PAGE: list[Case] = [
         findings._policy,
         [_july_2006("mean_change", -0.5)],
         "the July with the next largest step was followed by a larger 17-month fall",
+    ),
+    (
+        findings._policy,
+        [_july_2006("mean_rank", 3)],
+        "the true July's 17-month fall is the second largest",
     ),
     (
         findings._policy,

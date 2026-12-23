@@ -685,7 +685,11 @@ def test_the_policy_page_gives_the_estimated_deaths_among_its_limits(
     licence = policy.INTERVENTIONS["points_licence"]
     assert licence.post_end.year < risk_trends.DEATHS_30D_COUNTED_FROM
     limits = re.findall(r'<aside class="limit".*?</aside>', pages["policy"], re.S)
-    (limit,) = [text for text in map(_text, limits) if "DGT estimated the deaths" in text]
+    (limit,) = [
+        text
+        for text in map(_text, limits)
+        if "DGT, Spain's traffic authority, estimated the deaths" in text
+    ]
     assert f"window, {licence.pre_start:%B %Y} to {licence.post_end:%B %Y}," in limit
     assert f"it has counted them only since {risk_trends.DEATHS_30D_COUNTED_FROM}." in limit
 

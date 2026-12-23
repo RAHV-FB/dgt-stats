@@ -329,9 +329,9 @@ beyond the data
 ([Cho, Kim and Hazlett, 2026](https://doi.org/10.1017/pan.2026.10032)), and is not used here.
 Calendar-matched placebos apply the same procedure on a shorter window, the 60 months before a July
 and the 17 after, at July 2006 and at July of each other year whose window avoids July 2006 and the
-pandemic. Deaths usually peak in summer, so a fall after one July is compared with falls after other
-Julys. The placebos also size the intervals from the data: at Julys where no change is known to
-have been made they count how often an interval excludes no change, and the spread of their
+pandemic. Deaths usually peak in summer, so the change after one July is compared with the changes
+after the others. The placebos also size the intervals from the data: at Julys where no change is
+known to have been made they count how often an interval excludes no change, and the spread of their
 estimates sets an interval of its own. A correction such as Newey-West's is not relied on for
 this: in simulated interrupted time series with autocorrelated errors, Newey-West standard errors
 found a change where there was none too often and gave intervals that missed the true change too
@@ -658,8 +658,8 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   changed in several years, in DGT's records and in the Catalan file, which separates motorways and
   dual carriageways almost only in 2013-2015.
 - All model results are associations. The 2006 analysis describes a fall that coincides in time with
-  a policy change, and falls nearly as large follow other Julys, including July 2004, two years
-  before the licence.
+  a policy change. Its step is the largest of the Julys tried, but the largest fall over 17 months
+  follows July 2004, two years before the licence.
 - Vehicle-kilometres by vehicle type and age are held for 2022 only, and by type alone for
   2022-2025. DGT's kilometre estimates for 2022, 2023, 2024 and 2025 are four separate exercises:
   DGT says the 2024 one used a different method, which changed some values, and the 2025 one follows

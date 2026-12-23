@@ -1,3 +1,4 @@
+import inspect
 import json
 import math
 import re
@@ -1642,6 +1643,13 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     assert "Whether the fall lasted depends on that trend" in opening
     steps = chosen.level_change.abs()
     assert f"step down of {steps.min() * 100:.0f}% to {steps.max() * 100:.0f}%" in opening
+    # The spread of the six estimates is not the step's uncertainty: the weighted estimate and its
+    # interval, which allows for not knowing the trend, stand beside it.
+    step = (
+        f"{signed(weighted.level_change, 1)} (95% interval {signed(weighted.level_low, 1)} to "
+        f"{signed(weighted.level_high, 1)})"
+    )
+    assert step.replace(" (", ", ").replace(")", "") in opening
     assert (
         f"from {signed(chosen.mean_change.max(), 1)} to {signed(chosen.mean_change.min(), 1)}"
         in (opening)
@@ -1650,11 +1658,39 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
         f"{signed(weighted.mean_change, 1)} (95% interval {signed(weighted.mean_low, 1)} to "
         f"{signed(weighted.mean_high, 1)})"
     ) in opening
-    # Every pre-trend is in the table, with its QAIC and its step and 17-month change.
+    # The section's first paragraph gives the step, how sure it is, and that under two of the six
+    # trends the interval of the step includes zero; the second, whether the fall lasted.
+    assert (
+        f"Weighted, the step at July 2006 is {step}. Every trend gives a fall, of "
+        f"{steps.min() * 100:.1f}% to {steps.max() * 100:.1f}%, but under two of the six, a bend "
+        "in August 2003 and a curve, the 95% interval includes zero, that is, no change (the "
+        "table below)."
+    ) in text
+    open_steps = chosen[chosen.level_high >= 0]
+    assert set(open_steps.form) == {"bend", "curve"} and (chosen.level_low < 0).all()
+    assert "Whether the fall lasted is not clear." in text
+    shift, bend = (chosen.set_index("form").loc[form] for form in ("shift", "bend"))
+    assert (
+        "If deaths dropped in January 2004 and then went on falling as slowly as before, by "
+        f"{abs(shift.slope_after) * 100:.1f}% a year, the model has them end the window, in "
+        f"November 2007, {abs(shift.end_change) * 100:.1f}% below that path. If instead their "
+        f"decline steepened in August 2003, to {abs(bend.slope_after) * 100:.1f}% a year, the "
+        f"model has them back on that path by about July 2007 and {bend.end_change * 100:.1f}% "
+        "above it at the end."
+    ) in text
+    # Every pre-trend is in the table, with its weight, its step and its 17-month change; how each
+    # fits the earlier months by QAIC is in the technical notes.
     for row in pretrends.itertuples():
         assert f">{row.label}</th>" in text, row.label
+        assert f"{signed(row.level_change, 1)} ({signed(row.level_low, 1)} to" in text, row.label
         assert f"{signed(row.mean_change, 1)} ({signed(row.mean_low, 1)} to" in text, row.label
-    assert "QAIC" in text and "strong evidence" not in text
+    assert "QAIC" not in text and "strong evidence" not in text
+    assert (
+        "The best two trends have deaths drop in January 2004, by 7.9% or 9.7%; the bend in "
+        "August 2003 fits less well but is not ruled out, and a straight line fits clearly worse"
+    ) in text
+    # A placebo is not named as such on the page: it is the same calculation at another July.
+    assert "placebo" not in _visible(text)
     # The monthly pattern is described, not only the fitted step and slope: July and August
     # together, then each month on its own, for July alone falls less short of the projections.
     assert "The fall was largest in the first two months" in text
@@ -1686,14 +1722,46 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
         f"Deaths in July and August 2006 together were {shortfalls(together)} below every "
         f"projection, {shortfalls(july_alone)} in July and {shortfalls(august)} in August;"
     ) in text
-    # The July placebos are fitted as the main estimate is, and July 2004 had the larger fall
-    # over 17 months.
+    # The July placebos are fitted as the main estimate is. July 2006 has the largest step and
+    # July 2004 the largest fall over 17 months; falls and rises as large follow other Julys, and
+    # the page names them with their signs.
     calendar = pd.read_csv(TABLES_DIR / "q8_points_calendar_placebo.csv")
     july = calendar[calendar.design == "weighted"]
     true = july[july.is_true].iloc[0]
     runner_up = july[~july.is_true].sort_values("level_change").iloc[0]
-    assert int(true["rank"]) == 1 and f"the largest of {int(true.n_fits)}" in text
-    assert f"the fall after July {int(runner_up.year)} is the larger" in text
+    assert (int(true["rank"]), int(true.mean_rank), int(true.n_fits)) == (1, 2, 15)
+    assert (
+        '<h2 id="placebos">July 2006 has the largest step of 15 Julys, but not the largest '
+        "17-month fall</h2>"
+    ) in text
+    assert (
+        f"July 2006 has the largest step of the 15, {signed(true.level_change, 1)}, and July "
+        f"{int(runner_up.year)} the next, {signed(runner_up.level_change, 1)} (Figure 2)."
+    ) in text
+    by_mean = july.sort_values("mean_change")
+    assert list(by_mean.year[:3]) == [2004, 2006, 2016]
+    assert list(by_mean.year[:-3:-1]) == [2013, 2014]
+    named = {
+        int(row.year): f"July {int(row.year)} ({signed(row.mean_change, 1)})"
+        for row in july.itertuples()
+    }
+    assert (
+        f"The largest falls follow {named[2004]}, {named[2006]} and {named[2016]}, and the largest "
+        f"rises {named[2013]} and {named[2014]}."
+    ) in text
+    assert july.set_index("year").mean_change.loc[[2004, 2016]].lt(0).all()
+    assert july.set_index("year").mean_change.loc[[2013, 2014]].gt(0).all()
+    # Which intervals exclude zero, and that two of the three averages are rises.
+    others = july[~july.is_true]
+    assert list(others[(others.low > 0) | (others.high < 0)].year) == [2004]
+    assert list(others[others.mean_high < 0].year) == [2004]
+    assert sorted(others[others.mean_low > 0].year) == [2013, 2014]
+    assert (
+        "At the 14 other Julys the calculation's 95% intervals exclude zero once for the step "
+        "(July 2004) and three times for the 17-month average: a fall after July 2004 and rises "
+        "after July 2013 and July 2014. If nothing had changed at those Julys, about 0.7 would be "
+        "expected for each."
+    ) in text
     calibration = pd.read_csv(TABLES_DIR / "q8_points_calibration.csv").set_index(
         ["design", "measure"]
     )
@@ -1705,10 +1773,13 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     ) in text
     # Windows a year apart overlap, so the placebos are not independent: the page says so, and
     # the technical notes say by how much (below).
-    assert "the spread of the placebo steps, a rough guide since their windows overlap" in text
-    assert f"{signed(mean.calibrated_low, 1)} to {signed(mean.calibrated_high, 1)}, includes" in (
-        text
-    )
+    assert (
+        "An interval set by the spread of the steps at the other Julys, a rough guide since their "
+        "windows overlap, puts the July 2006 step at"
+    ) in text
+    assert (
+        f"{signed(mean.calibrated_low, 1)} to {signed(mean.calibrated_high, 1)}, includes zero."
+    ) in text
     forecast = pd.read_csv(TABLES_DIR / "q8_points_forecast.csv")
     true_forecast = forecast[(forecast.design == "weighted") & forecast.is_true].iloc[0]
     ordinal = components._ordinal(int(true_forecast["rank"]))
@@ -1717,7 +1788,7 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     # The forecast shortfall is printed as the proportional change the rank orders.
     assert f"{abs(np.expm1(true_forecast.log_ratio)) * 100:.1f}% below their forecast" in text
     assert 'src="figures/p2_july_placebos.svg"' in text
-    # The drop of January 2004 and the larger fall after July 2004 are one fall, placed twice:
+    # The drop of January 2004 and the fall after July 2004 are one fall, placed twice:
     # the July 2004 placebo cannot place a change in the months in which the drop falls, so it
     # is not a second piece of evidence.
     assert "Deaths had already fallen by about as much in 2004, two years before the licence." in (
@@ -1725,9 +1796,8 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     )
     assert "The two best-fitting trends place that fall in January 2004, a drop of" in text
     assert (
-        f"The July placebos cannot place a change in the {policy.EDGE_MONTHS} months before a "
-        "July, so the one at July 2004 counts that fall, or part of it, after that July: the 17 "
-        "months after July 2004 fell further than those after July 2006."
+        f"The estimate at July 2004 cannot place a change in the {policy.EDGE_MONTHS} months "
+        "before it, so it counts that fall, or part of it, as coming after July 2004."
     ) in text
     assert "show the same fall" not in text
     # The model's notes are on the methodology page: quasi-Poisson errors, with the residual
@@ -1751,7 +1821,29 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
         "least-squares fits with Newey–West standard errors also found a change where there was "
         "none too often, and their intervals missed the true change too often"
     ) in notes
-    assert "The intervals are checked against the July placebos instead" in notes
+    assert (
+        "The intervals are checked against the July placebos instead: the same calculation made at "
+        "other Julys, when no licence began. The spread of the placebo estimates also sets an "
+        'interval of its own (<a href="policy.html#placebos">The 2006 points licence</a>).'
+    ) in notes
+    assert "(below)" not in notes
+    # The tests of the residuals read as many lags as the function that makes them.
+    lags = inspect.signature(policy.residual_diagnostics).parameters["max_lag"].default
+    assert lags == policy.LJUNG_BOX_LAGS == 24
+    assert f"Ljung–Box tests at lags 1 to {lags} give" in notes
+    # How each form fits the months before the change, by QAIC, with the slopes and the drops.
+    behind = chosen.set_index("form").delta_qaic
+    assert (
+        "The best fit has deaths drop 7.9% in January 2004 and then decline 5.0% a year, against "
+        "2.1% before. A drop of 9.7% in the same month, on an unchanged decline of 2.6% a year, is "
+        f"{behind['shift']:.1f} QAIC points behind. Two bends, in November 2003 and November 2004, "
+        f"are {behind['two_bends']:.1f} points behind; a decline that steepens once, in August "
+        f"2003, from 2.8% to 7.7% a year, {behind['bend']:.1f}; the curve {behind['curve']:.1f}; "
+        f"and the straight line {behind['straight']:.1f}, a clearly worse fit."
+    ) in notes
+    # The placebo averages vary more than their errors imply: the ratio says by how much.
+    assert f"the 17-month averages more ({mean.se_ratio:.1f} times)" in notes
+    assert "a little more" not in notes
     # Beside the six forms, the method whose intervals widen where extrapolated fits diverge, and
     # what the weighted interval leaves out: for the choice of trend it has only the six forms,
     # while each form's own variance is in it too.
@@ -3974,9 +4066,9 @@ def test_the_pages_say_how_dgt_estimated_the_later_deaths_until_it_counted_them(
     licence = policy.INTERVENTIONS["points_licence"]
     assert first <= licence.pre_start.year and licence.post_end.year < counted
     assert (
-        f"In every month of the window, {licence.pre_start:%B %Y} to {licence.post_end:%B %Y}, DGT "
-        "estimated the deaths after the first 24 hours from the people admitted to hospital; it has "
-        f"counted them only since {counted}."
+        f"In every month of the window, {licence.pre_start:%B %Y} to {licence.post_end:%B %Y}, "
+        "DGT, Spain's traffic authority, estimated the deaths after the first 24 hours from the "
+        f"people admitted to hospital; it has counted them only since {counted}."
     ) in pages["policy"]
     assert (
         "DGT estimated the deaths after the first 24 hours from the people admitted to hospital "

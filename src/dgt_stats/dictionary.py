@@ -1372,7 +1372,7 @@ TABLES: dict[str, Table] = {
             "dispersion": "Pearson dispersion of the segmented fit.",
             "residual_lag1": "Lag-one autocorrelation of the segmented fit's Pearson residuals.",
             "ljung_box_min_p": "The smallest Ljung–Box p-value of those residuals over lags 1 to "
-            "24.",
+            f"{policy.LJUNG_BOX_LAGS}.",
             "durbin_watson": "Durbin–Watson statistic of those residuals (2 when they are "
             "uncorrelated).",
         },

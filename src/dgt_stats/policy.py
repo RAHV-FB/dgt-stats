@@ -624,7 +624,11 @@ def fit_pretrends(
     return PreTrendFits(table, chosen, fits)
 
 
-def residual_diagnostics(fit: ItsFit, max_lag: int = 24) -> dict[str, float]:
+# The Ljung–Box tests read the residuals at every lag up to two years of months.
+LJUNG_BOX_LAGS = 24
+
+
+def residual_diagnostics(fit: ItsFit, max_lag: int = LJUNG_BOX_LAGS) -> dict[str, float]:
     """Serial correlation in a Poisson fit's Pearson residuals: the lag-one autocorrelation, the
     smallest Ljung–Box p-value over lags 1 to ``max_lag`` and the Durbin–Watson statistic."""
     import statsmodels.api as sm

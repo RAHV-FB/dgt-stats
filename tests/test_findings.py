@@ -222,9 +222,20 @@ def test_the_licence_section_asks_no_causal_question_and_gives_its_years() -> No
     assert "cut deaths" not in section
     window = f"{p.it.pre_start:%B %Y} to {p.it.post_end:%B %Y}"
     assert f"**Weak.** Over {window}, under every trend tried for the earlier months" in section
+    # Every trend puts a fall at the change, but under two of the six the interval includes zero.
+    assert (len(p.open_steps), len(p.chosen)) == (2, 6)
+    assert "(two of the six intervals include zero); weighted by how well each fits, −" in section
     julys = p.placebo_years
     assert int(p.true_july.n_fits) == len(julys) and p.it.date.year in julys
     assert f"each of {len(julys)} Julys of {julys[0]}–{julys[-1]}, July {p.it.date.year}" in section
+    # The 17-month falls after two Julys have intervals that overlap, so they are ranked among all
+    # the refits and not set against each other.
+    falls = f"{p.runner_up.mean_change * 100:.1f}%", f"{p.true_july.mean_change * 100:.1f}%"
+    first, second = (fall.replace("-", "−") for fall in falls)
+    assert (
+        f"Of those refits, July {int(p.runner_up.year)}'s has the largest 17-month fall, {first}, "
+        f"and July {p.it.date.year}'s the next, {second}."
+    ) in section
 
 
 def test_the_document_is_short_plain_markdown() -> None:

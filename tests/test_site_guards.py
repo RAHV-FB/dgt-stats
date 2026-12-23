@@ -1080,11 +1080,83 @@ POINTS: list[Case] = [
         [set_rows("q8_points_pretrends", {"form": "bend"}, "delta_qaic", 8.0)],
         "a form under which the fall wears off is within seven QAIC points",
     ),
-    # Falls nearly as large follow other Julys.
+    # How sure the step is: under two of the six trends its interval includes zero.
     (
         policy._facts,
-        [_july(2016, "mean_change", 0.0)],
-        "more than one other July was followed by a 17-month fall nearly as large",
+        [set_rows("q8_points_pretrends", {"form": "two_bends"}, "level_high", 0.01)],
+        "the step's interval includes zero under the bend and the curve and under no other trend",
+    ),
+    (
+        policy._facts,
+        [set_rows("q8_points_pretrends", {"form": "curve"}, "level_high", -0.01)],
+        "the step's interval includes zero under the bend and the curve and under no other trend",
+    ),
+    (
+        policy._facts,
+        [set_rows("q8_points_pretrends", {"form": "bend"}, "delta_qaic", 0.5)],
+        "the bend fits less well than the best two forms",
+    ),
+    # July 2006 has the largest step of the Julys, but not the largest 17-month fall: the ranks
+    # and the estimates both say so.
+    (
+        policy._facts,
+        [_july(2016, "level_change", -0.12)],
+        "the true July has the largest step of the July placebos",
+    ),
+    (
+        policy._facts,
+        [_july(2016, "mean_change", -0.085)],
+        "the true July's 17-month fall is the second largest",
+    ),
+    (
+        policy._facts,
+        [_july(2006, "mean_rank", 1)],
+        "the true July's 17-month fall is the second largest",
+    ),
+    # Falls and rises as large follow other Julys, named with their signs.
+    (
+        policy._facts,
+        [_july(2016, "mean_change", -0.05)],
+        "other Julys were followed by 17-month falls and rises as large or nearly so",
+    ),
+    (
+        policy._facts,
+        [_july(2014, "mean_change", 0.05)],
+        "other Julys were followed by 17-month falls and rises as large or nearly so",
+    ),
+    (
+        policy._facts,
+        [_july(2016, "high", -0.01)],
+        "of the other Julys' steps, only the next largest has an interval that excludes zero",
+    ),
+    (
+        policy._facts,
+        [_july(2004, "high", 0.01)],
+        "of the other Julys' steps, only the next largest has an interval that excludes zero",
+    ),
+    (
+        policy._facts,
+        [_calibrated("step", "n_excluding_zero", 2)],
+        "of the other Julys' steps, only the next largest has an interval that excludes zero",
+    ),
+    *[
+        (
+            policy._facts,
+            [change],
+            "of the other Julys' 17-month averages, the intervals of the largest fall and of the "
+            "two largest rises exclude zero, and no other",
+        )
+        for change in (
+            _july(2016, "mean_high", -0.01),
+            _july(2014, "mean_low", -0.01),
+            _july(2002, "mean_low", 0.001),
+            _calibrated("mean", "n_excluding_zero", 2),
+        )
+    ],
+    (
+        policy._facts,
+        [_calibrated("mean", "expected_excluding_zero", 1.4)],
+        "as many intervals are expected to exclude zero by chance for the step as for the average",
     ),
     (policy._facts, [_july(2006, "level_change", -0.9)], "its step is"),
     (
