@@ -373,6 +373,14 @@ OWN: list[Case] = [
         ],
         "the yearbook series falls short in every year from the first that it does",
     ),
+    (
+        # Above the car drivers' share, as the page's checks ask, but no longer above everyone
+        # else's, which reaches 1.29%.
+        findings._barcelona,
+        [_barcelona_share("road user", "motorcycle driver", "ci_low", 0.012)],
+        "pedestrians, motorcyclists and people aged 75 and over are each more often seriously hurt "
+        "than everyone else in the crashes",
+    ),
 ]
 
 #: The checks of the pages that the document relies on, as its comments name them.
@@ -1082,6 +1090,21 @@ def test_a_claim_the_document_checks_itself_stops_its_section(
 ) -> None:
     why = why_stopped(mutate, section, changes)
     assert why.startswith("findings (") and claim in why, why
+
+
+@pytest.mark.parametrize(
+    ("dimension", "level", "ci_low"),
+    [("road user", "pedestrian", 0.0149), ("age band", "75+", 0.017)],
+)
+def test_each_group_the_barcelona_answer_names_is_set_against_everyone_else(
+    mutate, dimension: str, level: str, ci_low: float
+) -> None:
+    # Motorcyclists are the case above: the same check stops the section for the other two groups,
+    # whose share still lies above that of car drivers or of any younger band.
+    why = why_stopped(
+        mutate, findings._barcelona, [_barcelona_share(dimension, level, "ci_low", ci_low)]
+    )
+    assert why.startswith("findings (") and "than everyone else in the crashes" in why, why
 
 
 def test_the_julys_must_be_refitted_on_a_shorter_window(monkeypatch) -> None:
