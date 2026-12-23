@@ -144,15 +144,15 @@ DGT's provisional 2025 report on conventional roads, with many deaths' speed inf
 
 The kind of crash and where it happens, much more than the weather or the light.
 
-- **Moderate.** In 2016–2025, against a side or front-side collision, a pedestrian struck has 6.3
-  times the odds of a death (5.2–7.6) and a head-on collision 5.8 (5.3–6.3), averages weighted
+- **Moderate.** In 2016–2025, against a side or front-side collision, a pedestrian struck has 6.2
+  times the odds of a death (5.0–7.6) and a head-on collision 5.8 (5.3–6.3), averages weighted
   towards interurban roads, which have 70% of the crashes with a death; on urban streets alone a
-  head-on one has 3.0 (2.5–3.7). A conventional interurban road has 5.0 times an urban street's odds
+  head-on one has 3.0 (2.4–3.6). A conventional interurban road has 5.0 times an urban street's odds
   (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the predictors.
 
 Main limit: the records hold only injury crashes, so odds ratios are associations given a crash, and
 recording differs: the Catalan records fill in alignment, road surface and lighting by the outcome,
-Barcelona city's the crash type and four cities' street records the lighting, the weather or the
+Barcelona city's the crash type and four cities' street records the junction, lighting, weather or
 road surface in a year or two; the regressions read none of these, nor the Catalan weather.
 
 ## 9. Which severe crashes in Catalonia were fatal?
