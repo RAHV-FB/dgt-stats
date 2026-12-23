@@ -120,6 +120,13 @@ Z95 = 1.959963984540054
 # the papers' abstracts.
 LINDEN_2026_CITATION = "Linden, 2026"
 LINDEN_2026_URL = "https://doi.org/10.1080/00949655.2026.2697351"
+# The reform of the Penal Code that marks the second break, by its text in the Boletín Oficial del
+# Estado, which the page links. In force from 2 December 2007, it made it a crime to drive more than
+# 60 km/h above the limit on urban roads, or 80 km/h on interurban ones, and to drive with more than
+# 1.2 g of alcohol per litre of blood whatever its effect. To drive under the influence was a crime
+# already (article 379, in the wording of Organic Law 15/2003).
+PENAL_REFORM_CITATION = "Organic Law 15/2007"
+PENAL_REFORM_URL = "https://www.boe.es/buscar/doc.php?id=BOE-A-2007-20636"
 
 
 @dataclass
