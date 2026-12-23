@@ -268,13 +268,28 @@ def test_the_older_estimates_follow_the_madrid_split_and_say_so(drivers: dict) -
         "holder, whose own sampling error, left out of the range, takes it to 1."
     )
     assert not thirties["conditional"]
+    # The same rule reads deaths per km with each profile's own interval of deaths. At 18-29 every
+    # alternative lies above the 45-64 rate, but the lowest rests on one part of the Barcelona
+    # area alone, whose own interval of deaths takes it to 1, though its interval of involvement
+    # would not: the direction is only suggested, with no size, in the tool's words.
+    killed = next(m for m in drivers["age"] if m["id"] == "killed_per_km")
+    end = site_numbers.end_reach(numbers, "18-29", "killed per km")
+    assert end["crosses"] and end["profile"] in {part_alone(area) for area in exposure.AREAS}
+    young = killed["groups"]["18-29"]
+    assert young["range_low"] > 1 and young["verdict"] == tool_driver_risk.SUGGESTED_HIGHER
+    assert young["sentence"] == (
+        "Per kilometre driven, the data only suggest that drivers aged 18–29 were killed more "
+        "often than drivers aged 45–64, by an amount not established: the estimate is 2.2 times "
+        "the 45–64 rate."
+    )
+    assert young["detail"] == (
+        "18–29: 95% sampling interval 1.7–2.8; range under other assumptions 1.3–2.7, above the "
+        "45–64 rate under every assumption tested, but the lowest comes from one part of the "
+        "Barcelona area alone, whose own sampling error, left out of the range, takes it to 1."
+    )
     # No other group's range end is taken to 1 by its profile's own sampling error: 18-29
-    # involved, and 18-29 and 65 and over killed, keep their verdicts.
-    for measure_id, group in (
-        ("involved_per_km", "18-29"),
-        ("killed_per_km", "18-29"),
-        ("killed_per_km", "65+"),
-    ):
+    # involved, and 65 and over killed, keep their verdicts.
+    for measure_id, group in (("involved_per_km", "18-29"), ("killed_per_km", "65+")):
         shown = next(m for m in drivers["age"] if m["id"] == measure_id)["groups"][group]
         assert shown["verdict"] == tool_driver_risk.HIGHER, (measure_id, group)
     # A higher figure that rests on no condition keeps the plain sentence.
@@ -282,7 +297,6 @@ def test_the_older_estimates_follow_the_madrid_split_and_say_so(drivers: dict) -
     assert young["verdict"] == tool_driver_risk.HIGHER and not young["conditional"]
     assert "not established" not in young["sentence"]
     # Deaths per km have no split: no condition.
-    killed = next(m for m in drivers["age"] if m["id"] == "killed_per_km")
     assert "condition" not in killed and not set(killed["groups"]) & {"65-74", "75+"}
 
 
@@ -296,15 +310,21 @@ def test_observed_driver_rates_and_their_ratios(drivers: dict) -> None:
         assert rate["value"] == pytest.approx(row.involved / row.b_licence_holders * 1000)
         low, high = rate["ci"]
         assert low < rate["value"] < high
-    # The ratio of 75 and over to 45-64 deaths once involved, with Katz's interval for a ratio
-    # of two proportions, computed here from the counts.
+    # The ratio of 75 and over to 45-64 deaths once involved, with the interval of a ratio of two
+    # Poisson counts of deaths, computed here from the counts.
     a, b = severity.loc["75+"], severity.loc["45-64"]
-    se = math.sqrt(1 / a.killed - 1 / a.involved + 1 / b.killed - 1 / b.involved)
+    se = math.sqrt(1 / a.killed + 1 / b.killed)
     value = a.killed_per_1000_involved / b.killed_per_1000_involved
     shown = killed["pairs"]["75+|45-64"]
     assert shown == pytest.approx(
-        [value, value * math.exp(-1.959964 * se), value * math.exp(1.959964 * se)], rel=1e-6
+        [value, value * math.exp(-Z * se), value * math.exp(Z * se)], rel=1e-6
     )
+    # Every ratio to 45-64 and its interval are those of the table the tool links, which the
+    # drivers page prints: a reader sees one interval for one ratio.
+    for group, row in severity.drop(index="45-64").iterrows():
+        published = [row.killed_ratio_to_45_64, row.killed_ratio_low, row.killed_ratio_high]
+        shown = killed["pairs"][f"{group}|45-64"]
+        assert [f"{v:.2f}" for v in shown] == [f"{v:.2f}" for v in published], group
     assert f"{killed['groups']['75+']['value']:.1f}" == "15.1"
     assert f"{killed['groups']['45-64']['value']:.1f}" == "4.6"
 
@@ -329,11 +349,11 @@ def test_a_group_and_its_parts_share_their_drivers(drivers: dict) -> None:
     se = math.sqrt(1 / part.involved - 1 / whole.involved)
     shown = measures["involved_per_licence"]["pairs"]["65+|65-74"]
     assert shown == pytest.approx(interval(value, se), rel=1e-6)
-    # Deaths once involved, binomial counts: the delta method over the two parts.
-    p_part, p_other = part.killed / part.involved, other.killed / other.involved
-    variance = (1 / whole.killed - 1 / part.killed) ** 2 * part.killed * (1 - p_part) + (
-        1 / whole.killed
-    ) ** 2 * other.killed * (1 - p_other)
+    # Deaths once involved, Poisson counts too, the same in the counts of deaths; from the two
+    # parts, (1/x_whole - 1/x_part)^2 x_part + (1/x_whole)^2 x_other.
+    variance = (1 / whole.killed - 1 / part.killed) ** 2 * part.killed
+    variance += (1 / whole.killed) ** 2 * other.killed
+    assert variance == pytest.approx(1 / part.killed - 1 / whole.killed)
     value = whole.killed_per_1000_involved / part.killed_per_1000_involved
     shown = measures["killed_per_involved"]["pairs"]["65+|65-74"]
     assert shown == pytest.approx(interval(value, math.sqrt(variance)), rel=1e-6)
@@ -363,54 +383,132 @@ def test_men_and_women_come_from_the_sex_tables(drivers: dict) -> None:
     assert labels["killed_per_licence"] == "per million car-licence holders"
     rates = _table("drivers_sex_rates")
     assert set(rates[rates.scope == "car"].licence_holders) == {"car-licence holders"}
-    # Per km: the ratio at 18 and over with its interval and the range across the regional
-    # profiles, and the ratio in each age group, from the central rows of the table by age.
-    per_km = _table("risk_sex_per_km").set_index("measure")
-    shown = drivers["sex"]["per_km"]["involved_per_km"]
-    row = per_km.loc["involved per km"]
-    assert shown["ratio"] == pytest.approx(row.ratio_men_to_women)
-    assert shown["range"] == f"{row.range_low:.2f}–{row.range_high:.2f}"
-    assert (shown["range_low"], shown["range_high"]) == pytest.approx(
-        (row.range_low, row.range_high)
-    )
-    by_age = _table("risk_sex_per_km_by_age")
-    by_age = by_age[
-        (by_age.profile == national.CENTRAL_METHOD) & (by_age.measure == "involved per km")
-    ].set_index("group")
-    assert set(shown["groups"]) == {"18-29", "30-44", "45-64", "65+"}
-    for group, values in shown["groups"].items():
-        assert values["ratio"] == pytest.approx(by_age.loc[group, "ratio_men_to_women"])
-        assert values["range_low"] == pytest.approx(by_age.loc[group, "range_low"])
-    # Beside the ratio at 18 and over, the tool says what the central estimate shows by age, men
-    # above women at 18-29 and below them at 30-44 and 45-64, and that every age's range across
-    # the regional profiles includes 1.
-    young = shown["groups"]["18-29"]
-    assert (
-        f"the central estimate puts men above women at 18–29, at {young['shown']} times their "
-        f"rate per kilometre (95% sampling interval {young['interval']})"
-    ) in shown["by_age"]
-    assert young["range"] in shown["by_age"]
-    assert young["range_low"] < 1 < young["range_high"]
-    for group in ("30-44", "45-64"):
-        values = shown["groups"][group]
-        assert values["range"] in shown["by_age"], group
-        assert values["high"] < 1 and values["range_low"] < 1 < values["range_high"], group
-    assert "every age's range across the regional profiles includes 1" in shown["by_age"]
-    killed = drivers["sex"]["per_km"]["killed_per_km"]
-    assert "by_age" not in killed
-    # Each headline says what its ratio establishes: involvement per km is not established either
-    # way, since the range includes 1, while men are killed more often under every profile.
-    for values, measure in ((shown, "involved per km"), (killed, "killed per km")):
-        row = per_km.loc[measure]
-        reading = tool_driver_risk.sex_reading(row)
-        assert reading == (
-            tool_driver_risk.SEX_UNSETTLED
-            if row.range_low < 1 < row.range_high
-            else tool_driver_risk.SEX_HIGHER
+    # At 18 and over, and only there, the ratio stands at equal age beside the crude one, which the
+    # tool says is crude.
+    for measure_id, column in (
+        ("involved_per_licence", "involved_per_1000_licences"),
+        ("killed_per_licence", "deaths_per_million_licences"),
+        ("killed_per_involved", "deaths_per_1000_involved"),
+    ):
+        by_band = drivers["sex"]["observed"][measure_id]
+        assert [band for band, shown in by_band.items() if "equal_age" in shown] == ["18+"]
+        row = ratios.loc[("18+", column)]
+        assert by_band["18+"]["equal_age"] == (
+            "This ratio is crude: it also reflects the different ages of men and women. At equal "
+            f"age it is {row.ratio_age_adjusted:.2f} (95% interval {row.age_adjusted_low:.2f}–"
+            f"{row.age_adjusted_high:.2f})."
         )
-    assert "is not established" in shown["sentence"] and "which includes 1" in shown["detail"]
-    assert f"the estimate for men is {shown['shown']} times women's rate" in shown["sentence"]
-    assert killed["sentence"] == (
-        f"Per kilometre driven, men were killed {killed['shown']} times as often as women."
+    assert "At equal age it is 2.26 (95% interval 1.98–2.59)" in observed["18+"]["equal_age"]
+
+
+def test_men_against_women_per_km_are_read_by_the_rule_of_the_ages(drivers: dict) -> None:
+    # Each ratio at 18 and over, crude and at equal age, with its 95% sampling interval and its
+    # range across the regional profiles, from the central rows of the table by age; the published
+    # summary of the drivers page holds the same crude ratio and range.
+    per_km = _table("risk_sex_per_km").set_index("measure")
+    by_age = _table("risk_sex_per_km_by_age")
+    central = by_age[by_age.profile == national.CENTRAL_METHOD].set_index(["measure", "group"])
+    views = drivers["sex"]["per_km"]
+    for measure_id, measure in (
+        ("involved_per_km", "involved per km"),
+        ("killed_per_km", "killed per km"),
+    ):
+        rows = {row["label"]: row for row in views[measure_id]["rows"]}
+        adult = central.loc[(measure, national.ADULT)]
+        crude, equal = rows["18 and over"], rows["18 and over, at equal age"]
+        assert crude["ratio"] == pytest.approx(per_km.loc[measure].ratio_men_to_women)
+        assert [crude[k] for k in ("low", "high", "range_low", "range_high")] == pytest.approx(
+            [adult.ratio_low, adult.ratio_high, adult.range_low, adult.range_high]
+        )
+        assert equal["ratio"] == pytest.approx(adult.ratio_age_adjusted)
+        assert [equal[k] for k in ("low", "high", "range_low", "range_high")] == pytest.approx(
+            [
+                adult.age_adjusted_low,
+                adult.age_adjusted_high,
+                adult.age_adjusted_range_low,
+                adult.age_adjusted_range_high,
+            ]
+        )
+        # What the tool prints of them is what the text says: both ratios are in the detail, and
+        # the crude one is said to be crude.
+        detail = views[measure_id]["detail"]
+        assert detail.startswith(
+            f"95% sampling interval {crude['interval']}; range across the regional profiles "
+            f"{crude['range']}, "
+        )
+        assert "This ratio is crude" in detail
+        assert (
+            f"At equal age it is {equal['shown']} (95% sampling interval {equal['interval']}"
+            in (detail)
+        )
+        assert f"; range {equal['range']}, " in detail
+        assert f"{crude['shown']} times" in views[measure_id]["sentence"]
+    # Involvement per km is not established either way: the interval lies below 1 but the range
+    # includes it. At equal age the interval's upper end lies within Monte Carlo error of 1, so it
+    # only reaches 1.
+    involved, killed = views["involved_per_km"], views["killed_per_km"]
+    assert [row["verdict"] for row in involved["rows"][:2]] == [
+        tool_driver_risk.UNSETTLED,
+        tool_driver_risk.INDISTINCT,
+    ]
+    assert involved["sentence"] == (
+        "Per kilometre driven, whether men were involved in injury crashes less often than women "
+        "is not established: the estimate for men is 0.93 times women's rate."
     )
-    assert "above 1 under every profile" in killed["detail"]
+    assert "0.65–1.12, which includes 1." in involved["detail"]
+    assert (
+        "(95% sampling interval 0.91–1.00, which reaches 1; range 0.68–1.12, which includes 1)"
+        in (involved["detail"])
+    )
+    # Men are killed more often under every profile, crude and at equal age.
+    assert {row["verdict"] for row in killed["rows"]} == {tool_driver_risk.HIGHER}
+    assert (
+        killed["sentence"] == "Per kilometre driven, men were killed 2.4 times as often as women."
+    )
+    assert killed["detail"].count("above 1 under every profile") == 2
+    # The chart draws the ratios the text states and no other: by age for involvement, where the
+    # central estimate puts men above women at 18-29 and below them at 30-44 and 45-64 and every
+    # age's range includes 1; none by age for deaths.
+    assert "by_age" not in killed and len(killed["rows"]) == 2
+    ages = {row["label"]: row for row in involved["rows"][2:]}
+    assert list(ages) == ["18–29", "30–44", "45–64"]
+    for label, group in (("18–29", "18-29"), ("30–44", "30-44"), ("45–64", "45-64")):
+        shown, row = ages[label], central.loc[("involved per km", group)]
+        assert shown["ratio"] == pytest.approx(row.ratio_men_to_women)
+        assert (shown["range_low"], shown["range_high"]) == pytest.approx(
+            (row.range_low, row.range_high)
+        )
+        assert shown["range_low"] < 1 < shown["range_high"], group
+        for part in ("shown", "interval", "range"):
+            assert shown[part] in involved["by_age"], (group, part)
+    assert ages["18–29"]["low"] > 1 and ages["30–44"]["high"] < 1 and ages["45–64"]["high"] < 1
+    assert "every age's range across the regional profiles includes 1" in involved["by_age"]
+
+
+def test_a_ratio_of_men_to_women_can_be_only_suggested() -> None:
+    # The rule of the age groups: every regional profile puts men killed per km above women at
+    # 18-29 and 45-64, but the lowest profile's own interval takes it to 1, so there the tool
+    # would say the data only suggest it; at 30-44 the lowest holds. No page states these, which
+    # is why the chart leaves them out.
+    by_age = _table("risk_sex_per_km_by_age")
+    readings = {
+        group: tool_driver_risk.sex_ratio(by_age, "killed_per_km", group)["verdict"]
+        for group in ("18-29", "30-44", "45-64", "65+", "18+")
+    }
+    assert readings == {
+        "18-29": tool_driver_risk.SUGGESTED_HIGHER,
+        "30-44": tool_driver_risk.HIGHER,
+        "45-64": tool_driver_risk.SUGGESTED_HIGHER,
+        "65+": tool_driver_risk.INDISTINCT,
+        "18+": tool_driver_risk.HIGHER,
+    }
+    shown = tool_driver_risk.sex_ratio(by_age, "killed_per_km", "45-64")
+    assert tool_driver_risk._sex_sentence(shown, "were killed") == (
+        "Per kilometre driven, the data only suggest that men were killed more often than women, "
+        f"by an amount not established: the estimate for men is {shown['shown']} times women's "
+        "rate."
+    )
+    assert tool_driver_risk._sex_detail(shown).endswith(
+        "above 1 under every profile, but the lowest comes from one part of the Barcelona area "
+        "alone, whose own sampling error, left out of the range, takes it to 1"
+    )

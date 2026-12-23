@@ -11,11 +11,14 @@ estimates: DGT records no distance by the driver's age, so the kilometres come f
 surveys (the average of the Barcelona and Madrid age profiles). Each is shown as the drivers page
 shows it (``risk_national_ranges``, formatted by :func:`dgt_stats.site.numbers.per_km_ratio`):
 with its 95% sampling interval, the range across the alternative assumptions, and what the two
-together establish against drivers aged 45-64 (:func:`verdict`), the interval read at the
-precision its Monte Carlo errors allow (:func:`dgt_stats.site.numbers.side_of_one`). The figures
-for 65-74 and 75 and over also carry the condition they rest on, the Madrid survey's split of
-the 65-and-over kilometres at 75. The tool offers no choice of assumptions; the methodology page
-sets them out.
+together establish against drivers aged 45-64, or for men against women (:func:`verdict`, one rule
+for both), the interval read at the precision its Monte Carlo errors allow
+(:func:`dgt_stats.site.numbers.side_of_one`). The figures for 65-74 and 75 and over also carry the
+condition they rest on, the Madrid survey's split of the 65-and-over kilometres at 75. The tool
+offers no choice of assumptions; the methodology page sets them out.
+
+The ratio of men to women at 18 and over is crude: it also reflects the different ages of the two.
+The ratio at equal age stands beside it on every measure, as on the drivers page.
 Involvement counts every driver in a crash, whoever caused it; it does not measure
 responsibility.
 """
@@ -54,12 +57,14 @@ AGE_LABELS = {
     "75+": "75 and over",
 }
 REFERENCE = "45-64"
+# How closely the tool's intervals of deaths once involved must match the linked table's: they
+# differ only by the normal quantile, exact here and 1.96 there, a few parts in a million.
+PAIR_TOLERANCE = 1e-4
 PROFILE_GROUPS = ("18-29", "30-44", "45-64", "65+")
-# Men against women per km: what the drivers did, and what a ratio establishes
-# (:func:`sex_reading`).
-SEX_VERBS = {"involved_per_km": "were involved in injury crashes", "killed_per_km": "were killed"}
-SEX_HIGHER, SEX_LOWER = "higher under every regional profile", "lower under every regional profile"
-SEX_INDISTINCT, SEX_UNSETTLED = "cannot be told apart", "not established"
+ADULT_LABEL = "18 and over"
+# The age groups whose ratio of men to women per km the tool's text reads, and so the ones its
+# chart draws, by measure: of deaths per km it reads the ratio at 18 and over alone.
+SEX_AGES = {"involved_per_km": ("18-29", "30-44", "45-64"), "killed_per_km": ()}
 # The groups whose kilometres split the 65-and-over kilometres at 75 as the Madrid survey does.
 SPLIT_GROUPS = ("65-74", "75+")
 # Groups made of others: 65 and over is the drivers aged 65-74 and 75 and over together.
@@ -70,7 +75,8 @@ PER_KM = {
     "involved_per_km": ("involved per km", "involved_ratio", "were involved in injury crashes"),
     "killed_per_km": ("killed per km", "killed_ratio", "were killed"),
 }
-# What a per-km ratio to drivers aged 45-64 establishes (:func:`verdict`).
+# What a ratio per km establishes, of an age group to drivers aged 45-64 or of men to women
+# (:func:`verdict`).
 HIGHER, LOWER = "higher under every assumption", "lower under every assumption"
 SUGGESTED_HIGHER, SUGGESTED_LOWER = "higher, only suggested", "lower, only suggested"
 INDISTINCT, UNSETTLED = "cannot be told apart", "not established"
@@ -82,15 +88,18 @@ def _check(holds: bool, claim: str) -> None:
 
 
 def verdict(row: pd.Series, se_low: float, se_high: float, part_crosses: bool = False) -> str:
-    """What a row of ``risk_national_ranges`` establishes against drivers aged 45-64, given the
-    Monte Carlo errors of its sampling interval's ends (``se_low``, ``se_high``): the group cannot
-    be told apart from them when the interval includes 1 or reaches it, an end lying within
-    :data:`~dgt_stats.site.numbers.MC_MARGIN` errors of 1 (:func:`side_of_one`); it is higher (or
-    lower) when the interval lies clear above (or below) 1 and so does the range under every
-    other assumption, but only suggested so when the sampling error of the profile that gives the
-    range's end nearest 1, which the range leaves out, takes that end to 1 (``part_crosses``,
-    :func:`dgt_stats.site.numbers.end_reach`, one rule for every group); otherwise the difference
-    is not established, since the interval excludes 1 but the range does not."""
+    """What a ratio per km establishes against its reference: for an age group, a row of
+    ``risk_national_ranges`` against drivers aged 45-64; for men, their ratio to women
+    (:func:`sex_ratio`). ``se_low`` and ``se_high`` are the Monte Carlo errors of its sampling
+    interval's ends. The two cannot be told apart when the interval includes 1 or reaches it, an
+    end lying within :data:`~dgt_stats.site.numbers.MC_MARGIN` errors of 1
+    (:func:`side_of_one`); the group is higher (or lower) when the interval lies clear above (or
+    below) 1 and so does the range under every other assumption, but only suggested so when the
+    sampling error of the profile that gives the range's end nearest 1, which the range leaves
+    out, takes that end to 1 (``part_crosses``, :func:`dgt_stats.site.numbers.end_reach` and
+    :func:`dgt_stats.exposure_risk.ranges.sex_end_reach`, one rule for every measure and group);
+    otherwise the difference is not established, since the interval excludes 1 but the range does
+    not."""
     side = side_of_one(row.ratio_low, row.ratio_high, se_low, se_high)
     if side in (INCLUDES, REACHES):
         return INDISTINCT
@@ -219,14 +228,14 @@ def _per_km(numbers: dict[str, object], measure_id: str, groups: tuple[str, ...]
     page prints them, with the sentences that say what they establish (:func:`verdict`, the
     interval read with its Monte Carlo errors, :func:`_errors`)."""
     measure, _, verb = PER_KM[measure_id]
-    ranges = numbers["ranges"]
-    ranges = ranges[ranges.measure == measure].set_index("group")
+    table = numbers["ranges"]
+    rows = table[table.measure == measure].set_index("group")
     out: dict[str, dict] = {}
     for group in groups:
         if group == REFERENCE:
             out[group] = {"label": AGE_LABELS[group], "value": 1.0, "low": None, "high": None}
             continue
-        row = ranges.loc[group]
+        row = rows.loc[group]
         shown = per_km_ratio(numbers, group, measure)
         se_low, se_high = _errors(numbers, measure_id, group, row)
         side = side_of_one(row.ratio_low, row.ratio_high, se_low, se_high)
@@ -285,10 +294,30 @@ def _age_measures() -> list[dict[str, object]]:
             ],
             "counts": [killed, involved],
         }
+    # The deaths once involved of each group against 45-64, with the interval of the linked table,
+    # which the drivers page prints.
+    killed_pairs = _pairs(killed_per_involved)
+    _check(
+        all(
+            math.isclose(shown, float(row[column]), rel_tol=PAIR_TOLERANCE)
+            for group, row in severity.iterrows()
+            if group != REFERENCE
+            for shown, column in zip(
+                killed_pairs[f"{group}|{REFERENCE}"],
+                ("killed_ratio_to_45_64", "killed_ratio_low", "killed_ratio_high"),
+            )
+        ),
+        "the ratios of deaths once involved to drivers aged 45-64, and their intervals, are those "
+        "of the table the tool links",
+    )
+    # Each measure has a short name for the menu, which its closed select shows whole on a phone
+    # and beside the chart (``tests/test_tools_browser.py`` measures them), and the full name the
+    # chart carries.
     return [
         {
             "id": "involved_per_km",
             "label": "Involved in injury crashes, per km driven",
+            "menu": "Involved, per km driven",
             "kind": "estimate",
             "groups": involved_per_km,
             "condition": _condition(),
@@ -296,47 +325,51 @@ def _age_measures() -> list[dict[str, object]]:
         {
             "id": "killed_per_km",
             "label": "Killed, per km driven",
+            "menu": "Killed, per km driven",
             "kind": "estimate",
             "groups": killed_per_km,
         },
         {
             "id": "involved_per_licence",
             "label": "Involved in injury crashes, per 1,000 car-licence holders",
+            "menu": "Involved, per 1,000 licences",
             "kind": "observed",
             "scale": "per 1,000 car-licence holders",
             "decimals": 2,
             "groups": per_licence,
-            "pairs": _pairs(per_licence, poisson=True),
+            "pairs": _pairs(per_licence),
         },
         {
             "id": "killed_per_licence",
             "label": "Killed, per million car-licence holders",
+            "menu": "Killed, per million licences",
             "kind": "observed",
             "scale": "per million car-licence holders",
             "decimals": 1,
             "groups": killed_per_licence,
-            "pairs": _pairs(killed_per_licence, poisson=True),
+            "pairs": _pairs(killed_per_licence),
         },
         {
             "id": "killed_per_involved",
             "label": "Killed, per 1,000 drivers involved in an injury crash",
+            "menu": "Killed, per 1,000 involved",
             "kind": "observed",
             "scale": "per 1,000 drivers involved",
             "decimals": 1,
             "groups": killed_per_involved,
-            "pairs": _pairs(killed_per_involved, poisson=False),
+            "pairs": killed_pairs,
         },
     ]
 
 
-def _pairs(groups: dict[str, dict], poisson: bool) -> dict[str, list[float]]:
+def _pairs(groups: dict[str, dict]) -> dict[str, list[float]]:
     """The ratio of every group's rate to every other's, with a 95% interval from the standard
-    error of its logarithm. Counts are Poisson over fixed licence holders (``poisson``) or
-    binomial among the drivers involved. For two groups with no driver in common the variance is
-    1/x_a + 1/x_b, or 1/x_a - 1/n_a + 1/x_b - 1/n_b (Katz's, for a ratio of two proportions). A
-    group made of others (:data:`PARTS`) shares their drivers: 65 and over against 65-74 or 75
-    and over takes the variance by the delta method over the parts, which share none (for
-    Poisson counts, 1/x_part - 1/x_whole)."""
+    error of its logarithm. The counts of drivers involved or killed are Poisson over what they are
+    a rate of, licence holders or drivers involved, so for two groups with no driver in common the
+    variance is 1/x_a + 1/x_b: the interval of ``risk_severity_and_licences`` for deaths once
+    involved. A group made of others (:data:`PARTS`) shares their drivers: 65 and over against
+    65-74 or 75 and over takes the variance by the delta method over the parts, which share none
+    (1/x_part - 1/x_whole)."""
     for whole, parts in PARTS.items():
         for k, name in enumerate(("events", "exposure")):
             _check(
@@ -346,30 +379,21 @@ def _pairs(groups: dict[str, dict], poisson: bool) -> dict[str, list[float]]:
                 f"the {name} of {whole} are the sum of those of {', '.join(parts)}",
             )
     atoms = {group: PARTS.get(group, (group,)) for group in groups}
-
-    def variance(atom: str) -> float:
-        events, total = groups[atom]["counts"]
-        return events if poisson else events * (1 - events / total)
-
     out = {}
     for a, ga in groups.items():
         for b, gb in groups.items():
             if a == b:
                 continue
-            (xa, na), (xb, nb) = ga["counts"], gb["counts"]
-            if set(atoms[a]) & set(atoms[b]):
-                se = math.sqrt(
-                    sum(
-                        ((1 / xa if atom in atoms[a] else 0) - (1 / xb if atom in atoms[b] else 0))
-                        ** 2
-                        * variance(atom)
-                        for atom in dict.fromkeys((*atoms[a], *atoms[b]))
-                    )
+            xa, xb = ga["counts"][0], gb["counts"][0]
+            # The derivative of log(x_a / x_b) by each part's count, squared, times that count's
+            # variance, the count itself: 1/x_a + 1/x_b when the groups share no part.
+            se = math.sqrt(
+                sum(
+                    ((atom in atoms[a]) / xa - (atom in atoms[b]) / xb) ** 2
+                    * groups[atom]["counts"][0]
+                    for atom in dict.fromkeys((*atoms[a], *atoms[b]))
                 )
-            elif poisson:
-                se = math.sqrt(1 / xa + 1 / xb)
-            else:
-                se = math.sqrt(1 / xa - 1 / na + 1 / xb - 1 / nb)
+            )
             out[f"{a}|{b}"] = _ratio(ga["value"], gb["value"], se)
     return out
 
@@ -380,7 +404,14 @@ def _sex_measures() -> dict[str, object]:
     ratios = read_table("drivers_sex_ratios")
     ratios = ratios[ratios.scope == "car"].set_index(["band", "measure"])
     bands = list(dict.fromkeys(rates.band))
-    bands = [band for band in bands if band == "18+"] + [band for band in bands if band != "18+"]
+    bands = [band for band in bands if band == national.ADULT] + [
+        band for band in bands if band != national.ADULT
+    ]
+    compared = ratios.index[ratios.ratio_age_adjusted.notna()].get_level_values("band")
+    _check(
+        set(compared) == {national.ADULT},
+        "men and women are compared at equal age at 18 and over, where the ages are together",
+    )
     columns = {
         "involved_per_licence": "involved_per_1000_licences",
         "killed_per_licence": "deaths_per_million_licences",
@@ -403,92 +434,135 @@ def _sex_measures() -> dict[str, object]:
                 ],
                 "ratio": [float(ratio.ratio), float(ratio.low), float(ratio.high)],
             }
+        adult = ratios.loc[(national.ADULT, column)]
+        by_band[national.ADULT]["equal_age"] = _equal_age(
+            f"{float(adult.ratio):.2f}",
+            f"{float(adult.ratio_age_adjusted):.2f}",
+            f"95% interval {float(adult.age_adjusted_low):.2f}–{float(adult.age_adjusted_high):.2f}",
+        )
         observed[key] = by_band
     by_age = read_table("risk_sex_per_km_by_age")
-    by_age = by_age[by_age.profile == national.CENTRAL_METHOD].set_index(["measure", "group"])
-    km = {}
-    for key, measure in (
-        ("involved_per_km", "involved per km"),
-        ("killed_per_km", "killed per km"),
-    ):
-        row = by_age.loc[(measure, national.ADULT)]
-        shown = _sex_per_km(row)
-        reading = sex_reading(row)
-        km[key] = shown | {
-            "sentence": _sex_sentence(shown, SEX_VERBS[key], reading),
-            "detail": _sex_detail(shown, reading),
-            "groups": {
-                group: {"label": AGE_LABELS[group]} | _sex_per_km(by_age.loc[(measure, group)])
-                for group in PROFILE_GROUPS
-            },
-        }
-    # The tool states beside the ratio at 18 and over what it shows by age: the central estimate
-    # puts men above women at 18-29 and below them at 30-44 and 45-64, but at every age the range
-    # across the regional profiles includes 1, so no age shows a difference on every profile.
-    young = by_age.loc[("involved per km", "18-29")]
-    middle = [by_age.loc[("involved per km", group)] for group in ("30-44", "45-64")]
-    if not (
-        sex_reading(young) == SEX_UNSETTLED
-        and float(young.ratio_low) > 1
-        and all(sex_reading(row) == SEX_UNSETTLED and float(row.ratio_high) < 1 for row in middle)
-    ):
-        raise ValueError(
-            "driver risk tool: the tables no longer show men aged 18-29 above women and men aged "
-            "30-64 below them on the central estimate only, every range including 1"
-        )
-    groups = km["involved_per_km"]["groups"]
-    shown, ages = groups["18-29"], [groups[g] for g in ("30-44", "45-64")]
-    km["involved_per_km"]["by_age"] = (
-        f"By age, the central estimate puts men above women at 18–29, at {shown['shown']} times "
-        f"their rate per kilometre (95% sampling interval {shown['interval']}), and below them at "
-        f"30–44 and 45–64, at {ages[0]['shown']} and {ages[1]['shown']} times "
-        f"({ages[0]['interval']} and {ages[1]['interval']}), but every age's range across the "
-        f"regional profiles includes 1: {shown['range']}, {ages[0]['range']} and "
-        f"{ages[1]['range']}."
-    )
+    km = {key: _sex_per_km(by_age, key) for key in PER_KM}
     years = str(rates.years.iloc[0]).replace("-", "–")
     return {"bands": bands, "observed": observed, "per_km": km, "years": years}
 
 
-def _sex_per_km(row: pd.Series) -> dict[str, object]:
-    """Men against women per km in one row of ``risk_sex_per_km_by_age`` (the central profile):
-    the ratio, its 95% sampling interval and the range across the regional profiles, printed at
-    the precision the interval's Monte Carlo errors support."""
-    digits = mc_digits(row.mc_se_low, row.mc_se_high)
+def _equal_age(crude: str, ratio: str, detail: str) -> str:
+    """The sentences that say the ratio of men to women at 18 and over is crude and give it at
+    equal age, both as printed."""
+    _check(
+        crude != ratio,
+        "the different ages of men and women at 18 and over move each ratio of men to women",
+    )
+    return (
+        "This ratio is crude: it also reflects the different ages of men and women. At equal age "
+        f"it is {ratio} ({detail})."
+    )
+
+
+def sex_ratio(
+    by_age: pd.DataFrame, measure_id: str, group: str, kind: str = "crude"
+) -> dict[str, object]:
+    """Men's rate per km against women's in ``group`` on the central profile (``by_age``,
+    ``risk_sex_per_km_by_age``), crude or at equal age (``kind``, a key of
+    :data:`dgt_stats.exposure_risk.ranges.SEX_RATIO_COLUMNS`): the ratio, its 95% sampling interval
+    and its range across the regional profiles, as numbers and as printed, at the precision the
+    interval's Monte Carlo errors support; where the interval lies against 1 (``side``), the end
+    of the range nearest 1 (``end``, :func:`dgt_stats.exposure_risk.ranges.sex_end_reach`) and
+    what the ratio establishes (``verdict``), by the rule of the age groups (:func:`verdict`)."""
+    measure = PER_KM[measure_id][0]
+    column, interval, error, span = ranges.SEX_RATIO_COLUMNS[kind]
+    central = by_age[by_age.profile == national.CENTRAL_METHOD].set_index(["measure", "group"])
+    row = central.loc[(measure, group)]
+    ends = (float(row[f"{interval}_low"]), float(row[f"{interval}_high"]))
+    errors = (float(row[f"{error}_low"]), float(row[f"{error}_high"]))
+    spread = (float(row[f"{span}_low"]), float(row[f"{span}_high"]))
+    end = ranges.sex_end_reach(by_age, measure, group, kind)
+    digits = mc_digits(*errors)
+    against = pd.Series(
+        dict(zip(("ratio_low", "ratio_high", "range_min", "range_max"), (*ends, *spread)))
+    )
     return {
-        "ratio": float(row.ratio_men_to_women),
-        "shown": f"{float(row.ratio_men_to_women):.{digits}f}",
-        "interval": mc_interval(row.ratio_low, row.ratio_high, row.mc_se_low, row.mc_se_high),
-        "low": float(row.ratio_low),
-        "high": float(row.ratio_high),
-        "range": f"{float(row.range_low):.{digits}f}–{float(row.range_high):.{digits}f}",
-        "range_low": float(row.range_low),
-        "range_high": float(row.range_high),
+        "ratio": float(row[column]),
+        "low": ends[0],
+        "high": ends[1],
+        "range_low": spread[0],
+        "range_high": spread[1],
+        "shown": f"{float(row[column]):.{digits}f}",
+        "interval": mc_interval(*ends, *errors),
+        "range": f"{spread[0]:.{digits}f}–{spread[1]:.{digits}f}",
+        "side": side_of_one(*ends, *errors),
+        "end": end,
+        "verdict": verdict(against, *errors, end is not None and bool(end["crosses"])),
     }
 
 
-def sex_reading(row: pd.Series) -> str:
-    """What a row of ``risk_sex_per_km_by_age`` establishes about men against women per km: they
-    cannot be told apart when the 95% sampling interval includes 1; men are higher (or lower)
-    when the interval and the range across the regional profiles lie above (or below) 1;
-    otherwise the difference is not established, since the interval excludes 1 but the range
-    does not."""
-    if float(row.ratio_low) <= 1 <= float(row.ratio_high):
-        return SEX_INDISTINCT
-    if float(row.range_low) > 1:
-        return SEX_HIGHER
-    if float(row.range_high) < 1:
-        return SEX_LOWER
-    return SEX_UNSETTLED
+# What the data file holds of each ratio of men to women per km: its numbers, for the chart, and
+# the same as printed, for the chart's table, with what the ratio establishes.
+SEX_NUMBERS = ("ratio", "low", "high", "range_low", "range_high")
+SEX_TEXTS = ("shown", "interval", "range", "verdict")
 
 
-def _sex_sentence(shown: dict[str, object], verb: str, reading: str) -> str:
+def _sex_per_km(by_age: pd.DataFrame, measure_id: str) -> dict[str, object]:
+    """Men against women on one per-km measure: the sentence and the detail for 18 and over, crude
+    and at equal age, what the text says by age, and the rows of the chart and its table, which
+    are the ratios the text reads (:data:`SEX_AGES`)."""
+    crude = sex_ratio(by_age, measure_id, national.ADULT)
+    equal = sex_ratio(by_age, measure_id, national.ADULT, "equal age")
+    ages = {group: sex_ratio(by_age, measure_id, group) for group in SEX_AGES[measure_id]}
+    out = {
+        "sentence": _sex_sentence(crude, PER_KM[measure_id][2]),
+        "detail": f"{_sex_detail(crude)}. "
+        + _equal_age(str(crude["shown"]), str(equal["shown"]), _sex_detail(equal, short=True)),
+    }
+    if ages:
+        out["by_age"] = _sex_by_age(ages)
+    rows = {ADULT_LABEL: crude, f"{ADULT_LABEL}, at equal age": equal} | {
+        AGE_LABELS[group]: shown for group, shown in ages.items()
+    }
+    out["rows"] = [
+        {"label": label} | {field: shown[field] for field in (*SEX_NUMBERS, *SEX_TEXTS)}
+        for label, shown in rows.items()
+    ]
+    return out
+
+
+def _sex_by_age(ages: dict[str, dict[str, object]]) -> str:
+    """What the tool says by age beside the ratio at 18 and over: the central estimate puts men
+    above women at 18-29 and below them at 30-44 and 45-64, but at every age the range across the
+    regional profiles includes 1, so no age shows a difference on every profile."""
+    young, *middle = ages.values()
+    _check(
+        all(shown["verdict"] == UNSETTLED for shown in ages.values())
+        and young["side"] == ABOVE
+        and all(shown["side"] == BELOW for shown in middle),
+        "men aged 18-29 lie above women and men aged 30-64 below them on the central estimate "
+        "only, every age's range across the regional profiles including 1",
+    )
+    return (
+        f"By age, the central estimate puts men above women at 18–29, at {young['shown']} times "
+        f"their rate per kilometre (95% sampling interval {young['interval']}), and below them at "
+        f"30–44 and 45–64, at {middle[0]['shown']} and {middle[1]['shown']} times "
+        f"({middle[0]['interval']} and {middle[1]['interval']}), but every age's range across the "
+        f"regional profiles includes 1: {young['range']}, {middle[0]['range']} and "
+        f"{middle[1]['range']}."
+    )
+
+
+def _sex_sentence(shown: dict[str, object], verb: str) -> str:
     """The headline for men against women per km at 18 and over, worded by what the ratio
-    establishes (:func:`sex_reading`)."""
+    establishes, as the age groups' is (:func:`_sentence`)."""
+    reading = shown["verdict"]
     estimate = f"the estimate for men is {shown['shown']} times women's rate"
-    if reading in (SEX_HIGHER, SEX_LOWER):
+    if reading in (HIGHER, LOWER):
         return f"Per kilometre driven, men {verb} {shown['shown']} times as often as women."
-    if reading == SEX_INDISTINCT:
+    if reading in (SUGGESTED_HIGHER, SUGGESTED_LOWER):
+        more = "more" if reading == SUGGESTED_HIGHER else "less"
+        return (
+            f"Per kilometre driven, the data only suggest that men {verb} {more} often than "
+            f"women, by an amount not established: {estimate}."
+        )
+    if reading == INDISTINCT:
         return (
             "Per kilometre driven, men and women cannot be told apart in how often they "
             f"{verb}: {estimate}."
@@ -500,17 +574,26 @@ def _sex_sentence(shown: dict[str, object], verb: str, reading: str) -> str:
     )
 
 
-def _sex_detail(shown: dict[str, object], reading: str) -> str:
-    """The interval and the range of men against women per km, and which of them includes 1."""
+def _sex_detail(shown: dict[str, object], short: bool = False) -> str:
+    """The interval and the range of a ratio of men to women per km, and which of them includes
+    1. An interval with an end within Monte Carlo error of 1 is said only to reach 1. A direction
+    only suggested names the profile its range's end nearest 1 comes from. ``short`` leaves out
+    what the range is taken across, where the text has just said it."""
     sampling = f"95% sampling interval {shown['interval']}"
-    if reading == SEX_INDISTINCT:
-        sampling += ", which includes 1"
-    spread = f"range across the regional profiles {shown['range']}"
-    if reading == SEX_UNSETTLED:
+    sampling += {INCLUDES: ", which includes 1", REACHES: ", which reaches 1"}.get(
+        str(shown["side"]), ""
+    )
+    spread = f"range{'' if short else ' across the regional profiles'} {shown['range']}"
+    end = shown["end"]
+    if end is None:
         spread += ", which includes 1"
-    elif reading in (SEX_HIGHER, SEX_LOWER):
-        spread += f", {'above' if reading == SEX_HIGHER else 'below'} 1 under every profile"
-    return f"{sampling}; {spread}."
+    else:
+        above = float(shown["range_low"]) > 1
+        spread += f", {'above' if above else 'below'} 1 under every profile"
+        if end["crosses"]:
+            profile = [(ADULT_LABEL, str(end["profile"]))]
+            spread += f", but {ranges.lowest_text(profile, above=above)}"
+    return f"{sampling}; {spread}"
 
 
 def driver_data() -> dict[str, object]:
@@ -555,11 +638,11 @@ def page_driver_risk(captions: dict[str, str]) -> str:
         '<section class="tool" data-tool="driver-risk" data-src="tools/driver-risk.json" '
         'aria-label="Driver risk comparison" hidden><div class="tool-layout">'
         '<form class="tool-controls" data-controls>'
-        '<fieldset><legend>Compare</legend><div class="tool-fields">'
-        + _field("mode", "Compare")
+        '<fieldset><legend>Comparison</legend><div class="tool-fields">'
+        + _field("mode", "Compare by")
         + _field("measure", "Measure")
         + "</div></fieldset>"
-        '<fieldset><legend>Groups</legend><div class="tool-fields">'
+        '<fieldset data-groups><legend>Groups</legend><div class="tool-fields">'
         + _field("a", "Group A")
         + _field("b", "Group B")
         + _field("band", "Age band", hidden=True)
@@ -578,7 +661,9 @@ def page_driver_risk(captions: dict[str, str]) -> str:
     notes = (
         "<p>Involvement counts every driver in an injury crash, whoever caused it: it does not "
         "measure responsibility, which the public records do not hold. Deaths per driver "
-        "involved say how often a crash kills the driver, not how often drivers crash.</p>"
+        "involved say how often a crash kills the driver, not how often drivers crash. The ratio "
+        "of men to women at 18 and over is given crude and at equal age, which compares them "
+        "within each age group.</p>"
         "<p>Rates per licence holder and per driver involved are observed counts, with 95% "
         "intervals for chance variation; 65 and over includes 65–74 and 75 and over, and the "
         "intervals of its comparisons with them allow for the drivers counted in both. Rates per "

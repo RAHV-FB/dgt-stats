@@ -25,8 +25,9 @@ every combination would compound an extreme, and so would the extreme distance t
 (unbanded trips left out, or at the model's mean with no bound, an extrapolation beyond the
 longest banded trips). A range is the spread of the alternatives tried, not a confidence interval
 and not a bound: other choices would widen it. It leaves out each alternative's own sampling
-error; :func:`end_reach` gives that of the end nearest 1, by one rule for every profile and age
-group, and where it takes that end to 1 a direction is only suggested.
+error; :func:`end_reach` gives that of the end nearest 1, by one rule for every measure, profile
+and age group (:func:`sex_end_reach` for men against women), and where it takes that end to 1 a
+direction is only suggested.
 """
 
 from __future__ import annotations
@@ -40,6 +41,9 @@ from dgt_stats.exposure_risk import coverage, national
 GROUPS = national.GROUPS
 REFERENCE = national.REFERENCE
 OLDER = national.OLDER
+# The measures per km, by the name the ranges give them, with the count each is a rate of: the
+# column of the counts and the start of the measure's columns in :func:`national.rates`.
+MEASURES = {"involved per km": "involved", "killed per km": "killed"}
 CENTRAL_PROFILE = "central average of the Barcelona and Madrid surveys"
 BARCELONA_PROFILE = "Barcelona-area survey alone"
 MADRID_PROFILE = "Madrid survey alone"
@@ -133,14 +137,16 @@ def end_reach(row: pd.Series, rates: pd.DataFrame) -> dict[str, object] | None:
     on (:func:`profile_of`), which the range leaves out, as it leaves out every alternative's.
 
     Returns the profile (``profile``), the end (``end``) and ``reach``: the end scaled by the
-    relative 95% sampling interval of that profile's own ratio of involvement per km at the same
-    ages (``rates``, :func:`national.rates`; at 65 and over for 65-74 and 75 and over, which the
-    rates do not split), with the Monte Carlo error of that scaled end (``reach_mc_se``). Where
-    ``reach`` lies on the other side of 1 (``crosses``), the profile's own sampling error takes
-    the end to 1, and the direction is only suggested; otherwise it holds under every assumption
-    tested. The rule is the same for every profile and every age group. Involvement measures the
-    surveys' sampling error for deaths per km too: the chance in the death counts is the same
-    under every assumption and is in the central interval. None when the range includes 1."""
+    relative 95% sampling interval of that profile's own ratio of the row's measure, involvement
+    or deaths per km, at the same ages (``rates``, :func:`national.rates`; at 65 and over for
+    65-74 and 75 and over, which the rates do not split), with the Monte Carlo error of that
+    scaled end (``reach_mc_se``). Where ``reach`` lies on the other side of 1 (``crosses``), the
+    profile's own sampling error takes the end to 1, and the direction is only suggested;
+    otherwise it holds under every assumption tested. The rule is the same for every measure,
+    profile and age group. Chance in the counts is common to every alternative, so it bears on the
+    end nearest 1 as on the central estimate: each measure is read with the interval of its own
+    counts, which for deaths, far fewer than the drivers involved, is much the wider. None when
+    the range includes 1."""
     if float(row.range_min) > 1:
         end, label, side = float(row.range_min), str(row.range_min_from), "low"
     elif float(row.range_max) < 1:
@@ -151,15 +157,65 @@ def end_reach(row: pd.Series, rates: pd.DataFrame) -> dict[str, object] | None:
     group = row["group"] if "group" in row.index else row.name
     ages = "65+" if group in OLDER else group
     own = rates[(rates.method == PROFILE_METHODS[profile]) & (rates.group == ages)].iloc[0]
-    scale = end / float(own.involved_ratio)
-    reach = float(own[f"involved_ratio_{side}"]) * scale
+    ratio = f"{MEASURES[row.measure]}_ratio"
+    scale = end / float(own[ratio])
+    return _reach(
+        profile,
+        end,
+        float(own[f"{ratio}_{side}"]) * scale,
+        float(own[f"{ratio}_mc_se_{side}"]) * scale,
+    )
+
+
+def _reach(profile: str, end: float, reach: float, error: float) -> dict[str, object]:
+    """An end of a range beside where its profile's own sampling error takes it."""
     return {
         "profile": profile,
         "end": end,
         "reach": reach,
-        "reach_mc_se": float(own[f"involved_ratio_mc_se_{side}"]) * scale,
+        "reach_mc_se": error,
         "crosses": reach < 1 if end > 1 else reach > 1,
     }
+
+
+# The columns of :func:`national.sex_per_km_by_age` that hold the ratio of men to women, crude and
+# at equal age: the ratio, and the start of its interval's, the interval's Monte Carlo errors' and
+# its range's.
+SEX_RATIO_COLUMNS = {
+    "crude": ("ratio_men_to_women", "ratio", "mc_se", "range"),
+    "equal age": (
+        "ratio_age_adjusted",
+        "age_adjusted",
+        "age_adjusted_mc_se",
+        "age_adjusted_range",
+    ),
+}
+
+
+def sex_end_reach(
+    by_age: pd.DataFrame, measure: str, group: str, kind: str = "crude"
+) -> dict[str, object] | None:
+    """:func:`end_reach` for men against women per km (``by_age``,
+    :func:`national.sex_per_km_by_age`), whose range is the spread of the regional profiles alone:
+    the end nearest 1 is one profile's own ratio, and ``reach`` the near end of that profile's own
+    95% sampling interval of the same measure and group. ``kind`` is a key of
+    :data:`SEX_RATIO_COLUMNS`: the crude ratio, or the ratio at equal age. None when the range
+    includes 1."""
+    ratio, interval, error, span = SEX_RATIO_COLUMNS[kind]
+    rows = by_age[(by_age.measure == measure) & (by_age.group == group)].set_index("profile")
+    central = rows.loc[national.CENTRAL_METHOD]
+    others = rows.drop(index=national.CENTRAL_METHOD)[ratio]
+    if float(central[f"{span}_low"]) > 1:
+        method, end, side = others.idxmin(), float(central[f"{span}_low"]), "low"
+    elif float(central[f"{span}_high"]) < 1:
+        method, end, side = others.idxmax(), float(central[f"{span}_high"]), "high"
+    else:
+        return None
+    own = rows.loc[method]
+    if not np.isclose(end, float(own[ratio]), rtol=1e-9):
+        raise ValueError(f"ranges: men against women at {group}: the range is not its profiles'")
+    (profile,) = (name for name, known in PROFILE_METHODS.items() if known == method)
+    return _reach(profile, end, float(own[f"{interval}_{side}"]), float(own[f"{error}_{side}"]))
 
 
 def lowest_text(ends: list[tuple[str, str]], above: bool = True) -> str:
@@ -297,8 +353,9 @@ def _end(frame: pd.DataFrame, group: str, which: str) -> tuple[float, str]:
 
 def ranges(rates: pd.DataFrame, older: pd.DataFrame, sex: pd.DataFrame) -> pd.DataFrame:
     """The compact table of ranges: for each measure and age group, the central ratio to
-    drivers aged 45-64 (for ``men to women``, of men's rate to women's), its 95% sampling interval, and the lowest and highest ratio under the
-    alternatives (with what produces each end), and the same for men against women.
+    drivers aged 45-64, its 95% sampling interval, and the lowest and highest ratio under the
+    alternatives (with what produces each end), and the same for men against women, where the ratio
+    is of men's rate to women's.
 
     ``rates`` is :func:`national.rates`, ``older`` is :func:`national.older_split` and ``sex`` is
     :func:`national.sex_per_km`."""
@@ -308,7 +365,7 @@ def ranges(rates: pd.DataFrame, older: pd.DataFrame, sex: pd.DataFrame) -> pd.Da
         (older.profile == national.CENTRAL_METHOD) & (older.assumption == national.REFERENCE_SPLIT)
     ].set_index("group")
     rows = []
-    for measure, column in (("involved per km", "involved"), ("killed per km", "killed")):
+    for measure, column in MEASURES.items():
         part = grid[grid.measure == measure]
         for group in (*GROUPS, *OLDER):
             if column == "killed" and group in OLDER:
@@ -343,7 +400,7 @@ def ranges(rates: pd.DataFrame, older: pd.DataFrame, sex: pd.DataFrame) -> pd.Da
     if not inside.all():
         raise ValueError(f"ranges: central ratio outside its range:\n{out[~inside]}")
     centre = grid[grid.label == "central"]
-    for measure, column in (("involved per km", "involved"), ("killed per km", "killed")):
+    for measure, column in MEASURES.items():
         # The older groups' centre is the conditional estimate on the Madrid split
         # (:func:`national.older_split`), published for involvement only.
         for group in (*GROUPS, *(OLDER if column == "involved" else ())):

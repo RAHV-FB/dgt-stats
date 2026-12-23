@@ -164,7 +164,8 @@
   }
 
   /* Horizontal bars, each with an optional interval and an optional range drawn behind it.
-     spec = { bars: [{ label, value, low, high, rangeLow, rangeHigh, note }], format, reference, referenceLabel, xLabel, log } */
+     spec = { bars: [{ label, value, low, high, rangeLow, rangeHigh, muted, shown }], format, reference, xLabel, log, style, description }
+     A bar's tooltip gives its value as the tool's text prints it (shown), or else through format. */
   function barChart(container, spec) {
     container.textContent = "";
     var bars = spec.bars.filter(function (b) { return b.value !== null && isFinite(b.value); });
@@ -217,7 +218,7 @@
         svg.appendChild(svgElement("line", { x1: X(b.low), x2: X(b.high), y1: mid, y2: mid, class: "whisker" }));
       }
       var dot = svgElement("circle", { cx: X(b.value), cy: mid, r: 5, class: "dot" + (b.muted ? " muted" : "") });
-      dot.appendChild(svgElement("title", {}, b.label + ": " + spec.format(b.value)));
+      dot.appendChild(svgElement("title", {}, b.label + ": " + (b.shown === undefined ? spec.format(b.value) : b.shown)));
       svg.appendChild(dot);
     });
     container.appendChild(svg);
