@@ -657,11 +657,11 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         & coefficients.odds_ratio.notna()
     ].sort_values("odds_ratio")
     ends = [
-        f"{row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f}), for the "
-        f"{row.predictor_label.lower()} “{row.level}”"
+        ("" if row.predictor == "crash_type" else f"the {row.predictor_label.lower()} ")
+        + f"“{row.level}” ({row.odds_ratio:.2f}, {row.or_low:.2f}–{row.or_high:.2f})"
         for _, row in rest.iloc[[0, -1]].iterrows()
     ]
-    assert f"The rest lie between {ends[0]}, and {ends[1]}." in text
+    assert f"stand far above every other circumstance, from {ends[0]} to {ends[1]}." in text
     assert "next strongest" not in text
     assert 'href="tables/q3_junction_sensitivity.csv"' in text
     for phrase in ("until the coding changed", "only the junction term", "Cochran"):
@@ -4182,6 +4182,26 @@ def test_an_odds_ratio_is_never_quoted_with_an_empty_interval() -> None:
             quoted()
 
 
+def test_an_end_of_the_range_of_the_other_circumstances_is_named_in_full() -> None:
+    from dgt_stats.site import severity
+
+    terms = pd.DataFrame(
+        {
+            "predictor": ["crash_type", "surface", "surface"],
+            "level": ["run-off or overturn", "wet", "snow or ice"],
+            "predictor_label": ["Crash type", "Road surface", "Road surface"],
+            "odds_ratio": [2.17, 0.73, 0.6],
+            "or_low": [1.85, 0.67, np.nan],
+            "or_high": [2.56, 0.79, np.nan],
+        }
+    ).set_index(["predictor", "level"])
+    # The sentence has just named two crash types; a term of another field needs the field's name.
+    assert severity._range_end(terms.iloc[0]) == "“run-off or overturn” (2.17, 1.85–2.56)"
+    assert severity._range_end(terms.iloc[1]) == "the road surface “wet” (0.73, 0.67–0.79)"
+    with pytest.raises(ValueError, match="an interval it does not have"):
+        severity._range_end(terms.iloc[2])
+
+
 def test_an_empty_flag_is_not_an_odds_ratio_outside_its_interval(tmp_path: Path) -> None:
     from dgt_stats.site import severity
 
@@ -4219,7 +4239,7 @@ def test_the_note_on_the_rows_without_an_interval_follows_their_number() -> None
     )
 
 
-def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None:
+def test_the_forest_caption_notes_the_level_held_by_one_set_of_records(built: Path) -> None:
     captions = site.read_captions()
     refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
     fatal = refits[(refits.outcome == "fatal") & ~refits.is_nuisance.astype(bool)]
@@ -4228,16 +4248,18 @@ def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None
         zip(held.regime, held.level, strict=True)
     )
     caption = captions["s1_forest_fatal"]
-    # A circumstance without an interval is drawn as its marker alone, and the caption says why.
+    # A circumstance without an interval is drawn as its marker alone, with a label that says so.
+    # The caption gives the intervals where they are reliable, and the note under the page's table
+    # of locations says what makes one so.
     drawn = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
     drawn = drawn[(drawn.outcome == "fatal") & (drawn.predictor != "year")]
     drawn = drawn[drawn.odds_ratio.notna() & ~drawn.is_nuisance.astype(bool)]
     alone = drawn[drawn.or_low.isna()]
     assert list(alone.level) == ["urban motorway or dual carriageway"]
-    assert (
-        f"with 95% intervals (none for “{alone.iloc[0].level}”, whose fatal crashes come from too "
-        "few provinces)" in caption
-    )
+    assert "against reference levels (hollow), with 95% intervals where reliable, Spain" in caption
+    page = _visible((built / "severity.html").read_text(encoding="utf-8"))
+    assert "from too few provinces (fewer than" in page
+    assert "for one clustered by province to be reliable" in page
     # Zone and road type are drawn as two terms, whose sum does not describe every location: the
     # severity page's Table 1 reads each location on its own crashes.
     assert (
@@ -4257,8 +4279,8 @@ def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None
     from dgt_stats.site import severity
 
     assert (
-        "fields recorded according to the outcome are not read (the Catalan records' lighting, "
-        "road surface and alignment, Barcelona city's crash type and some fields of "
+        "fields recorded according to the outcome are not read (the Catalan lighting, road "
+        "surface and alignment, Barcelona city's crash type and some fields of "
         f"{severity._count(len(cells))} city-years), nor the Catalan weather"
     ) in caption
 

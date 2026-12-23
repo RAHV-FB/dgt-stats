@@ -1140,3 +1140,26 @@ def test_the_forest_plot_names_road_types_in_english(
     said = [label for label in labels if label.endswith("(no interval)")]
     assert said == [f"{level} (no interval)" for level in alone.level]
     assert said == ["urban motorway or dual carriageway (no interval)"]
+
+
+@pytest.mark.skipif(not summaries.model_tables_present(), reason="run `python scripts/model.py`")
+def test_the_forest_caption_limits_its_intervals_only_when_a_level_has_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captions: dict[str, str] = {}
+    figures._severity_figures(tmp_path, captions)
+    assert "with 95% intervals where reliable, Spain" in captions["s1_forest_fatal"]
+    read = summaries.read_model_table
+
+    def every_level_with_an_interval(name: str) -> pd.DataFrame:
+        table = read(name)
+        if name != "q3_model_coefficients":
+            return table
+        return table.assign(
+            or_low=table.or_low.fillna(table.odds_ratio),
+            or_high=table.or_high.fillna(table.odds_ratio),
+        )
+
+    monkeypatch.setattr(summaries, "read_model_table", every_level_with_an_interval)
+    figures._severity_figures(tmp_path, captions)
+    assert "with 95% intervals, Spain" in captions["s1_forest_fatal"]
