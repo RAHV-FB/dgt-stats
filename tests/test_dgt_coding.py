@@ -592,11 +592,12 @@ def test_barcelonas_records_swap_one_lighting_code_for_another_in_april_2017() -
     outside = rows.spain_dark_not_lit - rows.dark_not_lit
     assert outside.loc[2016:2018].tolist() == [1_342, 1_317, 1_267]
     # The change is read only while one code replaces the other: records that went back to the
-    # first code for a year, or changed twice, stop the build.
-    back = city.copy()
-    back.loc[back.year == 2020, ["dark_lit", "dark_not_lit"]] = [1_487, 5]
-    with pytest.raises(ValueError, match="do not swap"):
-        dgt_coding.city_lighting_change(back)
+    # first code for a year, or for a fifth of the crashes, or changed twice, stop the build.
+    for lit, not_lit in ((1_487, 5), (300, 1_192)):
+        back = city.copy()
+        back.loc[back.year == 2020, ["dark_lit", "dark_not_lit"]] = [lit, not_lit]
+        with pytest.raises(ValueError, match="do not swap"):
+            dgt_coding.city_lighting_change(back)
     twice = city.copy()
     twice.loc[twice.year == 2021, "dark_lit_months"] = 6
     with pytest.raises(ValueError, match="not in one year"):

@@ -353,6 +353,25 @@ def test_a_move_is_flagged_in_a_year_when_the_zone_changes_more() -> None:
     ]
 
 
+def test_a_change_that_is_small_or_opposite_in_the_count_or_the_share_is_no_move() -> None:
+    """The crashes coded "other" (14) in four regions, each under one limit of the rule alone."""
+    counts = {
+        # Madrid: 160 crashes fewer, a third of the group's, while its share falls by two thirds.
+        (2020, 28, 1, 14): 500, (2020, 28, 1, 6): 2_000,
+        (2021, 28, 1, 14): 340, (2021, 28, 1, 6): 4_660,
+        # Murcia: half as many, but 100 crashes, while its share falls by 300 crashes' worth.
+        (2020, 30, 1, 14): 200, (2020, 30, 1, 6): 1_800,
+        (2021, 30, 1, 14): 100, (2021, 30, 1, 6): 3_900,
+        # Andalusia: 240 crashes fewer, 90 of them beyond the fall in the zone's crashes.
+        (2020, 41, 1, 14): 300, (2020, 41, 1, 6): 1_700,
+        (2021, 41, 1, 14): 60, (2021, 41, 1, 6): 940,
+        # Asturias: 150 crashes more, while the group's share falls by 250 crashes' worth.
+        (2020, 33, 1, 14): 200, (2020, 33, 1, 6): 800,
+        (2021, 33, 1, 14): 350, (2021, 33, 1, 6): 2_650,
+    }  # fmt: skip
+    assert dgt_coding.road_group_breaks(_records(counts)).empty
+
+
 def test_the_partner_of_a_move_is_read_on_the_shares_where_no_count_moves_the_other_way() -> None:
     counts = {
         (2020, 48, 2, 9): 1_800, (2020, 48, 2, 14): 200,
