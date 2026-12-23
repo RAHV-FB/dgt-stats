@@ -602,6 +602,7 @@ def test_the_model_page_leads_with_the_heavy_vehicle_averaged_over_the_crashes(
 def test_the_worked_examples_sit_beside_the_crashes_recorded_like_them(
     pages: dict[str, str],
 ) -> None:
+    from dgt_stats.metrics import share_ratio
     from dgt_stats.severity_model import WORKED_EXAMPLES
 
     page = _main(pages["severity-models"])
@@ -647,13 +648,24 @@ def test_the_worked_examples_sit_beside_the_crashes_recorded_like_them(
     assert (
         f"The model puts the reference crash too low: of the {_fmt_int(reference.crashes)} "
         f"recorded collisions like it {_fmt_pct(reference.fatal_share)} were fatal, against a "
-        f"mean estimate of {_fmt_pct(reference.model_mean)}. That raises every ratio to it." in text
-    )
-    assert (
-        "The model puts the crash on an urban street too low as well "
+        f"mean estimate of {_fmt_pct(reference.model_mean)}. That raises the ratios to it, except "
+        "the urban street's: the model puts that crash too low by a larger factor "
         f"({_fmt_pct(street.fatal_share)} of {_fmt_int(street.crashes)} recorded, "
-        f"{_fmt_pct(street.model_mean)} estimated)." in text
+        f"{_fmt_pct(street.model_mean)} estimated), so its ratio lies below that of the recorded "
+        "shares, though the gap is within chance." in text
     )
+    # Each printed ratio beside that of the recorded shares, with its interval.
+    recorded = {
+        example: share_ratio(
+            *nearest.loc[example, ["fatal", "crashes"]], *reference[["fatal", "crashes"]]
+        )
+        for example in WORKED_EXAMPLES
+    }
+    printed = contrasts.ratio[list(WORKED_EXAMPLES)]
+    below = [example for example, (ratio, _, _) in recorded.items() if printed[example] <= ratio]
+    assert below == outside[1:]
+    assert recorded[below[0]][1] < printed[below[0]] < recorded[below[0]][2]
+    assert street.model_mean / street.fatal_share < reference.model_mean / reference.fatal_share
     # No row changes the weather of a crash in clear daylight on a dry road.
     assert "heavy rain" not in text.lower()
     assert 'href="tables/sev_nearest_crashes.csv"' in pages["severity-models"]
@@ -680,21 +692,30 @@ def test_the_model_page_says_what_a_term_for_the_reference_collisions_changes(
         "the ratios of a head-on collision, a car running off the road and a pedestrian struck "
         f"are {after.min():.2f}–{after.max():.2f} instead of {before.min():.2f}–"
         f"{before.max():.2f}, and that of a heavy vehicle is {heavy[0]:.2f} or {heavy[1]:.2f}, "
-        f"depending on how the term is written, instead of {published.loc[HEAVY].ratio:.2f}."
-        in text
+        f"depending on the terms, instead of {published.loc[HEAVY].ratio:.2f}." in text
     )
-    assert "it was found on every year, the test years included" in text
+    assert "they were found on every year, the test years included" in text
+    # Hardly: by less than a twentieth, about half of what the average's interval allows.
+    with_terms = averages[
+        [severity_model.WITH_FRONT_SIDE_CARS, severity_model.WITH_FRONT_SIDE_VEHICLES]
+    ]
+    assert (with_terms / averages["published"] - 1).abs().max() < 0.05
     assert (
-        "The average over all crashes hardly depends on it "
-        f"({averages[severity_model.WITH_FRONT_SIDE_CARS]:.2f} or "
-        f"{averages[severity_model.WITH_FRONT_SIDE_VEHICLES]:.2f} with it)." in text
+        "The average over all crashes hardly depends on them "
+        f"({with_terms.iloc[0]:.2f} or {with_terms.iloc[1]:.2f} with them, "
+        f"{averages['published']:.2f} without)." in text
     )
 
 
 def test_model_page_gives_the_contrasts_under_other_choices(pages: dict[str, str]) -> None:
     text = _prose(pages["severity-models"])
     contrasts = _from_the_reference()
-    assert "for the form and penalty the model was chosen with" in text
+    # What the intervals leave out is said once, where the other choices follow.
+    assert (
+        "The estimates' intervals cover only the uncertainty of the model's coefficients, for the "
+        "choices it was built with, and some of those choices move the estimates." in text
+    )
+    assert text.count("uncertainty of the") == 1
     kept = _under("kept, network read from the road's name")
     heavy, run_off = kept.loc[HEAVY], ("crash_type", "run_off_road")
     assert (
@@ -769,10 +790,10 @@ def test_the_model_page_reads_urban_collisions_within_chance(pages: dict[str, st
     assert riders.ratio_low > 1 and collisions.ratio_low < 1 < collisions.ratio_high
     with_heavy, without = shares(collisions)
     assert (
-        f"in collisions with no such road user, {with_heavy} against {without}, a difference "
-        "within chance" in text
+        f"in crashes of two or more vehicles with no such road user, {with_heavy} against "
+        f"{without}, a difference within chance" in text
     )
-    # Crashes of one vehicle alone are not counted with the collisions.
+    # Not all of them are collisions, and crashes of one vehicle alone are not among them.
     assert "between motor vehicles alone" not in text
     assert 'href="tables/sev_additivity.csv"' in pages["severity-models"]
 

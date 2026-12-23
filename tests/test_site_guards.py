@@ -1435,10 +1435,37 @@ CATALAN_MODEL: list[Case] = [
         [_nearest("head_on", "fatal", 200)],
         "in the records, head-on collisions and single cars running off the road were less often",
     ),
+    # Every ratio lies above that of the recorded shares but the urban street's: another below it,
+    # the urban street's above it or below it beyond chance, and the reference put lower still.
+    *(
+        (
+            models._facts,
+            [_nearest(*change)],
+            "every worked example's ratio lies above that of the recorded shares but the urban",
+        )
+        for change in (
+            ("40_50", "fatal", 4),
+            ("urban_street", "fatal", 3),
+            ("urban_street", "fatal", 20),
+            ("reference", "model_mean", 0.1),
+        )
+    ),
     (
         models._facts,
         [_sensitivity(severity_model.WITH_FRONT_SIDE_CARS, "pedestrian_struck", 1.4)],
         "with a term for collisions like the reference, the ratios of a head-on collision",
+    ),
+    (
+        models._facts,
+        [
+            _sensitivity(
+                severity_model.WITH_FRONT_SIDE_CARS,
+                "heavy_vehicle",
+                2.2,
+                severity_model.AVERAGE_BASE,
+            )
+        ],
+        "with such a term the ratio averaged over every fitted crash moves by less than a twentieth",
     ),
     (
         models._facts,
@@ -1466,7 +1493,7 @@ CATALAN_MODEL: list[Case] = [
     (
         models._facts,
         [_additivity("urban", False, "two or more", "ratio_low", 1.1)],
-        "in urban collisions without such a road user, the fatal shares with and without a heavy",
+        "in urban crashes of two or more vehicles without such a road user, the fatal shares with",
     ),
     # How the file codes the inputs.
     (
