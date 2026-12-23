@@ -431,18 +431,22 @@ with the outcome or without it), and refits without each set of records that cod
 way: the Catalan provinces', the Basque Country's, and Madrid city's and Andalusia's of 2016-2018.
 Without each of the last three, the odds ratio of every recorded circumstance and of every contrast
 of zone and road type stays inside the full model's interval wherever there is one, in both
-regressions. The urban-motorway zone has none: its crashes with a death come from 10 provinces, and
-those with a death or a hospitalisation from 19. It moves most, from 1.01 to 1.60 for a death and
-from 0.76 to 1.17 for a death or a hospitalisation, without Madrid city's records of 2016-2018,
-which hold 64% of all the crashes the regressions give that zone (the city's records give it to
-eight crashes from 2019). Of the levels for a missing value or a field not read, fitted but never
-read as effects, those with an interval stay inside it: the weather's and the road surface's
-"unknown" in both regressions and the alignment's in the one for a death or a hospitalisation. The
-others have none to judge their moves by. The weather "not specified", 99.5% of whose crashes are
-Madrid city's of 2016-2018, moves without those records from 0.64 to 1.72 for a death and from 1.29
-to 1.06 for a death or a hospitalisation. The page notes the refit wherever most of a row's crashes
-come from one of these sets. The tables name each outcome in an `outcome_label` column: "serious" is
-a death or a hospitalisation within 30 days, the deaths included.
+regressions. Of the recorded circumstances only the urban-motorway zone has none: its crashes with a
+death come from 10 provinces, and those with a death or a hospitalisation from 19. It is also the
+one that moves most, from 1.01 to 1.60 for a death and from 0.76 to 1.17 for a death or a
+hospitalisation, without Madrid city's records of 2016-2018, which hold 64% of all the crashes the
+regressions give that zone (the city's records give it to eight crashes from 2019). Three of the
+nine contrasts have no interval for a death, and two have none for a death or a hospitalisation. The
+one that moves most, again without Madrid city's records of 2016-2018, is the urban motorway or dual
+carriageway coded autovía, from 2.95 to 5.10 for a death and from 0.85 to 1.37 for a death or a
+hospitalisation. Of the levels for a missing value or a field not read, fitted but never read as
+effects, those with an interval stay inside it: the weather's and the road surface's "unknown" in
+both regressions and the alignment's in the one for a death or a hospitalisation. The others have
+none to judge their moves by. The weather "not specified", 99.5% of whose crashes are Madrid city's
+of 2016-2018, moves without those records from 0.64 to 1.72 for a death and from 1.29 to 1.06 for a
+death or a hospitalisation. The page notes the refit wherever most of a row's crashes come from one
+of these sets. The tables name each outcome in an `outcome_label` column: "serious" is a death or a
+hospitalisation within 30 days, the deaths included.
 
 A missing value is a level of its own (one held by fewer than 500 crashes is merged into the field's
 reference level), and no level may stand in for the outcome. In the four Catalan provinces' records,
