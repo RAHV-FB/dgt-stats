@@ -138,6 +138,9 @@ def _facts() -> SimpleNamespace:
     below = [m for m in range(1, 13) if float(effect(FUEL, m).high) < 1]
     others_above = [m for m in above if m not in (7, 8)]
     set_apart = sorted(above + below)
+    # Per day, the months whose interval lies above the average month, and those below it.
+    day_above = [m for m in range(1, 13) if float(effect("none", m).low) > 1]
+    day_below = [m for m in range(1, 13) if float(effect("none", m).high) < 1]
     pooled = effect(FUEL, 1)
     first, last = int(pooled.first_year), int(pooled.last_year)
     left_out = sorted(
@@ -259,7 +262,7 @@ def _facts() -> SimpleNamespace:
     # The page and the notes state each of these; stop if the tables stop supporting them.
     checks = {
         "July and August above the average month per tonne of fuel": 7 in above and 8 in above,
-        "the summer excess smaller per tonne than as a count": float(july_fuel.rate_ratio)
+        "the summer excess smaller per tonne than per day": float(july_fuel.rate_ratio)
         < float(july.rate_ratio)
         and float(august_fuel.rate_ratio) < float(august.rate_ratio),
         "more road fuel is sold in July and August than in the average month": float(
@@ -275,11 +278,14 @@ def _facts() -> SimpleNamespace:
             index["deaths_all"] > index[FUEL] for index in (july_index, august_index)
         ),
         "the pooled years leave out the lockdown year": lockdown_year in left_out,
-        "deaths are highest in July and next in August, as a count and on the index": sorted(
+        "deaths are highest in July and next in August, per day and on the index": sorted(
             range(1, 13), key=lambda m: -float(effect("none", m).rate_ratio)
         )[:2]
         == [7, 8]
         and list(profile.deaths_all.sort_values(ascending=False).index[:2]) == [7, 8],
+        # The lead's summer peak names every month clear of the average month and above it.
+        "per day the months whose intervals lie above the average month are July, August and "
+        "September, as per tonne of fuel": day_above == above == [7, 8, 9],
         "road fuel sold peaks in July, petrol and toll traffic in August, toll traffic highest": (
             int(profile[FUEL].idxmax()) == 7
             and int(profile.petrol_tonnes.idxmax()) == 8
@@ -380,15 +386,21 @@ def page_seasons(captions: dict[str, str]) -> str:
     above, below, others_above, effect = f.above, f.below, f.others_above, f.effect
     lockdown_year = f.lockdown_year
     fuel_link = '<a href="long-run.html#road-fuel">road fuel as a measure of traffic</a>'
+    # The summer months of the lead, each against the average month: per day, then per tonne.
+    peak, *later = above
+    day = {m: float(effect("none", m).rate_ratio) for m in above}
+    per_day = _join(
+        [f"{MONTHS[peak - 1]} had {_times(day[peak])} the average month's deaths"]
+        + [f"{MONTHS[m - 1]} {day[m]:.2f}" for m in later]
+    )
+    per_tonne = _join([f"{float(effect(FUEL, m).rate_ratio):.2f}" for m in above])
 
     body = summary(
-        "Road deaths in Spain peak in summer: July has "
-        f"{_times(f.july.rate_ratio)} the deaths of the average month and August "
-        f"{_times(f.august.rate_ratio)}. Per tonne of road fuel sold, the only monthly stand-in "
-        "for traffic that covers all roads, July and August stand at "
-        f"{_times(f.july_fuel.rate_ratio)} and {_times(f.august_fuel.rate_ratio)} the average "
-        "month, but other measures of traffic disagree about August, and toll-motorway traffic "
-        "about July. In the April "
+        f"Over {f.first}–{f.last} without {_join([str(year) for year in f.left_out])}, road "
+        f"deaths in Spain peaked in summer: per day, {per_day}. Per tonne of road fuel sold, the "
+        "only monthly stand-in for traffic that covers all roads, they stood at "
+        f"{per_tonne} times the average month, but other measures of traffic disagree about "
+        "August, and toll-motorway traffic about July. In the April "
         f"{lockdown_year} lockdown, deaths fell {_fall(f.deaths_fall)} and road fuel sold "
         f"{_fall(f.fuel_fall)}, a difference the data cannot tell from chance."
     )
@@ -400,9 +412,9 @@ def page_seasons(captions: dict[str, str]) -> str:
     body += figure(
         "m2_month_effects",
         "Deaths in each month against the average month, per day and per tonne of road "
-        "fuel sold, with 95% intervals. Per day, July and August lie furthest above the "
-        f"average month; per tonne of fuel, {_month_run(above)} lie above it and "
-        f"{_month_run(below)} below it.",
+        f"fuel sold, with 95% intervals. Per day, {_month_run(f.day_above)} lie above the average "
+        f"month and {_month_run(f.day_below)} below it; per tonne of fuel, {_month_run(above)} lie "
+        f"above it and {_month_run(below)} below it.",
         captions,
     )
     body += (

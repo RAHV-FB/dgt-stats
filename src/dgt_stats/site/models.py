@@ -226,6 +226,11 @@ def _miss_text(row: pd.Series) -> str:
     return f"{_place(row)}, {_estimate_text(row)}"
 
 
+def _ratio_text(row: pd.Series) -> str:
+    """'0.63 (0.45–0.88)': a ratio with its 95% interval."""
+    return f"{float(row.ratio):.2f} ({float(row.ratio_low):.2f}–{float(row.ratio_high):.2f})"
+
+
 def _p(value: float) -> str:
     """A p-value as the page prints it, in HTML."""
     return "p &lt; 0.001" if float(value) < 0.001 else f"p = {float(value):.2f}"
@@ -303,6 +308,12 @@ def _facts() -> SimpleNamespace:
     }
     inside = ~model_groups.apply(_outside, axis=1)
     group_misses = model_groups[~inside]
+    table_group_misses = table_groups[table_groups.apply(_outside, axis=1)]
+    _check(
+        group_misses.empty and table_group_misses.empty,
+        "in every tenth of the crashes, the model's and the table's predictions lie inside the "
+        "95% interval of the observed share",
+    )
     misses = _misses(scores)
     miss_years = [str(row.subset) for row in yearly_scores.itertuples() if _outside(row)]
     published = choices[choices.fit == "published model"].iloc[0]
@@ -357,9 +368,19 @@ def _facts() -> SimpleNamespace:
         and abs(float(variant_heavy.loc[PUBLISHED].base_probability) - base) < 1e-9,
         "the sensitivity table starts from the published model",
     )
+    # The variants and the refits on two periods, which the page gives before them.
+    heavy_refits = pd.concat(
+        [
+            variant_heavy.ratio,
+            pd.Series(
+                {p: stability.loc[(p, "users", "heavy_vehicle")].ratio for p in stability_periods}
+            ),
+        ]
+    ).astype(float)
     _check(
-        bool(variant_heavy.ratio.between(1.75, 2.25).all()),
-        "in every variant a heavy vehicle goes with about twice the estimated share",
+        len(stability_periods) == 2 and bool(heavy_refits.between(1.75, 2.25).all()),
+        "in every variant and in both periods' refits a heavy vehicle goes with about twice the "
+        "estimated share",
     )
     # How many recorded crashes are like each worked example in lighting and time of day.
     examples = interurban.loc[[(name, level) for name, level, _ in EXAMPLES]]
@@ -380,8 +401,8 @@ def _facts() -> SimpleNamespace:
     _check(
         len(flat_misses) > len(misses)
         and round(float(flat.roc_auc), 2) == round(float(calc.roc_auc), 2),
-        "without the option of a level for each province the model ranks as well but misses in "
-        "more groups",
+        "without the option of a level for each province the model reaches the same ROC-AUC to "
+        "two decimals but misses in more groups",
     )
     # The left-out crashes scored too, under each rule for placing them on a network: read from
     # the road's name, and all on the regional network.
@@ -475,10 +496,34 @@ def _facts() -> SimpleNamespace:
         "deaths after the first 24 hours are commoner after urban and pedestrian crashes, so a "
         "30-day count raises their fatal share proportionally more than the interurban one",
     )
-    # How clearly each of the published model's choices beat the option it rejected.
-    clear = {
-        name: float(published[f"{name}_margin_low"]) > 0
-        for name in ("specification", "through_town", "provinces")
+    # The loss in the validation years of each of the published model's choices and of the option
+    # it rejected, and how clearly the choice beat it.
+    choice, rejected = str(published.specification), _other(str(published.specification))
+    town = str(published.through_town)
+    town_rejected = "model" if town == "average" else "average"
+    with_provinces, without_provinces = (
+        published[f"validation_log_loss_{name}_provinces"] for name in ("with", "without")
+    )
+    if not bool(published.provinces):
+        with_provinces, without_provinces = without_provinces, with_provinces
+    losses = {
+        "specification": tuple(
+            float(published[f"validation_log_loss_{name}"]) for name in (choice, rejected)
+        ),
+        "through_town": tuple(
+            float(published[f"through_town_log_loss_{name}"]) for name in (town, town_rejected)
+        ),
+        "provinces": (float(with_provinces), float(without_provinces)),
+    }
+    _check(
+        all(chosen < other for chosen, other in losses.values()),
+        "each of the published model's choices predicted the validation years better than the "
+        "option it rejected, by its log loss",
+    )
+    clear = {name: float(published[f"{name}_margin_low"]) > 0 for name in losses}
+    chance = {
+        name: "a difference beyond chance" if found else "a difference within chance"
+        for name, found in clear.items()
     }
 
     slope = float(calc.calibration_slope)
@@ -488,7 +533,13 @@ def _facts() -> SimpleNamespace:
     )
     _check(float(gap.high) < 0, "the model ranks crashes better than the table")
     _check(float(tree_gap.high) < 0.03, "the trees rank no more than slightly better")
-    trees_compared = "a little better" if float(tree_gap.low) > 0 else "about as well"
+    trees_compared = (
+        "a little better"
+        if float(tree_gap.low) > 0
+        else "a little worse"
+        if float(tree_gap.high) < 0
+        else "neither better nor worse beyond chance"
+    )
     ahead = yearly_scores.set_index("subset").roc_auc > table_years.roc_auc
     ahead_text = (
         f"and it is ahead in every year from {first_test} to {last_test}"
@@ -538,10 +589,10 @@ def _facts() -> SimpleNamespace:
         1.75 <= float(heavy.ratio) <= 2.25 and float(heavy.ratio_low) > 1.5,
         "a heavy vehicle goes with about twice the estimated share",
     )
-    others = contrasts[(contrasts.base == "interurban") & (contrasts.input != "province")]
     _check(
-        float(heavy.ratio) == float(others.ratio.max()),
-        "a heavy vehicle brings the largest increase of any one input",
+        interurban.ratio.astype(float).idxmax() == ("users", "heavy_vehicle"),
+        "a heavy vehicle brings the largest estimated increase of any one input, the provinces "
+        "included",
     )
     _check(float(junction.ratio_high) < 1, "a junction goes with a lower share")
     held, unsettled = _stability_lists(stability, stability_periods[:2])
@@ -553,11 +604,12 @@ def _facts() -> SimpleNamespace:
     run_off = [stability.loc[(p, "crash_type", "run_off_road")] for p in stability_periods[:2]]
     _check(
         len(unsettled) == 2
-        and (float(rain[0].ratio) - 1) * (float(rain[1].ratio) - 1) < 0
+        and float(rain[0].ratio_high) < 1
+        and float(rain[1].ratio_low) <= 1 <= float(rain[1].ratio_high)
         and float(run_off[0].ratio_low) <= 1 <= float(run_off[0].ratio_high)
         and float(run_off[1].ratio_low) > 1,
-        "of the worked examples, only heavy rain or snow reverses direction between the periods "
-        "and only running off the road is clear in the later period alone",
+        "of the worked examples, only heavy rain or snow is clearly below 1 in the earlier "
+        "period alone and only running off the road clearly above 1 in the later period alone",
     )
     heavy_label = EXAMPLES[0][2]
     _check(
@@ -719,8 +771,8 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "statistical model estimates the share that were fatal (someone died within 24 hours) "
         "from the road, the conditions, the type of crash and who was involved. Predicting each "
         f"year from {f.first_test} to {f.last_test} from earlier years only, it matched the "
-        "overall fatal share and ranked crashes better than a simple table, but only moderately "
-        f"(ROC-AUC {_auc(f.calc.roc_auc)}), and not at all on roads through towns. A heavy "
+        "overall fatal share and ranked crashes better than a simple table, except on roads "
+        f"through towns, but only moderately well (ROC-AUC {_auc(f.calc.roc_auc)}). A heavy "
         "vehicle involved goes with about twice the fatal share."
     )
 
@@ -730,7 +782,8 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "shows which circumstances the records associate with a fatal outcome. With a lorry or "
         f"bus involved, the estimated fatal share is {float(f.heavy.ratio):.2f} times that of "
         f"the same crash between cars (95% confidence interval {float(f.heavy.ratio_low):.2f}–"
-        f"{float(f.heavy.ratio_high):.2f}), the largest increase of any input. Averaged over "
+        f"{float(f.heavy.ratio_high):.2f}), the largest estimated increase of any input. Averaged "
+        "over "
         "the crashes it is fitted on, each as recorded but for the heavy vehicle, the model's "
         "estimate "
         f"with a lorry or bus involved is {float(f.average_heavy.ratio):.2f} times its estimate "
@@ -739,10 +792,10 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"junction carries {float(f.junction.ratio):.2f} times the share of one between "
         f"junctions. Refitted separately on {f.first_period} and on {f.second_period}, "
         f"the interval excluded 1, on the same side, in both periods for "
-        f"{_words(len(f.held))} of the {_words(len(EXAMPLES))} changes below; heavy rain or "
-        f"snow reversed direction ({float(f.rain[0].ratio):.2f}, then "
-        f"{float(f.rain[1].ratio):.2f}) and running off the road was clear only in the later "
-        f"period ({float(f.run_off[0].ratio):.2f}, then {float(f.run_off[1].ratio):.2f}).</p>"
+        f"{_words(len(f.held))} of the {_words(len(EXAMPLES))} changes below. For heavy rain or "
+        f"snow it excluded 1 only in the earlier period, at {_ratio_text(f.rain[0])} and then "
+        f"{_ratio_text(f.rain[1])}, and for running off the road only in the later, at "
+        f"{_ratio_text(f.run_off[0])} and then {_ratio_text(f.run_off[1])}.</p>"
     )
     body += _examples_table(f.contrasts, f.base)
     rain_like = int(f.rain_row.crashes_like_scenario)
@@ -760,8 +813,10 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "<p>The intervals cover only the uncertainty of the coefficients, for the choices the "
         "model was built with, and some of those choices move the estimates. The "
         f"{other_words} predicted the validation years "
-        + ("less well" if f.clear["specification"] else "about as well")
-        + f"; it puts the reference crash at {_fmt_pct(f.other_form.base_probability)} and the "
+        + ("less well" if f.clear["specification"] else "slightly less well")
+        + f", {f.chance['specification']} (log loss {f.losses['specification'][1]:.4f} against "
+        f"{f.losses['specification'][0]:.4f}); it puts the reference crash at "
+        f"{_fmt_pct(f.other_form.base_probability)} and the "
         f"same crash with a heavy vehicle at {_fmt_pct(f.other_form.probability)} (ratio "
         f"{float(f.other_form.ratio):.2f}). The model also leaves out "
         f"{_fmt_int(f.excluded.crashes)} crashes whose road owner is recorded as “other” or "
@@ -790,9 +845,9 @@ def page_severity_models(captions: dict[str, str]) -> str:
         )
         + ". With that term the reference crash's ratio would be "
         f"{float(f.interaction.ratio):.2f}, and the downloadable contrasts give none for road "
-        "users from the urban reference crash. In every variant on this page a heavy vehicle "
-        f"goes with about twice the fatal share, from {float(f.variant_heavy.ratio.min()):.2f} "
-        f"to {float(f.variant_heavy.ratio.max()):.2f} times.</p>"
+        "users from the urban reference crash. In all these variants, and refitted on either "
+        "period, the model puts the share with a heavy vehicle at about twice that without, from "
+        f"{f.heavy_refits.min():.2f} to {f.heavy_refits.max():.2f} times.</p>"
     )
     body += evidence_note(
         "These compare crashes that had already killed or seriously injured someone: a smaller "
@@ -846,8 +901,8 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"dots). The model's groups run from about {_fmt_pct(f.model_groups.observed.min(), 0)} "
         f"to {_fmt_pct(f.model_groups.observed.max(), 0)} fatal, the table's from about "
         f"{_fmt_pct(f.table_groups.observed.min(), 0)} to "
-        f"{_fmt_pct(f.table_groups.observed.max(), 0)}; both follow the diagonal on which "
-        "prediction equals observation.",
+        f"{_fmt_pct(f.table_groups.observed.max(), 0)}; every group's prediction lies within the "
+        "95% interval of the share observed.",
         captions,
     )
     body += (
@@ -893,8 +948,9 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"{f.newly_outside[0]} they fall {_position(f.newly_low)} under the first rule "
         f"({_estimate_text(f.newly_low, ', ')}) and {_position(f.newly_regional)} under the "
         f"second ({_fmt_pct(f.newly_regional.mean_predicted, _digits(f.newly_regional))}). "
-        "Offered no starting level for each province, the same rule ranks crashes as well (ROC-AUC "
-        f"{_auc(f.flat.roc_auc)}) but its estimates miss in {_words(len(f.flat_misses))} of the "
+        "Offered no starting level for each province, the same rule reaches the same ROC-AUC to "
+        f"two decimals ({_auc(f.flat.roc_auc)}) but its estimates miss in "
+        f"{_words(len(f.flat_misses))} of the "
         f"{_words(len(f.cells))} province-and-road groups instead of {_words(len(f.misses))}."
         "</p>"
     )
@@ -985,25 +1041,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         else "one term for each other input, which may differ between urban streets and "
         "interurban roads"
     )
-    other = _other(published.specification)
-    spec_losses = (
-        float(published[f"validation_log_loss_{published.specification}"]),
-        float(published[f"validation_log_loss_{other}"]),
-    )
-    town_losses = {
-        name: float(published[f"through_town_log_loss_{name}"]) for name in ("model", "average")
-    }
-    town_rejected = "model" if published.through_town == "average" else "average"
-    province_losses = (
-        float(published.validation_log_loss_with_provinces),
-        float(published.validation_log_loss_without_provinces),
-    )
-    if not bool(published.provinces):
-        province_losses = province_losses[::-1]
-
-    def chance(name: str) -> str:
-        return "a difference beyond chance" if f.clear[name] else "a difference within chance"
-
+    losses, chance = f.losses, f.chance
     shares = {period: f.excluded_share[period] for period in f.periods}
     others = [p for p in f.test_all.index if p != f.newly_outside[0]]
     return (
@@ -1016,8 +1054,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{published.validation_years.replace('-', '–')}, the "
         f"{SPECIFICATION_WORDS[published.specification]} predicted those years "
         + ("better than" if f.clear["specification"] else "slightly better than")
-        + f" the {SPECIFICATION_WORDS[other]} (log loss {spec_losses[0]:.4f} against "
-        f"{spec_losses[1]:.4f}, {chance('specification')}), with a penalty setting C of "
+        + f" the {SPECIFICATION_WORDS[f.rejected]} (log loss {losses['specification'][0]:.4f} "
+        f"against {losses['specification'][1]:.4f}, {chance['specification']}), with a penalty "
+        "setting C of "
         f"{_fmt_c(published.c)} (a smaller C penalises the terms more strongly), chosen from "
         f"values between {final_grid_low} and {final_grid_high} (the grid is extended by "
         "half-decades while its best value lies at an end, as far as "
@@ -1029,12 +1068,11 @@ def technical_notes(captions: dict[str, str]) -> str:
             if published.through_town == "average"
             else "roads through towns get the model's estimate, which predicted those years "
         )
-        + ("better than" if f.clear["through_town"] else "about as well as")
-        + f" the {town_rejected} (log loss "
-        f"{town_losses[str(published.through_town)]:.3f} against "
-        f"{town_losses[town_rejected]:.3f} on "
+        + ("better than" if f.clear["through_town"] else "slightly better than")
+        + f" the {f.town_rejected} (log loss {losses['through_town'][0]:.3f} against "
+        f"{losses['through_town'][1]:.3f} on "
         f"{_fmt_int(published.through_town_validation_crashes)} crashes, "
-        f"{chance('through_town')}); "
+        f"{chance['through_town']}); "
         + (
             "and each province has a starting level of its own because that predicted those "
             "years better than one level per zone for all of Catalonia "
@@ -1042,8 +1080,8 @@ def technical_notes(captions: dict[str, str]) -> str:
             else "and the provinces share one starting level per zone because that predicted "
             "those years better than a level for each "
         )
-        + f"(log loss {province_losses[0]:.4f} against {province_losses[1]:.4f}, "
-        f"{chance('provinces')}). The options the rule chooses from, and the leaving out of "
+        + f"(log loss {losses['provinces'][0]:.4f} against {losses['provinces'][1]:.4f}, "
+        f"{chance['provinces']}). The options the rule chooses from, and the leaving out of "
         "the crashes described below, were set after earlier, unnested results on the test "
         "years had been seen. "
         + "In the test years the same rule chose the model whose terms may differ by kind of "

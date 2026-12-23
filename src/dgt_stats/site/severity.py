@@ -922,9 +922,6 @@ def _facts() -> SimpleNamespace:
         ("madrid_city_2016_2018", "zone", "urban motorway or dual carriageway")
     ]
 
-    def overlaps(a: pd.Series, b: pd.Series) -> bool:
-        return float(a.or_low) <= float(b.or_high) and float(b.or_low) <= float(a.or_high)
-
     def nearer(pooled: pd.Series, near: pd.Series, far: pd.Series) -> bool:
         """The pooled odds ratio is nearer ``near`` than ``far`` on the log scale."""
         log = math.log(float(pooled.odds_ratio))
@@ -1073,10 +1070,12 @@ def _facts() -> SimpleNamespace:
             single.index[:2]
         )
         == {("crash_type", "head-on collision"), ("crash_type", "pedestrian struck")},
-        "the conventional interurban contrast is as large as the crash-type terms": overlaps(
-            conventional, head_on
-        )
-        and overlaps(conventional, pedestrian),
+        "besides those two crash types, no single term outside zone and road type has an interval "
+        "that reaches as far from 1 as the conventional interurban contrast's begins": bool(
+            pd.concat([single.iloc[2:].or_high, 1 / single.iloc[2:].or_low])
+            .lt(float(conventional.or_low))
+            .all()
+        ),
         "no other single term outside zone and road type comes close": bool(
             single.iloc[2:].odds_ratio.map(lambda v: abs(math.log(v))).max() < strongest_three / 2
         ),

@@ -12,12 +12,13 @@ page is written.
 from __future__ import annotations
 
 from dgt_stats.exposure_risk import national as national_rates
+from dgt_stats.policy import INTERVENTIONS
 from dgt_stats.risk_trends import BASE_YEAR, DEATHS_30D_COUNTED_FROM
+from dgt_stats.seasonality import LOCKDOWN_YEAR
 from dgt_stats.site.components import (
     ALL_PAGES,
     NAV_GROUPS,
     OVERVIEW,
-    PAGE_QUESTIONS,
     _fmt_int,
     _fmt_pct,
     _signed_pct,
@@ -45,6 +46,12 @@ def _require(section: str, checks: dict[str, bool]) -> None:
         raise ValueError(f"overview ({section}): the tables no longer support: {failed}")
 
 
+def _span(table: str) -> str:
+    """The first and last year a table covers, joined by a dash."""
+    years = read_table(table).year
+    return f"{int(years.min())}–{int(years.max())}"
+
+
 def page_index(captions: dict[str, str]) -> str:
     del captions
     years = read_table("longrun_series").year
@@ -59,7 +66,8 @@ def page_index(captions: dict[str, str]) -> str:
         '<p class="home-tools">Two interactive tools work from the same tables: the '
         '<a href="driver-risk.html">driver risk comparison</a> sets drivers of two ages or sexes '
         'side by side, and the <a href="crash-explorer.html">crash statistics explorer</a> '
-        "shows crashes, deaths and rates by year, region and road.</p>"
+        "shows Spain's recorded injury crashes, fatal crashes and deaths by year, region, road "
+        "type and crash type.</p>"
     )
     body += '<h2 id="main-findings">Main findings</h2>'
     body += '<ul class="findings">'
@@ -73,8 +81,8 @@ def page_index(captions: dict[str, str]) -> str:
     barcelona_year = _year_label(read_table("bcn_person_severity_share"))
     lead = (
         f"An independent statistical study of road deaths and injuries in Spain from {first} to "
-        f"{last}, built from official statistics and from police crash records for Catalonia and "
-        f"for Barcelona ({barcelona_year})."
+        f"{last}, built from official statistics and from police crash records for Catalonia "
+        f"({_span('cat_frequency')}) and for Barcelona ({barcelona_year})."
     )
     return render_page("index", "Road safety in Spain", lead, body)
 
@@ -273,7 +281,8 @@ def _heavy_vehicles() -> str:
     )
     return _finding(
         "In Catalonia, severe crashes involving a heavy vehicle were fatal about twice as often",
-        "among crashes that killed or seriously injured someone, the Catalan severity model puts "
+        f"among the crashes of {_span('cat_frequency')} that killed or seriously injured someone, "
+        "the Catalan severity model puts "
         f"the fatal share {float(heavy.ratio):.1f} times as high with a lorry or bus involved, "
         "averaged over the recorded crashes with their other recorded circumstances held equal "
         f"(95% interval {float(heavy.ratio_low):.1f}–{float(heavy.ratio_high):.1f}, coefficient "
@@ -282,15 +291,52 @@ def _heavy_vehicles() -> str:
     )
 
 
+def _page_questions() -> dict[str, str]:
+    """What each page answers, one line each. The years come from the tables and the settings
+    each page rests on, so a line keeps up with its page."""
+    first = int(read_table("longrun_series").year.min())
+    licence = INTERVENTIONS["points_licence"].date
+    return {
+        "driver-risk": "Crash involvement and deaths of drivers of two age groups or sexes, side "
+        "by side.",
+        "crash-explorer": "Spain's recorded injury crashes, fatal crashes and deaths by year, "
+        "region, road type and crash type.",
+        "long-run": f"How road deaths have changed since {first} and since {BASE_YEAR}, against "
+        "fuel sold and kilometres driven.",
+        "seasons": "How road deaths vary from month to month, and how far they fell in the "
+        f"{LOCKDOWN_YEAR} lockdown.",
+        "policy": "Monthly road deaths before and after the points-based licence of "
+        f"{licence:%B %Y}, and why the fall then cannot be attributed to it.",
+        "drivers": "How often drivers of each age and sex are in crashes per kilometre, and how "
+        "often a crash kills them.",
+        "vehicles": "Crashes and deaths by type of vehicle, per vehicle and per kilometre.",
+        "factors": "Deaths in crashes where the police recorded inappropriate speed, and how "
+        "often they recorded speed, alcohol and other factors.",
+        "severity": "Which recorded circumstances go with a death in Spain's injury crashes.",
+        "catalonia": "Crashes with a death or serious injury in Catalonia, "
+        f"{_span('cat_frequency')}.",
+        "barcelona": "Every crash the Guàrdia Urbana attended in Barcelona in "
+        f"{_year_label(read_table('bcn_person_severity_share'))}.",
+        "severity-models": "A model of which severe crashes in Catalonia were fatal, and how well "
+        "it holds up.",
+        "sources": "Where every figure comes from, what it covers and what it cannot show.",
+        "data": "Definitions, rates and intervals, the checks on the data, how to reproduce the "
+        "results and each page's technical notes.",
+        "downloads": "The result tables behind every page as CSV files: what each column holds "
+        "and on what terms it may be reused.",
+    }
+
+
 def _pages() -> str:
     """The pages, in the navigation's groups and order, each with what it answers."""
+    questions = _page_questions()
     groups = []
     for index, (group, pages) in enumerate(NAV_GROUPS):
         if group == OVERVIEW:
             continue
         rows = "".join(
             f'<div><dt><a href="{slug}.html">{esc(title)}</a></dt>'
-            f"<dd>{esc(PAGE_QUESTIONS[slug])}</dd></div>"
+            f"<dd>{esc(questions[slug])}</dd></div>"
             for slug, title in pages
         )
         groups.append(f'<h3 id="pages-{index}">{esc(group)}</h3><dl class="page-list">{rows}</dl>')

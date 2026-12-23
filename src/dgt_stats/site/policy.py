@@ -21,6 +21,7 @@ from dgt_stats.site.components import (
     _signed_pct,
     downloads,
     figure,
+    limitation,
     render_page,
     summary,
     table,
@@ -308,8 +309,8 @@ def _facts() -> SimpleNamespace:
             (other_julys.mean_change <= 0.9 * float(true_july.mean_change)).sum()
         )
         >= 2,
-        "its step is nearly as large as the true July's": float(runner_up.level_change)
-        < 0.7 * float(true_july.level_change),
+        "its step is at least seven tenths of the true July's": float(runner_up.level_change)
+        <= 0.7 * float(true_july.level_change),
         "the July with the next largest step was followed by a larger 17-month fall": float(
             runner_up.mean_change
         )
@@ -579,6 +580,11 @@ def page_policy(captions: dict[str, str]) -> str:
         "serious speeding and drink-driving criminal offences and before the recession that "
         "followed; over a longer window they cannot be separated from the licence. Every "
         f"specification tried, and the twelve-month comparisons, are in the {notes_link}.</p>"
+    )
+    body += limitation(
+        f"DGT estimated the deaths within 30 days of every month in the window, "
+        f"{_month(it.pre_start)} to {_month(it.post_end)}, from deaths within 24 hours, with "
+        f"correction factors; it has counted them only since {f.counted_from}."
     )
     body += downloads(
         [

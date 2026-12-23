@@ -47,6 +47,7 @@ NEEDED = [
     "q8_points_calendar_placebo",
     "q8_points_pretrends",
     "risk_annual_panel",
+    "risk_dispersion",
     "risk_frequency_severity",
     "risk_index",
     "risk_licence_18_29",
@@ -63,6 +64,7 @@ NEEDED = [
     "sev_comparison",
     "sev_contrasts",
     "sev_rolling_scores",
+    "sev_stability",
     "speed_severity_pooled",
     "validation",
 ]
@@ -163,6 +165,15 @@ def _motorcycles_in_2023(column: str, value: float):
     return set_rows("q6_ratios_by_exercise", rows, column, value)
 
 
+def _motorcycles_by_another_method(column: str, value: float):
+    rows = {
+        "group": "motorcycle",
+        "measure": "fatal_involvement",
+        "same_approach_as_base": lambda same: ~same.astype(bool),
+    }
+    return set_rows("q6_ratios_by_exercise", rows, column, value)
+
+
 def _speed(road_type: str, column: str, value: float):
     return set_rows("speed_severity_pooled", {"road_type": road_type}, column, value)
 
@@ -255,27 +266,14 @@ OWN: list[Case] = [
         "the last year's interval excludes equal rates",
     ),
     (
-        findings._seasons,
-        [
-            # June clearly above the average month too, in every table that reads the months.
-            _june("season_month_effects", {"exposure": "road_fuel_tonnes"}, "p_holm", 0.001),
-            *(
-                _june(table, rows, column, value)
-                for table, rows in (
-                    ("season_month_effects", {"exposure": "road_fuel_tonnes"}),
-                    ("season_month_windows", {}),
-                )
-                for column, value in (("rate_ratio", 1.1), ("low", 1.05), ("high", 1.15))
-            ),
-            _june("season_profile", {}, "deaths_all", 113.0),
-            _june("season_profile", {}, "deaths_per_road_fuel_tonnes", 109.4),
-        ],
-        "July to September, and no other month, have more deaths than the average month",
-    ),
-    (
         findings._vehicles,
         [_motorcycles_in_2023("ratio_per_bn_km_low", 4.9)],
         "motorcycles still lead by far on the kilometres of the one later year",
+    ),
+    (
+        findings._vehicles,
+        [_motorcycles_by_another_method("ratio_per_bn_km_low", 4.9)],
+        "on the kilometres DGT estimated by another method, motorcycles lead by less",
     ),
     (
         findings._circumstances,
@@ -363,6 +361,11 @@ LEFT_TO_THE_PAGE: list[Case] = [
         findings._long_run,
         [_last_index("deaths_30d", "count", "ratio_to_base", 0.99)],
         "deaths rose as a count",
+    ),
+    (
+        findings._long_run,
+        [set_rows("risk_dispersion", {"outcome": "deaths_30d"}, "df_resid", 2)],
+        "a real rise of the size printed would be found as often as the page says",
     ),
     (
         findings._long_run,
@@ -496,6 +499,31 @@ LEFT_TO_THE_PAGE: list[Case] = [
         findings._seasons,
         [_month(3, "toll_intensity", lambda march: march.deaths_all / 1.01)],
         "another measure disagrees about each month that does not keep its side, also per day",
+    ),
+    (
+        findings._seasons,
+        [set_rows("season_month_effects", {"exposure": "none", "month": 9}, "low", 0.99)],
+        "per day the months whose intervals lie above the average month are July, August and "
+        "September, as per tonne of fuel",
+    ),
+    (
+        findings._seasons,
+        [
+            # June per tonne clearly above the average month too, in every table that reads the months.
+            _june("season_month_effects", {"exposure": "road_fuel_tonnes"}, "p_holm", 0.001),
+            *(
+                _june(table, rows, column, value)
+                for table, rows in (
+                    ("season_month_effects", {"exposure": "road_fuel_tonnes"}),
+                    ("season_month_windows", {}),
+                )
+                for column, value in (("rate_ratio", 1.1), ("low", 1.05), ("high", 1.15))
+            ),
+            _june("season_profile", {}, "deaths_all", 113.0),
+            _june("season_profile", {}, "deaths_per_road_fuel_tonnes", 109.4),
+        ],
+        "per day the months whose intervals lie above the average month are July, August and "
+        "September, as per tonne of fuel",
     ),
     # 4. The points licence
     (
@@ -687,7 +715,7 @@ LEFT_TO_THE_PAGE: list[Case] = [
     (
         findings._vehicles,
         [_vehicle("moped", "fatal_involvement_per_100k_vehicles", 90.0)],
-        "buses and heavy trucks lead per vehicle",
+        "buses and heavy trucks lead per vehicle, and each ranks lower per kilometre",
     ),
     # 7. The recorded factors
     (
@@ -719,7 +747,7 @@ LEFT_TO_THE_PAGE: list[Case] = [
     (
         findings._factors,
         [_speed_recorded("interurban", {2020: 0.199})],
-        "interurban speed was flat until the turning year",
+        "interurban speed was flat for some years until the turning year",
     ),
     (
         findings._factors,
@@ -794,8 +822,9 @@ LEFT_TO_THE_PAGE: list[Case] = [
     ),
     (
         findings._circumstances,
-        [_conventional_road("or_high", 2.0)],
-        "the conventional interurban contrast is as large as the crash-type terms",
+        [_conventional_road("or_low", 2.5)],
+        "besides those two crash types, no single term outside zone and road type has an interval "
+        "that reaches as far from 1 as the conventional interurban contrast's begins",
     ),
     (
         findings._circumstances,
@@ -824,7 +853,8 @@ LEFT_TO_THE_PAGE: list[Case] = [
     (
         findings._catalonia,
         [_catalan_share("crash subtype", "pedestrian struck", "share", 0.9)],
-        "head-on collisions are the most often fatal type of crash",
+        "head-on collisions are the most often fatal type of crash, by a test against each other "
+        "type",
     ),
     (
         findings._catalonia,
@@ -835,6 +865,19 @@ LEFT_TO_THE_PAGE: list[Case] = [
         findings._catalonia,
         [_heavy_vehicle("interurban", "ratio_low", 1.4)],
         "a heavy vehicle goes with about twice the estimated share",
+    ),
+    (
+        findings._catalonia,
+        [
+            set_rows(
+                "sev_stability",
+                {"subset": "2010-2016", "base": "interurban", "level": "heavy_vehicle"},
+                "ratio",
+                1.6,
+            )
+        ],
+        "in every variant and in both periods' refits a heavy vehicle goes with about twice the "
+        "estimated share",
     ),
     (
         findings._catalonia,

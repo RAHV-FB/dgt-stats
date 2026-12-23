@@ -2,14 +2,14 @@
 
 The page gives the three results: the ranking of vehicle types depends on the denominator; the
 motorcycle's excess per kilometre is one of frequency and the heavy truck's one of severity; and
-most of the people killed in heavy-truck crashes were outside the truck. Beside its main 2022
-ratios to cars it gives the same ratios over every year of the yearbook tables, on the same
-kilometres, so a reader can see how far 2022 stands for the other years; and the ratios of every
-year DGT estimated the kilometres for, on that year's own kilometres, each marked by the method of
-DGT's estimation exercise, so a reader can see which years share a method. ``technical_notes``
-gives the methodology page the fleet and kilometres behind the rates and how the crash counts and
-the kilometres are matched. Many sentences are checked against the tables (``_facts``) before
-either is written.
+most of the people killed in heavy-truck crashes were outside the truck. Beside its main ratios to
+cars, for the year of DGT's first kilometre release, it gives the same ratios over every year of
+the yearbook tables, on the same kilometres, so a reader can see how far that year stands for the
+others; and the ratios of every year DGT estimated the kilometres for, on that year's own
+kilometres, each marked by the method of DGT's estimation exercise, so a reader can see which years
+share a method. ``technical_notes`` gives the methodology page the fleet and kilometres behind the
+rates and how the crash counts and the kilometres are matched. Many sentences are checked against
+the tables (``_facts``) before either is written.
 """
 
 from __future__ import annotations
@@ -75,6 +75,14 @@ def _interval(row: pd.Series) -> str:
 def _or(items: list[str]) -> str:
     """'a', 'a or b', 'a, b or c'."""
     return items[0] if len(items) < 2 else ", ".join(items[:-1]) + " or " + items[-1]
+
+
+def _ranked(rates: pd.DataFrame, count: int, sentence: bool = True) -> str:
+    """The first ``count`` vehicle types of a ranking in words, to open a sentence or not:
+    'Buses and trucks over 3,500 kg'."""
+    names = [_label(str(label).lower()) for label in rates.label[:count]]
+    text = ", ".join(names[:-1]) + (", then " if count > 2 else " and ") + names[-1]
+    return text[:1].upper() + text[1:] if sentence else text
 
 
 def _with_interval(row: pd.Series) -> str:
@@ -145,7 +153,9 @@ def _facts() -> SimpleNamespace:
     truck_occupants = float(truck.occupant_deaths_per_fatal_involvement)
     bike_occupants = float(bike.occupant_deaths_per_fatal_involvement)
     car_occupants = float(car.occupant_deaths_per_fatal_involvement)
-    top_per_vehicle = set(rates.fatal_involvement_per_100k_vehicles.nlargest(2).index)
+    # The types in the figure's two rankings, from the highest rate down.
+    ranked_per_vehicle = rates.sort_values("fatal_involvement_per_100k_vehicles", ascending=False)
+    top_per_vehicle = set(ranked_per_vehicle.index[:2])
     truck_class = str(truck.label).removeprefix("Trucks ")
     order = rates.sort_values("fatal_involvement_per_bn_km", ascending=False)
     next_two = rates.loc[["moped", "bus"], "fatal_involvement"]
@@ -328,7 +338,13 @@ def _facts() -> SimpleNamespace:
             float(bike.km_per_vehicle) < float(car.km_per_vehicle)
             and 1 < bike_per_vehicle < bike_per_km
         ),
-        "buses and heavy trucks lead per vehicle": top_per_vehicle == {"bus", "heavy_truck"},
+        "buses and heavy trucks lead per vehicle, and each ranks lower per kilometre": (
+            top_per_vehicle == {"bus", "heavy_truck"}
+            and all(
+                list(order.index).index(g) > list(ranked_per_vehicle.index).index(g)
+                for g in top_per_vehicle
+            )
+        ),
         "motorcycles lead per kilometre, clear of every other type's interval": leader
         == "motorcycle"
         and bounds("fatal_involvement", "motorcycle")[0]
@@ -419,10 +435,7 @@ def page_vehicles(captions: dict[str, str]) -> str:
         f"In {year} a heavy truck ({_label(f.truck_class)}) was involved in a fatal crash "
         f"{_x(f.per_vehicle)} as often as a car per vehicle on the road, but {_x(f.per_km)} per "
         f"kilometre ({_interval(f.truck_this_year)}), as it is driven {_x(f.truck_distance)} as "
-        f"far. These were the highest ratios of {f.first_year}–{f.last_year}: with each year's "
-        f"crashes set against the {year} fleet and kilometres, the {WORDS[f.n_years]} years "
-        f"together give {_x(pooled.ratio_per_100k_vehicles)} per vehicle and "
-        f"{_x(pooled.ratio_per_bn_km)} per kilometre ({_interval(pooled)}). Per kilometre, "
+        f"far. These were the highest ratios of {f.first_year}–{f.last_year}. Per kilometre, "
         f"motorcycles had the highest rate, {_x(f.bike_per_km)} a car's, mostly because they are "
         "in more crashes; heavy trucks are in fewer, but more of them are fatal, and most of "
         "those killed were outside the truck."
@@ -431,7 +444,12 @@ def page_vehicles(captions: dict[str, str]) -> str:
     body += '<h2 id="ranking">The ranking depends on the denominator</h2>'
     body += (
         "<p>Per vehicle on the road, buses and heavy trucks have the highest rates of "
-        "involvement in fatal crashes. Per kilometre, motorcycles do: a motorcycle is driven "
+        "involvement in fatal crashes. Heavy trucks' ratios to cars were at their highest of "
+        f"{f.first_year}–{f.last_year} in {year}: with each year's crashes set against the {year} "
+        f"fleet and kilometres, the {WORDS[f.n_years]} years together give "
+        f"{_x(pooled.ratio_per_100k_vehicles)} per vehicle and {_x(pooled.ratio_per_bn_km)} per "
+        f"kilometre ({_interval(pooled)}).</p>"
+        "<p>Per kilometre, motorcycles have the highest rate: a motorcycle is driven "
         f"{_fmt_int(f.bike.km_per_vehicle)} km a year against a car's "
         f"{_fmt_int(car.km_per_vehicle)}, so its rate rises from {_x(f.bike_per_vehicle)} a "
         f"car's per vehicle to {_x(f.bike_per_km)} per kilometre, and its 95% interval is clear "
@@ -449,10 +467,11 @@ def page_vehicles(captions: dict[str, str]) -> str:
     )
     body += figure(
         "v1_per_vehicle_vs_per_km",
-        f"Slope chart of six vehicle types ranked by involvement in fatal crashes in {year}, "
-        "per 100,000 vehicles on the left and per billion kilometres on the right. Buses and "
-        "heavy trucks rank first and second per vehicle but fall per kilometre, where "
-        "motorcycles rise to the top, followed by mopeds and buses.",
+        f"Slope chart of {WORDS[len(f.order)]} vehicle types ranked by involvement in fatal "
+        f"crashes in {year}, per 100,000 vehicles on the left and per billion kilometres on the "
+        f"right. {_ranked(f.ranked_per_vehicle, 2)} rank first and second per vehicle but lower "
+        "per kilometre, where the order from the top is "
+        f"{_ranked(f.order, len(f.order), sentence=False)}.",
         captions,
     )
 
@@ -572,7 +591,9 @@ def page_vehicles(captions: dict[str, str]) -> str:
         f"{f.exercise_years[0]}–{f.exercise_years[-1]}. Ratios to cars with their 95% intervals. "
         f"The {_join([str(y) for y in f.same_years])} exercises followed one approach, the "
         f"{_join([str(y) for y in f.later])} one with its models refitted and some variables "
-        "changed; the others were each made by another method.",
+        f"changed; the {_join([str(y) for y in others])} exercises used another method"
+        + "".join(f", the {y} one with {KM_LATER_EXERCISES[y][0]}" for y in others[1:])
+        + ".",
         {"Year": "year"},
         data=("q6_ratios_by_exercise", "ratios to cars on each year's kilometres"),
     )
@@ -622,7 +643,8 @@ def page_vehicles(captions: dict[str, str]) -> str:
     return render_page(
         "vehicles",
         "Vehicle type, distance driven and crash severity",
-        f"Six vehicle types compared by their involvement in fatal crashes in Spain in {year}, "
+        f"{WORDS[len(f.order)].capitalize()} vehicle types compared by their involvement in "
+        f"fatal crashes in Spain in {year}, "
         "per vehicle on the road and per kilometre driven, and by who dies in those crashes.",
         body,
     )

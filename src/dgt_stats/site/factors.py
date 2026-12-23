@@ -523,7 +523,10 @@ def page_factors(captions: dict[str, str]) -> str:
         "and a change in recording cannot be excluded."
     )
 
-    body += '<h2 id="road-types">More deaths per crash on every road type, clearly on three</h2>'
+    body += (
+        '<h2 id="road-types">More deaths per crash with speed recorded, clearly so on all but '
+        "dual carriageways</h2>"
+    )
     body += (
         f"<p>In {f.last_speed}, police recorded inappropriate speed in "
         f"{_fmt_pct(float(f.latest.share_of_crashes))} of injury crashes outside Catalonia and "
@@ -569,8 +572,8 @@ def page_factors(captions: dict[str, str]) -> str:
         },
     )
     body += (
-        "<p>The ratio was largest on urban streets, where an ordinary injury crash rarely kills "
-        f"({float(urban.other_deaths_per_100):.2f} deaths per 100 crashes, against "
+        "<p>The estimated ratio was largest on urban streets, where an ordinary injury crash "
+        f"rarely kills ({float(urban.other_deaths_per_100):.2f} deaths per 100 crashes, against "
         f"{float(urban.speed_deaths_per_100):.2f} with speed recorded), and smallest on dual "
         "carriageways, where it is not clearly above one (95% interval "
         f"{float(dual.ratio_low):.2f}–{float(dual.ratio_high):.2f}). The road-type ratios differ "

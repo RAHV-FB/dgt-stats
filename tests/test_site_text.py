@@ -176,11 +176,14 @@ def test_each_mark_covers_a_whole_title_with_its_years() -> None:
 
 def test_a_page_is_marked_whole() -> None:
     page = site.components.render_page(
-        "downloads", "The autovías", "About autovías.", "<h2>On autovías</h2><p>autovías</p>"
+        "downloads",
+        "The autovías",
+        "About autovías.",
+        '<h2 id="autovías">On autovías</h2><p>autovías</p>',
     )
     assert "<title>The autovías · Road safety in Spain</title>" in page
     assert '<meta name="description" content="About autovías.">' in page
     marked = '<span lang="es">autovías</span>'
     for part in (f"<h1>The {marked}</h1>", f">On {marked}</h2>", f"<p>{marked}</p>"):
         assert part in page
-    assert '<h2 id="on-autov-as">' in page
+    assert '<h2 id="autovías">' in page

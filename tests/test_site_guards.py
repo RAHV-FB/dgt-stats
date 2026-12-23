@@ -408,8 +408,8 @@ def test_the_growth_in_kilometres_per_tonne_is_also_given_before_the_estimated_y
     kilometres per tonne grew to that year by less than the first stops the build."""
     page = _text(long_run.page_long_run(captions))
     assert (
-        "after almost no growth over 2013–2019; to 2024, before the partly estimated kilometres of "
-        "2025, they grew 1.1% a year." in page
+        "hardly changed over 2013–2019. From 2019 they grew 1.1% a year to 2024, and 1.1% a year "
+        "to 2025, whose kilometres are partly estimated." in page
     )
     panel = _table("longrun_km_panel").set_index("year")
 
@@ -424,9 +424,7 @@ def test_the_growth_in_kilometres_per_tonne_is_also_given_before_the_estimated_y
 
     mutate("longrun_km_panel", grown(0.009))
     page = _text(long_run.page_long_run(captions))
-    assert (
-        "; to 2024, before the partly estimated kilometres of 2025, they grew 0.9% a year." in page
-    )
+    assert "From 2019 they grew 0.9% a year to 2024, and 1.1% a year to 2025, whose" in page
     mutate("longrun_km_panel", grown(0.003))
     with pytest.raises(ValueError, match="to the last year and to the year before its partly"):
         long_run.page_long_run(captions)

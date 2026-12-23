@@ -2,7 +2,7 @@
 and how often a crash kills the driver.
 
 The page states the results in the order of how firmly they are known. Deaths once involved, by
-age, are counted from the crash records and need no estimate of distance. Involvement per
+age, are counted in DGT's statistical tables and need no estimate of distance. Involvement per
 kilometre by age is an estimate whose size depends on assumptions, and whose direction holds under
 all of them at 18-29 only (at 30-44 and 75 and over the sampling error of the lowest alternative,
 which the ranges leave out, takes it to 1), so every ratio is printed with its 95% sampling
@@ -941,6 +941,19 @@ def _ratio_table(f: SimpleNamespace) -> str:
     )
 
 
+def _check_time_at_the_wheel() -> None:
+    """The limits name time at the wheel as another measure of exposure, by which the ratios would
+    differ: by the EMEF's estimates the minutes driven per kilometre differ between the ages and
+    between men and women."""
+    driving = read_table("emef_exposure_contemporary").set_index(["sex", "age4"])
+    pace = driving.minutes_per_resident / driving.km_per_resident
+    _check(
+        float(pace["all", "45-64"]) > 1.05 * float(pace["all", "16-29"])
+        and float(pace["female", "16+"]) > 1.05 * float(pace["male", "16+"]),
+        "in the Barcelona-area survey the minutes driven per kilometre differ by age and sex",
+    )
+
+
 def page_drivers(captions: dict[str, str]) -> str:
     f = _facts()
     young, middle = f.per_km["18-29"], f.per_km["30-44"]
@@ -954,29 +967,15 @@ def page_drivers(captions: dict[str, str]) -> str:
         "drivers of the same sex"
     )
 
-    # The groups whose direction is only suggested, each with its estimate, interval and range,
-    # but only the range where the estimate is conditional on the split at 75.
-    def _figures(group: str) -> str:
-        shown = f.per_km[group]
-        if group in OLDER_ROWS:
-            return f"range {shown['range']}"
-        return (
-            f"{shown['ratio']} times; 95% sampling interval {shown['interval']}; range "
-            f"{shown['range']}"
-        )
-
-    hinted = _join([f"{LABELS[g]} ({_figures(g)})" for g in f.suggested])
+    # The figures and the reasons for the groups whose direction is only suggested or not
+    # established are in the table and the list of the first section.
     body = summary(
-        f"Car drivers aged 75 and over who are in an injury crash die {old_deaths}; this is "
-        "counted from the crash records and needs no estimate of distance. Per kilometre driven, "
-        f"drivers aged 18–29 are involved in injury crashes {young['ratio']} times as often as "
-        f"drivers aged 45–64 {_detail(young, long=True)}. For drivers aged {hinted} a higher "
-        "rate is only suggested: every alternative tried puts them above the 45–64 rate, but "
-        f"{_lowest(f, f.suggested)}. For drivers aged 65–74 a difference from 45–64 is not "
-        f"established ({f.per_km['65-74']['ratio']} times; interval "
-        f"{f.per_km['65-74']['interval']}; range {f.per_km['65-74']['range']}), and the "
-        "estimates at 65–74 and 75 and over rest on the Madrid survey's split of the 65-and-over "
-        "kilometres at 75. Involvement counts every driver in a crash, whoever caused it."
+        f"In {YEAR}, by DGT's statistical tables, car drivers aged 75 and over in an injury crash "
+        f"died {old_deaths}. Per kilometre driven, drivers aged 18–29 were involved in injury "
+        f"crashes {young['ratio']} times as often as drivers aged 45–64 "
+        f"{_detail(young, long=True)}, whoever caused them. At "
+        f"{_join([LABELS[g] for g in f.suggested])} a higher rate is only suggested; at 65–74 a "
+        "difference is not established."
     )
 
     # ------------------------------------------------------------------- per kilometre
@@ -1135,7 +1134,10 @@ def page_drivers(captions: dict[str, str]) -> str:
         captions,
     )
 
+    _check_time_at_the_wheel()
     body += limitation(
+        "Exposure here is distance: per hour at the wheel the ratios would differ, as the minutes "
+        "driven per kilometre, estimated from the Barcelona-area survey, differ by age and sex. "
         "The kilometres by age and sex share out DGT's kilometre totals, which DGT describes as "
         "valid only in aggregate. The crash counts include foreign and unlicensed drivers, and "
         f"drivers whose age is not recorded ({_fmt_pct(f.unknown_share)} of those involved) are "
@@ -1407,10 +1409,11 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"({float(ranges.loc['18-29', 'range_max']):.1f}) from: "
         f"{ranges.loc['18-29', 'range_max_from']}."
         "</p>"
-        "<p>The 95% sampling interval reflects only sampling error in the surveys and chance "
-        "variation in the crash counts. It is probably too narrow, because the resampling treats "
-        "respondents as independent although the surveys sample them in clusters. It is also the "
-        "interval of an equal-weight average of the two surveys, so it is narrower than either "
+        "<p>The 95% sampling interval reflects only chance in the surveys and the crash counts. "
+        "It is probably too narrow: the resampling treats respondents as independent although the "
+        "surveys sample them in clusters. An end is read as above or below 1 only when it stands "
+        f"at least {WORDS[MC_MARGIN]} Monte Carlo errors (the resampling's own) from 1. As the "
+        "interval of an equal-weight average of the two surveys, it is narrower than either "
         "survey's own (at 18–29, "
         f"{_pair(f.surveys['Barcelona'].loc['18-29', 'involved_ratio_low'], f.surveys['Barcelona'].loc['18-29', 'involved_ratio_high'])} "
         "for the Barcelona area and "
@@ -1421,8 +1424,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         "contains neither of them; the range contains both. The EMEF "
         "respondents aged 65 and over were in work more often in "
         f"{SURVEY_YEARS} ({_fmt_pct(float(f.recent.min()))} to {_fmt_pct(float(f.recent.max()))}) "
-        f"than the census counts for Catalonia ({_fmt_pct(f.census)}); setting the share to "
-        f"the census would lower the 65-and-over kilometres per resident by about "
+        f"than the census counts for Catalonia ({_fmt_pct(f.census)}); the census share would "
+        f"lower the 65-and-over kilometres per resident by about "
         f"{_fmt_pct(f.employment_effect, 0)}.</p>"
         "<h3>Deaths per kilometre</h3>"
         "<p>Deaths per kilometre combine involvement per kilometre with deaths once involved. "
@@ -1475,8 +1478,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         "city boundary, so counting none of each crossing trip gives the older drivers the "
         "lowest ratio, and neither extreme the highest. Two more versions, counting at most "
         f"{_km(shorter.crossing_cap_km)} or {_km(longer.crossing_cap_km)} km of each crossing "
-        f"trip, either side of the middle version's {_km(f.middle.crossing_cap_km)} km (the "
-        "mean length of a trip inside the city), give "
+        f"trip, either side of the middle version's {_km(f.middle.crossing_cap_km)} km, give "
         f"{shorter.ratio_to_45_64:.2f} and {longer.ratio_to_45_64:.2f} at 65 and over. The "
         "inside-city version "
         f"rests on few survey respondents at 18–29 ({f.young_respondents}).</p>"

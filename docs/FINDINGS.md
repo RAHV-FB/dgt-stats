@@ -13,9 +13,9 @@ established**: the data cannot tell. Unnamed bracketed ranges are 95% intervals.
 
 Deaths fell steeply to 2013 and have not fallen since. In 2025, 1,775 died.
 
-- **Strong.** Deaths within 30 days fell by about three quarters, from 6,378 in 1993 to 1,680 in
-  2013, fastest in 2003–2013: −10.9% a year (−11.6% to −10.3%, turning points taken as known). The
-  steep fall then ended: fitted alone, the 2013–2019 count changes +1.2% a year (−0.2% to +2.7%).
+- **Strong.** Deaths within 30 days fell by about three quarters, from an estimated 6,378 in 1993 to
+  1,680 in 2013, fastest in 2003–2013: −10.9% a year (−11.6% to −10.3%, given the turning points).
+  That fall then ended: fitted alone, the 2013–2019 count changes +1.2% a year (−0.2% to +2.7%).
 - **Moderate.** Deaths per tonne of road fuel sold fell by 77% between 1996 and 2025.
 - **Not established.** How that fall divides between fewer crashes and less deadly ones. Recorded
   crashes per tonne fell 14% and deaths per crash 73%, but recorded crashes rose 13% from 1997 to
@@ -26,13 +26,13 @@ Deaths fell steeply to 2013 and have not fallen since. In 2025, 1,775 died.
   2020 were at least as far off five and six years ahead in 19 of 24 years. Deaths per measured
   interurban kilometre, partly estimated in 2025, are 4% above trend, inside its range.
 - **Weak.** Hospital admissions per tonne of fuel in 2025 are 14% above 2019, just beyond ordinary
-  year-to-year variation (+2.5% to +26.5%); without riders of personal mobility vehicles, which burn
-  no road fuel, and of other vehicles, they are 9.4% above 2019 (−1.9% to +22.1%), within it. The
-  two are 48% and 42% above their falling 2013–2019 trends continued; trends fitted to 12 earlier
+  year-to-year variation (+2.5% to +26.5%), but not once the four comparisons made are allowed for;
+  without riders of personal mobility and other vehicles, 9.4% (−1.9% to +22.1%), within it. The two
+  are 48% and 42% above their falling 2013–2019 trends continued; trends fitted to 12 earlier
   stretches were at least as far off six years ahead in 3 and 4. These police-recorded admissions,
   not DGT's hospital-coded serious injuries (MAIS3+), depend on how fully they are recorded.
 - **Not established.** A change in deaths since 2019. Deaths in 2025 are 1.1% above 2019 (95%
-  interval of the change −8.9% to +12.2%); a real rise of 15% would be found four times in five.
+  interval of the change −8.9% to +12.2%); a real rise of 15.3% would be found four times in five.
 
 Main limit: neither fuel sold nor, from 2008, the measured interurban kilometres measure all travel.
 
@@ -44,15 +44,15 @@ Conventional roads, much more than motorways and autovías.
   3.78 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.45 times
   (3.00–3.96, taking the kilometres as exact; those of 2025 are partly estimated).
 
-Main limit: the measured network covers the State, regional and provincial interurban roads only, so
-urban streets and municipal roads are not compared.
+Main limit: urban streets and municipal roads, whose kilometres are not measured, are not compared.
 
 ## 3. When in the year are deaths highest?
 
-In summer, and not only because more fuel is sold then.
+In July, August and September.
 
-- **Moderate.** Deaths in July, August and September exceed the average month even per tonne of road
-  fuel sold: July 1.11 times (1.06–1.17), August 1.09 (1.04–1.15).
+- **Strong.** Over 2014–2025 without 2020 and 2021, deaths per day in July, August and September
+  were 1.20 (1.14–1.26), 1.12 (1.06–1.18) and 1.11 (1.06–1.17) times the average month's.
+- **Moderate.** Per tonne of fuel they were 1.11 (1.06–1.17), 1.09 (1.04–1.15) and 1.10 (1.04–1.16).
 - **Not established.** A fall in deaths per unit of traffic in the April 2020 lockdown. Against the
   Aprils of 2017–2019, deaths fell 68% and road fuel sold 58%, deaths per tonne 24% (−48% to +10%).
   Diesel, nearly all lorries' fuel, fell 54% and petrol 76%, changing what a tonne stood for.
@@ -61,14 +61,14 @@ Main limit: road fuel sold, not kilometres driven, is the only monthly stand-in 
 covers all roads; petrol sold and toll-motorway traffic, peaking in August, disagree with it about
 August, and toll-motorway traffic about July, so whether summer is riskier per kilometre is unknown.
 
-## 4. Did the 2006 points licence cut deaths?
+## 4. Did deaths fall when the 2006 points licence began?
 
-Deaths fell around its introduction; the series cannot show it caused the fall or whether it lasted.
+They fell around its introduction; the series cannot show it caused the fall or whether it lasted.
 
-- **Weak.** Under every trend tried for the earlier months the model puts a step at July 2006 of
-  −7.1% to −12.6%; weighted by how well each trend fits those months, −10.5% (−18.2% to −2.0%).
-  Refitted the same way on the 60 months before and 17 after each of 15 Julys, July 2006 has the
-  largest step, −9.8%, with July 2004 next at −7.1%.
+- **Weak.** Over January 2000 to November 2007, under every trend tried for the earlier months, the
+  model puts a step at July 2006 of −7.1% to −12.6%; weighted by how well each trend fits those
+  months, −10.5% (−18.2% to −2.0%). Refitted the same way on the 60 months before and 17 after each
+  of 15 Julys of 1998–2018, July 2006 has the largest step, −9.8%, with July 2004 next at −7.1%.
 - **Not established.** That the fall lasted. Averaged over the 17 months from July 2006 the change
   runs from −1.8% to −11.5% across the trends: a drop in level in January 2004 gives a fall that
   lasts, −11.5% (−16.0% to −6.8%), a bend in August 2003 one that wears off by about July 2007,
@@ -91,16 +91,16 @@ alternative being within its own sampling error of 1.
 - **Strong.** Male car drivers were killed 3.6 times as often as female ones per car-licence holder
   (2023–2025; 3.2–4.2), 3.4 times at equal age (3.0–3.9). For all motor-vehicle drivers,
   motorcyclists included, the ratio per holder of a licence of any class is 6.6 (5.9–7.4).
-- **Moderate.** Per kilometre, car drivers aged 18–29 were in injury crashes 2.6 times as often as
-  those aged 45–64 (sampling interval 2.4–2.8; range 1.5–3.3), more likely too high than too low:
-  both surveys come from the two provinces where young adults hold car licences least often relative
-  to 45–64. Neither sex is shown to be in them more often per kilometre at any age (men 0.93 times
-  women at 18 and over; range 0.65–1.12); men were killed 2.4 times as often (range 1.7–2.9).
-- **Weak.** Per kilometre, car drivers aged 30–44 (about 1.2 times; range 1.1–1.7) and 75 and over
-  (range 1.1–3.4, on an assumed split at 75) were above the 45–64 rate under every assumption
-  tested, but at each age the lowest alternative is within its own sampling error of 1.
-- **Not established.** A difference per kilometre between car drivers aged 65–74 and 45–64: 1.2
-  times on the same split, but the range across assumptions (0.7–1.7) includes 1.
+- **Moderate.** Per kilometre in 2025, car drivers aged 18–29 were in injury crashes 2.6 times as
+  often as those aged 45–64 (sampling interval 2.4–2.8; range 1.5–3.3), more likely too high than
+  too low: both surveys come from the two provinces where young adults hold car licences least often
+  relative to 45–64. Men were killed 2.4 times as often as women per kilometre (range 1.7–2.9).
+- **Weak.** Per kilometre in 2025, car drivers aged 30–44 (about 1.2 times; range 1.1–1.7) and 75
+  and over (range 1.1–3.4, on an assumed split at 75) were above the 45–64 rate under every
+  assumption tested, but at each age the lowest alternative is within its own sampling error of 1.
+- **Not established.** A difference per kilometre in how often car drivers aged 65–74 and 45–64 were
+  in injury crashes in 2025 (1.2 times on the same split; range across assumptions 0.7–1.7), or, at
+  any age, men and women (0.93 times at 18 and over; range 0.65–1.12).
 
 Main limit: results other than for all motor-vehicle drivers are of private-car drivers. No national
 source counts kilometres by driver age or sex, so per-kilometre results rest on regional surveys and
@@ -113,11 +113,12 @@ Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.
 - **Strong.** Per kilometre in 2022, motorcycles were in fatal crashes 10.1 times as often as cars
   (39.5–47.8 against 4.1–4.5 per billion km), mostly because they are in more crashes; 10.0 over
   2020–2025 on the same kilometres, 9.8 in 2023 on 2023's (same approach, some variables changed).
-- **Moderate.** Per kilometre, heavy trucks have 0.42 times cars' injury crashes, but their fatal
-  share is 5.9 times a car's in 2022, the highest of 2020–2025, and 5.0 times over those years.
-  Their occupants average 0.18 deaths per truck in a fatal crash, so most who died were outside it.
+- **Moderate.** In 2022, per kilometre, heavy trucks had 0.42 times cars' injury crashes, but their
+  fatal share was 5.9 times a car's, the highest of 2020–2025, and 5.0 times over those years. Their
+  occupants averaged 0.18 deaths per truck in a fatal crash, so most who died were outside it.
 
-Main limit: the kilometres are DGT's modelled estimates, valid for groups of vehicles, and the
+Main limit: the kilometres are DGT's modelled estimates, valid for groups of vehicles; on those of
+2024 and 2025, made by another method, the motorcycles' ratio in those years is 8.4 and 8.9. The
 intervals cover chance in the crash counts only, treating each vehicle as independent.
 
 ## 7. How do speed and the other recorded factors relate to deaths?
@@ -143,18 +144,16 @@ DGT's provisional 2025 report on conventional roads, with many deaths' speed inf
 
 The kind of crash and where it happens, much more than the weather or the light.
 
-- **Moderate.** Crash type and place dominate whether an injury crash is fatal. In 2016–2025,
-  against the reference crash, a pedestrian struck has 6.3 times the odds (95% interval 5.2–7.6) and
-  a head-on collision 5.8 (5.3–6.3), averages weighted towards interurban roads, which have 70% of
-  the crashes with a death; on urban streets alone a head-on collision has 3.0 (2.5–3.7). A crash on
-  a conventional interurban road has 5.0 times the odds of one on an urban street (4.1–6.1), and 4.7
-  to 5.4 in the other fits that keep the outcome out of the predictors.
+- **Moderate.** In 2016–2025, against a side or front-side collision, a pedestrian struck has 6.3
+  times the odds of a death (5.2–7.6) and a head-on collision 5.8 (5.3–6.3), averages weighted
+  towards interurban roads, which have 70% of the crashes with a death; on urban streets alone a
+  head-on one has 3.0 (2.5–3.7). A conventional interurban road has 5.0 times an urban street's odds
+  (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the predictors.
 
-Main limit: the records hold only injury crashes and what the police code, so the odds ratios are
-associations given a crash, and recording differs: the Catalan records fill alignment, road surface
-and lighting in according to the outcome, Barcelona city's the crash type and four cities' street
-records the lighting, the weather or the road surface in a year or two; the regressions read none of
-them there, nor the Catalan weather, and are refitted without each set coding a field its own way.
+Main limit: the records hold only injury crashes, so odds ratios are associations given a crash, and
+recording differs: the Catalan records fill in alignment, road surface and lighting by the outcome,
+Barcelona city's the crash type and four cities' street records the lighting, the weather or the
+road surface in a year or two; the regressions read none of these, nor the Catalan weather.
 
 ## 9. Which severe crashes in Catalonia were fatal?
 
@@ -164,15 +163,13 @@ Those on interurban roads, involving heavy vehicles and in head-on collisions.
   fatal, and in all 32 province-years of 2016–2023 the fatal ones equal DGT's crashes with a death
   within 24 hours. The fatal share was 19.2% on interurban roads and 6.9% on urban streets, 27.8%
   with a heavy vehicle involved and 25.0% in head-on collisions (the highest of any kind of crash).
-- **Moderate.** With the other recorded circumstances held equal and averaged over the recorded
-  crashes, the model puts the fatal share 2.0 times as high with a heavy vehicle involved (1.8–2.2),
-  and 2.0 times (1.7–2.2) for a side collision between two cars on a regional road. The intervals
-  cover coefficient uncertainty only; under another form of the model, with the crashes left out for
-  their road-owner field kept, or with a term for a heavy vehicle together with a pedestrian or
-  rider, the ratio for that collision is 1.9 to 2.2. On the crashes of 2016–2023, each predicted
-  from earlier years, the model ranks fatal crashes better than a two-way table of fatal shares by
-  road and crash type (ROC-AUC 0.74 against 0.71) and, by less, than one that also splits by whether
-  a heavy vehicle was involved (0.72), but not on roads through towns (0.55 against 0.58).
+- **Moderate.** With the other recorded circumstances held equal, the model puts the fatal share
+  with a heavy vehicle involved at 2.0 times that without one (1.8–2.2), averaged over the recorded
+  crashes; for a side collision on a regional road, at 2.0 times that between two cars (1.7–2.2),
+  and at 1.9 to 2.2 times in the model's variants and its refits on two periods. The intervals cover
+  coefficient uncertainty only. Predicting each year of 2016–2023 from earlier ones, the model ranks
+  fatal crashes better than a table by road and crash type (ROC-AUC 0.74 against 0.71) and, by less,
+  than one also split by heavy vehicle (0.72), but not on roads through towns (0.55 against 0.58).
 
 Main limit: the model was tested only within Catalonia; its inputs are recorded in no other source,
 and its 24-hour fatal crashes are, in DGT's records, 67% of the crashes with a death within 30 days
@@ -193,6 +190,8 @@ Main limit: one year of the crashes the city police attended, as shares, not rat
 As counts, well; as measures of causes or of kilometres by age, only within the limits above.
 
 - **Strong.** All 1,159 checks against DGT's totals and codes pass, and all 642 between its files.
+  The first cover 2014–2025, the second 1993–2025. In Barcelona in 2025 DGT's records hold 6,827
+  crashes with a victim and the city police's 6,851, but 619 and 689 in July.
 
 Main limit: the police records code circumstances unevenly across years and regions (the
 [methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).

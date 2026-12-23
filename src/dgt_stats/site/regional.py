@@ -75,6 +75,14 @@ CAT_INFLUENCES = {
 
 NUMBER_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
+# The Catalan file's lighting conditions as a sentence names the crashes under them.
+LIGHTING_PHRASES = {
+    "daylight, clear": "crashes in clear daylight",
+    "daylight, overcast": "crashes in overcast daylight",
+    "dawn or dusk": "crashes at dawn or dusk",
+    "night, inadequate street lighting": "crashes under inadequate street lighting",
+}
+
 # The road types as the Catalan file records them, and the two sources of the table that compares
 # the file's road types by year with DGT's coding of the same crashes.
 CAT_MOTORWAY, CAT_DUAL, CAT_CONVENTIONAL = "Autopista", "Autovia", "Carretera convencional"
@@ -274,20 +282,25 @@ def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
         "about half of the fatal crashes of the years that code road types were on conventional "
         "roads",
     )
+    # The highest share, on motorways, and the only road type a test tells it apart from.
+    ranked = roads.set_index("level")
+    street = roads.iloc[-1]
     _check(
-        top_road.level == CAT_MOTORWAY and roads.iloc[-1].label == "urban street",
+        top_road.level == CAT_MOTORWAY
+        and street.label == "urban street"
+        and list(ranked.index.difference(_tied_with_first(ranked).index))
+        == sorted([CAT_MOTORWAY, street.level]),
         "catalonia",
         "in those years motorways have the highest fatal share of any road type and urban "
-        "streets the lowest",
+        "streets the lowest, and a test tells the motorway share apart from the urban streets' "
+        "alone",
     )
-    dual = roads.set_index("level").loc[CAT_DUAL]
+    dual = ranked.loc[CAT_DUAL]
     _check(
-        abs(float(dual.share) - float(conventional.share)) < 0.01
-        and dual.ci_low <= conventional.ci_high
-        and conventional.ci_low <= dual.ci_high,
+        _fisher(dual, conventional) >= APART,
         "catalonia",
-        "in those years crashes on dual carriageways were fatal about as often as crashes on "
-        "conventional roads",
+        "in those years a test cannot tell the fatal shares on dual carriageways and on "
+        "conventional roads apart",
     )
     dgt_motorway = _pooled_share(dgt_rows[dgt_rows.label == "motorway"])
     dgt_dual = _pooled_share(dgt_rows[dgt_rows.label == "dual carriageway"])
@@ -299,6 +312,19 @@ def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
         "in DGT's coding of the same crashes, crashes on motorways and crashes on dual "
         "carriageways were each more often fatal than crashes on conventional roads",
     )
+    # The crashes DGT's records code only as on "other" roads, most of them in one year: the
+    # comparison leaves them out, and counting them as on conventional roads does not change it.
+    dgt_other = dgt_rows[dgt_rows.label == "other"].groupby("year").crashes.sum()
+    other_year = int(dgt_other.idxmax())
+    with_other = _pooled_share(dgt_rows[dgt_rows.label.isin(["conventional road", "other"])])
+    _check(
+        int(dgt_other.max()) > int(dgt_other.sum()) / 2
+        and min(dgt_motorway.ci_low, dgt_dual.ci_low) > with_other.ci_high,
+        "catalonia",
+        "DGT's records code most of their 'other' roads' crashes in one year, and with them "
+        "counted as on conventional roads the motorways' and dual carriageways' shares stay "
+        "above",
+    )
     dgt_period = f"{overlap_years[0]}–{overlap_years[-1]}"
     return SimpleNamespace(
         roads=roads,
@@ -308,6 +334,7 @@ def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
         conventional=conventional,
         dual=dual,
         top_road=top_road,
+        street=street,
         motorways=motorways,
         duals=duals,
         example=example,
@@ -320,6 +347,9 @@ def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
         dgt_motorway=dgt_motorway,
         dgt_dual=dgt_dual,
         dgt_conventional=dgt_conventional,
+        dgt_other=int(dgt_other.sum()),
+        dgt_other_year=other_year,
+        dgt_other_most=int(dgt_other.max()),
         dgt_first=overlap_years[0],
         dgt_period=dgt_period,
     )
@@ -361,15 +391,17 @@ def _catalonia_facts() -> SimpleNamespace:
     )
     _check(
         2.5 <= interurban.share / urban.share < 3
-        and urban.share < through.share < interurban.share,
+        and urban.share < through.share < interurban.share
+        and max(_fisher(through, urban), _fisher(through, interurban)) < APART,
         "catalonia",
         "interurban crashes are almost three times as often fatal as urban ones, through-town "
-        "roads in between",
+        "roads in between and told apart from both by a test",
     )
     _check(
-        units.share.idxmax() == "heavy vehicle",
+        units.index[0] == "heavy vehicle" and _tied_with_first(units).empty,
         "catalonia",
-        "crashes involving a heavy vehicle have the highest fatal share of any vehicle",
+        "crashes involving a heavy vehicle have the highest fatal share of any vehicle, by a "
+        "test against each",
     )
     # Crashes involving a pedestrian, within each zone: below average over all zones, because
     # most are on urban streets, but above the other crashes on interurban roads and on urban
@@ -394,9 +426,11 @@ def _catalonia_facts() -> SimpleNamespace:
         "clearly so on interurban roads and urban streets",
     )
     _check(
-        top_type.label == "head-on collision",
+        top_type.label == "head-on collision"
+        and _tied_with_first(crash_types.set_index("level")).empty,
         "catalonia",
-        "head-on collisions are the most often fatal type of crash",
+        "head-on collisions are the most often fatal type of crash, by a test against each other "
+        "type",
     )
     _check(
         heavy.ci_low > overall.share and heavy.share > 2 * overall.share,
@@ -415,12 +449,23 @@ def _catalonia_facts() -> SimpleNamespace:
         "motorcycles are involved in more crashes than any vehicle but light vehicles, heavy "
         "vehicles in far fewer",
     )
+    # The highest and the lowest share, and the conditions a test cannot tell apart from the
+    # lowest.
+    lowest_lighting = lighting.iloc[::-1]
+    tied_lighting = _tied_with_first(lowest_lighting)
     _check(
-        unlit.share == lighting.share.max()
-        and lit.share == lighting.share.min()
-        and unlit.ci_low > lit.ci_high,
+        lighting.index[0] == unlit.name and _tied_with_first(lighting).empty,
         "catalonia",
-        "unlit night crashes are the most often fatal and adequately lit night crashes the least",
+        "unlit night crashes are the most often fatal of any lighting condition, by a test "
+        "against each",
+    )
+    _check(
+        lowest_lighting.index[0] == lit.name
+        and len(tied_lighting) < (len(lighting) - 1) / 2
+        and set(tied_lighting.index) <= set(LIGHTING_PHRASES),
+        "catalonia",
+        "adequately lit night crashes are the least often fatal, a test tells them apart from "
+        "most other lighting conditions, and the page has a phrase for each of the rest",
     )
     _check(
         between.ci_low > inside.ci_high,
@@ -682,11 +727,13 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"<p>In those years about half of the fatal crashes were on conventional roads "
         f"({_fmt_int(road.conventional.events)} of {_fmt_int(road.coded_fatal)}), where "
         f"{_fmt_pct(road.conventional.share)} of serious crashes were fatal (95% interval "
-        f"{_interval(road.conventional.ci_low, road.conventional.ci_high)}), about the same "
-        f"share as on dual carriageways ({_fmt_pct(road.dual.share)}). The share was highest on "
-        f"motorways, {_fmt_pct(road.top_road.share)} of {_fmt_int(road.top_road.n)} crashes "
-        f"({_interval(road.top_road.ci_low, road.top_road.ci_high)}), but three years hold too "
-        "few motorway crashes to measure the difference from conventional roads precisely.</p>"
+        f"{_interval(road.conventional.ci_low, road.conventional.ci_high)}), against "
+        f"{_fmt_pct(road.dual.share)} ({_interval(road.dual.ci_low, road.dual.ci_high)}) on dual "
+        "carriageways, a difference these numbers cannot tell from chance. The share was highest "
+        f"on motorways, {_fmt_pct(road.top_road.share)} of {_fmt_int(road.top_road.n)} crashes "
+        f"({_interval(road.top_road.ci_low, road.top_road.ci_high)}), but with so few crashes it "
+        "can be told apart only from the share on urban streets "
+        f"({_fmt_pct(road.street.share)}).</p>"
         f"<p>DGT's records hold the same crashes from {road.dgt_first} and code motorways and "
         f"dual carriageways in every year. In their coding of {road.dgt_period}, crashes on both "
         "were more often fatal than crashes on conventional roads: "
@@ -695,7 +742,11 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"{_fmt_pct(road.dgt_dual.share)} on dual carriageways "
         f"({_interval(road.dgt_dual.ci_low, road.dgt_dual.ci_high)}), against "
         f"{_fmt_pct(road.dgt_conventional.share)} "
-        f"({_interval(road.dgt_conventional.ci_low, road.dgt_conventional.ci_high)}).</p>"
+        f"({_interval(road.dgt_conventional.ci_low, road.dgt_conventional.ci_high)}). That "
+        f"leaves out the {_fmt_int(road.dgt_other)} crashes they code in the “other” road group, "
+        f"{_fmt_int(road.dgt_other_most)} of them in {road.dgt_other_year} "
+        '(<a href="data.html#coding-breaks">coding breaks</a>); counted as crashes on '
+        "conventional roads, they do not change the order.</p>"
     )
     body += figure(
         "cat1_fatal_by_road",
@@ -738,11 +789,20 @@ def page_catalonia(captions: dict[str, str]) -> str:
         )
         + ".</p>"
     )
+    tied_lighting = [
+        f"that of {LIGHTING_PHRASES[level]} ({_fmt_pct(row.share)})"
+        for level, row in f.tied_lighting.iterrows()
+    ]
     body += (
         "<p>At night, crashes on roads without street lighting were fatal in "
-        f"{_fmt_pct(f.unlit.share)} of cases and those under adequate street lighting in "
-        f"{_fmt_pct(f.lit.share)}, the highest and lowest shares of any lighting condition. "
-        "Head-on collisions were the most often fatal type of crash "
+        f"{_fmt_pct(f.unlit.share)} of cases, the highest share of any lighting condition, and "
+        f"those under adequate street lighting in {_fmt_pct(f.lit.share)}, the lowest"
+        + (
+            f", though these numbers cannot tell that share apart from {_join(tied_lighting)}. "
+            if tied_lighting
+            else ". "
+        )
+        + "Head-on collisions were the most often fatal type of crash "
         f"({_fmt_pct(f.top_type.share)}). Away from a junction {_fmt_pct(f.between.share)} of "
         f"crashes were fatal, inside one {_fmt_pct(f.inside.share)}. Every share, with its count "
         f"and interval, is in the {notes}.</p>"

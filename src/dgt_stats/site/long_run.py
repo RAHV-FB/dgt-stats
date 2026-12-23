@@ -1,9 +1,9 @@
 """Road deaths since the first year of the series: the segmented trends, the recent years against
-the pre-pandemic projection, deaths per measured interurban kilometre, the last year against 2019,
-the fall in deaths per tonne of fuel and why the records cannot split it into crash frequency and
-severity, and the road types the measured kilometres separate. How the trends were fitted, the
-projection under other choices and the interurban series in detail are technical notes on the
-methodology page (``technical_notes``)."""
+the pre-pandemic projection, deaths per measured interurban kilometre, the last year against the
+last one before the pandemic, the fall in deaths per tonne of fuel and why the records cannot split
+it into crash frequency and severity, and the road types the measured kilometres separate. How the
+trends were fitted, the projection under other choices and the interurban series in detail are
+technical notes on the methodology page (``technical_notes``)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import math
 from types import SimpleNamespace
 
 import pandas as pd
+from scipy import stats
 
 from dgt_stats import dgt_coding, io_traffic, labels, regions, risk_trends, road_class
 from dgt_stats.site.components import (
@@ -331,6 +332,13 @@ def _facts() -> SimpleNamespace:
     ]
     ordinary = death_quantile * death_errors[0]
     detectable = risk_trends.detectable_change(death_errors[0], df_resid, POWER) - 1
+    # How often the comparison would find a real rise of that size as the page prints it, to a
+    # tenth of a point (the power of the two-sided t test).
+    printed_shift = math.log1p(round(detectable, 3)) / death_errors[0]
+    printed_power = float(
+        stats.nct.sf(death_quantile, df_resid, printed_shift)
+        + stats.nct.cdf(-death_quantile, df_resid, printed_shift)
+    )
     # Who and where the extra admissions were, and the rise without the riders of personal
     # mobility and other vehicles, whose travel burns no road fuel in the main.
     admitted = panel.loc[[base_year, last]]
@@ -954,6 +962,10 @@ def _facts() -> SimpleNamespace:
         and abs(round(100 * (1 - math.exp(-ordinary))) - round(100 * ordinary)) <= 1
         and abs(round(100 * (math.exp(ordinary) - 1)) - round(100 * ordinary)) <= 1
         and math.exp(ordinary) - 1 < detectable,
+        "a real rise of the size printed would be found as often as the page says": abs(
+            printed_power - POWER
+        )
+        < 0.005,
         "most of the extra admissions were on urban streets; riders of personal mobility and "
         "other vehicles and motorcyclists both rose, and are parts of the rise": rise[
             "hospitalised_urban"
@@ -1137,7 +1149,7 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"{_fmt_pct(f.residents_change)}, more than deaths, and road fuel sold grew "
         f"{_fmt_pct(f.fuel_change)}, less than deaths. Ordinary year-to-year variation spans about "
         f"{_fmt_pct(f.ordinary, 0)} either way between two years, so only a large change would "
-        f"stand out: a real rise of {_fmt_pct(f.detectable, 0)} would be found {TIMES[POWER]}.</p>"
+        f"stand out: a real rise of {_fmt_pct(f.detectable)} would be found {TIMES[POWER]}.</p>"
     )
     body += table(
         pd.DataFrame(rows),
@@ -1169,10 +1181,10 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"{_p(f.hosp_p_together)} allowing for them), and the rise would fall within that "
         f"variation had kilometres per tonne of fuel grown {_points_up(f.hosp_drift)}% a year "
         f"since {base}.</p><p>On the interurban roads whose traffic is measured, kilometres per "
-        f"tonne of fuel grew {_fmt_pct(f.drift_after)} a year from {f.fit_end} to {f.km_last}, "
-        f"after almost no growth over {f.scatter_first}–{f.fit_end}; to {f.km_last - 1}, before "
-        f"the partly estimated kilometres of {f.km_last}, they grew {_fmt_pct(f.drift_earlier)} "
-        "a year. Admissions, unlike deaths, depend on how completely the lesser casualties are "
+        f"tonne of fuel hardly changed over {f.scatter_first}–{f.fit_end}. From {f.fit_end} they "
+        f"grew {_fmt_pct(f.drift_earlier)} a year to {f.km_last - 1}, and "
+        f"{_fmt_pct(f.drift_after)} a year to {f.km_last}, whose kilometres are partly estimated. "
+        "Admissions, unlike deaths, depend on how completely the lesser casualties are "
         "recorded.</p>"
         f"<p>Of the {_fmt_int(rise['hospitalised_30d'])} more people admitted in {last} than in "
         f"{base}, {_fmt_int(rise['hospitalised_urban'])} were hurt on urban streets. Riders of "
@@ -1348,14 +1360,14 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"{_off(f.fuel_previous[0].ratio)} and {_off(f.fuel_previous[1].ratio)}.</p>"
         "<p>Had the kilometres a tonne of fuel represents "
         f"grown {_points_up(f.needed(last - 1))} percentage points a year faster from "
-        f"{f.pandemic} than before, the {last - 1} gap would close; for {last}, "
-        f"{_points_up(f.needed(last))} points would be enough. The projections under other "
+        f"{f.pandemic} than over {f.fuel_start}–{fit_end}, the {last - 1} gap would close; for "
+        f"{last}, {_points_up(f.needed(last))} points would be enough. The projections under other "
         f"choices are in the {notes_link}.</p>"
     )
 
     body += (
         '<h2 id="interurban">On interurban roads, deaths per measured kilometre stayed within '
-        "their trend's range</h2>"
+        f"their trend's range, with {f.km_last}'s kilometres partly estimated</h2>"
         "<p>The Ministerio de Transportes measures vehicle-kilometres on State, regional and "
         "provincial interurban roads. Per measured kilometre, interurban deaths in "
         f"{f.km_last}, whose kilometres are partly estimated, were {_against(f.km_row.ratio)}, "
@@ -1382,17 +1394,19 @@ def page_long_run(captions: dict[str, str]) -> str:
         "<p>The kilometres a tonne of fuel represents can change with fuel economy, electric "
         "driving, the mix of freight and private travel, and fuel bought in Spain but burnt "
         "elsewhere, so a change per tonne cannot be read as a change per kilometre. Divided by "
-        "national road fuel instead, as a check on road fuel as a measure of traffic, the same "
-        "interurban deaths stand higher relative to their trend than per measured kilometre in "
+        "national road fuel, to check it as a measure of traffic, the same interurban deaths "
+        "stand higher relative to their trend than per measured kilometre in "
         f"every year from {f.fuel_km_from}, and both stand above their trends from "
         f"{f.fuel_km_above}: {_off(f.fuel_km_ratio[f.km_last])} against "
-        f"{_off(f.per_km_ratio[f.km_last])} in {f.km_last}, and "
+        f"{_off(f.per_km_ratio[f.km_last])} in {f.km_last}, whose kilometres are partly "
+        "estimated, and "
         f"{_off(f.fuel_km_ratio[f.fuel_km_peak])} against "
         f"{_off(f.per_km_ratio[f.fuel_km_peak])} in {f.fuel_km_peak}.</p>"
-        "<p>Measured kilometres per tonne of fuel grew "
-        f"{f.drift_extra * 100:.1f} percentage points a year faster from {fit_end} to "
-        f"{f.km_last} than before; to {f.km_last - 1}, before the partly estimated kilometres "
-        f"of {f.km_last}, they grew {f.drift_extra_earlier * 100:.1f} points faster. Had "
+        f"<p>Measured kilometres per tonne of fuel grew {_fmt_pct(f.drift_before)} a year over "
+        f"{f.fuel_start}–{fit_end}. From {fit_end} they grew faster, by "
+        f"{f.drift_extra * 100:.1f} percentage points a year to {f.km_last} and by "
+        f"{f.drift_extra_earlier * 100:.1f} points to {f.km_last - 1}, before the partly "
+        f"estimated kilometres of {f.km_last}. Had "
         f"kilometres per tonne grown {f.drift_extra * 100:.1f} points faster on all roads, the "
         f"{f.km_last} gap to the per-fuel trend would be {_fmt_pct(f.gap_with_drift, 0)} rather "
         f"than {_off(fuel[f.km_last].ratio)}. Whether they did is unknown, so the gap in deaths "
@@ -1416,15 +1430,21 @@ def page_long_run(captions: dict[str, str]) -> str:
 
     body += (
         f'<h2 id="road-types">Conventional roads have {f.road_years.min():.0f} to '
-        f"{f.road_years.max():.0f} times the deaths per vehicle-kilometre of motorways</h2>"
+        f"{f.road_years.max():.0f} times the deaths per vehicle-kilometre of motorways and "
+        '<span lang="es">autovías</span></h2>'
         "<p>On the networks whose traffic is measured, conventional roads, single and dual "
         f"carriageway, had {_fmt_dec(f.conventional.deaths_per_bn_km, 2)} deaths per billion "
-        f"vehicle-kilometres in {f.road_year} and motorways (autopistas and autovías) "
+        f"vehicle-kilometres in {f.road_year}, and motorways and "
+        '<span lang="es">autovías</span> together '
         f"{_fmt_dec(f.motorway.deaths_per_bn_km, 2)}: {f.road_deaths:.2f} times as many (95% "
         f"interval {f.road_low:.2f}–{f.road_high:.2f}, which allows for crashes with several "
         f"deaths but takes the kilometres as exact; those of {f.road_year} are partly "
         f"estimated). Over {int(f.road_years.index.min())}–{int(f.road_years.index.max())} the "
-        f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}.</p>"
+        f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}. In the "
+        f"{f.road_year} records far fewer of the Catalan crashes on numbered roads than before are "
+        "coded as on urban crossings, so that year's conventional roads may include some crashes "
+        f'on such crossings (<a href="data.html#coding-{f.road_year}">changes of '
+        f"{f.road_year}</a>).</p>"
     )
 
     body += limitation(
@@ -1661,7 +1681,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(-f.interurban_then, 0)}. On the measured networks in {f.road_year}, whose "
         "kilometres are partly estimated, conventional roads had "
         f"{f.road_crashes:.2f} times the injury crashes per "
-        f"vehicle-kilometre of motorways and {f.road_deadly:.2f} times the deaths per injury "
+        'vehicle-kilometre of motorways and <span lang="es">autovías</span>, and '
+        f"{f.road_deadly:.2f} times the deaths per injury "
         f"crash. The road types and the share of interurban deaths outside the measured "
         f"networks read the crashes on Barcelona's rondes that the {f.road_year} records name "
         "and code as urban as interurban, as every other year codes them; inside the city those "
