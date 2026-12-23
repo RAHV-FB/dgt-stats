@@ -412,20 +412,21 @@ SAME_WHOLE = {("q3_road_coding", "street_coded_other")}
 
 
 def test_no_part_is_larger_than_the_whole_it_is_of() -> None:
-    # "Of <column>, …" names the whole a column is a part of. "Of them" and "Of those" mean the
-    # column before, as a reader takes them, so a second part of the same whole has to name it.
+    # "Of <column>, …" and "Of the crashes, …" name the whole a column is a part of. "Of them" and
+    # "Of those" mean the column before, as a reader takes them, so a second part of the same whole
+    # has to name it.
     held = 0
     for name, entry in dictionary.TABLES.items():
         frame = pd.read_csv(TABLES_DIR / f"{name}.csv", low_memory=False)
         before = ""
         for column in frame.columns:
-            part = re.match(r"Of (?:(?:them|those)\b|(\w+),)", entry.columns[column])
+            part = re.match(r"Of (?:(?:them|those)\b|(?:the )?(\w+),)", entry.columns[column])
             whole = (part.group(1) or before) if part else ""
             if whole in frame.columns and (name, column) not in SAME_WHOLE:
                 assert not (frame[column] > frame[whole]).any(), (name, column, whole)
                 held += 1
             before = column
-    assert held >= 110
+    assert held >= 130
 
 
 def test_the_definitions_name_the_keys_and_the_years_of_each_file() -> None:
