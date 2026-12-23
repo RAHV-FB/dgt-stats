@@ -155,7 +155,7 @@ SOURCES: dict[str, Source] = {
         f"if it rests on at least {publication.MIN_SAMPLE_OBSERVATIONS} sample observations, "
         f"and only if at least {publication.MIN_VALID_CELL_SHARE:.0%} of its cells do, and ask "
         "that a cell that may not be published be marked “..”. The files here leave such a cell "
-        "empty instead, with the count of respondents it would rest on beside it.",
+        "empty instead, with the count of sample observations it would rest on beside it.",
         "https://www.omc.cat/ca/avis-legal",
     ),
     "idescat": Source(
@@ -1103,7 +1103,7 @@ TABLES: dict[str, Table] = {
     "q8_points_series": Table(
         f"Monthly deaths within 30 days, {_POINTS_WINDOW}, around the points-based licence of "
         f"{_BREAK}, with the segmented model's fitted deaths and its projection with no change "
-        "under each of the six forms of pre-trend, and both averaged over the forms with their "
+        "under each form of pre-trend, and both averaged over the forms with their "
         "weights. One row per month.",
         ("dgt",),
         {
@@ -1128,14 +1128,14 @@ TABLES: dict[str, Table] = {
                     ),
                 )
             },
-            "fitted_weighted": "The six fitted series averaged month by month on the log scale "
-            "with the forms' weights (q8_points_pretrends).",
-            "counterfactual_weighted": "The six projections averaged in the same way.",
+            "fitted_weighted": "The fitted series of every form averaged month by month on the log "
+            "scale with the forms' weights (q8_points_pretrends).",
+            "counterfactual_weighted": "The projections of every form averaged in the same way.",
         },
     ),
     "q8_points_fit": Table(
         f"The coefficients of the segmented model of monthly deaths, {_POINTS_WINDOW}, under "
-        "each of the six forms of pre-trend: a quasi-Poisson regression on a constant, the "
+        "each form of pre-trend: a quasi-Poisson regression on a constant, the "
         f"pre-trend, month-of-year terms and a change of level and of slope from {_BREAK}. One "
         "row per form and term.",
         ("dgt",),
@@ -1159,7 +1159,7 @@ TABLES: dict[str, Table] = {
         "The estimate under each form of pre-trend and under their weighted average. Each form "
         f"takes the knots that fit the months before {_BREAK} best by QAIC; its row gives that "
         f"fit to the earlier months, the segmented model under it over {_POINTS_WINDOW} and the "
-        "serial correlation of the model's residuals. The last row, weighted, averages the six "
+        "serial correlation of the model's residuals. The last row, weighted, averages the "
         "forms with their weights. Changes are proportional (−0.10 = 10% fewer deaths than "
         "projected). One row per form, then the average.",
         ("dgt",),
@@ -1169,8 +1169,8 @@ TABLES: dict[str, Table] = {
             **_KNOT_COLUMNS,
             "delta_qaic": f"Its QAIC on the months before {_BREAK} less the lowest QAIC of any "
             "candidate (q8_points_trend_choice).",
-            "weight": "Its weight: exp(−delta_qaic ÷ 2) over the sum for the six forms; 1 in the "
-            "weighted row.",
+            "weight": "Its weight: exp(−delta_qaic ÷ 2) divided by the sum of that quantity over "
+            "the forms; 1 in the weighted row.",
             **_TREND_SHAPE_COLUMNS,
             "window": "The months the segmented model is fitted to, first to last.",
             "n_months": "Number of months fitted.",
@@ -1201,7 +1201,7 @@ TABLES: dict[str, Table] = {
     ),
     "q8_points_trend_choice": Table(
         f"The candidate pre-trends fitted to the months before {_BREAK} alone, compared by QAIC: "
-        "the best position of each of the six forms and the ten best candidates overall, best "
+        "the best position of each form and the ten best candidates overall, best "
         "first. One row per candidate.",
         ("dgt",),
         {
@@ -1229,7 +1229,7 @@ TABLES: dict[str, Table] = {
         "proportional. One row per design and July.",
         ("dgt",),
         {
-            "design": "weighted (the six pre-trends chosen and weighted on the window's own "
+            "design": "weighted (the pre-trends chosen and weighted on the window's own "
             "earlier months, as the main estimate is) or straight (one straight pre-trend).",
             "break_date": "Month of the break.",
             "year": "Its year.",

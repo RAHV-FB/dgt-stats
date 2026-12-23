@@ -316,8 +316,8 @@ def _source_table(numbers: dict[str, str]) -> str:
             f"Barcelona city, {numbers['bcn_year']}",
             f"Six linked tables: {numbers['bcn_crashes']} crashes, {numbers['bcn_people']} "
             "person records, vehicle records, crash types and recorded causes.",
-            "The analysis of Barcelona crashes and people; car drivers involved per kilometre by "
-            "age on working days, with the EMEF.",
+            "The analysis of Barcelona crashes and people; monthly totals beside DGT's records of "
+            "the city; car drivers involved per kilometre by age on working days, with the EMEF.",
         ),
     ]
     frame = pd.DataFrame(
@@ -426,9 +426,9 @@ def _meeting(cat_dgt: pd.DataFrame) -> str:
         "tables are set beside DGT's records of the city in totals by month only "
         '(<a href="data.html#barcelona-dgt">methodology</a>). The Catalan severity model\'s '
         "inputs are recorded in no other source, so it is tested only within the Catalan file "
-        '(<a href="severity-models.html">Severity models</a>). The rates per kilometre by '
-        "driver age divide counts of drivers by age by the travel surveys' kilometres by age, "
-        "in total "
+        f'(<a href="severity-models.html">{esc(TITLES["severity-models"])}</a>). The rates per '
+        "kilometre by driver age divide the number of drivers in each age group by the kilometres "
+        "that the travel surveys give the group "
         '(<a href="drivers.html">Drivers</a>).</p>'
     )
 
