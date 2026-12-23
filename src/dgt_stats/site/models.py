@@ -169,11 +169,12 @@ def _examples_table(contrasts: pd.DataFrame, nearest: pd.DataFrame) -> str:
                     f"{_fmt_pct(share)} ({_range(low, high)})"
                 ),
                 "Times the reference (95% confidence interval)": ratios[example],
-                "Recorded fatal share of the nearest crashes (95% confidence interval)": (
-                    f"{_fmt_pct(like.fatal_share)} of {_fmt_int(like.crashes)} "
+                "Nearest crashes recorded": _fmt_int(like.crashes),
+                "Their recorded fatal share (95% confidence interval)": (
+                    f"{_fmt_pct(like.fatal_share)} "
                     f"({_range(like.fatal_share_low, like.fatal_share_high)})"
                 ),
-                "Mean estimate for the same crashes": _fmt_pct(like.model_mean),
+                "Mean estimate for them": _fmt_pct(like.model_mean),
             }
         )
     return table(
@@ -1162,9 +1163,9 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"on interurban roads since {f.dry_from} are coded as on a dry surface, and "
         f"{_fmt_int(f.night_all.fitted_coded_so)} of the {_fmt_int(f.night_all.fitted)} between "
         "01:00 and 04:59 as in daylight.",
-        "In most years crashes on motorways and "
-        "dual carriageways are coded as on conventional roads, so the reference crash's regional "
-        "road holds some of them. Refitted without the surface and the lighting, or with every "
+        "In most years crashes on motorways and dual carriageways are coded as on conventional "
+        "roads, so what the model reads as a regional road, as in the reference crash, includes "
+        "some of them. Refitted without the surface and the lighting, or with every "
         "year's roads coded alike, the ratios in the first table move by at most "
         f"{f.largest_shift['conditions']:.2f} and {f.largest_shift['roads']:.2f} "
         '(<a href="data.html#how-the-model-was-built">how the model was built</a>).',

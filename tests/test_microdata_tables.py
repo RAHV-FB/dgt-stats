@@ -529,8 +529,9 @@ def test_a_value_not_specified_is_counted_beside_the_level_it_is_read_as() -> No
 def test_each_type_of_collision_has_one_name_in_every_source() -> None:
     """DGT's code 2 and the Catalan "Envestida (frontal lateral)" are the same collision, and so
     are code 3 and the "Fregament o col·lisió lateral": each is named alike wherever it is."""
-    from dgt_stats import labels, severity_model
+    from dgt_stats import dictionary, labels, severity_model
     from dgt_stats.microdata import descriptive
+    from dgt_stats.paths import TABLES_DIR
 
     codes = labels.ENGLISH["TIPO_ACCIDENTE"]
     kinds = {
@@ -543,6 +544,19 @@ def test_each_type_of_collision_has_one_name_in_every_source() -> None:
         assert codes[code].lower() == modelled.lower() == name, name
         assert descriptive.CATALAN_LABELS[catalan] == name, name
         assert barcelona.ACCIDENT_TYPES[city] == name, name
+    # The model's tables keep an earlier name as the code of two of them (the reference type's is
+    # in none now): the definition of a column that holds such a code says which collision it is.
+    explained = set()
+    for path in sorted(TABLES_DIR.glob("sev_*.csv")):
+        table = pd.read_csv(path, dtype=str)
+        for column in table.columns:
+            held = set(table[column].dropna().str.replace("^.*=", "", regex=True))
+            for code in held & {"side_impact", "sideswipe"}:
+                name = severity_model.CRASH_TYPES[code].lower()
+                meaning = dictionary.TABLES[path.stem].columns[column]
+                assert f"{code}: a {name}" in meaning, (path.stem, column, code)
+                explained.add((path.stem, column))
+    assert {("sev_contrasts", "level"), ("sev_coefficients", "column")} <= explained
 
 
 def test_the_trees_say_that_they_stop_early() -> None:

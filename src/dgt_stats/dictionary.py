@@ -333,13 +333,16 @@ _SEV_SUBSET = Interval(
     "from the delta method on the bootstrap covariance of the subset's coefficients "
     f"({severity_model.N_BOOTSTRAP_STABILITY} resamples)",
 )
+# The one crash type whose code in the severity model's tables is another word than its name.
+_SIDESWIPE = f"sideswipe: a {severity_model.CRASH_TYPES['sideswipe'].lower()}"
 # The severity model's predicted fatal shares for changes of a reference crash
 # (``severity_model._variants``).
 _CONTRAST_COLUMNS = {
     "input": "The circumstance changed from the reference crash (road, crash type, lighting and "
     "so on; users for a road user added).",
-    "level": "The value it is changed to. A pedestrian struck brings a pedestrian, a car off the "
-    "road, an object hit or a fall leaves one vehicle, and rain, hail or snow wets the surface.",
+    "level": f"The value it is changed to ({_SIDESWIPE}). A pedestrian struck brings a "
+    "pedestrian, a car off the road, an object hit or a fall leaves one vehicle, and rain, hail or "
+    "snow wets the surface.",
     "probability": "The model's predicted fatal share for the reference crash with that change "
     "(0 to 1). For a road through a town it is the regression's estimate, in place of which the "
     "published model gives the average fatal share of such roads in the province.",
@@ -3325,7 +3328,7 @@ TABLES: dict[str, Table] = {
         ("sct",),
         {
             "column": "The design column (zone intercepts, province, road, and each input's "
-            "level, common or by zone).",
+            f"level, common or by zone; {_SIDESWIPE}).",
             "group": "intercept, province, road, main (common to all zones) or zone effect.",
             "coefficient": "The penalised coefficient.",
             "bootstrap_se": "Its bootstrap standard error.",

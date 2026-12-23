@@ -616,7 +616,7 @@ def test_the_worked_examples_sit_beside_the_crashes_recorded_like_them(
     assert len(table) == len(nearest)
     outside = []
     for (example, like), row in zip(nearest.iterrows(), table):
-        assert len(row) == 5, example
+        assert len(row) == 6, example
         if example == ("reference", "reference"):
             base = contrasts.iloc[0]
             share, ends = (
@@ -632,11 +632,12 @@ def test_the_worked_examples_sit_beside_the_crashes_recorded_like_them(
             )
             assert row[2] == _ratio(estimate)
         assert row[1] == f"{_fmt_pct(share)} ({100 * ends[0]:.1f}–{_fmt_pct(ends[1])})", example
-        assert row[3] == (
-            f"{_fmt_pct(like.fatal_share)} of {_fmt_int(like.crashes)} "
+        assert row[3] == _fmt_int(like.crashes), example
+        assert row[4] == (
+            f"{_fmt_pct(like.fatal_share)} "
             f"({100 * like.fatal_share_low:.1f}–{_fmt_pct(like.fatal_share_high)})"
         ), example
-        assert row[4] == _fmt_pct(like.model_mean), example
+        assert row[5] == _fmt_pct(like.model_mean), example
         if not like.fatal_share_low <= like.model_mean <= like.fatal_share_high:
             outside.append(example)
     # The two rows whose mean estimate lies outside the recorded interval are named under the table.
@@ -813,7 +814,10 @@ def test_the_model_page_gives_the_coding_limits_of_its_inputs(pages: dict[str, s
         f"and {night.fitted_coded_so.sum()} of the {night.fitted.sum()} between 01:00 and 04:59 "
         "as in daylight." in limit
     )
-    assert "so the reference crash's regional road holds some of them" in limit
+    assert (
+        "so what the model reads as a regional road, as in the reference crash, includes some of "
+        "them" in limit
+    )
     examples = list(severity_model.WORKED_EXAMPLES)
     published = _from_the_reference().loc[examples].ratio
     without = _under(severity_model.WITHOUT_SURFACE_AND_LIGHTING).loc[examples].ratio
