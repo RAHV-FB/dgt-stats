@@ -271,8 +271,8 @@ _SHARE_COLUMNS = {
     "unit": "What is counted: a crash or a person record.",
     "outcome": "The outcome whose share is given.",
     "dimension": "The breakdown the row belongs to (zone, crash type, road user and so on).",
-    "level": "The level of the breakdown: the file's own term, or the English name of a group "
-    "this study has translated or formed; blank where the file leaves the field empty.",
+    "level": "The level of the breakdown: the file's own term, the English name of a group this "
+    "study has translated or formed, or the word blank where the file leaves the field empty.",
     "n": "Units at this level (the denominator of the share).",
     "events": "Units at this level with the outcome (the numerator).",
     "label": "The level in English.",
