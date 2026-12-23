@@ -14,7 +14,15 @@ from types import SimpleNamespace
 import pandas as pd
 from scipy import stats
 
-from dgt_stats import dgt_coding, io_traffic, labels, regions, risk_trends, road_class
+from dgt_stats import (
+    dgt_coding,
+    dgt_places,
+    io_traffic,
+    labels,
+    regions,
+    risk_trends,
+    road_class,
+)
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -650,6 +658,25 @@ def _facts() -> SimpleNamespace:
     later_years = changed_years[1:]
     like_step, changed_step = exercises.loc[like_year], exercises.loc[changed_year]
 
+    # The largest step in the people admitted that one city's records hold within the trend's years
+    # (``dgt_places.trend_step``): the count's trend had the city kept its rate per crash, and the
+    # rise per resident since the base year with the scatter of that trend, on the other terms of
+    # its interval (``risk_trends.risk_index``). The published figures keep the records as they are.
+    city_admissions = read_table("dgt_audit_town_admissions")
+    trend_years = int(hosp_trend_count.first_year), int(hosp_trend_count.last_year)
+    step = dgt_places.trend_step(city_admissions, *trend_years)
+    step_fall = 1 - (step.admitted / step.crashes) / (step.admitted_before / step.crashes_before)
+    people_admitted = panel.hospitalised_30d
+    without_step = dgt_places.trend_without_step(city_admissions, people_admitted, *trend_years)
+    per_resident = latest.loc[("hospitalised_30d", "residents")]
+    step_spread = risk_trends.t_quantile(without_step.df) * math.sqrt(
+        without_step.dispersion
+        * (1 / people_admitted.loc[last] + 1 / people_admitted.loc[base_year])
+    )
+    per_resident_low, per_resident_high = (
+        float(per_resident.ratio_to_base) * math.exp(side * step_spread) for side in (-1, 1)
+    )
+
     # The page and the notes state each of these; stop if the tables stop supporting them.
     checks = {
         "the projection starts the year after the fit ends": pandemic == fit_end + 1,
@@ -1090,6 +1117,17 @@ def _facts() -> SimpleNamespace:
         "each exercise after the change of method is described from its own report": all(
             year in risk_trends.KM_LATER_EXERCISES for year in later_years
         ),
+        "a step in one city's records is part of the yearly fall in the people admitted and of "
+        "the scatter around it": float(hosp_trend_count.trend_annual_change)
+        < without_step.annual_change
+        < 0
+        and without_step.dispersion < float(scatter.loc["hospitalised_30d", "dispersion"])
+        and without_step.df == df_resid,
+        "the rise in the people admitted per resident is within ordinary variation as published, "
+        "and at its edge without that step": float(per_resident.ratio_low_yty)
+        < 1
+        <= per_resident_low
+        < 1.01,
     }
     failed = [name for name, ok in checks.items() if not ok]
     if failed:
@@ -1229,6 +1267,20 @@ def _since_2019(f: SimpleNamespace) -> str:
         "themselves show a change after the pandemic. "
         f"The comparison with {base} asks whether the rate rose; the trend asks whether its fall "
         "went on.</p>"
+    )
+    body += (
+        "<p>Part of that fall is in how the records were made. In "
+        f"{int(f.step.year)} the people admitted per crash in {f.step['name']} city's records drop "
+        f"by {_fmt_pct(f.step_fall, 0)}, while the number of crashes holds "
+        '(<a href="data.html#coding-breaks">coding breaks</a>); had the city kept its rate of '
+        f"{int(f.step.year) - 1}, Spain's admissions would have fallen by "
+        f"{_fmt_pct(-f.without_step.annual_change)} a year rather than "
+        f"{_fmt_pct(-float(f.hosp_trend_count.trend_annual_change))}. The step widens an ordinary "
+        "year's variation too: without it the variance is "
+        f"{_fmt_dec(f.without_step.dispersion)} times what pure chance gives rather than "
+        f"{_fmt_dec(f.scatter.loc['hospitalised_30d', 'dispersion'])}, and the rise per resident "
+        f"since {base} is at the edge of ordinary variation (95% interval "
+        f"{interval(f.per_resident_low, f.per_resident_high)}).</p>"
     )
     return body
 
@@ -1445,18 +1497,19 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"{f.road_years.max():.0f} times the deaths per vehicle-kilometre of motorways and "
         '<span lang="es">autovías</span></h2>'
         "<p>On the networks whose traffic is measured, conventional roads, single and dual "
-        f"carriageway, had {_fmt_dec(f.conventional.deaths_per_bn_km, 2)} deaths per billion "
+        'carriageway, with roads for motor vehicles (<span lang="es">vías para automóviles</span>), '
+        f"had {_fmt_dec(f.conventional.deaths_per_bn_km, 2)} deaths per billion "
         f"vehicle-kilometres in {f.road_year}, and motorways and "
         '<span lang="es">autovías</span> together '
         f"{_fmt_dec(f.motorway.deaths_per_bn_km, 2)}: {f.road_deaths:.2f} times as many (95% "
         f"interval {f.road_low:.2f}–{f.road_high:.2f}, which allows for crashes with several "
         f"deaths but takes the kilometres as exact; those of {f.road_year} are partly "
         f"estimated). Over {int(f.road_years.index.min())}–{int(f.road_years.index.max())} the "
-        f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}. The "
+        f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}.</p><p>The "
         f"{f.road_year} records code far fewer Catalan crashes on numbered roads as on urban "
         f"crossings than those of {f.crossing_before[0]}–{f.crossing_before[-1]}, so that year's "
-        "conventional roads may include some crashes on such crossings "
-        f'(<a href="data.html#coding-{f.road_year}">changes of {f.road_year}</a>).</p>'
+        f'conventional roads may include some (<a href="data.html#coding-{f.road_year}">changes of '
+        f"{f.road_year}</a>).</p>"
     )
 
     body += limitation(
@@ -1474,6 +1527,7 @@ def page_long_run(captions: dict[str, str]) -> str:
             ("longrun_projection_sensitivity", "the projection under other choices"),
             ("longrun_projection_backtest", f"the projection's ranges tried before {f.pandemic}"),
             ("longrun_efficiency", "hypothetical fuel drifts"),
+            ("dgt_audit_town_admissions", "people admitted by city, year and month"),
             ("longrun_km_panel", "interurban deaths, kilometres and road fuel by year"),
             ("longrun_km_check", "trend per measured kilometre, with the fuel check"),
             ("longrun_km_coverage", "interurban deaths on roads the kilometres leave out"),

@@ -394,7 +394,10 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     region = {name: str(index) for index, name in enumerate(data["regions"])}
     road = {name: str(index) for index, name in enumerate(data["roads"])}
     assert "recorded by the police" in caveats()
-    assert "30 days" not in caveats() and "coding breaks" not in caveats()
+    # With no road type or crash type read, no coding of them is named: only the regions whose
+    # records change the towns they cover.
+    assert "30 days" not in caveats() and caveats().count("coding breaks") == 1
+    assert "records change the towns whose crashes they cover" in caveats()
     explorer.select_option('[name="outcome"]', "fatal_share")
     assert "30 days" in caveats() and "not rates per person" in caveats()
     # Spain's urban streets: every region whose records move crashes to or from them is named.
@@ -413,14 +416,25 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     assert "Catalonia's" not in caveats()
     explorer.select_option('[name="region"]', region["Catalonia"])
     assert "when they record none on urban streets" in caveats()
-    # The Basque Country's other roads, both of its years; then Spain's, every region named.
+    # The Basque Country's other roads, each of its years with the road types of that year's moves;
+    # then Spain's, every region named.
     explorer.select_option('[name="region"]', region["Basque Country"])
     explorer.select_option('[name="road"]', road["Other roads"])
-    years = sorted(set(moves[moves.community == "Basque Country"].year))
-    assert (
-        "The Basque Country's records move crashes between conventional roads and other roads in "
-        + " and ".join(str(year) for year in years)
-    ) in caveats()
+    basque = moves[moves.community == "Basque Country"]
+    phrases = [
+        "between "
+        + _listed(
+            [
+                label.lower()
+                for key, label in crash_cells.ROAD_TYPES.items()
+                if key in {*rows.road_group, *rows.partner}
+            ]
+        )
+        + f" in {year}"
+        for year, rows in basque.groupby("year")
+    ]
+    assert len(set(phrases)) > 2
+    assert f"The Basque Country's records move crashes {', and '.join(phrases)} (" in caveats()
     explorer.select_option('[name="region"]', "all")
     for group in ("other", "conventional"):
         explorer.select_option('[name="road"]', road[crash_cells.ROAD_TYPES[group]])
@@ -454,9 +468,10 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     assert (
         f"The Basque Country's records hold {fall['fall']}% fewer crashes in towns in "
         f"{fall['year']} than the year before, {fall['where']}, while their interurban crashes "
-        "hold steady; nothing in them says whether the fall is in crashes or in their recording"
-        in caveats()
-    )
+        f"hold steady. Part of the fall is in the recording: {fall['recording']}. It is not read "
+        f"as a change in safety (changes of {fall['year']})."
+    ) in caveats()
+    assert "Donostia/San Sebastián's records hold no crash in towns in July" in fall["recording"]
     assert fall["where"] == "all of it in Vitoria-Gasteiz, Donostia/San Sebastián and Bilbao"
     assert "Catalonia's records" not in caveats()
     assert explorer.query_selector(f'[data-caveats] a[href="data.html#coding-{fall["year"]}"]')
@@ -466,7 +481,7 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     explorer.select_option('[name="road"]', "all")
     explorer.select_option('[name="by"]', "region")
     assert "Basque Country's records" in caveats()
-    for moved in ("move crashes", "ring roads", "coding breaks"):
+    for moved in ("move crashes", "ring roads"):
         assert moved not in caveats(), moved
     # Barcelona's ring roads coded as urban roads move crashes between road types, so they are
     # named where a road type is chosen and the Catalan records are in the selection.
@@ -738,7 +753,8 @@ def test_the_crash_explorer_says_when_no_crash_is_counted_and_which_coding_empti
     _show(explorer, data, region="Catalonia", type="Animal struck")
     assert NOTHING_COUNTED not in _explorer_result(explorer)
     # And their urban streets of the year in which they code none.
-    (none_year,) = [move["year"] for move in data["breaks"] if move["none"]]
+    (none_move,) = [move for move in data["breaks"] if move["none"]]
+    none_year = none_move["year"]
     _show(
         explorer,
         data,
@@ -749,8 +765,9 @@ def test_the_crash_explorer_says_when_no_crash_is_counted_and_which_coding_empti
     )
     assert NOTHING_COUNTED in _explorer_result(explorer)
     assert _caveats(explorer) == [
-        "Catalonia's records move crashes between urban streets and other roads in "
-        f"{none_year}, when they record none on urban streets (coding breaks)."
+        "Catalonia's records move crashes between "
+        + _listed([data["roads"][road].lower() for road in none_move["roads"]])
+        + f" in {none_year}, when they record none on urban streets (coding breaks)."
     ]
     # By region, an empty selection is empty under any region: a year in which every crash has its
     # road type or its crash type recorded.
@@ -786,7 +803,11 @@ def test_the_crash_explorer_names_a_coding_only_in_the_years_selected(explorer) 
         for start, end in ((first, last), (first, first + 1), (last - 1, last), (last, last)):
             _show(explorer, data, road=road, first=str(start), last=str(end))
             expected = moved(road, range(start, end + 1))
-            notes = [note for note in _caveats(explorer) if "(coding breaks)" in note]
+            notes = [
+                note
+                for note in _caveats(explorer)
+                if "(coding breaks)" in note and TOWNS_COVERED not in note
+            ]
             assert len(notes) == (1 if expected else 0), (road, start, end, notes)
             if len(expected) > 1:
                 assert notes[0].startswith(several), (road, start, end)
@@ -809,6 +830,15 @@ def test_the_crash_explorer_names_a_coding_only_in_the_years_selected(explorer) 
     assert madrid in _caveats(explorer)
     _show(explorer, data, road="Motorways", first=str(last), last=str(last), region="Madrid")
     assert madrid in _caveats(explorer)
+    # The records move them out in one year and back in the next: both are named, and the first
+    # alone in a selection that ends with it.
+    _show(explorer, data, road="Motorways", region="Madrid")
+    both = madrid.replace(f"in {last}", f"in {last - 1} and {last}")
+    assert both in _caveats(explorer)
+    _show(
+        explorer, data, road="Motorways", first=str(last - 2), last=str(last - 1), region="Madrid"
+    )
+    assert madrid.replace(f"in {last}", f"in {last - 1}") in _caveats(explorer)
     # Barcelona's ring roads and the Basque fall in crashes in towns: only with their year.
     (rondes,), (fall,) = data["recodings"]["rondes"], data["recodings"]["basque"]
     for choice, text, year in (
@@ -824,7 +854,74 @@ def test_the_crash_explorer_names_a_coding_only_in_the_years_selected(explorer) 
     # A crash with no road type or crash type recorded is in no coding of them.
     for choice in (dict(road="Not recorded"), dict(type="Not recorded")):
         _show(explorer, data, **choice)
-        assert len(_caveats(explorer)) == 1, choice
+        notes = [note for note in _caveats(explorer) if TOWNS_COVERED not in note]
+        assert len(notes) == 1, choice
+
+
+# What each note on the towns whose crashes the records cover holds.
+TOWNS_COVERED = "records change the towns whose crashes they cover"
+
+
+def test_the_crash_explorer_names_the_changes_in_the_towns_covered(explorer) -> None:
+    import pandas as pd
+
+    from dgt_stats import dgt_places, regions
+
+    data = _explorer_data()
+    moves = dgt_places.region_moves(
+        pd.read_csv(REPORTS_DIR / "tables" / "dgt_audit_town_coverage.csv")
+    )
+
+    def notes() -> list[str]:
+        return [note for note in _caveats(explorer) if TOWNS_COVERED in note]
+
+    # Spain's crashes of every year: each region with its years, and no other region.
+    _show(explorer, data)
+    named = [
+        f"{regions.possessive(name)} in {_listed([str(year) for year in rows.year])}"
+        for name, rows in moves.groupby("community")
+    ]
+    assert len(named) > 2
+    assert notes() == [
+        f"Some regions' {TOWNS_COVERED} from one year to the next: {', '.join(named[:-1])}, and "
+        f"{named[-1]}. Crashes in towns there, and in Spain as a whole, are not comparable across "
+        "those years (coding breaks)."
+    ]
+    assert explorer.query_selector('[data-caveats] a[href="data.html#coding-breaks"]')
+    # Each region alone: through which towns, by how much and against which year, and no note for
+    # a region whose crashes in towns do not move by a tenth through the towns covered.
+    for name in data["regions"]:
+        _show(explorer, data, region=name)
+        rows = list(moves[moves.community == name].itertuples())
+        if not rows:
+            assert notes() == [], name
+            continue
+        owner = regions.possessive(name)
+        through = [
+            f"through {_listed(row.towns)}, crashes in towns "
+            f"{'rise' if row.moved > 0 else 'fall'} by {abs(row.moved):,} in {row.year}, "
+            f"{100 * abs(row.share):.0f}% of those of {row.year - 1}"
+            for row in rows
+        ]
+        years = "those years" if len(rows) > 1 else "that year"
+        assert notes() == [
+            f"{owner[0].upper()}{owner[1:]} {TOWNS_COVERED}: {'; and '.join(through)}. Crashes in "
+            f"towns there are not comparable across {years} (coding breaks)."
+        ]
+    # A selection of one region in which the change plays no part names none: it holds neither the
+    # change's year nor the one before, or a road type other than the towns' streets alone.
+    (island,) = moves[moves.community == "Canary Islands"].itertuples()
+    for first, last, shown in (
+        (island.year - 1, island.year - 1, True),
+        (island.year, island.year, True),
+        (island.year - 3, island.year - 2, False),
+        (island.year + 1, data["years"][-1], False),
+    ):
+        _show(explorer, data, region="Canary Islands", first=str(first), last=str(last))
+        assert bool(notes()) == shown, (first, last)
+    for road in data["roads"]:
+        _show(explorer, data, region="Canary Islands", road=road)
+        assert bool(notes()) == (road == "Urban streets"), road
 
 
 def test_the_crash_explorer_gives_not_recorded_its_noun(explorer) -> None:

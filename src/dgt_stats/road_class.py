@@ -134,12 +134,10 @@ OTHER_ROAD_TYPES = {
 }
 # DGT's code for a road it records only as "other".
 OTHER_ROAD_TYPE = 14
-# A road's name with a number, anywhere in Spain: letters and a number in Arabic numerals (N-634,
-# BI-637, LU-P-1601, RM-E22, or a name written without its hyphen) or Roman ones (N-II, AS-I).
-# Names without a number ("No inventariada", "S/D", a track's name) do not match. It describes the
-# crashes outside the two classes in :func:`other_roads`; it decides no crash's coverage, which
-# :func:`dgt_coding.on_measured_network` alone decides.
-NUMBERED_NAME = r"^[A-Z]{1,4}(?:-[A-Z]{1,2}-?|-)?[0-9]|^[A-Z]{1,4}-[IVX]+[A-Z]?$"
+# A road's name with a number, anywhere in Spain, by the one pattern of ``dgt_coding``. Here it
+# describes the crashes outside the two classes in :func:`other_roads`; it decides no crash's
+# coverage, which :func:`dgt_coding.on_measured_network` alone decides.
+NUMBERED_NAME = dgt_coding.NUMBERED_NAME
 
 CRASH_COLUMNS = [
     "ANYO",

@@ -17,8 +17,8 @@ comparison (:mod:`dgt_stats.source_profile`):
 * **road type** (:func:`coding_by_region`, ``gen_coding_by_region``): the use of road-type codes 5,
   6 and 14 by year, for Catalonia and the rest of Spain;
 * **road groups** (:func:`road_group_breaks`, ``dgt_audit_road_breaks``): the years in which one
-  region's records move crashes from one road group to another while the total of the zone
-  changes much less;
+  region's records move crashes from one road group to another, read on each group's share of its
+  zone's crashes;
 * **places** (:func:`place_coding`, ``dgt_audit_place_coding``): each crash-type code, the
   urban-motorway zone and some missing-value codes by year, in the places whose records code them
   their own way (Barcelona city, the rest of Catalonia, the Basque Country, Madrid city and
@@ -29,11 +29,16 @@ comparison (:mod:`dgt_stats.source_profile`):
   with a death or a hospital admission within 24 hours (16 of the 25 crashes so coded, as many as
   the file's falls in the city) and code 19 to most other falls, and from the next year give
   "other crash type" almost only to crashes without such an outcome
-  (:func:`city_coding`, ``dgt_audit_city_coding``); and the years in which some of those records
-  code the crash type their own way (:func:`crash_type_regimes`), which the crash explorer names;
+  (:func:`city_coding`, ``dgt_audit_city_coding``, which also counts the crashes in the dark that
+  the city's records move from one lighting code to another in 2017); and the years in which some of
+  those records code the crash type their own way (:func:`crash_type_regimes`), which the crash
+  explorer names;
 * **outcome** (:func:`outcome_recording`, ``dgt_audit_outcome_recording``): each field's
   unrecorded share among fatal and other crashes, in Catalonia and the rest of Spain, overall and
   within the street and interurban zones.
+
+What the records hold of each place from year to year is read in :mod:`dgt_stats.dgt_places`: a
+town's crashes, a city's people admitted to hospital, and the jumps in the codes of every field.
 
 A cell where the field does not apply is not unrecorded (:func:`statuses`): a 998 "No aplica"
 code, an empty fog or wind field, and an empty or 999 junction type or right-of-way flag in a
@@ -53,15 +58,16 @@ the crash's circumstances (:func:`placeholder_records`), which count as deaths a
 finds each change: the streets coded "other", the State's roads coded off the measured networks
 (:func:`state_roads_coded_other`), a region's one-year recoding of its roads' owner
 (:func:`owner_recodes`), the records with placeholders for the crash's circumstances in any
-province (:func:`placeholder_pattern`) and the island code 0; :func:`urban_crossing_falls` reads,
-year by year, the Catalan records' share of crashes on numbered roads coded as on urban crossings.
-:func:`detector_checks` holds each detector, and the junction flag's, to the province-years it is
-expected to find, and :func:`basque_town_falls` flags the years whose Basque crashes in towns fall
-far more than their interurban ones, a caveat that stops nothing. No rule finds the rise of 2025 in
-the Catalan crashes on roads the records do not name, which :func:`recodings_by_year` counts. The
-detector table counts the placeholder records apart from the crashes, and the table of recodings
-leaves them out of every count of crashes but its total of records; the other audit tables describe
-how DGT codes its records, and count its records as published, the placeholder records among them.
+province (:func:`placeholder_pattern`), the island code 0 and the visibility code that stands for
+"unknown"; :func:`urban_crossing_falls` reads, year by year, the Catalan records' share of crashes
+on numbered roads coded as on urban crossings. :func:`detector_checks` holds each detector, and the
+junction flag's, to the province-years it is expected to find, and :func:`basque_town_falls` flags
+the years whose Basque crashes in towns fall far more than their interurban ones, a caveat that
+stops nothing. No rule finds the rise of 2025 in the Catalan crashes on roads the records do not
+name, which :func:`recodings_by_year` counts. The detector table counts the placeholder records
+apart from the crashes, and the table of recodings leaves them out of every count of crashes but its
+total of records; the other audit tables describe how DGT codes its records, and count its records
+as published, the placeholder records among them.
 """
 
 from __future__ import annotations
@@ -124,8 +130,8 @@ OUTCOMES = ("TOTAL_MU24H", "TOTAL_HG24H", "TOTAL_MU30DF", "TOTAL_HG30DF", "TOTAL
 
 
 def read() -> pd.DataFrame:
-    columns = ["ANYO", "ID_ACCIDENTE", "COD_PROVINCIA", "COD_MUNICIPIO", *CANDIDATES, *OUTCOMES]
-    return pd.read_parquet(DGT_PROCESSED_CRASHES, columns=columns)
+    keys = ["ANYO", "MES", "ID_ACCIDENTE", "COD_PROVINCIA", "COD_MUNICIPIO"]
+    return pd.read_parquet(DGT_PROCESSED_CRASHES, columns=[*keys, *CANDIDATES, *OUTCOMES])
 
 
 def presence_field(column: str) -> bool:
@@ -170,12 +176,15 @@ def statuses(frame: pd.DataFrame, columns: tuple[str, ...] = CANDIDATES) -> pd.D
     field (:data:`JUNCTION_FIELDS`) in a crash NUDO places away from a junction does not apply. A
     junction field with a recorded value stays observed wherever NUDO places the crash, and a crash
     with no NUDO value keeps its junction fields as they are. NUDO is read as ``frame`` holds it.
+    A code that says "unknown" only in some province-years (``codes.coded_unknown_otherwise``) is
+    read so where ``frame`` gives the province and the year.
     """
+    provinces, years = frame.get("COD_PROVINCIA"), frame.get("ANYO")
     nudo = pd.to_numeric(frame["NUDO"], errors="coerce")
     away = nudo.notna() & nudo.ne(junction_code())
     out = {}
     for column in columns:
-        status = codes.status(column, frame[column]).astype(str)
+        status = codes.status(column, frame[column], provinces, years).astype(str)
         if presence_field(column):
             status = status.replace("empty", "observed")
         if column in JUNCTION_FIELDS:
@@ -386,6 +395,10 @@ def regional_recording(
     recorded for it. For the junction fields the spread is also given without the province-years
     whose junction flag reads inverted (:func:`junction_coding`), where crashes away from a
     junction count as unrecorded junction crashes; the criterion is read on every province-year.
+
+    The three provinces with the highest share are named with any that tie with the third, and only
+    where the share is above zero, and the Catalan ones among the five highest are counted only
+    above the sixth share, so that a tie names and counts no province by the order of the sort.
     """
     province = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").astype(int)
     sizes = province.value_counts()
@@ -398,7 +411,9 @@ def regional_recording(
         applies = status[column].ne("not_applicable")
         unrecorded = status[column].isin(UNRECORDED)[applies]
         by_province = unrecorded.groupby(province[applies]).mean().loc[large]
-        top = by_province.sort_values(ascending=False)
+        top = by_province.sort_index().sort_values(ascending=False, kind="stable")
+        named = top[(top > 0) & (top >= top.iloc[min(2, len(top) - 1)])]
+        above_sixth = top[top > top.iloc[5]] if len(top) > 5 else top
         spread = float(by_province.max() - by_province.min())
         consistent_max = consistent = np.nan
         if column in JUNCTION_FIELDS:
@@ -418,10 +433,13 @@ def regional_recording(
                 "province_max_without_inverted_junction_years": consistent_max,
                 "province_spread_without_inverted_junction_years": consistent,
                 "highest_provinces": "; ".join(
-                    f"{names.get(str(p), p)} {v:.0%}" for p, v in top.head(3).items()
+                    f"{names.get(str(p), p)} {v:.0%}"
+                    if v >= 0.005
+                    else f"{names.get(str(p), p)} {v:.2%}"
+                    for p, v in named.items()
                 ),
                 "catalan_provinces_in_top_five": int(
-                    top.head(5).index.isin(CATALAN_PROVINCES).sum()
+                    above_sixth.index.isin(CATALAN_PROVINCES).sum()
                 ),
                 "provinces_compared": int(len(by_province)),
                 "comparable_across_provinces": spread <= MAX_REGIONAL_SPREAD,
@@ -469,17 +487,22 @@ NETWORK_OWNERS = (STATE_OWNER, REGIONAL_OWNER, PROVINCIAL_OWNER)
 # match.
 NUMBERED_ROAD = r"^(?:A|AP|N|LL|C|B|BV|BP|GI|GIV|GIP|L|LV|LP|T|TV|TP)-[0-9IVX]"
 # The roads named as the State's motorways and national roads (A-, AP- and N-). Most are the
-# State's, but not all: the records code no crash on the N-150, and few on the N-141 and N-152 or on
-# the old sections with a letter after the number (N-340A), as on the State's roads, and the State's
+# State's, but not all: of the Catalan interurban crashes of 2016-2025 the records code one of 241
+# on the N-150, 17 of 41 on the N-152 and 78 of 1,060 on the old sections of N- roads with a letter
+# after the number (such as the N-141C and the N-340A) as on the State's roads, and the State's
 # roads in Catalonia include others (B-23, B-30, T-11, LL-11 and the B-10 and B-20 outside Barcelona
 # city). These names only count the owner codes of :func:`recodings_by_year`; they decide no
 # crash's owner or network.
 STATE_NAMED_ROAD = r"^(?:A|AP|N)-[0-9IVX]"
 # The Generalitat's basic network, the C- roads.
 GENERALITAT_ROAD = r"^C-[0-9]"
-# A numbered road's name anywhere in Spain: letters, a hyphen and a number. It counts the crashes
-# on named roads outside Catalonia in :func:`recodings_by_year` only.
-NUMBERED_NAME = r"^[A-Z]{1,4}-[0-9IVX]"
+# A road's name with a number, anywhere in Spain: letters and a number in Arabic numerals (N-634,
+# BI-637, LU-P-1601, RM-E22, or a name written without its hyphen) or Roman ones (N-II, AS-I).
+# Names without a number ("No inventariada", "S/D", a track's name) do not match. The one pattern
+# for a numbered road of any region: the counts of :func:`recodings_by_year` and
+# :func:`detector_table` and ``road_class.numbered_name`` read it. It decides no crash's network,
+# which :func:`on_measured_network` alone decides.
+NUMBERED_NAME = r"^[A-Z]{1,4}(?:-[A-Z]{1,2}-?|-)?[0-9]|^[A-Z]{1,4}-[IVX]+[A-Z]?$"
 
 # Barcelona city (INE municipality code, as the model reads it) and its rondes, the ring roads B-10
 # and B-20.
@@ -931,8 +954,9 @@ def basque_town_falls(recodings: pd.DataFrame) -> list[dict[str, Any]]:
     crashes in towns (``urban``) and on interurban roads (``interurban``), those of each capital
     (``capitals``, by name, :data:`BASQUE_CAPITALS`) and of the three together
     (``capitals_total``), those of the other Basque towns (``rest``) and Spain's crashes in towns
-    (``spain_urban``). Nothing in the records says whether such a fall is in crashes or in their
-    recording, so it is caveated, not read as a change in safety."""
+    (``spain_urban``). Such a fall is caveated, not read as a change in safety: part of it can be in
+    the recording, as the capitals' months and the crashes with a death or an admission among them
+    show (``dgt_places.fall_recording``)."""
     table = recodings.set_index("year").sort_index()
     urban = table.basque_urban_crashes / table.basque_urban_crashes.shift() - 1
     interurban = table.basque_interurban_crashes / table.basque_interurban_crashes.shift() - 1
@@ -1036,6 +1060,9 @@ OWNER_RECODE_YEARS = 3
 # The share of the crashes outside the island provinces above which a year's records give the
 # island code 0 there (:func:`detector_checks`).
 ISLAND_ZERO_SHARE = 0.01
+# The restricted visibility, whose code for other restrictions says "unknown" in some province-years
+# (``codes.UNKNOWN_BY_OTHER_CODE``).
+VISIBILITY = "VISIB_RESTRINGIDA_POR"
 
 DETECTOR_COLUMNS = [
     "ANYO",
@@ -1047,6 +1074,7 @@ DETECTOR_COLUMNS = [
     "CARRETERA",
     "TITULARIDAD_VIA",
     "TIPO_VIA",
+    VISIBILITY,
     *PLACEHOLDER_FIELDS,
     "TOTAL_MU24H",
     "TOTAL_MU30DF",
@@ -1061,8 +1089,9 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     checked, on every year of the records.
 
     * ``street_crashes`` in the street zone, ``street_coded_other`` those coded road type 14,
-      "other", and ``street_read_as_street`` those ``features.streets_coded_other`` reads as urban
-      streets (``streets_coded_other``: the province-year codes its streets so);
+      "other", ``street_read_as_street`` those ``features.streets_coded_other`` reads as urban
+      streets (``streets_coded_other``: the province-year codes its streets so), and
+      ``street_owner_not_specified`` those whose road's owner is "not specified" (999);
     * ``state_road_crashes``, the interurban crashes on roads named A-, AP- or N-
       (:data:`STATE_NAMED_ROAD`), ``state_road_coded_state`` those coded as the State's,
       ``state_road_coded_off`` those coded off the measured networks (a municipality's, another
@@ -1077,7 +1106,11 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     * ``placeholder_records``, the records with placeholders for the crash's circumstances in any
       province (:func:`placeholder_pattern`), and ``placeholder_single``, those with one victim, one
       death and one vehicle;
-    * ``island_zero`` and ``island_empty``, the crashes whose island field is 0 or empty.
+    * ``island_zero`` and ``island_empty``, the crashes whose island field is 0 or empty;
+    * ``visibility_other``, ``visibility_unknown`` and ``visibility_not_specified``, the crashes
+      whose restricted visibility is "other restrictions" (17), "unknown" (18) and "not specified"
+      (999), and ``visibility_other_unknown``, whether the province-year gives the first code to so
+      many of its crashes that it is read as "unknown" (``codes.coded_unknown_otherwise``).
 
     Interurban is as the study reads it (:func:`read_as_interurban`). The records with placeholders
     count only in their own columns, in every province: ``crashes`` and every other count of
@@ -1092,6 +1125,7 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     owner = pd.to_numeric(frame.TITULARIDAD_VIA, errors="coerce")
     island = pd.to_numeric(frame.ISLA, errors="coerce")
     deaths = pd.to_numeric(frame.TOTAL_MU30DF, errors="coerce").fillna(0)
+    visibility = pd.to_numeric(frame[VISIBILITY], errors="coerce")
     placeholders = placeholder_pattern(frame).to_numpy(dtype=bool)
     crashes = ~placeholders
     interurban = read_as_interurban(frame).to_numpy(dtype=bool) & crashes
@@ -1122,6 +1156,8 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             & road.eq(features.OTHER_ROAD_CODE).fillna(False).to_numpy(dtype=bool),
             "street_read_as_street": features.streets_coded_other(frame).to_numpy(dtype=bool)
             & crashes,
+            "street_owner_not_specified": street
+            & owner.eq(codes.NOT_SPECIFIED_CODE).fillna(False).to_numpy(dtype=bool),
             "state_road_crashes": state,
             "state_road_coded_state": state
             & owner.eq(STATE_OWNER).fillna(False).to_numpy(dtype=bool),
@@ -1135,6 +1171,18 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             "placeholder_single": placeholders & single,
             "island_zero": island.eq(0).fillna(False).to_numpy(dtype=bool) & crashes,
             "island_empty": frame.ISLA.isna().to_numpy() & crashes,
+            **{
+                f"visibility_{name}": visibility.eq(code).fillna(False).to_numpy(dtype=bool)
+                & crashes
+                for name, code in (
+                    ("other", codes.UNKNOWN_BY_OTHER_CODE[VISIBILITY]),
+                    ("unknown", codes.EXPLICIT_UNKNOWN[VISIBILITY]),
+                    ("not_specified", codes.NOT_SPECIFIED_CODE),
+                )
+            },
+            "visibility_other_unknown": codes.coded_unknown_otherwise(
+                VISIBILITY, frame[VISIBILITY], frame.COD_PROVINCIA, frame.ANYO
+            ).to_numpy(dtype=bool),
         }
     )
     out = parts.groupby(["province", "year"]).sum().astype(int).reset_index()
@@ -1145,6 +1193,7 @@ def detector_table(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     out["name_rule"] = out.province.map(read.gt(0)).astype(bool)
     out = out.drop(columns="read_by_name")
     out["streets_coded_other"] = out.street_read_as_street > 0
+    out["visibility_other_unknown"] = out.visibility_other_unknown > 0
     out["state_roads_coded_other"] = out.state_road_coded_off > (
         STATE_ROADS_OFF_SHARE * out.state_road_crashes
     )
@@ -1281,7 +1330,9 @@ def detector_checks(
     outside those provinces lasting one year (2019); the records with placeholders for the crash's
     circumstances, counted in every province (:func:`placeholder_pattern`), all Catalan, each one
     victim, dead after the first day, in one vehicle, from one year to the last (2025: 11 in
-    Barcelona and 3 in Girona); and the island code 0 on more than 1% of the crashes outside the
+    Barcelona and 3 in Girona); the visibility code for other restrictions in place of the one for
+    "unknown" in the four Catalan provinces together, in years in which they give no crash the
+    latter (2021 and 2023-2025); and the island code 0 on more than 1% of the crashes outside the
     island provinces, the rondes of Barcelona coded as urban roads and the Catalan records' fall
     in crashes on numbered roads coded as on urban crossings (:func:`urban_crossing_falls`), each
     from one year to the last (2025)."""
@@ -1295,6 +1346,8 @@ def detector_checks(
     catalan_state_years = sorted({int(y) for y in catalan_state.year})
     recodes = owner_recodes(table)
     holders = table[table.placeholder_records > 0]
+    other_unknown = table[table.visibility_other_unknown.astype(bool)]
+    usual = table[table.province.isin(catalan) & ~table.visibility_other_unknown.astype(bool)]
     rec = recodings.set_index("year").sort_index()
     zero_share = rec.island_zero_mainland / rec.mainland_crashes
     zero_years = [int(y) for y in zero_share.index[zero_share > ISLAND_ZERO_SHARE]]
@@ -1331,6 +1384,15 @@ def detector_checks(
         and set(holders.province) <= catalan
         and int(holders.placeholder_single.sum()) == int(holders.placeholder_records.sum())
         and _run_to_last(sorted({int(y) for y in holders.year}), last),
+        "the visibility code for other restrictions stands for 'unknown' in the four Catalan "
+        "provinces together, in years in which they give no crash the code for 'unknown', which "
+        "most of their crashes have in the other years, and in no other province-year": set(
+            other_unknown.province
+        )
+        == catalan
+        and len(other_unknown) == len(catalan) * other_unknown.year.nunique()
+        and int(other_unknown.visibility_unknown.sum()) == 0
+        and bool((usual.visibility_unknown > usual.crashes / 2).all()),
         "the island field carries the code 0 on more than 1% of the crashes outside the island "
         "provinces from one year to the last, and on fewer before": _run_to_last(zero_years, last),
         "the records code Barcelona's rondes as urban roads from one year to the last": (
@@ -1381,14 +1443,17 @@ def coding_by_region() -> pd.DataFrame:
     return out.reset_index().astype({c: int for c in out.columns})
 
 
-# A road group whose crashes in one region and zone change sharply from one year to the next while
-# the zone's total moves much less, and the zone's other groups move the other way, has had
-# crashes moved into it or out of it by the coding. The thresholds: a change of at least this many
-# crashes and this share of the group's crashes the year before; the zone's total changing by
-# less than half as much; and the other groups changing the other way by at least half as much
-# together.
+# A region's records move crashes into or out of a road group where the group's crashes and its
+# share of its zone's crashes both change from one year to the next, the same way, by at least this
+# share of the year before and by at least this many crashes (the share's change at the later year's
+# total). Reading the share sets aside a change in the zone's crashes as a whole, and reading the
+# count a change in the zone's other groups alone.
 MIN_BREAK_CRASHES = 150
 MIN_BREAK_SHARE = 0.4
+# The numbered roads named beside such a move are those whose crashes in the group change the same
+# way by at least this many, while the share of the road's own crashes that the group holds changes
+# by at least ``MIN_BREAK_SHARE``.
+MIN_ROAD_CRASHES = 50
 
 
 def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
@@ -1398,21 +1463,23 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     (``ZONA_AGRUPADA``), road group (``derive.ROAD_GROUP_BY_TYPE``, the crash explorer's road
     types) and year; a crash with no road type is left out. Within one community and zone, a
     group's change between two consecutive years is flagged by the rule of
-    :data:`MIN_BREAK_CRASHES` and :data:`MIN_BREAK_SHARE`. Comparing groups within a zone keeps a
-    move between groups apart from a change in the zone's crashes as a whole.
+    :data:`MIN_BREAK_CRASHES` and :data:`MIN_BREAK_SHARE`, read on its crashes and on its share of
+    the zone's.
 
     One row per flagged group and year: the community, the zone, the year, the group with its
     crashes the year before and that year, the group that moved most the other way (the partner)
-    with its crashes, and the zone's crashes.
+    with its crashes, the zone's crashes, and the numbered roads recoded with it
+    (:data:`MIN_ROAD_CRASHES`), each with its crashes in the group the year before and that year.
+    The partner is the group whose crashes moved most the other way or, where none did, the one
+    whose share of the zone's crashes did.
     """
     if frame is None:
-        frame = pd.read_parquet(
-            DGT_PROCESSED_CRASHES, columns=["ANYO", "COD_PROVINCIA", "ZONA_AGRUPADA", "TIPO_VIA"]
-        )
+        columns = ["ANYO", "COD_PROVINCIA", "ZONA_AGRUPADA", "TIPO_VIA", "CARRETERA"]
+        frame = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=columns)
     counted = pd.DataFrame(
         {
             "community": regions.community(frame.COD_PROVINCIA).astype(str),
-            "zone": pd.to_numeric(frame.ZONA_AGRUPADA, errors="coerce").map(derive.ZONE_BY_CODE),
+            "zone": derive.zone(frame.ZONA_AGRUPADA),
             "road_group": derive.road_group(frame.TIPO_VIA),
             "year": pd.to_numeric(frame.ANYO, errors="coerce").astype(int),
         }
@@ -1422,6 +1489,8 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
         .size()
         .unstack("year", fill_value=0)
     )
+    numbered = _named(frame, NUMBERED_NAME).loc[counted.index]
+    roads = counted[numbered].assign(road=_road_names(frame).loc[counted.index][numbered])
     years = sorted(counts.columns)
     rows = []
     for (community, zone), part in counts.groupby(level=["community", "zone"]):
@@ -1429,16 +1498,18 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
         total = part.sum()
         for before, after in zip(years, years[1:]):
             change = part[after] - part[before]
-            zone_change = abs(int(total[after] - total[before]))
-            for group, moved in change.items():
-                size = abs(int(moved))
-                if size < max(MIN_BREAK_CRASHES, MIN_BREAK_SHARE * part.at[group, before]):
-                    continue
-                others = change.drop(index=group)
-                opposite = others[others * moved < 0].abs()
-                if zone_change >= size / 2 or opposite.sum() < size / 2:
-                    continue
-                partner = str(opposite.idxmax())
+            # The crashes each group would have at the share of the zone's it had the year before,
+            # and its change from them.
+            at_share = part[before] * total[after] / total[before]
+            moved = part[after] - at_share
+            large = (change.abs() >= MIN_BREAK_CRASHES) & (moved.abs() >= MIN_BREAK_CRASHES)
+            sharp = (change.abs() >= MIN_BREAK_SHARE * part[before]) & (
+                moved.abs() >= MIN_BREAK_SHARE * at_share
+            )
+            for group in change.index[large & sharp & (change * moved > 0)]:
+                by_count = -change.drop(index=group) * np.sign(change[group])
+                by_share = -moved.drop(index=group) * np.sign(change[group])
+                partner = str((by_count if by_count.max() > 0 else by_share).idxmax())
                 rows.append(
                     {
                         "community": community,
@@ -1452,6 +1523,13 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
                         "partner_after": int(part.at[partner, after]),
                         "zone_before": int(total[before]),
                         "zone_after": int(total[after]),
+                        "roads": _recoded_roads(
+                            roads[roads.community.eq(community) & roads.zone.eq(zone)],
+                            str(group),
+                            int(before),
+                            int(after),
+                            float(np.sign(change[group])),
+                        ),
                     }
                 )
     columns = [
@@ -1466,9 +1544,46 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
         "partner_after",
         "zone_before",
         "zone_after",
+        "roads",
     ]
     out = pd.DataFrame(rows, columns=columns)
     return out.sort_values(["community", "year", "zone", "road_group"]).reset_index(drop=True)
+
+
+def _recoded_roads(roads: pd.DataFrame, group: str, before: int, after: int, sign: float) -> str:
+    """The numbered roads whose crashes the records recode into (``sign`` 1) or out of (-1) a road
+    group between two years (:data:`MIN_ROAD_CRASHES`), each with its crashes in the group in the
+    two years, the largest change first: "M-40 (237 to 4); M-45 (77 to 0)"."""
+    both = roads[roads.year.isin([before, after])]
+    crashes = both.groupby(["road", "year"]).size().unstack("year", fill_value=0)
+    crashes = crashes.reindex(columns=[before, after], fill_value=0)
+    inside = both[both.road_group.eq(group)].groupby(["road", "year"]).size()
+    inside = inside.unstack("year", fill_value=0).reindex(
+        index=crashes.index, columns=[before, after], fill_value=0
+    )
+    change = (inside[after] - inside[before]) * sign
+    share = (inside[after] / crashes[after] - inside[before] / crashes[before]) * sign
+    found = change[(change >= MIN_ROAD_CRASHES) & (share >= MIN_BREAK_SHARE)]
+    order = found.sort_values(ascending=False, kind="stable").index
+    return "; ".join(
+        f"{road} ({int(inside.at[road, before])} to {int(inside.at[road, after])})"
+        for road in order
+    )
+
+
+RECODED_ROAD = re.compile(r"(?P<road>[^;()]+?) \((?P<before>\d+) to (?P<after>\d+)\)")
+
+
+def recoded_roads(row: pd.Series) -> list[tuple[str, int, int]]:
+    """The numbered roads recoded with a row of :func:`road_group_breaks`'s table, each with its
+    crashes in the row's road group the year before and that year; none where the cell is empty."""
+    cell = row.roads
+    if not isinstance(cell, str):
+        return []
+    return [
+        (found["road"].strip(), int(found["before"]), int(found["after"]))
+        for found in RECODED_ROAD.finditer(cell)
+    ]
 
 
 # --------------------------------------------------------------------------------- regional codes
@@ -1610,6 +1725,10 @@ CITY_PROVINCE = 8
 # The crash-type codes the city table counts: the overturn on the carriageway (the code the Catalan
 # records give the falls), the run-off to the right of another kind and "other crash type".
 CITY_CODES = (9, 19, 20)
+# DGT's lighting codes for a crash in the dark on a road with artificial light: with the light on,
+# and with it not on. Barcelona city's records give most of their crashes in the dark the first
+# until one month, and the second from then on.
+DARK_LIT, DARK_NOT_LIT = 4, 5
 
 
 def city_coding(frame: pd.DataFrame) -> pd.DataFrame:
@@ -1623,23 +1742,37 @@ def city_coding(frame: pd.DataFrame) -> pd.DataFrame:
     ``cat_file_falls`` matches where the city's records give its falls with such an outcome that
     code (``falls_match``). The SCT file holds only the crashes with such an outcome, and covers
     2016-2023.
+
+    ``dark_lit`` and ``dark_not_lit`` count the city's crashes in the dark on a road with artificial
+    light, with the light on (lighting code 4) and not on (code 5), ``dark_lit_months`` the months
+    from January in which the first outnumber the second, and ``spain_dark_not_lit`` all of Spain's
+    crashes with the second.
     """
     province = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce")
     municipality = frame.COD_MUNICIPIO.astype("string")
     city = province.eq(CITY_PROVINCE) & municipality.eq(BARCELONA_CITY).fillna(False).astype(bool)
+    year = pd.to_numeric(frame.ANYO, errors="coerce").astype(int)
+    lighting = pd.to_numeric(frame.CONDICION_ILUMINACION, errors="coerce")
+    lit, not_lit = lighting.eq(DARK_LIT), lighting.eq(DARK_NOT_LIT)
     code = pd.to_numeric(frame.TIPO_ACCIDENTE, errors="coerce")
     d24 = pd.to_numeric(frame.TOTAL_MU24H, errors="coerce").fillna(0)
     s24 = pd.to_numeric(frame.TOTAL_HG24H, errors="coerce").fillna(0)
     severe = (d24 + s24).gt(0)
     columns: dict[str, pd.Series] = {
-        "year": pd.to_numeric(frame.ANYO, errors="coerce").astype(int),
+        "year": year,
         "crashes": pd.Series(True, index=frame.index),
         "severe_crashes": severe,
     }
     for number in CITY_CODES:
         columns[f"code_{number}"] = code.eq(number)
         columns[f"severe_code_{number}"] = severe & code.eq(number)
+    columns["dark_lit"], columns["dark_not_lit"] = lit, not_lit
     out = pd.DataFrame(columns)[city].groupby("year").sum().astype(int).reset_index()
+    dark = pd.DataFrame({"year": year, "month": pd.to_numeric(frame.MES, errors="coerce")})[city]
+    more = (lit[city].astype(int) - not_lit[city].astype(int)).groupby([dark.year, dark.month])
+    more = more.sum().unstack().reindex(columns=range(1, 13)).gt(0)
+    out["dark_lit_months"] = out.year.map(more.cumprod(axis=1).sum(axis=1)).astype(int)
+    out["spain_dark_not_lit"] = out.year.map(not_lit.groupby(year).sum()).astype(int)
     cat = pd.read_parquet(
         catalonia.PROCESSED,
         columns=["year", "province_code", "municipality", "D_SUBTIPUS_ACCIDENT"],
@@ -1681,6 +1814,9 @@ CITY_RUN_OFF_SEVERE = 0.01
 CITY_LATER_SEVERE = 0.1
 CITY_HELD_FACTOR = 1.15
 CITY_OTHER_RATIO = 0.1
+# The share of the crashes under one lighting code that the other holds, at most, in every year but
+# that of the change (:func:`city_lighting_change`).
+CITY_SWAPPED_SHARE = 0.05
 
 
 def city_other_years(city: pd.DataFrame) -> list[int]:
@@ -1744,6 +1880,28 @@ def city_checks(city: pd.DataFrame) -> dict[str, bool]:
         and bool((severe_other.loc[moved] < CITY_OTHER_RATIO * other_other.loc[moved]).all())
         and float(severe_other.loc[first]) >= CITY_OTHER_RATIO * float(other_other.loc[first]),
     }
+
+
+def city_lighting_change(city: pd.DataFrame) -> tuple[int, int]:
+    """The year and the month (1-12) from which Barcelona city's records give the crashes in the dark
+    on a road with artificial light the code for light not on, where they gave the code for light on
+    before, from :func:`city_coding`'s table. It raises unless almost all such crashes have the one
+    code in the years before and the other in the years after, as a change of code leaves them."""
+    t = city.set_index("year").sort_index()
+    changed = [int(year) for year in t.index if 0 < int(t.dark_lit_months.loc[year]) < 12]
+    if len(changed) != 1:
+        raise ValueError(f"Barcelona city's lighting codes change in {changed}, not in one year")
+    year = changed[0]
+    before, after = t.loc[: year - 1], t.loc[year + 1 :]
+    if (
+        before.empty
+        or after.empty
+        or not (before.dark_lit_months == 12).all()
+        or not (before.dark_not_lit < CITY_SWAPPED_SHARE * before.dark_lit).all()
+        or not (after.dark_lit < CITY_SWAPPED_SHARE * after.dark_not_lit).all()
+    ):
+        raise ValueError("Barcelona city's records do not swap one lighting code for the other")
+    return year, int(t.dark_lit_months.loc[year]) + 1
 
 
 CHAIN_CODE = 5

@@ -13,6 +13,7 @@ import pandas as pd
 from dgt_stats import (
     codes,
     dgt_coding,
+    dgt_places,
     features,
     io_exposure,
     io_population,
@@ -685,15 +686,33 @@ def _audit() -> str:
         "another within a zone in some years",
     )
     movers_text = _join(movers)
+    # The regions whose crashes in towns move through the towns their records cover, as the data
+    # page's first coding break names them (``dgt_places.region_moves``).
+    towns = read_table("dgt_audit_town_coverage")
+    covered = dgt_places.region_moves(towns)
+    _check(
+        covered.community.nunique() > 1,
+        "sources",
+        "the towns whose crashes the records cover change from year to year, enough to move the "
+        "crashes in towns of several regions",
+    )
     # The other changes of the latest records (the placeholder records and the Basque fall in
     # crashes in towns), and the regions whose records recode their numbered roads' owner for
     # one year, as the data page lists them (``data._recodings``, ``data._owner_recodes``).
     placeholders = int(latest.placeholder_records)
     basque_falls = [
-        fall["year"]
+        fall
         for fall in dgt_coding.basque_town_falls(recodings.reset_index())
         if fall["year"] == recoded_year
     ]
+    _check(
+        all(
+            dgt_places.recording_evidence(towns, list(fall["capitals"]), recoded_year)
+            for fall in basque_falls
+        ),
+        "sources",
+        "the records show that part of the Basque fall in crashes in towns is in their recording",
+    )
     recodes = dgt_coding.owner_recodes(read_table("dgt_audit_detectors"))
     _check(
         placeholders > 0
@@ -723,11 +742,15 @@ def _audit() -> str:
         '<h2 id="uneven-recording">Uneven recording in the national crash records</h2>'
         "<p>DGT's national crash file matches every published total it was checked against "
         '(<a href="data.html#checks">checks on the data</a>), which makes it the source for '
-        "national counts and trends. Comparing provinces also needs each field to mean the same "
-        "everywhere, and two things differ: provinces leave fields unrecorded at very different "
-        "rates, and some records code some fields their own way, the four Catalan provinces' "
-        "most of all. A "
-        "field counts as unrecorded when it is “not specified”, “unknown” or left blank in a "
+        "national counts and trends. Comparing provinces, or one province's years, also needs "
+        "records that cover the same towns and fields that mean the same, and three things differ: "
+        "the towns whose crashes the records cover change from year to year, enough to move the "
+        f"crashes in towns of {_words(covered.community.nunique())} regions by "
+        f"{_fmt_pct(dgt_places.REGION_MOVE, 0)} or more in some years "
+        '(<a href="data.html#coding-breaks">coding breaks</a>); provinces leave fields unrecorded '
+        "at very different rates; and some records code some fields their own way, the four "
+        "Catalan provinces' most of all.</p>"
+        "<p>A field counts as unrecorded when it is “not specified”, “unknown” or left blank in a "
         "crash it applies to. The junction type and the fields that record who had right of way "
         "apply to a crash at a junction, and to one away from a junction only where a value is "
         "recorded. DGT fills in the fog and wind fields only when "
@@ -765,8 +788,8 @@ def _audit() -> str:
         f"{_fmt_int(placeholders)} records whose one victim died after the first day, with "
         "placeholders for the crash's circumstances, which count as deaths and not as crashes; "
         + (
-            "the Basque records hold far fewer crashes in towns than the year before, which is "
-            "caveated and not read as a change in safety; "
+            "the Basque records hold far fewer crashes in towns than the year before, a fall that "
+            "is partly in their recording and is not read as a change in safety; "
             if basque_falls
             else ""
         )
@@ -884,6 +907,7 @@ def page_sources(captions: dict[str, str]) -> str:
     body += downloads(
         [
             ("source_comparison", "source comparison"),
+            ("dgt_audit_town_coverage", "crashes in towns by municipality, year and month"),
             ("dgt_audit_regional", "unrecorded shares by field and province"),
             ("dgt_audit_junction_coding", "junction coding by province and year"),
             ("dgt_audit_place_coding", "crash type, zone and missing codes by place and year"),

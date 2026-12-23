@@ -108,6 +108,36 @@ def test_status_without_explicit_unknown_code() -> None:
     assert list(out) == ["observed", "not_specified"]
 
 
-def test_allowed_codes_include_missing_markers() -> None:
-    allowed = codes.allowed_codes("ZONA")
-    assert allowed == {"1", "2", "3", "4", "998", "999"}
+def test_allowed_codes_are_those_of_the_fields_own_list() -> None:
+    """A missing marker is allowed only where the field's sheet of DGT's dictionary lists it, so
+    that the check of the codes fails on a 999 in a field that has none."""
+    assert codes.allowed_codes("ZONA") == {"1", "2", "3", "4"}
+    assert codes.allowed_codes("DIA_SEMANA") == {str(day) for day in range(1, 8)}
+    assert "999" in codes.allowed_codes("CONDICION_METEO")
+    assert "998" not in codes.allowed_codes("CONDICION_METEO")
+    assert {"998", "999"} <= codes.allowed_codes("ACERA")
+
+
+def test_visibility_code_17_is_unknown_where_a_province_year_gives_it_widely() -> None:
+    """The Catalan records of some years give the restricted visibility "other restrictions" (17)
+    where their other years give "unknown" (18). The rule reads the share of each province-year's
+    own crashes, so the same code stays recorded where few crashes carry it."""
+    values = pd.Series([17] * 4 + [999] * 6 + [17] + [1] * 19, dtype="object")
+    provinces = pd.Series([8] * 10 + [28] * 20)
+    years = pd.Series([2021] * 30)
+    out = codes.status("VISIB_RESTRINGIDA_POR", values, provinces, years)
+    assert list(out[:4]) == ["unknown"] * 4
+    assert list(out[4:10]) == ["not_specified"] * 6
+    # One crash in twenty of the other province: below the share, so the code means what it says.
+    assert list(out[10:]) == ["observed"] * 20
+    # Without the province and the year the code is read as its list gives it.
+    assert list(codes.status("VISIB_RESTRINGIDA_POR", values)[:4]) == ["observed"] * 4
+    # The same province's other year is read on its own crashes.
+    years = pd.Series([2021] * 4 + [2022] * 26)
+    provinces = pd.Series([8] * 30)
+    values = pd.Series([17] * 4 + [17] + [18] * 25, dtype="object")
+    out = codes.status("VISIB_RESTRINGIDA_POR", values, provinces, years)
+    assert list(out[:5]) == ["unknown"] * 4 + ["observed"]
+    assert list(out[5:]) == ["unknown"] * 25
+    # No other field has such a code.
+    assert not codes.coded_unknown_otherwise("ACERA", values, provinces, years).any()

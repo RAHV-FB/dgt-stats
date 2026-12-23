@@ -16,7 +16,7 @@ import pytest
 
 from dgt_stats import dictionary, findings, io_traffic, labels, site, summaries
 from dgt_stats.emef import publication
-from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
+from dgt_stats.paths import DGT_PROCESSED_CRASHES, FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components, downloads, tool_driver_risk
 
 pytestmark = pytest.mark.skipif(
@@ -187,8 +187,10 @@ def test_every_table_a_page_or_a_tool_reads_is_linked_and_described(build: Build
     for slug, name in (
         ("data", "dgt_audit_recodings"),
         ("data", "gen_coding_by_region"),
-        ("data", "q2_other_road_by_period"),
+        ("data", "dgt_audit_town_coverage"),
+        ("data", "dgt_audit_code_jumps"),
         ("long-run", "risk_annual_panel"),
+        ("long-run", "dgt_audit_town_admissions"),
         ("long-run", "longrun_km_panel"),
         ("long-run", "risk_km_crosscheck"),
         ("vehicles", "risk_km_crosscheck"),
@@ -485,6 +487,96 @@ def test_the_definitions_name_the_keys_and_the_years_of_each_file() -> None:
         assert kind in about["road_class_other_roads"], kind
         assert kind in columns["road_class_risk"]["road_class"], kind
         assert kind in label, kind
+
+
+def test_the_tables_of_the_association_model_say_which_records_they_leave_out() -> None:
+    # The Catalan records with placeholders for the crash's circumstances count as no crash. The
+    # tables behind the association model leave them out and say so, and their sums are DGT's
+    # records without them (``dgt_audit_detectors`` counts them apart).
+    without = (
+        "The Catalan records with placeholders for the crash's circumstances "
+        "(dgt_coding.placeholder_records) are left out."
+    )
+    for name in ("q3_outcome_recording", "q3_crash_type_recording", "q3_road_coding"):
+        assert without in dictionary.TABLES[name].about, name
+    records = pd.read_csv(TABLES_DIR / "dgt_audit_detectors.csv")
+    assert records.placeholder_records.sum() > 0
+    crashes = records.groupby("province").crashes.sum()
+    outcome = pd.read_csv(TABLES_DIR / "q3_outcome_recording.csv").set_index("province")
+    assert (outcome.severe_crashes + outcome.other_crashes).eq(crashes).all()
+    places = pd.read_csv(TABLES_DIR / "q3_crash_type_recording.csv")
+    places = places.drop_duplicates(["province", "municipality"]).set_index("province")
+    totals = (places.severe_crashes + places.other_crashes).groupby("province").sum()
+    assert totals.eq(crashes).all()
+    streets = pd.read_csv(TABLES_DIR / "q3_road_coding.csv").set_index(["region", "year"])
+    region = records.community.eq("Catalonia").map({True: "Catalonia", False: "rest of Spain"})
+    by_region = records.groupby([region.rename("region"), "year"]).street_crashes.sum()
+    assert streets.street_crashes.eq(by_region).all()
+
+
+def test_the_city_years_say_where_the_records_give_no_municipality() -> None:
+    # The cells with no municipality are not municipalities but the interurban crashes of a whole
+    # Basque province in the first year, as the definition says, and no other cell is empty.
+    text = dictionary.TABLES["q3_city_year_recording"].columns["municipality"]
+    cells = pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv")
+    empty = cells[cells.municipality.isna()]
+    first = int(cells.year.min())
+    assert (
+        "empty for the interurban crashes of the three Basque provinces in "
+        f"{first}, whose records give no municipality, so each of those cells is a whole province"
+        in text
+    )
+    assert "(00000), pooled by province, included" in text
+    assert set(empty.year) == {first} and set(empty.zone) == {"interurban road"}
+    assert set(empty.province_name) == {"Araba/Álava", "Bizkaia", "Gipuzkoa"}
+    records = pd.read_csv(TABLES_DIR / "dgt_audit_detectors.csv").set_index(["province", "year"])
+    held = empty.groupby("province")[["severe_crashes", "other_crashes"]].first().sum(axis=1)
+    for province, crashes in held.items():
+        row = records.loc[(province, first)]
+        assert crashes == row.crashes - row.street_crashes, province
+
+
+def test_the_explorers_table_says_how_it_reads_the_crash_type_and_the_other_road_users() -> None:
+    columns = dictionary.TABLES["explore_dgt_crashes"].columns
+    frame = pd.read_csv(TABLES_DIR / "explore_dgt_crashes.csv")
+    # The Catalan provinces' code for an overturn is counted as a fall, which moves crashes in no
+    # other region, and the run-off codes are one type.
+    assert "the run-off-road codes 11 to 19 as one" in columns["crash_type"]
+    assert (
+        "in the four Catalan provinces, whose records never use the code for a fall (10), the code "
+        "for an overturn on the carriageway (9) as a fall" in columns["crash_type"]
+    )
+    types = frame.groupby(["community", "crash_type"]).injury_crashes.sum()
+    overturns = types.xs("Overturn", level="crash_type")
+    assert "Catalonia" not in overturns.index and overturns.sum() > 0
+    falls = pd.read_csv(TABLES_DIR / "dgt_audit_fall_coding.csv")
+    assert falls.code_10.sum() == 0
+    assert types.loc[("Catalonia", "Fall (rider or occupant)")] == falls.code_9.sum() > 0
+    # Barcelona city's falls of the first year are mostly under another run-off code.
+    city = pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").set_index("year")
+    first = int(city.index.min())
+    assert (
+        f"Barcelona city's records of {first} give most falls without a death or a hospital "
+        "admission within 24 hours code 19, which counts as a run-off" in columns["crash_type"]
+    )
+    slight = city.code_19 - city.severe_code_19
+    assert slight.loc[first] > 10 * (city.code_9 - city.severe_code_9).loc[first]
+    assert slight.loc[first] > 10 * slight.loc[first + 2 :].max()
+    # DGT's column for the riders of personal mobility vehicles starts in 2020.
+    assert (
+        "others and not specified, among them the riders of personal mobility vehicles, whom DGT "
+        "counts apart only from 2020" in columns["deaths_other"]
+    )
+
+
+@pytest.mark.skipif(not DGT_PROCESSED_CRASHES.exists(), reason="no processed DGT records")
+def test_dgt_counts_the_riders_of_personal_mobility_vehicles_from_2020() -> None:
+    riders = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=["ANYO", "TOT_VMP_MU30DF"])
+    counted = riders.groupby("ANYO").TOT_VMP_MU30DF.count()
+    assert counted.loc[:2019].eq(0).all() and counted.loc[2020:].gt(0).all()
+    others = pd.read_csv(TABLES_DIR / "explore_dgt_crashes.csv").groupby("year").deaths_other.sum()
+    deaths = riders.groupby("ANYO").TOT_VMP_MU30DF.sum()
+    assert deaths.loc[2020:].gt(0).all() and (deaths <= others).all()
 
 
 def test_the_renamed_columns_say_what_they_hold() -> None:

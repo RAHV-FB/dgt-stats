@@ -911,18 +911,13 @@ def test_coding_breaks_list_the_catalan_files_road_types(pages: dict[str, str]) 
 
     data = pages["data"]
     start = data.index('id="coding-breaks"')
-    block = html.unescape(data[start : data.index("<p>The fog and strong-wind fields", start)])
+    block = html.unescape(data[start : data.index("<p>No analysis here reads the fields", start)])
     assert "Coding breaks in the police records" in block
+    # The list is of DGT's records, and the first of their road-type changes says so; the Catalan
+    # file's own break names that file.
     assert (
-        "Five changes in the coding of DGT's records for the four Catalan provinces affect series "
-        "by road type, junction and road owner, and a sixth, in the records for the three Basque "
-        "provinces, affects series by road owner, as does a seventh, in the 2019 records for the "
-        "Balearic Islands, the Canary Islands and Navarre. An eighth, in the Servei Català de "
-        "Trànsit's own file, affects that file's series by road type." in block
-    )
-    # The first of DGT's breaks names DGT's records, not the Catalan file named just before it.
-    assert "DGT's records for the Catalan provinces code almost every crash on a conventional" in (
-        block
+        "Until 2020 DGT's records for the Catalan provinces code almost every crash on a conv"
+        in (block)
     )
     assert "those records code" not in block
     years = _table("cat_road_type_by_year")
@@ -930,9 +925,9 @@ def test_coding_breaks_list_the_catalan_files_road_types(pages: dict[str, str]) 
     motorway = cat[cat.road_type == "Autopista"]
     coded = _fmt_int(motorway[motorway.file_codes_motorways].crashes.sum())
     assert (
-        "The Servei Català de Trànsit's file codes motorways and dual carriageways as such almost "
-        f"only in 2013–2015: {coded} of the {_fmt_int(motorway.crashes.sum())} crashes it codes "
-        "as on a motorway" in block
+        "<li>The Servei Català de Trànsit's file codes motorways and dual carriageways as such "
+        f"almost only in 2013–2015: {coded} of the {_fmt_int(motorway.crashes.sum())} crashes it "
+        "codes as on a motorway" in block
     )
     dgt = years[(years.source == "DGT") & years.label.isin(["motorway", "dual carriageway"])]
     assert (

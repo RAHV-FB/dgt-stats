@@ -26,7 +26,7 @@ import pandas as pd
 import pytest
 from table_changes import Case, TableChange, last, names, set_rows, why_stopped
 
-from dgt_stats import risk_trends, summaries
+from dgt_stats import dgt_places, risk_trends, summaries
 from dgt_stats.exposure_risk import national
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
 from dgt_stats.site import (
@@ -763,6 +763,27 @@ LONG_RUN: list[Case] = [
         long_run._facts,
         [_by_year(2025, "hospitalised_urban", 0)],
         "most of the extra admissions were on urban streets",
+    ),
+    # A step in one city's records is part of the fall in admissions, and of an ordinary year's
+    # variation: without it the rise per resident is at the edge of that variation.
+    (
+        long_run._facts,
+        [set_rows("risk_dispersion", {"outcome": "hospitalised_30d"}, "dispersion", 5.0)],
+        "a step in one city's records is part of the yearly fall in the people admitted and of "
+        "the scatter around it",
+    ),
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "risk_index",
+                {"year": last, "outcome": "hospitalised_30d", "denominator": "residents"},
+                "ratio_to_base",
+                1.2,
+            )
+        ],
+        "the rise in the people admitted per resident is within ordinary variation as published, "
+        "and at its edge without that step",
     ),
     # Conventional roads have several times the deaths per vehicle-kilometre of motorways.
     (
@@ -1609,6 +1630,15 @@ def _audited(fields: object, column: str, value: object) -> TableChange:
     return set_rows("dgt_audit_regional", {"field": fields}, column, value)
 
 
+def _fall_alike(towns: pd.DataFrame) -> pd.DataFrame:
+    """The Basque towns' last year with no crash that has a death or an admission, so that those
+    crashes fall as well, and with a crash in every month."""
+    rows = towns.community.eq("Basque Country") & towns.year.eq(towns.year.max())
+    towns.loc[rows, "severe_crashes"] = 0
+    towns.loc[rows, dgt_places.MONTHS] = towns.loc[rows, dgt_places.MONTHS].clip(lower=1)
+    return towns
+
+
 SOURCES: list[Case] = [
     # Provinces record some fields unevenly.
     (
@@ -1635,6 +1665,19 @@ SOURCES: list[Case] = [
             )
         ],
         "without the inverted years the right-of-way fields are still recorded unevenly",
+    ),
+    # The towns covered move the crashes in towns of several regions.
+    (
+        sources._audit,
+        [("dgt_audit_town_coverage", lambda towns: towns.assign(low_year=False))],
+        "enough to move the crashes in towns of several regions",
+    ),
+    # Part of the Basque fall is in the recording: not where the crashes with a death or an
+    # admission fall with the others and every month has some.
+    (
+        sources._audit,
+        [("dgt_audit_town_coverage", _fall_alike)],
+        "part of the Basque fall in crashes in towns is in their recording",
     ),
 ]
 

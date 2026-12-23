@@ -18,10 +18,12 @@ Writes ``reports/tables/source_comparison.csv`` (one row per source and question
 
 from __future__ import annotations
 
+import calendar
+
 import numpy as np
 import pandas as pd
 
-from dgt_stats import dgt_coding, features, io_population, regions
+from dgt_stats import dgt_coding, dgt_places, features, io_population, regions
 from dgt_stats.microdata import catalonia, sources
 from dgt_stats.microdata.descriptive import WHOLE_ROAD_SHARE
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROCESSED_DATA_DIR, TABLES_DIR
@@ -232,16 +234,63 @@ def _outcome_filled(recording: pd.DataFrame, crash_types: pd.DataFrame) -> dict[
     }
 
 
+def _in_years(years: pd.Series) -> str:
+    return _join_words([str(year) for year in sorted({int(year) for year in years})])
+
+
+def _place_artefacts() -> str:
+    """What the records hold of single towns and cities, from the tables of :mod:`dgt_places`: the
+    regions whose crashes in towns move through the towns covered, and the cities whose people
+    admitted to hospital per crash step down."""
+    coverage, admissions = _table("dgt_audit_town_coverage"), _table("dgt_audit_town_admissions")
+    if coverage is None or admissions is None:
+        return "run `scripts/microdata.py analyse` for the towns the records cover"
+    moves, steps = dgt_places.region_moves(coverage), dgt_places.admission_steps(admissions)
+    clauses = []
+    if not moves.empty:
+        clauses.append(
+            "the towns whose crashes the records cover change from year to year, enough to move a "
+            f"region's crashes in towns by {100 * dgt_places.REGION_MOVE:.0f}% or more in "
+            + _join_words(
+                [
+                    f"{_region(name)} ({_in_years(rows.year)})"
+                    for name, rows in moves.groupby("community", sort=True)
+                ]
+            )
+            + " (`dgt_audit_town_coverage`)"
+        )
+    if not steps.empty:
+        clauses.append(
+            "the people admitted to hospital per crash fall by more than a third from one year to "
+            "the next, while the crashes hold, in the records of the cities of "
+            + _join_words(
+                [
+                    f"{name} ({_in_years(rows.year)})"
+                    for name, rows in steps.groupby("name", sort=True)
+                ]
+            )
+            + " (`dgt_audit_town_admissions`)"
+        )
+    return "; ".join(clauses)
+
+
 def _dgt_artefacts() -> str:
     """The DGT file's known recording artefacts, with the outcome-recording count and the coding
     breaks of the crash type, zone and missing values measured from the audit tables."""
-    text = (
-        "unrecorded shares differ between provinces; from 2023 the Catalan provinces give "
-        "the junction flag inverted; fog and wind are recorded only when present, and some "
-        "province-years code them the other way"
+    text = "; ".join(
+        filter(
+            None,
+            [
+                _place_artefacts(),
+                "unrecorded shares differ between provinces; from 2023 the Catalan provinces give "
+                "the junction flag inverted; fog and wind are recorded only when present, and some "
+                "province-years code them the other way",
+            ],
+        )
     )
     recodings = _table("dgt_audit_recodings")
     detectors = _table("dgt_audit_detectors")
+    coverage = _table("dgt_audit_town_coverage")
     if recodings is None or detectors is None:
         text += (
             " (see `dgt_audit_junction_coding` and `dgt_audit_presence_coding`); run "
@@ -251,11 +300,27 @@ def _dgt_artefacts() -> str:
         latest = int(recodings.year.max())
         by_year = recodings.set_index("year")
         held = int(by_year.loc[latest, "placeholder_records"])
-        basque = [fall["year"] for fall in dgt_coding.basque_town_falls(recodings)]
+        drops = dgt_coding.basque_town_falls(recodings)
+        # Whether the records show that part of each Basque fall is in their recording
+        # (``dgt_places.fall_recording``).
+        less_recorded = coverage is not None and all(
+            dgt_places.recording_evidence(coverage, list(drop["capitals"]), drop["year"])
+            for drop in drops
+        )
+        # The province-years that give the visibility DGT's code for other restrictions where the
+        # others give the unknown one (``codes.UNKNOWN_BY_OTHER_CODE``).
+        restricted = detectors[detectors.visibility_other_unknown.astype(bool)]
+        if set(restricted.province) != set(dgt_coding.CATALAN_PROVINCES):
+            raise ValueError(
+                "source comparison: the records that give an unknown visibility another code are "
+                "no longer the Catalan provinces'"
+            )
         recodes = dgt_coding.owner_recodes(detectors)
         crossings = dgt_coding.urban_crossing_falls(recodings).set_index("year")
         unnamed = by_year.catalan_interurban_unnamed / by_year.catalan_interurban_crashes
         text += (
+            f"; in {_in_years(restricted.year)} the Catalan provinces give a visibility they do "
+            "not know as not specified or as limited by other restrictions, and none as unknown"
             f"; in {latest} the Catalan provinces code State roads as another owner's and "
             "Barcelona's ring roads as urban crossings, "
             + (
@@ -274,16 +339,16 @@ def _dgt_artefacts() -> str:
             "mainland crashes carry an undocumented island code"
             + (
                 f"; the Basque records hold far fewer crashes in towns in "
-                f"{_join_words([str(year) for year in basque])}, which is caveated, not read as "
-                "a change in safety"
-                if basque
+                f"{_in_years(pd.Series([drop['year'] for drop in drops]))}, "
+                + ("part of the fall in their recording, " if less_recorded else "")
+                + "which is not read as a change in safety"
+                if drops
                 else ""
             )
             + (
-                f"; in {_join_words(sorted({str(int(y)) for y in recodes.year}))} the "
-                "records of "
+                f"; in {_in_years(recodes.year)} the records of "
                 f"{_join_words([_region(name) for name in sorted(set(recodes.community))])} code "
-                "numbered roads as another owner's"
+                "more crashes on numbered roads as on another owner's"
                 if not recodes.empty
                 else ""
             )
@@ -294,7 +359,7 @@ def _dgt_artefacts() -> str:
     if moves is not None:
         others = moves[moves.community.ne("Catalonia")]
         named = [
-            f"{_region(name)} ({_join_words(sorted({str(int(y)) for y in rows.year}))})"
+            f"{_region(name)} ({_in_years(rows.year)})"
             for name, rows in others.groupby("community", sort=True)
         ]
         if named:
@@ -304,6 +369,12 @@ def _dgt_artefacts() -> str:
                 + " move crashes from one road group to another within a zone "
                 "(`dgt_audit_road_breaks`)"
             )
+    if _table("dgt_audit_code_jumps") is not None:
+        text += (
+            "; other codes jump in single provinces and municipalities (`dgt_audit_code_jumps` "
+            f"lists the changes of at least {100 * dgt_places.JUMP_SHARE:.0f} points and "
+            f"{dgt_places.JUMP_CRASHES} crashes from one year to the next)"
+        )
     outcome = _table("dgt_audit_outcome_recording")
     if outcome is None:
         text += "; run `scripts/microdata.py analyse` for the outcome-recording check"
@@ -338,13 +409,15 @@ def _dgt_artefacts() -> str:
     # death or a hospital admission within 24 hours and code most other falls as other run-offs to
     # the right (``dgt_coding.city_checks``).
     by_outcome = dgt_coding.crash_type_codings(places, falls)["barcelona_city"]["falls_by_outcome"]
+    relit_year, relit_month = dgt_coding.city_lighting_change(city)
     text += (
         "; the Catalan provinces code falls as overturns (Barcelona city's records of "
         f"{_join_words([str(year) for year in by_outcome])} code most of those without a death "
         "or a hospital admission within 24 hours as other run-offs), have no chain-collision code "
         f"and code animal strikes only from {int(animal.index[animal > 0].min())}; Barcelona "
-        f"city's crash type changes between {first} and {dgt_coding.BARCELONA_SETTLED}; Madrid "
-        "city's zone, "
+        f"city's crash type changes between {first} and {dgt_coding.BARCELONA_SETTLED}, and from "
+        f"{calendar.month_name[relit_month]} {relit_year} its records give lit streets at night the "
+        "code for unlit ones; Madrid city's zone, "
         "weather, run-offs and head-on and side collisions, and Andalusia's weather and surface, "
         f"change after {early}; the Basque Country's records code no falls and more chain "
         f"collisions in {first}, collisions with an obstacle where their other years code "

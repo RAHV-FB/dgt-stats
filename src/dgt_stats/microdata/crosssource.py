@@ -142,8 +142,9 @@ def catalonia_per_resident() -> pd.DataFrame:
 
 
 # DGT's road-type codes grouped as the national analyses group them (``road_class``): toll and free
-# motorways together, autovías, and conventional roads of one or two carriageways together, so that
-# DGT's own recodings between those codes do not show. Code 9 is an urban street.
+# motorways together, autovías, and conventional roads of one or two carriageways together with
+# roads for motor vehicles (code 4, "vía para automóviles"), so that DGT's own recodings between
+# those codes do not show. Code 9 is an urban street.
 DGT_ROAD_TYPES = {
     "autopista": ("1-2", "motorway"),
     "autovia": ("3", "dual carriageway"),

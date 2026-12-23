@@ -145,8 +145,9 @@ never combined. Provisional figures are not used.
 - **Night** means the lighting was recorded as no natural light, not a clock hour. **Weekend**
   means Saturday, Sunday and Friday from 20:00.
 - **Missing states** are kept apart everywhere: not specified, not applicable, a field's explicit
-  unknown code, and an empty cell. Placeholders such as kilometre point 9999 count as not observed,
-  so a year that swapped an empty cell for a placeholder does not read as better recording.
+  unknown code, and an empty cell. Placeholders count as not observed, such as a kilometre post of
+  0, 1000 or 9999 on a road with no name, so a year that swapped an empty cell for a placeholder
+  does not read as better recording.
 
 ## Rates and denominators
 

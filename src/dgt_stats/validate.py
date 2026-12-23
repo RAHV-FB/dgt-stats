@@ -191,7 +191,9 @@ def check_province_month_tables(
 
 
 def check_code_domains(crashes: pd.DataFrame) -> list[Result]:
-    """every non-empty value of each coded column is in the dictionary or a missing marker."""
+    """every non-empty value of each coded column is a code of its list (``codes.allowed_codes``):
+    one its sheet of the dictionary gives, the missing markers 999 and 998 among them only where the
+    sheet gives them, or one of the few codes the study knows and the dictionary leaves out."""
     results: list[Result] = []
     for column in codes.CATEGORICAL_COLUMNS:
         allowed = codes.allowed_codes(column)
@@ -437,15 +439,15 @@ def _placeholder_states(column: str, group: pd.DataFrame) -> pd.Series:
     """Missing state of each row of a non-coded field; ``observed`` where no placeholder is used.
 
     The four non-coded fields carry no 999 or 998 (see ``codes.TEXT_PLACEHOLDERS``). ``KM``'s fill
-    values count only where there is no road: km 1000 is a real km post on a long N-road, and 110
-    of the 43,470 rows carrying 1000 or 9999 sit on an inventoried road. A road "No inventariada"
-    is "not specified", not "not applicable", on an interurban crash coded to an owner whose roads
-    carry a number (``codes.NUMBERED_OWNERS``): 944 crashes in 2016, 863 of them Álava's and
-    Gipuzkoa's, and 90 to 137 a year after. On an interurban crash coded to a municipality,
-    another body or no stated owner it stays "not applicable" (1,040 crashes in 2016 and 1,026 in
-    2025), in the Catalan records too, whose owner code follows the outcome: they code few
-    crashes on unnamed roads to the networks' owners even among the fatal ones, so most of those
-    roads carry no number (``codes.TEXT_PLACEHOLDERS``).
+    values count only where there is no road: km 0 and km 1000 are real km posts of a named road,
+    and a road is named on 4,427 of the 14,339 rows carrying 0 and 116 of the 43,478 carrying 1000
+    or 9999. A road "No inventariada" is "not specified", not "not applicable", on an interurban
+    crash coded to an owner whose roads carry a number (``codes.NUMBERED_OWNERS``): 944 crashes in
+    2016, 863 of them Álava's and Gipuzkoa's, and 90 to 137 a year after. On an interurban crash
+    coded to a municipality, another body or no stated owner it stays "not applicable" (1,040
+    crashes in 2016 and 1,026 in 2025), in the Catalan records too, whose owner code follows the
+    outcome: they code few crashes on unnamed roads to the networks' owners even among the fatal
+    ones, so most of those roads carry no number (``codes.TEXT_PLACEHOLDERS``).
     """
     series = group[column]
     states = pd.Series("observed", index=series.index, dtype="object")
@@ -472,10 +474,12 @@ def missingness_profile(crashes: pd.DataFrame) -> pd.DataFrame:
 
     The coded columns are classified by their code list, the island field with the province
     (:func:`codes.status`: outside the island provinces its undocumented 0 is "not applicable", and
-    inside them a 0 or an empty cell is "not specified"). The four non-coded columns have no code
-    list and use placeholders instead, which count as not observed: see ``codes.TEXT_PLACEHOLDERS``
-    and ``codes.NUMERIC_PLACEHOLDERS``; :func:`_placeholder_states` says when "No inventariada" is
-    a road name not specified.
+    inside them a 0 or an empty cell is "not specified") and the restricted visibility with the
+    province and the year (its code 17 is "unknown" where a province-year's records use it so:
+    :func:`codes.coded_unknown_otherwise`). The four non-coded columns have no code list and use
+    placeholders instead, which count as not observed: see ``codes.TEXT_PLACEHOLDERS`` and
+    ``codes.NUMERIC_PLACEHOLDERS``; :func:`_placeholder_states` says when "No inventariada" is a
+    road name not specified.
     """
     records = []
     for year, group in crashes.groupby("ANYO"):
@@ -483,7 +487,9 @@ def missingness_profile(crashes: pd.DataFrame) -> pd.DataFrame:
         for column in PROFILE_COLUMNS:
             series = group[column]
             if column in codes.CATEGORICAL_COLUMNS:
-                state = codes.status(column, series, provinces=group.COD_PROVINCIA)
+                state = codes.status(
+                    column, series, provinces=group.COD_PROVINCIA, years=group.ANYO
+                )
                 counts = state.value_counts()
                 records.append(
                     {

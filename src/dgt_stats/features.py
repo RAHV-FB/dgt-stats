@@ -187,7 +187,8 @@ MIN_LEVEL_CRASHES = 500
 REFERENCE_YEAR = 2019
 
 # Each predictor: source column, ordered levels (reference first) and a code -> level map.
-# Codes not listed fall to ``fallback`` (the missing markers 999/998 are handled first).
+# The missing markers 999/998 are handled first. A code the map does not list takes ``fallback``
+# where that is a level of its own, and raises where it is "not specified" (``_level_series``).
 PREDICTORS: dict[str, dict[str, object]] = {
     "zone": {
         "source": "ZONA",
@@ -213,7 +214,9 @@ PREDICTORS: dict[str, dict[str, object]] = {
         # From the road-type code itself, not ``road_group``: code 5, a conventional road with a
         # dual carriageway, is a conventional road, and from 2021 most of its crashes are coded 6
         # (code 5 falls from about 7,600 crashes a year to about 1,600). Grouping 5 with 6 keeps
-        # that recoding inside one level instead of moving crashes between two.
+        # that recoding inside one level instead of moving crashes between two. Code 4, a road for
+        # motor vehicles ("vía para automóviles"), has about 100 crashes a year and is grouped with
+        # them.
         "source": "TIPO_VIA",
         "levels": ["urban street", "conventional", "autovía", "motorway", "other road"],
         "map": {
@@ -1024,7 +1027,11 @@ def junction_coding_table(crashes: pd.DataFrame) -> pd.DataFrame:
 
 
 def _level_series(values: pd.Series, spec: dict[str, object]) -> pd.Series:
-    """Map raw values to level labels: missing markers first, then the map, then the fallback."""
+    """Map raw values to level labels: missing markers first, then the map, then the fallback.
+
+    A value neither in the map nor a missing marker raises where the fallback is "not specified",
+    which it is not; a predictor whose fallback is a level of its own (three or more vehicles) gives
+    it that level."""
     mapping: dict = spec["map"]  # type: ignore[assignment]
     fallback = str(spec["fallback"])
     out = pd.Series(fallback, index=values.index, dtype="object")
@@ -1037,6 +1044,13 @@ def _level_series(values: pd.Series, spec: dict[str, object]) -> pd.Series:
     else:
         matched = values.map(mapping)
         out[matched.notna()] = matched[matched.notna()]
+    if fallback == NOT_SPECIFIED:
+        marker = numeric.isin((codes.NOT_APPLICABLE_CODE, codes.NOT_SPECIFIED_CODE))
+        stray = values.notna() & matched.isna() & ~marker
+        if stray.any():
+            raise ValueError(
+                f"{spec['source']} values with no level: {sorted(set(values[stray]), key=str)}"
+            )
     if values.dtype != bool:
         out[values.isna()] = NOT_SPECIFIED
     return out

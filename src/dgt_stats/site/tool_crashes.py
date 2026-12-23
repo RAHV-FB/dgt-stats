@@ -8,9 +8,11 @@ positions of its labels followed by its counts. The page script (``assets/crash-
 adds up the rows the reader selects; the interval of a fatal share is the Wilson interval of
 ``Tools.wilson`` with the normal quantile published here. It names how the records code the crashes
 of a selection, in the years selected, and does so too where no crash is counted, since a coding can
-be what empties the selection. The moves between road types it names come from the table that lists
-them under coding breaks on the methodology page (``dgt_audit_road_breaks``), the other changes of
-the latest records from the table of those changes (``dgt_audit_recodings``), the records with
+be what empties the selection. The changes in the towns whose crashes the records cover come from the
+table that counts their crashes (``dgt_audit_town_coverage``), the moves between road types from the
+one that lists them (``dgt_audit_road_breaks``), both as the coding breaks on the methodology page
+give them, the other changes of the latest records from the table of those changes
+(``dgt_audit_recodings``), the records with
 placeholders for the crash's circumstances from the explorer's own column of their deaths, and the
 records that code the crash type their own way, with their years and what they do in them, from the
 claims of ``dgt_coding`` (``crash_type_codings``, on ``dgt_audit_place_coding`` and
@@ -24,7 +26,7 @@ from typing import Any
 import pandas as pd
 from scipy import stats
 
-from dgt_stats import crash_cells, derive, dgt_coding, features, regions
+from dgt_stats import crash_cells, derive, dgt_coding, dgt_places, features, regions
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
@@ -90,8 +92,10 @@ def _levels(values, order) -> list[str]:
 def _basque_falls(recodings) -> list[dict[str, object]]:
     """The years whose Basque records hold far fewer crashes in towns than the year before while
     their interurban crashes hold steady (``dgt_coding.basque_town_falls``, the detector the data
-    page and the source register read): the year, the fall in whole per cent and where it is, in
-    the three capitals' towns or not (``where``)."""
+    page and the source register read): the year, the fall in whole per cent, where it is, in
+    the three capitals' towns or not (``where``), and what the records show of it being in their
+    recording (``dgt_places.recording_evidence``), empty where they show nothing (``recording``)."""
+    coverage = read_table("dgt_audit_town_coverage")
     out = []
     for fall in dgt_coding.basque_town_falls(recodings):
         capitals = fall["capitals_total"][0] - fall["capitals_total"][1]
@@ -104,8 +108,38 @@ def _basque_falls(recodings) -> list[dict[str, object]]:
             if capitals > total / 2
             else ""
         )
-        out.append({"year": fall["year"], "fall": fall["fall"], "where": where})
+        evidence = dgt_places.recording_evidence(coverage, list(fall["capitals"]), fall["year"])
+        out.append(
+            {
+                "year": fall["year"],
+                "fall": fall["fall"],
+                "where": where,
+                "recording": ", and ".join(evidence),
+            }
+        )
     return out
+
+
+def _town_moves(dimensions: dict[str, list]) -> list[dict[str, object]]:
+    """The years in which the towns whose crashes a region's records cover change, and through them
+    its crashes in towns by at least a tenth, as the data page's coding breaks list them
+    (``dgt_places.region_moves``).
+
+    One entry per region and year: the region's position and its name as an owner, the year, and
+    through which towns its crashes in towns rise or fall, and by how much (``text``).
+    """
+    moves = dgt_places.region_moves(read_table("dgt_audit_town_coverage"))
+    return [
+        {
+            "region": dimensions["regions"].index(move.community),
+            "name": regions.possessive(move.community),
+            "year": int(move.year),
+            "text": f"through {_join(list(move.towns))}, crashes in towns "
+            f"{'rise' if move.moved > 0 else 'fall'} by {_fmt_int(abs(move.moved))} in "
+            f"{move.year}, {_fmt_pct(abs(move.share), 0)} of those of {move.year - 1}",
+        }
+        for move in moves.itertuples(index=False)
+    ]
 
 
 def _coding_breaks(table, dimensions: dict[str, list]) -> list[dict[str, object]]:
@@ -677,6 +711,8 @@ def data_files() -> dict[str, object]:
             "notRecorded": crash_cells.NOT_RECORDED,
             "catalonia": dimensions["regions"].index("Catalonia"),
             "basque": dimensions["regions"].index("Basque Country"),
+            "streets": dimensions["roads"].index(crash_cells.ROAD_TYPES["urban_street"]),
+            "towns": _town_moves(dimensions),
             "breaks": _coding_breaks(table, dimensions),
             "recodings": _recodings(table),
             "typeRegimes": _type_regimes(table, dimensions["regions"]),
@@ -754,7 +790,8 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "one death within 30 days. Shares are among recorded injury crashes, not rates per "
         'person, vehicle or kilometre driven; the <a href="long-run.html">long-run trends</a> '
         "set deaths against vehicles and distance driven.</p>"
-        "<p>Region is the autonomous community of the province where the crash happened. Road "
+        "<p>Region is the autonomous community of the province where the crash happened. The "
+        "towns whose crashes its records cover can change from one year to the next. Road "
         f"types group DGT's road codes: urban streets are {_codes('urban_street')}, "
         f"conventional roads {_codes('conventional')} (roads for motor vehicles, "
         '<span lang="es">vías para automóviles</span>, and conventional roads with one '
@@ -772,10 +809,10 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "code counts as a fall in the Catalan records, as the analysis of crash circumstances "
         f"reads it ({severity}). Some records also code the crash type their own way in some "
         "years, and Barcelona city's give it according to the outcome. The methodology lists "
-        'under <a href="data.html#coding-breaks">coding breaks</a> the moves between road types '
-        "that a rule finds, saying what the rule can miss, and the records with a crash-type "
-        "coding of their own; notes under the result name the listed moves and records that a "
-        "selection includes, in the years selected, and the "
+        'under <a href="data.html#coding-breaks">coding breaks</a> the changes in the towns '
+        "covered, the moves between road types and the records with a crash-type coding of their "
+        "own; notes under the result name those that a selection includes, in the years "
+        "selected, and the "
         f'<a href="data.html#coding-{changed}">changes in the records of {changed}</a> that touch '
         "its counts. The notes stay where no crash is counted, since a coding can leave a "
         "selection empty. Deaths of riders of personal mobility vehicles count under others and "

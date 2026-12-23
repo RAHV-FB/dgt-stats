@@ -5,7 +5,9 @@ add up to its deaths, it must hold no empty cell, the deaths of the records with
 crash's circumstances must be the ones no fatal crash holds, and the JSON the page loads must decode
 back to the table row for row. Its road types follow the documented grouping, and the moves between
 road types it names (``dgt_audit_road_breaks.csv``) are found by a rule that a change in crashes does
-not trigger. It reads the Catalan overturn code as a fall, as the association analysis does, and
+not trigger. The changes it names in the towns the records cover are those of the table that counts
+their crashes (``dgt_audit_town_coverage.csv``). It reads the Catalan overturn code as a fall, as the
+association analysis does, and
 the records it names as coding the crash type their own way, with their years and what they do in
 them, are those the checks on the DGT microdata audit's place and city tables find
 (``dgt_coding.crash_type_codings`` and ``dgt_coding.city_checks``).
@@ -15,12 +17,11 @@ from __future__ import annotations
 
 import re
 
-import numpy as np
 import pandas as pd
 import pytest
 from scipy import stats
 
-from dgt_stats import crash_cells, derive, dgt_coding, features, labels, regions
+from dgt_stats import crash_cells, derive, dgt_coding, dgt_places, features, labels, regions
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROJECT_ROOT, TABLES_DIR
 
 TABLE = TABLES_DIR / f"{crash_cells.NAME}.csv"
@@ -28,6 +29,7 @@ BREAKS = TABLES_DIR / "dgt_audit_road_breaks.csv"
 PLACES = TABLES_DIR / "dgt_audit_place_coding.csv"
 FALLS = TABLES_DIR / "dgt_audit_fall_coding.csv"
 CITY = TABLES_DIR / "dgt_audit_city_coding.csv"
+TOWNS = TABLES_DIR / "dgt_audit_town_coverage.csv"
 needs_table = pytest.mark.skipif(
     not TABLE.exists(), reason="run `python scripts/analyse.py tables` first"
 )
@@ -253,8 +255,15 @@ def test_the_data_file_names_every_move_between_road_types(table: pd.DataFrame) 
             ]
             assert cells[cells.year == entry["year"]].empty
             assert not cells[cells.year == entry["year"] - 1].empty
-    # Among them, the regions outside Catalonia, and the Catalan urban streets of the last move.
-    assert {"Basque Country", "Madrid", "Murcia"} <= {community for community, _ in named}
+    # Among them, the regions outside Catalonia, both years of Madrid's motorways, and the Catalan
+    # urban streets of the year that records none.
+    assert {("Basque Country", 2017), ("Murcia", 2017), ("Valencian Community", 2022)} <= set(named)
+    assert [
+        b["year"]
+        for b in payload["breaks"]
+        if payload["regions"][b["region"]] == "Madrid"
+        and payload["roads"].index("Motorways") in b["roads"]
+    ] == [2024, 2025]
     nones = [
         (payload["regions"][b["region"]], payload["roads"][road])
         for b in payload["breaks"]
@@ -263,12 +272,41 @@ def test_the_data_file_names_every_move_between_road_types(table: pd.DataFrame) 
     assert nones == [("Catalonia", "Urban streets")]
 
 
-def _records(counts: dict[tuple[int, int, int, int], int]) -> pd.DataFrame:
-    """Crash records with ``n`` rows for each (year, province, zone code, road code)."""
-    keys = list(counts)
-    repeats = np.array([counts[key] for key in keys])
-    values = np.repeat(np.array(keys), repeats, axis=0)
-    return pd.DataFrame(values, columns=["ANYO", "COD_PROVINCIA", "ZONA_AGRUPADA", "TIPO_VIA"])
+@needs_table
+@pytest.mark.skipif(not TOWNS.exists(), reason="run `python scripts/microdata.py analyse` first")
+def test_the_data_file_names_every_change_in_the_towns_covered() -> None:
+    from dgt_stats.site import tool_crashes
+
+    payload = tool_crashes.data_files()[tool_crashes.DATA_FILE]
+    assert payload["roads"][payload["streets"]] == "Urban streets"
+    moves = dgt_places.region_moves(pd.read_csv(TOWNS))
+    assert [(payload["regions"][move["region"]], move["year"]) for move in payload["towns"]] == [
+        (move.community, move.year) for move in moves.itertuples()
+    ]
+    by_place = {(payload["regions"][m["region"]], m["year"]): m for m in payload["towns"]}
+    # A town that enters the records, and one that leaves them: the region's crashes in towns
+    # rise and fall through it, against those of the year before.
+    islands = by_place["Canary Islands", 2019]
+    assert islands["name"] == "the Canary Islands'"
+    assert islands["text"] == (
+        "through Las Palmas de Gran Canaria, crashes in towns rise by 800 in 2019, 53% of those of "
+        "2018"
+    )
+    assert by_place["Castile and León", 2020]["text"] == (
+        "through Burgos, crashes in towns fall by 190 in 2020, 12% of those of 2019"
+    )
+    assert by_place["Valencian Community", 2022]["text"].startswith(
+        "through Elche, Gandia and Alicante, crashes in towns rise by 918 in 2022, "
+    )
+
+
+def _records(counts: dict[tuple, int]) -> pd.DataFrame:
+    """Crash records with ``n`` rows for each (year, province, zone code, road code) and, where the
+    key has a fifth part, on the road it names; the others are on no named road."""
+    keys = [(*key, "No inventariada")[:5] for key in counts]
+    rows = [key for key, n in zip(keys, counts.values()) for _ in range(n)]
+    columns = ["ANYO", "COD_PROVINCIA", "ZONA_AGRUPADA", "TIPO_VIA", "CARRETERA"]
+    return pd.DataFrame(rows, columns=columns)
 
 
 def test_a_move_between_road_groups_is_flagged_and_a_change_in_crashes_is_not() -> None:
@@ -278,9 +316,10 @@ def test_a_move_between_road_groups_is_flagged_and_a_change_in_crashes_is_not() 
         (2019, 28, 1, 6): 1_600, (2019, 28, 1, 14): 800,
         (2020, 28, 1, 6): 1_000, (2020, 28, 1, 14): 500,
         (2021, 28, 1, 6): 600, (2021, 28, 1, 14): 900,
-        # Murcia, urban: a group that halves while the zone's total falls by as much.
+        # Murcia, urban: the crashes on streets (9) double and those on other roads hold, so the
+        # latter's share of the zone halves without a move.
         (2020, 30, 2, 9): 2_000, (2020, 30, 2, 14): 400,
-        (2021, 30, 2, 9): 2_000, (2021, 30, 2, 14): 200,
+        (2021, 30, 2, 9): 5_000, (2021, 30, 2, 14): 400,
         # Andalusia, interurban: codes 5 and 6 trade crashes, inside one group.
         (2020, 41, 1, 5): 1_000, (2020, 41, 1, 6): 1_000,
         (2021, 41, 1, 5): 100, (2021, 41, 1, 6): 1_900,
@@ -288,7 +327,7 @@ def test_a_move_between_road_groups_is_flagged_and_a_change_in_crashes_is_not() 
     out = dgt_coding.road_group_breaks(_records(counts))
     assert list(out.columns) == [
         "community", "zone", "year", "road_group", "before", "after", "partner",
-        "partner_before", "partner_after", "zone_before", "zone_after",
+        "partner_before", "partner_after", "zone_before", "zone_after", "roads",
     ]  # fmt: skip
     assert out[["community", "zone", "year", "road_group", "partner"]].values.tolist() == [
         ["Madrid", "interurban", 2021, "conventional", "other"],
@@ -296,70 +335,97 @@ def test_a_move_between_road_groups_is_flagged_and_a_change_in_crashes_is_not() 
     ]
     row = out.iloc[0]
     assert (row.before, row.after, row.zone_before, row.zone_after) == (1_000, 600, 1_500, 1_500)
+    assert (out.roads == "").all()
 
 
-def test_a_move_in_a_year_when_the_zone_changes_more_goes_unflagged() -> None:
-    # The rule's limit, which the methodology states: 300 crashes coded "other" (14) in a year
-    # when the zone's total falls by 1,000 are not flagged, though the other groups fall.
+def test_a_move_is_flagged_in_a_year_when_the_zone_changes_more() -> None:
+    # 300 crashes coded "other" (14), of which there were none, in a year when the zone's total
+    # falls by 1,000: the group's share of the zone shows the move that its total would hide. The
+    # dual carriageways (3), half as many as the year before, lose a third of their share: too
+    # little to tell from the fall in crashes.
     counts = {
         (2019, 8, 1, 6): 3_000, (2019, 8, 1, 3): 1_000,
         (2020, 8, 1, 6): 2_200, (2020, 8, 1, 3): 500, (2020, 8, 1, 14): 300,
     }  # fmt: skip
-    assert dgt_coding.road_group_breaks(_records(counts)).empty
+    out = dgt_coding.road_group_breaks(_records(counts))
+    assert out[["year", "road_group", "before", "after", "partner"]].values.tolist() == [
+        [2020, "other", 0, 300, "conventional"]
+    ]
+
+
+def test_the_partner_of_a_move_is_read_on_the_shares_where_no_count_moves_the_other_way() -> None:
+    counts = {
+        (2020, 48, 2, 9): 1_800, (2020, 48, 2, 14): 200,
+        (2021, 48, 2, 9): 2_000, (2021, 48, 2, 14): 500,
+    }  # fmt: skip
+    (row,) = dgt_coding.road_group_breaks(_records(counts)).itertuples()
+    assert (row.road_group, row.partner) == ("other", "urban_street")
+    assert (row.partner_before, row.partner_after) == (1_800, 2_000)
+
+
+def test_the_roads_recoded_with_a_move_are_named() -> None:
+    """A numbered road is named where the records recode it: many of its crashes enter or leave the
+    group, and with them a large part of its own. A road that only has fewer crashes is not."""
+    counts = {
+        # The M-40 and the M-45 go from motorways (2) to autovías (3); the A-6 stays an autovía.
+        (2023, 28, 1, 2, "M-40"): 240, (2023, 28, 1, 2, "M-45"): 80, (2023, 28, 1, 2, "M-50"): 200,
+        (2023, 28, 1, 3, "A-6"): 900, (2023, 28, 1, 3, "M-40"): 5,
+        (2024, 28, 1, 2, "M-40"): 4, (2024, 28, 1, 2, "M-50"): 130,
+        (2024, 28, 1, 3, "M-40"): 230, (2024, 28, 1, 3, "M-45"): 80, (2024, 28, 1, 3, "A-6"): 910,
+    }  # fmt: skip
+    (row,) = [
+        row
+        for _, row in dgt_coding.road_group_breaks(_records(counts)).iterrows()
+        if row.road_group == "motorway"
+    ]
+    assert row.roads == "M-40 (240 to 4); M-45 (80 to 0)"
+    assert dgt_coding.recoded_roads(row) == [("M-40", 240, 4), ("M-45", 80, 0)]
+    assert dgt_coding.recoded_roads(row.replace(row.roads, float("nan"))) == []
+
+
+@pytest.mark.skipif(not DGT_PROCESSED_CRASHES.exists(), reason="no processed DGT records")
+def test_the_rule_finds_the_years_the_study_names() -> None:
+    """The rule reads every region, zone and year. Among what it finds are the Catalan records'
+    interurban moves of 2020 and 2021, years in which the zone's total changes by more than the
+    move, and the two years between which Madrid's records recode two of its ring roads."""
+    out = dgt_coding.road_group_breaks()
+    found = {
+        (community, zone, road_group): sorted(part.year)
+        for (community, zone, road_group), part in out.groupby(["community", "zone", "road_group"])
+    }
+    assert found == {
+        ("Basque Country", "interurban", "conventional"): [2017],
+        ("Basque Country", "interurban", "other"): [2017, 2021],
+        ("Basque Country", "urban", "other"): [2021, 2024],
+        ("Catalonia", "interurban", "other"): [2020, 2021, 2023, 2024, 2025],
+        ("Catalonia", "urban", "conventional"): [2023],
+        ("Catalonia", "urban", "other"): [2023, 2024, 2025],
+        ("Catalonia", "urban", "urban_street"): [2024, 2025],
+        ("Madrid", "interurban", "motorway"): [2024, 2025],
+        ("Madrid", "urban", "dual_carriageway"): [2019],
+        ("Murcia", "urban", "other"): [2017],
+        ("Valencian Community", "urban", "other"): [2022],
+    }
+    rows = out.set_index(["community", "zone", "road_group", "year"]).sort_index()
+    madrid = rows.loc[("Madrid", "interurban", "motorway")]
+    assert madrid[["before", "after"]].values.tolist() == [[596, 311], [311, 535]]
+    assert [dgt_coding.recoded_roads(row) for _, row in madrid.iterrows()] == [
+        [("M-40", 237, 4), ("M-45", 77, 0)],
+        [("M-40", 4, 191), ("M-45", 0, 79)],
+    ]
+    jump = rows.loc[("Catalonia", "interurban", "other", 2020)]
+    assert (jump.before, jump.after) == (0, 232)
+    assert jump.zone_before - jump.zone_after > 10 * jump.after
 
 
 @needs_breaks
 @pytest.mark.skipif(not DGT_PROCESSED_CRASHES.exists(), reason="no processed DGT records")
 def test_the_committed_moves_are_what_the_records_give() -> None:
     pd.testing.assert_frame_equal(
-        dgt_coding.road_group_breaks(), pd.read_csv(BREAKS), check_dtype=False
+        dgt_coding.road_group_breaks(),
+        pd.read_csv(BREAKS, keep_default_na=False),
+        check_dtype=False,
     )
-
-
-@needs_breaks
-@pytest.mark.skipif(not DGT_PROCESSED_CRASHES.exists(), reason="no processed DGT records")
-def test_the_catalan_jump_the_methodology_names_fails_only_the_zone_test() -> None:
-    # The methodology names a move the rule misses: before the Catalan moves it flags, the year
-    # in which the Catalan records code the most crashes 14 ("other"). In the zone that holds the
-    # jump it passes the rule's size test and the zone's other groups move the other way, but the
-    # zone's total changes by more than half the move, so the rule cannot flag it.
-    frame = pd.read_parquet(
-        DGT_PROCESSED_CRASHES, columns=["ANYO", "COD_PROVINCIA", "ZONA_AGRUPADA", "TIPO_VIA"]
-    )
-    catalan = frame[regions.community(frame.COD_PROVINCIA).astype(str) == "Catalonia"]
-    counts = (
-        pd.DataFrame(
-            {
-                "zone": pd.to_numeric(catalan.ZONA_AGRUPADA, errors="coerce").map(
-                    derive.ZONE_BY_CODE
-                ),
-                "road_group": derive.road_group(catalan.TIPO_VIA),
-                "year": pd.to_numeric(catalan.ANYO, errors="coerce").astype(int),
-            }
-        )
-        .dropna()
-        .groupby(["zone", "road_group", "year"])
-        .size()
-        .unstack("year", fill_value=0)
-    )
-    moves = pd.read_csv(BREAKS)
-    flagged = set(moves[moves.community == "Catalonia"].year)
-    coding = pd.read_csv(TABLES_DIR / "gen_coding_by_region.csv")
-    code_14 = coding[coding.region == "Catalonia"].set_index("year").road_type_14_other
-    year = int(code_14.loc[: min(flagged) - 1].idxmax())
-    assert year not in flagged
-    other = counts.xs("other", level="road_group")
-    zone = (other[year] - other[year - 1]).idxmax()
-    part = counts.loc[zone]
-    change = part[year] - part[year - 1]
-    size = int(change["other"])
-    # Most of the year's jump in code 14 lies in that zone.
-    assert size > 0.9 * (code_14.loc[year] - code_14.loc[year - 1])
-    assert size >= max(
-        dgt_coding.MIN_BREAK_CRASHES, dgt_coding.MIN_BREAK_SHARE * part.at["other", year - 1]
-    )
-    assert -int(change.drop("other").clip(upper=0).sum()) >= size / 2
-    assert abs(int(part[year].sum() - part[year - 1].sum())) >= size / 2
 
 
 @needs_table
@@ -404,6 +470,11 @@ def test_the_data_file_names_the_latest_records_changes() -> None:
     ]
     urban = recodings.basque_urban_crashes
     capitals = recodings[[f"basque_urban_{key}" for key in dgt_coding.BASQUE_CAPITALS]].sum(axis=1)
+    # The records show part of the fall to be in the recording, for two of the three capitals.
+    coverage = pd.read_csv(TOWNS)
+    names = [name for _, name in dgt_coding.BASQUE_CAPITALS.values()]
+    evidence = dgt_places.recording_evidence(coverage, names, 2025)
+    assert len(evidence) == 2 and not any("Bilbao" in clause for clause in evidence)
     falls = [
         {
             "year": int(year),
@@ -412,6 +483,7 @@ def test_the_data_file_names_the_latest_records_changes() -> None:
             "where": "all of it in Vitoria-Gasteiz, Donostia/San Sebastián and Bilbao"
             if capitals.loc[year - 1] - capitals.loc[year] >= urban.loc[year - 1] - urban.loc[year]
             else "",
+            "recording": ", and ".join(evidence),
         }
         for year in [fall["year"] for fall in changes["basque"]]
     ]

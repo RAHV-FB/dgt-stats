@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from dgt_stats import io_exposure, io_microdata, validate
+from dgt_stats import codes, io_exposure, io_microdata, validate
 from dgt_stats.paths import MICRODATA_YEARS, TABLE_YEARS
 
 pytestmark = pytest.mark.skipif(
@@ -107,6 +107,45 @@ def test_an_unnamed_road_counts_as_unrecorded_only_where_a_numbered_road_was_cod
         "not_applicable",
         "observed",
     ]
+
+
+def test_kilometre_post_0_counts_as_unrecorded_only_where_no_road_is_named() -> None:
+    """From 2021 the Basque records write km post 0 on crashes in towns whose post they left empty
+    before; on a named road 0 is a real post, as 1000 is."""
+    group = pd.DataFrame(
+        {
+            "CARRETERA": ["No inventariada"] * 4 + ["N-1", "N-340", "A-8"],
+            "KM": [0.0, 9999.0, 1000.0, None, 0.0, 1000.0, 12.4],
+        }
+    )
+    states = validate._placeholder_states("KM", group)
+    assert list(states) == ["not_specified"] * 3 + ["empty"] + ["observed"] * 3
+
+
+def test_a_code_outside_its_fields_list_fails_the_check() -> None:
+    """A 999 is "not specified" in the fields whose sheet lists it, and no code of the zone's."""
+    good = {
+        column: [sorted(codes.allowed_codes(column))[0]] for column in codes.CATEGORICAL_COLUMNS
+    }
+    frame = pd.DataFrame(good).assign(CONDICION_METEO=999)
+    assert all(result.passed for result in validate.check_code_domains(frame))
+    failed = [r for r in validate.check_code_domains(frame.assign(ZONA=999)) if not r.passed]
+    assert [(r.check, r.unit) for r in failed] == [("code_domain", "ZONA")]
+
+
+def test_the_visibility_profile_reads_code_17_as_unknown_in_the_catalan_records() -> None:
+    """The share of crashes with the restricted visibility unrecorded no longer alternates from
+    2021 with the code the Catalan records give an unknown one."""
+    crashes = io_microdata.read_all()
+    profile = validate.missingness_profile(crashes)
+    seen = profile[profile.column == "VISIB_RESTRINGIDA_POR"].set_index("year")
+    unrecorded = 1 - seen.share_observed
+    assert unrecorded.loc[2021:].between(0.27, 0.30).all()
+    code_17 = pd.to_numeric(crashes.VISIB_RESTRINGIDA_POR, errors="coerce").eq(17)
+    catalan = pd.to_numeric(crashes.COD_PROVINCIA).isin([8, 17, 25, 43])
+    for year in (2021, 2023, 2024, 2025):
+        rows = crashes.ANYO.eq(year)
+        assert (code_17 & catalan & rows).sum() / rows.sum() > 0.08
 
 
 def test_census_checks_cover_every_province(results: pd.DataFrame) -> None:
