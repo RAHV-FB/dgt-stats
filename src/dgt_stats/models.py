@@ -43,10 +43,11 @@ PROFILE_YEAR = str(MICRODATA_YEARS[-1])
 # fit in one province and another, so they need many provinces with such crashes. With one or two
 # the fit follows those provinces and the clustered variance misses most of the uncertainty. In
 # the regressions for a death and for a death or a hospitalisation, and in the two with zone and
-# road type as one factor, leaving one province out (by one Newton step from the fit) moves 18 of
-# the 43 levels under this number beyond their own 95% interval and takes eight more away with it,
-# and moves none of the 171 at or over it further than two thirds of the way to an end of theirs.
-# The severity page states the same rule under its Table 1.
+# road type as one factor, leaving one province out (by one Newton step from the fit) moves 14 of
+# the 43 levels under this number beyond their own 95% interval, takes eight away with it and
+# leaves four that can no longer be told apart from other levels; it moves none of the 171 at or
+# over it further than two thirds of the way to an end of theirs. The severity page states the same
+# rule under its Table 1.
 MIN_EVENT_PROVINCES = 20
 # A level gets no interval either when its standard error rests on fewer effective degrees of
 # freedom than this. The rule above counts provinces and does not see a level whose crashes nearly
@@ -323,6 +324,30 @@ def _width_ratio(df: float, cr2_se: float, se: float) -> float:
     if not se > 0:
         return np.nan
     return float(stats.t.ppf(0.975, df) * cr2_se / (stats.norm.ppf(0.975) * se))
+
+
+def _combination(fit: Fit, weights: pd.Series) -> tuple[float, float, float, float]:
+    """A combination of the fit's coefficients (``weights``, by design column): its estimate, its
+    clustered standard error, and that error's effective degrees of freedom and bias-reduced twin
+    (:func:`_effective`). The standard error is empty where the fit gives one of the terms none, or
+    where it rests on fewer than ``MIN_EFFECTIVE_DF``. No term at all is the reference: 0, known."""
+    columns = list(weights.index)
+    if not columns:
+        return 0.0, 0.0, np.nan, np.nan
+    estimate = float(weights @ fit.params[columns])
+    se = float(np.sqrt(weights @ fit.cov.loc[columns, columns] @ weights))
+    if fit.cluster_information is None:
+        return estimate, se, np.nan, np.nan
+    assert fit.bread is not None and fit.cluster_scores is not None
+    contrast = weights.reindex(fit.bread.index, fill_value=0.0).to_numpy()
+    degrees, reduced = _effective(
+        fit.bread.to_numpy(),
+        fit.cluster_information,
+        fit.cluster_scores.to_numpy(),
+        contrast[:, None],
+    )
+    df = float(degrees[0])
+    return estimate, se if df >= MIN_EFFECTIVE_DF else np.nan, df, float(reduced[0])
 
 
 def _in_words(column: str) -> str:
@@ -1169,8 +1194,9 @@ def location_contrasts(frame: pd.DataFrame, fit: Fit, terms: Fit | None = None) 
     province with more of the location's crashes than any other. With ``terms``, the main-effects
     model fitted on the same crashes, each row also gives the location as the sum of its two terms
     (``odds_ratio_terms``, with its interval from their covariance in that fit,
-    ``var(a) + var(b) + 2 cov(a, b)``, empty when it gives either term none), so that the two
-    readings can be set side by side.
+    ``var(a) + var(b) + 2 cov(a, b)``, empty when it gives either term none or the sum's own
+    ``effective_df_terms`` is below ``MIN_EFFECTIVE_DF``), so that the two readings can be set side
+    by side.
     """
     from scipy import stats
 
@@ -1222,19 +1248,15 @@ def location_contrasts(frame: pd.DataFrame, fit: Fit, terms: Fit | None = None) 
                 *([f"zone={zone}"] if zone != zone_reference else []),
                 *([f"road={road}"] if road != road_reference else []),
             ]
-            summed, spread = np.nan, np.nan
+            summed, spread, df, cr2_se = np.nan, np.nan, np.nan, np.nan
             if all(term in terms.params.index for term in columns):
-                weights = pd.Series(1.0, index=columns)
-                summed = float(weights @ terms.params[columns]) if columns else 0.0
-                spread = (
-                    float(np.sqrt(weights @ terms.cov.loc[columns, columns] @ weights))
-                    if columns
-                    else 0.0
-                )
+                summed, spread, df, cr2_se = _combination(terms, pd.Series(1.0, index=columns))
             record |= {
                 "odds_ratio_terms": float(np.exp(summed)),
                 "or_low_terms": float(np.exp(summed - z * spread)),
                 "or_high_terms": float(np.exp(summed + z * spread)),
+                "effective_df_terms": df,
+                "cr2_width_ratio_terms": _width_ratio(df, cr2_se, spread),
             }
         records.append(record)
     out = pd.DataFrame.from_records(records)
@@ -1421,21 +1443,7 @@ def level_ratio(fit: Fit, predictor: str, level: str, against: str) -> dict[str,
     weights = pd.Series(
         [1.0 if column == columns[0] else -1.0 for column in present], index=present, dtype=float
     )
-    estimate = float(weights @ fit.params[present]) if present else 0.0
-    se = float(np.sqrt(weights @ fit.cov.loc[present, present] @ weights)) if present else 0.0
-    df, cr2_se = np.nan, np.nan
-    if present and fit.cluster_information is not None:
-        assert fit.bread is not None and fit.cluster_scores is not None
-        contrast = weights.reindex(fit.bread.index, fill_value=0.0).to_numpy()
-        degrees, reduced = _effective(
-            fit.bread.to_numpy(),
-            fit.cluster_information,
-            fit.cluster_scores.to_numpy(),
-            contrast[:, None],
-        )
-        df, cr2_se = float(degrees[0]), float(reduced[0])
-        if not df >= MIN_EFFECTIVE_DF:
-            se = np.nan
+    estimate, se, df, cr2_se = _combination(fit, weights)
     return {
         "ratio": float(np.exp(estimate)),
         "ratio_low": float(np.exp(estimate - z * se)),

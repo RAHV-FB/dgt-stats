@@ -281,8 +281,8 @@ _SHARE_COLUMNS = {
     "unit": "What is counted: a crash or a person record.",
     "outcome": "The outcome whose share is given.",
     "dimension": "The breakdown the row belongs to (zone, crash type, road user and so on).",
-    "level": "The level of the breakdown: the file's own term, the English name of a group this "
-    "study has translated or formed, or the word blank where the file leaves the field empty.",
+    "level": "The level of the breakdown: the file's own term or the English name of a group this "
+    "study has translated or formed.",
     "n": "Units at this level (the denominator of the share).",
     "events": "Units at this level with the outcome (the numerator).",
     "label": "The level in English.",
@@ -2544,8 +2544,11 @@ TABLES: dict[str, Table] = {
             "location that shares the zone or the road type: not the location's own odds ratio.",
             "or_low_terms": "Lower end of the 95% Wald interval of odds_ratio_terms, from the "
             "clustered covariance of the two coefficients; empty where the model gives either of "
-            "them no interval.",
+            f"them no interval, or effective_df_terms is below {models.MIN_EFFECTIVE_DF}.",
             "or_high_terms": "Upper end of that interval.",
+            "effective_df_terms": "effective_df for the standard error of the sum in "
+            "odds_ratio_terms; empty for the reference.",
+            "cr2_width_ratio_terms": "cr2_width_ratio for the interval of odds_ratio_terms.",
         },
     ),
     "q3_location_sensitivity": Table(
@@ -3317,6 +3320,8 @@ TABLES: dict[str, Table] = {
         ("bcn",),
         {
             **_SHARE_COLUMNS,
+            "level": f"{_SHARE_COLUMNS['level']} A field the file leaves empty has the level not "
+            "recorded.",
             "n_incl_unrecorded": "n with the people whose outcome was not recorded counted in, "
             "as not seriously hurt.",
             "share_incl_unrecorded": "events ÷ n_incl_unrecorded.",
@@ -3329,7 +3334,11 @@ TABLES: dict[str, Table] = {
         "causes are a breakdown of their own; a crash can have several. One row per breakdown "
         "and level.",
         ("bcn",),
-        dict(_SHARE_COLUMNS),
+        {
+            **_SHARE_COLUMNS,
+            "level": f"{_SHARE_COLUMNS['level']} A field the file leaves empty has the level "
+            "blank, not recorded, none recorded or none_recorded, depending on the breakdown.",
+        },
     ),
     "bcn_people_by_severity": Table(
         f"Person records of the Barcelona {_BCN_YEAR} crashes by role and injury severity: counts, not "

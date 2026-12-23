@@ -112,8 +112,8 @@ SUM_MATCH = 3e-5
 # fitted apart.
 ALL_ZONES = "all zones"
 # An interval whose standard error rests on fewer effective degrees of freedom than this is probably
-# too narrow by enough to say so: the page does, beside each odds ratio of the kind that it prints
-# (``cr2_width_ratio``), in the words for the nearest of these shares.
+# too narrow by enough to say so: the page and its notes do, beside each such odds ratio that they
+# print (``cr2_width_ratio``), in the words for the nearest of these shares.
 FEW_EFFECTIVE_DF = 12
 TOO_NARROW = {1 / 10: "a tenth", 1 / 5: "a fifth", 1 / 4: "a quarter", 1 / 3: "a third"}
 # Read as recorded in the municipality-year-zone cells left unread, no recorded circumstance's odds
@@ -215,13 +215,31 @@ def _too_narrow(ratios: pd.Series) -> str:
 
 
 def _allowing_for_few(row: pd.Series) -> tuple[float, float]:
-    """The ends of the interval a term of ``q3_model_coefficients`` would have from a bias-reduced
-    standard error and Student's t on its effective degrees of freedom."""
+    """The ends the row's interval would have from a bias-reduced standard error and Student's t on
+    its effective degrees of freedom."""
     low, middle, high = (
         math.log(float(value)) for value in (row.or_low, row.odds_ratio, row.or_high)
     )
     reach = float(row.cr2_width_ratio) * (high - low) / 2
     return math.exp(middle - reach), math.exp(middle + reach)
+
+
+def _ci_on_few(row: pd.Series) -> str:
+    """The odds ratio with its interval, if it has one, and with by how much that is probably too
+    narrow where it rests on a few provinces (:func:`_on_few`): '3.84 (2.60–5.69, probably about a
+    fifth too narrow)'."""
+    text = _ci_if_any(float(row.odds_ratio), float(row.or_low), float(row.or_high))
+    if _on_few(row.to_frame().T).empty:
+        return text
+    narrow = _too_narrow(pd.Series([row.cr2_width_ratio]))
+    return f"{text.removesuffix(')')}, probably {narrow} too narrow)"
+
+
+def _as_sums(rows: pd.DataFrame) -> pd.DataFrame:
+    """Rows of ``q3_location_contrasts`` read as the sum of their zone and road-type terms: that
+    reading's columns under the names of the location's own."""
+    own = ["odds_ratio", "or_low", "or_high", "effective_df", "cr2_width_ratio"]
+    return rows.drop(columns=own).rename(columns={f"{name}_terms": name for name in own})
 
 
 def _circumstance(row: pd.Series) -> str:
@@ -358,14 +376,15 @@ def _thin_note(rows: pd.DataFrame) -> str:
 
 def _few_note(rows: pd.DataFrame) -> str:
     """The sentence under Table 1 on its rows whose interval rests on a few provinces
-    (:func:`_on_few`): 'A few provinces carry most of the estimates for “a, b” and “c, d”, whose
-    intervals are probably about a fifth too narrow.'"""
+    (:func:`_on_few`): 'A few provinces carry much of the weight in the estimates for “a, b” and
+    “c, d”, whose intervals are probably about a fifth too narrow.'"""
     if rows.empty:
         return ""
     names = _join([_location_name(row) for row in rows.itertuples()])
     one = len(rows) == 1
     return (
-        f" A few provinces carry most of the {'estimate' if one else 'estimates'} for {names}, "
+        " A few provinces carry much of the weight in the "
+        f"{'estimate' if one else 'estimates'} for {names}, "
         f"whose {'interval is' if one else 'intervals are'} probably "
         f"{_too_narrow(rows.cr2_width_ratio)} too narrow."
     )
@@ -375,8 +394,18 @@ def _few_streets_note(rows: pd.DataFrame) -> str:
     """The sentence under the table of the model variants on the intervals of the urban streets
     fitted alone, which rest on a few provinces."""
     return (
-        " On urban streets alone a few provinces carry most of each estimate, so those intervals "
-        f"are probably {_too_narrow(rows.cr2_width_ratio)} too narrow."
+        " On urban streets alone a few provinces carry much of the weight in each estimate, so "
+        f"those intervals are probably {_too_narrow(rows.cr2_width_ratio)} too narrow."
+    )
+
+
+def _few_crossings_note(rows: pd.DataFrame) -> str:
+    """The sentence under the table of the specifications on the intervals of the urban crossing
+    that rest on a few provinces: those of its first rows, as many as ``rows``."""
+    return (
+        f" In the first {_count(len(rows))} rows a few provinces carry much of the weight in the "
+        "estimate for the urban crossing, so those intervals are probably "
+        f"{_too_narrow(rows.cr2_width_ratio)} too narrow."
     )
 
 
@@ -771,6 +800,13 @@ def _facts() -> SimpleNamespace:
     not_compared = shown_locations[
         shown_locations.or_low.isna() & shown_locations.or_low_terms.isna()
     ]
+
+    def outside(row: pd.Series, other: pd.Series) -> bool:
+        """A reading of a location lies outside the other's interval, one that allows for a few
+        provinces."""
+        low, high = _allowing_for_few(other)
+        return float(row.odds_ratio) < low or float(row.odds_ratio) > high
+
     # Every row of Table 1, either outcome, beside the product of its zone's and its road type's
     # odds ratios in the model: ``odds_ratio_terms`` must be that product, and a row that gives it
     # as its own odds ratio was added up from the two terms rather than read from its own level.
@@ -828,6 +864,8 @@ def _facts() -> SimpleNamespace:
     ]
     catalan_crossing_share = float(crossing_row.regime_share.iloc[0])
     specifications = location_fits.specification.drop_duplicates().tolist()
+    # The specifications whose interval for the urban crossing rests on a few provinces.
+    few_crossings = _on_few(place(location_fits, "urban crossing", "conventional"))
 
     # The crash types fitted on urban streets alone and on interurban roads alone.
     on_streets, on_interurban = strata.loc["street"], strata.loc["interurban road"]
@@ -1247,7 +1285,7 @@ def _facts() -> SimpleNamespace:
         "in the regression for a death the first of the two rules alone takes them": bool(
             (thin.provinces_with_events < models.MIN_EVENT_PROVINCES).all()
         ),
-        "of the odds ratios the page gives for urban streets alone, a few provinces carry most of "
+        "of the odds ratios the page gives for urban streets alone, a few provinces carry much of "
         "a run-off's, a pedestrian struck's and a wet surface's, and not a head-on collision's or "
         "the ratio of the first two": list(few_on_streets.index)
         == [
@@ -1261,6 +1299,19 @@ def _facts() -> SimpleNamespace:
             (variants.effective_df < FEW_EFFECTIVE_DF).eq(variants.variant == "street").all()
         )
         and bool(few_variants.or_low.notna().all()),
+        "of the intervals under each specification, a few provinces carry the urban crossing's in "
+        "the first rows of the table and in no other, and no conventional interurban road's": 1
+        < len(few_crossings)
+        < len(specifications)
+        and few_crossings.specification.tolist() == specifications[: len(few_crossings)]
+        and _on_few(place(location_fits, "interurban road", "conventional")).empty,
+        "the locations whose two readings lie apart do so with intervals that allow for a few "
+        "provinces too": all(
+            outside(own, total) or outside(total, own)
+            for (_, own), (_, total) in zip(
+                apart.iterrows(), _as_sums(apart).iterrows(), strict=True
+            )
+        ),
         "allowing for that, each of them, and each Table 1 row that rests on a few provinces, "
         "stays on its side of 1": all(
             (_allowing_for_few(row)[0] > 1) == (float(row.odds_ratio) > 1)
@@ -1592,9 +1643,9 @@ def page_severity(captions: dict[str, str]) -> str:
         f"{_ci_of(f.pedestrian_street)}, and the run-off's odds ratio is "
         f"{_ratio_ci(f.run_off_to_pedestrian_street)} "
         '(<a href="tables/q3_level_ratios.csv">the two crash types against each other</a>).</p>'
-        "<p>A few provinces carry most of the estimates fitted on urban streets alone for a run-off, "
-        "a pedestrian struck and, further down, a wet surface, so their intervals are probably "
-        f"{_too_narrow(f.few_on_streets.cr2_width_ratio)} too narrow.</p>"
+        "<p>A few provinces carry much of the weight in the estimates fitted on urban streets alone "
+        "for a run-off, a pedestrian struck and, further down, a wet surface, so their intervals "
+        f"are probably {_too_narrow(f.few_on_streets.cr2_width_ratio)} too narrow.</p>"
     )
     body += figure(
         "s1_forest_fatal",
@@ -1818,14 +1869,12 @@ def _location_reading(f: SimpleNamespace) -> str:
     else:
         named = _join(
             [
-                f"for {_location_name(row)} it gives "
-                + _ci_if_any(
-                    float(row.odds_ratio_terms), float(row.or_low_terms), float(row.or_high_terms)
+                f"for {_location_name(own)} it gives {_ci_on_few(total)}, where the location's own "
+                f"{_fmt_int(int(own.crashes))} crashes, {_count(int(own.events))} of them with a "
+                f"death, give {_ci_on_few(own)}"
+                for (_, own), (_, total) in zip(
+                    f.apart.iterrows(), _as_sums(f.apart).iterrows(), strict=True
                 )
-                + f", where the location's own {_fmt_int(int(row.crashes))} crashes, "
-                f"{_count(int(row.events))} of them with a death, give "
-                + _ci_if_any(float(row.odds_ratio), float(row.or_low), float(row.or_high))
-                for _, row in f.apart.iterrows()
             ]
         )
         text += (
@@ -2269,7 +2318,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         "Odds ratio of a death against a crash on an urban street under each specification of "
         "the regression, each refitted with zone and road type as one factor, with 95% intervals "
         "clustered by province; for the four interurban road types, the lowest and highest of "
-        "their odds ratios. Only the last specification lets the outcome in.",
+        "their odds ratios. Only the last specification lets the outcome in."
+        + _few_crossings_note(f.few_crossings),
     )
     weather_gap, surface_gap = f.gaps["weather"]["all zones"], f.gaps["surface"]["all zones"]
     weather_street = f.gaps["weather"]["urban streets"]
