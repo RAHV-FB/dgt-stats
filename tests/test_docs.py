@@ -50,7 +50,7 @@ from dgt_stats.dictionary import TABLES
 from dgt_stats.emef import distance, exposure, publication
 from dgt_stats.exposure_risk import barcelona, coverage, national
 from dgt_stats.site import models
-from dgt_stats.site.components import ALL_PAGES, SITE_URL
+from dgt_stats.site.components import ALL_PAGES, SITE_URL, read_captions
 from dgt_stats.site.numbers import MC_MARGIN
 
 GENERATED = "docs/FINDINGS.md"
@@ -960,6 +960,14 @@ def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None
     says(
         "The intervals of a year's occupant deaths by vehicle type also allow for several deaths "
         "in one crash (see the vehicles paragraph below)"
+    )
+    # The ranking per kilometre is that of the vehicles' figure, whose caption names its tests.
+    says("per kilometre is read from a test of each pair of types, not from whether their")
+    says("p-values of that exact test are corrected by Holm's method for every pair")
+    says("The tests treat each vehicle as independent too")
+    assert (
+        "that take each vehicle as independent, corrected by Holm's method for the"
+        in (read_captions()["v1_per_vehicle_vs_per_km"])
     )
     _quotes(
         CONTRACT,

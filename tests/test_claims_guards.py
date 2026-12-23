@@ -21,6 +21,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import figures, io_traffic, labels, policy, risk_trends, summaries
+from dgt_stats.exposure_risk import national
 from dgt_stats.microdata.common import wilson
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, FIGURES_DIR, PROCESSED_DATA_DIR, TABLES_DIR
 from dgt_stats.severity_model import AVERAGE_BASE, CITY_CODED_POOR, WORKED_EXAMPLES
@@ -648,9 +649,10 @@ def test_the_vehicles_caption_names_the_pairs_it_cannot_tell_apart(tmp_path: Pat
     plain = caption.replace("\xa0", " ")
     assert (
         "Per kilometre the crash counts tell each type apart from every type ranked below it "
-        "(exact tests at the 5% level, corrected by Holm's method for the 15 pairs), except "
-        "mopeds from buses, buses from trucks over 3,500 kg, and vans and trucks up to 3,500 kg "
-        "from cars (counts and intervals by type in the rates table)." in plain
+        "(exact tests at the 5% level that take each vehicle as independent, corrected by Holm's "
+        "method for the 15 pairs), except mopeds from buses, buses from trucks over 3,500 kg, and "
+        "vans and trucks up to 3,500 kg from cars (counts and intervals by type in the rates "
+        "table)." in plain
     )
     assert "overlap" not in plain and "Only motorcycles" not in plain
     # The rates of another year than the kilometres' release, or a first type its count does not
@@ -831,6 +833,32 @@ def test_the_speed_figure_cites_each_source_for_the_years_it_reads(tmp_path: Pat
         f" Source: DGT, {labels.SPEED_REPORT_NAME} {counted.min()}–{counted.max()}; "
         f"DGT, {labels.MICRODATA_NAME} {pooled.replace('-', '–')}. n = " in caption
     )
+
+
+def test_a_source_line_cites_the_yearly_tables_of_the_years_shown(
+    captions: dict[str, str],
+) -> None:
+    """DGT publishes its statistical tables and its driver census a year at a time, and a figure
+    cites those of the years its data cover, not every one the study holds."""
+    (pooled,) = _table("drivers_sex_rates").years.unique()
+    (compared,) = _table("q6_rates_2022").year.unique()
+    latest = str(national.YEAR)
+    years = {
+        "a3_sex_ratios": str(pooled).replace("-", "–"),
+        "dr1_involved_per_km": latest,
+        "dr2_killed_per_involved": latest,
+        "v1_per_vehicle_vs_per_km": str(compared),
+    }
+    for title, cited_by in {
+        labels.TABLES_NAME: set(years),
+        labels.CENSUS_NAME: {"a3_sex_ratios", "dr1_involved_per_km"},
+    }.items():
+        cited = {
+            name: re.findall(rf"DGT, {re.escape(title)} ([\d–]+)", caption)
+            for name, caption in captions.items()
+            if title in caption
+        }
+        assert cited == {name: [years[name]] for name in cited_by}, title
 
 
 def test_the_road_traffic_table_is_cited_by_the_number_its_reader_looks_for() -> None:

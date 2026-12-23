@@ -493,6 +493,12 @@ def test_the_definitions_name_the_traps_of_each_file() -> None:
         "within 30 days" in dictionary.TABLES["risk_index"].about
     )
     assert "24 hours" in dictionary.TABLES["cat_fatal_share"].about
+    # Of the vehicles left out of one count of people admitted, only the personal mobility vehicles
+    # burn no fuel and lack an earlier column.
+    assert (
+        "personal mobility vehicles, which burn no road fuel and have a column of their own only "
+        "from 2020, and those of other vehicles,"
+    ) in columns["risk_index"]["outcome"]
     # The years marked as made by the approach of DGT's first kilometre exercise are not one
     # unchanged model: the later exercise refitted the models and changed some of their variables.
     exercise = columns["q6_ratios_by_exercise"]

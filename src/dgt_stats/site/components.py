@@ -232,7 +232,7 @@ SPANISH_RUNS: tuple[str, ...] = (
     io_traffic.CORES_NOTICE,
     labels.SERIES_TITLE,
     labels.MICRODATA_NAME,
-    labels.TABLES_TITLE,
+    labels.TABLES_NAME,
     labels.KM_FIRST_RELEASE_NAME,
     *labels.KM_RELEASE_TITLES,
     "Estimación de la distancia recorrida anualmente por el parque móvil para el año",

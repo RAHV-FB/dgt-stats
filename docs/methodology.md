@@ -408,7 +408,12 @@ can be in the same crash, so they understate the uncertainty. Those of a year's 
 allow for several deaths in one crash: the variance of a Poisson count is multiplied by the sum of
 the squared deaths per crash over the deaths, from the crash records (the `dispersion` of
 `q6_rates_2022.csv`). The ratios over the years together need no such factor, since their dispersion
-between years already includes it.
+between years already includes it. The ranking of the types by vehicles in fatal crashes per
+kilometre is read from a test of each pair of types, not from whether their intervals overlap. Were
+the two rates equal, the first type's count would be binomial given the pair's total, with its share
+of the pair's kilometres as the probability; the two-sided p-values of that exact test are corrected
+by Holm's method for every pair. The tests treat each vehicle as independent too, although one crash
+can involve vehicles of both types.
 
 **Speed and other recorded factors**
 ([Speed and other recorded factors](https://rahv-fb.github.io/dgt-stats/factors.html),

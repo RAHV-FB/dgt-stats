@@ -734,8 +734,9 @@ def _lockdown_columns(baseline: str) -> dict[str, str]:
 _RISK_OUTCOMES = (
     "deaths_30d (deaths within 30 days), hospitalised_30d (people admitted to hospital for more "
     "than 24 hours, counted at 30 days), hospitalised_without_pmv_other (the same without the "
-    "riders of personal mobility vehicles and other vehicles, who burn no road fuel and have a "
-    "column of their own only from 2020) or crashes (injury crashes)."
+    "riders of personal mobility vehicles, which burn no road fuel and have a column of their own "
+    "only from 2020, and those of other vehicles, the group most likely to have held them before) "
+    "or crashes (injury crashes)."
 )
 
 TABLES: dict[str, Table] = {

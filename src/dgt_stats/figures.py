@@ -45,10 +45,11 @@ log = logging.getLogger(__name__)
 
 SERIES_SOURCE = f"DGT, {labels.SERIES_TITLE}"
 MICRODATA_SOURCE = f"DGT, {labels.MICRODATA_TITLE}"
-TABLES_SOURCE = f"DGT, {labels.TABLES_TITLE}"
+# The yearly tables and the driver census: each caption adds the years its figure reads.
+TABLES_SOURCE = f"DGT, {labels.TABLES_NAME}"
+CENSUS_SOURCE = f"DGT, {labels.CENSUS_NAME}"
 KM_SOURCE = f"DGT, {labels.KM_FIRST_RELEASE_TITLE}"
 POPULATION_SOURCE = "INE, Estadística Continua de Población"
-CENSUS_SOURCE = f"DGT, {labels.CENSUS_TITLE}"
 FUEL_SOURCE = "CORES, consumo de productos petrolíferos"
 ROAD_TRAFFIC_SOURCE = (
     f"Ministerio de Transportes y Movilidad Sostenible, {labels.ROAD_TRAFFIC_TITLE}, "
@@ -474,7 +475,7 @@ def _sex_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
         f"holder of a car (B) licence, and death per driver involved, Spain, {pooled} pooled, "
         "with 95% intervals, which allow for chance in the counts only, not for differences "
         "between years. The estimates per kilometre are given in the text",
-        f"{TABLES_SOURCE}; {CENSUS_SOURCE}",
+        f"{TABLES_SOURCE} {pooled}; {CENSUS_SOURCE} {pooled}",
         f"{int(adults.drivers_involved.sum()):,} drivers involved",
     )
 
@@ -813,9 +814,9 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
         # The estimates' sources, then the range's: the driver census behind the alternatives per
         # licence holder, and the Ministry's MOVILIA surveys and CORES's fuel series behind those
         # that give the kilometres the surveys do not cover another age mix.
-        f"{TABLES_SOURCE}; {EMEF_SOURCE}; {EDM_SOURCE}; "
+        f"{TABLES_SOURCE} {national.YEAR}; {EMEF_SOURCE}; {EDM_SOURCE}; "
         f"DGT, {labels.km_release_title(national.YEAR)}; {POPULATION_SOURCE}; "
-        f"DGT, Censo de conductores {national.YEAR}; {MOVILIA_SOURCE}; {FUEL_SOURCE}",
+        f"{CENSUS_SOURCE} {national.YEAR}; {MOVILIA_SOURCE}; {FUEL_SOURCE}",
         f"{int(sum(counts[group] for group in ('18-29', '30-44', '45-64', '65+'))):,} drivers "
         "involved",
     )
@@ -840,7 +841,7 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
     captions["dr2_killed_per_involved"] = _caption(
         "Private-car drivers who died within 30 days per 1,000 involved in an injury crash, by "
         f"age, Spain, {national.YEAR}, with 95% intervals; no measure of driving enters the rate",
-        TABLES_SOURCE,
+        f"{TABLES_SOURCE} {national.YEAR}",
         f"{int(severity.involved.sum()):,} drivers involved",
     )
 
@@ -920,9 +921,10 @@ def _vehicle_figures(figures_dir: Path, captions: dict[str, str], summary) -> No
         f"circulating vehicles (left) and per billion vehicle-kilometres (right), Spain, {year}. "
         "The vertical position shows the rank only; each rate is printed beside its point. Per "
         "kilometre the crash counts tell each type apart from every type ranked below it (exact "
-        f"tests at the {APART:.0%} level, corrected by Holm's method for the {pairs} pairs), "
-        f"except {exceptions} (counts and intervals by type in the rates table)",
-        f"{TABLES_SOURCE}; {KM_SOURCE}",
+        f"tests at the {APART:.0%} level that take each vehicle as independent, corrected by "
+        f"Holm's method for the {pairs} pairs), except {exceptions} (counts and intervals by type "
+        "in the rates table)",
+        f"{TABLES_SOURCE} {year}; {KM_SOURCE}",
         f"{int(per_km['count'].sum()):,} vehicles in fatal crashes",
     )
 

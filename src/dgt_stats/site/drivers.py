@@ -1094,7 +1094,7 @@ def page_drivers(captions: dict[str, str]) -> str:
         f'(<a href="data.html#{NOTES_ANCHOR}">method</a>).</p>'
         "<p>The size of each difference depends on assumptions, so each ratio is given with its "
         f"95% {definition_link('Sampling interval')} and the "
-        f"{definition_link('Sensitivity range', 'range under other assumptions')}: "
+        f"{definition_link('Range under other assumptions')}: "
         "the lowest and highest ratio when another region's profile stands for Spain, the "
         "kilometres the survey does not cover are given another age mix, the 65-and-over "
         "kilometres are split another way, the survey's trip distances are estimated another "
