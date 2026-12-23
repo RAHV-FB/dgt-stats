@@ -796,7 +796,7 @@ def placebo_calibration(
     uses the placebos instead, for one estimate (``value``, with its interval ``low``-``high``).
 
     No change is known to have been introduced at a placebo July. If nothing changed there, a
-    model whose 95 % intervals were right would exclude no change at about one placebo in twenty;
+    model whose 95 % intervals were right would exclude zero at about one placebo in twenty;
     ``n_excluding_zero`` counts how often the interval does. ``placebo_sd`` is the standard
     deviation of the placebo estimates on the log scale: how much the estimate moves from July to
     July, which includes the error of projecting a trend that is not the true one and any real

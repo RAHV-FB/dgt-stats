@@ -739,7 +739,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_signed_pct(float(f.starts.level_change.min()), 1)} and the {post_months}-month "
         f"average from {_signed_pct(float(f.starts.mean_change.max()), 1)} to "
         f"{_signed_pct(float(f.starts.mean_change.min()), 1)}. The interval of the average "
-        f"includes no change for every start but January {f.first_start}, where the average is "
+        f"includes zero for every start but January {f.first_start}, where the average is "
         f"{_interval(f.earliest_start, 'mean')} and the best fit puts a bend in "
         f"{_month(f.earliest_start.best_knot1)}, the first month that window allows for a change. "
         "Averaged instead over every position of every form, each form "

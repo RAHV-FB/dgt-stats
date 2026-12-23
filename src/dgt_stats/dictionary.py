@@ -1464,7 +1464,7 @@ TABLES: dict[str, Table] = {
             "nominal_low": "Lower end of its nominal 95% interval.",
             "nominal_high": "Upper end of that interval.",
             "n_placebos": "Placebo Julys.",
-            "n_excluding_zero": "Placebo Julys whose nominal interval excludes no change.",
+            "n_excluding_zero": "Placebo Julys whose nominal interval excludes zero.",
             "expected_excluding_zero": "How many would if the intervals were right and nothing "
             "changed at those Julys: 5% of n_placebos.",
             "placebo_sd": "Standard deviation of the placebo estimates on the log scale.",
