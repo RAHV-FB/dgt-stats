@@ -196,6 +196,14 @@ def _circumstance(row: pd.Series) -> str:
     return f"the {str(row.predictor_label).lower()} “{_level(row.name[1])}”"  # type: ignore[index]
 
 
+def _range_end(row: pd.Series) -> str:
+    """A term and its odds ratio as an end of a range, in a sentence that has just named two crash
+    types: '“run-off or overturn” (2.17, 1.85–2.56)'. A term of another field is named with it."""
+    predictor, level = row.name  # type: ignore[misc]
+    term = f"“{_level(level)}”" if predictor == "crash_type" else _circumstance(row)
+    return f"{term} ({float(row.odds_ratio):.2f}, {_interval(row)})"
+
+
 def _share_below_all(share: float) -> str:
     """A share in whole per cent, with one decimal when it would round to all of them without
     being all: '97%', '99.5%'."""
@@ -1423,9 +1431,8 @@ def page_severity(captions: dict[str, str]) -> str:
         "circumstances held equal; 1 means no difference. Outside zone and road type, a "
         f"pedestrian struck ({float(pedestrian.odds_ratio):.2f}, {_interval(pedestrian)}) and a "
         f"head-on collision ({float(head_on.odds_ratio):.2f}, {_interval(head_on)}) stand far "
-        "above every other circumstance. The rest lie between "
-        f"{_ci_of(f.lowest_single)}, for {_circumstance(f.lowest_single)}, and "
-        f"{_ci_of(f.highest_single)}, for {_circumstance(f.highest_single)}.</p>"
+        f"above every other circumstance, from {_range_end(f.lowest_single)} to "
+        f"{_range_end(f.highest_single)}.</p>"
         "<p>These odds ratios are averages over every kind of place, weighted towards interurban "
         f"roads, which have {_fmt_pct(f.interurban_share, 0)} of the crashes with a death. "
         f"Fitted on urban streets alone, a head-on collision has {_ci_of(f.head_on_street)} "

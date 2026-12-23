@@ -600,14 +600,11 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
             f"{'are' if plural else 'is'} not drawn"
         )
     # A level whose fatal crashes come from too few provinces has an odds ratio and no interval
-    # (``models.MIN_EVENT_PROVINCES``): its marker is drawn alone, and the caption says why.
+    # (``models.MIN_EVENT_PROVINCES``): its marker is drawn alone and its label says so. The caption
+    # gives the intervals where they are reliable, and the note under the severity page's table of
+    # locations says what makes one so. (That page's captions may run to 100 words; this one does.)
     alone = table[table.odds_ratio.notna() & table.or_low.isna()]
-    no_interval = (
-        f" (none for {_join_words([f'“{level}”' for level in alone.level])}, whose fatal crashes "
-        "come from too few provinces)"
-        if not alone.empty
-        else ""
-    )
+    reliable = " where reliable" if not alone.empty else ""
     years = coefficients[coefficients.predictor == "year"].level.astype(int)
     # The fields the regression does not read in the Catalan records, from the table, and of them
     # those the records fill in according to the outcome; and those it does not read in Barcelona
@@ -636,7 +633,7 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         raise ValueError("s1 forest plot: the city-years left unread are not the table's")
     filled = tuple(name for name in unread if name in features.OUTCOME_FILLED_FIELDS)
     others = tuple(name for name in unread if name not in features.OUTCOME_FILLED_FIELDS)
-    unread_parts = [f"the Catalan records' {features.labels_in_text(filled)}"] if filled else []
+    unread_parts = [f"the Catalan {features.labels_in_text(filled)}"] if filled else []
     if city_unread:
         unread_parts.append(f"Barcelona city's {features.labels_in_text(city_unread)}")
     if len(cells):
@@ -676,7 +673,7 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     )
     captions["s1_forest_fatal"] = _caption(
         "Odds ratios of a death from a year-adjusted logistic regression of injury crashes, "
-        f"against reference levels (hollow markers), with 95% intervals{no_interval}, Spain, "
+        f"against reference levels (hollow), with 95% intervals{reliable}, Spain, "
         f"{years.min()}–{years.max()}; zone and road type describe a location only together; "
         "the location table reads each on its own crashes"
         + note
