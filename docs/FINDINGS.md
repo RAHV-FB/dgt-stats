@@ -1,12 +1,12 @@
 # Findings
 
 This study covers road deaths and injuries in Spain from 1993 to 2025, police crash records for
-Catalonia (2010–2023) and Barcelona (2025), and the kilometres driven by drivers of each age. Every
-result is descriptive or an association in recorded data, not a causal effect. The full evidence,
-definitions and checks are on the [site](https://rahv-fb.github.io/dgt-stats/). Strength: **Strong**
-is counted, or an interval far from no effect that survives the checks. **Moderate** is clear on the
-central assumptions, open to a stated alternative. **Weak** is suggestive. **Not established**: the
-data cannot tell. Unnamed bracketed ranges are 95% intervals.
+Spain (2016–2025, from DGT, the traffic authority), Catalonia (2010–2023) and Barcelona (2025), and
+kilometres by driver age. Every result is descriptive or an association in recorded data, not a
+causal effect. The evidence and checks are on the [site](https://rahv-fb.github.io/dgt-stats/).
+Strength: **Strong** is counted, or an interval far from no effect that survives the checks.
+**Moderate** is clear on the central assumptions, open to a stated alternative. **Weak** is
+suggestive. **Not established**: the data cannot tell. Unnamed bracketed ranges are 95% intervals.
 
 ## 1. How have road deaths changed since 1993?
 
@@ -27,8 +27,8 @@ Deaths fell steeply to 2013 and, outside the pandemic years, have not been lower
 - **Weak.** Hospital admissions per tonne of fuel in 2025 are 14% above 2019, just beyond ordinary
   year-to-year variation (+2.5% to +26.5%), but not once the four comparisons made are allowed for;
   without riders of personal mobility and “other” vehicles, 9.4% (−1.9% to +22.1%), within it. The
-  two are 48% and 42% above their falling 2013–2019 trends continued; trends fitted to 12 earlier
-  stretches were at least as far off six years ahead in 3 and 4. These police-recorded admissions,
+  two are 48% and 42% above their falling 2013–2019 trends continued; of 12 trends of each fitted to
+  earlier years, 3 and 4 were at least as far off six years ahead. These police-recorded admissions,
   not DGT's hospital-coded serious injuries (MAIS3+), depend on how fully they are recorded.
 - **Not established.** A change in deaths since 2019. The 1,775 deaths of 2025 are 1.1% above 2019
   (−8.9% to +12.2%); a real rise of 15.3% would be found four times in five.
@@ -80,8 +80,8 @@ Main limit: one national monthly series, a long downward trend and no comparison
 ## 5. Which drivers are at higher risk?
 
 Older car drivers are likeliest to die once in a crash. Per kilometre, those aged 18–29 are clearly
-in one more often than those aged 45–64; at 30–44 and 75 and over it is only suggested, the lowest
-alternative being within its own sampling error of 1.
+in one more often than those aged 45–64; at 30–44 and 75 and over it is only suggested, as the
+lowest alternative's own sampling interval reaches 1.
 
 - **Strong.** Counted, not estimated: car drivers aged 75 and over in an injury crash died 3.3 times
   as often as those aged 45–64 in 2025 (2.5–4.4), 2.9 times (2.2–3.8) between those of the same sex.
@@ -94,7 +94,7 @@ alternative being within its own sampling error of 1.
   relative to 45–64. Men were killed 2.4 times as often as women per kilometre (range 1.7–2.9).
 - **Weak.** Per kilometre in 2025, car drivers aged 30–44 (about 1.2 times; range 1.1–1.7) and 75
   and over (range 1.1–3.4, on an assumed split at 75) were above the 45–64 rate under every
-  assumption tested, but at each age the lowest alternative is within its own sampling error of 1.
+  assumption tested, but at each age the lowest alternative's own sampling interval reaches 1.
 - **Not established.** A difference per kilometre in how often car drivers aged 65–74 and 45–64 were
   in injury crashes in 2025 (1.2 times on the same split; range across assumptions 0.7–1.7), or, at
   any age, men and women (0.93 times at 18 and over; range 0.65–1.12).

@@ -506,11 +506,14 @@ nav.pager a[rel="next"] .pager-title::after { transform: rotate(-45deg); margin-
 .site-footer p { max-width: var(--measure); margin: 0 0 var(--space-2); }
 
 /* ------------------------------------------------------------------ home page */
-/* The way into the tools is marked by a rule above it; the pages are listed in two
-   columns, each title beside what its page answers. */
+/* The way into the tools is marked by a rule above it, each tool's title on a line of its own with
+   what it shows under it; the pages are listed in two columns, each title beside what its page
+   answers. */
 .home .page-header { margin-bottom: var(--space-6); }
 .home h2 { margin-top: var(--space-7); }
 .home-tools { padding-top: var(--space-4); border-top: 2px solid var(--mark); }
+.home-tools ul { list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
+.home-tools li { margin: 0 0 var(--space-3); }
 .home-tools a {
   display: block; width: fit-content; margin-bottom: var(--space-1);
   font-size: var(--text-md); font-weight: 600;

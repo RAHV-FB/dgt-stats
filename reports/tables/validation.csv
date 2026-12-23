@@ -1704,54 +1704,54 @@ table_6_1_drivers,2025,interurban:blocks_agree,62080,62080,True,6 of 6 blocks pu
 table_6_1_drivers,2025,interurban:table_4_2,62189,62080,True,"difference -109, -60 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2025,urban:blocks_agree,110651,110651,True,6 of 6 blocks publish a total
 table_6_1_drivers,2025,urban:table_4_2,111854,110651,True,"difference -1203, -850 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
-speed_report_scope,2016,all:crashes,70502,70502,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017,all:crashes,70458,70458,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018,all:crashes,70640,70640,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019,all:crashes,72652,72652,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020,all:crashes,51374,51374,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021,all:crashes,63508,63508,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022,all:crashes,70399,70399,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023,all:crashes,73249,73249,True,Spain without Cataluña and País Vasco
-speed_report_scope,2016,all:deaths,1472,1472,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017,all:deaths,1496,1496,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018,all:deaths,1431,1431,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019,all:deaths,1386,1386,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020,all:deaths,1124,1124,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021,all:deaths,1234,1234,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022,all:deaths,1427,1427,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023,all:deaths,1462,1462,True,Spain without Cataluña and País Vasco
-speed_report_scope,2016,urban:crashes,44764,44764,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017,urban:crashes,43932,43932,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018,urban:crashes,43859,43859,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019,urban:crashes,45993,45993,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020,urban:crashes,31965,31965,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021,urban:crashes,40631,40631,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022,urban:crashes,46664,46664,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023,urban:crashes,48196,48196,True,Spain without Cataluña and País Vasco
-speed_report_scope,2016,urban:deaths,403,403,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017,urban:deaths,398,398,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018,urban:deaths,371,371,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019,urban:deaths,393,393,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020,urban:deaths,298,298,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021,urban:deaths,315,315,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022,urban:deaths,361,361,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023,urban:deaths,395,395,True,Spain without Cataluña and País Vasco
-speed_report_scope,2016,interurban:crashes,25738,25738,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017,interurban:crashes,26526,26526,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018,interurban:crashes,26781,26781,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019,interurban:crashes,26659,26659,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020,interurban:crashes,19409,19409,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021,interurban:crashes,22877,22877,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022,interurban:crashes,23735,23735,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023,interurban:crashes,25053,25053,True,Spain without Cataluña and País Vasco
-speed_report_scope,2016,interurban:deaths,1069,1069,True,Spain without Cataluña and País Vasco
-speed_report_scope,2017,interurban:deaths,1098,1098,True,Spain without Cataluña and País Vasco
-speed_report_scope,2018,interurban:deaths,1060,1060,True,Spain without Cataluña and País Vasco
-speed_report_scope,2019,interurban:deaths,993,993,True,Spain without Cataluña and País Vasco
-speed_report_scope,2020,interurban:deaths,826,826,True,Spain without Cataluña and País Vasco
-speed_report_scope,2021,interurban:deaths,919,919,True,Spain without Cataluña and País Vasco
-speed_report_scope,2022,interurban:deaths,1066,1066,True,Spain without Cataluña and País Vasco
-speed_report_scope,2023,interurban:deaths,1067,1067,True,Spain without Cataluña and País Vasco
+speed_report_scope,2016,all:crashes,70502,70502,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2017,all:crashes,70458,70458,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2018,all:crashes,70640,70640,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2019,all:crashes,72652,72652,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2020,all:crashes,51374,51374,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2021,all:crashes,63508,63508,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2022,all:crashes,70399,70399,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2023,all:crashes,73249,73249,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2016,all:deaths,1472,1472,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2017,all:deaths,1496,1496,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2018,all:deaths,1431,1431,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2019,all:deaths,1386,1386,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2020,all:deaths,1124,1124,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2021,all:deaths,1234,1234,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2022,all:deaths,1427,1427,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2023,all:deaths,1462,1462,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2016,urban:crashes,44764,44764,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2017,urban:crashes,43932,43932,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2018,urban:crashes,43859,43859,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2019,urban:crashes,45993,45993,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2020,urban:crashes,31965,31965,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2021,urban:crashes,40631,40631,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2022,urban:crashes,46664,46664,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2023,urban:crashes,48196,48196,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2016,urban:deaths,403,403,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2017,urban:deaths,398,398,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2018,urban:deaths,371,371,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2019,urban:deaths,393,393,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2020,urban:deaths,298,298,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2021,urban:deaths,315,315,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2022,urban:deaths,361,361,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2023,urban:deaths,395,395,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2016,interurban:crashes,25738,25738,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2017,interurban:crashes,26526,26526,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2018,interurban:crashes,26781,26781,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2019,interurban:crashes,26659,26659,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2020,interurban:crashes,19409,19409,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2021,interurban:crashes,22877,22877,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2022,interurban:crashes,23735,23735,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2023,interurban:crashes,25053,25053,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2016,interurban:deaths,1069,1069,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2017,interurban:deaths,1098,1098,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2018,interurban:deaths,1060,1060,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2019,interurban:deaths,993,993,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2020,interurban:deaths,826,826,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2021,interurban:deaths,919,919,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2022,interurban:deaths,1066,1066,True,Spain without Catalonia and the Basque Country
+speed_report_scope,2023,interurban:deaths,1067,1067,True,Spain without Catalonia and the Basque Country
 km_table_6_release,2022,moped:2024 against 2025,1759,1759,True,"mean annual km per vehicle, table 6"
 km_table_6_release,2023,moped:2024 against 2025,1807,1807,True,"mean annual km per vehicle, table 6"
 km_table_6_release,2024,moped:2024 against 2025,2098,2098,True,"mean annual km per vehicle, table 6"
