@@ -464,6 +464,17 @@ def test_the_severity_contrasts_count_their_support_and_keep_to_what_the_model_c
     for name in ("sev_contrasts", "sev_stability"):
         table = _table(name)
         assert table[(table.base == "urban") & (table.input == "users")].empty, name
+    # A row for the province compares two provinces, so a model fitted without the crashes of one
+    # has none: the two areas hold no such row, and each period those of the three other provinces.
+    stability = _table("sev_stability")
+    between = stability[stability.input == "province"].groupby(["subset", "base"]).level.nunique()
+    areas = {"Barcelona province", "Girona, Lleida, Tarragona"}
+    periods = set(stability.subset) - areas
+    assert areas < set(stability.subset) and len(periods) == 2
+    assert set(between.index) == {
+        (name, base) for name in periods for base in ("interurban", "urban")
+    }
+    assert set(between) == {3}
     additive = _table("sev_additivity").set_index(["zone", "vulnerable_user", "units"])
     urban = additive.loc[("urban", True, "any")]
     collisions = additive.loc[("urban", False, "two or more")]

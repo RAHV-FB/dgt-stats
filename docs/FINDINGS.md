@@ -156,7 +156,7 @@ road surface in a year or two; the regressions read none of them there, nor the 
 
 ## 9. Which severe crashes in Catalonia were fatal?
 
-Those on interurban roads, involving heavy vehicles and in head-on collisions.
+More often those on interurban roads, those involving a heavy vehicle and head-on collisions.
 
 - **Strong.** Of 24,478 crashes with a death or serious injury in Catalonia (2010–2023), 12.6% were
   fatal, and in all 32 province-years of 2016–2023 the fatal ones equal DGT's crashes with a death
@@ -170,13 +170,13 @@ Those on interurban roads, involving heavy vehicles and in head-on collisions.
   a table by road and crash type (ROC-AUC 0.74 against 0.71) and, by less, than one also split by
   heavy vehicle (0.72); on roads through towns (0.55 against 0.58) crashes are too few to tell.
 
-Main limit: the model was tested only within Catalonia; its inputs are recorded in no other source,
-and its 24-hour fatal crashes are, in DGT's records, 67% of the crashes with a death within 30 days
-on urban streets and 69% of those in which a pedestrian was struck, against 87% on interurban roads.
+Main limit: the model was tested only within Catalonia; no other source records all its inputs, and
+its 24-hour fatal crashes are, in DGT's records, 67% of the crashes with a death within 30 days on
+urban streets and 69% of those in which a pedestrian was struck, against 87% on interurban roads.
 
 ## 10. Who is seriously hurt in Barcelona's crashes (2025)?
 
-Pedestrians, motorcyclists and the oldest.
+More often pedestrians, motorcyclists and people aged 75 and over than others in a crash.
 
 - **Strong.** Of 15,848 people with a recorded outcome, 1.6% were seriously injured or killed;
   pedestrians (6.5%) and motorcyclists (3.3%) far more often than car drivers (3 of 4,671, 0.06%).
