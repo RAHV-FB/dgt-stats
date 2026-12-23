@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import codes, io_exposure, io_microdata, validate
-from dgt_stats.paths import MICRODATA_YEARS, PROJECT_ROOT, TABLE_YEARS
+from dgt_stats.paths import MICRODATA_YEARS, PROJECT_ROOT, TABLE_YEARS, TABLES_DIR
 
 pytestmark = pytest.mark.skipif(
     not io_microdata.all_years_path().exists(),
@@ -42,6 +42,16 @@ def test_every_check_family_is_present_and_every_check_passes(results: pd.DataFr
     assert (sizes > 0).all()
     failed = results[~results.passed]
     assert failed.empty, failed.to_string()
+
+
+def test_the_notes_name_the_regions_in_english(results: pd.DataFrame) -> None:
+    # The file is offered as a download, in English like every other: the speed report's scope, as
+    # the dictionary's description of the tables read from it, and no region by its Spanish name.
+    scope = results[results.check == "speed_report_scope"]
+    assert set(scope.note) == {"Spain without Catalonia and the Basque Country"}
+    for path in sorted(TABLES_DIR.glob("*.csv")):
+        text = path.read_text(encoding="utf-8")
+        assert "Cataluña" not in text and "País Vasco" not in text, path.name
 
 
 def test_row_counts_cover_every_microdata_year(results: pd.DataFrame) -> None:

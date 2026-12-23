@@ -754,7 +754,7 @@ def test_the_readme_s_answers_without_a_number_agree_with_the_tables() -> None:
     says("Older car drivers are the most likely to die once in an injury crash (counted).")
     ranges = _rows("risk_national_ranges", measure="involved per km").set_index("group")
     assert list(ranges.index[ranges.range_min > 1]) == ["18-29", "30-44", "75+"]
-    says("for drivers aged 30-44 and 75 and over that is only suggested")
+    says("For drivers aged 30-44 and 75 and over that is only suggested")
     men = _row("drivers_sex_ratios", scope="car", band="18+", measure="deaths_per_million_licences")
     assert men.low > 1 and men.age_adjusted_low > 1
     says("Male car drivers die more often than female ones per car-licence holder.")
@@ -999,8 +999,13 @@ def test_the_documents_say_how_dgt_counts_each_factor() -> None:
     shares = _table("factor_shares")
     first, last = _ends(shares.year.unique())
     says(
-        "`dgt_factor_velocidad_2023.pdf` covers {}-{} without Cataluña and País Vasco", first, last
+        "`dgt_factor_velocidad_2023.pdf` covers {}-{} without Catalonia and the Basque Country",
+        first,
+        last,
     )
+    # The regions have one name each in every document: their English one.
+    for name in DOCUMENTS:
+        assert not re.search("Cataluña|País Vasco|Pais Vasco", _flat(name)), name
     says(f"for {WORDS[shares.factor.nunique()]} of its five factors (`factor_shares.csv`)")
     says("without the fatality-index row of the three tables of totals")
     says("says what counts as an illegal manoeuvre; the report defines none of its other factors")
@@ -2606,13 +2611,16 @@ def test_the_sources_give_the_crash_types_of_the_basque_country() -> None:
     refits = _rows("q3_regime_sensitivity", regime="basque_country", predictor="crash_type")
     fatal = refits[refits.outcome == "fatal"].set_index("level")
     says(
-        "no crash type's odds ratio moves by more than {}% (for a death, a run-off or overturn from "
-        "{} to {} and a fall from {} to {};",
+        "no crash type's odds ratio moves by more than {}% (for a death, that of a run-off or "
+        "overturn stays at {} and that of a fall goes from {} to {};",
         100 * (refits.ratio_without_to_full[~refits.is_nuisance] - 1).abs().max(),
-        *fatal.loc["run-off or overturn", ["odds_ratio", "odds_ratio_without"]],
+        fatal.odds_ratio["run-off or overturn"],
         *fatal.loc["fall", ["odds_ratio", "odds_ratio_without"]],
         within=REBUILT,
     )
+    # "Stays" is of the two decimals given.
+    run_off = fatal.loc["run-off or overturn", ["odds_ratio", "odds_ratio_without"]]
+    assert len({f"{float(ratio):.2f}" for ratio in run_off}) == 1
 
 
 def test_the_sources_give_the_values_some_records_leave_missing() -> None:

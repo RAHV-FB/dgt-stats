@@ -19,7 +19,8 @@ tables.
 ## Research questions and conclusions
 
 The questions are those of [`docs/FINDINGS.md`](docs/FINDINGS.md), in its order. No answer is
-causal. The national data reconcile with DGT's published totals, nearly all exactly (question 11).
+causal. The national data reconcile with the published totals of DGT, Spain's traffic authority,
+nearly all exactly (question 11).
 
 1. **How have road deaths changed since 1993?** They fell steeply until 2013 and, outside the
    pandemic years, have not been lower since; a rise is not statistically clear. A post-pandemic
@@ -43,9 +44,9 @@ causal. The national data reconcile with DGT's published totals, nearly all exac
    [The 2006 points licence](https://rahv-fb.github.io/dgt-stats/policy.html).
 5. **Which drivers are at higher risk?** Older car drivers are the most likely to die once in an
    injury crash (counted). Per kilometre, car drivers aged 18-29 are involved in injury crashes
-   clearly more often than drivers aged 45-64; for drivers aged 30-44 and 75 and over that is only
-   suggested, the lowest of the alternatives tried being within its own sampling error of 1 (at 75
-   and over the estimate also rests on an assumed split of the older drivers' kilometres), and all
+   clearly more often than drivers aged 45-64. For drivers aged 30-44 and 75 and over that is only
+   suggested: the lowest alternative tried has a sampling interval that reaches 1, no difference. At
+   75 and over the estimate also rests on an assumed split of the older drivers' kilometres. All
    per-kilometre results rest on estimated distances. Male car drivers die more often than female
    ones per car-licence holder.
    [Drivers](https://rahv-fb.github.io/dgt-stats/drivers.html),
@@ -132,10 +133,10 @@ no merged crash database.
   `e07a445f50ba8c71fb9e871c00ae1bb12ff0c186b29c4bc45cfd5d8c77de738c`). Its mean distances of a
   driving trip, 12.9 km by road and 8.9 km in a straight line (Taula 1, p. 10), give the ratio of
   1.45 that turns the survey's straight-line distances into road kilometres. It is a ratio of 2021
-  means applied to every edition. It sets the level of nearly every kilometre taken from the survey,
-  and hardly the ratios between ages. The 12.9 km mean also sets two of the variants in the ranges.
-  The report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the
-  distance model.
+  means applied to every edition. It sets the level of nearly every kilometre taken from the survey
+  and hardly changes the ratios between ages. The 12.9 km mean also sets two of the variants in the
+  ranges. The report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check
+  the distance model.
 - **Other values typed from documents** come from files archived in `data/raw`; the tests check them
   against those documents: Idescat's count of employed people aged 65 and over; the EMEF's yearly
   universes and samples, from its technical document of May 2026; the EMEF 2024 and 2025 executive

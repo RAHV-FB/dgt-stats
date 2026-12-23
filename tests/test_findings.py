@@ -113,8 +113,8 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
         f.far_admissions["hospitalised_without_pmv_other"],
     )
     assert (
-        f"trends fitted to {stretches} earlier stretches were at least as far off "
-        f"{long_run.WORDS[f.read_ahead]} years ahead in {far_all} and {far_without}."
+        f"trends continued; of {stretches} trends of each fitted to earlier years, {far_all} and "
+        f"{far_without} were at least as far off {long_run.WORDS[f.read_ahead]} years ahead."
     ) in section
     assert "**Weak.** Hospital admissions per tonne of fuel" in section
     # The per-fuel gaps of the last two years are not read against a range that, that far ahead,
@@ -225,6 +225,25 @@ def test_the_licence_section_asks_no_causal_question_and_gives_its_years() -> No
     julys = p.placebo_years
     assert int(p.true_july.n_fits) == len(julys) and p.it.date.year in julys
     assert f"each of {len(julys)} Julys of {julys[0]}–{julys[-1]}, July {p.it.date.year}" in section
+
+
+def test_the_document_opens_with_the_records_it_rests_on() -> None:
+    # The three sets of crash records with their years, DGT's national ones first and with who DGT
+    # is, as the site's first sentence and the sources page name them.
+    from dgt_stats.site.components import read_table
+
+    def years(table: str) -> str:
+        found = read_table(table).year
+        return f"{found.min()}–{found.max()}"
+
+    opening = " ".join(findings.render().split("\n## ")[0].split())
+    assert opening.startswith(
+        "# Findings This study covers road deaths and injuries in Spain from "
+        f"{years('risk_annual_panel').replace('–', ' to ')}, police crash records for Spain "
+        f"({years('dgt_audit_recodings')}, from DGT, the traffic authority), Catalonia "
+        f"({years('cat_frequency')}) and Barcelona ("
+    )
+    assert "and kilometres by driver age. Every result is descriptive or an association" in opening
 
 
 def test_the_document_is_short_plain_markdown() -> None:
@@ -472,9 +491,9 @@ def test_the_data_section_gives_the_years_of_the_checks_and_the_two_police_count
 
 def test_the_drivers_section_reads_every_age_group_by_one_rule() -> None:
     # Per kilometre, the direction holds at 18-29 alone; at 30-44 and 75 and over every
-    # alternative lies above 1, but the lowest is within its own profile's sampling error of 1, so
-    # the lead and the Weak claim say it is only suggested and why, and the Moderate claim names
-    # 18-29 alone. 65-74's Not established claim rests on the same split as 75 and over.
+    # alternative lies above 1, but the own sampling interval of the lowest reaches 1, so the lead
+    # and the Weak claim say it is only suggested and why, as the README does, and the Moderate
+    # claim names 18-29 alone. 65-74's Not established claim rests on the same split as 75 and over.
     from dgt_stats.site import drivers
 
     f = drivers._facts()
@@ -482,14 +501,21 @@ def test_the_drivers_section_reads_every_age_group_by_one_rule() -> None:
     flat = " ".join(findings.render().split())
     section = flat[flat.index("## 5. ") : flat.index("## 6. ")]
     assert (
-        "at 30–44 and 75 and over it is only suggested, the lowest alternative being within its "
-        "own sampling error of 1." in section
+        "at 30–44 and 75 and over it is only suggested, as the lowest alternative's own sampling "
+        "interval reaches 1." in section
     )
     moderate = section[section.index("**Moderate.**") : section.index("**Weak.**")]
     weak = section[section.index("**Weak.**") : section.index("**Not established.**")]
     assert "30–44" not in moderate and "modestly" not in section
     assert "car drivers aged 30–44" in weak and "75 and over" in weak
-    assert "the lowest alternative is within its own sampling error of 1" in weak
+    assert "but at each age the lowest alternative's own sampling interval reaches 1." in weak
+    readme = " ".join((PROJECT_ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert (
+        "For drivers aged 30-44 and 75 and over that is only suggested: the lowest alternative "
+        "tried has a sampling interval that reaches 1, no difference." in readme
+    )
+    # “Within its own sampling error of 1” reads as an error of the size of 1.
+    assert "sampling error of 1" not in flat + readme
     assert "times on the same split" in section[section.index("**Not established.**") :]
 
 

@@ -677,13 +677,13 @@ def check_driver_infractions(
     return results
 
 
-# Provinces outside DGT's speed-factor report: the four of Cataluña and the three of País Vasco.
+# Provinces outside DGT's speed-factor report: Catalonia's four and the Basque Country's three.
 SPEED_REPORT_EXCLUDED_PROVINCES = frozenset({8, 17, 25, 43, 1, 20, 48})
 SPEED_REPORT_METRICS = {"Siniestros con víctimas": "crashes", "Personas fallecidas": "deaths"}
 
 
 def check_speed_report_scope(crashes: pd.DataFrame, report: pd.DataFrame) -> list[Result]:
-    """the microdata without Cataluña and País Vasco equal the speed report's totals.
+    """the microdata without Catalonia and the Basque Country equal the speed report's totals.
 
     The speed report publishes its own totals of injury crashes and 30-day deaths per year and
     zone for its scope. Where the microdata cover the same years, restricting them to the same
@@ -718,7 +718,7 @@ def check_speed_report_scope(crashes: pd.DataFrame, report: pd.DataFrame) -> lis
                 float(row.value),
                 actual,
                 actual == float(row.value),
-                "Spain without Cataluña and País Vasco",
+                "Spain without Catalonia and the Basque Country",
             )
         )
     return results

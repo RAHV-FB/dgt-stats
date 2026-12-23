@@ -74,9 +74,9 @@ def _signed(value: float, decimals: int = 1) -> str:
     return f"{value * 100:+.{decimals}f}%".replace("-", "−")
 
 
-def _years(checks: pd.DataFrame) -> str:
-    """The first and last year a set of checks covers, joined by a dash."""
-    return f"{int(checks.year.min())}–{int(checks.year.max())}"
+def _years(table: pd.DataFrame) -> str:
+    """The first and last year a table or a set of checks covers, joined by a dash."""
+    return f"{int(table.year.min())}–{int(table.year.max())}"
 
 
 def _month(value: object) -> str:
@@ -211,8 +211,8 @@ def _long_run() -> list[str]:
             f"{_fmt_pct(f.hosp_trend.ratio_to_trend - 1, 0)} and "
             f"{_fmt_pct(f.without_trend.ratio_to_trend - 1, 0)} above their falling "
             f"{int(f.hosp_trend.first_year)}–{int(f.hosp_trend.last_year)} trends continued; "
-            f"trends fitted to {far_years} earlier stretches were at least as far off "
-            f"{long_run.WORDS[f.read_ahead]} years ahead in {far_all} and {far_without}. These "
+            f"of {far_years} trends of each fitted to earlier years, {far_all} and {far_without} "
+            f"were at least as far off {long_run.WORDS[f.read_ahead]} years ahead. These "
             "police-recorded admissions, not DGT's hospital-coded serious injuries (MAIS3+), "
             "depend on how fully they are recorded.",
         ),
@@ -459,7 +459,7 @@ def _drivers() -> list[str]:
             f"{middle['ratio']} times; range "
             f"{middle['range']}) and 75 and over (range {per_km_ratio(numbers, '75+')['range']}, "
             "on an assumed split at 75) were above the 45–64 rate under every assumption tested, "
-            "but at each age the lowest alternative is within its own sampling error of 1.",
+            "but at each age the lowest alternative's own sampling interval reaches 1.",
         ),
         _claim(
             "Not established",
@@ -476,7 +476,7 @@ def _drivers() -> list[str]:
         "Which drivers are at higher risk?",
         "Older car drivers are likeliest to die once in a crash. Per kilometre, those aged "
         "18–29 are clearly in one more often than those aged 45–64; at 30–44 and 75 and over it "
-        "is only suggested, the lowest alternative being within its own sampling error of 1.",
+        "is only suggested, as the lowest alternative's own sampling interval reaches 1.",
         claims,
         "results other than for all motor-vehicle drivers are of private-car drivers. No "
         "national source counts kilometres by driver age or sex, so per-kilometre results rest on "
@@ -872,17 +872,20 @@ def _wrap(line: str) -> str:
 
 def render() -> str:
     """The document as text."""
-    yearbook, catalonia = read_table("risk_annual_panel").year, read_table("cat_frequency").year
+    yearbook = read_table("risk_annual_panel").year
+    # The three sets of crash records, as the site's first sentence names them: DGT's national
+    # ones first, and who DGT is.
+    national = _years(read_table("dgt_audit_recodings"))
+    catalonia = _years(read_table("cat_frequency"))
     barcelona = _year_label(read_table("bcn_person_severity_share"))
     lines = [
         "# Findings",
         "",
         f"This study covers road deaths and injuries in Spain from {int(yearbook.min())} to "
-        f"{int(yearbook.max())}, police crash records for Catalonia ({int(catalonia.min())}–"
-        f"{int(catalonia.max())}) and Barcelona ({barcelona}), and the kilometres driven by "
-        "drivers of each age. Every result is descriptive or an association in recorded data, "
-        "not a causal effect. The full evidence, definitions and checks are on the "
-        f"[site]({SITE_URL}/). "
+        f"{int(yearbook.max())}, police crash records for Spain ({national}, from DGT, the traffic "
+        f"authority), Catalonia ({catalonia}) and Barcelona ({barcelona}), and kilometres by "
+        "driver age. Every result is descriptive or an association in recorded data, not a causal "
+        f"effect. The evidence and checks are on the [site]({SITE_URL}/). "
         "Strength: **Strong** is counted, or an interval far from no effect that survives the "
         "checks. **Moderate** is clear on the central assumptions, open to a stated alternative. "
         "**Weak** is suggestive. **Not established**: the data cannot tell. Unnamed bracketed "
