@@ -7,7 +7,8 @@ notice when one of them stops agreeing with the rest of the repository. These ch
 - the layout (prose wrapped, no line that a reader would see as an item of a list by accident) and
   the links;
 - what several documents say in common: the study's questions, rule 1 of the data contract and its
-  one exception, the names of the pages, the order of the scripts, and the files and tables listed;
+  one exception, the names of the pages, the scripts with their order and steps, and the files and
+  tables listed;
 - many of the numbers the documents type. ``_quotes`` looks for a phrase with a number at every
   ``{}`` and compares each number with the one a committed table or a constant of the code gives.
 
@@ -275,7 +276,7 @@ def test_a_link_to_a_page_carries_the_page_s_name() -> None:
     }
     for slug, heading in headings.items():
         printed = _plain(re.search(r"<h1[^>]*>(.+?)</h1>", _page(slug), re.S)[1])
-        assert printed.lower() in heading.lower(), (slug, printed)
+        assert printed == heading, slug
     names = {slug: name for slug, name in ALL_PAGES} | headings
     linked = set()
     for document in DOCUMENTS:
@@ -294,16 +295,7 @@ def test_a_link_to_a_page_carries_the_page_s_name() -> None:
 def test_the_readme_asks_the_questions_of_the_findings_in_their_order() -> None:
     asked = re.findall(r"^(\d+)\. \*\*(.+?)\*\*", _text(README), re.M | re.S)
     answered = re.findall(r"^## (\d+)\. (.+)$", _text(GENERATED), re.M)
-    # The findings may ask whether the licence cut deaths; what the series can answer is whether
-    # they fell when it began.
-    reworded = {
-        "Did the 2006 points licence cut deaths?": (
-            "Did deaths fall when the 2006 points licence began?"
-        )
-    }
-    assert [(number, " ".join(question.split())) for number, question in asked] == [
-        (number, reworded.get(question, question)) for number, question in answered
-    ]
+    assert [(number, " ".join(question.split())) for number, question in asked] == answered
     assert len(asked) == 11
 
 
@@ -399,6 +391,22 @@ def test_the_scripts_are_listed_in_the_order_they_run() -> None:
     _quotes(SCRIPTS, "`fetch_ine.py`, `fetch_edm.py` and `build_fonts.py` stand outside the build")
 
 
+def test_the_scripts_are_listed_with_the_steps_they_take() -> None:
+    """The steps in a script's line are those its command line accepts, and ``--force`` is in the
+    lines of the scripts that take it, which the methods say skip work that is already done."""
+    lines = dict(re.findall(r"^- `(\w+\.py)([^`]*)`", _text(SCRIPTS), re.M))
+    for name, line in lines.items():
+        source = (paths.PROJECT_ROOT / "scripts" / name).read_text(encoding="utf-8")
+        choices = re.search(r'"step", choices=\((.+?)\)', source)
+        steps = re.search(r"^STEPS = \((.+?)\)", source, re.M)
+        taken = choices[1].replace("*STEPS", steps[1] if steps else "") if choices else ""
+        given = re.search(r"\{(.+?)\}", line)
+        assert re.findall(r"\w+", taken) == (given[1].split(",") if given else []), name
+        assert ("--force" in line) == ('"--force"' in source), name
+    *first, last = (f"`{name}`" for name, line in lines.items() if "--force" in line)
+    _quotes(METHODS, f"{', '.join(first)} and {last} skip work whose output already exists")
+
+
 def test_the_table_families_cover_the_committed_tables() -> None:
     """Every committed table has a script in the list of reports/README.md, every name of the list
     stands for a table, and the tables named for the yearly rates are those that
@@ -426,6 +434,11 @@ def test_the_survey_s_publication_rule_is_quoted_with_its_two_limits() -> None:
     for name in (README, CONTRACT, DRIVER_AGE, REPORTS):
         _quotes(name, "{} sample observations", publication.MIN_SAMPLE_OBSERVATIONS)
         _quotes(name, "{}% of its cells", 100 * publication.MIN_VALID_CELL_SHARE)
+    # A withheld cell keeps the count it rests on, which is not always of respondents.
+    bands = _table("emef_band_validation")
+    assert bands.suppressed.any() and bands.sample_trips[bands.suppressed].notna().all()
+    for name in (README, REPORTS, SOURCES):
+        _quotes(name, "with the count of sample observations it would rest on beside it")
 
 
 # ------------------------------------------------------------------ files and years of the sources
@@ -487,6 +500,20 @@ def test_the_documents_name_the_files_as_the_manifest_does() -> None:
         _quotes(name, f"apart from {extracts} extracts written by `scripts/fetch_ine.py`")
     in_barcelona = WORDS[manifest.path.str.match("barcelona/").sum()]
     _quotes(DATA, f"{in_barcelona} crash tables for 2025")
+
+    crashes = manifest[manifest.path.str.match(r"dgt/microdata/accidentes_\d{4}\.xlsx")]
+    published: dict[str, list[int]] = {}
+    for path, address in zip(crashes.path, crashes.source_url, strict=True):
+        year = path[-9:-5]
+        name = address.rsplit("/", 1)[-1].replace(year, "<year>").replace(f"_{year[2:]}.", "_<yy>.")
+        published.setdefault(name, []).append(int(year))
+    *first, last = [
+        f"`{name}` ({_span(years)})"
+        if len(years) > 1
+        else f"`{name.replace('<year>', str(years[0]))}`"
+        for name, years in published.items()
+    ]
+    _quotes(SOURCES, f"Original names {', '.join(first)} and {last}")
 
     def downloads(kind: str) -> dict[int, str]:
         files = manifest[manifest.path.str.match(rf"emef/\d{{4}}/emef_\d{{4}}_{kind}\.csv")]
@@ -595,6 +622,7 @@ def test_the_methods_say_what_is_reconciled_with_dgt_s_totals() -> None:
         "crashes, deaths, hospitalised and non-hospitalised people per year with the yearbook at "
         "30 days, and deaths also at 24 hours, exactly"
     )
+    _quotes(SOURCES, "crashes, victims (30 days) and deaths (24 hours and 30 days), by month")
     provinces, months = (
         _ends(exact.year[exact.check == check])
         for check in ("table_1_1_province", "table_3_1_month")

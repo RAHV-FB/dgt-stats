@@ -592,11 +592,12 @@ def _facts() -> SimpleNamespace:
     all_roads = roads.pivot(index="year", columns="road_class", values="deaths_per_bn_km")
     road_years = all_roads.conventional / all_roads.motorway
     # The Catalan records' crashes on numbered roads coded as on urban crossings, far fewer in the
-    # latest records than before by the rule read on every year
-    # (``dgt_coding.urban_crossing_falls``).
+    # latest records than in each of the years the rule reads them against: those since the
+    # records last coded none so (``dgt_coding.urban_crossing_falls``).
     recodings = read_table("dgt_audit_recodings").set_index("year")
     crossing_falls = dgt_coding.urban_crossing_falls(recodings.reset_index()).set_index("year")
     crossing_year = int(recodings.index.max())
+    crossing_before = [int(year) for year in crossing_falls.loc[crossing_year, "reference"]]
     # Barcelona's rondes, read as interurban where the latest records name them and code them as
     # urban roads: inside the city those records name none after the month below, so the later
     # crashes on them stay in towns (``dgt_coding.read_as_interurban``).
@@ -858,8 +859,12 @@ def _facts() -> SimpleNamespace:
         and int(recodings.loc[crossing_year, "barcelona_rondes_last_month"]) < 12
         and rondes_now < rondes_before,
         "in the road-type comparison's last year the Catalan records code far fewer crashes on "
-        "numbered roads as on urban crossings than before": crossing_year == road_year
-        and bool(crossing_falls.loc[road_year, "flagged"]),
+        "numbered roads as on urban crossings than in any year since they last coded none so, "
+        "every year of the span up to it": crossing_year == road_year
+        and bool(crossing_falls.loc[road_year, "flagged"])
+        and crossing_before == list(range(crossing_before[0], road_year))
+        and int(recodings.loc[road_year, "catalan_named_urban_crossing"])
+        < int(recodings.loc[crossing_before, "catalan_named_urban_crossing"].min()),
         "conventional roads have more crashes per km, more of them deadly, crashes the larger "
         "factor": road_crashes > road_deadly > 1,
         "crashes with several deaths widen the interval of the road-type ratio": road_log_se
@@ -1172,6 +1177,14 @@ def _since_2019(f: SimpleNamespace) -> str:
         "exact.</p>"
     )
     rise = f.rise
+    # The growth in measured kilometres per tonne since the base year, to the last year of
+    # kilometres and to the year before it: given once where the two print alike.
+    to_earlier, to_last = _fmt_pct(f.drift_earlier), _fmt_pct(f.drift_after)
+    grew = (
+        f"{to_last} a year, both to {f.km_last - 1} and to {f.km_last}"
+        if to_earlier == to_last
+        else f"{to_earlier} a year to {f.km_last - 1}, and {to_last} a year to {f.km_last}"
+    )
     body += (
         f"<p>People admitted to hospital after a crash rose {size(hosp.loc['count'])} in number "
         f"and {size(hosp.loc['road_fuel'])} per tonne of road fuel, both beyond ordinary "
@@ -1182,8 +1195,7 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"variation had kilometres per tonne of fuel grown {_points_up(f.hosp_drift)}% a year "
         f"since {base}.</p><p>On the interurban roads whose traffic is measured, kilometres per "
         f"tonne of fuel hardly changed over {f.scatter_first}–{f.fit_end}. From {f.fit_end} they "
-        f"grew {_fmt_pct(f.drift_earlier)} a year to {f.km_last - 1}, and "
-        f"{_fmt_pct(f.drift_after)} a year to {f.km_last}, whose kilometres are partly estimated. "
+        f"grew {grew}, whose kilometres are partly estimated. "
         "Admissions, unlike deaths, depend on how completely the lesser casualties are "
         "recorded.</p>"
         f"<p>Of the {_fmt_int(rise['hospitalised_30d'])} more people admitted in {last} than in "
@@ -1441,8 +1453,9 @@ def page_long_run(captions: dict[str, str]) -> str:
         f"deaths but takes the kilometres as exact; those of {f.road_year} are partly "
         f"estimated). Over {int(f.road_years.index.min())}–{int(f.road_years.index.max())} the "
         f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}. In the "
-        f"{f.road_year} records far fewer of the Catalan crashes on numbered roads than before are "
-        "coded as on urban crossings, so that year's conventional roads may include some crashes "
+        f"{f.road_year} records far fewer of the Catalan crashes on numbered roads than in "
+        f"{f.crossing_before[0]}–{f.crossing_before[-1]} are coded as on urban crossings, so that "
+        "year's conventional roads may include some crashes "
         f'on such crossings (<a href="data.html#coding-{f.road_year}">changes of '
         f"{f.road_year}</a>).</p>"
     )
@@ -1693,8 +1706,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"against {_fmt_int(f.rondes_before)} the year before), so the later crashes there stay "
         "in towns. The "
         f"{f.road_year} records also code far fewer Catalan crashes on numbered roads as on "
-        "urban crossings, and no rule can tell which of the crashes they code as interurban were "
-        "on one, so that year's conventional roads may include some "
+        f"urban crossings than those of {f.crossing_before[0]}–{f.crossing_before[-1]}, and no "
+        "rule can tell which of the crashes they code as interurban were on one, so that year's "
+        "conventional roads may include some "
         f'(<a href="data.html#coding-{f.road_year}">changes of {f.road_year}</a>).</p>'
         "<p>Whether a crash lies on the measured networks, for the share of interurban deaths "
         "outside them and for the road-type comparison, is read from the owner code of its "

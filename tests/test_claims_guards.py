@@ -328,6 +328,17 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         ),
         "the Catalan records code far fewer crashes on numbered roads as on urban crossings",
     ),
+    # The sentence sets the last year against every year of a span that ends the year before.
+    "as few Catalan crashes on urban crossings in the year before": (
+        long_run.page_long_run,
+        "dgt_audit_recodings",
+        lambda table: table.assign(
+            catalan_named_urban_crossing=table.catalan_named_urban_crossing.where(
+                table.year != table.year.max() - 1, (0.05 * table.catalan_named_crashes).round()
+            )
+        ),
+        "the Catalan records code far fewer crashes on numbered roads as on urban crossings",
+    ),
     # Drivers: exposure by time would give other ratios.
     "the same minutes per kilometre at every age": (
         drivers.page_drivers,
