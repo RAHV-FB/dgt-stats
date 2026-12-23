@@ -931,6 +931,35 @@ def test_a_marker_that_hides_its_interval_is_noted_only_where_it_does(
         draw(rows.assign(kind=["conditional", "focal", "reference"]), "c.svg")
 
 
+def test_the_note_on_hidden_intervals_moves_a_wide_charts_legend_down(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The legend stands at a fixed offset below the axes, where the lines of the note would meet it
+    # in a chart of few rows: it keeps its distance from the label instead.
+    drawn = _capture_axes(monkeypatch)
+    rows = pd.DataFrame({"name": list("abc"), "v": 1.5, "lo": 1.0, "hi": 2.0})
+    distances = []
+    for low, high in ((1.0, 2.0), (1.499, 1.501)):
+        rows.loc[0, ["lo", "hi"]] = low, high
+        plots.dot_interval(
+            rows,
+            "name",
+            "v",
+            "lo",
+            "hi",
+            tmp_path / "legend.svg",
+            "T",
+            xlabel="Ratio",
+            legend={"focal": "Estimate with 95% interval"},
+        )
+        axis = drawn[-1][0]
+        axis.figure.draw_without_rendering()
+        label, legend = axis.xaxis.label, axis.get_legend()
+        assert (plots.HIDDEN_INTERVAL_NOTE in label.get_text()) == (low > 1.0)
+        distances.append(label.get_window_extent().y0 - legend.get_window_extent().y1)
+    assert distances[0] > 0 and distances[1] == pytest.approx(distances[0])
+
+
 def test_every_numeric_axis_has_at_least_three_labelled_ticks(every_drawing: EveryDrawing) -> None:
     # With two numbers a reader cannot place a value on the far side of them.
     numbers = 0

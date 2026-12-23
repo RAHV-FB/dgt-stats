@@ -270,6 +270,9 @@ def test_the_register_names_the_published_cells_that_hold_no_number() -> None:
     (answer,) = (a for q, a, _ in source_profile.dgt_aggregates() if q == question)
     register = _table("source_comparison").set_index(["source", "question"]).answer
     assert register[("DGT and INE published aggregates", question)] == answer
+    # These are examples: a few single cells are blank too, such as one total for motorcycles in the
+    # 2024 table of drivers in interurban crashes by age.
+    assert answer.startswith("some published cells hold no number: for example, ")
 
     def sheets(path, *names: str) -> dict[str, list[tuple]]:
         book = openpyxl.load_workbook(path, read_only=True, data_only=True)
@@ -319,6 +322,16 @@ def test_the_register_names_the_published_cells_that_hold_no_number() -> None:
         filled[year] = sum(value is not None for row in cells for value in row) / (3 * len(cells))
     assert filled == {2024: 0, 2025: 1}
     assert "its 2024 table of urban victims by age leaves the cyclists' columns blank" in answer
+    (body,) = sheets(RAW_TABLES_DIR / "tablas_estadisticas_2024.xlsx", "TABLA 4.2.I").values()
+    header = next(row for row in body if "Motocicleta" in row)
+    blank = [
+        (header[j], row[1])
+        for row in body[body.index(header) + 1 :]
+        if row[1] is not None
+        for j, value in enumerate(row)
+        if j > 1 and header[j] is not None and value is None
+    ]
+    assert blank == [("Motocicleta", "Total")]
 
     # INE's residents by single year of age: no number from age 100 before 1 July 2012, and every
     # other cell filled.

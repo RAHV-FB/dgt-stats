@@ -124,7 +124,7 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
     ahead = f"{long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead"
     assert (
         f"{f.backtest_projections} projections rebuilt before {f.pandemic} were at least as far "
-        f"off in {f.further} of {f.backtest_readings} readings ({ahead}, over "
+        f"off in {f.further} of {f.backtest_readings} readings ({ahead}, "
         f"{f.backtest_years_read} different years)."
     ) in section
     assert "outside a range" not in section and "outside its range" not in section
@@ -139,10 +139,10 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
         f"{' and '.join(str(year) for year in f.recent)}, {above[1]} above one from "
         f"{f.plateau_start};"
     ) in section
-    # The Ministry's latest edition estimates part of its last year's kilometres, so the rate per
-    # measured kilometre of that year says so.
+    # The Ministry's latest edition estimates part of its last year's kilometres, so the deaths
+    # per measured kilometre of that year say so.
     assert (
-        f"Per measured interurban km, partly estimated, {f.km_last} is "
+        f"Deaths per measured interurban km, partly estimated in {f.km_last}, are "
         f"{components._fmt_pct(float(f.km_row.ratio) - 1, 0)} above trend, within range."
     ) in section
     # Admissions are the police records' count, not the hospital-coded MAIS3+ definition.
@@ -355,15 +355,16 @@ def test_the_vehicles_section_says_how_the_later_kilometres_were_estimated() -> 
         f"{ratios}."
     ) in limit
     # The answer names the types that lead per vehicle on the road, and a claim with its strength
-    # gives their rates and says what they count: the vehicles in fatal crashes, not the crashes
-    # (two cars in one are two) and not the vehicles in injury crashes, of which there are far more.
+    # gives their rates per vehicle and says what they count: the vehicles in fatal crashes, not
+    # the crashes (two cars in one are two) and not the vehicles in injury crashes, of which there
+    # are far more.
     assert "per vehicle on the road, buses and heavy trucks. - **Strong.** Per kilometre" in section
     per_vehicle = f.rates.fatal_involvement / f.rates.n_vehicles * 100_000
     assert per_vehicle.nlargest(2).index.tolist() == ["bus", "heavy_truck"]
     assert (f.rates.injury_involvement_per_100k_vehicles > 10 * per_vehicle).all()
     strong = section[section.index("**Strong.**") : section.index("**Moderate.**")]
     assert strong.endswith(
-        f"Vehicles in fatal crashes per 100,000 in {f.year}: buses {per_vehicle.bus:.1f}, heavy "
+        f"In fatal crashes per 100,000 vehicles in {f.year}: buses {per_vehicle.bus:.1f}, heavy "
         f"trucks {per_vehicle.heavy_truck:.1f}, motorcycles {per_vehicle.motorcycle:.1f}, cars "
         f"{per_vehicle.car:.1f}. - "
     )

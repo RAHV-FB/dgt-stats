@@ -1587,8 +1587,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"file{'s' if len(text_years) > 1 else ''} for {_join(text_years)}, and all "
         "motor-vehicle drivers against holders of a licence of any class. All motor-vehicle "
         f"drivers are those of {driver_risk.MOTOR_SCOPE}. Across them the gaps per licence holder "
-        "are wider: men "
-        f"were killed {float(f.motor.ratio):.2f} times as often as women per licence holder "
+        f"are wider: men were killed {float(f.motor.ratio):.2f} times as often as women "
         f"({f.sex_years}; 95% interval {_pair(f.motor.low, f.motor.high, 2)}), against "
         f"{float(f.adult.loc['deaths_per_million_licences', 'ratio']):.2f} for car drivers per "
         "car-licence holder. "
@@ -1653,6 +1652,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         "data only suggest that drivers aged 75 and over are involved more often per kilometre "
         "than those aged 45–64, by an amount that depends on the split. What the "
         "data show with no kilometres is that a crash is far more often fatal "
-        'for them (<a href="drivers.html#deaths-once-a-crash-has-happened">drivers page</a>).</p>'
+        'for them (see <a href="drivers.html#deaths-once-a-crash-has-happened">the drivers '
+        "page</a>).</p>"
     )
     return body

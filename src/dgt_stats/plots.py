@@ -391,7 +391,8 @@ def _hides_an_interval(fig: plt.Figure) -> bool:
 def _note_hidden_intervals(fig: plt.Figure) -> None:
     """Say under the axis label of a drawing whose markers hide an interval what a dot without a
     line means, so that a short interval is not taken for a missing one. Only the drawing that
-    needs the line carries it: an interval hidden in a narrow chart can show in the wide one."""
+    needs the line carries it: an interval hidden in a narrow chart can show in the wide one. A
+    legend under a wide chart's label moves down with it."""
     if not _hides_an_interval(fig):
         return
     note = HIDDEN_INTERVAL_NOTE
@@ -403,8 +404,15 @@ def _note_hidden_intervals(fig: plt.Figure) -> None:
         text = "\n".join(filter(None, (fig.get_supxlabel(), note)))
         fig.supxlabel(text, fontsize=NOTE_SIZE, color=TEXT_SECONDARY)
     else:
-        axis = fig.axes[0]
+        axis, legend = fig.axes[0], fig.axes[0].get_legend()
+        end = axis.xaxis.label.get_window_extent().y0
         axis.set_xlabel("\n".join(filter(None, (axis.get_xlabel(), note))))
+        if legend is not None and legend.get_window_extent().y1 < axis.bbox.y0:
+            # It stands at a fixed offset (``_legend_below``), in fractions of the axes' height.
+            fig.draw_without_rendering()
+            longer = (end - axis.xaxis.label.get_window_extent().y0) / axis.bbox.height
+            left, top = axis.transAxes.inverted().transform(legend.get_bbox_to_anchor().min)
+            legend.set_bbox_to_anchor((left, top - longer), axis.transAxes)
 
 
 def save(fig: plt.Figure, path: Path) -> Path:

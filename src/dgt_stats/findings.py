@@ -193,8 +193,8 @@ def _long_run() -> list[str]:
             f"{f.backtest_projections} projections rebuilt before {f.pandemic} were at least as far "
             f"off in {f.further} of {f.backtest_readings} readings "
             f"({long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead, "
-            f"over {f.backtest_years_read} different years). Per measured interurban km, partly "
-            f"estimated, {f.km_last} is {_fmt_pct(km.ratio - 1, 0)} above trend, within range.",
+            f"{f.backtest_years_read} different years). Deaths per measured interurban km, partly "
+            f"estimated in {f.km_last}, are {_fmt_pct(km.ratio - 1, 0)} above trend, within range.",
         ),
         _claim(
             "Weak",
@@ -529,7 +529,7 @@ def _vehicles() -> list[str]:
             "mostly through more crashes; "
             f"{_times(bike_pooled)} over {years} on the same kilometres, "
             f"{_times(bike_later.ratio_per_bn_km)} in {later} on {later}'s (same approach, some "
-            f"variables changed). Vehicles in fatal crashes per 100,000 in {f.year}: buses "
+            f"variables changed). In fatal crashes per 100,000 vehicles in {f.year}: buses "
             f"{per_vehicle['bus']}, heavy trucks {per_vehicle['heavy_truck']}, motorcycles "
             f"{per_vehicle['motorcycle']}, cars {per_vehicle['car']}.",
         ),

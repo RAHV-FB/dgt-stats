@@ -247,7 +247,8 @@ def _barcelona_label(frame: pd.DataFrame) -> str:
 CAT_UNIT = "crash with a death or serious injury"
 # Crashes involving a pedestrian, against the others, within each zone: most such crashes are on
 # urban streets, where few crashes are fatal, so the share over all zones ranks them below average
-# although within every zone they are fatal more often than the other crashes.
+# although on interurban roads and on urban streets, each taken alone, they are fatal more often than
+# the other crashes. On roads through towns the difference is within chance.
 PEDESTRIAN_BY_ZONE = "pedestrian involved, by zone"
 PEDESTRIAN_LEVELS = {True: "pedestrian involved", False: "no pedestrian involved"}
 
