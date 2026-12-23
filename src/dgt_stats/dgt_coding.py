@@ -646,7 +646,7 @@ def rondes_coded_urban(frame: pd.DataFrame) -> pd.Series:
     outside it as on urban motorways or dual carriageways; inside the city they name the road until
     October 2025 and on no crash afterwards, and outside it in every month. The association
     analysis, the road-type comparison and the share of interurban deaths outside the measured
-    networks read the named ones as on interurban roads, their zone in every other year
+    networks read the named ones as on interurban roads, their zone in the other years
     (:func:`read_as_interurban`, ``features.zone_codes``); the unnamed ones cannot be told from
     other crashes, so no rule recovers them: inside the city the records name the road on 281
     crashes in 2025, none after October, against 574 in 2024 (``barcelona_rondes_crashes`` of

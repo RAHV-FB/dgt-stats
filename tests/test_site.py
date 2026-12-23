@@ -4127,6 +4127,10 @@ def test_the_coverage_shift_is_read_by_road_name_and_holds_without_catalonia(
     # The road types read the rondes coded as urban as interurban and say what no rule can mend:
     # the crashes on urban crossings the latest records may code as interurban.
     assert (
+        f"that the {last} records name and code as urban as interurban, as the other years code "
+        "nearly all of them; inside the city" in notes
+    )
+    assert (
         "no rule can tell which of the crashes they code as interurban were on one, so that "
         "year's conventional roads may include some" in notes
     )
