@@ -74,9 +74,11 @@ causal. The national data reconcile with DGT's published totals.
     often than car drivers, and people aged 75 and over more often than any other age group. These
     are shares of the people in crashes the city police attended, not rates per trip or kilometre.
     [Barcelona](https://rahv-fb.github.io/dgt-stats/barcelona.html).
-11. **How far can the data be trusted?** As counts, well: every check against DGT's published totals
-    and codes, and between its files, passes. As measures of causes or of kilometres by age, only
-    within the limits below. [Checks](https://rahv-fb.github.io/dgt-stats/data.html#checks),
+11. **How far can the data be trusted?** As counts, well: every check against totals and codes DGT
+    publishes passes, nearly all exactly and the rest to within about 1%, and so does every check
+    that its yearbook series adds up and its kilometre releases repeat one another. As measures of
+    causes or of kilometres by age, only within the limits below.
+    [Checks](https://rahv-fb.github.io/dgt-stats/data.html#checks),
     [coding breaks](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks).
 
 The strength of each answer and its main limit are in [`docs/FINDINGS.md`](docs/FINDINGS.md).

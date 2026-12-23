@@ -38,7 +38,14 @@ from dgt_stats.site import (
     severity,
     vehicles,
 )
-from dgt_stats.site.components import SITE_URL, _fmt_int, _fmt_pct, _join, read_table
+from dgt_stats.site.components import (
+    SITE_URL,
+    _fmt_int,
+    _fmt_pct,
+    _join,
+    _pct_at_most,
+    read_table,
+)
 from dgt_stats.site.numbers import per_km_ratio
 from dgt_stats.site.regional_common import _year_label
 
@@ -763,18 +770,28 @@ def _barcelona() -> list[str]:
 # ----------------------------------------------------------------------------- 10. the data
 def _data() -> list[str]:
     validation = read_table("validation")
-    _require("data", {"every reconciliation check passes": bool(validation.passed.all())})
-    # The reconciliation checks against DGT's published totals and its code lists (the codes of
-    # each field, and each island code against the crash's province), apart from the checks of
-    # DGT's files against one another (the series' road-user columns, the kilometre releases).
+    # The checks against totals and codes DGT publishes, apart from those that its yearbook series
+    # adds up and its kilometre releases repeat one another; and those of the first whose two
+    # figures differ, by less than the tolerance of their check.
     consistency = validation.check.isin(validate.CONSISTENCY_CHECKS)
+    apart = validate.unequal_checks(validation)
+    _require(
+        "data",
+        {
+            "every check passes": bool(validation.passed.all()),
+            "only the checks with a tolerance hold figures that differ": set(apart.check)
+            == set(validate.TOLERANCE_CHECKS),
+        },
+    )
     city = regional._barcelona_dgt_facts()
     claims = [
         _claim(
             "Strong",
-            f"All {_fmt_int((~consistency).sum())} checks against DGT's totals and codes pass, "
-            f"and all {_fmt_int(consistency.sum())} between its files. The first cover "
-            f"{_years(validation[~consistency])}, the second {_years(validation[consistency])}. In "
+            f"All {_fmt_int((~consistency).sum())} checks against totals and codes DGT publishes "
+            f"({_years(validation[~consistency])}) pass, {_fmt_int(len(apart))} to within "
+            f"{_pct_at_most(apart.relative_gap.max())} and the others exactly, and so do all "
+            f"{_fmt_int(consistency.sum())} ({_years(validation[consistency])}) that its yearbook "
+            "series adds up and its kilometre releases repeat one another. In "
             f"Barcelona in {city.year} DGT's records hold "
             f"{_fmt_int(city.total.dgt_crashes_with_victim_24h)} crashes with a victim and the "
             f"city police's {_fmt_int(city.total.gu_crashes_with_victim)}, but "
@@ -819,8 +836,8 @@ def render() -> str:
         f"{int(yearbook.max())}, police crash records for Catalonia ({int(catalonia.min())}–"
         f"{int(catalonia.max())}) and Barcelona ({barcelona}), and the kilometres driven by "
         "drivers of each age. Every result is descriptive or an association in recorded data, "
-        f"not a causal effect. The pages with the full evidence are on the [site]({SITE_URL}/); "
-        f"definitions, checks and technical notes are in the [methodology]({SITE_URL}/data.html). "
+        f"not a causal effect. The full evidence is on the [site]({SITE_URL}/); definitions and "
+        f"checks are in the [methodology]({SITE_URL}/data.html). "
         "Strength: **Strong** is counted, or an interval far from no effect that survives the "
         "checks. **Moderate** is clear on the central assumptions, open to a stated alternative. "
         "**Weak** is suggestive. **Not established**: the data cannot tell. Unnamed bracketed "

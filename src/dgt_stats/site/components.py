@@ -133,6 +133,12 @@ def _fmt_pct(value: object, decimals: int = 1) -> str:
     )
 
 
+def _pct_at_most(value: float, decimals: int = 1) -> str:
+    """A share as a percentage rounded up, for a sentence that gives the most a share reaches."""
+    scale = 10 ** (2 + decimals)
+    return _fmt_pct(math.ceil(round(float(value) * scale, 6)) / scale, decimals)
+
+
 def _fmt_dec(value: object, decimals: int = 1) -> str:
     return "" if pd.isna(value) else _minus(f"{round(float(value), decimals) + 0.0:,.{decimals}f}")
 

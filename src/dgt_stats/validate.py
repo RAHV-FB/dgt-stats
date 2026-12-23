@@ -20,10 +20,17 @@ log = logging.getLogger(__name__)
 VALIDATION_PATH = TABLES_DIR / "validation.csv"
 MISSINGNESS_PATH = TABLES_DIR / "missingness_by_year.csv"
 
-CENSUS_TOLERANCE = 0.005
-CENSUS_AGE_TOLERANCE = 0.02
+# How far apart the two figures of a check may lie, as a share of the published one, in the three
+# checks that allow a gap (:data:`TOLERANCE_CHECKS`): the drivers of an age band in the 2023 census,
+# as long as the files' totals are equal; the vehicles involved; and the drivers of table 6.1, all
+# of them and those whose vehicle type is known.
+CENSUS_AGE_TOLERANCE = 0.01
 VEHICLE_TABLE_TOLERANCE = 0.001
 INFRACTION_TABLE_TOLERANCE = 0.015
+INFRACTION_KNOWN_TOLERANCE = 0.005
+# Table 4.2's columns for the drivers of a vehicle whose type is not known, as the yearly workbooks
+# name them, in lower case (table 6.1's are ``io_tables.INFRACTION_VEHICLES``' "unknown").
+UNKNOWN_VEHICLE_TYPES = ("se desconoce", "sin especificar")
 # Blocks of table 6.1 that publish a total: only speed and the table itself in 2014–2015, all six
 # from 2016 (the four remaining blocks are listed under one heading in the early years).
 INFRACTION_BLOCKS = 6
@@ -254,7 +261,7 @@ def check_island_codes(crashes: pd.DataFrame) -> list[Result]:
 
 
 def check_census(census: pd.DataFrame, province_table: pd.DataFrame) -> list[Result]:
-    """the 2025 census extract agrees with the published province table."""
+    """the 2025 census extract equals the published province table, in total and by province."""
     results: list[Result] = []
     labels = codes.labels_for("COD_PROVINCIA")
     extract = census[census.census_year == 2025].copy()
@@ -274,7 +281,7 @@ def check_census(census: pd.DataFrame, province_table: pd.DataFrame) -> list[Res
             "drivers:total",
             total_expected,
             total_actual,
-            abs(total_actual - total_expected) <= CENSUS_TOLERANCE * total_expected,
+            total_actual == total_expected,
             f"difference {total_actual - total_expected:+.0f}",
         )
     )
@@ -288,18 +295,35 @@ def check_census(census: pd.DataFrame, province_table: pd.DataFrame) -> list[Res
                 f"drivers:{row.key}",
                 expected,
                 None if got is None else float(got),
-                got is not None and abs(got - expected) <= CENSUS_TOLERANCE * expected,
+                got is not None and got == expected,
                 "" if got is None else f"difference {got - expected:+.0f}",
             )
         )
     return results
 
 
-# The checks that compare DGT's files with one another rather than with its published totals: the
-# yearbook series' road-user columns against its own TOTAL column, one kilometre release's table 6
-# against another's, and the latest release's table 5 against each release's own vehicle-kilometres.
-# The rest are reconciliation checks.
+# The checks fall into two groups. These ask whether the yearbook series adds up (its road-user
+# columns against the ``TOTAL`` column of the same sheet) and whether the kilometre releases repeat
+# one another (one release's table 6 against another's, and the latest release's table 5 against
+# each release's own vehicle-kilometres). The others compare DGT's files with totals and codes DGT
+# publishes, and are the reconciliation checks.
 CONSISTENCY_CHECKS = ("series_road_users", "km_table_6_release", "km_table_5_release")
+# The reconciliation checks whose two sides are both DGT tables: the yearbook's driver tables
+# against the series or against one another, and the driver census's text files against its
+# published tables. The rest of them check the crash records.
+DRIVER_TABLE_CHECKS = ("driver_deaths", "table_6_1_drivers", "census_age_2023", "census_2025")
+# The reconciliation checks that let the two figures differ within a tolerance: the 2023 census by
+# age, the drivers of table 6.1 and the vehicles involved. In every other one they must be equal.
+TOLERANCE_CHECKS = ("census_age_2023", "table_6_1_drivers", "table_2_3_vehicles")
+# The checks of the crash records' crashes, victims and deaths against DGT's published totals.
+CRASH_TOTAL_CHECKS = (
+    "row_count",
+    "victim_total",
+    "table_1_1_province",
+    "table_3_1_month",
+    "table_2_2_deaths",
+    "speed_report_scope",
+)
 # The words of the note on a series row whose bicycle column leaves out cyclists.
 LEFT_OUT_NOTE = "column leaves out"
 # The series' column for cyclists and TABLA 2.2's row for them.
@@ -399,11 +423,21 @@ def check_driver_tables(driver_victims: pd.DataFrame, road_users: pd.DataFrame) 
 
 
 def check_census_age(census_tables: pd.DataFrame, census_text: pd.DataFrame) -> list[Result]:
-    """the 2023 census text file agrees with the 2023 published age table per band."""
+    """the 2023 census text file agrees with the 2023 published age table per band.
+
+    The same drivers fall in slightly different age bands in the two sources: their totals are
+    equal, and above every age limit the text file has as many drivers as the table or more.
+    Neither source says why. So a band passes only within 1 % (``CENSUS_AGE_TOLERANCE``), and only
+    while the two totals are equal.
+    """
     results: list[Result] = []
     year = 2023
     tables = census_tables[(census_tables.census_year == year) & (census_tables.sex == "total")]
     text = census_text[census_text.census_year == year].groupby("band").n_drivers.sum()
+    surplus = float(text.sum()) - float(tables.n_drivers.sum())
+    rule = f"tolerance {CENSUS_AGE_TOLERANCE:.0%} a band while the totals are equal"
+    if surplus:
+        rule += f", and they differ by {surplus:+.0f}"
     for row in tables.itertuples():
         got = text.get(row.band)
         expected = float(row.n_drivers)
@@ -415,8 +449,8 @@ def check_census_age(census_tables: pd.DataFrame, census_text: pd.DataFrame) -> 
                 f"drivers:{row.band}",
                 expected,
                 None if got is None else float(got),
-                got is not None and abs(got - expected) <= tolerance,
-                "" if got is None else f"difference {got - expected:+.0f}",
+                got is not None and surplus == 0 and abs(got - expected) <= tolerance,
+                rule if got is None else f"difference {got - expected:+.0f}; {rule}",
             )
         )
     return results
@@ -545,7 +579,7 @@ def check_vehicle_tables(
                 expected,
                 actual,
                 abs(actual - expected) <= VEHICLE_TABLE_TOLERANCE * expected,
-                f"tolerance {VEHICLE_TABLE_TOLERANCE:.1%}",
+                f"difference {actual - expected:+.0f}; tolerance {VEHICLE_TABLE_TOLERANCE:.1%}",
             )
         )
     deaths = victims[
@@ -571,11 +605,24 @@ def check_driver_infractions(
     The blocks that publish a total agree with each other, and the expected number of them is
     present: two in 2014–2015, where the source gives a total only for the speed block and for the
     table as a whole, six from 2016. That total is within 1.5 % of the drivers involved in table
-    4.2 for the same year and zone (equal in 2014–2015, 0.2–1.1 % lower after).
+    4.2 for the same year and zone (equal in 2014–2015, 0.2–1.1 % lower after). At least half of
+    each shortfall is drivers whose vehicle type is not known, of whom table 6.1 lists fewer, and
+    neither table says why; without them the two totals must agree within 0.5 % (they are at most
+    0.34 % apart). The known types are compared as one sum: a single type can be further off.
     """
     results: list[Result] = []
     totals = infractions[(infractions.item == "total") & (infractions.vehicle_group == "total")]
-    involved = drivers_involved[drivers_involved.is_total].groupby(["year", "zone"]).value.sum()
+    keys = ["year", "zone"]
+    involved = drivers_involved[drivers_involved.is_total].groupby(keys).value.sum()
+    # The drivers of a vehicle of unknown type: a column of its own in both tables, but for 2014,
+    # when table 6.1 has none and table 4.2's is empty.
+    untyped = drivers_involved.vehicle_type.str.casefold().isin(UNKNOWN_VEHICLE_TYPES)
+    unknown_involved = drivers_involved[untyped].groupby(keys).value.sum()
+    unknown_infractions = (
+        infractions[(infractions.item == "total") & (infractions.vehicle_group == "unknown")]
+        .groupby(keys)
+        .value.first()
+    )
     for (year, zone), block in totals.groupby(["year", "zone"]):
         values = block.set_index("block").value
         expected_blocks = EARLY_INFRACTION_BLOCKS if year <= 2015 else INFRACTION_BLOCKS
@@ -592,6 +639,9 @@ def check_driver_infractions(
         )
         expected = float(involved.get((year, zone), float("nan")))
         actual = float(values.iloc[0])
+        gap = actual - expected
+        unknown = float(unknown_involved.get((year, zone), 0.0))
+        unknown_gap = float(unknown_infractions.get((year, zone), 0.0)) - unknown
         results.append(
             Result(
                 "table_6_1_drivers",
@@ -599,8 +649,13 @@ def check_driver_infractions(
                 f"{zone}:table_4_2",
                 expected,
                 actual,
-                bool(abs(actual - expected) <= INFRACTION_TABLE_TOLERANCE * expected),
-                f"tolerance {INFRACTION_TABLE_TOLERANCE:.1%}",
+                bool(
+                    abs(gap) <= INFRACTION_TABLE_TOLERANCE * expected
+                    and abs(gap - unknown_gap) <= INFRACTION_KNOWN_TOLERANCE * (expected - unknown)
+                ),
+                f"difference {gap:+.0f}, {unknown_gap:+.0f} of it in vehicles of unknown type; "
+                f"tolerance {INFRACTION_TABLE_TOLERANCE:.1%}, and "
+                f"{INFRACTION_KNOWN_TOLERANCE:.1%} without those vehicles",
             )
         )
     return results
@@ -707,7 +762,8 @@ def check_km_table_5(
     give, with the release's own figure as ``expected`` and table 5's as ``actual``, which must be
     that figure rounded to table 5's decimal (within half of it); and one row per year for the
     total, which may differ by that rounding in every category. A year the study holds a release
-    for but table 5 lacks fails.
+    for but table 5 lacks fails. The study holds no release of DGT's 2023 estimates, so table 5's
+    2023 has no row: that year's vehicle-kilometres rest on the latest release alone.
     """
     latest = int(vehicle_km.release.max())
     unit = io_exposure.KM_TABLE_5_UNIT
@@ -764,6 +820,17 @@ def check_km_table_5(
 
 
 # --------------------------------------------------------------------------- runner
+
+
+def unequal_checks(validation: pd.DataFrame) -> pd.DataFrame:
+    """The reconciliation checks (every check but :data:`CONSISTENCY_CHECKS`) whose two figures
+    differ, with the difference (``gap``, actual less expected) and its size over the expected
+    figure (``relative_gap``). Those that pass do so within a tolerance, which only
+    :data:`TOLERANCE_CHECKS` allow."""
+    rows = validation[~validation.check.isin(CONSISTENCY_CHECKS)]
+    rows = rows[rows.expected != rows.actual]
+    gap = rows.actual - rows.expected
+    return rows.assign(gap=gap, relative_gap=gap.abs() / rows.expected)
 
 
 def run_checks(crashes: pd.DataFrame | None = None) -> pd.DataFrame:

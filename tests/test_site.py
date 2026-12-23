@@ -3316,15 +3316,52 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     checks = data[data.index('id="checks"') :]
     checks = _visible(checks[: checks.index("<h2", 1)])
     assert (
-        f"In all there are {components._fmt_int((~consistency).sum())} checks against DGT's "
-        f"totals and codes, and another {components._fmt_int(consistency.sum())} compare DGT's "
-        "files with one another" in checks
+        f"{components._fmt_int((~consistency).sum())} checks compare DGT's crash records, "
+        "yearbook tables and driver census with totals and codes that DGT publishes, and another "
+        f"{components._fmt_int(consistency.sum())} ask whether the yearbook series adds up and "
+        "the kilometre releases repeat one another. Every check passes." in checks
+    )
+    # Of the first group, some set one DGT table of drivers beside another.
+    drivers = validation[validation.check.isin(validate.DRIVER_TABLE_CHECKS)]
+    assert set(drivers.check) == {
+        "driver_deaths",
+        "table_6_1_drivers",
+        "census_age_2023",
+        "census_2025",
+    }
+    assert (
+        f"The other {len(drivers)} of the first group compare DGT's tables of drivers with one "
+        "another: the yearly tables' driver deaths with the yearbook series, the totals of table "
+        "6.1 with each other and with table 4.2, and the driver census's files with its published "
+        "tables." in checks
+    )
+    # The checks that do not find the two figures equal, with how far apart they are at most.
+    apart = validation[~consistency & (validation.expected != validation.actual)]
+    share = (apart.actual / apart.expected - 1).abs().groupby(apart.check).max()
+    assert share.round(4).to_dict() == {
+        "census_age_2023": 0.0076,
+        "table_2_3_vehicles": 0.0004,
+        "table_6_1_drivers": 0.0108,
+    }
+    assert (
+        f"All but {len(apart)} of the first group are exact, and those {len(apart)} are within a "
+        "set tolerance: the 2023 driver census by age (at most 0.8% apart in a band, with equal "
+        "totals), the drivers in table 6.1 (1.1%) and the vehicles involved in 2023 and 2024 "
+        "(0.04%)." in checks
     )
     # Every code is in DGT's dictionary but the one the study admits as undocumented, which the
     # coding breaks list.
     assert (
-        "they confirm that every code is in DGT's dictionary, except the island code 0, which the "
-        "study admits as undocumented" in checks
+        "the checks confirm that every code is in DGT's dictionary, except the island code 0, "
+        "which the study admits as undocumented" in checks
+    )
+    # Table 5's vehicle-kilometres are checked in the years whose own release the study holds.
+    held = set(validation.year[validation.check == "km_table_5_release"].astype(int))
+    exercises = set(pd.read_csv(TABLES_DIR / "risk_km_crosscheck.csv").year)
+    assert exercises - held == {2023}
+    assert (
+        "The study holds no release of DGT's 2023 estimates, so that year's vehicle-kilometres "
+        "rest on the 2025 release alone." in checks
     )
     assert "reconciliation checks" not in checks
     # Every coding break listed is classed once: found by a rule whose expected province-years stop
@@ -3395,10 +3432,37 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     assert "Table 6 of DGT's 2025 kilometre release repeats the 2024 release's" in checks
     findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
     findings = re.sub(r"\s+", " ", findings)
-    assert (
-        f"All {components._fmt_int((~consistency).sum())} checks against DGT's totals and codes "
-        f"pass, and all {components._fmt_int(consistency.sum())} between its files." in findings
+    first, second = (
+        f"{int(part.year.min())}–{int(part.year.max())}"
+        for part in (validation[~consistency], validation[consistency])
     )
+    assert (
+        f"All {components._fmt_int((~consistency).sum())} checks against totals and codes DGT "
+        f"publishes ({first}) pass, {len(apart)} to within 1.1% and the others exactly, and so do "
+        f"all {components._fmt_int(consistency.sum())} ({second}) that its yearbook series adds "
+        "up and its kilometre releases repeat one another." in findings
+    )
+
+
+def test_the_sources_page_says_how_the_crash_records_match_dgt_s_totals(built: Path) -> None:
+    """Crashes, victims and deaths are equal in every check; the vehicles involved fall short of
+    DGT's table in two years, so the page does not say that every total matches."""
+    from dgt_stats import validate
+
+    validation = pd.read_csv(TABLES_DIR / "validation.csv")
+    totals = validation[validation.check.isin(validate.CRASH_TOTAL_CHECKS)]
+    assert set(totals.check) == set(validate.CRASH_TOTAL_CHECKS)
+    assert (totals.expected == totals.actual).all()
+    vehicles = validation[validation.check == "table_2_3_vehicles"].set_index("year")
+    short = (vehicles.expected - vehicles.actual)[vehicles.expected != vehicles.actual]
+    assert short.to_dict() == {2023: 48, 2024: 66}
+    page = _visible((built / "sources.html").read_text(encoding="utf-8"))
+    assert (
+        "DGT's national crash file matches DGT's published crashes, victims and deaths exactly, "
+        "and its published vehicles involved to within 0.04% (48 short in 2023 and 66 in 2024; "
+        "checks on the data), which makes it the source for national counts and trends." in page
+    )
+    assert "every published total" not in page
 
 
 def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -> None:

@@ -19,6 +19,7 @@ from dgt_stats import (
     io_traffic,
     regions,
     risk_trends,
+    validate,
 )
 from dgt_stats.exposure_risk import coverage
 from dgt_stats.microdata import sources as microdata_sources
@@ -30,6 +31,7 @@ from dgt_stats.site.components import (
     _fmt_int,
     _fmt_pct,
     _join,
+    _pct_at_most,
     downloads,
     esc,
     read_table,
@@ -718,11 +720,28 @@ def _audit() -> str:
         if not recodes.empty
         else ""
     )
+    # The crash records against DGT's published totals: crashes, victims and deaths are equal in
+    # every row, and the vehicles involved fall short in some years, within the check's tolerance.
+    validation = read_table("validation")
+    apart = validate.unequal_checks(validation)
+    short = apart[apart.check == "table_2_3_vehicles"].sort_values("year")
+    _check(
+        set(validate.CRASH_TOTAL_CHECKS) <= set(validation.check)
+        and not apart.check.isin(validate.CRASH_TOTAL_CHECKS).any()
+        and not short.empty
+        and bool((short.gap < 0).all()),
+        "sources",
+        "the crash records equal DGT's published crashes, victims and deaths in every check, and "
+        "fall short of its published vehicles involved in some years",
+    )
+    missing = _join([f"{_fmt_int(-row.gap)} in {int(row.year)}" for row in short.itertuples()])
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     return (
         '<h2 id="uneven-recording">Uneven recording in the national crash records</h2>'
-        "<p>DGT's national crash file matches every published total it was checked against "
-        '(<a href="data.html#checks">checks on the data</a>), which makes it the source for '
+        "<p>DGT's national crash file matches DGT's published crashes, victims and deaths exactly, "
+        "and its published vehicles involved to within "
+        f"{_pct_at_most(short.relative_gap.max(), 2)} ({missing.replace(' in ', ' short in ', 1)}; "
+        '<a href="data.html#checks">checks on the data</a>), which makes it the source for '
         "national counts and trends. Comparing provinces also needs each field to mean the same "
         "everywhere, and two things differ: provinces leave fields unrecorded at very different "
         "rates, and some records code some fields their own way, the four Catalan provinces' "

@@ -251,3 +251,116 @@ def test_the_consistency_checks_are_named_apart_from_the_reconciliations(
     users = results[results.check == "series_road_users"]
     noted = users.note.fillna("").str.contains(validate.LEFT_OUT_NOTE)
     assert sorted(set(users.year[noted])) == sorted(set(users.year[users.expected != users.actual]))
+
+
+# ------------------------------------------------------------------ tolerances
+
+
+def _failed(checks: list[validate.Result]) -> set[str]:
+    return {result.unit for result in checks if not result.passed}
+
+
+def test_only_three_checks_of_published_totals_let_the_figures_differ(
+    results: pd.DataFrame,
+) -> None:
+    """The pages say what is exact and what passes within a tolerance: every other check of a
+    published total or code has equal figures, and none of the three goes near its tolerance."""
+    assert set(validate.TOLERANCE_CHECKS) | set(validate.DRIVER_TABLE_CHECKS) <= FAMILIES
+    assert set(validate.CRASH_TOTAL_CHECKS) <= FAMILIES
+    assert not set(validate.CRASH_TOTAL_CHECKS) & {
+        *validate.TOLERANCE_CHECKS,
+        *validate.DRIVER_TABLE_CHECKS,
+        *validate.CONSISTENCY_CHECKS,
+    }
+    apart = validate.unequal_checks(results)
+    assert set(apart.check) == set(validate.TOLERANCE_CHECKS)
+    assert not set(apart.check) & set(validate.CONSISTENCY_CHECKS)
+    furthest = apart.groupby("check").relative_gap.max()
+    assert furthest["census_age_2023"] < validate.CENSUS_AGE_TOLERANCE
+    assert furthest["table_6_1_drivers"] < validate.INFRACTION_TABLE_TOLERANCE
+    assert furthest["table_2_3_vehicles"] < validate.VEHICLE_TABLE_TOLERANCE
+    assert (apart.gap == apart.actual - apart.expected).all() and (apart.gap != 0).all()
+    # The records and table 6.1 fall short of the table they are compared with, never above it.
+    short = apart[apart.check != "census_age_2023"]
+    assert (short.gap < 0).all()
+    # Each of their rows says how far apart the figures are and how far they may be.
+    assert apart.note.str.startswith("difference ").all()
+    assert apart.note.str.contains("tolerance ").all()
+
+
+def test_the_2025_census_must_equal_its_published_table() -> None:
+    census = io_exposure.read_exposure("censo_conductores")
+    table = io_exposure.read_exposure("censo_provincias_2025")
+    assert not _failed(validate.check_census(census, table))
+    # One driver more in one province is not the published census.
+    row = census.index[(census.census_year == 2025) & (census.province_code == "28")][0]
+    census.loc[row, "n_drivers"] += 1
+    assert _failed(validate.check_census(census, table)) == {"drivers:total", "drivers:madrid"}
+
+
+def test_the_2023_census_by_age_must_hold_the_same_drivers_in_nearly_the_same_bands() -> None:
+    tables = io_exposure.read_exposure("censo_edad_tablas")
+    text = io_exposure.read_exposure("censo_edad")
+    assert not _failed(validate.check_census_age(tables, text))
+    census = text[text.census_year == 2023]
+    (older,) = census.n_drivers[census.band == "75+"].nlargest(1).index
+    # Moving 2% of a band's drivers to the next one fails both bands.
+    moved = text.copy()
+    band = census[census.band == "70-74"].n_drivers
+    shift = int(0.02 * band.sum())
+    (younger,) = band.nlargest(1).index
+    assert moved.loc[younger, "n_drivers"] > shift
+    moved.loc[younger, "n_drivers"] -= shift
+    moved.loc[older, "n_drivers"] += shift
+    failed = _failed(validate.check_census_age(tables, moved))
+    assert failed == {"drivers:70-74", "drivers:75+"}
+    # A driver too many in all, and no band can be said to hold the same drivers.
+    more = text.copy()
+    more.loc[older, "n_drivers"] += 1
+    checks = validate.check_census_age(tables, more)
+    assert not any(result.passed for result in checks)
+    assert all(result.note.endswith("and they differ by +1") for result in checks)
+
+
+def test_table_6_1_may_fall_short_of_4_2_mostly_in_vehicles_of_unknown_type() -> None:
+    from dgt_stats import io_tables
+
+    infractions = io_tables.read_table("tables_driver_infractions")
+    involved = io_tables.read_table("tables_drivers_involved")
+    assert not _failed(validate.check_driver_infractions(infractions, involved))
+    urban = (infractions.year == 2023) & (infractions.zone == "urban")
+    totals = urban & (infractions["item"] == "total")
+    all_drivers = totals & (infractions.vehicle_group == "total")
+    total = float(infractions[all_drivers].value.iloc[0])
+
+    def failed(change: float) -> dict[str, str]:
+        fewer = infractions.assign(value=infractions.value.mask(all_drivers, total + change))
+        checks = validate.check_driver_infractions(fewer, involved)
+        return {f"{r.year} {r.unit}": r.note for r in checks if not r.passed}
+
+    # The published table is 851 drivers short, 0.8%. Another 0.4% keeps the whole within 1.5%, but
+    # none of it is in vehicles of unknown type, so the known types are more than 0.5% apart.
+    (note,) = failed(-0.004 * total).values()
+    assert set(failed(-0.004 * total)) == {"2023 urban:table_4_2"}
+    assert note.startswith("difference -1284, ") and "of it in vehicles of unknown type" in note
+    # A table more than 1.5% short fails whatever the vehicles of the missing drivers.
+    unknown = totals & (infractions.vehicle_group == "unknown")
+    typed_as_unknown = infractions.assign(
+        value=infractions.value.mask(all_drivers | unknown, infractions.value - 0.01 * total)
+    )
+    checks = validate.check_driver_infractions(typed_as_unknown, involved)
+    assert {f"{r.year} {r.unit}" for r in checks if not r.passed} == {"2023 urban:table_4_2"}
+
+
+def test_table_5_and_table_6_give_a_2023_fleet_between_those_of_2022_and_2024() -> None:
+    """No check covers table 5's 2023, whose own release the study does not hold: the vehicle-km
+    of 2023 rest on the 2025 release alone. The fleet they imply with table 6's mean kilometres
+    lies between those of the years beside it for every type, which is plausible, not a check."""
+    vehicle_km = io_exposure.read_exposure("km_vehiculos_km")
+    means = io_exposure.read_exposure("km_medios_serie")
+    keys = ["vehicle_group", "year"]
+    latest = means[means.release == means.release.max()]
+    fleet = (vehicle_km.set_index(keys).vehicle_km / latest.set_index(keys).mean_km).unstack()
+    assert len(fleet) == 8 and fleet[[2022, 2023, 2024]].notna().all().all()
+    between = fleet[[2022, 2024]]
+    assert (fleet[2023] > between.min(axis=1)).all() and (fleet[2023] < between.max(axis=1)).all()

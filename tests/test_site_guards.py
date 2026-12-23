@@ -150,6 +150,57 @@ def test_the_checks_on_the_data_give_each_checks_own_years(
         data._checks()
 
 
+def _apart(check: str, by: float) -> TableChange:
+    """One row of a check passes although its figure is ``by`` above the published one."""
+
+    def change(validation: pd.DataFrame) -> pd.DataFrame:
+        row = validation.index[validation.check == check][0]
+        validation.loc[row, "actual"] = validation.loc[row, "expected"] + by
+        return validation
+
+    return "validation", change
+
+
+CHECKS: list[Case] = [
+    # A gap inside a tolerance passes the check, so the statements read the figures themselves.
+    (
+        data._checks,
+        [_apart("table_1_1_province", 1)],
+        "no row of the others against DGT's published totals and codes",
+    ),
+    (
+        data._checks,
+        [("validation", lambda v: v.assign(passed=v.index > 0))],
+        "every check passes",
+    ),
+    (
+        data._checks,
+        [("risk_km_crosscheck", lambda k: k[k.year != 2023])],
+        "table 5 gives one year whose own release the study does not hold",
+    ),
+    (
+        sources._audit,
+        [_apart("victim_total", 1)],
+        "the crash records equal DGT's published crashes, victims and deaths in every check",
+    ),
+    (
+        sources._audit,
+        [_apart("table_2_3_vehicles", 1)],
+        "fall short of its published vehicles involved in some years",
+    ),
+]
+
+
+@pytest.mark.parametrize(("section", "changes", "claim"), CHECKS, ids=names(CHECKS))
+def test_the_statements_on_the_checks_stop_when_the_figures_change(
+    mutate: Callable[[str, Change], None],
+    section: Callable[[], object],
+    changes: list[TableChange],
+    claim: str,
+) -> None:
+    assert claim in why_stopped(mutate, section, changes)
+
+
 def test_the_rates_name_only_the_denominators_the_pages_use(
     mutate: Callable[[str, Change], None],
 ) -> None:

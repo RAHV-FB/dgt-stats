@@ -367,7 +367,15 @@ def test_the_data_section_gives_the_years_of_the_checks_and_the_two_police_count
         for part in (checks[~between], checks[between])
     ]
     section = _section_text(11)
-    assert f"The first cover {spans[0]}, the second {spans[1]}." in section
+    apart = checks[~between & (checks.expected != checks.actual)]
+    furthest = (apart.actual / apart.expected - 1).abs().max()
+    assert components._fmt_pct(furthest) == "1.1%" and furthest <= 0.011
+    assert (
+        f"All {(~between).sum():,} checks against totals and codes DGT publishes ({spans[0]}) "
+        f"pass, {len(apart)} to within 1.1% and the others exactly, and so do all "
+        f"{between.sum():,} ({spans[1]}) that its yearbook series adds up and its kilometre "
+        "releases repeat one another."
+    ) in section
     # The checks without a year are those of the codes, which read the crash records of the
     # years the other checks of those records cover.
     undated = checks[checks.year.isna()]

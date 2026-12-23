@@ -82,22 +82,32 @@ linking the tables it is drawn from.
 ## Reconciliation with DGT's published totals
 
 No summary is published until the crash microdata, the yearbook tables and the driver census agree
-with DGT's own totals (`validate.py`, enforced by `tests/test_validate.py`). The checks compare:
+with DGT's own totals, exactly or within the tolerances below (`validate.py`, enforced by
+`tests/test_validate.py`). The checks compare:
 
 - crashes, deaths, hospitalised and non-hospitalised people per year with the yearbook at 30 days,
   and deaths also at 24 hours, exactly;
 - each year's crashes and deaths by province and by month with that year's tables, 2020-2025,
   exactly;
-- deaths by means of transport and vehicles involved in the yearly tables with the microdata;
-- driver deaths in the yearly tables with the yearbook series, in both zones;
+- deaths by means of transport in the yearly tables with the microdata, exactly, and the vehicles
+  involved to within 0.1%: the microdata hold 48 fewer than table 2.3 in 2023 and 66 fewer in 2024
+  (0.04% at most), and have no vehicle rows that could show which are missing;
+- driver deaths in the yearly tables with the yearbook series, in both zones, exactly;
 - that the yearbook series' columns of drivers and occupants by vehicle add up to their total, or
   fall short of it by exactly the cyclists that the 2025 edition's bicycle column leaves out from
   2024, which the check records;
 - that the 2025 kilometre release repeats the 2024 release's mean kilometres unchanged, and that
-  its table 5 repeats each release's own vehicle-kilometres for its year;
-- the driver census text files with the published census tables, and the blocks of table 6.1 that
-  publish a total with table 4.2;
-- the speed report's own crashes and deaths with the microdata restricted to its provinces;
+  its table 5 repeats each release's own vehicle-kilometres for its year (the study holds no release
+  of DGT's 2023 estimates, so that year's vehicle-kilometres rest on the 2025 release alone);
+- the 2025 driver census text file with the published census table, in total and by province,
+  exactly, and the 2023 one by age band with that year's table, to within 1% of each band as long as
+  the two totals are equal, as they are: the same drivers fall in slightly different bands, by at
+  most 0.8% of one, and neither source says why;
+- the drivers in table 6.1 with those in table 4.2, to within 1.5%, and 0.5% once the drivers of a
+  vehicle of unknown type are left out. From 2016 table 6.1 counts up to 1.1% fewer; at least half
+  of each gap is drivers of a vehicle of unknown type, and neither table says why. The blocks of
+  table 6.1 that publish a total agree exactly;
+- the speed report's own crashes and deaths with the microdata restricted to its provinces, exactly;
 - that every code is in the dictionary or is a documented missing state, except the island code
   0, which the dictionary does not list and the study admits as undocumented
   (`codes.UNDOCUMENTED_CODES`);

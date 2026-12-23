@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import dictionary, findings, io_traffic, labels, site, summaries
+from dgt_stats import dictionary, findings, io_traffic, labels, site, summaries, validate
 from dgt_stats.emef import publication
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components, downloads, tool_driver_risk
@@ -498,6 +498,20 @@ def test_validation_writes_years_and_counts_as_whole_numbers() -> None:
     text = (TABLES_DIR / "validation.csv").read_text(encoding="utf-8")
     assert not re.search(r",\d+\.0,", text)
     assert re.search(r"^row_count,2016,crashes,\d+,\d+,True,", text, re.M)
+
+
+def test_the_validation_entry_names_each_group_of_checks() -> None:
+    """The groups the pages count: the checks that DGT's files agree with themselves, those of its
+    tables of drivers with one another, those of the codes, and those that allow a tolerance."""
+    entry = dictionary.TABLES["validation"].columns
+    series, *releases = validate.CONSISTENCY_CHECKS
+    check = entry["check"]
+    assert f"{series} asks whether the yearbook series adds up" in check
+    assert f"{' and '.join(releases)} whether the kilometre releases repeat one another" in check
+    *first, final = validate.DRIVER_TABLE_CHECKS
+    assert f"{', '.join(first)} and {final} compare DGT's tables of drivers with one" in check
+    *first, final = validate.TOLERANCE_CHECKS
+    assert f"{', '.join(first)} and {final} pass within the tolerance" in entry["passed"]
 
 
 def test_the_age_mix_of_the_coverage_withholds_what_the_survey_rule_does_not_allow() -> None:

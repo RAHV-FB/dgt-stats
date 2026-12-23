@@ -317,7 +317,12 @@ OWN: list[Case] = [
     (
         findings._data,
         [("validation", lambda table: table.assign(passed=table.index > 0))],
-        "every reconciliation check passes",
+        "every check passes",
+    ),
+    (
+        findings._data,
+        [set_rows("validation", {"check": "row_count", "year": 2016}, "actual", 0)],
+        "only the checks with a tolerance hold figures that differ",
     ),
 ]
 

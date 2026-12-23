@@ -3943,21 +3943,24 @@ TABLES: dict[str, Table] = {
         },
     ),
     "validation": Table(
-        "The checks on the data: DGT's crash records, yearbook tables and driver census "
-        "reconciled with DGT's published totals and checked against DGT's dictionary and its "
-        "provinces (island_code: in every year, crashes whose island field names an island "
-        "outside the Balearic and Canary provinces, or one of another province), and DGT's "
-        "files checked against one another (series_road_users: the columns of the yearbook "
-        "series for each kind of driver and occupant against its total; km_table_6_release: the "
-        "mean kilometres in table 6 of an earlier kilometre release against the latest "
-        "release's; km_table_5_release: each release's own vehicle-kilometres for its year "
-        "against table 5 of the latest release). One row per check, year and unit.",
+        "The checks on the data. Most compare DGT's crash records, yearbook tables and driver "
+        "census with totals DGT publishes, or the codes of the crash records with DGT's "
+        "dictionary and its provinces (island_code: in every year, crashes whose island field "
+        "names an island outside the Balearic and Canary provinces, or one of another province). "
+        "The others ask whether the yearbook series adds up (series_road_users: its columns for "
+        "each kind of driver and occupant against its total) and whether the kilometre releases "
+        "repeat one another (km_table_6_release: the mean kilometres in table 6 of an earlier "
+        "release against the latest release's; km_table_5_release: each release's own "
+        "vehicle-kilometres for its year against table 5 of the latest release). One row per "
+        "check, year and unit.",
         ("dgt",),
         {
-            "check": "The check. series_road_users, km_table_6_release and km_table_5_release "
-            "compare DGT's files with one another; the others reconcile with DGT's published "
-            "totals or, for code_domain and island_code, check the records' codes against DGT's "
-            "dictionary and provinces.",
+            "check": "The check. series_road_users asks whether the yearbook series adds up, and "
+            "km_table_6_release and km_table_5_release whether the kilometre releases repeat one "
+            "another. Of the others, driver_deaths, table_6_1_drivers, census_age_2023 and "
+            "census_2025 compare DGT's tables of drivers with one another, code_domain and "
+            "island_code the crash records' codes with DGT's dictionary and provinces, and the "
+            "rest the crash records with DGT's published totals.",
             "year": "The year checked (empty for a check of every year).",
             "unit": "What is compared: a count, a count in one part (crashes:01 is January's "
             "crashes, crashes:madrid Madrid's), the field whose codes are checked, the provinces "
@@ -3973,7 +3976,9 @@ TABLES: dict[str, Table] = {
             "the series' columns, for km_table_6_release the latest release's value, for "
             "km_table_5_release table 5's value, which must equal the expected one rounded to "
             "table 5's decimal (a total, to within that rounding in every category).",
-            "passed": "True when the check passed.",
+            "passed": "True when the check passed. census_age_2023, table_6_1_drivers and "
+            "table_2_3_vehicles pass within the tolerance the note gives; every other check of a "
+            "published total or a code passes only when the two values are equal.",
             "note": "The tolerance or a remark: for series_road_users, the cyclists the "
             "series' bicycle column leaves out, which a year's shortfall must equal to pass; for "
             "island_code, the crashes with no island named, by the code 0 and by an empty cell.",

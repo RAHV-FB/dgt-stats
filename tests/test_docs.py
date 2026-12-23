@@ -34,6 +34,7 @@ from dgt_stats import (
     risk_trends,
     seasonality,
     severity_model,
+    validate,
     vehicles,
 )
 from dgt_stats.emef import distance, exposure, publication
@@ -528,8 +529,16 @@ def test_the_readme_s_answers_agree_with_the_tables() -> None:
     says("They fell steeply until {} and have not fallen since", deaths.start.iloc[-1])
     assert set(_table("q8_points_pretrends").nsmallest(2, "delta_qaic").knot1) == {"2004-01-01"}
     says("the trends that fit it best place a fall of about as much in January 2004")
-    assert _table("validation").passed.all()
-    says("every check against DGT's published totals and codes, and between its files, passes")
+    checks = _table("validation")
+    published = ~checks.check.isin(validate.CONSISTENCY_CHECKS)
+    apart = validate.unequal_checks(checks)
+    assert checks.passed.all() and len(apart) < 0.05 * published.sum()
+    says(
+        "every check against totals and codes DGT publishes passes, nearly all exactly and the "
+        "rest to within about {}%, and so does every check that its yearbook series adds up and "
+        "its kilometre releases repeat one another",
+        round(100 * apart.relative_gap.max()),
+    )
     says(f"the EMEF's {WORDS[len(exposure.CONTEMPORARY_YEARS)]} latest editions")
     counted = risk_trends.DEATHS_30D_COUNTED_FROM
     says("the year from which DGT has counted deaths within 30 days ({})", counted)
@@ -601,6 +610,52 @@ def test_the_methods_say_what_is_reconciled_with_dgt_s_totals() -> None:
     )
     assert provinces == months
     says("by province and by month with that year's tables, {}-{}, exactly", *provinces)
+    # The three checks that pass within a tolerance, with how far apart their figures are.
+    apart = validate.unequal_checks(checks)
+    furthest = 100 * apart.groupby("check").relative_gap.max()
+    vehicles_short = -apart[apart.check == "table_2_3_vehicles"].set_index("year").gap
+    assert list(vehicles_short.index) == [2023, 2024]
+    says(
+        "the vehicles involved to within {}%: the microdata hold {} fewer than table 2.3 in 2023 "
+        "and {} fewer in 2024 ({}% at most)",
+        100 * validate.VEHICLE_TABLE_TOLERANCE,
+        *vehicles_short,
+        furthest["table_2_3_vehicles"],
+    )
+    says(
+        "to within {}% of each band as long as the two totals are equal, as they are: the same "
+        "drivers fall in slightly different bands, by at most {}% of one",
+        100 * validate.CENSUS_AGE_TOLERANCE,
+        furthest["census_age_2023"],
+    )
+    says(
+        "to within {}%, and {}% once the drivers of a vehicle of unknown type are left out. From "
+        "2016 table 6.1 counts up to {}% fewer",
+        100 * validate.INFRACTION_TABLE_TOLERANCE,
+        100 * validate.INFRACTION_KNOWN_TOLERANCE,
+        furthest["table_6_1_drivers"],
+    )
+    says("the study holds no release of DGT's {} estimates", 2023)
+    drivers = apart[apart.check == "table_6_1_drivers"]
+    assert drivers.year.min() == 2016 and (drivers.gap < 0).all()
+    fewer = -drivers.groupby(drivers.unit.str.split(":").str[0]).gap.agg(["max", "min"])
+    _quotes(
+        SOURCES,
+        "{} to {} fewer a year on interurban roads and {} to {} fewer in towns, at most {}%",
+        *fewer.loc["interurban"],
+        *fewer.loc["urban"],
+        furthest["table_6_1_drivers"],
+    )
+    census = checks[checks.check == "census_age_2023"].set_index("unit")
+    oldest = census.loc["drivers:75+"]
+    assert census.expected.sum() == census.actual.sum()
+    _quotes(SOURCES, "The two have the same number of drivers, {}, but", census.actual.sum())
+    _quotes(
+        SOURCES,
+        "the largest gap of a band is the {} more it has at 75 and over ({}%)",
+        oldest.actual - oldest.expected,
+        furthest["census_age_2023"],
+    )
     tolerance = io_traffic.ROAD_TRAFFIC_SUM_TOLERANCE
     says("to within {} million vehicle-kilometres", tolerance)
     _quotes(SOURCES, "to within {} million vehicle-km", tolerance)
