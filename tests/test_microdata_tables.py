@@ -77,6 +77,161 @@ def test_an_unlisted_victimisation_category_stops_the_build() -> None:
         barcelona.build_people(people)
 
 
+# One crash and one person as the files record them, every value listed.
+CRASH = {
+    KEY: "A",
+    "NK_Any": "2025",
+    "Mes_any": "5",
+    "Dia_mes": "5",
+    "Descripcio_dia_setmana": "Dilluns",
+    "Hora_dia": "10",
+    "Descripcio_torn": "Matí",
+    "Codi_districte": "2",
+    "Nom_districte": "Eixample",
+    "Codi_barri": "7",
+    "Nom_barri": "la Dreta de l'Eixample",
+    "Nom_carrer": "Aragó",
+    "Numero_morts": "",
+    "Numero_lesionats_greus": "",
+    "Numero_lesionats_lleus": "1",
+    "Numero_victimes": "1",
+    "Numero_vehicles_implicats": "2",
+    "Descripcio_causa_vianant": "",
+}
+PERSON = {
+    KEY: "A",
+    "NK_Any": "2025",
+    "Mes_any": "5",
+    "Dia_mes": "5",
+    "Hora_dia": "10",
+    "Edat": "30",
+    "Descripcio_sexe": "D",
+    "Descripcio_tipus_persona": "Conductor",
+    "Desc_Tipus_vehicle_implicat": "Turisme",
+    "Descripcio_victimitzacio": "Il.lès",
+}
+
+
+@pytest.mark.parametrize(
+    "build, row, column, what, field, when_blank",
+    [
+        (barcelona.crash_core, CRASH, "Descripcio_dia_setmana", "weekdays", "weekday", None),
+        (barcelona.crash_core, CRASH, "Descripcio_torn", "shifts", "shift", None),
+        (barcelona.build_people, PERSON, "Descripcio_sexe", "sexes", "sex", "not recorded"),
+        (barcelona.build_people, PERSON, "Descripcio_tipus_persona", "roles", "person_role", None),
+        (
+            barcelona.build_people,
+            PERSON,
+            "Desc_Tipus_vehicle_implicat",
+            "vehicle types",
+            "associated_vehicle_group",
+            "not_recorded",
+        ),
+    ],
+)
+def test_an_unlisted_value_stops_the_barcelona_build(
+    build, row, column, what, field, when_blank
+) -> None:
+    # A category new in the next edition must not join "other" or "not recorded" unseen; a blank
+    # cell stays blank, or "not recorded" where the field has that level.
+    with pytest.raises(ValueError, match=rf"unlisted {what}: \['Valor nou'\]"):
+        build(pd.DataFrame([{**row, column: "Valor nou"}]))
+    if column == "Descripcio_tipus_persona":
+        with pytest.raises(ValueError, match="unlisted roles"):
+            barcelona.person_composition(pd.DataFrame([{**row, column: "Valor nou"}]))
+    for blank in ("", " ", None):
+        value = build(pd.DataFrame([{**row, column: blank}]))[field].iloc[0]
+        assert value == when_blank if when_blank else pd.isna(value), (field, blank)
+    assert not pd.isna(build(pd.DataFrame([row]))[field].iloc[0])
+
+
+def test_a_recorded_cause_outside_the_code_lists_stops_the_shares() -> None:
+    from dgt_stats.microdata import descriptive
+
+    # The crash table keeps a cause the lists do not hold under its own name.
+    new = barcelona.aggregate_mediate(
+        pd.DataFrame({KEY: ["A"], "Descripcio_causa_mediata": ["Causa nova"]})
+    )
+    assert bool(new.mediate_causa_nova_recorded.iloc[0])
+    lists = {"mediate": barcelona.MEDIATE_CAUSES, "driver_cause": barcelona.DRIVER_CAUSES}
+    listed = [
+        f"{kind}_{code}_recorded" for kind, codes in lists.items() for code, _ in codes.values()
+    ]
+    crashes = pd.DataFrame({column: [False] for column in listed}).assign(
+        n_driver_causes_recorded=[0],
+        mediate_cause_status=["none_recorded"],
+        pedestrian_cause=["none recorded"],
+        pedestrian_cause_recorded=[False],
+    )
+    assert set(descriptive._recorded_causes(crashes)) == set(listed)
+    for extra in (
+        {"mediate_causa_nova_recorded": [True]},
+        {"driver_cause_causa_nova_recorded": [True]},
+        {"pedestrian_cause": ["Causa nova"]},
+    ):
+        with pytest.raises(ValueError, match="recorded causes outside the code lists"):
+            descriptive._recorded_causes(crashes.assign(**extra))
+
+
+@needs_barcelona
+def test_the_cause_profiles_keep_every_crash_type_tied_for_the_last_place() -> None:
+    from dgt_stats import dictionary
+    from dgt_stats.microdata import descriptive
+    from dgt_stats.paths import TABLES_DIR
+
+    crashes = barcelona.read_crashes()
+    types = crashes.accident_type.replace(descriptive.BCN_REAR_END_TYPES)
+    profiles = descriptive.cause_profiles()
+    committed = pd.read_csv(TABLES_DIR / "bcn_cause_profiles.csv")
+    assert list(committed.measure) == list(profiles.measure)
+    assert list(committed.events) == list(profiles.events)
+    lengths = {}
+    for (cause, group), rows in profiles.groupby(["cause", "group"]):
+        recorded = crashes[f"mediate_{cause}_recorded"].astype(bool)
+        counts = types[recorded if group == f"{cause} recorded" else ~recorded].value_counts()
+        fifth = sorted(counts, reverse=True)[4]
+        rows = rows[rows.measure.str.startswith("crash type: ")]
+        listed = dict(zip(rows.measure.str.removeprefix("crash type: "), rows.events))
+        assert listed == counts[counts >= fifth].to_dict(), group
+        assert list(listed.items()) == sorted(listed.items(), key=lambda item: (-item[1], item[0]))
+        lengths[group] = len(listed)
+    # Three types share the fifth place among the few crashes with speed recorded.
+    assert lengths == {
+        "alcohol recorded": 5,
+        "alcohol not recorded": 5,
+        "speed recorded": 7,
+        "speed not recorded": 5,
+    }
+    measure = dictionary.TABLES["bcn_cause_profiles"].columns["measure"]
+    assert "one of the group's 5 most frequent crash types, with any tied for the last" in measure
+    assert "A type without a row is less frequent, not necessarily zero." in measure
+
+
+@pytest.mark.parametrize(
+    "table", ["bcn_crash_severity_share", "bcn_person_severity_share", "cat_fatal_share"]
+)
+def test_the_labels_of_the_share_tables_are_english_words(table: str) -> None:
+    from dgt_stats.microdata import descriptive
+    from dgt_stats.paths import TABLES_DIR
+
+    path = TABLES_DIR / f"{table}.csv"
+    if not path.exists():
+        pytest.skip("run `python scripts/microdata.py analyse` first")
+    labels = pd.read_csv(path).label
+    assert labels.str.strip().str.len().gt(0).all()
+    terms = tuple(term for term in (*barcelona.ACCIDENT_TYPES, *descriptive.CATALAN_LABELS) if term)
+    assert not [label for label in labels.unique() if "_" in label or label.startswith(terms)]
+
+
+def test_a_level_named_by_a_key_is_labelled_in_words() -> None:
+    from dgt_stats.microdata import descriptive
+
+    levels = ["Zona urbana", "heavy_truck", "none_recorded", "motorway"]
+    rows = descriptive._finish(pd.DataFrame({"level": levels, "n": [40] * 4, "events": [4] * 4}))
+    assert list(rows.level) == levels
+    assert list(rows.label) == ["urban street", "heavy truck", "none recorded", "motorway"]
+
+
 def test_same_minute_records_are_counted_beside_the_matches_a_minute_apart() -> None:
     from dgt_stats.microdata import quality
 

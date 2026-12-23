@@ -20,7 +20,9 @@ reads DGT's records alone):
    crashes by the road type it records, beside the same crashes in DGT's records (a death or
    serious injury within 24 hours, the four Catalan provinces) by DGT's road-type code. Each
    source keeps its own coding; the table shows that the file codes motorways and dual
-   carriageways as such only in some years, while DGT's records code them in every year.
+   carriageways as such only in some years, while DGT's records code them in every year. From
+   DGT's rows alone, ``road_type_ratios`` compares the fatal share on motorways and on dual
+   carriageways with that on conventional roads over all those years.
 4. **Late deaths** (``late_deaths``). DGT's records alone, for the four Catalan provinces and the
    years both sources cover: how many crashes with a death within 30 days had one within 24 hours,
    by zone and for pedestrians struck, and the fatal share of the crashes with a death or serious
@@ -47,9 +49,13 @@ municipality. Nor does Catalonia's file, which ends in 2023.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+from scipy import stats
 
-from dgt_stats import dgt_coding, io_population, road_class
+from dgt_stats import dgt_coding, io_population, risk_trends, road_class
 from dgt_stats.microdata import barcelona, catalonia
 from dgt_stats.microdata.descriptive import CATALAN_LABELS
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
@@ -205,6 +211,75 @@ def road_type_by_year() -> pd.DataFrame:
     return out.sort_values(["source", "year", "road_type"], ignore_index=True)
 
 
+# The road types whose fatal share is compared with that of conventional roads, and the two ways
+# of counting the crashes DGT codes on none of its road groups: left out, or as on conventional
+# roads.
+COMPARED_ROADS = [DGT_ROAD_TYPES["autopista"][1], DGT_ROAD_TYPES["autovia"][1]]
+CONVENTIONAL_ROAD = DGT_ROAD_TYPES["conventional"][1]
+ROAD_REFERENCES = {
+    CONVENTIONAL_ROAD: [CONVENTIONAL_ROAD],
+    "conventional or other road": [CONVENTIONAL_ROAD, DGT_OTHER[1]],
+}
+
+
+def road_type_ratios(by_year: pd.DataFrame) -> pd.DataFrame:
+    """The fatal shares on motorways and on dual carriageways against the share on conventional
+    roads, as ratios, in DGT's rows of ``road_type_by_year``, over the years both sources hold.
+
+    The shares pool several years, and they can move between years by more than chance. The
+    intervals follow the study's rule for a ratio pooled over years
+    (``factors.speed_severity_pooled``): the log-normal interval of a ratio of two Poisson counts,
+    widened by the square root of the Pearson dispersion (floored at 1) of a Poisson model of fatal
+    crashes with road type and year as terms and crashes as exposure, with Student's t on that
+    model's residual degrees of freedom. The p-value is of the same test."""
+    dgt = by_year[by_year.source == DGT_SOURCE].astype({"year": int})
+    years = sorted(int(year) for year in dgt.year.unique())
+    counts = ["crashes", "fatal_crashes"]
+    rows = []
+    for road_type in COMPARED_ROADS:
+        for reference, labels in ROAD_REFERENCES.items():
+            yearly = pd.concat(
+                {
+                    group: dgt[dgt.label.isin(kinds)].groupby("year")[counts].sum()
+                    for group, kinds in ((1, [road_type]), (0, labels))
+                },
+                names=["group"],
+            ).reset_index()
+            if len(yearly) != 2 * len(years):
+                raise ValueError(f"DGT's rows lack {road_type} or {reference} in some year")
+            model = smf.glm(
+                "fatal_crashes ~ group + C(year)",
+                data=yearly,
+                family=sm.families.Poisson(),
+                offset=np.log(yearly.crashes),
+            ).fit()
+            dispersion = max(1.0, float(model.pearson_chi2 / model.df_resid))
+            (n_ref, fatal_ref), (n, fatal) = yearly.groupby("group")[counts].sum().to_numpy()
+            ratio = (fatal / n) / (fatal_ref / n_ref)
+            error = np.sqrt(dispersion * (1 / fatal + 1 / fatal_ref))
+            q = risk_trends.t_quantile(model.df_resid)
+            rows.append(
+                {
+                    "road_type": road_type,
+                    "reference": reference,
+                    "years": f"{years[0]}-{years[-1]}",
+                    "crashes": int(n),
+                    "fatal_crashes": int(fatal),
+                    "fatal_share": fatal / n,
+                    "crashes_reference": int(n_ref),
+                    "fatal_crashes_reference": int(fatal_ref),
+                    "fatal_share_reference": fatal_ref / n_ref,
+                    "ratio": ratio,
+                    "ratio_low": ratio * np.exp(-q * error),
+                    "ratio_high": ratio * np.exp(q * error),
+                    "dispersion": dispersion,
+                    "df": int(model.df_resid),
+                    "p_value": 2 * float(stats.t.sf(abs(np.log(ratio)) / error, model.df_resid)),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
 # DGT's zone codes (``ZONA``) and its code for a pedestrian struck (``TIPO_ACCIDENTE``).
 DGT_ZONES = {
     1: "interurban road",
@@ -220,8 +295,10 @@ def late_deaths() -> pd.DataFrame:
     pedestrian was struck, in DGT's records for the four Catalan provinces over the years they
     share with the Catalan file. For each group: the crashes with a death within 30 days and how
     many of them had one within 24 hours; and, among the crashes with a death or serious injury
-    within 24 hours (the population of the Catalan file), the fatal share counting deaths within
-    24 hours and counting deaths within 30 days."""
+    within 24 hours (the population of the Catalan file), those with a death within 30 days and
+    the fatal share counting deaths within 24 hours and counting deaths within 30 days. Every
+    crash with a death within 24 hours is in both sets, so ``of_which_fatal_24h`` is the count
+    behind the 24-hour share."""
     columns = ["ANYO", "COD_PROVINCIA", "ZONA", "TIPO_ACCIDENTE", "TOTAL_MU24H", "TOTAL_HG24H"]
     dgt = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=[*columns, "TOTAL_MU30DF"])
     dgt = dgt[pd.to_numeric(dgt.COD_PROVINCIA, errors="coerce").isin(PROVINCES.values())]
@@ -261,6 +338,7 @@ def late_deaths() -> pd.DataFrame:
                 "of_which_fatal_24h": int(dead.fatal_24h.sum()),
                 "share_fatal_within_24h": dead.fatal_24h.mean() if len(dead) else float("nan"),
                 "crashes_fatal_or_serious_24h": len(severe),
+                "of_which_fatal_30d": int(severe.fatal_30d.sum()),
                 "fatal_share_24h": severe.fatal_24h.mean() if len(severe) else float("nan"),
                 "fatal_share_30d": severe.fatal_30d.mean() if len(severe) else float("nan"),
             }
@@ -398,10 +476,12 @@ def barcelona_vs_dgt() -> pd.DataFrame:
 
 
 def write() -> dict[str, pd.DataFrame]:
+    by_year = road_type_by_year()
     tables = {
         "cat_vs_dgt_province_year": catalonia_vs_dgt(),
         "cat_per_resident_province_year": catalonia_per_resident(),
-        "cat_road_type_by_year": road_type_by_year(),
+        "cat_road_type_by_year": by_year,
+        "cat_dgt_road_type_ratios": road_type_ratios(by_year),
         "cat_dgt_late_deaths": late_deaths(),
         "bcn_vs_dgt_month": barcelona_vs_dgt(),
     }

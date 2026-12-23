@@ -22,7 +22,7 @@ crashes with a death or serious injury within 24 hours, the interurban fatal sha
 urban-street share counting deaths within 24 hours and 2.5 times counting deaths within 30 days
 (`cat_dgt_late_deaths`). A 30-day count would raise the fatal share of urban and pedestrian crashes
 proportionally more than that of interurban ones: from 6.6% to 8.7% on urban streets and from 11.2%
-to 15.1% for crashes in which a pedestrian was struck (by about a third), against 19.4% to 21.6% on
+to 15.1% for crashes in which a pedestrian was struck (by about a third), against 19.4% to 21.7% on
 interurban roads (by about a tenth); in percentage points the rise is 2.1 on urban streets and 2.2
 on interurban roads. The model is of severity given a severe crash. It cannot say how likely a crash
 is, because the file holds only crashes, and its differences between scenarios are associations in

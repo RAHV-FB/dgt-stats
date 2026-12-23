@@ -1592,6 +1592,15 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     def shortfalls(values: pd.Series) -> str:
         return f"{abs(values.max()) * 100:.0f}% to {abs(values.min()) * 100:.0f}%"
 
+    # The later months lie close to the dashed projection and below the dotted one on average only,
+    # so the chart's alternative text says so: some months lie well off the first or above the second.
+    later = after.iloc[2:]
+    assert (later.deaths > later.counterfactual_shift).any()
+    assert (later.deaths / later.counterfactual_bend - 1).abs().max() > 0.1
+    assert (
+        "Deaths drop below both at the change; afterwards they run, on average, close to the "
+        "dashed projection and below the dotted one."
+    ) in text
     together, july_alone, august = gaps(after.iloc[:2]), gaps(after.iloc[:1]), gaps(after.iloc[1:2])
     assert shortfalls(july_alone) == "7% to 13%"
     assert (
@@ -6032,6 +6041,20 @@ def test_the_explorer_says_the_unread_city_years_change_none_of_its_figures(buil
     assert "change none of its figures" in explorer
     read = {*crash_cells.COLUMNS, *crash_cells.DIMENSIONS}
     assert not read & {str(features.PREDICTORS[name]["source"]) for name in unread}
+
+
+def test_the_explorer_says_what_its_interval_covers(built: Path) -> None:
+    # The interval beside a fatal share is a Wilson interval of the crashes selected: it takes each
+    # crash as independent and one share for the whole selection, whatever years it pools. The page
+    # says so and links the definition of such an interval.
+    page = (built / "crash-explorer.html").read_text(encoding="utf-8")
+    assert (
+        '<p>The <a href="data.html#sampling-interval">95% interval</a> of a fatal share allows for '
+        "chance only, taking each crash as independent; it does not cover ordinary differences "
+        "between years or changes in how crashes are recorded.</p>"
+    ) in page
+    data = (built / "data.html").read_text(encoding="utf-8")
+    assert '<dt id="sampling-interval">Sampling interval</dt>' in data
 
 
 def test_the_catalan_falls_are_qualified_wherever_the_pages_name_them(built: Path) -> None:

@@ -1025,7 +1025,7 @@ and the Barcelona tables by month.
 | File (downloaded as) | Coverage | Content |
 |---|---|---|
 | `catalonia/accidents_morts_ferits_greus_catalunya_2010_2023.csv` (`export.csv`) | 2010-2023, Catalonia | one row per crash with at least one death or serious injury, with place, road, conditions, victims and units involved; no slight-injury crashes and no identifier |
-| `barcelona/2025/accidents_gu_bcn_2025.csv` (`download.csv`) | 2025, Barcelona city | one row per crash the Guàrdia Urbana attended: place, time, victim counts by severity and vehicles involved |
+| `barcelona/2025/accidents_gu_bcn_2025.csv` (`download.csv`) | 2025, Barcelona city | one row per crash the Guàrdia Urbana attended: place, time, victim counts by severity, vehicles involved and the cause recorded for a pedestrian, blank when none was |
 | `barcelona/2025/accidents_persones_gu_bcn_2025.csv` (`download(1).csv`) | 2025 | the people the police recorded (drivers, passengers, pedestrians, injured or not) with age, sex, role, vehicle type and victimisation |
 | `barcelona/2025/accidents_vehicles_gu_bcn_2025.csv` (`download(2).csv`) | 2025 | vehicle records (type, make, model, colour, licence class and age of licence); not shown to be one row per vehicle and with no vehicle key, so its rows are only counted, never read as vehicles |
 | `barcelona/2025/accidents_causes_mediates_gu_bcn_2025.csv` (`download(3).csv`) | 2025 | mediate causes recorded for each crash (alcohol, speed, drugs, road surface, signals, weather, objects or animals); a single blank row means none was recorded |

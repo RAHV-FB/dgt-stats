@@ -5,7 +5,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats.paths import TABLES_DIR
+from dgt_stats.paths import (
+    RAW_CENSUS_DIR,
+    RAW_INE_DIR,
+    RAW_TABLES_DIR,
+    SERIES_PATH,
+    TABLES_DIR,
+)
 
 
 def _table(name: str) -> pd.DataFrame:
@@ -255,6 +261,106 @@ def test_every_source_answers_every_question() -> None:
     assert set(frame.basis) <= {"measured", "reconciled", "file", "documentation"}
 
 
+def test_the_register_names_the_published_cells_that_hold_no_number() -> None:
+    from dgt_stats import source_profile
+
+    # The register's row on the published tables' missing cells, against the files themselves.
+    openpyxl = pytest.importorskip("openpyxl")
+    question = "missing and not specified"
+    (answer,) = (a for q, a, _ in source_profile.dgt_aggregates() if q == question)
+    register = _table("source_comparison").set_index(["source", "question"]).answer
+    assert register[("DGT and INE published aggregates", question)] == answer
+
+    def sheets(path, *names: str) -> dict[str, list[tuple]]:
+        book = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        return {
+            name: list(book[name].iter_rows(values_only=True)) for name in names or book.sheetnames
+        }
+
+    # DGT's historical series: '.' for personal mobility vehicles in every year before 2020, and
+    # nowhere else.
+    assert "historical series put '.' for personal mobility vehicles before 2020" in answer
+    dotted = 0
+    for sheet, body in sheets(SERIES_PATH).items():
+        dots = [(row[0], j) for row in body for j, value in enumerate(row) if value == "."]
+        if dots:
+            header = next(row for row in body if any("VMP" in str(value) for value in row))
+            assert {"VMP" in str(header[j]) for _, j in dots} == {True}, sheet
+            assert sorted(year for year, _ in dots) == list(range(1993, 2020)), sheet
+            dotted += 1
+    assert dotted == 24
+
+    # The census tables of women drivers: '.' where the table of both sexes counts nobody of
+    # unknown age beyond the men's.
+    marked = []
+    for year in range(2014, 2021):
+        by_sex = sheets(
+            RAW_CENSUS_DIR / f"censo_tablas_{year}.xlsx", "P_6_1_1_7", "P_6_1_2_7", "P_6_1_3_7"
+        )
+        everyone, men, women = (
+            {str(row[0]).strip(): row[1] for row in body} for body in by_sex.values()
+        )
+        dots = [classes for classes, value in women.items() if value == "."]
+        assert all(everyone[c] == (men.get(c) or 0) for c in dots), year
+        if dots:
+            marked.append(year)
+    assert marked == [2014, 2015, 2017, 2018, 2019, 2020]
+    assert "women drivers put '.' where none is of unknown age (2014, 2015 and 2017-2020)" in answer
+
+    # The 2024 table of urban victims by age has no number under the cyclists' three columns; the
+    # next edition fills them.
+    filled = {}
+    for year in (2024, 2025):
+        (body,) = sheets(
+            RAW_TABLES_DIR / f"tablas_estadisticas_{year}.xlsx", "TABLA 4.1.U"
+        ).values()
+        first = next(row for row in body if "Bicicleta" in row).index("Bicicleta")
+        cells = [row[first : first + 3] for row in body[4:] if row[2] is not None]
+        filled[year] = sum(value is not None for row in cells for value in row) / (3 * len(cells))
+    assert filled == {2024: 0, 2025: 1}
+    assert "its 2024 table of urban victims by age leaves the cyclists' columns blank" in answer
+
+    # INE's residents by single year of age: no number from age 100 before 1 July 2012, and every
+    # other cell filled.
+    residents = pd.read_csv(RAW_INE_DIR / "ine_poblacion_edad_simple_sexo.csv")
+    oldest = residents.age.str.fullmatch(r"10[0-4] años|105 y más años")
+    before = (residents.year < 2012) | (
+        (residents.year == 2012) & (residents.reference == "1 January")
+    )
+    assert (residents.population.isna() == (oldest & before)).all()
+    assert "no residents by single year of age from 100 before July 2012" in answer
+    assert "no missing cells" not in answer
+
+
+def test_the_catalan_place_counts_say_that_a_renamed_place_counts_twice() -> None:
+    from dgt_stats.microdata import catalonia, quality
+    from dgt_stats.microdata.ml import features
+
+    if not catalonia.PROCESSED.exists():
+        pytest.skip("run `python scripts/microdata.py build` first")
+    frame = catalonia.read()
+    # The file writes the name of the crash's year. Val d'Aran became Aran in 2016, so its 42
+    # comarques stand under 43 names.
+    years = frame.groupby("comarca").year.agg(["min", "max"])
+    assert years.loc["Val d'Aran", "max"] == 2015 and years.loc["Aran", "min"] == 2016
+    checks = quality.cat_checks(frame)
+    counts = checks.set_index("check").value
+    renamed = "(a municipality renamed in the period counts under each name)"
+    municipalities = frame.municipality.nunique()
+    assert counts[f"municipality names {renamed}"] == municipalities
+    assert (
+        counts["comarca names (Val d'Aran, later named Aran, counts under each name)"]
+        == len(years)
+        == 43
+    )
+    assert list(_table("mq_cat_checks").check) == list(checks.check)
+    answers = _table("source_comparison").set_index(["source", "question"]).answer
+    geography = answers.loc[("Catalonia, Servei Català de Trànsit", "geography")]
+    assert f"{municipalities} municipality names {renamed}" in geography
+    (comarca,) = (f for f in features.CATALONIA_CATALOGUE if f.column == "comarca")
+    assert comarca.reason == "comarca (42): finer geography"
+
+
 def test_the_catalan_files_artefacts_include_its_road_type_break() -> None:
     answers = _table("source_comparison").set_index(["source", "question"]).answer
     text = answers.loc[("Catalonia, Servei Català de Trànsit", "known recording artefacts")]
@@ -362,9 +468,21 @@ def test_the_late_deaths_table_compares_the_two_definitions_on_the_same_crashes(
     assert (late.of_which_fatal_24h <= late.crashes_fatal_30d).all()
     # A death within 24 hours is a death within 30 days: the 30-day share is never lower.
     assert (late.fatal_share_30d >= late.fatal_share_24h).all()
+    # The table holds the count behind each share, over the crashes with a death or serious injury
+    # within 24 hours. Every other crash with a death within 30 days is outside that population.
+    severe = late.crashes_fatal_or_serious_24h
+    assert (late.of_which_fatal_24h / severe).to_numpy() == pytest.approx(
+        late.fatal_share_24h.to_numpy(), rel=1e-5
+    )
+    assert (late.of_which_fatal_30d / severe).to_numpy() == pytest.approx(
+        late.fatal_share_30d.to_numpy(), rel=1e-5
+    )
+    assert (late.of_which_fatal_24h <= late.of_which_fatal_30d).all()
+    assert (late.of_which_fatal_30d <= late.crashes_fatal_30d).all()
     zones = late.loc["zone"]
     everything = late.loc[("all crashes", "all")]
     assert zones.crashes_fatal_30d.sum() == everything.crashes_fatal_30d
+    assert zones.of_which_fatal_30d.sum() == everything.of_which_fatal_30d
     assert set(late.years) == {"2016-2023"}
 
 

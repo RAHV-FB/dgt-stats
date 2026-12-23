@@ -1044,6 +1044,8 @@ def _policy_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         .sort_values("year", kind="stable")
         .reset_index(drop=True)
     )
+    month = calendar.month_name[points.date.month]
+    change = f"{month} {points.date.year}"
     plots.dot_interval(
         placebo,
         "label",
@@ -1051,15 +1053,13 @@ def _policy_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         "low",
         "high",
         figures_dir / "p2_july_placebos.svg",
-        "The July break estimated at every July the licence cannot explain",
+        f"The {month} break estimated at {change} and at the {month}s the licence cannot explain",
         xlabel="Estimated level change at 1 July (95% interval)",
         percent=True,
         reference=0.0,
         highlight="is_true",
         keep_order=True,
     )
-    month = calendar.month_name[points.date.month]
-    change = f"{month} {points.date.year}"
     captions["p2_july_placebos"] = _caption(
         f"Estimated change in the level of monthly deaths at {points.date.day} {change} and at "
         f"every other {month} of {years.min()}–{years.max()} whose window avoids {change} and the "

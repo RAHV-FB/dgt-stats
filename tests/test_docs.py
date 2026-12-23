@@ -1522,7 +1522,10 @@ def test_the_severity_note_gives_the_deaths_after_the_first_day() -> None:
         "{}% on urban streets and {}% of crashes in which a pedestrian was struck",
         *(100 * late.share_fatal_within_24h),
     )
-    day, month = 100 * late.fatal_share_24h, 100 * late.fatal_share_30d
+    # From the counts: the table's shares are already rounded, and rounding one again can print
+    # another digit (1,236 of 5,709 is 21.65003%, 0.2165 in the table).
+    severe = late.crashes_fatal_or_serious_24h
+    day, month = 100 * late.of_which_fatal_24h / severe, 100 * late.of_which_fatal_30d / severe
     says(
         "is {} times the urban-street share counting deaths within 24 hours and {} times counting",
         *(shares.iloc[0] / shares.iloc[1] for shares in (day, month)),
@@ -2628,6 +2631,15 @@ def test_the_documents_give_the_kilometres_and_the_catalan_road_types() -> None:
     )
     for name in (METHODS, CONTRACT, SEVERITY):
         _quotes(name, "as such almost only in {}-{}", *years)
+    ratios = _table("cat_dgt_road_type_ratios")
+    assert set(ratios.road_type) == {"motorway", "dual carriageway"}
+    (compared,) = ratios.years.unique()
+    _quotes(
+        METHODS,
+        "In DGT's coding, motorways and dual carriageways are compared with conventional roads "
+        "over {}-{} by the ratio of their fatal shares",
+        *map(int, compared.split("-")),
+    )
     employed = exposure.CENSUS_EMPLOYED_65_PLUS_CATALONIA
     says("({} employed people aged 65 and over in Catalonia)", employed)
     says("employed people aged 65 and over in Catalonia ({})", employed)

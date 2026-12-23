@@ -55,10 +55,10 @@ Barcelona 2025,crash,serious or fatal injury,vehicles involved,1,1977,97,1,0.049
 Barcelona 2025,crash,serious or fatal injury,vehicles involved,2,5173,140,2,0.0270636,0.0229803,0.0318488,False
 Barcelona 2025,crash,serious or fatal injury,vehicles involved,3,449,14,3,0.0311804,0.0186626,0.0516525,False
 Barcelona 2025,crash,serious or fatal injury,vehicles involved,4 or more,142,1,4 or more,0.00704225,0.00124418,0.0388102,False
-Barcelona 2025,crash,serious or fatal injury,mediate causes recorded,none_recorded,7268,238,none_recorded,0.0327463,0.0288951,0.0370912,False
+Barcelona 2025,crash,serious or fatal injury,mediate causes recorded,none_recorded,7268,238,none recorded,0.0327463,0.0288951,0.0370912,False
 Barcelona 2025,crash,serious or fatal injury,mediate causes recorded,recorded,473,14,recorded,0.0295983,0.0177113,0.0490647,False
 Barcelona 2025,crash,serious or fatal injury,driver causes recorded,blank,436,20,blank,0.0458716,0.029888,0.0697878,False
-Barcelona 2025,crash,serious or fatal injury,driver causes recorded,not_determined,631,20,not_determined,0.0316957,0.0206101,0.048449,False
+Barcelona 2025,crash,serious or fatal injury,driver causes recorded,not_determined,631,20,not determined,0.0316957,0.0206101,0.048449,False
 Barcelona 2025,crash,serious or fatal injury,driver causes recorded,recorded,6674,212,recorded,0.0317651,0.0278195,0.0362494,False
 Barcelona 2025,crash,serious or fatal injury,pedestrian cause,crossing outside a pedestrian crossing,140,12,crossing outside a pedestrian crossing,0.0857143,0.0497108,0.143847,False
 Barcelona 2025,crash,serious or fatal injury,pedestrian cause,disobeying other signals,9,0,disobeying other signals,0,0,0.299153,True

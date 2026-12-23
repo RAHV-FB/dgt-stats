@@ -576,9 +576,12 @@ that interpret a value (blank Barcelona counts are zeros, the Catalan speed fiel
 the generic limit applies) are checked on every build. The Catalan file codes motorways and dual
 carriageways as such almost only in 2013-2015 and nearly every crash on the same roads as a crash on
 a conventional road in the other years (`cat_road_type_by_year`, which sets DGT's coding of the same
-crashes beside the file's, and `cat_road_type_by_road`). Road types are therefore compared only
-within 2013-2015, and the zone, which the break does not touch, over every year. Neither source has
-a measure of travel, so both describe severity among recorded crashes.
+crashes beside the file's, and `cat_road_type_by_road`). The file's road types are therefore
+compared only within 2013-2015, and the zone, which the break does not touch, over every year. In
+DGT's coding, motorways and dual carriageways are compared with conventional roads over 2016-2023 by
+the ratio of their fatal shares, whose interval is widened for the scatter between years as the
+pooled speed ratios' are (`cat_dgt_road_type_ratios`). Neither source has a measure of travel, so
+both describe severity among recorded crashes.
 
 **The Catalan severity model**
 ([Catalan crash severity model](https://rahv-fb.github.io/dgt-stats/severity-models.html),

@@ -126,7 +126,7 @@ CRASH_TYPES: dict[str, str] = {
     "rear_end": "Rear-end collision",
     "sideswipe": "Sideswipe",
     "run_off_road": "Ran off the road",
-    "fixed_object": "Hit an object on the road",
+    "fixed_object": "Hit an object, no run-off",
     "fall": "Rider or occupant fell (no collision)",
     "other": "Other (including animals)",
 }

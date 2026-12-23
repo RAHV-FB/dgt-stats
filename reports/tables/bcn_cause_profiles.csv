@@ -25,6 +25,8 @@ speed,speed recorded,crash type: rear-end collision,38,13,0.342105,0.212122,0.50
 speed,speed recorded,crash type: collision with a fixed object,38,9,0.236842,0.129936,0.392071,False
 speed,speed recorded,crash type: front-side collision,38,4,0.105263,0.0417019,0.241308,False
 speed,speed recorded,crash type: side collision,38,3,0.0789474,0.0272141,0.207997,False
+speed,speed recorded,crash type: fall (two-wheeler),38,2,0.0526316,0.0145539,0.172858,False
+speed,speed recorded,crash type: overturn (more than two wheels),38,2,0.0526316,0.0145539,0.172858,False
 speed,speed recorded,crash type: pedestrian struck,38,2,0.0526316,0.0145539,0.172858,False
 speed,speed not recorded,night_shift,7703,839,0.108919,0.102155,0.116072,False
 speed,speed not recorded,weekend,7703,1490,0.193431,0.184764,0.202404,False
