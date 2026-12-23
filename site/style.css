@@ -279,6 +279,9 @@ main { padding: var(--space-7) 0 var(--space-7); min-width: 0; }
 .tool-svg { display: block; max-width: 100%; height: auto; font-family: var(--font); }
 .tool-svg text { fill: var(--text); font-size: 14px; }
 .tool-svg .tick { fill: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* on a phone the labels stand above the bars, across the lines of the scale: an outline in the
+   page's colour keeps each line off the words */
+.tool-svg .label { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
 .tool-svg .grid { stroke: var(--rule); stroke-width: 1; }
 .tool-svg .axis { stroke: var(--rule-strong); stroke-width: 1; }
 .tool-svg .mark { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
