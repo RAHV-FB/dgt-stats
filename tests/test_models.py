@@ -1,8 +1,11 @@
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import features, models
+from dgt_stats import features, models, summaries
+from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROJECT_ROOT, TABLES_DIR
 
 # The provinces of the frames below: enough for every level to have an interval
 # (``models.MIN_EVENT_PROVINCES``) unless a test puts its crashes in a few of them.
@@ -1347,3 +1350,191 @@ def test_a_level_the_reading_as_recorded_lacks_is_outside_the_models_interval() 
     assert np.isnan(gained.odds_ratio) and np.isfinite(gained.odds_ratio_as_recorded)
     assert pd.isna(gained.within_model_interval)
     assert bool(out.loc["b", "within_model_interval"])
+
+
+# ---- the committed tables, and the document that quotes them ----------------------------------
+
+needs_tables = pytest.mark.skipif(
+    not summaries.model_tables_present(), reason="run `python scripts/model.py` first"
+)
+
+# Each table's estimates with their intervals, and what is empty where the interval is.
+INTERVALS = {
+    "q3_model_coefficients": [("odds_ratio", "or_low", "or_high", ("se", "p_value"))],
+    "q3_zone_strata": [("odds_ratio", "or_low", "or_high", ("se", "p_value"))],
+    "q3_location_contrasts": [
+        ("odds_ratio", "or_low", "or_high", ("se",)),
+        ("odds_ratio_terms", "or_low_terms", "or_high_terms", ()),
+    ],
+    "q3_location_sensitivity": [("odds_ratio", "or_low", "or_high", ("se",))],
+    "q3_period_refits": [
+        ("odds_ratio", "or_low", "or_high", ()),
+        ("ratio_to_before", "ratio_to_before_low", "ratio_to_before_high", ("p_value_change",)),
+    ],
+    "q3_regime_sensitivity": [
+        ("odds_ratio", "or_low", "or_high", ("within_full_interval",)),
+        ("odds_ratio_without", "or_low_without", "or_high_without", ()),
+    ],
+    "q3_regime_locations": [
+        ("odds_ratio", "or_low", "or_high", ("within_full_interval",)),
+        ("odds_ratio_without", "or_low_without", "or_high_without", ()),
+    ],
+    "q3_city_year_sensitivity": [
+        ("odds_ratio", "or_low", "or_high", ("within_model_interval",)),
+        ("odds_ratio_as_recorded", "or_low_as_recorded", "or_high_as_recorded", ()),
+    ],
+    "q3_adverse_conditions": [("odds_ratio", "or_low", "or_high", ())],
+    "q3_junction_sensitivity": [("odds_ratio", "or_low", "or_high", ())],
+    "q3_level_ratios": [("ratio", "ratio_low", "ratio_high", ("p_value",))],
+}
+
+
+@needs_tables
+@pytest.mark.parametrize("name", INTERVALS)
+def test_a_published_interval_goes_with_its_estimate_and_its_test(name: str) -> None:
+    table = pd.read_csv(TABLES_DIR / f"{name}.csv")
+    known = {column for estimates in INTERVALS[name] for column in estimates[1:3]}
+    assert known == {c for c in table if re.search(r"(^|_)(low|high)(_|$)", c)}, name
+    for estimate, low, high, others in INTERVALS[name]:
+        empty = table[low].isna()
+        # Both ends or neither, and none without an odds ratio; the interval holds the odds ratio.
+        assert (table[high].isna() == empty).all(), low
+        given = table[~empty]
+        assert given[estimate].between(given[low], given[high]).all(), estimate
+        # The standard error, the p-value and the flag are empty with it, but for a reference
+        # level's p-value.
+        reference = table.get("is_reference", pd.Series(False, index=table.index)).astype(bool)
+        for column in others:
+            assert (table[column].isna() == empty)[~reference].all(), column
+
+
+@needs_tables
+@pytest.mark.parametrize(
+    ("name", "flag", "refitted"),
+    [
+        ("q3_regime_sensitivity", "within_full_interval", "odds_ratio_without"),
+        ("q3_regime_locations", "within_full_interval", "odds_ratio_without"),
+        ("q3_city_year_sensitivity", "within_model_interval", "odds_ratio_as_recorded"),
+    ],
+)
+def test_a_published_flag_says_where_the_other_odds_ratio_lies(
+    name: str, flag: str, refitted: str
+) -> None:
+    table = pd.read_csv(TABLES_DIR / f"{name}.csv")
+    with_interval = table[table.or_low.notna()]
+    inside = with_interval[refitted].between(with_interval.or_low, with_interval.or_high)
+    # An odds ratio the other fit does not give is not inside.
+    assert (with_interval[flag].eq(True) == inside).all()
+    assert (with_interval[flag].eq(False) == ~inside).all()
+    assert inside.any()
+    assert table.loc[table.or_low.isna(), flag].isna().all()
+
+
+@needs_tables
+def test_the_published_intervals_rest_on_enough_provinces_and_the_methods_say_so() -> None:
+    if not DGT_PROCESSED_CRASHES.exists():
+        pytest.skip("run `python scripts/build_tables.py` first (processed crashes missing)")
+    frame = features.model_frame()
+    table = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
+    table = table[~table.is_reference.astype(bool) & table.odds_ratio.notna()]
+    provinces = {
+        (outcome, predictor, str(level)): count
+        for outcome in features.OUTCOMES
+        for predictor in table.predictor.unique()
+        for level, count in frame[frame[outcome].astype(bool)]
+        .groupby(predictor, observed=True)
+        .province.nunique()
+        .items()
+    }
+    held = pd.Series(
+        [provinces[(row.outcome, row.predictor, str(row.level))] for row in table.itertuples()],
+        index=table.index,
+    )
+    enough = held >= models.MIN_EVENT_PROVINCES
+    assert enough.any() and not enough.all()
+    assert (table.or_low.notna() == enough).all()
+
+    # The methods document states the rule, the checks on each fit and what the refits without a
+    # set of records show, with the numbers of the tables.
+    methods = " ".join(
+        (PROJECT_ROOT / "docs" / "methodology.md").read_text(encoding="utf-8").split()
+    )
+    assert (
+        "so a level whose crashes with the outcome come from fewer than "
+        f"{models.MIN_EVENT_PROVINCES} provinces has an odds ratio and no interval" in methods
+    )
+    assert models.MIN_REFERENCE_CRASHES == 10
+    assert (
+        f"(a log odds ratio beyond {models.MAX_LOG_ODDS:g} either way, terms that nearly repeat "
+        "one another, or a reference level with fewer than ten crashes with the outcome or "
+        "without it)" in methods
+    )
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
+    refits = refits[refits.regime != "catalonia"]
+    assert not refits.within_full_interval.eq(False).any()
+    locations = pd.read_csv(TABLES_DIR / "q3_regime_locations.csv")
+    locations = locations[locations.regime != "catalonia"]
+    assert not locations.within_full_interval.eq(False).any()
+    assert (
+        "Without each of the last three, the odds ratio of every recorded circumstance and of "
+        "every contrast of zone and road type stays inside the full model's interval wherever "
+        "there is one, in both regressions" in methods
+    )
+    recorded = refits[~refits.is_nuisance.astype(bool)]
+    without_one = recorded[recorded.or_low.isna()]
+    assert set(without_one.level) == {"urban motorway or dual carriageway"}
+    counts = [
+        provinces[(o, "zone", "urban motorway or dual carriageway")] for o in ("fatal", "serious")
+    ]
+    assert (
+        f"The urban-motorway zone has none: its crashes with a death come from {counts[0]} "
+        f"provinces, and those with a death or a hospitalisation from {counts[1]}" in methods
+    )
+
+    def moved(rows: pd.DataFrame, regime: str, level: str) -> list[str]:
+        """'1.01 to 1.60' for each outcome, the largest move among ``rows`` in both."""
+        moves = []
+        for outcome in features.OUTCOMES:
+            part = rows[rows.outcome == outcome]
+            row = part.loc[np.log(part.ratio_without_to_full).abs().idxmax()]
+            assert (row.regime, row.level) == (regime, level), outcome
+            moves.append(f"{row.odds_ratio:.2f} to {row.odds_ratio_without:.2f}")
+        return moves
+
+    zone = moved(recorded, "madrid_city_2016_2018", "urban motorway or dual carriageway")
+    row = without_one[without_one.regime == "madrid_city_2016_2018"].iloc[0]
+    assert (
+        f"It moves most, from {zone[0]} for a death and from {zone[1]} for a death or a "
+        "hospitalisation, without Madrid city's records of 2016-2018, which hold "
+        f"{1 - row.crashes_without / row.crashes:.0%} of all the crashes" in methods
+    )
+    missing = refits[refits.is_nuisance.astype(bool) & refits.or_low.notna()]
+    assert set(zip(missing.outcome, missing.predictor, missing.level, strict=True)) == {
+        ("fatal", "weather", "unknown"),
+        ("fatal", "surface", "unknown"),
+        ("serious", "weather", "unknown"),
+        ("serious", "surface", "unknown"),
+        ("serious", "alignment", "unknown"),
+    }
+    assert (
+        "those with an interval stay inside it: the weather's and the road surface's \"unknown\" in "
+        "both regressions and the alignment's in the one for a death or a hospitalisation"
+        in methods
+    )
+    weather = refits[
+        (refits.regime == "madrid_city_2016_2018")
+        & (refits.predictor == "weather")
+        & (refits.level == features.NOT_SPECIFIED)
+    ].set_index("outcome")
+    share = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv").query(
+        "predictor == 'weather' and level == @features.NOT_SPECIFIED"
+    )
+    fatal, serious = (
+        f"{weather.loc[o].odds_ratio:.2f} to {weather.loc[o].odds_ratio_without:.2f}"
+        for o in ("fatal", "serious")
+    )
+    assert (
+        f'The weather "not specified", {share.iloc[0].share_in_madrid_city_2016_2018:.1%} of '
+        "whose crashes are Madrid city's of 2016-2018, moves without those records from "
+        f"{fatal} for a death and from {serious} for a death or a hospitalisation" in methods
+    )

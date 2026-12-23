@@ -6,22 +6,26 @@ fatal,death within 30 days,street,crash_type,Crash type,head-on collision,side o
 fatal,death within 30 days,street,crash_type,Crash type,fall,side or front-side collision,False,-0.690104,0.118309,0.501524,0.397729,0.632406,5.4411e-09,70938,False,612520,4342,0.271749
 fatal,death within 30 days,street,crash_type,Crash type,object or animal struck,side or front-side collision,False,0.727753,0.133709,2.07042,1.59311,2.69074,5.2443e-08,15923,False,612520,4342,0.271749
 fatal,death within 30 days,street,crash_type,Crash type,other crash type,side or front-side collision,False,0.760631,0.246795,2.13963,1.31906,3.47065,0.0020559,17743,False,612520,4342,0.271749
-fatal,death within 30 days,street,crash_type,Crash type,not read,side or front-side collision,False,0.00214855,0.0989309,1.00215,0.825511,1.21659,0.982673,71673,True,612520,4342,0.271749
+fatal,death within 30 days,street,crash_type,Crash type,not read,side or front-side collision,False,0.00214855,,1.00215,,,,71673,True,612520,4342,0.271749
 fatal,death within 30 days,street,junction,Junction,at a junction,not at a junction,False,-0.174227,0.0420371,0.840106,0.773664,0.912255,3.40412e-05,282196,False,612520,4342,0.271749
 fatal,death within 30 days,street,lighting,Lighting,dusk or dawn,daylight,False,0.31914,0.0957481,1.37594,1.14051,1.65998,0.000858763,32270,False,612520,4342,0.271749
 fatal,death within 30 days,street,lighting,Lighting,"dark, street lighting",daylight,False,0.347891,0.0706737,1.41608,1.2329,1.62647,8.54481e-07,94067,False,612520,4342,0.271749
 fatal,death within 30 days,street,lighting,Lighting,"dark, no lighting",daylight,False,0.783739,0.145856,2.18964,1.64521,2.91425,7.72743e-08,5870,False,612520,4342,0.271749
-fatal,death within 30 days,street,lighting,Lighting,not read,daylight,False,-0.0706685,0.152547,0.931771,0.690973,1.25648,0.64318,151439,True,612520,4342,0.271749
-fatal,death within 30 days,street,lighting,Lighting,not read (city-year),daylight,False,-0.473152,0.159518,0.623035,0.455754,0.851716,0.00301567,867,True,612520,4342,0.271749
-fatal,death within 30 days,street,weather,Weather,cloudy,clear,False,0.17625,0.0920167,1.19274,0.995909,1.42846,0.0554393,24532,False,612520,4342,0.271749
-fatal,death within 30 days,street,weather,Weather,rain,clear,False,-0.176773,0.129477,0.83797,0.650156,1.08004,0.172164,27652,False,612520,4342,0.271749
-fatal,death within 30 days,street,weather,Weather,unknown,clear,False,-0.205444,0.15544,0.814286,0.600435,1.1043,0.186271,20519,True,612520,4342,0.271749
-fatal,death within 30 days,street,weather,Weather,not specified,clear,False,-0.391919,0.0740097,0.675759,0.584513,0.781248,1.18682e-07,29527,True,612520,4342,0.271749
-fatal,death within 30 days,street,weather,Weather,not read (city-year),clear,False,-0.656463,0.135098,0.518683,0.398021,0.675923,1.17889e-06,3863,True,612520,4342,0.271749
+fatal,death within 30 days,street,lighting,Lighting,not read,daylight,False,-0.0706685,,0.931771,,,,151439,True,612520,4342,0.271749
+fatal,death within 30 days,street,lighting,Lighting,not read (city-year),daylight,False,-0.473152,,0.623035,,,,867,True,612520,4342,0.271749
+fatal,death within 30 days,street,weather,Weather,cloudy,clear; hail or snow,False,0.17625,0.0920167,1.19274,0.995909,1.42846,0.0554393,24532,False,612520,4342,0.271749
+fatal,death within 30 days,street,weather,Weather,rain,clear; hail or snow,False,-0.176773,0.129477,0.83797,0.650156,1.08004,0.172164,27652,False,612520,4342,0.271749
+fatal,death within 30 days,street,weather,Weather,hail or snow,clear; hail or snow,False,,,,,,,268,False,612520,4342,0.271749
+fatal,death within 30 days,street,weather,Weather,unknown,clear; hail or snow,False,-0.205444,0.15544,0.814286,0.600435,1.1043,0.186271,20519,True,612520,4342,0.271749
+fatal,death within 30 days,street,weather,Weather,not specified,clear; hail or snow,False,-0.391919,,0.675759,,,,29527,True,612520,4342,0.271749
+fatal,death within 30 days,street,weather,Weather,not read,clear; hail or snow,False,,,,,,,151439,True,612520,4342,0.271749
+fatal,death within 30 days,street,weather,Weather,not read (city-year),clear; hail or snow,False,-0.656463,,0.518683,,,,3863,True,612520,4342,0.271749
 fatal,death within 30 days,street,surface,Road surface,wet,dry,False,-0.325491,0.11941,0.722173,0.571477,0.912605,0.00641404,42595,False,612520,4342,0.271749
 fatal,death within 30 days,street,surface,Road surface,other surface,dry,False,0.199296,0.122489,1.22054,0.960041,1.55173,0.103728,10346,False,612520,4342,0.271749
 fatal,death within 30 days,street,surface,Road surface,unknown,dry,False,-0.125298,0.201795,0.882234,0.59404,1.31024,0.534655,17380,True,612520,4342,0.271749
-fatal,death within 30 days,street,surface,Road surface,not read (city-year),dry,False,0.316449,0.113879,1.37225,1.09774,1.7154,0.00545562,3973,True,612520,4342,0.271749
+fatal,death within 30 days,street,surface,Road surface,not read,dry,False,,,,,,,151439,True,612520,4342,0.271749
+fatal,death within 30 days,street,surface,Road surface,not read (city-year),dry,False,0.316449,,1.37225,,,,3973,True,612520,4342,0.271749
+fatal,death within 30 days,street,alignment,Alignment,not read,straight,False,,,,,,,151439,True,612520,4342,0.271749
 fatal,death within 30 days,street,hour_band,Time of day,00-06,10-13,False,0.313974,0.102551,1.36885,1.11961,1.67359,0.00220133,40709,False,612520,4342,0.271749
 fatal,death within 30 days,street,hour_band,Time of day,07-09,10-13,False,0.0277456,0.0454111,1.02813,0.94058,1.12384,0.541207,80740,False,612520,4342,0.271749
 fatal,death within 30 days,street,hour_band,Time of day,14-16,10-13,False,-0.140637,0.0467936,0.868805,0.792668,0.952255,0.00265173,118956,False,612520,4342,0.271749
@@ -40,21 +44,25 @@ fatal,death within 30 days,interurban road,crash_type,Crash type,head-on collisi
 fatal,death within 30 days,interurban road,crash_type,Crash type,fall,side or front-side collision,False,-0.197737,0.12343,0.820586,0.644258,1.04517,0.109152,20968,False,348299,11257,0.704531
 fatal,death within 30 days,interurban road,crash_type,Crash type,object or animal struck,side or front-side collision,False,-0.148477,0.132152,0.86202,0.665319,1.11688,0.261212,11869,False,348299,11257,0.704531
 fatal,death within 30 days,interurban road,crash_type,Crash type,other crash type,side or front-side collision,False,0.354775,0.117238,1.42586,1.13314,1.7942,0.00247735,8394,False,348299,11257,0.704531
-fatal,death within 30 days,interurban road,crash_type,Crash type,not read,side or front-side collision,False,-0.970035,0.180383,0.37907,0.266181,0.539836,7.54713e-08,5707,True,348299,11257,0.704531
+fatal,death within 30 days,interurban road,crash_type,Crash type,not read,side or front-side collision,False,-0.970035,,0.37907,,,,5707,True,348299,11257,0.704531
 fatal,death within 30 days,interurban road,junction,Junction,at a junction,not at a junction,False,-0.488699,0.0389873,0.613424,0.568296,0.662135,4.81424e-36,86971,False,348299,11257,0.704531
 fatal,death within 30 days,interurban road,lighting,Lighting,dusk or dawn,daylight,False,0.0340406,0.0598322,1.03463,0.920141,1.16336,0.569401,16276,False,348299,11257,0.704531
 fatal,death within 30 days,interurban road,lighting,Lighting,"dark, street lighting",daylight,False,-0.227455,0.0977261,0.796558,0.657708,0.964722,0.0199399,19405,False,348299,11257,0.704531
 fatal,death within 30 days,interurban road,lighting,Lighting,"dark, no lighting",daylight,False,0.353939,0.069766,1.42467,1.24259,1.63342,3.91119e-07,44777,False,348299,11257,0.704531
-fatal,death within 30 days,interurban road,lighting,Lighting,not read,daylight,False,-0.451496,0.179552,0.636675,0.447798,0.905218,0.0119181,80355,True,348299,11257,0.704531
-fatal,death within 30 days,interurban road,weather,Weather,cloudy,clear,False,-0.040016,0.0460841,0.960774,0.877798,1.05159,0.385217,27822,False,348299,11257,0.704531
-fatal,death within 30 days,interurban road,weather,Weather,rain,clear,False,-0.247291,0.0775269,0.780913,0.670829,0.909063,0.00142397,27418,False,348299,11257,0.704531
-fatal,death within 30 days,interurban road,weather,Weather,hail or snow,clear,False,-0.210285,0.150614,0.810353,0.603214,1.08862,0.162659,1249,False,348299,11257,0.704531
-fatal,death within 30 days,interurban road,weather,Weather,unknown,clear,False,0.0324068,0.13317,1.03294,0.795645,1.341,0.807736,2389,True,348299,11257,0.704531
+fatal,death within 30 days,interurban road,lighting,Lighting,not read,daylight,False,-0.451496,,0.636675,,,,80355,True,348299,11257,0.704531
+fatal,death within 30 days,interurban road,weather,Weather,cloudy,clear; not specified,False,-0.040016,0.0460841,0.960774,0.877798,1.05159,0.385217,27822,False,348299,11257,0.704531
+fatal,death within 30 days,interurban road,weather,Weather,rain,clear; not specified,False,-0.247291,0.0775269,0.780913,0.670829,0.909063,0.00142397,27418,False,348299,11257,0.704531
+fatal,death within 30 days,interurban road,weather,Weather,hail or snow,clear; not specified,False,-0.210285,0.150614,0.810353,0.603214,1.08862,0.162659,1249,False,348299,11257,0.704531
+fatal,death within 30 days,interurban road,weather,Weather,unknown,clear; not specified,False,0.0324068,0.13317,1.03294,0.795645,1.341,0.807736,2389,True,348299,11257,0.704531
+fatal,death within 30 days,interurban road,weather,Weather,not specified,clear; not specified,False,,,,,,,6,True,348299,11257,0.704531
+fatal,death within 30 days,interurban road,weather,Weather,not read,clear; not specified,False,,,,,,,80355,True,348299,11257,0.704531
 fatal,death within 30 days,interurban road,surface,Road surface,wet,dry,False,-0.336153,0.0544127,0.714514,0.642236,0.794926,6.49854e-10,40931,False,348299,11257,0.704531
 fatal,death within 30 days,interurban road,surface,Road surface,other surface,dry,False,-0.208419,0.0776686,0.811867,0.697226,0.945359,0.007287,9931,False,348299,11257,0.704531
 fatal,death within 30 days,interurban road,surface,Road surface,unknown,dry,False,0.808764,0.175987,2.24513,1.59016,3.16987,4.31503e-06,714,True,348299,11257,0.704531
+fatal,death within 30 days,interurban road,surface,Road surface,not read,dry,False,,,,,,,80355,True,348299,11257,0.704531
 fatal,death within 30 days,interurban road,alignment,Alignment,curve,straight,False,0.114777,0.0280205,1.12162,1.06169,1.18495,4.19994e-05,94081,False,348299,11257,0.704531
-fatal,death within 30 days,interurban road,alignment,Alignment,unknown,straight,False,-0.762015,0.223025,0.466725,0.301454,0.722604,0.000633793,3504,True,348299,11257,0.704531
+fatal,death within 30 days,interurban road,alignment,Alignment,unknown,straight,False,-0.762015,,0.466725,,,,3504,True,348299,11257,0.704531
+fatal,death within 30 days,interurban road,alignment,Alignment,not read,straight,False,,,,,,,80355,True,348299,11257,0.704531
 fatal,death within 30 days,interurban road,hour_band,Time of day,00-06,10-13,False,0.365722,0.0895893,1.44155,1.20941,1.71826,4.46097e-05,33473,False,348299,11257,0.704531
 fatal,death within 30 days,interurban road,hour_band,Time of day,07-09,10-13,False,-0.0324144,0.0442182,0.968105,0.887736,1.05575,0.463525,52510,False,348299,11257,0.704531
 fatal,death within 30 days,interurban road,hour_band,Time of day,14-16,10-13,False,-0.0957483,0.0314304,0.908693,0.854404,0.966431,0.0023163,65502,False,348299,11257,0.704531
@@ -70,23 +78,26 @@ serious,death or hospitalisation within 30 days,street,crash_type,Crash type,hea
 serious,death or hospitalisation within 30 days,street,crash_type,Crash type,fall,side or front-side collision,False,-0.259686,0.0892756,0.771293,0.647483,0.918779,0.00362799,70938,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,crash_type,Crash type,object or animal struck,side or front-side collision,False,0.0667998,0.0791607,1.06908,0.915438,1.24851,0.398753,15923,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,crash_type,Crash type,other crash type,side or front-side collision,False,0.259467,0.186342,1.29624,0.899643,1.86767,0.163795,17743,False,612520,45661,0.489883
-serious,death or hospitalisation within 30 days,street,crash_type,Crash type,not read,side or front-side collision,False,-0.97143,0.0770778,0.378541,0.325465,0.440273,2.02642e-36,71673,True,612520,45661,0.489883
+serious,death or hospitalisation within 30 days,street,crash_type,Crash type,not read,side or front-side collision,False,-0.97143,,0.378541,,,,71673,True,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,junction,Junction,at a junction,not at a junction,False,-0.00794079,0.0198657,0.992091,0.954205,1.03148,0.68936,282196,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,lighting,Lighting,dusk or dawn,daylight,False,0.173978,0.0585709,1.19003,1.06097,1.33479,0.00297425,32270,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,lighting,Lighting,"dark, street lighting",daylight,False,0.156731,0.0340679,1.16968,1.09413,1.25045,4.21363e-06,94067,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,lighting,Lighting,"dark, no lighting",daylight,False,0.464036,0.138679,1.59048,1.21195,2.08724,0.000819513,5870,False,612520,45661,0.489883
-serious,death or hospitalisation within 30 days,street,lighting,Lighting,not read,daylight,False,0.0432484,0.123496,1.0442,0.819715,1.33016,0.726188,151439,True,612520,45661,0.489883
-serious,death or hospitalisation within 30 days,street,lighting,Lighting,not read (city-year),daylight,False,0.892572,0.427192,2.4414,1.05685,5.63982,0.0366723,867,True,612520,45661,0.489883
+serious,death or hospitalisation within 30 days,street,lighting,Lighting,not read,daylight,False,0.0432484,,1.0442,,,,151439,True,612520,45661,0.489883
+serious,death or hospitalisation within 30 days,street,lighting,Lighting,not read (city-year),daylight,False,0.892572,,2.4414,,,,867,True,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,weather,Weather,cloudy,clear,False,0.0907192,0.0436832,1.09496,1.00511,1.19284,0.0378244,24532,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,weather,Weather,rain,clear,False,-0.0804573,0.0513627,0.922694,0.83433,1.02042,0.117243,27652,False,612520,45661,0.489883
-serious,death or hospitalisation within 30 days,street,weather,Weather,hail or snow,clear,False,-0.348218,0.390904,0.705945,0.32812,1.51883,0.373035,268,False,612520,45661,0.489883
+serious,death or hospitalisation within 30 days,street,weather,Weather,hail or snow,clear,False,-0.348218,,0.705945,,,,268,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,weather,Weather,unknown,clear,False,-0.167901,0.0583846,0.845438,0.754023,0.947935,0.00403038,20519,True,612520,45661,0.489883
-serious,death or hospitalisation within 30 days,street,weather,Weather,not specified,clear,False,0.293121,0.0711994,1.3406,1.16599,1.54137,3.84006e-05,29527,True,612520,45661,0.489883
-serious,death or hospitalisation within 30 days,street,weather,Weather,not read (city-year),clear,False,-0.946975,0.394332,0.387913,0.179093,0.840215,0.0163296,3863,True,612520,45661,0.489883
+serious,death or hospitalisation within 30 days,street,weather,Weather,not specified,clear,False,0.293121,,1.3406,,,,29527,True,612520,45661,0.489883
+serious,death or hospitalisation within 30 days,street,weather,Weather,not read,clear,False,,,,,,,151439,True,612520,45661,0.489883
+serious,death or hospitalisation within 30 days,street,weather,Weather,not read (city-year),clear,False,-0.946975,,0.387913,,,,3863,True,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,surface,Road surface,wet,dry,False,-0.198087,0.0369085,0.820299,0.763054,0.881838,8.00728e-08,42595,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,surface,Road surface,other surface,dry,False,0.0168741,0.070716,1.01702,0.88539,1.16821,0.811401,10346,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,surface,Road surface,unknown,dry,False,-0.227989,0.135715,0.796133,0.61019,1.03874,0.0929733,17380,True,612520,45661,0.489883
-serious,death or hospitalisation within 30 days,street,surface,Road surface,not read (city-year),dry,False,0.237303,0.307161,1.26783,0.69439,2.31481,0.439778,3973,True,612520,45661,0.489883
+serious,death or hospitalisation within 30 days,street,surface,Road surface,not read,dry,False,,,,,,,151439,True,612520,45661,0.489883
+serious,death or hospitalisation within 30 days,street,surface,Road surface,not read (city-year),dry,False,0.237303,,1.26783,,,,3973,True,612520,45661,0.489883
+serious,death or hospitalisation within 30 days,street,alignment,Alignment,not read,straight,False,,,,,,,151439,True,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,hour_band,Time of day,00-06,10-13,False,0.309196,0.0498499,1.36233,1.23552,1.50215,5.55617e-10,40709,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,hour_band,Time of day,07-09,10-13,False,0.0445247,0.0188388,1.04553,1.00763,1.08486,0.0181053,80740,False,612520,45661,0.489883
 serious,death or hospitalisation within 30 days,street,hour_band,Time of day,14-16,10-13,False,-0.050777,0.0197859,0.950491,0.914336,0.988074,0.0102784,118956,False,612520,45661,0.489883
@@ -105,22 +116,25 @@ serious,death or hospitalisation within 30 days,interurban road,crash_type,Crash
 serious,death or hospitalisation within 30 days,interurban road,crash_type,Crash type,fall,side or front-side collision,False,0.0604829,0.0940603,1.06235,0.883493,1.27741,0.52021,20968,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,crash_type,Crash type,object or animal struck,side or front-side collision,False,-0.196034,0.0811238,0.821984,0.70115,0.963643,0.0156714,11869,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,crash_type,Crash type,other crash type,side or front-side collision,False,0.620276,0.187035,1.85944,1.28878,2.68279,0.000911999,8394,False,348299,45665,0.489926
-serious,death or hospitalisation within 30 days,interurban road,crash_type,Crash type,not read,side or front-side collision,False,-1.01728,0.101279,0.361577,0.296478,0.440971,9.73484e-24,5707,True,348299,45665,0.489926
+serious,death or hospitalisation within 30 days,interurban road,crash_type,Crash type,not read,side or front-side collision,False,-1.01728,,0.361577,,,,5707,True,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,junction,Junction,at a junction,not at a junction,False,-0.318306,0.0245347,0.72738,0.69323,0.763213,1.72535e-38,86971,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,lighting,Lighting,dusk or dawn,daylight,False,-0.0354135,0.0328768,0.965206,0.904972,1.02945,0.28141,16276,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,lighting,Lighting,"dark, street lighting",daylight,False,-0.135429,0.0508939,0.873341,0.790429,0.96495,0.00779085,19405,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,lighting,Lighting,"dark, no lighting",daylight,False,0.16679,0.0359459,1.18151,1.10113,1.26775,3.48351e-06,44777,False,348299,45665,0.489926
-serious,death or hospitalisation within 30 days,interurban road,lighting,Lighting,not read,daylight,False,-0.44884,0.0989122,0.638368,0.525868,0.774935,5.68538e-06,80355,True,348299,45665,0.489926
+serious,death or hospitalisation within 30 days,interurban road,lighting,Lighting,not read,daylight,False,-0.44884,,0.638368,,,,80355,True,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,weather,Weather,cloudy,clear,False,-0.0441577,0.0294782,0.956803,0.903089,1.01371,0.134138,27822,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,weather,Weather,rain,clear,False,-0.300704,0.032762,0.740297,0.694255,0.789393,4.37455e-20,27418,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,weather,Weather,hail or snow,clear,False,-0.41823,0.12714,0.658211,0.513031,0.844475,0.00100357,1249,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,weather,Weather,unknown,clear,False,-0.280709,0.087833,0.755248,0.635808,0.897125,0.00139374,2389,True,348299,45665,0.489926
-serious,death or hospitalisation within 30 days,interurban road,weather,Weather,not specified,clear,False,0.941147,0.970685,2.56292,0.382372,17.1784,0.332261,6,True,348299,45665,0.489926
+serious,death or hospitalisation within 30 days,interurban road,weather,Weather,not specified,clear,False,0.941147,,2.56292,,,,6,True,348299,45665,0.489926
+serious,death or hospitalisation within 30 days,interurban road,weather,Weather,not read,clear,False,,,,,,,80355,True,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,surface,Road surface,wet,dry,False,-0.349444,0.0403586,0.70508,0.651456,0.763118,4.78196e-18,40931,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,surface,Road surface,other surface,dry,False,-0.0188653,0.0597842,0.981312,0.872808,1.1033,0.752339,9931,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,surface,Road surface,unknown,dry,False,0.314084,0.0929437,1.369,1.14101,1.64255,0.000726715,714,True,348299,45665,0.489926
+serious,death or hospitalisation within 30 days,interurban road,surface,Road surface,not read,dry,False,,,,,,,80355,True,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,alignment,Alignment,curve,straight,False,0.126673,0.0207568,1.13505,1.0898,1.18217,1.04287e-09,94081,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,alignment,Alignment,unknown,straight,False,-0.521481,0.151281,0.593641,0.44132,0.798535,0.000566612,3504,True,348299,45665,0.489926
+serious,death or hospitalisation within 30 days,interurban road,alignment,Alignment,not read,straight,False,,,,,,,80355,True,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,hour_band,Time of day,00-06,10-13,False,0.134746,0.0356132,1.14425,1.0671,1.22697,0.000154579,33473,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,hour_band,Time of day,07-09,10-13,False,-0.140061,0.0215922,0.869305,0.833284,0.906884,8.77672e-11,52510,False,348299,45665,0.489926
 serious,death or hospitalisation within 30 days,interurban road,hour_band,Time of day,14-16,10-13,False,-0.125023,0.0133104,0.882477,0.859753,0.905802,5.83757e-21,65502,False,348299,45665,0.489926

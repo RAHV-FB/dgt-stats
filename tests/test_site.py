@@ -454,52 +454,102 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         notes
     )
     # The robustness statement compares in both directions: how many full-model estimates lie
-    # inside the without-Catalonia interval, and the largest moves by name.
+    # inside the without-Catalonia interval, of the terms the refit gives one, and the largest moves
+    # by name.
     kept = catalonia[~catalonia.is_nuisance.astype(bool)]
+    refitted = kept[kept.or_low_without.notna()]
     inside = int(
-        ((kept.odds_ratio >= kept.or_low_without) & (kept.odds_ratio <= kept.or_high_without)).sum()
+        refitted.odds_ratio.between(refitted.or_low_without, refitted.or_high_without).sum()
     )
+    assert inside < len(refitted) < len(kept)
     assert (
         f"Without Catalonia the full model's odds ratio lies inside the interval of the refit "
-        f"for {inside} of the {len(kept)} terms" in notes
+        f"for {inside} of the {len(refitted)} terms of the regression for a death that have one"
+        in notes
     )
     moves = kept.loc[(kept.ratio_without_to_full - 1).abs().sort_values(ascending=False).index]
     biggest = moves.iloc[0]
     assert f"({biggest.odds_ratio:.2f} to {biggest.odds_ratio_without:.2f})" in notes
     # Without Catalonia one term leaves the full model's interval; without each of the other
-    # sets none does, and the notes say so only of those.
-    left = kept[~kept.within_full_interval.astype(bool)]
+    # sets none does, and the notes say so only of those. A term the full model gives no interval,
+    # as its crashes with a death come from too few provinces, has an empty flag: it can neither
+    # leave an interval nor stay inside one, and no claim of either kind counts it.
+    left = kept[kept.within_full_interval.eq(False)]
     assert len(left) == 1 and "the only one to leave the full model's interval" in notes
+    assert (sensitivity.within_full_interval.isna() == sensitivity.or_low.isna()).all()
     others = sensitivity[
         (sensitivity.regime != "catalonia") & ~sensitivity.is_nuisance.astype(bool)
     ]
-    assert others.within_full_interval.astype(bool).all()
+    assessed = others.within_full_interval.notna()
+    assert others[assessed].within_full_interval.eq(True).all()
     assert (
         "Without each of the other three sets the odds ratio of every recorded circumstance in "
-        "the regression for a death stays inside the full model's interval" in notes
+        "the regression for a death that has an interval stays inside the full model's" in notes
     )
+    assert (
+        "keeps the odds ratio of every recorded circumstance that has an interval inside it" in text
+    )
+    # The one recorded circumstance without an interval is named on both pages, with its move.
+    zone = others[~assessed]
+    assert set(zone.level) == {"urban motorway or dual carriageway"}
+    zone = zone.set_index("regime").loc["madrid_city_2016_2018"]
+    for page in (text, notes):
+        assert (
+            "The urban-motorway zone has none, and moves most, from "
+            f"{zone.odds_ratio:.2f} to {zone.odds_ratio_without:.2f} without Madrid city's records"
+            in page
+        )
     # The missing-value levels are not among them, so no refit claim covers every odds ratio.
     assert "keeps every odds ratio" not in text and "sets every odds ratio" not in notes
-    # The missing-value levels do not all stay inside, and the notes say which do not.
-    # The levels that mark a field not read leave with the refit's records and are not listed.
+    # Of the missing-value levels and those that mark a field not read, the two with an interval
+    # stay inside it; the notes say that the others have none, and give the one that moves most.
     nuisance = sensitivity[
         (sensitivity.regime != "catalonia")
         & sensitivity.is_nuisance.astype(bool)
-        & ~sensitivity.level.isin(features.NOT_READ_LEVELS)
-        & ~sensitivity.within_full_interval.astype(bool)
+        & sensitivity.odds_ratio.notna()
     ]
-    assert not nuisance.empty
+    assessed = nuisance.within_full_interval.notna()
+    assert nuisance[assessed].within_full_interval.eq(True).all()
+    inside_names = [
+        f"the {label.lower()} “{level}”"
+        for label, level in nuisance[assessed]
+        .drop_duplicates(["predictor", "level"])[["predictor_label", "level"]]
+        .itertuples(index=False)
+    ]
+    assert len(inside_names) == 2
     assert (
-        "The missing-value levels, which the regressions fit but never read as an effect, are "
-        "less stable" in notes
+        "Of the levels for a missing value or a field not read, which the regression fits but "
+        f"never reads as an effect, {' and '.join(inside_names)} have an interval and stay inside "
+        "it without each of the three" in notes
     )
-    assert "report but do not read" not in notes
-    for row in nuisance.itertuples():
-        named = f"the {row.predictor_label.lower()} “{row.level}”"
-        if np.isnan(row.odds_ratio_without):
-            assert f"{named} is not estimated" in notes, row
-        else:
-            assert f"{named} ({row.odds_ratio:.2f} to {row.odds_ratio_without:.2f})" in notes, row
+    without_one = nuisance[~assessed]
+    count = without_one.groupby(["predictor", "level"]).ngroups
+    furthest = without_one.loc[np.log(without_one.ratio_without_to_full).abs().idxmax()]
+    assert (
+        f"The other {components_count(count)} have none to judge their moves by; the largest is "
+        f"that of the {furthest.predictor_label.lower()} “{furthest.level}”, from "
+        f"{furthest.odds_ratio:.2f} to {furthest.odds_ratio_without:.2f} without "
+        f"{features.REGIME_RECORDS[furthest.regime]}" in notes
+    )
+    for phrase in ("less stable", "report but do not read", "leaves its interval"):
+        assert phrase not in notes, phrase
+    # The contrasts of zone and road type, in either regression, are read the same way.
+    contrasts = pd.read_csv(TABLES_DIR / "q3_regime_locations.csv")
+    contrasts = contrasts[contrasts.regime != "catalonia"]
+    assert (contrasts.within_full_interval.isna() == contrasts.or_low.isna()).all()
+    assert not contrasts.within_full_interval.eq(False).any()
+    assert (
+        "Every contrast of zone and road type with an interval, in either regression, also stays "
+        "inside it without each of the three" in notes
+    )
+    without_one = contrasts[contrasts.or_low.isna()]
+    furthest = without_one.loc[np.log(without_one.ratio_without_to_full).abs().idxmax()]
+    assert (furthest.outcome, furthest.road) == ("fatal", "autovía")
+    assert (
+        f"the largest move is that of “{furthest.zone}, dual carriageway” for a death, from "
+        f"{furthest.odds_ratio:.2f} to {furthest.odds_ratio_without:.2f} without "
+        f"{features.REGIME_RECORDS[furthest.regime]}" in notes
+    )
     assert 'href="tables/q3_regime_locations.csv"' in notes
     # The later-years check gives the AUC and the calibration beside the Brier skill, and says
     # the regressions are not used for prediction as a matter of purpose.
@@ -566,6 +616,19 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     ].set_index("treatment")
     published = full.loc["as published"]
     assert f"{published.odds_ratio:.2f} ({published.or_low:.2f}–{published.or_high:.2f})" in text
+    # The flag as published is read over every year and from the coding break: each odds ratio
+    # stands beside its own period, so that neither is set against another period's.
+    from_break = junction_sensitivity[
+        (junction_sensitivity.outcome == "fatal") & (junction_sensitivity.fit == "from break")
+    ].set_index("treatment")
+    later_published = from_break.loc["as published"]
+    assert (
+        f"With the flag as published it is {published.odds_ratio:.2f} "
+        f"({published.or_low:.2f}–{published.or_high:.2f}) over {published.first_year}–"
+        f"{published.last_year} and {later_published.odds_ratio:.2f} "
+        f"({later_published.or_low:.2f}–{later_published.or_high:.2f}) in "
+        f"{later_published.first_year}–{later_published.last_year}." in text
+    )
     recoded = int(pd.read_csv(TABLES_DIR / "q3_junction_coding.csv").recoded.sum())
     assert f"{recoded:,} crashes" in text and f"{recoded:,} crashes" in notes
     periods = pd.read_csv(TABLES_DIR / "q3_period_refits.csv")
@@ -576,6 +639,29 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         & (periods.level == "at a junction")
     ].iloc[0]
     assert f"{later.odds_ratio:.2f} ({later.or_low:.2f}–{later.or_high:.2f})" in text
+    # The as-published fit from the break covers the later period the page quotes.
+    assert (later.first_year, later.last_year) == (
+        later_published.first_year,
+        later_published.last_year,
+    )
+    assert from_break.loc["flip", "odds_ratio"] == pytest.approx(later.odds_ratio, rel=1e-5)
+    # After the pedestrian struck and the head-on collision, no term is ranked against another:
+    # the page gives the lowest and the highest odds ratio of the rest, each with its interval.
+    rest = coefficients[
+        (coefficients.outcome == "fatal")
+        & ~coefficients.is_nuisance.astype(bool)
+        & ~coefficients.is_reference.astype(bool)
+        & ~coefficients.predictor.isin(["zone", "road", "year"])
+        & ~coefficients.level.isin(["pedestrian struck", "head-on collision"])
+        & coefficients.odds_ratio.notna()
+    ].sort_values("odds_ratio")
+    ends = [
+        f"{row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f}), for the "
+        f"{row.predictor_label.lower()} “{row.level}”"
+        for _, row in rest.iloc[[0, -1]].iterrows()
+    ]
+    assert f"The rest lie between {ends[0]}, and {ends[1]}." in text
+    assert "next strongest" not in text
     assert 'href="tables/q3_junction_sensitivity.csv"' in text
     for phrase in ("until the coding changed", "only the junction term", "Cochran"):
         assert phrase not in text + notes, phrase
@@ -3807,9 +3893,15 @@ def test_every_table_1_row_from_one_set_of_records_carries_its_refit(built: Path
         assert f"“{row.zone}, {road}” ({share}%)" in text, (row.zone, row.road)
         if not np.isnan(row.odds_ratio_without):
             assert (
-                f"{row.odds_ratio_without:.2f} ({row.or_low_without:.2f}–"
-                f"{row.or_high_without:.2f})" in text
+                _odds_text(row.odds_ratio_without, row.or_low_without, row.or_high_without) in text
             ), (row.zone, row.road)
+
+
+def _odds_text(odds: float, low: float, high: float) -> str:
+    """An odds ratio as the severity page prints it: with its interval, or saying it has none."""
+    if np.isnan(low):
+        return f"{odds:.2f} (no interval)"
+    return f"{odds:.2f} ({low:.2f}–{high:.2f})"
 
 
 def test_a_table_1_row_from_one_province_without_a_refit_stops_the_build(
@@ -3830,6 +3922,7 @@ def test_a_table_1_row_from_one_province_without_a_refit_stops_the_build(
 
 
 def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
+    from dgt_stats import models
     from dgt_stats.site import severity
 
     text = components.html.unescape((built / "severity.html").read_text(encoding="utf-8"))
@@ -3854,38 +3947,60 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
     )
     assert "each a level of one factor in place of zone and road type in the full model" in text
     fatal = shown[shown.outcome == "fatal"]
+    # A row whose crashes with a death come from too few provinces has no interval in either
+    # regression, and every other row has one.
+    assert (shown.or_low.isna() == (shown.provinces_with_events < models.MIN_EVENT_PROVINCES)).all()
+    cells = re.sub(r"<(td|th) [^>]*>", r"<\1>", text)
     for row in fatal.itertuples():
-        assert f"{row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f})" in text, row
-    # The rows whose crashes with a death come from too few provinces are named under the table.
-    thin = fatal[fatal.provinces_with_events < severity.MIN_EVENT_PROVINCES]
+        road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        printed = _odds_text(row.odds_ratio, row.or_low, row.or_high)
+        assert (
+            f"<th>{row.zone.capitalize()}</th><td>{road.capitalize()}</td>"
+            f"<td>{row.crashes:,}</td><td>{printed}</td>" in cells
+        ), row
+    # Those rows are named under the table, with their crashes with a death and the provinces.
+    thin = fatal[fatal.or_low.isna()]
     assert len(thin) > 1
-    note = text[text.index(f"{severity._count(len(thin)).capitalize()} rows rest on few") :]
-    note = note[: note.index("to be reliable")]
+    note = text[text.index(f"{severity._count(len(thin)).capitalize()} rows have no interval") :]
+    note = note[: note.index("</p>")]
+    assert (
+        "their crashes with a death come from too few provinces (fewer than "
+        f"{models.MIN_EVENT_PROVINCES}) for one clustered by province to be reliable" in note
+    )
     for i, row in enumerate(thin.itertuples()):
         road = {"autovía": "dual carriageway"}.get(row.road, row.road)
         deaths, places = (severity._count(int(v)) for v in (row.events, row.provinces_with_events))
-        suffix = f" crashes with a death in {places} provinces" if i == 0 else f" in {places}"
-        assert f"“{row.zone}, {road}” on {deaths}{suffix}" in note, row
+        provinces = " provinces" if i == 0 else ""
+        assert f"{deaths} in {places}{provinces} for “{row.zone}, {road}”" in note, row
     # The notes say how the table reads the locations and name each row whose own odds ratio and
     # the sum of its two terms lie outside each other's interval, with both.
     assert (
         "Table 1 of the page reads each location from the regressions refitted with the two as "
         "one factor" in notes
     )
+    own, terms = fatal.or_low.notna(), fatal.or_low_terms.notna()
     apart = fatal[
-        ~fatal.odds_ratio.between(fatal.or_low_terms, fatal.or_high_terms)
-        | ~fatal.odds_ratio_terms.between(fatal.or_low, fatal.or_high)
+        (own & ~fatal.odds_ratio_terms.between(fatal.or_low, fatal.or_high))
+        | (terms & ~fatal.odds_ratio.between(fatal.or_low_terms, fatal.or_high_terms))
     ]
-    if apart.empty:
-        assert "every row of the table lies inside the interval of that sum" in notes
+    assert not apart.empty
     for row in apart.itertuples():
         road = {"autovía": "dual carriageway"}.get(row.road, row.road)
+        summed = _odds_text(row.odds_ratio_terms, row.or_low_terms, row.or_high_terms)
         assert (
-            f"for “{row.zone}, {road}” it gives {row.odds_ratio_terms:.2f} "
-            f"({row.or_low_terms:.2f}–{row.or_high_terms:.2f}), where the location's own "
+            f"for “{row.zone}, {road}” it gives {summed}, where the location's own "
             f"{row.crashes:,} crashes, {severity._count(int(row.events))} of them with a death, "
-            f"give {row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f})" in notes
+            f"give {_odds_text(row.odds_ratio, row.or_low, row.or_high)}" in notes
         ), row
+    assert (
+        "Each of the two readings of every other row lies inside the other's interval where there "
+        "is one" in notes
+    )
+    # A row with no interval on either side can be set against nothing, and the notes name it.
+    neither = fatal[~own & ~terms]
+    assert len(neither) == 1
+    road = {"autovía": "dual carriageway"}.get(neither.iloc[0].road, neither.iloc[0].road)
+    assert f"neither reading of “{neither.iloc[0].zone}, {road}” has an interval" in notes
     # The specifications and the refits without each set of records read the locations the same
     # way: their model rows are Table 1's.
     specifications = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
@@ -3939,6 +4054,170 @@ def test_a_table_1_row_added_up_from_its_two_terms_stops_the_build(
         severity._facts()
 
 
+def _change_rows(where: dict[str, str], **values: object):
+    """A change to the rows of a table that hold ``where``, for ``_mutated_table``."""
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        rows = np.logical_and.reduce([table[column].eq(value) for column, value in where.items()])
+        assert rows.any(), where
+        for column, value in values.items():
+            table.loc[rows, column] = value
+        return table
+
+    return change
+
+
+WITHOUT_ANDALUSIA = {"outcome": "fatal", "regime": "andalusia_2016_2018"}
+WITHOUT_BASQUES = {"outcome": "fatal", "regime": "basque_country"}
+NO_INTERVAL = {"or_low": np.nan, "or_high": np.nan}
+# What each statement on an odds ratio's interval rests on, broken in one table at a time: the
+# table, the change, and the check that must stop the build.
+BROKEN_INTERVALS = {
+    "a recorded circumstance leaves its interval without a set of records": (
+        "q3_regime_sensitivity",
+        _change_rows({**WITHOUT_ANDALUSIA, "level": "wet"}, within_full_interval=False),
+        "the odds ratio of every recorded circumstance in the regression for a death stays inside",
+    ),
+    "a second recorded circumstance has no interval": (
+        "q3_regime_sensitivity",
+        _change_rows(
+            {"outcome": "fatal", "level": "wet"}, within_full_interval=np.nan, **NO_INTERVAL
+        ),
+        "the urban-motorway zone alone has none",
+    ),
+    "a missing-value level leaves the interval it has": (
+        "q3_regime_sensitivity",
+        _change_rows(
+            {**WITHOUT_BASQUES, "predictor": "weather", "level": "unknown"},
+            within_full_interval=False,
+        ),
+        "the missing-value levels that have an interval in the regression for a death stay inside",
+    ),
+    "another missing-value level moves most": (
+        "q3_regime_sensitivity",
+        _change_rows(
+            {**WITHOUT_BASQUES, "predictor": "crash_type", "level": "not read"},
+            odds_ratio_without=9.0,
+            ratio_without_to_full=9.0,
+        ),
+        "of the others the weather 'not specified' without Madrid city's early records moves most",
+    ),
+    "a location with deaths in many provinces has no interval": (
+        "q3_location_contrasts",
+        _change_rows(
+            {"outcome": "serious", "zone": "interurban road", "road": "motorway"}, **NO_INTERVAL
+        ),
+        "the locations without an interval, in either regression, are those whose crashes with the",
+    ),
+    "a location with deaths in few provinces has an interval": (
+        "q3_location_contrasts",
+        _change_rows(
+            {"outcome": "fatal", "zone": "urban crossing", "road": "urban street"},
+            or_low=1.21,
+            or_high=2.83,
+        ),
+        "the locations without an interval, in either regression, are those whose crashes with the",
+    ),
+    "the Catalan level has an interval": (
+        "q3_model_coefficients",
+        _change_rows(
+            {"outcome": "fatal", "predictor": "lighting", "level": "not read"},
+            or_low=0.51,
+            or_high=0.90,
+        ),
+        "neither it nor the level that marks Barcelona city's crash type has an interval",
+    ),
+    "the lighting read as recorded has an interval": (
+        "q3_city_year_sensitivity",
+        _change_rows(
+            {"outcome": "fatal", "predictor": "lighting", "level": "not specified"},
+            or_low_as_recorded=0.13,
+            or_high_as_recorded=1.36,
+        ),
+        "the lighting's 'not specified' is a level of the regressions without an interval",
+    ),
+    "the flag as published is fitted on another period than the page's": (
+        "q3_junction_sensitivity",
+        _change_rows({"outcome": "fatal", "fit": "from break"}, first_year=2024),
+        "the page sets it over every year beside its own period's",
+    ),
+    "the fit from the break gives another odds ratio than the period's": (
+        "q3_junction_sensitivity",
+        _change_rows(
+            {"outcome": "fatal", "fit": "from break", "treatment": "flip"}, odds_ratio=0.71
+        ),
+        "the page sets it over every year beside its own period's",
+    ),
+}
+
+
+@pytest.mark.parametrize("broken", BROKEN_INTERVALS)
+def test_a_statement_on_an_interval_the_tables_no_longer_support_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch, broken: str
+) -> None:
+    from dgt_stats.site import severity
+
+    name, change, message = BROKEN_INTERVALS[broken]
+    for module in (severity, site_numbers):
+        _mutated_table(monkeypatch, module, name, change)
+    with pytest.raises(ValueError, match=re.escape(message)):
+        severity._facts()
+
+
+def test_an_odds_ratio_is_never_quoted_with_an_empty_interval() -> None:
+    from dgt_stats.site import severity
+
+    assert severity._ci(2.0, 1.5, 2.5) == severity._ci_if_any(2.0, 1.5, 2.5) == "2.00 (1.50–2.50)"
+    assert severity._ci_if_any(2.0, np.nan, np.nan) == "2.00 (no interval)"
+    row = pd.Series({"odds_ratio": 2.0, "or_low": np.nan, "or_high": np.nan})
+    ratio = pd.Series({"ratio": 2.0, "ratio_low": 1.5, "ratio_high": np.nan})
+    for quoted in (
+        lambda: severity._ci(2.0, np.nan, 2.5),
+        lambda: severity._ci_of(row),
+        lambda: severity._interval(row),
+        lambda: severity._ratio_ci(ratio),
+    ):
+        with pytest.raises(ValueError, match="an interval it does not have"):
+            quoted()
+
+
+def test_an_empty_flag_is_not_an_odds_ratio_outside_its_interval(tmp_path: Path) -> None:
+    from dgt_stats.site import severity
+
+    # As the tables are read: a flag column with an empty cell holds True, False and a missing
+    # value, which is neither.
+    path = tmp_path / "flags.csv"
+    path.write_text("level,within_full_interval\na,True\nb,False\nc,\n", encoding="utf-8")
+    assert list(severity._leaves(pd.read_csv(path)).level) == ["b"]
+    path.write_text("level,within_full_interval\na,True\nb,False\n", encoding="utf-8")
+    assert list(severity._leaves(pd.read_csv(path)).level) == ["b"]
+
+
+def test_the_note_on_the_rows_without_an_interval_follows_their_number() -> None:
+    from dgt_stats import models
+    from dgt_stats.site import severity
+
+    rows = pd.DataFrame(
+        {
+            "zone": ["street", "urban crossing"],
+            "road": ["other road", "autovía"],
+            "events": [26, 1],
+            "provinces_with_events": [10, 1],
+        }
+    )
+    limit = f"too few provinces (fewer than {models.MIN_EVENT_PROVINCES}) for one clustered by"
+    assert severity._thin_note(rows.iloc[:0]) == ""
+    assert severity._thin_note(rows.iloc[1:]) == (
+        f" One row has no interval: its crashes with a death come from {limit} province to be "
+        "reliable, one in one province for “urban crossing, dual carriageway”."
+    )
+    assert severity._thin_note(rows) == (
+        f" Two rows have no interval: their crashes with a death come from {limit} province to be "
+        "reliable, 26 in 10 provinces for “street, other road” and one in one for “urban "
+        "crossing, dual carriageway”."
+    )
+
+
 def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None:
     captions = site.read_captions()
     refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
@@ -3948,6 +4227,16 @@ def test_the_forest_caption_notes_the_level_held_by_one_set_of_records() -> None
         zip(held.regime, held.level, strict=True)
     )
     caption = captions["s1_forest_fatal"]
+    # A circumstance without an interval is drawn as its marker alone, and the caption says why.
+    drawn = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
+    drawn = drawn[(drawn.outcome == "fatal") & (drawn.predictor != "year")]
+    drawn = drawn[drawn.odds_ratio.notna() & ~drawn.is_nuisance.astype(bool)]
+    alone = drawn[drawn.or_low.isna()]
+    assert list(alone.level) == ["urban motorway or dual carriageway"]
+    assert (
+        f"with 95% intervals (none for “{alone.iloc[0].level}”, whose fatal crashes come from too "
+        "few provinces)" in caption
+    )
     # Zone and road type are drawn as two terms, whose sum does not describe every location: the
     # severity page's Table 1 reads each location on its own crashes.
     assert (
@@ -4486,8 +4775,17 @@ def test_the_notes_give_the_odds_ratios_fitted_on_each_period(built: Path) -> No
     assert earlier.ratio_to_before.isna().all()
     later = periods[(periods.period == models.PERIODS[1]) & ~periods.is_nuisance.astype(bool)]
     assert later.ratio_to_before.notna().all()
-    assert (later.ratio_to_before_low < later.ratio_to_before).all()
-    assert (later.ratio_to_before < later.ratio_to_before_high).all()
+    # The change has an interval and a p-value where both periods' odds ratios have an interval.
+    before = periods[periods.period == models.PERIODS[0]].set_index(
+        ["outcome", "scope", "predictor", "level"]
+    )
+    before = before.reindex(pd.MultiIndex.from_frame(later[before.index.names]))
+    both = later.or_low.notna() & before.or_low.notna().to_numpy()
+    assert both.any() and not both.all()
+    for column in ("ratio_to_before_low", "ratio_to_before_high", "p_value_change"):
+        assert (later[column].notna() == both).all(), column
+    assert (later.ratio_to_before_low < later.ratio_to_before)[both].all()
+    assert (later.ratio_to_before < later.ratio_to_before_high)[both].all()
     # Each location comes from the periods refitted with zone and road type as one factor, so it
     # rests on its own crashes: none repeats a zone or road-type term of its period and scope, as
     # one on the reference zone or road type would if read off the main-effects fits, and each
@@ -4544,8 +4842,8 @@ def test_the_notes_give_the_odds_ratios_fitted_on_each_period(built: Path) -> No
     ].copy()
     moved["p_holm"] = multipletests(moved.p_value_change.to_numpy(), method="holm")[1]
     assert (
-        f"Allowing for the {len(moved)} recorded circumstances and locations compared "
-        "(Holm's method)" in notes
+        f"Allowing for the {len(moved)} recorded circumstances and locations with an interval in "
+        "both periods (Holm's method)" in notes
     )
     beyond = moved[moved.p_holm < severity.PERIOD_ALPHA]
     if beyond.empty:
@@ -4768,7 +5066,8 @@ def test_the_basque_other_overturn_and_fall_codes_are_disclosed(built: Path) -> 
         & ~refits.is_nuisance.astype(bool)
     ]
     move = float((basque.ratio_without_to_full - 1).abs().max())
-    assert 0 < move < 0.1 and basque.within_full_interval.astype(bool).all()
+    # Every crash type has an interval in the full model, so every flag is True, none empty.
+    assert 0 < move < 0.1 and basque.within_full_interval.eq(True).all()
     fatal = basque[basque.outcome.eq("fatal")].set_index("level")
     run_off, fall = fatal.loc["run-off or overturn"], fatal.loc["fall"]
     assert (

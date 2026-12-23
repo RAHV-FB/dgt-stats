@@ -1583,7 +1583,7 @@ def _regional_breaks() -> str:
             and features.CATALAN_FALL_CODE == dgt_coding.OVERTURN_CODE
             and set(basque_refit.outcome) == set(features.OUTCOMES)
             and {"run-off or overturn", "fall"} <= set(basque_types.index)
-            and bool(basque_refit.within_full_interval.astype(bool).all()),
+            and bool(basque_refit.within_full_interval.eq(True).all()),
             "the Basque Country's highest later shares of the weather and surface 'unknown' are "
             "in one year, which one city's block of records left unread makes: without it, that "
             "year's shares are below another later year's": len(peak_years) == 1

@@ -210,7 +210,14 @@ LOG_POISSON = Interval(
     "the approximation to a ratio of two Poisson counts, which allows for chance in the counts "
     "alone",
 )
-CLUSTERED = Interval("95% Wald interval", "standard errors clustered by province")
+# The intervals of the DGT association model's odds ratios, and the levels it gives none
+# (``models.MIN_EVENT_PROVINCES``).
+CLUSTERED = Interval(
+    "95% Wald interval",
+    "standard errors clustered by province, reliable only over many provinces, so empty for a "
+    "level whose crashes with the outcome come from fewer than "
+    f"{models.MIN_EVENT_PROVINCES} provinces",
+)
 CROSSED = Interval(
     "95% sampling interval",
     "the 2.5th and 97.5th percentiles over the travel surveys' bootstrap replicates crossed with "
@@ -351,17 +358,32 @@ _ODDS_COLUMNS = {
     "level": "The predictor's level.",
     "log_odds": "The level's coefficient: log odds ratio against the predictor's reference "
     "level, adjusted for the other predictors.",
-    "se": "Standard error of log_odds, clustered by province.",
+    "se": "Standard error of log_odds, clustered by province; empty where the level has no "
+    "interval.",
     "odds_ratio": "exp(log_odds): the odds of the outcome at this level against the reference "
     "level, other predictors held equal. An association, not an effect.",
     "or_low": CLUSTERED.low("odds_ratio"),
     "or_high": CLUSTERED.high("odds_ratio"),
 }
 
+# The rows a table built from the model's fits keeps for the levels a fit leaves out
+# (``models.fit_severity``).
+_LEFT_OUT = (
+    "A level the fit leaves out keeps its row with the estimate empty: one whose crashes all have "
+    "the outcome or all lack it (they count with the reference level), or one that marks the same "
+    "crashes as levels of other predictors (whose estimates carry them)."
+)
+
 # The odds ratio where the table has no log odds beside it.
 _ODDS_RATIO = (
     "The level's odds ratio against the predictor's reference level, other predictors held "
     "equal. An association, not an effect."
+)
+
+# Whether a refit without one set of records leaves the full model's interval (``models._within``).
+_WITHIN_FULL = (
+    "True when odds_ratio_without lies within the full model's interval, False when it does not or "
+    "the refit does not estimate it, and empty where the full model gives no interval."
 )
 
 _LOCATION_COLUMNS = {
@@ -375,7 +397,7 @@ _LOCATION_COLUMNS = {
     "observed_share": "Of them, the share with the outcome (0 to 1).",
     "events": "Crashes at this location with the outcome.",
     "provinces_with_events": "Provinces with at least one such crash: the clusters the "
-    "location's interval rests on.",
+    f"location's interval rests on. With fewer than {models.MIN_EVENT_PROVINCES} it has none.",
     "largest_province": "INE code of the province with most of the location's crashes.",
     "largest_province_share": "That province's share of the location's crashes (0 to 1).",
     "log_odds": "Log odds ratio of the location against the reference: the coefficient of its "
@@ -383,7 +405,7 @@ _LOCATION_COLUMNS = {
     f"combination with at least {features.MIN_LEVEL_CRASHES:,} crashes, the others pooled in one "
     "level that is fitted but not reported) in place of their two terms, every other predictor as "
     "before, so that it rests on the location's own crashes.",
-    "se": "Standard error of log_odds (clustered).",
+    "se": "Standard error of log_odds (clustered); empty where the location has no interval.",
     "odds_ratio": "exp(log_odds): the odds of the outcome at this location against an urban "
     "street, other predictors held equal.",
     "or_low": _ODDS_COLUMNS["or_low"],
@@ -2121,12 +2143,13 @@ TABLES: dict[str, Table] = {
         f"Odds ratios of the association model of DGT's injury crashes, {_DGT_YEARS}: a logistic "
         "regression of whether a crash was fatal, or serious, on its recorded circumstances, "
         "with standard errors clustered by province. One row per outcome, predictor and level; "
-        "the reference levels have odds ratio 1.",
+        f"the reference levels have odds ratio 1. {_LEFT_OUT}",
         ("dgt",),
         {
             **_ODDS_COLUMNS,
             "is_reference": "True for the predictor's reference level.",
-            "p_value": "Two-sided p-value of log_odds (clustered).",
+            "p_value": "Two-sided p-value of log_odds (clustered); empty where the level has no "
+            "interval.",
             "crashes": "Crashes at the level.",
             "observed_share": "Of them, the share with the outcome (0 to 1).",
             "n": "Crashes the model is fitted on.",
@@ -2148,7 +2171,8 @@ TABLES: dict[str, Table] = {
             "coefficients in the association model (exp of the sum), each estimated from every "
             "location that shares the zone or the road type: not the location's own odds ratio.",
             "or_low_terms": "Lower end of the 95% Wald interval of odds_ratio_terms, from the "
-            "clustered covariance of the two coefficients.",
+            "clustered covariance of the two coefficients; empty where the model gives either of "
+            "them no interval.",
             "or_high_terms": "Upper end of that interval.",
         },
     ),
@@ -2175,15 +2199,20 @@ TABLES: dict[str, Table] = {
         "2025 records code as urban crossings with the road type of a street, and whose zone the "
         "study reads as interurban (dgt_coding.rondes_coded_urban): the only interurban crashes "
         "with that road type, none of them with a death. "
-        "Each level is set against the level in reference: the full model's reference level, "
-        "except the road types on interurban roads, set against conventional roads.",
+        "Each level is set against the crashes at the levels in reference: the full model's "
+        "reference level (for the road types on interurban roads, conventional roads) and any "
+        f"level whose crashes count with it. {_LEFT_OUT}",
         ("dgt",),
         {
             **_ODDS_COLUMNS,
             "stratum": "street or interurban road.",
-            "reference": "The level of the predictor that the odds ratio is set against.",
+            "reference": "The levels whose crashes the odds ratio is set against, separated by "
+            "semicolons: the predictor's reference level and each level the fit leaves out because "
+            "its crashes all have the outcome or all lack it. Such a level's own row, empty, "
+            "names it too.",
             "is_reference": "Always False: the reference levels are left out.",
-            "p_value": "Two-sided p-value of log_odds (clustered).",
+            "p_value": "Two-sided p-value of log_odds (clustered); empty where the level has no "
+            "interval.",
             "crashes": "Crashes of the stratum's fit at the level.",
             "is_nuisance": "True for a level that records a missing value.",
             "n": "Crashes of the stratum's fit: the stratum's crashes less those left out.",
@@ -2240,7 +2269,8 @@ TABLES: dict[str, Table] = {
         f"{models.JUNCTION_RECODING_YEAR}, the first year whose Catalan junction flag the model "
         "reads the other way round, and on the years from it, on all provinces and without the "
         "four Catalan provinces, with how each odds ratio moves from the first period to the "
-        "second. One row per outcome, scope, term (year terms left out) or location, and period.",
+        "second. One row per outcome, scope, term (year terms left out) or location, and period. "
+        f"{_LEFT_OUT}",
         ("dgt",),
         {
             "outcome": _OUTCOME,
@@ -2272,17 +2302,17 @@ TABLES: dict[str, Table] = {
             "or_low": CLUSTERED.low("odds_ratio"),
             "or_high": CLUSTERED.high("odds_ratio"),
             "ratio_to_before": "On the rows of the later period: odds_ratio ÷ the same level's "
-            "odds ratio before the break; empty on the earlier period's rows and for a level the "
-            "earlier fit does not estimate. On a zone or road-type row neither it nor "
+            "odds ratio before the break; empty on the earlier period's rows and for a level that "
+            "either fit does not estimate. On a zone or road-type row neither it nor "
             "p_value_change is read on its own: the two terms describe a location only together "
             "and can trade places between the fits, a zone term falling as the road-type terms "
             "rise; the location rows give how each location moves.",
             "ratio_to_before_low": "Lower end of the 95% Wald interval of ratio_to_before, from "
             "the two fits' covariances and the covariance between them, standard errors clustered "
-            "by province.",
+            "by province; empty where the level has no interval in one of the periods.",
             "ratio_to_before_high": "Upper end of that interval.",
             "p_value_change": "Two-sided p-value of the difference of the two log odds ratios "
-            "(clustered).",
+            "(clustered); empty where the ratio has no interval.",
         },
     ),
     "q3_regime_sensitivity": Table(
@@ -2290,7 +2320,7 @@ TABLES: dict[str, Table] = {
         "set of records that codes some fields its own way (models.REGIMES: "
         f"{_REGIMES}), the Catalan provinces' records among them because they fill some fields "
         "in according to the outcome. One row per set of records, outcome, predictor and level "
-        "(year terms left out).",
+        f"(year terms left out). {_LEFT_OUT}",
         ("dgt",),
         {
             "regime": "The key of the set of records left out of the refit.",
@@ -2308,8 +2338,7 @@ TABLES: dict[str, Table] = {
             "n": "Crashes of the full model.",
             "n_without": "Crashes of the refit.",
             "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio.",
-            "within_full_interval": "True when odds_ratio_without lies within the full model's "
-            "interval.",
+            "within_full_interval": _WITHIN_FULL,
         },
     ),
     "q3_regime_locations": Table(
@@ -2339,8 +2368,7 @@ TABLES: dict[str, Table] = {
             "or_low_without": CLUSTERED.low("odds_ratio_without"),
             "or_high_without": CLUSTERED.high("odds_ratio_without"),
             "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio.",
-            "within_full_interval": "True when odds_ratio_without lies within the full model's "
-            "interval.",
+            "within_full_interval": _WITHIN_FULL,
         },
     ),
     "q3_level_ratios": Table(
@@ -2362,7 +2390,8 @@ TABLES: dict[str, Table] = {
             "ratio": "odds_ratio_level ÷ odds_ratio_against: how many times the odds of the "
             "outcome at level are those at against, other predictors held equal.",
             "ratio_low": "Lower end of the 95% Wald interval of ratio, from the difference of "
-            "the two log odds ratios and their covariance, standard errors clustered by province.",
+            "the two log odds ratios and their covariance, standard errors clustered by province; "
+            "empty where either level has no interval.",
             "ratio_high": "Upper end of that interval.",
             "p_value": "Two-sided p-value of the difference of the two log odds ratios "
             "(clustered).",
@@ -2406,6 +2435,9 @@ TABLES: dict[str, Table] = {
             "those fields add, their outcome-filled recording included.",
             "levels_merged_on_training_years": "Levels too small on the years fitted, merged "
             "into their reference.",
+            "levels_left_out_on_training_years": "Levels the fit on those years leaves out: those "
+            "whose crashes there all have the outcome or all lack it, and those that mark the same "
+            "crashes as levels of other predictors.",
         },
     ),
     "q3_calibration": Table(
@@ -2486,7 +2518,7 @@ TABLES: dict[str, Table] = {
         "Every odds ratio of the association model beside the same model with the fields it "
         "leaves unread in some city-years (not_read in q3_city_year_recording) read as recorded "
         "there instead. One row per outcome and level (year terms and reference levels left "
-        "out); a level only one of the two fits has keeps the other side empty.",
+        "out); a level that one of the two fits lacks or leaves out keeps that side empty.",
         ("dgt",),
         {
             "outcome": _OUTCOME,
@@ -2506,7 +2538,8 @@ TABLES: dict[str, Table] = {
             "crashes_as_recorded": "Crashes at the level with the fields read as recorded.",
             "ratio_as_recorded_to_model": "odds_ratio_as_recorded ÷ odds_ratio.",
             "within_model_interval": "True when odds_ratio_as_recorded lies within the model's "
-            "interval.",
+            "interval, False when it does not or the reading as recorded lacks the level, and "
+            "empty where the model gives the level no interval.",
         },
     ),
     "q3_outcome_recording": Table(

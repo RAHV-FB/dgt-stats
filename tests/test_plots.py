@@ -417,6 +417,46 @@ def test_forest_and_calibration(tmp_path: Path) -> None:
     _svg_ok(plots.calibration(cal, "predicted", "observed", tmp_path / "cal.svg", "Cal", "outcome"))
 
 
+def test_a_level_without_an_interval_is_drawn_as_its_marker_and_labelled_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    drawn = _capture_axes(monkeypatch)
+    # A marker alone looks like an interval too narrow to see, so the row's label says it has none;
+    # a reference level never has one, and says nothing.
+    frame = pd.DataFrame(
+        {
+            "predictor": ["Zone"] * 3,
+            "level": ["street", "interurban", "crossing"],
+            "odds_ratio": [1.0, 2.5, 1.3],
+            "or_low": [float("nan"), 2.2, float("nan")],
+            "or_high": [float("nan"), 2.9, float("nan")],
+            "is_reference": [True, False, False],
+        }
+    )
+    out = plots.forest(
+        frame,
+        "predictor",
+        "level",
+        "odds_ratio",
+        "or_low",
+        "or_high",
+        tmp_path / "forest.svg",
+        "Forest",
+        reference_flag="is_reference",
+    )
+    _svg_ok(out)
+    paths = re.findall(r'\bd="([^"]*)"', out.read_text(encoding="utf-8"))
+    assert paths and not any("nan" in path.lower() for path in paths)
+    axis = drawn[0][0]
+    labels = [label.get_text().strip() for label in axis.get_yticklabels()]
+    assert labels == ["Zone", "street", "interurban", "crossing (no interval)"]
+    # One marker a row at its odds ratio, and a whisker only on the row with an interval.
+    markers = [line.get_xdata()[0] for line in axis.get_lines() if line.get_marker() != "None"]
+    assert markers == [1.0, 2.5, 1.3]
+    whiskers = [segment[:, 0].tolist() for c in axis.collections for segment in c.get_segments()]
+    assert whiskers == [[1.0, 1.0], [2.2, 2.9], [1.3, 1.3]]
+
+
 def test_dot_interval_panels_and_slope(tmp_path: Path) -> None:
     frame = pd.DataFrame(
         {
@@ -1089,3 +1129,14 @@ def test_the_forest_plot_names_road_types_in_english(
     # The page and its tables call DGT's autovía a dual carriageway; so does the chart.
     assert "dual carriageway" in labels
     assert not any("autov" in label.lower() for label in labels)
+    # The circumstances whose odds ratio has no interval say so, and no other row does.
+    table = summaries.read_model_table("q3_model_coefficients")
+    alone = table[
+        (table.outcome == "fatal")
+        & ~table.is_nuisance.astype(bool)
+        & table.odds_ratio.notna()
+        & table.or_low.isna()
+    ]
+    said = [label for label in labels if label.endswith("(no interval)")]
+    assert said == [f"{level} (no interval)" for level in alone.level]
+    assert said == ["urban motorway or dual carriageway (no interval)"]

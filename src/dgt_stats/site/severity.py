@@ -103,9 +103,6 @@ DAYLIGHT_GAP = 0.01
 # The fields the page and its notes name as filled in according to the outcome in the Catalan
 # records, each with its evidence below; the regressions leave them and the weather unread there.
 NAMED_OUTCOME_FIELDS = {"lighting", "surface", "alignment"}
-# A Table 1 row whose crashes with a death come from fewer provinces than this gets a note under the
-# table: an interval clustered by province rests on too few of them to be reliable.
-MIN_EVENT_PROVINCES = 20
 # A Table 1 row read off the sum of its zone and road-type terms gives the product of their odds
 # ratios in ``q3_model_coefficients`` to within this relative difference: the tables' six
 # significant figures put the product of two rounded odds ratios within 1.5e-5 of the rounded sum.
@@ -146,8 +143,17 @@ TITLES = dict(ALL_PAGES)
 NOTES = "severity-method"
 
 
+def _bounds(low: float, high: float) -> str:
+    """A 95% interval as printed: '0.65–0.73'. The regressions give none to a level with the
+    outcome in fewer than ``models.MIN_EVENT_PROVINCES`` provinces, and a sentence that quotes one
+    must say so: the build stops rather than print an empty interval."""
+    if math.isnan(low) or math.isnan(high):
+        raise ValueError("severity page: an odds ratio is quoted with an interval it does not have")
+    return f"{low:.2f}–{high:.2f}"
+
+
 def _ci(odds: float, low: float, high: float) -> str:
-    return f"{odds:.2f} ({low:.2f}–{high:.2f})"
+    return f"{odds:.2f} ({_bounds(low, high)})"
 
 
 def _ci_of(row: pd.Series) -> str:
@@ -155,8 +161,15 @@ def _ci_of(row: pd.Series) -> str:
     return _ci(float(row.odds_ratio), float(row.or_low), float(row.or_high))
 
 
+def _ci_if_any(odds: float, low: float, high: float) -> str:
+    """An odds ratio with its 95% interval, or saying that it has none: '2.95 (no interval)'."""
+    if math.isnan(low) and math.isnan(high):
+        return f"{odds:.2f} (no interval)"
+    return _ci(odds, low, high)
+
+
 def _interval(row: pd.Series) -> str:
-    return f"{float(row.or_low):.2f}–{float(row.or_high):.2f}"
+    return _bounds(float(row.or_low), float(row.or_high))
 
 
 def _ratio_ci(row: pd.Series) -> str:
@@ -164,17 +177,20 @@ def _ratio_ci(row: pd.Series) -> str:
     '0.34 times the pedestrian's, 95% interval 0.27–0.43'."""
     return (
         f"{float(row.ratio):.2f} times the pedestrian's, 95% interval "
-        f"{float(row.ratio_low):.2f}–{float(row.ratio_high):.2f}"
+        f"{_bounds(float(row.ratio_low), float(row.ratio_high))}"
     )
 
 
-def _as_recorded(row: pd.Series) -> tuple[float, float, float]:
-    """An odds ratio of ``q3_city_year_sensitivity`` read as recorded, with its interval."""
-    return (
-        float(row.odds_ratio_as_recorded),
-        float(row.or_low_as_recorded),
-        float(row.or_high_as_recorded),
-    )
+def _leaves(rows: pd.DataFrame) -> pd.DataFrame:
+    """The rows of a refit whose odds ratio lies outside the full model's interval, or that the
+    refit does not estimate. A level without an interval has none to leave: its flag is empty."""
+    return rows[rows.within_full_interval.eq(False)]
+
+
+def _circumstance(row: pd.Series) -> str:
+    """A term of ``q3_model_coefficients`` indexed by predictor and level, as the text names it:
+    'the crash type “head-on collision”'."""
+    return f"the {str(row.predictor_label).lower()} “{_level(row.name[1])}”"  # type: ignore[index]
 
 
 def _share_below_all(share: float) -> str:
@@ -249,8 +265,10 @@ def _shares_with_gap(observed: float, predicted: float) -> tuple[str, str]:
 
 
 def _ci_without(row: pd.Series) -> str:
-    """The refit's odds ratio with its interval."""
-    return _ci(float(row.odds_ratio_without), float(row.or_low_without), float(row.or_high_without))
+    """The refit's odds ratio with its interval, if it has one."""
+    return _ci_if_any(
+        float(row.odds_ratio_without), float(row.or_low_without), float(row.or_high_without)
+    )
 
 
 def _location_name(row: object) -> str:
@@ -261,31 +279,25 @@ def _location_name(row: object) -> str:
 
 
 def _thin_note(rows: pd.DataFrame) -> str:
-    """The sentence under Table 1 on its rows whose crashes with a death come from too few
-    provinces for an interval clustered by province to be reliable: 'Three rows rest on few
-    provinces: “a, b” on 26 crashes with a death in 10 provinces, “c, d” on 13 in four and ...'."""
+    """The sentence under Table 1 on its rows without an interval, whose crashes with a death come
+    from too few provinces for one clustered by province to be reliable: 'Three rows have no
+    interval: their crashes with a death come from too few provinces (fewer than 20) for ...: 26 in
+    10 provinces for “a, b”, 13 in four for “c, d” and ...'."""
     if rows.empty:
         return ""
-    first = rows.iloc[0]
-    deaths, places = _count(int(first.events)), _count(int(first.provinces_with_events))
-    if len(rows) == 1:
-        return (
-            f" The row {_location_name(first)} rests on {deaths} crashes with a death in "
-            f"{places} provinces: too few provinces for an interval clustered by province to be "
-            "reliable."
-        )
-    rest = [
-        f"{_location_name(row)} on {_count(int(row.events))} in "
-        f"{_count(int(row.provinces_with_events))}"
-        for row in rows.iloc[1:].itertuples()
+    held = [
+        (_count(int(row.events)), int(row.provinces_with_events), _location_name(row))
+        for row in rows.itertuples()
     ]
+    provinces = "province" if held[0][1] == 1 else "provinces"
+    named = [f"{held[0][0]} in {_count(held[0][1])} {provinces} for {held[0][2]}"]
+    named += [f"{events} in {_count(places)} for {name}" for events, places, name in held[1:]]
+    one = len(rows) == 1
     return (
-        f" {_count(len(rows)).capitalize()} rows rest on few provinces: "
-        + _join(
-            [f"{_location_name(first)} on {deaths} crashes with a death in {places} provinces"]
-            + rest
-        )
-        + ", too few for intervals clustered by province to be reliable."
+        f" {'One row has' if one else f'{_count(len(rows)).capitalize()} rows have'} no "
+        f"interval: {'its' if one else 'their'} crashes with a death come from too few provinces "
+        f"(fewer than {_count(models.MIN_EVENT_PROVINCES)}) for one clustered by province to be "
+        f"reliable, {_join(named)}."
     )
 
 
@@ -490,7 +502,7 @@ def _facts() -> SimpleNamespace:
     gone_levels = recorded_levels.pivot_table(
         index=["predictor", "predictor_label", "level"],
         columns="outcome",
-        values=["odds_ratio_as_recorded", "or_low_as_recorded", "or_high_as_recorded"],
+        values="odds_ratio_as_recorded",
     )
     gone_lighting = as_recorded[
         (as_recorded.predictor == "lighting") & (as_recorded.level == features.NOT_SPECIFIED)
@@ -533,32 +545,35 @@ def _facts() -> SimpleNamespace:
         read_table("dgt_audit_place_coding"), fall_coding
     )["barcelona_city"]["falls_by_outcome"]
 
-    # The refits without each recording regime: the terms of the regression for a death that
-    # leave their interval, and the levels and Table 1 rows that rest mostly on one regime.
+    # The refits without each recording regime: how far the terms of the regression for a death
+    # move, and the levels and Table 1 rows that rest mostly on one regime.
     refit_terms = refits[~refits.is_nuisance.astype(bool)]
-    left_interval = refit_terms[~refit_terms.within_full_interval.astype(bool)]
     other_regimes = [key for key in REGIME_COLUMNS if key != "catalonia"]
+
+    def by_move(rows: pd.DataFrame) -> pd.DataFrame:
+        """Refitted rows by how far their odds ratio moves, the furthest first."""
+        moves = rows.ratio_without_to_full.map(math.log, na_action="ignore").abs()
+        return rows.loc[moves.sort_values(ascending=False).index]
+
     other_terms = refit_terms[refit_terms.regime.isin(other_regimes)]
-    other_moves = other_terms.reindex(
-        (other_terms.ratio_without_to_full - 1).abs().sort_values(ascending=False).index
-    )
+    other_moves = by_move(other_terms)
+    without_interval = other_terms[other_terms.or_low.isna()]
     # The missing-value levels of the regression for a death, which it fits but never reads as an
-    # effect, that leave their interval or are not estimated without one of the regimes outside
-    # Catalonia. The levels that mark a field not read are left aside: a refit without a set of
-    # records takes their crashes out with it.
+    # effect, without the regimes outside Catalonia: those with an interval, which they can be set
+    # against, and the others, a level the full model leaves out aside.
     other_nuisance = refits[
         refits.is_nuisance.astype(bool)
         & refits.regime.isin(other_regimes)
-        & ~refits.level.isin(features.NOT_READ_LEVELS)
+        & refits.odds_ratio.notna()
     ]
-    nuisance_moves = other_nuisance[~other_nuisance.within_full_interval.astype(bool)]
-    # The zone and road type contrasts of either regression that leave their interval without one
-    # of the regimes outside Catalonia.
+    nuisance_assessed = other_nuisance[other_nuisance.or_low.notna()]
+    nuisance_unassessed = by_move(other_nuisance[other_nuisance.or_low.isna()])
+    # The zone and road type contrasts of either regression without the same regimes: those that
+    # leave their interval, and those with no interval to leave.
     all_regime_locations = read_table("q3_regime_locations")
-    location_moves = all_regime_locations[
-        all_regime_locations.regime.isin(other_regimes)
-        & ~all_regime_locations.within_full_interval.astype(bool)
-    ]
+    other_locations = all_regime_locations[all_regime_locations.regime.isin(other_regimes)]
+    location_moves = _leaves(other_locations)
+    locations_unassessed = by_move(other_locations[other_locations.or_low.isna()])
     regime_share = 1 - refit_terms.crashes_without / refit_terms.crashes
     concentrated_levels = refit_terms[regime_share > MAX_REGIME_SHARE].assign(
         regime_share=regime_share
@@ -566,9 +581,12 @@ def _facts() -> SimpleNamespace:
     regime_names = dict(zip(refits.regime, refits.regime_label, strict=False))
     kept = sensitivity[~sensitivity.is_nuisance.astype(bool)]
     # How many full-model odds ratios lie inside the interval of the refit without Catalonia
-    # (the symmetric comparison), and the largest moves.
+    # (the symmetric comparison), of the terms the refit gives one, and the largest moves.
+    kept_with_interval = kept[kept.or_low_without.notna()]
     full_inside = int(
-        ((kept.odds_ratio >= kept.or_low_without) & (kept.odds_ratio <= kept.or_high_without)).sum()
+        kept_with_interval.odds_ratio.between(
+            kept_with_interval.or_low_without, kept_with_interval.or_high_without
+        ).sum()
     )
     largest = kept.loc[(kept.ratio_without_to_full - 1).abs().sort_values(ascending=False).index]
     biggest_moves = largest.head(3)
@@ -651,15 +669,19 @@ def _facts() -> SimpleNamespace:
     interurban_locations = shown_locations[shown_locations.zone == "interurban road"]
     crossings = place(shown_locations, "urban crossing", "conventional")
     crossing = crossings.iloc[0]
-    # The rows whose crashes with a death come from too few provinces for a clustered interval.
-    thin = shown_locations[shown_locations.provinces_with_events < MIN_EVENT_PROVINCES]
+    # The rows without an interval, whose crashes with a death come from too few provinces for one.
+    thin = shown_locations[shown_locations.or_low.isna()]
     # The same locations as the sum of their zone and road-type terms in the model, the terms of
-    # the page's chart, and the rows where the two readings lie outside each other's interval.
+    # the page's chart: the rows where one reading lies outside the interval of the other, and
+    # those where neither has an interval to be set against.
     apart = shown_locations[
-        ~shown_locations.odds_ratio.between(
-            shown_locations.or_low_terms, shown_locations.or_high_terms
-        )
-        | ~shown_locations.odds_ratio_terms.between(shown_locations.or_low, shown_locations.or_high)
+        shown_locations.odds_ratio.lt(shown_locations.or_low_terms)
+        | shown_locations.odds_ratio.gt(shown_locations.or_high_terms)
+        | shown_locations.odds_ratio_terms.lt(shown_locations.or_low)
+        | shown_locations.odds_ratio_terms.gt(shown_locations.or_high)
+    ]
+    not_compared = shown_locations[
+        shown_locations.or_low.isna() & shown_locations.or_low_terms.isna()
     ]
     # Every row of Table 1, either outcome, beside the product of its zone's and its road type's
     # odds ratios in the model: ``odds_ratio_terms`` must be that product, and a row that gives it
@@ -787,8 +809,10 @@ def _facts() -> SimpleNamespace:
         abs(math.log(float(row.odds_ratio))) for row in (head_on, pedestrian, conventional)
     )
     reference_crash = str(features.PREDICTORS["crash_type"]["levels"][0])  # type: ignore[index]
-    # The strongest single term after the two crash types, outside zone and road type.
-    next_term = single.iloc[2]
+    # The lowest and the highest odds ratio of the other single terms outside zone and road type.
+    # No term is ranked against another: several lie as far from 1 as each other within chance.
+    other_single = single.iloc[2:].sort_values("odds_ratio")
+    lowest_single, highest_single = other_single.iloc[0], other_single.iloc[-1]
 
     # Illustrative crash profiles, with DGT's Spanish road-type name in English.
     profiles = read_table("q3_profiles")
@@ -890,8 +914,7 @@ def _facts() -> SimpleNamespace:
     regime_sizes = (
         refits.drop_duplicates("regime").set_index("regime").eval("n - n_without").astype(int)
     )
-    catalan_terms = refit_terms[refit_terms.regime == "catalonia"]
-    catalan_outside = catalan_terms[~catalan_terms.within_full_interval.astype(bool)]
+    catalan_outside = _leaves(refit_terms[refit_terms.regime == "catalonia"])
     madrid_zone = refit_terms.set_index(["regime", "predictor", "level"]).loc[
         ("madrid_city_2016_2018", "zone", "urban motorway or dual carriageway")
     ]
@@ -963,6 +986,10 @@ def _facts() -> SimpleNamespace:
         and bool((not_read.crashes == not_read.crashes_catalonia).all())
         and set(not_read.crashes) == {n_excluded},
         "the regression estimates one coefficient for the not-read levels": len(unread) == 1,
+        "neither it nor the level that marks Barcelona city's crash type has an interval, their "
+        "crashes lying in too few provinces": bool(
+            unread.or_low.isna().all() and city_unread.or_low.isna().all()
+        ),
         "the regressions read every crash of the records but those with placeholders": int(
             numbers["n"]
         )
@@ -992,17 +1019,22 @@ def _facts() -> SimpleNamespace:
         == fall_coding.province.nunique() * len(falls_years)
         and bool(falls_compared.falls_match.astype(bool).all()),
         "the odds ratio of every recorded circumstance in the regression for a death stays inside "
-        "its interval without the Basque Country, Madrid city's early records or Andalusia's": (
-            other_terms.empty is False and bool(other_terms.within_full_interval.astype(bool).all())
-        ),
-        "the missing-value levels named as less stable leave their interval or are not estimated "
-        "without one of those three": nuisance_moves.is_nuisance.astype(bool).all()
-        and bool(
-            (
-                nuisance_moves.odds_ratio_without.isna()
-                | ~nuisance_moves.within_full_interval.astype(bool)
-            ).all()
-        ),
+        "its interval without the Basque Country, Madrid city's early records or Andalusia's, and "
+        "the urban-motorway zone alone has none": set(other_terms.regime) == set(other_regimes)
+        and _leaves(other_terms).empty
+        and set(zip(without_interval.predictor, without_interval.level, strict=True))
+        == {("zone", "urban motorway or dual carriageway")},
+        "the missing-value levels that have an interval in the regression for a death stay inside "
+        "it without each of those three, and of the others the weather 'not specified' without "
+        "Madrid city's early records moves most": set(nuisance_assessed.regime)
+        == set(other_regimes)
+        and _leaves(nuisance_assessed).empty
+        and (
+            nuisance_unassessed.iloc[0].regime,
+            nuisance_unassessed.iloc[0].predictor,
+            nuisance_unassessed.iloc[0].level,
+        )
+        == ("madrid_city_2016_2018", "weather", features.NOT_SPECIFIED),
         "of those refits the urban-motorway zone without Madrid city moves most": (
             other_moves.iloc[0].regime,
             other_moves.iloc[0].predictor,
@@ -1076,6 +1108,15 @@ def _facts() -> SimpleNamespace:
         ),
         "most of the crashes the urban crossing's row rests on are Catalan": len(crossing_row) == 1
         and catalan_crossing_share > 0.5,
+        "the locations without an interval, in either regression, are those whose crashes with "
+        "the outcome come from fewer provinces than one needs": bool(
+            all_locations.or_low.isna()
+            .eq(
+                ~all_locations.is_reference.astype(bool)
+                & (all_locations.provinces_with_events < models.MIN_EVENT_PROVINCES)
+            )
+            .all()
+        ),
         "the rows the page quotes, the four interurban road types and the conventional road "
         "through a town, have crashes with a death in enough provinces for their clustered "
         "intervals": not set(zip(thin.zone, thin.road, strict=True))
@@ -1180,6 +1221,12 @@ def _facts() -> SimpleNamespace:
         and float(from_break.loc["as published", "odds_ratio"])
         > float(from_break.loc["flip", "odds_ratio"])
         and set(treatments.index) == {"flip", "as published"},
+        "and the page sets it over every year beside its own period's: the fit from the break "
+        "covers the later of the two periods the page quotes, where the corrected flag gives the "
+        "same odds ratio": _span(treatments.loc["as published"]) == f"{first_year}–{last_year}"
+        and _span(from_break.loc["as published"]) == _span(junction_from)
+        and abs(float(from_break.loc["flip", "odds_ratio"]) / float(junction_from.odds_ratio) - 1)
+        < 1e-5,
         "the other missing levels are all outside Catalonia": bool(
             (others.crashes_catalonia == 0).all()
         ),
@@ -1225,10 +1272,12 @@ def _facts() -> SimpleNamespace:
         "either regression": set(recorded_terms.outcome) == set(features.OUTCOMES)
         and bool(recorded_terms.odds_ratio_as_recorded.notna().all())
         and cell_move < CELL_MOVE,
-        "read as recorded, the lighting's 'not specified' is a level of the regressions, and left "
-        "unread too few crashes remain for one": ("lighting", "not specified")
+        "read as recorded, the lighting's 'not specified' is a level of the regressions without an "
+        "interval, and left unread too few crashes remain for one": ("lighting", "not specified")
         in {(p, v) for p, _, v in gone_levels.index}
-        and ("lighting", "not specified") not in set(fatal.index),
+        and ("lighting", "not specified") not in set(fatal.index)
+        and set(gone_lighting.index) == set(features.OUTCOMES)
+        and bool(gone_lighting.or_low_as_recorded.isna().all()),
         "outside Catalonia the crashes with a death leave the weather and the road surface "
         "unrecorded less often than the others, by the recording rule's factor": all(
             bool(gaps[field]["all zones"].outcome_dependent)
@@ -1331,7 +1380,7 @@ def _facts() -> SimpleNamespace:
 def page_severity(captions: dict[str, str]) -> str:
     f = _facts()
     head_on, pedestrian, junction = f.head_on, f.pedestrian, f.junction
-    shown_locations, next_term = f.shown_locations, f.next_term
+    shown_locations = f.shown_locations
     notes = f'<a href="data.html#{NOTES}">technical notes</a>'
 
     body = summary(
@@ -1370,9 +1419,9 @@ def page_severity(captions: dict[str, str]) -> str:
         "circumstances held equal; 1 means no difference. Outside zone and road type, a "
         f"pedestrian struck ({float(pedestrian.odds_ratio):.2f}, {_interval(pedestrian)}) and a "
         f"head-on collision ({float(head_on.odds_ratio):.2f}, {_interval(head_on)}) stand far "
-        "above every other circumstance; the next strongest is the "
-        f"{str(next_term.predictor_label).lower()} “{_level(next_term.name[1])}”, at "
-        f"{float(next_term.odds_ratio):.2f} ({_interval(next_term)}).</p>"
+        "above every other circumstance. The rest lie between "
+        f"{_ci_of(f.lowest_single)}, for {_circumstance(f.lowest_single)}, and "
+        f"{_ci_of(f.highest_single)}, for {_circumstance(f.highest_single)}.</p>"
         "<p>These odds ratios are averages over every kind of place, weighted towards interurban "
         f"roads, which have {_fmt_pct(f.interurban_share, 0)} of the crashes with a death. "
         f"Fitted on urban streets alone, a head-on collision has {_ci_of(f.head_on_street)} "
@@ -1390,7 +1439,8 @@ def page_severity(captions: dict[str, str]) -> str:
     body += figure(
         "s1_forest_fatal",
         "Odds ratios of a death for each recorded circumstance against its reference level, "
-        f"with 95% intervals. A pedestrian struck ({float(pedestrian.odds_ratio):.2f}) and a "
+        f"with 95% intervals{_no_interval_clause(f)}. A pedestrian struck "
+        f"({float(pedestrian.odds_ratio):.2f}) and a "
         f"head-on collision ({float(head_on.odds_ratio):.2f}) are furthest above 1; a wet "
         "surface and a junction are below 1.",
         captions,
@@ -1414,7 +1464,8 @@ def page_severity(captions: dict[str, str]) -> str:
             ),
             "Crashes": shown_locations.crashes,
             "Odds ratio of a death (95% interval)": [
-                _ci_of(row) for _, row in shown_locations.iterrows()
+                _ci_if_any(float(row.odds_ratio), float(row.or_low), float(row.or_high))
+                for _, row in shown_locations.iterrows()
             ],
         }
     )
@@ -1480,12 +1531,14 @@ def page_severity(captions: dict[str, str]) -> str:
         f"{_count(f.madrid_zone_after)} after. Refitted without those records, without the "
         "Basque Country's or "
         f"without Andalusia's of {f.first_year}–{features.EARLY_REGIME_LAST_YEAR}, the "
-        "regression for a death keeps the odds ratio of every recorded circumstance inside its "
-        "interval; the largest move among them is the "
-        f"urban-motorway zone's, from {float(madrid_zone.odds_ratio):.2f} to "
-        f"{float(madrid_zone.odds_ratio_without):.2f} without Madrid city's records ({notes}).</p>"
+        "regression for a death keeps the odds ratio of every recorded circumstance that has an "
+        "interval inside it. The urban-motorway zone has none, and moves most, from "
+        f"{float(madrid_zone.odds_ratio):.2f} to {float(madrid_zone.odds_ratio_without):.2f} "
+        f"without Madrid city's records ({notes}).</p>"
     )
 
+    as_published = f.treatments.loc["as published"]
+    as_published_later = f.from_break.loc["as published"]
     body += "<h2>Lower odds of a death on wet roads and at junctions</h2>"
     body += (
         f"<p>In the full model a wet surface had {_ci_of(f.wet_full_row)} times the odds of a "
@@ -1503,8 +1556,9 @@ def page_severity(captions: dict[str, str]) -> str:
         '(<a href="data.html#coding-breaks">coding breaks</a>), so the analysis reads it the '
         f"other way round for these {_fmt_int(f.recoded)} crashes. Fitted on each period apart, "
         f"the odds ratio is {_ci_of(f.junction_before)} in {_span(f.junction_before)} and "
-        f"{_ci_of(f.junction_from)} in {_span(f.junction_from)}; with the flag as published it "
-        f"is {_ci_of(f.treatments.loc['as published'])}.</p>"
+        f"{_ci_of(f.junction_from)} in {_span(f.junction_from)}. With the flag as published it "
+        f"is {_ci_of(as_published)} over {_span(as_published)} and "
+        f"{_ci_of(as_published_later)} in {_span(as_published_later)}.</p>"
     )
 
     body += (
@@ -1547,6 +1601,15 @@ def page_severity(captions: dict[str, str]) -> str:
     )
 
 
+def _no_interval_clause(f: SimpleNamespace) -> str:
+    """The clause that names the recorded circumstances of the chart whose odds ratio has no
+    interval, or nothing: ' (none for the zone “urban motorway or dual carriageway”)'."""
+    terms = f.strength[~f.strength.is_nuisance.astype(bool) & f.strength.or_low.isna()]
+    if terms.empty:
+        return ""
+    return f" (none for {_join([_circumstance(row) for _, row in terms.iterrows()])})"
+
+
 def _city_years_read(f: SimpleNamespace) -> str:
     """The holdout's ranking with the fields left unread in some city-years read as recorded
     there (``auc_city_years_read``): what leaving them unread gives up."""
@@ -1581,22 +1644,28 @@ def _location_reading(f: SimpleNamespace) -> str:
     )
     link = '(<a href="tables/q3_location_contrasts.csv">zone and road type together</a>)'
     if f.apart.empty:
-        return (
-            f"{text}; for a death, every row of the table lies inside the interval of that sum, "
-            f"and the sum inside the row's {link}.</p>"
+        text += "; for a death, each of the two readings of every row"
+    else:
+        named = _join(
+            [
+                f"for {_location_name(row)} it gives "
+                + _ci_if_any(
+                    float(row.odds_ratio_terms), float(row.or_low_terms), float(row.or_high_terms)
+                )
+                + f", where the location's own {_fmt_int(int(row.crashes))} crashes, "
+                f"{_count(int(row.events))} of them with a death, give "
+                + _ci_if_any(float(row.odds_ratio), float(row.or_low), float(row.or_high))
+                for _, row in f.apart.iterrows()
+            ]
         )
-    named = _join(
-        [
-            f"for {_location_name(row)} it gives "
-            f"{_ci(float(row.odds_ratio_terms), float(row.or_low_terms), float(row.or_high_terms))}"
-            f", where the location's own {_fmt_int(int(row.crashes))} crashes, "
-            f"{_count(int(row.events))} of them with a death, give {_ci_of(row)}"
-            for _, row in f.apart.iterrows()
-        ]
-    )
-    text += f", and for a death it does not describe every location: {named}"
-    if len(f.apart) < len(f.shown_locations):
-        text += "; for every other row the two lie inside each other's intervals"
+        text += (
+            f", and for a death it does not describe every location: {named}. Each of the two "
+            "readings of every other row"
+        )
+    text += " lies inside the other's interval where there is one"
+    if not f.not_compared.empty:
+        rows = _join([_location_name(row) for _, row in f.not_compared.iterrows()])
+        text += f"; neither reading of {rows} has an interval"
     return f"{text} {link}.</p>"
 
 
@@ -1642,8 +1711,8 @@ def _period_note(f: SimpleNamespace) -> str:
     moves = [move(key, row) for key, row in f.period_moves.iterrows()]
     count = len(f.moved)
     allowed = (
-        f"Allowing for the {_fmt_int(count)} recorded circumstances and locations compared "
-        "(Holm's method), "
+        f"Allowing for the {_fmt_int(count)} recorded circumstances and locations with an "
+        "interval in both periods (Holm's method), "
     )
     if not moves:
         key, row = next(f.period_nearest.iterrows())
@@ -1702,7 +1771,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         "kept as a level of its own, so no crash is dropped, and levels with fewer than "
         f"{_fmt_int(features.MIN_LEVEL_CRASHES)} crashes are merged into their reference "
         "category. The intervals are 95% confidence intervals, with standard errors clustered "
-        "by province.</p>"
+        "by province. Such an interval is reliable only where many provinces contribute, so a "
+        "level whose crashes with the outcome come from fewer than "
+        f"{_count(models.MIN_EVENT_PROVINCES)} provinces has an odds ratio and no interval.</p>"
     )
     body += _location_reading(f)
 
@@ -1841,7 +1912,6 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_period_note(f)}"
     )
 
-    kept = f.kept
     moves = _join(
         [
             f"the {str(row.predictor_label).lower()} “{_level(key[1])}” "
@@ -1855,7 +1925,9 @@ def technical_notes(captions: dict[str, str]) -> str:
     regime_rows = [
         {
             "Circumstance": label,
-            "Full model (95% interval)": _ci_of(without((predictor, level))),
+            "Full model (95% interval)": _ci_if_any(
+                *without((predictor, level))[["odds_ratio", "or_low", "or_high"]].astype(float)
+            ),
             **{
                 column: f"{float(by_regime.loc[(key, predictor, level)].odds_ratio_without):.2f}"
                 for key, column in columns.items()
@@ -1870,7 +1942,7 @@ def technical_notes(captions: dict[str, str]) -> str:
             for _, predictor, level in by_regime.index
         ]
     ]
-    left = shown_refits[~shown_refits.within_full_interval.astype(bool)]
+    left = _leaves(shown_refits)
     labels = {(predictor, level): label for predictor, level, label in REGIME_ROWS}
     left_text = _join(
         [
@@ -1936,9 +2008,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"crash takes the level “not read” in the {unread_count} fields, the same for each, so "
         "the level carries no information about which of them were fatal. The "
         f"{unread_count} levels hold the same {_fmt_int(f.n_excluded)} crashes, and the "
-        "regression for a death estimates one coefficient for them, "
-        f"{_ci_of(unread)}, reported under {str(unread.name[0])}; it marks the Catalan records, "
-        "not an effect.</p>"
+        "regression for a death estimates one odds ratio for them, "
+        f"{float(unread.odds_ratio):.2f}, reported under {str(unread.name[0])} without an "
+        "interval; it marks the Catalan records, not an effect.</p>"
     )
     city_other, city_rear = f.city_other, f.city_rear
     body += (
@@ -1956,9 +2028,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         "it to a smaller share of the first "
         '(<a href="tables/q3_crash_type_recording.csv">crash type by place and outcome</a>). '
         "The regressions therefore read no crash type in the city's "
-        f"{_fmt_int(f.city_crashes)} crashes, which take a level “not read” of their own: "
-        f"{_ci_of(f.city_unread.iloc[0])} in the regression for a death, a marker of the city's "
-        "records, not an effect.</p>"
+        f"{_fmt_int(f.city_crashes)} crashes, which take a level “not read” of their own: its "
+        f"odds ratio in the regression for a death, {float(f.city_unread.iloc[0].odds_ratio):.2f} "
+        "without an interval, marks the city's records, not an effect.</p>"
         "<p>In the rest of the Catalan records "
         f"“{f.other_type}” leans the other way from the city's, "
         f"{float(f.catalan_other.min()):.2f} to {float(f.catalan_other.max()):.2f} times as "
@@ -2129,8 +2201,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         '(<a href="tables/q3_city_year_sensitivity.csv">odds ratios with those fields read as '
         "recorded</a>). Their unrecorded crashes went into the missing-value levels: read as "
         "recorded, the lighting “not specified” has an odds ratio of "
-        f"{_ci(*_as_recorded(lighting.loc['fatal']))} for a death and "
-        f"{_ci(*_as_recorded(lighting.loc['serious']))} for a death or a hospitalisation. Left "
+        f"{float(lighting.loc['fatal'].odds_ratio_as_recorded):.2f} for a death and "
+        f"{float(lighting.loc['serious'].odds_ratio_as_recorded):.2f} for a death or a "
+        "hospitalisation, both without an interval. Left "
         f"unread, too few crashes remain at {gone} for levels of their own, and they are merged "
         "into the reference levels.</p>"
     )
@@ -2142,75 +2215,63 @@ def technical_notes(captions: dict[str, str]) -> str:
         ]
     )
     madrid_zone = f.madrid_zone
-    # The missing-value levels that leave their interval, or are not estimated, without one of
-    # the three sets outside Catalonia.
-    nuisance_clauses = []
-    for key in REGIME_COLUMNS:
-        rows = f.nuisance_moves[f.nuisance_moves.regime == key]
-        moved = [
-            f"the {str(row.predictor_label).lower()} “{row.level}” "
-            f"({float(row.odds_ratio):.2f} to {float(row.odds_ratio_without):.2f})"
-            for row in rows.itertuples()
-            if pd.notna(row.odds_ratio_without)
-        ]
-        lost = [
-            f"the {str(row.predictor_label).lower()} “{row.level}”"
-            for row in rows.itertuples()
-            if pd.isna(row.odds_ratio_without)
-        ]
-        parts = []
-        if moved:
-            parts.append(
-                f"{_join(moved)} "
-                f"{'leaves its interval' if len(moved) == 1 else 'leave their intervals'}"
-            )
-        if lost:
-            parts.append(f"{_join(lost)} {'is' if len(lost) == 1 else 'are'} not estimated")
-        if parts:
-            nuisance_clauses.append(f"without {features.REGIME_RECORDS[key]} {_join(parts)}")
+    # The missing-value levels without each of the three sets outside Catalonia: those that have an
+    # interval to be set against (the checks hold them inside it), and how many have none.
+    assessed = f.nuisance_assessed.drop_duplicates(["predictor", "level"])
+    assessed_names = [
+        f"the {str(row.predictor_label).lower()} “{row.level}”" for row in assessed.itertuples()
+    ]
+    unassessed = f.nuisance_unassessed.groupby(["predictor", "level"], sort=False).ngroups
+    furthest = f.nuisance_unassessed.iloc[0]
     nuisance_text = (
-        "The missing-value levels, which the regressions fit but never read as an effect, are "
-        f"less stable: {'; '.join(nuisance_clauses)}. "
-        if nuisance_clauses
-        else "The missing-value levels stay inside their intervals too. "
+        "Of the levels for a missing value or a field not read, which the regression fits but "
+        f"never reads as an effect, {_join(assessed_names)} "
+        f"{'has' if len(assessed) == 1 else 'have'} an interval and "
+        f"{'stays' if len(assessed) == 1 else 'stay'} inside it without each of the three. The "
+        f"other {_count(unassessed)} have none to judge their moves by; the largest is that of "
+        f"the {str(furthest.predictor_label).lower()} “{furthest.level}”, from "
+        f"{float(furthest.odds_ratio):.2f} to {float(furthest.odds_ratio_without):.2f} without "
+        f"{features.REGIME_RECORDS[furthest.regime]}. "
     )
-    location_moves = f.location_moves
+    location_moves, no_interval = f.location_moves, f.locations_unassessed
     outcome_names = {"fatal": "a death", "serious": "a death or a hospitalisation"}
+
+    def location_move(row: pd.Series) -> str:
+        """A contrast refitted without a set of records: '“a, b” for a death, from 1 to 2 without
+        X's records'."""
+        return (
+            f"{_location_name(row)} for {outcome_names[row.outcome]}, from "
+            f"{float(row.odds_ratio):.2f} to {float(row.odds_ratio_without):.2f} without "
+            f"{features.REGIME_RECORDS[row.regime]}"
+        )
+
+    location_text = "Every contrast of zone and road type with an interval, in either regression, "
     if location_moves.empty:
-        location_text = (
-            "Every contrast of zone and road type, in either regression, also stays inside its "
-            "interval without each of the three"
-        )
+        location_text += "also stays inside it without each of the three"
     else:
-        moved = _join(
-            [
-                f"without {features.REGIME_RECORDS[row.regime]} the contrast "
-                f"“{row.zone}, "
-                f"{PROFILE_TERMS.get(str(row.road).capitalize(), str(row.road)).lower()}” for "
-                f"{outcome_names[row.outcome]} moves from {float(row.odds_ratio):.2f} to "
-                f"{float(row.odds_ratio_without):.2f}, outside its interval"
-                for _, row in location_moves.iterrows()
-            ]
-        )
-        location_text = (
-            f"Of the contrasts of zone and road type, in either regression, {moved}; every other "
-            "one stays inside its interval without each of the three"
+        moved = _join([location_move(row) for _, row in location_moves.iterrows()])
+        location_text += f"also stays inside it without each of the three except {moved}"
+    if not no_interval.empty:
+        location_text += (
+            "; of those without one, the largest move is that of "
+            f"{location_move(no_interval.iloc[0])}"
         )
     body += (
         "<p>The regressions were also refitted without each set of records that codes some "
         f"fields its own way ({coding}): {sets}. Without Catalonia the full model's odds ratio "
-        f"lies inside the interval of the refit for {f.full_inside} of the {len(kept)} terms of "
-        f"the regression for a death. The largest moves are {moves}; the first is the zone whose "
+        f"lies inside the interval of the refit for {f.full_inside} of the "
+        f"{len(f.kept_with_interval)} terms of the regression for a death that have one. The "
+        f"largest moves are {moves}; the first is the zone whose "
         "crashes are mostly Catalan, and the only one to leave the full model's interval. "
         "Without Catalonia the wet-surface odds ratio is "
         f"{float(without(('surface', 'wet')).odds_ratio_without):.2f} and the junction odds "
         f"ratio {float(without(('junction', 'at a junction')).odds_ratio_without):.2f}, both "
         "still below 1.</p>"
         "<p>Without each of the other three sets the odds ratio of every recorded "
-        "circumstance in the regression for a death stays inside the full model's interval; the "
-        "largest move among them is the urban-motorway zone's without Madrid city's records, "
-        f"from {float(madrid_zone.odds_ratio):.2f} to "
-        f"{float(madrid_zone.odds_ratio_without):.2f}. {nuisance_text}{location_text} "
+        "circumstance in the regression for a death that has an interval stays inside the full "
+        "model's. The urban-motorway zone has none, and moves most, from "
+        f"{float(madrid_zone.odds_ratio):.2f} to {float(madrid_zone.odds_ratio_without):.2f} "
+        f"without Madrid city's records. {nuisance_text}{location_text} "
         '(<a href="tables/q3_regime_locations.csv">zone and road type with and without each '
         "set</a>).</p>"
     )
@@ -2218,11 +2279,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         pd.DataFrame(regime_rows),
         "Odds ratios for a death in the full model and refitted without each set of records. "
         "The full model's with 95% intervals clustered by province; the refits' intervals are in "
-        "the downloadable table. "
-        + (
-            f"Every refit lies inside the full model's interval except {left_text}."
-            if left_text
-            else "Every refit lies inside the full model's interval."
-        ),
+        "the downloadable table. Where the full model has an interval, every refit lies inside it"
+        + (f" except {left_text}." if left_text else "."),
     )
     return body
