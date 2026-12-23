@@ -570,7 +570,7 @@ year and province by province.
     `regional_break_checks`). The city-years
     whose junction, lighting, weather or road surface the association analysis leaves unread
     (`q3_city_year_recording`) change none of the explorer's figures, which count crashes by none of
-    those fields; the explorer's notes say so.
+    those fields; the build stops if they ever do.
 - Some records code missing values their own way in some years. The Basque Country's give the
   weather, road surface and alignment "unknown" to 60%, 49% and 13% of their 2016 crashes, against
   at most 24%, 25% and 2% later, and give lighting, weather and surface "not specified" to 463

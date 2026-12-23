@@ -6299,35 +6299,30 @@ def test_the_explorer_reads_the_catalan_overturn_code_as_the_analysis_does(built
     assert features.CATALAN_FALL_CODE == dgt_coding.OVERTURN_CODE
 
 
-def test_the_explorer_says_the_unread_city_years_change_none_of_its_figures(built: Path) -> None:
-    # The city-years whose fields the association analysis leaves unread are named in the
-    # explorer's notes with those fields, and the explorer counts crashes by none of them, so a
-    # note says so rather than recoding anything.
+def test_the_explorer_counts_by_no_field_left_unread_in_some_city_years(built: Path) -> None:
+    # The explorer counts crashes by none of the fields that the association analysis leaves unread
+    # in some city-years, whose records fill them in by the outcome. So those records change none of
+    # its figures, and its page names neither them nor their fields. The build checks the rule
+    # (test_tool_guards.py); the page on crash circumstances and the methodology name the records.
     from dgt_stats import crash_cells
 
-    explorer = " ".join(
-        components.html.unescape(
-            re.sub(r"<[^>]+>", " ", (built / "crash-explorer.html").read_text(encoding="utf-8"))
-        ).split()
-    )
     city_years = pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv", dtype={"municipality": str})
     cells = features.city_years_not_read(city_years)
-    assert not cells.empty
     unread = {field for fields in cells.fields for field in fields}
-    names = [
-        f"the {features.PREDICTOR_LABELS[name].lower()}"
-        for name in features.PREDICTORS
-        if name in unread
-    ]
-    fields = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
-    assert (
-        f"On their urban streets, {features.city_years_in_text(city_years, False)} fill {fields} "
-        "in according to the outcome, and the analysis of crash circumstances leaves those fields "
-        "unread there"
-    ) in explorer
-    assert "change none of its figures" in explorer
+    assert unread
     read = {*crash_cells.COLUMNS, *crash_cells.DIMENSIONS}
     assert not read & {str(features.PREDICTORS[name]["source"]) for name in unread}
+    assert not read & unread
+    explorer = _plain((built / "crash-explorer.html").read_text(encoding="utf-8"))
+    for city in cells.city.unique():
+        assert city not in explorer
+    for name in unread:
+        assert f"the {features.PREDICTOR_LABELS[name].lower()}" not in explorer
+    sources = (PROJECT_ROOT / "docs" / "data_sources.md").read_text(encoding="utf-8")
+    assert (
+        "change none of the explorer's figures, which count crashes by none of those fields; the "
+        "build stops if they ever do."
+    ) in " ".join(sources.split())
 
 
 def test_the_explorer_says_what_its_interval_covers(built: Path) -> None:

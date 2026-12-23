@@ -459,7 +459,7 @@ EXPLORER: list[Case] = [
     ),
 ]
 
-CASES = [*PER_KM, *PER_LICENCE, *DRIVER_RISK, *EXPLORER]
+CASES = [*PER_KM, *BY_AGE, *PER_LICENCE, *DRIVER_RISK, *EXPLORER]
 pytestmark = pytest.mark.skipif(
     not all(
         (TABLES_DIR / f"{table}.csv").exists() for _, changes, _ in CASES for table, _ in changes
@@ -485,11 +485,11 @@ def test_the_unchanged_tables_stop_nothing() -> None:
 def test_the_explorer_counts_by_no_field_that_some_records_fill_in_by_the_outcome(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The page says so of its own table, whose columns the code sets: a field that the analysis
-    # leaves unread in some city-years cannot become one of them unnoticed.
+    # The code sets the columns of the explorer's table: a field that the analysis leaves unread in
+    # some city-years cannot become one of them unnoticed.
     unread = features.city_years_not_read(read_table("q3_city_year_recording"))
     field = next(name for fields in unread.fields for name in fields)
     source = str(features.PREDICTORS[field]["source"])
     monkeypatch.setattr(crash_cells, "COLUMNS", [*crash_cells.COLUMNS, source])
     with pytest.raises(ValueError, match="the explorer's table counts crashes by none of those"):
-        tool_crashes._city_years()
+        tool_crashes._check_city_years()

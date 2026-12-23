@@ -1,5 +1,5 @@
 """The driver risk comparison in Chromium: it loads, every control changes the result, the numbers
-shown are the tables', and it fits a phone.
+shown are the tables', and it fits a phone. The closed lists of both tools show every choice whole.
 
 Needs the optional ``browser`` dependencies and a built site; with REQUIRE_BROWSER set (as in CI)
 a missing library or an unbuilt site is an error rather than a reason to skip.
@@ -10,6 +10,7 @@ from __future__ import annotations
 import functools
 import http.server
 import itertools
+import json
 import os
 import re
 import threading
@@ -31,6 +32,7 @@ else:
 
 SITE = PROJECT_ROOT / "site"
 PHONE = {"width": 390, "height": 844}
+TABLET = {"width": 768, "height": 1024}
 LAPTOP = {"width": 1280, "height": 900}
 SMALL = {"width": 320, "height": 640}
 
@@ -456,7 +458,7 @@ def test_men_and_women_side_by_side(browser, server) -> None:
 # copy of the list that holds this option alone and takes the width of its content.
 NEEDED_WIDTHS = """() => {
   const found = [];
-  document.querySelectorAll("[data-controls] select").forEach((select) => {
+  document.querySelectorAll("[data-tool] select").forEach((select) => {
     if (!select.offsetParent) return;
     Array.from(select.options).forEach((option) => {
       const copy = select.cloneNode(false);
@@ -485,6 +487,37 @@ def test_a_closed_list_shows_every_choice_whole(browser, server, size) -> None:
             seen.add((name, text))
     assert {text for name, text in seen if name == "measure"} == {m["menu"] for m in data["age"]}
     assert {name for name, _ in seen} == {"mode", "measure", "a", "b", "band"}
+    page.close()
+
+
+@pytest.mark.parametrize("size", [SMALL, PHONE, TABLET, LAPTOP])
+def test_a_closed_list_of_the_crash_explorer_shows_every_choice_whole(
+    browser, server, size
+) -> None:
+    # The full name of one crash type is wider than the list, so the menu gives a shorter one. The
+    # road users are listed with their own outcome only, and the breakdown by a region, a road type
+    # or a crash type puts a choice of its own in that list.
+    page, errors = _open(browser, server, "crash-explorer", size)
+    data = json.loads((SITE / "tools" / "crash-explorer.json").read_text(encoding="utf-8"))
+    seen = set()
+    for outcome, by in (
+        ("crashes", "year"),
+        ("user", "region"),
+        ("user", "road"),
+        ("user", "type"),
+    ):
+        page.select_option("[name='outcome']", outcome)
+        page.select_option("[name='by']", by)
+        for name, text, needed, given in page.evaluate(NEEDED_WIDTHS):
+            assert 0 < needed <= given, (size, name, text, needed, given)
+            seen.add((name, text))
+    listed = {
+        name: {text for other, text in seen if other == name} for name in {name for name, _ in seen}
+    }
+    assert set(listed) == {"from", "to", "region", "road", "type", "outcome", "user", "by"}
+    assert listed["type"] >= set(data["typeMenu"]) and listed["user"] == set(data["users"])
+    assert listed["region"] >= set(data["regions"]) and listed["road"] >= set(data["roads"])
+    assert not errors
     page.close()
 
 

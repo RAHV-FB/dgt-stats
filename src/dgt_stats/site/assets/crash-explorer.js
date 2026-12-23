@@ -18,20 +18,22 @@
   var PER = 100;
   var ALL = "all", EACH = "each";
   // The filters that can also be the breakdown: their column in a row, the data file's list, the
-  // option that selects everything, and the one shown while each level is drawn separately.
+  // list of the names their menu shows where some are shorter there, the option that selects
+  // everything, and the one shown while each level is drawn separately.
   var FILTERS = {
-    region: { column: 1, list: "regions", all: "Spain", each: "Each region, shown separately" },
-    road: { column: 2, list: "roads", all: "All road types", each: "Each road type, shown separately" },
-    type: { column: 3, list: "types", all: "All crash types", each: "Each crash type, shown separately" },
+    region: { column: 1, list: "regions", all: "Spain", each: "Each region, separately" },
+    road: { column: 2, list: "roads", all: "All road types", each: "Each road type, separately" },
+    type: { column: 3, list: "types", menu: "typeMenu", all: "All crash types", each: "Each crash type, separately" },
   };
   var NOUNS = { year: "year", region: "region", road: "road type", type: "crash type" };
+  // The outcomes: their name, that of a count of one, and what they count or share out.
   var OUTCOMES = {
-    crashes: { label: "Injury crashes", count: CRASHES },
-    fatal: { label: "Fatal crashes", count: FATAL },
-    deaths: { label: "Deaths within 30 days", count: DEATHS },
+    crashes: { label: "Injury crashes", one: "Injury crash", count: CRASHES },
+    fatal: { label: "Fatal crashes", one: "Fatal crash", count: FATAL },
+    deaths: { label: "Deaths within 30 days", one: "Death within 30 days", count: DEATHS },
     fatal_share: { label: "Fatal crashes per 100 injury crashes", short: "Fatal per 100", share: FATAL },
     deaths_rate: { label: "Deaths per 100 injury crashes", short: "Deaths per 100", share: DEATHS },
-    user: { label: "Deaths within 30 days", count: USERS },
+    user: { label: "Deaths within 30 days", one: "Death within 30 days", count: USERS },
   };
 
   T.load(root.getAttribute("data-src"), root, start);
@@ -64,7 +66,7 @@
         T.options(select, [{ value: EACH, label: spec.each }], EACH);
         select.disabled = true;
       } else if (select.disabled || !select.options.length) {
-        T.options(select, [{ value: ALL, label: spec.all }].concat(items(data[spec.list])), saved[name] || ALL);
+        T.options(select, [{ value: ALL, label: spec.all }].concat(items(data[spec.menu || spec.list])), saved[name] || ALL);
         select.disabled = false;
       }
     }
@@ -132,10 +134,11 @@
       var decimals = Number(value.toFixed(1)) === Math.round(value) ? 0 : Number(value.toFixed(2)) === Number(value.toFixed(1)) ? 1 : 2;
       return T.number(value, decimals);
     }
-    function outcomeLabel() {
-      var outcome = controls.outcome.value;
-      if (outcome === "user") return OUTCOMES.user.label + ": " + data.users[Number(controls.user.value)].toLowerCase();
-      return OUTCOMES[outcome].label;
+    // The outcome's name, in the singular for a count of one.
+    function outcomeLabel(value) {
+      var outcome = OUTCOMES[controls.outcome.value];
+      var label = value === 1 && outcome.one ? outcome.one : outcome.label;
+      return outcome.count === USERS ? label + ": " + data.users[Number(controls.user.value)].toLowerCase() : label;
     }
     function firstYear() { return data.years[Number(controls.from.value)]; }
     function lastYear() { return data.years[Number(controls.to.value)]; }
@@ -145,12 +148,13 @@
       return firstYear() === lastYear() ? String(firstYear()) : firstYear() + "–" + lastYear();
     }
     // The selected crashes in words, the breakdown's levels as "each" region, road type or crash
-    // type, or as "any" of them. "Not recorded" takes its noun: "road type not recorded".
+    // type, or as "any" of them, and a chosen level by its full name, which the menu can shorten.
+    // "Not recorded" takes its noun: "road type not recorded".
     function scopeOf(each) {
       return Object.keys(FILTERS).map(function (name) {
-        var select = controls[name];
-        var label = select.options[select.selectedIndex].text;
-        if (select.value === EACH) return each + " " + NOUNS[name];
+        if (controls[name].value === EACH) return each + " " + NOUNS[name];
+        var level = chosen(name);
+        var label = level === null ? FILTERS[name].all : data[FILTERS[name].list][level];
         if (label === data.notRecorded) return NOUNS[name] + " " + label.toLowerCase();
         return name === "region" ? label : label.toLowerCase();
       }).concat([yearSpan()]).join(", ");
@@ -505,12 +509,13 @@
       var total = measure(all);
       headline.textContent = "";
       headline.appendChild(cell("strong", format(total.value)));
-      var label = outcomeLabel();
+      var label = outcomeLabel(total.value);
       headline.appendChild(document.createTextNode(" " + label.charAt(0).toLowerCase() + label.slice(1)));
       if (total.low !== undefined) {
         headline.appendChild(document.createTextNode(" (95% interval " + T.range(total.low, total.high, format) + ")"));
       }
-      scope.textContent = scopeText() + (isShare() ? "; " + T.number(total.crashes, 0) + " injury crashes." : ".");
+      var crashes = T.number(total.crashes, 0) + (total.crashes === 1 ? " injury crash" : " injury crashes");
+      scope.textContent = scopeText() + (isShare() ? "; " + crashes : "") + ".";
       var rows = figuresOf(levels, by);
       drawChart(rows, by);
       drawTable(rows, by);

@@ -80,11 +80,11 @@ ROAD_USERS: dict[str, tuple[str, tuple[str, ...]]] = {
     "deaths_motorcyclists": ("Motorcyclists", ("TOT_MOTO_MU30DF",)),
     "deaths_car_occupants": ("Car occupants", ("TOT_TUR_MU30DF",)),
     "deaths_van_light_truck": (
-        "Van and light-truck occupants",
+        "Van or light-truck occupants",
         ("TOT_FURG_MU30DF", "TOT_CAM_MENOS3500_MU30DF"),
     ),
     "deaths_heavy_vehicle": (
-        "Heavy lorry and bus occupants",
+        "Heavy-truck or bus occupants",
         ("TOT_CAM_MAS3500_MU30DF", "TOT_BUS_MU30DF"),
     ),
     "deaths_other": (
