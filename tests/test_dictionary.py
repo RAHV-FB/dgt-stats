@@ -448,10 +448,6 @@ def test_the_ratios_the_definitions_state_hold_on_every_row() -> None:
     assert "that row and the four age groups from 18-29 up together" in text
 
 
-# Two codes of one field, so that neither is a part of the other: "them" is the whole they share.
-SAME_WHOLE = {("q3_road_coding", "street_coded_other")}
-
-
 def test_no_part_is_larger_than_the_whole_it_is_of() -> None:
     # "Of <column>, …" and "Of the crashes, …" name the whole a column is a part of. "Of them" and
     # "Of those" mean the column before, as a reader takes them, so a second part of the same whole
@@ -463,7 +459,7 @@ def test_no_part_is_larger_than_the_whole_it_is_of() -> None:
         for column in frame.columns:
             part = re.match(r"Of (?:(?:them|those)\b|(?:the )?(\w+),)", entry.columns[column])
             whole = (part.group(1) or before) if part else ""
-            if whole in frame.columns and (name, column) not in SAME_WHOLE:
+            if whole in frame.columns:
                 assert not (frame[column] > frame[whole]).any(), (name, column, whole)
                 held += 1
             before = column

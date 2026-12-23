@@ -565,11 +565,12 @@ def _factors() -> list[str]:
     # roads". The mix of crashes gives part of that last fall, as it is larger than the falls on
     # the two kinds of road, and they give the rest: "the all-roads fall is larger than the fall on
     # either kind of road", "interurban speed fell the year after and did not recover by the last
-    # year", "urban speed fell again after the step", "more of the crashes were on urban streets at
-    # the end", "speed is rarely recorded on urban streets", "most of the move of crashes towards
-    # urban streets came that year", "recorded urban crashes rose by more than a tenth in the year
-    # after the first". The limit: "every ratio would need speed recorded more often in fatal
-    # crashes", "the urban ratio would need at least twice the recording difference of any other".
+    # year", "about half of the urban speed fall came that year", "urban speed fell again after the
+    # step", "more of the crashes were on urban streets at the end", "speed is rarely recorded on
+    # urban streets", "most of the move of crashes towards urban streets came that year", "recorded
+    # urban crashes rose by more than a tenth in the year after the first". The limit: "every ratio
+    # would need speed recorded more often in fatal crashes", "the urban ratio would need at least
+    # twice the recording difference of any other".
     claims = [
         _claim(
             "Moderate",
