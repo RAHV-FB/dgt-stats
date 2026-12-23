@@ -676,6 +676,13 @@ def test_the_city_rules_find_a_jump_of_the_junction_flag_and_a_filled_hour() -> 
             # A change of fourteen points, and one of twenty on too few crashes.
             _city_years("41091", {2016: (900, 450, 9, 0), 2017: (900, 324, 9, 0)}),
             _city_years("48044", {2016: (299, 150, 3, 0), 2017: (299, 90, 3, 0)}),
+            # A change of twenty points that moves 80 crashes.
+            _city_years("29067", {2016: (400, 200, 4, 0), 2017: (400, 120, 4, 0)}),
+            # A fall of twenty points in two years, ten in each: no jump, so no low year either.
+            _city_years(
+                "38038",
+                {2016: (900, 450, 9, 0), 2017: (900, 360, 9, 0), 2018: (900, 270, 9, 0)},
+            ),
             # The same fall in the crashes of small towns, which one code pools.
             _city_years("28000", {2016: (500, 250, 5, 0), 2017: (500, 100, 5, 0)}),
             # Hour 0 in daylight: five crashes and 3% of them; four; and five of 200.
