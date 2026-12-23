@@ -413,8 +413,8 @@ _SPEED_COLUMNS = {
     "ratio_high": LOG_POISSON.high("rate_ratio"),
 }
 _SPEED_ABOUT = (
-    "DGT's speed-factor report covers Spain without Cataluña and País Vasco; deaths are within 30 "
-    "days of the crash."
+    "DGT's speed-factor report covers Spain without Catalonia and the Basque Country; deaths are "
+    "within 30 days of the crash."
 )
 
 _TREND_COLUMNS = {

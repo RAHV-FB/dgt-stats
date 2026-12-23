@@ -12,7 +12,7 @@ page is written.
 from __future__ import annotations
 
 from dgt_stats.exposure_risk import national as national_rates
-from dgt_stats.risk_trends import BASE_YEAR
+from dgt_stats.risk_trends import BASE_YEAR, DEATHS_30D_COUNTED_FROM
 from dgt_stats.site.components import (
     ALL_PAGES,
     NAV_GROUPS,
@@ -61,7 +61,7 @@ def page_index(captions: dict[str, str]) -> str:
         'side by side, and the <a href="crash-explorer.html">crash statistics explorer</a> '
         "shows crashes, deaths and rates by year, region and road.</p>"
     )
-    body += "<h2>Main findings</h2>"
+    body += '<h2 id="main-findings">Main findings</h2>'
     body += '<ul class="findings">'
     body += _deaths()
     body += _drivers()
@@ -120,12 +120,17 @@ def _deaths() -> str:
             "the last segment refitted alone rises without a clear trend": int(alone.segment_start)
             == end
             and float(alone.annual_change_low) < 0 < float(alone.annual_change_high),
+            # DGT estimated the deaths within 30 days of the first years from those within 24
+            # hours, and counts them since.
+            "the first year's deaths are DGT's estimate and the steep fall's end is counted": first
+            < DEATHS_30D_COUNTED_FROM
+            <= end,
         },
     )
     return _finding(
         f"Road deaths fell by about three quarters between {first} and {end} and have not fallen "
         "since",
-        f"{_fmt_int(headline.loc[first])} people died in {first}, "
+        f"{_fmt_int(headline.loc[first])} people died in {first} (DGT's estimate), "
         f"{_fmt_int(headline.loc[end])} in {end} and {_fmt_int(headline.loc[last])} in {last}, "
         f"and fitted alone the count of {end}–{refit_end} rises "
         f"{_fmt_pct(float(alone.annual_change))} a year (95% interval "
@@ -289,4 +294,4 @@ def _pages() -> str:
             for slug, title in pages
         )
         groups.append(f'<h3 id="pages-{index}">{esc(group)}</h3><dl class="page-list">{rows}</dl>')
-    return "<h2>The pages</h2>" + "".join(groups)
+    return '<h2 id="the-pages">The pages</h2>' + "".join(groups)

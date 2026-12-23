@@ -386,7 +386,7 @@ def _source_table(numbers: dict[str, str]) -> str:
 
 def _crash_records(numbers: dict[str, str]) -> str:
     return (
-        "<h2>The three sets of crash records</h2>"
+        '<h2 id="crash-records">The three sets of crash records</h2>'
         "<p>DGT's national file has one row per crash with at least one victim. It records the "
         "place, time, road and conditions, and counts the victims by severity, with deaths both "
         "within 24 hours and within 30 days. It has no rows for drivers, vehicles or people, so "
@@ -418,7 +418,7 @@ def _meeting(cat_dgt: pd.DataFrame) -> str:
     _check(equal == len(cat_dgt), "sources", "fatal counts equal DGT's in every province-year")
     period = _span_of(cat_dgt.year)
     return (
-        "<h2>No record is linked across sources</h2>"
+        '<h2 id="no-linkage">No record is linked across sources</h2>'
         "<p>The files share no identifier, and crashes are not matched on date or place. The "
         "Catalan file's fatal crashes equal DGT's crashes with a death within 24 hours in every "
         f"province and year of {period} "
@@ -720,7 +720,7 @@ def _audit() -> str:
     )
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     return (
-        "<h2>Uneven recording in the national crash records</h2>"
+        '<h2 id="uneven-recording">Uneven recording in the national crash records</h2>'
         "<p>DGT's national crash file matches every published total it was checked against "
         '(<a href="data.html#checks">checks on the data</a>), which makes it the source for '
         "national counts and trends. Comparing provinces also needs each field to mean the same "
@@ -875,7 +875,7 @@ def page_sources(captions: dict[str, str]) -> str:
         "supply the kilometres driven by age. No record is linked across sources. The national "
         "records describe Spain; provinces record some fields unevenly."
     )
-    body += "<h2>The sources</h2>"
+    body += '<h2 id="the-sources">The sources</h2>'
     body += _source_table(numbers)
     body += _crash_records(numbers)
     body += _meeting(read_table("cat_vs_dgt_province_year"))

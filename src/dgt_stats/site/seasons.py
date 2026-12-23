@@ -394,8 +394,8 @@ def page_seasons(captions: dict[str, str]) -> str:
     )
 
     body += (
-        f"<h2>Per tonne of fuel, {_month_run(above)} are above the average month and "
-        f"{_month_run(below)} below it</h2>"
+        f'<h2 id="month-effects">Per tonne of fuel, {_month_run(above)} are above the average '
+        f"month and {_month_run(below)} below it</h2>"
     )
     body += figure(
         "m2_month_effects",
@@ -442,8 +442,8 @@ def page_seasons(captions: dict[str, str]) -> str:
     )
 
     body += (
-        f"<h2>The measures of traffic disagree about {_month_run(f.disputed)}, so the pattern "
-        "per kilometre is unknown</h2>"
+        '<h2 id="traffic-measures">The measures of traffic disagree about '
+        f"{_month_run(f.disputed)}, so the pattern per kilometre is unknown</h2>"
     )
     body += figure(
         "m1_season_profile",
@@ -485,8 +485,8 @@ def page_seasons(captions: dict[str, str]) -> str:
     )
 
     body += (
-        f"<h2>In the April {lockdown_year} lockdown, deaths fell {_fall(f.deaths_fall)}, but "
-        "whether they fell per kilometre cannot be told</h2>"
+        f'<h2 id="lockdown">In the April {lockdown_year} lockdown, deaths fell '
+        f"{_fall(f.deaths_fall)}, but whether they fell per kilometre cannot be told</h2>"
     )
     body += figure(
         "m3_lockdown",

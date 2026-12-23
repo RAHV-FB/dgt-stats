@@ -556,31 +556,26 @@ TOC_MIN_SECTIONS = 3
 TOC_MIN_CHARS = 6000
 
 
-def _sections(body: str) -> tuple[str, list[tuple[str, str]]]:
-    """Give every section heading of a page an id, and list the headings for its contents.
+def _sections(body: str) -> list[tuple[str, str]]:
+    """List a page's section headings, with their anchors, for its contents.
 
-    The closing 'Data and method' block is not a section of the argument and is left out.
+    Every heading names its own anchor, so that a link to a section outlives a change of the
+    heading's words or numbers: one that names none, or another heading's, stops the build. The
+    closing 'Data and method' block is not a section of the argument and is left out.
     """
     seen: set[str] = set()
     entries: list[tuple[str, str]] = []
-
-    def name(match: re.Match[str]) -> str:
-        attributes, text = match.group(1), match.group(2)
-        plain = text.strip()
-        found = re.search(r'id="([^"]+)"', attributes)
-        anchor = found.group(1) if found else _slug(plain)
-        base, number = anchor, 2
-        while anchor in seen:
-            anchor, number = f"{base}-{number}", number + 1
+    for attributes, text in re.findall(r"<h2([^>]*)>(.*?)</h2>", body, re.S):
+        found = re.search(r'\sid="([^"]+)"', attributes)
+        if not found:
+            raise ValueError(f"the section heading {text.strip()!r} names no anchor")
+        anchor = found.group(1)
+        if anchor in seen:
+            raise ValueError(f"two section headings name the anchor {anchor!r}")
         seen.add(anchor)
         if anchor != "data-and-method":
-            entries.append((anchor, plain))
-        if found:
-            return match.group(0)
-        return f'<h2 id="{anchor}"{attributes}>{text}</h2>'
-
-    body = re.sub(r"<h2([^>]*)>(.*?)</h2>", name, body, flags=re.S)
-    return body, entries
+            entries.append((anchor, text.strip()))
+    return entries
 
 
 # The switch between the light and dark themes: a half-filled circle, named for screen readers
@@ -738,7 +733,8 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
     eyebrow, pager = _place(slug)
     page_title = SITE_TITLE if slug == "index" else esc(title) + " · " + SITE_TITLE
     body = body.replace(DOWNLOADS_MARKER, f"downloads.html#tables-on-{slug}")
-    body, entries = _sections(_number(body))
+    body = _number(body)
+    entries = _sections(body)
     visible = len(re.sub(r"<[^>]+>", "", body))
     rail = ""
     if len(entries) >= TOC_MIN_SECTIONS and visible >= TOC_MIN_CHARS:

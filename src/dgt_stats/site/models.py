@@ -721,7 +721,7 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "vehicle involved goes with about twice the fatal share."
     )
 
-    body += "<h2>Crashes involving a heavy vehicle: about twice the fatal share</h2>"
+    body += '<h2 id="heavy-vehicles">Crashes involving a heavy vehicle: about twice the fatal share</h2>'
     body += (
         "<p>Starting from a typical crash on a regional road and changing one thing at a time "
         "shows which circumstances the records associate with a fatal outcome. With a lorry or "
@@ -800,7 +800,7 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "Spain</a>."
     )
 
-    body += "<h2>It ranks crashes better than a table, but only moderately</h2>"
+    body += '<h2 id="ranking">It ranks crashes better than a table, but only moderately</h2>'
     body += (
         "<p>Each year was predicted by a model whose settings and coefficients came only from "
         "the years before it. The options those settings were chosen from, a starting level for "
@@ -832,7 +832,10 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "given one were fatal once recorded with a death or serious injury.</p>"
     )
 
-    body += "<h2>The estimates matched later years overall, but not in every province</h2>"
+    body += (
+        '<h2 id="later-years">The estimates matched later years overall, but not in every '
+        "province</h2>"
+    )
     body += figure(
         "sev1_predicted_observed",
         "Dot chart of the observed share of fatal crashes against the predicted chance, in ten "
@@ -893,7 +896,7 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "</p>"
     )
 
-    body += "<h2>Tested only within Catalonia</h2>"
+    body += '<h2 id="tested-within-catalonia">Tested only within Catalonia</h2>'
     body += (
         "<p>No other source records the model's inputs, so it has been tested only on crashes "
         "from the same file: the last year, fitted on the years before it, each province left "
@@ -959,7 +962,7 @@ def page_severity_models(captions: dict[str, str]) -> str:
     )
     return render_page(
         "severity-models",
-        "Crash severity model",
+        "Catalan crash severity model",
         "How well a model of crashes in Catalonia tells which crashes with a death or serious "
         "injury were fatal, and which circumstances it associates with a fatal outcome.",
         body,
