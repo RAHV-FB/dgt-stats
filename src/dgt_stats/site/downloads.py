@@ -273,8 +273,9 @@ def _format(fuller: Collection[str] = ()) -> str:
         "prediction interval divided by the expected count.</p>"
         "<p>Deaths in DGT's records and tables are counted within 30 days of the crash unless a "
         "column says within 24 hours. The Catalan file's fatal crashes correspond to deaths "
-        "within 24 hours, and the Barcelona file counts the deaths its police record, within or "
-        "after 24 hours.</p>"
+        "within 24 hours. Barcelona's person table records deaths within 24 hours and later ones; "
+        "its crash table counts the first as deaths and the later ones among the serious injuries "
+        "(<code>mq_bcn_count_semantics</code>).</p>"
     )
 
 

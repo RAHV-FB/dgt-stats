@@ -1958,7 +1958,10 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     rise = panel.loc[int(index.year.max())] - panel.loc[2019]
     assert f"{components._fmt_int(rise.hospitalised_30d)} more people admitted" in since
     assert f"{components._fmt_int(rise.hospitalised_urban)} were hurt on urban streets" in since
-    assert f"other vehicles account for {components._fmt_int(rise.hospitalised_pmv_other)}" in since
+    assert (
+        "vehicles DGT groups as “other” account for "
+        f"{components._fmt_int(rise.hospitalised_pmv_other)} of the rise"
+    ) in since
     assert f"motorcyclists for {components._fmt_int(rise.hospitalised_motorcycle)}" in since
     without = latest.loc[("hospitalised_without_pmv_other", "road_fuel")]
     assert without.ratio_low_yty < 1 < without.ratio_to_base
@@ -1979,7 +1982,7 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     subset = trend.loc[("hospitalised_without_pmv_other", "road_fuel")]
     above = components._fmt_pct(subset.ratio_to_trend - 1, 0)
     assert subset.ratio_to_trend > 1
-    assert f"other vehicles {above} above their own." in since
+    assert f"“other” vehicles {above} above their own." in since
     for row in (per_tonne, subset):
         for value in (row.ratio_to_trend_low, row.ratio_to_trend_high):
             assert components._change(float(value), 0) not in since

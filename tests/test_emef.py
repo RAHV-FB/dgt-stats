@@ -550,6 +550,13 @@ def test_unbanded_trips_never_exceed_the_door_to_door_bound() -> None:
     duration = unbanded.duration_min.astype(float)
     reachable = duration / 60 * exposure.UNBANDED_MAX_SPEED
     assert (unbanded.km_road / unbanded.car_share <= reachable + 1e-6).all()
+    # The kilometres held to the bound do not follow the 2021 report's road ratio. In the editions
+    # the estimates use they are fewer than a tenth, so the documents say that the ratio sets the
+    # level of nearly every kilometre taken from the survey.
+    held = unbanded[unbanded.km_road / unbanded.car_share >= reachable - 1e-6].index
+    recent = car[car.year.isin(exposure.CONTEMPORARY_YEARS)]
+    km = recent.km_road * recent.weight
+    assert 0.05 < km[km.index.isin(held)].sum() / km.sum() < 0.1
 
 
 def test_every_trip_variant_keeps_the_central_rows() -> None:

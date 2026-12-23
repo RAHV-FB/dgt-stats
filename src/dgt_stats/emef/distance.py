@@ -35,7 +35,7 @@ reuse rights are unresolved, so its figures are an exception to rule 1 of
 with the page of every figure, so that a reader can check them.
 
 The driving ratio is a ratio of 2021 means, applied to the expected straight-line distance of
-every edition. It sets the level of every kilometre taken from the survey, and with it the share
+every edition. It sets the level of nearly every kilometre taken from the survey, and so the share
 of DGT's kilometres that the survey's working days account for
 (:mod:`dgt_stats.exposure_risk.coverage`) and the rates per kilometre inside Barcelona
 (:mod:`dgt_stats.exposure_risk.barcelona`). Because a common factor multiplies every age group's
