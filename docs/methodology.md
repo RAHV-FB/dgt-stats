@@ -489,8 +489,8 @@ year codes them as interurban roads: the regressions read the crashes that name 
 the 2025 records put in an urban zone, inside the city or outside it, as on interurban roads; inside
 the city the records name 281 crashes on them in 2025, none after October, against 574 in 2024, so
 the later crashes on them stay in towns. The same records code fewer crashes on numbered roads as on
-urban crossings than any year since 2020, and no rule can pick out the others. The regressions leave
-out
+urban crossings than any year since 2020, and no rule can pick out the others.
+The regressions leave out
 14 Catalan crashes of 2025 whose records carry placeholders for the crash's circumstances (lighting,
 weather and surface "not specified", one death after the first day and none within it). In the
 island field, which the regressions do not read, the code 0 marks 14% of the crashes outside the

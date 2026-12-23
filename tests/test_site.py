@@ -3922,6 +3922,19 @@ def test_a_build_stopping_rule_the_checks_do_not_name_stops_the_build(
         data_page._checks()
 
 
+@pytest.mark.parametrize("rule", ["junction_jump", "hour_filled"])
+def test_a_rule_the_checks_name_that_finds_nothing_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch, rule: str
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    _mutated_table(
+        monkeypatch, data_page, "q3_city_junction_hour", lambda table: table.assign(**{rule: False})
+    )
+    with pytest.raises(ValueError, match="each of the other rules named finds a coding break"):
+        data_page._checks()
+
+
 def test_coding_breaks_name_the_basque_owner_code(built: Path) -> None:
     data = (built / "data.html").read_text(encoding="utf-8")
     start = data.index('id="coding-breaks"')
@@ -4319,6 +4332,15 @@ BROKEN_INTERVALS = {
             or_high=2.09,
         ),
         "the locations without an interval, in either regression, are those whose crashes with the",
+    ),
+    "a row of the table loses its interval to the effective degrees of freedom": (
+        "q3_location_contrasts",
+        _change_rows(
+            {"outcome": "fatal", "zone": "urban crossing", "road": "urban street"},
+            provinces_with_events=25,
+            effective_df=3.0,
+        ),
+        "in the regression for a death the first of the two rules alone takes them",
     ),
     "a few provinces carry a head-on collision's estimate on urban streets too": (
         "q3_zone_strata",
