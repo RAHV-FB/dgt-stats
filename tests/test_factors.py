@@ -77,6 +77,18 @@ def test_a_crash_without_a_province_is_not_taken_into_the_report_scope(
         factors._scoped_crashes(["ANYO"])
 
 
+def test_a_crash_without_a_zone_is_not_left_out_of_the_urban_parts(monkeypatch) -> None:
+    codes = [*factors.URBAN_PARTS, 1, 2]
+    zones = [*["urban"] * len(factors.URBAN_PARTS), "interurban", "urban"]
+    crashes = pd.DataFrame({"ANYO": 2020, "zone": zones, "ZONA": codes, "n_deaths": 0})
+    monkeypatch.setattr(factors, "pooled_years", lambda: (2020, 2020))
+    monkeypatch.setattr(factors, "_scoped_crashes", lambda columns: crashes)
+    assert factors.urban_zone_parts().crashes.sum() == len(crashes) - 1
+    crashes.loc[len(crashes) - 1, "zone"] = None
+    with pytest.raises(ValueError, match="1 crashes have no zone"):
+        factors.urban_zone_parts()
+
+
 def test_the_turning_year_is_the_last_before_a_fall_that_lasts() -> None:
     def series(*values: float) -> pd.Series:
         return pd.Series(values, index=range(2014, 2014 + len(values)))
