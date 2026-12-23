@@ -673,6 +673,18 @@ def test_location_contrasts_read_each_location_from_its_own_level() -> None:
         spread = float(np.sqrt(terms.cov.loc[columns, columns].to_numpy().sum()))
         assert row.odds_ratio_terms == pytest.approx(np.exp(summed))
         assert row.or_low_terms == pytest.approx(np.exp(summed - 1.959964 * spread), rel=1e-5)
+        # ... and what that sum's own standard error rests on.
+        assert terms.bread is not None and terms.cluster_scores is not None
+        degrees, reduced = models._effective(
+            terms.bread.to_numpy(),
+            terms.cluster_information,
+            terms.cluster_scores.to_numpy(),
+            np.isin(terms.bread.index, columns).astype(float)[:, None],
+        )
+        assert row.effective_df_terms == pytest.approx(degrees[0])
+        assert row.cr2_width_ratio_terms == pytest.approx(
+            models._width_ratio(degrees[0], reduced[0], spread)
+        )
     # The location whose odds the two terms do not add up to: read on its own crashes it is about
     # that of an urban street, where the sum of the two terms puts it far above.
     alone = out.loc[("urban crossing", "other road")]
@@ -715,6 +727,29 @@ def test_a_location_with_few_or_no_deaths_keeps_its_row_without_an_interval() ->
     assert (out.cr2_width_ratio.notna() == enough).all()
     # The sums keep their intervals: both terms have deaths in every province.
     assert out.loc[enough, "or_low_terms"].notna().all() and np.isfinite(few.or_low_terms)
+
+
+def test_a_sum_of_two_terms_on_few_degrees_of_freedom_has_no_interval(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _non_additive_locations()
+    terms = models.fit_severity(frame, "fatal", ("zone", "road"))
+    located, fit = models.fit_locations(frame, "fatal", ("zone", "road"))
+    given = models.location_contrasts(located, fit, terms=terms)
+    reference = given.is_reference.astype(bool)
+    assert given.or_low_terms.notna().all()
+    assert (given.cr2_width_ratio_terms.notna() == ~reference).all()
+    # With both regressions fitted, a limit between the sums' own degrees of freedom reaches them
+    # alone: those on fewer lose the interval and keep the odds ratio.
+    limit = float(given.effective_df_terms.median())
+    monkeypatch.setattr(models, "MIN_EFFECTIVE_DF", limit)
+    out = models.location_contrasts(located, fit, terms=terms)
+    few = out.effective_df_terms < limit
+    assert few.any() and (~few & ~reference).any()
+    interval = ["or_low_terms", "or_high_terms", "cr2_width_ratio_terms"]
+    assert out.loc[few, interval].isna().all(axis=None)
+    pd.testing.assert_frame_equal(out[~few], given[~few])
+    pd.testing.assert_frame_equal(out.drop(columns=interval), given.drop(columns=interval))
 
 
 def test_the_regime_refits_read_their_locations_from_the_one_factor() -> None:
@@ -1502,13 +1537,15 @@ needs_tables = pytest.mark.skipif(
 
 # Each table's estimates with their intervals, and what is empty where the interval is.
 INTERVALS = {
-    "q3_model_coefficients": [("odds_ratio", "or_low", "or_high", ("se", "p_value"))],
-    "q3_zone_strata": [("odds_ratio", "or_low", "or_high", ("se", "p_value"))],
-    "q3_location_contrasts": [
-        ("odds_ratio", "or_low", "or_high", ("se",)),
-        ("odds_ratio_terms", "or_low_terms", "or_high_terms", ()),
+    "q3_model_coefficients": [
+        ("odds_ratio", "or_low", "or_high", ("se", "p_value", "cr2_width_ratio"))
     ],
-    "q3_location_sensitivity": [("odds_ratio", "or_low", "or_high", ("se",))],
+    "q3_zone_strata": [("odds_ratio", "or_low", "or_high", ("se", "p_value", "cr2_width_ratio"))],
+    "q3_location_contrasts": [
+        ("odds_ratio", "or_low", "or_high", ("se", "cr2_width_ratio")),
+        ("odds_ratio_terms", "or_low_terms", "or_high_terms", ("cr2_width_ratio_terms",)),
+    ],
+    "q3_location_sensitivity": [("odds_ratio", "or_low", "or_high", ("se", "cr2_width_ratio"))],
     "q3_period_refits": [
         ("odds_ratio", "or_low", "or_high", ()),
         ("ratio_to_before", "ratio_to_before_low", "ratio_to_before_high", ("p_value_change",)),
@@ -1525,9 +1562,9 @@ INTERVALS = {
         ("odds_ratio", "or_low", "or_high", ("within_model_interval",)),
         ("odds_ratio_as_recorded", "or_low_as_recorded", "or_high_as_recorded", ()),
     ],
-    "q3_adverse_conditions": [("odds_ratio", "or_low", "or_high", ())],
+    "q3_adverse_conditions": [("odds_ratio", "or_low", "or_high", ("cr2_width_ratio",))],
     "q3_junction_sensitivity": [("odds_ratio", "or_low", "or_high", ())],
-    "q3_level_ratios": [("ratio", "ratio_low", "ratio_high", ("p_value",))],
+    "q3_level_ratios": [("ratio", "ratio_low", "ratio_high", ("p_value", "cr2_width_ratio"))],
 }
 
 
