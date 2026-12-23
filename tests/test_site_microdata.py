@@ -1291,8 +1291,8 @@ def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
     assert (
         "DGT's records hold the same crashes from 2016 and code motorways and dual carriageways "
         "in every year. Among the crashes with a death or serious injury within 24 hours in those "
-        "records of 2016–2023, crashes on motorways were more often fatal than crashes on "
-        f"conventional roads: {_fmt_pct(on['motorway'])} against "
+        "records for Catalonia in 2016–2023, crashes on motorways were more often fatal than "
+        f"crashes on conventional roads: {_fmt_pct(on['motorway'])} against "
         f"{_fmt_pct(on['conventional road'])}, {fast.ratio:.2f} times (95% interval "
         f"{fast.ratio_low:.2f}–{fast.ratio_high:.2f}).</p><p>On dual carriageways the fatal share "
         f"was {_fmt_pct(on['dual carriageway'])}, but it ran from {_fmt_pct(yearly.min())} to "
