@@ -28,7 +28,11 @@ import pandas as pd
 import pytest
 
 from dgt_stats import (
+    codes,
+    dgt_coding,
+    dgt_places,
     edm2018,
+    features,
     io_traffic,
     paths,
     policy,
@@ -1317,7 +1321,8 @@ def test_the_sources_give_how_the_catalan_records_code_the_owner() -> None:
     off, fatal_off = past.catalan_numbered_read_in, past.catalan_numbered_fatal_read_in
     numbered, fatal = past.catalan_numbered_crashes, past.catalan_numbered_fatal
     says(
-        "code {}% of their non-fatal interurban crashes on numbered roads",
+        "code {}% of their non-fatal interurban crashes on numbered roads, Barcelona's rondes "
+        "inside the city aside, as on",
         _percent(off - fatal_off, numbered - fatal),
     )
     says("4, 5 or 999), against {}% of the fatal ones", _percent(fatal_off, fatal))
@@ -1342,11 +1347,11 @@ def test_the_sources_give_how_the_catalan_records_code_the_owner() -> None:
         "Bizkaia": "2022-2025",
     }
     coded_off = _percent(detectors.state_road_coded_off, detectors.state_road_crashes)
-    catalan = [coded_off[province, 2025] for province in CATALAN_PROVINCES]
+    catalan = coded_off[list(CATALAN_PROVINCES)].unstack("year")
     says(
-        "provinces in 2025 ({}-{}% of those crashes), and Gipuzkoa in 2021-2025 and Bizkaia in "
-        "2022-2025",
-        *(min(catalan), max(catalan)),
+        "provinces in 2025 ({}-{}% of those crashes, against at most {}% in any year before), and "
+        "Gipuzkoa in 2021-2025 and Bizkaia in 2022-2025",
+        *(catalan[2025].min(), catalan[2025].max(), catalan.drop(columns=2025).max(axis=None)),
     )
     bizkaia, alava = coded_off["Bizkaia", 2021], coded_off["Araba/Álava"].max()
     says("(below; Bizkaia's share in 2021 is {}%)", bizkaia)
@@ -1456,34 +1461,74 @@ def test_the_sources_give_the_moves_between_road_groups() -> None:
         """The crashes of a road group before and after, and those of the group they move with."""
         return moves.loc[of].tolist()
 
-    regions = {"Basque Country", "Catalonia", "Madrid", "Murcia"}
+    regions = {"Basque Country", "Catalonia", "Madrid", "Murcia", "Valencian Community"}
     assert set(moves.index.get_level_values("community")) == regions
+    says(
+        "by at least {}% of the year before and by at least {} crashes",
+        *(100 * dgt_coding.MIN_BREAK_SHARE, dgt_coding.MIN_BREAK_CRASHES),
+    )
+    says(
+        f"dgt_audit_road_breaks.csv`: {{}} changes, in the records of {WORDS[len(regions)]} regions)",
+        len(moves),
+    )
     for year in (2017, 2021):
         says(
             f"in {year} (other {{}} to {{}}, conventional {{}} to {{}})",
             *move("Basque Country", "interurban", year, "other"),
         )
+    says(
+        'the Basque "other" crashes go from {} to {} in 2021 and from {} to {} in 2024, and the '
+        "Valencian Community's from {} to {} in 2022",
+        *move("Basque Country", "urban", 2021, "other")[:2],
+        *move("Basque Country", "urban", 2024, "other")[:2],
+        *move("Valencian Community", "urban", 2022, "other")[:2],
+    )
     says("in 2017 (other {} to {}, streets {} to {})", *move("Murcia", "urban", 2017, "other"))
     says(
         "{} in 2018, all of them in `ZONA = 4` and most of that code's crashes that year (below), "
         "and {} in 2019, while streets go from {} to {};",
         *move("Madrid", "urban", 2019, "dual_carriageway"),
     )
+    fewer, more = (move("Madrid", "interurban", year, "motorway") for year in (2024, 2025))
     says(
-        "in 2025 (motorways {} to {}, autovías {} to {})",
-        *move("Madrid", "interurban", 2025, "motorway"),
+        "code the M-40 and the M-45 as autovías in 2024 and as motorways in 2023 and 2025 (crashes "
+        "on motorways {}, {} and {} in the three years, on autovías {}, {} and {})",
+        *(*fewer[:2], more[1], *fewer[2:], more[3]),
     )
-    none, interurban, *_ = move("Catalonia", "interurban", 2023, "other")
+    assert fewer[1::2] == more[::2]
+    named = _table("dgt_audit_road_breaks").set_index(["community", "zone", "year", "road_group"])
+    roads = {of: dgt_coding.recoded_roads(row) for of, row in named.iterrows()}
+    for year in (2024, 2025):
+        change = roads["Madrid", "interurban", year, "motorway"]
+        assert {road for road, *_ in change} == {"M-40", "M-45"}
+
+    def catalan(year: int, zone: str = "interurban") -> list[int]:
+        return move("Catalonia", zone, year, "other")
+
     streets, none_left, *_ = move("Catalonia", "urban", 2024, "urban_street")
-    assert none == none_left == 0
-    _, *crossings = move("Catalonia", "urban", 2023, "other")
+    assert catalan(2020)[0] == catalan(2021)[1] == catalan(2023)[0] == none_left == 0
+    says(
+        'put {} interurban crashes in "other" in 2020, against none in 2019 and 2021, and {} in '
+        "2023, against none in 2022, then {} in 2024 and {} in 2025;",
+        *(catalan(year)[1] for year in (2020, 2023, 2024, 2025)),
+    )
+    into, out = (roads["Catalonia", "interurban", year, "other"] for year in (2023, 2025))
+    assert {road for road, *_ in (*into, *out)} == {"B-10", "B-20"}
+    says(
+        "of these, {} in 2023 and {} in 2024 are on the B-10 and the B-20",
+        *(sum(after for *_, after in into), sum(before for _, before, _ in out)),
+    )
+    before, now, *conventional = catalan(2023, "urban")
+    says(
+        'On roads through towns they put {} crashes in "other" in 2023, against {} in 2022, while '
+        "those on conventional roads fall from {} to {};",
+        *(now, before, *conventional),
+    )
     _, streets_again, *other = move("Catalonia", "urban", 2025, "urban_street")
     says(
-        'put {} interurban crashes in "other" in 2023, against none in 2022, and {} on roads '
-        "through towns, where conventional roads fall from {} to {}; in 2024 their streets go from "
-        '{} crashes to none, and in 2025 back to {}, while their urban crashes in "other" fall from '
-        "{} to {}.",
-        *(interurban, *crossings, streets, streets_again, *other),
+        "in 2024 their streets go from {} crashes to none, and in 2025 back to {}, while their "
+        'urban crashes in "other" fall from {} to {}.',
+        *(streets, streets_again, *other),
     )
     records = _recodings()
     as_street, as_other = records.catalan_crossing_street, records.catalan_crossing_other
@@ -1843,6 +1888,284 @@ def test_the_sources_give_the_placeholder_records_and_the_basque_towns_of_2025()
         "Spain's crashes in towns rise from {} to {}",
         *(*years.basque_interurban_crashes, *years.basque_deaths, *years.urban_crashes),
     )
+    names = ["Vitoria-Gasteiz", "Donostia/San Sebastián", "Bilbao"]
+    blank, kept = dgt_places.fall_recording(_table("dgt_audit_town_coverage"), names, 2025)
+    ((_, month),) = blank.iterrows()
+    assert (month["name"], month.month, month.first_year) == (names[1], 7, 2016)
+    says(
+        f"{names[1]}'s records hold no crash in towns in July 2025, against {{}} to {{}} in the "
+        "Julys of 2016-2024",
+        *(month.low, month.high),
+    )
+    assert kept.name.tolist() == names[:2]
+    falls = capitals.loc[2024] - capitals.loc[2025]
+    assert falls.nlargest(2).index.str.endswith(("donostia", "vitoria_gasteiz")).all()
+    says(
+        "the crashes with a death or a hospital admission within 24 hours go from {} to {} while "
+        "the others go from {} to {}",
+        *kept[["severe_before", "severe", "others_before", "others"]].sum(),
+    )
+
+
+def test_the_sources_give_the_towns_the_records_cover() -> None:
+    says = partial(_quotes, SOURCES)
+    coverage = _table("dgt_audit_town_coverage")
+    towns = coverage.groupby("name").crashes
+    low = set(coverage.name[coverage.low_year])
+    says(
+        "Of the {} municipalities with at least {} crashes in towns in some year, {} have a low "
+        "year, one with under a third of their most",
+        *((towns.max() >= dgt_places.COVERED_CRASHES).sum(), dgt_places.COVERED_CRASHES, len(low)),
+    )
+    assert dgt_places.LOW_YEAR_SHARE == 1 / 3
+    for has, town in zip((" has", "", ""), dgt_places.widest_ranges(coverage, 3).itertuples()):
+        says(
+            f"{town.name}{has} {{}} in {town.low_year} and {{}} in {town.high_year}",
+            *(town.low, town.high),
+        )
+    moves = dgt_places.region_moves(coverage).groupby("community").year.agg(_span)
+    listed = re.search(
+        r"change by 10% or more from the year before in (.+?); `dgt_places\.region_moves`",
+        _flat(SOURCES),
+    )
+    found = re.findall(r"(?:the |and )*([A-Z][^(]+) \(([^)]+)", listed[1])
+    assert dict(found) == moves.to_dict() and dgt_places.REGION_MOVE == 0.1
+
+    spain = _recodings().urban_crashes
+    others = spain - coverage[coverage.name.isin(low)].groupby("year").crashes.sum()
+    says(
+        "Spain's crashes in towns rise {}% from 2016 to 2025; without the {} municipalities they "
+        "fall {}%",
+        *(_percent(spain[2025], spain[2016]) - 100, len(low)),
+        100 - _percent(others[2025], others[2016]),
+    )
+    years = coverage[coverage.name.isin(low)].groupby("low_year")[["severe_crashes", "crashes"]]
+    severe = _percent(*(years.sum()[column] for column in ("severe_crashes", "crashes")))
+    says(
+        "in the low years {}% of these municipalities' recorded crashes in towns had a death or a "
+        "hospital admission within 24 hours, against {}% in their other years",
+        *(severe[True], severe[False]),
+    )
+
+    thin = dgt_places.thin_months(coverage)
+    says(
+        "{} of them, in {} of the {} municipalities with at least {} crashes in towns over the ten "
+        "years, hold under a quarter of the median of the twelve months around them, and {} of "
+        "those hold no crash",
+        *(len(thin), thin.name.nunique(), (towns.sum() >= dgt_places.MONTHLY_CRASHES).sum()),
+        *(dgt_places.MONTHLY_CRASHES, thin.crashes.eq(0).sum()),
+    )
+    assert (dgt_places.THIN_SHARE, 2 * dgt_places.MONTHS_AROUND) == (1 / 4, 12)
+    says("nor those with a median under {})", dgt_places.THIN_MEDIAN)
+    sevilla = thin[thin.name.eq("Sevilla") & thin.year.eq(2023)]
+    valencia = thin[thin.name.eq("Valencia") & thin.year.eq(2016)]
+    assert (sevilla.month.tolist(), valencia.month.tolist()) == ([9, 10], [12])
+    says(
+        "Sevilla's records have {} and {} crashes in towns in September and October 2023, against "
+        "medians of {} and {}, and Valencia's {} in December 2016, against {}",
+        *(*sevilla.crashes, *sevilla.around, *valencia.crashes, *valencia.around),
+    )
+
+
+def test_the_sources_give_the_steps_in_the_people_admitted() -> None:
+    says = partial(_quotes, SOURCES)
+    admissions = _table("dgt_audit_town_admissions")
+    steps = dgt_places.admission_steps(admissions).set_index(["name", "year"])
+    listed = [("Madrid", 2019), ("Valencia", 2018), ("Valencia", 2023)]
+    assert set(steps.index) == set(listed) and dgt_places.STEP_FALL == 1 / 3
+    counts = steps.loc[listed, ["admitted_before", "admitted", "crashes_before", "crashes"]]
+    says(
+        "in Madrid city's records of 2019 ({} people to {}, with {} and {} crashes) and in Valencia "
+        "city's of 2018 ({} to {}, with {} and {}) and 2023 ({} to {}, with {} and {};",
+        *counts.to_numpy().ravel(),
+    )
+    says(
+        "hold {} and {} people in Madrid, {} and {} in Valencia in 2018, and {} and {} in 2023",
+        *steps.loc[listed, ["last_months", "first_months"]].to_numpy().ravel(),
+    )
+    compared = admissions[admissions.compared]
+    says(
+        "compares the {} pairs of consecutive years, in {} cities, with at least {} crashes in both "
+        "and {} people admitted in the first",
+        *(len(compared), compared.name.nunique()),
+        *(dgt_places.ADMISSION_CRASHES, dgt_places.ADMISSION_PEOPLE),
+    )
+    says(
+        "be at least {}% of the year before's and that chance not explain the fall (a binomial "
+        "test, p below {}% shared among the {} pairs)",
+        *(100 * dgt_places.CRASHES_HELD, 100 * dgt_places.STEP_LEVEL, len(compared)),
+    )
+    before = admissions.shift()
+    held = admissions.crashes >= dgt_places.CRASHES_HELD * before.crashes
+    fallen = admissions.compared & (admissions.ratio < 1 - dgt_places.STEP_FALL) & held
+    ((row, nearly),) = admissions[fallen & ~admissions.step].iterrows()
+    assert (nearly["name"], nearly.year) == ("L'Hospitalet de Llobregat", 2025)
+    says(
+        "L'Hospitalet de Llobregat's fall of 2025, {} people to {}, meets all but the last (p = {})",
+        *(before.admitted[row], nearly.admitted, nearly.p_value),
+    )
+    people = _table("risk_annual_panel").set_index("year").hospitalised_30d
+    years = risk_trends.SCATTER_YEARS
+    published = risk_trends.fit_segment(
+        people.loc[slice(*years)].index.to_numpy(), people.loc[slice(*years)].to_numpy(), None
+    )
+    without = dgt_places.trend_without_step(admissions, people, *years)
+    says(
+        f"their fall over {years[0]}-{years[1]} is {{}}% a year, and {{}}% had Madrid city kept its "
+        "rate per crash of 2018 in 2019",
+        *(-100 * published.annual_change, -100 * without.annual_change),
+        within=REBUILT,
+    )
+
+
+def test_the_sources_give_the_other_roads_streets_and_the_municipalities_left_empty() -> None:
+    says = partial(_quotes, SOURCES)
+    periods = _table("q2_other_road_by_period").set_index("period").street_share
+    says(
+        "{}% of its crashes are on urban streets in 2024, against {}% in 2016-2023 and {}% in 2025",
+        *(100 * periods[["2024", "2016-2023", "2025"]]),
+    )
+    crashes = _recodings().basque_interurban_crashes[2016]
+    says(
+        "empty for the {} interurban crashes of the three Basque provinces in 2016",
+        crashes,
+    )
+    gaps = _rows("missingness_by_year", column="COD_MUNICIPIO").set_index("year")
+    assert gaps.share_empty[2016] == pytest.approx(crashes / gaps.rows[2016], abs=5e-5)
+    assert not gaps.share_empty.loc[2017:].any()
+
+
+def test_the_sources_give_the_codes_for_a_visibility_and_a_traffic_level_not_known() -> None:
+    says = partial(_quotes, SOURCES)
+    table = _table("dgt_audit_detectors")
+    counts = ["visibility_unknown", "visibility_not_specified", "visibility_other", "crashes"]
+    by_year = table[table.community.eq("Catalonia")].groupby("year")[counts].sum()
+    unknown, not_specified, other = (
+        _percent(by_year[column], by_year.crashes) for column in counts[:3]
+    )
+    changed = [2021, 2023, 2024, 2025]
+    assert not by_year.visibility_unknown[changed].any()
+    (share,) = {round(value) for value in unknown.drop(changed)}
+    says("the visibility as `18` (unknown) on {}% of their crashes a year in 2016-2020", share)
+    says(
+        "when {}-{}% carry 999 and {}-{}% code `17`",
+        *(not_specified[changed].min(), not_specified[changed].max()),
+        *(other[changed].min(), other[changed].max()),
+    )
+    read = table[table.visibility_other > codes.OTHER_CODE_SHARE * table.crashes]
+    assert set(read.community) == {"Catalonia"} and set(read.year) == set(changed)
+    assert len(read) == len(CATALAN_PROVINCES) * len(changed)
+    says("to more than {}% of their crashes in a year", 100 * codes.OTHER_CODE_SHARE)
+
+    profile = _table("missingness_by_year").set_index(["column", "year"])
+    missing = 100 * profile.filter(like="share_").drop(
+        columns=["share_observed", "share_not_applicable"]
+    ).sum(axis=1)
+    says(
+        "the visibility is unrecorded in {}-{}% of Spain's crashes a year from 2021",
+        *_over(missing["VISIB_RESTRINGIDA_POR"], 2021, 2025),
+    )
+    level = 100 * profile.share_not_specified["CONDICION_NIVEL_CIRCULA"]
+    says(
+        "from about {}% of Spain's crashes in 2019, 2020 and 2022", level[[2019, 2020, 2022]].mean()
+    )
+    says("and 2022 to {}-{}%;", level[changed].min(), level[changed].max())
+    says("in 2016-2018 it is on {}-{}%", *_over(level, 2016, 2018))
+
+    basque = _coded("Basque Country")
+    says(
+        "of {} crashes, {}% of theirs, in 2024",
+        *(
+            basque.weather_not_specified[2024],
+            _percent(basque.weather_not_specified, basque.crashes)[2024],
+        ),
+    )
+    owner = profile.loc[("TITULARIDAD_VIA", 2021)]
+    says("`TITULARIDAD_VIA = 999` is on {}% of the rows of 2021", 100 * owner.share_not_specified)
+    streets = table[table.year.eq(2021)].set_index("province_name").street_owner_not_specified
+    assert streets.sum() - streets[list(CATALAN_PROVINCES)].sum() == 1
+    says("{} crashes on urban streets (`ZONA = 3`), all but one of them Catalan", streets.sum())
+    jumps = _rows("dgt_audit_code_jumps", level="municipality", year=2019, code="999")
+    jumps = jumps[jumps.name.eq("Madrid")].set_index("field")[["share_before", "share"]]
+    jumps = 100 * jumps.loc[["VISIB_RESTRINGIDA_POR", "CONDICION_NIVEL_CIRCULA"]]
+    (share,) = {round(value) for value in jumps.share_before}
+    says("the visibility and the traffic level of {}% of their crashes in 2018", share)
+    says("in 2018 and of at most {}% in 2019", jumps.share.max())
+
+
+def test_the_sources_give_the_wind_the_fog_and_the_lighting_codes() -> None:
+    says = partial(_quotes, SOURCES)
+    table = _table("dgt_audit_presence_coding")
+    spain = table.groupby("year")[["CONDICION_VIENTO_recorded", "crashes"]].sum()
+    wind = _percent(spain.CONDICION_VIENTO_recorded, spain.crashes)
+    sevilla = table[table.province_name.eq("Sevilla")].set_index("year")
+    says(
+        "is on {}-{}% of crashes in most years, on {}% and {}% in 2017 and 2018, when Sevilla "
+        "province's records give it to {} and {} crashes, {}% and {}% of theirs",
+        *(wind.drop([2017, 2018, 2021]).min(), wind.drop([2017, 2018, 2021]).max()),
+        *(*wind[[2017, 2018]], *sevilla.CONDICION_VIENTO_recorded[[2017, 2018]]),
+        *(100 * sevilla.CONDICION_VIENTO_share[[2017, 2018]]),
+    )
+    says("and on {}% in 2021, when the four Catalan provinces' give it to every crash", wind[2021])
+    catalan = table[table.province_name.isin(CATALAN_PROVINCES)].set_index("year")
+    assert (catalan.CONDICION_VIENTO_share[2021] == 1).all()
+    others = table[~table.CONDICION_VIENTO_coding_break]
+    assert (others.CONDICION_VIENTO_share < 0.03).all()
+
+    barcelona = table[table.province_name.eq("Barcelona")].set_index("year")
+    fog = 100 * barcelona.CONDICION_NIEBLA_share
+    says("its records code fog in {}-{}% of crashes a year from 2017", *_over(fog, 2017, 2025))
+    both = barcelona[barcelona.cat_file_fog.notna()]
+    assert (both.severe_CONDICION_NIEBLA_recorded == both.cat_file_fog).all()
+    first, last = _ends(both.index)
+    assert f"in every year of {first}-{last}, so the two files carry the same coding" in _flat(
+        SOURCES
+    )
+
+    city = _table("dgt_audit_city_coding").set_index("year")
+    assert dgt_coding.city_lighting_change(city.reset_index()) == (2017, 4)
+    before, after = 2016, 2018
+    says(
+        "code 5 goes from {} crashes in 2016 to {} in 2018 and code 4 from {} to {}, which takes "
+        "Spain's crashes with code 5 from {} to {}",
+        *(*city.dark_not_lit[[before, after]], *city.dark_lit[[before, after]]),
+        *city.spain_dark_not_lit[[before, after]],
+    )
+
+
+def test_the_sources_give_the_kilometre_posts() -> None:
+    says = partial(_quotes, SOURCES)
+    profile = _rows("missingness_by_year", column="KM").set_index("year")
+    placeholders = [2019, 2020, 2022]
+    empty = 100 * profile.share_empty
+    says(
+        "null in about {}% of rows in most years but {}-{}% in 2019, 2020 and 2022",
+        *(empty.drop(placeholders).median(), empty[placeholders].min(), empty[placeholders].max()),
+    )
+    says(
+        "the kilometre post is then unrecorded in {}-{}% of crashes every year",
+        *_over(100 * (profile.share_empty + profile.share_not_specified), 2016, 2025),
+    )
+    assert set(codes.NUMERIC_PLACEHOLDERS["KM"]) == {0, 1000, 9999}
+
+
+def test_the_sources_give_what_the_scan_of_the_codes_lists() -> None:
+    says = partial(_quotes, SOURCES)
+    jumps = _table("dgt_audit_code_jumps")
+    levels = jumps.level.value_counts()
+    says(
+        "lists {} jumps from one year to the next, {} in provinces and {} in municipalities: "
+        "changes of at least {} points in the share of a place's crashes given one code, and of at "
+        "least {} crashes",
+        *(len(jumps), levels["province"], levels["municipality"]),
+        *(100 * dgt_places.JUMP_SHARE, dgt_places.JUMP_CRASHES),
+    )
+    read = {spec["source"] for spec in features.PREDICTORS.values()}
+    unread = ~jumps.field.isin(read)
+    says("Of them, {} are in fields the association analysis does not read", unread.sum())
+    city = jumps[jumps.place.eq("08019")]
+    assert not city.field.isin(["CONDICION_ILUMINACION", "TIPO_ACCIDENTE"]).any()
+    assert "Barcelona city's lighting and crash types (above) are not in it" in _flat(SOURCES)
 
 
 def test_the_documents_give_the_kilometres_and_the_catalan_road_types() -> None:
