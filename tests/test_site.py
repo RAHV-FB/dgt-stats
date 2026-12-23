@@ -3008,8 +3008,12 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     # only: not the clustering of vehicles in one crash, nor the error of the kilometres.
     rates = pd.read_csv(TABLES_DIR / "q6_rates_2022.csv")
     assert "zone" not in rates.columns and rates.per_billion_km.notna().all()
-    assert "treat each vehicle as independent" in text
-    assert "take the modelled kilometres as exact" in text
+    assert (
+        "The 95% intervals cover only the variation of the crash counts and take the modelled "
+        "kilometres as exact. A year's intervals of involvement treat each vehicle as independent, "
+        "although several vehicles of one type can be in the same crash; those of occupant deaths "
+        "allow for several deaths in one crash"
+    ) in text
     # The registration mismatch is named on both sides, and the fleet is defined.
     assert "kilometres include Spanish vehicles' driving abroad" in text
     assert "the direction of the net effect is unknown" in text
@@ -3032,6 +3036,20 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     assert (
         f"{pooled.ratio_per_100k_vehicles:.1f} times per vehicle and "
         f"{pooled.ratio_per_bn_km:.1f} times per kilometre ({interval(pooled)})"
+    ) in text
+    # The buses' rate in the table of occupant deaths rests on few crashes, one of which killed
+    # seven: the note under it gives the counts, the interval that allows for them and the ratio
+    # over all the years.
+    killed = rates[rates.measure == "occupant_deaths"].set_index("group")
+    buses, buses_pooled = killed.loc["bus"], ratio("bus", "occupant_deaths", span)
+    assert buses[["count", "crashes_with_occupant_killed"]].tolist() == [13, 6]
+    assert buses.most_killed_in_one_crash == 7
+    assert (
+        "The buses' rate rests on 13 deaths in six crashes, seven of them in one, so its 95% "
+        f"interval runs from {buses.per_billion_km_low:.1f} to {buses.per_billion_km_high:.1f}. "
+        f"Over {span.replace('-', '–')} bus occupants were killed "
+        f"{buses_pooled.ratio_per_bn_km:.1f} times as often per kilometre as car occupants "
+        f"({interval(buses_pooled)})."
     ) in text
     # Occupant deaths: the ratio of the two rates is tested, not the overlap of their intervals.
     occupants = ratio("heavy_truck", "occupant_deaths", span)
@@ -3074,6 +3092,13 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
         "estimated from the six years alone, on five degrees of freedom, so these intervals use "
         "Student's t on those degrees of freedom rather than the normal quantile"
     ) in notes
+    # A year's occupant deaths carry a factor for the crashes that killed several, given here.
+    factors = killed.dispersion
+    assert f"{factors['bus']:.1f}" == "4.4" and f"{factors.drop('bus').max():.1f}" == "1.3"
+    assert "crash over the deaths, 4.4 for buses in 2022 and at most 1.3 for the other types" in (
+        notes
+    )
+    assert "A year's interval of involvement treats each vehicle as independent" in notes
     # No section of its own interprets the numbers after the evidence.
     assert "Interpretation" not in text
 

@@ -2050,7 +2050,8 @@ TABLES: dict[str, Table] = {
     "q6_rates_2022": Table(
         f"The {_KM_YEAR} rates of q6_summary_2022 in long form, each with its interval. The "
         "intervals cover chance in the counts only, not the uncertainty of the modelled "
-        "kilometres. One row per measure and vehicle group.",
+        "kilometres; those of occupant deaths allow for several deaths in one crash. One row per "
+        "measure and vehicle group.",
         ("dgt",),
         {
             "year": "The year of the counts and the kilometres.",
@@ -2062,9 +2063,30 @@ TABLES: dict[str, Table] = {
             "n_vehicles": "Circulating fleet.",
             "vehicle_km": "Vehicle-kilometres.",
             "per_billion_km": "count per billion vehicle-km.",
-            **_bounds("per_billion_km", "per_billion_km", GARWOOD),
+            **_bounds(
+                "per_billion_km",
+                "per_billion_km (for occupant deaths, that of count ÷ dispersion, multiplied by "
+                "dispersion)",
+                GARWOOD,
+            ),
             "per_100k_vehicles": "count per 100,000 vehicles.",
-            **_bounds("per_100k_vehicles", "per_100k_vehicles", GARWOOD),
+            **_bounds(
+                "per_100k_vehicles",
+                "per_100k_vehicles (for occupant deaths likewise)",
+                GARWOOD,
+            ),
+            **_empty_on(
+                "the rows of involvement",
+                {
+                    "crashes_with_occupant_killed": "Crashes that killed at least one occupant of "
+                    "the group's vehicles within 30 days (DGT's crash records).",
+                    "most_killed_in_one_crash": "The most of the group's occupants killed in one "
+                    "crash.",
+                    "dispersion": "The sum of the squared deaths per crash ÷ count: how many "
+                    "times a Poisson count's variance several deaths in one crash give the count "
+                    "(1 where no crash killed two).",
+                },
+            ),
             "denominator": "The denominators in words.",
         },
     ),
@@ -2085,23 +2107,31 @@ TABLES: dict[str, Table] = {
             "ratio_per_bn_km": "The group's rate per billion vehicle-km ÷ cars'.",
             **_bounds(
                 "ratio_per_bn_km",
-                "ratio_per_bn_km (for a pooled row widened by the square root of dispersion, "
-                "with Student's t on df)",
+                "ratio_per_bn_km (where there is a dispersion widened by its square root, for a "
+                "pooled row with Student's t on df)",
                 LOG_POISSON,
             ),
             "ratio_per_100k_vehicles": "The group's rate per 100,000 vehicles ÷ cars'.",
             **_bounds(
                 "ratio_per_100k_vehicles",
-                "ratio_per_100k_vehicles (for a pooled row widened likewise)",
+                "ratio_per_100k_vehicles (widened likewise)",
                 LOG_POISSON,
+            ),
+            **_empty_on(
+                "the single years' rows of involvement",
+                {
+                    "dispersion": "In a pooled row, the chi-square of the group's and cars' "
+                    "counts by year ÷ its degrees of freedom, at least 1; in a single year's row "
+                    "of occupant deaths, how many times that of two Poisson counts the variance "
+                    "of the ratio's logarithm is, because one crash can kill several (each "
+                    "type's count by its own factor, as in q6_rates_2022).",
+                },
             ),
             **_empty_on(
                 "the single years' rows",
                 {
-                    "dispersion": "The chi-square of the group's and cars' counts by year ÷ its "
-                    "degrees of freedom, at least 1.",
-                    "df": "Those degrees of freedom, the number of years less one, on which the "
-                    "pooled interval's Student's t rests.",
+                    "df": "The degrees of freedom of the pooled row's chi-square, the number of "
+                    "years less one, on which its interval's Student's t rests.",
                     "homogeneity_p": "p-value of that chi-square's test of one ratio for every "
                     "year.",
                 },
@@ -2134,7 +2164,12 @@ TABLES: dict[str, Table] = {
             "in tens of millions).",
             "car_vehicle_km": "Cars' vehicle-kilometres in the year.",
             "ratio_per_bn_km": "The group's rate per billion vehicle-km ÷ cars'.",
-            **_bounds("ratio_per_bn_km", "ratio_per_bn_km", LOG_POISSON),
+            **_bounds(
+                "ratio_per_bn_km",
+                "ratio_per_bn_km (for occupant deaths widened as in the year's row of "
+                "q6_ratios_by_year)",
+                LOG_POISSON,
+            ),
             **_empty_on(
                 f"every row but those of a year after {_KM_YEAR} with same_approach_as_base true",
                 {

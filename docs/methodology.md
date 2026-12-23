@@ -370,9 +370,13 @@ ratios, and the 2024 and 2025 rows are shown on their own. The ratios carry log-
 Over the years together, and for the change from 2022 to 2023, the interval is widened by the square
 root of the Pearson dispersion of the counts across 2020-2025 on the 2022 kilometres, floored at 1,
 and uses Student's t on the dispersion's degrees of freedom, the number of years less one, so that a
-change between years is read against the ratio's ordinary variation from year to year. These
-intervals treat each vehicle as independent, although several vehicles of one type can be in the
-same crash, so they understate the uncertainty.
+change between years is read against the ratio's ordinary variation from year to year. A year's
+intervals of involvement treat each vehicle as independent, although several vehicles of one type
+can be in the same crash, so they understate the uncertainty. Those of a year's occupant deaths
+allow for several deaths in one crash: the variance of a Poisson count is multiplied by the sum of
+the squared deaths per crash over the deaths, from the crash records (the `dispersion` of
+`q6_rates_2022.csv`). The ratios over the years together need no such factor, since their dispersion
+between years already includes it.
 
 **Speed and other recorded factors**
 ([Speed and other recorded factors](https://rahv-fb.github.io/dgt-stats/factors.html),
