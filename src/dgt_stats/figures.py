@@ -14,10 +14,12 @@ import calendar
 import json
 import logging
 import re
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from dgt_stats import (
     codes,
@@ -27,6 +29,7 @@ from dgt_stats import (
     labels,
     plots,
     policy,
+    risk_trends,
     seasonality,
     summaries,
 )
@@ -34,7 +37,6 @@ from dgt_stats.emef import exposure as emef_exposure
 from dgt_stats.io_traffic import cores_notice
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import FIGURES_DIR, KM_RELEASE_YEARS, NARROW_FIGURES_DIR, TABLES_DIR
-from dgt_stats.rates import rate_ratio
 
 CAPTIONS_PATH = FIGURES_DIR / "captions.json"
 # The title the page prints above each figure; the SVGs carry none (``plots.TITLES``).
@@ -875,25 +877,32 @@ def _driver_exposure_figures(figures_dir: Path, captions: dict[str, str]) -> Non
 
 # --------------------------------------------------------------------------- vehicles
 
+# Two types' rates are told apart when the exact test of their ratio, corrected by Holm's method
+# for every pair of types compared, passes at this level.
+APART = 0.05
+
 
 def _not_told_apart(ranked: pd.DataFrame) -> list[tuple[str, str]]:
     """The pairs of vehicle types whose order the crash counts do not settle: ``ranked`` holds
-    the types from the highest rate per kilometre down, and a pair is kept when the 95% interval
-    of the ratio of the higher rate to the lower includes 1. Each type is tested against every
-    type ranked below it, since overlapping intervals of two rates are no test of their order."""
-    rows = [row for _, row in ranked.iterrows()]
-    pairs = []
-    for rank, higher in enumerate(rows):
-        for lower in rows[rank + 1 :]:
-            _, low, _ = rate_ratio(
-                float(higher["count"]),
-                float(higher.vehicle_km),
-                float(lower["count"]),
-                float(lower.vehicle_km),
-            )
-            if not low > 1:
-                pairs.append((str(higher.label).lower(), str(lower.label).lower()))
-    return pairs
+    the types from the highest rate per kilometre down. Each type is tested against every type
+    ranked below it, since overlapping intervals of two rates are no test of their order. Were the
+    two rates equal, the first type's count would be binomial given the pair's total, with the
+    first type's share of the pair's kilometres as the probability; a pair is kept when that exact
+    test, corrected for all the pairs together (``risk_trends.holm``), does not pass at ``APART``."""
+    pairs = list(combinations([row for _, row in ranked.iterrows()], 2))
+    p_values = [
+        stats.binomtest(
+            higher["count"],
+            higher["count"] + lower["count"],
+            float(higher.vehicle_km / (higher.vehicle_km + lower.vehicle_km)),
+        ).pvalue
+        for higher, lower in pairs
+    ]
+    return [
+        (str(higher.label).lower(), str(lower.label).lower())
+        for (higher, lower), p_value in zip(pairs, risk_trends.holm(p_values))
+        if p_value >= APART
+    ]
 
 
 def _vehicle_figures(figures_dir: Path, captions: dict[str, str], summary) -> None:
@@ -931,15 +940,18 @@ def _vehicle_figures(figures_dir: Path, captions: dict[str, str], summary) -> No
             "v1 caption: the crash counts no longer tell the first type per kilometre apart from "
             "every other, or the order of most pairs of types"
         )
+    # A comma before the last "and" too, since a type's name can hold one; and a no-break space
+    # that keeps a weight class on one line, as the page's own labels do.
+    *earlier, last = [f"{higher} from {lower}" for higher, lower in open_pairs]
+    exceptions = ", and ".join(filter(None, (", ".join(earlier), last)))
+    exceptions = exceptions.replace(" kg", chr(0xA0) + "kg")
     captions["v1_per_vehicle_vs_per_km"] = _caption(
         "Vehicles of each type involved in fatal crashes (deaths within 30 days) per 100,000 "
         f"circulating vehicles (left) and per billion vehicle-kilometres (right), Spain, {year}. "
         "The vertical position shows the rank only; each rate is printed beside its point. Per "
-        "kilometre the crash counts tell each type apart from every type ranked below it (95% "
-        "interval of the ratio of the two rates above 1), except "
-        # A no-break space keeps a weight class on one line, as the page's own labels do.
-        f"{', and '.join(f'{a} from {b}' for a, b in open_pairs).replace(' kg', chr(0xA0) + 'kg')} "
-        "(counts and intervals by type in the rates table)",
+        "kilometre the crash counts tell each type apart from every type ranked below it (exact "
+        f"tests at the {APART:.0%} level, corrected by Holm's method for the {pairs} pairs), "
+        f"except {exceptions} (counts and intervals by type in the rates table)",
         f"{TABLES_SOURCE}; {KM_SOURCE}",
         f"{int(per_km['count'].sum()):,} vehicles in fatal crashes",
     )
