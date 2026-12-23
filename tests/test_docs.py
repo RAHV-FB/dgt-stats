@@ -275,7 +275,7 @@ def test_a_link_to_a_page_carries_the_page_s_name() -> None:
     }
     for slug, heading in headings.items():
         printed = _plain(re.search(r"<h1[^>]*>(.+?)</h1>", _page(slug), re.S)[1])
-        assert printed.lower() in heading.lower(), (slug, printed)
+        assert printed == heading, slug
     names = {slug: name for slug, name in ALL_PAGES} | headings
     linked = set()
     for document in DOCUMENTS:
@@ -294,16 +294,7 @@ def test_a_link_to_a_page_carries_the_page_s_name() -> None:
 def test_the_readme_asks_the_questions_of_the_findings_in_their_order() -> None:
     asked = re.findall(r"^(\d+)\. \*\*(.+?)\*\*", _text(README), re.M | re.S)
     answered = re.findall(r"^## (\d+)\. (.+)$", _text(GENERATED), re.M)
-    # The findings may ask whether the licence cut deaths; what the series can answer is whether
-    # they fell when it began.
-    reworded = {
-        "Did the 2006 points licence cut deaths?": (
-            "Did deaths fall when the 2006 points licence began?"
-        )
-    }
-    assert [(number, " ".join(question.split())) for number, question in asked] == [
-        (number, reworded.get(question, question)) for number, question in answered
-    ]
+    assert [(number, " ".join(question.split())) for number, question in asked] == answered
     assert len(asked) == 11
 
 
