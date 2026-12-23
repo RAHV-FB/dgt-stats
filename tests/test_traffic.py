@@ -124,6 +124,33 @@ def test_the_latest_year_of_measured_kilometres_is_partly_estimated() -> None:
     ) in text
 
 
+def test_the_register_says_which_roads_the_measured_kilometres_leave_out() -> None:
+    """docs/data_sources.md names the bodies whose roads table 1.2.14 leaves out and gives the
+    Ministry's share as the estimate it is, not as a ceiling: note (1) of the edition."""
+    import pymupdf
+
+    from dgt_stats.paths import PROJECT_ROOT, ROAD_TRAFFIC_PATH
+
+    if not ROAD_TRAFFIC_PATH.exists():
+        pytest.skip("the Ministry's road-traffic series is not in data/raw")
+    text = " ".join(" ".join(page.get_text().split()) for page in pymupdf.open(ROAD_TRAFFIC_PATH))
+    (share,) = set(
+        re.findall(
+            r"administradas por los Ayuntamientos y otros organismos que según estimaciones de la "
+            r"D\.G\.C\. puede ser el (\d+)% del tráfico total",
+            text,
+        )
+    )
+    register = " ".join((PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8").split())
+    assert (
+        "Interurban roads run by municipalities and other bodies, which the Ministry estimates may "
+        f"carry {share}% of all traffic, are not included"
+    ) in register
+    assert "covers interurban kilometres only, without the roads of municipalities and other" in (
+        register
+    )
+
+
 def test_the_register_names_whose_traffic_the_latest_year_estimates() -> None:
     """docs/data_sources.md says whose traffic in the latest year table 1.2.15's notes estimate:
     the administrations of note (3), which sent no counts, grown with the regions' growth; the

@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import dictionary, findings, io_traffic, labels, site, summaries
+from dgt_stats import dictionary, factors, findings, io_traffic, labels, site, summaries
 from dgt_stats.emef import publication
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components, downloads, tool_driver_risk
@@ -361,6 +361,47 @@ def test_the_definitions_name_the_traps_of_each_file() -> None:
     method, same = exercise["method"], exercise["same_approach_as_base"]
     assert "the later of them with the models refitted and some variables changed" in method
     assert "refitted the models and changed some of their variables" in same
+
+
+def test_every_table_that_names_dgt_s_urban_zone_streets_says_what_it_holds() -> None:
+    # The pages call DGT's whole urban zone "urban streets", though it also holds the stretches of
+    # interurban roads through towns and the urban motorways. The definitions that travel with a
+    # download must say so; the crash explorer's table groups crashes by road code, where the same
+    # words mean streets alone, and the adverse-conditions refit is of the records' street zone.
+    parts = pd.read_csv(TABLES_DIR / "speed_urban_parts.csv").set_index("code")
+    assert (parts.crashes > 0).all() and list(parts.index) == [2, 3, 4], parts.part.tolist()
+    labelled = {
+        name
+        for name in dictionary.TABLES
+        if (TABLES_DIR / f"{name}.csv").exists()
+        and "Urban streets" in (TABLES_DIR / f"{name}.csv").read_text(encoding="utf-8-sig")
+    }
+    by_code = {"explore_dgt_crashes", "q3_adverse_conditions"}
+    assert labelled >= {"factor_shares", "speed_severity"} | by_code
+    for name in labelled - by_code:
+        columns = dictionary.TABLES[name].columns
+        said = columns.get("zone") or columns["road_type"]
+        assert (
+            "Urban is DGT's whole urban zone: streets, the stretches of interurban roads through "
+            "towns, and urban motorways and autovías (speed_urban_parts gives"
+        ) in said, name
+
+
+def test_the_factor_tables_say_what_they_count_and_what_they_leave_out() -> None:
+    # Neither table holds a death, and the first leaves out one of the report's five factors.
+    shares, trends = (dictionary.TABLES[name] for name in ("factor_shares", "factor_trends"))
+    for entry in (shares, trends):
+        assert "eaths" not in entry.about
+        assert not [column for column in entry.columns if "death" in column]
+    assert "The report also gives drugs; that factor is left out" in shares.about
+    assert "no break in comparability (segment)" in shares.about
+    assert set(pd.read_csv(TABLES_DIR / "factor_shares.csv").factor) == set(
+        factors.FACTOR_LABELS.values()
+    )
+    # The interval's assumption and the statistic that shows where it fails stand side by side.
+    assert "takes the years of the run as independent" in trends.columns["trend_low"]
+    assert "−2 ÷ n_years if the years are independent" in trends.columns["residual_lag1"]
+    assert "variance" in trends.columns["pearson_dispersion"]
 
 
 def test_every_empty_cell_is_accounted_for() -> None:
