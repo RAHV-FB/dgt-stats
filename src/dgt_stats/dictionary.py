@@ -993,7 +993,7 @@ TABLES: dict[str, Table] = {
         f"{risk_trends.BASE_YEAR}, with the change against {risk_trends.BASE_YEAR}. One row per "
         "outcome, denominator and year. The pages judge a change by the interval that allows "
         "for an ordinary year's variation (ratio_low_yty, ratio_high_yty); the Poisson intervals "
-        f"allow for chance alone, which the counts exceed. In the rows of {risk_trends.BASE_YEAR}, "
+        f"allow for chance alone. In the rows of {risk_trends.BASE_YEAR}, "
         "which compare the year with itself, the ratio and both its intervals are 1.",
         ("dgt", "ine", "cores"),
         {
@@ -1062,8 +1062,8 @@ TABLES: dict[str, Table] = {
         },
     ),
     "risk_dispersion": Table(
-        f"How much more each annual count scattered around its trend in {_SCATTER} than "
-        "Poisson chance allows. One row per outcome.",
+        f"How much each annual count scattered around its trend in {_SCATTER}, against what "
+        "Poisson chance alone gives. One row per outcome.",
         ("dgt",),
         {
             "outcome": _RISK_OUTCOMES,
@@ -1372,7 +1372,7 @@ TABLES: dict[str, Table] = {
             "dispersion": "Pearson dispersion of the segmented fit.",
             "residual_lag1": "Lag-one autocorrelation of the segmented fit's Pearson residuals.",
             "ljung_box_min_p": "The smallest Ljung–Box p-value of those residuals over lags 1 to "
-            "24.",
+            f"{policy.LJUNG_BOX_LAGS}.",
             "durbin_watson": "Durbin–Watson statistic of those residuals (2 when they are "
             "uncorrelated).",
         },

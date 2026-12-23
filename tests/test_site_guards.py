@@ -216,6 +216,37 @@ def test_the_rates_name_only_the_denominators_the_pages_use(
         data._rates()
 
 
+def test_the_rates_say_of_each_count_what_its_scatter_shows(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    """Admissions and injury crashes vary around their trend more than chance allows, by the whole
+    interval of each factor; deaths by an estimate whose interval includes chance alone. A table
+    that says otherwise of any of the three stops the build."""
+    table = _table("risk_dispersion").set_index("outcome")
+    deaths = table.loc["deaths_30d"]
+    assert table.loc[["hospitalised_30d", "crashes"], "dispersion_low"].min() > 1
+    assert deaths.dispersion_low <= 1 < deaths.dispersion
+    text = _text(data._rates())
+    assert (
+        "Spain's yearly counts of people admitted to hospital and of injury crashes vary around "
+        "their trend more than Poisson chance allows. The variance of deaths is an estimated "
+        f"{deaths.dispersion:.1f} times what chance alone gives, but the 95% interval of that "
+        f"estimate ({deaths.dispersion_low:.1f}–{deaths.dispersion_high:.1f}) includes chance "
+        "alone."
+    ) in text
+    assert "counts scatter around their trend more than" not in text
+    more = "admissions and injury crashes scatter more than Poisson chance allows"
+    unclear = "deaths scatter by an estimate above Poisson chance whose interval includes chance"
+    for outcome, column, value, claim in (
+        ("hospitalised_30d", "dispersion_low", 0.9, more),
+        ("crashes", "dispersion_low", 0.9, more),
+        ("deaths_30d", "dispersion_low", 1.2, unclear),
+        ("deaths_30d", "dispersion", 1.01, unclear),
+    ):
+        rows = set_rows("risk_dispersion", {"outcome": outcome}, column, value)
+        assert claim in why_stopped(mutate, data._rates, [rows]), (outcome, column)
+
+
 def test_the_rates_name_the_intervals_that_are_not_plainly_poisson(
     mutate: Callable[[str, Change], None],
 ) -> None:
@@ -363,12 +394,19 @@ def test_the_first_long_run_segments_are_each_measures_own(
 def test_the_projection_is_read_against_its_range_only_as_far_ahead_as_ranges_held(
     mutate: Callable[[str, Change], None], captions: dict[str, str]
 ) -> None:
-    """The long-run page reads a projected year as outside its range only one year ahead, the one
-    horizon at which ranges built the same way held before the pandemic. Tables in which the ranges
-    held further ahead, or the per-fuel years outside their range fell within that horizon, stop
-    the build instead of printing that reading."""
+    """The long-run page calls a projected year outside its range unusual only one year ahead, the
+    one horizon at which ranges built the same way held before the pandemic, and its notes give the
+    same rule. Tables in which the ranges held further ahead, or the per-fuel years outside their
+    range fell within that horizon, stop the build instead of printing that reading."""
     page = _text(long_run.page_long_run(captions))
-    assert "So a year is read against its range only one year ahead" in page
+    assert (
+        "So beyond one year ahead a year outside its range is not called unusual, only given its "
+        "distance from the trend; a year inside it would be inside a wider range too." in page
+    )
+    assert (
+        "They held one year ahead for both measures and no further, so beyond that a year outside "
+        "its range is not called unusual, only given its distance from the trend"
+    ) in _text(long_run.technical_notes(captions))
     mutate("longrun_series", lambda s: s.assign(held_horizon=6))
     with pytest.raises(ValueError, match="held one year ahead and not two"):
         long_run.page_long_run(captions)
@@ -421,7 +459,10 @@ def test_the_one_year_read_against_its_range_was_further_off_than_any_rebuilt_pr
     the page reads against its range must also have left a larger gap than any projection rebuilt
     before the pandemic as far ahead. A backtest with a gap as large stops the build."""
     page = _text(long_run.page_long_run(captions))
-    assert "a gap larger than any of the 15 projections rebuilt before 2020 left one year" in page
+    assert (
+        "The gap of the count in 2020 was larger than any of the 15 projections rebuilt before "
+        "2020 left one year ahead." in page
+    )
 
     def as_far_off(backtest: pd.DataFrame) -> pd.DataFrame:
         backtest = backtest.copy()
@@ -439,11 +480,11 @@ def test_the_fuel_check_says_from_when_both_ratios_stand_above_their_trends(
 ) -> None:
     """Over national road fuel the same interurban deaths stand higher relative to their trend
     than per measured kilometre from one year, but both stand above their trends only from a later
-    one: in the first of those years both are below. The sentence takes both years from the table,
-    and a table in which both stand above their trends from the first year, or in which one falls
-    below its trend after the fuel ratio's highest year, stops the build."""
-    page = _text(long_run.page_long_run(captions))
-    assert "in every year from 2021, and both stand above their trends from 2022:" in page
+    one: in the first of those years both are below. The notes' sentence takes both years from the
+    table, and a table in which both stand above their trends from the first year, or in which one
+    falls below its trend after the fuel ratio's highest year, stops the build."""
+    notes = _text(long_run.technical_notes(captions))
+    assert "in every year from 2021, and both stand above their trends from 2022 (" in notes
 
     def set_ratios(ratios: dict[tuple[str, int], float]) -> Change:
         def change(check: pd.DataFrame) -> pd.DataFrame:
@@ -456,8 +497,8 @@ def test_the_fuel_check_says_from_when_both_ratios_stand_above_their_trends(
 
     # Per measured kilometre below its trend in 2022 as well: both stand above theirs from 2023.
     mutate("longrun_km_check", set_ratios({("per_fuel", 2022): 1.02, ("per_km", 2022): 0.99}))
-    page = _text(long_run.page_long_run(captions))
-    assert "in every year from 2021, and both stand above their trends from 2023:" in page
+    notes = _text(long_run.technical_notes(captions))
+    assert "in every year from 2021, and both stand above their trends from 2023 (" in notes
     # Both above their trends from the first year the fuel ratio is the higher.
     mutate("longrun_km_check", set_ratios({("per_fuel", 2021): 1.03, ("per_km", 2021): 1.01}))
     with pytest.raises(ValueError, match="both stand above their trends in every year"):
@@ -720,6 +761,11 @@ LONG_RUN: list[Case] = [
         [_by_year(2016, "deaths_30d", 1650)],
         "outside the pandemic years no year since the count's last turning point has had fewer",
     ),
+    (
+        long_run._facts,
+        [_by_year(1993, "deaths_30d", 5500)],
+        "deaths fell by about three quarters from the first year to the count's last turning point",
+    ),
     # Per tonne of fuel the last two years lie above the trend, and how far depends on where the
     # trend starts and on the kilometres a tonne stands for.
     (
@@ -736,6 +782,33 @@ LONG_RUN: list[Case] = [
         long_run._facts,
         [_refit("road_fuel", "start_2012", "ratio", 0.99)],
         "per fuel above trend in the last two years with the last segment a year either side",
+    ),
+    (
+        long_run._facts,
+        [
+            _refit("road_fuel", start, "ratio", 1.12)
+            for start in ("start_2010", "start_2012", "start_2013")
+        ],
+        "the per-fuel gaps of the last two years depend on where the trend starts",
+    ),
+    # "Usually", in the lead, holds for each of the last two years. With two of the twelve
+    # projections read five years ahead moved onto their trend, 17 of the 24 readings are still as
+    # far off, but only 7 of the 12 five years ahead.
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "longrun_projection_backtest",
+                {
+                    "measure": "road_fuel",
+                    "horizon": 5,
+                    "origin": lambda origin: origin.isin([2003, 2004]),
+                },
+                "ratio",
+                1.0,
+            )
+        ],
+        "the rebuilt per-fuel projections were usually as far off as each of the last two years",
     ),
     (
         long_run._facts,
@@ -760,7 +833,13 @@ LONG_RUN: list[Case] = [
     (
         long_run._facts,
         [_by_year(2020, "road_fuel_tonnes", 10**8)],
-        "deaths and road fuel both fell in the first pandemic year",
+        "deaths and road fuel sales were both below their pre-pandemic level in both pandemic",
+    ),
+    # Fuel sales rose from 2020 to 2021 and stayed below those of 2019, which is what the page says.
+    (
+        long_run._facts,
+        [_by_year(2021, "road_fuel_tonnes", 29_400_000)],
+        "deaths and road fuel sales were both below their pre-pandemic level in both pandemic",
     ),
     (
         long_run._facts,
@@ -832,8 +911,27 @@ LONG_RUN: list[Case] = [
     ),
     (
         long_run._facts,
-        [set_rows("risk_dispersion", {"outcome": "deaths_30d"}, "dispersion", 0.9)],
-        "annual counts scatter more than Poisson chance",
+        [set_rows("risk_dispersion", {"outcome": "deaths_30d"}, "dispersion_low", 1.2)],
+        "admissions scatter more than Poisson chance allows, and deaths by an estimate above it "
+        "whose interval includes chance alone",
+    ),
+    (
+        long_run._facts,
+        [set_rows("risk_dispersion", {"outcome": "hospitalised_30d"}, "dispersion_low", 0.9)],
+        "admissions scatter more than Poisson chance allows, and deaths by an estimate above it "
+        "whose interval includes chance alone",
+    ),
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "risk_index",
+                {"year": last, "outcome": "deaths_30d", "denominator": "road_fuel"},
+                "ratio_low_yty",
+                0.95,
+            )
+        ],
+        "every interval of a change since the base year is wider than chance alone would make it",
     ),
     (
         long_run._facts,
@@ -1015,6 +1113,28 @@ SEASONS: list[Case] = [
         [_index(7, "toll_intensity", 120.0)],
         "deaths above toll traffic in neither summer month",
     ),
+    # The notes: the index of deaths and the per-day model differ by the length of the month, most
+    # in February, and per tonne of fuel they agree.
+    (
+        seasons._facts,
+        [_month("none", 2, "rate_ratio", 0.85)],
+        "the index of deaths is furthest from the per-day model in February and 1 to 2 points off",
+    ),
+    (
+        seasons._facts,
+        [_month("none", 10, "rate_ratio", lambda october: october.rate_ratio + 0.05)],
+        "the index of deaths is furthest from the per-day model in February and 1 to 2 points off",
+    ),
+    (
+        seasons._facts,
+        [_month("none", 10, "rate_ratio", lambda october: october.rate_ratio + 0.005)],
+        "divided by the length of the month, the index of deaths is within 1 point of the per-day",
+    ),
+    (
+        seasons._facts,
+        [_month("road_fuel_tonnes", 10, "rate_ratio", lambda october: october.rate_ratio + 0.02)],
+        "per tonne of fuel the index and the model agree to within 1 point",
+    ),
     # What a tonne of fuel stood for changed in the lockdown, and whether deaths per kilometre
     # fell cannot be told, on any baseline.
     (
@@ -1080,11 +1200,83 @@ POINTS: list[Case] = [
         [set_rows("q8_points_pretrends", {"form": "bend"}, "delta_qaic", 8.0)],
         "a form under which the fall wears off is within seven QAIC points",
     ),
-    # Falls nearly as large follow other Julys.
+    # How sure the step is: under two of the six trends its interval includes zero.
     (
         policy._facts,
-        [_july(2016, "mean_change", 0.0)],
-        "more than one other July was followed by a 17-month fall nearly as large",
+        [set_rows("q8_points_pretrends", {"form": "two_bends"}, "level_high", 0.01)],
+        "the step's interval includes zero under the bend and the curve and under no other trend",
+    ),
+    (
+        policy._facts,
+        [set_rows("q8_points_pretrends", {"form": "curve"}, "level_high", -0.01)],
+        "the step's interval includes zero under the bend and the curve and under no other trend",
+    ),
+    (
+        policy._facts,
+        [set_rows("q8_points_pretrends", {"form": "bend"}, "delta_qaic", 0.5)],
+        "the bend fits less well than the best two forms",
+    ),
+    # July 2006 has the largest step of the Julys, but not the largest 17-month fall: the ranks
+    # and the estimates both say so.
+    (
+        policy._facts,
+        [_july(2016, "level_change", -0.12)],
+        "the true July has the largest step of the July placebos",
+    ),
+    (
+        policy._facts,
+        [_july(2016, "mean_change", -0.085)],
+        "the true July's 17-month fall is the second largest",
+    ),
+    (
+        policy._facts,
+        [_july(2006, "mean_rank", 1)],
+        "the true July's 17-month fall is the second largest",
+    ),
+    # Falls and rises as large follow other Julys, named with their signs.
+    (
+        policy._facts,
+        [_july(2016, "mean_change", -0.05)],
+        "other Julys were followed by 17-month falls and rises as large or nearly so",
+    ),
+    (
+        policy._facts,
+        [_july(2014, "mean_change", 0.05)],
+        "other Julys were followed by 17-month falls and rises as large or nearly so",
+    ),
+    (
+        policy._facts,
+        [_july(2016, "high", -0.01)],
+        "of the other Julys' steps, only the next largest has an interval that excludes zero",
+    ),
+    (
+        policy._facts,
+        [_july(2004, "high", 0.01)],
+        "of the other Julys' steps, only the next largest has an interval that excludes zero",
+    ),
+    (
+        policy._facts,
+        [_calibrated("step", "n_excluding_zero", 2)],
+        "of the other Julys' steps, only the next largest has an interval that excludes zero",
+    ),
+    *[
+        (
+            policy._facts,
+            [change],
+            "of the other Julys' 17-month averages, the intervals of the largest fall and of the "
+            "two largest rises exclude zero, and no other",
+        )
+        for change in (
+            _july(2016, "mean_high", -0.01),
+            _july(2014, "mean_low", -0.01),
+            _july(2002, "mean_low", 0.001),
+            _calibrated("mean", "n_excluding_zero", 2),
+        )
+    ],
+    (
+        policy._facts,
+        [_calibrated("mean", "expected_excluding_zero", 1.4)],
+        "as many intervals are expected to exclude zero by chance for the step as for the average",
     ),
     (policy._facts, [_july(2006, "level_change", -0.9)], "its step is"),
     (
@@ -1243,6 +1435,10 @@ def _trend(zone: str, factor: str, column: str, value: float) -> TableChange:
     return set_rows("factor_trends", {"zone": zone, "factor": factor}, column, value)
 
 
+def _share_recorded(zone: str, factor: str, year: int, share: float) -> TableChange:
+    return set_rows("factor_shares", {"zone": zone, "factor": factor, "year": year}, "share", share)
+
+
 FACTORS: list[Case] = [
     # More deaths per crash where speed is recorded; a weighted summary of about two.
     (
@@ -1261,7 +1457,7 @@ FACTORS: list[Case] = [
         [_speed("adjusted", "heterogeneity_p", 0.01)],
         "the road-type ratios differ by more than chance",
     ),
-    # Recorded alcohol rose; recorded speed fell late.
+    # Recorded alcohol rose; interurban recorded speed was flat, then fell (the findings' cases).
     (
         factors._facts,
         [
@@ -1285,6 +1481,18 @@ FACTORS: list[Case] = [
             )
         ],
         "urban alcohol rose after its break",
+    ),
+    # Interurban alcohol's two largest rises fall in the years a series on urban streets broke.
+    (
+        factors._facts,
+        [_share_recorded("interurban", "Alcohol", 2020, 0.0855)],
+        "interurban alcohol's two largest one-year rises came in the years a series on urban",
+    ),
+    # The figure's description: manoeuvres level off, over every year after their largest rise.
+    (
+        factors._facts,
+        [_share_recorded("interurban", "Illegal manoeuvres", 2020, 0.31)],
+        "interurban manoeuvres level off after their largest rise",
     ),
     # Each stated change goes the way of its run's trend, whether or not an interval is read.
     (
@@ -1356,6 +1564,25 @@ FACTORS: list[Case] = [
             _trend("urban", "Inappropriate speed", "first_year", 2016),
         ],
         "the crash series with speed recorded has no break",
+    ),
+    # The driver tables cannot show a trend in speeding: the share of drivers with no speed status
+    # jumps in the year of the urban breaks, to about half, and stays there.
+    (
+        factors._facts,
+        [
+            set_rows(
+                "q9_infraction_shares",
+                {"zone": "all"},
+                "share_unknown",
+                lambda rows: rows.share_unknown.where(rows.year < 2018, 0.2),
+            )
+        ],
+        "the unknown speed status jumps and stays near half",
+    ),
+    (
+        factors._facts,
+        [set_rows("q9_infraction_shares", {"zone": "all", "year": 2016}, "share_unknown", 0.2)],
+        "the driver tables' unknown speed status jumps in the year of the urban breaks",
     ),
 ]
 

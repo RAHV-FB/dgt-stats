@@ -244,11 +244,6 @@ OWN: list[Case] = [
     ),
     (
         findings._long_run,
-        [set_rows("risk_annual_panel", {"year": 1993}, "deaths_30d", 5500)],
-        "deaths fell by about three quarters to the end of the steep fall",
-    ),
-    (
-        findings._long_run,
         [set_rows("risk_annual_panel", {"year": 1998}, "crashes", 80000)],
         "both steps in the recorded injury-crash series lie inside the split's years",
     ),
@@ -380,6 +375,11 @@ LEFT_TO_THE_PAGE: list[Case] = [
     # 1. The long run
     (
         findings._long_run,
+        [set_rows("risk_annual_panel", {"year": 1993}, "deaths_30d", 5500)],
+        "deaths fell by about three quarters from the first year to the count's last turning point",
+    ),
+    (
+        findings._long_run,
         [_segment(2003, "end", 2012)],
         "each segment of the count's fall ends where the next starts",
     ),
@@ -420,7 +420,7 @@ LEFT_TO_THE_PAGE: list[Case] = [
     (
         findings._long_run,
         [_split("deaths_per_fuel_index", 35.0)],
-        "deaths fell by about three quarters",
+        "deaths per tonne of fuel fell by about three quarters",
     ),
     (
         findings._long_run,
@@ -590,6 +590,11 @@ LEFT_TO_THE_PAGE: list[Case] = [
     ),
     (
         findings._policy,
+        [_pretrend("shift", "level_high", 0.01)],
+        "the step's interval includes zero under the bend and the curve and under no other trend",
+    ),
+    (
+        findings._policy,
         [_pretrend("weighted", "level_high", 0.01)],
         "the weighted step's interval lies below zero",
     ),
@@ -632,6 +637,11 @@ LEFT_TO_THE_PAGE: list[Case] = [
         findings._policy,
         [_july_2006("mean_change", -0.5)],
         "the July with the next largest step was followed by a larger 17-month fall",
+    ),
+    (
+        findings._policy,
+        [_july_2006("mean_rank", 3)],
+        "the true July's 17-month fall is the second largest",
     ),
     (
         findings._policy,
@@ -816,6 +826,12 @@ LEFT_TO_THE_PAGE: list[Case] = [
     (
         findings._factors,
         [_speed_recorded("interurban", {2020: 0.199})],
+        "interurban speed was flat for some years until the turning year",
+    ),
+    # Flat is said of every year of the run, not of its two ends alone.
+    (
+        findings._factors,
+        [_speed_recorded("interurban", {2017: 0.225})],
         "interurban speed was flat for some years until the turning year",
     ),
     (

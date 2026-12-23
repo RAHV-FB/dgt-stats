@@ -1129,7 +1129,7 @@ def test_the_regional_charts_say_what_they_draw(every_drawing: EveryDrawing) -> 
         "The Catalan severity model on a held-out year and held-out places"
     )
     assert titles["p2_july_placebos"] == (
-        "The July break estimated at July 2006 and at the Julys the licence cannot explain"
+        "The step estimated at July 2006 and, by the same calculation, at other Julys"
     )
 
 

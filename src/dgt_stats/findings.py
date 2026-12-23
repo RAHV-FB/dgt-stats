@@ -106,7 +106,6 @@ def _long_run() -> list[str]:
     f = long_run._facts()
     deaths = f.panel.deaths_30d
     first, end, last = int(f.first), int(f.steep.end), int(f.last)
-    fall = 1 - float(deaths.loc[end]) / float(deaths.loc[first])
     per_tonne_fall = 1 - float(f.per_fuel)
     crash_gain = 1 - float(f.frequency)
     count_ratio = f.deaths.loc["count"]
@@ -118,18 +117,19 @@ def _long_run() -> list[str]:
     # all and without personal mobility and other vehicles, as far ahead as the last year.
     far_all, far_years = f.far_admissions["hospitalised_30d"]
     far_without, _ = f.far_admissions["hospitalised_without_pmv_other"]
-    # The page's checks behind the other claims. The count: "each segment of the count's fall ends
+    # The page's checks behind the other claims. The count: "deaths fell by about three quarters
+    # from the first year to the count's last turning point", "each segment of the count's fall ends
     # where the next starts", "the steep segment is the steepest and the count fell in it", "the
     # count refitted alone rises without a clear trend", "outside the pandemic years no year since
     # the count's last turning point has had fewer deaths", "no change in deaths lies beyond an
     # ordinary year", "deaths rose as a count", "a real rise of the size printed would be found as
     # often as the page says".
-    # Per tonne and its split: "deaths fell by about three quarters", "by injury crashes most of
-    # the fall is severity", "by admissions all of the fall is frequency". After the pandemic: "per
-    # fuel inside its range in the pandemic years and above the trend every year from a later year
-    # to the last", "per fuel projected from the count's last turning point: smaller gaps above the
-    # trend", "before the pandemic, ranges built this way held one year ahead and not two", "the
-    # rebuilt per-fuel projections were at least as far off as the last two years in most
+    # Per tonne and its split: "deaths per tonne of fuel fell by about three quarters", "by injury
+    # crashes most of the fall is severity", "by admissions all of the fall is frequency". After the
+    # pandemic: "per fuel inside its range in the pandemic years and above the trend every year from
+    # a later year to the last", "per fuel projected from the count's last turning point: smaller
+    # gaps above the trend", "before the pandemic, ranges built this way held one year ahead and not
+    # two", "the rebuilt per-fuel projections were at least as far off as the last two years in most
     # pre-pandemic readings", "each rebuilt per-fuel projection is read once at each of the last two
     # years' horizons", "per km inside and above trend in the last year". Admissions: "against
     # the base year, admissions rise beyond ordinary variation", "the admissions excess is just
@@ -142,7 +142,6 @@ def _long_run() -> list[str]:
         {
             "the steep fall ended: the refitted last segment's interval lies wholly above the "
             "steepest segment's": float(alone.annual_change_low) > float(f.steep.high),
-            "deaths fell by about three quarters to the end of the steep fall": 0.7 < fall < 0.8,
             "both steps in the recorded injury-crash series lie inside the split's years": int(
                 f.split_first
             )
@@ -324,13 +323,15 @@ def _policy() -> list[str]:
     weighted, bend, shift, best, second = f.weighted, f.bend, f.shift, f.best, f.second
     july, runner_up = f.true_july, f.runner_up
     # The page's checks behind the other claims. The step: "every pre-trend gives a step down at
-    # the change", "the weighted step's interval lies below zero", "the true July has the largest
+    # the change", "the step's interval includes zero under the bend and the curve and under no
+    # other trend", "the weighted step's interval lies below zero", "the true July has the largest
     # step of the July placebos". Whether the fall lasted: "the weighted 17-month interval includes
     # no change", "under the drop in level the fall lasts", "under the bend it wears off within the
     # window". What caused it: "the best two forms are a drop in level, with and without a change
     # of slope", "the best two forms drop in the same month", "the earlier drops in level lie
     # within the range of the steps at the change", "the July with the next largest step was
-    # followed by a larger 17-month fall", "the earlier drop falls in the year of the July with the
+    # followed by a larger 17-month fall", "the true July's 17-month fall is the second largest",
+    # "the earlier drop falls in the year of the July with the
     # next largest step", "and in the months before that July in which its trends cannot place a
     # change".
     _require(
@@ -348,8 +349,9 @@ def _policy() -> list[str]:
             "Weak",
             f"Over {_month(f.it.pre_start)} to {_month(f.it.post_end)}, under every trend tried "
             "for the earlier months, the model puts a step at "
-            f"{f.break_month} of {_signed(f.steps.max())} to {_signed(f.steps.min())}; weighted "
-            f"by how well each trend fits those months, {_signed(weighted.level_change)} "
+            f"{f.break_month} of {_signed(f.steps.max())} to {_signed(f.steps.min())} "
+            f"({policy._number_word(len(f.open_steps))} of the {policy.FORMS} intervals include "
+            f"zero); weighted by how well each fits, {_signed(weighted.level_change)} "
             f"({_signed(weighted.level_low)} to {_signed(weighted.level_high)}). "
             f"Refitted the same way on the {f.pre_months} months before and {months} after each "
             f"of {int(july.n_fits)} Julys of {f.placebo_years[0]}–{f.placebo_years[-1]}, July "
@@ -375,10 +377,10 @@ def _policy() -> list[str]:
             f"as much in {_month(best.knot1)}, {_fmt_pct(-float(best.level_shift))} or "
             f"{_fmt_pct(-float(second.level_shift))}. The refit at July {int(runner_up.year)} "
             f"cannot place a change in the {f.edge_months} months before that July, so it counts "
-            "that fall, or part of it, after it: in those refits, the "
-            f"{months} months after July {int(runner_up.year)} fell further than those after "
-            f"July {f.it.date.year} ({_signed(runner_up.mean_change)} against "
-            f"{_signed(july.mean_change)}).",
+            "that fall, or part of it, as coming after. Of those refits, July "
+            f"{int(runner_up.year)}'s has the largest {months}-month fall, "
+            f"{_signed(runner_up.mean_change)}, and July {f.it.date.year}'s the next, "
+            f"{_signed(july.mean_change)}.",
         ),
     ]
     return _section(

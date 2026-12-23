@@ -242,12 +242,15 @@ def _definitions() -> str:
 # ----------------------------------------------------------------------------- rates
 def _rates() -> str:
     scatter = read_table("risk_dispersion").set_index("outcome")
+    deaths = scatter.loc["deaths_30d"]
     _require(
         {
-            "deaths, admissions and crashes scatter more than Poisson chance": all(
-                float(scatter.loc[key, "dispersion"]) > 1
-                for key in ("deaths_30d", "hospitalised_30d", "crashes")
+            "admissions and injury crashes scatter more than Poisson chance allows": all(
+                float(scatter.loc[key, "dispersion_low"]) > 1
+                for key in ("hospitalised_30d", "crashes")
             ),
+            "deaths scatter by an estimate above Poisson chance whose interval includes chance "
+            "alone": float(deaths.dispersion_low) <= 1 and float(_fmt_dec(deaths.dispersion)) > 1,
         }
     )
     # The rates per vehicle on the road are the vehicles page's: vehicles involved in crashes,
@@ -335,10 +338,13 @@ def _rates() -> str:
         "<p>Rates carry 95% intervals that treat counts as Poisson with a known denominator, "
         "except those of a year's occupant deaths by vehicle type, which also allow for several "
         'deaths in one crash (<a href="#vehicle-kilometres">vehicle types</a>); '
-        "ratios of two rates carry log-normal intervals. Spain's annual counts scatter around "
-        "their trend more than Poisson chance allows, so changes against "
-        f"{risk_trends.BASE_YEAR} are read against intervals widened to span an ordinary "
-        f"year's variation ({since_2019}).</p>"
+        "ratios of two rates carry log-normal intervals.</p>"
+        "<p>Spain's yearly counts of people admitted to hospital and of injury crashes vary around "
+        "their trend more than Poisson chance allows. The variance of deaths is an estimated "
+        f"{_fmt_dec(deaths.dispersion)} times what chance alone gives, but the 95% interval of "
+        f"that estimate ({_fmt_dec(deaths.dispersion_low)}–{_fmt_dec(deaths.dispersion_high)}) "
+        f"includes chance alone. Changes against {risk_trends.BASE_YEAR} are read against "
+        f"intervals widened for each count's own scatter ({since_2019}).</p>"
     )
 
 

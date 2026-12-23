@@ -249,11 +249,12 @@ one year ahead to as many as the latest year lies from 2019, and the ranges of a
 they missed no more years than chance leaves a 95% range (an exact binomial test at 5%). At one
 horizon each origin reads a different year, but neighbouring origins are fitted to nearly the same
 years and consecutive years depart from a trend together, so their misses are correlated and the
-test is approximate. Before the pandemic the ranges held one year ahead only, so a later year is
-read by its distance from the trend, and by how often the rebuilt projections were at least as far
-off at the same horizon, never as outside its range. The rebuilt ranges carry the scatter of their
-own years and were mostly wider than the published ones, so a year read against its range is also
-set against how far the rebuilt projections strayed as far ahead (`risk_trends.as_far_off`,
+test is approximate. Before the pandemic the ranges held one year ahead only, so beyond that a year
+outside its range is not called unusual, only given its distance from the trend, beside how often
+the rebuilt projections were at least as far off at the same horizon; a year inside its range would
+be inside a wider one too. The rebuilt ranges carry the scatter of their own years and were mostly
+wider than the published ones, so the year read as outside its range, one year ahead, is also set
+against how far the rebuilt projections strayed (`risk_trends.as_far_off`,
 `risk_trends.outside_ranges`). Because the choice of last segment moves the projection, the page
 shows more than one. Interurban deaths are fitted the same way from 2008 against the
 vehicle-kilometres the Ministry measures on interurban roads (`risk_trends.km_trend_check`), as a
@@ -329,9 +330,9 @@ beyond the data
 ([Cho, Kim and Hazlett, 2026](https://doi.org/10.1017/pan.2026.10032)), and is not used here.
 Calendar-matched placebos apply the same procedure on a shorter window, the 60 months before a July
 and the 17 after, at July 2006 and at July of each other year whose window avoids July 2006 and the
-pandemic. Deaths usually peak in summer, so a fall after one July is compared with falls after other
-Julys. The placebos also size the intervals from the data: at Julys where no change is known to
-have been made they count how often an interval excludes no change, and the spread of their
+pandemic. Deaths usually peak in summer, so the change after one July is compared with the changes
+after the others. The placebos also size the intervals from the data: at Julys where no change is
+known to have been made they count how often an interval excludes no change, and the spread of their
 estimates sets an interval of its own. A correction such as Newey-West's is not relied on for
 this: in simulated interrupted time series with autocorrelated errors, Newey-West standard errors
 found a change where there was none too often and gave intervals that missed the true change too
@@ -658,8 +659,8 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   changed in several years, in DGT's records and in the Catalan file, which separates motorways and
   dual carriageways almost only in 2013-2015.
 - All model results are associations. The 2006 analysis describes a fall that coincides in time with
-  a policy change, and falls nearly as large follow other Julys, including July 2004, two years
-  before the licence.
+  a policy change. Its step is the largest of the Julys tried, but the largest fall over 17 months
+  follows July 2004, two years before the licence.
 - Vehicle-kilometres by vehicle type and age are held for 2022 only, and by type alone for
   2022-2025. DGT's kilometre estimates for 2022, 2023, 2024 and 2025 are four separate exercises:
   DGT says the 2024 one used a different method, which changed some values, and the 2025 one follows

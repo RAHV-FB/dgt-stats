@@ -1065,7 +1065,7 @@ def _policy_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         "low",
         "high",
         figures_dir / "p2_july_placebos.svg",
-        f"The {month} break estimated at {change} and at the {month}s the licence cannot explain",
+        f"The step estimated at {change} and, by the same calculation, at other {month}s",
         xlabel="Estimated level change at 1 July (95% interval)",
         percent=True,
         reference=0.0,

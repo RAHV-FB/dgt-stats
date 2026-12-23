@@ -918,9 +918,16 @@ def test_the_methods_give_the_windows_of_the_points_licence() -> None:
     )
     (after,) = starts.post_months.unique()
     says("the {} months before a July and the {} after", policy.CALENDAR_PRE_MONTHS, after)
-    placebos = _rows("q8_points_calendar_placebo", design="weighted").nsmallest(2, "mean_rank")
-    assert set(placebos.year) == {2004, licence.date.year}
-    says("falls nearly as large follow other Julys, including July 2004, two years before")
+    # The licence's July has the largest step and July 2004 the largest fall over the months after.
+    placebos = _rows("q8_points_calendar_placebo", design="weighted").set_index("year")
+    assert placebos["rank"].idxmin() == placebos.level_change.idxmin() == licence.date.year
+    assert placebos.mean_rank.idxmin() == placebos.mean_change.idxmin() == 2004
+    assert licence.date.year - 2004 == 2
+    says(
+        "Its step is the largest of the Julys tried, but the largest fall over {} months follows "
+        "July 2004, two years before the licence.",
+        after,
+    )
 
 
 def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None:
