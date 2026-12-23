@@ -2765,7 +2765,7 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert (
         f"per day, July had {per_day[7]:.2f} times the average month's deaths, August "
         f"{per_day[8]:.2f} and September {per_day[9]:.2f}. Per tonne of road fuel, the only "
-        f"monthly stand-in for traffic that covers all roads, they were {july}, {august} and "
+        f"monthly stand-in for traffic covering all roads, they were {july}, {august} and "
         f"{september}."
     ) in seasons
     assert "per unit of petrol" not in seasons.lower()
@@ -2974,8 +2974,8 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     assert others(8) == ["petrol_tonnes", "toll_intensity"]
     assert others(7) == ["toll_intensity"]
     assert (
-        "Other measures of traffic disagree about August, and toll-motorway traffic about July, "
-        "so whether summer is riskier per kilometre is unknown." in seasons
+        "Other traffic measures disagree about August, and toll-motorway traffic about July, so "
+        "whether summer is riskier per kilometre is unknown." in seasons
     )
     assert "disagree about August. In the April" not in seasons
     assert all(others(m) == ["toll_intensity"] for m in (3, 7))
@@ -2989,7 +2989,7 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
         f"{shown[7, 'deaths_all']} and {shown[7, 'toll_intensity']}" in seasons
     )
     assert "only monthly measure of traffic" not in seasons
-    assert "the only monthly stand-in for traffic that covers all roads" in seasons
+    assert "the only monthly stand-in for traffic covering all roads" in seasons
     # The index is explained where it is first read.
     august = {name: f"{profile[name][8]:.0f}" for name in ("deaths_all", *measures)}
     assert (
@@ -3050,15 +3050,19 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     assert "fell more than road fuel" not in seasons
     diesel = components._fmt_pct(-april.diesel_tonnes_change, 0)
     petrol = components._fmt_pct(-april.petrol_tonnes_change, 0)
-    assert f"Diesel, the fuel of nearly all trucks, fell {diesel} and petrol {petrol}" in seasons
-    # The lead gives the lockdown's two falls and the reading of the difference between them.
+    assert (
+        f"Diesel, the fuel of nearly all trucks, fell {diesel} against April 2017–2019 and petrol "
+        f"{petrol}, so diesel made up more of the fuel still sold than in an ordinary April"
+    ) in seasons
+    # The lead gives the lockdown's two falls, the years they are taken against and the reading of
+    # the difference between them.
     fell, fuel_fell = (
         components._fmt_pct(-april[f"{column}_change"], 0)
         for column in ("deaths", "road_fuel_tonnes")
     )
     assert (
-        f"In the April 2020 lockdown deaths fell {fell} and fuel sold {fuel_fell}, a difference "
-        "the data cannot tell from chance." in seasons
+        f"In the April 2020 lockdown deaths fell {fell} against April 2017–2019 and fuel sold "
+        f"{fuel_fell}, a difference the data cannot tell from chance." in seasons
     )
     # Each section's figure is cited where the text states what it shows.
     for number, statement in enumerate(

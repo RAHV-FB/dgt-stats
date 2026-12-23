@@ -443,12 +443,12 @@ def page_seasons(captions: dict[str, str]) -> str:
     per_tonne = _join([f"{float(effect(FUEL, m).rate_ratio):.2f}" for m in above])
 
     body = summary(
-        f"Over {f.first}–{f.last} without {_join([str(year) for year in f.left_out])}, road "
-        f"deaths in Spain peaked in summer: per day, {per_day}. Per tonne of road fuel, the only "
-        f"monthly stand-in for traffic that covers all roads, they were {per_tonne}. Other "
-        "measures of traffic disagree about August, and toll-motorway traffic about July, so "
-        f"whether summer is riskier per kilometre is unknown. In the April {lockdown_year} "
-        f"lockdown deaths fell {_fall(f.deaths_fall)} and fuel sold {_fall(f.fuel_fall)}, a "
+        f"Over {f.first}–{f.last} without {_join([str(year) for year in f.left_out])}, Spain's "
+        f"road deaths peaked in summer: per day, {per_day}. Per tonne of road fuel, the only "
+        f"monthly stand-in for traffic covering all roads, they were {per_tonne}. Other traffic "
+        "measures disagree about August, and toll-motorway traffic about July, so whether summer "
+        f"is riskier per kilometre is unknown. In the April {lockdown_year} lockdown deaths fell "
+        f"{_fall(f.deaths_fall)} against April {f.baseline} and fuel sold {_fall(f.fuel_fall)}, a "
         "difference the data cannot tell from chance."
     )
 
@@ -584,12 +584,12 @@ def page_seasons(captions: dict[str, str]) -> str:
         f"{_baseline(f.shortest)} to {_baseline(f.longest)}, the fall per tonne ranges from "
         f"{_fall(f.other_changes.max())} to {_fall(f.other_changes.min())}, and each interval "
         "includes no change.</p>"
-        f"<p>Diesel, the fuel of nearly all trucks, fell {_fall(f.diesel_fall)} and petrol "
-        f"{_fall(f.petrol_fall)}, so diesel made up more of the fuel still sold than in an "
-        "ordinary April, a sign that freight held up better than private travel. A truck burns "
-        "more fuel per kilometre than a car, so the more freight in the mix, the fewer kilometres "
-        "a tonne of fuel stands for, and the change per tonne cannot be read as a change per "
-        "kilometre.</p>"
+        f"<p>Diesel, the fuel of nearly all trucks, fell {_fall(f.diesel_fall)} against April "
+        f"{f.baseline} and petrol {_fall(f.petrol_fall)}, so diesel made up more of the fuel still "
+        "sold than in an ordinary April, a sign that freight held up better than private travel. "
+        "A truck burns more fuel per kilometre than a car, so the more freight in the mix, the "
+        "fewer kilometres a tonne of fuel stands for, and the change per tonne cannot be read as a "
+        "change per kilometre.</p>"
     )
 
     body += downloads(
