@@ -1682,22 +1682,23 @@ def test_the_published_intervals_rest_on_enough_provinces_and_the_methods_say_so
         f"{1 - row.crashes_without / row.crashes:.0%} of all the crashes" in methods
     )
     # The contrasts of zone and road type are a set of their own: how many of them have no
-    # interval, and the one that moves most.
+    # interval, the same ones in both regressions, and the one that moves most.
     contrasts = locations.assign(level=locations.zone + ", " + locations.road)
     contrast = moved(
         contrasts, "madrid_city_2016_2018", "urban motorway or dual carriageway, autovía"
     )
-    number = source_profile.NUMBER_WORDS
     fatal, serious = (
-        number[contrasts[contrasts.or_low.isna() & (contrasts.outcome == o)].level.nunique()]
+        set(contrasts[contrasts.or_low.isna() & (contrasts.outcome == o)].level)
         for o in ("fatal", "serious")
     )
+    assert fatal == serious
+    number = source_profile.NUMBER_WORDS
     assert (
-        f"{fatal.capitalize()} of the {number[contrasts.level.nunique()]} contrasts have no "
-        f"interval for a death, and {serious} have none for a death or a hospitalisation. The one "
-        "that moves most, again without Madrid city's records of 2016-2018, is the urban motorway "
-        f"or dual carriageway coded autovía, from {contrast[0]} for a death and from {contrast[1]} "
-        "for a death or a hospitalisation" in methods
+        f"{number[len(fatal)].capitalize()} of the {number[contrasts.level.nunique()]} contrasts "
+        "have no interval in either regression. The one that moves most, again without Madrid "
+        "city's records of 2016-2018, is the urban motorway or dual carriageway coded autovía, "
+        f"from {contrast[0]} for a death and from {contrast[1]} for a death or a hospitalisation"
+        in methods
     )
     missing = refits[refits.is_nuisance.astype(bool) & refits.or_low.notna()]
     assert set(zip(missing.outcome, missing.predictor, missing.level, strict=True)) == {
