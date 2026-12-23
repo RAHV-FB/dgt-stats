@@ -23,14 +23,14 @@ Metropolitans de Barcelona, October 2022 ([PDF on omc.cat][emef-2021-report], SH
 `e07a445f50ba8c71fb9e871c00ae1bb12ff0c186b29c4bc45cfd5d8c77de738c`). Its mean distances of a driving
 trip, 12.9 km by road and 8.9 km in a straight line (Taula 1, p. 10), give the ratio of 1.45 that
 turns the survey's straight-line distances into road kilometres. It is a ratio of 2021 means applied
-to every edition. It sets the level of every kilometre taken from the survey: the share of DGT's
-kilometres that the survey's working days account for (`risk_coverage`) and the rates per kilometre
-inside Barcelona (`risk_barcelona_rates`) rest on it, and the ratios between ages hardly do. The two
-variants of the ranges that bound road distance by speed are set to the same 12.9 km mean. The
-report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the distance
-model.
+to every edition. It sets the level of nearly every kilometre taken from the survey: the share of
+DGT's kilometres that the survey's working days account for (`risk_coverage`) and the rates per
+kilometre inside Barcelona (`risk_barcelona_rates`) rest on it, and the ratios between ages hardly
+do. The two variants of the ranges that bound road distance by speed are set to the same 12.9 km
+mean. The report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the
+distance model.
 
-The other values typed in the code come from documents archived in `data/raw`, and the tests check
+The other values typed from documents come from files archived in `data/raw`, and the tests check
 them against those documents: Idescat's count of employed people aged 65 and over; the EMEF's yearly
 universes and samples, from Table 1 of the survey's technical document of May 2026; the EMEF 2024
 and 2025 executive summaries' published figures, which check the survey processing, and the 2024
@@ -38,6 +38,11 @@ summary's distances, which check the distance model; and the 2025 fieldwork date
 seasonal part of the kilometre-coverage ranges. Definitions are typed too: the public-holiday
 calendars that separate working days, and the year from which DGT has counted deaths within 30
 days, 2011.
+
+The assumptions and settings of each analysis are typed in its code too. They are choices of this
+study, not values from a document. The sections below and the documents they name state the main
+ones, such as how much of a working day's driving a weekend day or holiday is taken to carry
+([`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md)).
 
 ## Units and records
 
@@ -187,11 +192,11 @@ deadly they are once they happen (severity).
 - Trends use quasi-Poisson models. The dispersion is estimated from year-to-year scatter and floored
   at 1, so a series that scatters less than chance does not get an interval narrower than Poisson
   noise.
-- The fatal share of a group of Catalan crashes, the share of people seriously hurt in Barcelona and
-  the fatal share in the crash explorer carry a 95% Wilson interval. The shares of a year's crashes
-  or drivers with a factor or an infraction recorded are DGT's full counts and are printed without
-  one; the trend of a factor's share within a run of comparable years has its own
-  (`factor_trends`).
+- A 95% Wilson interval goes with the fatal share in the crash explorer, the Catalan table of fatal
+  shares by circumstance, the Barcelona tables of shares by group and by cause, and the observed
+  fatal shares that the Catalan severity model is checked against. Shares that only describe a
+  source's records, such as how often each factor is recorded, carry no interval; the trend of a
+  factor's share within a run of comparable years has its own (`factor_trends`).
 - Involvement per kilometre by driver age uses survey-based kilometres. Its interval comes from
   bootstrap replicates of both surveys (EMEF respondents within strata, Madrid households) crossed
   with draws of the crash counts. As the interval of an average of two surveys it is narrower than
@@ -334,8 +339,10 @@ distance band bounded at another speed, with their durations capped, unbounded o
 stage of a trip with another vehicle counted as nothing or in full; fixed midpoints of the bands;
 and a road distance bounded by speed), and all the drivers of unrecorded age placed in one group.
 The kilometres the surveys do not cover are weighted as at the setting of `risk_coverage` that
-explains least. That setting gives the part no source explains its largest share, 27% of DGT's car
+explains least. That setting gives the part left unexplained its largest share, 27% of DGT's car
 kilometres, and the weekends and public holidays 15%, against 31% at the setting that explains most.
+These shares rest on assumptions, mainly this one: a weekend day or holiday is taken to carry 60% of
+a working day's driving at the first setting and 100% at the second.
 
 A working-day comparison inside Barcelona is separate evidence about a different population and
 cannot confirm or bound the national ratios. The estimates, their bootstrap intervals and the ranges
@@ -598,9 +605,9 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   DGT says the 2024 one used a different method, which changed some values, and the 2025 one follows
   that method but fits its models to the 2025 inspections, with other variables in the model of
   every vehicle type but cars, whose model keeps the 2024 variables (a refit). They are not one
-  series: only 2022 and 2023 compare estimates made by one approach, and the 2023 exercise refitted
-  the models with some variables changed ([`data_sources.md`](data_sources.md)).
-  Kilometres by driver age are estimated from regional
+  series: only the estimates of 2022 and 2023 share an approach, and the 2023 exercise refitted the
+  models with some variables changed ([`data_sources.md`](data_sources.md)).
+- No national source gives kilometres by driver age, so they are estimated here from regional
   travel surveys and carried to Spain, and the public EMEF files stop at 65 and over. Rates per
   kilometre also take distance as the measure of exposure; time behind the wheel is an alternative,
   and in one insurer's telematics records models of at-fault crash frequency performed better with
