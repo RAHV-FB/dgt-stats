@@ -1430,20 +1430,40 @@ def test_the_methods_give_the_two_rules_for_an_interval() -> None:
     )
     methods = _flat(METHODS)
     assert f"fewer than {WORDS[limits[0]]} effective degrees of freedom" in methods
-    # By how much an interval on few degrees of freedom is probably too narrow, over every odds
-    # ratio the tables give one on fewer than the page's limit.
-    ratios = []
-    for name in ("q3_model_coefficients", "q3_location_contrasts", "q3_zone_strata"):
-        table = _table(name)
-        with_interval = table.or_low.notna()
-        assert (table.effective_df[with_interval].dropna() >= limits[0]).all(), name
-        ratios.append(table.cr2_width_ratio[with_interval & (table.effective_df < limits[1])])
+    # Every table of odds ratios with intervals gives the two figures beside each interval, and the
+    # methods name it, or gives neither. The ratios are those of the intervals on fewer degrees of
+    # freedom than the page's limit.
+    given, others, ratios = set(), set(), []
+    for path in sorted(paths.TABLES_DIR.glob("q3_*.csv")):
+        table = _table(path.stem)
+        for low in table:
+            if "low" not in low or low.replace("low", "high") not in table:
+                continue
+            reading = low.partition("low")[2]
+            rests_on, wider = f"effective_df{reading}", f"cr2_width_ratio{reading}"
+            (given if rests_on in table else others).add(path.stem)
+            assert (rests_on in table) == (wider in table), (path.stem, low)
+            if rests_on in table:
+                degrees = table[rests_on][table[low].notna()].dropna()
+                assert (degrees >= limits[0]).all(), (path.stem, low)
+                ratios.append(table[wider][degrees.index[degrees < limits[1]]])
+    assert given and others and not given & others
+    named = re.search(
+        r"(\w+) tables give beside each interval its degrees of freedom \(`effective_df`\) and how "
+        r"many times as wide one that allows for them would be \(`cr2_width_ratio`\): ([^.]+)\. The "
+        r"other tables of odds ratios with intervals follow the same rules and give neither figure",
+        methods,
+    )
+    assert named[1].lower() == WORDS[len(given)]
+    assert sorted(re.findall(r"`(\w+)`", named[2])) == sorted(given)
+    # By how much an interval on few degrees of freedom is probably too narrow.
     ratios = pd.concat(ratios)
     assert len(ratios) > 10
     shares = 1 - 1 / ratios
     assert 0.08 < shares.min() < 0.12 and 0.3 < shares.max() < 0.36
     assert (
-        f"on fewer than {WORDS[limits[1]]} the interval is probably a tenth to a third too narrow"
+        f"An interval on fewer than {WORDS[limits[1]]} is probably a tenth to a third too narrow, "
+        "and the page and its notes say so beside each such odds ratio that they print."
     ) in methods
 
 
@@ -2606,13 +2626,16 @@ def test_the_sources_give_the_crash_types_of_the_basque_country() -> None:
     refits = _rows("q3_regime_sensitivity", regime="basque_country", predictor="crash_type")
     fatal = refits[refits.outcome == "fatal"].set_index("level")
     says(
-        "no crash type's odds ratio moves by more than {}% (for a death, a run-off or overturn from "
-        "{} to {} and a fall from {} to {};",
+        "no crash type's odds ratio moves by more than {}% (for a death, that of a run-off or "
+        "overturn stays at {} and that of a fall goes from {} to {};",
         100 * (refits.ratio_without_to_full[~refits.is_nuisance] - 1).abs().max(),
-        *fatal.loc["run-off or overturn", ["odds_ratio", "odds_ratio_without"]],
+        fatal.odds_ratio["run-off or overturn"],
         *fatal.loc["fall", ["odds_ratio", "odds_ratio_without"]],
         within=REBUILT,
     )
+    # "Stays" is of the two decimals given.
+    run_off = fatal.loc["run-off or overturn", ["odds_ratio", "odds_ratio_without"]]
+    assert len({f"{float(ratio):.2f}" for ratio in run_off}) == 1
 
 
 def test_the_sources_give_the_values_some_records_leave_missing() -> None:

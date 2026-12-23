@@ -463,6 +463,13 @@ def _regime_move(rows: pd.DataFrame, level: str) -> str:
     return f"{float(row.odds_ratio):.2f} to {float(row.odds_ratio_without):.2f}"
 
 
+def _move_words(move: str) -> str:
+    """A move of :func:`_regime_move` in words: 'goes from 0.76 to 0.78', or 'stays at 2.15' where
+    the two round alike."""
+    before, after = move.split(" to ")
+    return f"stays at {before}" if before == after else f"goes from {move}"
+
+
 def _refit_moves(rows: pd.DataFrame) -> str:
     """One term's odds ratios in the two full models and refitted without a set of records, from
     its rows of ``q3_regime_sensitivity`` indexed by outcome: 'goes from 0.70 to 0.69 for a death
@@ -470,9 +477,7 @@ def _refit_moves(rows: pd.DataFrame) -> str:
     the two round alike."""
     parts = []
     for outcome, words in (("fatal", "a death"), ("serious", "a death or a hospitalisation")):
-        move = _regime_move(rows, outcome)
-        before, after = move.split(" to ")
-        parts.append((f"stays at {before}" if before == after else f"goes from {move}", words))
+        parts.append((_move_words(_regime_move(rows, outcome)), words))
     (first, death), (second, serious) = parts
     verb = first.split()[0]
     if second.startswith(verb):
@@ -1758,9 +1763,9 @@ def _regional_breaks() -> str:
         f"{_pct_range_dec(share(rest, overturn).loc[:overturn_until])} in the rest of Spain's "
         "records. The association analysis reads that code as published, as a run-off or overturn; "
         "refitted without the Basque Country's records, no crash type's odds ratio moves by more "
-        f"than {_fmt_pct(basque_type_move, 0)} (for a death, a run-off or overturn "
-        f"{_regime_move(basque_types, 'run-off or overturn')} and a fall "
-        f"{_regime_move(basque_types, 'fall')}).</li>"
+        f"than {_fmt_pct(basque_type_move, 0)} (for a death, that of a run-off or overturn "
+        f"{_move_words(_regime_move(basque_types, 'run-off or overturn'))} and that of a fall "
+        f"{_move_words(_regime_move(basque_types, 'fall'))}).</li>"
         "<li>Some records leave the weather and other conditions unrecorded far more often in some "
         "years. Madrid city's give the weather “not specified” to "
         f"{_pct_range(share(madrid, 'weather_not_specified').loc[early])} of their crashes a year "
