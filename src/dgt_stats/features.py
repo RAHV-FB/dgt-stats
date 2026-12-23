@@ -47,7 +47,7 @@ province-years that code their urban streets as road type 14, "other" (:func:`st
 the four Catalan provinces in 2024), those crashes are read as urban streets (:func:`road_codes`).
 The crashes on Barcelona's rondes, inside the city and outside it, that the records code as on
 urban crossings or urban motorways (2025, :func:`dgt_coding.rondes_coded_urban`) are read as on an
-interurban road, their zone in every other year (:func:`zone_codes`). In the Catalan provinces'
+interurban road, their zone in the other years (:func:`zone_codes`). In the Catalan provinces'
 records, which never use the fall code, crash type 9 ("overturn on the carriageway") holds the
 falls: their crashes with a death or a hospital admission within 24 hours that carry it are,
 province by province and year by year, the Servei Català de Trànsit's "fall on the road"
