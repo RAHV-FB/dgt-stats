@@ -27,18 +27,24 @@ from dgt_stats.paths import TABLES_DIR
 
 NEEDED = [
     "bcn_person_severity_share",
+    "cat_dgt_late_deaths",
     "cat_fatal_share",
     "cat_vs_dgt_province_year",
     "drivers_sex_ratios",
     "factor_shares",
     "longrun_km_check",
+    "longrun_km_panel",
     "longrun_projection_backtest",
     "longrun_projection_sensitivity",
     "longrun_segments",
     "longrun_series",
+    "q3_city_year_recording",
+    "q3_crash_type_recording",
     "q3_location_contrasts",
     "q3_location_sensitivity",
     "q3_model_coefficients",
+    "q3_outcome_recording",
+    "q3_recording_regime",
     "q3_zone_strata",
     "q6_rates_2022",
     "q6_ratios_by_exercise",
@@ -50,6 +56,7 @@ NEEDED = [
     "risk_dispersion",
     "risk_frequency_severity",
     "risk_index",
+    "risk_km_crosscheck",
     "risk_licence_18_29",
     "risk_national_ranges",
     "risk_national_rates",
@@ -57,9 +64,11 @@ NEEDED = [
     "risk_severity_and_licences",
     "risk_sex_per_km_by_age",
     "risk_trend_reading",
+    "risk_trend_reading_backtest",
     "road_class_risk",
     "season_lockdown",
     "season_month_effects",
+    "season_month_windows",
     "season_profile",
     "sev_comparison",
     "sev_contrasts",
@@ -193,6 +202,15 @@ def _conventional_road(column: str, value: float):
     return set_rows("q3_location_contrasts", rows, column, value)
 
 
+def _catalan_records(column: str, value: object):
+    return set_rows("q3_outcome_recording", {"catalan": True}, column, value)
+
+
+def _unread(predictor: str, level: str, column: str, value: float):
+    rows = {"predictor": predictor, "level": level}
+    return set_rows("q3_recording_regime", rows, column, value)
+
+
 def _catalan_share(dimension: str, label: str, column: str, value: float):
     return set_rows("cat_fatal_share", {"dimension": dimension, "label": label}, column, value)
 
@@ -207,7 +225,7 @@ def _against_the_model(estimator: str, column: str, value: float):
     return set_rows("sev_comparison", rows, column, value)
 
 
-def _barcelona_share(dimension: str, level: str, column: str, value: float):
+def _barcelona_share(dimension: str, level: str, column: str, value: object):
     rows = {"dimension": dimension, "level": level}
     return set_rows("bcn_person_severity_share", rows, column, value)
 
@@ -458,6 +476,18 @@ LEFT_TO_THE_PAGE: list[Case] = [
         ],
         "in at least one in twenty stretches",
     ),
+    (
+        findings._long_run,
+        [
+            (
+                "longrun_km_panel",
+                lambda table: table.assign(
+                    comparable=table.comparable & (table.year > table.year[table.comparable].min())
+                ),
+            )
+        ],
+        "kilometre trend starts at the first comparable year",
+    ),
     # 2. The road types
     (
         findings._road_classes,
@@ -693,6 +723,12 @@ LEFT_TO_THE_PAGE: list[Case] = [
     ),
     (
         findings._vehicles,
+        [set_rows("risk_km_crosscheck", {}, "comparable_with_year_before", False)],
+        "DGT's first kilometre exercise is the year compared here; of the later ones, the first "
+        "followed the same approach and each one after it used another method",
+    ),
+    (
+        findings._vehicles,
         [_vehicle("heavy_truck", "injury_involvement_per_bn_km", 900.0)],
         "the heavy truck's excess is severity, by a wide margin",
     ),
@@ -835,6 +871,65 @@ LEFT_TO_THE_PAGE: list[Case] = [
         ],
         "most crashes with a death are on interurban roads",
     ),
+    # The limit: what the records fill in according to the outcome, and what is left unread there.
+    (
+        findings._circumstances,
+        [
+            _catalan_records(
+                "other_off_street_alignment_unknown",
+                lambda rows: rows.other_off_street_alignment_unknown // 2,
+            )
+        ],
+        "the Catalan records give alignment unknown to almost every crash off urban streets "
+        "without the outcome and to a minority of those with it",
+    ),
+    (
+        findings._circumstances,
+        [_catalan_records("severe_rain_dry", 0)],
+        "in rain the Catalan records code most crashes with the outcome on a dry surface and "
+        "almost all others on a wet one",
+    ),
+    (
+        findings._circumstances,
+        [_catalan_records("severe_dark_hours_daylight", 0)],
+        "between 01:00 and 04:59 the Catalan records code crashes with the outcome in daylight "
+        "several times as often as the others",
+    ),
+    (
+        findings._circumstances,
+        [
+            set_rows(
+                "q3_crash_type_recording",
+                {"city": True, "catalan": True, "crash_type": "other crash type"},
+                "severe",
+                500,
+            )
+        ],
+        "Barcelona city's records give 'other crash type' to a far smaller share of the crashes "
+        "with a death or a hospital admission within 24 hours than of the others, as no other "
+        "place's do",
+    ),
+    (
+        findings._circumstances,
+        [set_rows("q3_city_year_recording", {"not_read": True}, "city", "")],
+        "outside Catalonia the cells whose records fill a field in according to the outcome, with "
+        "enough crashes, are each one named city's urban streets in one year",
+    ),
+    (
+        findings._circumstances,
+        [_unread("weather", "not read", "crashes_catalonia", 0)],
+        "the not-read levels hold every Catalan crash and no other",
+    ),
+    (
+        findings._circumstances,
+        [_unread("crash_type", "not read", "crashes", 0)],
+        "the regressions leave crash type unread in Barcelona city's crashes and no others",
+    ),
+    (
+        findings._circumstances,
+        [_unread("lighting", "not read (city-year)", "crashes", 0)],
+        "the regressions leave unread exactly those cells' fields, every crash of each cell",
+    ),
     # 9. Catalonia
     (
         findings._catalonia,
@@ -903,7 +998,22 @@ LEFT_TO_THE_PAGE: list[Case] = [
         ],
         "on roads through towns the model ranks no better than the table",
     ),
+    (
+        findings._catalonia,
+        [
+            set_rows(
+                "cat_dgt_late_deaths", {"level": "urban street"}, "share_fatal_within_24h", 0.95
+            )
+        ],
+        "deaths after the first 24 hours are commoner after urban and pedestrian crashes, so a "
+        "30-day count lowers the ratio of the interurban fatal share to the urban-street one",
+    ),
     # 10. Barcelona
+    (
+        findings._barcelona,
+        [_barcelona_share("road user", "motorcycle driver", "n", lambda row: row.n + 1)],
+        "the person shares leave out only people with no recorded outcome and natural deaths",
+    ),
     (
         findings._barcelona,
         [_barcelona_share("road user", "pedestrian", "ci_low", 0.0)],

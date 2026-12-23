@@ -2200,13 +2200,14 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     seasons = (built / "seasons.html").read_text(encoding="utf-8")
     for name in ("m1_season_profile", "m2_month_effects", "m3_lockdown"):
         assert f'src="figures/{name}.svg"' in seasons
-    # Deaths are divided only by road fuel; under it July and August stay above 1.
+    # Deaths are divided only by road fuel; under it July, August and September, and no other
+    # month, stay above 1, and the summary gives the three ratios in that order.
     effects = pd.read_csv(TABLES_DIR / "season_month_effects.csv")
     assert set(effects.exposure) == {"none", "road_fuel_tonnes"}
     fuel_effects = effects[effects.exposure == "road_fuel_tonnes"].set_index("month")
-    for month in (7, 8):
-        assert fuel_effects.loc[month, "low"] > 1
-        assert f"{float(fuel_effects.loc[month, 'rate_ratio']):.2f} times" in seasons
+    assert list(fuel_effects.index[fuel_effects.low > 1]) == [7, 8, 9]
+    july, august, september = (f"{fuel_effects.rate_ratio[month]:.2f}" for month in (7, 8, 9))
+    assert f"they stood at {july}, {august} and {september} times the average month" in seasons
     assert "per unit of petrol" not in seasons.lower()
 
 
@@ -3192,11 +3193,13 @@ def test_since_2019_says_how_far_each_denominator_moved(built: Path) -> None:
         return float(per_tonne[end] / per_tonne[2019]) ** (1 / (end - 2019)) - 1
 
     assert km_last == last
+    # The two print alike, so the page gives the figure once (test_site_guards.py has the other
+    # case).
+    assert components._fmt_pct(growth(km_last - 1)) == components._fmt_pct(growth(km_last))
     assert (
         "kilometres per tonne of fuel hardly changed over 2013–2019. From 2019 they grew "
-        f"{components._fmt_pct(growth(km_last - 1))} a year to {km_last - 1}, and "
-        f"{components._fmt_pct(growth(km_last))} a year to {km_last}, whose kilometres are partly "
-        "estimated."
+        f"{components._fmt_pct(growth(km_last))} a year, both to {km_last - 1} and to {km_last}, "
+        "whose kilometres are partly estimated."
     ) in since
     # The rise the comparison would find four times in five is printed to the decimal that holds
     # that power: at the whole number below it the power is short of it.
@@ -3593,6 +3596,22 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     assert f"{ratio:.2f} times as many (95% interval {low:.2f}–{high:.2f}" in road_types
     assert "allows for crashes with several deaths but takes the kilometres as exact" in road_types
     assert f"those of {int(roads.year.max())} are partly estimated" in road_types
+    # The last records code fewer Catalan crashes on numbered roads as on urban crossings than
+    # those of the years named, and not than every year before: some coded none so.
+    coded = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
+    crossings = coded.catalan_named_urban_crossing
+    last_records = int(crossings.index.max())
+    since = int(crossings.index[crossings == 0].max()) + 1
+    assert crossings[last_records] < crossings.loc[since : last_records - 1].min()
+    span = f"{since}–{last_records - 1}"
+    assert (
+        f"The {last_records} records code far fewer Catalan crashes on numbered roads as on urban "
+        f"crossings than those of {span}, so that year's conventional roads may" in road_types
+    )
+    assert (
+        f"The {last_records} records also code far fewer Catalan crashes on numbered roads as on "
+        f"urban crossings than those of {span}, and no rule" in notes
+    )
     # The Catalan owner code depends on the outcome and the Basque one follows the year, so the
     # coverage reads the road's name there.
     interurban = _section(long_run, "interurban")
