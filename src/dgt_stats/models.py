@@ -47,6 +47,13 @@ PROFILE_YEAR = str(MICRODATA_YEARS[-1])
 # and moves none of the 171 at or over it further than two thirds of the way to an end of theirs.
 # The severity page states the same rule under its Table 1.
 MIN_EVENT_PROVINCES = 20
+# A level gets no interval either when its standard error rests on fewer effective degrees of
+# freedom than this. The rule above counts provinces and does not see a level whose crashes nearly
+# all lie in two or three of them. The effective degrees of freedom (Bell and McCaffrey's,
+# :func:`_effective`) do: one fewer than the provinces when each weighs the same, and fewer the more
+# a few of them carry. With so few the clustered standard error is itself hardly measured, and an
+# interval from the normal distribution is far too narrow.
+MIN_EFFECTIVE_DF = 5
 # A fit that no longer has a finite estimate stops the run (:func:`_check_fit`,
 # :func:`_refuse_thin_reference`). Across every fit of ``scripts/model.py`` the log odds ratio
 # furthest from 0 is 2.4, and in trial fits where two levels part the outcomes between them it runs
@@ -114,15 +121,21 @@ class Fit:
     # model's order: "predictor=level"
     levels: list[str] = dataclasses.field(default_factory=list)
     # the columns whose crashes with the outcome come from fewer than ``MIN_EVENT_PROVINCES``
-    # clusters: estimated, with no variance to give an interval
+    # clusters, or whose variance rests on fewer than ``MIN_EFFECTIVE_DF`` effective degrees of
+    # freedom: estimated, with no variance to give an interval
     without_interval: list[str] = dataclasses.field(default_factory=list)
     # The parts of a clustered covariance, kept so that two fits on disjoint crashes in the same
-    # clusters can be set against each other (:func:`cross_covariance`): the model-based
-    # covariance (the sandwich's bread), each cluster's summed score contributions, and the
-    # small-sample factor. Empty for a fit without clusters.
+    # clusters can be set against each other (:func:`cross_covariance`) and so that a combination
+    # of terms has its effective degrees of freedom (:func:`_effective`): the model-based
+    # covariance (the sandwich's bread), each cluster's summed score contributions and its part of
+    # the information matrix, and the small-sample factor. Empty for a fit without clusters.
     bread: pd.DataFrame | None = None
     cluster_scores: pd.DataFrame | None = None
+    cluster_information: np.ndarray | None = None
     small_sample: float = 1.0
+    # Each column's effective degrees of freedom (``df``) and bias-reduced standard error
+    # (``cr2_se``), for every column estimated, those of ``without_interval`` included.
+    effective: pd.DataFrame | None = None
 
 
 def design_matrix(frame: pd.DataFrame, predictors: tuple[str, ...]) -> pd.DataFrame:
@@ -245,6 +258,70 @@ def _small_sample(n: int, k: int, n_groups: int) -> float:
     return (n_groups / (n_groups - 1)) * ((n - 1) / (n - k))
 
 
+def _cluster_information(design: np.ndarray, weights: np.ndarray, groups: np.ndarray) -> np.ndarray:
+    """Each cluster's part of the information matrix, ``X_g' W_g X_g``, one matrix per cluster code
+    in ``groups``; they add up to the fit's."""
+    sizes = np.bincount(groups)
+    out = np.empty((len(sizes), design.shape[1], design.shape[1]))
+    order = np.argsort(groups, kind="stable")
+    for cluster, rows in enumerate(np.split(order, np.cumsum(sizes)[:-1])):
+        part = design[rows]
+        out[cluster] = part.T @ (part * weights[rows, None])
+    return out
+
+
+def _effective(
+    bread: np.ndarray, information: np.ndarray, scores: np.ndarray, contrasts: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """The effective degrees of freedom of the clustered variance of each combination of the
+    coefficients (a column of ``contrasts``), and its bias-reduced standard error.
+
+    A clustered variance is a sum of one square per cluster. Where a few clusters hold most of
+    what the data say of a term it rests on those few squares, and is too small besides, because
+    the fit follows the same clusters. The bias-reduced estimator (CR2) scales each cluster's
+    scores up by what the fit has taken from them, and Bell and McCaffrey's degrees of freedom
+    are those of the multiple of a chi-squared variable that has its mean and variance when the
+    crashes are independent: one fewer than the clusters when each weighs the same. Both need
+    only each cluster's part of the information matrix (``information``) and of the scores. With
+    ``L L'`` the model-based covariance and ``T_g = L' S_g L`` a cluster's share of the
+    information, the weight of a combination ``c`` in cluster ``g`` is
+    ``b_g = (I - T_g)^(-1/2) L'c``, the variance is the sum of ``(b_g' L' s_g)²``, and the degrees
+    of freedom are ``tr(P)² / tr(P²)`` with ``P_gh = [g = h] b_g'T_g b_g - (T_g b_g)'(T_h b_h)``. A
+    direction that one cluster alone determines (a share of 1) tells nothing of how clusters
+    differ and drops out."""
+    root = np.linalg.cholesky(bread)
+    spread = root.T @ contrasts
+    pulls = np.empty((len(information), *spread.shape))
+    own = np.empty((len(information), spread.shape[1]))
+    variance = np.zeros(spread.shape[1])
+    for cluster, (part, score) in enumerate(zip(information, scores)):
+        shares, axes = np.linalg.eigh(root.T @ part @ root)
+        left = 1 - shares
+        scale = np.zeros_like(left)
+        np.divide(1.0, np.sqrt(np.abs(left)), out=scale, where=left > 1e-8)
+        weights = axes @ (scale[:, None] * (axes.T @ spread))
+        pulls[cluster] = axes @ (shares[:, None] * (axes.T @ weights))
+        own[cluster] = np.sum(weights * pulls[cluster], axis=0)
+        variance += (score @ root @ weights) ** 2
+    degrees = np.empty(spread.shape[1])
+    for column in range(spread.shape[1]):
+        products = np.diag(own[:, column]) - pulls[:, :, column] @ pulls[:, :, column].T
+        total = float(np.sum(products**2))
+        degrees[column] = np.trace(products) ** 2 / total if total > 0 else np.nan
+    return degrees, np.sqrt(variance)
+
+
+def _width_ratio(df: float, cr2_se: float, se: float) -> float:
+    """How many times as wide as the published 95% interval, from the clustered standard error
+    ``se`` and the normal distribution, the one from the bias-reduced standard error and Student's
+    t on ``df`` degrees of freedom is; empty where there is no published interval."""
+    from scipy import stats
+
+    if not se > 0:
+        return np.nan
+    return float(stats.t.ppf(0.975, df) * cr2_se / (stats.norm.ppf(0.975) * se))
+
+
 def _in_words(column: str) -> str:
     """A design column as a message names it: "crash_type=fall" as "crash_type 'fall'"."""
     predictor, _, level = column.partition("=")
@@ -313,7 +390,8 @@ def fit_severity(
 ) -> Fit:
     """Logistic regression (IRLS) with cluster-robust covariance; returns the parameters and cov.
 
-    A level whose crashes with the outcome come from fewer than ``MIN_EVENT_PROVINCES`` clusters
+    A level whose crashes with the outcome come from fewer than ``MIN_EVENT_PROVINCES`` clusters,
+    or whose variance rests on fewer than ``MIN_EFFECTIVE_DF`` effective degrees of freedom,
     keeps its estimate, but its row and column of the covariance are left empty
     (``Fit.without_interval``), and with them every standard error, interval and p-value read from
     it; no other variance changes. A fit that could not be read stops the run: one with too few
@@ -356,11 +434,20 @@ def fit_severity(
         scores = _cluster_scores(matrix, y - probability, groups)
         factor = _small_sample(len(frame), matrix.shape[1], scores.shape[0])
         cov = factor * bread @ (scores.T @ scores) @ bread
-        without_interval = _held_by_few(matrix, y, groups, list(design.columns))
+        information = _cluster_information(matrix, probability * (1 - probability), groups)
+        degrees, cr2_se = _effective(bread, information, scores, np.eye(matrix.shape[1]))
+        held = _held_by_few(matrix, y, groups, list(design.columns))
+        without_interval = [
+            column
+            for column, df in zip(design.columns[1:], degrees[1:])
+            if column in held or not df >= MIN_EFFECTIVE_DF
+        ]
         parts = {
             "bread": pd.DataFrame(bread, index=design.columns, columns=design.columns),
             "cluster_scores": pd.DataFrame(scores, index=labels, columns=design.columns),
+            "cluster_information": information,
             "small_sample": factor,
+            "effective": pd.DataFrame({"df": degrees, "cr2_se": cr2_se}, index=design.columns),
         }
     else:
         cov = bread
@@ -405,8 +492,12 @@ def cross_covariance(first: Fit, second: Fit) -> pd.DataFrame:
 def odds_ratios(fit: Fit, alpha: float = 0.05, left_out: bool = False) -> pd.DataFrame:
     """Tidy table of the levels the fit estimates, in the model's order: predictor, level, log odds
     ratio with its standard error, odds ratio with its interval and p-value, the last four empty
-    for a level in ``Fit.without_interval``. With ``left_out`` the levels the fit leaves out, those
-    separated and those aliased, have their rows too, in their place and empty."""
+    for a level in ``Fit.without_interval``. ``effective_df`` gives the effective degrees of
+    freedom each level's standard error rests on, with an interval or without, and
+    ``cr2_width_ratio`` how many times as wide the interval would be from the bias-reduced
+    standard error with those degrees of freedom (:func:`_effective`), empty without an interval;
+    both are empty for a fit without clusters. With ``left_out`` the levels the fit leaves out,
+    those separated and those aliased, have their rows too, in their place and empty."""
     from scipy import stats
 
     z = stats.norm.ppf(1 - alpha / 2)
@@ -419,6 +510,9 @@ def odds_ratios(fit: Fit, alpha: float = 0.05, left_out: bool = False) -> pd.Dat
             fitted = column in fit.params.index
             estimate = float(fit.params[column]) if fitted else np.nan
             se = float(np.sqrt(fit.cov.loc[column, column])) if fitted else np.nan
+            df, cr2_se = np.nan, np.nan
+            if fitted and fit.effective is not None:
+                df, cr2_se = (float(value) for value in fit.effective.loc[column])
             records.append(
                 {
                     "outcome": fit.outcome,
@@ -432,6 +526,8 @@ def odds_ratios(fit: Fit, alpha: float = 0.05, left_out: bool = False) -> pd.Dat
                     "or_low": float(np.exp(estimate - z * se)),
                     "or_high": float(np.exp(estimate + z * se)),
                     "p_value": float(2 * stats.norm.sf(abs(estimate / se))) if se > 0 else np.nan,
+                    "effective_df": df,
+                    "cr2_width_ratio": _width_ratio(df, cr2_se, se),
                 }
             )
     return pd.DataFrame.from_records(records)
@@ -454,6 +550,8 @@ def _reference_rows(frame: pd.DataFrame, fit: Fit) -> pd.DataFrame:
                 "or_low": 1.0,
                 "or_high": 1.0,
                 "p_value": np.nan,
+                "effective_df": np.nan,
+                "cr2_width_ratio": np.nan,
             }
         )
     return pd.DataFrame.from_records(records)
@@ -1060,9 +1158,11 @@ def location_contrasts(frame: pd.DataFrame, fit: Fit, terms: Fit | None = None) 
     and never the level pooling the combinations with too few crashes (``OTHER_LOCATION``).
 
     The intervals are clustered by province, which is reliable when many provinces contribute to
-    a location's crashes with the outcome: ``events`` counts them and ``provinces_with_events``
-    the provinces they come from, and a location with fewer than ``MIN_EVENT_PROVINCES`` of those
-    has no interval (:func:`fit_severity`). ``largest_province`` and ``largest_province_share``
+    a location's crashes with the outcome: ``events`` counts them, ``provinces_with_events``
+    the provinces they come from and ``effective_df`` the effective degrees of freedom of its
+    standard error, and a location with fewer than ``MIN_EVENT_PROVINCES`` of the second or
+    ``MIN_EFFECTIVE_DF`` of the third has no interval (:func:`fit_severity`). ``cr2_width_ratio``
+    is as in :func:`odds_ratios`. ``largest_province`` and ``largest_province_share``
     give the province with most of the location's crashes. With ``terms``, the main-effects model
     fitted on the same crashes, each row also gives the location as the sum of its two terms
     (``odds_ratio_terms``, with its interval from their covariance in that fit,
@@ -1090,8 +1190,11 @@ def location_contrasts(frame: pd.DataFrame, fit: Fit, terms: Fit | None = None) 
         provinces = cell.province.value_counts()
         with_events = cell.province[cell[fit.outcome].astype(bool)]
         estimate, se = (0.0, 0.0) if is_reference else (np.nan, np.nan)
+        df, cr2_se = np.nan, np.nan
         if name in fit.params.index:
             estimate, se = float(fit.params[name]), float(np.sqrt(fit.cov.loc[name, name]))
+            if fit.effective is not None:
+                df, cr2_se = (float(value) for value in fit.effective.loc[name])
         record = {
             "outcome": fit.outcome,
             "zone": zone,
@@ -1108,6 +1211,8 @@ def location_contrasts(frame: pd.DataFrame, fit: Fit, terms: Fit | None = None) 
             "odds_ratio": float(np.exp(estimate)),
             "or_low": float(np.exp(estimate - z * se)),
             "or_high": float(np.exp(estimate + z * se)),
+            "effective_df": df,
+            "cr2_width_ratio": _width_ratio(df, cr2_se, se),
         }
         if terms is not None:
             columns = [
@@ -1296,25 +1401,45 @@ ALL_ZONES = "all zones"
 def level_ratio(fit: Fit, predictor: str, level: str, against: str) -> dict[str, float]:
     """The ratio of two levels' odds ratios in one fit, with its 95% interval from the fit's
     covariance: ``exp(b_level - b_against)``, with variance ``var(a) + var(b) - 2 cov(a, b)``. A
-    reference level counts as 0 on the log scale. Empty when the fit leaves either level out, and
-    without an interval when it gives either none."""
+    reference level counts as 0 on the log scale. ``effective_df`` and ``cr2_width_ratio`` are the
+    ratio's own (:func:`odds_ratios`). Empty when the fit leaves either level out, and without an
+    interval when it gives either none or the ratio's standard error rests on fewer than
+    ``MIN_EFFECTIVE_DF`` effective degrees of freedom."""
     from scipy import stats
 
     z = float(stats.norm.ppf(0.975))
     columns = [f"{predictor}={name}" for name in (level, against)]
     if any(column in [*fit.separated, *fit.aliased] for column in columns):
-        return dict.fromkeys(("ratio", "ratio_low", "ratio_high", "p_value"), np.nan)
+        return dict.fromkeys(
+            ("ratio", "ratio_low", "ratio_high", "p_value", "effective_df", "cr2_width_ratio"),
+            np.nan,
+        )
     present = [column for column in columns if column in fit.params.index]
     weights = pd.Series(
         [1.0 if column == columns[0] else -1.0 for column in present], index=present, dtype=float
     )
     estimate = float(weights @ fit.params[present]) if present else 0.0
     se = float(np.sqrt(weights @ fit.cov.loc[present, present] @ weights)) if present else 0.0
+    df, cr2_se = np.nan, np.nan
+    if present and fit.cluster_information is not None:
+        assert fit.bread is not None and fit.cluster_scores is not None
+        contrast = weights.reindex(fit.bread.index, fill_value=0.0).to_numpy()
+        degrees, reduced = _effective(
+            fit.bread.to_numpy(),
+            fit.cluster_information,
+            fit.cluster_scores.to_numpy(),
+            contrast[:, None],
+        )
+        df, cr2_se = float(degrees[0]), float(reduced[0])
+        if not df >= MIN_EFFECTIVE_DF:
+            se = np.nan
     return {
         "ratio": float(np.exp(estimate)),
         "ratio_low": float(np.exp(estimate - z * se)),
         "ratio_high": float(np.exp(estimate + z * se)),
         "p_value": float(2 * stats.norm.sf(abs(estimate / se))) if se > 0 else np.nan,
+        "effective_df": df,
+        "cr2_width_ratio": _width_ratio(df, cr2_se, se),
     }
 
 
