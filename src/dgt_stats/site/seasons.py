@@ -19,6 +19,7 @@ from dgt_stats.site.components import (
     _signed_pct,
     downloads,
     figure,
+    figure_ref,
     read_table,
     render_page,
     summary,
@@ -276,6 +277,18 @@ def _facts() -> SimpleNamespace:
         return int(f"{float(profile.loc[month, series]):.0f}")
 
     february_gap, august_gap = 1 - ratio(2, FUEL), ratio(8, FUEL) - 1
+
+    def model(exposure: str, month: int) -> float:
+        """A month's ratio in the month model, with the average month at 100 as on the index."""
+        return 100 * float(effect(exposure, month).rate_ratio)
+
+    # The index of deaths averages monthly totals, which the length of the month moves and the
+    # per-day model allows for: how far the two stand apart, in points of the index.
+    index_gap = {
+        m: abs(float(profile.loc[m, "deaths_all"]) - model("none", m)) for m in range(1, 13)
+    }
+    furthest = max(index_gap, key=index_gap.get)
+    other_gaps = sorted({round(gap) for m, gap in index_gap.items() if m != furthest})
     # The page and the notes state each of these; stop if the tables stop supporting them.
     checks = {
         "July and August above the average month per tonne of fuel": 7 in above and 8 in above,
@@ -363,6 +376,18 @@ def _facts() -> SimpleNamespace:
             and shown(3, "deaths_all") > shown(3, "toll_intensity")
             and shown(7, "deaths_all") < shown(7, "toll_intensity")
         ),
+        # The notes: the index of deaths against the per-day model, and the length of the month
+        # as the reason they differ.
+        "the index of deaths is furthest from the per-day model in February and 1 to 2 points off "
+        "in the other months": furthest == 2 and other_gaps == [1, 2] and index_gap[2] > 5,
+        "divided by the length of the month, the index of deaths is within 1 point of the per-day "
+        "model": all(
+            abs(float(profile.loc[m, "deaths_all"]) / length(m) - model("none", m)) < 1
+            for m in range(1, 13)
+        ),
+        "per tonne of fuel the index and the model agree to within 1 point": all(
+            abs(100 * ratio(m, FUEL) - model(FUEL, m)) < 1 for m in range(1, 13)
+        ),
         # Section 1: the months compared, and the years pooled.
         "some of the shortfalls per tonne of fuel, and no excess, are unclear for the twelve "
         "comparisons": bool(unclear) and set(unclear) <= set(below),
@@ -419,12 +444,12 @@ def page_seasons(captions: dict[str, str]) -> str:
 
     body = summary(
         f"Over {f.first}–{f.last} without {_join([str(year) for year in f.left_out])}, road "
-        f"deaths in Spain peaked in summer: per day, {per_day}. Per tonne of road fuel sold, the "
-        "only monthly stand-in for traffic that covers all roads, they stood at "
-        f"{per_tonne} times the average month, but other measures of traffic disagree about "
-        "August, and toll-motorway traffic about July. In the April "
-        f"{lockdown_year} lockdown, deaths fell {_fall(f.deaths_fall)} and road fuel sold "
-        f"{_fall(f.fuel_fall)}, a difference the data cannot tell from chance."
+        f"deaths in Spain peaked in summer: per day, {per_day}. Per tonne of road fuel, the only "
+        f"monthly stand-in for traffic that covers all roads, they were {per_tonne}. Other "
+        "measures of traffic disagree about August, and toll-motorway traffic about July, so "
+        f"whether summer is riskier per kilometre is unknown. In the April {lockdown_year} "
+        f"lockdown deaths fell {_fall(f.deaths_fall)} and fuel sold {_fall(f.fuel_fall)}, a "
+        "difference the data cannot tell from chance."
     )
 
     body += (
@@ -442,7 +467,8 @@ def page_seasons(captions: dict[str, str]) -> str:
     body += (
         "<p>Each month is compared with the average month of the same year, so the long-run "
         "trend does not enter the pattern. Per tonne of road fuel, the 95% intervals for July "
-        f"({_interval(f.july_fuel)}) and August ({_interval(f.august_fuel)}) lie above 1. "
+        f"({_interval(f.july_fuel)}) and August ({_interval(f.august_fuel)}) lie above 1 (Figure "
+        f"{figure_ref('m2_month_effects')}). "
         f"{_month_run(below)} lie between "
         f"{_times(min(float(effect(FUEL, m).rate_ratio) for m in below))} and "
         f"{_times(max(float(effect(FUEL, m).rate_ratio) for m in below))} the average month, "
@@ -505,11 +531,13 @@ def page_seasons(captions: dict[str, str]) -> str:
         "<p>No series counts the kilometres driven on all Spanish roads month by month, so road "
         f"fuel sold stands in for them ({fuel_link}). It peaks in July and falls in August, "
         "while petrol sold, which leaves out diesel vehicles, and traffic on the state toll "
-        "motorways, a small part of the network, peak in August.</p>"
-        f"<p>In the average August deaths stand at {index(8, 'deaths_all')} on this index, road "
-        f"fuel sold at {index(8, FUEL)}, petrol sold at {index(8, 'petrol_tonnes')} and "
-        f"toll-motorway traffic at {index(8, 'toll_intensity')}, so August's excess per tonne of "
-        "fuel is gone against petrol sold and becomes a shortfall against toll-motorway traffic. "
+        "motorways, a small part of the network, peak in August (Figure "
+        f"{figure_ref('m1_season_profile')}).</p>"
+        "<p>On an index with the average month at 100, deaths stand at "
+        f"{index(8, 'deaths_all')} in the average August, road fuel sold at {index(8, FUEL)}, "
+        f"petrol sold at {index(8, 'petrol_tonnes')} and toll-motorway traffic at "
+        f"{index(8, 'toll_intensity')}, so August's excess per tonne of fuel is gone against "
+        "petrol sold and becomes a shortfall against toll-motorway traffic. "
         "In the average February deaths "
         f"stand at {index(2, 'deaths_all')}, road fuel sold at {index(2, FUEL)}, petrol sold at "
         f"{index(2, 'petrol_tonnes')} and toll-motorway traffic at "
@@ -548,16 +576,17 @@ def page_seasons(captions: dict[str, str]) -> str:
     body += (
         f"<p>April {lockdown_year} was the one full month under the strictest restrictions. "
         f"Against the average April of {f.baseline}, deaths fell {_fall(f.deaths_fall)} and road "
-        f"fuel sold {_fall(f.fuel_fall)}, so deaths per tonne of road fuel fell "
+        f"fuel sold {_fall(f.fuel_fall)} (Figure {figure_ref('m3_lockdown')}), so deaths per "
+        "tonne of road fuel fell "
         f"{_fall(f.per_tonne)} (95% interval {_signed_pct(f.per_tonne_low)} to "
         f"{_signed_pct(f.per_tonne_high)}): the data cannot tell this change from no change. "
         f"Against the other baselines that end in {int(f.shortest.baseline_last)}, from "
         f"{_baseline(f.shortest)} to {_baseline(f.longest)}, the fall per tonne ranges from "
         f"{_fall(f.other_changes.max())} to {_fall(f.other_changes.min())}, and each interval "
         "includes no change.</p>"
-        f"<p>Diesel, the fuel of nearly all lorries, fell {_fall(f.diesel_fall)} and petrol "
+        f"<p>Diesel, the fuel of nearly all trucks, fell {_fall(f.diesel_fall)} and petrol "
         f"{_fall(f.petrol_fall)}, so diesel made up more of the fuel still sold than in an "
-        "ordinary April, a sign that freight held up better than private travel. A lorry burns "
+        "ordinary April, a sign that freight held up better than private travel. A truck burns "
         "more fuel per kilometre than a car, so the more freight in the mix, the fewer kilometres "
         "a tonne of fuel stands for, and the change per tonne cannot be read as a change per "
         "kilometre.</p>"
@@ -609,7 +638,12 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"fuel sold, as the offset. It pools {_count_word(int(f.pooled.n_years))} years from "
         f"{f.first} to {f.last}, leaving out {_join([str(year) for year in f.left_out])}. "
         "The index in the figure of deaths and traffic by month averages each year's ratio to "
-        "its mean month, so it differs a little from the model.</p>"
+        "its mean month on monthly totals, so it does not allow for the length of the month as the "
+        f"per-day model does: {MONTHS[f.furthest - 1]} stands at "
+        f"{f.shown(f.furthest, 'deaths_all')} on the index and at "
+        f"{f.model('none', f.furthest):.0f} in the model, and the other months differ by "
+        f"{f.other_gaps[0]} to {f.other_gaps[-1]} points. Per tonne of fuel the two agree to "
+        "within 1 point.</p>"
         "<p>The 95% intervals are for each month taken alone and use Student's t on the model's "
         f"{int(f.pooled.df_resid)} residual degrees of freedom. The table of month effects also "
         "gives each month's p-value, from the same distribution, and that p-value "

@@ -828,6 +828,12 @@ LEFT_TO_THE_PAGE: list[Case] = [
         [_speed_recorded("interurban", {2020: 0.199})],
         "interurban speed was flat for some years until the turning year",
     ),
+    # Flat is said of every year of the run, not of its two ends alone.
+    (
+        findings._factors,
+        [_speed_recorded("interurban", {2017: 0.225})],
+        "interurban speed was flat for some years until the turning year",
+    ),
     (
         findings._factors,
         [_speed_recorded("interurban", {2022: 0.16})],

@@ -1113,6 +1113,28 @@ SEASONS: list[Case] = [
         [_index(7, "toll_intensity", 120.0)],
         "deaths above toll traffic in neither summer month",
     ),
+    # The notes: the index of deaths and the per-day model differ by the length of the month, most
+    # in February, and per tonne of fuel they agree.
+    (
+        seasons._facts,
+        [_month("none", 2, "rate_ratio", 0.85)],
+        "the index of deaths is furthest from the per-day model in February and 1 to 2 points off",
+    ),
+    (
+        seasons._facts,
+        [_month("none", 10, "rate_ratio", lambda october: october.rate_ratio + 0.05)],
+        "the index of deaths is furthest from the per-day model in February and 1 to 2 points off",
+    ),
+    (
+        seasons._facts,
+        [_month("none", 10, "rate_ratio", lambda october: october.rate_ratio + 0.005)],
+        "divided by the length of the month, the index of deaths is within 1 point of the per-day",
+    ),
+    (
+        seasons._facts,
+        [_month("road_fuel_tonnes", 10, "rate_ratio", lambda october: october.rate_ratio + 0.02)],
+        "per tonne of fuel the index and the model agree to within 1 point",
+    ),
     # What a tonne of fuel stood for changed in the lockdown, and whether deaths per kilometre
     # fell cannot be told, on any baseline.
     (
@@ -1413,6 +1435,10 @@ def _trend(zone: str, factor: str, column: str, value: float) -> TableChange:
     return set_rows("factor_trends", {"zone": zone, "factor": factor}, column, value)
 
 
+def _share_recorded(zone: str, factor: str, year: int, share: float) -> TableChange:
+    return set_rows("factor_shares", {"zone": zone, "factor": factor, "year": year}, "share", share)
+
+
 FACTORS: list[Case] = [
     # More deaths per crash where speed is recorded; a weighted summary of about two.
     (
@@ -1431,7 +1457,7 @@ FACTORS: list[Case] = [
         [_speed("adjusted", "heterogeneity_p", 0.01)],
         "the road-type ratios differ by more than chance",
     ),
-    # Recorded alcohol rose; recorded speed fell late.
+    # Recorded alcohol rose; interurban recorded speed was flat, then fell (the findings' cases).
     (
         factors._facts,
         [
@@ -1455,6 +1481,18 @@ FACTORS: list[Case] = [
             )
         ],
         "urban alcohol rose after its break",
+    ),
+    # Interurban alcohol's two largest rises fall in the years a series on urban streets broke.
+    (
+        factors._facts,
+        [_share_recorded("interurban", "Alcohol", 2020, 0.0855)],
+        "interurban alcohol's two largest one-year rises came in the years a series on urban",
+    ),
+    # The figure's description: manoeuvres level off, over every year after their largest rise.
+    (
+        factors._facts,
+        [_share_recorded("interurban", "Illegal manoeuvres", 2020, 0.31)],
+        "interurban manoeuvres level off after their largest rise",
     ),
     # Each stated change goes the way of its run's trend, whether or not an interval is read.
     (
@@ -1526,6 +1564,25 @@ FACTORS: list[Case] = [
             _trend("urban", "Inappropriate speed", "first_year", 2016),
         ],
         "the crash series with speed recorded has no break",
+    ),
+    # The driver tables cannot show a trend in speeding: the share of drivers with no speed status
+    # jumps in the year of the urban breaks, to about half, and stays there.
+    (
+        factors._facts,
+        [
+            set_rows(
+                "q9_infraction_shares",
+                {"zone": "all"},
+                "share_unknown",
+                lambda rows: rows.share_unknown.where(rows.year < 2018, 0.2),
+            )
+        ],
+        "the unknown speed status jumps and stays near half",
+    ),
+    (
+        factors._facts,
+        [set_rows("q9_infraction_shares", {"zone": "all", "year": 2016}, "share_unknown", 0.2)],
+        "the driver tables' unknown speed status jumps in the year of the urban breaks",
     ),
 ]
 

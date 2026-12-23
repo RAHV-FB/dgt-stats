@@ -1909,12 +1909,25 @@ def test_factors_page_carries_speed_severity_and_reads_trends_within_comparable_
     pooled = pd.read_csv(TABLES_DIR / "speed_severity_pooled.csv").set_index("road_type")
     adjusted = pooled.loc["adjusted"]
     opening = re.search(r'<p class="summary">(.*?)</p>', text, re.S).group(1)
-    assert f"{adjusted.rate_ratio:.2f} times" in opening
-    assert f"{adjusted.ratio_low:.2f}–{adjusted.ratio_high:.2f}" in opening
-    assert f"{adjusted.crude_ratio:.2f}" in opening  # the unadjusted ratio is shown beside it
-    assert f"{pooled.loc['dual_carriageway', 'rate_ratio']:.2f} times on dual" in opening
-    assert f"{pooled.loc['urban', 'rate_ratio']:.2f} times on urban streets" in opening
-    assert "weighted summary" in opening
+    # The page opens with the ratio on the same kind of road, as the home page and FINDINGS do; the
+    # crude ratio stands in the first section, beside what lowers it.
+    assert (
+        f"had {adjusted.rate_ratio:.2f} times as many deaths per crash as other crashes on the "
+        f"same kind of road in 2016–2023 (95% interval {adjusted.ratio_low:.2f}–"
+        f"{adjusted.ratio_high:.2f}): from {pooled.loc['dual_carriageway', 'rate_ratio']:.2f} "
+        "times on dual carriageways, where the difference is not clear, to "
+        f"{pooled.loc['urban', 'rate_ratio']:.2f} times on urban streets."
+    ) in opening
+    assert f"{adjusted.crude_ratio:.2f}" not in opening
+    assert (
+        "on the same kind of road and in the same year lowers the ratio of deaths per crash from "
+        f"{adjusted.crude_ratio:.2f}, all roads together, to {adjusted.rate_ratio:.2f}."
+    ) in _section(text, "road-types")
+    assert (
+        "so the all-roads summary of "
+        f"{adjusted.rate_ratio:.2f} describes no single kind of road: it is weighted towards other "
+        "interurban roads"
+    ) in _section(text, "road-types")
     home = (built / "index.html").read_text(encoding="utf-8")
     assert f"{pooled.loc['urban', 'rate_ratio']:.1f} times on urban streets" in home
     assert f"{adjusted.rate_ratio:.1f} times as many deaths per crash" in home
@@ -1924,8 +1937,9 @@ def test_factors_page_carries_speed_severity_and_reads_trends_within_comparable_
     )
     # Recorded speed is not called a steady decline, and a change in recording is not excluded.
     assert (
-        "not in steady decline" in opening and "change in recording cannot be excluded" in opening
-    )
+        "On interurban roads the share of crashes with speed recorded was flat to 2020 and fell in "
+        "2021–2022; a change in recording cannot be excluded."
+    ) in opening
     assert "which would raise it" in text and "which would lower it" in text
     # The driver tables' break is stated once.
     shares = pd.read_csv(TABLES_DIR / "q9_infraction_shares.csv")
@@ -2106,6 +2120,7 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
         "smallest on dual carriageways, where it is not clearly above one (95% interval "
         f"{dual.ratio_low:.2f}–{dual.ratio_high:.2f})"
     ) in plain
+    assert "The estimated ratio (Figure 1 and the table above) was largest on urban" in plain
     assert (
         'times on dual carriageways (<span lang="es">autovías</span>), where the difference is not '
         "clear"
@@ -2121,7 +2136,8 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
         f"{int(adjusted.heterogeneity_df_resid)} degrees of freedom"
     ) in notes
     # The labels say what the report's road types hold.
-    assert "the roads DGT calls autovías" in plain
+    assert "the roads DGT, Spain's traffic authority, calls autovías" in plain
+    assert "stretches of interurban roads through towns (DGT's urban crossings)" in plain
     parts = pd.read_csv(TABLES_DIR / "speed_urban_parts.csv").set_index("code")
     assert f"{parts.loc[2, 'share_of_deaths'] * 100:.1f}% of its deaths" in plain
     # How large a recording difference would produce each ratio by itself: with no real
@@ -2188,16 +2204,66 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
     assert "because crashes shifted to urban streets" not in plain
     assert "The rule also misses a change that moves every series" in plain
     assert "each by less than the threshold, breaks none of them, as in 2015" in notes
-    # The interurban alcohol rise in 2019 and the knife-edge of the manoeuvres run.
+    # The heading, and the speed shares in the years of each change.
     share = shares.set_index(["zone", "factor", "year"]).share
+    speed = share.xs("Inappropriate speed", level="factor")
+
+    def fell(zone: str, first: int, last: int) -> str:
+        start, end = speed[zone][first], speed[zone][last]
+        return f"it fell from {start * 100:.1f}% in {first} to {end * 100:.1f}% in {last}"
+
+    flat = speed["interurban"].loc[:2020]
+    assert (
+        '<h2 id="trends">Recorded alcohol rose; on interurban roads recorded speed was flat to '
+        "2020, then fell</h2>"
+    ) in text
+    assert (
+        f"stayed between {flat.min() * 100:.1f}% and {flat.max() * 100:.1f}% of crashes until "
+        "2020, then fell from "
+        f"{speed['interurban'][2020] * 100:.1f}% that year to "
+        f"{speed['interurban'][2022] * 100:.1f}% in 2022 (Figure 2)."
+    ) in plain
+    assert f"On urban streets {fell('urban', 2014, 2023)}. About half of that came in" in plain
+    assert f"On all roads {fell('all', 2014, 2023)}, more than on either kind of road" in plain
+    # The two largest one-year rises of interurban alcohol, each with its shares and its year, and
+    # the breaks they fall in; the urban rise has its years too.
     alcohol = share.loc[("interurban", "Alcohol")]
-    assert f"about half of it in 2019 ({(alcohol[2019] / alcohol[2018] - 1) * 100:.0f}%" in plain
+    rises = (alcohol / alcohol.shift()).nlargest(2)
+    assert sorted(rises.index) == [2016, 2019]
+    urban_alcohol = share.loc[("urban", "Alcohol")]
+    assert (
+        "its two largest one-year rises came in years when a series on urban streets broke: from "
+        f"{alcohol[2015] * 100:.1f}% to {alcohol[2016] * 100:.1f}% in 2016, and from "
+        f"{alcohol[2018] * 100:.1f}% to {alcohol[2019] * 100:.1f}% in 2019, about half of the rise "
+        "after 2016."
+    ) in plain
+    assert 0.4 < (alcohol[2019] - alcohol[2018]) / (alcohol[2023] - alcohol[2016]) < 0.6
+    assert (
+        f"On urban streets recorded alcohol rose from {urban_alcohol[2016] * 100:.1f}% in 2016, "
+        f"when its comparable run starts, to {urban_alcohol[2023] * 100:.1f}% in 2023."
+    ) in plain
+    # The knife-edge of the manoeuvres run, and the whole of the level years after it.
     manoeuvres = share.loc[("interurban", "Illegal manoeuvres")]
+    assert (
+        f"rose on interurban roads from {manoeuvres[2014] * 100:.1f}% in 2014 to "
+        f"{manoeuvres[2023] * 100:.1f}% in 2023, a level they had already reached by 2017."
+    ) in plain
     assert (
         f"That year's rise, {(manoeuvres[2017] / manoeuvres[2016] - 1) * 100:.0f}%, is just under "
         "the 25% break rule"
     ) in plain
-    assert f"from {manoeuvres[2017] * 100:.1f}% to {manoeuvres[2023] * 100:.1f}%" in plain
+    level = manoeuvres.loc[2017:]
+    assert (
+        f"the series breaks in 2017, and from 2017 to 2023 it stayed between "
+        f"{level.min() * 100:.1f}% and {level.max() * 100:.1f}%."
+    ) in plain
+    # What the page calls flat or level, in the notes, holds for every year of both runs.
+    assert (
+        "The page calls a share flat, or says that it levels off, over years in which its highest "
+        "value is less than 15% above its lowest."
+    ) in notes
+    for run in (flat, level):
+        assert run.max() < 1.15 * run.min()
     # The notes publish the range of thresholds that leave the runs as they are, and the
     # scatter around each run's trend.
     assert "from a rise of 22.4% to one of 57.4%" in notes
@@ -2686,7 +2752,13 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     fuel_effects = effects[effects.exposure == "road_fuel_tonnes"].set_index("month")
     assert list(fuel_effects.index[fuel_effects.low > 1]) == [7, 8, 9]
     july, august, september = (f"{fuel_effects.rate_ratio[month]:.2f}" for month in (7, 8, 9))
-    assert f"they stood at {july}, {august} and {september} times the average month" in seasons
+    per_day = effects[effects.exposure == "none"].set_index("month").rate_ratio
+    assert (
+        f"per day, July had {per_day[7]:.2f} times the average month's deaths, August "
+        f"{per_day[8]:.2f} and September {per_day[9]:.2f}. Per tonne of road fuel, the only "
+        f"monthly stand-in for traffic that covers all roads, they were {july}, {august} and "
+        f"{september}."
+    ) in seasons
     assert "per unit of petrol" not in seasons.lower()
 
 
@@ -2893,8 +2965,8 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     assert others(8) == ["petrol_tonnes", "toll_intensity"]
     assert others(7) == ["toll_intensity"]
     assert (
-        "but other measures of traffic disagree about August, and toll-motorway traffic about "
-        "July." in seasons
+        "Other measures of traffic disagree about August, and toll-motorway traffic about July, "
+        "so whether summer is riskier per kilometre is unknown." in seasons
     )
     assert "disagree about August. In the April" not in seasons
     assert all(others(m) == ["toll_intensity"] for m in (3, 7))
@@ -2909,6 +2981,29 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     )
     assert "only monthly measure of traffic" not in seasons
     assert "the only monthly stand-in for traffic that covers all roads" in seasons
+    # The index is explained where it is first read.
+    august = {name: f"{profile[name][8]:.0f}" for name in ("deaths_all", *measures)}
+    assert (
+        f"On an index with the average month at 100, deaths stand at {august['deaths_all']} in the "
+        f"average August, road fuel sold at {august['road_fuel_tonnes']}, petrol sold at "
+        f"{august['petrol_tonnes']} and toll-motorway traffic at {august['toll_intensity']}, so "
+        "August's excess" in seasons
+    )
+    # The index averages monthly totals, so it differs from the per-day model by the length of the
+    # month: by 7 points in February, and the notes say so rather than "a little".
+    per_day = effects[effects.exposure == "none"].set_index("month")
+    gaps = (profile.deaths_all - 100 * per_day.rate_ratio).abs()
+    assert gaps.idxmax() == 2 and set(gaps.drop(2).round()) == {1, 2}
+    per_tonne = 100 * profile.deaths_all / profile.road_fuel_tonnes
+    assert (per_tonne - 100 * fuel.rate_ratio).abs().max() < 1
+    assert (
+        "averages each year's ratio to its mean month on monthly totals, so it does not allow for "
+        "the length of the month as the per-day model does: February stands at "
+        f"{profile.deaths_all[2]:.0f} on the index and at {100 * per_day.rate_ratio[2]:.0f} in the "
+        "model, and the other months differ by 1 to 2 points. Per tonne of fuel the two agree to "
+        "within 1 point." in notes
+    )
+    assert "it differs a little from the model" not in notes
     # Against petrol sold August's excess is gone, a gap no larger than February's, which the page
     # calls barely there; against toll traffic it becomes a shortfall.
     against = profile.deaths_all / profile[["petrol_tonnes", "toll_intensity"]].T
@@ -2946,7 +3041,21 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     assert "fell more than road fuel" not in seasons
     diesel = components._fmt_pct(-april.diesel_tonnes_change, 0)
     petrol = components._fmt_pct(-april.petrol_tonnes_change, 0)
-    assert f"Diesel, the fuel of nearly all lorries, fell {diesel} and petrol {petrol}" in seasons
+    assert f"Diesel, the fuel of nearly all trucks, fell {diesel} and petrol {petrol}" in seasons
+    # The lead gives the lockdown's two falls and the reading of the difference between them.
+    fell, fuel_fell = (
+        components._fmt_pct(-april[f"{column}_change"], 0)
+        for column in ("deaths", "road_fuel_tonnes")
+    )
+    assert (
+        f"In the April 2020 lockdown deaths fell {fell} and fuel sold {fuel_fell}, a difference "
+        "the data cannot tell from chance." in seasons
+    )
+    # Each section's figure is cited where the text states what it shows.
+    for number, statement in enumerate(
+        ("lie above 1 (Figure", "peak in August (Figure", f"road fuel sold {fuel_fell} (Figure"), 1
+    ):
+        assert f"{statement} {number})" in seasons
     assert "a sign that freight held up better than private travel" in seasons
     assert "the change per tonne cannot be read as a change per kilometre" in seasons
     # The interval allows for chance in the counts only, and the notes say so without claiming

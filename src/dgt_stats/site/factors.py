@@ -25,6 +25,7 @@ from dgt_stats.site.components import (
     _signed_pct,
     downloads,
     figure,
+    figure_ref,
     read_table,
     render_page,
     summary,
@@ -36,6 +37,9 @@ TITLES = dict(ALL_PAGES)
 # The section of the methodology page that holds this page's technical notes.
 NOTES = "factors-method"
 WORDS = {3: "three", 4: "four"}
+# A share is called flat, or said to level off, over years in which its highest value is less than
+# this many times its lowest. The break rule marks a rise of 1.25 times in one year.
+FLAT = 1.15
 
 
 def _share(value: object, decimals: int = 1) -> str:
@@ -170,11 +174,17 @@ def _facts() -> SimpleNamespace:
     alcohol_shared = alcohol_changes.loc[int(rise.to_year)]
     alcohol_shares = shares.xs(("interurban", "Alcohol"))
     alcohol_since = float(alcohol_shares.loc[last] / alcohol_shares.loc[int(rise.to_year)] - 1)
+
+    def spread(series: pd.Series) -> float:
+        """How many times a series's lowest value its highest is."""
+        return float(series.max() / series.min())
+
     # The interurban speed series: flat to its turning year, then a fall.
     inter_series = shares.xs(("interurban", "Inappropriate speed"))
     flat_to = factors.turning_year(inter_series)
     fall_to = flat_to + factors.FALL_YEARS
     inter_flat = float(inter_series.loc[flat_to] / inter_series.loc[first] - 1)
+    inter_spread = spread(inter_series.loc[first:flat_to])
     inter_late_fall = float(inter_series.loc[fall_to] / inter_series.loc[flat_to] - 1)
     # Part of the all-roads fall in recorded speed is the shift of crashes towards urban streets,
     # where speed is rarely recorded: the interurban roads' share of the crashes, first and last.
@@ -207,6 +217,7 @@ def _facts() -> SimpleNamespace:
     ].set_index("to_year")
     manoeuvre_step_year = int(manoeuvre_changes.share_ratio.idxmax())
     manoeuvre_step = float(manoeuvre_changes.share_ratio.max())
+    manoeuvres_since = manoeuvre_shares.loc[manoeuvre_step_year:last]
     stricter_ratio = factors.STRICTER_BREAK_RATIO
     stricter = factors.comparable_windows(
         break_ratio=stricter_ratio, shares=numbers["shares"].reset_index()
@@ -253,7 +264,9 @@ def _facts() -> SimpleNamespace:
         (interurban_mix.loc[first] - interurban_mix.loc[step_to])
         / (interurban_mix.loc[first] - interurban_mix.loc[last])
     )
-    # Interurban alcohol: its largest one-year rise, and its part of the rise after the breaks.
+    # Interurban alcohol: its two largest one-year rises, and the largest's part of the rise after
+    # the breaks.
+    alcohol_steps = sorted(int(year) for year in alcohol_changes.share_ratio.nlargest(2).index)
     alcohol_peak_year = int(alcohol_changes.share_ratio.idxmax())
     alcohol_peak = float(alcohol_changes.share_ratio.max())
     alcohol_peak_part = math.log(alcohol_peak) / math.log(1 + alcohol_since)
@@ -399,7 +412,7 @@ def _facts() -> SimpleNamespace:
             for run in (speed_inter, speed_urban)
         ),
         "interurban speed was flat for some years until the turning year": (
-            flat_to - first >= factors.FALL_YEARS and abs(inter_flat) < 0.05
+            flat_to - first >= factors.FALL_YEARS and abs(inter_flat) < 0.05 and inter_spread < FLAT
         ),
         "interurban speed fell by a fifth or more over the two years after it": inter_late_fall
         < -0.2,
@@ -451,6 +464,9 @@ def _facts() -> SimpleNamespace:
         "interurban manoeuvres reached their last level in the year of their largest rise": (
             manoeuvre_step_year == manoeuvres_reached
         ),
+        "interurban manoeuvres level off after their largest rise": last - manoeuvre_step_year
+        >= factors.FALL_YEARS
+        and spread(manoeuvres_since) < FLAT,
         "that rise is within five points under the break rule": stricter_ratio
         < manoeuvre_step
         < factors.BREAK_RATIO,
@@ -498,6 +514,8 @@ def _facts() -> SimpleNamespace:
         "interurban alcohol's largest one-year rise came in the year urban distraction fell": (
             alcohol_peak_year == int(fall.to_year) and alcohol_peak > 1
         ),
+        "interurban alcohol's two largest one-year rises came in the years a series on urban "
+        "streets broke": alcohol_steps == sorted({int(rise.to_year), int(fall.to_year)}),
         "that rise is about half of the interurban alcohol rise after the first breaks": 0.4
         <= alcohol_peak_part
         <= 0.6,
@@ -549,14 +567,13 @@ def page_factors(captions: dict[str, str]) -> str:
 
     body = summary(
         "Outside Catalonia and the Basque Country, injury crashes where police recorded "
-        f"inappropriate speed had {f.crude:.2f} times as many deaths per crash as other "
-        f"crashes in {f.types_span}. By road type it ran from "
-        f"{float(dual.rate_ratio):.2f} times on dual carriageways to "
-        f"{float(urban.rate_ratio):.2f} times on urban streets; their weighted summary is "
-        f"{f.rate:.2f} times (95% interval {f.adjusted_ci}). These are associations in police "
-        "records, not estimates of what speed causes. Recorded speed was not in steady decline: "
-        f"interurban roads were flat to {f.flat_to} and fell in {f.flat_to + 1}–{f.fall_to}, "
-        "and a change in recording cannot be excluded."
+        f"inappropriate speed had {f.rate:.2f} times as many deaths per crash as other crashes on "
+        f"the same kind of road in {f.types_span} (95% interval {f.adjusted_ci}): from "
+        f"{float(dual.rate_ratio):.2f} times on dual carriageways, where the difference is not "
+        f"clear, to {float(urban.rate_ratio):.2f} times on urban streets. These are associations "
+        "in police records, not estimates of what speed causes. On interurban roads the share of "
+        f"crashes with speed recorded was flat to {f.flat_to} and fell in "
+        f"{f.flat_to + 1}–{f.fall_to}; a change in recording cannot be excluded."
     )
 
     body += (
@@ -570,7 +587,8 @@ def page_factors(captions: dict[str, str]) -> str:
         f"{_fmt_pct(float(f.latest.share_of_deaths))} of the deaths. They are concentrated on "
         "interurban roads other than motorways and dual carriageways, where any crash is more "
         "often fatal and where most of their deaths occur, so comparing them with other crashes "
-        "on the same kind of road and in the same year lowers the ratio.</p>"
+        "on the same kind of road and in the same year lowers the ratio of deaths per crash from "
+        f"{f.crude:.2f}, all roads together, to {f.rate:.2f}.</p>"
     )
     body += figure(
         "f1_speed_severity",
@@ -608,8 +626,9 @@ def page_factors(captions: dict[str, str]) -> str:
         },
     )
     body += (
-        "<p>The estimated ratio was largest on urban streets, where an ordinary injury crash "
-        f"rarely kills ({float(urban.other_deaths_per_100):.2f} deaths per 100 crashes, against "
+        f"<p>The estimated ratio (Figure {figure_ref('f1_speed_severity')} and the table above) "
+        "was largest on urban streets, where an ordinary injury crash rarely kills "
+        f"({float(urban.other_deaths_per_100):.2f} deaths per 100 crashes, against "
         f"{float(urban.speed_deaths_per_100):.2f} with speed recorded), and smallest on dual "
         "carriageways, where it is not clearly above one (95% interval "
         f"{float(dual.ratio_low):.2f}–{float(dual.ratio_high):.2f}). The road-type ratios differ "
@@ -617,10 +636,11 @@ def page_factors(captions: dict[str, str]) -> str:
         "of road: it is weighted towards other interurban roads, and its interval holds for that "
         f"weighting, not for any one road type. How the ratios are estimated is set out in the "
         f"{notes}.</p>"
-        '<p>Dual carriageways here are the roads DGT calls <span lang="es">autovías</span>; '
-        "conventional roads with a dual carriageway count among other interurban roads. Urban "
-        "streets are DGT's whole urban zone: besides streets, it holds stretches of interurban "
-        'roads through towns, and urban motorways and <span lang="es">autovías</span>. The '
+        "<p>Dual carriageways here are the roads DGT, Spain's traffic authority, calls "
+        '<span lang="es">autovías</span>; conventional roads with a dual carriageway count among '
+        "other interurban roads. Urban streets are DGT's whole urban zone: besides streets, it "
+        "holds stretches of interurban roads through towns (DGT's urban crossings), and urban "
+        'motorways and <span lang="es">autovías</span>. The '
         "through-town stretches had "
         f"{_fmt_pct(float(f.through_town.share_of_crashes))} of the zone's crashes in "
         f"{f.types_span} but {_fmt_pct(float(f.through_town.share_of_deaths))} of its deaths.</p>"
@@ -675,7 +695,10 @@ def page_factors(captions: dict[str, str]) -> str:
         "definitions of the factors.</p>"
     )
 
-    body += '<h2 id="trends">Recorded alcohol rose; recorded speed fell late</h2>'
+    body += (
+        '<h2 id="trends">Recorded alcohol rose; on interurban roads recorded speed was flat to '
+        f"{f.flat_to}, then fell</h2>"
+    )
     break_phrases = [
         f"{zone} {factor.split(' or ')[0].lower()} in "
         + _join([str(int(y)) for y in group.to_year])
@@ -695,16 +718,20 @@ def page_factors(captions: dict[str, str]) -> str:
         "<p>Recorded inappropriate speed on interurban roads stayed between "
         f"{_share(f.inter_series.loc[: f.flat_to].min())} and "
         f"{_share(f.inter_series.loc[: f.flat_to].max())} of crashes until {f.flat_to}, then fell "
-        f"{_fmt_pct(-f.inter_late_fall, 0)} to {f.fall_to}. On urban streets it fell from "
-        f"{_share(speed_urban.share_first)} to {_share(speed_urban.share_last)}, but about half "
-        f"of that came in {f.step_to}, when recorded urban injury crashes rose "
+        f"from {_share(f.inter_series.loc[f.flat_to])} that year to "
+        f"{_share(f.inter_series.loc[f.fall_to])} in {f.fall_to} (Figure "
+        f"{figure_ref('f2_factor_shares')}). On urban streets it fell from "
+        f"{_share(speed_urban.share_first)} in {int(speed_urban.first_year)} to "
+        f"{_share(speed_urban.share_last)} in {int(speed_urban.last_year)}. About half of that "
+        f"came in {f.step_to}, when recorded urban injury crashes rose "
         f"{_fmt_pct(f.urban_step, 0)} and urban deaths {_fmt_pct(f.urban_deaths_step, 0)}, and "
         "the urban shares of all four factors the page follows fell; from "
         f"{f.step_to + 1} to {f.last} it fell {_fmt_pct(-f.urban_speed_after, 0)}. A fall in "
         "recorded speed can reflect less speeding, a change in how officers record it, or both; "
         "these data cannot separate them.</p>"
-        f"<p>On all roads it fell from {_share(speed_all.share_first)} to "
-        f"{_share(speed_all.share_last)}, more than on either kind of road, because the mix of "
+        f"<p>On all roads it fell from {_share(speed_all.share_first)} in "
+        f"{int(speed_all.first_year)} to {_share(speed_all.share_last)} in "
+        f"{int(speed_all.last_year)}, more than on either kind of road, because the mix of "
         "recorded crashes moved towards urban streets, where speed is rarely recorded. Of that "
         f"move, {_fmt_pct(f.mix_in_step, 0)} came in {f.step_to}, with the step in recorded "
         'urban crashes described in the <a href="data.html#long-run-method">notes on long-run '
@@ -712,29 +739,32 @@ def page_factors(captions: dict[str, str]) -> str:
         "<p>Recorded alcohol on interurban roads rose from "
         f"{_share(f.alcohol_inter.share_first)} of crashes in {int(f.alcohol_inter.first_year)} "
         f"to {_share(f.alcohol_inter.share_last)} in {int(f.alcohol_inter.last_year)}. The "
-        "series has no break, but its share rose "
-        f"{_fmt_pct(float(f.alcohol_shared.share_ratio) - 1, 0)} in {int(rise.to_year)}, the "
-        f"year other series broke, and a further {_fmt_pct(f.alcohol_since, 0)} from "
-        f"{int(rise.to_year)} to {f.last}, about half of it in {f.alcohol_peak_year} "
-        f"({_fmt_pct(f.alcohol_peak - 1, 0)}, its largest one-year rise), the year recorded "
-        "distraction on urban streets fell abruptly. More recorded alcohol can reflect more "
-        "drinking drivers, more breath tests after crashes, or both.</p>"
-        "<p>On urban streets recorded alcohol rose within the run that starts in "
-        f"{f.urban_alcohol_year}, from {_share(alcohol_urban.share_first)} to "
-        f"{_share(alcohol_urban.share_last)}. Distraction or inattention on interurban roads has "
+        "series has no break, but its two largest one-year rises came in years when a series on "
+        "urban streets broke: from "
+        + ", and from ".join(
+            f"{_share(f.alcohol_shares.loc[year - 1])} to {_share(f.alcohol_shares.loc[year])} in "
+            f"{year}"
+            for year in f.alcohol_steps
+        )
+        + f", about half of the rise after {int(rise.to_year)}. More recorded alcohol can reflect "
+        "more drinking drivers, more breath tests after crashes, or both.</p>"
+        f"<p>On urban streets recorded alcohol rose from {_share(alcohol_urban.share_first)} in "
+        f"{f.urban_alcohol_year}, when its comparable run starts, to "
+        f"{_share(alcohol_urban.share_last)} in {int(alcohol_urban.last_year)}. Distraction or "
+        "inattention on interurban roads has "
         f"no break and stayed between {_share(f.distraction_band.min())} and "
         f"{_share(f.distraction_band.max())} of crashes.</p>"
         "<p>Illegal manoeuvres, which the report defines as failing to give way, too short a "
         "following distance, illegal overtaking, an improper turn, or negligent or reckless "
-        f"driving, rose on interurban roads from {_share(manoeuvres.share_first)} to "
-        f"{_share(manoeuvres.share_last)}, a level they had already reached by "
+        f"driving, rose on interurban roads from {_share(manoeuvres.share_first)} in "
+        f"{int(manoeuvres.first_year)} to {_share(manoeuvres.share_last)} in "
+        f"{int(manoeuvres.last_year)}, a level they had already reached by "
         f"{f.manoeuvres_reached}. That year's rise, "
         f"{_fmt_pct(f.manoeuvre_step - 1, 0)}, is just under the "
         f"{_fmt_pct(factors.BREAK_RATIO - 1, 0)} break rule: under a "
         f"{_fmt_pct(f.stricter_ratio - 1, 0)} rule the series breaks "
-        f"in {f.manoeuvre_step_year}, and from {f.manoeuvre_step_year} to {f.last} it changed "
-        f"little, from {_share(f.manoeuvres_after.share_first)} to "
-        f"{_share(f.manoeuvres_after.share_last)}.</p>"
+        f"in {f.manoeuvre_step_year}, and from {f.manoeuvre_step_year} to {f.last} it stayed "
+        f"between {_share(f.manoeuvres_since.min())} and {_share(f.manoeuvres_since.max())}.</p>"
     )
     body += '<h2 id="series-that-break">Where the series are not comparable</h2>'
     body += (
@@ -873,7 +903,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         "same: the rule rules out only single-year jumps in one series, and a change that moves "
         "every series of a kind of road in the same year, each by less than the threshold, "
         f"breaks none of them, as in {f.step_to} on urban streets. The drug series is left out "
-        "because every change in it breaks the rule.</p>"
+        "because every change in it breaks the rule. The page calls a share flat, or says that it "
+        "levels off, over years in which its highest value is less than "
+        f"{_fmt_pct(FLAT - 1, 0)} above its lowest.</p>"
         "<p>The thresholds were set with the shares already in view, so the range over which "
         "the runs stay the same matters. Every run by kind of road is the same under any "
         f"threshold from a rise of {f.robust_low} to one of {f.robust_high} (with the matching "
