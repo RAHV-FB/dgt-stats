@@ -26,7 +26,7 @@ def _severity_numbers() -> dict[str, object]:
 
 
 def _policy_numbers() -> dict[str, object]:
-    """The 2006 case study's tables. ``pretrends`` holds the best fit of each form of pre-trend,
+    """The points licence's tables. ``pretrends`` holds the best fit of each form of pre-trend,
     best first, and ``weighted`` their weighted average."""
     pretrends = read_table("q8_points_pretrends")
     is_weighted = pretrends.form == "weighted"

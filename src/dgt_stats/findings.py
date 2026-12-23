@@ -67,7 +67,7 @@ def _signed(value: float, decimals: int = 1) -> str:
 
 
 def _years(checks: pd.DataFrame) -> str:
-    """The span of the years a set of checks covers: '2014–2025'."""
+    """The first and last year a set of checks covers, joined by a dash."""
     return f"{int(checks.year.min())}–{int(checks.year.max())}"
 
 

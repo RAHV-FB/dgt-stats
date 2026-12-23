@@ -2,14 +2,14 @@
 
 The page gives the three results: the ranking of vehicle types depends on the denominator; the
 motorcycle's excess per kilometre is one of frequency and the heavy truck's one of severity; and
-most of the people killed in heavy-truck crashes were outside the truck. Beside its main 2022
-ratios to cars it gives the same ratios over every year of the yearbook tables, on the same
-kilometres, so a reader can see how far 2022 stands for the other years; and the ratios of every
-year DGT estimated the kilometres for, on that year's own kilometres, each marked by the method of
-DGT's estimation exercise, so a reader can see which years share a method. ``technical_notes``
-gives the methodology page the fleet and kilometres behind the rates and how the crash counts and
-the kilometres are matched. Many sentences are checked against the tables (``_facts``) before
-either is written.
+most of the people killed in heavy-truck crashes were outside the truck. Beside its main ratios to
+cars, for the year of DGT's first kilometre release, it gives the same ratios over every year of
+the yearbook tables, on the same kilometres, so a reader can see how far that year stands for the
+others; and the ratios of every year DGT estimated the kilometres for, on that year's own
+kilometres, each marked by the method of DGT's estimation exercise, so a reader can see which years
+share a method. ``technical_notes`` gives the methodology page the fleet and kilometres behind the
+rates and how the crash counts and the kilometres are matched. Many sentences are checked against
+the tables (``_facts``) before either is written.
 """
 
 from __future__ import annotations

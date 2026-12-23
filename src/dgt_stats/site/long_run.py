@@ -1,9 +1,9 @@
 """Road deaths since the first year of the series: the segmented trends, the recent years against
-the pre-pandemic projection, deaths per measured interurban kilometre, the last year against 2019,
-the fall in deaths per tonne of fuel and why the records cannot split it into crash frequency and
-severity, and the road types the measured kilometres separate. How the trends were fitted, the
-projection under other choices and the interurban series in detail are technical notes on the
-methodology page (``technical_notes``)."""
+the pre-pandemic projection, deaths per measured interurban kilometre, the last year against the
+last one before the pandemic, the fall in deaths per tonne of fuel and why the records cannot split
+it into crash frequency and severity, and the road types the measured kilometres separate. How the
+trends were fitted, the projection under other choices and the interurban series in detail are
+technical notes on the methodology page (``technical_notes``)."""
 
 from __future__ import annotations
 
