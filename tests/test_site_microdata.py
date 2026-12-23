@@ -1067,9 +1067,17 @@ def test_the_24_hour_definition_is_set_beside_the_30_day_one(pages: dict[str, st
         > pedestrian.fatal_share_24h / other.fatal_share_24h
     )
     catalonia = _main(pages["catalonia"])
-    # Three shares come from DGT's records, and each names its crashes: the road types', the
-    # pedestrian crashes' and the ratio between zones.
-    assert catalonia.count(population) == 3
+    # Three passages take shares from DGT's records: the road types', the pedestrian crashes' and
+    # the ratio between zones. Those records hold the whole country's crashes, so each passage
+    # names the place and the years, not only the crashes, before its first share.
+    years = re.escape(pedestrian.years.replace("-", "–"))
+    passages = catalonia.split(population)[1:]
+    assert len(passages) == 3
+    for passage in passages:
+        named = re.split(r"\d+\.\d", passage, maxsplit=1)[0]
+        assert re.search(rf"\bfor Catalonia in {years}|\bof the same provinces and years", named), (
+            named
+        )
     assert (
         "The 24-hour definition also lowers the fatal share of crashes involving a pedestrian. "
         f"A{population}the records of DGT, Spain's traffic authority, for Catalonia in "
@@ -1296,8 +1304,8 @@ def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
     assert (
         "DGT's records hold the same crashes from 2016 and code motorways and dual carriageways "
         "in every year. Among the crashes with a death or serious injury within 24 hours in those "
-        "records of 2016–2023, crashes on motorways were more often fatal than crashes on "
-        f"conventional roads: {_fmt_pct(on['motorway'])} against "
+        "records for Catalonia in 2016–2023, crashes on motorways were more often fatal than "
+        f"crashes on conventional roads: {_fmt_pct(on['motorway'])} against "
         f"{_fmt_pct(on['conventional road'])}, {fast.ratio:.2f} times (95% interval "
         f"{fast.ratio_low:.2f}–{fast.ratio_high:.2f}).</p><p>On dual carriageways the fatal share "
         f"was {_fmt_pct(on['dual carriageway'])}, but it ran from {_fmt_pct(yearly.min())} to "
