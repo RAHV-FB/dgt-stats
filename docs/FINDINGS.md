@@ -146,8 +146,8 @@ The kind of crash and where it happens, much more than the weather or the light.
   times the odds of a death (5.0–7.6) and a head-on collision 5.8 (5.3–6.3), averages weighted
   towards interurban roads, which have 70% of the crashes with a death; on urban streets alone a
   head-on one has 3.0 (2.4–3.6). A conventional interurban road has 5.0 times an urban street's odds
-  (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the predictors. The odds
-  differ less by light and weather: 1.5 times in unlit darkness (1.3–1.7), 0.8 in rain (0.7–0.9).
+  (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the predictors. Unlit
+  darkness has 1.5 times daylight's odds (1.3–1.7) and rain 0.8 times clear weather's (0.7–0.9).
 
 Main limit: the records hold only injury crashes, so odds ratios are associations given a crash, and
 recording differs: the Catalan records fill in alignment, road surface and lighting by the outcome,
