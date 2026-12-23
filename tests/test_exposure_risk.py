@@ -27,6 +27,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+# The tables that several tests read and none changes, each computed once.
 @pytest.fixture(scope="module")
 def older_split_table() -> pd.DataFrame:
     return national.older_split()
@@ -38,8 +39,25 @@ def rates_table() -> pd.DataFrame:
 
 
 @pytest.fixture(scope="module")
-def ranges_table(rates_table, older_split_table) -> pd.DataFrame:
-    return ranges.ranges(rates_table, older_split_table, national.sex_per_km())
+def severity_table() -> pd.DataFrame:
+    return national.severity_and_licences()
+
+
+@pytest.fixture(scope="module")
+def city_rates_table() -> pd.DataFrame:
+    return barcelona.rates()
+
+
+@pytest.fixture(scope="module")
+def alternatives_table() -> pd.DataFrame:
+    return ranges.alternatives()
+
+
+@pytest.fixture(scope="module")
+def ranges_table(rates_table, older_split_table, alternatives_table) -> pd.DataFrame:
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(ranges, "alternatives", lambda: alternatives_table)
+        return ranges.ranges(rates_table, older_split_table, national.sex_per_km())
 
 
 def test_barcelona_2025_calendar() -> None:
@@ -93,15 +111,14 @@ def test_numerator_covers_every_private_car_driver_once() -> None:
     )
 
 
-def test_shares_add_up_and_rates_follow_from_them() -> None:
+def test_shares_add_up_and_rates_follow_from_them(rates_table) -> None:
     shares = national.shares()
     by_method = shares.groupby("method").share_of_km.sum()
     assert np.allclose(by_method, 1.0)
     # Only shares: the central average and the Madrid survey's straight-line distances are not
     # road kilometres, and DGT's kilometres are in the rates.
     assert [c for c in shares.columns if "km_per" in c] == []
-    rates = national.rates()
-    for _, method in rates.groupby("method"):
+    for _, method in rates_table.groupby("method"):
         method = method.set_index("group")
         assert method.loc[national.REFERENCE, "involved_ratio"] == pytest.approx(1.0)
         assert np.allclose(method.involved_per_bn_km * method.billion_km, method.involved)
@@ -114,13 +131,13 @@ def test_shares_add_up_and_rates_follow_from_them() -> None:
         assert (method.involved_ratio_high >= method.involved_ratio - 1e-9).all()
 
 
-def test_older_split_keeps_the_measured_65_plus_kilometres(older_split_table) -> None:
+def test_older_split_keeps_the_measured_65_plus_kilometres(older_split_table, rates_table) -> None:
     split = older_split_table
     assert set(split.profile) == {national.CENTRAL_METHOD, national.BARCELONA_METHOD}
-    rates = national.rates()
+    rates = rates_table.set_index(["method", "group"])
     for profile, table in split.groupby("profile"):
         assert set(table.assumption) == set(national.SPLITS)
-        over_65 = rates[(rates.method == profile) & (rates.group == "65+")].iloc[0]
+        over_65 = rates.loc[(profile, "65+")]
         for _, part in table.groupby("assumption"):
             assert part.billion_km.sum() == pytest.approx(over_65.billion_km)
             assert part.share_of_65_plus_km.sum() == pytest.approx(1.0)
@@ -139,7 +156,7 @@ def test_the_central_profile_averages_the_barcelona_and_madrid_shares() -> None:
     assert np.allclose(central, mean, atol=0.001)
 
 
-def test_barcelona_numerator_and_denominators() -> None:
+def test_barcelona_numerator_and_denominators(city_rates_table) -> None:
     from dgt_stats.microdata import barcelona as city_records
 
     drivers = barcelona.involved_drivers()
@@ -167,7 +184,7 @@ def test_barcelona_numerator_and_denominators() -> None:
     frame = barcelona.city_person_day()
     assert np.array_equal(frame[barcelona.DENOMINATORS[0]], frame.internal_km)
     assert np.allclose(frame[barcelona.DENOMINATORS[-1]], frame.internal_km + frame.crossing_km)
-    rates = barcelona.rates()
+    rates = city_rates_table
     assert list(rates.numerator.unique()) == list(barcelona.NUMERATORS)
     assert list(rates.denominator.unique()) == list(barcelona.DENOMINATORS)
     assert set(barcelona.VERSIONS) | set(barcelona.MORE_VERSIONS) == set(barcelona.DENOMINATORS)
@@ -230,7 +247,9 @@ def test_licence_calibration_scales_by_prevalence_only() -> None:
         )
 
 
-def test_the_surveys_provinces_are_among_spains_lowest_in_young_licence_holding() -> None:
+def test_the_surveys_provinces_are_among_spains_lowest_in_young_licence_holding(
+    rates_table,
+) -> None:
     table = national.young_licence_prevalence().set_index("place")
     assert len(table) == 53  # Spain and its 52 provinces
     # With the census and residents of 2025, the two surveys' provinces are the lowest, Araba/Álava
@@ -255,8 +274,7 @@ def test_the_surveys_provinces_are_among_spains_lowest_in_young_licence_holding(
     assert table.prevalence_18_29.drop(index="Spain").idxmin() not in ("08", "28")
     # Carried per licence holder, the two surveys give drivers aged 18-29 more of the kilometres,
     # so a lower ratio than the central estimate.
-    rates = national.rates()
-    young = rates[rates.group == "16-29"].set_index("method").involved_ratio
+    young = rates_table[rates_table.group == "16-29"].set_index("method").involved_ratio
     assert young[national.AVERAGE_LICENCE_METHOD] < young[national.CENTRAL_METHOD]
     assert young[national.MADRID_LICENCE_METHOD] < young[national.MADRID_METHOD]
 
@@ -533,9 +551,10 @@ def test_licence_holding_moved_from_2018_to_the_year_of_the_rates() -> None:
         assert np.allclose(replicates[sex], survey[sex]["per_resident"][1] * change[sex])
 
 
-def test_rate_intervals_cross_count_draws_with_the_replicates() -> None:
-    rates = national.rates()
-    central = rates[rates.method == national.CENTRAL_METHOD].set_index("group")
+def test_rate_intervals_cross_count_draws_with_the_replicates(
+    rates_table, city_rates_table, severity_table
+) -> None:
+    central = rates_table[rates_table.method == national.CENTRAL_METHOD].set_index("group")
     others = central.drop(index=national.REFERENCE)
     for measure in ("involved", "killed"):
         for column in (f"{measure}_ratio", f"{measure}_per_bn_km"):
@@ -551,10 +570,8 @@ def test_rate_intervals_cross_count_draws_with_the_replicates() -> None:
     sex = national.sex_per_km()
     assert {"mc_se_low", "mc_se_high"} <= set(sex.columns)
     assert (sex.ratio_low <= sex.ratio_men_to_women).all()
-    city = barcelona.rates()
-    assert (city.mc_se_low >= 0).all() and (city.mc_se_high >= 0).all()
-    severity = national.severity_and_licences().set_index("group")
-    assert severity.killed_per_1000_involved_mc_se_high.max() < 0.05
+    assert (city_rates_table.mc_se_low >= 0).all() and (city_rates_table.mc_se_high >= 0).all()
+    assert severity_table.killed_per_1000_involved_mc_se_high.max() < 0.05
 
 
 # ----------------------------------------------------------------------------- age mixes and ranges
@@ -749,8 +766,10 @@ def test_the_end_of_men_against_women_carries_its_profile_s_own_sampling_error()
         ranges.sex_end_reach(broken, "killed per km", national.ADULT)
 
 
-def test_the_grid_of_alternatives_contains_the_central_combination_once() -> None:
-    grid = ranges.alternatives()
+def test_the_grid_of_alternatives_contains_the_central_combination_once(
+    alternatives_table,
+) -> None:
+    grid = alternatives_table
     assert (grid.label == "central").sum() == 2  # involved and killed
     assert set(grid.how) == {"combination", "distance treatment", "unrecorded age"}
     # Five splits, three weekend mixes and four remainder mixes for each of ten profiles.
@@ -820,8 +839,8 @@ def test_madrid_per_licence_holder_scales_by_prevalence_only() -> None:
         assert np.allclose(replicates, base[(sex, group)][1] * factor)
 
 
-def test_deaths_once_involved_between_drivers_of_the_same_sex() -> None:
-    table = national.severity_and_licences().set_index("group")
+def test_deaths_once_involved_between_drivers_of_the_same_sex(severity_table) -> None:
+    table = severity_table.set_index("group")
     counts = national._sex_counts()
     for group in ("65-74", "75+"):
         row = table.loc[group]
@@ -871,9 +890,9 @@ def test_the_fieldwork_dates_are_those_of_the_year_of_the_rates() -> None:
         coverage._fieldwork_day_weights(year - 1)
 
 
-def test_the_barcelona_comparison_on_the_latest_survey_edition_alone() -> None:
+def test_the_barcelona_comparison_on_the_latest_survey_edition_alone(city_rates_table) -> None:
     latest = barcelona.latest_survey_rates()
-    pooled = barcelona.rates()
+    pooled = city_rates_table
     year = max(exposure.CONTEMPORARY_YEARS)
     assert set(latest.survey_year) == {year} and set(latest.numerator) == {barcelona.NUMERATORS[0]}
     assert list(latest.denominator.unique()) == list(barcelona.DENOMINATORS)

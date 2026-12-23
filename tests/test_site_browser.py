@@ -196,7 +196,8 @@ def _measure(browser, server, slug: str, size: dict, scheme: str = "light") -> l
     """The figures of a page at one size, with the check that each shows one drawing and that
     the page fetched only the drawings it shows."""
     page = browser.new_page(viewport=size, color_scheme=scheme)
-    page.goto(f"{server}/{slug}.html", wait_until="networkidle")
+    # The page's load event is enough to start from: FIGURES waits for each drawing it shows.
+    page.goto(f"{server}/{slug}.html", wait_until="load")
     measured = page.evaluate(FIGURES)
     page.close()
     figures = measured["figures"]
