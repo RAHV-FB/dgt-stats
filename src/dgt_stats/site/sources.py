@@ -18,7 +18,6 @@ from dgt_stats import (
     io_exposure,
     io_population,
     io_traffic,
-    regions,
     risk_trends,
     validate,
 )
@@ -188,7 +187,7 @@ def _source_table(numbers: dict[str, str]) -> str:
             "National crash records",
             "DGT",
             f"Spain, every province, {numbers['dgt_span']}",
-            f"One row per crash with at least one victim ({numbers['dgt_rows']} crashes).",
+            f"One row per crash with at least one victim ({numbers['dgt_rows']} records).",
             "Counts and shares by zone and road type; the association analysis of crash "
             "circumstances.",
         ),
@@ -345,8 +344,20 @@ def _source_table(numbers: dict[str, str]) -> str:
         "sources",
         "the long-run trends have a 24-hour sensitivity test",
     )
+    return (
+        table(frame, "Sources used in the study.")
+        + "<p>The yearbook series and the statistical tables count deaths within 30 days. The "
+        "yearbook's deaths within 24 hours are used only to check the crash records and in "
+        f"a sensitivity test on {page} "
+        '(<a href="data.html#definitions">definitions</a>).</p>'
+        + _kilometre_estimates(exercise_years, km_type, km_owner)
+    )
+
+
+def _kilometre_estimates(exercise_years: list[int], km_type: str, km_owner: str) -> str:
+    """DGT's yearly estimates of the kilometres driven: which of them the study compares and uses,
+    then what each one did."""
     earlier, changed, later = exercise_years[:2], exercise_years[2], exercise_years[3:]
-    exercise_list = _join([str(year) for year in exercise_years])
     _check(
         risk_trends.KM_REPORT_2023_TITLE.endswith(str(earlier[1]))
         and risk_trends.KM_REPORT_2024_TITLE.endswith(str(changed))
@@ -362,40 +373,41 @@ def _source_table(numbers: dict[str, str]) -> str:
         "each exercise after the change of method is described from its own report",
     )
     later_text = "".join(
-        f" The {year} exercise followed the {year - 1} method but fitted its models to the "
+        f"<p>The {year} exercise followed the {year - 1} method but fitted its models to the "
         f"inspections of {year} only, with {risk_trends.KM_LATER_EXERCISES[year][0]}: "
-        f"{risk_trends.KM_LATER_EXERCISES[year][1]}. Its report claims comparability with "
-        f"{year - 1} for its cleaned inspection readings, not for the modelled kilometres, so it "
-        "is an exercise of its own "
+        f"{risk_trends.KM_LATER_EXERCISES[year][1]} "
         f'(DGT, <a href="{getattr(risk_trends, f"KM_REPORT_{year}_URL")}">'
-        f"{getattr(risk_trends, f'KM_REPORT_{year}_TITLE')}</a>, pp. 4, 7 and 12)."
+        f"{getattr(risk_trends, f'KM_REPORT_{year}_TITLE')}</a>, "
+        f"{risk_trends.KM_LATER_EXERCISES[year][2]}).</p>"
+        f"<p>That report claims comparability with {year - 1} for its cleaned inspection readings "
+        "(p. 7), not for the modelled kilometres, so the study reads "
+        f"{year} as an exercise of its own.</p>"
         for year in later
     )
     return (
-        table(frame, "Sources used in the study.")
-        + "<p>The yearbook series and the statistical tables count deaths within 30 days. The "
-        "yearbook's deaths within 24 hours are used only to check the crash records and in "
-        f"a sensitivity test on {page} "
-        '(<a href="data.html#definitions">definitions</a>).</p>'
-        '<p id="kilometre-estimates">DGT has estimated the kilometres in '
-        f"{_words(len(exercise_years))} yearly exercises, for {exercise_list}. Those for "
-        f"{earlier[0]} and {earlier[1]} fitted models to the inspections of several years and "
-        f"gave every vehicle the model's estimate. The {earlier[1]} exercise followed the "
-        f"approach of {earlier[0]}, with the models refitted on a partly different set of "
-        "inspection years and some variables changed (DGT, "
+        f'<h3 id="kilometre-estimates">DGT\'s {_words(len(exercise_years))} yearly kilometre '
+        "estimates</h3>"
+        "<p>DGT has estimated the kilometres driven in "
+        f"{_words(len(exercise_years))} yearly exercises, for "
+        f"{_join([str(year) for year in exercise_years])}, from the odometer readings of "
+        "roadworthiness inspections. Only the first two share an approach, so the study compares "
+        "only "
+        f'{earlier[0]} with {earlier[1]} (<a href="data.html#long-run-method">long-run notes</a>, '
+        '<a href="vehicles.html#own-kilometres">vehicles page</a>). It uses one exercise for each '
+        f"rate per kilometre: {km_type} by vehicle type, with each later year's ratios to cars on "
+        f"that year's own, and {km_owner} by driver age.</p>"
+        f"<p>The exercises for {earlier[0]} and {earlier[1]} fitted models to the inspections of "
+        "several years and gave every vehicle the model's estimate. "
+        f"The {earlier[1]} exercise followed the approach of {earlier[0]}, with the models "
+        "refitted on a partly different set of inspection years and some variables changed (DGT, "
         f'<a href="{risk_trends.KM_REPORT_2023_URL}">{risk_trends.KM_REPORT_2023_TITLE}</a>, '
-        f"pp. 4, 11 and 12). The {changed} exercise used a different method: the inspections of "
-        f"{changed} only, a new filter on extreme values and new variables, with each vehicle's "
-        "observed reading kept wherever a valid one exists. DGT "
-        "says the change produced differences in some values (DGT, "
-        f'<a href="{risk_trends.KM_REPORT_2024_URL}">{risk_trends.KM_REPORT_2024_TITLE}</a>, '
-        f"pp. 4, 7 and 14; the {earlier[0]} report is cited in the "
-        f'<a href="{SOURCE_REGISTER}">source register</a>).{later_text} The study therefore '
-        f'compares only {earlier[0]} with {earlier[1]} (<a href="data.html#long-run-method">'
-        'long-run notes</a>, <a href="vehicles.html#own-kilometres">vehicles page</a>) and uses '
-        "one exercise for each rate per kilometre: "
-        f"{km_type} by vehicle type, with each later year's ratios to cars on that year's own, "
-        f"and {km_owner} by driver age.</p>"
+        f"pp. 4, 11 and 12; the {earlier[0]} report is cited in the "
+        f'<a href="{SOURCE_REGISTER}">source register</a>).</p>'
+        f"<p>The {changed} exercise used a different method: the inspections of {changed} only, a "
+        "new filter on extreme values and new variables, with each vehicle's observed reading kept "
+        "wherever a valid one exists. DGT says the change produced differences in some values "
+        f'(DGT, <a href="{risk_trends.KM_REPORT_2024_URL}">{risk_trends.KM_REPORT_2024_TITLE}</a>, '
+        f"pp. 4, 7 and 14).</p>{later_text}"
     )
 
 
@@ -415,16 +427,17 @@ def _crash_records(numbers: dict[str, str]) -> str:
         f"share a case number: crashes ({numbers['bcn_crashes']}, of which "
         f"{numbers['bcn_no_victim']} record no victim), crash types, contributing factors, "
         f"driver causes, people ({numbers['bcn_people']} records) and vehicles "
-        f"({numbers['bcn_vehicles']} records). The person table records the injury of each "
+        f"({numbers['bcn_vehicles']} records). The vehicle table has more rows than the crash "
+        f"table reports vehicles ({numbers['bcn_reported']}), so a vehicle row is not a unique "
+        "vehicle.</p>"
+        "<p>The person table records the injury of each "
         "person it holds, with deaths within 24 hours kept apart from later deaths: "
         f"{numbers['bcn_dead_24h']} people died within 24 hours and {numbers['bcn_dead_later']} "
         "later, and "
         f"{numbers['bcn_serious']} were seriously injured; {numbers['bcn_not_recorded']} person "
         "records carry no severity. The crash table classifies at 24 hours, so its "
         f"{numbers['bcn_serious_crash_table']} serious injuries include the "
-        f"{numbers['bcn_dead_later']} later deaths. The vehicle table has more rows than the "
-        f"crash table reports vehicles ({numbers['bcn_reported']}), so a vehicle row is not a unique "
-        "vehicle.</p>"
+        f"{numbers['bcn_dead_later']} later deaths.</p>"
     )
 
 
@@ -439,7 +452,8 @@ def _meeting(cat_dgt: pd.DataFrame) -> str:
         f"province and year of {period} "
         '(<a href="catalonia.html#dgt-agreement">Catalonia</a>). Barcelona\'s crash and person '
         "tables are set beside DGT's records of the city in totals by month only "
-        '(<a href="data.html#barcelona-dgt">methodology</a>). The Catalan severity model\'s '
+        '(<a href="data.html#barcelona-dgt">methodology</a>).</p>'
+        "<p>The Catalan severity model's "
         "inputs are recorded in no other source, so it is tested only within the Catalan file "
         f'(<a href="severity-models.html">{esc(TITLES["severity-models"])}</a>). The rates per '
         "kilometre by driver age divide the number of drivers in each age group by the group's "
@@ -531,48 +545,25 @@ def _audit() -> str:
     coding = read_table("gen_coding_by_region").set_index(["region", "year"]).sort_index()
     cat_codes = coding.loc["Catalonia"]
     switch = int(cat_codes[cat_codes.road_type_5_dual_carriageway.eq(0)].index.min())
+    rest_codes = coding.drop(index="Catalonia", level="region")
     _check(
         bool(
             (
                 cat_codes.loc[: switch - 1].road_type_6_single_carriageway
                 < 0.01 * cat_codes.loc[: switch - 1].road_type_5_dual_carriageway
             ).all()
-        ),
-        "sources",
-        "the Catalan records code conventional roads their own way",
-    )
-    # The latest year's recodings, which the data page sets out (``data._recodings``).
-    recodings = read_table("dgt_audit_recodings").set_index("year")
-    recoded_year = int(recodings.index.max())
-    latest, earlier = recodings.loc[recoded_year], recodings.loc[: recoded_year - 1]
-    crossing = dgt_coding.urban_crossing_falls(recodings.reset_index()).set_index("year")
-    # The years the latest records are read against: every year of the span the sentence gives.
-    crossing_before = [int(year) for year in crossing.loc[recoded_year, "reference"]]
-    unnamed = recodings.catalan_interurban_unnamed / recodings.catalan_interurban_crashes
-    _check(
-        float(latest.catalan_state_road_coded_state)
-        < 0.1 * float(latest.catalan_state_road_crashes)
+        )
         and bool(
             (
-                earlier.catalan_state_road_coded_state > 0.5 * earlier.catalan_state_road_crashes
+                rest_codes.road_type_6_single_carriageway > rest_codes.road_type_5_dual_carriageway
             ).all()
-        )
-        and float(latest.catalan_c_road_deaths_regional) < 0.5 * float(latest.catalan_c_road_deaths)
-        and bool(
-            (earlier.catalan_c_road_deaths_regional > 0.5 * earlier.catalan_c_road_deaths).all()
-        )
-        and int(latest.rondes_read_interurban) > 0
-        and bool(crossing.loc[recoded_year, "flagged"])
-        and crossing_before == list(range(crossing_before[0], recoded_year))
-        and float(unnamed.loc[recoded_year]) > float(unnamed.loc[: recoded_year - 1].max())
-        and 0.2 < float(latest.island_zero_mainland) / float(latest.mainland_crashes) < 0.3,
+        ),
         "sources",
-        "in the latest year, unlike every year before, the Catalan records code nearly all "
-        "State-road crashes and most C-road deaths as another body's, Barcelona's rondes as urban "
-        "roads and, set against each of the years just before, far fewer crashes on numbered roads "
-        "as on urban crossings, and name no road for a larger share of their interurban crashes, "
-        "and about a quarter of crashes outside the island provinces carry the island code 0",
+        "the Catalan records code almost every conventional road as one with a dual carriageway "
+        "until the switch, and the rest of Spain's records code most as single carriageways",
     )
+    # The latest year whose changes the methodology page lists (``data._recodings``).
+    recoded_year = int(read_table("dgt_audit_recodings").year.max())
     # The fields the Catalan provinces' national records fill in according to the outcome, which
     # the association analysis leaves unread there (its technical notes give the evidence).
     recording = read_table("q3_outcome_recording")
@@ -599,19 +590,6 @@ def _audit() -> str:
         "the Catalan provinces' national records fill road alignment, road surface and lighting "
         "in according to the outcome, and the rest of Spain's records taken together show none "
         "of the three patterns",
-    )
-    # The crash type, the urban-motorway zone and some missing values, coded their own way by some
-    # records in some years (data.html's coding breaks).
-    _check(
-        all(
-            dgt_coding.regional_break_checks(
-                read_table("dgt_audit_place_coding"), read_table("dgt_audit_fall_coding")
-            ).values()
-        ),
-        "sources",
-        "Barcelona city's, Madrid city's, the Basque Country's, Andalusia's and the Catalan "
-        "provinces' records code the crash type, the zone or some missing values their own way "
-        "in some years",
     )
     # The fields whose unrecorded share differs between crashes with a death and the others by the
     # recording rule's factor, in the Catalan records or the rest of Spain's; and, outside
@@ -690,21 +668,6 @@ def _audit() -> str:
     fields_or_text = (
         fields_or[0] if len(fields_or) == 1 else ", ".join(fields_or[:-1]) + " or " + fields_or[-1]
     )
-    # The regions besides Catalonia whose records move crashes from one road group to another
-    # within a zone from one year to the next (``dgt_coding.road_group_breaks``), as data.html's
-    # coding breaks name them.
-    moves = read_table("dgt_audit_road_breaks")
-    movers = [
-        regions.possessive(name)
-        for name in sorted(set(moves.community.astype(str)) - {"Catalonia"})
-    ]
-    _check(
-        bool(movers),
-        "sources",
-        "the records of some regions besides Catalonia move crashes from one road group to "
-        "another within a zone in some years",
-    )
-    movers_text = _join(movers)
     # The regions whose crashes in towns move through the towns their records cover, as the data
     # page's first coding break names them (``dgt_places.region_moves``).
     towns = read_table("dgt_audit_town_coverage")
@@ -714,47 +677,6 @@ def _audit() -> str:
         "sources",
         "the towns whose crashes the records cover change from year to year, enough to move the "
         "crashes in towns of several regions",
-    )
-    # The other changes of the latest records (the placeholder records and the Basque fall in
-    # crashes in towns), and the regions whose records recode their numbered roads' owner for
-    # one year, as the data page lists them (``data._recodings``, ``data._owner_recodes``).
-    placeholders = int(latest.placeholder_records)
-    basque_falls = [
-        fall
-        for fall in dgt_coding.basque_town_falls(recodings.reset_index())
-        if fall["year"] == recoded_year
-    ]
-    _check(
-        all(
-            dgt_places.recording_evidence(towns, list(fall["capitals"]), recoded_year)
-            for fall in basque_falls
-        ),
-        "sources",
-        "the records show that part of the Basque fall in crashes in towns is in their recording",
-    )
-    recodes = dgt_coding.owner_recodes(read_table("dgt_audit_detectors"))
-    _check(
-        placeholders > 0
-        and int(earlier.placeholder_records.sum()) == 0
-        and len(set(recodes.year)) <= 1,
-        "sources",
-        "the placeholder records are all of the latest year, and the one-year owner recodes of "
-        "the regions no name rule reads fall in one year",
-    )
-    recodes_text = (
-        f" In {int(recodes.year.iloc[0])} the records of "
-        + _join(
-            [
-                f"the {name}" if name in regions.WITH_ARTICLE else name
-                for name in sorted(set(recodes.community))
-            ]
-        )
-        + f" put more than {_words(dgt_coding.OWNER_RECODE_FACTOR)} times as many of their "
-        "crashes on numbered roads off the measured networks as in any of the "
-        f"{_words(dgt_coding.OWNER_RECODE_YEARS)} years before "
-        '(<a href="data.html#coding-breaks">coding breaks</a>).'
-        if not recodes.empty
-        else ""
     )
     # The crash records against DGT's published totals: crashes, victims and deaths are equal in
     # every row, and the vehicles involved fall short in some years, within the check's tolerance.
@@ -772,6 +694,7 @@ def _audit() -> str:
     )
     missing = _join([f"{_fmt_int(-row.gap)} in {int(row.year)}" for row in short.itertuples()])
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
+    breaks = '<a href="data.html#coding-breaks">coding breaks</a>'
     return (
         '<h2 id="uneven-recording">Uneven recording in the national crash records</h2>'
         "<p>DGT's national crash file matches DGT's published crashes, victims and deaths exactly, "
@@ -779,61 +702,40 @@ def _audit() -> str:
         f"{_pct_at_most(short.relative_gap.max(), 2)} ({missing.replace(' in ', ' short in ', 1)}; "
         '<a href="data.html#checks">checks on the data</a>), which makes it the source for '
         "national counts and trends. Comparing provinces, or one province's years, also needs "
-        "records that cover the same towns and fields that mean the same, and three things differ: "
+        "records that cover the same towns and fields that mean the same.</p>"
+        "<p>Three things differ: "
         "the towns whose crashes the records cover change from year to year, enough to move the "
         f"crashes in towns of {_words(covered.community.nunique())} regions by "
         f"{_fmt_pct(dgt_places.REGION_MOVE, 0)} or more in some years "
-        '(<a href="data.html#coding-breaks">coding breaks</a>); provinces leave fields unrecorded '
+        f"({breaks}); provinces leave fields unrecorded "
         "at very different rates; and some records code some fields their own way, the four "
-        "Catalan provinces' most of all.</p>"
+        "Catalan provinces' among them (below).</p>"
         "<p>A field counts as unrecorded when it is “not specified”, “unknown” or left blank in a "
         "crash it applies to. The junction type and the fields that record who had right of way "
         "apply to a crash at a junction, and to one away from a junction only where a value is "
         "recorded. DGT fills in the fog and wind fields only when "
         "there was fog or strong wind, so a blank there means there was none, except in a few "
-        'province-years that code them another way (<a href="data.html#coding-breaks">coding '
-        "breaks</a>).</p>"
+        f"province-years that code them another way ({breaks}).</p>"
         f"<p>Of the {_fmt_int(fields)} fields examined (the {_fmt_int(len(priority))} that "
         f"record who had right of way counted as one), {_words(uneven)} have an unrecorded "
         f"share that varies by more than {dgt_coding.MAX_REGIONAL_SPREAD * 100:.0f} percentage "
         "points across the provinces with at least "
-        f"{_fmt_int(dgt_coding.MIN_PROVINCE_CRASHES)} crashes, counting only the crashes each "
-        "field applies to. The junction type is among them only because of the Catalan "
-        f"provinces' records from {inverted_from}: without them its unrecorded "
-        f"share varies by {junction_without * 100:.0f} points. Among the crashes the "
+        f"{_fmt_int(dgt_coding.MIN_PROVINCE_CRASHES)} crashes. The junction type is among them "
+        f"only because of the Catalan provinces' records from {inverted_from}: without them its "
+        f"unrecorded share varies by {junction_without * 100:.0f} points. Among the crashes the "
         "right-of-way fields apply to, the share with them "
         f"unrecorded runs from {_fmt_pct(priority.province_min.min(), 0)} in one province "
         f"to {_fmt_pct(priority.province_max.max(), 0)} in another, and reaches "
         f"{_fmt_pct(worst_without, 0)} without the Catalan provinces' records from "
-        f"{inverted_from}, described next. Fields that are always filled in can still be coded "
-        "differently: the records for the four Catalan provinces code almost every crash on a "
+        f"{inverted_from}, described next.</p>"
+        "<p>Fields that are always filled in can still be coded "
+        "differently. The records for the four Catalan provinces code almost every crash on a "
         "conventional road as one on a conventional road with a dual carriageway (DGT's code 5) "
-        f"until {switch - 1}, and from {inverted_from} code the junction flag "
-        "the wrong way round, recording crashes between junctions as at a junction and crashes "
-        "at a junction as away from one, while the rest of Spain does neither. The crash type, "
-        "the urban-motorway zone and some missing values are coded differently in some places "
-        "too: the Catalan provinces' records give most falls the code for an overturn, and "
-        "Barcelona city's, Madrid city's, the Basque Country's and Andalusia's change codes from "
-        f"one year to another. {movers_text[:1].upper()}{movers_text[1:]} records also move "
-        "crashes from one road type to another within a zone in some years "
-        '(<a href="data.html#coding-breaks">coding breaks</a>). In '
-        f"{recoded_year} the Catalan records code nearly all crashes on the State's roads, and "
-        "most deaths on the Generalitat's, as on another body's roads, Barcelona's ring roads as "
-        "urban roads and far fewer crashes on numbered roads as on urban crossings than in "
-        f"{crossing_before[0]}–{crossing_before[-1]}, name no road for more of their interurban "
-        "crashes, and hold "
-        f"{_fmt_int(placeholders)} records whose one victim died after the first day, with "
-        "placeholders for the crash's circumstances, which count as deaths and not as crashes; "
-        + (
-            "the Basque records hold far fewer crashes in towns than the year before, a fall that "
-            "is partly in their recording and is not read as a change in safety; "
-            if basque_falls
-            else ""
-        )
-        + "and the island field of a quarter of the crashes outside the Balearic and Canary "
-        "provinces carries a code DGT does not document "
-        f'(<a href="data.html#coding-{recoded_year}">changes of {recoded_year}</a>).'
-        f"{recodes_text}</p>"
+        f"until {switch - 1}. From {inverted_from} they code the junction flag the wrong way "
+        "round: crashes between junctions as at a junction, and crashes at a junction as away from "
+        "one. The rest of Spain does neither. Other fields are coded differently in some provinces "
+        f"and years too; the known cases are listed under {breaks} and "
+        f'<a href="data.html#coding-{recoded_year}">changes of {recoded_year}</a>.</p>'
         "<p>How a field is filled in can also depend on the outcome. The Catalan file shows it "
         '(<a href="data.html#records">reading police crash records</a>), and so does DGT\'s. In '
         f"{_words(len(dependent))} of its fields the unrecorded share differs by a factor of "
@@ -841,22 +743,22 @@ def _audit() -> str:
         "30 days and the others, in the four Catalan provinces' records or in the rest of "
         "Spain's (counting a field only where at least "
         f"{dgt_coding.OUTCOME_MIN_SHARE * 100:.0f}% of the others leave it unrecorded), and in "
-        f"{_words(int(lower.sum()))} of them it is lower when someone died. Outside Catalonia "
-        "part of that is where crashes happen: deaths are more common on interurban roads, whose "
-        "crashes are recorded more fully there, and most of the gap in the weather and the road "
-        "surface comes from that. Within the urban streets or the interurban roads alone, "
-        f"{_words(len(rest_within))} of the {_words(len(rest_dependent))} fields that pass the "
-        "test outside Catalonia still do "
+        f"{_words(int(lower.sum()))} of them it is lower when someone died "
         '(<a href="tables/dgt_audit_outcome_recording.csv">unrecorded shares by outcome</a>).</p>'
+        "<p>Outside Catalonia part of that is where crashes happen: deaths are more common on "
+        "interurban roads, whose crashes are recorded more fully there, and most of the gap in the "
+        "weather and the road surface comes from that. Within the urban streets or the interurban "
+        f"roads alone, {_words(len(rest_within))} of the {_words(len(rest_dependent))} fields that "
+        "pass the test outside Catalonia still do.</p>"
         "<p>The records for the four Catalan provinces go further and fill road alignment, road "
         "surface and lighting in according to whether someone died or was admitted to hospital "
         "within 24 hours, and Barcelona city's records fill the crash type in the same way. So "
         f"do the records of {_words(cells.city.nunique())} cities for {fields_or_text} on "
         "their streets in a year or two: "
-        f"{esc(features.city_years_in_text(city_years, with_fields=False))}. The association "
-        "analysis leaves those fields unread there, and the Catalan records' weather too, and "
-        "elsewhere keeps missing values as levels of their own, which it fits but never reads as "
-        "an effect "
+        f"{esc(features.city_years_in_text(city_years, with_fields=False))}.</p>"
+        "<p>The association analysis leaves those fields unread there, and the Catalan records' "
+        "weather too. Elsewhere it keeps missing values as levels of their own, which it fits but "
+        "never reads as an effect "
         '(<a href="data.html#severity-missing">missing values and regional recording</a>).</p>'
         "<p>The national records are therefore used to describe Spain, including the "
         f"associations reported under {severity}, and to compare provinces and years, but not "
@@ -929,8 +831,9 @@ def page_sources(captions: dict[str, str]) -> str:
         "bcn_not_recorded": _fmt_int(people["not_recorded"]),
     }
     body = summary(
-        "The study uses DGT's national statistics and three sets of police crash records: "
-        "DGT's national file of injury crashes, the Catalan file of crashes with a death or "
+        "The study uses the national statistics of DGT, Spain's traffic authority, and three sets "
+        "of police crash records: DGT's national file of injury crashes, the Catalan file of "
+        "crashes with a death or "
         "serious injury, and the Guàrdia Urbana's records for Barcelona city. Travel surveys "
         "supply the kilometres driven by age. No record is linked across sources. The national "
         "records describe Spain; provinces record some fields unevenly."

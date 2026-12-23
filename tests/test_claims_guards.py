@@ -711,10 +711,12 @@ def test_the_home_page_lists_what_the_crash_explorer_shows(pages: dict[str, str]
     counts = dict(tool_crashes.OUTCOMES)
     assert counts["deaths"].startswith("Deaths ")
     *others, last = [label.lower() for _, label in tool_crashes.BREAKDOWNS]
-    assert (
-        f"crash statistics explorer shows Spain's recorded {counts['crashes'].lower()}, "
+    # The list of tools at the top and the list of pages say it in the same words.
+    said = (
+        f"Crash statistics explorer Spain's recorded {counts['crashes'].lower()}, "
         f"{counts['fatal'].lower()} and deaths by {', '.join(others)} and {last}."
-    ) in _text(pages["index"])
+    )
+    assert _text(pages["index"]).count(said) == 2
 
 
 def test_the_severity_figure_is_described_by_its_groups_and_their_intervals(
