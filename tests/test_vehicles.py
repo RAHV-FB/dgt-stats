@@ -56,6 +56,18 @@ def test_a_unit_type_without_a_group_stops_the_counts(monkeypatch: pytest.Monkey
             vehicles._counts(vehicles.KM_YEAR)
 
 
+def test_quadricycles_are_in_the_crash_counts_of_no_rate() -> None:
+    # The methodology page says so beside DGT's grouping in the kilometres, whose reports count
+    # light quadricycles with mopeds and heavy ones with motorcycles (Annex 1 of each).
+    units = io_tables.read_table("tables_units_by_type")
+    listed = units[units.unit_type == "Cuadriciclo"]
+    assert vehicles.KM_YEAR in set(listed.year)
+    groups = {
+        name for name, spec in vehicles.VEHICLE_GROUPS.items() if "Cuadriciclo" in spec["units"]
+    }
+    assert groups == {"other"} and not groups & set(vehicles.RATE_GROUPS)
+
+
 def test_rates_recompute_from_their_columns_and_intervals_hold() -> None:
     long = vehicles.rates_2022()
     assert set(long.measure) == set(vehicles.MEASURES)

@@ -3754,15 +3754,78 @@ def test_drivers_page_chains_crashes_and_deaths_per_crash(built: Path) -> None:
     assert f"{older.killed_ratio_low:.1f}–{older.killed_ratio_high:.1f}" in text
 
 
+def test_the_vehicles_page_opens_with_each_type_that_leads_a_ranking(built: Path) -> None:
+    page = (built / "vehicles.html").read_text(encoding="utf-8")
+    text = " ".join(components.html.unescape(_visible(page)).split())
+    summary = pd.read_csv(TABLES_DIR / "q6_summary_2022.csv").set_index("group")
+    by_year = pd.read_csv(TABLES_DIR / "q6_ratios_by_year.csv").astype({"period": str})
+    fatal = by_year[by_year.measure == "fatal_involvement"].set_index(["group", "period"])
+
+    def ends(group: str) -> str:
+        row = fatal.loc[(group, "2022")]
+        return f"{row.ratio_per_bn_km_low:.1f}–{row.ratio_per_bn_km_high:.1f}"
+
+    def to_cars(group: str, column: str) -> float:
+        return summary.loc[group, column] / summary.loc["car", column]
+
+    # The summary names the type that leads each ranking: motorcycles per kilometre, buses and
+    # heavy trucks per vehicle. The trucks' two ratios differ by the distance they are driven, and
+    # they are said to be the highest of the years only as the crash counts say so both ways.
+    per_vehicle = summary.fatal_involvement_per_100k_vehicles.sort_values(ascending=False)
+    assert set(per_vehicle.index[:2]) == {"bus", "heavy_truck"}
+    assert summary.fatal_involvement_per_bn_km.idxmax() == "motorcycle"
+    truck_per_vehicle = to_cars("heavy_truck", "fatal_involvement_per_100k_vehicles")
+    truck_per_km = to_cars("heavy_truck", "fatal_involvement_per_bn_km")
+    distance = to_cars("heavy_truck", "km_per_vehicle")
+    assert truck_per_vehicle == pytest.approx(truck_per_km * distance, rel=1e-3)
+    assert (
+        "Per kilometre in 2022, motorcycles were in fatal crashes "
+        f"{to_cars('motorcycle', 'fatal_involvement_per_bn_km'):.1f} times as often as cars (95% "
+        f"interval {ends('motorcycle')}), mostly because they are in more crashes. Heavy trucks "
+        f"(over 3,500 kg) had {truck_per_km:.1f} times a car's rate ({ends('heavy_truck')}): they "
+        "are in fewer crashes, but more of them are fatal, and most of those killed were outside "
+        "the truck. Per vehicle, buses and heavy trucks had the highest rates, a truck's "
+        f"{truck_per_vehicle:.1f} times a car's, partly because it is driven {distance:.1f} times "
+        "as far. The trucks' ratios were their highest of 2020–2025."
+    ) in text
+    trucks = fatal.loc["heavy_truck"]
+    for column in ("ratio_per_100k_vehicles", "ratio_per_bn_km"):
+        assert trucks.loc[~trucks.pooled.astype(bool), column].idxmax() == "2022"
+    # The first section cites the figure that shows both rankings.
+    ranking = page[page.index('id="ranking"') : page.index('id="frequency-severity"')]
+    assert (
+        "Per vehicle on the road, buses and heavy trucks had the highest rates of involvement in "
+        "fatal crashes in 2022 (Figure 1). Over 2020–2025 heavy trucks' ratios to cars were lower "
+        "than in 2022:"
+    ) in components.html.unescape(_visible(ranking))
+    # The heading says in words what the two parts of the rate give: crashes per kilometre for
+    # motorcycles, deaths per crash for heavy trucks, each against cars.
+    assert (
+        "Per kilometre, motorcycles crash more often than cars; heavy trucks' crashes are more "
+        "often fatal"
+    ) in text
+    fatal_share = summary.fatal_involvement / summary.injury_involvement
+    share = fatal_share["heavy_truck"] / fatal_share["car"]
+    injury = by_year[by_year.measure == "injury_involvement"].set_index(["group", "period"])
+    over_the_years = (
+        fatal.loc[("heavy_truck", "2020-2025"), "ratio_per_bn_km"]
+        / injury.loc[("heavy_truck", "2020-2025"), "ratio_per_bn_km"]
+    )
+    crashes = to_cars("motorcycle", "injury_involvement_per_bn_km")
+    assert crashes > fatal_share["motorcycle"] / fatal_share["car"] > 1 and share > over_the_years
+    assert (
+        f"Motorcycles were in {crashes:.1f} times as many injury crashes per kilometre as cars"
+    ) in text
+    assert (
+        f"the share that were fatal was {share:.1f} times a car's in 2022 and "
+        f"{over_the_years:.1f} times over 2020–2025: their excess is in how often a crash is fatal"
+    ) in text
+
+
 def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> None:
     text = (built / "vehicles.html").read_text(encoding="utf-8")
     summary = pd.read_csv(TABLES_DIR / "q6_summary_2022.csv").set_index("group")
-    truck, car, bike = summary.loc["heavy_truck"], summary.loc["car"], summary.loc["motorcycle"]
-    per_vehicle = (
-        truck.fatal_involvement_per_100k_vehicles / car.fatal_involvement_per_100k_vehicles
-    )
-    per_km = truck.fatal_involvement_per_bn_km / car.fatal_involvement_per_bn_km
-    assert f"{per_vehicle:.1f} times" in text and f"{per_km:.1f} times" in text
+    truck, bike = summary.loc["heavy_truck"], summary.loc["motorcycle"]
     # The weight class of a vehicle label never breaks across lines.
     assert "3,500\u00a0kg" in text and "3,500 kg" not in text
     # The occupant shares are computed, not typed.
@@ -3794,9 +3857,7 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     def interval(row: pd.Series) -> str:
         return f"95% interval {row.ratio_per_bn_km_low:.1f}–{row.ratio_per_bn_km_high:.1f}"
 
-    this_year, pooled = (ratio("heavy_truck", "fatal_involvement", p) for p in ("2022", span))
-    assert f"{per_km:.1f} times per kilometre ({interval(this_year)})" in text
-    assert f"These were the highest ratios of {span.replace('-', '–')}" in text
+    pooled = ratio("heavy_truck", "fatal_involvement", span)
     assert (
         f"{pooled.ratio_per_100k_vehicles:.1f} times per vehicle and "
         f"{pooled.ratio_per_bn_km:.1f} times per kilometre ({interval(pooled)})"
@@ -3865,6 +3926,14 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
         notes
     )
     assert "A year's interval of involvement treats each vehicle as independent" in notes
+    # How DGT counts quadricycles, with the report that lists them; which crash counts leave them
+    # out is in test_vehicles.py.
+    assert (
+        "DGT counts light quadricycles with mopeds and heavy ones with motorcycles in the "
+        "kilometres (the list of vehicles by type in its 2022 report and in its "
+        f'<a href="{risk_trends.KM_REPORT_2023_URL}">2023 report</a>, Annex 1, p. 21); its crash '
+        "tables list quadricycles apart, so the crash counts of these rates leave them out."
+    ) in notes
     # No section of its own interprets the numbers after the evidence.
     assert "Interpretation" not in text
 
@@ -3881,7 +3950,14 @@ def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None
     truck = fatal[fatal.group == "heavy_truck"].set_index("year")
     assert list(bike.index) == [2022, 2023, 2024, 2025]
     assert bike.same_approach_as_base.tolist() == [True, True, False, False]
-    assert 'id="own-kilometres"' in page
+    # The heading gives the lowest and the highest ratio of all four years, and every year's
+    # interval lies far above one.
+    lowest, highest = bike.ratio_per_bn_km.min(), bike.ratio_per_bn_km.max()
+    assert (
+        "<h2 id=\"own-kilometres\">On each year's own kilometres, motorcycles' rate was "
+        f"{lowest:.0f} to {highest:.0f} times a car's</h2>"
+    ) in page
+    assert (bike.ratio_per_bn_km_low > 5).all()
     assert 'href="tables/q6_ratios_by_exercise.csv"' in page
     # The table marks each year by its exercise's method, with the ratios and their intervals.
     for year, row in bike.iterrows():
@@ -3908,9 +3984,11 @@ def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None
     # whose 2022 ratio was their highest of 2020-2025.
     then = bike.loc[2023]
     assert (
-        f"motorcycles were in fatal crashes {then.ratio_per_bn_km:.1f} times as often as cars per "
-        f"kilometre (95% interval {then.ratio_per_bn_km_low:.1f}–{then.ratio_per_bn_km_high:.1f}), "
-        f"{components._change(then.change_from_base, 0)} on the 2022 ratio (95% interval "
+        "Neither ratio's change from 2022 to 2023 can be told apart from its ordinary variation "
+        "from year to year. On the 2023 kilometres, motorcycles were in fatal crashes "
+        f"{then.ratio_per_bn_km:.1f} times as often as cars (95% interval "
+        f"{then.ratio_per_bn_km_low:.1f}–{then.ratio_per_bn_km_high:.1f}), a change of "
+        f"{components._change(then.change_from_base, 0)} (95% interval "
         f"{components._change(then.change_from_base_low, 0)} to "
         f"{components._change(then.change_from_base_high, 0)})."
     ) in text
@@ -3920,17 +3998,16 @@ def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None
     fixed = fixed.set_index("period").ratio_per_bn_km
     assert (
         f"Heavy trucks' ratio was {trucks.ratio_per_bn_km:.1f} (95% interval "
-        f"{trucks.ratio_per_bn_km_low:.1f}–{trucks.ratio_per_bn_km_high:.1f}), "
-        f"{components._change(trucks.change_from_base, 0)} on the 2022 ratio (95% interval "
+        f"{trucks.ratio_per_bn_km_low:.1f}–{trucks.ratio_per_bn_km_high:.1f}), a change of "
+        f"{components._change(trucks.change_from_base, 0)} (95% interval "
         f"{components._change(trucks.change_from_base_low, 0)} to "
-        f"{components._change(trucks.change_from_base_high, 0)}); on the 2022 kilometres, their "
-        "2022 ratio was the highest of 2020–2025, and the 2023 crashes alone give "
+        f"{components._change(trucks.change_from_base_high, 0)}); it starts from their highest "
+        "year, and the 2023 crashes alone, on the 2022 kilometres, give "
         f"{components._change(fixed['2023'] / fixed['2022'], 0)}."
     ) in text
     assert (
-        "The intervals of the two changes allow for each ratio's ordinary variation from year to "
-        "year, measured over 2020–2025 on the 2022 kilometres, and neither change can be told "
-        "apart from that variation."
+        "The intervals of the two changes allow for each ratio's variation over 2020–2025 on the "
+        "2022 kilometres."
     ) in text
     for row in (then, trucks):
         assert row.change_from_base_low < 1 < row.change_from_base_high
@@ -3941,22 +4018,26 @@ def test_vehicles_page_sets_each_year_on_its_own_kilometres(built: Path) -> None
     share = bike.vehicle_km / bike.car_vehicle_km
     shift = share / share[2022] - 1
     assert (
-        f"They give motorcycles {components._fmt_pct(shift[2024], 0)} and "
+        f"The 2024 and 2025 exercises give motorcycles {components._fmt_pct(shift[2024], 0)} and "
         f"{components._fmt_pct(shift[2025], 0)} more kilometres per car kilometre than the 2022 "
         "exercise does"
     ) in text
-    assert "so these ratios are not compared with 2022's or with each other" in text
+    assert (
+        "The difference mixes any change in travel with DGT's change of method, so these ratios "
+        "are not compared with 2022's or with each other"
+    ) in text
     assert bike.loc[[2024, 2025], "change_from_base"].isna().all()
     # The limitation says whose kilometres the page uses: the first exercise's but in this table.
     assert (
         "The kilometres are DGT's modelled estimates for its circulating fleet, those for 2022 "
         "except in the table of each year on its own kilometres"
     ) in text
-    # It names the one year set against 2022 and says that its exercise changed the models.
+    # The section names the one year set against 2022; the table's note, pinned above, says that
+    # its exercise changed the models.
     assert (
-        "on each year's own kilometres only 2023 is set against 2022, the only year DGT estimated "
-        "by the 2022 approach, though with the models refitted and some variables changed."
-    ) in text
+        "Only the 2023 exercise followed the approach of the 2022 one (kilometre estimates), so "
+        "2023 is the only year set against 2022."
+    ) in components.html.unescape(_visible(page))
 
 
 def test_vehicles_page_cites_the_fuel_price_study_as_context_only(built: Path) -> None:
@@ -3971,12 +4052,9 @@ def test_vehicles_page_cites_the_fuel_price_study_as_context_only(built: Path) -
     assert (
         "A study of Spain's provinces found higher fuel prices going with fewer car crashes and "
         "more motorcycle crashes, consistent with, though not proof of, a shift of travel between "
-        "the two (Moreno-González and Labeaga, 2027), so a change"
+        "the two (Moreno-González and Labeaga, 2027), so a change in motorcycles' ratio to cars "
+        "from one year to the next can reflect the mix of travel as well as risk."
     ) in components.html.unescape(_visible(ranking))
-    assert (
-        "so a change in this ratio from one year to the next can reflect the mix of travel as well "
-        "as risk"
-    ) in text
     # No figure is taken from it: its elasticities appear nowhere on the page.
     for figure in ("0.25", "0.68", "elasticit"):
         assert figure not in text

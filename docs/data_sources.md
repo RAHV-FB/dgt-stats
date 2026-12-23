@@ -997,12 +997,15 @@ figure from them.
   el parque móvil para el año 2023*:
   <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/parque-de-vehiculos/Informe_KM_Recorridos_2023.pdf>.
   The approach of 2022 followed, p. 4; the variables changed, p. 11, note 4; each model's
-  variables (table 6) and the years fitted (table 7), p. 12; table 10, p. 14.
+  variables (table 6) and the years fitted (table 7), p. 12; table 10, p. 14; the vehicles each type
+  counts, annex 1, p. 21, among them light quadricycles (L6e) with mopeds and heavy ones (L7e) with
+  motorcycles.
 - DGT, Observatorio Nacional de Seguridad Vial, *Estimación de la distancia recorrida anualmente por
   el parque móvil* (the 2022 exercise), `KM_Recorridos_ITV_Parque.pdf` in
   <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/Informes_tematicos/KM_ITV_2022.zip>.
   Each model's variables (table 7), p. 18; the years fitted, pp. 18-19; table 11, model estimates
-  against observed readings, p. 24.
+  against observed readings, p. 24; the vehicles each type counts, annex 1, p. 36, quadricycles as
+  in the 2023 report.
 
 ## Population, traffic and fuel
 
