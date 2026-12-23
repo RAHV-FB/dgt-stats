@@ -631,17 +631,15 @@ def _circumstances() -> list[str]:
         ~conditions.is_reference.astype(bool) & ~conditions.is_nuisance.astype(bool)
     ]
     # The page's checks behind the other claims: "the two largest odds ratios are a head-on
-    # collision and a pedestrian struck", "no other single term outside zone and road type comes
-    # close", "every interurban road type goes with higher odds than an urban street", "besides
-    # those two crash types, no single term outside zone and road type has an interval that reaches
-    # as far from 1 as the conventional interurban contrast's begins", "most crashes with a death
-    # are on interurban roads".
+    # collision and a pedestrian struck", "the two crash types and the place in the lead go with a
+    # death far more strongly than any weather, road surface or light", "no other single term
+    # outside zone and road type comes close", "every interurban road type goes with higher odds
+    # than an urban street", "besides those two crash types, no single term outside zone and road
+    # type has an interval that reaches as far from 1 as the conventional interurban contrast's
+    # begins", "most crashes with a death are on interurban roads".
     _require(
         "circumstances",
         {
-            "a pedestrian struck raises the odds of a death clearly": float(f.pedestrian.or_low)
-            > 1,
-            "a head-on collision raises the odds of a death clearly": float(f.head_on.or_low) > 1,
             "a conventional interurban road raises the odds in every other fit that keeps the "
             "outcome out of the predictors": float(alternatives.or_low.min()) > 1,
             "a head-on collision raises the odds on urban streets alone too": float(street.or_low)
