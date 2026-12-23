@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from dgt_stats import severity_model
 from dgt_stats.metrics import wilson
 from dgt_stats.microdata.charts import ROAD_USER_LABELS
 from dgt_stats.microdata.descriptive import POSTED_LIMIT, WHOLE_ROAD_SHARE
@@ -494,6 +495,30 @@ def _catalonia_facts() -> SimpleNamespace:
         "adequately lit night crashes are the least often fatal, a test tells them apart from "
         "most other lighting conditions, and the page has a phrase for each of the rest",
     )
+    # From one year on the file codes Barcelona city's lit streets as inadequately lit
+    # (``severity_model.condition_coding``): the two shares without those streets.
+    poorly_lit = lighting.loc["night, inadequate street lighting"]
+    coding = read_table("sev_condition_coding").set_index(["check", "year"])
+    city_lit = coding.loc[severity_model.CITY_CODED_POOR]
+    recoded_from = int((city_lit.crashes_coded_so > 0).idxmax())
+    recoded = city_lit.loc[recoded_from:]
+    counted = city_lit.sum()
+    lit_elsewhere = (lit.events - counted.fatal + counted.fatal_coded_so) / (
+        lit.n - counted.crashes + counted.crashes_coded_so
+    )
+    poorly_lit_elsewhere = (poorly_lit.events - counted.fatal_coded_so) / (
+        poorly_lit.n - counted.crashes_coded_so
+    )
+    _check(
+        recoded_from > int(city_lit.index.min())
+        and float(recoded.crashes_coded_so.sum()) > 0.9 * float(recoded.crashes.sum())
+        and lit_elsewhere
+        < min(poorly_lit_elsewhere, *lighting.share.drop([lit.name, poorly_lit.name])),
+        "catalonia",
+        "from one year on the file codes nearly every night crash on Barcelona city's lit streets "
+        "as inadequately lit, and none before; without those streets adequately lit night crashes "
+        "are still the least often fatal",
+    )
     _check(
         between.ci_low > inside.ci_high,
         "catalonia",
@@ -833,7 +858,13 @@ def page_catalonia(captions: dict[str, str]) -> str:
             if tied_lighting
             else ". "
         )
-        + "Head-on collisions were the most often fatal type of crash "
+        + f"From {f.recoded_from} the file codes nearly all night crashes on Barcelona city's lit "
+        "streets as under inadequate lighting, and none before "
+        '(<a href="data.html#coding-breaks">coding breaks</a>); without those streets the shares '
+        f"are {_fmt_pct(f.lit_elsewhere)} under adequate lighting, still the lowest, and "
+        f"{_fmt_pct(f.poorly_lit_elsewhere)} rather than {_fmt_pct(f.poorly_lit.share)} under "
+        "inadequate lighting.</p>"
+        "<p>Head-on collisions were the most often fatal type of crash "
         f"({_fmt_pct(f.top_type.share)}). Away from a junction {_fmt_pct(f.between.share)} of "
         f"crashes were fatal, inside one {_fmt_pct(f.inside.share)}. Every share, with its count "
         f"and interval, is in the {notes}.</p>"
@@ -918,6 +949,7 @@ def page_catalonia(captions: dict[str, str]) -> str:
                 f"how the motorways and dual carriageways of {road.coded_period} are coded then "
                 "and in the other years",
             ),
+            ("sev_condition_coding", "how the road surface and the lighting are coded, by year"),
             ("cat_frequency", "crashes by year, province and zone"),
             ("cat_vs_dgt_province_year", "comparison with DGT's crash records"),
             ("cat_per_resident_province_year", "crashes per resident"),

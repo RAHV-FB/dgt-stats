@@ -1209,6 +1209,12 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         f"the table gives the other parts, weekends and public holidays ({non_working} days) "
         "among them" in per_km
     )
+    # The assumption behind their share stands in their row.
+    least, most = (components._fmt_pct(ratio, 0) for ratio in national.NON_WORKING_RATIOS)
+    assert (
+        f"Weekends and public holidays (each day taken as {least} to {most} of a working day's "
+        "driving)" in _visible(per_km)
+    )
     assert "What DGT&#x27;s kilometres are made of" in per_km or "What DGT's kilometres" in per_km
     # The two surveys measure driving differently, and the notes say how.
     assert "gives the same measure" not in per_km
@@ -3833,7 +3839,7 @@ def test_every_page_with_a_rate_per_resident_or_licence_holder_says_whom_it_coun
     }
     clause = {
         "resident": re.compile(r"\bvisitors\b"),
-        "licence": re.compile(r"foreign licence or none|foreign and unlicensed drivers"),
+        "licence": re.compile(r"\bforeign licence or none\b"),
     }
     printed: dict[str, set[str]] = {kind: set() for kind in rate}
     for page in sorted(built.glob("*.html")):
@@ -4472,9 +4478,13 @@ def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -
     assert "two things differ" not in sources
     # The urban crossings and the unnamed roads as the records show them, not as a recoding the
     # records cannot show.
+    # They are read against the years since the records last coded no such crash.
+    falls = dgt_coding.urban_crossing_falls(pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv"))
+    against = falls.set_index("year").loc[year, "reference"]
     assert (
         "Barcelona's ring roads as urban roads and far fewer crashes on numbered roads as on urban "
-        "crossings, name no road for more of their interurban crashes" in sources
+        f"crossings than in {against[0]}–{against[-1]}, name no road for more of their interurban "
+        "crashes" in sources
     )
     assert "many crashes on urban crossings as on interurban roads" not in sources
     assert (

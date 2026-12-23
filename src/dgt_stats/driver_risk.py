@@ -187,7 +187,7 @@ def driver_counts_by_sex(
     Licence holders summed over the years are licence-holder-years, the denominator for a pooled
     rate: holders of a car (B) licence for car drivers, of a licence of any class for all
     motor-vehicle drivers (:data:`LICENCE_HOLDERS`), unless ``holders`` names the other kind. The
-    numerator counts every driver involved, including unlicensed and foreign drivers. Drivers
+    numerator counts every driver involved, those with a foreign licence or none included. Drivers
     whose sex or age the tables do not record are left out (under 1 % and about 2 % of car drivers
     involved in the pooled years).
     """

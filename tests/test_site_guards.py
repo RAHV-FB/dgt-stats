@@ -1499,6 +1499,25 @@ CATALONIA: list[Case] = [
         [_catalan("lighting", "night, no street lighting", "share", 0.1)],
         "unlit night crashes are the most often fatal",
     ),
+    # The lighting's two street classes trade Barcelona city's streets from one year on, and
+    # without them the order holds.
+    (
+        regional._catalonia_facts,
+        [
+            set_rows(
+                "sev_condition_coding",
+                {"check": severity_model.CITY_CODED_POOR},
+                "crashes_coded_so",
+                0,
+            )
+        ],
+        "from one year on the file codes nearly every night crash on Barcelona city's lit streets",
+    ),
+    (
+        regional._catalonia_facts,
+        [_catalan("lighting", "night, adequate street lighting", "events", 900)],
+        "without those streets adequately lit night crashes are still the least often fatal",
+    ),
     (
         regional._catalonia_facts,
         [_catalan("intersection", "inside a junction", "ci_high", 0.3)],
@@ -1977,6 +1996,15 @@ def _fall_alike(towns: pd.DataFrame) -> pd.DataFrame:
     return towns
 
 
+def _few_crossings_the_year_before(recodings: pd.DataFrame) -> pd.DataFrame:
+    """The year before the last coding as few Catalan crashes on numbered roads as on urban
+    crossings, so that the last is no longer read against it."""
+    before = recodings.year.eq(recodings.year.max() - 1)
+    few = (0.05 * recodings.catalan_named_crashes).round().astype(int)
+    recodings.loc[before, "catalan_named_urban_crossing"] = few[before]
+    return recodings
+
+
 SOURCES: list[Case] = [
     # Provinces record some fields unevenly.
     (
@@ -2009,6 +2037,13 @@ SOURCES: list[Case] = [
         sources._audit,
         [("dgt_audit_town_coverage", lambda towns: towns.assign(low_year=False))],
         "enough to move the crashes in towns of several regions",
+    ),
+    # The latest records code far fewer crashes on numbered roads as on urban crossings than each
+    # year of a span that ends the year before.
+    (
+        sources._audit,
+        [("dgt_audit_recodings", _few_crossings_the_year_before)],
+        "set against each of the years just before, far fewer crashes on numbered roads as on",
     ),
     # Part of the Basque fall is in the recording: not where the crashes with a death or an
     # admission fall with the others and every month has some.

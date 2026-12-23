@@ -419,9 +419,9 @@ def time_of_week_cells() -> pd.DataFrame:
     The report gives crashes and deaths with speed recorded by day and hour only for its years
     together (Tables 54–55 for urban roads, 58–59 for interurban ones), and no count of all
     crashes in the same cells. The crash records hold those counts from 2016, so each zone's cells
-    from 2016 to the report's last year, in its provinces, are scaled to the report's own totals
-    for the zone over all its years: the day-and-hour mix of the years with records stands in
-    for the years before them. ``weekday`` follows the records, 1 for Monday to 7 for Sunday.
+    in the report's years from 2016 and in its provinces are scaled to the report's own totals for
+    the zone over all its years: the day-and-hour mix of the years with records stands in for the
+    years before them. ``weekday`` follows the records, 1 for Monday to 7 for Sunday.
     """
     report = _report()
     rows = report[
@@ -441,11 +441,11 @@ def time_of_week_cells() -> pd.DataFrame:
         index=["zone", "weekday", "hour"], columns="metric", values="value", aggfunc="first"
     ).rename(columns={"crashes": "speed_crashes", "deaths": "speed_deaths"})
     totals = report_totals()
-    last_year = int(totals.year.max())
+    first_year, last_year = int(totals.year.min()), int(totals.year.max())
     totals = totals[totals.zone.isin(["urban", "interurban"])].groupby("zone")
     totals = totals[["crashes", "deaths"]].sum()
     records = _scoped_crashes(["ANYO", "zone", "DIA_SEMANA", "HORA", "n_deaths"])
-    records = records[records.ANYO <= last_year]
+    records = records[records.ANYO.between(first_year, last_year)]
     # A crash without its cell would be left out of the mix without a word.
     if records[["zone", "DIA_SEMANA", "HORA"]].isna().any().any():
         raise ValueError("crash records without a zone, a day of the week or an hour")
@@ -468,7 +468,6 @@ def time_of_week_cells() -> pd.DataFrame:
     if (out[["other_crashes", "other_deaths"]] < 0).any().any():
         raise ValueError("a day-and-hour cell has more speed crashes or deaths than in all")
     out = out.drop(columns=["crashes", "deaths"])
-    first_year = int(report_totals().year.min())
     return out.assign(years=f"{first_year}-{last_year}", mix_from=int(records.ANYO.min()))
 
 

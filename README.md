@@ -30,7 +30,7 @@ causal. The national data reconcile with DGT's published totals, nearly all exac
    [Long-run trends](https://rahv-fb.github.io/dgt-stats/long-run.html).
 2. **Which roads are deadliest per kilometre driven?** Conventional roads, much more than motorways
    and autovías. The comparison covers the interurban networks whose traffic is measured, so it says
-   nothing of urban streets, urban crossings and municipal roads.
+   nothing of urban streets, urban crossings and roads run by municipalities or other bodies.
    [Road types](https://rahv-fb.github.io/dgt-stats/long-run.html#road-types).
 3. **When in the year are deaths highest?** In July, August and September, even per tonne of road
    fuel sold. Whether summer is riskier per kilometre is unknown: the monthly measures that stand in
@@ -171,14 +171,14 @@ REQUIRE_DATA=1 pytest -m "slow or not slow" tests/test_paths.py
 # Every data layer, table and figure, from the raw files (about a quarter of an hour in CI)
 python scripts/ingest.py all          # data/raw -> data/staging/dgt, reconciliation checks (~4 min)
 python scripts/build_tables.py        # data/processed/dgt_accidentes.parquet
-python scripts/model.py               # associations in DGT crash records (~4 min)
+python scripts/model.py               # associations in DGT crash records (~4-5 min)
 python scripts/analyse.py tables      # national result tables, incl. the crash explorer's (~1 min)
 python scripts/microdata.py build     # Catalonia and Barcelona: the five steps take under a minute
 python scripts/microdata.py quality
 python scripts/microdata.py features
 python scripts/microdata.py analyse
 python scripts/microdata.py sources
-python scripts/severity_model.py      # Catalan severity model and its evaluation (~3 min)
+python scripts/severity_model.py      # Catalan severity model and its evaluation (~3-4 min)
 python scripts/emef.py all            # EMEF survey: car-driving distance by age
 python scripts/exposure_risk.py all   # involvement per km by driver age and the ranges (~1 min)
 python scripts/analyse.py figures     # SVG figures and captions

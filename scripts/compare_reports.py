@@ -5,7 +5,7 @@ digits of a few results move, because OpenBLAS and numpy have other kernels for 
 numbers up in another order. Rebuilt with their kernels for AVX2 in place of the ones for AVX-512,
 no number of a table moved by more than ``ABSOLUTE``, and no coordinate of a figure by as much as a
 thousandth of a point. The limits below are wider. They were set while the survey's distance model
-stopped short of its optimum, at a point that moved by up to one part in a thousand between two CI
+stopped short of its optimum, at a point that moved by about one part in a thousand between two CI
 machines. A rebuilt table or caption file counts as reproduced when its text, with the numbers set
 aside, is identical to the committed copy, and when each number passes:
 

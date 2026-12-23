@@ -636,8 +636,11 @@ def test_the_readme_s_answers_without_a_number_agree_with_the_tables() -> None:
     assert (per_km.conventional > 2 * per_km.motorway).all()
     says("Conventional roads, much more than motorways and autovías.")
     # Three kinds of road are in neither rate: towns' streets, the networks' stretches through a
-    # town and the municipal roads.
-    says("so it says nothing of urban streets, urban crossings and municipal roads.")
+    # town, and the interurban roads of municipalities and of other bodies.
+    says(
+        "so it says nothing of urban streets, urban crossings and roads run by municipalities or "
+        "other bodies."
+    )
     for _, months in _table("season_month_effects").groupby("exposure"):
         assert set(months.nlargest(3, "rate_ratio").month) == {7, 8, 9}
     says("In July, August and September, even per tonne of road fuel sold.")

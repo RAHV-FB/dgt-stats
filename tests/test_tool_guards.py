@@ -54,6 +54,10 @@ _ONE_PROFILE = (
 )
 _SURVEYS = "the average's sampling interval is narrower than either survey's; at 30-44 and 65 and"
 _LEAST_EXPLAINED = "the setting that explains least gives the remainder its larger share"
+_DEATHS_PER_KM = (
+    "deaths per km hold above 45-64 at 65 and over under every alternative, and are only "
+    "suggested above it at 18-29"
+)
 
 PER_KM: list[Case] = [
     # The ranges weight the parts as at the setting that explains least: the one that leaves the
@@ -129,11 +133,16 @@ PER_KM: list[Case] = [
     ),
     (drivers._facts, [_span("involved per km", "65+", "range_max", 1.6)], _SURVEYS),
     # Deaths per kilometre, by the rule of the drivers involved.
+    (drivers._facts, [_span("killed per km", "18-29", "range_min", 0.95)], _DEATHS_PER_KM),
     (
         drivers._facts,
-        [_span("killed per km", "18-29", "range_min", 0.95)],
-        "deaths per km hold above 45-64 at 65 and over under every alternative, and are only "
-        "suggested above it at 18-29",
+        [_profile(PROVINCE, "18-29", "killed_ratio_low", lambda r: 0.99 * r.killed_ratio)],
+        _DEATHS_PER_KM,
+    ),
+    (
+        drivers._facts,
+        [_profile(REGION, "65+", "killed_ratio_low", lambda r: 0.40 * r.killed_ratio)],
+        _DEATHS_PER_KM,
     ),
     (
         drivers._facts,

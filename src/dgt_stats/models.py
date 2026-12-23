@@ -5,7 +5,8 @@ The design is main effects only, built by hand from the ordered categoricals of
 with cluster-robust covariance by province. Zone and road type describe one location between them,
 and the locations are read from the same model refitted with the two as one factor
 (:func:`fit_locations`), so that each rests on its own crashes. The fits live behind
-``scripts/model.py`` (about four minutes in CI), which writes the result tables the site reads.
+``scripts/model.py`` (about four to five minutes in CI), which writes the result tables the site
+reads.
 """
 
 from __future__ import annotations
@@ -1162,9 +1163,9 @@ def location_contrasts(frame: pd.DataFrame, fit: Fit, terms: Fit | None = None) 
     the provinces they come from and ``effective_df`` the effective degrees of freedom of its
     standard error, and a location with fewer than ``MIN_EVENT_PROVINCES`` of the second or
     ``MIN_EFFECTIVE_DF`` of the third has no interval (:func:`fit_severity`). ``cr2_width_ratio``
-    is as in :func:`odds_ratios`. ``largest_province`` and ``largest_province_share``
-    give the province with most of the location's crashes. With ``terms``, the main-effects model
-    fitted on the same crashes, each row also gives the location as the sum of its two terms
+    is as in :func:`odds_ratios`. ``largest_province`` and ``largest_province_share`` give the
+    province with more of the location's crashes than any other. With ``terms``, the main-effects
+    model fitted on the same crashes, each row also gives the location as the sum of its two terms
     (``odds_ratio_terms``, with its interval from their covariance in that fit,
     ``var(a) + var(b) + 2 cov(a, b)``, empty when it gives either term none), so that the two
     readings can be set side by side.
@@ -1737,7 +1738,8 @@ def recording_regime(
     One row per predictor and nuisance level present in ``frame``: its crashes in each part, the
     share of each part's crashes it holds, the share of the level's crashes that are in
     ``provinces``, the share in each of ``REGIMES`` (``share_in_<regime>``), and the province-year
-    with most of the level's crashes (``main_province``, ``main_year``) with its share of them.
+    with more of the level's crashes than any other (``main_province``, ``main_year``) with its
+    share of them.
     Counted from the model frame, so from the same processed crash table the models are fitted
     to; the Catalan "not read" levels hold every Catalan crash and no other, and crash type's holds
     Barcelona city's.

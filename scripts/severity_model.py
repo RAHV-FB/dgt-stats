@@ -5,7 +5,7 @@ Usage:
 
 Reads the Catalan feature table written by ``scripts/microdata.py features`` and writes
 ``reports/tables/sev_*.csv``. The nested choices refit the model a few hundred times, which takes
-about three minutes in CI.
+about three to four minutes in CI.
 """
 
 from __future__ import annotations

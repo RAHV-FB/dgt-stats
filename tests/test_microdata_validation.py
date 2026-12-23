@@ -362,6 +362,8 @@ def test_the_catalan_place_counts_say_that_a_renamed_place_counts_twice() -> Non
 
 
 def test_the_catalan_files_artefacts_include_its_road_type_break() -> None:
+    from dgt_stats import severity_model
+
     answers = _table("source_comparison").set_index(["source", "question"]).answer
     text = answers.loc[("Catalonia, Servei Català de Trànsit", "known recording artefacts")]
     # Beside the outcome-dependent placeholders, as the DGT row lists DGT's coding breaks.
@@ -380,6 +382,21 @@ def test_the_catalan_files_artefacts_include_its_road_type_break() -> None:
         f"{int(roads.conventional_other_years.sum()):,} of the "
         f"{int(roads.crashes_other_years.sum()):,} crashes of the other years on the "
         f"{len(roads)} roads" in text
+    )
+    # And the coding of the road surface and the lighting, which the Catalan model's notes count.
+    coding = _table("sev_condition_coding").set_index(["check", "year"])
+    rain = coding.loc[severity_model.RAIN_CODED_DRY]
+    night = coding.loc[severity_model.NIGHT_CODED_DAY].sum()
+    city = coding.loc[severity_model.CITY_CODED_POOR]
+    assert (
+        f"D_SUPERFICIE codes as dry {rain.loc[:2011].crashes_coded_so.sum()} of the "
+        f"{rain.loc[:2011].crashes.sum()} interurban crashes in rain of 2010-2011 and "
+        f"{rain.loc[2012:].crashes_coded_so.sum()} of the {rain.loc[2012:].crashes.sum()} of "
+        f"2012-2023; D_LLUMINOSITAT codes as daylight {night.crashes_coded_so} of the "
+        f"{night.crashes:,} crashes from 01:00 to 04:59, and as poorly lit none of the "
+        f"{city.loc[:2016].crashes.sum()} night crashes on Barcelona city's lit streets of "
+        f"2010-2016 and {city.loc[2017:].crashes_coded_so.sum()} of the "
+        f"{city.loc[2017:].crashes.sum()} of 2017-2023 (see `sev_condition_coding`)" in text
     )
 
 
@@ -701,6 +718,14 @@ def test_the_dgt_artefacts_name_the_outcome_recording_and_the_coding_breaks() ->
     assert (
         "the Basque records hold far fewer crashes in towns in 2025, part of the fall in their "
         "recording, which is not read as a change in safety" in answer
+    )
+    # The years the last records' crashes on urban crossings are read against are named.
+    falls = dgt_coding.urban_crossing_falls(_table("dgt_audit_recodings")).set_index("year")
+    against = source_profile._in_years(pd.Series(falls.reference.iloc[-1]))
+    assert falls.flagged.iloc[-1] and against == "2020, 2021, 2022, 2023 and 2024"
+    assert (
+        f"code far fewer crashes on numbered roads as on urban crossings than in {against}, name no "
+        "road for more of their interurban crashes" in answer
     )
     assert "caveated" not in answer
     # The Basque Country's middle years differ from both sides, and the city-years that fill a

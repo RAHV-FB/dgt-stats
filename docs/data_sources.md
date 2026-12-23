@@ -1129,10 +1129,11 @@ enters a result.
 - **Speed**: officers marked a speed infraction as an influence on the crash and its severity, or
   named inappropriate speed as a determining factor. Either way it is the officer's opinion (2018
   annual report, p. 64, note 2, which adds that before 2014 only the second could be recorded).
-- **Distraction**: officers recorded at least one of ten circumstances (using a telephone, a
-  hands-free set, a navigator, or a radio, video or headphones; smoking; doing something else while
-  driving; dealing with the occupants; an earlier accident; looking at the surroundings; being lost
-  in thought) or named distracted or inattentive driving as a factor (distraction report, p. 50).
+- **Distraction**: officers recorded a circumstance such as using a telephone, a hands-free set, a
+  navigator, or a radio, video or headphones; smoking; doing something else while driving; dealing
+  with the occupants; an earlier accident; looking at the surroundings; or being lost in thought
+  (the report opens its list with "Entre ellas se incluyen", "among them are"), or named distracted
+  or inattentive driving as a factor (distraction report, p. 50).
 - **Alcohol**: every driver involved was tested and at least one tested positive. A crash with an
   untested driver is never counted, so the share of crashes with alcohol recorded moves with testing
   as well as with drinking (the note under the table of factors in every annual report from 2018 to
@@ -1145,10 +1146,12 @@ series there; the reports for 2014 to 2017 were not checked.
 The speed series stop in 2023 with that report. DGT's annual reports for 2024 and 2025 give
 consolidated 30-day counts, for the same regions and on all roads together, of the crashes with
 speed, distraction and alcohol recorded (Table 50, p. 122 and p. 114), and the share of interurban
-crashes with each factor in whole per cent (Gráfico 86, p. 123 and p. 115). They give the fatal
-crashes among them, not the deaths, and no split by type of road, so they extend neither the ratios
-nor the shares by kind of road. They are cited as context only: they are not archived and no figure
-from them enters a result.
+crashes with each factor in whole per cent (for alcohol, of the crashes whose drivers were all
+tested; Gráfico 86, p. 123 and p. 115). DGT's erratum to the 2024 report corrects the crashes with
+alcohol of its Table 50 from 3,609 to 3,630. The reports give the fatal crashes among them, not the
+deaths, and no split by type of road, so they extend neither the ratios nor the shares by kind of
+road. They are cited as context only: they are not archived and no figure from them enters a
+result.
 
 DGT's provisional report on conventional roads for 2025 is cited as context only too. Its Table 10
 gives the deaths on conventional roads outside Cataluña and País Vasco, at 24 hours, by the speed
@@ -1169,7 +1172,9 @@ extended with it (`factors.py`, `PROVISIONAL_SPEED_YEAR`).
 - DGT, Observatorio Nacional de Seguridad Vial, *Principales cifras de la siniestralidad vial. Año
   2024*, 24 October 2025:
   <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Principales_Cifras_Siniestralidad/INF_ANUAL_2024_v4_FINAL.pdf>.
-  Table 50, p. 122; Gráfico 86, p. 123.
+  Table 50, p. 122; Gráfico 86, p. 123. Its erratum, *Fe de erratas – Tablas actualizadas*, first
+  edition, 2026:
+  <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Principales_Cifras_Siniestralidad/FE-DE-ERRATAS-CORRECCION-DROGAS-Y-F-CONCURRENTES_v1.pdf>.
 - DGT, Observatorio Nacional de Seguridad Vial, *Principales cifras de la siniestralidad vial 2025*,
   October 2026:
   <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Principales_Cifras_Siniestralidad/INF_ANUAL_2025_v2_FINAL.pdf>.

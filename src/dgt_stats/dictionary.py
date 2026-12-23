@@ -651,9 +651,9 @@ _SEX_YEARS = _span(min(driver_risk.SEX_POOL_YEARS), max(driver_risk.SEX_POOL_YEA
 # Whom the counts of drivers by sex and age hold (driver_risk.driver_counts_by_sex), and what the
 # intervals of their rates and ratios allow for.
 _SEX_COUNTED = (
-    "Drivers whose sex or age is not recorded are left out; foreign and unlicensed drivers count "
-    "among the drivers involved and killed. The intervals allow for chance in the counts only, not "
-    "for differences between the years pooled."
+    "Drivers whose sex or age is not recorded are left out; drivers with a foreign licence or none "
+    "count among the drivers involved and killed. The intervals allow for chance in the counts "
+    "only, not for differences between the years pooled."
 )
 _DRIVER_SCOPE = (
     f"motor (drivers of motor vehicles: {driver_risk.MOTOR_SCOPE}; cyclists, riders of personal "
@@ -1653,7 +1653,7 @@ TABLES: dict[str, Table] = {
         f"Measures that need no kilometres, for private-car drivers in Spain in {_RISK_YEAR}: "
         "drivers killed within 30 days per 1,000 involved in an injury crash, and drivers "
         "involved per 1,000 B-licence holders. Drivers whose age is not recorded are left out; "
-        "foreign and unlicensed drivers count among those involved. One row per age group.",
+        "drivers with a foreign licence or none count among those involved. One row per age group.",
         ("dgt",),
         {
             "group": "Driver age group. The rows overlap: 65+ is 65-74 and 75+ together. The "

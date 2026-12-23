@@ -356,6 +356,22 @@ def test_a_crash_outside_the_day_and_hour_cells_stops_the_comparison(
 
 
 @pytestmark_data
+def test_only_the_speed_report_s_years_enter_the_day_and_hour_cells(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    records = factors._scoped_crashes(["ANYO", "zone", "DIA_SEMANA", "HORA", "n_deaths"])
+    cells = factors.time_of_week_cells()
+    years = factors.report_totals().year
+    # Records of a year before the report's first and of one after its last change no cell.
+    outside = [
+        records[records.HORA == 3].assign(ANYO=y) for y in (years.min() - 1, years.max() + 1)
+    ]
+    changed = pd.concat([records, *outside], ignore_index=True)
+    monkeypatch.setattr(factors, "_scoped_crashes", lambda columns: changed)
+    pd.testing.assert_frame_equal(factors.time_of_week_cells(), cells)
+
+
+@pytestmark_data
 def test_urban_zone_parts_add_up_to_the_pooled_urban_row() -> None:
     parts = factors.urban_zone_parts().set_index("code")
     assert set(parts.index) == set(factors.URBAN_PARTS)

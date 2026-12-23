@@ -23,7 +23,7 @@ import calendar
 import numpy as np
 import pandas as pd
 
-from dgt_stats import dgt_coding, dgt_places, features, io_population, regions
+from dgt_stats import dgt_coding, dgt_places, features, io_population, regions, severity_model
 from dgt_stats.microdata import catalonia, sources
 from dgt_stats.microdata.descriptive import WHOLE_ROAD_SHARE
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROCESSED_DATA_DIR, TABLES_DIR
@@ -324,7 +324,8 @@ def _dgt_artefacts() -> str:
             f"; in {latest} the Catalan provinces code State roads as another owner's and "
             "Barcelona's ring roads as urban crossings, "
             + (
-                "code far fewer crashes on numbered roads as on urban crossings, "
+                "code far fewer crashes on numbered roads as on urban crossings than in "
+                f"{_in_years(pd.Series(crossings.loc[latest, 'reference']))}, "
                 if bool(crossings.loc[latest, "flagged"])
                 else ""
             )
@@ -597,6 +598,45 @@ def _road_type_break(frame: pd.DataFrame) -> str:
     )
 
 
+def _condition_break() -> str:
+    """The road surface and the lighting, which the file codes in ways that change from one year to
+    another or that the rest of the record contradicts, counted on the file
+    (``severity_model.condition_coding``)."""
+    coding = severity_model.condition_coding().set_index(["check", "year"])
+    rain, night, city = (
+        coding.loc[check]
+        for check in (
+            severity_model.RAIN_CODED_DRY,
+            severity_model.NIGHT_CODED_DAY,
+            severity_model.CITY_CODED_POOR,
+        )
+    )
+    dry_from = int((rain.crashes_coded_so > 0.5 * rain.crashes).idxmax())
+    poor_from = int((city.crashes_coded_so > 0).idxmax())
+    wet, dry = rain.loc[: dry_from - 1].sum(), rain.loc[dry_from:].sum()
+    lit, poor = city.loc[: poor_from - 1].sum(), city.loc[poor_from:].sum()
+    if not (
+        0 < wet.crashes
+        and wet.crashes_coded_so < 0.05 * wet.crashes
+        and dry.crashes_coded_so > 0.8 * dry.crashes
+        and 0 < lit.crashes
+        and poor.crashes_coded_so > 0.8 * poor.crashes
+        and night.crashes_coded_so.sum() > 0
+    ):
+        raise ValueError("the Catalan file codes surfaces or lighting otherwise: review its text")
+    first, last = int(coding.index.get_level_values("year").min()), int(rain.index.max())
+    return (
+        "D_SUPERFICIE codes as dry "
+        f"{wet.crashes_coded_so} of the {wet.crashes:,} interurban crashes in rain of "
+        f"{first}-{dry_from - 1} and {dry.crashes_coded_so:,} of the {dry.crashes:,} of "
+        f"{dry_from}-{last}; D_LLUMINOSITAT codes as daylight "
+        f"{night.crashes_coded_so.sum():,} of the {night.crashes.sum():,} crashes from 01:00 to "
+        f"04:59, and as poorly lit none of the {lit.crashes:,} night crashes on Barcelona city's "
+        f"lit streets of {first}-{poor_from - 1} and {poor.crashes_coded_so:,} of the "
+        f"{poor.crashes:,} of {poor_from}-{last} (see `sev_condition_coding`)"
+    )
+
+
 def catalonia_file() -> list[tuple[str, str, str]]:
     frame = pd.read_parquet(
         PROCESSED_DATA_DIR / "catalonia_severe_crashes.parquet",
@@ -680,7 +720,11 @@ def catalonia_file() -> list[tuple[str, str, str]]:
             "measured",
         ),
         ("identifiers", "none; no person or vehicle rows", "file"),
-        ("known recording artefacts", f"{artefact_text}; {_road_type_break(frame)}", "measured"),
+        (
+            "known recording artefacts",
+            f"{artefact_text}; {_road_type_break(frame)}; {_condition_break()}",
+            "measured",
+        ),
         (
             "used for",
             "the fatal shares by circumstance, and the crashes with a death or serious injury "

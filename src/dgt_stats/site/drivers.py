@@ -1176,9 +1176,10 @@ def page_drivers(captions: dict[str, str]) -> str:
         "Exposure here is distance: per hour at the wheel the ratios would differ, as the minutes "
         "driven per kilometre, estimated from the Barcelona-area survey, differ by age and sex. "
         "The kilometres by age and sex share out DGT's kilometre totals, which DGT describes as "
-        "valid only in aggregate. The crash counts include foreign and unlicensed drivers. Every "
-        f"rate leaves out the drivers whose age is not recorded ({_fmt_pct(f.unknown_share)} of "
-        f"those involved in {YEAR}) and the {f.under_18} under 18, who cannot hold a car licence."
+        "valid only in aggregate. The crash counts include drivers with a foreign licence or none, "
+        "who are not among the licence holders. Every rate leaves out the drivers whose age is not "
+        f"recorded ({_fmt_pct(f.unknown_share)} of those involved in {YEAR}) and the "
+        f"{f.under_18} under 18, who cannot hold a car licence."
     )
     body += downloads(
         [
@@ -1232,11 +1233,15 @@ def _share_table(f: SimpleNamespace) -> str:
     )
 
 
+# The parts of DGT's kilometres, as the coverage table names them. The share of the weekends and
+# holidays rests on an assumption, which their row states.
 COVERAGE_LABELS = {
     "working days": "Working days, as the survey measures them",
     "professionals' work driving": "Work trips of people who drive for a living (counted, not described)",
     "regional level": "More driving per resident in Spain than in the province",
-    "non-working days": "Weekends and public holidays",
+    "non-working days": "Weekends and public holidays (each day taken as "
+    f"{_fmt_pct(national.NON_WORKING_RATIOS[0], 0)} to "
+    f"{_fmt_pct(national.NON_WORKING_RATIOS[1], 0)} of a working day's driving)",
     "months outside the fieldwork": "Months outside the survey's fieldwork",
     "remainder (not explained)": "Not explained by any part above",
 }
@@ -1279,9 +1284,8 @@ def _coverage_table(f: SimpleNamespace) -> str:
     return table(
         pd.DataFrame(rows),
         f"What the {YEAR} DGT car kilometres less taxis and ride-hailing cars "
-        f"({_fmt_dec(total)} billion) are made of. Each part is given at the setting that "
-        "explains least and the one that explains most, and the parts are added in the order "
-        "shown.",
+        f"({_fmt_dec(total)} billion) are made of. Each part is given at the settings that "
+        "explain least and most; the parts are added in the order shown.",
         data=("risk_coverage", "the coverage of DGT's kilometres"),
     )
 

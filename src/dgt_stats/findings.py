@@ -266,7 +266,7 @@ def _road_classes() -> list[str]:
         "Which roads are deadliest per kilometre driven?",
         "Conventional roads, much more than motorways and autovías.",
         claims,
-        "urban streets, urban crossings and municipal roads are not compared.",
+        "urban streets and crossings, and roads of municipalities or other bodies, are left out.",
     )
 
 

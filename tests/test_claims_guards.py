@@ -23,7 +23,7 @@ import pytest
 from dgt_stats import figures, labels, policy, summaries
 from dgt_stats.microdata.common import wilson
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
-from dgt_stats.severity_model import AVERAGE_BASE, WORKED_EXAMPLES
+from dgt_stats.severity_model import AVERAGE_BASE, CITY_CODED_POOR, WORKED_EXAMPLES
 from dgt_stats.site import (
     PAGE_BUILDERS,
     components,
@@ -56,6 +56,7 @@ NEEDED = (
     "season_month_effects",
     "sev_calibration",
     "sev_choices",
+    "sev_condition_coding",
     "sev_contrasts",
     "sev_sensitivity",
     "sev_stability",
@@ -392,7 +393,34 @@ def test_catalonia_names_the_lighting_it_cannot_tell_from_the_lowest(
     ) in page
     mutate("cat_fatal_share", _fatal(LIGHT, "daylight, clear", 2_100))
     page = _text(regional.page_catalonia(captions))
-    assert "under adequate street lighting in 9.8%, the lowest. Head-on collisions" in page
+    assert "under adequate street lighting in 9.8%, the lowest. From 2017 the file codes" in page
+
+
+def test_catalonia_says_how_the_citys_lit_streets_are_coded(captions: dict[str, str]) -> None:
+    """The file codes Barcelona city's lit streets as adequately lit to 2016 and nearly always as
+    inadequately lit since, so the page gives the two shares without them, from the counts by
+    year and the shares of all the crashes."""
+    shares = _table("cat_fatal_share")
+    light = shares[shares.dimension == LIGHT].set_index("label")
+    coding = _table("sev_condition_coding").set_index("check")
+    city = coding.loc[CITY_CODED_POOR].set_index("year")
+    assert (city.loc[:2016].crashes_coded_so == 0).all()
+    assert city.loc[2017:].crashes_coded_so.sum() > 0.95 * city.loc[2017:].crashes.sum()
+    lit, poor = (light.loc[f"night, {kind} street lighting"] for kind in ("adequate", "inadequate"))
+    poor_fatal, poor_crashes = city.fatal_coded_so.sum(), city.crashes_coded_so.sum()
+    elsewhere = [
+        100
+        * (lit.events - city.fatal.sum() + poor_fatal)
+        / (lit.n - city.crashes.sum() + poor_crashes),
+        100 * (poor.events - poor_fatal) / (poor.n - poor_crashes),
+    ]
+    page = _text(regional.page_catalonia(captions))
+    assert (
+        "From 2017 the file codes nearly all night crashes on Barcelona city's lit streets as under "
+        "inadequate lighting, and none before (coding breaks); without those streets the shares are "
+        f"{elsewhere[0]:.1f}% under adequate lighting, still the lowest, and {elsewhere[1]:.1f}% "
+        f"rather than {100 * poor.share:.1f}% under inadequate lighting."
+    ) in page
 
 
 def test_the_model_page_gives_both_periods_and_both_log_losses(captions: dict[str, str]) -> None:

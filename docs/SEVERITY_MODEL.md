@@ -3,8 +3,8 @@
 A penalised logistic regression of whether a crash in Catalonia with a death or a serious injury
 was fatal. Code: `src/dgt_stats/severity_model.py` (specification, selection, fitting),
 `src/dgt_stats/severity_tests.py` (tests on crashes left out) and `src/dgt_stats/metrics.py`
-(scores). Run with `python scripts/severity_model.py` (about three minutes in CI); it reads the
-feature table written by `python scripts/microdata.py features` and writes
+(scores). Run with `python scripts/severity_model.py` (about three to four minutes in CI); it reads
+the feature table written by `python scripts/microdata.py features` and writes
 `reports/tables/sev_*.csv`. The results are on the site's "Catalan crash severity model" page
 (`severity-models.html`); this note gives the question, the data, the model, the evaluation and the
 limits.

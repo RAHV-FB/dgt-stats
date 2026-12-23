@@ -97,9 +97,6 @@ TREND_OUTCOMES = ("deaths_30d", "hospitalised_30d", "hospitalised_without_pmv_ot
 PMV = "VMP"
 OTHER_VEHICLES = "Otros"
 MOTORCYCLES = "Motocicletas"
-# The series' column for cyclists and TABLA 2.2's row for them.
-SERIES_BICYCLES = "Bicicletas"
-TABLE_BICYCLES = "Bicicleta"
 # Denominator key -> (exposure column, label, rate per this many units of exposure).
 DENOMINATORS: dict[str, tuple[str | None, str, float]] = {
     "count": (None, "Count, no denominator", 1.0),
@@ -166,12 +163,14 @@ def annual_outcomes() -> pd.DataFrame:
     # (``validate.check_series_road_users``): cyclists, so none of the riders counted apart below.
     victims = io_tables.read_table("tables_victims_by_mode")
     cyclists = victims[
-        (victims.unit_type == TABLE_BICYCLES)
+        (victims.unit_type == io_tables.TABLE_BICYCLES)
         & ~victims.is_total
         & victims.role.isin(["driver", "passenger"])
         & (victims.metric == "hospitalised_30d")
     ]
-    left_out = (cyclists.groupby("year").value.sum() - parts[SERIES_BICYCLES]).reindex(users.index)
+    left_out = (cyclists.groupby("year").value.sum() - parts[io_tables.SERIES_BICYCLES]).reindex(
+        users.index
+    )
     shortfall = users.TOTAL - parts.sum(axis=1)
     if not (np.isclose(shortfall, 0) | np.isclose(shortfall, left_out.fillna(np.inf))).all():
         raise ValueError("hospitalised drivers and passengers: the vehicle types do not add up")

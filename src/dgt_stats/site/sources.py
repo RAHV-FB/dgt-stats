@@ -543,6 +543,8 @@ def _audit() -> str:
     recoded_year = int(recodings.index.max())
     latest, earlier = recodings.loc[recoded_year], recodings.loc[: recoded_year - 1]
     crossing = dgt_coding.urban_crossing_falls(recodings.reset_index()).set_index("year")
+    # The years the latest records are read against: every year of the span the sentence gives.
+    crossing_before = [int(year) for year in crossing.loc[recoded_year, "reference"]]
     unnamed = recodings.catalan_interurban_unnamed / recodings.catalan_interurban_crashes
     _check(
         float(latest.catalan_state_road_coded_state)
@@ -558,14 +560,15 @@ def _audit() -> str:
         )
         and int(latest.rondes_read_interurban) > 0
         and bool(crossing.loc[recoded_year, "flagged"])
+        and crossing_before == list(range(crossing_before[0], recoded_year))
         and float(unnamed.loc[recoded_year]) > float(unnamed.loc[: recoded_year - 1].max())
         and 0.2 < float(latest.island_zero_mainland) / float(latest.mainland_crashes) < 0.3,
         "sources",
         "in the latest year, unlike every year before, the Catalan records code nearly all "
         "State-road crashes and most C-road deaths as another body's, Barcelona's rondes as urban "
-        "roads and far fewer crashes on numbered roads as on urban crossings, and name no road for "
-        "a larger share of their interurban crashes, and about a quarter of crashes outside the "
-        "island provinces carry the island code 0",
+        "roads and, set against each of the years just before, far fewer crashes on numbered roads "
+        "as on urban crossings, and name no road for a larger share of their interurban crashes, "
+        "and about a quarter of crashes outside the island provinces carry the island code 0",
     )
     # The fields the Catalan provinces' national records fill in according to the outcome, which
     # the association analysis leaves unread there (its technical notes give the evidence).
@@ -813,8 +816,9 @@ def _audit() -> str:
         '(<a href="data.html#coding-breaks">coding breaks</a>). In '
         f"{recoded_year} the Catalan records code nearly all crashes on the State's roads, and "
         "most deaths on the Generalitat's, as on another body's roads, Barcelona's ring roads as "
-        "urban roads and far fewer crashes on numbered roads as on urban crossings, name no road "
-        "for more of their interurban crashes, and hold "
+        "urban roads and far fewer crashes on numbered roads as on urban crossings than in "
+        f"{crossing_before[0]}–{crossing_before[-1]}, name no road for more of their interurban "
+        "crashes, and hold "
         f"{_fmt_int(placeholders)} records whose one victim died after the first day, with "
         "placeholders for the crash's circumstances, which count as deaths and not as crashes; "
         + (
