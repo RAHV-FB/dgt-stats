@@ -187,6 +187,12 @@ CHECKS: list[Case] = [
         [("validation", lambda v: v.assign(passed=v.index > 0))],
         "every check passes",
     ),
+    # Without one of the four families the sentence would still name it, beside a lower count.
+    (
+        data._checks,
+        [("validation", lambda v: v[v.check != "driver_deaths"])],
+        "the driver census and the yearbook's driver tables have checks of their own",
+    ),
     (
         data._checks,
         [("risk_km_crosscheck", lambda k: k[k.year != 2023])],

@@ -4070,6 +4070,42 @@ def test_every_page_with_a_rate_per_resident_or_licence_holder_says_whom_it_coun
     )
 
 
+# Words that can follow "per 100,000" without saying of what.
+NO_UNIT = frozenset(
+    "a after against among and are as at but by during for from in into is of on or over since "
+    "than that the to was were when where while with within without".split()
+)
+
+
+def _rates_without_a_unit(text: str) -> list[str]:
+    """The rates of a text per a round number of nothing named, as “per 100,000 in 2022” is."""
+    rates = re.finditer(
+        r"\bper\s(?:[\d,]*\d|hundred|thousand|million|billion)(?:\s(?:thousand|million|billion))?\b"
+        r"(?:\s([^\W\d]\w*))?",
+        text,
+    )
+    return [rate.group() for rate in rates if (rate[1] or "").lower() in NO_UNIT | {""}]
+
+
+def test_every_rate_names_its_denominator(built: Path) -> None:
+    """The README and the methods document say that every rate does. A rate per a round number says
+    of what, on the pages, in their figures and the tools' data, in the findings and in the
+    documents. The crash explorer's script is left out: its table heads a column “Fatal per 100”
+    beside the injury crashes, under a chart whose axis names them."""
+    drawn = [*built.glob("*.html"), *(built / "figures").rglob("*.svg")]
+    written = [PROJECT_ROOT / "README.md", *PROJECT_ROOT.glob("[!.]*/*.md")]
+    texts = {path: components.html.unescape(_visible(path.read_text("utf-8"))) for path in drawn}
+    for path in [*(built / "tools").glob("*.json"), *written]:
+        texts[path] = " ".join(path.read_text(encoding="utf-8").split())
+    for document in ("README.md", "docs/methodology.md"):
+        assert "Every rate names its denominator" in texts[PROJECT_ROOT / document], document
+    for path, text in texts.items():
+        assert not _rates_without_a_unit(text), path
+    # The rule itself, on the sentence of the findings that broke it.
+    assert _rates_without_a_unit("Vehicles in fatal crashes per 100,000 in 2022: buses 73.0")
+    assert not _rates_without_a_unit("Vehicles in fatal crashes per 100,000 vehicles in 2022")
+
+
 def test_the_pages_say_how_dgt_estimated_the_later_deaths_until_it_counted_them(
     built: Path,
 ) -> None:
