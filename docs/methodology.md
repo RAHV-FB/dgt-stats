@@ -593,8 +593,9 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   DGT says the 2024 one used a different method, which changed some values, and the 2025 one follows
   that method but fits its models to the 2025 inspections, with other variables in the model of
   every vehicle type but cars, whose model keeps the 2024 variables (a refit). They are not one
-  series: only the estimates of 2022 and 2023 share an approach, and the 2023 exercise refitted the
-  models with some variables changed ([`data_sources.md`](data_sources.md)).
+  series, and this study compares only 2022 with 2023: the 2023 exercise followed the approach of
+  2022, though it refitted the models with some variables changed
+  ([`data_sources.md`](data_sources.md)).
 - No national source gives kilometres by driver age, so they are estimated here from regional
   travel surveys and carried to Spain, and the public EMEF files stop at 65 and over. Rates per
   kilometre also take distance as the measure of exposure; time behind the wheel is an alternative,
