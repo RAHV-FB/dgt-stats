@@ -348,10 +348,11 @@ for car drivers and per holder of a licence of any class for all motor-vehicle d
 cars, taxis and ride-hailing cars, motorcycles, mopeds, quadricycles, vans, trucks, buses, tractors
 and other machinery, and vehicles DGT leaves unclassified; men are compared with women both crude
 and at equal age (Mantel-Haenszel over age bands). The intervals of those ratios allow for chance in
-the counts only. Involvement per licence holder differs by more than that between the pooled years,
-so its ratio is given with the lowest and the highest year's. Per kilometre, the survey's kilometres
-are split by sex, and the range for men against women varies only the regional profile. Deaths once
-involved by age are also compared between drivers of the same sex.
+the counts only. For car drivers aged 18 and over, the ratio of involvement per licence holder
+differs between the pooled years by more than that, crude and at equal age, so it is given with the
+lowest and the highest year's. Per kilometre, the survey's kilometres are split by sex, and the
+range for men against women varies only the regional profile. Deaths once involved by age are also
+compared between drivers of the same sex.
 
 **Vehicles** ([Vehicles](https://rahv-fb.github.io/dgt-stats/vehicles.html), `vehicles.py`). A 2022
 cross-section. Vehicles involved in injury and fatal crashes, and occupants killed, are divided by

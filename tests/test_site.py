@@ -1068,8 +1068,9 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert (
         "Every rate leaves out the drivers whose age is not recorded "
         f"({components._fmt_pct(numerator.unknown_share.iloc[0])} of those involved in "
-        f"{national.YEAR}) and the {numerator.loc[national.UNDER_18, 'involved']:.0f} under 18, "
-        "who cannot hold a car licence."
+        f"{national.YEAR}) and those under 18 "
+        f"({numerator.loc[national.UNDER_18, 'involved']:.0f} in {national.YEAR}), who cannot hold "
+        "a car licence."
     ) in body
     assert 'src="figures/a3_sex_ratios.svg"' in sexes
     # About a dozen tables are offered for download, among them the ones behind the comparison of

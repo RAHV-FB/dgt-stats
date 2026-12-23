@@ -1178,7 +1178,8 @@ def page_drivers(captions: dict[str, str]) -> str:
         "The kilometres by age and sex share out DGT's kilometre totals, which DGT describes as "
         "valid only in aggregate. The crash counts include foreign and unlicensed drivers. Every "
         f"rate leaves out the drivers whose age is not recorded ({_fmt_pct(f.unknown_share)} of "
-        f"those involved in {YEAR}) and the {f.under_18} under 18, who cannot hold a car licence."
+        f"those involved in {YEAR}) and those under 18 ({f.under_18} in {YEAR}), who cannot hold "
+        "a car licence."
     )
     body += downloads(
         [
