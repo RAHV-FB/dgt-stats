@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -41,7 +42,26 @@ def test_sex_rates_leave_out_unlicensed_modes_and_add_up() -> None:
         <= rates.xs("motor", level="scope").drivers_involved
     ).all()
     assert not driver_risk._in_scope(pd.Series(["Bicicleta", "VMP", "BICICLETA"]), "motor").any()
-    assert driver_risk._in_scope(pd.Series(["Motocicleta", "Turismo sin remolque"]), "motor").all()
+    motor = pd.Series(["Motocicleta", "Turismo sin remolque", "Otro vehículo"])
+    assert driver_risk._in_scope(motor, "motor").all()
+    assert driver_risk._in_scope(motor, "car").tolist() == [False, True, False]
+
+
+def test_every_vehicle_type_of_the_driver_tables_is_motor_or_not() -> None:
+    # The scope of "all motor-vehicle drivers" is a list of types, so a type DGT adds, or prints in
+    # another spelling, is placed by someone before its drivers count, or do not, in either scope.
+    assert not driver_risk.MOTOR_TYPES & driver_risk.NOT_MOTOR
+    printed = {
+        str(name).casefold()
+        for table in ("tables_driver_victims", "tables_drivers_involved")
+        for name in io_tables.read_table(table).vehicle_type.unique()
+    }
+    assert printed <= driver_risk.MOTOR_TYPES | driver_risk.NOT_MOTOR
+    assert {name.casefold() for name in driver_risk.PRIVATE_CAR_TYPES} <= driver_risk.MOTOR_TYPES
+    new = pd.Series(["Turismo sin remolque", "Dron de pasajeros"])
+    for scope in driver_risk.VEHICLE_SCOPES:
+        with pytest.raises(ValueError, match=r"neither motor nor not: \['dron de pasajeros'\]"):
+            driver_risk._in_scope(new, scope)
 
 
 def test_sex_ratios_separate_crashing_from_dying() -> None:
@@ -52,6 +72,45 @@ def test_sex_ratios_separate_crashing_from_dying() -> None:
     # Deaths per licence holder are involvement per licence holder times fatality once involved.
     assert deaths.ratio == pytest.approx(involved.ratio * fatality.ratio, rel=1e-9)
     assert fatality.low > 1 and involved.low > 1
+
+
+def test_involvement_per_licence_holder_carries_the_spread_of_its_years() -> None:
+    ratios = driver_risk.sex_ratios()
+    yearly = ["ratio_lowest_year", "ratio_highest_year", "dispersion", "homogeneity_p"]
+    at_equal_age = [
+        "age_adjusted_lowest_year",
+        "age_adjusted_highest_year",
+        "age_adjusted_dispersion",
+        "age_adjusted_homogeneity_p",
+    ]
+    measured = ratios.measure == driver_risk.YEARLY_MEASURE
+    adult = ratios.band == driver_risk.ADULT_BAND
+    for column in (*yearly, "df"):
+        assert (ratios[column].notna() == measured).all(), column
+    for column in at_equal_age:
+        assert (ratios[column].notna() == (measured & adult)).all(), column
+    assert set(ratios.df.dropna()) == {len(driver_risk.SEX_POOL_YEARS) - 1}
+    # The lowest and the highest are those of the single years' own ratios, which carry no spread.
+    keys = ["scope", "band", "measure"]
+    single = [driver_risk.sex_ratios((year,)) for year in driver_risk.SEX_POOL_YEARS]
+    assert all(table[[*yearly, *at_equal_age, "df"]].isna().all(axis=None) for table in single)
+    years = pd.concat([table.set_index(keys) for table in single], axis=1, keys=range(len(single)))
+    pooled = ratios.set_index(keys)[measured.to_numpy()]
+    for of, lowest, highest in (
+        ("ratio", *yearly[:2]),
+        ("ratio_age_adjusted", *at_equal_age[:2]),
+    ):
+        own = years.xs(of, axis=1, level=1).loc[pooled.index]
+        assert np.allclose(own.min(axis=1), pooled[lowest], equal_nan=True)
+        assert np.allclose(own.max(axis=1), pooled[highest], equal_nan=True)
+    # Cars at 18 and over: 1.414, 1.422 and 1.473 in the three years, far more apart than chance in
+    # the counts, and 1.464, 1.466 and 1.510 at equal age.
+    car = pooled.loc[("car", driver_risk.ADULT_BAND, driver_risk.YEARLY_MEASURE)]
+    assert car[yearly[:3]].tolist() == pytest.approx([1.414, 1.473, 10.78], abs=5e-3)
+    assert car[at_equal_age[:3]].tolist() == pytest.approx([1.464, 1.510, 6.59], abs=5e-3)
+    assert car.homogeneity_p < 1e-4 and car.age_adjusted_homogeneity_p < 0.01
+    # None of the three yearly ratios lies inside the interval of the pooled counts alone.
+    assert car.ratio_lowest_year < car.low and car.ratio_highest_year > car.high
 
 
 # NUM_PERMISOS_B of each census text file read for car-licence holders (those after the census

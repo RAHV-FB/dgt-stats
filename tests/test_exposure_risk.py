@@ -111,9 +111,11 @@ def test_numerator_covers_every_private_car_driver_once() -> None:
     counts = national.drivers_involved().set_index("group")
     table = io_tables.read_table("tables_drivers_involved")
     cars = table[(table.year == national.YEAR) & table.vehicle_type.isin(national.PRIVATE_CARS)]
-    under_15 = cars[cars.band == "0-14"].value.sum()
-    covered = counts.loc[[*national.GROUPS, "15-17", "unknown"], "involved"].sum()
-    assert covered + under_15 == pytest.approx(cars.value.sum())
+    # The drivers left out of every rate have rows of their own: 51 aged 15-17, one of them killed,
+    # and 3 under 15 in 2025, and those of unrecorded age.
+    covered = counts.loc[[*national.GROUPS, *national.LEFT_OUT_BANDS], "involved"].sum()
+    assert covered == cars.value.sum()
+    assert counts.loc[national.UNDER_18, ["involved", "killed"]].tolist() == [51 + 3, 1]
     assert (
         counts.loc["65+", "involved"]
         == counts.loc["65-74", "involved"] + counts.loc["75+", "involved"]

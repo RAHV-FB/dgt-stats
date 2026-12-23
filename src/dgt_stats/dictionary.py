@@ -576,10 +576,17 @@ _TREND_READING_COLUMNS = {
     "trend_annual_change": "The trend's change per year (−0.02 = −2% a year).",
 }
 _SEX_YEARS = _span(min(driver_risk.SEX_POOL_YEARS), max(driver_risk.SEX_POOL_YEARS))
-# Whom the counts of drivers by sex and age hold (driver_risk.driver_counts_by_sex).
+# Whom the counts of drivers by sex and age hold (driver_risk.driver_counts_by_sex), and what the
+# intervals of their rates and ratios allow for.
 _SEX_COUNTED = (
     "Drivers whose sex or age is not recorded are left out; foreign and unlicensed drivers count "
-    "among the drivers involved and killed."
+    "among the drivers involved and killed. The intervals allow for chance in the counts only, not "
+    "for differences between the years pooled."
+)
+_DRIVER_SCOPE = (
+    f"motor (drivers of motor vehicles: {driver_risk.MOTOR_SCOPE}; cyclists, riders of personal "
+    "mobility vehicles, and drivers of trams, trains and unknown vehicles left out) or car "
+    "(private cars; taxis and ride-hailing cars left out)."
 )
 _PROFILE_YEARS = _years(seasonality.PROFILE_YEARS)
 _LOCKDOWN_BASE = _years(seasonality.LOCKDOWN_BASELINE)
@@ -907,7 +914,8 @@ TABLES: dict[str, Table] = {
         f"{risk_trends.BASE_YEAR}, with the change against {risk_trends.BASE_YEAR}. One row per "
         "outcome, denominator and year. The pages judge a change by the interval that allows "
         "for an ordinary year's variation (ratio_low_yty, ratio_high_yty); the Poisson intervals "
-        "allow for chance alone, which the counts exceed.",
+        f"allow for chance alone, which the counts exceed. In the rows of {risk_trends.BASE_YEAR}, "
+        "which compare the year with itself, the ratio and both its intervals are 1.",
         ("dgt", "ine", "cores"),
         {
             "outcome": _RISK_OUTCOMES,
@@ -1502,8 +1510,11 @@ TABLES: dict[str, Table] = {
             **_bounds("ratio", "ratio", CROSSED),
             "range_min": "Lowest ratio under the alternative assumptions.",
             "range_max": "Highest ratio under the alternative assumptions.",
-            "range_min_from": "The assumptions that give range_min.",
-            "range_max_from": "The assumptions that give range_max.",
+            "range_min_from": "The assumptions that give range_min. For men to women, whose range "
+            "varies the regional profile alone, it says only that another profile gives it: "
+            "risk_sex_per_km_by_age has the ratio under each profile.",
+            "range_max_from": "The assumptions that give range_max; for men to women as for "
+            "range_min_from.",
         },
     ),
     "risk_national_numerator": Table(
@@ -1512,8 +1523,8 @@ TABLES: dict[str, Table] = {
         "left out. One row per group.",
         ("dgt",),
         {
-            "group": "Driver age group, 15-17 (left out of the rates) or unknown (age not "
-            "recorded).",
+            "group": f"Driver age group, or a row left out of every rate: {national.UNDER_18} "
+            "(who cannot hold a car licence) or unknown (age not recorded).",
             "involved": "Drivers involved in injury crashes.",
             "killed": "Drivers killed within 30 days.",
             "unknown_share": "involved on the unknown row ÷ involved on that row and the four "
@@ -1801,8 +1812,7 @@ TABLES: dict[str, Table] = {
         "band and measure.",
         ("dgt",),
         {
-            "scope": "motor (drivers of motor vehicles) or car (private cars; taxis and "
-            "ride-hailing cars left out).",
+            "scope": _DRIVER_SCOPE,
             "scope_label": "The scope in words.",
             "band": "Age band key (18+ for all adults).",
             "band_label": "The age band in words.",
@@ -1820,6 +1830,28 @@ TABLES: dict[str, Table] = {
                 "ratio_age_adjusted (empty in the band rows)",
                 Interval("95% log-normal interval", "Greenland and Robins's variance"),
             ),
+            **_empty_on(
+                "the rows of deaths",
+                {
+                    "ratio_lowest_year": "The lowest of the pooled years' own ratios.",
+                    "ratio_highest_year": "The highest of the pooled years' own ratios.",
+                    "dispersion": "How far those ratios scatter, relative to chance in the counts "
+                    "(about 1 where chance accounts for it): Cochran's Q of their logarithms ÷ df.",
+                    "homogeneity_p": "p-value of that Q as a test of one ratio for every year.",
+                },
+            ),
+            **_empty_on(
+                "the rows of deaths and on the band rows",
+                {
+                    "age_adjusted_lowest_year": "ratio_lowest_year at equal age.",
+                    "age_adjusted_highest_year": "ratio_highest_year at equal age.",
+                    "age_adjusted_dispersion": "dispersion at equal age.",
+                    "age_adjusted_homogeneity_p": "homogeneity_p at equal age.",
+                },
+            ),
+            **_empty_on(
+                "the rows of deaths", {"df": "Degrees of freedom of the Q: the years pooled − 1."}
+            ),
         },
     ),
     "drivers_sex_rates": Table(
@@ -1829,8 +1861,7 @@ TABLES: dict[str, Table] = {
         f"vehicles) and against drivers involved. {_SEX_COUNTED} One row per scope, sex and band.",
         ("dgt",),
         {
-            "scope": "motor (drivers of motor vehicles) or car (private cars; taxis and "
-            "ride-hailing cars left out).",
+            "scope": _DRIVER_SCOPE,
             "scope_label": "The scope in words.",
             "sex": "male or female.",
             "band": "Age band key (18+ for all adults).",

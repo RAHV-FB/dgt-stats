@@ -6,7 +6,7 @@ ride-hailing cars excluded). Unit: the driver involved in an injury crash.
 
 Two kinds of result are kept apart. Rates per licence holder and deaths per 1,000 drivers
 involved are observed: counts of drivers in DGT's crash records over licence holders or over the
-drivers involved, with 95% intervals for chance variation in the counts. Rates per kilometre are
+drivers involved, with 95% intervals for chance in the counts alone. Rates per kilometre are
 estimates: DGT records no distance by the driver's age, so the kilometres come from travel
 surveys (the average of the Barcelona and Madrid age profiles). Each is shown as the drivers page
 shows it (``risk_national_ranges``, formatted by :func:`dgt_stats.site.numbers.per_km_ratio`):
@@ -665,7 +665,8 @@ def page_driver_risk(captions: dict[str, str]) -> str:
         "of men to women at 18 and over is given crude and at equal age, which compares them "
         "within each age group.</p>"
         "<p>Rates per licence holder and per driver involved are observed counts, with 95% "
-        "intervals for chance variation; 65 and over includes 65–74 and 75 and over, and the "
+        "intervals that allow for chance in the counts only, not for differences between years; "
+        "65 and over includes 65–74 and 75 and over, and the "
         "intervals of its comparisons with them allow for the drivers counted in both. Rates per "
         "kilometre are estimates: the kilometres driven by each age come from travel surveys. "
         "Each age group's rate per kilometre, as a ratio to that of drivers aged 45–64, is shown "

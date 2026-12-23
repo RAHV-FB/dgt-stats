@@ -159,13 +159,14 @@ in 2025 than in 2024, a step that mixes it with the refit to another year's insp
 survey covers, carry that uncertainty.
 
 The numerator is DGT's count of private-car drivers involved in injury crashes in 2025 and of those
-killed within 30 days, by age band (`risk_national_numerator`). Drivers of unrecorded age are left
-out of every rate, and the ratios assume their ages follow the recorded mix. Many of them left the
-scene, far more than of the drivers of recorded age, and those of recorded age who fled were
-younger than the drivers involved: in 2025, 67% of them were under 45, against 54% of those
-involved, a difference Fisher's exact test of those who fled against the others puts at p < 0.001
-(DGT table 4.4, all vehicle types; `risk_fled_drivers`). So the ratio at 18-29 may be slightly
-understated on that account; the ranges place all of them in one group in turn.
+killed within 30 days, by age band (`risk_national_numerator`). Two groups are left out of every
+rate: the few dozen drivers under 18, who cannot hold a car licence, and those of unrecorded age,
+whose ages the ratios assume to follow the recorded mix. Many of the second group left the scene,
+far more than of the drivers of recorded age, and those of recorded age who fled were younger than
+the drivers involved: in 2025, 67% of them were under 45, against 54% of those involved, a
+difference Fisher's exact test of those who fled against the others puts at p < 0.001 (DGT table
+4.4, all vehicle types; `risk_fled_drivers`). So the ratio at 18-29 may be slightly understated on
+that account; the ranges place all of them in one group in turn.
 
 The EMEF's youngest group is 16-29 while drivers must be 18, so the group is matched to drivers aged
 18-29 and the tables name it by its drivers.

@@ -31,8 +31,8 @@ the two surveys. Every other profile is an alternative in the ranges
 and U), private cars with and without trailer; drivers of public-service cars (taxi and
 ride-hailing) are left out to match the denominator. The EMEF group 16-29 is matched to drivers
 aged 18-29: residents aged 16 and 17 count in its population but cannot hold a car licence, and the
-few dozen drivers aged 15-17 in the tables are left out. Drivers of unrecorded age (about 2% of
-those involved, ``unknown_share`` in ``risk_national_numerator``) are left out of every rate; the
+few dozen drivers under 18 in the tables are left out of every rate. So are the drivers of
+unrecorded age (about 2% of those involved, ``unknown_share`` in ``risk_national_numerator``); the
 ratios between ages are unchanged by that only if their ages follow the recorded mix, and many of
 them left the scene (:func:`fled_drivers`).
 
@@ -102,6 +102,13 @@ NUMERATOR_BANDS: dict[str, tuple[str, ...]] = {
     "65+": ("65-69", "70-74", "75+"),
     "65-74": ("65-69", "70-74"),
     "75+": ("75+",),
+}
+# The bands left out of every rate, one row each beside the groups', so that the numerator's rows
+# hold every private-car driver of the tables.
+UNDER_18 = "under 18"
+LEFT_OUT_BANDS: dict[str, tuple[str, ...]] = {
+    UNDER_18: (io_tables.CHILD_BAND, "15-17"),
+    agebands.UNKNOWN: (agebands.UNKNOWN,),
 }
 PRIVATE_CARS = ("Turismo sin remolque", "Turismo con remolque")
 PUBLIC_SERVICE_CARS = ("Turismo de SP hasta 9 plazas",)
@@ -519,7 +526,8 @@ def dgt_car_km() -> float:
 
 
 def drivers_involved(year: int = YEAR) -> pd.DataFrame:
-    """Car drivers involved in injury crashes and killed within 30 days, by group."""
+    """Private-car drivers involved in injury crashes and killed within 30 days, by group, with
+    those left out of the rates in rows of their own (:data:`LEFT_OUT_BANDS`)."""
     involved = io_tables.read_table("tables_drivers_involved")
     victims = io_tables.read_table("tables_driver_victims")
     involved = involved[(involved.year == year) & involved.vehicle_type.isin(PRIVATE_CARS)]
@@ -537,7 +545,7 @@ def drivers_involved(year: int = YEAR) -> pd.DataFrame:
     rows = []
     for group, bands in NUMERATOR_BANDS.items():
         rows.append({"group": group} | by_band.loc[list(bands)].sum().to_dict())
-    for label, bands in (("15-17", ("15-17",)), ("unknown", ("unknown",))):
+    for label, bands in LEFT_OUT_BANDS.items():
         rows.append({"group": label} | by_band.reindex(list(bands)).fillna(0).sum().to_dict())
     out = pd.DataFrame(rows)
     known = out[out.group.isin(GROUPS)].involved.sum()

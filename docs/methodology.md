@@ -343,10 +343,14 @@ across assumptions are described in [`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSU
 table of ranges is `risk_national_ranges.csv`. A range leaves out each alternative's own sampling
 error; by one rule for every age group, where that of the profile giving the end nearest 1 takes the
 end to 1, the direction is read as only suggested. Rates by sex are per holder of a car (B) licence
-for car drivers and per holder of a licence of any class for all motor-vehicle drivers; men are
-compared with women both crude and at equal age (Mantel-Haenszel over age bands). Per kilometre, the
-survey's kilometres are split by sex, and the range for men against women varies only the regional
-profile. Deaths once involved by age are also compared between drivers of the same sex.
+for car drivers and per holder of a licence of any class for all motor-vehicle drivers, those of
+cars, taxis and ride-hailing cars, motorcycles, mopeds, quadricycles, vans, trucks, buses, tractors
+and other machinery, and vehicles DGT leaves unclassified; men are compared with women both crude
+and at equal age (Mantel-Haenszel over age bands). The intervals of those ratios allow for chance in
+the counts only. Involvement per licence holder differs by more than that between the pooled years,
+so its ratio is given with the lowest and the highest year's. Per kilometre, the survey's kilometres
+are split by sex, and the range for men against women varies only the regional profile. Deaths once
+involved by age are also compared between drivers of the same sex.
 
 **Vehicles** ([Vehicles](https://rahv-fb.github.io/dgt-stats/vehicles.html), `vehicles.py`). A 2022
 cross-section. Vehicles involved in injury and fatal crashes by type are divided by

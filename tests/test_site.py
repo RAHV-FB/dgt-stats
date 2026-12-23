@@ -1006,9 +1006,20 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     pooled = f"{min(driver_risk.SEX_POOL_YEARS)}–{max(driver_risk.SEX_POOL_YEARS)}"
     assert (
         f"Per car-licence holder, pooling {pooled}, men were involved {involved_men.ratio:.2f} "
-        f"times as often as women ({involved_men.low:.2f}–{involved_men.high:.2f})"
+        f"times as often as women ({involved_men.ratio_lowest_year:.2f} to "
+        f"{involved_men.ratio_highest_year:.2f} in the three years), and "
+        f"{involved_men.ratio_age_adjusted:.2f} times at equal age "
+        f"({involved_men.age_adjusted_lowest_year:.2f} to "
+        f"{involved_men.age_adjusted_highest_year:.2f}), since men holding a car licence are older."
     ) in sexes
-    assert f"{involved_men.ratio_age_adjusted:.2f} times at equal age" in sexes
+    # The three years differ by more than chance in the counts, so no interval of the pooled counts
+    # is printed for them, and the page and the figure say what the other intervals leave out.
+    assert len(driver_risk.SEX_POOL_YEARS) == 3
+    assert f"({involved_men.low:.2f}–{involved_men.high:.2f})" not in sexes
+    only_chance = "allow for chance in the counts only, not for differences between years"
+    assert f"the intervals below and in Figure {order['a3_sex_ratios']} {only_chance}" in sexes
+    caption = sexes[sexes.index('id="figure-a3_sex_ratios"') :].split("</figcaption>")[0]
+    assert f"with 95% intervals, which {only_chance}" in caption
     once = sex.xs(("car", "deaths_per_1000_involved"), level=("scope", "measure")).drop("18+")
     least = once.loc[once.ratio.idxmin()]
     assert f"{least.ratio:.2f} at {least.band_label} (95% interval {least.low:.2f}–" in sexes
@@ -1052,6 +1063,14 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert "men aged 18–29 were involved" not in sexes
     assert "On the central estimate of the kilometres" in sexes
     assert f"Per kilometre in {national.YEAR}" in sexes
+    # The limitation names both groups of drivers whom no rate counts.
+    numerator = pd.read_csv(TABLES_DIR / "risk_national_numerator.csv").set_index("group")
+    assert (
+        "Every rate leaves out the drivers whose age is not recorded "
+        f"({components._fmt_pct(numerator.unknown_share.iloc[0])} of those involved in "
+        f"{national.YEAR}) and the {numerator.loc[national.UNDER_18, 'involved']:.0f} under 18, "
+        "who cannot hold a car licence."
+    ) in body
     assert 'src="figures/a3_sex_ratios.svg"' in sexes
     # About a dozen tables are offered for download, among them the ones behind the comparison of
     # men and women: the rates the figure counts and the per-kilometre ratio the text quotes.
@@ -1360,6 +1379,12 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     assert "holders of a car (B) licence" in per_km
     # The pooled years' car-licence holders: the census tables to 2023, the text files after.
     assert "census tables for 2023 and the census text files for 2024 and 2025" in per_km
+    # Every type counted among all motor-vehicle drivers, the unclassified ones included.
+    assert (
+        "All motor-vehicle drivers are those of cars, taxis and ride-hailing cars, motorcycles, "
+        "mopeds, quadricycles, vans, trucks, buses, tractors and other machinery, and vehicles DGT "
+        "leaves unclassified."
+    ) in per_km
     classes = pd.read_csv(TABLES_DIR / "drivers_sex_licence_class.csv")
     classes = classes[classes.measure == "involved_per_1000_licences"]
     oldest = classes[classes.band == "75+"].set_index("denominator").ratio
