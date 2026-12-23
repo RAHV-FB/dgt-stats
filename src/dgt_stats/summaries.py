@@ -122,6 +122,7 @@ MODEL_TABLES = (
     "q3_crash_type_recording",
     "q3_city_year_recording",
     "q3_city_year_sensitivity",
+    "q3_city_junction_hour",
     "q3_recording_regime",
     "q3_regime_sensitivity",
     "q3_regime_locations",

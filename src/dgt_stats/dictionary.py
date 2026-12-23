@@ -220,12 +220,13 @@ LOG_POISSON = Interval(
     "alone",
 )
 # The intervals of the DGT association model's odds ratios, and the levels it gives none
-# (``models.MIN_EVENT_PROVINCES``).
+# (``models.MIN_EVENT_PROVINCES``, ``models.MIN_EFFECTIVE_DF``).
 CLUSTERED = Interval(
     "95% Wald interval",
     "standard errors clustered by province, reliable only over many provinces, so empty for a "
-    "level whose crashes with the outcome come from fewer than "
-    f"{models.MIN_EVENT_PROVINCES} provinces",
+    f"level whose crashes with the outcome come from fewer than {models.MIN_EVENT_PROVINCES} "
+    "provinces or whose standard error rests on fewer than "
+    f"{models.MIN_EFFECTIVE_DF} effective degrees of freedom",
 )
 CROSSED = Interval(
     "95% sampling interval",
@@ -351,6 +352,7 @@ _OWNERS = {
 
 # The sets of records the DGT association model is refitted without, in words.
 _REGIMES = "; ".join(regime.label for regime in models.REGIMES.values())
+_CITY_REGIMES = "; ".join(regime.label for regime in models.CITY_REGIMES.values())
 # A crash with a death or a hospital admission within 24 hours: the counts the police have when
 # they fill in the form, by which the model judges whether a field is filled in by the outcome.
 _SEVERE_24H = "with a death or a hospital admission within 24 hours"
@@ -375,13 +377,44 @@ _OUTCOME_LABEL = (
     "days (serious, the deaths included)."
 )
 
+
+def _code_runs(predictor: str, level: str) -> str:
+    """DGT's codes for a level of the association model, runs written as such: "7, 8, 10–14"."""
+    mapping: Mapping = features.PREDICTORS[predictor]["map"]  # type: ignore[assignment]
+    codes = sorted(int(code) for code, name in mapping.items() if name == level)
+    runs: list[list[int]] = []
+    for code in codes:
+        if runs and code == runs[-1][-1] + 1:
+            runs[-1].append(code)
+        else:
+            runs.append([code])
+    parts = [
+        f"{run[0]}–{run[-1]}" if len(run) > 2 else ", ".join(str(code) for code in run)
+        for run in runs
+    ]
+    return ", ".join(parts)
+
+
+# What the model's levels that group several of DGT's codes hold.
+_OTHER_ROAD = (
+    f"“other road” is DGT's road types {_code_runs('road', 'other road')} (service and slip roads, "
+    "local tracks, enclosed areas, cycle paths and tracks, and “other”)"
+)
+_LEVEL = (
+    f"The predictor's level. What some of them hold: {_OTHER_ROAD}; “wet” is road surface "
+    f"{_code_runs('surface', 'wet')} alone and “other surface” "
+    f"{_code_runs('surface', 'other surface')} (mud or gravel, flooded, ice, snow, oil, “other”); "
+    f"“dark, no lighting” is lighting {_code_runs('lighting', 'dark, no lighting')} (street "
+    "lighting not lit, or none); and “1 vehicle” takes in the few crashes recorded with no vehicle."
+)
+
 # The DGT association model's odds ratios.
 _ODDS_COLUMNS = {
     "outcome": _OUTCOME,
     "outcome_label": _OUTCOME_LABEL,
     "predictor": "The model's predictor.",
     "predictor_label": "The predictor in words.",
-    "level": "The predictor's level.",
+    "level": _LEVEL,
     "log_odds": "The level's coefficient: log odds ratio against the predictor's reference "
     "level, adjusted for the other predictors.",
     "se": "Standard error of log_odds, clustered by province; empty where the level has no "
@@ -390,6 +423,15 @@ _ODDS_COLUMNS = {
     "level, other predictors held equal. An association, not an effect.",
     "or_low": CLUSTERED.low("odds_ratio"),
     "or_high": CLUSTERED.high("odds_ratio"),
+}
+# How far an interval clustered by province can be relied on (``models._effective``).
+_EFFECTIVE_COLUMNS = {
+    "effective_df": "The effective degrees of freedom the clustered standard error rests on (Bell "
+    "and McCaffrey's): one fewer than the provinces when each weighs the same, and fewer the more "
+    "a few of them carry; empty for a reference and where there is no estimate.",
+    "cr2_width_ratio": "How many times as wide the interval would be on the log scale from a "
+    "bias-reduced (CR2) standard error and Student's t on effective_df degrees of freedom (above "
+    "1, the interval given is probably too narrow); empty where there is no interval.",
 }
 
 # The rows a table built from the model's fits keeps for the levels a fit leaves out
@@ -416,14 +458,15 @@ _LOCATION_COLUMNS = {
     "outcome": _ODDS_COLUMNS["outcome"],
     "outcome_label": _OUTCOME_LABEL,
     "zone": "Zone of the crash in the model (street, interurban road and so on).",
-    "road": "Road type in the model.",
+    "road": f"Road type in the model; {_OTHER_ROAD}.",
     "is_reference": "True for the reference location (an urban street in the street zone), "
     "whose odds ratio is 1.",
     "crashes": "Crashes at this location.",
     "observed_share": "Of them, the share with the outcome (0 to 1).",
     "events": "Crashes at this location with the outcome.",
     "provinces_with_events": "Provinces with at least one such crash: the clusters the "
-    f"location's interval rests on. With fewer than {models.MIN_EVENT_PROVINCES} it has none.",
+    f"location's interval rests on. With fewer than {models.MIN_EVENT_PROVINCES} it has none, nor "
+    f"with an effective_df below {models.MIN_EFFECTIVE_DF}.",
     "largest_province": "INE code of the province with most of the location's crashes.",
     "largest_province_share": "That province's share of the location's crashes (0 to 1).",
     "log_odds": "Log odds ratio of the location against the reference: the coefficient of its "
@@ -436,6 +479,7 @@ _LOCATION_COLUMNS = {
     "street, other predictors held equal.",
     "or_low": _ODDS_COLUMNS["or_low"],
     "or_high": _ODDS_COLUMNS["or_high"],
+    **_EFFECTIVE_COLUMNS,
 }
 
 # The counts and rates of the speed tables, for one row's roads and years.
@@ -2361,6 +2405,7 @@ TABLES: dict[str, Table] = {
             "is_reference": "True for the predictor's reference level.",
             "p_value": "Two-sided p-value of log_odds (clustered); empty where the level has no "
             "interval.",
+            **_EFFECTIVE_COLUMNS,
             "crashes": "Crashes at the level.",
             "observed_share": "Of them, the share with the outcome (0 to 1).",
             "n": "Crashes the model is fitted on.",
@@ -2424,6 +2469,7 @@ TABLES: dict[str, Table] = {
             "is_reference": "Always False: the reference levels are left out.",
             "p_value": "Two-sided p-value of log_odds (clustered); empty where the level has no "
             "interval.",
+            **_EFFECTIVE_COLUMNS,
             "crashes": "Crashes of the stratum's fit at the level.",
             "is_nuisance": "True for a level that records a missing value.",
             "n": "Crashes of the stratum's fit: the stratum's crashes less those left out.",
@@ -2442,13 +2488,15 @@ TABLES: dict[str, Table] = {
             "variant_label": "The variant in words.",
             "predictor": "The predictor.",
             "predictor_label": "The predictor in words.",
-            "level": "The level.",
+            "level": "The level; “wet” is DGT's road surface "
+            f"{_code_runs('surface', 'wet')} alone, without flooded roads.",
             "n_crashes": "Crashes the variant is fitted on. The interurban variant leaves out "
             "the crashes that q3_zone_strata's interurban fits leave out.",
             "n_level": "Of them, at the level.",
             "odds_ratio": _ODDS_RATIO,
             "or_low": _ODDS_COLUMNS["or_low"],
             "or_high": _ODDS_COLUMNS["or_high"],
+            **_EFFECTIVE_COLUMNS,
         },
     ),
     "q3_junction_sensitivity": Table(
@@ -2497,7 +2545,7 @@ TABLES: dict[str, Table] = {
             "terms (a level for each such combination; the others pooled in one level, fitted but "
             "not reported), every other predictor as in the main-effects refits.",
             "predictor_label": "The predictor in words.",
-            "level": "The predictor's level; for a location, its zone and its road type.",
+            "level": f"{_LEVEL} For a location, its zone and its road type.",
             "is_nuisance": "True for a level that records a missing value or a field left "
             "unread: fitted, never read as an effect.",
             "n": "Crashes fitted.",
@@ -2530,7 +2578,9 @@ TABLES: dict[str, Table] = {
         "Every odds ratio of the association model beside the same model refitted without one "
         "set of records that codes some fields its own way (models.REGIMES: "
         f"{_REGIMES}), the Catalan provinces' records among them because they fill some fields "
-        "in according to the outcome. One row per set of records, outcome, predictor and level "
+        "in according to the outcome, and without two sets whose rows bear on one field alone "
+        f"(models.CITY_REGIMES: {_CITY_REGIMES}), found by the rules of q3_city_junction_hour. "
+        "One row per set of records, outcome, predictor and level "
         f"(year terms left out). {_LEFT_OUT}",
         ("dgt",),
         {
@@ -2603,10 +2653,12 @@ TABLES: dict[str, Table] = {
             "outcome at level are those at against, other predictors held equal.",
             "ratio_low": "Lower end of the 95% Wald interval of ratio, from the difference of "
             "the two log odds ratios and their covariance, standard errors clustered by province; "
-            "empty where either level has no interval.",
+            "empty where either level has no interval, or the ratio's own effective_df is below "
+            f"{models.MIN_EFFECTIVE_DF}.",
             "ratio_high": "Upper end of that interval.",
             "p_value": "Two-sided p-value of the difference of the two log odds ratios "
             "(clustered); empty where the ratio has no interval.",
+            **_EFFECTIVE_COLUMNS,
             "n": "Crashes the fit is fitted on. The interurban fits leave out the crashes that "
             "q3_zone_strata's entry names.",
             "events": "Of them, crashes with the outcome.",
@@ -2689,7 +2741,8 @@ TABLES: dict[str, Table] = {
     ),
     "q3_city_year_recording": Table(
         "How the records of each municipality, year and zone outside the four Catalan provinces "
-        f"fill in lighting, weather, road surface and alignment among the crashes {_SEVERE_24H} "
+        "fill in the junction, lighting, weather, road surface and alignment among the crashes "
+        f"{_SEVERE_24H} "
         f"(severe) and the others, {_DGT_YEARS}. A field is filled in according to the outcome "
         f"in a cell when {_RULE} (the Catalan severity model's rule). One row per cell with at "
         f"least {features.MIN_CELL_SEVERE} severe crashes, and per field.",
@@ -2703,7 +2756,8 @@ TABLES: dict[str, Table] = {
             "year": "Calendar year.",
             "zone": "The zone as the association model reads it (street, interurban road and so "
             "on).",
-            "field": "The field's key in the model: lighting, weather, surface or alignment.",
+            "field": "The field's key in the model: junction, lighting, weather, surface or "
+            "alignment.",
             "field_label": "The field in words.",
             "severe_crashes": f"The cell's crashes {_SEVERE_24H}.",
             "other_crashes": "The cell's other crashes.",
@@ -2724,6 +2778,41 @@ TABLES: dict[str, Table] = {
             "not_read": "True where the association model leaves the field unread in the cell: "
             f"outcome_dependent, at least {features.MIN_CELL_UNRECORDED} crashes unrecorded and "
             f"p_holm below {features.CELL_ALPHA:.0%}.",
+        },
+    ),
+    "q3_city_junction_hour": Table(
+        "How the records of each municipality give the junction flag and hour 0 by year, "
+        f"{_DGT_YEARS}, with the rules that find the years in which a city's records give either "
+        "their own way. The association model reads both fields as recorded, and "
+        "q3_regime_sensitivity gives its odds ratios without the crashes concerned. One row per "
+        f"municipality and year with at least {features.CITY_YEAR_CRASHES} crashes; DGT's codes "
+        "for small towns pooled by province are left out.",
+        ("dgt",),
+        {
+            "province": "INE province code.",
+            "province_name": "The province.",
+            "municipality": "INE municipality code.",
+            "city": "The city's name where the pages name it; empty otherwise.",
+            "year": "Calendar year.",
+            "crashes": "The model's crashes.",
+            "at_junction": "Of them, those at a junction as the model reads the flag, the Catalan "
+            "provinces' inverted years the other way round (q3_junction_coding).",
+            "share_at_junction": "at_junction ÷ crashes (0 to 1).",
+            "junction_change": "share_at_junction less the year before's; empty where the table "
+            "has no row for that year.",
+            "junction_jump": f"True where junction_change is {features.JUNCTION_JUMP} or more "
+            f"either way, both years have at least {features.JUNCTION_JUMP_CRASHES} crashes and "
+            "the change times the smaller year's crashes is at least "
+            f"{features.JUNCTION_JUMP_MOVED}.",
+            "junction_low": "True in a municipality with such a jump for the years with at least "
+            f"{features.JUNCTION_JUMP_CRASHES} crashes whose share lies {features.JUNCTION_JUMP} "
+            "or more below the highest of them: the crashes the refit leaves out.",
+            "hour_zero": "Of the crashes, those recorded at hour 0, from midnight to 00:59.",
+            "hour_zero_daylight": "Of those, coded in daylight, which no crash at that hour is.",
+            "hour_filled": "True where hour_zero_daylight is at least "
+            f"{features.HOUR_FILLED_CRASHES} and at least {features.HOUR_FILLED_SHARE:.0%} of the "
+            "crashes: the records give hour 0 to crashes with no hour recorded. The refit leaves "
+            "out the year's crashes at hour 0.",
         },
     ),
     "q3_junction_coding": Table(
@@ -2776,9 +2865,10 @@ TABLES: dict[str, Table] = {
             "predictor": "The field's key in the model.",
             "predictor_label": "The field in words.",
             "level": "unknown or not specified, as the record says; not read, in the records "
-            "whose field the model leaves unread as a whole (Catalonia's, and for the crash type "
-            "Barcelona city's); not read (city-year), in the cities' years it leaves unread "
-            "(q3_city_year_recording).",
+            "whose field the model leaves unread as a whole (Catalonia's, for the crash type "
+            "Barcelona city's, and for the vehicle count the crashes whose pedestrians it counts, "
+            "pedestrians_among_vehicles in dgt_audit_detectors); not read (city-year), in the "
+            "cities' years it leaves unread (q3_city_year_recording).",
             "crashes": "The model's crashes at the level.",
             "crashes_catalonia": "Of them, those in the four Catalan provinces.",
             "crashes_elsewhere": "Of the crashes, those in the rest of Spain.",
@@ -2810,7 +2900,7 @@ TABLES: dict[str, Table] = {
             "outcome_label": _OUTCOME_LABEL,
             "predictor": "The model's predictor.",
             "predictor_label": "The predictor in words.",
-            "level": "The predictor's level.",
+            "level": _LEVEL,
             "is_nuisance": "True for a level that records a missing value or a field left "
             "unread: fitted, never read as an effect.",
             "odds_ratio": "The level's odds ratio in the model.",
@@ -3727,7 +3817,8 @@ TABLES: dict[str, Table] = {
         f"{features.OTHER_ROAD_CODE} ('other'), the roads named A-, AP- or N- coded off the "
         "networks whose kilometres the Ministry counts, the crashes on numbered roads so coded "
         "(a region's one-year recoding of its roads' owner), the records with placeholders for "
-        "the crash's circumstances, counted in every province, and the island code 0. "
+        "the crash's circumstances, counted in every province, the island code 0, and the "
+        "vehicles of the crashes with a pedestrian struck. "
         "Interurban is DGT's zone and the 2025 crashes on Barcelona's rondes it puts in towns; "
         "the records with placeholders count only in their own columns, so that crashes and "
         "placeholder_records add up to DGT's records. The junction flag's rule is in "
@@ -3764,6 +3855,8 @@ TABLES: dict[str, Table] = {
             "island_zero": "Of the crashes, those whose island field carries the code 0, which "
             "DGT's dictionary does not list.",
             "island_empty": "Of the crashes, those whose island field is empty.",
+            "pedestrian_crashes": "Of the crashes, those with a pedestrian struck.",
+            "pedestrian_one_vehicle": "Of them, those recorded with one vehicle.",
             "name_rule": "True where a rule of dgt_coding.NAME_RULES reads the province's "
             "records, so that a crash on a numbered road is on the measured networks by its name "
             "(the four Catalan and the three Basque provinces).",
@@ -3772,6 +3865,10 @@ TABLES: dict[str, Table] = {
             "state_roads_coded_other": "True for a province-year whose records code more than "
             f"{dgt_coding.STATE_ROADS_OFF_SHARE:.0%} of its state_road_crashes off the measured "
             "networks.",
+            "pedestrians_among_vehicles": "True for a province-year in which fewer than "
+            f"{features.PEDESTRIAN_ONE_VEHICLE_SHARE:.0%} of the crashes with a pedestrian struck "
+            "have one vehicle: its records count the pedestrians among the vehicles, and the "
+            "association analysis leaves the vehicle count of those crashes unread.",
         },
     ),
     "dgt_audit_junction_coding": Table(

@@ -523,10 +523,12 @@ def check_vehicle_tables(
 
     TABLA 2.3 vehicles involved (its total less pedestrians) must be within 0.1 % of the microdata
     ``TOTAL_VEHICULOS`` sum (exact in 2020–2022 and 2025; in 2023 and 2024 the microdata sum is 48
-    and 66 vehicles below the published table). TABLA 2.2 deaths by means of transport, summed over
-    drivers, passengers and pedestrians
-    and over both zones, must equal the microdata ``TOT_*_MU30DF`` columns exactly for every vehicle
-    group.
+    and 66 vehicles below the published table). The check cannot see that the Catalan records of
+    2021 count the pedestrians struck among the vehicles (``features.pedestrians_among_vehicles``):
+    the table holds them too, among its units of unknown type, 3,794 that year against 719 in 2020
+    and 1,221 in 2022. TABLA 2.2 deaths by means of transport, summed over drivers, passengers and
+    pedestrians and over both zones, must equal the microdata ``TOT_*_MU30DF`` columns exactly for
+    every vehicle group.
     """
     results: list[Result] = []
     pedestrian_units = vehicles.VEHICLE_GROUPS["pedestrian"]["units"]

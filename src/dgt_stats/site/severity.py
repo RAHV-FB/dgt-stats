@@ -111,6 +111,11 @@ SUM_MATCH = 3e-5
 # The full model's rows in ``q3_level_ratios`` (``models.ALL_ZONES``); the others are the zones
 # fitted apart.
 ALL_ZONES = "all zones"
+# An interval whose standard error rests on fewer effective degrees of freedom than this is probably
+# too narrow by enough to say so: the page does, beside each odds ratio of the kind that it prints
+# (``cr2_width_ratio``), in the words for the nearest of these shares.
+FEW_EFFECTIVE_DF = 12
+TOO_NARROW = {1 / 10: "a tenth", 1 / 5: "a fifth", 1 / 4: "a quarter", 1 / 3: "a third"}
 # Read as recorded in the municipality-year-zone cells left unread, no recorded circumstance's odds
 # ratio, in either regression, moves by this share or more.
 CELL_MOVE = 0.01
@@ -148,8 +153,9 @@ LOCATION_SECTION = "type-and-location"
 
 def _bounds(low: float, high: float) -> str:
     """A 95% interval as printed: '0.65–0.73'. The regressions give none to a level with the
-    outcome in fewer than ``models.MIN_EVENT_PROVINCES`` provinces, and a sentence that quotes one
-    must say so: the build stops rather than print an empty interval."""
+    outcome in fewer than ``models.MIN_EVENT_PROVINCES`` provinces or on fewer than
+    ``models.MIN_EFFECTIVE_DF`` effective degrees of freedom, and a sentence that quotes one must
+    say so: the build stops rather than print an empty interval."""
     if math.isnan(low) or math.isnan(high):
         raise ValueError("severity page: an odds ratio is quoted with an interval it does not have")
     return f"{low:.2f}–{high:.2f}"
@@ -190,6 +196,34 @@ def _leaves(rows: pd.DataFrame) -> pd.DataFrame:
     return rows[rows.within_full_interval.eq(False)]
 
 
+def _on_few(rows: pd.DataFrame) -> pd.DataFrame:
+    """The rows whose interval rests on a few provinces: on fewer than ``FEW_EFFECTIVE_DF``
+    effective degrees of freedom."""
+    return rows[rows.or_low.notna() & (rows.effective_df < FEW_EFFECTIVE_DF)]
+
+
+def _too_narrow(ratios: pd.Series) -> str:
+    """By how much intervals are probably too narrow, in words: 'about a fifth', or 'about a tenth
+    to a third' where they differ. ``ratios`` (``cr2_width_ratio``) are how many times as wide each
+    would be from a bias-reduced standard error and Student's t on its effective degrees of
+    freedom."""
+    least, most = (
+        TOO_NARROW[min(TOO_NARROW, key=lambda size: abs(size - (1 - 1 / ratio)))]
+        for ratio in (float(ratios.min()), float(ratios.max()))
+    )
+    return f"about {least}" if least == most else f"about {least} to {most}"
+
+
+def _allowing_for_few(row: pd.Series) -> tuple[float, float]:
+    """The ends of the interval a term of ``q3_model_coefficients`` would have from a bias-reduced
+    standard error and Student's t on its effective degrees of freedom."""
+    low, middle, high = (
+        math.log(float(value)) for value in (row.or_low, row.odds_ratio, row.or_high)
+    )
+    reach = float(row.cr2_width_ratio) * (high - low) / 2
+    return math.exp(middle - reach), math.exp(middle + reach)
+
+
 def _circumstance(row: pd.Series) -> str:
     """A term of ``q3_model_coefficients`` indexed by predictor and level, as the text names it:
     'the crash type “head-on collision”'."""
@@ -211,14 +245,14 @@ def _share_below_all(share: float) -> str:
 
 
 def _fields_or(fields: list[str]) -> str:
-    """Fields in predictor order, as alternatives: 'the lighting, the weather or the road
+    """Fields in predictor order, as alternatives: 'the junction, lighting, weather or road
     surface'."""
     names = [
-        f"the {features.PREDICTOR_LABELS[name].lower()}"
+        features.PREDICTOR_LABELS[name].lower()
         for name in features.PREDICTORS
         if name in set(fields)
     ]
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
+    return "the " + (names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}")
 
 
 def _ci_inline(row: pd.Series) -> str:
@@ -312,6 +346,30 @@ def _thin_note(rows: pd.DataFrame) -> str:
     )
 
 
+def _few_note(rows: pd.DataFrame) -> str:
+    """The sentence under Table 1 on its rows whose interval rests on a few provinces
+    (:func:`_on_few`): 'A few provinces carry most of the estimates for “a, b” and “c, d”, whose
+    intervals are probably about a fifth too narrow.'"""
+    if rows.empty:
+        return ""
+    names = _join([_location_name(row) for row in rows.itertuples()])
+    one = len(rows) == 1
+    return (
+        f" A few provinces carry most of the {'estimate' if one else 'estimates'} for {names}, "
+        f"whose {'interval is' if one else 'intervals are'} probably "
+        f"{_too_narrow(rows.cr2_width_ratio)} too narrow."
+    )
+
+
+def _few_streets_note(rows: pd.DataFrame) -> str:
+    """The sentence under the table of the model variants on the intervals of the urban streets
+    fitted alone, which rest on a few provinces."""
+    return (
+        " On urban streets alone a few provinces carry most of each estimate, so those intervals "
+        f"are probably {_too_narrow(rows.cr2_width_ratio)} too narrow."
+    )
+
+
 def _held_note(rows: pd.DataFrame, records: str) -> str:
     """A sentence after Table 1 on its rows with most of their crashes in one set of records,
     with their odds ratios refitted without those records (``q3_regime_locations``)."""
@@ -371,8 +429,10 @@ def _facts() -> SimpleNamespace:
     fatal = coefficients[coefficients.outcome == "fatal"].set_index(["predictor", "level"])
     variants = read_table("q3_adverse_conditions")
     regime = read_table("q3_recording_regime").set_index(["predictor", "level"])
+    # The refits without the records of one region or city; those without the crashes of single
+    # cities' two codings (``models.CITY_REGIMES``) are read on the methodology page.
     refits = read_table("q3_regime_sensitivity")
-    refits = refits[refits.outcome == "fatal"]
+    refits = refits[(refits.outcome == "fatal") & refits.regime.isin(list(REGIME_COLUMNS))]
     sensitivity = refits[refits.regime == "catalonia"].set_index(["predictor", "level"])
     regime_locations = read_table("q3_regime_locations")
     regime_locations = regime_locations[regime_locations.outcome == "fatal"]
@@ -453,15 +513,23 @@ def _facts() -> SimpleNamespace:
     catalan_codes = {str(code) for code in features.CATALAN_PROVINCES}
 
     # The level that replaces those fields in the Catalan records, the same for every crash there,
-    # and the one that replaces the crash type in Barcelona city's.
+    # the one that replaces the crash type in Barcelona city's, and the one that replaces the
+    # vehicle count in the crashes whose records count the pedestrians struck in it.
     all_not_read = [key for key in regime.index if key[1] == features.NOT_READ]
     city_keys = [key for key in all_not_read if key[0] in features.CITY_NOT_READ_FIELDS]
-    not_read_keys = [key for key in all_not_read if key not in city_keys]
+    vehicle_keys = [key for key in all_not_read if key[0] in features.PEDESTRIAN_NOT_READ_FIELDS]
+    not_read_keys = [key for key in all_not_read if key not in [*city_keys, *vehicle_keys]]
     not_read = regime.loc[not_read_keys]
     unread = fatal.loc[not_read_keys].dropna(subset=["odds_ratio"])
     unread_fields = [str(key[0]) for key in not_read_keys]
     city_not_read = regime.loc[city_keys]
     city_unread = fatal.loc[city_keys].dropna(subset=["odds_ratio"])
+    vehicles_not_read = regime.loc[vehicle_keys]
+    vehicles_unread = fatal.loc[vehicle_keys].dropna(subset=["odds_ratio"])
+    # The province-years whose records count the pedestrians struck among the vehicles
+    # (``features.pedestrians_among_vehicles``).
+    detectors = read_table("dgt_audit_detectors")
+    counted = detectors[detectors.pedestrians_among_vehicles.astype(bool)]
     # The level that replaces a field in the municipality-year-zone cells outside Catalonia whose
     # records fill it in according to the outcome (``features.city_year_rows``).
     cell_keys = [key for key in regime.index if key[1] == features.NOT_READ_CITY_YEAR]
@@ -488,7 +556,7 @@ def _facts() -> SimpleNamespace:
     cell_fields = [str(key[0]) for key in cell_keys]
     cell_crashes = {
         field: int(cells[cells.fields.map(lambda names, f=field: f in names)].crashes.sum())
-        for field in features.NOT_READ_FIELDS
+        for field in features.CITY_YEAR_FIELDS
     }
     cell_levels = regime.loc[cell_keys] if cell_keys else regime.iloc[:0]
     as_recorded = read_table("q3_city_year_sensitivity")
@@ -680,8 +748,10 @@ def _facts() -> SimpleNamespace:
     interurban_locations = shown_locations[shown_locations.zone == "interurban road"]
     crossings = place(shown_locations, "urban crossing", "conventional")
     crossing = crossings.iloc[0]
-    # The rows without an interval, whose crashes with a death come from too few provinces for one.
+    # The rows without an interval, whose crashes with a death come from too few provinces for one,
+    # and those whose interval rests on a few.
     thin = shown_locations[shown_locations.or_low.isna()]
+    few_locations = _on_few(shown_locations)
     # The same locations as the sum of their zone and road-type terms in the model, the terms of
     # the page's chart: the rows where one reading lies outside the interval of the other, and
     # those where neither has an interval to be set against.
@@ -772,6 +842,20 @@ def _facts() -> SimpleNamespace:
     ].set_index("stratum")
     run_off_to_pedestrian_street = level_ratios.loc["street"]
     run_off_to_pedestrian = level_ratios.loc[ALL_ZONES]
+    # The page's odds ratios fitted on urban streets alone, by whether their interval rests on a
+    # few provinces.
+    few_on_streets = _on_few(
+        on_streets.loc[
+            [
+                ("crash_type", "run-off or overturn"),
+                ("crash_type", "pedestrian struck"),
+                ("crash_type", "head-on collision"),
+                ("surface", "wet"),
+            ]
+        ]
+    )
+
+    few_variants = variants[variants.variant == "street"]
 
     # The road type of the Catalan records' urban streets, coded as another road in one year.
     catalan_roads = road_coding.loc["Catalonia"]
@@ -926,6 +1010,9 @@ def _facts() -> SimpleNamespace:
         refits.drop_duplicates("regime").set_index("regime").eval("n - n_without").astype(int)
     )
     catalan_outside = _leaves(refit_terms[refit_terms.regime == "catalonia"])
+    # The zone that leaves it, whose own interval rests on few provinces.
+    crossing_zone = fatal.loc[("zone", "urban crossing")]
+    crossing_wide = _allowing_for_few(crossing_zone)
     madrid_zone = refit_terms.set_index(["regime", "predictor", "level"]).loc[
         ("madrid_city_2016_2018", "zone", "urban motorway or dual carriageway")
     ]
@@ -994,10 +1081,22 @@ def _facts() -> SimpleNamespace:
         and bool((not_read.crashes == not_read.crashes_catalonia).all())
         and set(not_read.crashes) == {n_excluded},
         "the regression estimates one coefficient for the not-read levels": len(unread) == 1,
-        "neither it nor the level that marks Barcelona city's crash type has an interval, their "
-        "crashes lying in too few provinces": bool(
-            unread.or_low.isna().all() and city_unread.or_low.isna().all()
+        "neither it nor the levels that mark Barcelona city's crash type and the unread vehicle "
+        "count have an interval, their crashes lying in too few provinces": bool(
+            unread.or_low.isna().all()
+            and city_unread.or_low.isna().all()
+            and vehicles_unread.or_low.isna().all()
         ),
+        "the regressions leave the vehicle count unread in the crashes with a pedestrian struck of "
+        "the Catalan provinces' records of one year, and in no others": [
+            key[0] for key in vehicle_keys
+        ]
+        == list(features.PEDESTRIAN_NOT_READ_FIELDS)
+        and {str(code) for code in counted.province} == catalan_codes
+        and counted.year.nunique() == 1
+        and int(vehicles_not_read.crashes.iloc[0]) == int(counted.pedestrian_crashes.sum())
+        and int(vehicles_not_read.crashes_catalonia.iloc[0])
+        == int(vehicles_not_read.crashes.iloc[0]),
         "the regressions read every crash of the records but those with placeholders": int(
             numbers["n"]
         )
@@ -1119,13 +1218,41 @@ def _facts() -> SimpleNamespace:
         "most of the crashes the urban crossing's row rests on are Catalan": len(crossing_row) == 1
         and catalan_crossing_share > 0.5,
         "the locations without an interval, in either regression, are those whose crashes with "
-        "the outcome come from fewer provinces than one needs": bool(
+        "the outcome come from fewer provinces than one needs, or rest on fewer effective degrees "
+        "of freedom": bool(
             all_locations.or_low.isna()
             .eq(
                 ~all_locations.is_reference.astype(bool)
-                & (all_locations.provinces_with_events < models.MIN_EVENT_PROVINCES)
+                & (
+                    (all_locations.provinces_with_events < models.MIN_EVENT_PROVINCES)
+                    | (all_locations.effective_df < models.MIN_EFFECTIVE_DF)
+                )
             )
             .all()
+        ),
+        "in the regression for a death the first of the two rules alone takes them": bool(
+            (thin.provinces_with_events < models.MIN_EVENT_PROVINCES).all()
+        ),
+        "of the odds ratios the page gives for urban streets alone, a few provinces carry most of "
+        "a run-off's, a pedestrian struck's and a wet surface's, and not a head-on collision's or "
+        "the ratio of the first two": list(few_on_streets.index)
+        == [
+            ("crash_type", "run-off or overturn"),
+            ("crash_type", "pedestrian struck"),
+            ("surface", "wet"),
+        ]
+        and float(run_off_to_pedestrian_street.effective_df) >= FEW_EFFECTIVE_DF,
+        "of the model variants, a few provinces carry every estimate on urban streets alone and "
+        "none of the others": bool(
+            (variants.effective_df < FEW_EFFECTIVE_DF).eq(variants.variant == "street").all()
+        )
+        and bool(few_variants.or_low.notna().all()),
+        "allowing for that, each of them, and each Table 1 row that rests on a few provinces, "
+        "stays on its side of 1": all(
+            (_allowing_for_few(row)[0] > 1) == (float(row.odds_ratio) > 1)
+            and (_allowing_for_few(row)[1] > 1) == (float(row.odds_ratio) > 1)
+            for rows in (few_on_streets, few_locations)
+            for _, row in rows.iterrows()
         ),
         "the rows the page quotes, the four interurban road types and the conventional road "
         "through a town, have crashes with a death in enough provinces for their clustered "
@@ -1315,10 +1442,14 @@ def _facts() -> SimpleNamespace:
                 .all()
             )
         ),
-        "without Catalonia the urban-crossing zone alone leaves its interval": list(
+        "without Catalonia no refit leaves its interval but the urban-crossing zone's, which lies "
+        "above it and inside the one that allows for the few provinces it rests on": list(
             zip(catalan_outside.predictor, catalan_outside.level, strict=True)
         )
-        == [("zone", "urban crossing")],
+        == [("zone", "urban crossing")]
+        and float(crossing_zone.or_high)
+        < float(catalan_outside.odds_ratio_without.iloc[0])
+        < crossing_wide[1],
         "folded into their reference, the other missing levels barely move the conventional "
         "interurban contrast": abs(
             float(other_conventional.set_index("specification").loc["missing_folded", "odds_ratio"])
@@ -1446,6 +1577,9 @@ def page_severity(captions: dict[str, str]) -> str:
         f"{_ci_of(f.pedestrian_street)}, and the run-off's odds ratio is "
         f"{_ratio_ci(f.run_off_to_pedestrian_street)} "
         '(<a href="tables/q3_level_ratios.csv">the two crash types against each other</a>).</p>'
+        "<p>A few provinces carry most of the estimates fitted on urban streets alone for a run-off, "
+        "a pedestrian struck and, further down, a wet surface, so their intervals are probably "
+        f"{_too_narrow(f.few_on_streets.cr2_width_ratio)} too narrow.</p>"
     )
     body += figure(
         "s1_forest_fatal",
@@ -1480,7 +1614,7 @@ def page_severity(captions: dict[str, str]) -> str:
             ],
         }
     )
-    thin_notes = _thin_note(f.thin)
+    interval_notes = _few_note(f.few_locations) + _thin_note(f.thin)
     held_notes = "".join(
         _held_note(f.held_rows[f.held_rows.regime == key], features.REGIME_RECORDS[key])
         for key in REGIME_COLUMNS
@@ -1490,14 +1624,17 @@ def page_severity(captions: dict[str, str]) -> str:
         location_rows,
         "Odds ratio of a death by zone and road type together, against a crash on an urban "
         "street. Combinations with at least "
-        f"{_fmt_int(features.MIN_LEVEL_CRASHES)} crashes, each a level of one factor in place "
-        "of zone and road type in the full model; 95% intervals clustered by province."
-        + thin_notes,
+        f"{_fmt_int(features.MIN_LEVEL_CRASHES)} crashes; 95% intervals clustered by province."
+        + interval_notes,
         {"Crashes": "int"},
     )
-    # The rows that rest mostly on one set of records, each with its refit without them.
-    if held_notes:
-        body += f"<p>{held_notes.strip()}</p>"
+    # What the last road type holds, and the rows that rest mostly on one set of records, each with
+    # its refit without them.
+    body += (
+        "<p>“Other road” holds the crashes on service and slip roads, local tracks, enclosed "
+        "areas, cycle paths and tracks, and roads the records give only as “other”."
+        f"{held_notes}</p>"
+    )
     others = len(f.other_conventional)
     body += (
         "<p>In DGT's records for the four Catalan provinces, road alignment is filled in "
@@ -1791,7 +1928,11 @@ def technical_notes(captions: dict[str, str]) -> str:
         "category. The intervals are 95% confidence intervals, with standard errors clustered "
         "by province. Such an interval is reliable only where many provinces contribute, so a "
         "level whose crashes with the outcome come from fewer than "
-        f"{_count(models.MIN_EVENT_PROVINCES)} provinces has an odds ratio and no interval.</p>"
+        f"{_count(models.MIN_EVENT_PROVINCES)} provinces has an odds ratio and no interval. Nor "
+        "has one whose standard error rests on fewer than "
+        f"{_count(models.MIN_EFFECTIVE_DF)} effective degrees of freedom, which number one fewer "
+        "than the provinces when each weighs the same and fall the more a few of them carry "
+        '(<a href="tables/q3_model_coefficients.csv">each level\'s, beside its odds ratio</a>).</p>'
     )
     body += _location_reading(f)
 
@@ -1865,7 +2006,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         wide,
         "Odds ratios for a wet surface, rain and a junction under each model variant, for a "
         "death and for a death or hospitalisation. A blank cell is a condition the variant does "
-        "not contain.",
+        "not contain." + _few_streets_note(f.few_variants),
     )
 
     treatments = f.treatments
@@ -2071,6 +2212,11 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(f.code_9_catalonia, 0)} of those records' crashes and "
         f"{_fmt_pct(f.code_9_elsewhere, 0)} of the other records', so the few true overturns in "
         "the Catalan records are read as falls too.</p>"
+        f"<p>In {int(f.counted.year.iloc[0])} the four provinces' records count the pedestrians "
+        f"struck among the vehicles ({coding}). The files do not say how many a crash struck, so "
+        "the regressions leave the vehicle count unread in those "
+        f"{_fmt_int(int(f.counted.pedestrian_crashes.sum()))} crashes, which take a level “not "
+        "read” of their own in it.</p>"
     )
     alternatives = f.other_conventional
     specification_rows = []
@@ -2279,8 +2425,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"fields its own way ({coding}): {sets}. Without Catalonia the full model's odds ratio "
         f"lies inside the interval of the refit for {f.full_inside} of the "
         f"{len(f.kept_with_interval)} terms of the regression for a death that have one. The "
-        f"largest moves are {moves}; the first is the zone whose "
-        "crashes are mostly Catalan, and the only one to leave the full model's interval. "
+        f"largest moves are {moves}. The first is the zone whose crashes are mostly Catalan: "
+        f"without them its odds ratio lies just above the full model's interval, "
+        f"{_interval(f.crossing_zone)}, and inside the one that allows for the few provinces "
+        f"behind it, {f.crossing_wide[0]:.2f}–{f.crossing_wide[1]:.2f}. "
         "Without Catalonia the wet-surface odds ratio is "
         f"{float(without(('surface', 'wet')).odds_ratio_without):.2f} and the junction odds "
         f"ratio {float(without(('junction', 'at a junction')).odds_ratio_without):.2f}, both "
@@ -2298,6 +2446,11 @@ def technical_notes(captions: dict[str, str]) -> str:
         "Odds ratios for a death in the full model and refitted without each set of records. "
         "The full model's with 95% intervals clustered by province; the refits' intervals are in "
         "the downloadable table. Where the full model has an interval, every refit lies inside it"
-        + (f" except {left_text}." if left_text else "."),
+        + (
+            f" except {left_text}, which lies just above it and inside the one that allows for the "
+            "few provinces behind it."
+            if left_text
+            else "."
+        ),
     )
     return body

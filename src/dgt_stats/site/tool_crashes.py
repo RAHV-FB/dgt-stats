@@ -486,11 +486,11 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
 
 
 def _city_years() -> str:
-    """The sentence on the city-years whose records fill the lighting, the weather or the road
-    surface in according to the outcome on their streets, which the analysis of crash circumstances
-    leaves unread (``features.city_years_not_read``): the explorer counts crashes by none of those
-    fields, so it shows those records as DGT publishes them, and the build stops if it ever reads
-    one of them."""
+    """The sentence on the city-years whose records fill the junction, the lighting, the weather or
+    the road surface in according to the outcome on their streets, which the analysis of crash
+    circumstances leaves unread (``features.city_years_not_read``): the explorer counts crashes by
+    none of those fields, so it shows those records as DGT publishes them, and the build stops if it
+    ever reads one of them."""
     city_years = read_table("q3_city_year_recording")
     cells = features.city_years_not_read(city_years)
     unread = {field for fields in cells.fields for field in fields}

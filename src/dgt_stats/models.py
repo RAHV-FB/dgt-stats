@@ -43,7 +43,7 @@ PROFILE_YEAR = str(MICRODATA_YEARS[-1])
 # the fit follows those provinces and the clustered variance misses most of the uncertainty. In
 # the regressions for a death and for a death or a hospitalisation, and in the two with zone and
 # road type as one factor, leaving one province out (by one Newton step from the fit) moves 18 of
-# the 35 levels under this number beyond their own 95% interval and takes four more away with it,
+# the 43 levels under this number beyond their own 95% interval and takes eight more away with it,
 # and moves none of the 171 at or over it further than two thirds of the way to an end of theirs.
 # The severity page states the same rule under its Table 1.
 MIN_EVENT_PROVINCES = 20
@@ -1620,7 +1620,8 @@ def adverse_conditions(frame: pd.DataFrame, outcome: str = "fatal") -> pd.DataFr
     carrying both can be splitting one effect between two predictors. Dropping each in turn says
     whether either result depends on the other. The two subsets say whether the result is really
     about *where* adverse weather falls: a stratified fit holds the road context fixed by
-    construction instead of adjusting for it.
+    construction instead of adjusting for it. ``effective_df`` and ``cr2_width_ratio`` are as in
+    :func:`odds_ratios`.
     """
     records = []
     for key, spec in ADVERSE_VARIANTS.items():
@@ -1656,6 +1657,8 @@ def adverse_conditions(frame: pd.DataFrame, outcome: str = "fatal") -> pd.DataFr
                     "odds_ratio": float(row.odds_ratio),
                     "or_low": float(row.or_low),
                     "or_high": float(row.or_high),
+                    "effective_df": float(row.effective_df),
+                    "cr2_width_ratio": float(row.cr2_width_ratio),
                 }
             )
     return pd.DataFrame.from_records(records)

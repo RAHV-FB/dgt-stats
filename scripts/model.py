@@ -130,9 +130,11 @@ def main(argv: list[str] | None = None) -> int:
         fits[outcome] = fit
         log.info("%s: fitted on %s crashes, %s events", outcome, f"{fit.n:,}", f"{fit.events:,}")
         log.info(
-            "%s: no interval, for crashes with the outcome in fewer than %d provinces: %s",
+            "%s: no interval, for crashes with the outcome in fewer than %d provinces or fewer "
+            "than %d effective degrees of freedom: %s",
             outcome,
             models.MIN_EVENT_PROVINCES,
+            models.MIN_EFFECTIVE_DF,
             ", ".join(fit.without_interval) or "no level",
         )
         coefficients.append(models.coefficient_table(frame, fit))

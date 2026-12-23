@@ -469,6 +469,32 @@ def test_the_definitions_name_the_keys_and_the_years_of_each_file() -> None:
         assert kind in label, kind
 
 
+def test_every_file_with_a_level_that_groups_codes_says_which_codes_it_holds() -> None:
+    # The association model's levels that hold several of DGT's codes, or fewer than their name
+    # may suggest: DGT's own code list gives flooded roads and mud a code apart from a wet surface.
+    grouped = {
+        "other road": "“other road” is DGT's road types 7, 8, 10–14 (service and slip roads, local "
+        "tracks, enclosed areas, cycle paths and tracks, and “other”)",
+        "wet": "“wet” is road surface 3 alone",
+        "other surface": "“other surface” 2, 4–8 (mud or gravel, flooded, ice, snow, oil, “other”)",
+        "dark, no lighting": "“dark, no lighting” is lighting 5, 6 (street lighting not lit, or "
+        "none)",
+        "1 vehicle": "“1 vehicle” takes in the few crashes recorded with no vehicle",
+    }
+    found = set()
+    for path in sorted(TABLES_DIR.glob("q3_*.csv")):
+        table = pd.read_csv(path, dtype=str, keep_default_na=False)
+        for column in table.columns.intersection(["level", "road"]):
+            for level in grouped.keys() & set(table[column]):
+                text = dictionary.TABLES[path.stem].columns[column]
+                # A table on a few circumstances says it of the one it has.
+                short = "“wet” is DGT's road surface 3 alone"
+                assert grouped[level] in text or (level == "wet" and short in text), path.stem
+                found.add((path.stem, level))
+    assert {level for _, level in found} == set(grouped)
+    assert len({name for name, _ in found}) >= 9
+
+
 def test_the_renamed_columns_say_what_they_hold() -> None:
     index = pd.read_csv(TABLES_DIR / "risk_index.csv")
     assert {

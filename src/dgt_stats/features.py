@@ -61,7 +61,7 @@ provinces in 2021). The files do not say how many pedestrians a crash struck, so
 cannot be recovered, and those crashes take "not read" in the vehicle count.
 
 Two more changes are found and left as recorded, with the regressions refitted without the crashes
-concerned (``models.REGIMES``): the junction flag of single cities, whose share of crashes at a
+concerned (``models.CITY_REGIMES``): the junction flag of single cities, whose share of crashes at a
 junction jumps from one year to the next, and hour 0, which some cities' records give in some years
 to crashes with no hour recorded (:func:`city_coding_table`). The frame marks both sets of crashes
 (``LOW_JUNCTION`` and ``HOUR_FILLED``); no predictor reads the marks.
@@ -212,7 +212,7 @@ DARK_HOURS = (1, 2, 3, 4)
 # Two fields that single cities' records code their own way in some years, found by rules read on
 # every municipality with at least ``CITY_YEAR_CRASHES`` crashes in the year
 # (:func:`city_coding_table`). The model reads both as recorded and is refitted without the crashes
-# concerned, which its frame marks (``LOW_JUNCTION``, ``HOUR_FILLED``; ``models.REGIMES``).
+# concerned, which its frame marks (``LOW_JUNCTION``, ``HOUR_FILLED``; ``models.CITY_REGIMES``).
 CITY_YEAR_CRASHES = 100
 # The junction flag jumps in a city when the share of its crashes at a junction changes by at least
 # ``JUNCTION_JUMP`` from one year to the next, with at least ``JUNCTION_JUMP_CRASHES`` crashes in
@@ -1246,7 +1246,7 @@ def model_frame(
     pedestrians the records count as vehicles (:func:`pedestrians_among_vehicles`) takes
     ``NOT_READ`` in the vehicle count.
 
-    Two more columns mark the crashes that ``models.REGIMES`` refits the model without:
+    Two more columns mark the crashes that ``models.CITY_REGIMES`` refits the model without:
     ``LOW_JUNCTION`` those of the city-years whose junction flag has fallen, and ``HOUR_FILLED``
     those at hour 0 in the city-years that give it to crashes with no hour
     (:func:`city_coding_table`)."""

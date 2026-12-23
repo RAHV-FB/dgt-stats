@@ -599,16 +599,18 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
             f"; {named} {'have' if plural else 'has'} no fatal crash and "
             f"{'are' if plural else 'is'} not drawn"
         )
-    # A level whose fatal crashes come from too few provinces has an odds ratio and no interval
-    # (``models.MIN_EVENT_PROVINCES``): its marker is drawn alone and its label says so. The caption
+    # A level whose fatal crashes come from too few provinces, or whose standard error rests on a
+    # few of them, has an odds ratio and no interval (``models.MIN_EVENT_PROVINCES``,
+    # ``models.MIN_EFFECTIVE_DF``): its marker is drawn alone and its label says so. The caption
     # gives the intervals where they are reliable, and the note under the severity page's table of
     # locations says what makes one so. (That page's captions may run to 100 words; this one does.)
     alone = table[table.odds_ratio.notna() & table.or_low.isna()]
     reliable = " where reliable" if not alone.empty else ""
     years = coefficients[coefficients.predictor == "year"].level.astype(int)
     # The fields the regression does not read in the Catalan records, from the table, and of them
-    # those the records fill in according to the outcome; and those it does not read in Barcelona
-    # city's.
+    # those the records fill in according to the outcome; those it does not read in Barcelona
+    # city's; and the vehicle count, which it does not read where it holds the pedestrians struck
+    # (``features.pedestrians_among_vehicles``).
     not_read = set(nuisance.predictor[nuisance.level == features.NOT_READ])
     unread = tuple(
         name
@@ -620,7 +622,8 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         for name in features.PREDICTORS
         if name in not_read and name in features.CITY_NOT_READ_FIELDS
     )
-    if not_read - set(unread) - set(city_unread):
+    vehicles_unread = not_read & set(features.PEDESTRIAN_NOT_READ_FIELDS)
+    if not_read - set(unread) - set(city_unread) - vehicles_unread:
         raise ValueError(f"s1 forest plot: unexplained not-read fields: {sorted(not_read)}")
     # And the city-years outside Catalonia whose records fill some fields in according to the
     # outcome, which it does not read there (``features.city_year_rows``).
@@ -637,10 +640,13 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     if city_unread:
         unread_parts.append(f"Barcelona city's {features.labels_in_text(city_unread)}")
     if len(cells):
-        unread_parts.append(f"some fields of {_number_word(len(cells))} city-years")
+        unread_parts.append(f"fields of {_number_word(len(cells))} city-years")
+    also_unread = [f"the Catalan {features.labels_in_text(others)}"] if others else []
+    if vehicles_unread:
+        also_unread.append("some vehicle counts")
     unread_note = (
         f"; fields recorded according to the outcome are not read ({_join_words(unread_parts)})"
-        + (f", nor the Catalan {features.labels_in_text(others)}" if others else "")
+        + (f", nor {' or '.join(also_unread)}" if also_unread else "")
         if unread_parts
         else ""
     )
@@ -672,12 +678,12 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         else ""
     )
     captions["s1_forest_fatal"] = _caption(
-        "Odds ratios of a death from a year-adjusted logistic regression of injury crashes, "
+        "Odds ratios of a death in injury crashes (year-adjusted logistic regression), "
         f"against reference levels (hollow), with 95% intervals{reliable}, Spain, "
         f"{years.min()}–{years.max()}; zone and road type describe a location only together; "
         "the location table reads each on its own crashes"
         + note
-        + ("; missing-value levels are fitted, not drawn" if len(nuisance) else "")
+        + ("; missing values fitted, not drawn" if len(nuisance) else "")
         + unread_note
         + held_note,
         MICRODATA_SOURCE,
