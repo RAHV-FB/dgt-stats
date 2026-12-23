@@ -20,10 +20,10 @@ Deaths fell steeply to 2013 and, outside the pandemic years, have not been lower
   crashes per tonne fell 14% and deaths per crash 73%, but recorded crashes rose 13% from 1997 to
   1998 and urban ones 26% over 2013–2016; admissions to hospital per tonne fell 79% and deaths per
   admission rose 11%. Each split rests on how fully the lesser casualties are recorded.
-- **Not established.** A post-pandemic rise in risk. Per tonne of fuel, 2024 and 2025 are 14% and
-  13% above the 2011–2019 trend, 8% and 6% above one from 2013; 12 projections rebuilt before 2020
-  were at least as far off in 19 of 24 readings (five and six years ahead, over 13 different years).
-  Per measured interurban kilometre, partly estimated, 2025 is 4% above trend, within range.
+- **Not established.** A post-pandemic rise in risk. Deaths per tonne of fuel are 14% and 13% above
+  the 2011–2019 trend in 2024 and 2025, 8% and 6% above one from 2013; 12 projections rebuilt before
+  2020 were at least as far off in 19 of 24 readings (five and six years ahead, over 13 different
+  years). Per measured interurban km, partly estimated, 2025 is 4% above trend, within range.
 - **Weak.** Hospital admissions per tonne of fuel in 2025 are 14% above 2019, just beyond ordinary
   year-to-year variation (+2.5% to +26.5%), but not once the four comparisons made are allowed for;
   without riders of personal mobility and other vehicles, 9.4% (−1.9% to +22.1%), within it. The two
@@ -108,9 +108,9 @@ on distance as exposure, for which time behind the wheel is an alternative (Guil
 Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.
 
 - **Strong.** Per kilometre in 2022, motorcycles were in fatal crashes 10.1 times as often as cars
-  (39.5–47.8 against 4.1–4.5 per billion km), mostly because they are in more crashes; 10.0 over
-  2020–2025 on the same kilometres, 9.8 in 2023 on 2023's (same approach, some variables changed).
-  Per 100,000 vehicles in 2022, buses were in 73.0, heavy trucks 57.5, motorcycles 12.3, cars 5.6.
+  (39.5–47.8 against 4.1–4.5 per billion km), mostly through more crashes; 10.0 over 2020–2025 on
+  the same kilometres, 9.8 in 2023 on 2023's (same approach, some variables changed). Vehicles in
+  fatal crashes per 100,000 in 2022: buses 73.0, heavy trucks 57.5, motorcycles 12.3, cars 5.6.
 - **Moderate.** In 2022, per kilometre, heavy trucks had 0.42 times cars' injury crashes, but their
   fatal share was 5.9 times a car's, the highest of 2020–2025, and 5.0 times over those years. Their
   occupants averaged 0.18 deaths per truck in a fatal crash, so most who died were outside it.
@@ -189,9 +189,9 @@ Main limit: one year of the crashes the city police attended, as shares, not rat
 As counts, well; as measures of causes or of kilometres by age, only within the limits above.
 
 - **Strong.** All 1,159 checks against totals and codes DGT publishes (2014–2025) pass, 36 to within
-  1.1% and the others exactly, and so do all 642 (1993–2025) that its yearbook series adds up and
-  its kilometre releases repeat one another. In Barcelona in 2025 DGT's records hold 6,827 crashes
-  with a victim and the city police's 6,851, but 619 and 689 in July.
+  1.1% and the rest exactly, and so do all 642 (1993–2025) that its yearbook series adds up (but for
+  some cyclists from 2024) and its kilometre releases repeat one another. In Barcelona in 2025 DGT's
+  records hold 6,827 crashes with a victim and the city police's 6,851, but 619 and 689 in July.
 
 Main limit: the police records code circumstances unevenly across years and regions (the
 [methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).

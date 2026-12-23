@@ -959,6 +959,8 @@ LONG_RUN_MEASURES: dict[str, tuple[str | None, str, int, str, str]] = {
 # crashes of 1997 and again for those of 2001: DGT, Anuario estadístico de accidentes 2001, page 4
 # of the PDF,
 # https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Anuario-Estadistico-de-Accidentes/Anuario-estadistico-de-accidentes-2001.pdf
+# That yearbook gives the last ones for use until 2004. The archived series shows no later change:
+# outside towns the deaths added stay a level share of the people admitted from 2001 to 2010.
 # The method is in the Order of 18 February 1993 (BOE 47 of 24 February 1993, annex 1, 4.5,
 # https://www.boe.es/boe/dias/1993/02/24/pdfs/A06016-06020.pdf), in DGT's Anuario de accidentes 2025
 # (pages 1 and 6) and in the Health Ministry's EMAT-30 study of 2004 (page 23, table 2,

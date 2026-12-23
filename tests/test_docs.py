@@ -676,11 +676,15 @@ def test_the_readme_s_answers_agree_with_the_tables() -> None:
     published = ~checks.check.isin(validate.CONSISTENCY_CHECKS)
     apart = validate.unequal_checks(checks)
     assert checks.passed.all() and len(apart) < 0.05 * published.sum()
+    series = _rows("validation", check="series_road_users")
+    short = series[series.expected != series.actual]
+    assert short.note.str.contains(validate.LEFT_OUT_NOTE).all()
     says(
         "every check against totals and codes DGT publishes passes, nearly all exactly and the "
-        "rest to within about {}%, and so does every check that its yearbook series adds up and "
-        "its kilometre releases repeat one another",
+        "rest to within about {}%, and so does every check that its yearbook series adds up (but "
+        "for some cyclists from {}) and its kilometre releases repeat one another",
         round(100 * apart.relative_gap.max()),
+        int(short.year.min()),
     )
     says(f"the EMEF's {WORDS[len(exposure.CONTEMPORARY_YEARS)]} latest editions")
     revised, counted = risk_trends.DEATHS_30D_FACTORS_REVISED, risk_trends.DEATHS_30D_COUNTED_FROM
