@@ -626,10 +626,6 @@ _RISK_OUTCOMES = (
     "column of their own only from 2020) or crashes (injury crashes)."
 )
 
-# Men against women per km: the ratio, its sampling interval and Monte Carlo errors, the range
-# across the regional profiles (central profile's rows only) and, at 18 and over, the ratio at
-# equal age with the same.
-
 TABLES: dict[str, Table] = {
     # ------------------------------------------------------------------ long-run trends
     "longrun_series": Table(
