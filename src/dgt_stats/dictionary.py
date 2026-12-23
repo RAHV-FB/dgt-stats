@@ -363,6 +363,13 @@ _AVERAGE_BASE = (
     "model's mean estimates over those crashes as recorded, each read with a heavy vehicle "
     "involved and with none"
 )
+# Why the contrasts from the urban reference crash change no road user
+# (``severity_model._variants``).
+_NO_URBAN_USERS = (
+    "The urban reference crash has no rows for the road users involved, because on urban streets "
+    "the records do not bear out adding a heavy vehicle's term to those of the other road users "
+    "(sev_additivity)."
+)
 
 # The owners of DGT's road-owner codes, as the Basque owner table's columns name them.
 _OWNERS = {
@@ -3443,8 +3450,8 @@ TABLES: dict[str, Table] = {
         "interurban road and on an urban street; and a heavy vehicle against none, averaged over "
         "every fitted crash. The model puts the reference crash too low (sev_nearest_crashes). "
         "Fatal is the Catalan file's label, whose counts equal DGT's crashes with a death within "
-        "24 hours. Associations between modelled crashes, not effects. One row per base, input "
-        "and level.",
+        "24 hours. Associations between modelled crashes, not effects. "
+        f"{_NO_URBAN_USERS} One row per base, input and level.",
         ("sct",),
         {
             **_CONTRAST_COLUMNS,
@@ -3533,8 +3540,9 @@ TABLES: dict[str, Table] = {
     ),
     "sev_stability": Table(
         "Key contrasts of the severity model fitted separately on two periods and on two areas, "
-        "and a heavy vehicle's averaged over the crashes fitted. One row per subset, base, input "
-        "and level.",
+        "and a heavy vehicle's averaged over the crashes fitted. The two areas have no rows for "
+        "the province: such a row compares two provinces, and each area lacks the crashes of one "
+        f"of them. {_NO_URBAN_USERS} One row per subset, base, input and level.",
         ("sct",),
         {
             "subset": "The period or area fitted.",
@@ -3545,6 +3553,9 @@ TABLES: dict[str, Table] = {
                 _bounds("probability", "probability", _SEV_SUBSET)
                 | _bounds("base_probability", "base_probability", _SEV_SUBSET),
             ),
+            "base_probability": f"{_CONTRAST_COLUMNS['base_probability']} The reference crash is "
+            "in the province of Barcelona, so in the area without that province the share is not "
+            "a recorded province's: it lies between those of the three provinces fitted.",
             **_bounds("ratio", "ratio", _SEV_SUBSET),
             "crashes": "Crashes fitted.",
         },

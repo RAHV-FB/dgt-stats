@@ -598,6 +598,15 @@ def test_model_scores_come_from_the_tables(pages: dict[str, str]) -> None:
     body = text[text.find("<main>") : text.find("</main>")]
     assert body.find("sev1_predicted_observed") < body.find("sev2_held_out")
     assert 'class="key-result"' not in body
+    # The lead gives the score in words, and the page names it first where it says what it is; a
+    # table's columns name it too.
+    main = _prose(text)
+    assert f"above a non-fatal one {_fmt_pct(calc.roc_auc, 0)} of the time." in main
+    explained = "the model's ROC-AUC, the chance that it rates a fatal crash above a non-fatal one"
+    assert main.index("ROC-AUC") == main.index(explained) + len("the model's ")
+    for header in ("ROC-AUC, model", "ROC-AUC, table"):
+        assert text.count(f"{header}</th>") == 2, header
+    assert "ROC-AUC, same model fitted in the test crashes</th>" in text
     calibration = _table("sev_calibration")
     model = calibration[calibration.estimator == "model"].sort_values("group")
     top = model.tail(2).positives.sum() / model.tail(2).n.sum()
@@ -629,7 +638,8 @@ def test_model_page_says_where_its_estimates_miss_and_what_moves_them(
         f"{_fmt_pct(rest.prevalence)} observed" in text
     )
     assert "On urban streets outside Barcelona city the estimates ran high" not in text
-    # A group inside its interval by less than 0.1 points is named as just inside it.
+    # A group inside its interval by less than 0.1 points is named: just inside it where the
+    # figures printed show that, at its end where the estimate and that end print alike.
     cells = scores[scores.subset.str.startswith("province and zone: ")]
     model_cells = cells[cells.estimator == "model"]
     edge = model_cells[
@@ -641,13 +651,18 @@ def test_model_page_says_where_its_estimates_miss_and_what_moves_them(
     ]
     assert len(edge) == 1 and edge.subset.iloc[0].endswith("Barcelona|interurban")
     assert (
-        "It lay just inside the interval on interurban roads in the province of Barcelona" in text
+        "It lay at the interval's upper end on interurban roads in the province of Barcelona "
+        f"({printed} estimated and {_fmt_pct(at_end.prevalence)} observed, "
+        f"{100 * at_end.observed_low:.1f}–{printed})." in text
     )
     # The misses without the option of a level for each province, counted from the table.
     misses = int(model_cells.apply(_outside, axis=1).sum())
     flat = cells[cells.estimator == "model_without_province_option"]
     words = {3: "three", 5: "five", 12: "twelve"}
     assert (
+    at_end = edge.iloc[0]
+    printed = _fmt_pct(at_end.mean_predicted)
+    assert printed == _fmt_pct(at_end.observed_high)
         f"its estimates miss in {words[int(flat.apply(_outside, axis=1).sum())]} of the "
         f"{words[len(model_cells)]} province-and-road groups instead of {words[misses]}" in text
     )
@@ -715,7 +730,7 @@ def test_the_model_page_leads_with_the_heavy_vehicle_averaged_over_the_crashes(
     fitted = _under("published").crashes.iloc[0]
     headline = (
         f"Averaged over the {_fmt_int(fitted)} crashes it is fitted on, each as recorded but for "
-        "the heavy vehicle, the model's estimated fatal share with a lorry or bus involved is "
+        "the heavy vehicle, the model's estimated fatal share with a truck or bus involved is "
         f"{average.ratio:.2f} times its estimate without one (95% confidence interval "
         f"{average.ratio_low:.2f}–{average.ratio_high:.2f})."
     )
@@ -926,7 +941,7 @@ def test_the_model_page_reads_urban_collisions_within_chance(pages: dict[str, st
     riders = additive.loc[("urban", True, "any")]
     collisions = additive.loc[("urban", False, "two or more")]
     assert (
-        f"{_fmt_pct(riders.share_with_heavy_vehicle)} of crashes with a lorry or bus were fatal "
+        f"{_fmt_pct(riders.share_with_heavy_vehicle)} of crashes with a truck or bus were fatal "
         f"against {_fmt_pct(riders.share_without_heavy_vehicle)} of those without one" in text
     )
     assert riders.ratio_low > 1 and collisions.ratio_low < 1 < collisions.ratio_high
@@ -943,6 +958,16 @@ def test_the_model_page_reads_urban_collisions_within_chance(pages: dict[str, st
 def test_the_model_page_cannot_tell_which_ranks_better_through_towns(
     pages: dict[str, str],
 ) -> None:
+    # How sure the records are that the two terms do not simply add up, by kind of road, without
+    # the test's name.
+    interurban = additive.loc[("interurban", True, "any")]
+    assert riders.p_value < 0.001 < interurban.p_value < 0.05
+    assert (
+        "A term for a heavy vehicle together with such a road user improves the fit on urban "
+        "streets (p &lt; 0.001) and, less clearly, on interurban roads "
+        f"(p = {interurban.p_value:.2f})" in text
+    )
+    assert "likelihood" not in text
     text = _prose(pages["severity-models"])
     subset = "zone: through_town"
     scores = _table("sev_rolling_scores").set_index(["subset", "estimator"])

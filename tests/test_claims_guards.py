@@ -22,7 +22,7 @@ import pytest
 
 from dgt_stats import figures, io_traffic, labels, policy, risk_trends, summaries
 from dgt_stats.microdata.common import wilson
-from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
+from dgt_stats.paths import DGT_PROCESSED_CRASHES, FIGURES_DIR, PROCESSED_DATA_DIR, TABLES_DIR
 from dgt_stats.severity_model import AVERAGE_BASE, CITY_CODED_POOR, WORKED_EXAMPLES
 from dgt_stats.site import (
     PAGE_BUILDERS,
@@ -36,6 +36,7 @@ from dgt_stats.site import (
     regional,
     seasons,
     severity,
+    sources,
     tool_crashes,
     vehicles,
 )
@@ -63,6 +64,8 @@ NEEDED = (
     "sev_stability",
     "speed_severity_pooled",
 )
+
+CITY_CRASHES = PROCESSED_DATA_DIR / "barcelona_accidents.parquet"
 
 pytestmark = pytest.mark.skipif(
     not (FIGURES_DIR / "captions.json").exists()
@@ -424,9 +427,79 @@ def test_catalonia_says_how_the_citys_lit_streets_are_coded(captions: dict[str, 
     ) in page
 
 
-def test_the_model_page_gives_both_periods_and_both_log_losses(captions: dict[str, str]) -> None:
+@pytest.mark.parametrize(
+    ("estimate", "digits", "printed", "place"),
+    [
+        (0.1400, 1, "14.0%", "inside it"),
+        (0.1240, 1, "12.4%", "below it"),
+        (0.1590, 1, "15.9%", "above it"),
+        # One decimal would print the estimate at an end of the interval, two do not.
+        (0.1548, 2, "15.48%", "just inside it"),
+        (0.1554, 2, "15.54%", "above it"),
+        # Two decimals would print it there as well: one is enough, and the words say where it is.
+        (0.15518, 1, "15.5%", "at its upper end"),
+        (0.12553, 1, "12.6%", "at its lower end"),
+    ],
+)
+def test_an_estimate_at_an_end_of_its_interval_is_said_to_lie_there(
+    estimate: float, digits: int, printed: str, place: str
+) -> None:
+    row = pd.Series(
+        {
+            "mean_predicted": estimate,
+            "prevalence": 0.13971,
+            "observed_low": 0.12551,
+            "observed_high": 0.15524,
+        }
+    )
+    assert models._digits(row) == digits
+    assert models._estimate_text(row).startswith(f"{printed} estimated and ")
+    assert models._position(row) == place
+    at_end = place.startswith("at its")
+    words = (
+        place.replace("its", "the interval's") if at_end else place.replace("it", "the interval")
+    )
+    assert models._position(row, "the interval") == words
+
+
+@pytest.mark.skipif(
+    not DGT_PROCESSED_CRASHES.exists() or not CITY_CRASHES.exists(),
+    reason="run `python scripts/ingest.py` and `python scripts/microdata.py build` first",
+)
+def test_no_other_crash_record_holds_every_input_of_the_catalan_model(
+    captions: dict[str, str],
+) -> None:
+    """Why the model is tested only within Catalonia. DGT's records hold no posted limit, and of the
+    vehicles involved their number and, by kind, only the deaths; those of Barcelona's police hold
+    neither the limit nor the light."""
+    import pyarrow.parquet as pq
+
+    dgt = pq.read_schema(DGT_PROCESSED_CRASHES).names
+    assert not [name for name in dgt if re.search("VELOC|LIMIT", name.upper())]
+    by_kind = [name for name in dgt if name.startswith("TOT_")]
+    assert by_kind and all(name.endswith(("_MU24H", "_MU30DF")) for name in by_kind)
+    assert [name for name in dgt if "VEHIC" in name.upper()] == ["TOTAL_VEHICULOS"]
+    city = " ".join(pq.read_schema(CITY_CRASHES).names).lower()
+    assert not re.search("veloc|limit|llum|il.?lumin|lighting", city)
+    page = _text(models.page_severity_models(captions))
+    assert (
+        "No other source records all the model's inputs (the records of DGT, Spain's traffic "
+        "authority, lack the posted limit and the kinds of vehicle involved), so it has been tested "
+        "only on crashes from the same file"
+    ) in page
+    assert (
+        "No other source records all the inputs of the Catalan severity model (DGT's records lack "
+        "the posted limit and the kinds of vehicle involved), so it is tested only within the "
+        "Catalan file"
+    ) in _text(sources.page_sources(captions))
+
+
+def test_the_model_page_gives_both_periods_and_its_notes_both_log_losses(
+    captions: dict[str, str],
+) -> None:
     """The one ratio of the worked examples that is clear in one period only is given with both
-    intervals, and a choice that predicted better by no more than chance with both losses."""
+    intervals. Of the two forms the model could have taken, the page says that the other predicted
+    less well by no more than chance, and the notes give both log losses."""
     page = _text(models.page_severity_models(captions))
     stability = _table("sev_stability").set_index(["base", "input", "level", "subset"])
     stability = stability.sort_index()
@@ -460,11 +533,15 @@ def test_the_model_page_gives_both_periods_and_both_log_losses(captions: dict[st
     published = _table("sev_choices").iloc[-1]
     common, by_zone = published.validation_log_loss_common, published.validation_log_loss_by_zone
     better, worse = sorted((common, by_zone))
+    years = published.validation_years.replace("-", "–")
     assert (
-        "predicted the validation years slightly less well, a difference within chance (log loss "
-        f"{worse:.4f} against {better:.4f})" in page
+        f"predicted {years}, the years used to choose between the two, slightly less well, a "
+        "difference within chance. It puts the reference crash at" in page
     )
     assert "about as well" not in page
+    assert "log loss" not in page
+    notes = _text(models.technical_notes(captions))
+    assert f"(log loss {better:.4f} against {worse:.4f}, a difference within chance)" in notes
 
 
 @pytest.mark.parametrize(

@@ -1595,7 +1595,8 @@ def sensitivity(choice: Choice, other_c: float, rec: Records | None = None) -> p
 def stability(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
     """Key contrasts, and a heavy vehicle's averaged over the crashes fitted, from models fitted
     separately on two periods, the halves of the file's years, and on two areas, with the published
-    model's specification and penalty."""
+    model's specification and penalty. A province's row compares it with the base's province, so a
+    subset without crashes of both, as each of the two areas is, has none."""
     rec = rec or records()
     years, y, frame = rec.years, rec.y, rec.frame
     first, last = years.min(), years.max()
@@ -1613,8 +1614,14 @@ def stability(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
         fitted = fit_logistic(x[mask], y[mask], c, columns)
         draws = bootstrap_draws(x[mask], y[mask], c, columns, n_boot=N_BOOTSTRAP_STABILITY)
         covariance = np.cov(draws, rowvar=False)
+        fitted_provinces = set(rec.scenarios.province[mask])
         for base_name, base in (("interurban", REFERENCE_SCENARIO), ("urban", URBAN_REFERENCE)):
             table = scenario_contrasts(fitted, covariance, base)
+            absent = [
+                name == "province" and not {level, base["province"]} <= fitted_provinces
+                for name, level in zip(table.input, table.level)
+            ]
+            table = table[~np.array(absent)].reset_index(drop=True)
             table.insert(0, "base", base_name)
             rows.append(table.assign(subset=label, crashes=int(mask.sum())))
         average = average_contrast(fitted, covariance, rec.scenarios[mask])

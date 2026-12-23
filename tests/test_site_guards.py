@@ -1765,6 +1765,12 @@ def _coding(check: str, column: str, value: object) -> TableChange:
     return set_rows("sev_condition_coding", {"check": check}, column, value)
 
 
+def _owners(population: str, column: str, value: object, **more: object) -> TableChange:
+    """The crashes left out for their owner field, or a province's of one period."""
+    rows = {"population": population, "province": "all", "period": "all", **more}
+    return set_rows("sev_population", rows, column, value)
+
+
 CATALAN_MODEL: list[Case] = [
     # A heavy vehicle goes with about twice the fatal share, averaged over the crashes.
     (
@@ -1940,10 +1946,60 @@ CATALAN_MODEL: list[Case] = [
         [_scores(lambda subset: subset.str.contains("-"), "calibration_slope", 0.7)],
         "the pooled estimates are calibrated on the nested test, within the project's rule",
     ),
+    # Best of every zone it was scored on, the roads through towns among them.
+    *(
+        (
+            models._facts,
+            [_scores(zone, "roc_auc", score)],
+            "the model ranks interurban crashes best, urban ones less well",
+        )
+        for zone, score in (("zone: interurban", 0.6), ("zone: through_town", 0.72))
+    ),
     (
         models._facts,
-        [_scores("zone: interurban", "roc_auc", 0.6)],
-        "the model ranks interurban crashes best, urban ones less well",
+        [
+            set_rows(
+                "sev_comparison",
+                {
+                    "subset": "2016-2023",
+                    "estimator": "road_x_crash_table",
+                    "metric": "roc_auc_minus_model",
+                },
+                "low",
+                -0.06,
+            )
+        ],
+        "the model's lead over the table is modest, below 0.05 in ROC-AUC even at the far end of "
+        "its interval",
+    ),
+    # What the owner field says of the crashes left out: far commoner in the later years in every
+    # province, a blank on fatal records and "other" on the rest.
+    (
+        models._facts,
+        [_owners(models.EXCLUDED, "crashes", 125, province="Tarragona", period="2016-2023")],
+        "the left-out crashes became far commoner in the test years, at least one and a half times "
+        "as common in every province",
+    ),
+    *(
+        (
+            models._facts,
+            [_owners(f"excluded: owner {owner}", "fatal", fatal)],
+            "a blank owner is far commoner on fatal records and an owner recorded as other on "
+            "non-fatal ones, each at least twice as common",
+        )
+        for owner, fatal in (("blank", 40), ("recorded as other", 231))
+    ),
+    # An estimate said to lie outside its interval is not printed at the interval's end.
+    (
+        models._facts,
+        [
+            _scores(
+                "urban streets in the province of Barcelona outside the city",
+                "observed_high",
+                lambda rows: rows.mean_predicted - 1e-6,
+            )
+        ],
+        "the estimates that lie outside their interval are printed apart from its ends",
     ),
     (
         models._facts,

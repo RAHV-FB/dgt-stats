@@ -129,13 +129,13 @@ that holds zero. Province intercepts (0.3321 against 0.3350) won by more than ch
 (`sev_choices`, the margin columns).
 
 Road users enter as flags whose terms add up. On urban streets the records reject that for heavy
-vehicles: with a pedestrian, cyclist, moped or motorcycle involved, 19.8% of crashes with a lorry or
+vehicles: with a pedestrian, cyclist, moped or motorcycle involved, 19.8% of crashes with a truck or
 bus were fatal against 5.6% without one, while in crashes of two or more vehicles with no such road
 user the shares were 8.1% (4.6-14.0%) and 6.8% (5.1-9.1%), a difference within chance. A term for a
 heavy vehicle together with such a road user improves the unpenalised fit on urban streets
 (likelihood-ratio statistic 17.5 on 1 degree of freedom, p < 0.001) and less clearly on interurban
 roads (4.7, p = 0.03; `sev_additivity`). The model's urban heavy-vehicle contrast therefore does not
-describe crashes between cars and lorries, and `sev_contrasts` and `sev_stability` give no road-user
+describe crashes between cars and trucks, and `sev_contrasts` and `sev_stability` give no road-user
 contrast from the urban reference crash. With the term in both zones the averaged heavy-vehicle
 ratio would be 2.11 instead of 1.97, and the reference crash's 1.89 instead of 1.98
 (`sev_sensitivity`).
@@ -183,7 +183,8 @@ the regional network.
 before it; each province left out in turn (the specification without province intercepts); and
 Barcelona city from the rest of Catalonia. Each sits beside the same choices fitted and
 cross-validated inside the test crashes, and beside the table fitted on the training crashes. No
-other source records the inputs, so there is no test outside the Catalan file.
+other source records all the inputs (DGT's records lack the posted limit and the kinds of vehicle
+involved), so there is no test outside the Catalan file.
 
 ## Results
 
@@ -227,10 +228,10 @@ other source records the inputs, so there is no test outside the Catalan file.
   mean estimate falls outside the observed interval in 2016 only (13.0% against 9.6-12.6%). By
   province and kind of road it falls outside in three of the twelve cells (urban streets in the
   province of Barcelona, interurban roads in Girona and in Tarragona), and on interurban roads in
-  Barcelona it lies just inside the upper end of its interval (15.518% against 12.551-15.524%). The
-  urban miss in the province of Barcelona lies outside the city: in Barcelona city itself the
-  estimates are close (8.1% against 8.5%), on the province's other urban streets high (7.3% against
-  5.9%). With the left-out crashes scored too (`sev_left_out_scores`), the interurban estimates fall
+  Barcelona it lies inside its interval, at the upper end (15.5% against 12.6-15.5%). The urban miss
+  in the province of Barcelona lies outside the city: in Barcelona city itself the estimates are
+  close (8.1% against 8.5%), on the province's other urban streets high (7.3% against 5.9%). With
+  the left-out crashes scored too (`sev_left_out_scores`), the interurban estimates fall
   inside the interval in Girona and Tarragona under either network rule; in Barcelona they fall
   below it with the network read from the road's name (15.0% against 16.4%, 15.1-17.8%) and just
   inside it with all of them on the regional network (15.2%). Without the option of province

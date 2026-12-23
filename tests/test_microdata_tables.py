@@ -569,6 +569,68 @@ def test_a_change_of_the_light_keeps_the_hour_and_a_change_of_the_hour_the_dayli
         ) in dictionary.TABLES[name].columns["level"], name
 
 
+def test_a_subset_has_a_province_row_only_with_crashes_of_both_provinces(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A province's row compares it with the reference crash's, Barcelona. Fitted on Barcelona's
+    crashes alone the two estimates would be the same, and on the other three provinces' the
+    reference crash would stand for none of them: neither area has such a row, and a period has one
+    for each province that it holds."""
+    from dgt_stats import dictionary
+    from dgt_stats import severity_model as sev
+
+    monkeypatch.setattr(sev, "N_BOOTSTRAP_STABILITY", 3)
+    # Crashes of each province on two kinds of road, fatal more often in one than in the next,
+    # and none in Lleida in the second half of the years.
+    kinds = [
+        (province, road, year, fatal)
+        for province, tenths in zip(sev.PROVINCES, (1, 2, 4, 6), strict=True)
+        for road in ("conventional_regional", "urban_street")
+        for year in range(2010, 2014)
+        for fatal in [1] * tenths + [0] * (10 - tenths)
+        if not (province == "Lleida" and year > 2011)
+    ]
+    frame = pd.DataFrame(kinds, columns=["demarcation", "road", "year", "fatal"])
+    scenarios = _scenarios(
+        *({"province": row.demarcation, "road": row.road} for row in frame.itertuples())
+    )
+    rec = sev.Records(frame, scenarios, frame.year.to_numpy(), frame.fatal.to_numpy())
+    choice = sev.Choice("common", 1.0, "average", True, (2010, 2012), (2013, 2013), True)
+    table = sev.stability(choice, rec)
+    assert list(table.columns[:4]) == ["subset", "base", "input", "level"]
+    compared = {
+        subset: {
+            base: rows[rows.input == "province"].level.tolist()
+            for base, rows in part.groupby("base")
+            if base != sev.AVERAGE_BASE
+        }
+        for subset, part in table.groupby("subset")
+    }
+    others = [name for name in sev.PROVINCES if name != sev.REFERENCE_PROVINCE]
+    assert compared == {
+        "2010-2011": dict.fromkeys(("interurban", "urban"), others),
+        "2012-2013": dict.fromkeys(("interurban", "urban"), ["Girona", "Tarragona"]),
+        "Barcelona province": dict.fromkeys(("interurban", "urban"), []),
+        "Girona, Lleida, Tarragona": dict.fromkeys(("interurban", "urban"), []),
+    }
+    # What the dictionary says of the reference crash there: a level between the three provinces'.
+    columns, x = rec.design(choice.specification, choice.provinces)
+    elsewhere = (frame.demarcation != "Barcelona").to_numpy()
+    fitted = sev.fit_logistic(x[elsewhere], rec.y[elsewhere], choice.c, columns)
+    for name, base in (("interurban", sev.REFERENCE_SCENARIO), ("urban", sev.URBAN_REFERENCE)):
+        every = sev.scenario_contrasts(fitted, np.zeros((len(columns), len(columns))), base)
+        shares = every[every.input == "province"].probability
+        level = table[(table.subset == "Girona, Lleida, Tarragona") & (table.base == name)]
+        assert shares.min() < level.base_probability.iloc[0] < shares.max(), name
+    described = dictionary.TABLES["sev_stability"]
+    assert "The two areas have no rows for the province: such a row compares two provinces" in (
+        described.about
+    )
+    assert described.columns["base_probability"].endswith(
+        "it lies between those of the three provinces fitted."
+    )
+
+
 def test_a_row_counts_the_crashes_that_share_what_it_does_not_change() -> None:
     from dgt_stats import severity_model as sev
 
