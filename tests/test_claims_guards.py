@@ -448,14 +448,17 @@ def _ranking(**counts: tuple[int, float]) -> pd.DataFrame:
 
 def test_the_order_of_two_rates_is_read_from_their_ratio() -> None:
     """Two rates whose own intervals overlap can still be told apart: 100 and 140 crashes over the
-    same kilometres (82-122 and 119-165) give a ratio of 1.40 (1.08-1.81)."""
+    same kilometres (81-122 and 118-165) give a ratio of 1.40 (1.08-1.81)."""
     apart = _ranking(vans=(140, 1.0), cars=(100, 1.0))
     assert figures._not_told_apart(apart) == []
     close = _ranking(vans=(120, 1.0), cars=(100, 1.0), buses=(10, 1.0))
     assert figures._not_told_apart(close) == [("vans", "cars")]
-    # Every pair is tested, not neighbours alone: the few mopeds are told apart from neither.
+    # The few mopeds are told apart from neither neighbour, and the neighbours from each other.
     few = _ranking(vans=(140, 1.0), mopeds=(6, 0.05), cars=(100, 1.0))
     assert figures._not_told_apart(few) == [("vans", "mopeds"), ("mopeds", "cars")]
+    # Every pair is tested, not neighbours alone: vans and mopeds are two ranks apart.
+    far = _ranking(vans=(140, 1.0), cars=(100, 1.0), mopeds=(4, 0.05))
+    assert figures._not_told_apart(far) == [("vans", "mopeds"), ("cars", "mopeds")]
 
 
 def test_the_vehicles_caption_names_the_pairs_it_cannot_tell_apart(tmp_path: Path) -> None:
