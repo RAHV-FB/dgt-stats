@@ -43,7 +43,7 @@ from dgt_stats.site.components import (
     SUPPORTING_PAGES,
     _signed_pct,
     esc,
-    mark_spanish,
+    mark_languages,
     read_captions,
     table,
 )
@@ -76,7 +76,7 @@ __all__ = [
     "_signed_pct",
     "build",
     "esc",
-    "mark_spanish",
+    "mark_languages",
     "publish_tables",
     "read_captions",
     "table",

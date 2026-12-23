@@ -181,7 +181,7 @@ def test_the_downloads_page_describes_each_table_once(built: Path) -> None:
         assert text.count(f'<h3 class="file-name" id="{name}">') == 1, name
         assert f'<a href="tables/{name}.csv">Download {name}.csv</a>' in text, name
         for column in downloads.table_columns(name):
-            meaning = site.esc(entry.columns[column])
+            meaning = site.mark_languages(site.esc(entry.columns[column]))
             assert f"<dt>{site.esc(column)}</dt><dd>{meaning}</dd>" in text, (name, column)
     assert f"{len(dictionary.TABLES)} files in all" in text
     assert downloads.ENCODING in text and "utf-8-sig" in text
