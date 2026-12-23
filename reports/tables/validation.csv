@@ -1563,27 +1563,27 @@ series_road_users,2025,drivers_and_passengers:hospitalised_30d:urban,3485,3468,T
 series_road_users,2025,drivers_and_passengers:non_hospitalised_30d:all,115250,115107,True,the Bicicletas column leaves out 143 cyclists that TOTAL and TABLA 2.2 count
 series_road_users,2025,drivers_and_passengers:non_hospitalised_30d:interurban,48212,48196,True,the Bicicletas column leaves out 16 cyclists that TOTAL and TABLA 2.2 count
 series_road_users,2025,drivers_and_passengers:non_hospitalised_30d:urban,67038,66911,True,the Bicicletas column leaves out 127 cyclists that TOTAL and TABLA 2.2 count
-census_age_2023,2023,drivers:15-17,56644,56305,True,difference -339
-census_age_2023,2023,drivers:18-20,489985,487041,True,difference -2944
-census_age_2023,2023,drivers:21-24,1223892,1222059,True,difference -1833
-census_age_2023,2023,drivers:25-29,1769437,1767327,True,difference -2110
-census_age_2023,2023,drivers:30-34,2077779,2074952,True,difference -2827
-census_age_2023,2023,drivers:35-39,2394508,2389186,True,difference -5322
-census_age_2023,2023,drivers:40-44,2941128,2934696,True,difference -6432
-census_age_2023,2023,drivers:45-49,3425264,3421313,True,difference -3951
-census_age_2023,2023,drivers:50-54,3172723,3174095,True,difference +1372
-census_age_2023,2023,drivers:55-59,2900256,2899186,True,difference -1070
-census_age_2023,2023,drivers:60-64,2419028,2422571,True,difference +3543
-census_age_2023,2023,drivers:65-69,1890302,1895075,True,difference +4773
-census_age_2023,2023,drivers:70-74,1363790,1367365,True,difference +3575
-census_age_2023,2023,drivers:75+,1789835,1803400,True,difference +13565
-census_age_2023,2023,drivers:unknown,1,1,True,difference +0
-table_2_3_vehicles,2020,vehicles,124957,124957,True,tolerance 0.1%
-table_2_3_vehicles,2021,vehicles,158492,158492,True,tolerance 0.1%
-table_2_3_vehicles,2022,vehicles,169276,169276,True,tolerance 0.1%
-table_2_3_vehicles,2023,vehicles,175432,175384,True,tolerance 0.1%
-table_2_3_vehicles,2024,vehicles,176398,176332,True,tolerance 0.1%
-table_2_3_vehicles,2025,vehicles,179562,179562,True,tolerance 0.1%
+census_age_2023,2023,drivers:15-17,56644,56305,True,difference -339; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:18-20,489985,487041,True,difference -2944; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:21-24,1223892,1222059,True,difference -1833; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:25-29,1769437,1767327,True,difference -2110; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:30-34,2077779,2074952,True,difference -2827; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:35-39,2394508,2389186,True,difference -5322; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:40-44,2941128,2934696,True,difference -6432; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:45-49,3425264,3421313,True,difference -3951; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:50-54,3172723,3174095,True,difference +1372; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:55-59,2900256,2899186,True,difference -1070; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:60-64,2419028,2422571,True,difference +3543; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:65-69,1890302,1895075,True,difference +4773; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:70-74,1363790,1367365,True,difference +3575; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:75+,1789835,1803400,True,difference +13565; tolerance 1% a band while the totals are equal
+census_age_2023,2023,drivers:unknown,1,1,True,difference +0; tolerance 1% a band while the totals are equal
+table_2_3_vehicles,2020,vehicles,124957,124957,True,difference +0; tolerance 0.1%
+table_2_3_vehicles,2021,vehicles,158492,158492,True,difference +0; tolerance 0.1%
+table_2_3_vehicles,2022,vehicles,169276,169276,True,difference +0; tolerance 0.1%
+table_2_3_vehicles,2023,vehicles,175432,175384,True,difference -48; tolerance 0.1%
+table_2_3_vehicles,2024,vehicles,176398,176332,True,difference -66; tolerance 0.1%
+table_2_3_vehicles,2025,vehicles,179562,179562,True,difference +0; tolerance 0.1%
 table_2_2_deaths,2020,moped,32,32,True,
 table_2_2_deaths,2020,motorcycle,313,313,True,
 table_2_2_deaths,2020,car,544,544,True,
@@ -1657,53 +1657,53 @@ table_2_2_deaths,2025,vmp,26,26,True,
 table_2_2_deaths,2025,other,35,35,True,
 table_2_2_deaths,2025,unknown,6,6,True,
 table_6_1_drivers,2014,interurban:blocks_agree,58976,58976,True,2 of 2 blocks publish a total
-table_6_1_drivers,2014,interurban:table_4_2,58976,58976,True,tolerance 1.5%
+table_6_1_drivers,2014,interurban:table_4_2,58976,58976,True,"difference +0, +0 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2014,urban:blocks_agree,95943,95943,True,2 of 2 blocks publish a total
-table_6_1_drivers,2014,urban:table_4_2,95943,95943,True,tolerance 1.5%
+table_6_1_drivers,2014,urban:table_4_2,95943,95943,True,"difference +0, +0 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2015,interurban:blocks_agree,59148,59148,True,2 of 2 blocks publish a total
-table_6_1_drivers,2015,interurban:table_4_2,59148,59148,True,tolerance 1.5%
+table_6_1_drivers,2015,interurban:table_4_2,59148,59148,True,"difference +0, +0 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2015,urban:blocks_agree,107474,107474,True,2 of 2 blocks publish a total
-table_6_1_drivers,2015,urban:table_4_2,107474,107474,True,tolerance 1.5%
+table_6_1_drivers,2015,urban:table_4_2,107474,107474,True,"difference +0, +0 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2016,interurban:blocks_agree,63229,63229,True,6 of 6 blocks publish a total
-table_6_1_drivers,2016,interurban:table_4_2,63422,63229,True,tolerance 1.5%
+table_6_1_drivers,2016,interurban:table_4_2,63422,63229,True,"difference -193, -193 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2016,urban:blocks_agree,110664,110664,True,6 of 6 blocks publish a total
-table_6_1_drivers,2016,urban:table_4_2,111257,110664,True,tolerance 1.5%
+table_6_1_drivers,2016,urban:table_4_2,111257,110664,True,"difference -593, -588 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2017,interurban:blocks_agree,65561,65561,True,6 of 6 blocks publish a total
-table_6_1_drivers,2017,interurban:table_4_2,65750,65561,True,tolerance 1.5%
+table_6_1_drivers,2017,interurban:table_4_2,65750,65561,True,"difference -189, -189 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2017,urban:blocks_agree,108791,108791,True,6 of 6 blocks publish a total
-table_6_1_drivers,2017,urban:table_4_2,109380,108791,True,tolerance 1.5%
+table_6_1_drivers,2017,urban:table_4_2,109380,108791,True,"difference -589, -579 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2018,interurban:blocks_agree,65953,65953,True,6 of 6 blocks publish a total
-table_6_1_drivers,2018,interurban:table_4_2,66151,65953,True,tolerance 1.5%
+table_6_1_drivers,2018,interurban:table_4_2,66151,65953,True,"difference -198, -187 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2018,urban:blocks_agree,108193,108193,True,6 of 6 blocks publish a total
-table_6_1_drivers,2018,urban:table_4_2,108825,108193,True,tolerance 1.5%
+table_6_1_drivers,2018,urban:table_4_2,108825,108193,True,"difference -632, -572 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2019,interurban:blocks_agree,65062,65062,True,6 of 6 blocks publish a total
-table_6_1_drivers,2019,interurban:table_4_2,65241,65062,True,tolerance 1.5%
+table_6_1_drivers,2019,interurban:table_4_2,65241,65062,True,"difference -179, -106 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2019,urban:blocks_agree,111435,111435,True,6 of 6 blocks publish a total
-table_6_1_drivers,2019,urban:table_4_2,112455,111435,True,tolerance 1.5%
+table_6_1_drivers,2019,urban:table_4_2,112455,111435,True,"difference -1020, -673 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2020,interurban:blocks_agree,44111,44111,True,6 of 6 blocks publish a total
-table_6_1_drivers,2020,interurban:table_4_2,44243,44111,True,tolerance 1.5%
+table_6_1_drivers,2020,interurban:table_4_2,44243,44111,True,"difference -132, -84 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2020,urban:blocks_agree,76653,76653,True,6 of 6 blocks publish a total
-table_6_1_drivers,2020,urban:table_4_2,77329,76653,True,tolerance 1.5%
+table_6_1_drivers,2020,urban:table_4_2,77329,76653,True,"difference -676, -455 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2021,interurban:blocks_agree,54295,54295,True,6 of 6 blocks publish a total
-table_6_1_drivers,2021,interurban:table_4_2,54473,54295,True,tolerance 1.5%
+table_6_1_drivers,2021,interurban:table_4_2,54473,54295,True,"difference -178, -107 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2021,urban:blocks_agree,96167,96167,True,6 of 6 blocks publish a total
-table_6_1_drivers,2021,urban:table_4_2,97215,96167,True,tolerance 1.5%
+table_6_1_drivers,2021,urban:table_4_2,97215,96167,True,"difference -1048, -724 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2022,interurban:blocks_agree,57281,57281,True,6 of 6 blocks publish a total
-table_6_1_drivers,2022,interurban:table_4_2,57395,57281,True,tolerance 1.5%
+table_6_1_drivers,2022,interurban:table_4_2,57395,57281,True,"difference -114, -62 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2022,urban:blocks_agree,105962,105962,True,6 of 6 blocks publish a total
-table_6_1_drivers,2022,urban:table_4_2,106971,105962,True,tolerance 1.5%
+table_6_1_drivers,2022,urban:table_4_2,106971,105962,True,"difference -1009, -672 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2023,interurban:blocks_agree,61048,61048,True,6 of 6 blocks publish a total
-table_6_1_drivers,2023,interurban:table_4_2,61186,61048,True,tolerance 1.5%
+table_6_1_drivers,2023,interurban:table_4_2,61186,61048,True,"difference -138, -70 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2023,urban:blocks_agree,108273,108273,True,6 of 6 blocks publish a total
-table_6_1_drivers,2023,urban:table_4_2,109124,108273,True,tolerance 1.5%
+table_6_1_drivers,2023,urban:table_4_2,109124,108273,True,"difference -851, -598 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2024,interurban:blocks_agree,61318,61318,True,6 of 6 blocks publish a total
-table_6_1_drivers,2024,interurban:table_4_2,61428,61318,True,tolerance 1.5%
+table_6_1_drivers,2024,interurban:table_4_2,61428,61318,True,"difference -110, -62 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2024,urban:blocks_agree,108869,108869,True,6 of 6 blocks publish a total
-table_6_1_drivers,2024,urban:table_4_2,109760,108869,True,tolerance 1.5%
+table_6_1_drivers,2024,urban:table_4_2,109760,108869,True,"difference -891, -627 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2025,interurban:blocks_agree,62080,62080,True,6 of 6 blocks publish a total
-table_6_1_drivers,2025,interurban:table_4_2,62189,62080,True,tolerance 1.5%
+table_6_1_drivers,2025,interurban:table_4_2,62189,62080,True,"difference -109, -60 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 table_6_1_drivers,2025,urban:blocks_agree,110651,110651,True,6 of 6 blocks publish a total
-table_6_1_drivers,2025,urban:table_4_2,111854,110651,True,tolerance 1.5%
+table_6_1_drivers,2025,urban:table_4_2,111854,110651,True,"difference -1203, -850 of it in vehicles of unknown type; tolerance 1.5%, and 0.5% without those vehicles"
 speed_report_scope,2016,all:crashes,70502,70502,True,Spain without Cataluña and País Vasco
 speed_report_scope,2017,all:crashes,70458,70458,True,Spain without Cataluña and País Vasco
 speed_report_scope,2018,all:crashes,70640,70640,True,Spain without Cataluña and País Vasco
