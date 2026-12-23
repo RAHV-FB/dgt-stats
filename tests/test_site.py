@@ -1939,6 +1939,14 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
         "before it, so it counts that fall, or part of it, as coming after July 2004."
     ) in text
     assert "show the same fall" not in text
+    # The reform after the window made driving far above the limits a crime in itself. To drive under
+    # the influence was a crime before it, so the page does not say that the reform made it one.
+    assert (
+        "before the Penal Code reform that made driving far above the speed limit or the alcohol "
+        f'limit a crime in itself (<a href="{policy.PENAL_REFORM_URL}">Organic Law 15/2007</a>) and '
+        "before the recession that followed"
+    ) in text
+    assert "criminal offences" not in text
     # The model's notes are on the methodology page: quasi-Poisson errors, with the residual
     # diagnostics that justify them, and the window starts.
     data = (built / "data.html").read_text(encoding="utf-8")

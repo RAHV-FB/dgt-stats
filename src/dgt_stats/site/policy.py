@@ -622,10 +622,11 @@ def page_policy(captions: dict[str, str]) -> str:
         f"{int(runner_up.year)}.</p>"
         "<p>With one national series and no comparison group, the fall cannot be separated from "
         f"anything else that changed in the summer of {it.date.year}. The window ends in "
-        f"{_month(it.post_end)}, before the Penal Code reform that made "
-        "serious speeding and drink-driving criminal offences and before the recession that "
-        "followed; over a longer window they cannot be separated from the licence. Every "
-        f"specification tried, and the twelve-month comparisons, are in the {notes_link}.</p>"
+        f"{_month(it.post_end)}, before the Penal Code reform that made driving far above the "
+        f'speed limit or the alcohol limit a crime in itself (<a href="{policy.PENAL_REFORM_URL}">'
+        f"{policy.PENAL_REFORM_CITATION}</a>) and before the recession that followed; over a "
+        "longer window they cannot be separated from the licence. Every specification tried, and "
+        f"the twelve-month comparisons, are in the {notes_link}.</p>"
     )
     body += limitation(
         f"In every month of the window, {_month(it.pre_start)} to {_month(it.post_end)}, DGT, "
