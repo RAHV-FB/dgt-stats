@@ -31,8 +31,10 @@ from dgt_stats import (
     codes,
     dgt_coding,
     dgt_places,
+    dictionary,
     driver_risk,
     edm2018,
+    factors,
     features,
     io_tables,
     io_traffic,
@@ -838,6 +840,94 @@ def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None
     says(f"Each road type's ratio pools {speed.year.unique()[0]};")
     says("Student's t on the dispersion's {} degrees of freedom", *speed.df.unique())
     says(f"roads over {_table('speed_time_of_week').years.unique()[0]}, shows how much")
+    # The shortest run given a trend, and the runs whose trend has an interval that is read.
+    trends = _table("factor_trends")
+    assert trends.n_years.min() == factors.MIN_TREND_YEARS
+    says(
+        "the direction of each change stated within a run of "
+        f"{WORDS[factors.MIN_TREND_YEARS]} years or more is checked against a trend fitted to every "
+        "year of the run"
+    )
+    says("The trend's interval takes the years as independent, so it is read only where")
+    says("neighbouring years' residuals do not go together (`residual_lag1` in `factor_trends`)")
+    assert (trends.residual_lag1 > factors.MAX_RESIDUAL_LAG1).any()
+
+
+def test_the_documents_say_how_dgt_counts_each_factor() -> None:
+    """Officers judge every factor but alcohol, which DGT counts from the tests of crashes whose
+    drivers were all tested. The register gives the definitions with their pages, and what DGT
+    published after the speed report, as context only."""
+    _quotes(
+        README,
+        "A recorded factor is a police judgement or, for DGT's alcohol counts, a test result, not "
+        "a measured cause.",
+    )
+    _quotes(
+        METHODS,
+        "A recorded factor is a police judgement or, for alcohol, a positive test in a crash whose "
+        "drivers were all tested, and how often factors are recorded varies by year and by "
+        "severity, so these are associations open to recording bias.",
+    )
+    for name in DOCUMENTS:
+        assert "recorded factors are judgements" not in _flat(name), name
+
+    says = partial(_quotes, SOURCES)
+    shares = _table("factor_shares")
+    first, last = _ends(shares.year.unique())
+    says(
+        "`dgt_factor_velocidad_2023.pdf` covers {}-{} without Cataluña and País Vasco", first, last
+    )
+    says(f"for {WORDS[shares.factor.nunique()]} of its five factors (`factor_shares.csv`)")
+    says("without the fatality-index row of the three tables of totals")
+    says("says what counts as an illegal manoeuvre; the report defines none of its other factors")
+    says("They are cited for these definitions only: they are not archived and no figure from them")
+    for factor in ("Speed", "Distraction", "Alcohol"):
+        assert f"\n- **{factor}**: " in _text(SOURCES), factor
+    says("**Alcohol**: every driver involved was tested and at least one tested positive.")
+    says("The speed series stop in {} with that report.", last)
+    says(f"DGT's annual reports for {last + 1} and {last + 2} give consolidated 30-day counts")
+    says("so they extend neither the ratios nor the shares by kind of road")
+    # Every report named has its address in the list below, and none is among the archived files.
+    section = _text(SOURCES).partition("\n## Thematic report")[2].partition("\n## ")[0]
+    archived = _text("data/raw/manifest.csv")
+    for report in (
+        "Las-principales-cifras-de-la-Siniestralidad-Vial-Espana-2018.pdf",
+        "INF_TEMA_6_Distracciones_v6_FINAL.pdf",
+        f"INF_ANUAL_{last + 1}_v4_FINAL.pdf",
+        f"INF_ANUAL_{last + 2}_v2_FINAL.pdf",
+        "INF_RAPIDO_2_Convencionales_v10_FINAL.pdf",
+    ):
+        assert section.count(f"/{report}>") == 1, report
+        assert report not in archived, report
+
+
+def test_the_methods_name_the_shares_that_carry_a_wilson_interval() -> None:
+    """Every table with a Wilson interval is among those the bullet names, and the shares it says
+    carry none have no interval column."""
+    _quotes(
+        METHODS,
+        "A 95% Wilson interval goes with the fatal share in the crash explorer, the Catalan table "
+        "of fatal shares by circumstance, the Barcelona tables of shares by group and by cause, and "
+        "the observed fatal shares that the Catalan severity model is checked against.",
+    )
+    _quotes(
+        METHODS, "how often each factor is recorded, carry no interval; the trend of a factor's"
+    )
+    assert "population counts and carry no interval" not in _flat(METHODS)
+    wilson = {
+        name
+        for name, entry in dictionary.TABLES.items()
+        if any("Wilson" in text for text in entry.columns.values())
+    }
+    named = {
+        "cat_fatal_share",
+        "bcn_person_severity_share",
+        "bcn_crash_severity_share",
+        "bcn_cause_profiles",
+    }
+    assert named <= wilson and all(name.startswith("sev_") for name in wilson - named), wilson
+    for name in ("factor_shares", "q9_infraction_shares"):
+        assert not [c for c in _table(name).columns if c.endswith(("_low", "_high"))], name
 
 
 def test_the_methods_give_the_rules_and_the_shares_of_the_kilometre_estimates() -> None:

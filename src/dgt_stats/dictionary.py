@@ -486,8 +486,8 @@ _LOCATION_COLUMNS = {
 
 # The counts and rates of the speed tables, for one row's roads and years.
 _SPEED_RATES = {
-    "speed_crashes": "Injury crashes in which the police recorded inappropriate speed as a "
-    "concurrent factor.",
+    "speed_crashes": "Injury crashes with inappropriate speed recorded: officers marked a speed "
+    "infraction as having influenced the crash or named inappropriate speed as a factor in it.",
     "speed_deaths": "Deaths within 30 days in those crashes.",
     "other_crashes": "Injury crashes without inappropriate speed recorded.",
     "other_deaths": "Deaths within 30 days in those crashes.",
@@ -500,6 +500,13 @@ _SPEED_RATES = {
 }
 _SPEED_SCOPE = "DGT's speed-factor report covers Spain without Catalonia and the Basque Country."
 _SPEED_ABOUT = f"{_SPEED_SCOPE} Deaths are within 30 days of the crash."
+# The site labels DGT's whole urban zone "Urban streets"; the speed and factor tables say what
+# else it holds.
+_URBAN_ZONE = (
+    "Urban is DGT's whole urban zone: streets, the stretches of interurban roads through towns, "
+    "and urban motorways and autovías (speed_urban_parts gives the crashes and deaths of each in "
+    "the speed report's provinces)."
+)
 # The first year of the crash records, and so of every row that takes its totals from them.
 _RECORDS_FROM = min(MICRODATA_YEARS)
 
@@ -2312,7 +2319,7 @@ TABLES: dict[str, Table] = {
         {
             "year": "Calendar year.",
             "road_type": "all, interurban or urban, or one of the interurban road types: motorway, "
-            "dual_carriageway or other_interurban.",
+            f"dual_carriageway or other_interurban. {_URBAN_ZONE}",
             "road_type_label": "The road type in words.",
             "totals_source": "Where all the crashes and deaths of the row's roads are counted, "
             "those without speed recorded being the rest: report (the speed report's own totals) "
@@ -2336,7 +2343,7 @@ TABLES: dict[str, Table] = {
             "year": f"The years pooled, from {_RECORDS_FROM}, the first year for which "
             "speed_severity has every road type.",
             "road_type": "urban, motorway, dual_carriageway or other_interurban; or adjusted, the "
-            "row of the model of those four together.",
+            f"row of the model of those four together. {_URBAN_ZONE}",
             "road_type_label": "The road type in words.",
             "totals_source": "pooled (the yearly rows of speed_severity summed: the speed "
             "report's totals for urban roads, the crash records' for the interurban road types) "
@@ -2376,7 +2383,7 @@ TABLES: dict[str, Table] = {
         f"{_SPEED_ABOUT} One row per zone.",
         ("dgt",),
         {
-            "zone": "interurban or urban.",
+            "zone": f"interurban or urban. {_URBAN_ZONE}",
             "zone_label": "The zone in words.",
             "years": "The report's years.",
             "mix_from": "First year of the crash records whose day-and-hour mix scales the "
@@ -2411,17 +2418,19 @@ TABLES: dict[str, Table] = {
         },
     ),
     "factor_shares": Table(
-        "Injury crashes in which the police recorded each concurrent factor, and their share of "
-        f"all injury crashes, by year and zone. {_SPEED_SCOPE} A change in a factor's share is "
-        "compared only within a run of years with no recording break (segment). The report also "
-        "gives drugs; that factor is left out, because every change in its share is such a break. "
-        "One row per year, zone and factor.",
+        "Injury crashes with each concurrent factor recorded, and their share of all injury "
+        f"crashes, by year and zone. {_SPEED_SCOPE} A change in a factor's share is compared only "
+        "within a run of years with no break in comparability (segment). The report also gives "
+        "drugs; that factor is left out, because every change in its share is such a break. One "
+        "row per year, zone and factor.",
         ("dgt",),
         {
             "year": "Calendar year.",
-            "zone": "all, interurban or urban.",
+            "zone": f"all, interurban or urban. {_URBAN_ZONE}",
             "factor": "The concurrent factor.",
-            "crashes": "Injury crashes with the factor recorded.",
+            "crashes": "Injury crashes with the factor recorded; for alcohol, those in which "
+            "every driver was tested and at least one tested positive. The other factors are the "
+            "officers' judgement.",
             "all_crashes": "All injury crashes in the zone and year.",
             "share": "crashes ÷ all_crashes (0 to 1).",
             "zone_label": "The zone in words.",
@@ -2433,11 +2442,11 @@ TABLES: dict[str, Table] = {
     ),
     "factor_trends": Table(
         "A log-linear trend in each factor's share within each run of comparable years "
-        f"(factor_shares' segment) of three years or more. {_SPEED_SCOPE} One row per zone, "
-        "factor and run.",
+        f"(factor_shares' segment) of at least {factors.MIN_TREND_YEARS} years. {_SPEED_SCOPE} One "
+        "row per zone, factor and run.",
         ("dgt",),
         {
-            "zone": "all, interurban or urban.",
+            "zone": f"all, interurban or urban. {_URBAN_ZONE}",
             "zone_label": "The zone in words.",
             "factor": "The concurrent factor.",
             "first_year": "First year of the run.",
@@ -2446,11 +2455,17 @@ TABLES: dict[str, Table] = {
             "change_in_share": "Share in the last year ÷ share in the first − 1.",
             "trend_change": "Fitted change in share from the first year to the last.",
             "trend_low": "Lower end of the 95% interval of trend_change (quasi-Poisson, "
-            "Student's t on df).",
+            "Student's t on df). It takes the years of the run as independent; residual_lag1 shows "
+            "how far neighbouring years go together.",
             "trend_high": "Upper end of that interval.",
-            "pearson_dispersion": "Pearson dispersion of the trend.",
+            "pearson_dispersion": "Pearson dispersion of the trend: the variance of the shares "
+            "around it over the variance chance alone would give.",
             "dispersion": "pearson_dispersion, at least 1, used by the interval.",
             "df": "Residual degrees of freedom.",
+            "residual_lag1": "Correlation between one year's residual from the trend and the "
+            "next's (lag-one autocorrelation of the Pearson residuals): about −2 ÷ n_years if the "
+            f"years are independent. Above {factors.MAX_RESIDUAL_LAG1} the study reads no interval "
+            "for the trend.",
         },
     ),
     "q9_infraction_shares": Table(
@@ -2459,7 +2474,7 @@ TABLES: dict[str, Table] = {
         ("dgt",),
         {
             "year": "Calendar year.",
-            "zone": "all, interurban or urban.",
+            "zone": f"all, interurban or urban. {_URBAN_ZONE}",
             "zone_label": "The zone in words.",
             "total": "Drivers involved.",
             "speed_infraction": "Of them, with a speed infraction recorded.",

@@ -25,7 +25,6 @@ import pandas as pd
 
 from dgt_stats import io_traffic, validate
 from dgt_stats.exposure_risk import national as national_rates
-from dgt_stats.factors import PROVISIONAL_SPEED_YEAR
 from dgt_stats.paths import PROJECT_ROOT
 from dgt_stats.site import (
     drivers,
@@ -605,15 +604,14 @@ def _factors() -> list[str]:
         "How do speed and the other recorded factors relate to deaths?",
         "Crashes recorded with inappropriate speed are deadlier.",
         claims,
-        "the factor is a police judgement, recorded more or less often by year and place, so "
+        "the factor is a police judgement, recorded more or less often by year and severity, so "
         "the association is open to recording bias: if speed made no difference, "
         f"recording it {float(f.needed_interurban.min()):.1f} to "
         f"{float(f.needed_interurban.max()):.1f} times as often in fatal crashes as in others "
         "would alone give the interurban ratios, and "
         f"{float(f.needed.loc['urban']):.1f} times the urban one. The report excludes Catalonia "
-        f"and the Basque Country and ends in {f.last}, and is not extended with DGT's provisional "
-        f"{PROVISIONAL_SPEED_YEAR} report on conventional roads, with many deaths' speed "
-        "infraction pending.",
+        f"and the Basque Country and ends in {f.last}; DGT's annual reports for later years count "
+        "the crashes with speed recorded, but not the deaths in them.",
     )
 
 

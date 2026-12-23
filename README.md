@@ -115,7 +115,8 @@ no merged crash database.
 - There are no person records nationally or in Catalonia. In Barcelona no key links a recorded
   cause to the driver or vehicle concerned.
 - No record is linked between sources: they share no identifier.
-- No result is a causal effect. A police-recorded factor is a judgement, not a measured cause.
+- No result is a causal effect. A recorded factor is a police judgement or, for DGT's alcohol
+  counts, a test result, not a measured cause.
 
 ## Methodological rules
 

@@ -1234,15 +1234,76 @@ FACTORS: list[Case] = [
         ],
         "urban alcohol rose after its break",
     ),
+    # Each stated change goes the way of its run's trend, whether or not an interval is read.
     (
         factors._facts,
-        [_trend("interurban", "Alcohol", "trend_low", -0.1)],
-        "every rise the page states is that of the run's trend, its interval wholly above zero",
+        [_trend("interurban", "Illegal manoeuvres", "trend_change", -0.1)],
+        "every rise the page states is that of the run's trend",
     ),
     (
         factors._facts,
-        [_trend("interurban", "Inappropriate speed", "trend_high", 0.1)],
-        "every fall the page states is that of the run's trend, its interval wholly below zero",
+        [_trend("urban", "Illegal manoeuvres", "trend_change", 0.1)],
+        "every fall the page states is that of the run's trend",
+    ),
+    # Urban distraction fell in the step year too; with 2016 in the same run it would have a trend.
+    (
+        factors._facts,
+        [
+            set_rows(
+                "factor_shares",
+                {"zone": "urban", "factor": "Distraction or inattention", "year": 2016},
+                "share",
+                0.19,
+            )
+        ],
+        "the urban falls of that year in a run long enough for a trend are among them",
+    ),
+    # No interval is read where neighbouring years go together, and nowhere else is one withheld.
+    *(
+        (
+            factors._facts,
+            [_trend(zone, factor, "residual_lag1", lag1)],
+            "of those trends, neighbouring years go together in illegal manoeuvres on both kinds "
+            "of road and in interurban speed, and in no other",
+        )
+        for zone, factor, lag1 in (
+            ("interurban", "Alcohol", 0.3),
+            ("interurban", "Inappropriate speed", 0.1),
+        )
+    ),
+    *(
+        (
+            factors._facts,
+            [_trend(zone, factor, column, value)],
+            "every other rise's interval lies wholly above zero, every other fall's wholly below",
+        )
+        for zone, factor, column, value in (
+            ("interurban", "Alcohol", "trend_low", -0.1),
+            ("urban", "Inappropriate speed", "trend_high", 0.1),
+        )
+    ),
+    (
+        factors._facts,
+        [_trend("urban", "Alcohol", "pearson_dispersion", 1.5)],
+        "the shares vary around their trends by more than chance",
+    ),
+    # The page says the crash series shows no jump where the driver tables' speed status does.
+    (
+        factors._facts,
+        [
+            set_rows(
+                "factor_shares",
+                {
+                    "zone": "urban",
+                    "factor": "Inappropriate speed",
+                    "year": lambda year: year < 2016,
+                },
+                "share",
+                lambda rows: rows.share * 0.7,
+            ),
+            _trend("urban", "Inappropriate speed", "first_year", 2016),
+        ],
+        "the crash series with speed recorded has no break",
     ),
 ]
 

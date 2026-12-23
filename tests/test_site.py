@@ -1765,8 +1765,21 @@ def test_factors_page_carries_speed_severity_and_reads_trends_within_comparable_
     assert f"{alcohol.share.iloc[-1] * 100:.1f}%" in text
     assert 'src="figures/f2_factor_shares.svg"' in text
     assert 'src="figures/f1_speed_severity.svg"' in text
+    # The rule cannot tell where a break comes from, so none is laid to recording.
     assert "break in comparability" in text
     assert "cannot say whether a break" in text and "from recording or from both" in text
+    assert "Where the series are not comparable" in text
+    assert "The lines break where a series stops being comparable: " in text
+    for name in ("factors", "data", "downloads"):
+        for wording in ("recording break", "recording is not comparable", "recording stops being"):
+            assert wording not in (built / f"{name}.html").read_text(encoding="utf-8"), name
+    # The paragraph compares urban distraction across 2015, so it names the years it cannot cross.
+    jumps = factor_shares[
+        (factor_shares.zone == "urban") & (factor_shares.factor == "Distraction or inattention")
+    ].set_index("year")
+    starts = [year for year in jumps.index[1:] if jumps.segment[year] != jumps.segment[year - 1]]
+    assert starts[-2:] == [2016, 2019]
+    assert "so it is not compared across 2016 or 2019." in text
     data = (built / "data.html").read_text(encoding="utf-8")
     notes = data[data.index('id="factors-method"') :]
     notes = notes[: notes.index("<h2", 1)]
@@ -1779,30 +1792,100 @@ def test_factors_page_carries_speed_severity_and_reads_trends_within_comparable_
 
 
 def test_the_factors_page_says_why_the_speed_series_stop(built: Path) -> None:
-    # The speed report ends before the crash records do; the page and FINDINGS say the series
-    # are not extended with DGT's provisional report, whose speed infractions are partly pending,
-    # and quote no figure from it.
+    # The speed report ends before the crash records do. DGT has published final counts for later
+    # years since, so the page and FINDINGS say what those reports hold and why they extend neither
+    # the ratios nor the shares by kind of road; the provisional report comes after them. No figure
+    # of any of these reports is quoted.
     from dgt_stats import factors
 
     last = int(pd.read_csv(TABLES_DIR / "factor_shares.csv").year.max())
     provisional = factors.PROVISIONAL_SPEED_YEAR
-    text = _visible(components.html.unescape((built / "factors.html").read_text("utf-8")))
-    assert f"The series also stop at {last}, the speed report's last year" in text
+    page = (built / "factors.html").read_text("utf-8")
+    text = _visible(components.html.unescape(page))
+    (paragraph,) = [
+        plain
+        for block in re.findall(r"<p>(.*?)</p>", page, re.S)
+        if (plain := _visible(components.html.unescape(block))).startswith("The series stop at")
+    ]
+    assert paragraph.startswith(
+        f"The series stop at {last}, the speed report's last year. DGT's annual reports for later "
+        "years count the crashes with speed recorded on all roads together. They give the share on "
+        "interurban roads only in whole per cent, and the fatal crashes rather than the deaths, so "
+        "they extend neither the ratios nor the shares by kind of road."
+    )
     assert (
         f"DGT's provisional report on conventional roads for {provisional} still lists the speed "
-        "infraction of many of its deaths as pending confirmation" in text
+        "infraction of many of its deaths as pending confirmation" in paragraph
     )
+    assert "source register names these reports and gives DGT's definitions" in paragraph
+    assert f'href="{components.SOURCE_REGISTER}">source register</a> names these reports' in page
+    assert "also stop" not in text
     findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
     section = " ".join(findings[findings.index("## 7.") : findings.index("## 8.")].split())
     assert (
-        f"ends in {last}, and is not extended with DGT's provisional {provisional} report on "
-        "conventional roads, with many deaths' speed infraction pending." in section
+        f"ends in {last}; DGT's annual reports for later years count the crashes with speed "
+        "recorded, but not the deaths in them." in section
     )
+    assert "provisional" not in section
+    for block in (paragraph, section[section.index("DGT's annual reports") :]):
+        assert not re.search(r"\d\s?%|\d,\d{3}", block), block
+    # What can bias the ratio is recording by severity, which the rest of the sentence quantifies;
+    # the report gives no count by place.
+    assert "recorded more or less often by year and severity, so the association is open" in section
+    assert "by year and place" not in section
     # The recording ratio the limit gives is a comparison: fatal crashes against the others.
     assert "times as often in fatal crashes as in others would alone give" in section
-    for page in (text, section):
-        sentence = page[page.index("DGT's provisional") :][:200]
-        assert not re.search(r"\d+(?:\.\d+)?%", sentence), sentence
+
+
+def test_the_recorded_factors_are_described_by_how_dgt_counts_them(built: Path) -> None:
+    # Three factors are the officers' judgement. DGT counts alcohol from tests, and only in crashes
+    # whose drivers were all tested, so no page calls that share a judgement; speed is a union of
+    # two fields, one of them the infraction field whose gap the driver tables show.
+    from dgt_stats import factors
+
+    def plain(name: str) -> str:
+        return _visible(components.html.unescape((built / f"{name}.html").read_text("utf-8")))
+
+    page = plain("factors")
+    assert "A recorded factor is a police record, not a cause" in page
+    assert (
+        "For speed, distraction and illegal manoeuvres that record is the officers' judgement about "
+        "the crash, not a finding that the factor caused it. For alcohol DGT counts only crashes in "
+        "which every driver was tested and at least one tested positive, so that share also rises "
+        "when more crashes are fully tested."
+    ) in page
+    assert "in which officers recorded the factor" not in page
+    assert "outcome is known" not in page  # no source says when the judgement is made
+    status = pd.read_csv(TABLES_DIR / "q9_infraction_shares.csv").query("zone == 'all'")
+    jump = int(status.set_index("year").share_unknown.diff().idxmax())
+    assert (
+        "counts a crash when officers marked a speed infraction as having influenced it or named "
+        f"inappropriate speed as a factor in it, and shows no jump in {jump}."
+    ) in page
+    shares = pd.read_csv(TABLES_DIR / "factor_shares.csv")
+    speed = shares[shares.factor == "Inappropriate speed"].set_index(["zone", "year"]).share
+    for zone in speed.index.unique("zone"):  # a jump is what the page's own rule calls one
+        ratio = speed.loc[(zone, jump)] / speed.loc[(zone, jump - 1)]
+        assert 1 / factors.BREAK_RATIO < ratio < factors.BREAK_RATIO, zone
+    assert (
+        "It is a police judgement or, for DGT's alcohol counts, a test result, not a finding by "
+        "this study that the circumstance caused the crash."
+    ) in plain("data")
+    sources = plain("sources")
+    assert (
+        "no crash or person record holds a test result. DGT's speed report counts, by year, the "
+        "crashes in which every driver was tested and at least one was positive for alcohol."
+    ) in sources
+    assert "no source holds a test result" not in sources
+    downloads = plain("downloads")
+    assert (
+        "for alcohol, those in which every driver was tested and at least one tested positive"
+        in downloads
+    )
+    assert (
+        "officers marked a speed infraction as having influenced the crash or named inappropriate "
+        "speed as a factor in it"
+    ) in downloads
 
 
 def test_a_speed_report_reaching_the_provisional_year_stops_the_build(
@@ -1944,17 +2027,61 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
     assert scope.passed.all() and (int(scope.year.min()), int(scope.year.max())) == (2016, 2023)
     assert "reproduce the report's totals exactly in every year both cover, 2016 to 2023" in notes
     assert "in every year from 2014 to 2023" not in notes and "2014 to 2023" not in notes
+    # A dispersion is a ratio of variances, so the notes do not call it how much the shares scatter.
     trends = pd.read_csv(TABLES_DIR / "factor_trends.csv")
     by_road = trends[trends.zone != "all"]
     assert (
+        "the variance of the shares around a log-linear trend is "
         f"{by_road.pearson_dispersion.min():.1f} to {by_road.pearson_dispersion.max():.0f} times "
-        "as much as chance"
+        "what chance alone would give"
     ) in notes
-    # Each stated direction is that of its run's trend, with an interval on one side of zero.
+    # Each stated direction is that of its run's trend: the four urban falls of 2015 are the
+    # exception the notes make, where the run is too short for one.
+    assert trends.n_years.min() == 3
     assert (
-        "and that trend's 95% interval lies wholly above zero for each rise and wholly below zero "
-        "for each fall"
+        "Each rise or fall the page states within a run of three years or more is also the "
+        "direction of a trend fitted to every year of the run"
     ) in notes
+    runs = trends.sort_values("first_year").groupby(["zone", "factor"]).last()
+    stated = {
+        ("interurban", "Alcohol"): 1,
+        ("urban", "Alcohol"): 1,
+        ("interurban", "Illegal manoeuvres"): 1,
+        ("urban", "Illegal manoeuvres"): -1,
+        ("interurban", "Inappropriate speed"): -1,
+        ("urban", "Inappropriate speed"): -1,
+        ("all", "Inappropriate speed"): -1,
+    }
+    for run, sign in stated.items():
+        assert runs.trend_change[run] * sign > 0, run
+    # The intervals take the years as independent. None is read, or printed, for the three trends
+    # whose neighbouring years go together; the other four lie on one side of zero.
+    together = [
+        ("interurban", "Illegal manoeuvres"),
+        ("urban", "Illegal manoeuvres"),
+        ("interurban", "Inappropriate speed"),
+    ]
+    assert {run for run in stated if runs.residual_lag1[run] > 0.25} == set(together)
+    first, second, third = (f"{runs.residual_lag1[run]:.2f}" for run in together)
+    assert set(runs.n_years[together]) == {10}
+    assert (
+        "A trend's interval takes the years as independent, which so few years can hardly check. "
+        "In interurban and urban illegal manoeuvres and in interurban speed, neighbouring years "
+        "tend to fall on the same side of the trend: the correlation between one year's residual "
+        f"and the next is {first}, {second} and {third}, where independent years would give about "
+        "−0.2. No interval is read for these. In the other four trends behind the page's "
+        "statements the interval lies wholly above zero for a rise and wholly below zero for a "
+        "fall."
+    ) in notes
+    for run in stated.keys() - set(together):
+        assert min(runs.trend_low[run] * stated[run], runs.trend_high[run] * stated[run]) > 0, run
+    alcohol_trend = runs.loc[("interurban", "Alcohol")]
+    assert (
+        f"For interurban alcohol the trend gives +{alcohol_trend.trend_change * 100:.0f}% (95% "
+        f"interval +{alcohol_trend.trend_low * 100:.0f}% to +{alcohol_trend.trend_high * 100:.0f}%)"
+    ) in notes
+    for run in together:
+        assert f"{abs(runs.trend_change[run]) * 100:.0f}% (" not in notes, run
     assert "excludes no change" not in notes
     # The glossary's zone holds every part of the urban zone, urban motorways included.
     glossary = words(data[data.index('id="definitions"') :])

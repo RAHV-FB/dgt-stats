@@ -1010,7 +1010,7 @@ figure from them.
 | `ine/ine_poblacion_edad_simple_sexo.csv` | 1 January 2002 to 1 January 2026 | INE table 56934 extract: residents of Spain by single year of age (0-104 and "105 y más", plus the overlapping aggregates "85 y más" and "100 y más") x sex; the single ages 100 to 104 and "105 y más" are blank up to and including 1 January 2012 in the source, and `exposure_risk/national.py` refuses a date with a blank; rebuilt by `scripts/fetch_ine.py --table single_age` |
 | `cores/cores_consumos_pp.xlsx` | 1996-2026, monthly | CORES consumption of petroleum products in tonnes. The `Gasolinas` and `Gasoleos` sheets carry the automotive subtotals, whose sum is national road fuel, complete monthly from January 1996. Each subtotal is the sum of the product columns before it (biofuels included, checked to one part in a million) and each sheet gives the mass share of biofuel. It measures fuel sold, not distance |
 | `transportes/peaje_trafico_total.xls` | 1990-2026, monthly | Boletín Estadístico Online: average daily intensity and vehicle-kilometres on the whole state toll-motorway network. The `LONGITUD` column records the network length in service, which falls as concessions expire, so the series is a traffic index, never a denominator. Two monthly cells are slips of the workbook: May 2012 repeats June 2012's vehicle-kilometres (1,362.75 million, where length, intensity and days give 1,281), and April 1996's average daily intensity, 17,685, does not fit that month's vehicle-kilometres, which give 15,545, the value the annual row agrees with. No result uses either |
-| `transportes/carreteras_2025.pdf` | 2004-2025, annual | The road-traffic series of the yearbook *Los transportes y las infraestructuras 2025* (tables 1.2.13 to 1.2.17, published by the Dirección General de Carreteras on 4 December 2026; downloaded under its own name). Each edition repeats every year: of the years 2004-2023 it shares with the 2023 edition it replaced, this one revises 2021 alone, without a note saying why (`io_traffic.ROAD_TRAFFIC_REVISIONS`): the total by 1.3%, from 239,946 to 243,041 million vehicle-km (autovías and free motorways 125,971 to 128,712, multi-lane 15,554 to 15,593, conventional 84,859 to 85,173, toll motorways unchanged), and the share of heavy vehicles on conventional roads from 8.7% to 8.4% and on the whole network from 12.2% to 12.3%. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total to within 5 million vehicle-km (`io_traffic.ROAD_TRAFFIC_SUM_TOLERANCE`): the published 2009 row is 5 million short (249,366 against 249,371) in both editions, and no other year is more than 1 million apart. Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 6.3%-8.9% of interurban deaths in the crash microdata (2016-2025) are on roads of municipal, other or unspecified owners, the owner of a numbered Catalan or Basque road being read from its name (`dgt_coding.on_measured_network`) and the 2025 deaths recorded with placeholders left out. The 2025 figures are partly estimated. The regional and provincial networks keep their 2024 lengths (table 1.2.14, note 1), and the 2025 traffic of the administrations that sent no counts is estimated (table 1.2.15): that of the provincial council of Álava and the regions of Andalusia, Aragon, Cantabria, Catalonia and La Rioja is extrapolated with the regions' growth from 2024 to 2025 (note 3), as are the latest counts of three Balearic island councils, Formentera's and Menorca's of 2024 and Mallorca's of 2023 (note 7), and that of other provincial councils is estimated from the growth of the councils that sent counts or from a curve fitted to the counts received (notes 4 and 5) |
+| `transportes/carreteras_2025.pdf` | 2004-2025, annual | The road-traffic series of the yearbook *Los transportes y las infraestructuras 2025* (tables 1.2.13 to 1.2.17, published by the Dirección General de Carreteras on 4 December 2026; downloaded under its own name). Each edition repeats every year: of the years 2004-2023 it shares with the 2023 edition it replaced, this one revises 2021 alone, without a note saying why (`io_traffic.ROAD_TRAFFIC_REVISIONS`): the total by 1.3%, from 239,946 to 243,041 million vehicle-km (autovías and free motorways 125,971 to 128,712, multi-lane 15,554 to 15,593, conventional 84,859 to 85,173, toll motorways unchanged), and the share of heavy vehicles on conventional roads from 8.7% to 8.4% and on the whole network from 12.2% to 12.3%. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total to within 5 million vehicle-km (`io_traffic.ROAD_TRAFFIC_SUM_TOLERANCE`): the published 2009 row is 5 million short (249,366 against 249,371) in both editions, and no other year is more than 1 million apart. Comparable from 2008 (new road inventory). Interurban roads run by municipalities and other bodies, which the Ministry estimates may carry 10% of all traffic, are not included, and 6.3%-8.9% of interurban deaths in the crash microdata (2016-2025) are on roads of municipal, other or unspecified owners, the owner of a numbered Catalan or Basque road being read from its name (`dgt_coding.on_measured_network`) and the 2025 deaths recorded with placeholders left out. The 2025 figures are partly estimated. The regional and provincial networks keep their 2024 lengths (table 1.2.14, note 1), and the 2025 traffic of the administrations that sent no counts is estimated (table 1.2.15): that of the provincial council of Álava and the regions of Andalusia, Aragon, Cantabria, Catalonia and La Rioja is extrapolated with the regions' growth from 2024 to 2025 (note 3), as are the latest counts of three Balearic island councils, Formentera's and Menorca's of 2024 and Mallorca's of 2023 (note 7), and that of other provincial councils is estimated from the growth of the councils that sent counts or from a curve fitted to the counts received (notes 4 and 5) |
 | `transportes/movilia_2006.xls` | 2006 | MOVILIA 2006 daily-mobility tables, of which the code reads residents by province (table 9) and trips by main mode on an average working day and an average weekend day, by province (table 61) and by sex and age (table 64); the mode is "coche o moto", with no driver/passenger split |
 | `transportes/movilia_2007.xls` | 2007 | MOVILIA 2007 long-distance tables, of which the code reads journeys over 50 km by sex, age and main mode (table 13); journeys of drivers and passengers, not kilometres |
 
@@ -1102,23 +1102,67 @@ Extracts of the CRTM's `EDM2018INDIVIDUOS.xlsx` and `EDM2018VIAJES.xlsx` written
 
 `dgt_factor_velocidad_2023.pdf` covers 2014-2023 without Cataluña and País Vasco. Sixty-one of its
 sixty-four tables (all but the three year-on-year variation tables) are transcribed by
-`io_reports.py`. Its scope totals are reconciled against the microdata by year and zone
-(`speed_report_scope` in `validation.csv`), not by road type. Two of its breakdowns are republished
-by year: the injury crashes with each factor recorded, by zone, for four of its five factors
-(`factor_shares.csv`), and the crashes and deaths with speed recorded, by road type, the
-interurban road types from 2016 only (`speed_severity.csv`). Its tables by hour and day of the
-week are published only as statistics for each zone, not cell by cell (`speed_time_of_week.csv`);
-its other breakdowns are not republished.
+`io_reports.py`, without the fatality-index row of the three tables of totals. Its scope totals are
+reconciled against the microdata by year and zone (`speed_report_scope` in `validation.csv`), not by
+road type. Two of its breakdowns are republished by year: the injury crashes with each factor
+recorded, by zone, for four of its five factors (`factor_shares.csv`), and the crashes and deaths
+with speed recorded, by road type, the interurban road types from 2016 only (`speed_severity.csv`).
+Its tables by hour and day of the week are published only as statistics for each zone, not cell by
+cell (`speed_time_of_week.csv`); its other breakdowns are not republished.
 
-The speed series stop in 2023 with that report. DGT's provisional report on conventional roads for
-2025 is cited as context only: it is not archived and no figure from it enters a result. Its Table
-10 gives the deaths on conventional roads outside Cataluña and País Vasco, at 24 hours, by the speed
+A note under the report's tables of factors (pp. 10-12) says what counts as an illegal manoeuvre;
+the report defines none of its other factors. DGT's other reports, listed below, define three of
+them. They are cited for these definitions only: they are not archived and no figure from them
+enters a result.
+
+- **Speed**: officers marked a speed infraction as an influence on the crash and its severity, or
+  named inappropriate speed as a determining factor. Either way it is the officer's opinion (2018
+  annual report, p. 64, note 2, which adds that before 2014 only the second could be recorded).
+- **Distraction**: officers recorded at least one of ten circumstances (using a telephone, a
+  hands-free set, a navigator, or a radio, video or headphones; smoking; doing something else while
+  driving; dealing with the occupants; an earlier accident; looking at the surroundings; being lost
+  in thought) or named distracted or inattentive driving as a factor (distraction report, p. 50).
+- **Alcohol**: every driver involved was tested and at least one tested positive. A crash with an
+  untested driver is never counted, so the share of crashes with alcohol recorded moves with testing
+  as well as with drinking (the note under the table of factors in every annual report from 2018 to
+  2025, for example 2018, p. 64, and 2023, p. 72).
+
+The annual reports for 2018 to 2023 give the same numbers of crashes with speed, distraction and
+alcohol recorded as the speed report does for each of those years, so the definitions hold for its
+series there; the reports for 2014 to 2017 were not checked.
+
+The speed series stop in 2023 with that report. DGT's annual reports for 2024 and 2025 give
+consolidated 30-day counts, for the same regions and on all roads together, of the crashes with
+speed, distraction and alcohol recorded (Table 50, p. 122 and p. 114), and the share of interurban
+crashes with each factor in whole per cent (Gráfico 86, p. 123 and p. 115). They give the fatal
+crashes among them, not the deaths, and no split by type of road, so they extend neither the ratios
+nor the shares by kind of road. They are cited as context only: they are not archived and no figure
+from them enters a result.
+
+DGT's provisional report on conventional roads for 2025 is cited as context only too. Its Table 10
+gives the deaths on conventional roads outside Cataluña and País Vasco, at 24 hours, by the speed
 infraction recorded, and for 2025 it lists the infraction of many of them as pending confirmation
 ("Pendiente de confirmación"), a category with no deaths in the earlier years it shows (2016, 2019
-and 2024), while its "Se desconoce" (unknown) category holds deaths in each of those years and
-none in 2025. The 2025 split is therefore not comparable with the earlier years', and the series
-are not extended with it (`factors.py`, `PROVISIONAL_SPEED_YEAR`).
+and 2024), while its "Se desconoce" (unknown) category holds deaths in each of those years and none
+in 2025. The 2025 split is therefore not comparable with the earlier years', and the series are not
+extended with it (`factors.py`, `PROVISIONAL_SPEED_YEAR`).
 
+- DGT, Observatorio Nacional de Seguridad Vial, *Las principales cifras de la Siniestralidad Vial.
+  España 2018*:
+  <https://www.dgt.es/export/sites/web-DGT/.galleries/Images/notas-de-prensa/2020/no-valen-excusas-el-cinturon-es-un-seguro-de-vida/Las-principales-cifras-de-la-Siniestralidad-Vial-Espana-2018.pdf>.
+  Definitions of the alcohol and speed counts, p. 64.
+- DGT, Observatorio Nacional de Seguridad Vial, *Informe temático: El impacto de las distracciones
+  en la siniestralidad vial*, 20 March 2025:
+  <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/parque-de-vehiculos/INF_TEMA_6_Distracciones_v6_FINAL.pdf>.
+  Definition of distraction, p. 50.
+- DGT, Observatorio Nacional de Seguridad Vial, *Principales cifras de la siniestralidad vial. Año
+  2024*, 24 October 2025:
+  <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Principales_Cifras_Siniestralidad/INF_ANUAL_2024_v4_FINAL.pdf>.
+  Table 50, p. 122; Gráfico 86, p. 123.
+- DGT, Observatorio Nacional de Seguridad Vial, *Principales cifras de la siniestralidad vial 2025*,
+  October 2026:
+  <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Principales_Cifras_Siniestralidad/INF_ANUAL_2025_v2_FINAL.pdf>.
+  Table 50, p. 114; Gráfico 86, p. 115.
 - DGT, Observatorio Nacional de Seguridad Vial, *Informe rápido: siniestralidad en carreteras
   convencionales (v10). Vías interurbanas (datos provisionales a 24 horas, 2025)*, December 2026:
   <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/informes_siniestralidad/INF_RAPIDO_2_Convencionales_v10_FINAL.pdf>.
@@ -1142,8 +1186,8 @@ are not extended with it (`factors.py`, `PROVISIONAL_SPEED_YEAR`).
   roads. The two monthly series are proxies with known limits: CORES measures fuel sold, not
   distance, and its petrol/diesel mix shifts over the 2000s; the toll-motorway series measures
   distance directly but on a network whose length changes as concessions expire. The Ministry's
-  annual table 1.2.14 covers interurban kilometres only, without municipal roads, and splits them
-  into heavy vehicles and the rest.
+  annual table 1.2.14 covers interurban kilometres only, without the roads of municipalities and
+  other bodies, and splits them into heavy vehicles and the rest.
 - Distance driven by the driver's age for Spain as a whole. It is estimated from the microdata of
   two regional travel surveys: the EMEF for the Barcelona area (working days, age groups ending at
   65+, distances in bands) and EDM2018 for Madrid (Monday to Thursday, exact age, straight-line

@@ -60,7 +60,8 @@ SCOPE: tuple[tuple[str, str], ...] = (
     (
         "Alcohol and drug tests",
         "Barcelona records alcohol and drugs as causes the police attributed to a crash; no "
-        "source holds a test result.",
+        "crash or person record holds a test result. DGT's speed report counts, by year, the "
+        "crashes in which every driver was tested and at least one was positive for alcohol.",
     ),
     (
         "Individual people across Spain",
