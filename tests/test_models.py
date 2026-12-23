@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import features, models, source_profile, summaries
+from dgt_stats import dictionary, features, models, source_profile, summaries
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROJECT_ROOT, TABLES_DIR
 
 # The provinces of the frames below: enough for every level to have an interval
@@ -1573,6 +1573,26 @@ def test_a_published_flag_says_where_the_other_odds_ratio_lies(
 
 
 @needs_tables
+@pytest.mark.parametrize(
+    ("name", "ratio", "refitted"),
+    [
+        ("q3_regime_sensitivity", "ratio_without_to_full", "odds_ratio_without"),
+        ("q3_city_year_sensitivity", "ratio_as_recorded_to_model", "odds_ratio_as_recorded"),
+    ],
+)
+def test_a_published_ratio_is_empty_where_either_odds_ratio_is_and_says_so(
+    name: str, ratio: str, refitted: str
+) -> None:
+    table = pd.read_csv(TABLES_DIR / f"{name}.csv")
+    either = table.odds_ratio.isna() | table[refitted].isna()
+    assert either.any() and (table[ratio].isna() == either).all()
+    assert (table[ratio] / (table[refitted] / table.odds_ratio) - 1).abs().max() < 1e-4
+    assert dictionary.TABLES[name].columns[ratio] == (
+        f"{refitted} ÷ odds_ratio; empty where either of them is."
+    )
+
+
+@needs_tables
 def test_the_published_intervals_rest_on_enough_provinces_and_the_methods_say_so() -> None:
     if not DGT_PROCESSED_CRASHES.exists():
         pytest.skip("run `python scripts/build_tables.py` first (processed crashes missing)")
@@ -1588,6 +1608,14 @@ def test_the_published_intervals_rest_on_enough_provinces_and_the_methods_say_so
         .province.nunique()
         .items()
     }
+    # The rule reads each level's own crashes. No level is set against a reference whose crashes
+    # with the outcome come from too few provinces either, which it would not see.
+    references = [(p, str(frame[p].cat.categories[0])) for p in table.predictor.unique()]
+    assert all(
+        provinces[(outcome, *reference)] >= models.MIN_EVENT_PROVINCES
+        for outcome in features.OUTCOMES
+        for reference in references
+    )
     held = pd.Series(
         [provinces[(row.outcome, row.predictor, str(row.level))] for row in table.itertuples()],
         index=table.index,
