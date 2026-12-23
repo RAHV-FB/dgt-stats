@@ -1986,6 +1986,7 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
     ) in notes
     for run in together:
         assert f"{abs(runs.trend_change[run]) * 100:.0f}% (" not in notes, run
+    assert "excludes no change" not in notes
     # The glossary's zone holds every part of the urban zone, urban motorways included.
     glossary = words(data[data.index('id="definitions"') :])
     assert (
