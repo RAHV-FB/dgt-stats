@@ -704,6 +704,15 @@ def _facts() -> SimpleNamespace:
     # The kilometres the survey covers, and the employed share of its older respondents.
     covered = float(parts.loc["working days", "share_least_explained"])
     _check(0.45 < covered < 0.55, "the survey's working days cover about half of DGT's km")
+    # The ranges weight the parts only as at the setting that explains least
+    # (:func:`dgt_stats.exposure_risk.coverage.scenario_weights`).
+    remainder, holidays = parts.loc["remainder (not explained)"], parts.loc["non-working days"]
+    _check(
+        remainder.share_least_explained > max(remainder.share_most_explained, 0)
+        and 0 < holidays.share_least_explained < holidays.share_most_explained,
+        "the setting that explains least gives the remainder its larger share and the weekends "
+        "and holidays their smaller one",
+    )
     # DGT's car kilometres for the year come from its latest exercise, an exercise of its own: made
     # by a new method, or, for cars, by refitting the car model of the latest new method to the
     # year's inspections. The step in its car mean from the exercise before mixes any change in
@@ -1367,7 +1376,12 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"Its {SURVEY_YEARS} editions give each "
         "age group's car-driver kilometres per resident, by sex. Madrid's "
         f"{edm2018.SURVEY_YEAR} household travel survey (Consorcio Regional de Transportes de "
-        "Madrid) gives the same measure for the Madrid region by exact age. Applied to Spain's "
+        "Madrid) gives car-driver kilometres per resident of the Madrid region by exact age, "
+        "measured differently: the straight-line distances of trips from Monday to Thursday whose "
+        "main mode is car driving, where the EMEF's are road kilometres of every trip with a "
+        "stage as car driver. Only Madrid's shares and ratios enter the estimates, so the "
+        "difference of scale cancels; the difference in which trips count does not. Applied to "
+        "Spain's "
         "population, each survey's kilometres per resident give each age group's share of the "
         "kilometres. Neither region stands for Spain, and the two disagree "
         "most at 65 and over, so the estimate uses the average of the two shares; the "
@@ -1422,8 +1436,12 @@ def technical_notes(captions: dict[str, str]) -> str:
         "weekend trips and long car journeys); another split of the 65-and-over kilometres at 75; "
         "another treatment of the Barcelona-area survey's trip distances; and all the drivers of "
         "unrecorded age placed in one age group. The "
-        "first three are combined in every way; the last two are each tried alone. A range is "
-        "the spread of the "
+        "first three are combined in every way; the last two are each tried alone. The parts of "
+        "DGT's kilometres are weighted only as at the setting that explains least, which gives "
+        f"the remainder its largest share ({_fmt_pct(f.remainder.share_least_explained, 0)}) and "
+        f"the weekends and holidays {_fmt_pct(f.holidays.share_least_explained, 0)}, against "
+        f"{_fmt_pct(f.holidays.share_most_explained, 0)} at the setting that explains most. A "
+        "range is the spread of the "
         "alternatives tried, not a confidence interval and not a bound: other choices would "
         "widen it. It also leaves out each alternative's own sampling error: where every "
         "alternative lies on one side of 1 but the sampling interval of the profile giving the "

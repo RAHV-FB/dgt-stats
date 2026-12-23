@@ -1146,9 +1146,12 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     # every age group's range with the sampling error of the profile its end nearest 1 comes
     # from (which makes 30-44 only suggested), and that the latest edition alone raises every
     # version of the comparison inside Barcelona above its pooled value. To make room, the list
-    # of trip-distance treatments moved to the technical documentation.
+    # of trip-distance treatments moved to the technical documentation. It rose again, to 17,200,
+    # to say how the Madrid survey's kilometres differ from the EMEF's and at which setting of the
+    # coverage table the ranges weight its parts; and to 17,300, to name every type of vehicle
+    # counted among all motor-vehicle drivers.
     assert not re.search(r"<(?![a-zA-Z/!])", per_km)
-    assert len(re.sub(r"<[^>]+>", "", per_km)) < 16_600
+    assert len(re.sub(r"<[^>]+>", "", per_km)) < 17_300
     # The coverage of DGT's kilometres: the working days' share and the table of its parts.
     parts = pd.read_csv(TABLES_DIR / "risk_coverage.csv").set_index("component")
     assert components._fmt_pct(parts.loc["working days", "share_least_explained"], 0) in per_km
@@ -1158,7 +1161,20 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         "among them" in per_km
     )
     assert "What DGT&#x27;s kilometres are made of" in per_km or "What DGT's kilometres" in per_km
-    # The ranges: what they span, and what produces the ends at 18-29.
+    # The two surveys measure driving differently, and the notes say how.
+    assert "gives the same measure" not in per_km
+    assert (
+        "measured differently: the straight-line distances of trips from Monday to Thursday whose "
+        "main mode is car driving, where the EMEF" in per_km
+    )
+    # The ranges: how they weight the parts, what they span, and what produces the ends at 18-29.
+    left, holidays = parts.loc["remainder (not explained)"], parts.loc["non-working days"]
+    assert (
+        "weighted only as at the setting that explains least, which gives the remainder its "
+        f"largest share ({components._fmt_pct(left.share_least_explained, 0)}) and the weekends "
+        f"and holidays {components._fmt_pct(holidays.share_least_explained, 0)}, against "
+        f"{components._fmt_pct(holidays.share_most_explained, 0)} at the setting that explains most"
+    ) in per_km
     assert "not a confidence interval and not a bound" in per_km
     assert "the Madrid survey or both carrying driving per licence holder" in per_km
     assert "another treatment of the Barcelona-area survey&#x27;s trip distances" in per_km or (

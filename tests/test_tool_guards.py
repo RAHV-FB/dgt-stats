@@ -3,10 +3,11 @@ reads from the ranges per kilometre that both it and the driver risk comparison 
 
 Each case changes a result table in memory, as a revised source could change it, and expects the
 section that reads it to stop, naming the claim. ``PER_KM`` holds the drivers page's checks on the
-ends of its ranges per kilometre, on the sampling error behind them and on the two surveys;
-``PER_LICENCE`` those on men against women per licence holder, year by year; ``DRIVER_RISK`` those
-of the driver risk comparison; ``EXPLORER`` those of the crash statistics explorer. The checks on
-what the pages say in their summaries and headings are in ``test_site_guards.py``.
+ends of its ranges per kilometre, on the sampling error behind them, on the two surveys and on the
+setting at which the ranges weight the parts of DGT's kilometres; ``PER_LICENCE`` those on men
+against women per licence holder, year by year; ``DRIVER_RISK`` those of the driver risk
+comparison; ``EXPLORER`` those of the crash statistics explorer. The checks on what the pages say
+in their summaries and headings are in ``test_site_guards.py``.
 """
 
 from __future__ import annotations
@@ -35,6 +36,11 @@ def _profile(profile: str, group: str, column: str, value: object) -> TableChang
     return set_rows("risk_national_rates", rows, column, value)
 
 
+def _part(component: str, column: str, value: float) -> TableChange:
+    """A part of DGT's car kilometres, at one of the two settings."""
+    return set_rows("risk_coverage", {"component": component}, column, value)
+
+
 #: The parts of the Barcelona area whose profiles give the ranges' lower ends.
 PROVINCE = "Rest of the province alone"
 REGION = "Rest of the metropolitan region (RMB) alone"
@@ -47,8 +53,21 @@ _ONE_PROFILE = (
     "the lowest alternative at 30-44 is one profile alone, whose own sampling interval reaches 1"
 )
 _SURVEYS = "the average's sampling interval is narrower than either survey's; at 30-44 and 65 and"
+_LEAST_EXPLAINED = "the setting that explains least gives the remainder its larger share"
 
 PER_KM: list[Case] = [
+    # The ranges weight the parts as at the setting that explains least: the one that leaves the
+    # most unexplained and gives the weekends and holidays least.
+    (
+        drivers._facts,
+        [_part("remainder (not explained)", "share_most_explained", 0.28)],
+        _LEAST_EXPLAINED,
+    ),
+    (
+        drivers._facts,
+        [_part("non-working days", "share_least_explained", 0.32)],
+        _LEAST_EXPLAINED,
+    ),
     # An end is read as holding, or as taken to 1, only where its simulation error cannot turn the
     # reading: the ends at 18-29, for involvement and for deaths, and the deaths at 65 and over.
     (
