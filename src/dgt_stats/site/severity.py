@@ -1631,8 +1631,8 @@ def page_severity(captions: dict[str, str]) -> str:
     # What the last road type holds, and the rows that rest mostly on one set of records, each with
     # its refit without them.
     body += (
-        "<p>“Other road” holds the crashes on service and slip roads, local tracks, enclosed "
-        "areas, cycle paths and tracks, and roads the records give only as “other”."
+        "<p>“Other road” holds service and slip roads, local tracks, enclosed areas, cycle paths "
+        "and tracks, and roads recorded only as “other”."
         f"{held_notes}</p>"
     )
     others = len(f.other_conventional)

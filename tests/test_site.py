@@ -4138,8 +4138,8 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
     assert (1 - 1 / few.cr2_width_ratio).between(0.15, 0.25).all()
     # What the last road type holds is said beside the table, as the codes it pools are named.
     assert (
-        "“Other road” holds the crashes on service and slip roads, local tracks, enclosed areas, "
-        "cycle paths and tracks, and roads the records give only as “other”." in text
+        "“Other road” holds service and slip roads, local tracks, enclosed areas, cycle paths and "
+        "tracks, and roads recorded only as “other”." in text
     )
     # The notes say how the table reads the locations and name each row whose own odds ratio and
     # the sum of its two terms lie outside each other's interval, with both.

@@ -914,11 +914,11 @@ def test_coding_breaks_list_the_catalan_files_road_types(pages: dict[str, str]) 
     block = html.unescape(data[start : data.index("<p>The fog and strong-wind fields", start)])
     assert "Coding breaks in the police records" in block
     assert (
-        "Five changes in the coding of DGT's records for the four Catalan provinces affect series "
-        "by road type, junction and road owner, and a sixth, in the records for the three Basque "
-        "provinces, affects series by road owner, as does a seventh, in the 2019 records for the "
-        "Balearic Islands, the Canary Islands and Navarre. An eighth, in the Servei Català de "
-        "Trànsit's own file, affects that file's series by road type." in block
+        "Six changes in the coding of DGT's records for the four Catalan provinces affect series "
+        "by road type, junction, number of vehicles and road owner, and a seventh, in the records "
+        "for the three Basque provinces, affects series by road owner, as does an eighth, in the "
+        "2019 records for the Balearic Islands, the Canary Islands and Navarre. A ninth, in the "
+        "Servei Català de Trànsit's own file, affects that file's series by road type." in block
     )
     # The first of DGT's breaks names DGT's records, not the Catalan file named just before it.
     assert "DGT's records for the Catalan provinces code almost every crash on a conventional" in (
