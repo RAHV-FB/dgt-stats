@@ -615,6 +615,7 @@ def _facts() -> SimpleNamespace:
     )
     shift_if_numbered = (1 - share_if_numbered) / (1 - float(share.loc[fit_end])) - 1
     rondes_before = int(recodings.loc[crossing_year - 1, "barcelona_rondes_crashes"])
+    rondes_earlier = recodings.loc[: crossing_year - 1]
     rondes_month = calendar.month_name[
         int(recodings.loc[crossing_year, "barcelona_rondes_last_month"])
     ]
@@ -858,6 +859,15 @@ def _facts() -> SimpleNamespace:
         > 0
         and int(recodings.loc[crossing_year, "barcelona_rondes_last_month"]) < 12
         and rondes_now < rondes_before,
+        "the years before code nearly all the crashes on the rondes as on interurban roads": int(
+            rondes_earlier.barcelona_rondes_urban_crossing.sum()
+            + rondes_earlier.rondes_outside_urban.sum()
+        )
+        < 0.01
+        * int(
+            rondes_earlier.barcelona_rondes_crashes.sum()
+            + rondes_earlier.rondes_outside_crashes.sum()
+        ),
         "in the road-type comparison's last year the Catalan records code far fewer crashes on "
         "numbered roads as on urban crossings than in any year since they last coded none so, "
         "every year of the span up to it": crossing_year == road_year
@@ -1700,10 +1710,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{f.road_deadly:.2f} times the deaths per injury "
         f"crash. The road types and the share of interurban deaths outside the measured "
         f"networks read the crashes on Barcelona's rondes that the {f.road_year} records name "
-        "and code as urban as interurban, as every other year codes them; inside the city those "
-        f"records name no crash on them after {f.rondes_month} ({_fmt_int(f.rondes_now)} in all, "
-        f"against {_fmt_int(f.rondes_before)} the year before), so the later crashes there stay "
-        "in towns. The "
+        "and code as urban as interurban, as the other years code nearly all of them; inside the "
+        f"city those records name no crash on them after {f.rondes_month} "
+        f"({_fmt_int(f.rondes_now)} in all, against {_fmt_int(f.rondes_before)} the year before), "
+        "so the later crashes there stay in towns. The "
         f"{f.road_year} records also code far fewer Catalan crashes on numbered roads as on "
         f"urban crossings than those of {f.crossing_before[0]}–{f.crossing_before[-1]}, and no "
         "rule can tell which of the crashes they code as interurban were on one, so that year's "

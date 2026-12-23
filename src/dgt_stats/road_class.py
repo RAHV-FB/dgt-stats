@@ -51,9 +51,9 @@ too, so that the road types and the coverage share keep reading one rule.
 
 **Which crashes are interurban.** DGT's zone, except that the crashes on Barcelona's B-10 and B-20
 that the 2025 records code as on urban crossings or urban motorways and name are read as on
-interurban roads, as every other year codes them (:func:`dgt_coding.read_as_interurban`, the rule
-the share of interurban deaths outside the measured networks reads too); inside the city the
-records name no crash on them after October 2025, and those cannot be told from other crashes.
+interurban roads, as the other years code nearly all of them (:func:`dgt_coding.read_as_interurban`,
+the rule the share of interurban deaths outside the measured networks reads too); inside the city
+the records name no crash on them after October 2025, and those cannot be told from other crashes.
 One mismatch is left: crashes on these kinds of road recorded in the urban zone (urban crossings)
 are in neither numerator, while whether their kilometres are in the table is not stated; they are
 a few dozen deaths a year, almost all on conventional roads. In 2025 the Catalan records code fewer of their

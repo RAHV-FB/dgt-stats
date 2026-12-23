@@ -108,8 +108,8 @@ exceptions are these:
   an open question, and this project has no permission for them.
 - The AMB's executive summary of the EMEF 2024 is under a licence that allows neither derived works
   nor commercial use (CC BY-NC-ND 4.0). It is kept unchanged, no table reproduces it, and this
-  project takes from it only published figures against which the processing of the survey is
-  checked.
+  project takes from it only published figures against which the processing of the survey, its
+  universes, its 2024 sample and the distance model are checked.
 
 The table gives each provider's terms, and the section after it quotes the CORES and OMC notices.
 The CORES, OMC and Generalitat notices are given as read on 22 December 2026, and the others as read

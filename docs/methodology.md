@@ -478,12 +478,12 @@ right), which the regressions read as a fall: in every province and year from 20
 crashes so coded with a death or a hospital admission within 24 hours match the Servei Català de
 Trànsit file's falls. In 2025 the records code Barcelona's ring roads, the B-10 and B-20, as urban
 crossings inside the city, and nearly half of their crashes outside it as urban motorways or urban
-crossings, where every earlier year codes them as interurban roads: the regressions read the crashes
-that name those roads and that the 2025 records put in an urban zone, inside the city or outside it,
-as on interurban roads; inside the city the records name 281 crashes on them in 2025, none after
-October, against 574 in 2024, so the later crashes on them stay in towns. The same records code
-fewer crashes on numbered roads as on urban crossings than any year since 2020, and no rule can
-pick out the others. The regressions leave out
+crossings, where the earlier years code nearly all of them as on interurban roads: the regressions
+read the crashes that name those roads and that the 2025 records put in an urban zone, inside the
+city or outside it, as on interurban roads; inside the city the records name 281 crashes on them in
+2025, none after October, against 574 in 2024, so the later crashes on them stay in towns. The same
+records code fewer crashes on numbered roads as on urban crossings than any year since 2020, and no
+rule can pick out the others. The regressions leave out
 14 Catalan crashes of 2025 whose records carry placeholders for the crash's circumstances (lighting,
 weather and surface "not specified", one death after the first day and none within it). In the
 island field, which the regressions do not read, the code 0 marks 14% of the crashes outside the
