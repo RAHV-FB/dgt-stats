@@ -317,8 +317,8 @@ def _page_questions() -> dict[str, str]:
         "sources": "Where every figure comes from, what it covers and what it cannot show.",
         "data": "Definitions, rates and intervals, the checks on the data, how to reproduce the "
         "results and each page's technical notes.",
-        "downloads": "Every result table as a CSV file: what each column holds and on what terms "
-        "it may be reused.",
+        "downloads": "The result tables behind every page as CSV files: what each column holds "
+        "and on what terms it may be reused.",
     }
 
 
