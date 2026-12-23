@@ -384,10 +384,12 @@ def _facts() -> SimpleNamespace:
         ),
         "the ratio of the rates of occupants killed over the years cannot put buses and cars in "
         "order": float(bus_pooled.ratio_per_bn_km_low) < 1 < float(bus_pooled.ratio_per_bn_km_high),
-        "the heavy truck's fatal share against a car's is higher in the year compared here than "
-        "over the years, and still a severity excess over them": truck_fatal_share
-        > float(truck_fatal_shares[span])
-        > 2,
+        # docs/FINDINGS.md calls it the highest of the years; the page gives it beside the ratio
+        # over the years.
+        "the heavy truck's fatal share against a car's is highest in the year compared here and "
+        "still a severity excess over the years": truck_fatal_shares.drop(span).idxmax()
+        == str(year)
+        and truck_fatal_share > float(truck_fatal_shares[span]) > 2,
         "motorcycles are in fatal crashes far more often per kilometre than cars in every year": (
             float(bike_years.min()) > 5
         ),
@@ -475,11 +477,8 @@ def _facts() -> SimpleNamespace:
         "lower than in the year compared here, and still far above one": max(bike_other_own)
         < bike_per_km
         and float(bike_own.loc[other_years, "ratio_per_bn_km_low"].min()) > 5,
-        "on each year's own kilometres motorcycles' ratio to cars lies far above one in every "
-        "year DGT estimated, and its lowest and highest are two different whole numbers": bool(
-            (bike_own.ratio_per_bn_km_low > 5).all()
-        )
-        and bike_own_ends[0] < bike_own_ends[1],
+        "the lowest and the highest of motorcycles' ratios to cars on each year's own kilometres "
+        "are two different whole numbers": bike_own_ends[0] < bike_own_ends[1],
         "the latest exercise changed the models' variables of every vehicle type but cars": (
             str(bike_own.loc[other_years[-1], "method"]).find("every category but cars") > 0
         ),

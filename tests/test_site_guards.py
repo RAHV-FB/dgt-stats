@@ -1393,10 +1393,19 @@ VEHICLES: list[Case] = [
         [_all_years("heavy_truck", "fatal_involvement", "ratio_per_100k_vehicles", 10.9)],
         "heavy trucks' ratios to cars are higher in the year compared here than pooled",
     ),
-    (
-        vehicles._facts,
-        [_all_years("heavy_truck", "injury_involvement", "ratio_per_bn_km", 0.3)],
-        "the heavy truck's fatal share against a car's is higher in the year compared here than",
+    # The heavy truck's fatal share against a car's: higher in another year, higher over the years
+    # together, and over them not twice a car's.
+    *(
+        (
+            vehicles._facts,
+            [change],
+            "the heavy truck's fatal share against a car's is highest in the year compared here",
+        )
+        for change in (
+            _to_cars("heavy_truck", "injury_involvement", "2021", "ratio_per_bn_km", 0.1),
+            _all_years("heavy_truck", "injury_involvement", "ratio_per_bn_km", 0.3),
+            _all_years("heavy_truck", "injury_involvement", "ratio_per_bn_km", 1.2),
+        )
     ),
     (
         vehicles._facts,
@@ -1462,19 +1471,14 @@ VEHICLES: list[Case] = [
         [_own_kilometres("motorcycle", 2025, "ratio_per_bn_km", 11.0)],
         "the exercises made by another method give motorcycles more kilometres per car kilometre",
     ),
-    # The heading of that section speaks for every year, 2023 included.
-    (
-        vehicles._facts,
-        [_own_kilometres("motorcycle", 2023, "ratio_per_bn_km_low", 4.0)],
-        "on each year's own kilometres motorcycles' ratio to cars lies far above one in every",
-    ),
+    # The heading of that section gives the lowest and the highest of the four years' ratios.
     (
         vehicles._facts,
         [
             _own_kilometres("motorcycle", year, "ratio_per_bn_km", 9.6 + (year == 2022) / 2)
             for year in (2022, 2023, 2024, 2025)
         ],
-        "its lowest and highest are two different whole numbers",
+        "are two different whole numbers",
     ),
     (
         vehicles._facts,
