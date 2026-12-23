@@ -278,10 +278,9 @@ def _seasons() -> list[str]:
     # average month are July, August and September, as per tonne of fuel". The lockdown: "deaths per
     # tonne fell in the April lockdown, with no change in the interval", "diesel fell less than
     # road fuel, and road fuel less than petrol, in April". The limit: "road fuel sold peaks in
-    # July, petrol and toll traffic in August", "August's excess per tonne of fuel is a shortfall
-    # against petrol and toll traffic", "petrol sold and toll traffic disagree about August, toll
-    # traffic alone about July", "another measure disagrees about each month that does not keep its
-    # side, also per day".
+    # July, petrol and toll traffic in August", "petrol sold and toll traffic disagree about
+    # August, toll traffic alone about July", "another measure disagrees about each month that does
+    # not keep its side, also per day".
 
     def ratios(*rows: pd.Series) -> str:
         """Months against the average month, each with its interval: '1.11 (1.06–1.17) and …'."""

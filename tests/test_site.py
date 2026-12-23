@@ -2360,37 +2360,35 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     notes = plain(data[data.index('id="seasons-method"') :].split("<h2", 1)[0])
     effects = pd.read_csv(TABLES_DIR / "season_month_effects.csv")
     fuel = effects[effects.exposure == "road_fuel_tonnes"].set_index("month")
-    # The intervals are for each month alone: the month set apart that loses its place once the
-    # twelve months compared are allowed for is named, with its adjusted p-value.
+    # The intervals are for each month alone: the months set apart that lose their place once the
+    # twelve months compared are allowed for are named, each with its adjusted p-value.
     apart = fuel[(fuel.low > 1) | (fuel.high < 1)]
     unclear = apart[apart.p_holm >= 0.05]
-    assert len(unclear) == 1
-    month = unclear.iloc[0]
-    name = pd.Timestamp(2001, int(month.name), 1).month_name()
-    assert "Allowing for the twelve months compared (Holm's method)" in seasons
-
-    def p_text(value: float) -> str:
-        """Two decimals, or three where two would print the 0.05 threshold itself."""
-        return f"{value:.3f}" if f"{value:.2f}" == "0.05" else f"{value:.2f}"
-
-    assert (
-        f"{name}'s shortfall is no longer clear, with an adjusted p of {p_text(month.p_holm)}"
-    ) in seasons
-    # Whether its interval also reaches 1 when a pooled year is left out, as the windows say; no
-    # other month set apart loses its side that way.
+    assert list(unclear.index) == [3, 5] and (unclear.high < 1).all()
+    march, may = (f"{p:.3f}" for p in unclear.p_holm)
+    # No month set apart loses its side when a pooled year is left out, as the windows say.
     windows = pd.read_csv(TABLES_DIR / "season_month_windows.csv")
     dropped = windows[windows.left_out_year.notna() & windows.month.isin(apart.index)]
-    crossing = dropped[(dropped.low <= 1) & (dropped.high >= 1)]
-    assert set(crossing.month) <= {int(month.name)}
-    if crossing.empty:
-        assert "though its interval stays below 1 whichever pooled year is left out" in seasons
-    else:
-        assert "and its interval includes 1 when" in seasons
+    assert not ((dropped.low <= 1) & (dropped.high >= 1)).any()
+    assert (
+        "Allowing for the twelve months compared (Holm's method), the shortfalls of March and May "
+        f"are no longer clear, with adjusted p-values of {march} and {may}, though their "
+        "intervals stay below 1 whichever pooled year is left out." in seasons
+    )
     kept = apart[apart.p_holm < 0.05]
+    assert len(kept) == 5
     closest = kept.loc[kept.p_holm.idxmax()]
     closest_name = pd.Timestamp(2001, int(closest.name), 1).month_name()
-    assert f"{closest_name}'s the highest at {p_text(closest.p_holm)}" in seasons
-    assert "on the normal scale the intervals use" in notes
+    assert (
+        "The other five months keep adjusted p-values below 0.05, "
+        f"{closest_name}'s the highest at {closest.p_holm:.3f}, and stay on their side of the "
+        "average month whichever year is left out." in seasons
+    )
+    assert (
+        "The 95% intervals are for each month taken alone and use Student's t on the model's "
+        f"{fuel.df_resid.iloc[0]} residual degrees of freedom." in notes
+    )
+    assert "normal scale" not in notes
     assert "adjusted by Holm's method for the twelve months compared" in notes
     # The window's start is a choice, and a longer window sets the same months apart.
     assert "Starting in 2014 is a choice" in notes
@@ -2431,7 +2429,27 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     )
     assert "only monthly measure of traffic" not in seasons
     assert "the only monthly stand-in for traffic that covers all roads" in seasons
-    assert "On this index, of the months set apart per tonne of fuel only" in seasons
+    # Against petrol sold August's excess is gone, a gap no larger than February's, which the page
+    # calls barely there; against toll traffic it becomes a shortfall.
+    against = profile.deaths_all / profile[["petrol_tonnes", "toll_intensity"]].T
+    assert abs(against[8]["petrol_tonnes"] - against[2]["petrol_tonnes"]) < 0.005
+    assert (
+        "so August's excess per tonne of fuel is gone against petrol sold and becomes a shortfall "
+        "against toll-motorway traffic." in seasons
+    )
+    assert "barely there against petrol sold and gone against toll traffic" in seasons
+    # Two of the three months that keep their side against every measure do so against toll traffic
+    # by less than their own intervals per tonne of fuel reach.
+    assert "On this index, of the months set apart per tonne of fuel only April and May" in seasons
+    reach = pd.concat([fuel.high / fuel.rate_ratio - 1, 1 - fuel.low / fuel.rate_ratio], axis=1)
+    gaps = (against.loc["toll_intensity"] - 1).abs()
+    low, high = reach.loc[[5, 9]].min().min(), reach.loc[[5, 9]].max().max()
+    assert max(gaps[5], gaps[9]) < low and gaps[4] > reach.loc[4].max()
+    assert (
+        f"Against toll traffic May and September do so by only {gaps[5]:.0%} and {gaps[9]:.0%}, "
+        f"less than the {low:.0%} to {high:.0%} that their 95% intervals per tonne of fuel reach "
+        "on either side." in seasons
+    )
     # Fuel sold is not fuel burnt.
     assert "It is fuel sold, not fuel burnt" in notes
     # The April 2020 change per tonne carries its interval, which includes no change, and the

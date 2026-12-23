@@ -592,13 +592,14 @@ _MONTH_EFFECT_COLUMNS = {
     "month_label": "Month name.",
     "rate_ratio": "The month's rate against the average month (1 = an ordinary month).",
     "low": "Lower end of the 95% interval of rate_ratio, for the month taken alone, on the "
-    "overdispersed (quasi-Poisson) scale.",
+    "overdispersed (quasi-Poisson) scale, with Student's t on df_resid.",
     "high": "Upper end of that interval.",
-    "p_value": "Two-sided p-value of the month's difference from the average month, on the normal "
-    "scale the interval uses.",
+    "p_value": "Two-sided p-value of the month's difference from the average month, from the same "
+    "Student's t as the interval.",
     "p_holm": "p_value adjusted by Holm's method for the twelve months compared under the same "
     "exposure and over the same years.",
     "dispersion": "Pearson dispersion of the model.",
+    "df_resid": "Residual degrees of freedom of the model.",
     "first_year": "First year pooled.",
     "last_year": "Last year pooled.",
     "n_years": "Years pooled.",
@@ -611,12 +612,13 @@ def _lockdown_columns(baseline: str) -> dict[str, str]:
     deaths_interval = Interval(
         "95% interval",
         "it allows for chance in the death counts only, quasi-Poisson with the dispersion of the "
-        "month model of deaths per day",
+        "month model of deaths per day and Student's t on that model's residual degrees of freedom",
     )
     per_tonne_interval = Interval(
         "95% interval",
         "it allows for chance in the death counts only, quasi-Poisson with the dispersion of the "
-        "month model per tonne of road fuel, the fuel sold taken as fixed",
+        "month model per tonne of road fuel and Student's t on that model's residual degrees of "
+        "freedom, the fuel sold taken as fixed",
     )
     return {
         "days": "Days in the month.",

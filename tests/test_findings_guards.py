@@ -488,7 +488,7 @@ LEFT_TO_THE_PAGE: list[Case] = [
     (
         findings._seasons,
         [_month(8, "petrol_tonnes", 110.0)],
-        "August's excess per tonne of fuel is a shortfall against petrol and toll traffic",
+        "petrol sold and toll traffic disagree about August, toll traffic alone about July",
     ),
     (
         findings._seasons,

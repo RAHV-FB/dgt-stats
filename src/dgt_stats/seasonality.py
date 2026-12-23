@@ -48,7 +48,7 @@ from statsmodels.stats.multitest import multipletests
 
 from dgt_stats import io_tables, io_traffic
 from dgt_stats.paths import SERIES_YEAR
-from dgt_stats.risk_trends import DEATHS_30D_COUNTED_FROM
+from dgt_stats.risk_trends import DEATHS_30D_COUNTED_FROM, t_quantile
 
 # The years the seasonal profile pools: from 2014 to the last of the series, without the pandemic.
 PROFILE_FIRST_YEAR = 2014
@@ -66,8 +66,6 @@ LOCKDOWN_MONTH = 4
 # it began, but a hauliers' strike in the second half of March 2022 held March down as well, so that
 # step alone does not show it.
 FUEL_DISCOUNT_YEAR = 2022
-# The quantile of the 95% intervals, on the normal scale.
-Z95 = 1.96
 
 # The monthly traffic series read beside deaths.
 TRAFFIC_SERIES = {
@@ -179,12 +177,14 @@ def month_effects(years: tuple[int, ...] = PROFILE_YEARS) -> pd.DataFrame:
     offset instead gives the seasonality of deaths *per tonne of road fuel sold*, the only exposure
     in ``EXPOSURES`` (fuel sold is a monthly total, so it carries the month's length). Effects are
     rate ratios against the average month (sum-to-zero contrasts), with 95 % intervals on the
-    overdispersed scale. A month whose interval straddles 1 under an exposure is not
-    distinguishable from an ordinary month once that exposure is allowed for.
+    overdispersed scale. The model estimates that scale (``dispersion``) from its residuals, so the
+    intervals and p-values use Student's t on its residual degrees of freedom (``df_resid``). A
+    month whose interval straddles 1 under an exposure is not distinguishable from an ordinary
+    month once that exposure is allowed for.
 
     Each interval is for its month taken alone. ``p_value`` is the two-sided p-value of the month's
-    difference from the average month, on the normal scale the intervals use, and ``p_holm`` is it
-    adjusted by Holm's method for the twelve months compared under the same exposure.
+    difference from the average month, and ``p_holm`` is it adjusted by Holm's method for the
+    twelve months compared under the same exposure.
     ``first_year``, ``last_year``, ``n_years`` and ``years`` describe the pooled years.
     """
     panel = _pooled(years, ["deaths_all", *EXPOSURES])
@@ -211,7 +211,8 @@ def month_effects(years: tuple[int, ...] = PROFILE_YEARS) -> pd.DataFrame:
         weights = np.vstack([np.eye(11), -np.ones((1, 11))])
         effects = weights @ params
         ses = np.sqrt(np.einsum("ij,jk,ik->i", weights, cov, weights))
-        p_values = 2 * stats.norm.sf(np.abs(effects / ses))
+        quantile = t_quantile(result.df_resid)
+        p_values = 2 * stats.t.sf(np.abs(effects / ses), result.df_resid)
         p_holm = multipletests(p_values, method="holm")[1]
         for month in range(12):
             records.append(
@@ -221,11 +222,12 @@ def month_effects(years: tuple[int, ...] = PROFILE_YEARS) -> pd.DataFrame:
                     "month": month + 1,
                     "month_label": MONTH_NAMES[month],
                     "rate_ratio": float(np.exp(effects[month])),
-                    "low": float(np.exp(effects[month] - Z95 * ses[month])),
-                    "high": float(np.exp(effects[month] + Z95 * ses[month])),
+                    "low": float(np.exp(effects[month] - quantile * ses[month])),
+                    "high": float(np.exp(effects[month] + quantile * ses[month])),
                     "p_value": float(p_values[month]),
                     "p_holm": float(p_holm[month]),
                     "dispersion": float(result.scale),
+                    "df_resid": int(result.df_resid),
                     "first_year": int(min(years)),
                     "last_year": int(max(years)),
                     "n_years": len(set(years)),
@@ -267,15 +269,16 @@ def month_effect_windows(exposure: str = "road_fuel_tonnes") -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def _dispersions(years: tuple[int, ...] = PROFILE_YEARS) -> dict[str, float]:
-    """The dispersion of the month model under each exposure (``none``: deaths per day)."""
-    effects = month_effects(years)
-    return {str(key): float(group.dispersion.iloc[0]) for key, group in effects.groupby("exposure")}
+def month_scatter(years: tuple[int, ...] = PROFILE_YEARS) -> pd.DataFrame:
+    """The month model's ``dispersion`` and residual degrees of freedom (``df_resid``) under each
+    exposure (``none``: deaths per day)."""
+    return month_effects(years).groupby("exposure")[["dispersion", "df_resid"]].first()
 
 
-def _change(name: str, ratio: float, variance: float) -> dict[str, float]:
-    """A ratio as a proportional change, with its 95% interval from the variance of its log."""
-    half = Z95 * float(np.sqrt(variance))
+def _change(name: str, ratio: float, variance: float, scatter: pd.Series) -> dict[str, float]:
+    """A ratio as a proportional change, with its 95% interval from the ``variance`` its log would
+    have at a dispersion of 1 and the ``scatter`` of the month model."""
+    half = t_quantile(scatter.df_resid) * float(np.sqrt(scatter.dispersion * variance))
     return {
         name: ratio - 1,
         f"{name}_low": ratio * float(np.exp(-half)) - 1,
@@ -298,7 +301,8 @@ def lockdown_months(
 
     The 95% intervals (``_low``, ``_high``) allow for chance in the death counts only. Each count is
     quasi-Poisson with the dispersion of the month model (per day for deaths, per tonne of road fuel
-    for deaths per tonne), and fuel sold is taken as fixed. They do not allow for any change in the
+    for deaths per tonne) and Student's t on that model's residual degrees of freedom, as the month
+    effects have, and fuel sold is taken as fixed. They do not allow for any change in the
     rate that ``year`` would have seen anyway; :func:`lockdown_baselines` shows how far the choice
     of baseline moves the comparison.
     """
@@ -306,7 +310,7 @@ def lockdown_months(
     panel = panel.assign(days=[_days(y, m) for y, m in zip(panel.year, panel.month)])
     before = panel[panel.year.isin(baseline)]
     current = panel[panel.year == year].set_index("month")
-    dispersion = _dispersions()
+    scatter = month_scatter()
     records = []
     for month in range(1, 13):
         now, base = current.loc[month], before[before.month == month]
@@ -326,14 +330,14 @@ def lockdown_months(
             "days": days,
             "deaths": deaths,
             "deaths_baseline": reference,
-            **_change("deaths_change", ratio, dispersion["none"] * variance),
+            **_change("deaths_change", ratio, variance, scatter.loc["none"]),
         }
         for key in (*EXPOSURES, *FUEL_MIX):
             per_day = float(now[key]) / days
             record[f"{key}_change"] = per_day / float((base[key] / base.days).mean()) - 1
         for key in EXPOSURES:
             per_unit = ratio / (1 + record[f"{key}_change"])
-            record.update(_change(f"deaths_per_{key}_change", per_unit, dispersion[key] * variance))
+            record.update(_change(f"deaths_per_{key}_change", per_unit, variance, scatter.loc[key]))
         records.append(record)
     return pd.DataFrame.from_records(records)
 

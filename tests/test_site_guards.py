@@ -857,7 +857,25 @@ SEASONS: list[Case] = [
                 0.99,
             )
         ],
-        "no month set apart but that one loses its side when a pooled year is left out",
+        "no month set apart but those loses its side when a pooled year is left out",
+    ),
+    # Some of the shortfalls, and none of the excesses, are unclear for the twelve comparisons.
+    (
+        seasons._facts,
+        [
+            set_rows(
+                "season_month_effects",
+                {"exposure": "road_fuel_tonnes", "month": lambda month: month.between(2, 5)},
+                "p_holm",
+                0.01,
+            )
+        ],
+        "some of the shortfalls per tonne of fuel, and no excess, are unclear for the twelve",
+    ),
+    (
+        seasons._facts,
+        [_month("road_fuel_tonnes", 9, "p_holm", 0.06)],
+        "some of the shortfalls per tonne of fuel, and no excess, are unclear for the twelve",
     ),
     (
         seasons._facts,
@@ -879,8 +897,23 @@ SEASONS: list[Case] = [
     ),
     (
         seasons._facts,
+        [_index(8, "petrol_tonnes", 119.0)],
+        "August's excess per tonne of fuel is gone against petrol sold",
+    ),
+    (
+        seasons._facts,
+        [_index(8, "toll_intensity", 113.0)],
+        "August's excess per tonne of fuel is a shortfall against toll traffic",
+    ),
+    (
+        seasons._facts,
         [_index(9, "toll_intensity", 115.0)],
         "the summer months the lead calls disputed are the months above the average month",
+    ),
+    (
+        seasons._facts,
+        [_index(5, "toll_intensity", lambda may: may.deaths_all / 0.9)],
+        "against toll traffic, and no other measure, May and September keep their side by less",
     ),
     (
         seasons._facts,

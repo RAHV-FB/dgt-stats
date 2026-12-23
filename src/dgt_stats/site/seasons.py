@@ -86,10 +86,9 @@ def _years(years: tuple[int, ...]) -> str:
 
 
 def _p(value: float) -> str:
-    """An adjusted p-value to two decimals, or to three where two would print it as the threshold
-    it is compared with, so that a value on either side of it reads as such."""
-    text = f"{value:.2f}"
-    return f"{value:.3f}" if float(text) == ALPHA else text
+    """An adjusted p-value to three decimals: the page prints those nearest the threshold they are
+    compared with, and two decimals could print one as the threshold itself."""
+    return f"{value:.3f}"
 
 
 def _either(items: list[str]) -> str:
@@ -242,6 +241,24 @@ def _facts() -> SimpleNamespace:
 
     robust_below, robust_above = robust(set_apart, ratio)
 
+    def reach(month: int) -> tuple[float, float]:
+        """How far the month's 95% interval per tonne of fuel reaches below and above its ratio."""
+        row = effect(FUEL, month)
+        return 1 - float(row.low) / float(row.rate_ratio), float(row.high) / float(
+            row.rate_ratio
+        ) - 1
+
+    def slight(measure, series: str) -> list[int]:
+        """Of the months that stay on their side against every measure, those that do so against
+        ``series`` by less than their own interval per tonne of fuel reaches on that side."""
+        return [m for m in robust_below if measure(m, series) * (1 + reach(m)[1]) >= 1] + [
+            m for m in robust_above if measure(m, series) * (1 - reach(m)[0]) <= 1
+        ]
+
+    slight_toll = slight(ratio, "toll_intensity")
+    slight_gaps = [abs(ratio(m, "toll_intensity") - 1) for m in slight_toll]
+    slight_reach = [end for m in slight_toll for end in reach(m)]
+
     def against(month: int, measure) -> list[str]:
         """The other measures of traffic that put a month set apart per tonne of fuel on the other
         side of the average month."""
@@ -258,7 +275,7 @@ def _facts() -> SimpleNamespace:
         """A month's value on the index as the page prints it."""
         return int(f"{float(profile.loc[month, series]):.0f}")
 
-    february_gap = 1 - ratio(2, FUEL)
+    february_gap, august_gap = 1 - ratio(2, FUEL), ratio(8, FUEL) - 1
     # The page and the notes state each of these; stop if the tables stop supporting them.
     checks = {
         "July and August above the average month per tonne of fuel": 7 in above and 8 in above,
@@ -300,10 +317,11 @@ def _facts() -> SimpleNamespace:
         # Section 2: February and August against the other two measures of traffic. Toll traffic
         # is a daily average and deaths a monthly total, so each reading of the printed index is
         # checked with deaths per day as well.
-        "August's excess per tonne of fuel is a shortfall against petrol and toll traffic": 8
-        in above
-        and ratio(8, FUEL) > 1
-        and all(ratio(8, s) < 1 and daily_ratio(8, s) < 1 for s in OTHER_TRAFFIC),
+        "August's excess per tonne of fuel is gone against petrol sold": 8 in above
+        and 0 < 1 - ratio(8, "petrol_tonnes") < august_gap / 4,
+        "August's excess per tonne of fuel is a shortfall against toll traffic": 8 in above
+        and ratio(8, "toll_intensity") < 1
+        and daily_ratio(8, "toll_intensity") < 1,
         "February's shortfall per tonne: barely there against petrol, gone against toll": 2 in below
         and february_gap > 0
         and 0 < 1 - ratio(2, "petrol_tonnes") < february_gap / 4
@@ -314,6 +332,13 @@ def _facts() -> SimpleNamespace:
             and bool(robust_above)
             and robust(set_apart, daily_ratio) == (robust_below, robust_above)
         ),
+        "against toll traffic, and no other measure, May and September keep their side by less "
+        "than their intervals per tonne reach, also per day": slight_toll
+        == slight(daily_ratio, "toll_intensity")
+        == [5, 9]
+        and not slight(ratio, FUEL)
+        and not slight(ratio, "petrol_tonnes")
+        and max(slight_gaps) < min(slight_reach),
         "the index per tonne of fuel puts each month set apart on the model's side": all(
             (ratio(m, FUEL) > 1) == (m in above) for m in set_apart
         ),
@@ -339,12 +364,9 @@ def _facts() -> SimpleNamespace:
             and shown(7, "deaths_all") < shown(7, "toll_intensity")
         ),
         # Section 1: the months compared, and the years pooled.
-        "one month set apart per tonne of fuel, a shortfall, is unclear for twelve comparisons": (
-            len(unclear) == 1 and unclear[0] in below
-        ),
-        "no month set apart but that one loses its side when a pooled year is left out": set(
-            fragile
-        )
+        "some of the shortfalls per tonne of fuel, and no excess, are unclear for the twelve "
+        "comparisons": bool(unclear) and set(unclear) <= set(below),
+        "no month set apart but those loses its side when a pooled year is left out": set(fragile)
         <= set(unclear),
         "the published window of the windows table is the month model's": all(
             abs(float(published.loc[m, "rate_ratio"]) - float(effect(FUEL, m).rate_ratio)) < 1e-9
@@ -435,19 +457,29 @@ def page_seasons(captions: dict[str, str]) -> str:
         )
         + ". The intervals of the other months include the average month.</p>"
     )
-    unclear = f.unclear[0]
-    # Whether the month that loses its place for the twelve comparisons also loses its side when a
-    # pooled year is left out; no other month does (the checks).
+    # The shortfalls that the twelve comparisons leave unclear, one or several.
+    one = len(f.unclear) == 1
+    names = _join([MONTHS[m - 1] for m in f.unclear])
+    no_longer_clear = (
+        f"{names}'s shortfall is no longer clear, with an adjusted p-value of "
+        if one
+        else f"the shortfalls of {names} are no longer clear, with adjusted p-values of "
+    ) + _join([_p(float(effect(FUEL, m).p_holm)) for m in f.unclear])
+    # Whether their intervals also reach 1 when a pooled year is left out; no other month's does
+    # (the checks).
     left_out = (
-        f", and its interval includes 1 when "
-        f"{_either([str(year) for year in f.fragile[unclear]])} is left out of the pooled years"
-        if unclear in f.fragile
-        else ", though its interval stays below 1 whichever pooled year is left out"
+        "".join(
+            f", and {MONTHS[month - 1]}'s interval includes 1 when "
+            f"{_either([str(year) for year in years])} is left out of the pooled years"
+            for month, years in sorted(f.fragile.items())
+        )
+        if f.fragile
+        else f", though {'its interval stays' if one else 'their intervals stay'} below 1 "
+        "whichever pooled year is left out"
     )
     body += (
         "<p>Each interval is for its month taken alone. Allowing for the twelve months compared "
-        f"(Holm's method), {MONTHS[unclear - 1]}'s shortfall is no longer clear, with an adjusted "
-        f"p of {_p(float(effect(FUEL, unclear).p_holm))}{left_out}. "
+        f"(Holm's method), {no_longer_clear}{left_out}. "
         f"The other {_count_word(len(f.kept))} months keep adjusted p-values below {ALPHA}, "
         f"{MONTHS[f.closest - 1]}'s the highest at {_p(float(effect(FUEL, f.closest).p_holm))}, "
         "and stay on their side of the average month whichever year is left out.</p>"
@@ -477,7 +509,8 @@ def page_seasons(captions: dict[str, str]) -> str:
         f"<p>In the average August deaths stand at {index(8, 'deaths_all')} on this index, road "
         f"fuel sold at {index(8, FUEL)}, petrol sold at {index(8, 'petrol_tonnes')} and "
         f"toll-motorway traffic at {index(8, 'toll_intensity')}, so August's excess per tonne of "
-        "fuel becomes a shortfall against the other two measures. In the average February deaths "
+        "fuel is gone against petrol sold and becomes a shortfall against toll-motorway traffic. "
+        "In the average February deaths "
         f"stand at {index(2, 'deaths_all')}, road fuel sold at {index(2, FUEL)}, petrol sold at "
         f"{index(2, 'petrol_tonnes')} and toll-motorway traffic at "
         f"{index(2, 'toll_intensity')}, so the shortfall February shows per tonne of fuel is "
@@ -491,7 +524,12 @@ def page_seasons(captions: dict[str, str]) -> str:
         "<p>On this index, of the months set apart per tonne of fuel only "
         f"{_join([MONTHS[m - 1] for m in f.robust_below])}, below the average month, and "
         f"{_join([MONTHS[m - 1] for m in f.robust_above])}, above it, stay on the same side "
-        "against all three measures. Which measure comes closest to the kilometres driven on all "
+        "against all three measures. Against toll traffic "
+        f"{_join([MONTHS[m - 1] for m in f.slight_toll])} do so by only "
+        f"{_join([_fmt_pct(gap, 0) for gap in f.slight_gaps])}, less than the "
+        f"{_fmt_pct(min(f.slight_reach), 0)} to {_fmt_pct(max(f.slight_reach), 0)} that their 95% "
+        "intervals per tonne of fuel reach on either side. Which measure comes closest to the "
+        "kilometres driven on all "
         "roads is unknown, and so is how much of the pattern per tonne of fuel would remain per "
         "kilometre.</p>"
     )
@@ -572,8 +610,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{f.first} to {f.last}, leaving out {_join([str(year) for year in f.left_out])}. "
         "The index in the figure of deaths and traffic by month averages each year's ratio to "
         "its mean month, so it differs a little from the model.</p>"
-        "<p>The 95% intervals are for each month taken alone. The table of month effects also "
-        "gives each month's p-value, on the normal scale the intervals use, and that p-value "
+        "<p>The 95% intervals are for each month taken alone and use Student's t on the model's "
+        f"{int(f.pooled.df_resid)} residual degrees of freedom. The table of month effects also "
+        "gives each month's p-value, from the same distribution, and that p-value "
         "adjusted by Holm's method for the twelve months compared. Leaving each of the "
         f"{_count_word(int(f.pooled.n_years))} pooled years out in turn moves no month's ratio "
         f"per tonne by more than {f.shift_bound:.2f}. Starting in {f.first} is a choice: pooling "
@@ -591,8 +630,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"are divided by its days, so that {leap_month}, with {int(leap.days)} days against "
         f"{_join([str(days) for days in f.leap_baseline_days])} in the baseline years, does not "
         "show its extra day as a rise. The 95% interval of the change in deaths per tonne allows "
-        "for chance in the death counts, with the dispersion of the month model per tonne of "
-        "fuel, and takes fuel sold as fixed. It does not allow for any change in deaths per tonne "
+        "for chance in the death counts, with the dispersion and the degrees of freedom of the "
+        "month model per tonne of fuel, and takes fuel sold as fixed. It does not allow for any "
+        "change in deaths per tonne "
         f"that {f.lockdown_year} would have seen without the lockdown; the {baselines}, which "
         f"sets April {f.lockdown_year} against every baseline from {_baseline(f.shortest)} to "
         f"{_baseline(f.longest)}, shows how far the choice of baseline moves the comparison. The "
