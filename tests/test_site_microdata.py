@@ -578,7 +578,6 @@ def test_severity_page_does_not_say_uneven_recording_rules_out_a_predictive_mode
 ) -> None:
     text = pages["severity"]
     assert "too unevenly between provinces to train a predictive model" not in text
-    assert "no predictive model, even one restricted to the evenly recorded fields" in text
 
 
 def test_model_scores_come_from_the_tables(pages: dict[str, str]) -> None:

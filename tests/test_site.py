@@ -389,6 +389,12 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     # The wet-surface odds ratio is the full model's, with its interval, not the no-weather one.
     wet = fatal.loc[("full", "wet")]
     assert f"{wet.odds_ratio:.2f}, {wet.or_low:.2f}–{wet.or_high:.2f}" in text
+    # What each of the two has with the other left out follows in a paragraph of its own.
+    alone = [fatal.loc[key].odds_ratio for key in (("no_weather", "wet"), ("no_surface", "rain"))]
+    assert (
+        f"With weather left out a wet surface has {alone[0]:.2f} times the odds, and with surface "
+        f"left out rain has {alone[1]:.2f}.</p>" in text
+    )
     opening = re.search(r'<p class="summary">(.*?)</p>', text, re.S).group(1)
     assert f"({wet.odds_ratio:.2f}, {wet.or_low:.2f}–{wet.or_high:.2f})" in opening
     assert "Odds ratios for a wet surface, rain and a junction under each model variant" in notes
@@ -411,12 +417,23 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         "not read (city-year)",
     }
     assert set(nuisance.level) <= set(features.MISSING_LEVELS)
-    # The Catalan records fill alignment, surface and lighting in according to the outcome: the
-    # page says so, the notes give the evidence from its table, and the regressions read none of
-    # them there, nor the weather. The four "not read" levels hold every Catalan crash and share
-    # one coefficient.
-    assert "in daylight at night, far more often than the others, so the three fields" in text
-    assert "The regressions read none of them in those records, nor the weather" in text
+    # The Catalan records fill alignment, surface and lighting in according to the outcome,
+    # Barcelona city's the crash type and a few other cities' some fields of their streets: the page
+    # says so in one paragraph, and that the regressions read none of them there, and the notes
+    # give the evidence from their tables. The four "not read" levels hold every Catalan crash and
+    # share one coefficient.
+    cells = features.city_years_not_read(pd.read_csv(TABLES_DIR / "q3_city_year_recording.csv"))
+    assert (
+        "In some records, how a field is filled in depends on whether someone died or was admitted "
+        "to hospital. This holds for road alignment, road surface and lighting in the records of "
+        "the four Catalan provinces, for the type of crash in those of Barcelona city, and for some "
+        f"fields in the street records of {components_count(cells.city.nunique())} other cities. "
+        "The regressions do not read those fields there (technical notes)." in _visible(text)
+    )
+    assert "The regressions therefore read none of the three in those records, nor the weather" in (
+        notes
+    )
+    assert "in daylight more often than the others by more than a percentage point" in notes
     recording = pd.read_csv(TABLES_DIR / "q3_outcome_recording.csv")
     catalan = recording[recording.catalan.astype(bool)].sum(numeric_only=True)
     elsewhere = recording[~recording.catalan.astype(bool)].sum(numeric_only=True)
@@ -487,16 +504,26 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     # vehicle count's own.
     assert set(unread_odds.odds_ratio.dropna().index) == {"lighting", "crash_type", "vehicles"}
     assert 'href="tables/q3_crash_type_recording.csv"' in notes
-    # Read as recorded, the four fields would inflate the location contrasts; the page gives the
-    # inflated values beside the model's and ranks no contrast as the largest.
+    # Read as recorded, the four fields would inflate the location contrasts; the notes give the
+    # inflated values beside the model's, and neither they nor the page rank a contrast as the
+    # largest.
     location_fits = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
-    recorded = location_fits[
+    interurban = location_fits[
         (location_fits.outcome == "fatal")
-        & location_fits.catalan_fields_read.astype(bool)
         & (location_fits.zone == "interurban road")
         & (location_fits.road == "conventional")
-    ].iloc[0]
-    assert f"conventional interurban contrast to {recorded.odds_ratio:.2f}" in text
+    ].set_index("specification")
+    assert (
+        f"the conventional interurban one from {interurban.odds_ratio['model']:.2f} to "
+        f"{interurban.odds_ratio['as_recorded']:.2f}" in notes
+    )
+    # The page gives the range of the other ways that keep the outcome out of the predictors.
+    others = interurban.odds_ratio.drop(["model", "as_recorded"])
+    assert (
+        f"Fitted in {components_count(len(others))} other ways that keep the outcome out of the "
+        f"predictors, a conventional interurban road has between {others.min():.2f} and "
+        f"{others.max():.2f} times the odds of an urban street." in text
+    )
     assert 'href="tables/q3_location_sensitivity.csv"' in text
     for phrase in ("largest location contrast", "highest contrast", "the largest contrast"):
         assert phrase not in text + notes, phrase
@@ -578,20 +605,20 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         "Without each of the other three sets the regression for a death keeps each recorded "
         "circumstance's odds ratio inside the full model's interval, where there is one" in notes
     )
-    assert (
-        "the regression for a death keeps each recorded circumstance's odds ratio inside its "
-        "interval, where it has one" in text
-    )
-    # The one recorded circumstance without an interval is named on both pages, with its move.
+    # The one recorded circumstance without an interval is named, with its move and the crashes
+    # that those records hold of it, as many as the city's own count.
     zone = others[~assessed]
     assert set(zone.level) == {"urban motorway or dual carriageway"}
     zone = zone.set_index("regime").loc["madrid_city_2016_2018"]
-    for page in (text, notes):
-        assert (
-            "The urban-motorway zone has none, and moves most, from "
-            f"{zone.odds_ratio:.2f} to {zone.odds_ratio_without:.2f} without Madrid city's records"
-            in page
-        )
+    places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
+    madrid = places[places.place.eq("Madrid city") & places.year.le(dgt_coding.EARLY_LAST_YEAR)]
+    held = int(zone.crashes - zone.crashes_without)
+    assert held == madrid.zone_4.sum()
+    assert (
+        "The urban-motorway zone has none, and moves most, from "
+        f"{zone.odds_ratio:.2f} to {zone.odds_ratio_without:.2f} without Madrid city's records, "
+        f"which hold {held:,} of its {int(zone.crashes):,} crashes." in notes
+    )
     # The missing-value levels are not among them, so no refit claim covers every odds ratio.
     assert "keeps every odds ratio" not in text and "sets every odds ratio" not in notes
     # Of the missing-value levels and those that mark a field not read, the two with an interval
@@ -698,21 +725,41 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     links = re.findall(r'href="tables/([a-z0-9_]+)\.csv"', block)
     assert len(links) == len(set(links)) <= 15
     assert {"q3_junction_coding", "q3_recording_regime", "q3_city_year_recording"} <= set(links)
-    # The summary names location beside crash type, from the joint zone and road-type contrast,
-    # and gives the junction association with the inverted Catalan flag read the other way round.
+    # The summary answers the page's question first: the type of crash and the place, far more than
+    # the weather or the light. It gives the three largest odds ratios, the location's from the
+    # joint zone and road-type contrast, and then the two below 1.
     locations = pd.read_csv(TABLES_DIR / "q3_location_contrasts.csv")
     conventional = locations[
         (locations.outcome == "fatal")
         & (locations.zone == "interurban road")
         & (locations.road == "conventional")
     ].iloc[0]
-    assert f"{conventional.odds_ratio:.2f} times the odds" in opening
-    assert "side or front-side collision" in opening
+    odds = coefficients[coefficients.outcome == "fatal"].set_index("level").odds_ratio
+    assert (
+        "crash type and place went with a death within 30 days far more strongly than weather or "
+        "light. Other recorded circumstances held equal, a pedestrian struck had "
+        f"{odds['pedestrian struck']:.2f} times the odds, a head-on collision "
+        f"{odds['head-on collision']:.2f} times (both against a side or front-side collision) and a "
+        f"conventional interurban road {conventional.odds_ratio:.2f} times (against urban streets)."
+        in opening
+    )
     junction = coefficients[
         (coefficients.outcome == "fatal") & (coefficients.level == "at a junction")
     ].iloc[0]
     assert f"({junction.odds_ratio:.2f}, {junction.or_low:.2f}–{junction.or_high:.2f})" in opening
-    assert "read the other way round" in opening
+    assert "had lower odds, which says nothing about how often crashes happen" in opening
+    # Odds and the odds ratio are explained before the first result of the text.
+    body = _visible(text[text.index('id="type-and-location"') :])
+    explained = body.index(
+        "The odds of a death are the crashes with a death divided by the crashes"
+    )
+    assert explained < body.index("Outside zone and road type, a pedestrian struck")
+    assert "crashes at its reference level (for the type of crash, a side or front-side" in body
+    assert "1 means no difference. The range beside it is its 95% interval." in body
+    # The inverted Catalan flag is explained where the junction's odds ratio is discussed.
+    wet_roads = text[text.index('id="wet-roads-and-junctions"') :]
+    assert "so the analysis reads it the other way round for these" in wet_roads
+    assert "inverted" not in opening
     # The page states the junction coding problem, how it was corrected, the period refits and
     # the flag as published; the notes add the evidence and the one alternative reading, every
     # number from the tables.
@@ -768,7 +815,9 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         + f"“{row.level}” ({row.odds_ratio:.2f}, {row.or_low:.2f}–{row.or_high:.2f})"
         for _, row in rest.iloc[[0, -1]].iterrows()
     ]
-    assert f"stand far above every other circumstance, from {ends[0]} to {ends[1]}." in text
+    assert (
+        f"stand far above every other circumstance, from {ends[0]} to {ends[1]} (Figure 1)." in text
+    )
     assert "next strongest" not in text
     assert 'href="tables/q3_junction_sensitivity.csv"' in text
     for phrase in ("until the coding changed", "only the junction term", "Cochran"):
@@ -5269,14 +5318,27 @@ def test_every_table_1_row_from_one_set_of_records_carries_its_refit(built: Path
     assert ("urban motorway or dual carriageway", "autovía") in set(
         zip(held.zone, held.road, strict=True)
     )
+    # The conventional road through a town, which the page quotes, has its share and its refit in
+    # the paragraph on the fields left unread, once each; the others stand under the table.
+    under = text[text.index("“Other road” holds") :]
+    under = under[: under.index("</p>")]
+    quoted = 0
     for row in held.itertuples():
         share = round(100 * row.crashes_in_regime / row.crashes)
         road = {"autovía": "dual carriageway"}.get(row.road, row.road)
-        assert f"“{row.zone}, {road}” ({share}%)" in text, (row.zone, row.road)
-        if not np.isnan(row.odds_ratio_without):
+        refit = _odds_text(row.odds_ratio_without, row.or_low_without, row.or_high_without)
+        if (row.zone, row.road) == ("urban crossing", "conventional"):
+            quoted += 1
             assert (
-                _odds_text(row.odds_ratio_without, row.or_low_without, row.or_high_without) in text
-            ), (row.zone, row.road)
+                "The odds ratio of a conventional road through a town depends on the Catalan "
+                f"crashes, {share}% of those it rests on: without them it is {refit}." in text
+            )
+            assert text.count(refit) == 1 and f"({share}%)" not in under
+            continue
+        assert f"“{row.zone}, {road}” ({share}%)" in under, (row.zone, row.road)
+        if not np.isnan(row.odds_ratio_without):
+            assert refit in under, (row.zone, row.road)
+    assert quoted == 1
 
 
 def _odds_text(odds: float, low: float, high: float) -> str:
@@ -5323,10 +5385,13 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
         assert row.odds_ratio != pytest.approx(product, rel=severity.SUM_MATCH), row
     assert "adds the two together" not in text
     assert (
-        "and the table reads them as one: the regressions are refitted with a level for each "
+        "and the table below reads them as one: the regressions are refitted with a level for each "
         "combination in place of the two, every other circumstance as before, so that each row "
         "rests on that location's own crashes" in text
     )
+    # The zone's name in the table is explained where the text first needs it.
+    first = text.index("conventional road through a town (DGT's urban crossing)")
+    assert first < text.index("urban crossing, conventional")
     assert (
         "Odds ratio of a death by zone and road type together, against a crash on an urban street. "
         f"Combinations with at least {features.MIN_LEVEL_CRASHES:,} crashes; 95% intervals "
@@ -5438,7 +5503,7 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
         & (regimes.road == "conventional")
     ].iloc[0]
     share = components._fmt_pct(crossing.crashes_in_regime / crossing.crashes, 0)
-    assert f"the Catalan crashes, {share} of the crashes it rests on: without them" in text
+    assert f"the Catalan crashes, {share} of those it rests on: without them" in text
     assert f"those are {share} of the crashes its row rests on." in notes
     assert "of those on urban crossings" not in text
 
@@ -5837,17 +5902,16 @@ def test_the_forest_caption_notes_the_level_held_by_one_set_of_records(built: Pa
     assert "from too few provinces (fewer than" in page
     assert "for one clustered by province to be reliable" in page
     # Zone and road type are drawn as two terms, whose sum does not describe every location: the
-    # severity page's table of locations reads each on its own crashes.
-    assert (
-        "zone and road type describe a location only together; the location table reads each on "
-        "its own crashes"
-    ) in caption
+    # caption sends the reader to the page's table of locations, which reads each on its own
+    # crashes.
+    assert "; read zone and road type together in the location table;" in caption
     assert "zone and road type are read together" not in caption
     for row in held.itertuples():
         assert f"most “{row.level}”" in caption, row.level
-        assert f"without them, {row.odds_ratio_without:.2f}" in caption or (
-            f"{row.odds_ratio_without:.2f}." in caption
-        ), row.level
+    # The refits' numbers carry their noun, in the order the levels are named.
+    values = " and ".join(f"{row.odds_ratio_without:.2f}" for row in held.itertuples())
+    assert len(held) == 2
+    assert f": without those records the two odds ratios are {values}." in caption
     # The fields left unread because they are recorded according to the outcome are named: the
     # Catalan records', Barcelona city's and the city-years'; and the one left unread without that
     # reason, the Catalan weather.
@@ -6184,15 +6248,6 @@ def test_the_catalan_falls_are_qualified_wherever_the_pages_name_them(built: Pat
     from dgt_stats import regions, source_profile
 
     first = int(pd.read_csv(TABLES_DIR / "dgt_audit_city_coding.csv").year.min())
-    severity = " ".join(
-        components.html.unescape(
-            re.sub(r"<[^>]+>", " ", (built / "severity.html").read_text(encoding="utf-8"))
-        ).split()
-    )
-    assert (
-        "Outside the city the Catalan provinces' records give falls the code for an overturn, and "
-        "the regressions read it as a fall there."
-    ) in severity
     data = " ".join(
         components.html.unescape(
             re.sub(r"<[^>]+>", " ", (built / "data.html").read_text(encoding="utf-8"))
@@ -6433,12 +6488,13 @@ def test_every_page_that_tells_who_fills_fields_in_with_the_outcome_names_the_ci
     findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
     breaks = data[data.index("Coding breaks in the police records") :]
     missing = data[data.index("Missing values and regional recording") :]
-    # The coding breaks, the technical notes and the main page name them with their fields or
-    # years; the sources page and the source register name them; FINDINGS counts them.
+    # The coding breaks and the technical notes name them with their fields; the sources page and
+    # the source register name them; the main page, which links the notes, and FINDINGS count them.
     assert with_fields in breaks and with_fields in missing
-    assert without_fields in severity and without_fields in sources
+    assert without_fields in sources
     assert without_fields in source_profile._dgt_artefacts()
     count = components_count(cells.city.nunique())
+    assert f"some fields in the street records of {count} other cities" in severity
     assert (
         f"{count} cities' street records the junction, lighting, weather or road surface in a year "
         "or two" in " ".join(findings.split())
@@ -6525,6 +6581,41 @@ def test_the_city_year_notes_read_the_held_out_years_from_the_holdout(built: Pat
         for city, rows in held.groupby("city"):
             years = " and ".join(str(int(year)) for year in sorted(rows.year))
             assert f"{city}'s cell" in notes and years in notes, city
+
+
+def test_the_severity_notes_say_which_records_and_circumstances_the_regressions_read(
+    built: Path,
+) -> None:
+    from dgt_stats import models
+
+    data = (built / "data.html").read_text(encoding="utf-8")
+    notes = data[data.index('id="severity-method"') :]
+    notes = _visible(components.html.unescape(notes[: notes.index("<h2", 1)]))
+    # A missing value is a level of its own. The one exception is the records whose circumstances
+    # are placeholders, which the regressions leave out, as the list of coding breaks says.
+    recodings = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv")
+    left_out = recodings[recodings.placeholder_records > 0]
+    assert list(left_out.year) == [2025]
+    assert (
+        "A missing value is kept as a level of its own, so no crash is dropped for one, except "
+        f"the {left_out.placeholder_records.sum()} records of 2025 whose circumstances are "
+        "placeholders. Levels with fewer than" in notes
+    )
+    # The pedestrian profile names no number of vehicles, so it stays at the reference of two. The
+    # caption says so, and gives no share of pedestrian crashes, which no table holds.
+    struck = [
+        profile
+        for profile in models.PROFILES.values()
+        if profile.get("crash_type") == "pedestrian struck"
+    ]
+    assert len(struck) == 1 and "vehicles" not in struck[0]
+    levels = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
+    levels = levels[levels.is_reference & (levels.predictor == "vehicles")]
+    assert set(levels.level) == {"2 vehicles"}
+    assert (
+        "Circumstances not named are at their reference level, including two vehicles, for the "
+        "pedestrian profile too." in notes
+    )
 
 
 def test_the_holdout_scores_every_year_from_the_junction_break(built: Path) -> None:

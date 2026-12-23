@@ -12,9 +12,8 @@ they travel. Every number is computed by the code in this repository from the fi
 [`data/raw`](data/raw), a few values typed in from cited documents and the assumptions of each
 analysis (see [Methodological rules](#methodological-rules)).
 
-The numbers are not repeated here, where they could drift from the data. They are in
-[`docs/FINDINGS.md`](docs/FINDINGS.md) and on the site, both generated from the committed result
-tables.
+The numbers are in [`docs/FINDINGS.md`](docs/FINDINGS.md) and on the site, both generated from the
+result tables.
 
 ## Research questions and conclusions
 

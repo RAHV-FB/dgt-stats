@@ -2519,8 +2519,8 @@ TABLES: dict[str, Table] = {
         {
             **_ODDS_COLUMNS,
             "is_reference": "True for the predictor's reference level.",
-            "p_value": "Two-sided p-value of log_odds (clustered); empty where the level has no "
-            "interval.",
+            "p_value": "Two-sided p-value of log_odds (clustered); empty for a reference level and "
+            "where the level has no interval.",
             **_EFFECTIVE_COLUMNS,
             "crashes": "Crashes at the level.",
             "observed_share": "Of them, the share with the outcome (0 to 1).",
@@ -3089,7 +3089,7 @@ TABLES: dict[str, Table] = {
         ("dgt",),
         {
             "profile": "The crash profile.",
-            "year": "The year the probabilities are predicted in (models.PROFILE_YEAR).",
+            "year": "The year the probabilities are predicted in, the latest year of the records.",
             "death_within_30_days": "Predicted probability of a death within 30 days (0 to 1).",
             "death_or_hospitalisation_within_30_days": "Predicted probability of a death, or an "
             "admission to hospital for more than 24 hours, within 30 days (0 to 1).",

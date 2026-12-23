@@ -30,6 +30,7 @@ from dgt_stats.site.components import (
     _join,
     downloads,
     figure,
+    figure_ref,
     read_table,
     render_page,
     summary,
@@ -111,6 +112,12 @@ SUM_MATCH = 3e-5
 # The full model's rows in ``q3_level_ratios`` (``models.ALL_ZONES``); the others are the zones
 # fitted apart.
 ALL_ZONES = "all zones"
+
+# The lead says that the type of crash and the place go with a death far more strongly than the
+# weather or the light: the 95% interval of each odds ratio it quotes for them begins at more than
+# this many times the furthest from 1 that the interval of any term of these three fields reaches.
+CONDITION_PREDICTORS = ("weather", "surface", "lighting")
+FAR_STRONGER = 2
 # An interval whose standard error rests on fewer effective degrees of freedom than this is probably
 # too narrow by enough to say so: the page does, beside each odds ratio of the kind that it prints
 # (``cr2_width_ratio``), in the words for the nearest of these shares.
@@ -432,6 +439,9 @@ def _facts() -> SimpleNamespace:
     # DGT's records with placeholders for a crash's circumstances, which the regressions leave out.
     recodings = read_table("dgt_audit_recodings")
     placeholders = int(recodings.placeholder_records.sum())
+    placeholder_years = [
+        str(int(year)) for year in recodings.year[recodings.placeholder_records > 0]
+    ]
     all_crashes = int(recodings.crashes.sum())
     adverse = numbers["adverse"]
     coefficients = numbers["coefficients"]
@@ -910,6 +920,11 @@ def _facts() -> SimpleNamespace:
     strongest_three = min(
         abs(math.log(float(row.odds_ratio))) for row in (head_on, pedestrian, conventional)
     )
+    # How far from 1 the interval of any weather, road-surface or lighting term reaches, above it
+    # or below it (1 / 0.5 counts as 2), and the lowest end of the three odds ratios of the lead.
+    conditions = single[single.index.get_level_values("predictor").isin(CONDITION_PREDICTORS)]
+    conditions_reach = float(pd.concat([conditions.or_high, 1 / conditions.or_low]).max())
+    headline_low = min(float(row.or_low) for row in (head_on, pedestrian, conventional))
     reference_crash = str(features.PREDICTORS["crash_type"]["levels"][0])  # type: ignore[index]
     # The lowest and the highest odds ratio of the other single terms outside zone and road type.
     # No term is ranked against another: several lie as far from 1 as each other within chance.
@@ -1023,6 +1038,7 @@ def _facts() -> SimpleNamespace:
     madrid_zone = refit_terms.set_index(["regime", "predictor", "level"]).loc[
         ("madrid_city_2016_2018", "zone", "urban motorway or dual carriageway")
     ]
+    madrid_zone_held = int(madrid_zone.crashes - madrid_zone.crashes_without)
 
     def nearer(pooled: pd.Series, near: pd.Series, far: pd.Series) -> bool:
         """The pooled odds ratio is nearer ``near`` than ``far`` on the log scale."""
@@ -1200,6 +1216,14 @@ def _facts() -> SimpleNamespace:
         "no other single term outside zone and road type comes close": bool(
             single.iloc[2:].odds_ratio.map(lambda v: abs(math.log(v))).max() < strongest_three / 2
         ),
+        "the two crash types and the place in the lead go with a death far more strongly than any "
+        "weather, road surface or light: the lowest end of their three intervals is more than "
+        "twice the furthest from 1 that any of the others' reaches": set(
+            conditions.index.get_level_values("predictor")
+        )
+        == set(CONDITION_PREDICTORS)
+        and bool(conditions.or_low.notna().all())
+        and headline_low > FAR_STRONGER * conditions_reach,
         "every interurban road type goes with higher odds than an urban street": bool(
             (interurban_locations.or_low > 1).all()
         )
@@ -1219,6 +1243,12 @@ def _facts() -> SimpleNamespace:
         and bool(
             other_conventional.odds_ratio.between(conventional.or_low, conventional.or_high).all()
         ),
+        "the last specification the notes' table shows reads the Catalan fields as recorded, and "
+        "no other does": specifications[-1:]
+        == location_fits[location_fits.catalan_fields_read.astype(bool)]
+        .specification.drop_duplicates()
+        .tolist()
+        == ["as_recorded"],
         "without the Catalan crashes the urban-crossing contrast lies above the model's interval": (
             float(crossing_without.odds_ratio) > float(crossing.or_high)
         ),
@@ -1444,7 +1474,8 @@ def _facts() -> SimpleNamespace:
         and code_9_catalonia > 5 * code_9_elsewhere,
         "Madrid city's records give the urban-motorway zone in their early years and almost never "
         "after, and hold most of its crashes": madrid_zone_after < 0.01 * madrid_zone_before
-        and 1 - float(madrid_zone.crashes_without) / float(madrid_zone.crashes) > MAX_REGIME_SHARE,
+        and madrid_zone_held == madrid_zone_before
+        and madrid_zone_held / float(madrid_zone.crashes) > MAX_REGIME_SHARE,
         "in the rest of the Catalan records 'other crash type' goes with the outcome, beyond any "
         "place outside Catalonia": len(catalan_other) > 0
         and float(catalan_other.min()) > 1
@@ -1476,8 +1507,10 @@ def _facts() -> SimpleNamespace:
             float(without(key).or_high_without) < 1
             for key in (("surface", "wet"), ("junction", "at a junction"))
         ),
-        "the largest move without Catalonia is the urban-crossing zone": largest.index[0]
-        == ("zone", "urban crossing"),
+        "the largest move without Catalonia is the urban-crossing zone, most of whose crashes are "
+        "Catalan": largest.index[0] == ("zone", "urban crossing")
+        and 1 - float(largest.crashes_without.iloc[0]) / float(largest.crashes.iloc[0])
+        > MAX_REGIME_SHARE,
         "the regression for a death ranks later years' crashes at an AUC of about 0.8": 0.75
         <= numbers["auc_fatal"]
         <= 0.85
@@ -1540,17 +1573,17 @@ def page_severity(captions: dict[str, str]) -> str:
     notes = f'<a href="data.html#{NOTES}">technical notes</a>'
 
     body = summary(
-        f"In Spain's {f.first_year}–{f.last_year} injury crashes, other recorded "
-        f"circumstances held equal, a head-on collision had {float(head_on.odds_ratio):.2f} "
-        f"times the odds of a death within 30 days (against a {f.reference_crash}) and a crash "
-        f"on a conventional interurban road {float(f.conventional.odds_ratio):.2f} times the "
-        "odds (against urban streets). With an inverted Catalan junction flag read the other "
-        f"way round, crashes at junctions ({float(junction.odds_ratio):.2f}, "
-        f"{_interval(junction)}) and on wet roads ({float(f.wet_full_row.odds_ratio):.2f}, "
-        f"{_interval(f.wet_full_row)}) had lower odds; this says "
-        'nothing about how often crashes happen. <a href="catalonia.html">Catalonia</a> '
-        '(deaths within 24 hours) and <a href="barcelona.html">Barcelona</a> cover different '
-        "sets of crashes."
+        f"In Spain's injury crashes of {f.first_year}–{f.last_year}, crash type and place went "
+        "with a death within 30 days far more strongly than weather or light. Other recorded "
+        f"circumstances held equal, a pedestrian struck had {float(pedestrian.odds_ratio):.2f} "
+        f"times the odds, a head-on collision {float(head_on.odds_ratio):.2f} times (both "
+        f"against a {f.reference_crash}) and a conventional interurban road "
+        f"{float(f.conventional.odds_ratio):.2f} times (against urban streets). Junctions "
+        f"({float(junction.odds_ratio):.2f}, {_interval(junction)}) and wet roads "
+        f"({float(f.wet_full_row.odds_ratio):.2f}, {_interval(f.wet_full_row)}) had lower odds, "
+        "which says nothing about how often crashes happen. "
+        '<a href="catalonia.html">Catalonia</a> (deaths within 24 hours) and '
+        '<a href="barcelona.html">Barcelona</a> cover different sets of crashes.'
     )
     body += (
         '<p><a href="crash-explorer.html">Explore these records</a> by year, region, road type '
@@ -1560,9 +1593,10 @@ def page_severity(captions: dict[str, str]) -> str:
     body += (
         f'<h2 id="{LOCATION_SECTION}">Crash type and location go most strongly with a death</h2>'
     )
+    forest = f"Figure {figure_ref('s1_forest_fatal')}"
     body += (
-        f"<p>Of the {_fmt_int(f.numbers['n'])} injury crashes in DGT's national records for "
-        f"{f.first_year}–{f.last_year}"
+        f"<p>Of the {_fmt_int(f.numbers['n'])} injury crashes in the national records of DGT, "
+        f"Spain's traffic authority, for {f.first_year}–{f.last_year}"
         + (
             ""
             if not f.placeholders
@@ -1571,14 +1605,17 @@ def page_severity(captions: dict[str, str]) -> str:
                 "placeholders for their circumstances)"
             )
         )
-        + f", {_fmt_pct(f.numbers['fatal_share'])} had at least one "
-        "death within 30 days. An odds ratio compares the odds of a death in crashes with a "
-        "circumstance against those at its reference level, with the other recorded "
-        "circumstances held equal; 1 means no difference. Outside zone and road type, a "
-        f"pedestrian struck ({float(pedestrian.odds_ratio):.2f}, {_interval(pedestrian)}) and a "
-        f"head-on collision ({float(head_on.odds_ratio):.2f}, {_interval(head_on)}) stand far "
-        f"above every other circumstance, from {_range_end(f.lowest_single)} to "
-        f"{_range_end(f.highest_single)}.</p>"
+        + f", {_fmt_pct(f.numbers['fatal_share'])} had at least one death within 30 days.</p>"
+        "<p>The odds of a death are the crashes with a death divided by the crashes without one. "
+        "An odds ratio compares these odds between crashes with a circumstance and crashes at its "
+        f"reference level (for the type of crash, a {f.reference_crash}), with the other recorded "
+        "circumstances held equal; 1 means no difference. The range beside it is its 95% "
+        "interval.</p>"
+        "<p>Outside zone and road type, a pedestrian struck "
+        f"({float(pedestrian.odds_ratio):.2f}, {_interval(pedestrian)}) and a head-on collision "
+        f"({float(head_on.odds_ratio):.2f}, {_interval(head_on)}) stand far above every other "
+        f"circumstance, from {_range_end(f.lowest_single)} to {_range_end(f.highest_single)} "
+        f"({forest}).</p>"
         "<p>These odds ratios are averages over every kind of place, weighted towards interurban "
         f"roads, which have {_fmt_pct(f.interurban_share, 0)} of the crashes with a death. "
         f"Fitted on urban streets alone, a head-on collision has {_ci_of(f.head_on_street)} "
@@ -1607,14 +1644,14 @@ def page_severity(captions: dict[str, str]) -> str:
     )
     interurban = f.interurban_locations
     body += (
-        "<p>Zone and road type describe one location between them, and the table reads them as "
-        "one: the regressions are refitted with a level for each combination in place of the "
-        "two, every other circumstance as before, so that each row rests on that location's own "
-        "crashes. Against a crash on an urban street, a crash on any of the four interurban "
-        f"road types had {float(interurban.odds_ratio.min()):.2f} to "
-        f"{float(interurban.odds_ratio.max()):.2f} times the odds of a death, and a crash on a "
-        "conventional road where it runs through a town (the zone DGT calls an urban crossing) "
-        f"{float(f.crossing.odds_ratio):.2f} times.</p>"
+        "<p>Against a crash on an urban street, a crash on any of the four interurban road types "
+        f"had {float(interurban.odds_ratio.min()):.2f} to "
+        f"{float(interurban.odds_ratio.max()):.2f} times the odds of a death, and one on a "
+        "conventional road through a town (DGT's urban crossing) "
+        f"{float(f.crossing.odds_ratio):.2f} times. Zone and road type describe one location "
+        "between them, and the table below reads them as one: the regressions are refitted with a "
+        "level for each combination in place of the two, every other circumstance as before, so "
+        "that each row rests on that location's own crashes.</p>"
     )
     location_rows = pd.DataFrame(
         {
@@ -1630,10 +1667,14 @@ def page_severity(captions: dict[str, str]) -> str:
         }
     )
     interval_notes = _few_note(f.few_locations) + _thin_note(f.thin)
+    # The rows that rest mostly on one set of records, but for the conventional road through a
+    # town, whose share and refit the next paragraph gives.
+    quoted = f.held_rows.zone.eq("urban crossing") & f.held_rows.road.eq("conventional")
+    held_rows = f.held_rows[~quoted]
     held_notes = "".join(
-        _held_note(f.held_rows[f.held_rows.regime == key], features.REGIME_RECORDS[key])
+        _held_note(held_rows[held_rows.regime == key], features.REGIME_RECORDS[key])
         for key in REGIME_COLUMNS
-        if key in set(f.held_rows.regime)
+        if key in set(held_rows.regime)
     )
     body += table(
         location_rows,
@@ -1650,54 +1691,21 @@ def page_severity(captions: dict[str, str]) -> str:
         "and tracks, and roads recorded only as “other”."
         f"{held_notes}</p>"
     )
-    others = len(f.other_conventional)
+    # The fields the regressions leave unread, and what that does to the two locations the page
+    # quotes; the evidence, the shares and every refit are in the technical notes.
     body += (
-        "<p>In DGT's records for the four Catalan provinces, road alignment is filled in "
-        "almost only for crashes in which someone died or was admitted to hospital within 24 "
-        "hours, and those crashes are coded on a dry surface in rain, and in daylight at night, "
-        f"far more often than the others, so the {_count(len(features.OUTCOME_FILLED_FIELDS))} "
-        "fields stand in for the outcome there. The regressions read none of them in those "
-        f"records, nor the weather ({notes}); read as recorded, the "
-        f"{_count(len(features.NOT_READ_FIELDS))} fields would raise the "
-        "conventional interurban contrast to "
-        f"{float(f.recorded_conventional.odds_ratio):.2f} and the urban crossing's to "
-        f"{float(f.recorded_crossing.odds_ratio):.2f}.</p>"
-        f"<p>Fitted in {_count(others)} other ways that keep the outcome out of the "
-        "predictors, the conventional interurban contrast lies between "
+        "<p>In some records, how a field is filled in depends on whether someone died or was "
+        "admitted to hospital. This holds for road alignment, road surface and lighting in the "
+        "records of the four Catalan provinces, for the type of crash in those of Barcelona city, "
+        f"and for some fields in the street records of {_count(f.cells.city.nunique())} other "
+        f"cities. The regressions do not read those fields there ({notes}).</p>"
+        f"<p>Fitted in {_count(len(f.other_conventional))} other ways that keep the outcome out of "
+        "the predictors, a conventional interurban road has between "
         f"{float(f.other_conventional.odds_ratio.min()):.2f} and "
-        f"{float(f.other_conventional.odds_ratio.max()):.2f}. The urban crossing's depends on "
-        f"the Catalan crashes, {_fmt_pct(f.catalan_crossing_share, 0)} of the crashes it rests "
-        f"on: without them it is {float(f.crossing_without.odds_ratio):.2f}.</p>"
-    )
-    coding = '<a href="data.html#coding-breaks">coding breaks</a>'
-    madrid_zone = f.madrid_zone
-    body += (
-        "<p>Barcelona city's records give the crash type according to the outcome as well: "
-        f"“{f.other_type}” goes to {_fmt_pct(float(f.city_other.severe_share))} of the city's "
-        "crashes with a death or a hospital admission within 24 hours and to "
-        f"{_fmt_pct(float(f.city_other.other_share))} of the others, so the regressions read no "
-        f"crash type in the city's {_fmt_int(f.city_crashes)} crashes. Outside the city the "
-        "Catalan provinces' records give falls the code for an overturn, and the regressions read "
-        "it as a fall there.</p>"
-        f"<p>The records of {_count(f.cells.city.nunique())} cities fill "
-        f"{_fields_or(f.cell_fields)} in according to the outcome on their streets in a year or "
-        f"two: {features.city_years_in_text(f.city_year_rows, with_fields=False)}. The "
-        "regressions leave those fields unread there too; read as recorded, they would move no "
-        "recorded circumstance's odds ratio by as much as "
-        f"{_fmt_pct(CELL_MOVE, 0)} ({notes}).</p>"
-        f"<p>Other records code a field their own way in some years ({coding}): Madrid "
-        "city's give the urban-motorway zone to "
-        f"{_fmt_int(f.madrid_zone_before)} crashes in "
-        f"{f.first_year}–{features.EARLY_REGIME_LAST_YEAR}, "
-        f"{_fmt_pct(1 - float(madrid_zone.crashes_without) / float(madrid_zone.crashes), 0)} of "
-        f"all the crashes the regressions give that zone in {f.first_year}–{f.last_year}, and to "
-        f"{_count(f.madrid_zone_after)} after. Refitted without those records, without the "
-        "Basque Country's or "
-        f"without Andalusia's of {f.first_year}–{features.EARLY_REGIME_LAST_YEAR}, the "
-        "regression for a death keeps each recorded circumstance's odds ratio inside its interval, "
-        "where it has one. The urban-motorway zone has none, and moves most, from "
-        f"{float(madrid_zone.odds_ratio):.2f} to {float(madrid_zone.odds_ratio_without):.2f} "
-        f"without Madrid city's records ({notes}).</p>"
+        f"{float(f.other_conventional.odds_ratio.max()):.2f} times the odds of an urban street. "
+        "The odds ratio of a conventional road through a town depends on the Catalan crashes, "
+        f"{_fmt_pct(f.catalan_crossing_share, 0)} of those it rests on: without them it is "
+        f"{_ci_of(f.crossing_without)}.</p>"
     )
 
     as_published = f.treatments.loc["as published"]
@@ -1706,15 +1714,17 @@ def page_severity(captions: dict[str, str]) -> str:
         '<h2 id="wet-roads-and-junctions">Lower odds of a death on wet roads and at junctions</h2>'
     )
     body += (
-        f"<p>In the full model a wet surface had {_ci_of(f.wet_full_row)} times the odds of a "
-        f"death and rain {_ci_of(f.rain_full_row)}. Weather and road surface record much the "
-        "same thing, so a model that contains both divides one association between them: with "
-        f"weather left out a wet surface goes with {f.wet_alone:.2f}, and with surface left out "
-        f"rain with {f.rain_alone:.2f}. The wet-surface interval lies below 1 in every model "
-        f"variant, including interurban roads ({_ci_inline(f.adverse.loc[('interurban', 'wet')])}) "
-        f"and urban streets ({_ci_inline(f.adverse.loc[('street', 'wet')])}) fitted "
-        "separately. These terms come from the records outside Catalonia, whose road surface and "
-        "weather the regressions do not read.</p>"
+        "<p>With the other recorded circumstances held equal, a wet surface had "
+        f"{_ci_of(f.wet_full_row)} times the odds of a death and rain {_ci_of(f.rain_full_row)} "
+        f"({forest}). The wet-surface interval lies below 1 in every model variant, including "
+        f"interurban roads ({_ci_inline(f.adverse.loc[('interurban', 'wet')])}) and urban streets "
+        f"({_ci_inline(f.adverse.loc[('street', 'wet')])}) fitted separately. These odds ratios "
+        "come from the records outside Catalonia, because the regressions do not read the road "
+        "surface or the weather in the Catalan ones.</p>"
+        "<p>Weather and road surface record much the same thing, so a regression that contains "
+        "both divides one association between them. With weather left out a wet surface has "
+        f"{f.wet_alone:.2f} times the odds, and with surface left out rain has "
+        f"{f.rain_alone:.2f}.</p>"
         f"<p>A crash at a junction had {_ci_of(junction)} times the odds of a death, below 1 in "
         f"every variant. In {_join([str(y) for y in f.flipped_years])} DGT's records for the "
         "four Catalan provinces code the junction flag the wrong way round "
@@ -1739,10 +1749,8 @@ def page_severity(captions: dict[str, str]) -> str:
         "<p>The two regressions, one for a death within 30 days and one for a death or a "
         "hospitalisation, describe associations and are not used to predict. Provinces record "
         "some of the file's fields unevenly, and the records for the Catalan provinces code "
-        'some fields their own way (<a href="sources.html">data sources and scope</a>); no '
-        "predictive model, even one restricted to the evenly recorded fields, was built from "
-        "these records. How the regressions are specified and checked is set out in the "
-        f"{notes}.</p>"
+        'some fields their own way (<a href="sources.html">data sources and scope</a>). How the '
+        f"regressions are specified and checked is set out in the {notes}.</p>"
     )
     body += downloads(
         [
@@ -1938,7 +1946,16 @@ def technical_notes(captions: dict[str, str]) -> str:
         "or a hospitalisation, on the circumstances the police record: zone, road type, crash "
         "type, junction, lighting, weather, road surface, alignment, time of day, weekend (from "
         "20:00 on Friday to the end of Sunday), number of vehicles and year. A missing value is "
-        "kept as a level of its own, so no crash is dropped, and levels with fewer than "
+        "kept as a level of its own, so no crash is dropped for one"
+        + (
+            ""
+            if not f.placeholders
+            else (
+                f", except the {_fmt_int(f.placeholders)} records of "
+                f"{_join(f.placeholder_years)} whose circumstances are placeholders"
+            )
+        )
+        + ". Levels with fewer than "
         f"{_fmt_int(features.MIN_LEVEL_CRASHES)} crashes are merged into their reference "
         "category. The intervals are 95% confidence intervals, with standard errors clustered "
         "by province. Such an interval is reliable only where many provinces contribute, so a "
@@ -1985,8 +2002,8 @@ def technical_notes(captions: dict[str, str]) -> str:
     body += table(
         profiles,
         f"Fitted probability of each outcome for illustrative crash profiles in {f.profile_year}. "
-        "Circumstances not named are at their reference level, including two vehicles; most "
-        "crashes in which a pedestrian was struck involve one vehicle.",
+        "Circumstances not named are at their reference level, including two vehicles, for the "
+        "pedestrian profile too.",
         {"Death": "pct", "Death or hospitalisation": "pct"},
         data=("q3_profiles", "the fitted probabilities of the profiles"),
     )
@@ -2463,7 +2480,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         "circumstance's odds ratio inside the full model's interval, where there is one. The "
         "urban-motorway zone has none, and moves most, from "
         f"{float(madrid_zone.odds_ratio):.2f} to {float(madrid_zone.odds_ratio_without):.2f} "
-        f"without Madrid city's records. {nuisance_text}{location_text} "
+        f"without Madrid city's records, which hold {_fmt_int(f.madrid_zone_held)} of its "
+        f"{_fmt_int(int(madrid_zone.crashes))} crashes. {nuisance_text}{location_text} "
         '(<a href="tables/q3_regime_locations.csv">zone and road type with and without each '
         "set</a>).</p>"
     )

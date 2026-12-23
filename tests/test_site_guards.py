@@ -1375,12 +1375,60 @@ def _adverse(variant: str, level: str, column: str, value: float) -> TableChange
     return set_rows("q3_adverse_conditions", rows, column, value)
 
 
+def _regime(regime: str, level: str, column: str, value: object) -> TableChange:
+    rows = {"outcome": "fatal", "regime": regime, "level": level}
+    return set_rows("q3_regime_sensitivity", rows, column, value)
+
+
+def _as_recorded_first(frame: pd.DataFrame) -> pd.DataFrame:
+    """The location contrasts with the rows that read the Catalan fields as recorded on top."""
+    recorded = frame.catalan_fields_read.astype(bool)
+    return pd.concat([frame[recorded], frame[~recorded]], ignore_index=True)
+
+
 SEVERITY: list[Case] = [
-    # Crash type and location go most strongly with a death.
+    # Crash type and location go most strongly with a death, far more than weather or light: an
+    # unlit road as far from 1 as half the conventional road's interval, above 1 or below it.
+    *(
+        (
+            severity._facts,
+            [_term("lighting", "dark, no lighting", column, value)],
+            "the two crash types and the place in the lead go with a death far more strongly than "
+            "any weather, road surface or light",
+        )
+        for column, value in (("or_high", 2.2), ("or_low", 0.45))
+    ),
     (
         severity._facts,
         [_term("junction", "at a junction", "odds_ratio", 0.11)],
         "outside zone and road type the two strongest terms are the same two crash types",
+    ),
+    # The notes name the last row of their table as the one that reads the Catalan fields.
+    (
+        severity._facts,
+        [("q3_location_sensitivity", _as_recorded_first)],
+        "the last specification the notes' table shows reads the Catalan fields as recorded, and "
+        "no other does",
+    ),
+    # Which records hold the crashes of the two zones that move most without them.
+    (
+        severity._facts,
+        [_regime("catalonia", "urban crossing", "crashes_without", lambda r: 7 * r.crashes // 10)],
+        "the largest move without Catalonia is the urban-crossing zone, most of whose crashes are "
+        "Catalan",
+    ),
+    (
+        severity._facts,
+        [
+            _regime(
+                "madrid_city_2016_2018",
+                "urban motorway or dual carriageway",
+                "crashes_without",
+                lambda rows: rows.crashes_without + 1,
+            )
+        ],
+        "Madrid city's records give the urban-motorway zone in their early years and almost never "
+        "after, and hold most of its crashes",
     ),
     (
         severity._facts,
