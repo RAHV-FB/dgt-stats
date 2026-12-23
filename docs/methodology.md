@@ -34,10 +34,11 @@ The other values typed from documents come from files archived in `data/raw`, an
 them against those documents: Idescat's count of employed people aged 65 and over; the EMEF's yearly
 universes and samples, from Table 1 of the survey's technical document of May 2026; the EMEF 2024
 and 2025 executive summaries' published figures, which check the survey processing, and the 2024
-summary's distances, which check the distance model; and the 2025 fieldwork dates, which set the
-seasonal part of the kilometre-coverage ranges. Definitions are typed too: the public-holiday
-calendars that separate working days, the years in which DGT revised its estimates of the deaths
-after the first 24 hours, 1997 and 2001, and the year from which it has counted them, 2011.
+summary's distances, which check the distance model; the EMEF's limits for publishing an estimate,
+from its dictionaries; and the 2025 fieldwork dates, which set the seasonal part of the
+kilometre-coverage ranges. Definitions are typed too: the public-holiday calendars that separate
+working days, the years in which DGT revised its estimates of the deaths after the first 24 hours,
+1997 and 2001, and the year from which it has counted them, 2011.
 
 The assumptions and settings of each analysis are typed in its code too. They are choices of this
 study, not values from a document. The sections below and the documents they name state the main
@@ -211,8 +212,9 @@ deadly they are once they happen (severity).
   at 1, so a series that scatters less than chance does not get an interval narrower than Poisson
   noise.
 - A 95% Wilson interval goes with the fatal share in the crash explorer, the Catalan table of fatal
-  shares by circumstance, the Barcelona tables of shares by group and by cause, and the observed
-  fatal shares that the Catalan severity model is checked against. Shares that only describe a
+  shares by circumstance, the Barcelona tables of shares by group and by cause, the observed fatal
+  shares that the Catalan severity model is checked against, and the table that sets the crashes
+  that model describes beside all the file's (`sev_population`). Shares that only describe a
   source's records, such as how often each factor is recorded, carry no interval; the trend of a
   factor's share within a run of comparable years has its own (`factor_trends`).
 - Involvement per kilometre by driver age uses survey-based kilometres. Its interval comes from
@@ -521,66 +523,65 @@ records, nor the weather. (The Catalan model does read lighting and surface: the
 Trànsit's own file codes them unreliably too, but not clearly according to the outcome.) The weather
 records the same wet conditions as the surface, and read without it would carry the surface's share
 of the association in those records alone; its own recording is less clearly tied to the outcome.
-Rain is 0.61 times as common among those records' crashes with such an outcome as
-among the others, against 0.80 in the rest of Spain. Among the provinces with at least
-10 crashes in rain with such an outcome, three of the four Catalan ones lie within the
-range of the others and Lleida below it, all four below their median. Every Catalan
-crash takes one level, "not read", in the four fields; it is the same for each
-of them, so it carries no information about which were fatal. The location contrasts are also fitted
-with alignment left out, with a term for each province, with the other missing-value levels folded
-into their reference, without the Catalan crashes, and with the four fields read as recorded, which
-shows how far they move the contrasts. The same records code the junction flag the wrong way round
-from 2023, which the regressions read the other way round (a sensitivity fit reads it as published),
-and code every urban street as road type 14, "other", in 2024, which the regressions read as an
-urban street. They give falls the code for an overturn (except Barcelona city's of 2016, which give
-most falls without a death or a hospital admission within 24 hours code 19, other run-offs to the
-right), which the regressions read as a fall: in every province and year from 2016 to 2023 the
-crashes so coded with a death or a hospital admission within 24 hours match the Servei Català de
-Trànsit file's falls. In 2021 they count the pedestrians struck among the vehicles: 9 of their 2,306
-crashes with a pedestrian struck have one vehicle, against 96-98% a year in their other years and
-92-94% in the rest of Spain. The files do not say how many pedestrians a crash struck, so the
-regressions leave the vehicle count of those crashes unread, as a level of its own. In 2025 the
-records code Barcelona's ring roads, the B-10 and B-20, as urban crossings inside the city, and
-nearly half of their crashes outside it as urban motorways or urban crossings, where the earlier
-years code nearly all of them as on interurban roads: the regressions read the crashes that name
-those roads and that the 2025 records put in an urban zone, inside the city or outside it, as on
-interurban roads; inside the city the records name 281 crashes on them in 2025, none after October,
-against 574 in 2024, so the later crashes on them stay in towns. The same records code fewer crashes
-on numbered roads as on urban crossings than any year since 2020, and no rule can pick out the
-others. The regressions leave out 14 Catalan crashes of 2025 whose records carry placeholders for
-the crash's circumstances (lighting, weather and surface "not specified", one death after the first
-day and none within it). In the island field, which the regressions do not read, the code 0 marks
-14% of the crashes outside the island provinces in March 2025 and 26-31% a month from April, and is
-read there as "not applicable"; in the island provinces it is read, as an empty island field is, as
-the island not recorded. Barcelona city's records give the crash type according to the outcome
-("other crash type" is 0.6% of the crashes with a death or a hospital admission within 24 hours and
-28% of the others), so the regressions do not read the crash type there. Outside Catalonia the same
-rule, applied to the crashes of each municipality, year and zone with at least 30 crashes with a
-death or a hospital admission within 24 hours, finds five city-years whose records fill the
-junction, the lighting, the weather or the road surface in according to the outcome on the city's
-streets, with at least 150 crashes leaving the field unrecorded and a gap that a Fisher exact test
-of the two shares puts beyond chance, p below 1% once corrected by Holm's method for every field of
-every cell with as many crashes (50 fields of cells in 2016-2025, all the cells the rule could
-name): Donostia/San Sebastián's of 2023 and 2024, and Málaga's, Santa Cruz de Tenerife's and
-Vitoria-Gasteiz's of one year each. The correction keeps the chance that sampling alone names any
-cell at most 1%, as the Catalan severity model's own scan of levels does; the two counts that make a
-cell eligible are margins the test holds fixed, while the factor is read from the same gap as the
-test, so the correction counts every eligible cell, not only those that pass the factor. Two cells
-pass the factor but not the corrected test, so the regressions read them: Madrid's street crashes of
-2019 (the weather unrecorded for 1.8% of the crashes without such an outcome and 0.2% of the 530
-with one; p = 0.0016, 0.06 once corrected) and Málaga's of 2019 (the road surface unrecorded for
-13.1% and for 7.0% of the 86 with one; p = 0.10). The test matters for small cells such as Málaga's,
-and the correction for a large one with a small share unrecorded such as Madrid's. The regressions
-do not read the fields of the five city-years: each crash of the cell takes a level "not read
-(city-year)" of its own. Read as recorded, those fields move no recorded circumstance's odds ratio
-by as much as 1% and leave the holdout's scores as they are to two decimals, but they make up most
-of the lighting's "not specified" level, which then has an odds ratio of a death of 0.42; left
-unread, too few crashes remain at that level for one of its own. Outside Catalonia the other
-missing-value levels sit in a few places and years (the weather "not specified" almost all in Madrid
-city's records of 2016-2018; the weather and surface "unknown" mostly in the Basque Country's and
-Andalusia's), and the crashes with a death leave the weather and the road surface unrecorded less
-often than the others, mostly because deaths are more common on interurban roads, whose crashes are
-recorded more fully. Those levels are fitted and reported but never read as an effect. These are
+Rain is 0.61 times as common among those records' crashes with such an outcome as among the others,
+against 0.80 in the rest of Spain. Among the provinces with at least 10 crashes in rain with such an
+outcome, three of the four Catalan ones lie within the range of the others and Lleida below it, all
+four below their median. Every Catalan crash takes one level, "not read", in the four fields; it is
+the same for each of them, so it carries no information about which were fatal. The location
+contrasts are also fitted with alignment left out, with a term for each province, with the other
+missing-value levels folded into their reference, without the Catalan crashes, and with the four
+fields read as recorded, which shows how far they move the contrasts. The same records code the
+junction flag the wrong way round from 2023, which the regressions read the other way round (a
+sensitivity fit reads it as published), and code every urban street as road type 14, "other", in
+2024, which the regressions read as an urban street. They give falls the code for an overturn
+(except Barcelona city's of 2016, which give most falls without a death or a hospital admission
+within 24 hours code 19, other run-offs to the right), which the regressions read as a fall: in
+every province and year from 2016 to 2023 the crashes so coded with a death or a hospital admission
+within 24 hours match the Servei Català de Trànsit file's falls. In 2021 they count the pedestrians
+struck among the vehicles: 9 of their 2,306 crashes with a pedestrian struck have one vehicle,
+against 96-98% a year in their other years and 92-94% in the rest of Spain. The files do not say how
+many pedestrians a crash struck, so the regressions leave the vehicle count of those crashes unread,
+as a level of its own. In 2025 the records code Barcelona's ring roads, the B-10 and B-20, as urban
+crossings inside the city, and nearly half of their crashes outside it as urban motorways or urban
+crossings, where the earlier years code nearly all of them as on interurban roads: the regressions
+read the crashes that name those roads and that the 2025 records put in an urban zone, inside the
+city or outside it, as on interurban roads; inside the city the records name 281 crashes on them in
+2025, none after October, against 574 in 2024, so the later crashes on them stay in towns. The same
+records code fewer crashes on numbered roads as on urban crossings than any year since 2020, and no
+rule can pick out the others. The regressions leave out 14 Catalan crashes of 2025 whose records
+carry placeholders for the crash's circumstances (lighting, weather and surface "not specified", one
+death after the first day and none within it). In the island field, which the regressions do not
+read, the code 0 marks 14% of the crashes outside the island provinces in March 2025 and 26-31% a
+month from April, and is read there as "not applicable"; in the island provinces it is read, as an
+empty island field is, as the island not recorded. Barcelona city's records give the crash type
+according to the outcome ("other crash type" is 0.6% of the crashes with a death or a hospital
+admission within 24 hours and 28% of the others), so the regressions do not read the crash type
+there. Outside Catalonia the same rule, applied to the crashes of each municipality, year and zone
+with at least 30 crashes with a death or a hospital admission within 24 hours, finds five city-years
+whose records fill the junction, the lighting, the weather or the road surface in according to the
+outcome on the city's streets, with at least 150 crashes leaving the field unrecorded and a gap that
+a Fisher exact test of the two shares puts beyond chance, p below 1% once corrected by Holm's method
+for every field of every cell with as many crashes (50 fields of cells in 2016-2025, all the cells
+the rule could name): Donostia/San Sebastián's of 2023 and 2024, and Málaga's, Santa Cruz de
+Tenerife's and Vitoria-Gasteiz's of one year each. The correction keeps the chance that sampling
+alone names any cell at most 1%, as the Catalan severity model's own scan of levels does; the two
+counts that make a cell eligible are margins the test holds fixed, while the factor is read from the
+same gap as the test, so the correction counts every eligible cell, not only those that pass the
+factor. Two cells pass the factor but not the corrected test, so the regressions read them: Madrid's
+street crashes of 2019 (the weather unrecorded for 1.8% of the crashes without such an outcome and
+0.2% of the 530 with one; p = 0.0016, 0.06 once corrected) and Málaga's of 2019 (the road surface
+unrecorded for 13.1% and for 7.0% of the 86 with one; p = 0.10). The test matters for small cells
+such as Málaga's, and the correction for a large one with a small share unrecorded such as Madrid's.
+The regressions do not read the fields of the five city-years: each crash of the cell takes a level
+"not read (city-year)" of its own. Read as recorded, those fields move no recorded circumstance's
+odds ratio by as much as 1% and leave the holdout's scores as they are to two decimals, but they
+make up most of the lighting's "not specified" level, which then has an odds ratio of a death of
+0.42; left unread, too few crashes remain at that level for one of its own. Outside Catalonia the
+other missing-value levels sit in a few places and years (the weather "not specified" almost all in
+Madrid city's records of 2016-2018; the weather and surface "unknown" mostly in the Basque Country's
+and Andalusia's), and the crashes with a death leave the weather and the road surface unrecorded
+less often than the others, mostly because deaths are more common on interurban roads, whose crashes
+are recorded more fully. Those levels are fitted and reported but never read as an effect. These are
 associations, not a prediction tool: the national microdata hold no driver, vehicle or speed fields.
 
 The way the locations are read changed with the 2025 update. Before it, a location's log odds ratio

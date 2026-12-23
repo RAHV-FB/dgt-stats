@@ -565,7 +565,8 @@ def test_a_change_of_the_light_keeps_the_hour_and_a_change_of_the_hour_the_dayli
         assert (
             "A change of the lighting keeps the time of day, 10:00-13:59, and a change of the time "
             "of day keeps the daylight, so the rows for dawn or dusk, for night and for "
-            "22:00-05:59 pair conditions that do not occur together"
+            "22:00-05:59 pair conditions that do not occur together: they show what the model's "
+            "terms do, not a crash that can happen."
         ) in dictionary.TABLES[name].columns["level"], name
 
 
@@ -750,7 +751,8 @@ def test_the_coding_counts_set_each_code_beside_what_contradicts_it(
         rain | dry,  # its road has no named owner, so the model leaves it out
         named | rain | wet,
         rain | dry | {"D_SUBZONA": "Zona urbana"},  # an urban street
-        named | {"hour": 3},  # daylight at three in the morning
+        # Coded in daylight at each hour around those that are dark all year, 01:00 to 04:59.
+        *(named | {"hour": hour} for hour in (0, 1, 3, 4, 5)),
         named | unlit | {"hour": 3},
         named | {"hour": None},
         city | lit,
@@ -770,7 +772,7 @@ def test_the_coding_counts_set_each_code_beside_what_contradicts_it(
     assert list(table.columns) == columns
     assert table.loc[(sev.RAIN_CODED_DRY, 2010)].tolist() == [3, 2, 1, 1, 2, 1]
     assert table.loc[(sev.RAIN_CODED_DRY, 2011)].tolist() == [1, 1, 0, 0, 1, 1]
-    assert table.loc[(sev.NIGHT_CODED_DAY, 2010)].tolist() == [2, 1, 0, 0, 2, 1]
+    assert table.loc[(sev.NIGHT_CODED_DAY, 2010)].tolist() == [4, 3, 0, 0, 4, 3]
     assert table.loc[(sev.CITY_CODED_POOR, 2010)].tolist() == [2, 1, 0, 0, 2, 1]
 
 

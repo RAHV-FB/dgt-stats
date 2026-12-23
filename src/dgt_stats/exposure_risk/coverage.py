@@ -5,9 +5,9 @@ The central estimate (:mod:`dgt_stats.exposure_risk.national`) carries the EMEF'
 survey's working-day car-driver km per resident, by age and sex, to Spain's population. Over the
 working days of the year (``national.YEAR``) that is about half of DGT's car kilometres for that
 year less taxis and ride-hailing cars. The central estimate spreads DGT's whole total with the
-working-day age mix, so it assumes that the other half has the same age mix. This module measures the pieces of that half with the
-data in the repository, and gives the rest other age mixes, which
-:mod:`dgt_stats.exposure_risk.ranges` uses.
+working-day age mix, so it assumes that the other half has the same age mix. This module sizes the
+pieces of that half, two of them from an assumption and the others from data in the repository, and
+gives the rest other age mixes, which :mod:`dgt_stats.exposure_risk.ranges` uses.
 
 **Components** (:func:`components`), added in this order, each at the setting that explains least
 and at the one that explains most:
@@ -17,7 +17,8 @@ and at the one that explains most:
    which the national holidays on a Saturday take none; :func:`national.working_days`).
 2. *Professionals' work driving*: the EMEF counts, but does not describe, the trips in the course
    of work of people who make eight or more a day; 25% or 50% of them as car trips of the age
-   group's mean car-trip length (:data:`dgt_stats.emef.exposure.PROFESSIONAL_CAR_SHARES`).
+   group's mean car-trip length (:data:`dgt_stats.emef.exposure.PROFESSIONAL_CAR_SHARES`, an
+   assumption).
 3. *Regional level*: how much more Spain drives per resident than the province of Barcelona, from
    MOVILIA 2006 car trips per resident (province against Spain) and DGT's car km per resident of
    the year by the owner's autonomous community (Catalonia against Spain, with and without Madrid,
@@ -28,7 +29,7 @@ and at the one that explains most:
    sales or toll-motorway traffic to the mean over its days that fall in the months of that
    year's EMEF fieldwork (:data:`FIELDWORK`), each month weighted by its fieldwork days.
 
-The *remainder* is DGT's total less components 1-5; it is what no measured piece accounts for.
+The *remainder* is DGT's total less components 1-5; it is what none of them accounts for.
 Company-registered cars and car hire without driver are reported beside the components and not
 added: residents' driving of them on working days is already in component 1, and the rest
 overlaps components 2 and 4 and the remainder.

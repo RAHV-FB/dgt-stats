@@ -140,10 +140,11 @@ no merged crash database.
   against those documents: Idescat's count of employed people aged 65 and over; the EMEF's yearly
   universes and samples, from its technical document of May 2026; the EMEF 2024 and 2025 executive
   summaries' published figures, which check the survey processing, and the 2024 summary's distances,
-  which check the distance model; and the 2025 fieldwork dates, which set the seasonal part of the
-  kilometre-coverage ranges. Definitions are typed too: the public-holiday calendars that separate
-  working days, the years in which DGT revised its estimates of the deaths after the first 24 hours
-  (1997 and 2001), and the year from which it has counted them (2011).
+  which check the distance model; the EMEF's limits for publishing an estimate, from its
+  dictionaries; and the 2025 fieldwork dates, which set the seasonal part of the kilometre-coverage
+  ranges. Definitions are typed too: the public-holiday calendars that separate working days, the
+  years in which DGT revised its estimates of the deaths after the first 24 hours (1997 and 2001),
+  and the year from which it has counted them (2011).
 - **Every rate names its denominator**, and the denominator is stated with what it misses.
 - **The assumptions and settings of each analysis** are typed in its code too. They are choices of
   this study, not values from a document; [`docs/methodology.md`](docs/methodology.md) and the

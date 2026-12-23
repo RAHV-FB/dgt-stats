@@ -30,10 +30,9 @@ these records, not the effect of changing a road or a condition.
 
 ## Data
 
-The Servei Català de Trànsit file of crashes with a death or serious injury, 2010-2023
-(24,478 crashes, 3,093 fatal), staged and processed by `scripts/microdata.py build` and turned into
-the feature table `data/features/catalonia_crash_severity.parquet` by
-`scripts/microdata.py features`.
+The Servei Català de Trànsit file of crashes with a death or serious injury, 2010-2023 (24,478
+crashes, 3,093 fatal), staged and processed by `scripts/microdata.py build` and turned into the
+feature table `data/features/catalonia_crash_severity.parquet` by `scripts/microdata.py features`.
 
 **Crashes left out.** Crashes on conventional roads whose owner network is recorded as "other"
 (1,410 crashes, 3% fatal) or left blank (430 crashes, 53% fatal) are not used: 1,840 crashes in all.
@@ -125,8 +124,8 @@ For the published model, fitted on 2010-2021 and scored on 2022-2023, the specif
 through-town rule were chosen on margins within chance: by-zone effects scored a log loss of 0.3321
 against 0.3334 for common ones, and on the 198 crashes on roads through towns the provincial average
 scored 0.401 against 0.404 for the model, each with a paired bootstrap interval of the difference
-that holds zero. Province intercepts (0.3321 against 0.3350) won by more than chance
-(`sev_choices`, the margin columns).
+that holds zero. Province intercepts (0.3321 against 0.3350) won by more than chance (`sev_choices`,
+the margin columns).
 
 Road users enter as flags whose terms add up. On urban streets the records reject that for heavy
 vehicles: with a pedestrian, cyclist, moped or motorcycle involved, 19.8% of crashes with a truck or
@@ -154,13 +153,14 @@ Intervals come from 500 refits on crashes resampled with replacement (200 for ea
 of `sev_stability`); each is `expit(x'b +- 1.96 sqrt(x'Vx))` or its delta-method extension to a
 ratio of two scenarios. They are conditional on the chosen specification and penalty. The other
 specification, at its own best penalty, puts the reference crash at 10.9% and the same crash with a
-heavy vehicle at 21.9% (ratio 2.01), and two worked examples outside their intervals: an urban
-street at 0.52 times the reference's share instead of 0.27, and a posted limit of 40-50 km/h at 0.89
-times instead of 0.66 (`sev_sensitivity`). Centred on coefficients the penalty shrinks, they can
-also cover the model's own share less often than 95% for unusual combinations of inputs. For each
-row, `sev_contrasts` counts the fitted crashes with the changed circumstance and, of those, the ones
-with the reference crash's lighting and time of day (on a row that changes one of these, with the
-other): at least 67 for every worked example on the site, whatever their crash type and road users.
+heavy vehicle at 21.9% (ratio 2.01); both shares lie below their intervals, 11.0-16.2% and
+22.4-31.2%. It puts two worked examples' ratios outside theirs: an urban street at 0.52 times the
+reference's share instead of 0.27, and a posted limit of 40-50 km/h at 0.89 times instead of 0.66
+(`sev_sensitivity`). Centred on coefficients the penalty shrinks, the intervals can also cover the
+model's own share less often than 95% for unusual combinations of inputs. For each row,
+`sev_contrasts` counts the fitted crashes with the changed circumstance and, of those, the ones with
+the reference crash's lighting and time of day (on a row that changes one of these, with the other):
+at least 67 for every worked example on the site, whatever their crash type and road users.
 A change of the lighting keeps the time of day and a change of the time of day keeps the daylight,
 so the rows for dawn or dusk, for night and for 22:00-05:59 pair conditions that do not occur
 together: they show what the model's terms do, not a crash that can happen.
@@ -231,11 +231,11 @@ involved), so there is no test outside the Catalan file.
   Barcelona it lies inside its interval, at the upper end (15.5% against 12.6-15.5%). The urban miss
   in the province of Barcelona lies outside the city: in Barcelona city itself the estimates are
   close (8.1% against 8.5%), on the province's other urban streets high (7.3% against 5.9%). With
-  the left-out crashes scored too (`sev_left_out_scores`), the interurban estimates fall
-  inside the interval in Girona and Tarragona under either network rule; in Barcelona they fall
-  below it with the network read from the road's name (15.0% against 16.4%, 15.1-17.8%) and just
-  inside it with all of them on the regional network (15.2%). Without the option of province
-  intercepts, five of the twelve cells miss instead of three, at the same ROC-AUC.
+  the left-out crashes scored too (`sev_left_out_scores`), the interurban estimates fall inside the
+  interval in Girona and Tarragona under either network rule; in Barcelona they fall below it with
+  the network read from the road's name (15.0% against 16.4%, 15.1-17.8%) and just inside it with
+  all of them on the regional network (15.2%). Without the option of province intercepts, five of
+  the twelve cells miss instead of three, at the same ROC-AUC.
 - **Tests on crashes left out** (`sev_tests`, `sev_geography`). In every test the model ranks the
   held-out crashes better than the table does. Its estimate of the fatal share misses for some
   provinces left out, and fitted without Barcelona city it puts the city's fatal share too low.

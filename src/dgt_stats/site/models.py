@@ -431,6 +431,10 @@ def _facts() -> SimpleNamespace:
         "urban street, and of no other worked example, lie outside their intervals",
     )
     _check(
+        float(other_form.base_probability) < float(interurban.base_probability_low.iloc[0]),
+        "under the other specification the reference crash's share lies below its interval",
+    )
+    _check(
         moved(KEPT_BY_NAME) == [RUN_OFF]
         and float(variant_ratios.loc[(KEPT_BY_NAME, *RUN_OFF)])
         < float(interurban.loc[RUN_OFF].ratio_low),
@@ -1022,6 +1026,7 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"{_ratio_text(f.run_off[0])} and then {_ratio_text(f.run_off[1])}.</p>"
     )
     other_words = SPECIFICATION_WORDS[_other(str(f.published.specification))]
+    reference = f.interurban.iloc[0]
 
     def ratio_in(variant: str, example: tuple[str, str]) -> str:
         return f"{float(f.variant_ratios.loc[(variant, *example)]):.2f}"
@@ -1033,7 +1038,9 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "used to choose between the two, "
         + ("less well" if f.clear["specification"] else "slightly less well")
         + f", {f.chance['specification']}. It puts the reference crash at "
-        f"{_fmt_pct(f.other_form.base_probability)} and two ratios outside their intervals: "
+        f"{_fmt_pct(f.other_form.base_probability)}, below its interval "
+        f"({_range(reference.base_probability_low, reference.base_probability_high)}), and two "
+        "ratios outside theirs: "
         f"{ratio_in(OTHER_SPECIFICATION, URBAN_STREET)} instead of "
         f"{float(f.interurban.loc[URBAN_STREET].ratio):.2f} on an urban street, and "
         f"{ratio_in(OTHER_SPECIFICATION, LOW_LIMIT)} instead of "

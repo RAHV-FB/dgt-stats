@@ -519,17 +519,16 @@ year and province by province.
     hospital admission within 24 hours, and code 19 to most of the others: 16 of the 25 crashes
     coded 9 had such an outcome, as many as the Servei Català de Trànsit file counts falls in the
     city that year, and the other nine had neither, against 2 of the 807 coded 19 and 2-7% of those
-    coded 9 in each later year, while codes 9
-    and 19 together hold 832 to 914 crashes a year in 2016-2018; from 2017 they give "other" to at
-    most 1.2% of their crashes with such an outcome a year and to 25-34% of the others
-    (`reports/tables/dgt_audit_city_coding.csv`, from `dgt_coding.city_coding`; the checks are
-    `dgt_coding.city_checks`). The city's records also give the crash type according to the outcome:
-    "other" is 0.6% of their crashes with a death or a hospital admission within 24 hours and 28% of
-    the others, and rear-end and chain collisions 10.5% and 4.6%. Every other city and province with
-    at least 300 such crashes gives "other" at least 0.25 times as large a share of them as of the
-    others, and rear-end and chain collisions a smaller share. The association analysis does not
-    read the crash type there (`features.CITY_NOT_READ_FIELDS`;
-    `reports/tables/q3_crash_type_recording.csv`).
+    coded 9 in each later year, while codes 9 and 19 together hold 832 to 914 crashes a year in
+    2016-2018; from 2017 they give "other" to at most 1.2% of their crashes with such an outcome a
+    year and to 25-34% of the others (`reports/tables/dgt_audit_city_coding.csv`, from
+    `dgt_coding.city_coding`; the checks are `dgt_coding.city_checks`). The city's records also give
+    the crash type according to the outcome: "other" is 0.6% of their crashes with a death or a
+    hospital admission within 24 hours and 28% of the others, and rear-end and chain collisions
+    10.5% and 4.6%. Every other city and province with at least 300 such crashes gives "other" at
+    least 0.25 times as large a share of them as of the others, and rear-end and chain collisions a
+    smaller share. The association analysis does not read the crash type there
+    (`features.CITY_NOT_READ_FIELDS`; `reports/tables/q3_crash_type_recording.csv`).
   - Madrid city's records code two to five head-on (1) and 62 to 66 side collisions (3) a year in
     2016-2018, against 162 to 212 and 551 to 965 from 2019, and give the run-off codes (11 to 19)
     to 1-2% of their crashes a year, against 7-10% from 2019.
@@ -541,15 +540,14 @@ year and province by province.
     their crashes a year in 2016-2020, against 2% in the rest of Spain's records, then to 32% in
     2021 and to 3-4% from 2022. They give code 9 (overturn on the carriageway) to 4-8% of their
     crashes a year in 2016-2022, against 0.6-0.8% in the rest of Spain's records, and to 1-2% from
-    2023, while code 10 (fall) goes from 6.5-9.9% of their crashes a year in 2017-2021 to
-    12.7-14.6% from 2022, against 6.6-8.9% and 9.7-10.2% in the rest of Spain's records in the same
-    years (12.7% against 10.2% in 2025). Some of their falls may have carried code 9 until then, as
-    all the Catalan records' falls
-    do, but the Basque records use both codes in every year from 2017, so the two cannot be told
-    apart crash by crash. The association analysis reads their code 9 as published, as a run-off
-    or overturn; refitted without the Basque Country's records, no crash type's odds ratio moves
-    by more than 6% (for a death, that of a run-off or overturn stays at 2.15 and that of a fall
-    goes from 0.76 to 0.78; `reports/tables/q3_regime_sensitivity.csv`).
+    2023, while code 10 (fall) goes from 6.5-9.9% of their crashes a year in 2017-2021 to 12.7-14.6%
+    from 2022, against 6.6-8.9% and 9.7-10.2% in the rest of Spain's records in the same years
+    (12.7% against 10.2% in 2025). Some of their falls may have carried code 9 until then, as all
+    the Catalan records' falls do, but the Basque records use both codes in every year from 2017, so
+    the two cannot be told apart crash by crash. The association analysis reads their code 9 as
+    published, as a run-off or overturn; refitted without the Basque Country's records, no crash
+    type's odds ratio moves by more than 6% (for a death, that of a run-off or overturn stays at
+    2.15 and that of a fall goes from 0.76 to 0.78; `reports/tables/q3_regime_sensitivity.csv`).
   - The crash explorer reads code 9 in the four Catalan provinces as a fall too (`crash_cells`,
     through `features.crash_type_codes`), so it counts no Catalan overturn; Barcelona city's crashes
     coded 19 in 2016, most of them falls without a death or a hospital admission within 24 hours,
@@ -563,14 +561,13 @@ year and province by province.
     for 9-10% of their crashes a year and the run-off codes for 4-5% in 2017-2020, against 1-3% and
     17-28% in their other years, "other" for 12-18% a year in 2016-2020 and 32% in 2021 and code 9
     for 4.0-8.4% in 2016-2022, against 2% and 0.6-0.8% in the rest of Spain's records and 3-4% and
-    1.0-1.8% in their own later years, and code 10 for 12.7-14.6% from 2022, against at most 9.9%
-    in their earlier years and 9.7-10.2% in the rest of Spain's records in the same years, shares
-    the note prints to a tenth of a per cent because the gap narrows in the later years
+    1.0-1.8% in their own later years, and code 10 for 12.7-14.6% from 2022, against at most 9.9% in
+    their earlier years and 9.7-10.2% in the rest of Spain's records in the same years, shares the
+    note prints to a tenth of a per cent because the gap narrows in the later years
     (`dgt_coding.crash_type_codings`, which takes those years from the checks on the place table,
-    `regional_break_checks`). The city-years
-    whose junction, lighting, weather or road surface the association analysis leaves unread
-    (`q3_city_year_recording`) change none of the explorer's figures, which count crashes by none of
-    those fields; the build stops if they ever do.
+    `regional_break_checks`). The city-years whose junction, lighting, weather or road surface the
+    association analysis leaves unread (`q3_city_year_recording`) change none of the explorer's
+    figures, which count crashes by none of those fields; the build stops if they ever do.
 - Some records code missing values their own way in some years. The Basque Country's give the
   weather, road surface and alignment "unknown" to 60%, 49% and 13% of their 2016 crashes, against
   at most 24%, 25% and 2% later, and give lighting, weather and surface "not specified" to 463
@@ -582,16 +579,16 @@ year and province by province.
   missing values as levels of their own, except in the city-years above, and is refitted without
   the Catalan provinces' records, the Basque Country's, Madrid city's of 2016-2018 and Andalusia's
   of 2016-2018 in turn (`models.REGIMES`; `reports/tables/q3_regime_sensitivity.csv`).
-- `NUDO = 1` (at a junction) rises from 38-40% of crashes in 2016-2022 to 43.5-43.7% in
-  2023-2025, and `NUDO_INFO = 999` (junction type not specified) from 0.5-0.7% of crashes a year
-  in 2016-2022, except 2.8% in 2018, to 14.5-15.1% in 2023-2025 (1-2%, 7% and 28-29% of the
-  crashes whose junction-type field is not empty). From 2023 the four Catalan provinces code
-  `NUDO` the wrong way round (their at-junction share goes from 35-42% to 62-64%, elsewhere it stays
-  at 37-40%, a total that hides jumps in single cities' records, below; on the crashes both files
-  hold, DGT's 2023 Catalan crashes coded at a junction match the Servei Català de Trànsit file's
-  crashes between junctions), and every crash they code at a junction carries `NUDO_INFO = 999`:
-  99.5% of the crashes with that code in 2023-2025 are theirs. Never read the junction share as a
-  trend across 2022-2023, and flip Catalan junction codes from 2023 before using them.
+- `NUDO = 1` (at a junction) rises from 38-40% of crashes in 2016-2022 to 43.5-43.7% in 2023-2025,
+  and `NUDO_INFO = 999` (junction type not specified) from 0.5-0.7% of crashes a year in 2016-2022,
+  except 2.8% in 2018, to 14.5-15.1% in 2023-2025 (1-2%, 7% and 28-29% of the crashes whose
+  junction-type field is not empty). From 2023 the four Catalan provinces code `NUDO` the wrong way
+  round (their at-junction share goes from 35-42% to 62-64%, elsewhere it stays at 37-40%, a total
+  that hides jumps in single cities' records, below; on the crashes both files hold, DGT's 2023
+  Catalan crashes coded at a junction match the Servei Català de Trànsit file's crashes between
+  junctions), and every crash they code at a junction carries `NUDO_INFO = 999`: 99.5% of the
+  crashes with that code in 2023-2025 are theirs. Never read the junction share as a trend across
+  2022-2023, and flip Catalan junction codes from 2023 before using them.
 - The share of a city's crashes at a junction, with those Catalan codes flipped, changes by 15
   points or more from one year to the next in some cities' records: outside Catalonia, Madrid's in
   2017 (53% to 33%), Sevilla's in 2017 (2% to 18%) and 2018 (18% to 40%), Bilbao's in 2017 (0% to
@@ -648,30 +645,29 @@ year and province by province.
   networks with the regional ones (note (2) of its table 1.2.13), so
   `dgt_coding.on_measured_network` counts a crash on a numbered Basque road (A-, AP-, N-, BI-, GI-)
   as on the measured networks whatever its code (`road_class_basque_owner_coding`). In 2016 the
-  Álava and Gipuzkoa records leave most of their
-  roads unnamed: no crash is on a GI- road (480 in 2017) and, in Álava, none on an A- road but the
-  A-1, while "No inventariada" holds 871 of the two provinces' 1,239 interurban crashes (20 in
-  2017). For those crashes the owner code alone decides: 863 are coded 3 and counted, and 8, with
-  1 death, are coded 5 and left out. Across Spain "No inventariada" marks the urban crashes, where
-  no road name applies, and the interurban crashes coded to a municipality, another body or no
-  stated owner (1,040 records in 2016, those 8 among them, and 1,026 in 2025), which the validation
-  profile also counts as a road name not applicable; on an interurban road coded to the State, a
-  region or a provincial council it leaves a numbered road unnamed, so the profile counts it there
-  as a road name not specified: 944 crashes in 2016, 863 of them Álava's and Gipuzkoa's, and
-  90-137 a year in 2017-2025 (`validate._placeholder_states`,
-  `reports/tables/missingness_by_year.csv`). Of the interurban crashes read as not applicable, 765
-  in 2025 are Catalan (739 coded "Otra", 725 of them as conventional roads). The Catalan records
-  code the owner by the outcome, but on the roads they do not name they code few crashes to the
-  networks' owners even among the fatal ones: 14 of the 96 fatal crashes of 2016-2024 and 1-4% of
-  the others a year, against 77-87% and 31-34% a year on the numbered roads they name. Were the
-  numbered roads among the unnamed ones coded like the named ones, and the others never to those
-  owners, about a fifth of those fatal crashes of 2016-2024 would be on numbered roads, so most of
-  those unnamed roads carry no number. 2025 is less clear: the records name no road for more
-  crashes (below), and code 6 of the 22 fatal ones to the networks' owners against 52% of those on
-  the named numbered roads, which by the same reckoning puts about half of them on numbered roads,
-  from too few crashes to say more. The profile, like the road-owner rule
-  (`dgt_coding.on_measured_network`), reads them by their owner code in every year (the
-  `catalan_unnamed_*` counts of `reports/tables/dgt_audit_recodings.csv`).
+  Álava and Gipuzkoa records leave most of their roads unnamed: no crash is on a GI- road (480
+  in 2017) and, in Álava, none on an A- road but the A-1, while "No inventariada" holds 871 of the
+  two provinces' 1,239 interurban crashes (20 in 2017). For those crashes the owner code alone
+  decides: 863 are coded 3 and counted, and 8, with 1 death, are coded 5 and left out. Across Spain
+  "No inventariada" marks the urban crashes, where no road name applies, and the interurban crashes
+  coded to a municipality, another body or no stated owner (1,040 records in 2016, those 8 among
+  them, and 1,026 in 2025), which the validation profile also counts as a road name not applicable;
+  on an interurban road coded to the State, a region or a provincial council it leaves a numbered
+  road unnamed, so the profile counts it there as a road name not specified: 944 crashes in 2016,
+  863 of them Álava's and Gipuzkoa's, and 90-137 a year in 2017-2025
+  (`validate._placeholder_states`, `reports/tables/missingness_by_year.csv`). Of the interurban
+  crashes read as not applicable, 765 in 2025 are Catalan (739 coded "Otra", 725 of them as
+  conventional roads). The Catalan records code the owner by the outcome, but on the roads they do
+  not name they code few crashes to the networks' owners even among the fatal ones: 14 of the 96
+  fatal crashes of 2016-2024 and 1-4% of the others a year, against 77-87% and 31-34% a year on the
+  numbered roads they name. Were the numbered roads among the unnamed ones coded like the named
+  ones, and the others never to those owners, about a fifth of those fatal crashes of 2016-2024
+  would be on numbered roads, so most of those unnamed roads carry no number. 2025 is less clear:
+  the records name no road for more crashes (below), and code 6 of the 22 fatal ones to the
+  networks' owners against 52% of those on the named numbered roads, which by the same reckoning
+  puts about half of them on numbered roads, from too few crashes to say more. The profile, like the
+  road-owner rule (`dgt_coding.on_measured_network`), reads them by their owner code in every year
+  (the `catalan_unnamed_*` counts of `reports/tables/dgt_audit_recodings.csv`).
 - In 2019 the records of the Balearic Islands, the Canary Islands and Navarre code 84, 129 and 15 of
   their interurban crashes on numbered roads as off the measured networks, on a municipality's,
   another body's or no stated owner's road, against at most 7, 18 and 2 a year in 2016-2018 and 10,
@@ -716,20 +712,20 @@ year and province by province.
   not list it either), appears in the Balearic and Canary provinces from 2018: 7 crashes that year,
   102-129 a year in 2019-2020, 320-547 a year in 2021-2024 and 169 in 2025. There every crash is on
   an island, so the code, and an empty island field (376-2,371 crashes a year in 2016-2024 and 531
-  in 2025), are
-  read as "not specified", the island not recorded (`codes.UNDOCUMENTED_NOT_SPECIFIED`,
-  `codes.status`). Outside the island provinces the code appears on 70 crashes in 2024 and on
-  23,371 of the 97,169 of 2025 (24%): 425 in January and February (3%), 14% in March and 26-31% a
-  month from April, nearly all of them urban (23,356), in 25 provinces (none in Catalonia or the
-  Basque Country). No island applies there, so it is read as "not applicable", the meaning the
-  dictionary gives an empty island field ("No aplica"; `codes.ISLAND_PROVINCES`). An empty island
-  field is not evidence of a mainland crash, since many empty rows are in the island provinces.
-  `validate.check_island_codes` checks every year that no crash outside the island provinces names
-  an island and that no crash in them names another province's island (`codes.ISLAND_PROVINCE`),
-  and notes the crashes with no island named, coded 0 or empty; a rule read on every year stops the
-  build unless the code 0 is on more than 1% of the crashes outside the island provinces from one
-  year to the last and on fewer before (`dgt_coding.detector_checks`), so a re-issue that put empty
-  cells in place of the 0 would stop the build until it was read again, and would read the same.
+  in 2025), are read as "not specified", the island not recorded
+  (`codes.UNDOCUMENTED_NOT_SPECIFIED`, `codes.status`). Outside the island provinces the code
+  appears on 70 crashes in 2024 and on 23,371 of the 97,169 of 2025 (24%): 425 in January and
+  February (3%), 14% in March and 26-31% a month from April, nearly all of them urban (23,356), in
+  25 provinces (none in Catalonia or the Basque Country). No island applies there, so it is read as
+  "not applicable", the meaning the dictionary gives an empty island field ("No aplica";
+  `codes.ISLAND_PROVINCES`). An empty island field is not evidence of a mainland crash, since many
+  empty rows are in the island provinces. `validate.check_island_codes` checks every year that no
+  crash outside the island provinces names an island and that no crash in them names another
+  province's island (`codes.ISLAND_PROVINCE`), and notes the crashes with no island named, coded 0
+  or empty; a rule read on every year stops the build unless the code 0 is on more than 1% of the
+  crashes outside the island provinces from one year to the last and on fewer before
+  (`dgt_coding.detector_checks`), so a re-issue that put empty cells in place of the 0 would stop
+  the build until it was read again, and would read the same.
 - Barcelona's rondes, the B-10 and B-20, are coded as interurban roads (`ZONA = 1`) in every crash
   of 2016-2024 inside the city and in all but two outside it. In 2025 the records code 276 of the
   281 named crashes inside the city as urban crossings (`ZONA = 2`) with the road type of a street
@@ -957,27 +953,25 @@ row equals the 2022 release, and that table 5 equals each release's own figure f
 show where the rows come from, not that the years compare. The same comparisons are checks that the
 releases repeat one another (`validate.check_km_releases`, `validate.check_km_table_5`): table 6 of
 the 2025 release against that of 2024 for 2022-2024, and table 5 against each release's own
-vehicle-km, by category for 2024 and 2025 (the detail sheets) and for 2022 in total and for the
-five types the 2022 workbook shares with it. That workbook puts heavy trucks and tractor units
-together, and table 5's 2022 row counts a little more of the trucks' kilometres among the heavy
-ones than the workbook does: 2,652.1 against 2,646.8 tens of millions of km for heavy trucks and
-tractor units, and 2,664.5 against 2,669.8 for light trucks. So its trucks are checked only within
-the total. The repository holds one of the 2022 release's two
-workbooks, table 6 of the 2024 release and five of the 2025 release's seventeen tables. Table 5
-gives the 2023 total (409.7 billion vehicle-km), which no check covers: the study holds no release
-of the 2023 estimates, so that year's vehicle-km rest on the 2025 release alone. The study holds no
-fleet for 2023 either, so the step
-from 2022 to 2023 is a point value; until the 2025 release was added it was bounded with each
-category's fleet between its 2022 and 2024 counts, 401.6-414.4 billion, and the published total
-lies inside that bound. The study uses the later exercises' kilometres in three places. The
-driver-age rates use the 2025 car kilometres as a 2025 cross-section, never as a change from 2024.
-The vehicles page sets each year's crashes against that year's vehicle-km by type in table 5, each
-year marked by its exercise's method, and sets only 2023 against 2022; the 2024 and 2025 rows are
-shown on their own, as each mixes any change in travel with a change of method. The long-run notes
-divide table 5's total for each exercise by the road fuel sold that year
-(`risk_trends.km_crosscheck`) and compare the kilometres per tonne from 2022 to 2023 only: the step
-to 2024 is given as one that cannot be told apart from the change of method, and the step to 2025
-is not compared.
+vehicle-km, by category for 2024 and 2025 (the detail sheets) and for 2022 in total and for the five
+types the 2022 workbook shares with it. That workbook puts heavy trucks and tractor units together,
+and table 5's 2022 row counts a little more of the trucks' kilometres among the heavy ones than the
+workbook does: 2,652.1 against 2,646.8 tens of millions of km for heavy trucks and tractor units,
+and 2,664.5 against 2,669.8 for light trucks. So its trucks are checked only within the total. The
+repository holds one of the 2022 release's two workbooks, table 6 of the 2024 release and five of
+the 2025 release's seventeen tables. Table 5 gives the 2023 total (409.7 billion vehicle-km), which
+no check covers: the study holds no release of the 2023 estimates, so that year's vehicle-km rest on
+the 2025 release alone. The study holds no fleet for 2023 either, so the step from 2022 to 2023 is a
+point value; until the 2025 release was added it was bounded with each category's fleet between its
+2022 and 2024 counts, 401.6-414.4 billion, and the published total lies inside that bound. The study
+uses the later exercises' kilometres in three places. The driver-age rates use the 2025 car
+kilometres as a 2025 cross-section, never as a change from 2024. The vehicles page sets each year's
+crashes against that year's vehicle-km by type in table 5, each year marked by its exercise's
+method, and sets only 2023 against 2022; the 2024 and 2025 rows are shown on their own, as each
+mixes any change in travel with a change of method. The long-run notes divide table 5's total for
+each exercise by the road fuel sold that year (`risk_trends.km_crosscheck`) and compare the
+kilometres per tonne from 2022 to 2023 only: the step to 2024 is given as one that cannot be told
+apart from the change of method, and the step to 2025 is not compared.
 
 DGT's reports on the four exercises are not archived. They describe the methods; the study takes no
 figure from them.

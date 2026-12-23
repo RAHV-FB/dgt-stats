@@ -34,9 +34,11 @@ the national files against the published statistics is `reports/tables/validatio
      final samples, from Table 1 of the survey's technical document of May 2026, which the
      respondent files must reproduce (`emef/variables.py`); the EMEF 2024 and 2025 executive
      summaries' published figures, which check the survey processing (`emef/ingest.py`), and the
-     2024 summary's distances, which check the distance model (`emef/distance.py`); and the 2025
-     fieldwork dates, from the 2025 summary's technical sheet, which set the seasonal part of the
-     kilometre-coverage ranges (`exposure_risk/coverage.py`).
+     2024 summary's distances, which check the distance model (`emef/distance.py`); the EMEF's
+     limits for publishing an estimate, 20 sample observations to a cell and 60% of a table's cells,
+     from the dictionary of every edition (`emef/publication.py`); and the 2025 fieldwork dates,
+     from the 2025 summary's technical sheet, which set the seasonal part of the kilometre-coverage
+     ranges (`exposure_risk/coverage.py`).
    - **Definitions**, such as the public-holiday calendars that separate working days
      (`exposure_risk/calendar.py`, `exposure_risk/national.py`) and two facts about the deaths after
      the first 24 hours (`risk_trends.py`): the years in which DGT revised the percentages of the
@@ -214,6 +216,15 @@ The sources meet as aggregates only, and no record is matched in any of these co
 - the car drivers of the Barcelona person table and the EMEF's working-day kilometres inside the
   city, by age group (ratios between ages; separate evidence, not a check of the national ratios);
 - DGT's car drivers in Spain and two regional surveys' working-day kilometres, by age group and sex
-  (ratios between ages and between men and women, each with a range across assumptions).
+  (ratios between ages and between men and women, each with a range across assumptions);
+- the EMEF's working-day kilometres, carried to Spain's residents, and DGT's car kilometres of the
+  year (how much of that total they account for, `risk_coverage`). Two comparisons size how much
+  more Spain drives per resident than the survey's area: the trips by car or motorcycle per resident
+  of Spain and of the province of Barcelona (MOVILIA 2006), and the car kilometres per resident of
+  Spain and of Catalonia (DGT's, by the owner's community);
+- the EMEF's kilometres by age and MOVILIA's counts by the traveller's age, of the trips by car or
+  motorcycle on a weekend day against a working day (2006) and of the car journeys of over 50 km
+  (2007). In the ranges alone, they give other age mixes to the kilometres that the EMEF does not
+  describe.
 
 [emef-2021-report]: https://www.omc.cat/documents/662112/1025112/Informe_Dist%C3%A0ncies_EMEF21_octubre22.pdf/970a54c7-f15c-4c87-ae10-7716b3802bb0

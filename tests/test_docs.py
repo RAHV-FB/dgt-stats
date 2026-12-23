@@ -403,6 +403,16 @@ def test_only_the_values_typed_from_documents_are_said_to_come_from_them() -> No
     )
     for name in (CONTRACT, README, METHODS):
         _quotes(name, "They are choices of this study, not values from a document")
+    # tests/test_emef.py reads the survey's two limits in the dictionary of every edition.
+    _quotes(
+        CONTRACT,
+        "the EMEF's limits for publishing an estimate, {} sample observations to a cell and {}% of "
+        "a table's cells, from the dictionary of every edition",
+        publication.MIN_SAMPLE_OBSERVATIONS,
+        100 * publication.MIN_VALID_CELL_SHARE,
+    )
+    for name in (README, METHODS):
+        _quotes(name, "the EMEF's limits for publishing an estimate, from its dictionaries;")
 
 
 def test_the_register_says_what_the_survey_s_2024_summary_checks() -> None:
@@ -450,6 +460,39 @@ def test_the_documents_name_the_bodies_whose_figures_the_rates_divide_by() -> No
         "for Spain, DGT's car kilometres shared out between the ages by two travel surveys; inside "
         "Barcelona, kilometres estimated from one of them",
         text=_plain(_page("sources")),
+    )
+
+
+def test_the_contract_names_the_comparisons_behind_the_kilometres_outside_working_days() -> None:
+    """How much of DGT's car kilometres the survey accounts for, and the age mixes the ranges give
+    the rest, meet other sources as aggregates too."""
+    says = partial(_quotes, CONTRACT)
+    says(
+        "the EMEF's working-day kilometres, carried to Spain's residents, and DGT's car kilometres "
+        "of the year (how much of that total they account for, `risk_coverage`)"
+    )
+    evidence = coverage.regional_evidence()
+    movilia, *dgt = evidence[evidence.used_as_regional_factor].measure
+    assert movilia.startswith("car or motorcycle trips per resident, week")
+    assert "Spain over the province of Barcelona (MOVILIA 2006" in movilia
+    assert len(dgt) == 2 and all(
+        measure.startswith("car km per resident") and "over Catalonia (DGT" in measure
+        for measure in dgt
+    )
+    says(
+        "the trips by car or motorcycle per resident of Spain and of the province of Barcelona "
+        "(MOVILIA 2006), and the car kilometres per resident of Spain and of Catalonia (DGT's, by "
+        "the owner's community)"
+    )
+    mixes = {*coverage.NON_WORKING_MIXES, *coverage.REMAINDER_MIXES}
+    assert {mix for mix in mixes if "MOVILIA" in mix} == {
+        national.MOVILIA_WEEKEND,
+        coverage.LONG_DISTANCE_MIX,
+    }
+    says(
+        "the EMEF's kilometres by age and MOVILIA's counts by the traveller's age, of the trips by "
+        "car or motorcycle on a weekend day against a working day (2006) and of the car journeys "
+        "of over 50 km (2007). In the ranges alone, they give other age mixes"
     )
 
 
@@ -616,6 +659,12 @@ def test_the_documents_say_what_the_census_tables_count_by_class_and_year_of_iss
         "rows by class and year of issue from {} (`P_6_1_1_8`",
         permits[0],
     )
+    # tests/test_exposure.py counts the drivers of the text file's classes against the tables.
+    _quotes(CONTRACT, "each driver under one class, which is not the highest held; DGT's")
+    _quotes(
+        SOURCES, "under one class, so the file sums to the number of drivers. That class is not"
+    )
+    _quotes(SOURCES, "That class is not the highest the driver holds:")
 
 
 def test_the_documents_name_the_files_as_the_manifest_does() -> None:
@@ -1051,8 +1100,9 @@ def test_the_methods_name_the_shares_that_carry_a_wilson_interval() -> None:
     _quotes(
         METHODS,
         "A 95% Wilson interval goes with the fatal share in the crash explorer, the Catalan table "
-        "of fatal shares by circumstance, the Barcelona tables of shares by group and by cause, and "
-        "the observed fatal shares that the Catalan severity model is checked against.",
+        "of fatal shares by circumstance, the Barcelona tables of shares by group and by cause, the "
+        "observed fatal shares that the Catalan severity model is checked against, and the table "
+        "that sets the crashes that model describes beside all the file's (`sev_population`).",
     )
     _quotes(
         METHODS, "how often each factor is recorded, carry no interval; the trend of a factor's"
@@ -1068,7 +1118,9 @@ def test_the_methods_name_the_shares_that_carry_a_wilson_interval() -> None:
         "bcn_person_severity_share",
         "bcn_crash_severity_share",
         "bcn_cause_profiles",
+        "sev_population",
     }
+    # The others hold the shares observed in the crashes the model is scored on.
     assert named <= wilson and all(name.startswith("sev_") for name in wilson - named), wilson
     for name in ("factor_shares", "q9_infraction_shares"):
         assert not [c for c in _table(name).columns if c.endswith(("_low", "_high"))], name
@@ -1919,6 +1971,14 @@ def test_the_severity_note_gives_the_other_choices_and_the_road_coding() -> None
         "puts the reference crash at {}% and the same crash with a heavy vehicle at {}% (ratio {})",
         *(common.base, common.share, common.ratio),
     )
+    row = contrasts.loc[HEAVY]
+    ends = [
+        100 * row[f"{share}_{end}"]
+        for share in ("base_probability", "probability")
+        for end in ("low", "high")
+    ]
+    assert common.base < ends[0] and common.share < ends[2]
+    says("both shares lie below their intervals, {}-{}% and {}-{}%.", *ends)
     # Under it, two of the worked examples leave their intervals.
     examples = list(severity_model.WORKED_EXAMPLES)
     ratios, rows = _under(other).ratio[examples], contrasts.loc[examples]
@@ -1926,7 +1986,7 @@ def test_the_severity_note_gives_the_other_choices_and_the_road_coding() -> None
     limit = ("speed_limit", "40_50")
     assert set(outside.index) == {STREET, limit}
     says(
-        "and two worked examples outside their intervals: an urban street at {} times the "
+        "It puts two worked examples' ratios outside theirs: an urban street at {} times the "
         "reference's share instead of {}, and a posted limit of 40-50 km/h at {} times instead of "
         "{}",
         *(value for row in (STREET, limit) for value in (ratios[row], contrasts.ratio[row])),

@@ -1690,10 +1690,11 @@ def condition_coding() -> pd.DataFrame:
 
     Three groups of crashes, and those of each that are coded in a way that the rest of the record
     contradicts or that changes from one year to another: crashes in rain on interurban roads,
-    coded as on a dry surface; crashes from 01:00 to 04:59, when it is dark all year, coded as in
-    daylight; and night crashes on Barcelona city's lit streets, coded as poorly lit. Each count is
-    also given for the fatal crashes, which shows whether the coding follows the outcome, and for
-    the crashes the model is fitted on."""
+    coded as on a dry surface; crashes from 01:00 to 04:59, when it is dark all year
+    (``features.DARK_HOURS``), coded as in daylight; and night crashes on Barcelona city's lit
+    streets, coded as poorly lit. Each count is also given for the fatal crashes, which shows
+    whether the coding follows the outcome, and for the crashes the model is fitted on."""
+    from dgt_stats.features import DARK_HOURS
     from dgt_stats.microdata import catalonia
 
     frame = catalonia.read()
@@ -1710,7 +1711,7 @@ def condition_coding() -> pd.DataFrame:
             frame.D_SUPERFICIE == "Sec i net",
         ),
         NIGHT_CODED_DAY: (
-            frame.hour.between(1, 4).fillna(False).astype(bool),
+            frame.hour.isin(DARK_HOURS).astype(bool),
             frame.D_LLUMINOSITAT.isin(["De dia, dia clar", "De dia, dia fosc"]),
         ),
         CITY_CODED_POOR: (city & (adequate | poor), poor),

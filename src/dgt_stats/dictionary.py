@@ -1700,9 +1700,14 @@ TABLES: dict[str, Table] = {
     ),
     "risk_coverage": Table(
         f"What DGT's {_RISK_YEAR} car kilometres (less taxis and ride-hailing cars) are made of: "
-        "the parts the travel surveys' working days explain, each at the setting that explains "
-        "least and the one that explains most, and the age mix each part carries. One row per "
-        "part.",
+        "the working days that the travel surveys describe and the other parts, each at the "
+        "setting that explains least and the one that explains most, and the age mix each part "
+        "carries. Two parts rest on an assumption: a weekend day or holiday is taken to carry "
+        f"{national.NON_WORKING_RATIOS[0]:.0%} of a working day's driving at the first setting and "
+        f"{national.NON_WORKING_RATIOS[1]:.0%} at the second, and of the work trips that the EMEF "
+        f"counts but does not describe, {min(exposure.PROFESSIONAL_CAR_SHARES):.0%} and "
+        f"{max(exposure.PROFESSIONAL_CAR_SHARES):.0%} are taken to be trips as a car driver. One "
+        "row per part.",
         ("dgt", "emef", "ine", "transportes", "cores"),
         {
             "component": "The part of the kilometres.",

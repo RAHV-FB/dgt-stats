@@ -2094,6 +2094,18 @@ CATALAN_MODEL: list[Case] = [
     ),
     (
         models._facts,
+        [
+            set_rows(
+                "sev_sensitivity",
+                {"variant": severity_model.OTHER_SPECIFICATION, "base": "interurban"},
+                "base_probability",
+                0.12,
+            )
+        ],
+        "under the other specification the reference crash's share lies below its interval",
+    ),
+    (
+        models._facts,
         [_sensitivity(models.KEPT_BY_NAME, "run_off_road", 1.2)],
         "with the left-out crashes kept by their road's name, the ratio of a car running off",
     ),

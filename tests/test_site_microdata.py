@@ -895,12 +895,17 @@ def test_model_page_gives_the_contrasts_under_other_choices(pages: dict[str, str
     assert "crashes on conventional roads whose owner is recorded as “other” or left blank" in text
     assert "crashes whose road owner is recorded" not in text
     assert "a choice made after results on every year had been seen" in text
-    # Under the other specification two of the worked examples leave their intervals.
+    # Under the other specification the reference crash's share and two of the worked examples'
+    # ratios leave their intervals.
     other = _under("the other specification at its own best penalty")
     street, limit = ("road", "urban_street"), ("speed_limit", "40_50")
+    reference = contrasts.iloc[0]
+    assert float(other.base_probability.iloc[0]) < float(reference.base_probability_low)
     assert (
-        f"It puts the reference crash at {_fmt_pct(other.base_probability.iloc[0])} and two "
-        f"ratios outside their intervals: {other.loc[street].ratio:.2f} instead of "
+        f"It puts the reference crash at {_fmt_pct(other.base_probability.iloc[0])}, below its "
+        f"interval ({100 * reference.base_probability_low:.1f}–"
+        f"{_fmt_pct(reference.base_probability_high)}), and two ratios outside theirs: "
+        f"{other.loc[street].ratio:.2f} instead of "
         f"{contrasts.loc[street].ratio:.2f} on an urban street, and {other.loc[limit].ratio:.2f} "
         f"instead of {contrasts.loc[limit].ratio:.2f} at a posted limit of 40–50 km/h." in text
     )

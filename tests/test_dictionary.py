@@ -28,7 +28,8 @@ from dgt_stats import (
     summaries,
     validate,
 )
-from dgt_stats.emef import publication
+from dgt_stats.emef import exposure, publication
+from dgt_stats.exposure_risk import national
 from dgt_stats.microdata import charts
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components, downloads, tool_driver_risk
@@ -493,6 +494,15 @@ def test_the_definitions_name_the_traps_of_each_file() -> None:
         "within 30 days" in dictionary.TABLES["risk_index"].about
     )
     assert "24 hours" in dictionary.TABLES["cat_fatal_share"].about
+    # The parts of the kilometres that no measurement sizes are named with their two settings.
+    settings = [f"{100 * share:.0f}%" for share in national.NON_WORKING_RATIOS]
+    by_car = [f"{100 * share:.0f}%" for share in sorted(exposure.PROFESSIONAL_CAR_SHARES)]
+    assert (
+        f"a weekend day or holiday is taken to carry {settings[0]} of a working day's driving at "
+        f"the first setting and {settings[1]} at the second, and of the work trips that the EMEF "
+        f"counts but does not describe, {by_car[0]} and {by_car[1]} are taken to be trips as a car "
+        "driver"
+    ) in dictionary.TABLES["risk_coverage"].about
     # Of the vehicles left out of one count of people admitted, only the personal mobility vehicles
     # burn no fuel and lack an earlier column.
     assert (
@@ -1206,7 +1216,7 @@ def test_the_survey_rule_is_stated_in_full(built: Path) -> None:
     # The citation the dictionaries give, with the body that publishes the survey, for the
     # latest edition the tables read, in the words of that edition's dictionary (its Sumari
     # sheet).
-    from dgt_stats.emef import exposure, ingest
+    from dgt_stats.emef import ingest
 
     latest = max(exposure.CONTEMPORARY_YEARS)
     citation = f"Enquesta de mobilitat en dia feiner {latest}. Autoritat del Transport Metropolità"
