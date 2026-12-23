@@ -1172,6 +1172,14 @@ def _since_2019(f: SimpleNamespace) -> str:
         "exact.</p>"
     )
     rise = f.rise
+    # The growth in measured kilometres per tonne since the base year, to the last year of
+    # kilometres and to the year before it: given once where the two print alike.
+    to_earlier, to_last = _fmt_pct(f.drift_earlier), _fmt_pct(f.drift_after)
+    grew = (
+        f"{to_last} a year, both to {f.km_last - 1} and to {f.km_last}"
+        if to_earlier == to_last
+        else f"{to_earlier} a year to {f.km_last - 1}, and {to_last} a year to {f.km_last}"
+    )
     body += (
         f"<p>People admitted to hospital after a crash rose {size(hosp.loc['count'])} in number "
         f"and {size(hosp.loc['road_fuel'])} per tonne of road fuel, both beyond ordinary "
@@ -1182,8 +1190,7 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"variation had kilometres per tonne of fuel grown {_points_up(f.hosp_drift)}% a year "
         f"since {base}.</p><p>On the interurban roads whose traffic is measured, kilometres per "
         f"tonne of fuel hardly changed over {f.scatter_first}–{f.fit_end}. From {f.fit_end} they "
-        f"grew {_fmt_pct(f.drift_earlier)} a year to {f.km_last - 1}, and "
-        f"{_fmt_pct(f.drift_after)} a year to {f.km_last}, whose kilometres are partly estimated. "
+        f"grew {grew}, whose kilometres are partly estimated. "
         "Admissions, unlike deaths, depend on how completely the lesser casualties are "
         "recorded.</p>"
         f"<p>Of the {_fmt_int(rise['hospitalised_30d'])} more people admitted in {last} than in "

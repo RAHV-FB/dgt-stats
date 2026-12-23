@@ -407,11 +407,12 @@ def test_the_growth_in_kilometres_per_tonne_is_also_given_before_the_estimated_y
     bring the admissions rise within ordinary variation beside the growth on the measured
     interurban roads, to the last year and to the year before, leaving out the last year's partly
     estimated kilometres. The second growth is read from the table, and a table in which
-    kilometres per tonne grew to that year by less than the first stops the build."""
+    kilometres per tonne grew to that year by less than the first stops the build. Where the two
+    growths print alike, the page gives the figure once."""
     page = _text(long_run.page_long_run(captions))
     assert (
-        "hardly changed over 2013–2019. From 2019 they grew 1.1% a year to 2024, and 1.1% a year "
-        "to 2025, whose kilometres are partly estimated." in page
+        "hardly changed over 2013–2019. From 2019 they grew 1.1% a year, both to 2024 and to 2025, "
+        "whose kilometres are partly estimated." in page
     )
     panel = _table("longrun_km_panel").set_index("year")
 

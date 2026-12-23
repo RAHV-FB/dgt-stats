@@ -3092,11 +3092,13 @@ def test_since_2019_says_how_far_each_denominator_moved(built: Path) -> None:
         return float(per_tonne[end] / per_tonne[2019]) ** (1 / (end - 2019)) - 1
 
     assert km_last == last
+    # The two print alike, so the page gives the figure once (test_site_guards.py has the other
+    # case).
+    assert components._fmt_pct(growth(km_last - 1)) == components._fmt_pct(growth(km_last))
     assert (
         "kilometres per tonne of fuel hardly changed over 2013–2019. From 2019 they grew "
-        f"{components._fmt_pct(growth(km_last - 1))} a year to {km_last - 1}, and "
-        f"{components._fmt_pct(growth(km_last))} a year to {km_last}, whose kilometres are partly "
-        "estimated."
+        f"{components._fmt_pct(growth(km_last))} a year, both to {km_last - 1} and to {km_last}, "
+        "whose kilometres are partly estimated."
     ) in since
     # The rise the comparison would find four times in five is printed to the decimal that holds
     # that power: at the whole number below it the power is short of it.
