@@ -1,6 +1,9 @@
 import contextlib
 import json
 import re
+import xml.etree.ElementTree as ElementTree
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import matplotlib.dates
@@ -696,14 +699,53 @@ def test_breaks_are_marked_and_a_series_that_always_breaks_is_unjoined(
     assert len(marks) == 1 and marks[0].get_xdata()[0] == pytest.approx(2016.5)
 
 
-@pytest.mark.skipif(not _TABLES_PRESENT, reason="run `python scripts/analyse.py tables` first")
-def test_build_all_writes_every_registered_figure(tmp_path: Path) -> None:
+@dataclass(frozen=True)
+class EveryDrawing:
+    """Every registered figure, drawn at both widths into ``folder``. ``axes`` holds the axes of
+    each drawing as it was saved, by its path below the folder; ``end_labels`` the lines whose
+    names stand at their ends, each with the axis, the position of its last point and its label."""
+
+    folder: Path
+    frames: dict[str, pd.DataFrame]
+    captions: dict[str, str]
+    axes: dict[str, list] = field(default_factory=dict)
+    end_labels: list[tuple[object, tuple[float, float], object]] = field(default_factory=list)
+
+
+@pytest.fixture(scope="module")
+def every_drawing(tmp_path_factory: pytest.TempPathFactory) -> EveryDrawing:
+    if not _TABLES_PRESENT:
+        pytest.skip("run `python scripts/analyse.py tables` first")
+    folder = tmp_path_factory.mktemp("figures")
     frames = {name: pd.read_csv(TABLES_DIR / f"{name}.csv") for name in summaries.SUMMARIES}
-    captions = figures.build_all(tmp_path, frames=frames)
+    built = EveryDrawing(folder, frames, {})
+    save, end_labels = plots.save, plots._end_labels
+
+    def keep(fig, path):
+        built.axes[str(path.relative_to(folder))] = list(fig.axes)
+        return save(fig, path)
+
+    def keep_labels(axis, entries, *args, **kwargs):
+        before = len(axis.texts)
+        end_labels(axis, entries, *args, **kwargs)
+        for (x, y, *_), label in zip(entries, axis.texts[before:], strict=True):
+            built.end_labels.append((axis, (x, y), label))
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(plots, "save", keep)
+        patch.setattr(plots, "_end_labels", keep_labels)
+        built.captions.update(figures.build_all(folder, frames=frames))
+    return built
+
+
+def test_build_all_writes_every_registered_figure(
+    every_drawing: EveryDrawing, tmp_path: Path
+) -> None:
+    frames, captions = every_drawing.frames, every_drawing.captions
     # The regional figures are whatever the microdata chart module draws from its tables.
     regional: dict[str, str] = {}
-    (tmp_path / "regional").mkdir()
-    microdata_charts.build(tmp_path / "regional", regional)
+    microdata_charts.build(tmp_path, regional)
+    tmp_path = every_drawing.folder
     expected = (
         EXPECTED_FIGURES
         | (EXPECTED_MODEL_FIGURES if summaries.model_tables_present() else set())
@@ -783,6 +825,281 @@ def test_build_all_writes_every_registered_figure(tmp_path: Path) -> None:
                 "Range under other assumptions",
             ):
                 assert entry in labels or entry.replace("&#39;", "'") in labels, (chart, entry)
+
+
+_SVG = "{http://www.w3.org/2000/svg}"
+_XLINK = "{http://www.w3.org/1999/xlink}href"
+
+
+def _style(element: ElementTree.Element) -> dict[str, str]:
+    parts = (part.split(":", 1) for part in (element.get("style") or "").split(";") if ":" in part)
+    return {name.strip(): value.strip() for name, value in parts}
+
+
+def _covered_intervals(path: Path) -> Iterator[tuple[float, str]]:
+    """Read from an SVG: for each interval with its own marker, how far in points its longer arm
+    reaches past the marker's outer edge (nothing of it shows at 0 or less) and the marker's fill.
+    An interval is a two-point line of at most 5 pt (a range band is wider) and its marker is the
+    one that stands on it; a row without an interval is a line of no length and is passed over."""
+    root = ElementTree.fromstring(path.read_text(encoding="utf-8"))
+    shapes = {e.get("id"): e for e in root.iter(f"{_SVG}path") if e.get("id")}
+    axes = [g for g in root.iter(f"{_SVG}g") if re.fullmatch(r"axes_\d+", g.get("id") or "")]
+    for group in axes:
+        markers = []
+        for use in group.iter(f"{_SVG}use"):
+            shape = shapes[use.get(_XLINK)[1:]]
+            look = {**_style(shape), **_style(use)}
+            numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", shape.get("d"))]
+            edge = float(look.get("stroke-width", 1)) if look.get("stroke") != "none" else 0
+            radius = max(map(abs, numbers)) + edge / 2
+            markers.append((float(use.get("x")), float(use.get("y")), radius, look.get("fill")))
+        for lines in group.iter(f"{_SVG}g"):
+            if not (lines.get("id") or "").startswith("LineCollection"):
+                continue
+            for line in lines.iter(f"{_SVG}path"):
+                numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", line.get("d") or "")]
+                if len(numbers) != 4 or float(_style(line).get("stroke-width", 1)) > 5:
+                    continue
+                (x0, y0), (x1, y1) = numbers[:2], numbers[2:]
+                level = abs(y0 - y1) < 1e-6
+                low, high = sorted((x0, x1) if level else (y0, y1))
+                for x, y, radius, fill in markers:
+                    along, across = (x, y - y0) if level else (y, x - x0)
+                    if high > low and abs(across) < 0.01 and low - 0.01 <= along <= high + 0.01:
+                        yield max(along - low, high - along) - radius, fill
+                        break
+
+
+def _svg_text(path: Path) -> str:
+    root = ElementTree.fromstring(path.read_text(encoding="utf-8"))
+    words = (" ".join(text.itertext()) for text in root.iter(f"{_SVG}text"))
+    return " ".join(" ".join(words).split())
+
+
+def test_a_drawing_whose_dot_covers_its_interval_says_so_and_no_other_does(
+    every_drawing: EveryDrawing,
+) -> None:
+    # A caption promises 95% intervals; a short one can lie wholly under its own dot, most often in
+    # the phone version. The drawing itself then says what a dot without a line means.
+    said, intervals = set(), 0
+    for path in sorted(every_drawing.folder.rglob("*.svg")):
+        name = str(path.relative_to(every_drawing.folder))
+        # An open ring is see-through: its interval shows inside it.
+        reaches = [reach for reach, fill in _covered_intervals(path) if fill != "none"]
+        intervals += len(reaches)
+        note = plots.HIDDEN_INTERVAL_NOTE in _svg_text(path)
+        if any(reach <= 0 for reach in reaches):
+            assert note, name
+        if note:
+            assert min(reaches) < plots.SHOWN_POINTS + 0.01, name
+            said.add(name)
+    assert intervals > 300  # both widths of every chart of estimates were read
+    # In the wide a3 the first panel shows eight bare dots; the phone's narrower axes hide more.
+    assert "a3_sex_ratios.svg" in said and "narrow/cat1_fatal_by_road.svg" in said
+    assert "cat1_fatal_by_road.svg" not in said
+    # A level that has no interval at all is labelled so, and the note excepts it.
+    if "narrow/s1_forest_fatal.svg" in every_drawing.axes:
+        text = _svg_text(every_drawing.folder / "narrow" / "s1_forest_fatal.svg")
+        assert f"{plots.HIDDEN_INTERVAL_NOTE}, except where its label says it has none" in text
+
+
+def test_a_marker_that_hides_its_interval_is_noted_only_where_it_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    drawn = _capture_axes(monkeypatch)
+    rows = pd.DataFrame(
+        {
+            "name": ["short", "long", "reference"],
+            "v": [1.5, 2.0, 1.0],
+            "lo": [1.49, 1.0, 1.0],
+            "hi": [1.51, 3.0, 1.0],
+            "kind": ["focal", "focal", "reference"],
+        }
+    )
+
+    def draw(frame: pd.DataFrame, name: str) -> str:
+        plots.dot_interval(
+            frame, "name", "v", "lo", "hi", tmp_path / name, "T", xlabel="Ratio", style="kind"
+        )
+        return drawn[-1][0].get_xlabel()
+
+    assert draw(rows, "a.svg") == f"Ratio\n{plots.HIDDEN_INTERVAL_NOTE}"
+    # The reference has no interval to hide, and the long one shows.
+    assert draw(rows.drop(index=0), "b.svg") == "Ratio"
+    # The note speaks of filled dots only, so a hollow one may not hide an interval.
+    with pytest.raises(ValueError, match="a hollow marker hides its interval"):
+        draw(rows.assign(kind=["conditional", "focal", "reference"]), "c.svg")
+
+
+def test_every_numeric_axis_has_at_least_three_labelled_ticks(every_drawing: EveryDrawing) -> None:
+    # With two numbers a reader cannot place a value on the far side of them.
+    numbers = 0
+    for name, axes in every_drawing.axes.items():
+        for number, axis in enumerate(axes, 1):
+            for scale in (axis.xaxis, axis.yaxis):
+                low, high = sorted(scale.get_view_interval())
+                shown = [
+                    tick.label1.get_text()
+                    for tick in scale.get_major_ticks()
+                    if tick.label1.get_visible() and low <= tick.get_loc() <= high
+                ]
+                shown = [text for text in shown if text]
+                if shown and all(re.fullmatch(r"[−+]?[\d.,]+[%×]?", text) for text in shown):
+                    numbers += 1
+                    assert len(shown) >= 3, (name, number, shown)
+    assert numbers > 60
+
+
+def test_a_label_at_the_end_of_a_line_stands_nearest_its_own_line(
+    every_drawing: EveryDrawing,
+) -> None:
+    by_axis: dict[object, list] = {}
+    for axis, end, label in every_drawing.end_labels:
+        by_axis.setdefault(axis, []).append((end, label))
+    assert max(map(len, by_axis.values())) >= 4  # the monthly profile's four lines
+    for axis, entries in by_axis.items():
+        ends = [axis.transData.transform(end)[1] for end, _ in entries]
+        for own, (_, label) in zip(ends, entries, strict=True):
+            at = axis.transData.transform(label.xy)[1]
+            assert min(ends, key=lambda end: abs(end - at)) == own, label.get_text()
+
+
+def test_a_phones_month_charts_name_their_lines_in_a_legend(every_drawing: EveryDrawing) -> None:
+    # Four wrapped names pushed apart at a narrow chart's December end stood beside the ends of
+    # other lines; the legend ties each name to its line's colour, dash and marker.
+    for name in ("m1_season_profile", "m3_lockdown"):
+        (wide,), (narrow,) = (every_drawing.axes[f"{at}{name}.svg"] for at in ("", "narrow/"))
+        assert wide.get_legend() is None and not wide.figure.legends
+        assert not [label for axis, _, label in every_drawing.end_labels if axis is narrow]
+        (legend,) = narrow.figure.legends
+        named = {
+            text.get_text().replace("\n", " "): handle
+            for text, handle in zip(legend.get_texts(), legend.legend_handles, strict=True)
+        }
+        lines = {line.get_label(): line for line in narrow.get_lines() if len(line.get_xdata()) > 2}
+        assert set(named) == {name for name in lines if not name.startswith("_")}
+        for label, handle in named.items():
+            for look in ("get_color", "get_linestyle", "get_marker"):
+                assert getattr(handle, look)() == getattr(lines[label], look)(), (name, label)
+
+
+@pytest.mark.skipif(not EXPECTED_SEVERITY_MODEL_FIGURES, reason="run scripts/severity_model.py")
+def test_each_series_of_the_calibration_chart_stands_at_its_own_prediction(
+    every_drawing: EveryDrawing,
+) -> None:
+    # The chart is read against its diagonal, so a series moved sideways to clear the other would
+    # tell a different story from its table.
+    table = pd.read_csv(TABLES_DIR / "sev_calibration.csv")
+    for name in ("sev1_predicted_observed.svg", "narrow/sev1_predicted_observed.svg"):
+        (axis,) = every_drawing.axes[name]
+        points = [line for line in axis.lines if line.get_linestyle() == "None"]
+        parts = [
+            table[table.estimator == estimator].sort_values("mean_predicted")
+            for estimator in ("model", "road_x_crash_table")
+        ]
+        for markers, intervals, part in zip(points, axis.collections, parts, strict=True):
+            assert markers.get_xydata() == pytest.approx(
+                part[["mean_predicted", "observed"]].to_numpy()
+            )
+            segments = [segment.ravel().tolist() for segment in intervals.get_segments()]
+            for segment, row in zip(segments, part.itertuples(), strict=True):
+                at = row.mean_predicted
+                assert segment == pytest.approx([at, row.observed_low, at, row.observed_high])
+        # Where the two predict alike both show: the table's open ring and wider pale interval lie
+        # around and behind the model's dot and interval.
+        model, rings = points
+        assert model.get_markersize() < rings.get_markersize()
+        assert rings.get_markerfacecolor() == "none"
+        first, second = axis.collections
+        assert first.get_zorder() > second.get_zorder()
+        assert first.get_linewidths()[0] < second.get_linewidths()[0]
+        # A narrow chart's legend belongs to the figure, under its axes.
+        legend = axis.get_legend() or axis.figure.legends[0]
+        names = [text.get_text().replace("\n", " ") for text in legend.get_texts()]
+        assert names == ["the model", "a table by road and crash type"]
+
+
+def test_a_share_chart_draws_every_group_it_does_not_declare_left_out(tmp_path: Path) -> None:
+    rows = [("all", 200), ("a", 100), ("b", 60), ("not recorded", 40), ("tiny", 5)]
+    frame = pd.DataFrame(rows, columns=["level", "n"]).assign(
+        dimension="d", label=lambda f: f.level, share=0.2, ci_low=0.1, ci_high=0.3
+    )
+
+    def draw(frame: pd.DataFrame, **kwargs: object) -> None:
+        microdata_charts._shares(
+            frame, "d", tmp_path / "s.svg", "T", "Share", 0.2, order=["b", "a"], **kwargs
+        )
+
+    # A group of 30 or more that the order omits would vanish without a word in the caption.
+    with pytest.raises(ValueError, match=r"would leave out \['not recorded'\] unsaid"):
+        draw(frame)
+    draw(frame, left_out=("not recorded",))
+    # One of fewer than 30 is left out by the rule that every caption states.
+    draw(frame.assign(n=frame.n.where(frame.level != "not recorded", 29)))
+
+
+@pytest.mark.skipif(
+    not (TABLES_DIR / "bcn_person_severity_share.csv").exists(),
+    reason="run `python scripts/microdata.py analyse` first",
+)
+def test_the_age_chart_says_whom_it_leaves_out(every_drawing: EveryDrawing, mutate) -> None:
+    people = pd.read_csv(TABLES_DIR / "bcn_person_severity_share.csv")
+    bands = people[people.dimension == "age band"].set_index("level")
+    unknown = bands.loc["not recorded"]
+    assert unknown.n >= microdata_charts.MIN_N and unknown.events == 0
+    caption = every_drawing.captions["bcn2_severity_by_age"]
+    assert (
+        f"; the {unknown.n:,} people whose age is not recorded, none of them seriously or fatally "
+        "injured, are left out. Source:"
+    ) in caption
+    assert "groups of fewer than" not in caption  # no band is that small
+    # The people drawn and the people left out add up to the n that the caption prints.
+    (axis,) = every_drawing.axes["bcn2_severity_by_age.svg"]
+    labels = " ".join(label.get_text() for label in axis.get_yticklabels())
+    drawn = [int(n.replace(",", "")) for n in re.findall(r"n=([\d,]+)", labels)]
+    assert len(drawn) == 8
+    assert caption.endswith(f"n = {sum(drawn) + int(unknown.n):,} people.")
+    captions: dict[str, str] = {}
+
+    def ages(level: str, column: str, value: object):
+        def change(frame: pd.DataFrame) -> pd.DataFrame:
+            frame.loc[(frame.dimension == "age band") & (frame.level == level), column] = value
+            return frame
+
+        return change
+
+    # The clause follows the table, and a band that the chart does not know stops the build.
+    mutate("bcn_person_severity_share", ages("not recorded", "events", 2))
+    microdata_charts.barcelona_figures(every_drawing.folder / "narrow", captions)
+    assert "not recorded, 2 of them seriously" in captions["bcn2_severity_by_age"]
+    mutate("bcn_person_severity_share", ages("not recorded", "level", "over 100"))
+    with pytest.raises(ValueError, match="bcn2: an age band is new, missing or too small"):
+        microdata_charts.barcelona_figures(every_drawing.folder / "narrow", captions)
+
+
+def test_the_regional_charts_say_what_they_draw(every_drawing: EveryDrawing) -> None:
+    captions, axes = every_drawing.captions, every_drawing.axes
+    # The intervals of the regional shares take each crash or person as independent.
+    shares = [name for name in captions if re.match(r"(cat|bcn)\d_", name)]
+    assert len(shares) == 7
+    for name in shares:
+        assert "with 95% intervals that allow for chance only" in captions[name], name
+    # The source's crash type is a collision with an object without the vehicle first leaving the
+    # road, which does not say that the object stood on it.
+    for name in ("cat4_fatal_by_crash_type.svg", "narrow/cat4_fatal_by_crash_type.svg"):
+        labels = [" ".join(label.get_text().split()) for label in axes[name][0].get_yticklabels()]
+        assert sum(label.startswith("hit an object, no run-off (n=") for label in labels) == 1
+        assert not any("object on the road" in label for label in labels)
+    titles = json.loads((every_drawing.folder / "titles.json").read_text(encoding="utf-8"))
+    # One held-out year and five held-out places; the licence's own July and fourteen others.
+    tests = pd.read_csv(TABLES_DIR / "sev_tests.csv")
+    assert tests.experiment.str.contains("temporal").sum() == 1 < len(tests) - 1
+    assert titles["sev2_held_out"] == (
+        "The Catalan severity model on a held-out year and held-out places"
+    )
+    assert titles["p2_july_placebos"] == (
+        "The July break estimated at July 2006 and at the Julys the licence cannot explain"
+    )
 
 
 @pytest.mark.skipif(not _TABLES_PRESENT, reason="run `python scripts/analyse.py tables` first")

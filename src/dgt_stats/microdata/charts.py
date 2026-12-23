@@ -20,6 +20,10 @@ from dgt_stats.paths import TABLES_DIR
 MIN_N = 30
 CAT_SOURCE = f"{SCT_CITATION}, crashes with a death or serious injury"
 BCN_SOURCE = "Ajuntament de Barcelona, Guàrdia Urbana crash records"
+# The intervals of the regional shares are Wilson's: they take each crash or person as independent.
+CHANCE_ONLY = "with 95% intervals that allow for chance only"
+# Barcelona's age band of the people whose age is not recorded.
+NO_AGE = "not recorded"
 
 # Barcelona road users as the person table names them (role and vehicle type), where English has
 # a natural word; the other labels are shown as recorded. The regional page uses the same map.
@@ -34,7 +38,7 @@ ROAD_USER_LABELS = {
 # Catalan category labels shortened for the charts, so the label column leaves room for the data.
 CAT_SHORT_LABELS = {
     "other unit": "other",
-    "hit an object without leaving the road": "hit an object on the road",
+    "hit an object without leaving the road": "hit an object, no run-off",
 }
 
 
@@ -79,12 +83,18 @@ def _shares(
     order: list[str] | None = None,
     xlim: tuple[float, float] | None = None,
     groups: dict[str, str] | None = None,
+    left_out: tuple[str, ...] = (),
 ) -> Path:
     """One chart of fatal or severe shares by the levels of ``dimension``. ``order`` fixes the
-    rows (first at the top) and ``groups`` heads blocks of them, by level."""
+    rows (first at the top) and ``groups`` heads blocks of them, by level. ``left_out`` names the
+    levels that ``order`` omits on purpose, which the chart's caption must state: another level of
+    ``MIN_N`` records or more that it omits stops the build."""
     # The overall share is the dotted reference line, not a row of its own.
     block = _labelled(frame[(frame.dimension == dimension) & (frame.level != "all")])
     if order:
+        undrawn = set(block.level) - set(order) - set(left_out)
+        if undrawn:
+            raise ValueError(f"{path.stem}: the chart would leave out {sorted(undrawn)} unsaid")
         block = block.set_index("level").reindex([o for o in order if o in set(block.level)])
         block = block.reset_index()
     if groups:
@@ -217,15 +227,15 @@ def catalonia_figures(figures_dir: Path, captions: dict[str, str]) -> None:
             continue
         captions[name] = _caption(
             f"Fatal crashes as a share of crashes with a death or serious injury, by {by}, "
-            f"Catalonia, {period}, with 95% intervals; groups of fewer than {MIN_N} crashes "
+            f"Catalonia, {period}, {CHANCE_ONLY}; groups of fewer than {MIN_N} crashes "
             f"are left out{notes.get(name, '')}",
             CAT_SOURCE,
             n,
         )
     # Figure 1 has two periods, so its caption names both and says what the dotted line is.
     captions["cat1_fatal_by_road"] = _caption(
-        "Fatal crashes as a share of crashes with a death or serious injury, Catalonia, with 95% "
-        f"intervals: by zone in {period}, and by road type in {road_years}, the years in which "
+        "Fatal crashes as a share of crashes with a death or serious injury, Catalonia, "
+        f"{CHANCE_ONLY}: by zone in {period}, and by road type in {road_years}, the years in which "
         "the file codes motorways and dual carriageways as such (in the other years it codes "
         "nearly every crash on them as a crash on a conventional road). The dotted line is the "
         f"share of all crashes in {period} ({base:.1%}; {coded_share:.1%} in {road_years}); "
@@ -244,11 +254,11 @@ def barcelona_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     base = float(road_users.events.sum() / road_users.n.sum())
     n = f"{int(road_users.n.sum()):,} people"
 
-    def people_caption(by: str) -> str:
+    def people_caption(by: str, left_out: str) -> str:
         return _caption(
             "People seriously or fatally injured as a share of the people in recorded crashes "
-            f"with a recorded injury outcome, by {by}, Barcelona, {year}, with 95% intervals; "
-            f"groups of fewer than {MIN_N} people are left out",
+            f"with a recorded injury outcome, by {by}, Barcelona, {year}, {CHANCE_ONLY}; "
+            f"{left_out}",
             BCN_SOURCE,
             n,
         )
@@ -261,8 +271,14 @@ def barcelona_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         "Share of people in recorded crashes",
         base,
     )
-    captions["bcn1_severity_by_road_user"] = people_caption("road-user role and vehicle type")
+    captions["bcn1_severity_by_road_user"] = people_caption(
+        "road-user role and vehicle type",
+        f"groups of fewer than {MIN_N} people are left out",
+    )
     ages = ["0-15", "16-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75+"]
+    bands = people[people.dimension == "age band"].set_index("level")
+    if set(bands.index) != {*ages, NO_AGE} or bands.loc[ages, "n"].min() < MIN_N:
+        raise ValueError("bcn2: an age band is new, missing or too small to draw")
     _shares(
         people,
         "age band",
@@ -272,8 +288,15 @@ def barcelona_figures(figures_dir: Path, captions: dict[str, str]) -> None:
         base,
         keep_order=True,
         order=ages,
+        left_out=(NO_AGE,),
     )
-    captions["bcn2_severity_by_age"] = people_caption("age band")
+    no_age = bands.loc[NO_AGE]
+    injured = f"{int(no_age.events)}" if no_age.events else "none"
+    captions["bcn2_severity_by_age"] = people_caption(
+        "age band",
+        f"the {int(no_age.n):,} people whose age is not recorded, {injured} of them seriously or "
+        "fatally injured, are left out",
+    )
     crashes = table("bcn_crash_severity_share")
     crash_base = crashes[(crashes.dimension == "cause recorded") & (crashes.level == "all")]
     # One crash type far above the rest is written out at the axis end, so that the scale is set
@@ -293,7 +316,7 @@ def barcelona_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     )
     captions["bcn4_crash_severity_by_type"] = _caption(
         "Crashes with at least one death or serious injury as a share of recorded crashes, by "
-        f"crash type, Barcelona, {year}, with 95% intervals; types of fewer than {MIN_N} "
+        f"crash type, Barcelona, {year}, {CHANCE_ONLY}; types of fewer than {MIN_N} "
         "crashes are left out",
         BCN_SOURCE,
         f"{int(crash_base.n.iloc[0]):,} crashes",
@@ -307,8 +330,8 @@ TEST_LABELS = {
 
 
 def severity_test_figure(figures_dir: Path, captions: dict[str, str]) -> None:
-    """The Catalan severity model's ROC-AUC on years and places left out of its fitting, beside
-    the same model fitted and cross-validated in the test population."""
+    """The Catalan severity model's ROC-AUC on the last year and on places, each left out of its
+    fitting, beside the same model fitted and cross-validated in the test population."""
     tests = table("sev_tests")
     last = tests.experiment.str.extract(r"test (\d{4})$")[0]
     label = tests.experiment.map(TEST_LABELS)
@@ -338,7 +361,7 @@ def severity_test_figure(figures_dir: Path, captions: dict[str, str]) -> None:
         "low",
         "high",
         figures_dir / "sev2_held_out.svg",
-        "The Catalan severity model on held-out years and places",
+        "The Catalan severity model on a held-out year and held-out places",
         xlabel="ROC-AUC on the held-out crashes",
         reference=0.5,
         reference_label="chance",

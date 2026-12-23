@@ -511,8 +511,8 @@ def page_policy(captions: dict[str, str]) -> str:
         f"{f.licence_date}, two projections without the change: "
         f"{f.projection['bend'][0].lower()}{f.projection['bend'][1:]} (dashed) and "
         f"{f.projection['shift'][0].lower()}{f.projection['shift'][1:]} (dotted). Deaths drop "
-        "below both at the change; afterwards they run close to the dashed projection and below "
-        "the dotted one.",
+        "below both at the change; afterwards they run, on average, close to the dashed "
+        "projection and below the dotted one.",
         captions,
     )
 

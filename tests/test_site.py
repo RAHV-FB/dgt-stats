@@ -1496,6 +1496,15 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     def shortfalls(values: pd.Series) -> str:
         return f"{abs(values.max()) * 100:.0f}% to {abs(values.min()) * 100:.0f}%"
 
+    # The later months lie close to the dashed projection and below the dotted one on average only,
+    # so the chart's alternative text says so: some months lie well off the first or above the second.
+    later = after.iloc[2:]
+    assert (later.deaths > later.counterfactual_shift).any()
+    assert (later.deaths / later.counterfactual_bend - 1).abs().max() > 0.1
+    assert (
+        "Deaths drop below both at the change; afterwards they run, on average, close to the "
+        "dashed projection and below the dotted one."
+    ) in text
     together, july_alone, august = gaps(after.iloc[:2]), gaps(after.iloc[:1]), gaps(after.iloc[1:2])
     assert shortfalls(july_alone) == "7% to 13%"
     assert (
