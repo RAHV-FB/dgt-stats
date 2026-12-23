@@ -1575,8 +1575,54 @@ def test_the_driver_age_method_describes_the_transfer_to_spain() -> None:
     says("Madrid's men aged 75 and over drive about half as far as those aged 65-74")
     assert 90 <= women.drivers_75_plus <= 110 and women.ratio_low < 1 < women.ratio_high
     says("rests on about a hundred drivers aged 75 and over and its 95% interval includes 1")
-    splits = _table("risk_older_split").assumption.nunique()
-    says(f"{WORDS[splits - 1].capitalize()} other splits are tried (`risk_older_split`)")
+    older = _table("risk_older_split")
+    says(f"{WORDS[older.assumption.nunique() - 1].capitalize()} other splits are tried")
+    # Equal kilometres per licence holder move driving from 65-74 to 75 and over, as their total is
+    # fixed: the lowest of the splits' ratios at one is the highest at the other.
+    for group, end in (("75+", "idxmin"), ("65-74", "idxmax")):
+        ratios = older[older.group == group].pivot(
+            index="profile", columns="assumption", values="ratio_to_45_64"
+        )
+        assert set(getattr(ratios, end)(axis=1)) == {national.EQUAL_SPLIT}
+    says(
+        "equal kilometres per licence holder at both ages give the lowest ratio at 75 and over and "
+        "the highest at 65-74"
+    )
+
+
+def test_the_driver_age_method_says_where_the_two_surveys_disagree_most() -> None:
+    says = partial(_quotes, DRIVER_AGE)
+    shares = _table("risk_national_shares").pivot(
+        index="group", columns="method", values="share_of_km"
+    )
+    barcelona_area, madrid = shares[national.BARCELONA_METHOD], shares[national.MADRID_METHOD]
+    # Relative to the size of the share, at 65 and over; in points of share, at 30-44.
+    assert (barcelona_area / madrid).map(math.log).abs().idxmax() == "65+"
+    assert (barcelona_area - madrid).abs().idxmax() == "30-44"
+    says(
+        "the two disagree most, relative to the size of the share, at 65 and over ({}% of the "
+        "kilometres against {}%), so the central estimate takes the average of the two shares",
+        *(100 * float(survey["65+"]) for survey in (barcelona_area, madrid)),
+    )
+
+
+def test_the_driver_age_method_reads_men_against_women_at_every_age() -> None:
+    says = partial(_quotes, DRIVER_AGE)
+    table = _table("risk_sex_per_km_by_age")
+    table = table[(table.measure == "involved per km") & (table.group != national.ADULT)]
+    central = table[table.profile == national.CENTRAL_METHOD].set_index("group")
+    assert list(central.index) == ["18-29", "30-44", "45-64", "65+"]
+    assert central.ratio_low["18-29"] > 1 and (central.ratio_high[["30-44", "45-64"]] < 1).all()
+    assert central.ratio_low["65+"] < 1 < central.ratio_high["65+"]
+    assert ((central.range_low < 1) & (central.range_high > 1)).all()
+    says(
+        "By age, the central estimate puts men aged 18-29 above women per kilometre and men aged "
+        "30-64 below them, and its interval at 65 and over includes 1. At every one of these ages "
+        "the regional profiles lie on both sides of 1"
+    )
+    below = table[(table.group == "18-29") & (table.ratio_men_to_women < 1)]
+    assert list(below.profile) == ["C: EMEF, Barcelona city"]
+    says("(at 18-29, only Barcelona city's lies below it)")
 
 
 def test_the_range_at_75_and_over_rests_on_the_profile_the_document_names() -> None:

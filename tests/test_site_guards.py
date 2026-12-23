@@ -1327,6 +1327,12 @@ def _all_years(group: str, measure: str, column: str, value: object) -> TableCha
     return set_rows("q6_ratios_by_year", rows, column, value)
 
 
+def _own_kilometres(group: str, year: int, column: str, value: float) -> TableChange:
+    """A ratio to cars of involvement in fatal crashes on that year's own kilometres."""
+    rows = {"group": group, "measure": "fatal_involvement", "year": year}
+    return set_rows("q6_ratios_by_exercise", rows, column, value)
+
+
 def _vehicle(group: str, column: str, value: object) -> TableChange:
     return set_rows("q6_summary_2022", {"group": group}, column, value)
 
@@ -1369,6 +1375,21 @@ VEHICLES: list[Case] = [
         vehicles._facts,
         [_to_cars("heavy_truck", "fatal_involvement", "2021", "ratio_per_bn_km", 9.0)],
         "the year compared here gave heavy trucks their highest ratios to cars",
+    ),
+    (
+        vehicles._facts,
+        [_to_cars("heavy_truck", "fatal_involvement", "2021", "ratio_per_100k_vehicles", 12.0)],
+        "the year compared here gave heavy trucks their highest ratios to cars",
+    ),
+    (
+        vehicles._facts,
+        [_all_years("heavy_truck", "fatal_involvement", "ratio_per_100k_vehicles", 10.9)],
+        "heavy trucks' ratios to cars are higher in the year compared here than pooled",
+    ),
+    (
+        vehicles._facts,
+        [_all_years("heavy_truck", "injury_involvement", "ratio_per_bn_km", 0.3)],
+        "the heavy truck's fatal share against a car's is higher in the year compared here than",
     ),
     (
         vehicles._facts,
@@ -1431,15 +1452,22 @@ VEHICLES: list[Case] = [
     ),
     (
         vehicles._facts,
-        [
-            set_rows(
-                "q6_ratios_by_exercise",
-                {"group": "motorcycle", "measure": "fatal_involvement", "year": 2025},
-                "ratio_per_bn_km",
-                11.0,
-            )
-        ],
+        [_own_kilometres("motorcycle", 2025, "ratio_per_bn_km", 11.0)],
         "the exercises made by another method give motorcycles more kilometres per car kilometre",
+    ),
+    # The heading of that section speaks for every year, 2023 included.
+    (
+        vehicles._facts,
+        [_own_kilometres("motorcycle", 2023, "ratio_per_bn_km_low", 4.0)],
+        "on each year's own kilometres motorcycles' ratio to cars lies far above one in every",
+    ),
+    (
+        vehicles._facts,
+        [
+            _own_kilometres("motorcycle", year, "ratio_per_bn_km", 9.6 + (year == 2022) / 2)
+            for year in (2022, 2023, 2024, 2025)
+        ],
+        "its lowest and highest are two different whole numbers",
     ),
     (
         vehicles._facts,

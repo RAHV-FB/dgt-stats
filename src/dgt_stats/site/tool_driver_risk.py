@@ -5,8 +5,8 @@ them, compared with another group. Population: drivers of private cars in Spain 
 ride-hailing cars excluded). Unit: the driver involved in an injury crash.
 
 Two kinds of result are kept apart. Rates per licence holder and deaths per 1,000 drivers
-involved are observed: counts of drivers in DGT's crash records over licence holders or over the
-drivers involved, with 95% intervals for chance in the counts alone. Rates per kilometre are
+involved are observed: counts of drivers in DGT's statistical tables over licence holders or over
+the drivers involved, with 95% intervals for chance in the counts alone. Rates per kilometre are
 estimates: DGT records no distance by the driver's age, so the kilometres come from travel
 surveys (the average of the Barcelona and Madrid age profiles). Each is shown as the drivers page
 shows it (``risk_national_ranges``, formatted by :func:`dgt_stats.site.numbers.per_km_ratio`):
@@ -64,7 +64,7 @@ PROFILE_GROUPS = ("18-29", "30-44", "45-64", "65+")
 ADULT_LABEL = "18 and over"
 # The age groups whose ratio of men to women per km the tool's text reads, and so the ones its
 # chart draws, by measure: of deaths per km it reads the ratio at 18 and over alone.
-SEX_AGES = {"involved_per_km": ("18-29", "30-44", "45-64"), "killed_per_km": ()}
+SEX_AGES = {"involved_per_km": PROFILE_GROUPS, "killed_per_km": ()}
 # The groups whose kilometres split the 65-and-over kilometres at 75 as the Madrid survey does.
 SPLIT_GROUPS = ("65-74", "75+")
 # Groups made of others: 65 and over is the drivers aged 65-74 and 75 and over together.
@@ -529,23 +529,33 @@ def _sex_per_km(by_age: pd.DataFrame, measure_id: str) -> dict[str, object]:
 
 def _sex_by_age(ages: dict[str, dict[str, object]]) -> str:
     """What the tool says by age beside the ratio at 18 and over: the central estimate puts men
-    above women at 18-29 and below them at 30-44 and 45-64, but at every age the range across the
-    regional profiles includes 1, so no age shows a difference on every profile."""
-    young, *middle = ages.values()
+    above women at 18-29 and below them at 30-44 and 45-64, and its interval at 65 and over
+    includes 1; at every age the range across the regional profiles includes 1, so no age shows a
+    difference on every profile."""
+    young, *middle, older = ages.values()
     _check(
-        all(shown["verdict"] == UNSETTLED for shown in ages.values())
+        tuple(ages) == PROFILE_GROUPS
         and young["side"] == ABOVE
         and all(shown["side"] == BELOW for shown in middle),
-        "men aged 18-29 lie above women and men aged 30-64 below them on the central estimate "
-        "only, every age's range across the regional profiles including 1",
+        "men aged 18-29 lie above women and men aged 30-64 below them on the central estimate",
     )
+    _check(
+        older["side"] == INCLUDES,
+        "the interval of men against women at 65 and over includes 1 on the central estimate",
+    )
+    _check(
+        all(float(shown["range_low"]) < 1 < float(shown["range_high"]) for shown in ages.values()),
+        "every age's range across the regional profiles includes 1 for men against women",
+    )
+    spans = [f"{shown['range']} at {AGE_LABELS[group]}" for group, shown in ages.items()]
     return (
         f"By age, the central estimate puts men above women at 18–29, at {young['shown']} times "
         f"their rate per kilometre (95% sampling interval {young['interval']}), and below them at "
         f"30–44 and 45–64, at {middle[0]['shown']} and {middle[1]['shown']} times "
-        f"({middle[0]['interval']} and {middle[1]['interval']}), but every age's range across the "
-        f"regional profiles includes 1: {young['range']}, {middle[0]['range']} and "
-        f"{middle[1]['range']}."
+        f"({middle[0]['interval']} and {middle[1]['interval']}). At 65 and over it is "
+        f"{older['shown']} times, with an interval that includes 1 ({older['interval']}). Every "
+        f"age's range across the regional profiles includes 1: {', '.join(spans[:-1])} and "
+        f"{spans[-1]}."
     )
 
 

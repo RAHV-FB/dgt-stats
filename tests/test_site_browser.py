@@ -935,6 +935,74 @@ def test_the_crash_explorer_gives_not_recorded_its_noun(explorer) -> None:
     assert scope == f"Spain, each road type, crash type not recorded, {first}–{last}."
 
 
+def test_the_crash_explorer_names_the_crash_type_in_full_beside_its_shorter_menu(explorer) -> None:
+    # The menu shortens one type to fit its closed list; the result, its table and its chart keep
+    # the name that every other page uses.
+    data = _explorer_data()
+    (full, short), *others = [
+        (name, shown)
+        for name, shown in zip(data["types"], data["typeMenu"], strict=True)
+        if name != shown
+    ]
+    assert not others
+    first, last = data["years"][0], data["years"][-1]
+    _show(explorer, data, type=full)
+    chosen = "e => e.options[e.selectedIndex].text"
+    assert explorer.eval_on_selector('[name="type"]', chosen) == short
+    scope = f"Spain, all road types, {full.lower()}, {first}–{last}"
+    assert explorer.text_content("[data-scope]") == f"{scope}."
+    assert explorer.text_content("[data-table] caption").endswith(scope)
+    explorer.select_option('[name="by"]', "type")
+    assert full in [row[0] for row in _explorer_rows(explorer)]
+    drawn = explorer.text_content("[data-chart]")
+    assert full in drawn and short not in drawn
+
+
+def test_the_crash_explorer_gives_a_count_of_one_in_the_singular(explorer) -> None:
+    import pandas as pd
+
+    table = pd.read_csv(CRASH_TABLE, keep_default_na=False)
+    data = _explorer_data()
+    first, last = data["years"][0], data["years"][-1]
+    counts = table.groupby(["community", "crash_type"])[CRASH_COUNTS].sum()
+    users = dict(zip(CRASH_COUNTS[3:-1], data["users"], strict=True))
+    one_user = next(column for column in users if (counts[column] == 1).any())
+    cases = [
+        ("crashes", "injury_crashes", "1 injury crash", {}),
+        ("fatal", "fatal_crashes", "1 fatal crash", {}),
+        ("deaths", "deaths_30d", "1 death within 30 days", {}),
+        (
+            "user",
+            one_user,
+            f"1 death within 30 days: {users[one_user].lower()}",
+            {"user": users[one_user]},
+        ),
+    ]
+    for outcome, column, headline, extra in cases:
+        region, kind = counts.index[counts[column] == 1][0]
+        _show(explorer, data, region=region, type=kind, outcome=outcome, **extra)
+        assert explorer.text_content("[data-headline]") == headline, (outcome, region, kind)
+        # Screen readers hear the same words from the status line.
+        explorer.locator("[data-status]", has_text=f"{headline}. ").wait_for(state="attached")
+        # The table under it lists many counts of the outcome, so its heading stays in the plural.
+        caption = explorer.text_content("[data-table] caption")
+        assert re.match(r"Injury crashes|Fatal crashes|Deaths within 30 days", caption), caption
+    # The injury crashes a share is of are counted under it.
+    region, kind = counts.index[counts.injury_crashes == 1][0]
+    _show(explorer, data, region=region, type=kind, outcome="fatal_share")
+    assert explorer.text_content("[data-scope]") == (
+        f"{region}, all road types, {kind.lower()}, {first}–{last}; 1 injury crash."
+        if kind != "Not recorded"
+        else f"{region}, all road types, crash type not recorded, {first}–{last}; 1 injury crash."
+    )
+    assert "fatal crashes per 100 injury crashes" in explorer.text_content("[data-headline]")
+    # A larger count keeps the plural.
+    region, kind = counts.index[counts.fatal_crashes > 1][0]
+    _show(explorer, data, region=region, type=kind, outcome="fatal")
+    several = int(counts.fatal_crashes.loc[(region, kind)])
+    assert explorer.text_content("[data-headline]") == f"{several:,} fatal crashes"
+
+
 def test_the_crash_explorer_names_the_records_with_placeholders_it_counts(explorer) -> None:
     import pandas as pd
 

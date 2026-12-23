@@ -21,7 +21,12 @@ import pandas as pd
 
 from dgt_stats.io_exposure import KM_SERIES_CATEGORIES, KM_TABLE_5_UNIT
 from dgt_stats.rates import rate_ratio
-from dgt_stats.risk_trends import KM_LATER_EXERCISES, NORMAL_QUANTILE, t_quantile
+from dgt_stats.risk_trends import (
+    KM_LATER_EXERCISES,
+    KM_REPORT_2023_URL,
+    NORMAL_QUANTILE,
+    t_quantile,
+)
 from dgt_stats.site.components import (
     _change,
     _fmt_int,
@@ -30,6 +35,7 @@ from dgt_stats.site.components import (
     downloads,
     esc,
     figure,
+    figure_ref,
     limitation,
     read_table,
     render_page,
@@ -67,9 +73,15 @@ def _label(text: object) -> str:
     return str(text).replace(" kg", NBSP + "kg")
 
 
+def _ends(row: pd.Series) -> str:
+    """The two ends of the 95% interval of a ratio to cars per kilometre, to the precision of
+    ``_x``."""
+    return f"{row.ratio_per_bn_km_low:.1f}–{row.ratio_per_bn_km_high:.1f}"
+
+
 def _interval(row: pd.Series) -> str:
-    """The 95% interval of a ratio to cars per kilometre, to the precision of ``_x``."""
-    return f"95% interval {row.ratio_per_bn_km_low:.1f}–{row.ratio_per_bn_km_high:.1f}"
+    """The 95% interval of a ratio to cars per kilometre, named."""
+    return f"95% interval {_ends(row)}"
 
 
 def _or(items: list[str]) -> str:
@@ -87,9 +99,7 @@ def _ranked(rates: pd.DataFrame, count: int, sentence: bool = True) -> str:
 
 def _with_interval(row: pd.Series) -> str:
     """A ratio to cars per kilometre with its 95% interval in brackets, for a table cell."""
-    return (
-        f"{row.ratio_per_bn_km:.1f} ({row.ratio_per_bn_km_low:.1f}–{row.ratio_per_bn_km_high:.1f})"
-    )
+    return f"{row.ratio_per_bn_km:.1f} ({_ends(row)})"
 
 
 def _change_interval(row: pd.Series) -> str:
@@ -182,6 +192,7 @@ def _facts() -> SimpleNamespace:
 
     truck_fatal = ratios("heavy_truck", "fatal_involvement")
     truck_years = truck_fatal.loc[~truck_fatal.pooled, "ratio_per_bn_km"]
+    truck_years_per_vehicle = truck_fatal.loc[~truck_fatal.pooled, "ratio_per_100k_vehicles"]
     n_years = len(truck_years)
     # The intervals over all the years: Poisson, widened by the dispersion, with Student's t on
     # the dispersion's degrees of freedom, since it is estimated from those few years.
@@ -210,6 +221,7 @@ def _facts() -> SimpleNamespace:
     )
     bike_fatal = ratios("motorcycle", "fatal_involvement")
     bike_years = bike_fatal.loc[~bike_fatal.pooled, "ratio_per_bn_km"]
+    bike_this_year = bike_fatal.loc[str(year)]
     # The share of each type's fleet, and of its kilometres, in vehicles 15 or more years old.
     by_age = read_table("q6_km_by_age_2022")
     old = by_age.age_band.str.extract(r"^(\d+)", expand=False).astype(int) >= OLD_AGE
@@ -232,6 +244,11 @@ def _facts() -> SimpleNamespace:
 
     bike_own, truck_own = own_km("motorcycle"), own_km("heavy_truck")
     exercise_years = [int(y) for y in bike_own.index]
+    # The lowest and the highest of every year's ratio in whole numbers, for the section's heading.
+    bike_own_ends = [
+        round(float(end))
+        for end in (bike_own.ratio_per_bn_km.min(), bike_own.ratio_per_bn_km.max())
+    ]
     # The release whose table 5 gives every exercise's kilometres.
     releases = {int(r) for r in by_exercise.release.unique()}
     release = min(releases)
@@ -315,11 +332,17 @@ def _facts() -> SimpleNamespace:
             )
         ),
         "the year compared here gave heavy trucks their highest ratios to cars of the years in "
-        "the tables": truck_years.idxmax() == str(year)
-        and bool((truck_years.drop(str(year)) < truck_years[str(year)]).all()),
+        "the tables, per vehicle and per kilometre": all(
+            bool((ratio_by_year.drop(str(year)) < ratio_by_year[str(year)]).all())
+            for ratio_by_year in (truck_years, truck_years_per_vehicle)
+        ),
         "pooled over the years, heavy trucks still exceed cars both ways, by less per kilometre, "
         "clearly": float(truck_pooled.ratio_per_100k_vehicles) > float(truck_pooled.ratio_per_bn_km)
         and float(truck_pooled.ratio_per_bn_km_low) > 1,
+        "heavy trucks' ratios to cars are higher in the year compared here than pooled over the "
+        "years, per vehicle and per kilometre": per_vehicle
+        > float(truck_pooled.ratio_per_100k_vehicles)
+        and per_km > float(truck_pooled.ratio_per_bn_km),
         "the intervals over the years are the Poisson ones widened by the dispersion, floored at "
         "1, with Student's t on its degrees of freedom, the years less one": bool(
             (pooled_rows.df == n_years - 1).all()
@@ -361,10 +384,10 @@ def _facts() -> SimpleNamespace:
         ),
         "the ratio of the rates of occupants killed over the years cannot put buses and cars in "
         "order": float(bus_pooled.ratio_per_bn_km_low) < 1 < float(bus_pooled.ratio_per_bn_km_high),
-        "the heavy truck's fatal share against a car's is highest in the year compared here and "
-        "still a severity excess over the years": truck_fatal_shares.drop(span).idxmax()
-        == str(year)
-        and float(truck_fatal_shares[span]) > 2,
+        "the heavy truck's fatal share against a car's is higher in the year compared here than "
+        "over the years, and still a severity excess over them": truck_fatal_share
+        > float(truck_fatal_shares[span])
+        > 2,
         "motorcycles are in fatal crashes far more often per kilometre than cars in every year": (
             float(bike_years.min()) > 5
         ),
@@ -452,6 +475,11 @@ def _facts() -> SimpleNamespace:
         "lower than in the year compared here, and still far above one": max(bike_other_own)
         < bike_per_km
         and float(bike_own.loc[other_years, "ratio_per_bn_km_low"].min()) > 5,
+        "on each year's own kilometres motorcycles' ratio to cars lies far above one in every "
+        "year DGT estimated, and its lowest and highest are two different whole numbers": bool(
+            (bike_own.ratio_per_bn_km_low > 5).all()
+        )
+        and bike_own_ends[0] < bike_own_ends[1],
         "the latest exercise changed the models' variables of every vehicle type but cars": (
             str(bike_own.loc[other_years[-1], "method"]).find("every category but cars") > 0
         ),
@@ -476,34 +504,36 @@ def page_vehicles(captions: dict[str, str]) -> str:
 
     pooled = f.truck_pooled
     body = summary(
-        f"In {year} a heavy truck ({_label(f.truck_class)}) was involved in a fatal crash "
-        f"{_x(f.per_vehicle)} as often as a car per vehicle on the road, but {_x(f.per_km)} per "
-        f"kilometre ({_interval(f.truck_this_year)}), as it is driven {_x(f.truck_distance)} as "
-        f"far. These were the highest ratios of {f.first_year}–{f.last_year}. Per kilometre, "
-        f"motorcycles had the highest rate, {_x(f.bike_per_km)} a car's, mostly because they are "
-        "in more crashes; heavy trucks are in fewer, but more of them are fatal, and most of "
-        "those killed were outside the truck."
+        f"Per kilometre in {year}, motorcycles were in fatal crashes {_x(f.bike_per_km)} as often "
+        f"as cars ({_interval(f.bike_this_year)}), mostly because they are in more crashes. Heavy "
+        f"trucks ({_label(f.truck_class)}) had {_x(f.per_km)} a car's rate "
+        f"({_ends(f.truck_this_year)}): they are in fewer crashes, but more of them are fatal, and "
+        "most of those killed were outside the truck. Per vehicle, buses and heavy trucks had the "
+        f"highest rates, a truck's {_x(f.per_vehicle)} a car's, partly because it is driven "
+        f"{_x(f.truck_distance)} as far. The trucks' ratios were their highest of "
+        f"{f.first_year}–{f.last_year}."
     )
 
     body += '<h2 id="ranking">The ranking depends on the denominator</h2>'
     body += (
-        "<p>Per vehicle on the road, buses and heavy trucks have the highest rates of "
-        "involvement in fatal crashes. Heavy trucks' ratios to cars were at their highest of "
-        f"{f.first_year}–{f.last_year} in {year}: with each year's crashes set against the {year} "
-        f"fleet and kilometres, the {WORDS[f.n_years]} years together give "
-        f"{_x(pooled.ratio_per_100k_vehicles)} per vehicle and {_x(pooled.ratio_per_bn_km)} per "
-        f"kilometre ({_interval(pooled)}).</p>"
-        "<p>Per kilometre, motorcycles have the highest rate: a motorcycle is driven "
-        f"{_fmt_int(f.bike.km_per_vehicle)} km a year against a car's "
-        f"{_fmt_int(car.km_per_vehicle)}, so its rate rises from {_x(f.bike_per_vehicle)} a "
-        f"car's per vehicle to {_x(f.bike_per_km)} per kilometre, and its 95% interval is clear "
-        "of every other type's. Against the same kilometres, the crashes of each year from "
-        f"{f.first_year} to {f.last_year} give it {f.bike_years.min():.1f} to "
-        f"{f.bike_years.max():.1f} times a car's rate. A study of Spain's provinces found higher "
-        "fuel prices going with fewer car crashes and more motorcycle crashes, consistent with, "
-        f"though not proof of, a shift of travel between the two ({_fuel_price_study()}), so a "
-        "change in this ratio from one year to the next can reflect the mix of travel as well as "
-        "risk. Mopeds and buses have the next highest estimates, but these "
+        "<p>Per vehicle on the road, buses and heavy trucks had the highest rates of "
+        f"involvement in fatal crashes in {year} (Figure {figure_ref('v1_per_vehicle_vs_per_km')}"
+        f"). Over {f.first_year}–{f.last_year} heavy trucks' ratios to cars were lower than in "
+        f"{year}: with each year's crashes set against the {year} fleet and kilometres, the "
+        f"{WORDS[f.n_years]} years together give {_x(pooled.ratio_per_100k_vehicles)} per vehicle "
+        f"and {_x(pooled.ratio_per_bn_km)} per kilometre ({_interval(pooled)}).</p>"
+        "<p>Per kilometre, motorcycles had the highest rate, and its 95% interval is clear of "
+        f"every other type's. A motorcycle is driven {_fmt_int(f.bike.km_per_vehicle)} km a year "
+        f"against a car's {_fmt_int(car.km_per_vehicle)}, so its rate rises from "
+        f"{_x(f.bike_per_vehicle)} a car's per vehicle to {_x(f.bike_per_km)} per kilometre. "
+        f"Against the same kilometres, the crashes of each year from {f.first_year} to "
+        f"{f.last_year} give it {f.bike_years.min():.1f} to {f.bike_years.max():.1f} times a car's "
+        "rate.</p>"
+        "<p>A study of Spain's provinces found higher fuel prices going with fewer car crashes "
+        "and more motorcycle crashes, consistent with, though not proof of, a shift of travel "
+        f"between the two ({_fuel_price_study()}), so a change in motorcycles' ratio to cars from "
+        "one year to the next can reflect the mix of travel as well as risk.</p>"
+        "<p>Mopeds and buses have the next highest estimates, but these "
         f"rest on few vehicles in fatal crashes ({_fmt_int(f.next_two['moped'])} and "
         f"{_fmt_int(f.next_two['bus'])}): the rate for {str(f.order.label[f.second]).lower()} is "
         f"{f.next_ratio:.1f} times that for {str(f.order.label[f.third]).lower()} (95% interval "
@@ -520,10 +550,12 @@ def page_vehicles(captions: dict[str, str]) -> str:
     )
 
     order = f.order
-    body += '<h2 id="frequency-severity">Frequency for motorcycles, severity for heavy trucks</h2>'
     body += (
+        '<h2 id="frequency-severity">Per kilometre, motorcycles crash more often than cars; heavy '
+        "trucks' crashes are more often fatal</h2>"
         "<p>Involvement in fatal crashes per kilometre is the product of two parts: involvement "
-        "in injury crashes per kilometre, and the share of those crashes that were fatal.</p>"
+        "in injury crashes per kilometre, and the share of those crashes that were fatal (the "
+        "table below).</p>"
     )
     body += table(
         pd.DataFrame(
@@ -541,21 +573,20 @@ def page_vehicles(captions: dict[str, str]) -> str:
         },
     )
     body += (
-        f"<p>Motorcycles are involved in {_x(f.bike_crashes)} as many injury crashes per "
-        "kilometre as cars, and the share of those crashes that are fatal is "
-        f"{_x(f.bike_fatal_share)} a car's: their excess is mostly one of frequency. Heavy trucks "
-        f"are in fewer injury crashes per kilometre than cars ({_x(f.truck_crashes)} a car's "
-        f"rate), but the share that are fatal is {_x(f.truck_fatal_share)} a car's, the highest "
-        f"of {f.first_year}–{f.last_year} ({_x(f.truck_fatal_shares[f.span])} over the "
-        f"{WORDS[f.n_years]} years): their excess is one of severity. Both profiles describe "
-        "each vehicle as it is used, with the roads, "
-        "drivers and journeys that go with it.</p>"
+        f"<p>Motorcycles were in {_x(f.bike_crashes)} as many injury crashes per kilometre as "
+        f"cars, and the share of those crashes that were fatal was {_x(f.bike_fatal_share)} a "
+        "car's: most of their excess is in how often they crash. Heavy trucks were in fewer "
+        f"injury crashes per kilometre than cars ({_x(f.truck_crashes)} a car's rate), but the "
+        f"share that were fatal was {_x(f.truck_fatal_share)} a car's in {year} and "
+        f"{_x(f.truck_fatal_shares[f.span])} over {f.first_year}–{f.last_year}: their excess is "
+        "in how often a crash is fatal. These ratios describe each vehicle as it is used, with "
+        "the roads, drivers and journeys that go with it.</p>"
     )
 
     body += '<h2 id="who-dies">Most deaths in heavy-truck crashes were outside the truck</h2>'
     body += (
         "<p>Involvement counts the crash, whoever died in it. Counting only each vehicle's own "
-        "occupants, the deaths per vehicle in a fatal crash average "
+        "occupants (the table below), the deaths per vehicle in a fatal crash average "
         f"{f.truck_occupants:.2f} for a heavy truck, {f.car_occupants:.2f} for a car and "
         f"{f.bike_occupants:.2f} for a motorcycle. A figure of {f.truck_occupants:.2f} means "
         f"that for at least {_fmt_pct(1 - f.truck_occupants, 0)} of the heavy trucks in fatal "
@@ -607,25 +638,26 @@ def page_vehicles(captions: dict[str, str]) -> str:
     bike_then, truck_then = f.bike_own.loc[compared], f.truck_own.loc[compared]
     truck_counts = f.truck_years[str(compared)] / f.truck_years[str(year)]
     others = f.other_years
-    body += '<h2 id="own-kilometres">Each year on its own kilometres</h2>'
+    low, high = f.bike_own_ends
     body += (
-        f"<p>DGT has estimated the kilometres of {_join([str(y) for y in f.exercise_years[1:]])} "
-        f"in exercises of their own, and table 5 of its {f.release} release gives every "
-        "exercise's vehicle-kilometres by vehicle type. The table below sets each year's crashes "
-        f"against the kilometres estimated for that year. Only the {compared} exercise followed the "
-        f"approach of the {year} one "
+        f"<h2 id=\"own-kilometres\">On each year's own kilometres, motorcycles' rate was {low} to "
+        f"{high} times a car's</h2>"
+        "<p>DGT, Spain's traffic authority, has estimated the kilometres of "
+        f"{_join([str(y) for y in f.exercise_years[1:]])} in exercises of their own, and table 5 "
+        f"of its {f.release} release gives every exercise's vehicle-kilometres by vehicle type. "
+        "The table below sets each year's crashes against the kilometres estimated for that year. "
+        f"Only the {compared} exercise followed the approach of the {year} one "
         '(<a href="sources.html#kilometre-estimates">kilometre estimates</a>), so '
-        f"{compared} is the only year set against {year}. On its own kilometres, motorcycles were "
-        f"in fatal crashes {_x(bike_then.ratio_per_bn_km)} as often as cars per kilometre "
-        f"({_interval(bike_then)}), {_change(bike_then.change_from_base, 0)} on the {year} "
-        f"ratio ({_change_interval(bike_then)}). Heavy trucks' ratio was "
-        f"{truck_then.ratio_per_bn_km:.1f} ({_interval(truck_then)}), "
-        f"{_change(truck_then.change_from_base, 0)} on the {year} ratio "
-        f"({_change_interval(truck_then)}); on the {year} kilometres, their {year} ratio was the "
-        f"highest of {f.first_year}–{f.last_year}, and the {compared} crashes alone give "
-        f"{_change(truck_counts, 0)}. The intervals of the two changes allow for each ratio's "
-        f"ordinary variation from year to year, measured over {f.first_year}–{f.last_year} on "
-        f"the {year} kilometres, and neither change can be told apart from that variation.</p>"
+        f"{compared} is the only year set against {year}.</p>"
+        f"<p>Neither ratio's change from {year} to {compared} can be told apart from its "
+        f"ordinary variation from year to year. On the {compared} kilometres, motorcycles were in "
+        f"fatal crashes {_x(bike_then.ratio_per_bn_km)} as often as cars ({_interval(bike_then)}), "
+        f"a change of {_change(bike_then.change_from_base, 0)} ({_change_interval(bike_then)}). "
+        f"Heavy trucks' ratio was {truck_then.ratio_per_bn_km:.1f} ({_interval(truck_then)}), a "
+        f"change of {_change(truck_then.change_from_base, 0)} ({_change_interval(truck_then)}); "
+        f"it starts from their highest year, and the {compared} crashes alone, on the {year} "
+        f"kilometres, give {_change(truck_counts, 0)}. The intervals of the two changes allow for "
+        f"each ratio's variation over {f.first_year}–{f.last_year} on the {year} kilometres.</p>"
     )
     body += table(
         pd.DataFrame(
@@ -650,37 +682,31 @@ def page_vehicles(captions: dict[str, str]) -> str:
         data=("q6_ratios_by_exercise", "ratios to cars on each year's kilometres"),
     )
     body += (
-        f"<p>The {_join([str(y) for y in others])} exercises used another method"
-        + "".join(f", the {y} one with {KM_LATER_EXERCISES[y][0]}" for y in others[1:])
-        + ". "
-        f"They give motorcycles {_join([_fmt_pct(f.bike_km_shift[y], 0) for y in others])} "
-        f"more kilometres per car kilometre than the {year} exercise does, so on those "
-        "kilometres motorcycles' ratio to cars is "
-        f"{_join([f'{value:.1f}' for value in f.bike_other_own])}, against "
+        f"<p>The {_join([str(y) for y in others])} exercises give motorcycles "
+        f"{_join([_fmt_pct(f.bike_km_shift[y], 0) for y in others])} more kilometres per car "
+        f"kilometre than the {year} exercise does, so on those kilometres motorcycles' ratio to "
+        f"cars is {_join([f'{value:.1f}' for value in f.bike_other_own])}, against "
         f"{_join([f'{value:.1f}' for value in f.bike_other_fixed])} for the same crashes on the "
-        f"{year} kilometres. The difference mixes any change in travel with the change of "
+        f"{year} kilometres. The difference mixes any change in travel with DGT's change of "
         f"method, so these ratios are not compared with {year}'s or with each other.</p>"
     )
     body += limitation(
         "The kilometres are DGT's modelled estimates for its circulating fleet, those for "
-        f"{year} except in the table of each year on its own kilometres. The fleet counts every "
-        "vehicle with a record such as an inspection, insurance or a change of owner in the "
-        "previous ten years and so can include vehicles no longer driven. The kilometres are "
-        "valid for aggregates rather than for individual vehicles and cover all roads, so rates "
-        "per kilometre cannot be split between urban and interurban roads. The crash counts "
-        "include foreign-registered vehicles, and the kilometres include Spanish vehicles' "
-        "driving abroad: the two partly offset, the direction of the net effect is unknown, and "
-        f"both bear most on heavy trucks and buses. The figures for {f.first_year}–{f.last_year} "
-        f"keep the {year} fleet and kilometres for every year, so they assume that each type's "
-        "share of travel did not change; on each year's own kilometres only "
-        f"{_join([str(y) for y in f.later])} is set against {year}, the "
-        f"{'only year' if len(f.later) == 1 else 'years'} DGT estimated by the {year} approach, "
-        "though with the models refitted and some variables changed. "
-        "The 95% intervals cover only the variation of the crash counts and take the modelled "
-        "kilometres as exact. A year's intervals of involvement treat each vehicle as "
-        "independent, although several vehicles of one type can be in the same crash; those of "
-        "occupant deaths allow for several deaths in one crash "
-        f'(<a href="data.html#{NOTES_ANCHOR}">how counts and kilometres are matched</a>).'
+        f"{year} except in the table of each year on its own kilometres. They are valid for "
+        "aggregates, not for individual vehicles, and cover all roads, so rates per kilometre "
+        "cannot be split between urban and interurban roads. The fleet counts every vehicle with "
+        "a record such as an inspection, insurance or a change of owner in the previous ten "
+        "years, so it can include vehicles no longer driven. The figures for "
+        f"{f.first_year}–{f.last_year} keep the {year} fleet and kilometres for every year, so "
+        "they assume that each type's share of travel did not change.",
+        "The crash counts include foreign-registered vehicles, and the kilometres include Spanish "
+        "vehicles' driving abroad: the two partly offset, the direction of the net effect is "
+        "unknown, and both bear most on heavy trucks and buses. The 95% intervals cover only the "
+        "variation of the crash counts and take the modelled kilometres as exact. A year's "
+        "intervals of involvement treat each vehicle as independent, although several vehicles of "
+        "one type can be in the same crash; those of occupant deaths allow for several deaths in "
+        f'one crash (<a href="data.html#{NOTES_ANCHOR}">how counts and kilometres are '
+        "matched</a>).",
     )
     body += downloads(
         [
@@ -719,9 +745,13 @@ def technical_notes(captions: dict[str, str]) -> str:
         "and by the kilometres they were driven. DGT models the kilometres from odometer readings "
         "taken at roadworthiness inspections, annualised and attached to the "
         f"{year} fleet; they are valid for aggregates, not individual vehicles, and cover all "
-        "roads. Vans and trucks up to 3,500 kg form one group because the crash records and the "
-        "vehicle register divide them differently; quadricycles count with mopeds and "
-        "motorcycles in the kilometres but among other vehicles in the crash tables.</p>"
+        "roads.</p>"
+        "<p>Vans and trucks up to 3,500 kg form one group because the crash records and the "
+        "vehicle register divide them differently. DGT counts light quadricycles with mopeds and "
+        "heavy ones with motorcycles in the kilometres (the list of vehicles by type in its 2022 "
+        f'report and in its <a href="{KM_REPORT_2023_URL}">2023 report</a>, Annex 1, p. 21); its '
+        "crash tables list quadricycles apart, so the crash counts of these rates leave them "
+        "out.</p>"
         "<p>DGT has since estimated the kilometres for "
         f"{_join([str(y) for y in f.same_approach])}, by the same approach with the models "
         "refitted and some variables changed, and for "

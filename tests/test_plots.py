@@ -12,7 +12,6 @@ import pandas as pd
 import pytest
 
 from dgt_stats import figures, plots, summaries
-from dgt_stats.exposure_risk.ranges import span_text
 from dgt_stats.microdata import charts as microdata_charts
 from dgt_stats.paths import TABLES_DIR
 
@@ -804,17 +803,18 @@ def test_build_all_writes_every_registered_figure(
         n_involved = int(severity[severity.group != "65+"].involved.sum())
         assert captions["dr2_killed_per_involved"].endswith(f"n = {n_involved:,} drivers involved.")
         # The per-km chart shows each estimate, its sampling interval and its range under other
-        # assumptions; the caption says which figures rest on Madrid's split and where the range
-        # leaves a difference not established, and the chart's legend says what it draws.
-        caption = captions["dr1_involved_per_km"]
+        # assumptions. The caption says what the marks are and which figures rest on Madrid's
+        # split, and the chart's legend says what it draws. The ratios and the ranges, and where a
+        # difference is not established or only suggested, stand in the page's table, its list and
+        # the chart's alternative text (test_site.py), so the caption repeats no figure.
+        caption = captions["dr1_involved_per_km"].split(" Source: ")[0]
         assert "95% sampling interval (line)" in caption
-        assert "range across alternative assumptions (band)" in caption
-        assert "conditional on it" in caption and "is not established" in caption
-        ranges = pd.read_csv(TABLES_DIR / "risk_national_ranges.csv")
-        older = ranges[(ranges.measure == "involved per km") & (ranges.group == "75+")].iloc[0]
-        # A range end that one decimal would print as 1.0 gets two (0.95 lies below 1).
-        span = span_text(older.range_min, older.range_max)
-        assert f"75 and over {older.ratio:.1f} (range {span})" in caption
+        assert "range under other assumptions (band)" in caption
+        assert caption.endswith(
+            "at 65–74 and 75 and over (hollow dots) they also rest on the Madrid survey's split of "
+            "the 65-and-over kilometres at 75, so those figures are conditional on it."
+        )
+        assert not re.search(r"\d\.\d", caption)
         for chart in (tmp_path, narrow):
             labels = re.findall(
                 r"<text[^>]*>([^<]+)</text>", (chart / "dr1_involved_per_km.svg").read_text()

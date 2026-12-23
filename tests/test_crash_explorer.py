@@ -227,6 +227,12 @@ def test_the_data_file_decodes_back_to_the_table(table: pd.DataFrame) -> None:
     assert all(row[4] > 0 for row in payload["rows"])
     assert payload["z"] == pytest.approx(stats.norm.ppf(0.975), abs=1e-15)
     assert payload["minSupport"] == tool_crashes.MIN_SUPPORT
+    # The crash-type menu has a name for each type, in the same order: the type's own, but for the
+    # ones too wide for the closed list, which get a shorter one that no other type has.
+    menu = dict(zip(payload["types"], payload["typeMenu"], strict=True))
+    assert {name: shown for name, shown in menu.items() if shown != name} == tool_crashes.MENU_NAMES
+    assert len(set(menu.values())) == len(menu)
+    assert all(shown.lower() in name.lower() for name, shown in tool_crashes.MENU_NAMES.items())
 
 
 @needs_table
@@ -487,7 +493,8 @@ def test_the_page_gives_dgt_s_definition_of_an_injury_and_the_long_run_page_s_de
         "health services attended them"
     )
     assert (
-        "crashes in which at least one person was killed or injured. DGT's definition "
+        "from the crash records of DGT, Spain's traffic authority: crashes in which at least one "
+        "person was killed or injured. DGT's definition "
         f"{rule} (definitions). A fatal crash is one with at least one death within 30 days."
     ) in text
     site = PROJECT_ROOT / "site"

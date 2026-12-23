@@ -3,11 +3,12 @@ reads from the ranges per kilometre that both it and the driver risk comparison 
 
 Each case changes a result table in memory, as a revised source could change it, and expects the
 section that reads it to stop, naming the claim. ``PER_KM`` holds the drivers page's checks on the
-ends of its ranges per kilometre, on the sampling error behind them, on the two surveys and on the
-setting at which the ranges weight the parts of DGT's kilometres; ``PER_LICENCE`` those on men
-against women per licence holder, year by year; ``DRIVER_RISK`` those of the driver risk
-comparison; ``EXPLORER`` those of the crash statistics explorer. The checks on what the pages say
-in their summaries and headings are in ``test_site_guards.py``.
+ends of its ranges per kilometre, on the sampling error behind them, on the two surveys, on the
+splits at 75 and on the setting at which the ranges weight the parts of DGT's kilometres;
+``BY_AGE`` those of the page and of the driver risk comparison on men against women per kilometre
+at every age; ``PER_LICENCE`` those on men against women per licence holder, year by year;
+``DRIVER_RISK`` the comparison's others; ``EXPLORER`` those of the crash statistics explorer. The
+checks on what the pages say in their summaries and headings are in ``test_site_guards.py``.
 """
 
 from __future__ import annotations
@@ -39,6 +40,17 @@ def _profile(profile: str, group: str, column: str, value: object) -> TableChang
 def _part(component: str, column: str, value: float) -> TableChange:
     """A part of DGT's car kilometres, at one of the two settings."""
     return set_rows("risk_coverage", {"component": component}, column, value)
+
+
+def _once_involved(group: str, column: str, value: object) -> TableChange:
+    """Deaths once involved, by age."""
+    return set_rows("risk_severity_and_licences", {"group": group}, column, value)
+
+
+def _split(profile: str, assumption: str, ratio: float) -> TableChange:
+    """The ratio at 75 and over under one split of the 65-and-over kilometres."""
+    rows = {"profile": profile, "assumption": assumption, "group": "75+"}
+    return set_rows("risk_older_split", rows, "ratio_to_45_64", ratio)
 
 
 #: The parts of the Barcelona area whose profiles give the ranges' lower ends.
@@ -144,16 +156,52 @@ PER_KM: list[Case] = [
         [_profile(REGION, "65+", "killed_ratio_low", lambda r: 0.40 * r.killed_ratio)],
         _DEATHS_PER_KM,
     ),
+    # Deaths per kilometre at 65 and over: most of the excess comes from the deaths once involved,
+    # as their ratio is above every one of involvement.
     (
         drivers._facts,
-        [_span("killed per km", "65+", "range_min", 1.7)],
-        "under every alternative the 65-and-over ratio of deaths per km is above that of",
+        [_span("involved per km", "65+", "range_max", 2.3)],
+        "at 65 and over the ratio of deaths once involved is above that of involvement per km",
+    ),
+    (
+        drivers._facts,
+        [_once_involved("65+", "killed_ratio_to_45_64", 2.0)],
+        "at 65 and over the ratio of deaths per km is that of involvement per km times that of",
+    ),
+    # The splits of the 65-and-over kilometres at 75.
+    (
+        drivers._facts,
+        [_split(national.CENTRAL_METHOD, national.LICENCE_SPLIT, 2.8)],
+        "Madrid's kilometres per licence holder applied to Spain's licence holders change the",
+    ),
+    (
+        drivers._facts,
+        [
+            set_rows(
+                "risk_older_per_licence_holder", {"sex": "female"}, "dgt_prevalence_ratio", 0.35
+            )
+        ],
+        "licence holding falls from 65-74 to 75 and over about as much in the province of Madrid",
+    ),
+    (
+        drivers._facts,
+        [_split(national.BARCELONA_METHOD, national.EQUAL_SPLIT, 2.1)],
+        "equal kilometres per licence holder at 65-74 and at 75 and over give the lowest ratio at",
+    ),
+    # The two surveys' shares of the kilometres.
+    (
+        drivers._facts,
+        [
+            set_rows(
+                "risk_national_shares",
+                {"method": national.MADRID_METHOD, "group": "65+"},
+                "share_of_km",
+                0.12,
+            )
+        ],
+        "relative to the size of the share, the two surveys' shares of the kilometres differ most",
     ),
 ]
-
-
-def _once_involved(group: str, column: str, value: object) -> TableChange:
-    return set_rows("risk_severity_and_licences", {"group": group}, column, value)
 
 
 def _sexes(group: str, column: str, value: object) -> TableChange:
@@ -166,6 +214,45 @@ def _sex_ratio(band: str, column: str, value: object) -> TableChange:
     return set_rows("drivers_sex_ratios", rows, column, value)
 
 
+def _every_profile_below_1(group: str, highest: float) -> list[TableChange]:
+    """Men involved less often per km than women under every regional profile, up to ``highest``
+    times: the profiles' own ratios and the range that spans them."""
+    rows = {
+        "measure": "involved per km",
+        "group": group,
+        "ratio_men_to_women": lambda ratios: ratios > highest,
+    }
+    return [
+        set_rows("risk_sex_per_km_by_age", rows, "ratio_men_to_women", highest),
+        _sexes(group, "range_high", highest),
+    ]
+
+
+#: Men against women per kilometre, by age: a statement about every age reads all four.
+BY_AGE: list[Case] = [
+    (
+        drivers._facts,
+        [_sexes("65+", "ratio_low", 1.02)],
+        "per km men are involved less often than per licence holder; on the central estimate men",
+    ),
+    (
+        drivers._facts,
+        _every_profile_below_1("65+", 0.95),
+        "at every age the range across the regional profiles includes 1 for men against women",
+    ),
+    (
+        tool_driver_risk.driver_data,
+        [_sexes("65+", "ratio_high", 0.99)],
+        "the interval of men against women at 65 and over includes 1 on the central estimate",
+    ),
+    (
+        tool_driver_risk.driver_data,
+        _every_profile_below_1("65+", 0.95),
+        "every age's range across the regional profiles includes 1 for men against women",
+    ),
+]
+
+
 def _involved(scope: str, band: str, column: str, value: object) -> TableChange:
     """Men against women involved per licence holder, whose pooled years the page gives apart."""
     rows = {"scope": scope, "band": band, "measure": "involved_per_1000_licences"}
@@ -173,7 +260,10 @@ def _involved(scope: str, band: str, column: str, value: object) -> TableChange:
 
 
 _EACH_YEAR = "men are involved more often than women per licence holder in each of the pooled years"
+_FAR_MORE = "men are killed far more often than women per car-licence holder: both intervals"
 PER_LICENCE: list[Case] = [
+    (drivers._facts, [_sex_ratio("18+", "low", 1.9)], _FAR_MORE),
+    (drivers._facts, [_sex_ratio("18+", "age_adjusted_low", 1.9)], _FAR_MORE),
     (drivers._facts, [_involved("car", "65-74", "ratio_lowest_year", 0.99)], _EACH_YEAR),
     (drivers._facts, [_involved("car", "18+", "age_adjusted_lowest_year", 0.99)], _EACH_YEAR),
     (drivers._facts, [_involved("car", "18+", "ratio_highest_year", 1.43)], _EACH_YEAR),
@@ -247,7 +337,7 @@ DRIVER_RISK: list[Case] = [
 
 def _explorer_notes() -> None:
     """The parts of the explorer's page that read tables of their own."""
-    tool_crashes._city_years()
+    tool_crashes._check_city_years()
     tool_crashes._city_overturns(read_table("dgt_audit_city_coding"), [2016])
     tool_crashes._placeholder_crashes(read_table(crash_cells.NAME))
 
@@ -369,7 +459,7 @@ EXPLORER: list[Case] = [
     ),
 ]
 
-CASES = [*PER_KM, *PER_LICENCE, *DRIVER_RISK, *EXPLORER]
+CASES = [*PER_KM, *BY_AGE, *PER_LICENCE, *DRIVER_RISK, *EXPLORER]
 pytestmark = pytest.mark.skipif(
     not all(
         (TABLES_DIR / f"{table}.csv").exists() for _, changes, _ in CASES for table, _ in changes
@@ -395,11 +485,11 @@ def test_the_unchanged_tables_stop_nothing() -> None:
 def test_the_explorer_counts_by_no_field_that_some_records_fill_in_by_the_outcome(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The page says so of its own table, whose columns the code sets: a field that the analysis
-    # leaves unread in some city-years cannot become one of them unnoticed.
+    # The code sets the columns of the explorer's table: a field that the analysis leaves unread in
+    # some city-years cannot become one of them unnoticed.
     unread = features.city_years_not_read(read_table("q3_city_year_recording"))
     field = next(name for fields in unread.fields for name in fields)
     source = str(features.PREDICTORS[field]["source"])
     monkeypatch.setattr(crash_cells, "COLUMNS", [*crash_cells.COLUMNS, source])
     with pytest.raises(ValueError, match="the explorer's table counts crashes by none of those"):
-        tool_crashes._city_years()
+        tool_crashes._check_city_years()

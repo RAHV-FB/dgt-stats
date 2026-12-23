@@ -54,6 +54,9 @@ OUTCOMES = (
     ("deaths_rate", "Deaths per 100 injury crashes"),
     ("user", "Deaths of one road-user group"),
 )
+# The names the crash-type menu shows, where the full name is wider than the closed list on some
+# screens. The result, its table and its chart give every type's full name.
+MENU_NAMES = {"Collision with obstacle or road element": "Obstacle or road element"}
 BREAKDOWNS = (
     ("year", "Year"),
     ("region", "Region"),
@@ -520,14 +523,13 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
     return out
 
 
-def _city_years() -> str:
-    """The sentence on the city-years whose records fill the junction, the lighting, the weather or
-    the road surface in according to the outcome on their streets, which the analysis of crash
-    circumstances leaves unread (``features.city_years_not_read``): the explorer counts crashes by
-    none of those fields, so it shows those records as DGT publishes them, and the build stops if it
-    ever reads one of them."""
-    city_years = read_table("q3_city_year_recording")
-    cells = features.city_years_not_read(city_years)
+def _check_city_years() -> None:
+    """Stop the build if the explorer ever counts crashes by a field that some city-years' records
+    fill in according to the outcome on their streets (the junction, the lighting, the weather or
+    the road surface), which the analysis of crash circumstances leaves unread there
+    (``features.city_years_not_read``). While it counts by none of them, those records need no note
+    beside its counts; the pages on crash circumstances and on methodology name them."""
+    cells = features.city_years_not_read(read_table("q3_city_year_recording"))
     unread = {field for fields in cells.fields for field in fields}
     fields = [name for name in features.PREDICTORS if name in unread]
     read = {*crash_cells.COLUMNS, *crash_cells.DIMENSIONS}
@@ -549,16 +551,6 @@ def _city_years() -> str:
             == set(crash_cells.PLACEHOLDER_COLUMNS)
             and set(dgt_coding.PLACEHOLDER_FIELDS) < set(crash_cells.PLACEHOLDER_COLUMNS),
         }
-    )
-    names = [f"the {features.PREDICTOR_LABELS[name].lower()}" for name in fields]
-    fields_text = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
-    severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
-    return (
-        f"On their urban streets, {esc(features.city_years_in_text(city_years, False))} fill "
-        f"{fields_text} in according to the outcome, and the analysis of crash circumstances "
-        f"leaves those fields unread there ({severity}). The explorer counts crashes by none of "
-        "those fields, so it shows those records as DGT publishes them and those city-years "
-        "change none of its figures."
     )
 
 
@@ -708,6 +700,7 @@ def data_files() -> dict[str, object]:
     return {
         DATA_FILE: {
             **dimensions,
+            "typeMenu": [MENU_NAMES.get(name, name) for name in dimensions["types"]],
             "users": [label for label, _ in crash_cells.ROAD_USERS.values()],
             "notRecorded": crash_cells.NOT_RECORDED,
             "catalonia": dimensions["regions"].index("Catalonia"),
@@ -783,10 +776,12 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
     by_outcome_years = codings["barcelona_city"]["falls_by_outcome"]
     by_outcome = _join([str(year) for year in by_outcome_years])
     city_overturns = _city_overturns(read_table("dgt_audit_city_coding"), by_outcome_years)
+    _check_city_years()
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     notes = (
-        "<p>The counts are the injury crashes the police recorded in DGT's crash records, "
-        f"{first}–{last}: crashes in which at least one person was killed or injured. DGT's "
+        f"<p>The counts are the injury crashes the police recorded in {first}–{last}, from the "
+        "crash records of DGT, Spain's traffic authority: crashes in which at least one person was "
+        "killed or injured. DGT's "
         "definition counts an injured person who was not in hospital for more than 24 hours only "
         "if the health services attended them "
         '(<a href="data.html#definitions">definitions</a>). A fatal crash is one with at least '
@@ -798,8 +793,8 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "for chance only, taking each crash as independent; it does not cover ordinary "
         "differences between years or changes in how crashes are recorded.</p>"
         "<p>Region is the autonomous community of the province where the crash happened. The "
-        "towns whose crashes its records cover can change from one year to the next. Road "
-        f"types group DGT's road codes: urban streets are {_codes('urban_street')}, "
+        "towns whose crashes its records cover can change from one year to the next.</p>"
+        f"<p>Road types group DGT's road codes: urban streets are {_codes('urban_street')}, "
         f"conventional roads {_codes('conventional')} (roads for motor vehicles, "
         '<span lang="es">vías para automóviles</span>, and conventional roads with one '
         'carriageway or two), dual carriageways (<span lang="es">autovías</span>) '
@@ -814,7 +809,8 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         f"it {city_overturns}, and most other falls the code for other run-offs to the right, "
         "counted as a run-off. The overturn "
         "code counts as a fall in the Catalan records, as the analysis of crash circumstances "
-        f"reads it ({severity}). Some records also code the crash type their own way in some "
+        f"reads it ({severity}).</p>"
+        "<p>Some records also code the crash type their own way in some "
         "years, and Barcelona city's give it according to the outcome. The methodology lists "
         'under <a href="data.html#coding-breaks">coding breaks</a> the changes in the towns '
         "covered, the moves between road types and the records with a crash-type coding of their "
@@ -822,16 +818,16 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "selected, and the "
         f'<a href="data.html#coding-{changed}">changes in the records of {changed}</a> that touch '
         "its counts. The notes stay where no crash is counted, since a coding can leave a "
-        "selection empty. Deaths of riders of personal mobility vehicles count under others and "
-        "not specified.</p>"
-        f"<p>{_city_years()}</p>"
+        "selection empty.</p>"
+        "<p>Deaths of riders of personal mobility vehicles count under others and not "
+        "specified.</p>"
         f'<p>The <a href="tables/{TABLE}">full table (CSV)</a> has one row per year, region, '
         "road type and crash type with at least one recorded crash. Its deaths of each year add "
         "up to DGT's published yearly totals, which the records are checked against "
         f'(<a href="{DOCS_URL}/methodology.md#reconciliation-with-dgts-published-totals">methods '
-        f"document</a>), and so do its crashes, {_placeholder_crashes(table)} The "
-        f'<a href="{DOWNLOADS_MARKER}">downloads page</a> says what each of its columns holds and '
-        "on what terms it and the explorer's data may be reused.</p>"
+        f"document</a>), and so do its crashes, {_placeholder_crashes(table)}</p>"
+        f'<p>The <a href="{DOWNLOADS_MARKER}">downloads page</a> says what each of the table\'s '
+        "columns holds and on what terms it and the explorer's data may be reused.</p>"
     )
     return tool_page(
         "crash-explorer",
