@@ -408,6 +408,11 @@ def _facts() -> SimpleNamespace:
         "kilometre than the year compared here's, and lower ratios to cars than the same crashes "
         "on the kilometres of the year compared here": bool((bike_km_shift[other_years] > 0).all())
         and all(own < fixed for own, fixed in zip(bike_other_own, bike_other_fixed)),
+        # docs/FINDINGS.md gives these ratios as a limit on the size of the motorcycles' lead.
+        "on the kilometres of the exercises made by another method, motorcycles' ratio to cars is "
+        "lower than in the year compared here, and still far above one": max(bike_other_own)
+        < bike_per_km
+        and float(bike_own.loc[other_years, "ratio_per_bn_km_low"].min()) > 5,
         "the latest exercise changed the models' variables of every vehicle type but cars": (
             str(bike_own.loc[other_years[-1], "method"]).find("every category but cars") > 0
         ),

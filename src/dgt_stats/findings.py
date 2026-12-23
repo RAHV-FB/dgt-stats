@@ -531,26 +531,17 @@ def _vehicles() -> list[str]:
             "truck in a fatal crash, so most who died were outside it.",
         ),
     ]
-    # The years whose kilometres DGT estimated by another method than the year compared.
-    changed = f.bike_own[~f.bike_own.same_approach_as_base.astype(bool)]
-    _require(
-        "vehicles",
-        {
-            "on the kilometres DGT estimated by another method, motorcycles lead by less than in "
-            "the year compared, and still by far": not changed.empty
-            and 5 < float(changed.ratio_per_bn_km_low.min())
-            and float(changed.ratio_per_bn_km.max()) < f.bike_per_km
-        },
-    )
+    # The page checks that the ratios on the kilometres DGT estimated by another method are lower
+    # than in the year compared, and still far above one.
     return _section(
         6,
         "Which vehicles are in the most fatal crashes?",
         "Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.",
         claims,
         "the kilometres are DGT's modelled estimates, valid for groups of vehicles; on those of "
-        f"{_join([str(year) for year in changed.index])}, made by another method, the "
+        f"{_join([str(year) for year in f.other_years])}, made by another method, the "
         "motorcycles' ratio in those years is "
-        f"{_join([_times(value) for value in changed.ratio_per_bn_km])}. The intervals cover "
+        f"{_join([_times(value) for value in f.bike_other_own])}. The intervals cover "
         "chance in the crash counts only, treating each vehicle as independent.",
     )
 
