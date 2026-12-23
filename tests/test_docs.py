@@ -409,6 +409,22 @@ def test_the_scripts_are_listed_with_the_steps_they_take() -> None:
     _quotes(METHODS, f"{', '.join(first)} and {last} skip work whose output already exists")
 
 
+def test_the_documents_list_the_same_raw_files_for_the_site_build() -> None:
+    # Besides the tables and the figures the build opens a few tracked raw files.
+    read = {
+        "the manifest",
+        "DGT's dictionary",
+        "the INE population files",
+        "the toll-motorway series",
+        "the date in the CORES workbook",
+    }
+    for name in (METHODS, REPORTS, SCRIPTS):
+        listed = re.search(r"tracked raw files[^()]*\((the manifest, [^()]+)\)", _flat(name))
+        assert listed, name
+        named = listed.group(1).replace("code dictionary", "dictionary")
+        assert set(re.split(r", | and ", named)) == read, name
+
+
 def test_the_table_families_cover_the_committed_tables() -> None:
     """Every committed table has a script in the list of reports/README.md, every name of the list
     stands for a table, and the tables named for the yearly rates are those that
