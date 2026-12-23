@@ -2551,8 +2551,11 @@ TABLES: dict[str, Table] = {
             "location that shares the zone or the road type: not the location's own odds ratio.",
             "or_low_terms": "Lower end of the 95% Wald interval of odds_ratio_terms, from the "
             "clustered covariance of the two coefficients; empty where the model gives either of "
-            "them no interval.",
+            f"them no interval, or effective_df_terms is below {models.MIN_EFFECTIVE_DF}.",
             "or_high_terms": "Upper end of that interval.",
+            "effective_df_terms": "effective_df for the standard error of the sum in "
+            "odds_ratio_terms; empty for the reference.",
+            "cr2_width_ratio_terms": "cr2_width_ratio for the interval of odds_ratio_terms.",
         },
     ),
     "q3_location_sensitivity": Table(
