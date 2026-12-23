@@ -472,6 +472,15 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
     assert sorted(zip(streets.province_name, streets.year, strict=True)) == [
         (name, 2024) for name in catalan
     ]
+    # The pedestrians struck counted among the vehicles, by the rule the model frame reads: under
+    # half of those crashes with one vehicle, where every other province-year has over two thirds.
+    counted = table[table.pedestrians_among_vehicles.astype(bool)]
+    assert sorted(zip(counted.province_name, counted.year, strict=True)) == [
+        (name, 2021) for name in catalan
+    ]
+    one = table.pedestrian_one_vehicle / table.pedestrian_crashes
+    assert one[counted.index].max() < 0.02 and one.drop(index=counted.index).min() > 2 / 3
+    assert counted.pedestrian_crashes.sum() == 2_306
     held = table[table.placeholder_records > 0]
     assert sorted(zip(held.province_name, held.year, held.placeholder_records, strict=True)) == [
         ("Barcelona", 2025, 11),
@@ -508,7 +517,7 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
     junctions = pd.read_csv(TABLES_DIR / "dgt_audit_junction_coding.csv")
     recodings = dgt_coding.recodings_by_year(frame)
     checks = dgt_coding.detector_checks(table, junctions, recodings)
-    assert len(checks) == 9 and all(checks.values())
+    assert len(checks) == 10 and all(checks.values())
     # A record outside Catalonia with the same placeholders is counted in its province, as no
     # crash, and stops the build.
     madrid = frame.index[(frame.ANYO == 2025) & (frame.COD_PROVINCIA == 28)][0]
@@ -540,6 +549,15 @@ def test_the_detectors_find_the_expected_province_years_of_every_change() -> Non
     assert not all(dgt_coding.detector_checks(table, junctions, blank).values())
     back = recodings.assign(rondes_read_interurban=0)
     assert not all(dgt_coding.detector_checks(table, junctions, back).values())
+    # Or a year in which another province's records count the pedestrians among the vehicles.
+    more = table.copy()
+    more.loc[(more.province == 28) & (more.year == 2021), "pedestrians_among_vehicles"] = True
+    failed = [
+        claim
+        for claim, holds in dgt_coding.detector_checks(more, junctions, recodings).items()
+        if not holds
+    ]
+    assert len(failed) == 1 and "pedestrians struck" in failed[0]
     # Or the Catalan records' crashes on urban crossings back at the year before's share.
     usual = recodings.copy()
     usual.loc[usual.year == 2025, "catalan_named_urban_crossing"] = 889

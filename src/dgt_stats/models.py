@@ -1658,14 +1658,18 @@ def recording_regime(
 @dataclass(frozen=True)
 class Regime:
     """Records that code some fields their own way (data.html's coding breaks): the crashes of
-    ``provinces``, of one ``municipality`` if given, up to ``last_year`` if given."""
+    ``provinces``, of one ``municipality`` if given, up to ``last_year`` if given; or, with
+    ``mark``, those a True-or-False column of the model frame marks (``features.LOW_JUNCTION``)."""
 
     label: str
-    provinces: tuple[str, ...]
+    provinces: tuple[str, ...] = ()
     municipality: str | None = None
     last_year: int | None = None
+    mark: str | None = None
 
     def rows(self, frame: pd.DataFrame) -> pd.Series:
+        if self.mark is not None:
+            return frame[self.mark].astype(bool)
         out = frame.province.isin(self.provinces)
         if self.municipality is not None:
             out &= frame.municipality.eq(self.municipality)
@@ -1696,6 +1700,19 @@ REGIMES: dict[str, Regime] = {
         last_year=features.EARLY_REGIME_LAST_YEAR,
     ),
 }
+# Two fields that single cities' records code their own way in some years, found by the rules of
+# ``features.city_coding_table``. The model reads both as recorded, and ``q3_regime_sensitivity``
+# sets its odds ratios beside those refitted without the crashes concerned.
+CITY_REGIMES: dict[str, Regime] = {
+    "low_junction_years": Regime(
+        "Cities whose share of crashes at a junction jumps, in the years it is low",
+        mark=features.LOW_JUNCTION,
+    ),
+    "hour_zero_filled": Regime(
+        "Crashes at hour 0 where a city's records give it to crashes with no hour",
+        mark=features.HOUR_FILLED,
+    ),
+}
 
 
 def _within(estimate: pd.Series, low: pd.Series, high: pd.Series) -> pd.Series:
@@ -1712,7 +1729,7 @@ def regime_refits(
     location_fits: dict[str, Fit] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Every odds ratio and location contrast of the full models beside the same models refitted
-    without each regime's crashes.
+    without the crashes of each of ``regimes`` (by default ``REGIMES``).
 
     A recording regime could lean on the coefficients through the fields the model reads. Each
     refit drops one regime's crashes and keeps the specification, so ``odds_ratio_without /
@@ -1721,7 +1738,8 @@ def regime_refits(
     and nuisance levels kept and flagged, a level the full model leaves out with its odds ratio
     empty. The second reads the locations from the models with zone and road type as one factor
     (:func:`location_contrasts`): ``location_fits``, those fitted on ``frame`` by outcome (fitted
-    here when not given), beside the same refitted without the regime's crashes, a location with
+    here when not given, and the second table empty when given empty), beside the same refitted
+    without the regime's crashes, a location with
     too few crashes left among the rest pooled and not estimated; ``crashes_in_regime`` counts the
     location's crashes that the refit leaves out. In both, ``within_full_interval`` says whether
     the refit's odds ratio lies inside the full model's interval: False where the refit does not

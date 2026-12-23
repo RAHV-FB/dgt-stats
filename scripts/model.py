@@ -91,6 +91,18 @@ def main(argv: list[str] | None = None) -> int:
         "crash type 9 read as a fall in the Catalan records: %s crashes",
         f"{frame.attrs['falls_recoded_crashes']:,}",
     )
+    log.info(
+        "vehicle count not read where the records count the pedestrians struck in it: %s crashes "
+        "in %s",
+        f"{frame.attrs['vehicles_not_read_crashes']:,}",
+        features.province_years(frame.attrs["vehicles_not_read"]) or "no province-year",
+    )
+    log.info(
+        "read as recorded, and refitted without: %s crashes of the cities and years whose junction "
+        "flag has fallen, %s at hour 0 where it stands for no hour",
+        f"{int(frame[features.LOW_JUNCTION].sum()):,}",
+        f"{int(frame[features.HOUR_FILLED].sum()):,}",
+    )
     city_years = features.city_year_recording_table(crashes)
     log.info(
         "not read in the city-years that fill them in according to the outcome: %s",
@@ -172,7 +184,12 @@ def main(argv: list[str] | None = None) -> int:
     log.info("locations: %d specifications", location_specifications.specification.nunique())
     regime = models.recording_regime(frame)
     regime_fits, regime_locations = models.regime_refits(frame, fits, location_fits=location_fits)
-    log.info("recording regimes: refitted without %s", ", ".join(models.REGIMES))
+    # The two codings of single cities, for the odds ratios alone.
+    city_fits, _ = models.regime_refits(frame, fits, models.CITY_REGIMES, location_fits={})
+    regime_fits = pd.concat([regime_fits, city_fits], ignore_index=True)
+    log.info(
+        "recording regimes: refitted without %s", ", ".join([*models.REGIMES, *models.CITY_REGIMES])
+    )
     junction = models.junction_sensitivity(crashes)
     log.info("junction: %d treatments refitted", junction.treatment.nunique())
 
@@ -191,6 +208,7 @@ def main(argv: list[str] | None = None) -> int:
         "q3_crash_type_recording": features.crash_type_recording_table(crashes),
         "q3_city_year_recording": city_years,
         "q3_city_year_sensitivity": city_year_fits,
+        "q3_city_junction_hour": features.city_coding_table(crashes),
         "q3_recording_regime": regime,
         "q3_regime_sensitivity": regime_fits,
         "q3_regime_locations": regime_locations,

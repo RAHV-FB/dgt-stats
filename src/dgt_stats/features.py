@@ -26,7 +26,8 @@ twice as large a share of the crashes in which someone did as of the others, whe
 place gives it to a smaller share, so there the crash type records the outcome. Every Barcelona
 city crash takes "not read" in crash type, a level of its own. Outside the Catalan provinces the
 same rule is applied to the crashes of each municipality, year and zone, which one police force
-mostly records (:func:`city_year_recording_table`): where it finds a field filled in according to
+mostly records, for the same four fields and the junction (``CITY_YEAR_FIELDS``,
+:func:`city_year_recording_table`): where it finds a field filled in according to
 the outcome, on enough crashes to matter and by a gap too large to be chance once the number of
 cells tested is allowed for, every crash of that municipality, year and zone takes "not read
 (city-year)" in the field, a level of its own
@@ -53,6 +54,17 @@ falls: their crashes with a death or a hospital admission within 24 hours that c
 province by province and year by year, the Servei Català de Trànsit's "fall on the road"
 (``dgt_coding.fall_coding``). Code 9 is read as a fall there (:func:`crash_type_codes`). The
 processed layer keeps the fields as DGT publishes them, so the audits can still find the breaks.
+
+One count cannot be corrected and is left unread instead. In some province-years the records count
+the pedestrians struck among the vehicles (:func:`pedestrians_among_vehicles`: the four Catalan
+provinces in 2021). The files do not say how many pedestrians a crash struck, so the vehicles alone
+cannot be recovered, and those crashes take "not read" in the vehicle count.
+
+Two more changes are found and left as recorded, with the regressions refitted without the crashes
+concerned (``models.REGIMES``): the junction flag of single cities, whose share of crashes at a
+junction jumps from one year to the next, and hour 0, which some cities' records give in some years
+to crashes with no hour recorded (:func:`city_coding_table`). The frame marks both sets of crashes
+(``LOW_JUNCTION`` and ``HOUR_FILLED``); no predictor reads the marks.
 """
 
 from __future__ import annotations
@@ -108,6 +120,17 @@ CATALAN_PROVINCES = ("8", "17", "25", "43")
 # one coefficient for them (``models.fit_severity`` drops the repeated columns as aliased).
 OUTCOME_FILLED_FIELDS = ("lighting", "surface", "alignment")
 NOT_READ_FIELDS = ("lighting", "weather", "surface", "alignment")
+# The fields :func:`city_year_recording_table` examines in each municipality, year and zone outside
+# the Catalan provinces, in predictor order: the same four and the junction, which the model reads
+# in the Catalan records and everywhere else but the cells the rule finds.
+CITY_YEAR_FIELDS = ("junction", *NOT_READ_FIELDS)
+# The field the model does not read in the crashes of :func:`pedestrians_among_vehicles`: every such
+# crash takes ``NOT_READ`` in it, a level that holds those crashes only.
+PEDESTRIAN_NOT_READ_FIELDS = ("vehicles",)
+# A crash in which a pedestrian was struck has one vehicle more than nine times in ten (in 70% of
+# them in the province-year with the lowest share but the ones found). A province-year in which
+# fewer than this share of such crashes have one vehicle counts the pedestrians as vehicles.
+PEDESTRIAN_ONE_VEHICLE_SHARE = 0.5
 # The municipality code (INE, five digits) and Barcelona city's. Barcelona city's records give the
 # crash type according to the outcome (:func:`crash_type_recording_table`), so the model does not
 # read crash type there: every crash of the city's takes ``NOT_READ`` in it. The level holds the
@@ -170,16 +193,44 @@ CELL_ALPHA = 0.01
 CITY_NAMES = {
     "01059": "Vitoria-Gasteiz",
     "08019": "Barcelona",
+    "08279": "Terrassa",
+    "11027": "El Puerto de Santa María",
     "20069": "Donostia/San Sebastián",
     "28079": "Madrid",
     "29067": "Málaga",
     "38038": "Santa Cruz de Tenerife",
+    "41091": "Sevilla",
+    "48020": "Bilbao",
+    "48044": "Getxo",
+    "51001": "Ceuta",
 }
 # The hour of the crash (0-23), and the hours that are dark all year everywhere in Spain, 01:00 to
 # 04:59 (the earliest civil dawn, in the north-east in June, is after 05:30): a crash in them coded
 # in daylight is coded wrongly, so the share so coded shows how a force fills the lighting in.
 HOUR = "HORA"
 DARK_HOURS = (1, 2, 3, 4)
+# Two fields that single cities' records code their own way in some years, found by rules read on
+# every municipality with at least ``CITY_YEAR_CRASHES`` crashes in the year
+# (:func:`city_coding_table`). The model reads both as recorded and is refitted without the crashes
+# concerned, which its frame marks (``LOW_JUNCTION``, ``HOUR_FILLED``; ``models.REGIMES``).
+CITY_YEAR_CRASHES = 100
+# The junction flag jumps in a city when the share of its crashes at a junction changes by at least
+# ``JUNCTION_JUMP`` from one year to the next, with at least ``JUNCTION_JUMP_CRASHES`` crashes in
+# both years and at least ``JUNCTION_JUMP_MOVED`` moved (the change times the smaller year's
+# crashes). The records do not say which side of a jump is right. The refit leaves out the years of
+# such a city whose share lies ``JUNCTION_JUMP`` or more below its highest, whose crashes coded away
+# from a junction may be at one.
+JUNCTION_JUMP = 0.15
+JUNCTION_JUMP_CRASHES = 300
+JUNCTION_JUMP_MOVED = 100
+# Hour 0 is the hour from midnight, dark all year. A city's records give it to crashes with no hour
+# recorded in a year when at least this many of its crashes, and at least this share of them, are
+# coded both at hour 0 and in daylight. The refit leaves out that year's crashes at hour 0.
+HOUR_FILLED_CRASHES = 5
+HOUR_FILLED_SHARE = 0.03
+# The two marks in the model frame: columns of True and False that no predictor reads.
+LOW_JUNCTION = "low_junction_year"
+HOUR_FILLED = "hour_filled"
 # A level with fewer crashes than this is merged into the reference level: it cannot be estimated
 # (several such levels have no events at all) and would only add noise to the table.
 MIN_LEVEL_CRASHES = 500
@@ -395,7 +446,7 @@ PLACE_COLUMNS = ["COD_MUNICIPIO", "CARRETERA"]
 # leave a field unread.
 MODEL_COLUMNS = list(
     dict.fromkeys(
-        ["ANYO", "COD_PROVINCIA", MUNICIPALITY, "fatal", "serious"]
+        ["ANYO", "COD_PROVINCIA", MUNICIPALITY, HOUR, "fatal", "serious"]
         + [str(spec["source"]) for spec in PREDICTORS.values()]
         + [JUNCTION_TYPE, *PLACE_COLUMNS, *RECORDING_OUTCOME]
     )
@@ -403,11 +454,9 @@ MODEL_COLUMNS = list(
 # With the right-of-way flags, which describe how priority was regulated at the junction: the
 # columns :func:`junction_coding_table` reads.
 JUNCTION_COLUMNS = [*MODEL_COLUMNS, *codes.PRIORI_COLUMNS]
-# With the 30-day deaths and the hour: the columns ``scripts/model.py`` reads,
-# :func:`outcome_recording_table` and the placeholder records (:func:`model_crashes`) included.
-RECORDING_COLUMNS = list(
-    dict.fromkeys([*JUNCTION_COLUMNS, *RECORDING_OUTCOME, "TOTAL_MU30DF", HOUR])
-)
+# With the 30-day deaths: the columns ``scripts/model.py`` reads, :func:`outcome_recording_table`
+# and the placeholder records (:func:`model_crashes`) included.
+RECORDING_COLUMNS = list(dict.fromkeys([*JUNCTION_COLUMNS, "TOTAL_MU30DF"]))
 
 # Road type 14, "other", is DGT's code for a road of no other type. A province-year in which more
 # than this share of the street-zone crashes carry it codes its urban streets that way (the four
@@ -478,6 +527,26 @@ def streets_coded_other(crashes: pd.DataFrame) -> pd.Series:
     counts = pd.DataFrame({"street": street, "other": other}).groupby(keys)
     share = counts.other.transform("sum") / counts.street.transform("sum")
     return (other & share.gt(STREETS_CODED_OTHER_SHARE)).rename("street_coded_other")
+
+
+def pedestrian_struck(crashes: pd.DataFrame) -> pd.Series:
+    """The crashes in which a pedestrian was struck."""
+    kind = pd.to_numeric(crashes[str(PREDICTORS["crash_type"]["source"])], errors="coerce")
+    return kind.isin(_codes("crash_type", "pedestrian struck"))
+
+
+def pedestrians_among_vehicles(crashes: pd.DataFrame) -> pd.Series:
+    """The crashes with a pedestrian struck in the province-years whose records count the
+    pedestrians among the vehicles: those in which fewer than ``PEDESTRIAN_ONE_VEHICLE_SHARE`` of
+    such crashes have one vehicle. DGT's own table of the vehicles involved holds the same units as
+    vehicles of unknown type, so the total alone does not show them."""
+    struck = pedestrian_struck(crashes)
+    vehicles = pd.to_numeric(crashes[str(PREDICTORS["vehicles"]["source"])], errors="coerce")
+    one = struck & vehicles.eq(1).fillna(False).astype(bool)
+    keys = [crashes["COD_PROVINCIA"].astype("Int16").astype(str), crashes["ANYO"].astype(int)]
+    counts = pd.DataFrame({"struck": struck, "one": one}).groupby(keys)
+    share = counts.one.transform("sum") / counts.struck.transform("sum")
+    return (struck & share.lt(PEDESTRIAN_ONE_VEHICLE_SHARE)).rename("pedestrian_among_vehicles")
 
 
 def zone_codes(crashes: pd.DataFrame) -> pd.Series:
@@ -640,8 +709,8 @@ def cell_p_holm(table: pd.DataFrame, p_values: pd.Series | None = None) -> pd.Se
 
 def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     """How the records of each municipality, year and zone outside the Catalan provinces fill in
-    the fields ``NOT_READ_FIELDS``, among the crashes with a death or a hospital admission within 24
-    hours ("severe") and the others.
+    the fields ``CITY_YEAR_FIELDS``, among the crashes with a death or a hospital admission within
+    24 hours ("severe") and the others.
 
     A cell is the crashes of one municipality as DGT codes it (its placeholder codes for small towns
     included), one year and one zone; one police force mostly records each. One row per cell with
@@ -653,7 +722,8 @@ def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     unrecorded (:func:`cell_p_holm`); ``not_read`` marks the outcome-dependent rows with at least
     ``MIN_CELL_UNRECORDED`` crashes unrecorded and a corrected p-value below ``CELL_ALPHA``, whose
     field the model does not read in that cell (:func:`city_year_rows`). The Catalan provinces'
-    records are left out: the model reads none of these fields there."""
+    records are left out: of these fields the model reads the junction alone there, and the Servei
+    Català de Trànsit's file says of the same crashes where they were."""
     severe = _severe_at_recording(crashes)
     province = crashes["COD_PROVINCIA"].astype(int)
     outside = ~crashes["COD_PROVINCIA"].astype("Int16").astype(str).isin(CATALAN_PROVINCES)
@@ -664,7 +734,7 @@ def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
             "year": crashes["ANYO"].astype(int),
             "zone": _level_series(crashes["ZONA"], PREDICTORS["zone"]),
             "severe": severe,
-            **{field: _unrecorded(crashes, field) for field in NOT_READ_FIELDS},
+            **{field: _unrecorded(crashes, field) for field in CITY_YEAR_FIELDS},
         }
     )[outside.to_numpy()]
     keys = ["province", "municipality", "year", "zone"]
@@ -675,14 +745,16 @@ def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     counts.columns = ["severe_crashes", "other_crashes"]
     counts = counts[counts.severe_crashes >= MIN_CELL_SEVERE]
     unrecorded = (
-        grouped[list(NOT_READ_FIELDS)]
+        grouped[list(CITY_YEAR_FIELDS)]
         .sum()
         .unstack("severe", fill_value=0)
-        .reindex(columns=pd.MultiIndex.from_product([NOT_READ_FIELDS, [True, False]]), fill_value=0)
+        .reindex(
+            columns=pd.MultiIndex.from_product([CITY_YEAR_FIELDS, [True, False]]), fill_value=0
+        )
     )
     names = codes.labels_for("COD_PROVINCIA")
     rows = []
-    for field in NOT_READ_FIELDS:
+    for field in CITY_YEAR_FIELDS:
         part = counts.copy()
         part["severe_unrecorded"] = unrecorded[(field, True)].reindex(part.index, fill_value=0)
         part["other_unrecorded"] = unrecorded[(field, False)].reindex(part.index, fill_value=0)
@@ -710,7 +782,7 @@ def city_year_recording_table(crashes: pd.DataFrame) -> pd.DataFrame:
     out["province_name"] = [names.get(str(p), str(p)) for p in out.province]
     out["city"] = out.municipality.map(CITY_NAMES).fillna("")
     out["field_label"] = out.field.map(PREDICTOR_LABELS)
-    order = {field: i for i, field in enumerate(NOT_READ_FIELDS)}
+    order = {field: i for i, field in enumerate(CITY_YEAR_FIELDS)}
     out = out.assign(_order=out.field.map(order)).sort_values(
         ["province", "municipality", "year", "zone", "_order"]
     )
@@ -750,7 +822,7 @@ def city_years_not_read(table: pd.DataFrame) -> pd.DataFrame:
     of its fields), largest city first."""
     rows = table[table.not_read.astype(bool)].copy()
     rows["city"] = rows.city.fillna("").astype(str)
-    order = {field: i for i, field in enumerate(NOT_READ_FIELDS)}
+    order = {field: i for i, field in enumerate(CITY_YEAR_FIELDS)}
     rows["_order"] = rows.field.map(order)
     keys = ["city", "province", "year", "zone"]
     cells = (
@@ -798,7 +870,7 @@ def _join_words(items: list[str]) -> str:
 def city_year_rows(
     crashes: pd.DataFrame, table: pd.DataFrame | None = None
 ) -> dict[str, pd.Series]:
-    """For each field of ``NOT_READ_FIELDS``, the crashes of the municipality-year-zone cells whose
+    """For each field of ``CITY_YEAR_FIELDS``, the crashes of the municipality-year-zone cells whose
     records fill it in according to the outcome (``not_read`` in
     :func:`city_year_recording_table`): every crash of such a cell, with the outcome or without,
     so that the level they take in the field carries nothing about which of them had it."""
@@ -812,7 +884,7 @@ def city_year_rows(
         ]
     )
     out = {}
-    for field in NOT_READ_FIELDS:
+    for field in CITY_YEAR_FIELDS:
         cells = table[table.field.eq(field) & table.not_read.astype(bool)]
         index = pd.MultiIndex.from_frame(
             cells[["province", "municipality", "year", "zone"]].astype(
@@ -963,6 +1035,99 @@ def junction_codes(
     return out
 
 
+def _hour_zero(crashes: pd.DataFrame) -> pd.Series:
+    """The crashes recorded at hour 0, from midnight to 00:59."""
+    return pd.to_numeric(crashes[HOUR], errors="coerce").eq(0).fillna(False).astype(bool)
+
+
+def _in_city_years(crashes: pd.DataFrame, rows: pd.DataFrame) -> pd.Series:
+    """The crashes of the municipality-years in ``rows`` of :func:`city_coding_table`."""
+    keys = pd.MultiIndex.from_arrays(
+        [
+            crashes[MUNICIPALITY].astype("string").fillna("").astype(str),
+            crashes["ANYO"].astype(int),
+        ]
+    )
+    wanted = pd.MultiIndex.from_arrays([rows.municipality.astype(str), rows.year.astype(int)])
+    return pd.Series(keys.isin(wanted), index=crashes.index)
+
+
+def city_coding_table(crashes: pd.DataFrame, flags: pd.DataFrame | None = None) -> pd.DataFrame:
+    """The junction flag and hour 0 in each municipality's records by year, with the two rules that
+    find the years in which a city's records code either their own way.
+
+    One row per municipality (DGT's codes for small towns, ending in 000, aside) and year with at
+    least ``CITY_YEAR_CRASHES`` crashes. ``at_junction`` counts the crashes at a junction as the
+    model reads the flag (:func:`junction_codes`), so that the Catalan provinces' inverted years are
+    not a change; ``junction_change`` is the share's change from the year before, empty where that
+    year has no row, and ``junction_jump`` marks a change the rule finds (``JUNCTION_JUMP``,
+    ``JUNCTION_JUMP_CRASHES``, ``JUNCTION_JUMP_MOVED``). ``junction_low`` marks, in a municipality
+    with such a change, the years with at least ``JUNCTION_JUMP_CRASHES`` crashes whose share lies
+    ``JUNCTION_JUMP`` or more below the highest of them. ``hour_zero`` counts the crashes at hour 0
+    and ``hour_zero_daylight`` those of them coded in daylight, which no crash at that hour is;
+    ``hour_filled`` marks the years that give hour 0 to crashes with no hour recorded
+    (``HOUR_FILLED_CRASHES``, ``HOUR_FILLED_SHARE``).
+    """
+    municipality = crashes[MUNICIPALITY].astype("string")
+    named = municipality.str.fullmatch(r"\d{5}").fillna(False) & ~municipality.str.endswith(
+        "000"
+    ).fillna(True)
+    at = junction_codes(crashes, JUNCTION_TREATMENT, flags).eq(_junction_code(AT_JUNCTION))
+    zero = _hour_zero(crashes)
+    lighting = pd.to_numeric(crashes[str(PREDICTORS["lighting"]["source"])], errors="coerce")
+    parts = pd.DataFrame(
+        {
+            "province": crashes["COD_PROVINCIA"].astype(int),
+            "municipality": municipality.fillna("").astype(str),
+            "year": crashes["ANYO"].astype(int),
+            "crashes": True,
+            "at_junction": at.fillna(False).astype(bool),
+            "hour_zero": zero,
+            "hour_zero_daylight": zero & lighting.isin(_codes("lighting", "daylight")),
+        }
+    )[named.to_numpy(dtype=bool)]
+    out = parts.groupby(["province", "municipality", "year"]).sum().astype(int).reset_index()
+    out = out[out.crashes >= CITY_YEAR_CRASHES].reset_index(drop=True)
+    city = out.municipality
+    out["share_at_junction"] = out.at_junction / out.crashes
+    before = out.groupby(city)[["year", "crashes", "share_at_junction"]].shift()
+    follows = (out.year - before.year).eq(1)
+    out["junction_change"] = (out.share_at_junction - before.share_at_junction).where(follows)
+    smaller = out.crashes.where(out.crashes <= before.crashes, before.crashes)
+    out["junction_jump"] = (
+        (out.junction_change.abs() >= JUNCTION_JUMP)
+        & (smaller >= JUNCTION_JUMP_CRASHES)
+        & (out.junction_change.abs() * smaller >= JUNCTION_JUMP_MOVED)
+    )
+    large = out.share_at_junction.where(out.crashes >= JUNCTION_JUMP_CRASHES)
+    out["junction_low"] = out.junction_jump.groupby(city).transform("any") & (
+        large <= large.groupby(city).transform("max") - JUNCTION_JUMP
+    )
+    out["hour_filled"] = (out.hour_zero_daylight >= HOUR_FILLED_CRASHES) & (
+        out.hour_zero_daylight >= HOUR_FILLED_SHARE * out.crashes
+    )
+    names = codes.labels_for("COD_PROVINCIA")
+    out.insert(1, "province_name", [names.get(str(p), str(p)) for p in out.province])
+    out.insert(3, "city", out.municipality.map(CITY_NAMES).fillna(""))
+    columns = [
+        "province",
+        "province_name",
+        "municipality",
+        "city",
+        "year",
+        "crashes",
+        "at_junction",
+        "share_at_junction",
+        "junction_change",
+        "junction_jump",
+        "junction_low",
+        "hour_zero",
+        "hour_zero_daylight",
+        "hour_filled",
+    ]
+    return out[columns]
+
+
 def junction_coding_table(crashes: pd.DataFrame) -> pd.DataFrame:
     """The junction flag by year in Cataluña and in the rest of Spain, as published and as the
     model reads it, with what the rest of each record says about it.
@@ -1052,9 +1217,9 @@ def levels(predictor: str) -> list[str]:
     spec = PREDICTORS[predictor]
     base = list(spec["levels"])  # type: ignore[arg-type]
     extra = [str(spec["fallback"]), NOT_SPECIFIED, NOT_APPLICABLE]
-    if predictor in NOT_READ_FIELDS or predictor in CITY_NOT_READ_FIELDS:
+    if predictor in (*NOT_READ_FIELDS, *CITY_NOT_READ_FIELDS, *PEDESTRIAN_NOT_READ_FIELDS):
         extra.append(NOT_READ)
-    if predictor in NOT_READ_FIELDS:
+    if predictor in CITY_YEAR_FIELDS:
         extra.append(NOT_READ_CITY_YEAR)
     return base + [level for level in dict.fromkeys(extra) if level not in base]
 
@@ -1077,7 +1242,14 @@ def model_frame(
     ``not_read`` to read the Catalan fields as recorded, for comparison only. With ``city_years``,
     every crash of a municipality-year-zone cell whose records fill a field in according to the
     outcome takes ``NOT_READ_CITY_YEAR`` in that field (:func:`city_year_rows`); ``False`` reads
-    those fields as recorded, for comparison only (``models.city_year_sensitivity``)."""
+    those fields as recorded, for comparison only (``models.city_year_sensitivity``). A crash whose
+    pedestrians the records count as vehicles (:func:`pedestrians_among_vehicles`) takes
+    ``NOT_READ`` in the vehicle count.
+
+    Two more columns mark the crashes that ``models.REGIMES`` refits the model without:
+    ``LOW_JUNCTION`` those of the city-years whose junction flag has fallen, and ``HOUR_FILLED``
+    those at hour 0 in the city-years that give it to crashes with no hour
+    (:func:`city_coding_table`)."""
     if crashes is None:
         crashes = pd.read_parquet(PROCESSED_CRASHES, columns=MODEL_COLUMNS)
     unknown_fields = (set(not_read) - set(NOT_READ_FIELDS)) | (
@@ -1098,6 +1270,10 @@ def model_frame(
     flags = junction_flags(crashes)
     inverted = inverted_junction_rows(crashes, flags)
     streets = streets_coded_other(crashes)
+    counted = pedestrians_among_vehicles(crashes)
+    cities = city_coding_table(crashes, flags)
+    out[LOW_JUNCTION] = _in_city_years(crashes, cities[cities.junction_low])
+    out[HOUR_FILLED] = _in_city_years(crashes, cities[cities.hour_filled]) & _hour_zero(crashes)
     merged: dict[str, dict[str, int]] = {}
     for name, spec in PREDICTORS.items():
         raw = crashes[str(spec["source"])]
@@ -1118,6 +1294,8 @@ def model_frame(
             mapped[catalan] = NOT_READ
         if name in city_not_read:
             mapped[city] = NOT_READ
+        if name in PEDESTRIAN_NOT_READ_FIELDS:
+            mapped[counted] = NOT_READ
         if name in unread_cells:
             mapped[unread_cells[name].to_numpy()] = NOT_READ_CITY_YEAR
         counts = mapped.value_counts()
@@ -1153,6 +1331,13 @@ def model_frame(
     out.attrs["not_read"] = tuple(not_read)
     out.attrs["city_not_read"] = tuple(city_not_read)
     out.attrs["city_not_read_crashes"] = int(city.sum()) if city_not_read else 0
+    # The province-years whose records count the pedestrians struck among the vehicles, and the
+    # crashes whose vehicle count is left unread for it.
+    pairs = flags.loc[counted, ["province", "year"]].drop_duplicates()
+    out.attrs["vehicles_not_read"] = sorted(
+        (int(province), int(year)) for province, year in zip(pairs.province, pairs.year)
+    )
+    out.attrs["vehicles_not_read_crashes"] = int(counted.sum())
     # The crashes of the municipality-year-zone cells left unread, field by field.
     out.attrs["city_years_not_read"] = {
         name: int(rows.sum()) for name, rows in unread_cells.items() if rows.any()
