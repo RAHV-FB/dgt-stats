@@ -297,16 +297,6 @@ OWN: list[Case] = [
     ),
     (
         findings._circumstances,
-        [_odds("pedestrian struck", "or_low", 0.9)],
-        "a pedestrian struck raises the odds of a death clearly",
-    ),
-    (
-        findings._circumstances,
-        [_odds("head-on collision", "or_low", 0.9)],
-        "a head-on collision raises the odds of a death clearly",
-    ),
-    (
-        findings._circumstances,
         [
             set_rows(
                 "q3_location_sensitivity",
@@ -339,9 +329,22 @@ OWN: list[Case] = [
         ],
         "a head-on collision raises the odds on urban streets alone too",
     ),
+    # The page checks the other three, so this case lowers the head-on collision's on urban streets.
     (
         findings._circumstances,
-        [_odds("rain", "or_low", 0.3, "weather")],
+        [
+            set_rows(
+                "q3_zone_strata",
+                {
+                    "outcome": "fatal",
+                    "stratum": "street",
+                    "predictor": "crash_type",
+                    "level": "head-on collision",
+                },
+                "or_low",
+                1.2,
+            )
+        ],
         "every light and weather condition's interval ends nearer 1 than those of the crash types "
         "and the road named begin",
     ),
@@ -891,6 +894,15 @@ LEFT_TO_THE_PAGE: list[Case] = [
         findings._circumstances,
         [_odds("head-on collision", "odds_ratio", 2.0)],
         "the two largest odds ratios are a head-on collision and a pedestrian struck",
+    ),
+    *(
+        (
+            findings._circumstances,
+            [_odds(crash_type, "or_low", 0.9)],
+            "the two crash types and the place in the lead go with a death far more strongly than "
+            "any weather, road surface or light",
+        )
+        for crash_type in ("pedestrian struck", "head-on collision")
     ),
     (
         findings._circumstances,

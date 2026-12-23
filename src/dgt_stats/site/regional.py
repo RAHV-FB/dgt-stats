@@ -1629,8 +1629,9 @@ def page_barcelona(captions: dict[str, str]) -> str:
         "most often seriously hurt</h2>"
     )
     users_ranking = (
-        f"Among road users, the share is highest for pedestrians: {_fmt_pct(pedestrian.share)} "
-        f"(95% interval {_interval(pedestrian.ci_low, pedestrian.ci_high)}; Figure "
+        "Among road users, the share seriously injured or killed is highest for pedestrians: "
+        f"{_fmt_pct(pedestrian.share)} (95% interval "
+        f"{_interval(pedestrian.ci_low, pedestrian.ci_high)}; Figure "
         f"{figure_ref('bcn1_severity_by_road_user')})."
     )
     if len(tied_users):
