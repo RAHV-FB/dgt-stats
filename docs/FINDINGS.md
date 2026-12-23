@@ -63,8 +63,8 @@ toll-motorway traffic about July and August, so whether summer is riskier per ki
 They fell around its introduction; the series cannot show it caused the fall or whether it lasted.
 
 - **Weak.** Over January 2000 to November 2007, under every trend tried for the earlier months, the
-  model puts a step at July 2006 of −7.1% to −12.6%; weighted by how well each trend fits those
-  months, −10.5% (−18.2% to −2.0%). Refitted the same way on the 60 months before and 17 after each
+  model puts a step at July 2006 of −7.1% to −12.6% (two of six intervals include zero); weighted by
+  how well each fits, −10.5% (−18.2% to −2.0%). Refitted on the 60 months before and 17 after each
   of 15 Julys of 1998–2018, July 2006 has the largest step, −9.8%, with July 2004 next at −7.1%.
 - **Not established.** That the fall lasted. Averaged over the 17 months from July 2006 the change
   runs from −1.8% to −11.5% across the trends: a drop in level in January 2004 gives a fall that
@@ -72,8 +72,8 @@ They fell around its introduction; the series cannot show it caused the fall or 
   −2.5% (−9.1% to +4.6%). Weighted, it is −8.2% (−16.5% to +0.9%).
 - **Not established.** That the licence caused the fall. The two best-fitting trends place a fall of
   about as much in January 2004, 7.9% or 9.7%. The refit at July 2004 cannot place a change in the
-  18 months before that July, so it counts that fall, or part of it, after it: in those refits, the
-  17 months after July 2004 fell further than those after July 2006 (−9.5% against −7.4%).
+  18 months before that July, so it counts that fall, or part of it, as coming after. Of those
+  refits, July 2004's has the largest 17-month fall, −9.5%, and July 2006's the next, −7.4%.
 
 Main limit: one national monthly series, a long downward trend and no comparison group.
 
@@ -146,8 +146,8 @@ The kind of crash and where it happens, much more than the weather or the light.
   times the odds of a death (5.0–7.6) and a head-on collision 5.8 (5.3–6.3), averages weighted
   towards interurban roads, which have 70% of the crashes with a death; on urban streets alone a
   head-on one has 3.0 (2.4–3.6). A conventional interurban road has 5.0 times an urban street's odds
-  (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the predictors. The odds
-  differ less by light and weather: 1.5 times in unlit darkness (1.3–1.7), 0.8 in rain (0.7–0.9).
+  (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the predictors. Unlit
+  darkness has 1.5 times daylight's odds (1.3–1.7) and rain 0.8 times clear weather's (0.7–0.9).
 
 Main limit: the records hold only injury crashes, so odds ratios are associations given a crash, and
 recording differs: the Catalan records fill in alignment, road surface and lighting by the outcome,
@@ -156,7 +156,7 @@ road surface in a year or two; the regressions read none of them there, nor the 
 
 ## 9. Which severe crashes in Catalonia were fatal?
 
-Those on interurban roads, involving heavy vehicles and in head-on collisions.
+More often those on interurban roads, those involving a heavy vehicle and head-on collisions.
 
 - **Strong.** Of 24,478 crashes with a death or serious injury in Catalonia (2010–2023), 12.6% were
   fatal, and in all 32 province-years of 2016–2023 the fatal ones equal DGT's crashes with a death
@@ -170,13 +170,13 @@ Those on interurban roads, involving heavy vehicles and in head-on collisions.
   a table by road and crash type (ROC-AUC 0.74 against 0.71) and, by less, than one also split by
   heavy vehicle (0.72); on roads through towns (0.55 against 0.58) crashes are too few to tell.
 
-Main limit: the model was tested only within Catalonia; its inputs are recorded in no other source,
-and its 24-hour fatal crashes are, in DGT's records, 67% of the crashes with a death within 30 days
-on urban streets and 69% of those in which a pedestrian was struck, against 87% on interurban roads.
+Main limit: the model was tested only within Catalonia; no other source records all its inputs, and
+its 24-hour fatal crashes are, in DGT's records, 67% of the crashes with a death within 30 days on
+urban streets and 69% of those in which a pedestrian was struck, against 87% on interurban roads.
 
 ## 10. Who is seriously hurt in Barcelona's crashes (2025)?
 
-Pedestrians, motorcyclists and the oldest.
+More often pedestrians, motorcyclists and people aged 75 and over than others in a crash.
 
 - **Strong.** Of 15,848 people with a recorded outcome, 1.6% were seriously injured or killed;
   pedestrians (6.5%) and motorcyclists (3.3%) far more often than car drivers (3 of 4,671, 0.06%).
