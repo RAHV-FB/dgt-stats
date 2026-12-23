@@ -167,7 +167,7 @@ REQUIRE_DATA=1 pytest -m "slow or not slow" tests/test_paths.py
 # Every data layer, table and figure, from the raw files (about a quarter of an hour in CI)
 python scripts/ingest.py all          # data/raw -> data/staging/dgt, reconciliation checks (~4 min)
 python scripts/build_tables.py        # data/processed/dgt_accidentes.parquet
-python scripts/model.py               # associations in DGT crash records (~4 min)
+python scripts/model.py               # associations in DGT crash records (~4-5 min)
 python scripts/analyse.py tables      # national result tables, incl. the crash explorer's (~1 min)
 python scripts/microdata.py build     # Catalonia and Barcelona: the five steps take under a minute
 python scripts/microdata.py quality
