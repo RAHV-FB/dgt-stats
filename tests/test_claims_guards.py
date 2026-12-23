@@ -416,6 +416,32 @@ def test_the_model_page_gives_both_periods_and_both_log_losses(captions: dict[st
     assert "about as well" not in page
 
 
+@pytest.mark.parametrize(
+    ("low", "high", "wording"),
+    [
+        (0.002, 0.014, "a little better"),
+        (-0.001, 0.014, "neither better nor worse beyond chance"),
+        (-0.020, -0.004, "a little worse"),
+    ],
+)
+def test_the_notes_word_the_trees_ranking_as_its_interval_does(
+    low: float,
+    high: float,
+    wording: str,
+    mutate: Callable[[str, Change], None],
+    captions: dict[str, str],
+) -> None:
+    """Better or worse only where the interval of the trees' lead over the model excludes zero."""
+    lead = {"subset": "2016-2023", "estimator": "boosted_trees", "metric": "roc_auc_minus_model"}
+    mutate(
+        "sev_comparison",
+        lambda table: _set(lead, "high", high)(_set(lead, "low", low)(table)),
+    )
+    notes = _text(models.technical_notes(captions))
+    assert f"gradient-boosted trees, ranked crashes {wording} (0.75)" in notes
+    assert "about as well" not in notes
+
+
 def test_the_vehicles_figure_is_described_in_the_order_of_its_rates(
     captions: dict[str, str],
 ) -> None:
