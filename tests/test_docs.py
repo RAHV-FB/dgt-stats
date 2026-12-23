@@ -396,6 +396,23 @@ def test_only_the_values_typed_from_documents_are_said_to_come_from_them() -> No
         _quotes(name, "They are choices of this study, not values from a document")
 
 
+def test_the_register_says_what_the_survey_s_2024_summary_checks() -> None:
+    """Its licence allows no derived works, so the register says all it is used for. The checks are
+    those of ``tests/test_emef.py``."""
+    says = partial(_quotes, SOURCES)
+    says(
+        "against which the processing of the microdata, the 2019-2024 universes and the 2024 "
+        "sample are checked. It gives four of the published distances the distance model is "
+        "checked against; the others are the 2021 report's."
+    )
+    says(
+        "It is kept unchanged, no table reproduces it, and this project takes from it only "
+        "published figures against which the processing of the survey, its universes, its 2024 "
+        "sample and the distance model are checked."
+    )
+    assert 1 + len(distance.REPORT_2024_DAILY_STRAIGHT_KM) == 4
+
+
 def test_the_contract_gives_examples_of_the_levels_at_which_sources_meet() -> None:
     """Rule 3's levels are examples, because the tables use more than any list there would keep up
     with. What the microdata allow refers to the rule, not to the list."""
@@ -1127,6 +1144,15 @@ def test_the_driver_age_method_describes_the_comparison_inside_barcelona() -> No
     pooled, alone = _table("risk_barcelona_rates"), _table("risk_barcelona_latest_survey")
     assert pooled.groupby("numerator").motive_not_recorded_share.mean().between(0.45, 0.65).all()
     says("the police record no motive for about half of the drivers")
+    young = pooled[pooled.age4 == "18-29"].groupby("denominator").respondents_with_km
+    assert (young.min() == young.max()).all()
+    fewest, others = young.min()["internal trips only"], young.min().drop("internal trips only")
+    assert others.nunique() == 1 and 4 * fewest < others.iloc[0]
+    says(
+        "at 18-29 the version that counts only trips inside the city rests on few respondents: "
+        "{}, against {} in each of the others (`respondents_with_km`)",
+        *(fewest, others.iloc[0]),
+    )
     withheld = alone[alone.suppressed]
     assert withheld[["denominator", "age4"]].values.tolist() == [["internal trips only", "18-29"]]
     assert set(alone.survey_year) == {max(exposure.CONTEMPORARY_YEARS)}
@@ -1886,6 +1912,12 @@ def test_the_sources_give_where_the_records_of_2025_put_barcelona_s_ring_roads()
             f"name {{}} crashes on {roads} in 2025, none after October, against {{}} in 2024",
             *(named, in_2024),
         )
+    # A crash of 2016 and one of 2021, both outside the city, are coded as on an urban road.
+    earlier = records.loc[:2024]
+    urban = (earlier.barcelona_rondes_urban_crossing + earlier.rondes_outside_urban).sum()
+    crashes = (earlier.barcelona_rondes_crashes + earlier.rondes_outside_crashes).sum()
+    assert 0 < urban < 0.01 * crashes
+    methods("where the earlier years code nearly all of them as on interurban roads")
     zone = before.barcelona_interurban_zone, now.barcelona_interurban_zone
     says(
         "fall from {} in 2024 to {} in 2025, {} with those the rule reads as interurban",
@@ -2006,6 +2038,15 @@ def test_the_documents_give_the_kilometres_and_the_catalan_road_types() -> None:
     estimates = _table("risk_km_crosscheck").set_index("year")
     says("the 2023 total, {} billion,", estimates.billion_km[2023])
     says("the 2023 total ({} billion vehicle-km)", estimates.billion_km[2023])
+    # Which of DGT's yearly exercises the study compares.
+    (like,) = estimates.index[estimates.comparable_with_year_before]
+    _quotes(
+        METHODS,
+        "this study compares only {} with {}: the {} exercise followed the approach of {},",
+        *(like - 1, like, like, like - 1),
+    )
+    _quotes(CONTRACT, "only {} and {} are compared", like - 1, like)
+    says("only {} to {} compares estimates made by the same approach", like - 1, like)
     traffic = _table("longrun_km_panel").set_index("year").vehicle_km
     total, interurban, fuel = (
         100 * (series[2025] / series[2024] - 1)

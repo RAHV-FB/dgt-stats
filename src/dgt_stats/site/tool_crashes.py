@@ -750,11 +750,14 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
     severity = f'<a href="severity.html">{esc(TITLES["severity"])}</a>'
     notes = (
         "<p>The counts are the injury crashes the police recorded in DGT's crash records, "
-        f"{first}–{last}: crashes in which at least one person was killed or injured "
+        f"{first}–{last}: crashes in which at least one person was killed or injured. DGT's "
+        "definition counts an injured person who was not in hospital for more than 24 hours only "
+        "if the health services attended them "
         '(<a href="data.html#definitions">definitions</a>). A fatal crash is one with at least '
         "one death within 30 days. Shares are among recorded injury crashes, not rates per "
         'person, vehicle or kilometre driven; the <a href="long-run.html">long-run trends</a> '
-        "set deaths against vehicles and distance driven.</p>"
+        "set deaths against residents, road fuel sold and, on interurban roads, the kilometres "
+        "measured.</p>"
         f"<p>The {definition_link('Sampling interval', '95% interval')} of a fatal share allows "
         "for chance only, taking each crash as independent; it does not cover ordinary "
         "differences between years or changes in how crashes are recorded.</p>"

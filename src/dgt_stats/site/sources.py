@@ -20,6 +20,8 @@ from dgt_stats import (
     regions,
     risk_trends,
 )
+from dgt_stats.emef.exposure import CONTEMPORARY_YEARS
+from dgt_stats.emef.variables import DISTANCE_FROM
 from dgt_stats.exposure_risk import coverage
 from dgt_stats.microdata import sources as microdata_sources
 from dgt_stats.paths import RAW_DATA_DIR
@@ -248,10 +250,12 @@ def _source_table(numbers: dict[str, str]) -> str:
             "Autoritat del Transport Metropolità, Idescat and Institut Metròpoli",
             f"Barcelona area, working days, {emef_years}",
             "Public-use microdata of residents aged 16 and over of the ATM's planning area: one "
-            "row per respondent and per trip, with sex, age group, mode and distance.",
-            "Car-driving kilometres by age: the age profile behind the national rates per "
-            "kilometre by driver age, and the kilometres driven inside Barcelona city behind its "
-            "working-day rates.",
+            "row per respondent and per trip, with sex, age group and mode and, from "
+            f"{DISTANCE_FROM}, the trip's straight-line distance in bands.",
+            f"Car-driving kilometres by age, from the respondents of the {_span(CONTEMPORARY_YEARS)} "
+            "editions, their trip distances estimated by a model fitted on every edition from "
+            f"{DISTANCE_FROM}: the age profile behind the national rates per kilometre by driver "
+            "age, and the kilometres driven inside Barcelona city behind its working-day rates.",
         ),
         (
             "Madrid household travel survey (EDM2018)",
