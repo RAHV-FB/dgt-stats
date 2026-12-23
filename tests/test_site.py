@@ -560,6 +560,18 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         f"{furthest.odds_ratio:.2f} to {furthest.odds_ratio_without:.2f} without "
         f"{features.REGIME_RECORDS[furthest.regime]}" in notes
     )
+    # A level that one of the refits leaves out has no move there, and the notes name it.
+    left_out = without_one[without_one.odds_ratio_without.isna()]
+    assert set(left_out.regime) == {"basque_country"} and (left_out.crashes_without > 0).all()
+    names = [
+        f"the {label.lower()} “{level}”"
+        for label, level in left_out[["predictor_label", "level"]].itertuples(index=False)
+    ]
+    assert f"the road surface “{features.NOT_READ_CITY_YEAR}”" in names
+    assert (
+        f"The refit without the Basque Country's records leaves out {' and '.join(names)}, which "
+        f"{'has' if len(names) == 1 else 'have'} no odds ratio there." in notes
+    )
     for phrase in ("less stable", "report but do not read", "leaves its interval"):
         assert phrase not in notes, phrase
     # The contrasts of zone and road type, in either regression, are read the same way.
@@ -4293,6 +4305,14 @@ BROKEN_INTERVALS = {
         ),
         "neither it nor the level that marks Barcelona city's crash type has an interval",
     ),
+    "a level left out of a refit has no crashes there": (
+        "q3_regime_sensitivity",
+        _change_rows(
+            {**WITHOUT_BASQUES, "predictor": "surface", "level": "not read (city-year)"},
+            crashes_without=0,
+        ),
+        "a missing-value level that one of those refits gives no odds ratio has crashes there",
+    ),
     "the lighting read as recorded has an interval": (
         "q3_city_year_sensitivity",
         _change_rows(
@@ -4300,7 +4320,24 @@ BROKEN_INTERVALS = {
             or_low_as_recorded=0.13,
             or_high_as_recorded=1.36,
         ),
-        "the lighting's 'not specified' is a level of the regressions without an interval",
+        "'not specified' are levels of the regressions without an interval",
+    ),
+    "the road surface read as recorded has an interval": (
+        "q3_city_year_sensitivity",
+        _change_rows(
+            {"outcome": "serious", "predictor": "surface", "level": "not specified"},
+            or_low_as_recorded=1.27,
+            or_high_as_recorded=4.59,
+        ),
+        "'not specified' are levels of the regressions without an interval",
+    ),
+    "the road surface read as recorded has no odds ratio": (
+        "q3_city_year_sensitivity",
+        _change_rows(
+            {"outcome": "serious", "predictor": "surface", "level": "not specified"},
+            odds_ratio_as_recorded=np.nan,
+        ),
+        "'not specified' are levels of the regressions without an interval",
     ),
     "the flag as published is fitted on another period than the page's": (
         "q3_junction_sensitivity",
@@ -4876,6 +4913,29 @@ def test_every_page_that_tells_who_fills_fields_in_with_the_outcome_names_the_ci
         for page in (severity, sources, breaks[: breaks.index("Missing values and regional")]):
             assert not named.search(page), row.city
     assert 'href="tables/q3_city_year_recording.csv"' in (built / "data.html").read_text("utf-8")
+
+
+def test_the_notes_give_the_levels_read_as_recorded_with_their_odds_ratios(built: Path) -> None:
+    from dgt_stats.site import severity
+
+    # Read as recorded, the city-years' unrecorded crashes make two levels that the regressions
+    # lack: the lighting's has an odds ratio in both, the road surface's in one alone.
+    table = pd.read_csv(TABLES_DIR / "q3_city_year_sensitivity.csv")
+    table = table[(table.level == features.NOT_SPECIFIED) & (table.crashes == 0)]
+    assert set(table.predictor) == {"lighting", "surface"} and table.odds_ratio.isna().all()
+    assert table.or_low_as_recorded.isna().all()
+    ratios = table.set_index(["predictor", "outcome"]).odds_ratio_as_recorded
+    assert np.isnan(ratios["surface", "fatal"])
+    assert (
+        "read as recorded, the lighting “not specified” has an odds ratio of "
+        f"{ratios['lighting', 'fatal']:.2f} for a death and {ratios['lighting', 'serious']:.2f} "
+        "for a death or a hospitalisation, and the road surface “not specified” one of "
+        f"{ratios['surface', 'serious']:.2f} for a death or a hospitalisation and none for a "
+        "death. These odds ratios have no interval."
+    ) in _plain((built / "data.html").read_text(encoding="utf-8"))
+    assert severity._by_outcome(pd.Series({"serious": 2.0, "fatal": np.nan})) == (
+        "2.00 for a death or a hospitalisation and none for a death"
+    )
 
 
 def components_count(value: int) -> str:
