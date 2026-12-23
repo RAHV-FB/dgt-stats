@@ -44,6 +44,7 @@ NAMES = (
     "País Vasco",
     "Araba/Álava",
     "Donostia/San Sebastián",
+    "El Puerto de Santa María",
     "Las Palmas",
     "Málaga",
     "Santa Cruz de Tenerife",
