@@ -4211,6 +4211,42 @@ def test_every_page_with_a_rate_per_resident_or_licence_holder_says_whom_it_coun
     )
 
 
+# Words that can follow "per 100,000" without saying of what.
+NO_UNIT = frozenset(
+    "a after against among and are as at but by during for from in into is of on or over since "
+    "than that the to was were when where while with within without".split()
+)
+
+
+def _rates_without_a_unit(text: str) -> list[str]:
+    """The rates of a text per a round number of nothing named, as “per 100,000 in 2022” is."""
+    rates = re.finditer(
+        r"\bper\s(?:[\d,]*\d|hundred|thousand|million|billion)(?:\s(?:thousand|million|billion))?\b"
+        r"(?:\s([^\W\d]\w*))?",
+        text,
+    )
+    return [rate.group() for rate in rates if (rate[1] or "").lower() in NO_UNIT | {""}]
+
+
+def test_every_rate_names_its_denominator(built: Path) -> None:
+    """The README and the methods document say that every rate does. A rate per a round number says
+    of what, on the pages, in their figures and the tools' data, in the findings and in the
+    documents. The crash explorer's script is left out: its table heads a column “Fatal per 100”
+    beside the injury crashes, under a chart whose axis names them."""
+    drawn = [*built.glob("*.html"), *(built / "figures").rglob("*.svg")]
+    written = [PROJECT_ROOT / "README.md", *PROJECT_ROOT.glob("[!.]*/*.md")]
+    texts = {path: components.html.unescape(_visible(path.read_text("utf-8"))) for path in drawn}
+    for path in [*(built / "tools").glob("*.json"), *written]:
+        texts[path] = " ".join(path.read_text(encoding="utf-8").split())
+    for document in ("README.md", "docs/methodology.md"):
+        assert "Every rate names its denominator" in texts[PROJECT_ROOT / document], document
+    for path, text in texts.items():
+        assert not _rates_without_a_unit(text), path
+    # The rule itself, on the sentence of the findings that broke it.
+    assert _rates_without_a_unit("Vehicles in fatal crashes per 100,000 in 2022: buses 73.0")
+    assert not _rates_without_a_unit("Vehicles in fatal crashes per 100,000 vehicles in 2022")
+
+
 def test_the_pages_say_how_dgt_estimated_the_later_deaths_until_it_counted_them(
     built: Path,
 ) -> None:
@@ -5707,8 +5743,8 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
     # says by how much it is probably too narrow.
     few = fatal[fatal.or_low.notna() & (fatal.effective_df < severity.FEW_EFFECTIVE_DF)]
     sentence = re.search(
-        r"A few provinces carry most of the estimates for (.+?), whose intervals are probably about "
-        r"(.+?) too narrow\.",
+        r"A few provinces carry much of the weight in the estimates for (.+?), whose intervals are "
+        r"probably about (.+?) too narrow\.",
         text,
     )
     assert re.findall(r"“([^”]+)”", sentence.group(1)) == [
@@ -5737,6 +5773,10 @@ def test_table_1_reads_each_location_from_its_own_level(built: Path) -> None:
     for row in apart.itertuples():
         road = {"autovía": "dual carriageway"}.get(row.road, row.road)
         summed = _odds_text(row.odds_ratio_terms, row.or_low_terms, row.or_high_terms)
+        # The sum's interval rests on a few provinces, and the notes say beside it what that means.
+        assert row.effective_df_terms < severity.FEW_EFFECTIVE_DF
+        assert 0.15 < 1 - 1 / row.cr2_width_ratio_terms < 0.225
+        summed = f"{summed.removesuffix(')')}, probably about a fifth too narrow)"
         assert (
             f"for “{row.zone}, {road}” it gives {summed}, where the location's own "
             f"{row.crashes:,} crashes, {severity._count(int(row.events))} of them with a death, "
@@ -5941,12 +5981,46 @@ BROKEN_INTERVALS = {
             {"outcome": "fatal", "stratum": "street", "level": "head-on collision"},
             effective_df=9.0,
         ),
-        "of the odds ratios the page gives for urban streets alone, a few provinces carry most of",
+        "of the odds ratios the page gives for urban streets alone, a few provinces carry much of",
     ),
     "a few provinces carry an estimate of another model variant": (
         "q3_adverse_conditions",
         _change_rows({"outcome": "fatal", "variant": "full", "level": "wet"}, effective_df=9.0),
         "of the model variants, a few provinces carry every estimate on urban streets alone and",
+    ),
+    "a few provinces carry the urban crossing's estimate in other rows than the first": (
+        "q3_location_sensitivity",
+        _change_rows(
+            {
+                "outcome": "fatal",
+                "specification": "province_terms",
+                "zone": "urban crossing",
+                "road": "conventional",
+            },
+            effective_df=15.0,
+        ),
+        "of the intervals under each specification, a few provinces carry the urban crossing's in",
+    ),
+    "a few provinces carry the conventional interurban road's estimate in one row": (
+        "q3_location_sensitivity",
+        _change_rows(
+            {
+                "outcome": "fatal",
+                "specification": "as_recorded",
+                "zone": "interurban road",
+                "road": "conventional",
+            },
+            effective_df=9.0,
+        ),
+        "of the intervals under each specification, a few provinces carry the urban crossing's in",
+    ),
+    "a few provinces make the interval of a sum wide enough to hold the location's own": (
+        "q3_location_contrasts",
+        _change_rows(
+            {"outcome": "fatal", "zone": "urban crossing", "road": "other road"},
+            cr2_width_ratio_terms=5.0,
+        ),
+        "the locations whose two readings lie apart do so with intervals that allow for a few",
     ),
     "a few provinces make an interval wide enough to hold 1": (
         "q3_location_contrasts",
@@ -6083,13 +6157,17 @@ def test_the_note_on_the_rows_resting_on_a_few_provinces_follows_their_number() 
     assert list(severity._on_few(rows).road) == ["autovía"]
     assert severity._few_note(rows.iloc[:0]) == ""
     assert severity._few_note(rows.iloc[:1]) == (
-        " A few provinces carry most of the estimate for “interurban road, dual carriageway”, "
-        "whose interval is probably about a fifth too narrow."
+        " A few provinces carry much of the weight in the estimate for “interurban road, dual "
+        "carriageway”, whose interval is probably about a fifth too narrow."
     )
     assert severity._few_note(rows.iloc[:2]) == (
-        " A few provinces carry most of the estimates for “interurban road, dual carriageway” and "
-        "“urban crossing, conventional”, whose intervals are probably about a fifth to a third too "
-        "narrow."
+        " A few provinces carry much of the weight in the estimates for “interurban road, dual "
+        "carriageway” and “urban crossing, conventional”, whose intervals are probably about a "
+        "fifth to a third too narrow."
+    )
+    assert severity._few_crossings_note(rows.iloc[:2]) == (
+        " In the first two rows a few provinces carry much of the weight in the estimate for the "
+        "urban crossing, so those intervals are probably about a fifth to a third too narrow."
     )
 
 
@@ -6106,6 +6184,15 @@ def test_how_much_too_narrow_an_interval_is_follows_its_width_ratio() -> None:
     ):
         assert severity._too_narrow(pd.Series([ratio, ratio])) == f"about {words}"
     assert severity._too_narrow(pd.Series([1.5, 1.12, 1.25])) == "about a tenth to a third"
+    # Beside an odds ratio it stands with the interval, where that rests on a few provinces.
+    few = {"odds_ratio": 2.0, "or_low": 1.5, "or_high": 2.5, "cr2_width_ratio": 1.25}
+    for degrees, quoted in (
+        (11.9, "2.00 (1.50–2.50, probably about a fifth too narrow)"),
+        (severity.FEW_EFFECTIVE_DF, "2.00 (1.50–2.50)"),
+    ):
+        assert severity._ci_on_few(pd.Series({**few, "effective_df": degrees})) == quoted
+    none = {"or_low": np.nan, "or_high": np.nan, "cr2_width_ratio": np.nan, "effective_df": 3.0}
+    assert severity._ci_on_few(pd.Series({**few, **none})) == "2.00 (no interval)"
     # Allowing for it widens the interval by that ratio on the log scale, about the estimate.
     row = pd.Series({"odds_ratio": 2.0, "or_low": 1.0, "or_high": 4.0, "cr2_width_ratio": 1.5})
     assert severity._allowing_for_few(row) == pytest.approx((2 / 2**1.5, 2 * 2**1.5))
@@ -6114,9 +6201,9 @@ def test_how_much_too_narrow_an_interval_is_follows_its_width_ratio() -> None:
 def test_the_intervals_on_urban_streets_alone_are_said_to_rest_on_a_few_provinces(
     built: Path,
 ) -> None:
-    # Fitted on urban streets alone, a few provinces carry most of three of the four odds ratios
-    # the page gives. It says so once beside them, and the notes once under the table of the model
-    # variants, each with by how much the intervals are probably too narrow.
+    # Fitted on urban streets alone, a few provinces carry much of the weight in three of the four
+    # odds ratios the page gives. It says so once beside them, and the notes once under the table
+    # of the model variants, each with by how much the intervals are probably too narrow.
     from dgt_stats.site import severity
 
     text = _plain((built / "severity.html").read_text(encoding="utf-8"))
@@ -6128,9 +6215,9 @@ def test_the_intervals_on_urban_streets_alone_are_said_to_rest_on_a_few_province
     assert street.loc["head-on collision", "effective_df"] >= severity.FEW_EFFECTIVE_DF
     assert (1 - 1 / street.loc[named, "cr2_width_ratio"]).between(0.15, 0.25).all()
     sentence = (
-        "A few provinces carry most of the estimates fitted on urban streets alone for a run-off, "
-        "a pedestrian struck and, further down, a wet surface, so their intervals are probably "
-        "about a fifth too narrow."
+        "A few provinces carry much of the weight in the estimates fitted on urban streets alone "
+        "for a run-off, a pedestrian struck and, further down, a wet surface, so their intervals "
+        "are probably about a fifth too narrow."
     )
     assert text.count(sentence) == 1
     variants = pd.read_csv(TABLES_DIR / "q3_adverse_conditions.csv")
@@ -6139,8 +6226,8 @@ def test_the_intervals_on_urban_streets_alone_are_said_to_rest_on_a_few_province
     assert (1 - 1 / variants.cr2_width_ratio[few]).between(0.08, 0.36).all()
     assert (
         "A blank cell is a condition the variant does not contain. On urban streets alone a few "
-        "provinces carry most of each estimate, so those intervals are probably about a tenth to a "
-        "third too narrow." in notes
+        "provinces carry much of the weight in each estimate, so those intervals are probably about "
+        "a tenth to a third too narrow." in notes
     )
     # The same numbers stand in every table that gives the odds ratio.
     keys = ["outcome", "variant", "predictor", "level"]
@@ -6150,6 +6237,39 @@ def test_the_intervals_on_urban_streets_alone_are_said_to_rest_on_a_few_province
     apart = variants[variants.variant.isin(["street", "interurban"])].set_index(keys)
     for name in ("odds_ratio", "effective_df", "cr2_width_ratio"):
         assert np.allclose(apart[name], by_stratum.loc[apart.index, name], rtol=1e-5), name
+
+
+def test_the_specifications_resting_on_a_few_provinces_are_named_under_their_table(
+    built: Path,
+) -> None:
+    # Whatever keeps the outcome out of the predictors, a few provinces carry much of the weight in
+    # the urban crossing's estimate, but where the Catalan crashes are left out or read as
+    # recorded. The notes say which rows of their table those are and by how much the intervals
+    # are probably too narrow.
+    from dgt_stats.site import severity
+
+    table = pd.read_csv(TABLES_DIR / "q3_location_sensitivity.csv")
+    table = table[(table.outcome == "fatal") & (table.road == "conventional")]
+    crossing = table[table.zone == "urban crossing"]
+    others = table[table.zone == "interurban road"]
+    few = crossing.effective_df < severity.FEW_EFFECTIVE_DF
+    assert list(crossing.specification[~few]) == ["without_catalonia", "as_recorded"]
+    assert (others.effective_df >= severity.FEW_EFFECTIVE_DF).all()
+    assert (1 - 1 / crossing.cr2_width_ratio[few]).between(0.15, 0.225).all()
+    caption = (
+        "Only the last specification lets the outcome in. In the first four rows a few provinces "
+        "carry much of the weight in the estimate for the urban crossing, so those intervals are "
+        "probably about a fifth too narrow."
+    )
+    page = (built / "data.html").read_text(encoding="utf-8")
+    [printed] = [part for part in re.findall(r"<table>.*?</table>", page, re.S) if caption in part]
+    rows = re.findall(r"<tr>.*?</tr>", printed.partition("<tbody>")[2], re.S)
+    # Its rows are those of the table, in that order, so that the first four are the four.
+    assert few.tolist() == [i < 4 for i in range(len(rows))]
+    for row, own, other in zip(rows, crossing.itertuples(), others.itertuples(), strict=True):
+        cells = [_plain(cell) for cell in re.findall(r"<td[^>]*>(.*?)</td>", row)]
+        assert cells[0] == _odds_text(other.odds_ratio, other.or_low, other.or_high)
+        assert cells[-1] == _odds_text(own.odds_ratio, own.or_low, own.or_high)
 
 
 def test_the_forest_caption_notes_the_level_held_by_one_set_of_records(built: Path) -> None:
@@ -7217,10 +7337,11 @@ def test_the_basque_other_overturn_and_fall_codes_are_disclosed(built: Path) -> 
     assert (
         "The association analysis reads that code as published, as a run-off or overturn; refitted "
         "without the Basque Country's records, no crash type's odds ratio moves by more than "
-        f"{int(np.ceil(move * 100))}% (for a death, a run-off or overturn "
-        f"{run_off.odds_ratio:.2f} to {run_off.odds_ratio_without:.2f} and a fall "
-        f"{fell.odds_ratio:.2f} to {fell.odds_ratio_without:.2f})."
+        f"{int(np.ceil(move * 100))}% (for a death, that of a run-off or overturn stays at "
+        f"{run_off.odds_ratio:.2f} and that of a fall goes from {fell.odds_ratio:.2f} to "
+        f"{fell.odds_ratio_without:.2f})."
     ) in item
+    assert f"{run_off.odds_ratio:.2f}" == f"{run_off.odds_ratio_without:.2f}"
     # The source register names them, and the regimes whose fields the analysis leaves unread
     # because they are filled in according to the outcome.
     row = source_profile._dgt_artefacts()
