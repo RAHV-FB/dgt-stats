@@ -232,7 +232,7 @@ def _circumstance(row: pd.Series) -> str:
 
 def _range_end(row: pd.Series) -> str:
     """A term and its odds ratio as an end of a range, in a sentence that has just named two crash
-    types: '“run-off or overturn” (2.17, 1.85–2.56)'. A term of another field is named with it."""
+    types: '“run-off or overturn” (2.15, 1.81–2.56)'. A term of another field is named with it."""
     predictor, level = row.name  # type: ignore[misc]
     term = f"“{_level(level)}”" if predictor == "crash_type" else _circumstance(row)
     return f"{term} ({float(row.odds_ratio):.2f}, {_interval(row)})"

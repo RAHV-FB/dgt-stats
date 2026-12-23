@@ -458,7 +458,7 @@ def _pct_range_dec(values: pd.Series) -> str:
 
 def _regime_move(rows: pd.DataFrame, level: str) -> str:
     """A level's odds ratio in the full model and refitted without a set of records, from
-    ``q3_regime_sensitivity``'s rows indexed by level: '2.17 to 2.16'."""
+    ``q3_regime_sensitivity``'s rows indexed by level: '0.76 to 0.78'."""
     row = rows.loc[level]
     return f"{float(row.odds_ratio):.2f} to {float(row.odds_ratio_without):.2f}"
 
