@@ -16,12 +16,11 @@ import html
 import re
 from collections.abc import Callable
 from pathlib import Path
-from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
-from dgt_stats import figures, findings, labels, policy, summaries
+from dgt_stats import figures, labels, policy, summaries
 from dgt_stats.microdata.common import wilson
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
 from dgt_stats.site import (
@@ -48,6 +47,7 @@ NEEDED = (
     "emef_exposure_contemporary",
     "q3_location_contrasts",
     "q6_rates_2022",
+    "q6_ratios_by_exercise",
     "q6_summary_2022",
     "q8_points_calendar_placebo",
     "risk_dispersion",
@@ -147,6 +147,7 @@ def _all(*changes: Change) -> Change:
 
 
 ROAD, KIND, LIGHT = "road type", "crash subtype", "lighting"
+LATER_MOTORCYCLES = {"group": "motorcycle", "measure": "fatal_involvement"}
 
 # The page, the table changed, how, and the claim that must stop the build.
 CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
@@ -266,6 +267,20 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         "q6_summary_2022",
         _set({"group": "heavy_truck"}, "fatal_involvement_per_bn_km", 30.0),
         "buses and heavy trucks lead per vehicle, and each ranks lower per kilometre",
+    ),
+    # The limit of the vehicles section in docs/FINDINGS.md gives the motorcycles' ratio on the
+    # kilometres DGT estimated by another method, as lower and still large.
+    "motorcycles as far ahead on a later year's other kilometres": (
+        vehicles.page_vehicles,
+        "q6_ratios_by_exercise",
+        _set({**LATER_MOTORCYCLES, "year": 2025}, "ratio_per_bn_km", 10.2),
+        "motorcycles' ratio to cars is lower than in the year compared here, and still far above",
+    ),
+    "motorcycles not far ahead on a later year's other kilometres": (
+        vehicles.page_vehicles,
+        "q6_ratios_by_exercise",
+        _set({**LATER_MOTORCYCLES, "year": 2024}, "ratio_per_bn_km_low", 4.9),
+        "motorcycles' ratio to cars is lower than in the year compared here, and still far above",
     ),
     # Seasons: the lead names every month whose deaths per day are clearly above the average.
     "September per day not clear of the average month": (
@@ -458,27 +473,6 @@ def test_the_vehicles_caption_names_the_pairs_it_cannot_tell_apart(tmp_path: Pat
     rates["year"] += 1
     with pytest.raises(ValueError, match="do not rest on the release it cites"):
         figures._vehicle_figures(tmp_path, {}, summary)
-
-
-@pytest.mark.parametrize("column", ["ratio_per_bn_km", "ratio_per_bn_km_low"])
-def test_the_findings_give_the_motorcycle_ratio_on_other_kilometres_only_as_lower(
-    column: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The limit of the vehicles section in FINDINGS gives the motorcycles' ratio to cars on the
-    kilometres DGT estimated by another method: lower than in the year compared, still large."""
-    facts = vehicles._facts()
-    assert "made by another method" in " ".join(findings._vehicles())
-    changed = facts.bike_own.copy()
-    other = ~changed.same_approach_as_base.astype(bool)
-    changed.loc[other, column] = {
-        "ratio_per_bn_km": facts.bike_per_km + 0.1,
-        "ratio_per_bn_km_low": 4.9,
-    }[column]
-    monkeypatch.setattr(
-        vehicles, "_facts", lambda: SimpleNamespace(**{**vars(facts), "bike_own": changed})
-    )
-    with pytest.raises(ValueError, match="by another method, motorcycles lead by less"):
-        findings._vehicles()
 
 
 def test_the_drivers_notes_say_when_an_interval_end_is_read(captions: dict[str, str]) -> None:
