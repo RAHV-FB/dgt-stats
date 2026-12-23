@@ -37,6 +37,24 @@ HOLDOUT_YEARS = tuple(year for year in MICRODATA_YEARS if year >= JUNCTION_RECOD
 PERIOD_TERMS: tuple[tuple[str, str], ...] | None = None
 # The year the named crash profiles are predicted in: the latest.
 PROFILE_YEAR = str(MICRODATA_YEARS[-1])
+# A level whose crashes with the outcome come from fewer provinces than this gets no interval. The
+# standard errors are clustered by province: they measure how far a level's crashes stray from the
+# fit in one province and another, so they need many provinces with such crashes. With one or two
+# the fit follows those provinces and the clustered variance misses most of the uncertainty. In
+# the regressions for a death and for a death or a hospitalisation, and in the two with zone and
+# road type as one factor, leaving one province out moves 18 of the 35 levels under this number
+# beyond their own 95% interval, and none of the 171 at or over it. The severity page states the
+# same rule under its Table 1.
+MIN_EVENT_PROVINCES = 20
+# A fit that no longer has a finite estimate stops the run (:func:`_check_fit`,
+# :func:`_refuse_thin_reference`). Across every fit of ``scripts/model.py`` the log odds ratio
+# furthest from 0 is 2.4, and where two levels part the outcomes between them it runs past 20; the
+# smallest reciprocal condition number of the scaled information matrix is 5e-5, with a term for
+# each province, against 1e-7 to 1e-9 there; and no reference cell holds fewer than 471 crashes
+# with the outcome.
+MAX_LOG_ODDS = 10.0
+MIN_RCOND = 1e-6
+MIN_REFERENCE_CRASHES = 10
 
 # Named crash profiles for the predicted-probability table; unspecified predictors sit at reference.
 PROFILES: dict[str, dict[str, str]] = {
@@ -85,12 +103,18 @@ class Fit:
     predictors: tuple[str, ...]
     columns: list[str]  # design columns after the intercept, "predictor=level"
     params: pd.Series
-    cov: pd.DataFrame
+    cov: pd.DataFrame  # empty in the rows and columns of ``without_interval``
     n: int
     events: int
     separated: list[str]  # levels with no events (or only events) in this fit, left out
-    # levels that repeat another column of this design exactly (a rank-deficient subset), left out
+    # levels that repeat other columns of this design exactly (a rank-deficient subset), left out
     aliased: list[str] = dataclasses.field(default_factory=list)
+    # every level but the references with a crash in this fit, those left out included, in the
+    # model's order: "predictor=level"
+    levels: list[str] = dataclasses.field(default_factory=list)
+    # the columns whose crashes with the outcome come from fewer than ``MIN_EVENT_PROVINCES``
+    # clusters: estimated, with no variance to give an interval
+    without_interval: list[str] = dataclasses.field(default_factory=list)
     # The parts of a clustered covariance, kept so that two fits on disjoint crashes in the same
     # clusters can be set against each other (:func:`cross_covariance`): the model-based
     # covariance (the sandwich's bread), each cluster's summed score contributions, and the
@@ -220,15 +244,86 @@ def _small_sample(n: int, k: int, n_groups: int) -> float:
     return (n_groups / (n_groups - 1)) * ((n - 1) / (n - k))
 
 
+def _in_words(column: str) -> str:
+    """A design column as a message names it: "crash_type=fall" as "crash_type 'fall'"."""
+    predictor, _, level = column.partition("=")
+    return f"{predictor} {level!r}" if level else predictor
+
+
+def _check_fit(where: str, columns: list[str], beta: np.ndarray, bread: np.ndarray) -> None:
+    """Stop when a converged fit cannot be read, naming the fit (``where``) and its levels.
+
+    A level whose crashes all share one outcome is left out before the fit, but levels of two
+    predictors can part the crashes with the outcome from the others between them. The iterations
+    then stop where the likelihood flattens, at estimates that differ from one machine to another.
+    Two signs give such a fit away: a term whose log odds ratio lies further from 0 than
+    ``MAX_LOG_ODDS``, and an information matrix, scaled to a unit diagonal, whose reciprocal
+    condition number is below ``MIN_RCOND``, which says that some combination of the terms is
+    hardly measured at all. The second is needed where no single term runs that far."""
+    far = [(abs(value), column) for column, value in zip(columns[1:], beta[1:])]
+    distance, column = max(far, default=(0.0, ""))
+    if distance > MAX_LOG_ODDS:
+        value = beta[columns.index(column)]
+        raise ValueError(
+            f"{where}: the log odds ratio of {_in_words(column)} is {value:.1f}, further from 0 "
+            f"than {MAX_LOG_ODDS:g}: with other levels it parts the crashes with the outcome from "
+            "those without, so it has no finite estimate; merge the level or leave its crashes out"
+        )
+    try:
+        information = np.linalg.inv(bread)
+        scale = np.sqrt(np.diag(information))
+        values, vectors = np.linalg.eigh(information / scale[:, None] / scale[None, :])
+        rcond, weakest = float(values[0] / values[-1]), np.abs(vectors[:, 0])
+    except np.linalg.LinAlgError:
+        rcond, weakest = 0.0, np.ones(len(columns))
+    if not rcond >= MIN_RCOND:
+        involved = [
+            _in_words(name) for name, weight in zip(columns, weakest) if weight >= weakest.max() / 2
+        ]
+        raise ValueError(
+            f"{where}: the information matrix is close to singular (reciprocal condition number "
+            f"{rcond:.1g}, below {MIN_RCOND:g}): the crashes hardly tell apart "
+            f"{', '.join(involved)}; merge a level or leave its crashes out"
+        )
+
+
+def _held_by_few(
+    matrix: np.ndarray, y: np.ndarray, groups: np.ndarray, columns: list[str]
+) -> list[str]:
+    """The columns whose crashes with the outcome come from fewer than ``MIN_EVENT_PROVINCES``
+    clusters (``groups``, a cluster code per crash)."""
+    with_outcome = y > 0
+    events = np.zeros((int(groups.max()) + 1, matrix.shape[1]))
+    np.add.at(events, groups[with_outcome], matrix[with_outcome])
+    clusters = (events > 0).sum(axis=0)
+    return [
+        column
+        for column, held in zip(columns, clusters)
+        if column != "intercept" and held < MIN_EVENT_PROVINCES
+    ]
+
+
 def fit_severity(
     frame: pd.DataFrame,
     outcome: str,
     predictors: tuple[str, ...] | None = None,
     cluster: str | None = "province",
+    name: str = "",
 ) -> Fit:
-    """Logistic regression (IRLS) with cluster-robust covariance; returns the parameters and cov."""
+    """Logistic regression (IRLS) with cluster-robust covariance; returns the parameters and cov.
+
+    A level whose crashes with the outcome come from fewer than ``MIN_EVENT_PROVINCES`` clusters
+    keeps its estimate, but its row and column of the covariance are left empty
+    (``Fit.without_interval``), and with them every standard error, interval and p-value read from
+    it; no other variance changes. A fit that could not be read stops the run: one with too few
+    crashes of either outcome at a reference (:func:`_refuse_thin_reference`), one whose iterations
+    do not converge and one whose estimates have run away (:func:`_check_fit`). ``name`` says in
+    those messages which fit it is.
+    """
     predictors = predictors or tuple(features.PREDICTORS)
+    where = f"{outcome}, {name}" if name else outcome
     design = design_matrix(frame, predictors)
+    levels = list(design.columns[1:])
     y = frame[outcome].astype(float).to_numpy()
     # A level whose crashes all share one outcome cannot be estimated (the odds ratio would run
     # to zero or infinity); it is left out of the design and its crashes count as the reference.
@@ -240,21 +335,27 @@ def fit_severity(
         if column != "intercept" and (events == 0 or events == crashes)
     ]
     design = design.drop(columns=separated)
-    _refuse_one_outcome_reference(frame, design, y, outcome, predictors)
+    _refuse_thin_reference(frame, design, y, where, predictors)
     # A level that repeats another column exactly cannot be estimated either; it is dropped so the
     # information matrix stays invertible and reported like a separated level.
     aliased = _dependent_columns(design.to_numpy(dtype=float), list(design.columns))
     if aliased:
-        log.info("%s: dropping aliased columns %s", outcome, ", ".join(aliased))
+        log.info("%s: dropping aliased columns %s", where, ", ".join(aliased))
         design = design.drop(columns=aliased)
     matrix = design.to_numpy(dtype=float)
-    beta, probability, bread = _irls(matrix, y)
+    try:
+        beta, probability, bread = _irls(matrix, y)
+    except (RuntimeError, np.linalg.LinAlgError) as error:
+        raise RuntimeError(f"{where}: {error}") from error
+    _check_fit(where, list(design.columns), beta, bread)
     parts: dict[str, object] = {}
+    without_interval: list[str] = []
     if cluster is not None:
         groups, labels = pd.factorize(frame[cluster])
         scores = _cluster_scores(matrix, y - probability, groups)
         factor = _small_sample(len(frame), matrix.shape[1], scores.shape[0])
         cov = factor * bread @ (scores.T @ scores) @ bread
+        without_interval = _held_by_few(matrix, y, groups, list(design.columns))
         parts = {
             "bread": pd.DataFrame(bread, index=design.columns, columns=design.columns),
             "cluster_scores": pd.DataFrame(scores, index=labels, columns=design.columns),
@@ -263,16 +364,21 @@ def fit_severity(
     else:
         cov = bread
     params = pd.Series(beta, index=design.columns)
+    covariance = pd.DataFrame(cov, index=design.columns, columns=design.columns)
+    covariance.loc[without_interval, :] = np.nan
+    covariance.loc[:, without_interval] = np.nan
     return Fit(
         outcome=outcome,
         predictors=predictors,
         columns=list(design.columns[1:]),
         params=params,
-        cov=pd.DataFrame(cov, index=design.columns, columns=design.columns),
+        cov=covariance,
         n=len(frame),
         events=int(y.sum()),
         separated=separated,
         aliased=aliased,
+        levels=levels,
+        without_interval=without_interval,
         **parts,  # type: ignore[arg-type]
     )
 
@@ -295,20 +401,23 @@ def cross_covariance(first: Fit, second: Fit) -> pd.DataFrame:
     return pd.DataFrame(block, index=first.params.index, columns=second.params.index)
 
 
-def odds_ratios(fit: Fit, alpha: float = 0.05) -> pd.DataFrame:
-    """Tidy table: predictor, level, reference, odds ratio with interval, p-value, and the
-    reference rows themselves (odds ratio 1) so forest plots show every level."""
+def odds_ratios(fit: Fit, alpha: float = 0.05, left_out: bool = False) -> pd.DataFrame:
+    """Tidy table of the levels the fit estimates, in the model's order: predictor, level, log odds
+    ratio with its standard error, odds ratio with its interval and p-value, the last four empty
+    for a level in ``Fit.without_interval``. With ``left_out`` the levels the fit leaves out, those
+    separated and those aliased, have their rows too, in their place and empty."""
     from scipy import stats
 
     z = stats.norm.ppf(1 - alpha / 2)
     records = []
     for name in fit.predictors:
-        for column in fit.columns:
+        for column in fit.levels if left_out else fit.columns:
             if not column.startswith(f"{name}="):
                 continue
             level = column.split("=", 1)[1]
-            estimate = float(fit.params[column])
-            se = float(np.sqrt(fit.cov.loc[column, column]))
+            fitted = column in fit.params.index
+            estimate = float(fit.params[column]) if fitted else np.nan
+            se = float(np.sqrt(fit.cov.loc[column, column])) if fitted else np.nan
             records.append(
                 {
                     "outcome": fit.outcome,
@@ -349,33 +458,38 @@ def _reference_rows(frame: pd.DataFrame, fit: Fit) -> pd.DataFrame:
     return pd.DataFrame.from_records(records)
 
 
-def _left_out_rows(fit: Fit) -> pd.DataFrame:
-    """Rows for the levels the fit could not estimate: separated levels and aliased ones."""
-    records = []
-    for column in [*fit.separated, *fit.aliased]:
-        name, level = column.split("=", 1)
-        records.append(
-            {
-                "outcome": fit.outcome,
-                "predictor": name,
-                "predictor_label": features.PREDICTOR_LABELS.get(name, name),
-                "level": level,
-                "is_reference": False,
-                "log_odds": np.nan,
-                "se": np.nan,
-                "odds_ratio": np.nan,
-                "or_low": np.nan,
-                "or_high": np.nan,
-                "p_value": np.nan,
-            }
-        )
-    return pd.DataFrame.from_records(records)
+def reference_levels(frame: pd.DataFrame, fit: Fit, predictor: str) -> str:
+    """The levels whose crashes ``predictor``'s other levels are set against in ``fit``, fitted on
+    ``frame``: its first level, and each level left out because all its crashes share one outcome,
+    whose crashes count with the first ("clear; hail or snow"). A level left out because it repeats
+    other columns is not among them: those columns' terms carry its crashes."""
+    separated = [
+        column.split("=", 1)[1] for column in fit.separated if column.split("=", 1)[0] == predictor
+    ]
+    return "; ".join([str(frame[predictor].cat.categories[0]), *separated])
+
+
+def left_out_levels(fit: Fit) -> dict[str, list[str]]:
+    """The levels ``fit`` leaves out, by predictor: those whose crashes all share one outcome and
+    those that repeat other columns."""
+    gone = {*fit.separated, *fit.aliased}
+    out: dict[str, list[str]] = {}
+    for column in fit.levels:
+        if column in gone:
+            name, level = column.split("=", 1)
+            out.setdefault(name, []).append(level)
+    return out
+
+
+def _levels_text(levels: dict[str, list[str]]) -> str:
+    """Levels by predictor in one cell: "weather: not read; surface: not read, unknown"."""
+    return "; ".join(f"{name}: {', '.join(values)}" for name, values in levels.items())
 
 
 def coefficient_table(frame: pd.DataFrame, fit: Fit) -> pd.DataFrame:
-    """Odds ratios plus the reference rows (and any level left out for having no events, or for
-    repeating another column), in predictor and level order, with level counts."""
-    parts = [_reference_rows(frame, fit), odds_ratios(fit), _left_out_rows(fit)]
+    """Odds ratios plus the reference rows (and, empty, any level left out for having no events, or
+    for repeating other columns), in predictor and level order, with level counts."""
+    parts = [_reference_rows(frame, fit), odds_ratios(fit, left_out=True)]
     table = pd.concat([part for part in parts if not part.empty], ignore_index=True)
     counts = []
     shares = []
@@ -496,18 +610,25 @@ def holdout_check(
     ``city_years_read``, the model frame with the fields left unread in some city-years read as
     recorded there (``features.model_frame`` with ``city_years=False``), is fitted and scored the
     same way for ``auc_city_years_read``: the ranking those fields would add, outcome-filled
-    recording included, which leaving them unread gives up.
+    recording included, which leaving them unread gives up. The summary names the levels merged on
+    the training years and those the fit on them leaves out.
     """
     predictors = tuple(name for name in features.PREDICTORS if name != "year")
     train, test, merged = _holdout_split(frame, holdout_years, predictors)
-    fit = fit_severity(train, outcome, predictors, cluster=None)
+    training = f"the years before {min(holdout_years)} for the holdout"
+    fit = fit_severity(train, outcome, predictors, cluster=None, name=training)
     scores = predict(fit, design_matrix(test, predictors))
     y = test[outcome].astype(int).to_numpy()
     partial_auc = {}
-    for label, keep in (("auc_recorded_only", False), ("auc_missing_only", True)):
+    for label, keep, part in (
+        ("auc_recorded_only", False, "the recorded values alone"),
+        ("auc_missing_only", True, "the missing values alone"),
+    ):
         part_train = _recode_missing(train, predictors, keep)
         part_test = _recode_missing(test, predictors, keep)
-        part_fit = fit_severity(part_train, outcome, predictors, cluster=None)
+        part_fit = fit_severity(
+            part_train, outcome, predictors, cluster=None, name=f"{training}, {part}"
+        )
         partial_auc[label] = float(
             roc_auc_score(y, predict(part_fit, design_matrix(part_test, predictors)))
         )
@@ -515,7 +636,13 @@ def holdout_check(
         read_train, read_test, _ = _holdout_split(city_years_read, holdout_years, predictors)
         if not read_test.index.equals(test.index):
             raise ValueError("the frame with the city-years read holds other crashes")
-        read_fit = fit_severity(read_train, outcome, predictors, cluster=None)
+        read_fit = fit_severity(
+            read_train,
+            outcome,
+            predictors,
+            cluster=None,
+            name=f"{training}, the city-years' fields read as recorded",
+        )
         partial_auc["auc_city_years_read"] = float(
             roc_auc_score(y, predict(read_fit, design_matrix(read_test, predictors)))
         )
@@ -556,9 +683,8 @@ def holdout_check(
                 "brier_test_mean": float(brier_score_loss(y, np.full_like(scores, y.mean()))),
                 "auc": float(roc_auc_score(y, scores)),
                 **partial_auc,
-                "levels_merged_on_training_years": "; ".join(
-                    f"{name}: {', '.join(levels)}" for name, levels in merged.items()
-                ),
+                "levels_merged_on_training_years": _levels_text(merged),
+                "levels_left_out_on_training_years": _levels_text(left_out_levels(fit)),
             }
         ]
     )
@@ -573,6 +699,8 @@ LOCATION_LABEL = "Zone and road type"
 # The level of :func:`location_factor` that pools every combination of zone and road type with too
 # few crashes to stand alone: fitted, never reported.
 OTHER_LOCATION = "other combinations"
+# How a message names a fit with that factor in place of its two terms.
+_AS_ONE_FACTOR = "zone and road type as one factor"
 
 
 def location_factor(
@@ -627,15 +755,21 @@ def location_predictors(predictors: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def fit_locations(
-    frame: pd.DataFrame, outcome: str, predictors: tuple[str, ...] | None = None
+    frame: pd.DataFrame,
+    outcome: str,
+    predictors: tuple[str, ...] | None = None,
+    name: str = "",
 ) -> tuple[pd.DataFrame, Fit]:
     """The model refitted on ``frame`` with zone and road type as one factor in place of their two
     terms, every other predictor of ``predictors`` (by default the model's) as before: returns
     the frame with its ``LOCATION`` column and the fit, from which :func:`location_contrasts`
-    reads each location on its own crashes."""
+    reads each location on its own crashes. ``name`` says which fit's crashes these are."""
     located = with_location(frame)
     return located, fit_severity(
-        located, outcome, location_predictors(predictors or tuple(features.PREDICTORS))
+        located,
+        outcome,
+        location_predictors(predictors or tuple(features.PREDICTORS)),
+        name=f"{name}, {_AS_ONE_FACTOR}" if name else _AS_ONE_FACTOR,
     )
 
 
@@ -655,16 +789,18 @@ def period_refits(
     full model's odds ratios, averages over every year, describe both periods. Each period is
     fitted with every predictor, year included, on all provinces and again without ``provinces``
     (``provinces`` alone are too few clusters for the province-clustered errors). One row per
-    scope, term (every term but the year's, or those in ``terms``, that the period's fit
-    estimates) and period. ``share_at_level`` is the share of the scope's crashes at the term's
-    level and ``share_at_level_inside`` the same share among the period's crashes in
-    ``provinces``, so the share of crashes at a junction can be read beside the odds ratio.
+    scope, term (every term but the year's, or those in ``terms``, with a crash in the period;
+    empty where the period's fit leaves the level out) and period. ``share_at_level`` is the share
+    of the scope's crashes at the term's level and ``share_at_level_inside`` the same share among
+    the period's crashes in ``provinces``, so the share of crashes at a junction can be read
+    beside the odds ratio.
 
     On the rows of the years from the break, ``ratio_to_before`` is the odds ratio as a multiple
     of the one before the break, with its 95% interval and the p-value of the difference of the
-    two log odds ratios. Their variance adds the two fits' and takes away twice the covariance
-    between them (:func:`cross_covariance`): the periods' crashes are disjoint, but each
-    province's records of both periods share what their province-clustered errors allow for.
+    two log odds ratios, both empty where either period gives the term no interval. Their variance
+    adds the two fits' and takes away twice the covariance between them (:func:`cross_covariance`):
+    the periods' crashes are disjoint, but each province's records of both periods share what
+    their province-clustered errors allow for.
 
     Zone and road type describe one location between them, and in the main-effects fits each
     location is the sum of a zone term and a road-type term, which can trade places between two
@@ -701,6 +837,7 @@ def period_refits(
         }
 
     periods = dict(zip(PERIODS, (frame.crash_year < break_year, frame.crash_year >= break_year)))
+    spans = dict(zip(PERIODS, (f"the years before {break_year}", f"the years from {break_year}")))
     inside = frame.province.isin(provinces)
     empty = dict.fromkeys(
         ("ratio_to_before", "ratio_to_before_low", "ratio_to_before_high", "p_value_change"),
@@ -712,7 +849,7 @@ def period_refits(
         fits = {}
         for period, mask in periods.items():
             rows = _drop_unused(frame[mask & in_scope])
-            fits[period] = (rows, fit_severity(rows, outcome))
+            fits[period] = (rows, fit_severity(rows, outcome, name=f"{spans[period]}, {scope}"))
         before, after = fits["before"][1], fits["from"][1]
         cross = cross_covariance(before, after)
 
@@ -740,7 +877,7 @@ def period_refits(
             }
 
         for period, (rows, fit) in fits.items():
-            for row in odds_ratios(fit).itertuples():
+            for row in odds_ratios(fit, left_out=True).itertuples():
                 if row.predictor == "year" or (
                     terms is not None and (row.predictor, row.level) not in terms
                 ):
@@ -771,7 +908,12 @@ def period_refits(
         located = with_location(scoped, [mask[in_scope] for mask in periods.values()])
         predictors = location_predictors(before.predictors)
         location_fits = {
-            period: fit_severity(_drop_unused(located[mask[in_scope]]), outcome, predictors)
+            period: fit_severity(
+                _drop_unused(located[mask[in_scope]]),
+                outcome,
+                predictors,
+                name=f"{spans[period]}, {scope}, {_AS_ONE_FACTOR}",
+            )
             for period, mask in periods.items()
         }
         first, second = (location_fits[period] for period in PERIODS)
@@ -779,13 +921,9 @@ def period_refits(
         combination = frame.zone.astype(str) + ", " + frame.road.astype(str)
         for period, fit in location_fits.items():
             rows = fits[period][0]
-            for row in odds_ratios(fit).itertuples():
+            for row in odds_ratios(fit, left_out=True).itertuples():
                 column = f"{LOCATION}={row.level}"
-                if (
-                    row.predictor != LOCATION
-                    or row.level == OTHER_LOCATION
-                    or any(column not in part.params.index for part in (first, second))
-                ):
+                if row.predictor != LOCATION or row.level == OTHER_LOCATION:
                     continue
                 at_level = (combination == row.level)[periods[period]]
                 records.append(
@@ -894,12 +1032,14 @@ def junction_sensitivity(
             }
 
         for outcome in outcomes:
-            full = fit_severity(frame, outcome)
-            table = odds_ratios(full).set_index(["predictor", "level"])
-            records.append(record(outcome, "full", frame.index, table.loc[key]))
             later = _drop_unused(frame[frame.crash_year >= break_year])
-            table = odds_ratios(fit_severity(later, outcome)).set_index(["predictor", "level"])
-            records.append(record(outcome, "from break", later.index, table.loc[key]))
+            for fit_name, rows, years in (
+                ("full", frame, "every year"),
+                ("from break", later, f"the years from {break_year}"),
+            ):
+                fit = fit_severity(rows, outcome, name=f"junction flag read {treatment!r}, {years}")
+                table = odds_ratios(fit, left_out=True).set_index(["predictor", "level"])
+                records.append(record(outcome, fit_name, rows.index, table.loc[key]))
     return pd.DataFrame.from_records(records)
 
 
@@ -915,16 +1055,18 @@ def location_contrasts(frame: pd.DataFrame, fit: Fit, terms: Fit | None = None) 
     its own). In a main-effects fit a location's log odds ratio is the sum of its zone's and its
     road type's terms, each estimated from every location that shares it, so a location rests
     partly on other locations' crashes; as a level of one factor it rests on its own. One row per
-    level of ``LOCATION`` that ``fit`` estimates, the reference first, at 1, and never the level
-    pooling the combinations with too few crashes (``OTHER_LOCATION``).
+    level of ``LOCATION`` in ``fit``, the reference first, at 1, a level the fit leaves out empty,
+    and never the level pooling the combinations with too few crashes (``OTHER_LOCATION``).
 
     The intervals are clustered by province, which is reliable when many provinces contribute to
     a location's crashes with the outcome: ``events`` counts them and ``provinces_with_events``
-    the provinces they come from, and ``largest_province`` and ``largest_province_share`` give the
-    province with most of the location's crashes. With ``terms``, the main-effects model fitted on
-    the same crashes, each row also gives the location as the sum of its two terms
+    the provinces they come from, and a location with fewer than ``MIN_EVENT_PROVINCES`` of those
+    has no interval (:func:`fit_severity`). ``largest_province`` and ``largest_province_share``
+    give the province with most of the location's crashes. With ``terms``, the main-effects model
+    fitted on the same crashes, each row also gives the location as the sum of its two terms
     (``odds_ratio_terms``, with its interval from their covariance in that fit,
-    ``var(a) + var(b) + 2 cov(a, b)``), so that the two readings can be set side by side.
+    ``var(a) + var(b) + 2 cov(a, b)``, empty when it gives either term none), so that the two
+    readings can be set side by side.
     """
     from scipy import stats
 
@@ -937,7 +1079,7 @@ def location_contrasts(frame: pd.DataFrame, fit: Fit, terms: Fit | None = None) 
     for level in column.cat.categories:
         name = f"{LOCATION}={level}"
         is_reference = str(level) == reference
-        if level == OTHER_LOCATION or not (is_reference or name in fit.params.index):
+        if level == OTHER_LOCATION or not (is_reference or name in fit.levels):
             continue
         in_cell = column == level
         if not in_cell.any():
@@ -946,8 +1088,9 @@ def location_contrasts(frame: pd.DataFrame, fit: Fit, terms: Fit | None = None) 
         cell = frame.loc[in_cell, [fit.outcome, "province"]]
         provinces = cell.province.value_counts()
         with_events = cell.province[cell[fit.outcome].astype(bool)]
-        estimate = 0.0 if is_reference else float(fit.params[name])
-        se = 0.0 if is_reference else float(np.sqrt(fit.cov.loc[name, name]))
+        estimate, se = (0.0, 0.0) if is_reference else (np.nan, np.nan)
+        if name in fit.params.index:
+            estimate, se = float(fit.params[name]), float(np.sqrt(fit.cov.loc[name, name]))
         record = {
             "outcome": fit.outcome,
             "zone": zone,
@@ -1075,7 +1218,9 @@ def location_sensitivity(
                 rows, refit = located, fit
             else:
                 variant, predictors = variants[key]
-                rows, refit = fit_locations(variant, outcome, predictors)
+                rows, refit = fit_locations(
+                    variant, outcome, predictors, name=f"specification {key!r}"
+                )
             part = location_contrasts(rows, refit)
             part.insert(1, "specification", key)
             part.insert(2, "specification_label", label)
@@ -1150,11 +1295,14 @@ ALL_ZONES = "all zones"
 def level_ratio(fit: Fit, predictor: str, level: str, against: str) -> dict[str, float]:
     """The ratio of two levels' odds ratios in one fit, with its 95% interval from the fit's
     covariance: ``exp(b_level - b_against)``, with variance ``var(a) + var(b) - 2 cov(a, b)``. A
-    reference level counts as 0 on the log scale."""
+    reference level counts as 0 on the log scale. Empty when the fit leaves either level out, and
+    without an interval when it gives either none."""
     from scipy import stats
 
     z = float(stats.norm.ppf(0.975))
     columns = [f"{predictor}={name}" for name in (level, against)]
+    if any(column in [*fit.separated, *fit.aliased] for column in columns):
+        return dict.fromkeys(("ratio", "ratio_low", "ratio_high", "p_value"), np.nan)
     present = [column for column in columns if column in fit.params.index]
     weights = pd.Series(
         [1.0 if column == columns[0] else -1.0 for column in present], index=present, dtype=float
@@ -1175,16 +1323,12 @@ def level_ratios(
     """For each fit in ``fits`` (keyed by stratum: the full model as ``ALL_ZONES``, each zone fitted
     apart by its name) and each pair of ``pairs``, the two odds ratios and the ratio of the first
     to the second (:func:`level_ratio`). An interval of that ratio that includes 1 means the data
-    cannot tell the two levels apart in that fit."""
+    cannot tell the two levels apart in that fit. A level the fit leaves out has no odds ratio, and
+    its pair no ratio."""
     records = []
     for stratum, fit in fits.items():
-        table = odds_ratios(fit).set_index(["predictor", "level"])
+        table = odds_ratios(fit, left_out=True).set_index(["predictor", "level"])
         for predictor, level, against in pairs:
-            # A level the fit left out (no events, or repeating another column) has no odds ratio.
-            if any(
-                f"{predictor}={name}" in [*fit.separated, *fit.aliased] for name in (level, against)
-            ):
-                continue
             odds = {
                 name: float(table.loc[(predictor, name), "odds_ratio"])
                 if (predictor, name) in table.index
@@ -1216,12 +1360,13 @@ def zone_strata(
     The model has main effects only, so each crash type has one odds ratio for every location,
     an average over the zones weighted by where the outcome falls. Fitted apart, each zone has
     its own. Each zone's fit leaves out the crashes ``ZONE_LEAVE_OUT`` names (:func:`zone_rows`),
-    and each predictor is set against its first level left there (``reference`` gives it for every
-    row): the full model's reference, except the road types on interurban roads, set against
-    conventional roads. One row per stratum and non-reference level (year aside), with the
-    crashes fitted (``n``), those with the outcome (``events``) and their share of all such
-    crashes in ``frame`` (``share_of_events``). Each stratum's fit is stored in ``fits`` when one
-    is passed, for :func:`level_ratios`.
+    and each predictor is set against its first level left there, with the crashes of any level
+    left out because they all share one outcome (``reference`` names them for every row,
+    :func:`reference_levels`): the full model's reference, except the road types on interurban
+    roads, set against conventional roads. One row per stratum and non-reference level (year
+    aside), empty for a level the fit leaves out, with the crashes fitted (``n``), those with the
+    outcome (``events``) and their share of all such crashes in ``frame`` (``share_of_events``).
+    Each stratum's fit is stored in ``fits`` when one is passed, for :func:`level_ratios`.
     """
     total = int(frame[outcome].sum())
     parts = []
@@ -1229,17 +1374,17 @@ def zone_strata(
         rows = zone_rows(frame, stratum)
         _check_left_out(stratum, frame[(frame.zone == stratum) & ~frame.index.isin(rows.index)])
         predictors = tuple(name for name in features.PREDICTORS if name not in drop)
-        fit = fit_severity(rows, outcome, predictors)
+        fit = fit_severity(rows, outcome, predictors, name=f"{stratum} alone")
         if fits is not None:
             fits[stratum] = fit
-        table = odds_ratios(fit)
+        table = odds_ratios(fit, left_out=True)
         table = table[table.predictor != "year"].copy()
         table.insert(1, "stratum", stratum)
-        # The level each odds ratio is set against in this stratum.
+        # The levels whose crashes each odds ratio is set against in this stratum.
         table.insert(
             int(table.columns.get_loc("level")) + 1,
             "reference",
-            [str(rows[predictor].cat.categories[0]) for predictor in table.predictor],
+            [reference_levels(rows, fit, predictor) for predictor in table.predictor],
         )
         table["crashes"] = [
             int((rows[predictor] == level).sum())
@@ -1365,8 +1510,8 @@ def adverse_conditions(frame: pd.DataFrame, outcome: str = "fatal") -> pd.DataFr
             else:
                 rows = _drop_unused(frame[frame[column] == level])
         predictors = tuple(name for name in features.PREDICTORS if name not in drop)
-        fit = fit_severity(rows, outcome, predictors=predictors)
-        table = odds_ratios(fit).set_index(["predictor", "level"])
+        fit = fit_severity(rows, outcome, predictors=predictors, name=f"variant {key!r}")
+        table = odds_ratios(fit, left_out=True).set_index(["predictor", "level"])
         for predictor, level in spec.get("levels", ADVERSE_LEVELS):  # type: ignore[attr-defined]
             if predictor in drop or (predictor, level) not in table.index:
                 continue
@@ -1390,22 +1535,25 @@ def adverse_conditions(frame: pd.DataFrame, outcome: str = "fatal") -> pd.DataFr
     return pd.DataFrame.from_records(records)
 
 
-def _refuse_one_outcome_reference(
+def _refuse_thin_reference(
     frame: pd.DataFrame,
     design: pd.DataFrame,
     y: np.ndarray,
-    outcome: str,
+    where: str,
     predictors: tuple[str, ...],
 ) -> None:
-    """Stop when a predictor's reference level holds crashes that all share one outcome.
+    """Stop when a predictor's reference level holds fewer than ``MIN_REFERENCE_CRASHES`` crashes
+    with the outcome, or fewer than that without it.
 
-    Every other level of that predictor is set against it, so none has a finite odds ratio: the
-    iterations stop where the likelihood flattens, at log odds ratios of about 12 whose standard
-    errors differ from one machine to another. The crashes at the reference include those
-    of the levels left out as separated, which count as the reference; the message names every
-    level whose crashes are there. The caller must leave those crashes out or set the levels
-    against another (``ZONE_LEAVE_OUT`` does the first for the zones fitted apart). A predictor
-    with no column left drops out of the fit and is passed over."""
+    Every other level of that predictor is set against it. Where its crashes all share one
+    outcome, none of them has a finite odds ratio: the iterations stop where the likelihood
+    flattens, at log odds ratios of about 12 whose standard errors differ from one machine to
+    another. Where one or two crashes differ, every level's odds ratio is finite and rests on them,
+    and neither check of :func:`_check_fit` sees it. The crashes at the reference include those
+    of the levels left out as separated, which count as the reference; the message names the fit
+    (``where``) and every level whose crashes are there. The caller must leave those crashes out or
+    set the levels against another (``ZONE_LEAVE_OUT`` does the first for the zones fitted apart).
+    A predictor with no column left drops out of the fit and is passed over."""
     columns = list(design.columns)
     for name in predictors:
         own = [column for column in columns if column.startswith(f"{name}=")]
@@ -1414,15 +1562,24 @@ def _refuse_one_outcome_reference(
         at_reference = ~design[own].to_numpy(dtype=bool).any(axis=1)
         crashes = int(at_reference.sum())
         events = int(y[at_reference].sum())
-        if crashes and events in (0, crashes):
+        if crashes and min(events, crashes - events) < MIN_REFERENCE_CRASHES:
             present = set(frame[name].to_numpy()[at_reference])
             levels = [str(level) for level in frame[name].cat.categories if level in present]
-            share = "none" if events == 0 else "all"
+            if events in (0, crashes):
+                share = "none" if events == 0 else "all"
+                reason = "so its other levels have no finite odds ratio against them"
+            else:
+                few_with = events < crashes - events
+                share = f"only {events}" if few_with else f"all but {crashes - events}"
+                reason = (
+                    f"fewer than {MIN_REFERENCE_CRASHES} {'with' if few_with else 'without'} it, "
+                    "too few to set its other levels against"
+                )
             raise ValueError(
-                f"{outcome}: {share} of the {crashes:,} crashes at the reference of {name} "
-                f"({', '.join(repr(level) for level in levels)}) have the outcome, so its other "
-                "levels have no finite odds ratio against them: leave those crashes out or set "
-                "the levels against another"
+                f"{where}: {share} of the {crashes:,} crashes at the reference of {name} "
+                f"({', '.join(repr(level) for level in levels)}) "
+                f"{'has' if share == 'only 1' else 'have'} the outcome, {reason}: leave those "
+                "crashes out or set the levels against another"
             )
 
 
@@ -1540,6 +1697,13 @@ REGIMES: dict[str, Regime] = {
 }
 
 
+def _within(estimate: pd.Series, low: pd.Series, high: pd.Series) -> pd.Series:
+    """Whether each estimate lies inside the interval beside it: False for an estimate that is
+    missing, and empty where there is no interval to set it against."""
+    inside = ((estimate >= low) & (estimate <= high)).astype("boolean")
+    return inside.mask(low.isna() | high.isna())
+
+
 def regime_refits(
     frame: pd.DataFrame,
     fits: dict[str, Fit],
@@ -1553,11 +1717,14 @@ def regime_refits(
     refit drops one regime's crashes and keeps the specification, so ``odds_ratio_without /
     odds_ratio`` says how much a coefficient moves when that regime is out of the data. Returns
     (odds ratios, location contrasts). In the first, year terms and reference rows are left out
-    and nuisance levels kept and flagged. The second reads the locations from the models with zone
-    and road type as one factor (:func:`location_contrasts`): ``location_fits``, those fitted on
-    ``frame`` by outcome (fitted here when not given), beside the same refitted without the
-    regime's crashes, a location with too few crashes left among the rest pooled and not
-    estimated; ``crashes_in_regime`` counts the location's crashes that the refit leaves out.
+    and nuisance levels kept and flagged, a level the full model leaves out with its odds ratio
+    empty. The second reads the locations from the models with zone and road type as one factor
+    (:func:`location_contrasts`): ``location_fits``, those fitted on ``frame`` by outcome (fitted
+    here when not given), beside the same refitted without the regime's crashes, a location with
+    too few crashes left among the rest pooled and not estimated; ``crashes_in_regime`` counts the
+    location's crashes that the refit leaves out. In both, ``within_full_interval`` says whether
+    the refit's odds ratio lies inside the full model's interval: False where the refit does not
+    estimate it, empty where the full model gives no interval to set it against.
     """
     if location_fits is None:
         location_fits = {
@@ -1571,9 +1738,10 @@ def regime_refits(
         inside = regime.rows(frame)
         kept = _drop_unused(frame[~inside])
         for outcome, full in fits.items():
-            refit = fit_severity(kept, outcome, full.predictors)
-            base = odds_ratios(full).set_index(["predictor", "level"])
-            other = odds_ratios(refit).set_index(["predictor", "level"])
+            name = f"without {regime.label}"
+            refit = fit_severity(kept, outcome, full.predictors, name=name)
+            base = odds_ratios(full, left_out=True).set_index(["predictor", "level"])
+            other = odds_ratios(refit, left_out=True).set_index(["predictor", "level"])
             for (predictor, level), row in base.iterrows():
                 if predictor == "year":
                     continue
@@ -1603,7 +1771,9 @@ def regime_refits(
                 continue
             full_contrasts = location_contrasts(located, location_fits[outcome])
             full_contrasts = full_contrasts.set_index(["zone", "road"])
-            refit_contrasts = location_contrasts(*fit_locations(kept, outcome, full.predictors))
+            refit_contrasts = location_contrasts(
+                *fit_locations(kept, outcome, full.predictors, name=name)
+            )
             refit_contrasts = refit_contrasts.set_index(["zone", "road"])
             cells = frame[inside].groupby(["zone", "road"], observed=True).size()
             for (zone, road), row in full_contrasts.iterrows():
@@ -1637,8 +1807,8 @@ def regime_refits(
             out.append(table)
             continue
         table["ratio_without_to_full"] = table.odds_ratio_without / table.odds_ratio
-        table["within_full_interval"] = (table.odds_ratio_without >= table.or_low) & (
-            table.odds_ratio_without <= table.or_high
+        table["within_full_interval"] = _within(
+            table.odds_ratio_without, table.or_low, table.or_high
         )
         out.append(table)
     return out[0], out[1]
@@ -1666,16 +1836,20 @@ def city_year_sensitivity(
     Reading them lets the outcome in through those cells' records, so the comparison shows what
     leaving them unread changes. One row per outcome and level of either fit (year terms and
     reference rows aside): the model's odds ratio and interval, the one read as recorded, their
-    ratio, and whether it lies inside the model's interval; a level only one of the two fits has
-    is kept with the other side empty.
+    ratio, and whether it lies inside the model's interval; a level only one of the two fits has,
+    or that a fit leaves out, is kept with that side empty. ``within_model_interval`` is False for
+    a level of the model that the reading as recorded lacks, and empty where the model gives no
+    interval.
     """
     if recorded is None:
         recorded = features.model_frame(crashes, city_years=False)
     records = []
     for outcome, fit in fits.items():
-        refit = fit_severity(recorded, outcome, fit.predictors)
-        model = odds_ratios(fit).set_index(["predictor", "level"])
-        other = odds_ratios(refit).set_index(["predictor", "level"])
+        refit = fit_severity(
+            recorded, outcome, fit.predictors, name="the city-years' fields read as recorded"
+        )
+        model = odds_ratios(fit, left_out=True).set_index(["predictor", "level"])
+        other = odds_ratios(refit, left_out=True).set_index(["predictor", "level"])
         keys = list(dict.fromkeys([*model.index, *other.index]))
         for predictor, level in keys:
             if predictor == "year":
@@ -1705,7 +1879,5 @@ def city_year_sensitivity(
             )
     out = pd.DataFrame.from_records(records)
     out["ratio_as_recorded_to_model"] = out.odds_ratio_as_recorded / out.odds_ratio
-    out["within_model_interval"] = (out.odds_ratio_as_recorded >= out.or_low) & (
-        out.odds_ratio_as_recorded <= out.or_high
-    )
+    out["within_model_interval"] = _within(out.odds_ratio_as_recorded, out.or_low, out.or_high)
     return out
