@@ -2200,13 +2200,14 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     seasons = (built / "seasons.html").read_text(encoding="utf-8")
     for name in ("m1_season_profile", "m2_month_effects", "m3_lockdown"):
         assert f'src="figures/{name}.svg"' in seasons
-    # Deaths are divided only by road fuel; under it July and August stay above 1.
+    # Deaths are divided only by road fuel; under it July, August and September, and no other
+    # month, stay above 1, and the summary gives the three ratios in that order.
     effects = pd.read_csv(TABLES_DIR / "season_month_effects.csv")
     assert set(effects.exposure) == {"none", "road_fuel_tonnes"}
     fuel_effects = effects[effects.exposure == "road_fuel_tonnes"].set_index("month")
-    for month in (7, 8):
-        assert fuel_effects.loc[month, "low"] > 1
-        assert f"{float(fuel_effects.loc[month, 'rate_ratio']):.2f} times" in seasons
+    assert list(fuel_effects.index[fuel_effects.low > 1]) == [7, 8, 9]
+    july, august, september = (f"{fuel_effects.rate_ratio[month]:.2f}" for month in (7, 8, 9))
+    assert f"they stood at {july}, {august} and {september} times the average month" in seasons
     assert "per unit of petrol" not in seasons.lower()
 
 
