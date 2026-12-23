@@ -548,8 +548,8 @@ year and province by province.
     do, but the Basque records use both codes in every year from 2017, so the two cannot be told
     apart crash by crash. The association analysis reads their code 9 as published, as a run-off
     or overturn; refitted without the Basque Country's records, no crash type's odds ratio moves
-    by more than 6% (for a death, a run-off or overturn from 2.15 to 2.15 and a fall from 0.76 to
-    0.78; `reports/tables/q3_regime_sensitivity.csv`).
+    by more than 6% (for a death, that of a run-off or overturn stays at 2.15 and that of a fall
+    goes from 0.76 to 0.78; `reports/tables/q3_regime_sensitivity.csv`).
   - The crash explorer reads code 9 in the four Catalan provinces as a fall too (`crash_cells`,
     through `features.crash_type_codes`), so it counts no Catalan overturn; Barcelona city's crashes
     coded 19 in 2016, most of them falls without a death or a hospital admission within 24 hours,
@@ -1111,8 +1111,8 @@ Extracts of the CRTM's `EDM2018INDIVIDUOS.xlsx` and `EDM2018VIAJES.xlsx` written
 
 ## Thematic report (`dgt/reports/`)
 
-`dgt_factor_velocidad_2023.pdf` covers 2014-2023 without Cataluña and País Vasco. Sixty-one of its
-sixty-four tables (all but the three year-on-year variation tables) are transcribed by
+`dgt_factor_velocidad_2023.pdf` covers 2014-2023 without Catalonia and the Basque Country. Sixty-one
+of its sixty-four tables (all but the three year-on-year variation tables) are transcribed by
 `io_reports.py`, without the fatality-index row of the three tables of totals. Its scope totals are
 reconciled against the microdata by year and zone (`speed_report_scope` in `validation.csv`), not by
 road type. Two of its breakdowns are republished by year: the injury crashes with each factor
@@ -1154,12 +1154,12 @@ road. They are cited as context only: they are not archived and no figure from t
 result.
 
 DGT's provisional report on conventional roads for 2025 is cited as context only too. Its Table 10
-gives the deaths on conventional roads outside Cataluña and País Vasco, at 24 hours, by the speed
-infraction recorded, and for 2025 it lists the infraction of many of them as pending confirmation
-("Pendiente de confirmación"), a category with no deaths in the earlier years it shows (2016, 2019
-and 2024), while its "Se desconoce" (unknown) category holds deaths in each of those years and none
-in 2025. The 2025 split is therefore not comparable with the earlier years', and the series are not
-extended with it (`factors.py`, `PROVISIONAL_SPEED_YEAR`).
+gives the deaths on conventional roads outside Catalonia and the Basque Country, at 24 hours, by the
+speed infraction recorded, and for 2025 it lists the infraction of many of them as pending
+confirmation ("Pendiente de confirmación"), a category with no deaths in the earlier years it shows
+(2016, 2019 and 2024), while its "Se desconoce" (unknown) category holds deaths in each of those
+years and none in 2025. The 2025 split is therefore not comparable with the earlier years', and the
+series are not extended with it (`factors.py`, `PROVISIONAL_SPEED_YEAR`).
 
 - DGT, Observatorio Nacional de Seguridad Vial, *Las principales cifras de la Siniestralidad Vial.
   España 2018*:

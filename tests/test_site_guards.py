@@ -26,9 +26,10 @@ import pandas as pd
 import pytest
 from table_changes import Case, TableChange, last, names, set_rows, why_stopped
 
-from dgt_stats import dgt_places, risk_trends, severity_model, summaries
+from dgt_stats import dgt_coding, risk_trends, severity_model, summaries
 from dgt_stats.exposure_risk import national
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
+from dgt_stats.seasonality import PANDEMIC_YEARS
 from dgt_stats.site import (
     components,
     data,
@@ -161,6 +162,18 @@ def _apart(check: str, by: float) -> TableChange:
     return "validation", change
 
 
+def _jump(community: str, code: int) -> Change:
+    """The scan of every code with one more jump: in a crash type of a region's records."""
+
+    def change(jumps: pd.DataFrame) -> pd.DataFrame:
+        row = jumps.iloc[[0]].assign(
+            community=community, field="TIPO_ACCIDENTE", code=str(code), name="a town"
+        )
+        return pd.concat([jumps, row], ignore_index=True)
+
+    return change
+
+
 CHECKS: list[Case] = [
     # A gap inside a tolerance passes the check, so the statements read the figures themselves.
     (
@@ -177,6 +190,23 @@ CHECKS: list[Case] = [
         data._checks,
         [("risk_km_crosscheck", lambda k: k[k.year != 2023])],
         "table 5 gives one year whose own release the study does not hold",
+    ),
+    (
+        data._checks,
+        [("validation", lambda v: v[v.check != "census_2025"])],
+        "the driver census and the yearbook's driver tables have checks of their own",
+    ),
+    # A break said to be found by no rule is in none of their tables, the scan of every code's
+    # among them: a jump in a Catalan or a Basque crash type would make the sentence false.
+    (
+        data._checks,
+        [("dgt_audit_code_jumps", _jump("Catalonia", dgt_coding.OVERTURN_CODE))],
+        "the scan of every code lists no jump in the Catalan records' crash types",
+    ),
+    (
+        data._checks,
+        [("dgt_audit_code_jumps", _jump("Basque Country", dgt_coding.FALL_CODE))],
+        "the codes for falls, obstacles, run-offs and overturns in the Basque records",
     ),
     (
         sources._audit,
@@ -2333,6 +2363,29 @@ HOME: list[Case] = [
         ],
         "the last segment refitted alone rises without a clear trend",
     ),
+    # A refit that reached into the pandemic would not be the trend before it.
+    (
+        overview._deaths,
+        [
+            (
+                "longrun_projection_sensitivity",
+                lambda t: t[
+                    ~(t.measure.eq("count") & t.variant.eq("main")) | t.year.gt(min(PANDEMIC_YEARS))
+                ],
+            )
+        ],
+        "the years refitted alone end before the pandemic",
+    ),
+    (
+        overview._deaths,
+        [set_rows("risk_frequency_severity", {"year": 2025}, "deaths_per_fuel_index", 101.0)],
+        "deaths per tonne of road fuel fell, against their first year, to the last year of the",
+    ),
+    (
+        overview._deaths,
+        [("risk_frequency_severity", lambda t: t[t.year < 2025])],
+        "deaths per tonne of road fuel fell, against their first year, to the last year of the",
+    ),
     # Drivers.
     (
         overview._drivers,
@@ -2403,22 +2456,21 @@ def _audited(fields: object, column: str, value: object) -> TableChange:
     return set_rows("dgt_audit_regional", {"field": fields}, column, value)
 
 
-def _fall_alike(towns: pd.DataFrame) -> pd.DataFrame:
-    """The Basque towns' last year with no crash that has a death or an admission, so that those
-    crashes fall as well, and with a crash in every month."""
-    rows = towns.community.eq("Basque Country") & towns.year.eq(towns.year.max())
-    towns.loc[rows, "severe_crashes"] = 0
-    towns.loc[rows, dgt_places.MONTHS] = towns.loc[rows, dgt_places.MONTHS].clip(lower=1)
-    return towns
+def _some_single_carriageways(coding: pd.DataFrame) -> pd.DataFrame:
+    """The Catalan records of a year before the switch with a tenth as many conventional roads
+    coded as single carriageways as with a dual carriageway."""
+    row = coding.region.eq("Catalonia") & coding.year.eq(coding.year.min())
+    tenth = (0.1 * coding.road_type_5_dual_carriageway).round().astype(int)
+    coding.loc[row, "road_type_6_single_carriageway"] = tenth[row]
+    return coding
 
 
-def _few_crossings_the_year_before(recodings: pd.DataFrame) -> pd.DataFrame:
-    """The year before the last coding as few Catalan crashes on numbered roads as on urban
-    crossings, so that the last is no longer read against it."""
-    before = recodings.year.eq(recodings.year.max() - 1)
-    few = (0.05 * recodings.catalan_named_crashes).round().astype(int)
-    recodings.loc[before, "catalan_named_urban_crossing"] = few[before]
-    return recodings
+def _mostly_dual_carriageways(coding: pd.DataFrame) -> pd.DataFrame:
+    """The rest of Spain's records of one year coding more of the conventional roads with a dual
+    carriageway than as single carriageways."""
+    row = coding.region.ne("Catalonia") & coding.year.eq(coding.year.min())
+    coding.loc[row, "road_type_5_dual_carriageway"] = coding.road_type_6_single_carriageway + 1
+    return coding
 
 
 SOURCES: list[Case] = [
@@ -2454,19 +2506,17 @@ SOURCES: list[Case] = [
         [("dgt_audit_town_coverage", lambda towns: towns.assign(low_year=False))],
         "enough to move the crashes in towns of several regions",
     ),
-    # The latest records code far fewer crashes on numbered roads as on urban crossings than each
-    # year of a span that ends the year before.
+    # Until the switch the Catalan records code almost every conventional road as one with a dual
+    # carriageway, and the rest of Spain's most as single carriageways.
     (
         sources._audit,
-        [("dgt_audit_recodings", _few_crossings_the_year_before)],
-        "set against each of the years just before, far fewer crashes on numbered roads as on",
+        [("gen_coding_by_region", _some_single_carriageways)],
+        "the Catalan records code almost every conventional road as one with a dual carriageway",
     ),
-    # Part of the Basque fall is in the recording: not where the crashes with a death or an
-    # admission fall with the others and every month has some.
     (
         sources._audit,
-        [("dgt_audit_town_coverage", _fall_alike)],
-        "part of the Basque fall in crashes in towns is in their recording",
+        [("gen_coding_by_region", _mostly_dual_carriageways)],
+        "the rest of Spain's records code most as single carriageways",
     ),
 ]
 

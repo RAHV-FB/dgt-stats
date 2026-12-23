@@ -591,18 +591,28 @@ def _links_cores_table(body: str) -> bool:
 
 
 # Terms of the methodology page's definitions that other pages link to at their first use, and
-# their anchors there.
+# their anchors there. An anchor outlives a change of its term: the range across the assumptions
+# tried was called a sensitivity range, and links to that address still lead to it.
 DEFINITION_IDS = {
+    "95% interval": "interval-95",
+    "Motorway": "motorway",
+    "Dual carriageway": "dual-carriageway",
+    "Conventional road": "conventional-road",
+    "Odds ratio": "odds-ratio",
     "Sampling interval": "sampling-interval",
-    "Sensitivity range": "sensitivity-range",
+    "Range under other assumptions": "sensitivity-range",
     "Conditional estimate": "conditional-estimate",
 }
 
 
 def definition_link(term: str, text: str | None = None) -> str:
     """A link to ``term`` in the methodology page's definitions, reading ``text`` (by default the
-    term in lower case)."""
-    return f'<a href="data.html#{DEFINITION_IDS[term]}">{text or term.lower()}</a>'
+    term in lower case). Where the text is itself a term with an entry, the link leads to that
+    entry: one that reads “95% interval” says what an interval is, whatever kind the page means."""
+    entries = {name.lower(): anchor for name, anchor in DEFINITION_IDS.items()}
+    shown = text or term.lower()
+    anchor = entries.get(shown.lower()) or entries[term.lower()]
+    return f'<a href="data.html#{anchor}">{shown}</a>'
 
 
 def facts(rows: list[tuple[str, str]], label: str, anchors: dict[str, str] | None = None) -> str:
@@ -882,10 +892,10 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
 <footer class="site-footer">
 <div class="site-footer-inner">
 <p>{SITE_TITLE}, an independent analysis by <a href="{PROFILE_URL}">Russell Howard (RAHV-FB)</a>.
-Data from the Dirección General de Tráfico, INE, the Ministerio de Transportes, CORES, the Servei
-Català de Trànsit, the Ajuntament de Barcelona, the Autoritat del Transport Metropolità, Idescat and
-Institut Metròpoli (EMEF), Idescat (census) and the Consorcio Regional de Transportes de Madrid
-(processed data; <a href="https://www.crtm.es">Powered by CRTM</a>).
+Data from the Dirección General de Tráfico (DGT), INE, the Ministerio de Transportes, CORES, the
+Servei Català de Trànsit, the Ajuntament de Barcelona, the Autoritat del Transport Metropolità,
+Idescat and Institut Metròpoli (EMEF), Idescat (census) and the Consorcio Regional de Transportes de
+Madrid (processed data; <a href="https://www.crtm.es">Powered by CRTM</a>).
 All results are computed by the repository's code from the published files and the cited
 <a href="data.html#reproduce">values it holds</a>.</p>
 <p><a href="sources.html">Data sources</a> · <a href="data.html">Methodology</a> ·

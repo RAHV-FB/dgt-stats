@@ -2523,7 +2523,8 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
         assert "no clear rise or fall" not in page and "levelled off" not in page
         assert "not fallen since" not in page
         assert "outside the pandemic years, have not been lower since" in page
-        assert f"(95% interval {site._signed_pct(alone.annual_change_low, 1)} to" in page
+        interval = f"(95% interval {site._signed_pct(alone.annual_change_low, 1)} to"
+        assert interval in _visible(page)
     assert (
         f"from {components._fmt_int(panel.deaths_24h[turn])} in {turn} to "
         f"{components._fmt_int(panel.deaths_24h[last_year])} in {last_year}"
@@ -2938,10 +2939,16 @@ def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: P
     # vehicles notes and the sources page read it from risk_trends, and the sources page adds the
     # changes model by model, the class of service among them.
     brief, changes, _ = risk_trends.KM_LATER_EXERCISES[later_year]
+    said = " ".join(components.html.unescape(sources).split())
     assert (
         f"The {later_year} exercise followed the {changed_year} method but fitted its models to "
-        f"the inspections of {later_year} only, with {brief}: {changes}."
-    ) in " ".join(components.html.unescape(sources).split())
+        f"the inspections of {later_year} only, with {brief}: {changes} (DGT, "
+    ) in said
+    assert (
+        f"claims comparability with {changed_year} for its cleaned inspection readings (p. 7), "
+        f"not for the modelled kilometres, so the study reads {later_year} as an exercise of its "
+        "own."
+    ) in said
     assert "the class of service kept only in the car, van, motorcycle and bus models" in changes
     assert "(seats, standing places and maximum authorised mass added)" not in sources
     # The source register names both uses of the vehicle-kilometres by type: the rates on the
@@ -3180,9 +3187,27 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     assert body.find('<p class="summary">') < body.find("<h2")
     opening = re.search(r'<p class="summary">(.*?)</p>', body, re.S).group(1)
     assert "association" in opening
-    # The two interactive tools are linked straight after the opening, before the findings.
-    assert body.find(opening) < body.find('href="driver-risk.html"') < body.find("<h2")
-    assert body.find(opening) < body.find('href="crash-explorer.html"') < body.find("<h2")
+    # The lead names the three sets of crash records the study reads, DGT's national records
+    # first, and says who DGT is.
+    national = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").year
+    catalan = pd.read_csv(TABLES_DIR / "cat_frequency.csv").year
+    (barcelona,) = set(pd.read_csv(TABLES_DIR / "bcn_person_severity_share.csv").dataset)
+    lead = components.html.unescape(re.search(r'<p class="lead">(.*?)</p>', body, re.S).group(1))
+    assert (
+        f"police crash records for Spain ({national.min()}–{national.max()}, from DGT, the "
+        f"national traffic authority), Catalonia ({catalan.min()}–{catalan.max()}) and Barcelona "
+        f"({barcelona.removeprefix('Barcelona ')})."
+    ) in " ".join(lead.split())
+    # The two interactive tools follow straight after the opening, before the findings: a list of
+    # two, each named by its page's title, with what it shows.
+    tools = re.search(r'<div class="home-tools">(.*?)</div>', body, re.S)
+    assert body.find(opening) < tools.start() < body.find("<h2")
+    entries = re.findall(r"<li>(.*?)</li>", tools.group(1), re.S)
+    assert len(entries) == len(components.TOOL_SLUGS) == 2
+    for slug, entry in zip(components.TOOL_SLUGS, entries):
+        title = components.html.escape(dict(site.ALL_PAGES)[slug])
+        assert entry.startswith(f'<a href="{slug}.html">{title}</a> '), slug
+        assert len(re.sub(r"<[^>]+>", "", entry).split()) > 8 and entry.endswith("."), slug
     sections = dict(zip(headings, re.split(r"<h2[^>]*>[^<]+</h2>", body)[1:]))
     # Three to six findings, each one sentence led by its answer and linked to its page.
     findings = re.search(r'<ul class="findings">(.*?)</ul>', body, re.S).group(1)
@@ -3211,11 +3236,26 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     )
     first = int(counts.index.min())
     assert "fell by about three quarters" in sections["Main findings"]
+    # What happened to the count, then to the trend before the pandemic, with its interval, then
+    # relative to traffic, for which the road fuel sold stands in.
+    main = pd.read_csv(TABLES_DIR / "longrun_projection_sensitivity.csv")
+    main = main[(main.measure == "count") & (main.variant == "main")]
+    trend = main.iloc[0]
+    index_of = pd.read_csv(TABLES_DIR / "risk_frequency_severity.csv").set_index("year")
+    per_fuel = index_of.deaths_per_fuel_index
+    assert per_fuel.iloc[0] == 100 and per_fuel.index.max() == counts.index.max()
+    signed = components._signed_pct
     assert (
         f"{components._fmt_int(counts.loc[first])} people died in {first} (DGT's estimate), "
         f"{components._fmt_int(counts.loc[steep_end])} in {steep_end} and "
-        f"{components._fmt_int(counts.iloc[-1])} in {counts.index.max()}"
-    ) in components.html.unescape(sections["Main findings"])
+        f"{components._fmt_int(counts.iloc[-1])} in {counts.index.max()}; the trend over "
+        f"{steep_end}–{main.year.min() - 1}, before the pandemic, is a rise of "
+        f"{components._fmt_pct(trend.annual_change)} a year that is not statistically clear (95% "
+        f"interval {signed(trend.annual_change_low, 1)} to {signed(trend.annual_change_high, 1)}); "
+        "per tonne of road fuel sold, a stand-in for traffic, deaths fell "
+        f"{components._fmt_pct(1 - per_fuel.iloc[-1] / 100, 0)} between {per_fuel.index.min()} "
+        f"and {per_fuel.index.max()}."
+    ) in _visible(components.html.unescape(sections["Main findings"]))
     # DGT estimated the first year's deaths after the first 24 hours; the other two counts it
     # made, so the sentence says it of the first alone.
     assert first < risk_trends.DEATHS_30D_COUNTED_FROM <= steep_end
@@ -3228,7 +3268,7 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
         .loc[("users", "heavy_vehicle")]
     )
     assert (
-        f"{heavy.ratio:.1f} times as high with a lorry or bus involved, averaged over the "
+        f"{heavy.ratio:.1f} times as high with a truck or bus involved, averaged over the "
         "recorded crashes with their other recorded circumstances held equal (95% interval "
         f"{heavy.ratio_low:.1f}–{heavy.ratio_high:.1f}, coefficient uncertainty only)"
     ) in components.html.unescape(sections["Main findings"])
@@ -3257,11 +3297,17 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     assert span_text(young.ratio_low, young.ratio_high) in finding
     assert span_text(young.range_min, young.range_max) in finding
     assert "Madrid" not in finding
-    # The sampling interval and the range are linked to their definitions at first use.
+    # The intervals and the range are linked to their definitions at first use, by the name of the
+    # entry the link leads to.
     methodology = (built / "data.html").read_text(encoding="utf-8")
-    for term in ("Sampling interval", "Sensitivity range"):
+    for term, shown in (
+        ("95% interval", "95% interval"),
+        ("Sampling interval", "sampling interval"),
+        ("Range under other assumptions", "range under other assumptions"),
+    ):
         anchor = components.DEFINITION_IDS[term]
-        assert f'href="data.html#{anchor}"' in finding, anchor
+        assert f'<a href="data.html#{anchor}">{shown}</a>' in finding, anchor
+        assert f'<dt id="{anchor}">{term}</dt>' in methodology, anchor
     for anchor in components.DEFINITION_IDS.values():
         assert f'<dt id="{anchor}">' in methodology, anchor
     # Drivers aged 75 and over: the deaths once involved, a count that needs no kilometres, and
@@ -3275,6 +3321,65 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     assert "tested only within Catalonia" in sections["Main findings"]
     assert site.PROFILE_URL in index and "Russell Howard" in index
     assert len(body) < 8_500
+
+
+def test_the_glossary_opens_with_the_interval_and_defines_what_pages_compare(built: Path) -> None:
+    text = (built / "data.html").read_text(encoding="utf-8")
+    block = text[text.index('<h2 id="definitions">') :]
+    block = block[: block.index("<h2", 1)]
+    terms = [components.html.unescape(term) for term in re.findall(r"<dt\b[^>]*>(.*?)</dt>", block)]
+    # The term that stands beside nearly every number comes first, in words that need no other
+    # entry; the kinds of road and the odds ratio have entries of their own.
+    assert terms[0] == "95% interval"
+    entries = {
+        term: _visible(components.html.unescape(value))
+        for term, value in zip(terms, re.findall(r"<dd>(.*?)</dd>", block, re.S), strict=True)
+    }
+    assert "allow for chance" in entries["95% interval"]
+    assert "statisticians call it a confidence interval" in entries["95% interval"]
+    assert "the data cannot tell the difference from none" in entries["95% interval"]
+    for term, spanish in (
+        ("Motorway", "autopista"),
+        ("Dual carriageway", "autovía"),
+        ("Conventional road", "vías para automóviles"),
+    ):
+        assert spanish in entries[term], term
+    assert "An odds ratio of 1 means no difference" in entries["Odds ratio"]
+    assert "It carries no probability" in entries["Range under other assumptions"]
+    # Every term other pages link to is an entry with its anchor, and the range keeps the address
+    # it had under its old name, which no page uses.
+    for term, anchor in components.DEFINITION_IDS.items():
+        assert term in terms, term
+        assert f'<dt id="{anchor}">{term}</dt>' in block, term
+    assert components.DEFINITION_IDS["Range under other assumptions"] == "sensitivity-range"
+    for page in built.glob("*.html"):
+        assert "sensitivity range" not in _visible(page.read_text(encoding="utf-8")).lower(), page
+
+
+def test_a_road_type_of_another_kind_than_the_glossary_says_stops_the_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    data_page._definitions()  # DGT's road types as the study groups them pass
+    monkeypatch.setitem(data_page.ROAD_GROUP_BY_TYPE, 3, "motorway")
+    with pytest.raises(ValueError, match="motorways are DGT's autopistas, with a toll or free"):
+        data_page._definitions()
+
+
+def test_a_page_says_who_dgt_is_where_its_text_first_names_it(built: Path) -> None:
+    for slug in ("index", "sources", "data", "downloads"):
+        text = (built / f"{slug}.html").read_text(encoding="utf-8")
+        # The list of a page's sections is not its text.
+        contents = r"<(nav|details)\b[^>]*(?:\btoc\b|On this page).*?</\1>"
+        main = re.sub(contents, " ", text[text.index("<main") :], flags=re.S)
+        said = _visible(components.html.unescape(main))
+        first = said.index("DGT")
+        assert "traffic authority" in said[first : first + 40], (slug, said[first : first + 80])
+    # So does the line at the foot of every page.
+    for page in built.glob("*.html"):
+        footer = page.read_text(encoding="utf-8").rpartition("<footer")[2]
+        assert "DGT" not in footer or "Dirección General de Tráfico" in footer, page
 
 
 def test_no_page_closes_with_a_synthesis(built: Path) -> None:
@@ -3732,6 +3837,23 @@ def test_links_into_the_documents_name_sections_that_exist(built: Path) -> None:
     ) in readme
 
 
+def test_a_share_that_only_rounds_to_all_is_not_printed_as_every_crash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        row = table.province_name.eq("Barcelona") & table.year.eq(2021)
+        table.loc[row, "CONDICION_VIENTO_share"] = 0.996
+        return table
+
+    _mutated_table(monkeypatch, data_page, "dgt_audit_presence_coding", change)
+    item = _visible(components.html.unescape(data_page._presence_break()))
+    assert "in over 99% of Barcelona's crashes in 2021" in item
+    assert "in every crash of Girona, Lleida and Tarragona in 2021" in item
+    assert "every crash of Barcelona" not in item and "100%" not in item
+
+
 def test_coding_breaks_name_the_fog_and_wind_fields_coded_another_way(built: Path) -> None:
     data = (built / "data.html").read_text(encoding="utf-8")
     item = _coding_item(built, "The fog and strong-wind fields are filled in only")
@@ -3883,7 +4005,9 @@ def test_the_missing_values_figure_leaves_not_applicable_out(built: Path) -> Non
     data = (built / "data.html").read_text(encoding="utf-8")
     block = data[data.index('id="records"') : data.index('id="coding-breaks"')]
     block = components.html.unescape(block)
-    assert "figure leaves “not applicable” out of each field's share" in block
+    # The text cites the figure by the number above its title.
+    (number,) = re.findall(r'<span class="figure-label">Figure (\d+)\.</span>', block)
+    assert f"Figure {number} leaves “not applicable” out of each field's share" in block
     assert "In the figure an empty fog or strong-wind field counts as recorded" in block
     assert "so the three fields are not drawn" in block
     captions = json.loads((FIGURES_DIR / "captions.json").read_text(encoding="utf-8"))
@@ -4590,6 +4714,11 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
         "6.1 with each other and with table 4.2, and the driver census's files with its published "
         "tables." in checks
     )
+    # Whether every check passes is said first, and each paragraph after it has one subject; the
+    # page does not say what stops its own build here, which the section on reproducing it does.
+    first = checks.index("Every check passes.")
+    assert first < checks.index("All but ") < checks.index("On the crash records the checks")
+    assert "this page's statements stop the build" not in checks
     # The checks that do not find the two figures equal, with how far apart they are at most.
     apart = validation[~consistency & (validation.expected != validation.actual)]
     share = (apart.actual / apart.expected - 1).abs().groupby(apart.check).max()
@@ -4621,19 +4750,22 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     assert "reconciliation checks" not in checks
     # Every coding break listed is classed once: found by a rule whose expected province-years stop
     # the build (one named for each rule of dgt_coding.detector_checks), by another rule read on
-    # every region, town and year, by no rule, or, for the owner codes set by the outcome or the
-    # year, by the rule for the State's roads only where it finds them.
+    # every region, town and year or by the scan of every code, by no rule, or, for the owner codes
+    # set by the outcome or the year, by the rule for the State's roads only where it finds them.
+    # The list's own introduction links this part of the section.
+    assert 'href="#checks-coding"' in data[: data.index('id="checks"')]
+    assert "Rules find some coding breaks and miss others" in checks
     assert (
-        "Rules read on every province and year of the crash records find some of the coding "
-        "breaks listed above, and the build stops where a year of records breaks the pattern "
-        "such a rule is expected to find: the junction flag the wrong way round, urban streets "
+        "Rules read on every province and year of the crash records find the junction flag the "
+        "wrong way round, urban streets "
         "coded “other”, pedestrians struck counted among the vehicles, roads named A-, AP- or N- "
         "coded off the measured networks, a region's "
         "one-year recoding of its numbered roads' owner, the records with placeholders for a "
         "crash's circumstances, the visibility code for “other restrictions” given in place of "
         "“unknown”, the island code 0 outside the island provinces, Barcelona's rondes coded as "
-        "urban roads and the Catalan crashes on numbered roads coded as on urban crossings"
-        in checks
+        "urban roads and the Catalan crashes on numbered roads coded as on urban crossings "
+        "(detectors by province and year). The build of this site stops where a year of records "
+        "breaks the pattern such a rule is expected to find." in checks
     )
     # The rules named are those of the detectors' expected province-years: each claim of
     # dgt_coding.detector_checks holds the words of one of them, and each is held by one.
@@ -4654,20 +4786,23 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
         "records cover in some years only, the steps in the people admitted to hospital, the moves "
         "between road groups, the fog and strong-wind fields coded another way, the jumps in "
         "single cities' junction shares, the city-years with crashes at hour 0 in daylight or with "
-        "fields filled in according to the outcome, and the Basque fall in crashes in towns, and a "
+        "fields filled in according to the outcome, and the Basque fall in crashes in towns. A "
         "scan of every code lists each jump of at least "
         f"{100 * dgt_places.JUMP_SHARE:.0f} points and {dgt_places.JUMP_CRASHES} crashes in its "
         "share of a province's or a municipality's crashes." in checks
     )
     assert (
         "No rule finds the Catalan records' narrower junction definition of 2021, the rise in 2025 "
-        "in their crashes on roads they do not name, the crash types that Barcelona city's and "
-        "Madrid city's records code their own way, Barcelona city's lighting codes, the "
-        "urban-motorway zone in Madrid city's records, or the road types of the Servei Català de "
-        "Trànsit's file." in checks
+        "in their crashes on roads they do not name, or the overturn code they give falls; the "
+        "crash types that Barcelona city's and Madrid city's records code their own way, or the "
+        "Basque records' changes in the codes for falls, obstacles, run-offs and overturns; "
+        "Barcelona city's lighting codes; the urban-motorway zone in Madrid city's records; or the "
+        "road types, road surface and lighting in the Servei Català de Trànsit's own file."
+        in checks
     )
     # A change named as found by no rule is in none of their tables: the narrower junction
-    # definition, the two cities' crash types, the lighting codes and the urban-motorway zone.
+    # definition, the two cities' crash types, the lighting codes and the urban-motorway zone, and
+    # the Catalan and Basque records' crash types (whose "other" the scan does list).
     jumps = pd.read_csv(TABLES_DIR / "dgt_audit_code_jumps.csv")
     for city, field, codes_moved in (
         ("Barcelona", "TIPO_ACCIDENTE", {"9", "19", "20"}),
@@ -4677,15 +4812,23 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     ):
         found = jumps[jumps.name.eq(city) & jumps.field.eq(field)]
         assert not codes_moved & set(found.code.astype(str)), (city, field)
+    types = (
+        jumps[jumps.field.eq("TIPO_ACCIDENTE")]
+        .groupby("community")
+        .code.agg(lambda codes: set(codes.astype(str)))
+    )
+    assert "Catalonia" not in types.index
+    assert "20" in types["Basque Country"]
+    assert not {"6", "9", "10", *map(str, range(11, 20))} & types["Basque Country"]
     # The rules that did not exist before this list named their changes are named with them.
     for once_unfound in ("dual-carriageway code until 2020", "jump in 2020", "missing values that"):
         assert once_unfound not in checks
     assert (
-        "Of the owner codes that the Catalan records set by the outcome and the Basque records "
-        "change from year to year, the rule for the State's roads finds only those that leave "
-        "most crashes on roads named A-, AP- or N- off the measured networks: in the four Catalan "
-        "provinces in 2025, and in Gipuzkoa from 2021 and Bizkaia from 2022, whose N- roads are "
-        "coded to another body." in checks
+        "The rule for the State's roads finds only some of the owner codes that the Catalan "
+        "records set by the outcome and the Basque records change from year to year: those that "
+        "leave most crashes on roads named A-, AP- or N- off the measured networks, in the four "
+        "Catalan provinces in 2025, and in Gipuzkoa from 2021 and Bizkaia from 2022, whose N- "
+        "roads are coded to another body." in checks
     )
     # Below its factor the rule for a region's one-year owner recode leaves smaller rises
     # unflagged, which the source register describes: the largest of the latest year and of the
@@ -4697,10 +4840,10 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     assert (latest.community, latest.coded_off, latest.before_max) == ("Murcia", 93, 47)
     assert (earlier.community, earlier.year, earlier.coded_off) == ("Extremadura", 2019, 23)
     assert (
-        "The rule for a region's one-year owner recode leaves smaller rises unflagged: relative "
+        "The rule for a region's one-year owner recode leaves smaller rises unflagged. Relative "
         "to the three years before, the largest of 2025 is in Murcia's records, which code 93 of "
         "their 781 interurban crashes on numbered roads off the measured networks against at most "
-        "47 a year before, and the largest earlier one in Extremadura's of 2019, 23 against at "
+        "47 a year before. The largest earlier one is in Extremadura's of 2019, 23 against at "
         "most 9 (source register)." in checks
     )
     assert "as each item says" not in checks and "find most of the coding breaks" not in checks
@@ -4892,47 +5035,32 @@ def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -
         "The rest of Spain's records below are those outside the Catalan provinces, the Basque "
         "Country, Madrid city and Andalusia." in _visible(data)
     )
-    # The sources page gives the island code's share with its denominator, and names the other
-    # changes of the year and the 2019 owner recodes.
-    sources = _visible((built / "sources.html").read_text(encoding="utf-8"))
-    assert "a quarter of the crashes outside the Balearic and Canary provinces" in sources
-    assert "crashes elsewhere carries" not in sources
+    # The sources page leaves the changes of the year and the 2019 owner recodes to the lists
+    # here, which hold each of them (above, and in the tests of the Basque records and of the owner
+    # recodes), and links both.
+    page = (built / "sources.html").read_text(encoding="utf-8")
+    sources = _visible(page)
     assert (
-        "hold 14 records whose one victim died after the first day, with placeholders for the "
-        "crash's circumstances, which count as deaths and not as crashes" in sources
+        "Other fields are coded differently in some provinces and years too; the known cases are "
+        f"listed under coding breaks and changes of {year}." in sources
     )
-    assert (
-        "the Basque records hold far fewer crashes in towns than the year before, a fall that is "
-        "partly in their recording and is not read as a change in safety" in sources
-    )
-    assert "caveated" not in sources
+    recording = page[page.index('id="uneven-recording"') : page.index('id="scope"')]
+    assert '<a href="data.html#coding-breaks">coding breaks</a>' in recording
+    assert f'<a href="data.html#coding-{year}">changes of {year}</a>' in recording
+    assert "crashes elsewhere carries" not in sources and "caveated" not in sources
     # It opens with the three things that differ, the towns covered first, with the number of
     # regions they move read from the table by town and year.
     moves = dgt_places.region_moves(pd.read_csv(TABLES_DIR / "dgt_audit_town_coverage.csv"))
     regions_moved = sources_page._words(moves.community.nunique())
     assert (
-        "three things differ: the towns whose crashes the records cover change from year to year, "
+        "Three things differ: the towns whose crashes the records cover change from year to year, "
         f"enough to move the crashes in towns of {regions_moved} regions by 10% or more in some "
         "years (coding breaks); provinces leave fields unrecorded at very different rates; and "
-        "some records code some fields their own way" in sources
+        "some records code some fields their own way, the four Catalan provinces' among them "
+        "(below)." in sources
     )
-    assert "two things differ" not in sources
-    # The urban crossings and the unnamed roads as the records show them, not as a recoding the
-    # records cannot show.
-    # They are read against the years since the records last coded no such crash.
-    falls = dgt_coding.urban_crossing_falls(pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv"))
-    against = falls.set_index("year").loc[year, "reference"]
-    assert (
-        "Barcelona's ring roads as urban roads and far fewer crashes on numbered roads as on urban "
-        f"crossings than in {against[0]}–{against[-1]}, name no road for more of their interurban "
-        "crashes" in sources
-    )
+    assert "two things differ" not in sources.lower()
     assert "many crashes on urban crossings as on interurban roads" not in sources
-    assert (
-        "In 2019 the records of the Balearic Islands, the Canary Islands and Navarre put more "
-        "than four times as many of their crashes on numbered roads off the measured networks as "
-        "in any of the three years before" in sources
-    )
     assert "In 2019 alone" not in sources and "records of a death" not in sources
 
 
@@ -5529,6 +5657,13 @@ def _raise(table: pd.DataFrame, rows: pd.Series, column: str, value: object) -> 
             "_regional_breaks",
             "the junction's odds ratio stays inside the full model's interval and below 1",
         ),
+        (
+            # No refit without one of the sets of records the page names.
+            "q3_regime_sensitivity",
+            lambda t: t[t.regime.ne("andalusia_2016_2018")],
+            "_regional_breaks",
+            "the regressions are refitted without each set of records named",
+        ),
     ],
 )
 def test_a_coding_break_the_tables_no_longer_show_stops_the_build(
@@ -5564,6 +5699,26 @@ def test_the_evidence_on_the_basque_fall_follows_the_records(
         "Nothing in the records says whether the fall is in crashes or in their recording, and it "
         "is not read as a change in safety."
     )
+
+
+def test_the_urban_crossings_are_read_against_the_years_the_rule_leaves_unflagged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dgt_stats.site import data as data_page
+
+    # With the year before coding as few Catalan crashes on numbered roads as on urban crossings,
+    # the rule flags it too, and the item reads the latest year against the years before both.
+    def change(table: pd.DataFrame) -> pd.DataFrame:
+        before = table.year.eq(table.year.max() - 1)
+        few = (0.05 * table.catalan_named_crashes).round().astype(int)
+        table.loc[before, "catalan_named_urban_crossing"] = few[before]
+        return table
+
+    _mutated_table(monkeypatch, data_page, "dgt_audit_recodings", change)
+    year, text = data_page._recodings()
+    text = _visible(components.html.unescape(text))
+    assert f"in each year of 2020–{year - 2} (in 2017–2019 they name no road" in text
+    assert f"in each year from 2020 to {year - 1} (in" not in text
 
 
 def test_coding_breaks_name_the_basque_owner_code(built: Path) -> None:
@@ -6517,6 +6672,12 @@ def test_the_explorer_reads_the_catalan_overturn_code_as_the_analysis_does(built
     breaks = breaks[: breaks.index("<h2", 1)]
     assert "The crash explorer reads that code as a fall too" in breaks
     assert 'href="crash-explorer.html"' in breaks
+    # The analysis is refitted without four of the sets of records listed there, named one by one:
+    # Barcelona city's leave with Catalonia's, and the city-years never do.
+    named = components._join(list(features.REGIME_RECORDS.values()))
+    assert len(features.REGIME_RECORDS) == 4 and "Barcelona" not in named
+    assert f"It is refitted without {named} in turn." in components.html.unescape(breaks)
+    assert "without each of the sets of records below" not in breaks
     # Both read the same code in the same provinces.
     assert features.CATALAN_FALL_CODE == dgt_coding.OVERTURN_CODE
 
@@ -6558,12 +6719,12 @@ def test_the_explorer_says_what_its_interval_covers(built: Path) -> None:
     # says so and links the definition of such an interval.
     page = (built / "crash-explorer.html").read_text(encoding="utf-8")
     assert (
-        '<p>The <a href="data.html#sampling-interval">95% interval</a> of a fatal share allows for '
+        '<p>The <a href="data.html#interval-95">95% interval</a> of a fatal share allows for '
         "chance only, taking each crash as independent; it does not cover ordinary differences "
         "between years or changes in how crashes are recorded.</p>"
     ) in page
     data = (built / "data.html").read_text(encoding="utf-8")
-    assert '<dt id="sampling-interval">Sampling interval</dt>' in data
+    assert '<dt id="interval-95">95% interval</dt>' in data
 
 
 def test_the_catalan_falls_are_qualified_wherever_the_pages_name_them(built: Path) -> None:
@@ -6583,20 +6744,15 @@ def test_the_catalan_falls_are_qualified_wherever_the_pages_name_them(built: Pat
         f"of {first}, which give the code for other run-offs to the right to most falls without a "
         "death or a hospital admission within 24 hours"
     ) in data
-    sources = " ".join(
-        components.html.unescape(
-            re.sub(r"<[^>]+>", " ", (built / "sources.html").read_text(encoding="utf-8"))
-        ).split()
-    )
-    assert "the Catalan provinces' records give most falls the code for an overturn" in sources
-    # The sources page also names the regions whose records move crashes between road groups.
+    # The page that lists them also names the regions whose records move crashes between road
+    # groups, each with its item's figures; the sources page links the list.
     moves = pd.read_csv(TABLES_DIR / "dgt_audit_road_breaks.csv")
     movers = [regions.possessive(name) for name in sorted(set(moves.community) - {"Catalonia"})]
-    listed = components._join(movers)
-    assert (
-        f"{listed[:1].upper()}{listed[1:]} records also move crashes from one road type to "
-        "another within a zone in some years"
-    ) in sources
+    counted = {4: "four", 5: "five"}[len(movers)]
+    item = _coding_item(
+        built, f"The records of {counted} other regions move crashes from one road group to another"
+    )
+    assert all(f"in {name}, " in item for name in movers)
     row = source_profile._dgt_artefacts()
     assert (
         f"the Catalan provinces code falls as overturns (Barcelona city's records of {first} code "
@@ -6628,9 +6784,10 @@ def test_the_sources_page_measures_the_national_outcome_recording(built: Path) -
         dgt_coding.zone_mix(table, field) for field in dgt_coding.OUTCOME_GAP_FIELDS.values()
     )
     assert "most of the gap in the weather and the road surface comes from that" in text
-    # The page names the other records that code fields their own way.
+    # The records that code fields their own way are named in the coding breaks it links.
+    breaks = " ".join(_coding_items(built))
     for place in ("Barcelona city", "Madrid city", "the Basque Country", "Andalusia"):
-        assert place in text, place
+        assert place in breaks, place
     # It says what the national records are used for as the source register and the README do:
     # to compare provinces and years, but not to rank provinces by how they record a field.
     plain = _plain(text)
@@ -6648,6 +6805,35 @@ def test_the_sources_page_measures_the_national_outcome_recording(built: Path) -
     readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
     national = next(line for line in readme.splitlines() if line.startswith("| **National**"))
     assert "province and year comparisons" in national
+
+
+def test_the_register_counts_the_rows_of_the_national_file_as_records(built: Path) -> None:
+    # Fourteen of the rows count as deaths and not as crashes (data.html, the changes of 2025), so
+    # the register does not call the rows crashes, which the crash circumstances page counts.
+    page = _visible(components.html.unescape((built / "sources.html").read_text(encoding="utf-8")))
+    validation = pd.read_csv(TABLES_DIR / "validation.csv")
+    rows = int(validation.actual[validation.check == "row_count"].sum())
+    row = "One row per crash with at least one victim ("
+    assert f"{row}{components._fmt_int(rows)} records)." in page
+    assert page.count(row) == 1
+    recodings = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv")
+    circumstances = _visible((built / "severity.html").read_text(encoding="utf-8"))
+    placeholders = int(recodings.placeholder_records.sum())
+    assert placeholders == 14
+    assert f"Of the {components._fmt_int(rows - placeholders)} injury crashes" in circumstances
+    assert f"{components._fmt_int(rows)} crashes" not in page
+
+
+def test_the_sources_page_says_why_the_catalan_model_is_tested_on_its_own_file(built: Path) -> None:
+    # DGT's records hold the zone, the crash type and the light too, so the sentence names what
+    # they lack.
+    page = _visible(components.html.unescape((built / "sources.html").read_text(encoding="utf-8")))
+    assert (
+        "No other source records all the inputs of the Catalan severity model (DGT's records lack "
+        "the posted limit and the kinds of vehicle involved), so it is tested only within the "
+        "Catalan file"
+    ) in page
+    assert "recorded in no other source" not in page
 
 
 def test_a_register_that_stops_comparing_provinces_stops_the_build(
@@ -7296,10 +7482,11 @@ def test_the_basque_other_overturn_and_fall_codes_are_disclosed(built: Path) -> 
     assert (
         "The association analysis reads that code as published, as a run-off or overturn; refitted "
         "without the Basque Country's records, no crash type's odds ratio moves by more than "
-        f"{int(np.ceil(move * 100))}% (for a death, a run-off or overturn "
-        f"{run_off.odds_ratio:.2f} to {run_off.odds_ratio_without:.2f} and a fall "
-        f"{fell.odds_ratio:.2f} to {fell.odds_ratio_without:.2f})."
+        f"{int(np.ceil(move * 100))}% (for a death, that of a run-off or overturn stays at "
+        f"{run_off.odds_ratio:.2f} and that of a fall goes from {fell.odds_ratio:.2f} to "
+        f"{fell.odds_ratio_without:.2f})."
     ) in item
+    assert f"{run_off.odds_ratio:.2f}" == f"{run_off.odds_ratio_without:.2f}"
     # The source register names them, and the regimes whose fields the analysis leaves unread
     # because they are filled in according to the outcome.
     row = source_profile._dgt_artefacts()

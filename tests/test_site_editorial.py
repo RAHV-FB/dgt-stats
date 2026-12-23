@@ -240,6 +240,32 @@ def test_the_severity_model_page_keeps_its_paragraphs_short(built: dict[str, str
         assert len(block.split()) <= 100, block[:80]
 
 
+def test_the_sources_page_and_the_checks_keep_their_paragraphs_short(
+    built: dict[str, str],
+) -> None:
+    opening = re.search(r'<p class="summary">(.*?)</p>', built["sources"], re.S).group(1)
+    assert 40 <= len(re.sub(r"<[^>]+>", " ", opening).split()) <= 90
+    paragraphs = _blocks(built["sources"], "p")
+    assert len(paragraphs) > 20
+    for block in paragraphs:
+        assert len(block.split()) <= 100, block[:80]
+    # DGT's kilometre estimates, which three pages link to, have a heading of their own there.
+    assert re.search(
+        r'<h3 id="kilometre-estimates">[^<]*kilometre estimates</h3>', built["sources"]
+    )
+    # On the methodology page the section on the checks keeps to the same limit, and what the rules
+    # find of the coding breaks stands under its own heading, as a list.
+    data = built["data"]
+    checks = data[data.index('<h2 id="checks">') :]
+    checks = checks[: checks.index("<h2", 1)]
+    paragraphs = _blocks(f"<main>{checks}</main>", "p")
+    assert len(paragraphs) > 5
+    for block in paragraphs:
+        assert len(block.split()) <= 100, block[:80]
+    rules = checks[checks.index('<h3 id="checks-coding">') :]
+    assert rules.count("<li>") >= 5
+
+
 def test_pages_carry_no_template_furniture(built: dict[str, str]) -> None:
     # The opening summary carries a page's result: no indicator strip repeats it, no generic
     # "Conclusion" or "Interpretation" heading closes it, and the supporting analyses say what

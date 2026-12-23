@@ -44,8 +44,8 @@ run times are CI's; the whole pipeline takes it about a quarter of an hour.
   `.svg`, `.json`) that is older than FILE, so a committed file the pipeline no longer rewrites is
   reported as "committed but not rebuilt"; CI touches FILE before the pipeline starts.
 - `build_site.py`: `site/` and `docs/FINDINGS.md`, from the committed tables and figures and a few
-  tracked raw files (the manifest, DGT's code dictionary, the INE population files, the
-  toll-motorway series and the date in the CORES workbook).
+  tracked raw files (the manifest, DGT's dictionary, the INE population files, the toll-motorway
+  series and the date in the CORES workbook).
 - `fetch_ine.py [--table provinces|single_age [--from-file CSV]]`: rebuilds the committed INE
   population extracts in `data/raw/ine/`, or one of them, from an already downloaded copy if one is
   given.

@@ -1,15 +1,17 @@
 """The front page: what the study measures, the way into the tools, its main findings, its pages.
 
-A short opening says what the study measures and how to read its comparisons; a link to the
-interactive tools follows. Each main finding is one sentence: its answer, then the number behind
-it and, where the number rests on assumptions or a model, what kind of result it is, with links to
-the page that sets it out. The detail behind each finding and the analyses' own checks are on
-those pages; the list of pages follows the navigation's groups. Every number is read from a
-committed result table, and many qualitative sentences are checked against the tables before the
-page is written.
+A short opening says what the study measures and how to read its comparisons; the interactive
+tools follow, each with what it shows. Each main finding is one sentence: its answer, then the
+number behind it and, where the number rests on assumptions or a model, what kind of result it is,
+with links to the page that sets it out. The detail behind each finding and the analyses' own
+checks are on those pages; the list of pages follows the navigation's groups. Every number is read
+from a committed result table, and many qualitative sentences are checked against the tables before
+the page is written.
 """
 
 from __future__ import annotations
+
+import math
 
 from dgt_stats.exposure_risk import national as national_rates
 from dgt_stats.policy import INTERVENTIONS
@@ -20,6 +22,7 @@ from dgt_stats.site.components import (
     ALL_PAGES,
     NAV_GROUPS,
     OVERVIEW,
+    TOOL_SLUGS,
     _fmt_int,
     _fmt_pct,
     _signed_pct,
@@ -59,18 +62,12 @@ def page_index(captions: dict[str, str]) -> str:
     years = read_table("longrun_series").year
     first, last = int(years.min()), int(years.max())
     body = summary(
-        "The study measures how road deaths have changed relative to population and traffic, "
-        "which drivers are involved in more crashes for the distance they drive, and which "
-        "recorded circumstances go with deadlier crashes. Each comparison between an outcome and "
-        "a circumstance is an association in the records, not an estimate of what caused it."
+        "The study measures how road deaths have changed, in number and relative to traffic; which "
+        "drivers are involved in more crashes for the distance they drive; and which recorded "
+        "circumstances go with deadlier crashes. Each comparison between an outcome and a "
+        "circumstance is an association in the records, not an estimate of what caused it."
     )
-    body += (
-        '<p class="home-tools">Two interactive tools work from the same tables: the '
-        '<a href="driver-risk.html">driver risk comparison</a> sets drivers of two ages or sexes '
-        'side by side, and the <a href="crash-explorer.html">crash statistics explorer</a> '
-        "shows Spain's recorded injury crashes, fatal crashes and deaths by year, region, road "
-        "type and crash type.</p>"
-    )
+    body += _tools()
     body += '<h2 id="main-findings">Main findings</h2>'
     body += '<ul class="findings">'
     body += _deaths()
@@ -86,10 +83,25 @@ def page_index(captions: dict[str, str]) -> str:
     barcelona_year = _year_label(read_table("bcn_person_severity_share"))
     lead = (
         f"An independent statistical study of road deaths and injuries in Spain from {first} to "
-        f"{last}, built from official statistics and from police crash records for Catalonia "
-        f"({_span('cat_frequency')}) and for Barcelona ({barcelona_year})."
+        f"{last}, built from official statistics and from police crash records for Spain "
+        f"({_span('dgt_audit_recodings')}, from DGT, the national traffic authority), Catalonia "
+        f"({_span('cat_frequency')}) and Barcelona ({barcelona_year})."
     )
     return render_page("index", "Road safety in Spain", lead, body)
+
+
+def _tools() -> str:
+    """The way into the interactive tools: each one's title and, under it, what it shows."""
+    questions = _page_questions()
+    items = "".join(
+        f'<li><a href="{slug}.html">{esc(TITLES[slug])}</a> {esc(questions[slug])}</li>'
+        for slug in TOOL_SLUGS
+    )
+    return (
+        '<div class="home-tools">'
+        "<p>Two interactive tools work from the study's result tables:</p>"
+        f"<ul>{items}</ul></div>"
+    )
 
 
 def _finding(answer: str, evidence: str, links: list[tuple[str, str]]) -> str:
@@ -109,6 +121,8 @@ def _finding(answer: str, evidence: str, links: list[tuple[str, str]]) -> str:
 
 
 def _deaths() -> str:
+    """What happened to road deaths, as a count and relative to traffic, for which the road fuel
+    sold stands in."""
     headline = read_table("risk_annual_panel").set_index("year").deaths_30d
     first, last = int(headline.index.min()), int(headline.index.max())
     segments = _long_run_numbers()["segments"]
@@ -121,6 +135,9 @@ def _deaths() -> str:
     projections = read_table("longrun_projection_sensitivity")
     main = projections[(projections.measure == "count") & (projections.variant == "main")]
     alone, refit_end = main.iloc[0], int(main.year.min()) - 1
+    # Deaths per tonne of road fuel, as an index of their first year, as the long-run page reads it.
+    per_fuel = read_table("risk_frequency_severity").set_index("year").deaths_per_fuel_index / 100
+    fuel_first, fuel_last = int(per_fuel.index.min()), int(per_fuel.index.max())
     _require(
         "deaths",
         {
@@ -138,6 +155,11 @@ def _deaths() -> str:
             == end
             and float(alone.annual_change) > 0
             and float(alone.annual_change_low) < 0 < float(alone.annual_change_high),
+            "the years refitted alone end before the pandemic": refit_end < min(PANDEMIC_YEARS),
+            "deaths per tonne of road fuel fell, against their first year, to the last year of the "
+            "deaths": math.isclose(float(per_fuel.loc[fuel_first]), 1)
+            and float(per_fuel.loc[fuel_last]) < 1
+            and fuel_last == last,
             # DGT estimated the first years' deaths after the first 24 hours, and counts them
             # since.
             "the first year's deaths are DGT's estimate and the steep fall's end is counted": first
@@ -149,12 +171,14 @@ def _deaths() -> str:
         f"Road deaths fell by about three quarters between {first} and {end} and, outside the "
         "pandemic years, have not been lower since",
         f"{_fmt_int(headline.loc[first])} people died in {first} (DGT's estimate), "
-        f"{_fmt_int(headline.loc[end])} in {end} and {_fmt_int(headline.loc[last])} in {last}, "
-        f"and fitted alone the count of {end}–{refit_end} rises "
-        f"{_fmt_pct(float(alone.annual_change))} a year (95% interval "
+        f"{_fmt_int(headline.loc[end])} in {end} and {_fmt_int(headline.loc[last])} in {last}; "
+        f"the trend over {end}–{refit_end}, before the pandemic, is a rise of "
+        f"{_fmt_pct(float(alone.annual_change))} a year that is not statistically clear "
+        f"({definition_link('95% interval')} "
         f"{_signed_pct(float(alone.annual_change_low), 1)} to "
-        f"{_signed_pct(float(alone.annual_change_high), 1)}), a rise that is not statistically "
-        "clear.",
+        f"{_signed_pct(float(alone.annual_change_high), 1)}); per tonne of road fuel sold, a "
+        f"stand-in for traffic, deaths fell {_fmt_pct(1 - float(per_fuel.loc[fuel_last]), 0)} "
+        f"between {fuel_first} and {fuel_last}.",
         [
             ("long-run", ""),
             (f"long-run#since-{BASE_YEAR}", f"Long-run trends: since {BASE_YEAR}"),
@@ -187,8 +211,7 @@ def _drivers() -> str:
         "per kilometre, car drivers aged 18–29 were involved in injury crashes, whoever caused "
         f"them, an estimated {young['ratio']} times as often as drivers aged 45–64 in "
         f"{national_rates.YEAR} (95% {definition_link('Sampling interval')} {young['interval']}; "
-        f"{definition_link('Sensitivity range', 'range under other assumptions')} "
-        f"{young['range']}).",
+        f"{definition_link('Range under other assumptions')} {young['range']}).",
         [("drivers#involvement-in-crashes-per-kilometre-driven", "Drivers: crashes per kilometre")],
     )
     deaths = _finding(
@@ -284,7 +307,7 @@ def _heavy_vehicles() -> str:
         "In Catalonia, severe crashes involving a heavy vehicle were fatal about twice as often",
         f"among the crashes of {_span('cat_frequency')} that killed or seriously injured someone, "
         "the Catalan severity model puts "
-        f"the fatal share {float(heavy.ratio):.1f} times as high with a lorry or bus involved, "
+        f"the fatal share {float(heavy.ratio):.1f} times as high with a truck or bus involved, "
         "averaged over the recorded crashes with their other recorded circumstances held equal "
         f"(95% interval {float(heavy.ratio_low):.1f}–{float(heavy.ratio_high):.1f}, coefficient "
         "uncertainty only); the model has been tested only within Catalonia.",

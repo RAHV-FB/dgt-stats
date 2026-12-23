@@ -4552,7 +4552,7 @@ FIGURE_TABLES: dict[str, tuple[str, ...]] = {
     ),
     "dr2_killed_per_involved": ("risk_severity_and_licences",),
     "v1_per_vehicle_vs_per_km": ("q6_rates_2022",),
-    "f1_speed_severity": ("speed_severity_pooled",),
+    "f1_speed_severity": ("speed_severity_pooled", "factor_shares"),
     "f2_factor_shares": ("factor_shares",),
     "s1_forest_fatal": (
         "q3_model_coefficients",
@@ -4567,8 +4567,8 @@ FIGURE_TABLES: dict[str, tuple[str, ...]] = {
     "cat4_fatal_by_crash_type": ("cat_fatal_share",),
     "bcn1_severity_by_road_user": ("bcn_person_severity_share",),
     "bcn2_severity_by_age": ("bcn_person_severity_share",),
-    "bcn4_crash_severity_by_type": ("bcn_crash_severity_share",),
-    "sev1_predicted_observed": ("sev_calibration",),
+    "bcn4_crash_severity_by_type": ("bcn_crash_severity_share", "bcn_person_severity_share"),
+    "sev1_predicted_observed": ("sev_calibration", "sev_rolling_scores"),
     "sev2_held_out": ("sev_tests",),
     "d1_missingness": ("missingness_by_year",),
 }

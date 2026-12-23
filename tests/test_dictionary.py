@@ -3,9 +3,10 @@ which it may be reused, and its copy on the site opens in a spreadsheet with its
 
 import dataclasses
 import html
+import inspect
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
@@ -18,14 +19,17 @@ from dgt_stats import (
     dictionary,
     driver_risk,
     factors,
+    figures,
     findings,
     io_traffic,
     labels,
+    plots,
     site,
     summaries,
     validate,
 )
 from dgt_stats.emef import publication
+from dgt_stats.microdata import charts
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
 from dgt_stats.site import components, downloads, tool_driver_risk
 
@@ -185,8 +189,8 @@ def test_every_table_a_page_or_a_tool_reads_is_linked_and_described(build: Build
     assert not recorded & fuller
     unread = build.opened - recorded
     assert unread <= set(dictionary.TABLES) and fuller <= unread
-    figures = {name for names in dictionary.FIGURE_TABLES.values() for name in names}
-    assert unread - fuller <= figures
+    drawn = {name for names in dictionary.FIGURE_TABLES.values() for name in names}
+    assert unread - fuller <= drawn
     # Each of them is linked by a page and described; so is every table FINDINGS.md quotes.
     assert recorded <= set(dictionary.TABLES)
     with _tables_opened() as opened:
@@ -280,12 +284,134 @@ def test_every_figure_names_the_tables_it_is_drawn_from(built: Path) -> None:
     # the methodology page's kilometre check among them.
     pages = _pages(built)
     linked = downloads.linked_tables(pages)
-    for slug, figures in downloads.shown_figures(pages).items():
-        for figure in figures:
+    for slug, shown in downloads.shown_figures(pages).items():
+        for figure in shown:
             assert set(dictionary.FIGURE_TABLES[figure]) <= set(linked[slug]), (slug, figure)
     assert "q8_points_series" in linked["policy"] and "q8_points_fit" in linked["policy"]
     assert {"longrun_km_check", "longrun_km_coverage"} <= set(linked["data"])
     assert "drivers_sex_rates" in linked["drivers"] and "drivers_sex_rates" in linked["driver-risk"]
+
+
+def _later(value: object) -> object:
+    """A text with every year in it one later."""
+    if not isinstance(value, str):
+        return value
+    return re.sub(r"\b(?:19|20)\d\d\b", lambda year: str(int(year[0]) + 1), value)
+
+
+def _fewer(table: pd.DataFrame) -> pd.DataFrame:
+    """The table without its last row; of the city-years, the ones left unread, which a caption
+    counts, without a city's."""
+    if "not_read" in table:
+        return table[~(table.not_read.astype(bool) & table.city.eq("Málaga"))]
+    return table.iloc[:-1]
+
+
+# Ways to change a table that between them move anything a figure takes from one: its estimates, its
+# counts, its years in numbers and in words, and how many rows it has.
+MOVES: tuple[Callable[[pd.DataFrame], pd.DataFrame], ...] = (
+    lambda t: t.assign(**{name: 1.0137 * t[name] for name in t.select_dtypes("float")}),
+    lambda t: t.assign(
+        **{
+            name: t[name] + 1
+            for name in t.select_dtypes("int")
+            if not re.search("year|month", name)
+        }
+    ),
+    lambda t: t.assign(
+        **{name: t[name] + 1 for name in t.select_dtypes("number") if "year" in name}
+    ),
+    lambda t: t.map(_later),
+    _fewer,
+)
+
+
+def _tables_each_figure_follows(monkeypatch: pytest.MonkeyPatch) -> dict[str, set[str]]:
+    """For each figure, the committed tables whose change moves its caption or what is drawn. Each
+    table is changed in memory, one at a time, and the figures that read it are made again, with
+    the drawing itself left out: what the plots are given is what counts."""
+    changed: dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {}
+    opened: set[str] = set()
+    given: dict[str, str] = {}
+    read_csv = pd.read_csv
+
+    def read(source, *args, **kwargs):
+        table, name = read_csv(source, *args, **kwargs), Path(str(source)).stem
+        opened.add(name)
+        return changed[name](table) if name in changed else table
+
+    def text(value: object) -> str:
+        if isinstance(value, (pd.DataFrame, pd.Series)):
+            return value.to_csv()
+        if isinstance(value, dict):
+            value = [part for pair in value.items() for part in pair]
+        return "|".join(map(text, value)) if isinstance(value, (list, tuple)) else repr(value)
+
+    def drawing(*args, **kwargs) -> None:
+        (path,) = [value for value in args if isinstance(value, Path)]
+        given[path.stem] = text([*args, kwargs])
+
+    monkeypatch.setattr(pd, "read_csv", read)
+    for name, function in inspect.getmembers(plots, inspect.isfunction):
+        if not name.startswith("_") and {"path", "title"} <= set(
+            inspect.signature(function).parameters
+        ):
+            monkeypatch.setattr(plots, name, drawing)
+
+    def summary(name: str) -> pd.DataFrame:
+        return read(TABLES_DIR / f"{name}.csv")
+
+    def made(draw: Callable[..., None]) -> dict[str, str]:
+        given.clear()
+        captions: dict[str, str] = {}
+        with_summary = [summary] if len(inspect.signature(draw).parameters) == 3 else []
+        draw(FIGURES_DIR, captions, *with_summary)
+        return {figure: f"{captions[figure]}|{given[figure]}" for figure in captions}
+
+    follows: dict[str, set[str]] = {}
+    for draw in (
+        *(function for name, function in vars(figures).items() if name.endswith("_figures")),
+        charts.catalonia_figures,
+        charts.barcelona_figures,
+        charts.severity_test_figure,
+    ):
+        opened.clear()
+        before = made(draw)
+        follows |= {figure: set() for figure in before}
+        for table in sorted(opened):
+            followed = False
+            for move in MOVES:
+                changed[table] = move
+                try:
+                    after = made(draw)
+                except (LookupError, ValueError):
+                    # The figure's own check refuses the changed table before anything is drawn.
+                    continue
+                finally:
+                    changed.clear()
+                for figure in before:
+                    if after[figure] != before[figure]:
+                        follows[figure].add(table)
+                        followed = True
+            assert followed, (draw.__name__, table)
+    return follows
+
+
+def test_the_tables_named_for_each_figure_are_those_it_follows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A page must link every table a figure is drawn from or its caption prints from, so the map
+    # names all of them and no other.
+    follows = _tables_each_figure_follows(monkeypatch)
+    named = {figure: set(names) for figure, names in dictionary.FIGURE_TABLES.items()}
+    assert follows == named
+    # The years in three captions come from a table that gives nothing to the drawing.
+    for figure, table in (
+        ("f1_speed_severity", "factor_shares"),
+        ("bcn4_crash_severity_by_type", "bcn_person_severity_share"),
+        ("sev1_predicted_observed", "sev_rolling_scores"),
+    ):
+        assert table in follows[figure], figure
 
 
 def test_a_figure_shown_without_its_tables_stops_the_build() -> None:

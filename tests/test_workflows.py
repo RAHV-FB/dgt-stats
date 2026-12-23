@@ -304,11 +304,11 @@ def test_the_site_build_opens_the_raw_files_it_is_said_to_and_no_data_layer(tmp_
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.split() == sorted(SITE_RAW_FILES)
-    # The comment of the job that builds the site and the two documents give the same list.
+    # The comment of the job that builds the site and the three documents give the same list.
     *names, last = dict.fromkeys(SITE_RAW_FILES.values())
     listed = f"({', '.join(names)} and {last})"
     said = {"ci.yml": re.sub(r"^ *#", "", _jobs("ci.yml")["browser"], flags=re.M)}
-    for name in ("docs/methodology.md", "reports/README.md"):
+    for name in ("docs/methodology.md", "reports/README.md", "scripts/README.md"):
         said[name] = (PROJECT_ROOT / name).read_text("utf-8")
     for name, words in said.items():
         assert listed in " ".join(words.split()), name
