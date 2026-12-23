@@ -6444,6 +6444,18 @@ def test_the_register_counts_the_rows_of_the_national_file_as_records(built: Pat
     assert f"{components._fmt_int(rows)} crashes" not in page
 
 
+def test_the_sources_page_says_why_the_catalan_model_is_tested_on_its_own_file(built: Path) -> None:
+    # DGT's records hold the zone, the crash type and the light too, so the sentence names what
+    # they lack.
+    page = _visible(components.html.unescape((built / "sources.html").read_text(encoding="utf-8")))
+    assert (
+        "No other source records all the inputs of the Catalan severity model (DGT's records lack "
+        "the posted limit and the kinds of vehicle involved), so it is tested only within the "
+        "Catalan file"
+    ) in page
+    assert "recorded in no other source" not in page
+
+
 def test_a_register_that_stops_comparing_provinces_stops_the_build(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
