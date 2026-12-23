@@ -521,14 +521,34 @@ def _ranking(**counts: tuple[int, float]) -> pd.DataFrame:
 
 def test_the_order_of_two_rates_is_read_from_their_ratio() -> None:
     """Two rates whose own intervals overlap can still be told apart: 100 and 140 crashes over the
-    same kilometres (82-122 and 119-165) give a ratio of 1.40 (1.08-1.81)."""
+    same kilometres (81-122 and 118-165) give a ratio of 1.40 (1.08-1.81), p = 0.01."""
     apart = _ranking(vans=(140, 1.0), cars=(100, 1.0))
     assert figures._not_told_apart(apart) == []
     close = _ranking(vans=(120, 1.0), cars=(100, 1.0), buses=(10, 1.0))
     assert figures._not_told_apart(close) == [("vans", "cars")]
-    # Every pair is tested, not neighbours alone: the few mopeds are told apart from neither.
+    # The few mopeds are told apart from neither neighbour, and the neighbours from each other.
     few = _ranking(vans=(140, 1.0), mopeds=(6, 0.05), cars=(100, 1.0))
     assert figures._not_told_apart(few) == [("vans", "mopeds"), ("mopeds", "cars")]
+    # Every pair is tested, not neighbours alone: vans and mopeds are two ranks apart.
+    far = _ranking(vans=(140, 1.0), cars=(100, 1.0), mopeds=(4, 0.05))
+    assert figures._not_told_apart(far) == [("vans", "mopeds"), ("cars", "mopeds")]
+
+
+def test_the_order_of_two_rates_allows_for_every_pair_compared() -> None:
+    """The caption makes one statement of all the pairs, so each is corrected for the others: 135
+    and 100 crashes over the same kilometres differ on their own (p = 0.03), and no longer beside
+    two more pairs left open (0.08)."""
+    alone = _ranking(vans=(135, 1.0), cars=(100, 1.0))
+    assert figures._not_told_apart(alone) == []
+    beside_open_pairs = _ranking(vans=(135, 1.0), cars=(100, 1.0), mopeds=(4, 0.05))
+    assert figures._not_told_apart(beside_open_pairs) == [
+        ("vans", "cars"),
+        ("vans", "mopeds"),
+        ("cars", "mopeds"),
+    ]
+    # Holm's method corrects for the pairs not yet told apart, so two clear ones cost nothing.
+    beside_clear_pairs = _ranking(vans=(135, 1.0), cars=(100, 1.0), buses=(10, 1.0))
+    assert figures._not_told_apart(beside_clear_pairs) == []
 
 
 def test_the_vehicles_caption_names_the_pairs_it_cannot_tell_apart(tmp_path: Path) -> None:
@@ -543,20 +563,39 @@ def test_the_vehicles_caption_names_the_pairs_it_cannot_tell_apart(tmp_path: Pat
     assert caption == components.read_captions()["v1_per_vehicle_vs_per_km"]
     plain = caption.replace("\xa0", " ")
     assert (
-        "Per kilometre the crash counts tell each type apart from every type ranked below it (95% "
-        "interval of the ratio of the two rates above 1), except mopeds from buses, and vans and "
-        "trucks up to 3,500 kg from cars" in plain
+        "Per kilometre the crash counts tell each type apart from every type ranked below it "
+        "(exact tests at the 5% level, corrected by Holm's method for the 15 pairs), except "
+        "mopeds from buses, buses from trucks over 3,500 kg, and vans and trucks up to 3,500 kg "
+        "from cars (counts and intervals by type in the rates table)." in plain
     )
     assert "overlap" not in plain and "Only motorcycles" not in plain
     # The rates of another year than the kilometres' release, or a first type its count does not
     # tell apart from every other, stop the caption.
-    rates = rates.astype({"count": float, "vehicle_km": float})
-    rates.loc[rates.group == "motorcycle", ["count", "vehicle_km"]] /= 100
+    motorcycles = rates.group == "motorcycle"
+    rates.loc[motorcycles, "count"] //= 100
+    rates.loc[motorcycles, "vehicle_km"] /= 100
     with pytest.raises(ValueError, match="no longer tell the first type per kilometre apart"):
         figures._vehicle_figures(tmp_path, {}, summary)
     rates["year"] += 1
     with pytest.raises(ValueError, match="do not rest on the release it cites"):
         figures._vehicle_figures(tmp_path, {}, summary)
+
+
+def test_the_vehicles_page_ranks_mopeds_and_buses_by_their_estimates_alone(
+    pages: dict[str, str],
+) -> None:
+    """The counts settle neither the order of the two nor that of buses and heavy trucks, so the
+    page gives them the next highest estimates and says no more of their place."""
+    rates = _table("q6_summary_2022").set_index("group")
+    ranked = rates.sort_values("fatal_involvement_per_bn_km", ascending=False)
+    assert set(ranked.index[1:3]) == {"moped", "bus"}
+    counts = rates.fatal_involvement
+    page = _text(pages["vehicles"])
+    assert (
+        "Mopeds and buses have the next highest estimates, but these rest on few vehicles in fatal "
+        f"crashes ({counts['moped']} and {counts['bus']}): the rate for "
+    ) in page
+    assert ", so their order is not established." in page
 
 
 def test_the_drivers_notes_say_when_an_interval_end_is_read(captions: dict[str, str]) -> None:
