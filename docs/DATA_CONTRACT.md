@@ -36,9 +36,11 @@ the national files against the published statistics is `reports/tables/validatio
      fieldwork dates, from the 2025 summary's technical sheet, which set the seasonal part of the
      kilometre-coverage ranges (`exposure_risk/coverage.py`).
    - **Definitions**, such as the public-holiday calendars that separate working days
-     (`exposure_risk/calendar.py`, `exposure_risk/national.py`) and the year from which DGT has
-     counted deaths within 30 days instead of estimating them from the deaths within 24 hours, 2011,
-     from annex II of its yearbook of 2014 (`risk_trends.py`).
+     (`exposure_risk/calendar.py`, `exposure_risk/national.py`) and two facts about the deaths after
+     the first 24 hours (`risk_trends.py`): the years in which DGT revised the percentages of the
+     people admitted to hospital by which it estimated them, 1997 and 2001, from its yearbook of
+     2001, and the year from which it has counted them, 2011, from annex II of its yearbook of 2014.
+     The study takes the years, not the percentages.
 2. **Raw files are immutable.** `data/raw/<source>/` holds files byte for byte, apart from four
    extracts written by `scripts/fetch_ine.py` and `scripts/fetch_edm.py`, each listed in
    `data/raw/manifest.csv` with its SHA-256 (checked by `tests/test_paths.py`). Only files the

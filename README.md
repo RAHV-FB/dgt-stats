@@ -19,18 +19,18 @@ tables.
 ## Research questions and conclusions
 
 The questions are those of [`docs/FINDINGS.md`](docs/FINDINGS.md), in its order. No answer is
-causal. The national data reconcile with DGT's published totals.
+causal. The national data reconcile with DGT's published totals, nearly all exactly (question 11).
 
-1. **How have road deaths changed since 1993?** They fell steeply until 2013 and have not fallen
-   since, though a rise is not statistically clear. A post-pandemic rise in risk is not established:
-   how far deaths per tonne of fuel stand above their pre-pandemic trend depends on where the trend
-   starts, projections made the same way before the pandemic were often as far off that many years
-   ahead, and deaths per measured kilometre on interurban roads stayed within the range of their
-   trend (the latest year's kilometres are partly estimated).
+1. **How have road deaths changed since 1993?** They fell steeply until 2013 and, outside the
+   pandemic years, have not been lower since; a rise is not statistically clear. A post-pandemic
+   rise in risk is not established: how far deaths per tonne of fuel stand above their pre-pandemic
+   trend depends on where the trend starts, projections made the same way before the pandemic were
+   often as far off that many years ahead, and deaths per measured kilometre on interurban roads
+   stayed within the range of their trend (the latest year's kilometres are partly estimated).
    [Long-run trends](https://rahv-fb.github.io/dgt-stats/long-run.html).
 2. **Which roads are deadliest per kilometre driven?** Conventional roads, much more than motorways
    and autovías. The comparison covers the interurban networks whose traffic is measured, so it says
-   nothing of urban streets and municipal roads.
+   nothing of urban streets, urban crossings and municipal roads.
    [Road types](https://rahv-fb.github.io/dgt-stats/long-run.html#road-types).
 3. **When in the year are deaths highest?** In July, August and September, even per tonne of road
    fuel sold. Whether summer is riskier per kilometre is unknown: the monthly measures that stand in
@@ -74,9 +74,11 @@ causal. The national data reconcile with DGT's published totals.
     often than car drivers, and people aged 75 and over more often than any other age group. These
     are shares of the people in crashes the city police attended, not rates per trip or kilometre.
     [Barcelona](https://rahv-fb.github.io/dgt-stats/barcelona.html).
-11. **How far can the data be trusted?** As counts, well: every check against DGT's published totals
-    and codes, and between its files, passes. As measures of causes or of kilometres by age, only
-    within the limits below. [Checks](https://rahv-fb.github.io/dgt-stats/data.html#checks),
+11. **How far can the data be trusted?** As counts, well: every check against totals and codes DGT
+    publishes passes, nearly all exactly and the rest to within about 1%, and so does every check
+    that its yearbook series adds up and its kilometre releases repeat one another. As measures of
+    causes or of kilometres by age, only within the limits below.
+    [Checks](https://rahv-fb.github.io/dgt-stats/data.html#checks),
     [coding breaks](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks).
 
 The strength of each answer and its main limit are in [`docs/FINDINGS.md`](docs/FINDINGS.md).
@@ -139,7 +141,8 @@ no merged crash database.
   summaries' published figures, which check the survey processing, and the 2024 summary's distances,
   which check the distance model; and the 2025 fieldwork dates, which set the seasonal part of the
   kilometre-coverage ranges. Definitions are typed too: the public-holiday calendars that separate
-  working days, and the year from which DGT has counted deaths within 30 days (2011).
+  working days, the years in which DGT revised its estimates of the deaths after the first 24 hours
+  (1997 and 2001), and the year from which it has counted them (2011).
 - **Every rate names its denominator**, and the denominator is stated with what it misses.
 - **The Catalan severity model is kept because it was tested.** It is compared with simple tables on
   later records it has not seen, and ranks fatal crashes better than they do, except on roads

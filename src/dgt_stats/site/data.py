@@ -45,6 +45,7 @@ from dgt_stats.site.components import (
     _fmt_int,
     _fmt_pct,
     _join,
+    _pct_at_most,
     downloads,
     esc,
     facts,
@@ -307,20 +308,21 @@ def _rates() -> str:
         "on interurban roads count their deaths with everyone else's. Road fuel stands in for "
         "the kilometres driven on all roads, and the kilometres "
         "by driver age carry two regional surveys to Spain; neither can be tested for Spain as "
-        "a whole. Some rates do not fully meet the rule, and each page says "
-        "so: rates per resident count visitors' deaths, rates per licence holder (by sex) "
-        "count unlicensed and foreign drivers, rates by vehicle type count foreign vehicles, "
+        "a whole. Some rates do not fully meet the rule, and the page of each analysis says "
+        "so: rates per resident count visitors' deaths, rates per licence holder count drivers "
+        "with a foreign licence or none, rates by vehicle type count foreign vehicles, "
         "the kilometres by vehicle type include "
         "Spanish vehicles' driving abroad, and interurban deaths are compared with "
         "national road fuel only as a check.</p>"
         "<h3>How often crashes happen and how deadly they are</h3>"
         "<p>A death rate measured against traffic combines two quantities that can move "
         "separately: deaths per kilometre (or per tonne of fuel) equal injury crashes per "
-        "kilometre multiplied by deaths per injury crash. The split depends on how completely "
-        "slight-injury crashes are recorded: if fewer are recorded, crashes per kilometre fall "
-        "and deaths per crash rise by the same factor, and their product does not move. "
-        "Deaths are counted completely, so the death rate is the firmer measure and its split "
-        f'the more fragile reading. The split is applied on <a href="long-run.html">'
+        "kilometre multiplied by deaths per injury crash. If fewer slight-injury crashes are "
+        "recorded, crashes per kilometre fall and deaths per crash rise by the same factor. The "
+        "count of deaths does not depend on that recording, so the death rate is the firmer "
+        "measure and its split the more fragile reading, though until "
+        f"{risk_trends.DEATHS_30D_COUNTED_FROM - 1} DGT estimated the deaths after the first 24 "
+        'hours. The split is applied on <a href="long-run.html">'
         f'{TITLES["long-run"]}</a>, <a href="drivers.html">{TITLES["drivers"]}</a> and '
         f'<a href="vehicles.html">{TITLES["vehicles"]}</a>.</p>'
         "<h3>Intervals and ordinary year-to-year variation</h3>"
@@ -2426,6 +2428,11 @@ def _records(captions: dict[str, str]) -> str:
 def _checks() -> str:
     validation = read_table("validation")
     failing = validation[~validation.passed.astype(bool)]
+    consistency = validation.check.isin(validate.CONSISTENCY_CHECKS)
+    # The checks against published totals whose two figures differ, each within its tolerance.
+    apart = validate.unequal_checks(validation)
+    furthest = apart.groupby("check").relative_gap.max()
+    vehicles_apart = sorted({int(y) for y in apart.year[apart.check == "table_2_3_vehicles"]})
     # The checks of DGT's files against one another: the series' road-user columns, whose bicycle
     # column leaves out some cyclists in the years the note names, and the kilometre releases.
     users = validation[validation.check == "series_road_users"]
@@ -2453,6 +2460,8 @@ def _checks() -> str:
     table_5_groups = table_5[~table_5_total].groupby("year").size()
     table_5_full = [y for y in table_5_years if table_5_groups.get(y, 0) == table_5_groups.max()]
     table_5_partial = [y for y in table_5_years if y not in table_5_full]
+    # The years of table 5 whose own release the study does not hold.
+    unreleased = sorted({int(y) for y in read_table("risk_km_crosscheck").year} - {*table_5_years})
     # The years each check of the crash records covers (``validate.run_checks``), and what it
     # counts: the part of each unit before the province, month, zone or metric it is split by.
     checks = dict(tuple(validation.groupby("check")))
@@ -2537,7 +2546,14 @@ def _checks() -> str:
     latest_rise, earlier_rise = latest_rises.iloc[-1], earlier_rises.iloc[-1]
     _require(
         {
-            "every check against DGT's totals and codes passes": failing.empty,
+            "every check passes": failing.empty,
+            "the two figures differ in some rows of every check that allows a tolerance, and in "
+            "no row of the others against DGT's published totals and codes": set(apart.check)
+            == set(validate.TOLERANCE_CHECKS),
+            "the driver census and the yearbook's driver tables have checks of their own": set(
+                validate.DRIVER_TABLE_CHECKS
+            )
+            <= set(checks),
             "the only code admitted outside DGT's dictionary is the island code 0": {
                 (column, code)
                 for column, labels in codes.UNDOCUMENTED_CODES.items()
@@ -2581,6 +2597,9 @@ def _checks() -> str:
             and int(table_5_total.sum()) == len(table_5_years)
             and table_5_partial == table_5_years[:1]
             and table_5_full == table_5_years[1:],
+            "table 5 gives one year whose own release the study does not hold": (
+                len(unreleased) == 1
+            ),
             "the rules named as stopping the build are those of the detectors' expected "
             "province-years: each of their claims names one of them, and each is named by one of "
             "their claims": all(
@@ -2626,12 +2645,19 @@ def _checks() -> str:
         }
     )
     (earlier_release, latest_release) = pairs[0]
-    consistency = validation.check.isin(validate.CONSISTENCY_CHECKS)
     return (
         '<h2 id="checks">Checks on the data</h2>'
-        "<p>Before any analysis, checks tie DGT's crash records, yearbook tables and driver "
-        "census to DGT's published totals and codes. Every check passes. On the crash records "
-        "they confirm that every code is in DGT's dictionary, except the island code 0, which "
+        f"<p>Before any analysis, {_fmt_int((~consistency).sum())} checks compare DGT's crash "
+        "records, yearbook tables and driver census with totals and codes that DGT publishes, "
+        f"and another {_fmt_int(consistency.sum())} ask whether the yearbook series adds up and "
+        "the kilometre releases repeat one another. Every check passes. All but "
+        f"{_fmt_int(len(apart))} of the first group are exact, and those {_fmt_int(len(apart))} "
+        f"are within a set tolerance: the {years['census_age_2023']} driver census by age (at "
+        f"most {_pct_at_most(furthest['census_age_2023'])} apart in a band, with equal totals), "
+        f"the drivers in table 6.1 ({_pct_at_most(furthest['table_6_1_drivers'])}) and the "
+        f"vehicles involved in {_join([str(y) for y in vehicles_apart])} "
+        f"({_pct_at_most(furthest['table_2_3_vehicles'], 2)}). On the crash records the checks "
+        "confirm that every code is in DGT's dictionary, except the island code 0, which "
         'the study admits as undocumented (<a href="#coding-breaks">coding breaks</a>), and, in '
         f"every year ({years['island_code']}), that the island field names an island only in "
         "the Balearic "
@@ -2641,15 +2667,14 @@ def _checks() -> str:
         "tables they compare crashes and deaths by province and by month for "
         f"{years['table_1_1_province']}, and deaths by road-user type and the total of vehicles "
         f"involved for {years['table_2_2_deaths']}; against the speed report, the crashes and "
-        f"deaths of its provinces for {years['speed_report_scope']}. The other checks compare "
-        "the driver census and the yearbook's driver "
-        "tables with DGT's published totals. The kilometre table by owner's age reconciles with "
-        "the same release's published fleet to within "
+        f"deaths of its provinces for {years['speed_report_scope']}. The other "
+        f"{_fmt_int(validation.check.isin(validate.DRIVER_TABLE_CHECKS).sum())} of the first "
+        "group compare DGT's tables of drivers with one another: the yearly tables' driver "
+        "deaths with the yearbook series, the totals of table 6.1 with each other and with table "
+        "4.2, and the driver census's files with its published tables. The kilometre table by "
+        "owner's age reconciles with the same release's published fleet to within "
         f"{_fmt_pct(io_exposure.KM_OWNER_TOLERANCE)}, the margin left by owners DGT could not "
-        "classify. In all there are "
-        f"{_fmt_int((~consistency).sum())} checks against DGT's totals and codes, and another "
-        f"{_fmt_int(consistency.sum())} compare DGT's files with one another. In the yearbook "
-        "series the columns for each kind of road "
+        "classify. In the yearbook series the columns for each kind of road "
         f"user add up to the total in every year but {_join([str(y) for y in noted])}, when the "
         "bicycle column leaves out cyclists that the total and TABLA 2.2 count: among the "
         f"drivers and passengers of {noted[-1]}, {_fmt_int(shortfall['deaths_30d'])} deaths, "
@@ -2663,7 +2688,9 @@ def _checks() -> str:
         f"{_join([str(y) for y in table_5_full])} in every category, and for "
         f"{_join([str(y) for y in table_5_partial])} in total and in the "
         f"{_words(int(table_5_groups[table_5_partial].max()))} vehicle types the "
-        f"{_join([str(y) for y in table_5_partial])} release shares with it. The "
+        f"{_join([str(y) for y in table_5_partial])} release shares with it. The study holds no "
+        f"release of DGT's {unreleased[0]} estimates, so that year's vehicle-kilometres rest on "
+        f"the {latest_release} release alone. The "
         '<a href="tables/validation.csv">full list of checks</a> is published as a table. '
         "Rules read on every province and year of the crash records find some of the coding "
         "breaks listed above, and the build stops where a year of records breaks the pattern "

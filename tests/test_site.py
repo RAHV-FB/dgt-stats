@@ -15,6 +15,7 @@ from dgt_stats import (
     features,
     policy,
     risk_trends,
+    seasonality,
     site,
     summaries,
 )
@@ -2030,18 +2031,29 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
         "hospitalised_30d",
         "hospitalised_without_pmv_other",
     }
-    # Since the count's last turning point, deaths have not fallen and a rise is not clear; the
-    # 24-hour count, which the police count directly, rose less, and the years back inside the
-    # range lie near the plateau's average.
+    # Since the count's last turning point no year but the pandemic ones has had fewer deaths, and
+    # a rise is not clear; the 24-hour count, which the police count directly, rose less, and the
+    # years back inside the range lie near the plateau's average.
     projections = pd.read_csv(TABLES_DIR / "longrun_projection_sensitivity.csv")
     first_years = projections.groupby(["measure", "variant"]).first()
     alone, alone_24h = first_years.loc[("count", "main")], first_years.loc[("count", "deaths_24h")]
     turn = int(alone.segment_start)
     assert alone.annual_change_low < 0 < alone.annual_change < alone.annual_change_high
-    assert f"and have not fallen since: {components._fmt_int(panel.deaths_30d[turn])}" in long_run
+    pandemic = list(seasonality.PANDEMIC_YEARS)
+    ordinary = panel.deaths_30d.loc[turn + 1 :].drop(pandemic)
+    assert ordinary.min() >= panel.deaths_30d[turn] > panel.deaths_30d[pandemic].max()
+    assert (
+        "and, outside the pandemic years, have not been lower since: "
+        f"{components._fmt_int(panel.deaths_30d[turn])} died in {turn}"
+    ) in long_run
+    assert (
+        f"Outside the pandemic years, {components._join([str(year) for year in pandemic])}, no "
+        f"year since {turn} has had fewer deaths."
+    ) in long_run
     for page in (long_run, (built / "index.html").read_text(encoding="utf-8")):
         assert "no clear rise or fall" not in page and "levelled off" not in page
-        assert "have not fallen since" in page
+        assert "not fallen since" not in page
+        assert "outside the pandemic years, have not been lower since" in page
         assert f"(95% interval {site._signed_pct(alone.annual_change_low, 1)} to" in page
     last_year = int(index.year.max())
     assert (
@@ -2061,6 +2073,8 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     assert 'src="figures/l4_km_against_fuel.svg"' in notes and "l4_km" not in long_run
     assert "l2_observed_over_trend" not in long_run + notes
     assert 'href="tables/longrun_segments.csv"' in notes
+    # What the segments' intervals take for granted.
+    assert "take the turning points as known and the years as independent (<a" in notes
     assert 'href="data.html#long-run-method"' in long_run
     # The notes say what the section on the last year sets against the trend, admissions per
     # tonne of fuel and not every count, and why the trend table leaves injury crashes out.
@@ -2136,8 +2150,16 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     far = backtest[
         (backtest.measure == "road_fuel") & backtest.horizon.isin(last_two.year - fit_end)
     ]
-    assert f"at least that far off in {further} of those {len(far)} years" in recent
-    assert f"{int(far.outside_interval.sum())} of the {len(far)} years" in recent
+    # Each of those projections is read twice, five and six years ahead, and two of them can read
+    # one year: the counts are of readings, and the page says of how many projections and years.
+    projections_read, years_read = far.origin.nunique(), far.year.nunique()
+    assert len(far) == 2 * projections_read > years_read > projections_read
+    assert f"at least that far off in {further} of those {len(far)} readings" in recent
+    assert (
+        f"per tonne of fuel {int(far.outside_interval.sum())} of the {len(far)} readings five and "
+        f"six years ahead ({projections_read} projections over {years_read} different years), "
+        "where a 95% range would miss about one."
+    ) in recent
     # Only a year no further ahead than the ranges held is flagged outside its range: the count's
     # first projected year, not the per-fuel years beyond the range years ahead.
     projected = series[series.period == "projected"]
@@ -2424,37 +2446,35 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     notes = plain(data[data.index('id="seasons-method"') :].split("<h2", 1)[0])
     effects = pd.read_csv(TABLES_DIR / "season_month_effects.csv")
     fuel = effects[effects.exposure == "road_fuel_tonnes"].set_index("month")
-    # The intervals are for each month alone: the month set apart that loses its place once the
-    # twelve months compared are allowed for is named, with its adjusted p-value.
+    # The intervals are for each month alone: the months set apart that lose their place once the
+    # twelve months compared are allowed for are named, each with its adjusted p-value.
     apart = fuel[(fuel.low > 1) | (fuel.high < 1)]
     unclear = apart[apart.p_holm >= 0.05]
-    assert len(unclear) == 1
-    month = unclear.iloc[0]
-    name = pd.Timestamp(2001, int(month.name), 1).month_name()
-    assert "Allowing for the twelve months compared (Holm's method)" in seasons
-
-    def p_text(value: float) -> str:
-        """Two decimals, or three where two would print the 0.05 threshold itself."""
-        return f"{value:.3f}" if f"{value:.2f}" == "0.05" else f"{value:.2f}"
-
-    assert (
-        f"{name}'s shortfall is no longer clear, with an adjusted p of {p_text(month.p_holm)}"
-    ) in seasons
-    # Whether its interval also reaches 1 when a pooled year is left out, as the windows say; no
-    # other month set apart loses its side that way.
+    assert list(unclear.index) == [3, 5] and (unclear.high < 1).all()
+    march, may = (f"{p:.3f}" for p in unclear.p_holm)
+    # No month set apart loses its side when a pooled year is left out, as the windows say.
     windows = pd.read_csv(TABLES_DIR / "season_month_windows.csv")
     dropped = windows[windows.left_out_year.notna() & windows.month.isin(apart.index)]
-    crossing = dropped[(dropped.low <= 1) & (dropped.high >= 1)]
-    assert set(crossing.month) <= {int(month.name)}
-    if crossing.empty:
-        assert "though its interval stays below 1 whichever pooled year is left out" in seasons
-    else:
-        assert "and its interval includes 1 when" in seasons
+    assert not ((dropped.low <= 1) & (dropped.high >= 1)).any()
+    assert (
+        "Allowing for the twelve months compared (Holm's method), the shortfalls of March and May "
+        f"are no longer clear, with adjusted p-values of {march} and {may}, though their "
+        "intervals stay below 1 whichever pooled year is left out." in seasons
+    )
     kept = apart[apart.p_holm < 0.05]
+    assert len(kept) == 5
     closest = kept.loc[kept.p_holm.idxmax()]
     closest_name = pd.Timestamp(2001, int(closest.name), 1).month_name()
-    assert f"{closest_name}'s the highest at {p_text(closest.p_holm)}" in seasons
-    assert "on the normal scale the intervals use" in notes
+    assert (
+        "The other five months keep adjusted p-values below 0.05, "
+        f"{closest_name}'s the highest at {closest.p_holm:.3f}, and stay on their side of the "
+        "average month whichever year is left out." in seasons
+    )
+    assert (
+        "The 95% intervals are for each month taken alone and use Student's t on the model's "
+        f"{fuel.df_resid.iloc[0]} residual degrees of freedom." in notes
+    )
+    assert "normal scale" not in notes
     assert "adjusted by Holm's method for the twelve months compared" in notes
     # The window's start is a choice, and a longer window sets the same months apart.
     assert "Starting in 2014 is a choice" in notes
@@ -2495,7 +2515,27 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     )
     assert "only monthly measure of traffic" not in seasons
     assert "the only monthly stand-in for traffic that covers all roads" in seasons
-    assert "On this index, of the months set apart per tonne of fuel only" in seasons
+    # Against petrol sold August's excess is gone, a gap no larger than February's, which the page
+    # calls barely there; against toll traffic it becomes a shortfall.
+    against = profile.deaths_all / profile[["petrol_tonnes", "toll_intensity"]].T
+    assert abs(against[8]["petrol_tonnes"] - against[2]["petrol_tonnes"]) < 0.005
+    assert (
+        "so August's excess per tonne of fuel is gone against petrol sold and becomes a shortfall "
+        "against toll-motorway traffic." in seasons
+    )
+    assert "barely there against petrol sold and gone against toll traffic" in seasons
+    # Two of the three months that keep their side against every measure do so against toll traffic
+    # by less than their own intervals per tonne of fuel reach.
+    assert "On this index, of the months set apart per tonne of fuel only April and May" in seasons
+    reach = pd.concat([fuel.high / fuel.rate_ratio - 1, 1 - fuel.low / fuel.rate_ratio], axis=1)
+    gaps = (against.loc["toll_intensity"] - 1).abs()
+    low, high = reach.loc[[5, 9]].min().min(), reach.loc[[5, 9]].max().max()
+    assert max(gaps[5], gaps[9]) < low and gaps[4] > reach.loc[4].max()
+    assert (
+        f"Against toll traffic May and September do so by only {gaps[5]:.0%} and {gaps[9]:.0%}, "
+        f"less than the {low:.0%} to {high:.0%} that their 95% intervals per tonne of fuel reach "
+        "on either side." in seasons
+    )
     # Fuel sold is not fuel burnt.
     assert "It is fuel sold, not fuel burnt" in notes
     # The April 2020 change per tonne carries its interval, which includes no change, and the
@@ -2530,8 +2570,11 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     # in the lockdown is not established.
     document = " ".join((PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8").split())
     assert "only traffic series available by month" not in document
-    assert "the only monthly stand-in for traffic that covers all roads" in document
-    assert "disagree with it about August, and toll-motorway traffic about July" in document
+    assert (
+        "Main limit: road fuel sold is not kilometres driven. Petrol sold disagrees with it about "
+        "August, toll-motorway traffic about July and August, so whether summer is riskier per "
+        "kilometre is unknown."
+    ) in document
     assert "**Not established.** A fall in deaths per unit of traffic in the April 2020" in document
 
 
@@ -2620,8 +2663,8 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
         f"{components._fmt_int(counts.loc[steep_end])} in {steep_end} and "
         f"{components._fmt_int(counts.iloc[-1])} in {counts.index.max()}"
     ) in components.html.unescape(sections["Main findings"])
-    # DGT estimated the first year's deaths within 30 days from those within 24 hours; the other
-    # two counts it made, so the sentence says it of the first alone.
+    # DGT estimated the first year's deaths after the first 24 hours; the other two counts it
+    # made, so the sentence says it of the first alone.
     assert first < risk_trends.DEATHS_30D_COUNTED_FROM <= steep_end
     # The heavy-vehicle ratio is the model's average over the recorded crashes, with the scope
     # of its interval, not the ratio of one reference crash presented as general.
@@ -3577,6 +3620,111 @@ def _visible(html_text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html_text))
 
 
+# The pages that name rates per resident or per licence holder and print none of their own: the
+# methodology defines them and states the rule, the downloads page describes their columns, and the
+# sources page says what each source is used for.
+NAMES_THE_RATES = {"data", "downloads", "sources"}
+
+
+def test_every_page_with_a_rate_per_resident_or_licence_holder_says_whom_it_counts(
+    built: Path,
+) -> None:
+    """Rule 4 of the data contract: visitors are hurt on Spain's roads and are not among its
+    residents, and drivers with a foreign licence or none are in the crash counts and not among
+    the licence holders. The methodology page says that the page of each analysis says so."""
+    rate = {
+        "resident": re.compile(r"(?<!kilometres )per (?:[\d,]+ residents|resident)\b", re.I),
+        "licence": re.compile(
+            r"per (?:[\d,]+ |million )?(?:car-)?licen[cs]e(?:s| holders?)?\b", re.I
+        ),
+    }
+    clause = {
+        "resident": re.compile(r"\bvisitors\b"),
+        "licence": re.compile(r"foreign licence or none|foreign and unlicensed drivers"),
+    }
+    printed: dict[str, set[str]] = {kind: set() for kind in rate}
+    for page in sorted(built.glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        main = _visible(text[text.index("<main") : text.index("</main>")])
+        for kind, wording in rate.items():
+            if wording.search(main) and page.stem not in NAMES_THE_RATES:
+                printed[kind].add(page.stem)
+                assert clause[kind].search(main), (page.stem, wording.search(main))
+    assert printed == {
+        "resident": {"catalonia", "long-run"},
+        "licence": {"driver-risk", "drivers"},
+    }
+    rates = _visible((built / "data.html").read_text(encoding="utf-8"))
+    assert (
+        "Some rates do not fully meet the rule, and the page of each analysis says so: rates per "
+        "resident count visitors' deaths, rates per licence holder count drivers with a foreign "
+        "licence or none, rates by vehicle type count foreign vehicles" in rates
+    )
+    assert (
+        "The drivers counted per licence holder include those with a foreign licence or none, who "
+        "are not among the licence holders."
+        in _visible((built / "driver-risk.html").read_text(encoding="utf-8"))
+    )
+
+
+def test_the_pages_say_how_dgt_estimated_the_later_deaths_until_it_counted_them(
+    built: Path,
+) -> None:
+    """The deaths between 24 hours and 30 days after a crash were a percentage of the people
+    admitted to hospital, not of the deaths within 24 hours, and DGT revised the percentages
+    twice. The years come from :mod:`dgt_stats.risk_trends`, which tests/test_risk_trends.py holds
+    to the archived series."""
+    first, counted = risk_trends.FIRST_YEAR, risk_trends.DEATHS_30D_COUNTED_FROM
+    revised = " and ".join(str(year) for year in risk_trends.DEATHS_30D_FACTORS_REVISED)
+    method = (
+        f"For {first} to {counted - 1}, DGT estimated the deaths between 24 hours and 30 days "
+        "after the crash as percentages of the people admitted to hospital, by zone and road user, "
+        f"taken from follow-up studies of samples of them and revised in {revised}; since "
+        f"{counted} it has counted them"
+    )
+    pages = {
+        slug: _visible((built / f"{slug}.html").read_text(encoding="utf-8"))
+        for slug in ("long-run", "policy", "data")
+    }
+    assert (
+        f"{method}. Refitted on deaths within 24 hours, which the police count directly "
+        "throughout, the trends turn in the same years."
+    ) in pages["long-run"]
+    assert f"{method} from the mortality records." in pages["data"]
+    # Every month of the points licence's window rests on the estimates, which its page says and
+    # its notes repeat.
+    licence = policy.INTERVENTIONS["points_licence"]
+    assert first <= licence.pre_start.year and licence.post_end.year < counted
+    assert (
+        f"In every month of the window, {licence.pre_start:%B %Y} to {licence.post_end:%B %Y}, DGT "
+        "estimated the deaths after the first 24 hours from the people admitted to hospital; it has "
+        f"counted them only since {counted}."
+    ) in pages["policy"]
+    assert (
+        "DGT estimated the deaths after the first 24 hours from the people admitted to hospital "
+        f"until {counted - 1}, and every month of the fitted window rests on those estimates."
+    ) in pages["data"]
+    for page in sorted(built.glob("*.html")):
+        assert "correction factor" not in page.read_text(encoding="utf-8"), page.name
+
+
+def test_the_split_of_a_death_rate_does_not_say_that_every_death_was_counted(built: Path) -> None:
+    """The death rate is the firmer measure because the count of deaths does not depend on how
+    many slight injuries are recorded, not because every death was counted: until 2010 DGT
+    estimated the deaths after the first 24 hours."""
+    text = (built / "data.html").read_text(encoding="utf-8")
+    start = text.index("<h3>How often crashes happen and how deadly they are</h3>")
+    paragraph = _visible(text[start : text.index("</p>", start)].split("</h3>")[1])
+    assert (
+        "The count of deaths does not depend on that recording, so the death rate is the firmer "
+        "measure and its split the more fragile reading, though until "
+        f"{risk_trends.DEATHS_30D_COUNTED_FROM - 1} DGT estimated the deaths after the first 24 "
+        "hours." in paragraph
+    )
+    assert len(paragraph.split()) <= 100
+    assert "counted completely" not in _visible(text)
+
+
 def test_since_2019_says_how_far_each_denominator_moved(built: Path) -> None:
     # Deaths fell per resident because the population grew more than they did, and rose per tonne
     # of fuel because fuel sold grew less: each change read from the annual panel.
@@ -3783,15 +3931,52 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     checks = data[data.index('id="checks"') :]
     checks = _visible(checks[: checks.index("<h2", 1)])
     assert (
-        f"In all there are {components._fmt_int((~consistency).sum())} checks against DGT's "
-        f"totals and codes, and another {components._fmt_int(consistency.sum())} compare DGT's "
-        "files with one another" in checks
+        f"{components._fmt_int((~consistency).sum())} checks compare DGT's crash records, "
+        "yearbook tables and driver census with totals and codes that DGT publishes, and another "
+        f"{components._fmt_int(consistency.sum())} ask whether the yearbook series adds up and "
+        "the kilometre releases repeat one another. Every check passes." in checks
+    )
+    # Of the first group, some set one DGT table of drivers beside another.
+    drivers = validation[validation.check.isin(validate.DRIVER_TABLE_CHECKS)]
+    assert set(drivers.check) == {
+        "driver_deaths",
+        "table_6_1_drivers",
+        "census_age_2023",
+        "census_2025",
+    }
+    assert (
+        f"The other {len(drivers)} of the first group compare DGT's tables of drivers with one "
+        "another: the yearly tables' driver deaths with the yearbook series, the totals of table "
+        "6.1 with each other and with table 4.2, and the driver census's files with its published "
+        "tables." in checks
+    )
+    # The checks that do not find the two figures equal, with how far apart they are at most.
+    apart = validation[~consistency & (validation.expected != validation.actual)]
+    share = (apart.actual / apart.expected - 1).abs().groupby(apart.check).max()
+    assert share.round(4).to_dict() == {
+        "census_age_2023": 0.0076,
+        "table_2_3_vehicles": 0.0004,
+        "table_6_1_drivers": 0.0108,
+    }
+    assert (
+        f"All but {len(apart)} of the first group are exact, and those {len(apart)} are within a "
+        "set tolerance: the 2023 driver census by age (at most 0.8% apart in a band, with equal "
+        "totals), the drivers in table 6.1 (1.1%) and the vehicles involved in 2023 and 2024 "
+        "(0.04%)." in checks
     )
     # Every code is in DGT's dictionary but the one the study admits as undocumented, which the
     # coding breaks list.
     assert (
-        "they confirm that every code is in DGT's dictionary, except the island code 0, which the "
-        "study admits as undocumented" in checks
+        "the checks confirm that every code is in DGT's dictionary, except the island code 0, "
+        "which the study admits as undocumented" in checks
+    )
+    # Table 5's vehicle-kilometres are checked in the years whose own release the study holds.
+    held = set(validation.year[validation.check == "km_table_5_release"].astype(int))
+    exercises = set(pd.read_csv(TABLES_DIR / "risk_km_crosscheck.csv").year)
+    assert exercises - held == {2023}
+    assert (
+        "The study holds no release of DGT's 2023 estimates, so that year's vehicle-kilometres "
+        "rest on the 2025 release alone." in checks
     )
     assert "reconciliation checks" not in checks
     # Every coding break listed is classed once: found by a rule whose expected province-years stop
@@ -3883,10 +4068,37 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     assert "Table 6 of DGT's 2025 kilometre release repeats the 2024 release's" in checks
     findings = (PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8")
     findings = re.sub(r"\s+", " ", findings)
-    assert (
-        f"All {components._fmt_int((~consistency).sum())} checks against DGT's totals and codes "
-        f"pass, and all {components._fmt_int(consistency.sum())} between its files." in findings
+    first, second = (
+        f"{int(part.year.min())}–{int(part.year.max())}"
+        for part in (validation[~consistency], validation[consistency])
     )
+    assert (
+        f"All {components._fmt_int((~consistency).sum())} checks against totals and codes DGT "
+        f"publishes ({first}) pass, {len(apart)} to within 1.1% and the others exactly, and so do "
+        f"all {components._fmt_int(consistency.sum())} ({second}) that its yearbook series adds "
+        "up and its kilometre releases repeat one another." in findings
+    )
+
+
+def test_the_sources_page_says_how_the_crash_records_match_dgt_s_totals(built: Path) -> None:
+    """Crashes, victims and deaths are equal in every check; the vehicles involved fall short of
+    DGT's table in two years, so the page does not say that every total matches."""
+    from dgt_stats import validate
+
+    validation = pd.read_csv(TABLES_DIR / "validation.csv")
+    totals = validation[validation.check.isin(validate.CRASH_TOTAL_CHECKS)]
+    assert set(totals.check) == set(validate.CRASH_TOTAL_CHECKS)
+    assert (totals.expected == totals.actual).all()
+    vehicles = validation[validation.check == "table_2_3_vehicles"].set_index("year")
+    short = (vehicles.expected - vehicles.actual)[vehicles.expected != vehicles.actual]
+    assert short.to_dict() == {2023: 48, 2024: 66}
+    page = _visible((built / "sources.html").read_text(encoding="utf-8"))
+    assert (
+        "DGT's national crash file matches DGT's published crashes, victims and deaths exactly, "
+        "and its published vehicles involved to within 0.04% (48 short in 2023 and 66 in 2024; "
+        "checks on the data), which makes it the source for national counts and trends." in page
+    )
+    assert "every published total" not in page
 
 
 def test_the_2025_changes_list_the_owner_zone_and_crossing_breaks(built: Path) -> None:
@@ -4280,7 +4492,7 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     from dgt_stats.site.long_run import WORDS
 
     assert (
-        f"per tonne of fuel {int(far.outside_interval.sum())} of the {len(far)} years "
+        f"per tonne of fuel {int(far.outside_interval.sum())} of the {len(far)} readings "
         f"{WORDS[horizon - 1]} and {WORDS[horizon]} years ahead" in recent
     )
     assert horizon == 6
@@ -4300,6 +4512,24 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     notes = _section(data, "long-run-method")
     other = roads[roads.road_class == "other"].deaths
     assert f"{int(other.min())} to {int(other.max())} a year" in notes
+    # Neither road class counts the deaths where the measured networks run through a town, as the
+    # Ministry does not say whether its kilometres include those stretches: the notes give the
+    # deaths and what counting them would add to the ratio of the two.
+    classes = roads[roads.road_class != "other"].pivot(index="year", columns="road_class")
+    crossings = classes.deaths_urban_crossings.conventional
+    counted = classes.deaths + classes.deaths_urban_crossings
+    raised = (counted.conventional / counted.motorway) / (
+        classes.deaths.conventional / classes.deaths.motorway
+    ) - 1
+    assert (
+        "Deaths on urban crossings, where the roads of the measured networks run through a town, "
+        f"are in none of the rates per measured kilometre: {crossings.min():.0f} to "
+        f"{crossings.max():.0f} a year on conventional roads in {crossings.index.min()}–"
+        f"{crossings.index.max()}. The Ministerio de Transportes does not say whether its "
+        "kilometres include those stretches. If they do, the rates are too low, and counting those "
+        "deaths would raise the ratio of conventional roads to motorways by "
+        f"{components._fmt_pct(raised.min())} to {components._fmt_pct(raised.max())} ("
+    ) in _visible(notes)
     # The notes' ratio of injury crashes per vehicle-kilometre in the last year says, as the
     # road-type section does, that the Ministry estimates part of that year's kilometres.
     assert (

@@ -638,13 +638,14 @@ _MONTH_EFFECT_COLUMNS = {
     "month_label": "Month name.",
     "rate_ratio": "The month's rate against the average month (1 = an ordinary month).",
     "low": "Lower end of the 95% interval of rate_ratio, for the month taken alone, on the "
-    "overdispersed (quasi-Poisson) scale.",
+    "overdispersed (quasi-Poisson) scale, with Student's t on df_resid.",
     "high": "Upper end of that interval.",
-    "p_value": "Two-sided p-value of the month's difference from the average month, on the normal "
-    "scale the interval uses.",
+    "p_value": "Two-sided p-value of the month's difference from the average month, from the same "
+    "Student's t as the interval.",
     "p_holm": "p_value adjusted by Holm's method for the twelve months compared under the same "
     "exposure and over the same years.",
     "dispersion": "Pearson dispersion of the model.",
+    "df_resid": "Residual degrees of freedom of the model.",
     "first_year": "First year pooled.",
     "last_year": "Last year pooled.",
     "n_years": "Years pooled.",
@@ -657,12 +658,13 @@ def _lockdown_columns(baseline: str) -> dict[str, str]:
     deaths_interval = Interval(
         "95% interval",
         "it allows for chance in the death counts only, quasi-Poisson with the dispersion of the "
-        "month model of deaths per day",
+        "month model of deaths per day and Student's t on that model's residual degrees of freedom",
     )
     per_tonne_interval = Interval(
         "95% interval",
         "it allows for chance in the death counts only, quasi-Poisson with the dispersion of the "
-        "month model per tonne of road fuel, the fuel sold taken as fixed",
+        "month model per tonne of road fuel and Student's t on that model's residual degrees of "
+        "freedom, the fuel sold taken as fixed",
     )
     return {
         "days": "Days in the month.",
@@ -750,7 +752,8 @@ TABLES: dict[str, Table] = {
             "annual_change": "Fitted annual change of deaths (or of deaths per tonne) in the "
             "segment (−0.05 = −5% a year).",
             "low": "Lower end of the 95% interval of annual_change (quasi-Poisson, Student's t "
-            "on the fit's residual degrees of freedom).",
+            "on the fit's residual degrees of freedom), the turning points taken as known and the "
+            "years as independent.",
             "high": "Upper end of that interval.",
             "dispersion": "Pearson dispersion of the whole fit (at least 1).",
         },
@@ -920,8 +923,9 @@ TABLES: dict[str, Table] = {
         {
             "year": "Calendar year.",
             "deaths_30d": "Deaths within 30 days: counted from "
-            f"{risk_trends.DEATHS_30D_COUNTED_FROM}; before then DGT estimated them from the "
-            "deaths within 24 hours with correction factors.",
+            f"{risk_trends.DEATHS_30D_COUNTED_FROM}; before then DGT estimated those after the "
+            "first 24 hours as percentages of the people admitted to hospital, revised in "
+            f"{_years(risk_trends.DEATHS_30D_FACTORS_REVISED)}.",
             "hospitalised_30d": "People admitted to hospital for more than 24 hours, counted "
             "at 30 days.",
             "crashes": "Injury crashes.",
@@ -1096,6 +1100,12 @@ TABLES: dict[str, Table] = {
             "injury_crashes": "Injury crashes there (the placeholder records counted as none).",
             "deaths_per_bn_km": "deaths per billion vehicle-km; empty for other.",
             "injury_crashes_per_bn_km": "injury_crashes per billion vehicle-km; empty for other.",
+            "deaths_urban_crossings": "Deaths within 30 days on the class's roads of those owners "
+            "where they run through a town (DGT's zone 2, urban crossings; the rondes read as "
+            "interurban left out). They are not in deaths: the Ministry does not say whether its "
+            "kilometres include those stretches.",
+            "deaths_per_bn_km_with_crossings": "(deaths + deaths_urban_crossings) per billion "
+            "vehicle-km: the rate if they do; empty for other.",
         },
     ),
     "road_class_other_roads": Table(
@@ -4174,21 +4184,24 @@ TABLES: dict[str, Table] = {
         },
     ),
     "validation": Table(
-        "The checks on the data: DGT's crash records, yearbook tables and driver census "
-        "reconciled with DGT's published totals and checked against DGT's dictionary and its "
-        "provinces (island_code: in every year, crashes whose island field names an island "
-        "outside the Balearic and Canary provinces, or one of another province), and DGT's "
-        "files checked against one another (series_road_users: the columns of the yearbook "
-        "series for each kind of driver and occupant against its total; km_table_6_release: the "
-        "mean kilometres in table 6 of an earlier kilometre release against the latest "
-        "release's; km_table_5_release: each release's own vehicle-kilometres for its year "
-        "against table 5 of the latest release). One row per check, year and unit.",
+        "The checks on the data. Most compare DGT's crash records, yearbook tables and driver "
+        "census with totals DGT publishes, or the codes of the crash records with DGT's "
+        "dictionary and its provinces (island_code: in every year, crashes whose island field "
+        "names an island outside the Balearic and Canary provinces, or one of another province). "
+        "The others ask whether the yearbook series adds up (series_road_users: its columns for "
+        "each kind of driver and occupant against its total) and whether the kilometre releases "
+        "repeat one another (km_table_6_release: the mean kilometres in table 6 of an earlier "
+        "release against the latest release's; km_table_5_release: each release's own "
+        "vehicle-kilometres for its year against table 5 of the latest release). One row per "
+        "check, year and unit.",
         ("dgt",),
         {
-            "check": "The check. series_road_users, km_table_6_release and km_table_5_release "
-            "compare DGT's files with one another; the others reconcile with DGT's published "
-            "totals or, for code_domain and island_code, check the records' codes against DGT's "
-            "dictionary and provinces.",
+            "check": "The check. series_road_users asks whether the yearbook series adds up, and "
+            "km_table_6_release and km_table_5_release whether the kilometre releases repeat one "
+            "another. Of the others, driver_deaths, table_6_1_drivers, census_age_2023 and "
+            "census_2025 compare DGT's tables of drivers with one another, code_domain and "
+            "island_code the crash records' codes with DGT's dictionary and provinces, and the "
+            "rest the crash records with DGT's published totals.",
             "year": "The year checked (empty for a check of every year).",
             "unit": "What is compared: a count, a count in one part (crashes:01 is January's "
             "crashes, crashes:madrid Madrid's), the field whose codes are checked, the provinces "
@@ -4204,7 +4217,9 @@ TABLES: dict[str, Table] = {
             "the series' columns, for km_table_6_release the latest release's value, for "
             "km_table_5_release table 5's value, which must equal the expected one rounded to "
             "table 5's decimal (a total, to within that rounding in every category).",
-            "passed": "True when the check passed.",
+            "passed": "True when the check passed. census_age_2023, table_6_1_drivers and "
+            "table_2_3_vehicles pass within the tolerance the note gives; every other check of a "
+            "published total or a code passes only when the two values are equal.",
             "note": "The tolerance or a remark: for series_road_users, the cyclists the "
             "series' bicycle column leaves out, which a year's shortfall must equal to pass; for "
             "island_code, the crashes with no island named, by the code 0 and by an empty cell.",

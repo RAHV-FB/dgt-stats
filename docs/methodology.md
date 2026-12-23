@@ -36,8 +36,8 @@ universes and samples, from Table 1 of the survey's technical document of May 20
 and 2025 executive summaries' published figures, which check the survey processing, and the 2024
 summary's distances, which check the distance model; and the 2025 fieldwork dates, which set the
 seasonal part of the kilometre-coverage ranges. Definitions are typed too: the public-holiday
-calendars that separate working days, and the year from which DGT has counted deaths within 30
-days, 2011.
+calendars that separate working days, the years in which DGT revised its estimates of the deaths
+after the first 24 hours, 1997 and 2001, and the year from which it has counted them, 2011.
 
 ## Units and records
 
@@ -82,22 +82,32 @@ without linking the tables it is drawn from.
 ## Reconciliation with DGT's published totals
 
 No summary is published until the crash microdata, the yearbook tables and the driver census agree
-with DGT's own totals (`validate.py`, enforced by `tests/test_validate.py`). The checks compare:
+with DGT's own totals, exactly or within the tolerances below (`validate.py`, enforced by
+`tests/test_validate.py`). The checks compare:
 
 - crashes, deaths, hospitalised and non-hospitalised people per year with the yearbook at 30 days,
   and deaths also at 24 hours, exactly;
 - each year's crashes and deaths by province and by month with that year's tables, 2020-2025,
   exactly;
-- deaths by means of transport and vehicles involved in the yearly tables with the microdata;
-- driver deaths in the yearly tables with the yearbook series, in both zones;
+- deaths by means of transport in the yearly tables with the microdata, exactly, and the vehicles
+  involved to within 0.1%: the microdata hold 48 fewer than table 2.3 in 2023 and 66 fewer in 2024
+  (0.04% at most), and have no vehicle rows that could show which are missing;
+- driver deaths in the yearly tables with the yearbook series, in both zones, exactly;
 - that the yearbook series' columns of drivers and occupants by vehicle add up to their total, or
   fall short of it by exactly the cyclists that the 2025 edition's bicycle column leaves out from
   2024, which the check records;
 - that the 2025 kilometre release repeats the 2024 release's mean kilometres unchanged, and that
-  its table 5 repeats each release's own vehicle-kilometres for its year;
-- the driver census text files with the published census tables, and the blocks of table 6.1 that
-  publish a total with table 4.2;
-- the speed report's own crashes and deaths with the microdata restricted to its provinces;
+  its table 5 repeats each release's own vehicle-kilometres for its year (the study holds no release
+  of DGT's 2023 estimates, so that year's vehicle-kilometres rest on the 2025 release alone);
+- the 2025 driver census text file with the published census table, in total and by province,
+  exactly, and the 2023 one by age band with that year's table, to within 1% of each band as long as
+  the two totals are equal, as they are: the same drivers fall in slightly different bands, by at
+  most 0.8% of one, and neither source says why;
+- the drivers in table 6.1 with those in table 4.2, to within 1.5%, and 0.5% once the drivers of a
+  vehicle of unknown type are left out. From 2016 table 6.1 counts up to 1.1% fewer; at least half
+  of each gap is drivers of a vehicle of unknown type, and neither table says why. The blocks of
+  table 6.1 that publish a total agree exactly;
+- the speed report's own crashes and deaths with the microdata restricted to its provinces, exactly;
 - that every code is in the dictionary or is a documented missing state, except the island code
   0, which the dictionary does not list and the study admits as undocumented
   (`codes.UNDOCUMENTED_CODES`);
@@ -153,9 +163,12 @@ never combined. Provisional figures are not used.
 
 Every rate names its denominator and what it misses.
 
-- **Residents** (INE): a population rate, not a risk. It ignores how much people travel.
+- **Residents** (INE): a population rate, not a risk. It ignores how much people travel. The deaths
+  and admissions are those of everyone hurt on Spain's roads, visitors included, while the residents
+  are Spain's population.
 - **Licence holders** (DGT census): counts who may drive, not who does. Drivers with a licence
-  differ by age and sex in how much they drive.
+  differ by age and sex in how much they drive. The drivers counted in crashes include those with a
+  foreign licence or none, who are not among the licence holders.
 - **Vehicles** (DGT register and ITV): the circulating fleet, every vehicle with an inspection,
   insurance, change of owner, re-registration or fine on record in the previous ten years, so it
   can include vehicles no longer driven; mean kilometres by type come from inspections. Crash
@@ -270,20 +283,24 @@ keeps its owner code, and in 2025 they name no road for more Catalan interurban 
 year before: all 16 Catalan deaths the share counts outside the networks that year are on such
 roads, and were they all on numbered roads, the share would be 6.1% rather than 7.3%, which would
 move the 2025 comparison 0.7% higher rather than 0.7% lower, still inside the trend's range.
+Deaths on urban crossings, where the roads of these networks run through a town, are in none of the
+rates per measured kilometre: 20 to 34 a year on conventional roads in 2016-2025. The Ministry does
+not say whether its kilometres include those stretches. If they do, counting the deaths would raise
+the ratio of conventional roads to motorways by 2.4% to 3.8% (`road_class.crossing_crashes`).
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over every year from 2014 to
 the last year of the yearbook series except the pandemic years 2020 and 2021 (with the 2025
 edition, 2014-2019 and 2022-2025). A pooled year without all twelve months of deaths and of each
 traffic series stops the analysis rather than entering as part of a year. Month effects come from
-quasi-Poisson models with year effects. Their 95% intervals are for each month alone; p-values
-adjusted by Holm's method allow for the twelve months compared, and refits leaving out one year at
-a time, or pooling every year from 2011, show how far the pattern rests on the years pooled.
-Deaths per tonne of road fuel show whether the summer peak survives a traffic denominator. Fuel
-sold is not distance, and monthly sales also move with when fuel is bought, so the page cannot say
-whether summer is riskier per kilometre. The 2020 lockdown months are compared per day with the
-same months of 2017-2019, with a 95% interval for the change in deaths per tonne of fuel and the
-change against other baselines.
+quasi-Poisson models with year effects. Their 95% intervals are for each month alone, and like the
+p-values use Student's t on the model's residual degrees of freedom; p-values adjusted by Holm's
+method allow for the twelve months compared, and refits leaving out one year at a time, or pooling
+every year from 2011, show how far the pattern rests on the years pooled. Deaths per tonne of road
+fuel show whether the summer peak survives a traffic denominator. Fuel sold is not distance, and
+monthly sales also move with when fuel is bought, so the page cannot say whether summer is riskier
+per kilometre. The 2020 lockdown months are compared per day with the same months of 2017-2019, with
+a 95% interval for the change in deaths per tonne of fuel and the change against other baselines.
 
 **The 2006 points licence**
 ([The 2006 points licence](https://rahv-fb.github.io/dgt-stats/policy.html),

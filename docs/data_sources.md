@@ -864,6 +864,13 @@ only where the gap is exactly those cyclists, and records it. Cyclists are count
 microdata or TABLA 2.2, never from the series' bicycle column: in 2025, 79 cyclists were killed,
 not the series' 75.
 
+From 2016 TABLA 6.1 counts fewer drivers than TABLA 4.2: 109 to 198 fewer a year on interurban roads
+and 589 to 1,203 fewer in towns, at most 1.1% (in 2014 and 2015 the two are equal). At least half of
+each gap is drivers of a vehicle of unknown type ("Se desconoce", "Sin especificar"), of whom 6.1
+lists fewer; without them the two tables are at most 0.34% apart, taken as one sum, though a single
+vehicle type can be further off. Neither table says why. `validate.check_driver_infractions` allows
+1.5% in all and 0.5% without the vehicles of unknown type, and gives both gaps in its notes.
+
 ## Driver census and kilometre estimates
 
 | File | Coverage | Content |
@@ -878,6 +885,13 @@ not the series' 75.
 | `dgt/km_itv_2025/km_edad_propietario_2025.xlsx` | 2025 | vehicle category x age band of the **registered owner** (and a row for vehicles in a company's name) -> vehicles, total and mean annual km. Summed over the bands it falls short of the release's own fleet and kilometres per category by at most 0.12%; the reader allows 0.5%. The owner's age is not the driver's: there are about 0.24 cars per B-permit holder at 18-24 and about 1.1 at 75 and over |
 | `dgt/km_itv_2025/km_servicio_2025.xlsx` | 2025 | vehicle category x class of service (private; public: taxi, car hire with and without driver, driving school...) -> vehicles, total and mean annual km; the national car-km total, less taxis and ride-hailing cars |
 | `dgt/km_itv_2025/km_comunidades_2025.xlsx` | 2025 | table 9: mean annual km by category and the owner's autonomous community, with a 2025 detail sheet of vehicles and total km |
+
+The 2023 census is held both as text files and as published tables. The two have the same number of
+drivers, 27,914,572, but the same drivers fall in slightly different age bands: above every age
+limit the text file has as many drivers as the table or more, and the largest gap of a band is the
+13,565 more it has at 75 and over (0.76%). Neither source says why. `validate.check_census_age`
+passes a band only within 1%, and only while the two totals are equal. The 2025 text file equals the
+2025 workbook's drivers in total and in every province (`validate.check_census`).
 
 DGT has estimated the kilometres in four yearly exercises, and the 2025 release's tables 5 and 6
 set their vehicle-kilometres and mean kilometres side by side ("los cuatro ejercicios de
@@ -917,8 +931,8 @@ falls 1.0% while the Ministry's interurban traffic, partly estimated for 2025, r
 fuel sold 2.6%. The 2025 release revises nothing: its tables 5 and 6 repeat the 2024 release's cells
 for 2022-2024 exactly. `risk_trends.km_crosscheck` marks each step; its checks that table 6's 2022
 row equals the 2022 release, and that table 5 equals each release's own figure for its own year,
-show where the rows come from, not that the years compare. The same comparisons are reconciliation
-checks between DGT's files (`validate.check_km_releases`, `validate.check_km_table_5`): table 6 of
+show where the rows come from, not that the years compare. The same comparisons are checks that the
+releases repeat one another (`validate.check_km_releases`, `validate.check_km_table_5`): table 6 of
 the 2025 release against that of 2024 for 2022-2024, and table 5 against each release's own
 vehicle-km, by category for 2024 and 2025 (the detail sheets) and for 2022 in total and for the
 five types the 2022 workbook shares with it. That workbook puts heavy trucks and tractor units
@@ -927,7 +941,9 @@ ones than the workbook does: 2,652.1 against 2,646.8 tens of millions of km for 
 tractor units, and 2,664.5 against 2,669.8 for light trucks. So its trucks are checked only within
 the total. The repository holds one of the 2022 release's two
 workbooks, table 6 of the 2024 release and five of the 2025 release's seventeen tables. Table 5
-gives the 2023 total (409.7 billion vehicle-km), for which the study holds no fleet, so the step
+gives the 2023 total (409.7 billion vehicle-km), which no check covers: the study holds no release
+of the 2023 estimates, so that year's vehicle-km rest on the 2025 release alone. The study holds no
+fleet for 2023 either, so the step
 from 2022 to 2023 is a point value; until the 2025 release was added it was bounded with each
 category's fleet between its 2022 and 2024 counts, 401.6-414.4 billion, and the published total
 lies inside that bound. The study uses the later exercises' kilometres in three places. The

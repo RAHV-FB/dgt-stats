@@ -38,7 +38,14 @@ from dgt_stats.site import (
     severity,
     vehicles,
 )
-from dgt_stats.site.components import SITE_URL, _fmt_int, _fmt_pct, _join, read_table
+from dgt_stats.site.components import (
+    SITE_URL,
+    _fmt_int,
+    _fmt_pct,
+    _join,
+    _pct_at_most,
+    read_table,
+)
 from dgt_stats.site.numbers import per_km_ratio
 from dgt_stats.site.regional_common import _year_label
 
@@ -114,16 +121,18 @@ def _long_run() -> list[str]:
     far_without, _ = f.far_admissions["hospitalised_without_pmv_other"]
     # The page's checks behind the other claims. The count: "each segment of the count's fall ends
     # where the next starts", "the steep segment is the steepest and the count fell in it", "the
-    # count refitted alone rises without a clear trend", "the count has not fallen since its last
-    # turning point", "no change in deaths lies beyond an ordinary year", "deaths rose as a count",
-    # "a real rise of the size printed would be found as often as the page says".
+    # count refitted alone rises without a clear trend", "outside the pandemic years no year since
+    # the count's last turning point has had fewer deaths", "no change in deaths lies beyond an
+    # ordinary year", "deaths rose as a count", "a real rise of the size printed would be found as
+    # often as the page says".
     # Per tonne and its split: "deaths fell by about three quarters", "by injury crashes most of
     # the fall is severity", "by admissions all of the fall is frequency". After the pandemic: "per
     # fuel inside its range in the pandemic years and above the trend every year from a later year
     # to the last", "per fuel projected from the count's last turning point: smaller gaps above the
     # trend", "before the pandemic, ranges built this way held one year ahead and not two", "the
     # rebuilt per-fuel projections were at least as far off as the last two years in most
-    # pre-pandemic years", "per km inside and above trend in the last year". Admissions: "against
+    # pre-pandemic readings", "each rebuilt per-fuel projection is read once at each of the last two
+    # years' horizons", "per km inside and above trend in the last year". Admissions: "against
     # the base year, admissions rise beyond ordinary variation", "the admissions excess is just
     # beyond ordinary variation", "without personal mobility and other vehicles, admissions per
     # tonne rose within ordinary variation", "admissions had been falling, and against that trend
@@ -144,8 +153,8 @@ def _long_run() -> list[str]:
             and float(f.urban_step) > 0,
             # Why the gaps to the per-fuel trend are set beside the rebuilt projections and not
             # read against a range.
-            "the per-fuel projection's ranges missed most pre-pandemic years at the last two "
-            "years' horizons": f.backtest_misses > f.backtest_years / 2,
+            "the per-fuel projection's ranges missed most pre-pandemic readings at the last two "
+            "years' horizons": f.backtest_misses > f.backtest_readings / 2,
         },
     )
     claims = [
@@ -154,9 +163,9 @@ def _long_run() -> list[str]:
             "Deaths within 30 days fell by about three quarters, from an estimated "
             f"{_fmt_int(deaths.loc[first])} in {first} to {_fmt_int(deaths.loc[end])} in {end}, "
             f"fastest in {f.steep.start}–{end}: {_signed(f.steep.annual_change)} a year "
-            f"({_signed(f.steep.low)} to {_signed(f.steep.high)}, given the turning points). "
-            f"That fall then ended: fitted alone, the {f.flat.start}–{f.flat.end} count "
-            f"changes {_signed(alone.annual_change)} a year "
+            f"({_signed(f.steep.low)} to {_signed(f.steep.high)}, turning points taken as known "
+            "and years as independent). "
+            f"Fitted alone, {f.flat.start}–{f.flat.end} gives {_signed(alone.annual_change)} a year "
             f"({_signed(alone.annual_change_low)} to {_signed(alone.annual_change_high)}).",
         ),
         _claim(
@@ -180,13 +189,14 @@ def _long_run() -> list[str]:
             f"A post-pandemic rise in risk. Per tonne of fuel, {fuel_years[0]} and {fuel_years[1]} "
             f"are {_fmt_pct(f.fuel[fuel_years[0]].ratio - 1, 0)} and "
             f"{_fmt_pct(f.fuel[fuel_years[1]].ratio - 1, 0)} above the {f.fuel_start}–{f.fit_end} "
-            f"trend and {_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
-            f"{_fmt_pct(later[fuel_years[1]].ratio - 1, 0)} above one started in "
-            f"{f.plateau_start}; projections rebuilt before {f.pandemic} were at least as far off "
-            f"{long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead in "
-            f"{f.further} of {f.backtest_years} years. Deaths per measured interurban kilometre, "
-            f"partly estimated in {f.km_last}, are {_fmt_pct(km.ratio - 1, 0)} above trend, "
-            "inside its range.",
+            f"trend, {_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
+            f"{_fmt_pct(later[fuel_years[1]].ratio - 1, 0)} above one from {f.plateau_start}; "
+            f"{f.backtest_projections} projections rebuilt before {f.pandemic} were at least as far "
+            f"off in {f.further} of {f.backtest_readings} readings "
+            f"({long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead, "
+            f"over {f.backtest_years_read} different years). Per measured interurban kilometre, "
+            f"partly estimated, {f.km_last} is {_fmt_pct(km.ratio - 1, 0)} above trend, within "
+            "range.",
         ),
         _claim(
             "Weak",
@@ -209,18 +219,16 @@ def _long_run() -> list[str]:
         ),
         _claim(
             "Not established",
-            f"A change in deaths since {f.base_year}. Deaths in {last} are "
-            f"{_fmt_pct(count_ratio.ratio_to_base - 1, 1)} above {f.base_year} (95% interval of "
-            "the change "
-            f"{_signed(count_ratio.ratio_low_yty - 1)} to {_signed(count_ratio.ratio_high_yty - 1)}"
+            f"A change in deaths since {f.base_year}. The {_fmt_int(deaths.loc[last])} deaths of "
+            f"{last} are {_fmt_pct(count_ratio.ratio_to_base - 1, 1)} above {f.base_year} "
+            f"({_signed(count_ratio.ratio_low_yty - 1)} to {_signed(count_ratio.ratio_high_yty - 1)}"
             f"); a real rise of {_fmt_pct(f.detectable)} would be found {long_run.TIMES[long_run.POWER]}.",
         ),
     ]
     return _section(
         1,
         f"How have road deaths changed since {first}?",
-        f"Deaths fell steeply to {end} and have not fallen since. In {last}, "
-        f"{_fmt_int(deaths.loc[last])} died.",
+        f"Deaths fell steeply to {end} and, outside the pandemic years, have not been lower since.",
         claims,
         f"neither fuel sold nor, from {f.km_first}, the measured interurban kilometres measure all "
         "travel.",
@@ -259,7 +267,7 @@ def _road_classes() -> list[str]:
         "Which roads are deadliest per kilometre driven?",
         "Conventional roads, much more than motorways and autovías.",
         claims,
-        "urban streets and municipal roads, whose kilometres are not measured, are not compared.",
+        "urban streets, urban crossings and municipal roads are not compared.",
     )
 
 
@@ -270,12 +278,9 @@ def _seasons() -> list[str]:
     # Every claim of this section is one of the page's, whose checks stop the build first. The
     # answer, and the months of both rates: "per day the months whose intervals lie above the
     # average month are July, August and September, as per tonne of fuel". The lockdown: "deaths per
-    # tonne fell in the April lockdown, with no change in the interval", "diesel fell less than
-    # road fuel, and road fuel less than petrol, in April". The limit: "road fuel sold peaks in
-    # July, petrol and toll traffic in August", "August's excess per tonne of fuel is a shortfall
-    # against petrol and toll traffic", "petrol sold and toll traffic disagree about August, toll
-    # traffic alone about July", "another measure disagrees about each month that does not keep its
-    # side, also per day".
+    # tonne fell in the April lockdown, with no change in the interval". The limit: "petrol sold and
+    # toll traffic disagree about August, toll traffic alone about July", "another measure disagrees
+    # about each month that does not keep its side, also per day".
 
     def ratios(*rows: pd.Series) -> str:
         """Months against the average month, each with its interval: '1.11 (1.06–1.17) and …'."""
@@ -300,9 +305,7 @@ def _seasons() -> list[str]:
             f"Against the Aprils of {f.baseline}, deaths fell {_fmt_pct(-f.deaths_fall, 0)} and "
             f"road fuel sold {_fmt_pct(-f.fuel_fall, 0)}, deaths per tonne "
             f"{_fmt_pct(-f.per_tonne, 0)} ({_signed(f.per_tonne_low, 0)} to "
-            f"{_signed(f.per_tonne_high, 0)}). Diesel, nearly all lorries' fuel, fell "
-            f"{_fmt_pct(-f.diesel_fall, 0)} and petrol {_fmt_pct(-f.petrol_fall, 0)}, changing "
-            "what a tonne stood for.",
+            f"{_signed(f.per_tonne_high, 0)}).",
         ),
     ]
     return _section(
@@ -310,10 +313,9 @@ def _seasons() -> list[str]:
         "When in the year are deaths highest?",
         f"In {summer}.",
         claims,
-        "road fuel sold, not kilometres driven, is the only monthly stand-in for traffic that "
-        "covers all roads; petrol sold and toll-motorway traffic, peaking in August, disagree "
-        "with it about August, and toll-motorway traffic about July, so whether summer is riskier "
-        "per kilometre is unknown.",
+        "road fuel sold is not kilometres driven. Petrol sold disagrees with it about August, "
+        "toll-motorway traffic about July and August, so whether summer is riskier per kilometre is "
+        "unknown.",
     )
 
 
@@ -497,6 +499,7 @@ def _vehicles() -> list[str]:
     # ones, the first followed the same approach and each one after it used another method".
     (later,) = f.later
     bike_later = f.bike_own.loc[later]
+    per_vehicle = f.rates.fatal_involvement_per_100k_vehicles.map(_times)
     # The page's checks behind the other claims. Motorcycles: "motorcycles lead per kilometre,
     # clear of every other type's interval", "motorcycles are in fatal crashes far more often per
     # kilometre than cars in every year" (and so over the years together, whose ratio is the mean
@@ -505,8 +508,8 @@ def _vehicles() -> list[str]:
     # be told from the year compared here's". Heavy trucks: "the heavy truck's excess is severity,
     # by a wide margin", "the heavy truck's fatal share against a car's is highest in the year
     # compared here and still a severity excess over the years", "most deaths in heavy-truck fatal
-    # crashes are outside the truck". The answer: "buses and heavy trucks lead per vehicle, and
-    # each ranks lower per kilometre". The limit: "on the kilometres of the exercises made by
+    # crashes are outside the truck". Per vehicle, and the answer: "buses and heavy trucks lead per
+    # vehicle, and each ranks lower per kilometre". The limit: "on the kilometres of the exercises made by
     # another method, motorcycles' ratio to cars is lower than in the year compared here, and still
     # far above one".
     _require(
@@ -525,7 +528,9 @@ def _vehicles() -> list[str]:
             "mostly because they are in more crashes; "
             f"{_times(bike_pooled)} over {years} on the same kilometres, "
             f"{_times(bike_later.ratio_per_bn_km)} in {later} on {later}'s (same approach, some "
-            "variables changed).",
+            f"variables changed). Per 100,000 vehicles in {f.year}, buses were in "
+            f"{per_vehicle['bus']}, heavy trucks {per_vehicle['heavy_truck']}, motorcycles "
+            f"{per_vehicle['motorcycle']}, cars {per_vehicle['car']}.",
         ),
         _claim(
             "Moderate",
@@ -617,6 +622,13 @@ def _circumstances() -> list[str]:
     f = severity._facts()
     place, street = f.conventional, f.head_on_street
     alternatives = f.other_conventional
+    dark, rain = f.fatal.loc[("lighting", "dark, no lighting")], f.fatal.loc[("weather", "rain")]
+    # The recorded conditions of light and weather, without their reference levels and the levels
+    # that stand for a field left unread or unrecorded.
+    conditions = f.fatal.loc[["lighting", "weather"]]
+    conditions = conditions[
+        ~conditions.is_reference.astype(bool) & ~conditions.is_nuisance.astype(bool)
+    ]
     # The page's checks behind the other claims: "the two largest odds ratios are a head-on
     # collision and a pedestrian struck", "no other single term outside zone and road type comes
     # close", "every interurban road type goes with higher odds than an urban street", "besides
@@ -633,6 +645,11 @@ def _circumstances() -> list[str]:
             "outcome out of the predictors": float(alternatives.or_low.min()) > 1,
             "a head-on collision raises the odds on urban streets alone too": float(street.or_low)
             > 1,
+            "every light and weather condition's interval ends nearer 1 than those of the crash "
+            "types and the road named begin": max(
+                float(conditions.or_high.max()), 1 / float(conditions.or_low.min())
+            )
+            < min(float(row.or_low) for row in (f.pedestrian, f.head_on, street, place)),
         },
     )
     claims = [
@@ -649,7 +666,10 @@ def _circumstances() -> list[str]:
             f"{_times(place.odds_ratio)} times an urban street's odds "
             f"({_ci(place.or_low, place.or_high)}), and "
             f"{_times(alternatives.odds_ratio.min())} to {_times(alternatives.odds_ratio.max())} "
-            "in the other fits that keep the outcome out of the predictors.",
+            "in the other fits that keep the outcome out of the predictors. The odds differ less by "
+            f"light and weather: {_times(dark.odds_ratio)} times in unlit darkness "
+            f"({_ci(dark.or_low, dark.or_high)}), {_times(rain.odds_ratio)} in rain "
+            f"({_ci(rain.or_low, rain.or_high)}).",
         ),
     ]
     # The page's checks behind the limit. What the records fill in by the outcome: "the Catalan
@@ -783,18 +803,28 @@ def _barcelona() -> list[str]:
 # ----------------------------------------------------------------------------- 10. the data
 def _data() -> list[str]:
     validation = read_table("validation")
-    _require("data", {"every reconciliation check passes": bool(validation.passed.all())})
-    # The reconciliation checks against DGT's published totals and its code lists (the codes of
-    # each field, and each island code against the crash's province), apart from the checks of
-    # DGT's files against one another (the series' road-user columns, the kilometre releases).
+    # The checks against totals and codes DGT publishes, apart from those that its yearbook series
+    # adds up and its kilometre releases repeat one another; and those of the first whose two
+    # figures differ, by less than the tolerance of their check.
     consistency = validation.check.isin(validate.CONSISTENCY_CHECKS)
+    apart = validate.unequal_checks(validation)
+    _require(
+        "data",
+        {
+            "every check passes": bool(validation.passed.all()),
+            "only the checks with a tolerance hold figures that differ": set(apart.check)
+            == set(validate.TOLERANCE_CHECKS),
+        },
+    )
     city = regional._barcelona_dgt_facts()
     claims = [
         _claim(
             "Strong",
-            f"All {_fmt_int((~consistency).sum())} checks against DGT's totals and codes pass, "
-            f"and all {_fmt_int(consistency.sum())} between its files. The first cover "
-            f"{_years(validation[~consistency])}, the second {_years(validation[consistency])}. In "
+            f"All {_fmt_int((~consistency).sum())} checks against totals and codes DGT publishes "
+            f"({_years(validation[~consistency])}) pass, {_fmt_int(len(apart))} to within "
+            f"{_pct_at_most(apart.relative_gap.max())} and the others exactly, and so do all "
+            f"{_fmt_int(consistency.sum())} ({_years(validation[consistency])}) that its yearbook "
+            "series adds up and its kilometre releases repeat one another. In "
             f"Barcelona in {city.year} DGT's records hold "
             f"{_fmt_int(city.total.dgt_crashes_with_victim_24h)} crashes with a victim and the "
             f"city police's {_fmt_int(city.total.gu_crashes_with_victim)}, but "
@@ -839,8 +869,8 @@ def render() -> str:
         f"{int(yearbook.max())}, police crash records for Catalonia ({int(catalonia.min())}–"
         f"{int(catalonia.max())}) and Barcelona ({barcelona}), and the kilometres driven by "
         "drivers of each age. Every result is descriptive or an association in recorded data, "
-        f"not a causal effect. The pages with the full evidence are on the [site]({SITE_URL}/); "
-        f"definitions, checks and technical notes are in the [methodology]({SITE_URL}/data.html). "
+        "not a causal effect. The full evidence, definitions and checks are on the "
+        f"[site]({SITE_URL}/). "
         "Strength: **Strong** is counted, or an interval far from no effect that survives the "
         "checks. **Moderate** is clear on the central assumptions, open to a stated alternative. "
         "**Weak** is suggestive. **Not established**: the data cannot tell. Unnamed bracketed "

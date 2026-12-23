@@ -150,6 +150,57 @@ def test_the_checks_on_the_data_give_each_checks_own_years(
         data._checks()
 
 
+def _apart(check: str, by: float) -> TableChange:
+    """One row of a check passes although its figure is ``by`` above the published one."""
+
+    def change(validation: pd.DataFrame) -> pd.DataFrame:
+        row = validation.index[validation.check == check][0]
+        validation.loc[row, "actual"] = validation.loc[row, "expected"] + by
+        return validation
+
+    return "validation", change
+
+
+CHECKS: list[Case] = [
+    # A gap inside a tolerance passes the check, so the statements read the figures themselves.
+    (
+        data._checks,
+        [_apart("table_1_1_province", 1)],
+        "no row of the others against DGT's published totals and codes",
+    ),
+    (
+        data._checks,
+        [("validation", lambda v: v.assign(passed=v.index > 0))],
+        "every check passes",
+    ),
+    (
+        data._checks,
+        [("risk_km_crosscheck", lambda k: k[k.year != 2023])],
+        "table 5 gives one year whose own release the study does not hold",
+    ),
+    (
+        sources._audit,
+        [_apart("victim_total", 1)],
+        "the crash records equal DGT's published crashes, victims and deaths in every check",
+    ),
+    (
+        sources._audit,
+        [_apart("table_2_3_vehicles", 1)],
+        "fall short of its published vehicles involved in some years",
+    ),
+]
+
+
+@pytest.mark.parametrize(("section", "changes", "claim"), CHECKS, ids=names(CHECKS))
+def test_the_statements_on_the_checks_stop_when_the_figures_change(
+    mutate: Callable[[str, Change], None],
+    section: Callable[[], object],
+    changes: list[TableChange],
+    claim: str,
+) -> None:
+    assert claim in why_stopped(mutate, section, changes)
+
+
 def test_the_rates_name_only_the_denominators_the_pages_use(
     mutate: Callable[[str, Change], None],
 ) -> None:
@@ -616,7 +667,8 @@ def _by_year(year: int, column: str, value: int) -> TableChange:
 
 
 LONG_RUN: list[Case] = [
-    # Deaths fell steeply from 2003 to 2013 and have not fallen since.
+    # Deaths fell steeply from 2003 to 2013 and, outside the pandemic years, have not been lower
+    # since.
     (
         long_run._facts,
         [_by_year(2003, "deaths_30d", 3500)],
@@ -644,6 +696,11 @@ LONG_RUN: list[Case] = [
         [_refit("count", "deaths_24h", "breaks", "2003")],
         "the count on deaths within 24 hours: same turning points",
     ),
+    (
+        long_run._facts,
+        [_by_year(2016, "deaths_30d", 1650)],
+        "outside the pandemic years no year since the count's last turning point has had fewer",
+    ),
     # Per tonne of fuel the last two years lie above the trend, and how far depends on where the
     # trend starts and on the kilometres a tonne stands for.
     (
@@ -668,7 +725,7 @@ LONG_RUN: list[Case] = [
                 "longrun_projection_backtest", {"measure": "road_fuel"}, "outside_interval", False
             )
         ],
-        "the per-fuel projection's ranges missed far more pre-pandemic years at the last two "
+        "the per-fuel projection's ranges missed far more pre-pandemic readings at the last two "
         "years' horizons than a 95% range would",
     ),
     (
@@ -798,6 +855,25 @@ LONG_RUN: list[Case] = [
         ],
         "conventional roads have more crashes per km, more of them deadly, crashes the larger",
     ),
+    # The deaths where the measured networks run through a town, in neither rate.
+    (
+        long_run._facts,
+        [set_rows("road_class_risk", {"road_class": "motorway"}, "deaths_urban_crossings", 12.0)],
+        "deaths on urban crossings lie almost all on conventional roads",
+    ),
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "road_class_risk",
+                {"year": last, "road_class": "conventional"},
+                "deaths_per_bn_km_with_crossings",
+                lambda row: 1.2 * row.deaths_per_bn_km,
+            )
+        ],
+        "deaths on urban crossings lie almost all on conventional roads, and counting them would "
+        "raise the road-type ratio a little in every year",
+    ),
 ]
 
 
@@ -847,7 +923,25 @@ SEASONS: list[Case] = [
                 0.99,
             )
         ],
-        "no month set apart but that one loses its side when a pooled year is left out",
+        "no month set apart but those loses its side when a pooled year is left out",
+    ),
+    # Some of the shortfalls, and none of the excesses, are unclear for the twelve comparisons.
+    (
+        seasons._facts,
+        [
+            set_rows(
+                "season_month_effects",
+                {"exposure": "road_fuel_tonnes", "month": lambda month: month.between(2, 5)},
+                "p_holm",
+                0.01,
+            )
+        ],
+        "some of the shortfalls per tonne of fuel, and no excess, are unclear for the twelve",
+    ),
+    (
+        seasons._facts,
+        [_month("road_fuel_tonnes", 9, "p_holm", 0.06)],
+        "some of the shortfalls per tonne of fuel, and no excess, are unclear for the twelve",
     ),
     (
         seasons._facts,
@@ -864,13 +958,33 @@ SEASONS: list[Case] = [
     # The measures of traffic disagree about February, July and August.
     (
         seasons._facts,
+        [_index(8, "toll_intensity", 125.0)],
+        "road fuel sold peaks in July, petrol and toll traffic in August",
+    ),
+    (
+        seasons._facts,
         [_index(2, "toll_intensity", 100.0)],
         "February's shortfall per tonne: barely there against petrol, gone against toll",
     ),
     (
         seasons._facts,
+        [_index(8, "petrol_tonnes", 119.0)],
+        "August's excess per tonne of fuel is gone against petrol sold",
+    ),
+    (
+        seasons._facts,
+        [_index(8, "toll_intensity", 113.0)],
+        "August's excess per tonne of fuel is a shortfall against toll traffic",
+    ),
+    (
+        seasons._facts,
         [_index(9, "toll_intensity", 115.0)],
         "the summer months the lead calls disputed are the months above the average month",
+    ),
+    (
+        seasons._facts,
+        [_index(5, "toll_intensity", lambda may: may.deaths_all / 0.9)],
+        "against toll traffic, and no other measure, May and September keep their side by less",
     ),
     (
         seasons._facts,
@@ -882,7 +996,13 @@ SEASONS: list[Case] = [
         [_index(7, "toll_intensity", 120.0)],
         "deaths above toll traffic in neither summer month",
     ),
-    # Whether deaths per kilometre fell in the lockdown cannot be told, on any baseline.
+    # What a tonne of fuel stood for changed in the lockdown, and whether deaths per kilometre
+    # fell cannot be told, on any baseline.
+    (
+        seasons._facts,
+        [set_rows("season_lockdown", {"month": 4}, "diesel_tonnes_change", -0.7)],
+        "diesel fell less than road fuel, and road fuel less than petrol, in April",
+    ),
     (
         seasons._facts,
         [
@@ -1546,7 +1666,14 @@ HOME: list[Case] = [
     (
         overview._deaths,
         [_by_year(2025, "deaths_30d", 1500)],
-        "deaths have not fallen since the steep fall ended",
+        "outside the pandemic years no year since the steep fall ended has had fewer deaths, and "
+        "the last year had more",
+    ),
+    # A single ordinary year in between with fewer deaths stops it too.
+    (
+        overview._deaths,
+        [_by_year(2016, "deaths_30d", 1650)],
+        "outside the pandemic years no year since the steep fall ended has had fewer deaths",
     ),
     (
         overview._deaths,
@@ -1715,8 +1842,8 @@ def test_a_headline_claim_stops_its_page_when_its_table_no_longer_holds_it(
 
 
 def test_the_home_page_calls_only_the_first_year_s_deaths_an_estimate(monkeypatch) -> None:
-    # The deaths of the first year were estimated by DGT from the deaths within 24 hours, and the
-    # sentence says so of that year alone: the count at the end of the steep fall is a count.
+    # The first year's deaths after the first 24 hours were estimated by DGT, and the sentence says
+    # so of that year alone: the count at the end of the steep fall is a count.
     claim = "the first year's deaths are DGT's estimate and the steep fall's end is counted"
     first = int(_table("risk_annual_panel").year.min())
     count = _table("longrun_segments").query("measure == 'count'")

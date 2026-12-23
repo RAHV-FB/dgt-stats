@@ -3,8 +3,9 @@ import calendar
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 
-from dgt_stats import io_tables, seasonality
+from dgt_stats import io_tables, risk_trends, seasonality
 from dgt_stats.paths import CORES_FUEL_PATH, SERIES_YEAR, TOLL_TRAFFIC_PATH
 
 pytestmark = pytest.mark.skipif(
@@ -163,14 +164,14 @@ def test_lockdown_compares_per_day_so_the_leap_day_is_no_rise(monkeypatch) -> No
 
 def test_lockdown_intervals_allow_for_chance_in_the_death_counts() -> None:
     lockdown = seasonality.lockdown_months().set_index("month")
-    effects = seasonality.month_effects()
-    dispersion = effects.groupby("exposure").dispersion.first()
+    scatter = seasonality.month_scatter()
     panel = seasonality.monthly_panel()
     for month in (2, 4):
         row = lockdown.loc[month]
         before = panel[panel.year.isin(seasonality.LOCKDOWN_BASELINE) & (panel.month == month)]
         # The baseline months have equal lengths, so the variance of the log ratio reduces to the
-        # two counts' reciprocals, scaled by the dispersion of the month model.
+        # two counts' reciprocals, scaled by the dispersion of the month model, whose residual
+        # degrees of freedom give the quantile.
         assert before.year.map(lambda y: calendar.monthrange(y, month)[1]).nunique() == 1
         variance = 1 / row.deaths + 1 / before.deaths_all.sum()
         for name, key in (
@@ -179,7 +180,8 @@ def test_lockdown_intervals_allow_for_chance_in_the_death_counts() -> None:
         ):
             ratio, low, high = (1 + row[name], 1 + row[f"{name}_low"], 1 + row[f"{name}_high"])
             assert low < ratio < high
-            half = 1.96 * np.sqrt(dispersion[key] * variance)
+            dispersion, df = scatter.loc[key]
+            half = stats.t.ppf(0.975, df) * np.sqrt(dispersion * variance)
             assert np.log(high / ratio) == pytest.approx(half)
             assert np.log(ratio / low) == pytest.approx(half)
 
@@ -189,6 +191,7 @@ def test_lockdown_intervals_hold_ordinary_changes_about_as_often_as_they_should(
     # same way for every month of an ordinary pooled year against its three preceding pooled
     # years, the intervals are neither much too wide nor much too narrow.
     usable = list(seasonality.PROFILE_YEARS)
+    quantile = risk_trends.t_quantile(seasonality.month_scatter().df_resid["road_fuel_tonnes"])
     scores = []
     for year in usable[3:]:
         before = tuple(usable[usable.index(year) - 3 : usable.index(year)])
@@ -197,11 +200,11 @@ def test_lockdown_intervals_hold_ordinary_changes_about_as_often_as_they_should(
         width = np.log(1 + table.deaths_per_road_fuel_tonnes_change_high) - np.log(
             1 + table.deaths_per_road_fuel_tonnes_change_low
         )
-        scores.extend(np.log(ratio) / (width / (2 * seasonality.Z95)))
+        scores.extend(np.log(ratio) / (width / (2 * quantile)))
     scores = np.asarray(scores)
     assert len(scores) == 12 * (len(usable) - 3)
     assert 0.75 < scores.std(ddof=1) < 1.33
-    assert np.mean(np.abs(scores) > seasonality.Z95) <= 0.1
+    assert np.mean(np.abs(scores) > quantile) <= 0.1
 
 
 def test_monthly_fuel_sales_moved_with_the_2022_discount() -> None:
@@ -249,6 +252,20 @@ def test_month_p_values_are_adjusted_for_the_twelve_months() -> None:
         # A p-value below 0.05 goes with an interval that leaves out 1.
         outside = (group.low > 1) | (group.high < 1)
         assert (outside == (group.p_value < 0.05)).all()
+
+
+def test_month_intervals_use_students_t_on_the_residual_degrees_of_freedom() -> None:
+    # The model estimates its dispersion from the residuals of twelve months a year, less one
+    # effect for each year and eleven for the months.
+    windows = seasonality.month_effect_windows()
+    assert (windows.df_resid == 12 * windows.n_years - windows.n_years - 11).all()
+    for table in (seasonality.month_effects(), windows):
+        assert table.df_resid.max() < 200
+        quantile = stats.t.ppf(0.975, table.df_resid)
+        error = np.log(table.high / table.low) / (2 * quantile)
+        assert np.log(table.high / table.rate_ratio).to_numpy() == pytest.approx(quantile * error)
+        t = np.abs(np.log(table.rate_ratio)) / error
+        assert (2 * stats.t.sf(t, table.df_resid)) == pytest.approx(table.p_value.to_numpy())
 
 
 def test_month_effect_windows_leave_out_one_year_at_a_time() -> None:

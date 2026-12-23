@@ -2,37 +2,36 @@
 
 This study covers road deaths and injuries in Spain from 1993 to 2025, police crash records for
 Catalonia (2010–2023) and Barcelona (2025), and the kilometres driven by drivers of each age. Every
-result is descriptive or an association in recorded data, not a causal effect. The pages with the
-full evidence are on the [site](https://rahv-fb.github.io/dgt-stats/); definitions, checks and
-technical notes are in the [methodology](https://rahv-fb.github.io/dgt-stats/data.html). Strength:
-**Strong** is counted, or an interval far from no effect that survives the checks. **Moderate** is
-clear on the central assumptions, open to a stated alternative. **Weak** is suggestive. **Not
-established**: the data cannot tell. Unnamed bracketed ranges are 95% intervals.
+result is descriptive or an association in recorded data, not a causal effect. The full evidence,
+definitions and checks are on the [site](https://rahv-fb.github.io/dgt-stats/). Strength: **Strong**
+is counted, or an interval far from no effect that survives the checks. **Moderate** is clear on the
+central assumptions, open to a stated alternative. **Weak** is suggestive. **Not established**: the
+data cannot tell. Unnamed bracketed ranges are 95% intervals.
 
 ## 1. How have road deaths changed since 1993?
 
-Deaths fell steeply to 2013 and have not fallen since. In 2025, 1,775 died.
+Deaths fell steeply to 2013 and, outside the pandemic years, have not been lower since.
 
 - **Strong.** Deaths within 30 days fell by about three quarters, from an estimated 6,378 in 1993 to
-  1,680 in 2013, fastest in 2003–2013: −10.9% a year (−11.6% to −10.3%, given the turning points).
-  That fall then ended: fitted alone, the 2013–2019 count changes +1.2% a year (−0.2% to +2.7%).
+  1,680 in 2013, fastest in 2003–2013: −10.9% a year (−11.6% to −10.3%, turning points taken as
+  known and years as independent). Fitted alone, 2013–2019 gives +1.2% a year (−0.2% to +2.7%).
 - **Moderate.** Deaths per tonne of road fuel sold fell by 77% between 1996 and 2025.
 - **Not established.** How that fall divides between fewer crashes and less deadly ones. Recorded
   crashes per tonne fell 14% and deaths per crash 73%, but recorded crashes rose 13% from 1997 to
   1998 and urban ones 26% over 2013–2016; admissions to hospital per tonne fell 79% and deaths per
   admission rose 11%. Each split rests on how fully the lesser casualties are recorded.
 - **Not established.** A post-pandemic rise in risk. Per tonne of fuel, 2024 and 2025 are 14% and
-  13% above the 2011–2019 trend and 8% and 6% above one started in 2013; projections rebuilt before
-  2020 were at least as far off five and six years ahead in 19 of 24 years. Deaths per measured
-  interurban kilometre, partly estimated in 2025, are 4% above trend, inside its range.
+  13% above the 2011–2019 trend, 8% and 6% above one from 2013; 12 projections rebuilt before 2020
+  were at least as far off in 19 of 24 readings (five and six years ahead, over 13 different years).
+  Per measured interurban kilometre, partly estimated, 2025 is 4% above trend, within range.
 - **Weak.** Hospital admissions per tonne of fuel in 2025 are 14% above 2019, just beyond ordinary
   year-to-year variation (+2.5% to +26.5%), but not once the four comparisons made are allowed for;
   without riders of personal mobility and other vehicles, 9.4% (−1.9% to +22.1%), within it. The two
   are 48% and 42% above their falling 2013–2019 trends continued; trends fitted to 12 earlier
   stretches were at least as far off six years ahead in 3 and 4. These police-recorded admissions,
   not DGT's hospital-coded serious injuries (MAIS3+), depend on how fully they are recorded.
-- **Not established.** A change in deaths since 2019. Deaths in 2025 are 1.1% above 2019 (95%
-  interval of the change −8.9% to +12.2%); a real rise of 15.3% would be found four times in five.
+- **Not established.** A change in deaths since 2019. The 1,775 deaths of 2025 are 1.1% above 2019
+  (−8.9% to +12.2%); a real rise of 15.3% would be found four times in five.
 
 Main limit: neither fuel sold nor, from 2008, the measured interurban kilometres measure all travel.
 
@@ -44,7 +43,7 @@ Conventional roads, much more than motorways and autovías.
   3.78 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.45 times
   (3.00–3.96, taking the kilometres as exact; those of 2025 are partly estimated).
 
-Main limit: urban streets and municipal roads, whose kilometres are not measured, are not compared.
+Main limit: urban streets, urban crossings and municipal roads are not compared.
 
 ## 3. When in the year are deaths highest?
 
@@ -55,11 +54,9 @@ In July, August and September.
 - **Moderate.** Per tonne of fuel they were 1.11 (1.06–1.17), 1.09 (1.04–1.15) and 1.10 (1.04–1.16).
 - **Not established.** A fall in deaths per unit of traffic in the April 2020 lockdown. Against the
   Aprils of 2017–2019, deaths fell 68% and road fuel sold 58%, deaths per tonne 24% (−48% to +10%).
-  Diesel, nearly all lorries' fuel, fell 54% and petrol 76%, changing what a tonne stood for.
 
-Main limit: road fuel sold, not kilometres driven, is the only monthly stand-in for traffic that
-covers all roads; petrol sold and toll-motorway traffic, peaking in August, disagree with it about
-August, and toll-motorway traffic about July, so whether summer is riskier per kilometre is unknown.
+Main limit: road fuel sold is not kilometres driven. Petrol sold disagrees with it about August,
+toll-motorway traffic about July and August, so whether summer is riskier per kilometre is unknown.
 
 ## 4. Did deaths fall when the 2006 points licence began?
 
@@ -113,6 +110,7 @@ Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.
 - **Strong.** Per kilometre in 2022, motorcycles were in fatal crashes 10.1 times as often as cars
   (39.5–47.8 against 4.1–4.5 per billion km), mostly because they are in more crashes; 10.0 over
   2020–2025 on the same kilometres, 9.8 in 2023 on 2023's (same approach, some variables changed).
+  Per 100,000 vehicles in 2022, buses were in 73.0, heavy trucks 57.5, motorcycles 12.3, cars 5.6.
 - **Moderate.** In 2022, per kilometre, heavy trucks had 0.42 times cars' injury crashes, but their
   fatal share was 5.9 times a car's, the highest of 2020–2025, and 5.0 times over those years. Their
   occupants averaged 0.18 deaths per truck in a fatal crash, so most who died were outside it.
@@ -148,7 +146,8 @@ The kind of crash and where it happens, much more than the weather or the light.
   times the odds of a death (5.2–7.6) and a head-on collision 5.8 (5.3–6.3), averages weighted
   towards interurban roads, which have 70% of the crashes with a death; on urban streets alone a
   head-on one has 3.0 (2.5–3.7). A conventional interurban road has 5.0 times an urban street's odds
-  (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the predictors.
+  (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the predictors. The odds
+  differ less by light and weather: 1.5 times in unlit darkness (1.4–1.7), 0.8 in rain (0.7–0.9).
 
 Main limit: the records hold only injury crashes, so odds ratios are associations given a crash, and
 recording differs: the Catalan records fill in alignment, road surface and lighting by the outcome,
@@ -189,9 +188,10 @@ Main limit: one year of the crashes the city police attended, as shares, not rat
 
 As counts, well; as measures of causes or of kilometres by age, only within the limits above.
 
-- **Strong.** All 1,159 checks against DGT's totals and codes pass, and all 642 between its files.
-  The first cover 2014–2025, the second 1993–2025. In Barcelona in 2025 DGT's records hold 6,827
-  crashes with a victim and the city police's 6,851, but 619 and 689 in July.
+- **Strong.** All 1,159 checks against totals and codes DGT publishes (2014–2025) pass, 36 to within
+  1.1% and the others exactly, and so do all 642 (1993–2025) that its yearbook series adds up and
+  its kilometre releases repeat one another. In Barcelona in 2025 DGT's records hold 6,827 crashes
+  with a victim and the city police's 6,851, but 619 and 689 in July.
 
 Main limit: the police records code circumstances unevenly across years and regions (the
 [methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).

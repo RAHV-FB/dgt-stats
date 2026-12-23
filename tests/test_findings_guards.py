@@ -92,6 +92,11 @@ def _segment(start: int, column: str, value: float):
     return set_rows("longrun_segments", {"measure": "count", "start": start}, column, value)
 
 
+def _without_the_last_reading(backtest: pd.DataFrame) -> pd.DataFrame:
+    fuel = backtest[backtest.measure == "road_fuel"].sort_values(["origin", "horizon"])
+    return backtest.drop(index=fuel.index[-1])
+
+
 def _last_index(outcome: str, denominator: str, column: str, value: float):
     rows = {"year": last, "outcome": outcome, "denominator": denominator}
     return set_rows("risk_index", rows, column, value)
@@ -257,7 +262,7 @@ OWN: list[Case] = [
                 False,
             )
         ],
-        "the per-fuel projection's ranges missed most pre-pandemic years",
+        "the per-fuel projection's ranges missed most pre-pandemic readings",
     ),
     (
         findings._road_classes,
@@ -265,9 +270,11 @@ OWN: list[Case] = [
             set_rows(
                 "road_class_risk",
                 {"year": 2017, "road_class": "conventional"},
-                "deaths_per_bn_km",
-                lambda row: row.deaths_per_bn_km / 2,
+                column,
+                lambda row, column=column: row[column] / 2,
             )
+            # Both of the year's rates: without and with the deaths on urban crossings.
+            for column in ("deaths_per_bn_km", "deaths_per_bn_km_with_crossings")
         ],
         "conventional roads have at least three times the deaths per km of motorways",
     ),
@@ -333,9 +340,20 @@ OWN: list[Case] = [
         "a head-on collision raises the odds on urban streets alone too",
     ),
     (
+        findings._circumstances,
+        [_odds("rain", "or_low", 0.3, "weather")],
+        "every light and weather condition's interval ends nearer 1 than those of the crash types "
+        "and the road named begin",
+    ),
+    (
         findings._data,
         [("validation", lambda table: table.assign(passed=table.index > 0))],
-        "every reconciliation check passes",
+        "every check passes",
+    ),
+    (
+        findings._data,
+        [set_rows("validation", {"check": "row_count", "year": 2016}, "actual", 0)],
+        "only the checks with a tolerance hold figures that differ",
     ),
 ]
 
@@ -363,7 +381,8 @@ LEFT_TO_THE_PAGE: list[Case] = [
             set_rows("risk_annual_panel", {"year": last}, "deaths_30d", 1600),
             set_rows("longrun_series", {"measure": "count", "year": last}, "observed", 1600),
         ],
-        "the count has not fallen since its last turning point",
+        "outside the pandemic years no year since the count's last turning point has had fewer "
+        "deaths",
     ),
     (
         findings._long_run,
@@ -422,7 +441,12 @@ LEFT_TO_THE_PAGE: list[Case] = [
             )
         ],
         "the rebuilt per-fuel projections were at least as far off as the last two years in most "
-        "pre-pandemic years",
+        "pre-pandemic readings",
+    ),
+    (
+        findings._long_run,
+        [("longrun_projection_backtest", _without_the_last_reading)],
+        "each rebuilt per-fuel projection is read once at each of the last two years' horizons",
     ),
     (
         findings._long_run,
@@ -502,18 +526,8 @@ LEFT_TO_THE_PAGE: list[Case] = [
     ),
     (
         findings._seasons,
-        [_april("diesel_tonnes_change", -0.7)],
-        "diesel fell less than road fuel, and road fuel less than petrol, in April",
-    ),
-    (
-        findings._seasons,
-        [_month(8, "toll_intensity", 125.0)],
-        "road fuel sold peaks in July, petrol and toll traffic in August",
-    ),
-    (
-        findings._seasons,
         [_month(8, "petrol_tonnes", 110.0)],
-        "August's excess per tonne of fuel is a shortfall against petrol and toll traffic",
+        "petrol sold and toll traffic disagree about August, toll traffic alone about July",
     ),
     (
         findings._seasons,
