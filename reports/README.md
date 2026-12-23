@@ -9,16 +9,16 @@ committed copy.
 |---|---|
 | `scripts/ingest.py validate` | `validation`, `missingness_by_year` |
 | `scripts/model.py` | `q3_*` (associations with crash severity) |
-| `scripts/analyse.py tables` | `risk_*` (2019 onwards), `longrun_*`, `season_*`, `drivers_*`, `q6_*` (vehicles), `speed_*`, `q9_*`, `factor_*`, `road_class_*`, `q2_*`, `q8_*` (2006), `explore_dgt_crashes` (the crash explorer) |
-| `scripts/microdata.py` | `mq_*` (data quality), `cat_*` and `bcn_*` (descriptive), `ml_recording_artefacts`, `source_comparison`; `analyse` also writes `gen_coding_by_region` and `dgt_audit_*` |
+| `scripts/analyse.py tables` | `risk_annual_panel`, `risk_index`, `risk_frequency_severity`, `risk_dispersion`, `risk_trend_reading`, `risk_trend_reading_backtest` and `risk_km_crosscheck` (the yearly rates and how far they stand from their trends), `longrun_*`, `season_*`, `drivers_*`, `q6_*` (vehicles), `speed_*`, `q9_*`, `factor_*`, `road_class_*`, `q2_*`, `q8_*` (2006), `explore_dgt_crashes` (the crash explorer) |
+| `scripts/microdata.py` | `mq_*` (data quality), `ml_recording_artefacts` and `ml_recording_levels` (whether the Catalan file's recording follows the outcome), `cat_*` and `bcn_*` (descriptive), `gen_coding_by_region` and `dgt_audit_*` (DGT's coding), `source_comparison` |
 | `scripts/severity_model.py` | `sev_*` (the Catalan model and its evaluation) |
 | `scripts/emef.py` | `emef_*` (car-driving distance by age) |
-| `scripts/exposure_risk.py` | `risk_national_*`, `risk_barcelona_*`, `risk_older_*` and the other driver-age `risk_*` tables; `risk_national_ranges` holds the ranges across assumptions |
+| `scripts/exposure_risk.py` | the `risk_*` tables on drivers: `risk_national_*`, `risk_barcelona_*`, `risk_older_*`, `risk_sex_per_km*` and the others not named above; `risk_national_ranges` holds the ranges across assumptions |
 
 The EMEF survey's dictionaries allow an estimate to be published only if it rests on at least 20
 sample observations, and a table only if at least 60% of its cells do, and ask that a cell that may
 not be published be marked "..". The tables built from the survey meet both conditions; a cell the
-rule withholds is left empty, with the count of respondents it would rest on beside it.
+rule withholds is left empty, with the count of sample observations it would rest on beside it.
 
 ## Figures (`figures/`)
 

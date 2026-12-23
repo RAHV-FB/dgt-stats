@@ -18,10 +18,11 @@ across sources and there is no merged database.
 
 ## Providers
 
-- **DGT en Cifras** (Dirección General de Tráfico, <https://www.dgt.es/menusecundario/dgt-en-cifras/>):
-  yearly definitive injury-crash statistics, the historical series, the crash microdata, the driver
-  census, the kilometre estimates and the speed-factor report. Provisional and definitive series,
-  and 24-hour and 30-day death counts, are never mixed.
+- **DGT en Cifras** (Dirección General de Tráfico,
+  <https://www.dgt.es/menusecundario/dgt-en-cifras/>): yearly definitive injury-crash statistics,
+  the historical series, the crash microdata, the driver census, the kilometre estimates and the
+  speed-factor report. Provisional and definitive series, and 24-hour and 30-day death counts, are
+  never mixed.
 - **INE** (Instituto Nacional de Estadística): resident population by province, age and sex.
 - **Ministerio de Transportes y Movilidad Sostenible**: MOVILIA 2006 and 2007 travel surveys;
   monthly traffic on the state toll-motorway network from 1990 (Boletín Estadístico Online);
@@ -58,7 +59,8 @@ across sources and there is no merged database.
   vehicle records, crash types and recorded causes, downloaded as `download.csv` to
   `download(5).csv` from Open Data BCN, datasets `accidents-gu-bcn`, `accidents-persones-gu-bcn`,
   `accidents-vehicles-gu-bcn`, `accidents-causes-gu-bcn`, `accidents_causa_conductor_gu_bcn` and
-  `accidents-tipus-gu-bcn` (<https://opendata-ajuntament.barcelona.cat/data/ca/dataset/accidents-gu-bcn>
+  `accidents-tipus-gu-bcn`
+  (<https://opendata-ajuntament.barcelona.cat/data/ca/dataset/accidents-gu-bcn>
   and its sibling pages). The URLs were not kept at download; on 8 October 2026 each file's size
   equalled that of the portal's 2025 resource (last modified 17 February 2026), whose download URL
   the manifest now gives. The portal's download route answered with a bot check, so the checksums
@@ -70,11 +72,15 @@ across sources and there is no merged database.
   respondent file and one dictionary per year (`emef/<year>/`), with the 2025 executive summary
   (`emef/2025/`) and the technical document of May 2026 (`emef/docs/`). Each file of 2014-2024 was
   compared byte for byte with the copy served by omc.cat on 7 October 2026 and matched; each 2025
-  file and document, with a second download from omc.cat on 17 December 2026, and matched.
+  file and document, with a second download from omc.cat on 17 December 2026, and matched. The same
+  page links the survey's report on distances and speeds in 2021, from which the ratio of road to
+  straight-line distance is typed. Its reuse rights are unresolved, so it is not kept here: its
+  figures are the one exception to rule 1 of the [data contract](DATA_CONTRACT.md), which gives the
+  report's title, producer, date, address, SHA-256 and pages.
 - **Àrea Metropolitana de Barcelona** (RECAM, <https://recam.amb.cat>): the EMEF 2024 executive
   summary by Institut Metròpoli (`emef/2024/`), against which the processing of the microdata, the
-  2019-2024 universes and the 2024 sample are checked, and the source of the published distance
-  benchmarks the distance model is checked against.
+  2019-2024 universes and the 2024 sample are checked. It gives four of the published distances the
+  distance model is checked against; the others are the 2021 report's.
 - **Idescat** (Institut d'Estadística de Catalunya, <https://www.idescat.cat>): the release on the
   2024 census and economic activity (`idescat/`), the source of the count of employed people aged
   65 and over in Catalonia.
@@ -116,7 +122,7 @@ manifest gives each workbook's checksum).
 | DGT, from dgt.es | series, statistical tables, driver census, kilometre estimates and the speed-factor report (`dgt/tables/`, `dgt/census/`, `dgt/km_itv_2022/`, `dgt/km_itv_2024/`, `dgt/km_itv_2025/`, `dgt/reports/`) | public-sector information within the scope of Ley 37/2007. DGT's legal notice claims the intellectual property of the portal, its graphic design and its code, states that unauthorised reproduction, distribution, commercialisation or transformation of those works other than for personal and private use is an infringement, and warns that unauthorised placement of the information the portal contains may lead to legal action; it grants no reuse licence for the statistics and names no licence at all. Redistribution of these files here therefore rests on the Ley 37/2007 regime for public-sector information, applying the datos.gob.es conditions above to every DGT file by this project's own choice; no permission has been requested from DGT | <https://www.dgt.es/contenido/aviso-legal/> |
 | INE | population (`ine/ine_poblacion_provincias_edad_sexo.csv`, `ine/ine_poblacion_edad_simple_sexo.csv`) | [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) unless a product says otherwise; processed data are cited as "Elaboración propia con datos extraídos del sitio web del INE: www.ine.es"; keep the date of last update; do not suggest that INE endorses the reuse | <https://www.ine.es/aviso_legal/> |
 | Ministerio de Transportes y Movilidad Sostenible | MOVILIA 2006 and 2007 workbooks (`transportes/movilia_2006.xls`, `transportes/movilia_2007.xls`); the toll-motorway traffic series (`transportes/peaje_trafico_total.xls`); the road-traffic series of the yearbook *Los transportes y las infraestructuras 2025* (`transportes/carreteras_2025.pdf`) | reusable for commercial and non-commercial purposes: cite "Origen de los datos: Ministerio de Transportes y Movilidad Sostenible", keep the date of last update, do not distort the content, do not suggest endorsement, keep the metadata | <https://www.transportes.gob.es/ministerio/aviso-legal> |
-| ATM (Autoritat del Transport Metropolità), on omc.cat | the EMEF microdata and dictionaries in `emef/`, the 2025 executive summary (`emef/2025/emef_2025_executive_summary.pdf`), the technical document of May 2026 (`emef/docs/emef_technical_document_2025.pdf`) and the methodology report 2003-2018 (`emef/docs/emef_methodology_2003_2018.pdf`, by the IERMB, now Institut Metròpoli), kept unchanged and carrying no notice of their own | the OMC legal notice's open-data clause permits reproduction, distribution, public communication and transformation worldwide and without time limit under article 8 of Ley 37/2007, on four conditions: cite the rights holder (Consorci de l'Autoritat del Transport Metropolità de l'àrea de Barcelona), do not distort the meaning, cite the source, state the date of last update (the manifest descriptions give each file's date on omc.cat). The dictionaries add that results computed from the public-use files are the user's responsibility, not official statistics, and should be cited as "ATM, Idescat i Institut Metròpoli, <year>. Enquesta de mobilitat en dia feiner <year>. Autoritat del Transport Metropolità"; they also allow an estimate to be published only if it rests on at least 20 sample observations, and a table only if at least 60% of its cells can be, and ask that a cell that may not be published be marked ".." (note 3 of the `Sumari` sheet). Every published table built from the survey meets both conditions (`src/dgt_stats/emef/publication.py`, also applied to the age mix of `risk_coverage` in `src/dgt_stats/exposure_risk/coverage.py`); a cell the rule withholds is left empty, with the count of respondents it would rest on beside it | <https://www.omc.cat/ca/avis-legal>, read on 7 October 2026; the `Sumari` sheet of each dictionary |
+| ATM (Autoritat del Transport Metropolità), on omc.cat | the EMEF microdata and dictionaries in `emef/`, the 2025 executive summary (`emef/2025/emef_2025_executive_summary.pdf`), the technical document of May 2026 (`emef/docs/emef_technical_document_2025.pdf`) and the methodology report 2003-2018 (`emef/docs/emef_methodology_2003_2018.pdf`, by the IERMB, now Institut Metròpoli), kept unchanged and carrying no notice of their own | the OMC legal notice's open-data clause permits reproduction, distribution, public communication and transformation worldwide and without time limit under article 8 of Ley 37/2007, on four conditions: cite the rights holder (Consorci de l'Autoritat del Transport Metropolità de l'àrea de Barcelona), do not distort the meaning, cite the source, state the date of last update (the manifest descriptions give each file's date on omc.cat). The dictionaries add that results computed from the public-use files are the user's responsibility, not official statistics, and should be cited as "ATM, Idescat i Institut Metròpoli, <year>. Enquesta de mobilitat en dia feiner <year>. Autoritat del Transport Metropolità"; they also allow an estimate to be published only if it rests on at least 20 sample observations, and a table only if at least 60% of its cells can be, and ask that a cell that may not be published be marked ".." (note 3 of the `Sumari` sheet). Every published table built from the survey meets both conditions (`src/dgt_stats/emef/publication.py`, also applied to the age mix of `risk_coverage` in `src/dgt_stats/exposure_risk/coverage.py`); a cell the rule withholds is left empty, with the count of sample observations it would rest on beside it | <https://www.omc.cat/ca/avis-legal>, read on 7 October 2026; the `Sumari` sheet of each dictionary |
 | Consorcio Regional de Transportes de Madrid (CRTM), on its ArcGIS open-data site | the EDM2018 extracts in `crtm/edm2018/` | the CRTM open-data licence permits reuse, commercial or not, on conditions: cite the CRTM as the source, saying whether the data are raw or processed (*datos en bruto o explotados*); show "Powered by CRTM" with a link to www.crtm.es on any digital platform that uses the data; keep, unaltered, the metadata on the date of update and the conditions of reuse; keep the information shown up to date; do not manipulate or distort the information, do not use it to harm the public image of the CRTM or of public transport, or where it could be linked to illegal acts, and do not suggest that the CRTM takes part in, sponsors or supports the reuse. The CRTM's own data are shared under the same type of licence, so the extracts, which keep columns and rows of the published workbooks unchanged, are distributed under it; derived works that add value may be offered under different licences, and the tables computed from the extracts are such works. The site cites the Madrid figures as processed data, Powered by CRTM | <https://www.crtm.es/licencia-de-uso>, the licence linked from each ArcGIS item, read on 8 October 2026 and again on 17 December 2026 |
 | Idescat (Institut d'Estadística de Catalunya) | `idescat/idescat_census_2024_activity_release.html`, the release of 8 July 2026 on the 2024 census and economic activity, kept unchanged; one count from it (67,143 employed people aged 65 and over in Catalonia) is typed into `emef/exposure.py` | Idescat's legal notice, section "Intellectual property rights", allows the information on its website to be reused provided that the source is quoted, the content is not altered or denatured and the date of the latest update is mentioned; information processed afterwards is cited as "Source: created upon the basis of Idescat's own data" (unprocessed, "Source: Idescat"); no involvement, sponsorship or support by Idescat may be suggested; Idescat may limit reuse to protect other legal interests, such as privacy or third parties' intellectual property. It names no Creative Commons or other standard licence, and cites Ley 37/2007 as amended by Ley 18/2015 | <https://www.idescat.cat/institut/web/?lang=en> (legal notice), read on 8 October 2026 |
 | Àrea Metropolitana de Barcelona (AMB), on its repository RECAM (recam.amb.cat) | `emef/2024/emef_2024_executive_summary.pdf`, *Enquesta de mobilitat en dia feiner: EMEF, 2024* (Institut Metròpoli, edited by the AMB, issued 1 April 2025; <https://hdl.handle.net/20.500.14439/4922>), kept unchanged; four figures from it (the mean straight-line trip and the daily straight-line kilometres per person in three age groups) are typed into `emef/distance.py`, where they are used only to check the distance model, and further published figures into `emef/ingest.py`, where they are used only to check the processing of the microdata | Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0), rights holder the Àrea Metropolitana de Barcelona, as the repository's record of the item states: the PDF may be copied and redistributed unchanged, for non-commercial purposes, with attribution and a link to the licence. The MIT licence of the code does not reach it, and a commercial reuse of the PDF goes back to the AMB | <https://creativecommons.org/licenses/by-nc-nd/4.0/>, the licence named in the item's record (`dc.rights`, `dc.rights.uri`, `dc.rights.holder`), read through the repository's API on 8 October 2026 |
@@ -176,7 +182,7 @@ page is built.
 
 | File | Coverage | Content |
 |---|---|---|
-| `accidentes_<year>.xlsx` | 2016-2025 | one row per injury crash: location, time, road, conditions, victims by severity and road-user type. 72 columns in 2016-2019, 74 in 2020 and 73 from 2021; two sheets each to 2024 (`ACCIDENTES_YY` and a description sheet), one sheet named `Sheet1` and no description sheet in 2025. Original names `Tabla-Accidentes-<year>.xlsx` (2016-2019), `TABLA_ACCIDENTES_<yy>.xlsx` (2020-2024) and `TABLA_ACCIDENTES_2025.XLSX` |
+| `accidentes_<year>.xlsx` | 2016-2025 | one row per injury crash: location, time, road, conditions, victims by severity and road-user type. 72 columns in 2016-2019, 74 in 2020 and 73 from 2021; two sheets each to 2024 (`ACCIDENTES_YY` and a description sheet), one sheet named `Sheet1` and no description sheet in 2025. Original names `Tabla-Accidentes-<year>.xlsx` (2016-2019), `TABLA_ACCIDENTES_<yy>.xlsx` (2020-2022), `TABLA_ACCIDENTES_<yy>.XLSX` (2023 and 2024) and `TABLA_ACCIDENTES_2025.XLSX` |
 | `diccionario.xlsx` | all years | code lists for the coded fields (originally `Diccionario_Tabla_Accidentes.xlsx`) |
 
 Source: Registro Nacional de Víctimas de Accidentes de Tráfico (Orden INT/2223/2014), published on
@@ -272,12 +278,12 @@ level, whose odds ratio of a death is then 0.42 (`reports/tables/q3_city_year_se
 Never read a share in these fields as a trend across the years named without checking it year by
 year and province by province.
 
-- `SECUENCIAL` is renamed `ID_ACCIDENTE` from 2021; identifiers restart at 1 each year, so the key is
-  (`ANYO`, `ID_ACCIDENTE`). `TOT_VMP_MU30DF` exists from 2020 (earlier personal-mobility deaths are
-  counted under "Otro"); `TOT_VMP_MU24H` only in 2020.
+- `SECUENCIAL` is renamed `ID_ACCIDENTE` from 2021; identifiers restart at 1 each year, so the key
+  is (`ANYO`, `ID_ACCIDENTE`). `TOT_VMP_MU30DF` exists from 2020 (earlier personal-mobility deaths
+  are counted under "Otro"); `TOT_VMP_MU24H` only in 2020.
 - 2016 is a separate reporting regime for the condition fields: `VISIB_RESTRINGIDA_POR = 999` falls
   from about 32% to 10% in 2017, `CONDICION_FIRME = 9` falls, and fog flags rise from under 1% to
-  several percent, a rise that is Barcelona's alone (its records code fog in 33-45% of crashes a
+  several per cent, a rise that is Barcelona's alone (its records code fog in 33-45% of crashes a
   year from 2017). Treat 2016 as not comparable to later years.
 - `CONDICION_METEO = 999` falls from about 10% in 2016-2018 to 0.5% or less from 2019: Madrid city's
   records (municipality `28079`) give it to 94% of their crashes a year in 2016-2018 and to none
@@ -477,9 +483,9 @@ year and province by province.
   coded 3 (provincial council) in 2016-2020 and 5 ("Otra") from 2021 (348-457 interurban crashes a
   year coded 3, then 392-491 coded 5); in 2017-2020, 8-11% of the interurban crashes on numbered
   roads are coded 4 (municipal), against at most 0.2% in the other years; the A-8 in Bizkaia is
-  coded 5 in 2016, and the AP- roads, coded 1 or 3 until 2020 (857 of 862 crashes), are coded 2 from
-  2021. The rule for the State's roads (above) finds the N- roads' change only where it leaves more
-  than half of a province's interurban crashes on roads named A-, AP- or N- off the measured
+  coded 5 in 2016, and the AP- roads, coded 1 or 3 until 2020 (857 of 862 crashes), are coded 2
+  from 2021. The rule for the State's roads (above) finds the N- roads' change only where it leaves
+  more than half of a province's interurban crashes on roads named A-, AP- or N- off the measured
   networks: in Gipuzkoa from 2021 and Bizkaia from 2022, not in Bizkaia in 2021 (48%) or in Álava in
   any year (at most 19%, its N- roads carrying fewer of those crashes than its A- roads, coded 3).
   No rule finds the municipal codes. The Ministry's yearbook counts the Basque provincial councils'
@@ -647,7 +653,7 @@ year and province by province.
 
 | File | Coverage | Content |
 |---|---|---|
-| `series_historicas_2025.xlsx` | 1993-2025 | annual series: crashes, victims (24 hours and 30 days), by month, province, sex, age, pedestrians, driver deaths by vehicle type, rates per fleet and population (originally `Series-Historicas-Anuario-Accidentes-2025.xlsx`, last updated on 3 December 2026, as DGT's page states; it replaced the 2024 edition, which nothing reads any more) |
+| `series_historicas_2025.xlsx` | 1993-2025 | annual series: crashes, victims (30 days) and deaths (24 hours and 30 days), by month, province, sex, age, pedestrians, driver deaths by vehicle type, rates per fleet and population (originally `Series-Historicas-Anuario-Accidentes-2025.xlsx`, last updated on 3 December 2026, as DGT's page states; it replaced the 2024 edition, which nothing reads any more) |
 | `tablas_estadisticas_2020.xlsx` ... `_2025.xlsx` | one workbook per year | the yearbook's statistical tables with the same sheet names: province and month totals (1.1, 3.1), vehicles involved by type (2.3), victims by mode (2.2), drivers by age and sex (4.1.1, 4.2), drivers who left the scene by age group (4.4, read for the driver-age year, 2025: `io_tables.read_table_4_4_fled`), driver infractions (6.1). The 2025 workbook changes the layout only of sheets the study does not read (7.4, 8.1, 8.3) |
 | `chapters/<2014..2019>/grupo_4`, `grupo_6` | 2014-2019 | the same tables 4.1.1, 4.2 and 6.1 for the earlier years, from the chapter workbooks of those years (chapter 4: drivers; chapter 6: infractions). 2014 is `.xls`; 2015 uses upper-case titles without the year |
 
@@ -655,8 +661,9 @@ Each edition of the series repeats every year from 1993. The 2025 edition revise
 2024 edition, all for 2024: 37 in the detail by vehicle and by age, where one or two victims move
 between age bands and "No especifica" (15 cells of the `Vict_ED_*` sheets) and the `Bicicletas`
 column of the driver and occupant sheets is lowered (22 cells, 16 of them in the 18 sheets the
-study reads; drivers and passengers killed, 90 to 85), and the national deaths per 10,000 inhabitants (`Tasas_Acc_Vic`), from 0.38 to 0.37. No crash, death or injury total of any year, zone, month or province changes, nor any
-`TOTAL` column.
+study reads; drivers and passengers killed, 90 to 85), and the national deaths per 10,000
+inhabitants (`Tasas_Acc_Vic`), from 0.38 to 0.37. No crash, death or injury total of any year, zone,
+month or province changes, nor any `TOTAL` column.
 
 From 2024 the `Bicicletas` column of the driver and occupant sheets (`Cond-Pasj_*`, `Cond_*`) leaves
 out cyclists that the sheet's `TOTAL` counts, so the vehicle columns no longer add up to it: in 2025
@@ -680,7 +687,7 @@ not the series' 75.
 
 | File | Coverage | Content |
 |---|---|---|
-| `dgt/census/censo_conductores_<2023..2025>.txt` | 2023-2025 | pipe-delimited: province x sex x licence class x year of issue -> drivers. Classes are each driver's single highest class and sum to the number of drivers; the 2025 workbook counts permits, a different question. 2025 is UTF-8 with a byte-order mark. Its year of issue has no 2025 category although its total counts the drivers first licensed in 2025 (746,202 in the 2025 tables) and "Anterior_2014" grows by 360,359 on 2024: the year of issue of 2025 is not used, and nothing reads it |
+| `dgt/census/censo_conductores_<2023..2025>.txt` | 2023-2025 | pipe-delimited: province x sex x licence class x year of issue -> drivers. Classes are each driver's single highest class and sum to the number of drivers; the 2025 workbook's tables by class and year of issue count permits, a different question. 2025 is UTF-8 with a byte-order mark. Its year of issue has no 2025 category although its total counts the drivers first licensed in 2025 (746,202 in the 2025 tables) and "Anterior_2014" grows by 360,359 on 2024: the year of issue of 2025 is not used, and nothing reads it |
 | `dgt/census/censo_conductores_edad_<2023..2025>.txt` | 2023-2025 | province x sex x age band (15-17, 18-20, 21-24, then five-year bands to 70-74, "Más de 74", "Se desconoce") -> permits and licences by class, including `NUM_PERMISOS_B`. 2023 and 2024 are Latin-1, 2025 UTF-8 with a byte-order mark |
 | `dgt/census/censo_tablas_<2014..2023>.xlsx`, `dgt/census/censo_tablas_2025.xlsx` | 2014-2023, 2025 | published census tables; 2014-2023 include drivers by licence class x age band (plus men and women sheets), which are read for licence holders by age, and from the 2025 workbook only the province totals are read (sheet `P_6_1_1_10`). The class rows give the holders of a car licence (B or a class that requires it) by sex and age in two layouts: for 2015-2020 a row for each combination of classes held, the rows adding up to `TOTAL`, read for 2018 (`io_exposure.car_licence_holders_from_tables`); from 2021 one block of rows per permit group, so that the holders are the census total less the row `Sin permiso grupo B`, read for 2021-2023 (in 2023 the same holders aged 18 and over as the text file). The 2014 tables put some combinations together as `Otras`. The 2024 workbook holds only province tables, which nothing reads, so it is not kept |
 | `dgt/km_itv_2022/media_km_antiguedad_tipo_2022.xlsx` | 2022 | circulating fleet ("parque circulante": vehicles with an ITV, insurance, ownership-change, re-registration or fine record in the previous ten years) and mean annual km by vehicle type (7) and age band (5); multiplied, total vehicle-km by type. The means are the models' estimates for every vehicle (the 2022 report's table 11, "Valor Estimado"), not the version of that table in which observed inspection readings replace most of them. Heavy trucks and tractor units are one type |
@@ -850,8 +857,8 @@ file whose `ID` values all appear in the respondent file.
 
 | File (downloaded as) | Coverage | Content |
 |---|---|---|
-| `emef/<year>/emef_<year>_trips.csv` (`Microdades_OMC_Despl_EMEF<year>.csv` for 2014-2017, 2024 and 2025; `Microdades Ús públic_EMEF<year>_Desplaçaments.csv` for 2018-2023) | 2014-2025 | one row per trip on the reference day, keyed by respondent `ID` and trip order `ORDRE`; from 2025 also the straight-line distance itself (`DISTANCIA`, metres), which only checks the distance model (`emef_band_validation`) |
-| `emef/<year>/emef_<year>_persons.csv` (`..._Indivi_...` or `..._Individus.csv` for 2014-2017, 2021, 2022, 2024 and 2025; `..._Opinió.csv` for 2018-2020 and 2023) | 2014-2025 | one row per respondent, with sex, age group, residence and the weights `PESAIX` (expansion) and `PESMOS` (sample) |
+| `emef/<year>/emef_<year>_trips.csv` (`Microdades_OMC_Despl_EMEF<year>.csv` for 2014-2017, 2024 and 2025; `Microdades Ús públic_EMEF<year>_Desplaçaments.csv` for 2018-2023, 2021's with ` (1)` before the extension) | 2014-2025 | one row per trip on the reference day, keyed by respondent `ID` and trip order `ORDRE`; from 2025 also the straight-line distance itself (`DISTANCIA`, metres), which only checks the distance model (`emef_band_validation`) |
+| `emef/<year>/emef_<year>_persons.csv` (`..._Indivi_...` or `..._Individus.csv` for 2014-2017, 2021, 2022, 2024 and 2025, 2022's with ` (1)` before the extension; `..._Opinió.csv` for 2018-2020 and 2023) | 2014-2025 | one row per respondent, with sex, age group, residence and the weights `PESAIX` (expansion) and `PESMOS` (sample) |
 | `emef/<year>/emef_<year>_dictionary.xlsx` | one per year | variable list, record layout and value labels of both files |
 | `emef/2024/emef_2024_executive_summary.pdf` (`emef_2024_resum_executiu.pdf`, from recam.amb.cat) | 2024 | the executive summary: its technical sheet (sampling, calibration, the 2024 sample), the 2019-2024 universes (`emef/variables.py`), the published results the microdata reproduce (`emef/ingest.py`) and the published distance benchmarks the trip-distance estimates are checked against (`emef/distance.py`); `tests/test_emef.py` checks the typed values against it |
 | `emef/2025/emef_2025_executive_summary.pdf` (`EMEF_2025_Resum_Executiu.pdf`, from omc.cat) | 2025 | the executive summary (April 2026): its technical sheet (page 78: the 2025 sample and the fieldwork dates, 25 April to 30 June and 30 September to 18 November 2025 with re-calls, typed into `exposure_risk/coverage.py`) and the published results the microdata reproduce (`emef/ingest.py`: trips by sex and main mode, straight-line distances by band, car-driving frequency by area); `tests/test_emef.py` checks the sample and the published results against it, and `tests/test_exposure_risk.py` the fieldwork dates |
@@ -866,7 +873,7 @@ The public files merge 65-74 and 75 and over; no age group finer than 65 and ove
 | File | Coverage | Content |
 |---|---|---|
 | `edm2018_individuos.csv` | 2018 | every respondent: household and person id, sex, exact age, licence, activity, reference weekday (Monday-Thursday), reason for not travelling, person weight |
-| `edm2018_viajes_conductor.csv` | 2018 | every trip whose main mode is car driver (private, company or rental car), with its distance and trip weight |
+| `edm2018_viajes_conductor.csv` | 2018 | every trip whose main mode is car driver (private, company or rental car), with its distance, a straight line from origin to destination, and trip weight |
 
 Extracts of the CRTM's `EDM2018INDIVIDUOS.xlsx` and `EDM2018VIAJES.xlsx` written by
 `scripts/fetch_edm.py`.
@@ -917,10 +924,11 @@ are not extended with it (`factors.py`, `PROVISIONAL_SPEED_YEAR`).
   distance directly but on a network whose length changes as concessions expire. The Ministry's
   annual table 1.2.14 covers interurban kilometres only, without municipal roads, and splits them
   into heavy vehicles and the rest.
-- Distance driven by the driver's age for Spain as a whole. Two regional travel surveys measure it
-  from their microdata: the EMEF for the Barcelona area (working days, age groups ending at 65+)
-  and EDM2018 for Madrid (weekdays, exact age). MOVILIA counts trips and travel time, not
-  kilometres, and does not separate drivers from passengers.
+- Distance driven by the driver's age for Spain as a whole. It is estimated from the microdata of
+  two regional travel surveys: the EMEF for the Barcelona area (working days, age groups ending at
+  65+, distances in bands) and EDM2018 for Madrid (Monday to Thursday, exact age, straight-line
+  distances). MOVILIA counts trips and travel time, not kilometres, and does not separate drivers
+  from passengers.
 - Car-driving distance at 75 and over in the EMEF: the public files merge 65-74 and 75+.
 - Catalan crash records after 2023: the open file ends in 2023, and the Servei Català de Trànsit's
   yearbook for 2025 is a report whose PDF reserves all rights (see Providers).

@@ -8,17 +8,36 @@ and on the site. What each dataset may be used for and joined to is in
 Most of the study is descriptive analysis of official data. Each count of deaths or crashes is
 divided by a denominator that could contain it, and each analysis is compared with the other ways
 the same data could have been read. The regional crash records add a severity model, which is kept
-only because it was tested against a simple table. Every result comes from rows of the files in
-`data/raw/`. Studies published elsewhere may define a variable or a method but never supply an
-observation, a coefficient or an effect size. A few values come from documents that are not
-archived here: the road-to-straight-line distance ratio of driving trips (1.45) and the 2021
-distance benchmarks, from the EMEF 2021 distance report, which measured them on the same survey's
-trips; and the year DGT began counting 30-day deaths (2011). A few values are typed from documents
-archived in `data/raw`, and the tests check the EMEF's against them: Idescat's count of employed
-people aged 65 and over; the EMEF's yearly universes and samples, from Table 1 of the survey's
-technical document of May 2026; the EMEF 2024 and 2025 executive summaries' published figures, used
-to check the survey processing; and the 2025 fieldwork dates, which set the seasonal part of the
-kilometre-coverage ranges. Definitions such as the public-holiday calendars are typed too.
+only because it did better than a simple table on later records it had not seen.
+
+Rule 1 of the [data contract](DATA_CONTRACT.md) holds throughout. **The data define the analysis.**
+Every result comes from rows and columns of files under `data/raw`. External publications may define
+a variable or a method; they never supply an observation, a coefficient, a missing variable or a
+join.
+
+**One exception to this rule**, the figures of the EMEF 2021 distance report. The report is not
+archived here because its reuse rights are unresolved, so a reader has to check the figures against
+the publisher's copy: *Anàlisi de les distàncies i velocitats en la mobilitat a l'àmbit Sistema
+Integrat de Mobilitat Metropolitana de Barcelona (SIMMB)*, Institut d'Estudis Regionals i
+Metropolitans de Barcelona, October 2022 ([PDF on omc.cat][emef-2021-report], SHA-256
+`e07a445f50ba8c71fb9e871c00ae1bb12ff0c186b29c4bc45cfd5d8c77de738c`). Its mean distances of a driving
+trip, 12.9 km by road and 8.9 km in a straight line (Taula 1, p. 10), give the ratio of 1.45 that
+turns the survey's straight-line distances into road kilometres. It is a ratio of 2021 means applied
+to every edition. It sets the level of every kilometre taken from the survey: the share of DGT's
+kilometres that the survey's working days account for (`risk_coverage`) and the rates per kilometre
+inside Barcelona (`risk_barcelona_rates`) rest on it, and the ratios between ages hardly do. The two
+variants of the ranges that bound road distance by speed are set to the same 12.9 km mean. The
+report's other figures (Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the distance
+model.
+
+The other values typed in the code come from documents archived in `data/raw`, and the tests check
+them against those documents: Idescat's count of employed people aged 65 and over; the EMEF's yearly
+universes and samples, from Table 1 of the survey's technical document of May 2026; the EMEF 2024
+and 2025 executive summaries' published figures, which check the survey processing, and the 2024
+summary's distances, which check the distance model; and the 2025 fieldwork dates, which set the
+seasonal part of the kilometre-coverage ranges. Definitions are typed too: the public-holiday
+calendars that separate working days, and the year from which DGT has counted deaths within 30
+days, 2011.
 
 ## Units and records
 
@@ -36,7 +55,9 @@ kilometre-coverage ranges. Definitions such as the public-holiday calendars are 
 | Ministerio de Transportes, table 1.2.14 of the yearbook *Los transportes y las infraestructuras* | year, road type | 2004-2025 | measured interurban vehicle-kilometres |
 | Servei Català de Trànsit | crash with a death or serious injury | 2010-2023 | Catalonia |
 | Guàrdia Urbana | crash; person record | 2025 | Barcelona |
-| EMEF, EDM2018, MOVILIA | survey trips and respondents | 2006-2025 | car-driving kilometres by driver age |
+| EMEF (Barcelona area) | respondent; trip | 2014-2025 | car-driving kilometres by driver age (2023-2025 carried to Spain) |
+| EDM2018 (Madrid region) | respondent; trip | 2018 | a second profile by driver age, and the split of driving at 75 |
+| MOVILIA | published tables of trips | 2006, 2007 | the coverage of the kilometres and the ranges |
 
 The DGT crash microdata have no vehicle or person rows, so no national result is estimated at the
 driver, vehicle or victim level. Where the national pages speak of drivers, they use DGT's
@@ -62,8 +83,8 @@ tables it is drawn from.
 No summary is published until the crash microdata, the yearbook tables and the driver census agree
 with DGT's own totals (`validate.py`, enforced by `tests/test_validate.py`). The checks compare:
 
-- crashes, deaths, hospitalised and non-hospitalised people per year with the yearbook, on both the
-  30-day and the 24-hour definition, exactly;
+- crashes, deaths, hospitalised and non-hospitalised people per year with the yearbook at 30 days,
+  and deaths also at 24 hours, exactly;
 - each year's crashes and deaths by province and by month with that year's tables, 2020-2025,
   exactly;
 - deaths by means of transport and vehicles involved in the yearly tables with the microdata;
@@ -102,15 +123,20 @@ never combined. Provisional figures are not used.
 
 ## Definitions
 
-- **Injury crash**: at least one person killed or injured. **Fatal crash**: at least one death.
-- **Death**: within 30 days of the crash, DGT's definition from the yearbook. The 24-hour count,
-  which the microdata and the Catalan file use, is lower. The two are never mixed.
+- **Injury crash**: a crash on a public road in which at least one person is killed or injured. In
+  DGT's definition an injured person who was not in hospital for more than 24 hours counts only if
+  the health services attended them. **Fatal crash**: at least one death.
+- **Death**: within 30 days of the crash, DGT's definition from the yearbook. The Catalan file
+  counts deaths within 24 hours, which are fewer. DGT's microdata carry both counts: every result
+  from them counts deaths at 30 days, and their 24-hour columns are read only to compare them with
+  the Catalan and Barcelona files and to check their totals, recording and coding. The two are never
+  mixed.
 - **Hospital admission**: a person injured in a crash whom the police records count as admitted
   to hospital for more than 24 hours, counted at 30 days (DGT's *heridos hospitalizados*). It is
   not the seriously injured casualty of DGT's MAIS3+ definition, a person whose most severe injury
   scores 3 or more on the Abbreviated Injury Scale, which DGT derives from the diagnoses in the
-  hospital discharge records
-  ([DGT, *Las principales cifras de la siniestralidad vial 2025*, section 6.1](https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Principales_Cifras_Siniestralidad/INF_ANUAL_2025_v2_FINAL.pdf)).
+  hospital discharge records ([DGT, *Las principales cifras de la siniestralidad vial 2025*, section
+  6.1][dgt-2025-figures]).
   The study uses the police count only and takes no figure from the MAIS3+ series.
 - **Serious crash**: at least one death or one person admitted to hospital for more than 24 hours.
 - **Zone**: interurban road, or urban street and crossing. **Road group**: motorway, dual
@@ -160,9 +186,11 @@ deadly they are once they happen (severity).
 - Trends use quasi-Poisson models. The dispersion is estimated from year-to-year scatter and floored
   at 1, so a series that scatters less than chance does not get an interval narrower than Poisson
   noise.
-- Shares of a known total, such as the speed share among drivers whose status is known and the
-  fatal share in the crash explorer, carry a Wilson interval. Shares taken entirely within one
-  source's own counts are population counts and carry no interval.
+- The fatal share of a group of Catalan crashes, the share of people seriously hurt in Barcelona and
+  the fatal share in the crash explorer carry a 95% Wilson interval. The shares of a year's crashes
+  or drivers with a factor or an infraction recorded are DGT's full counts and are printed without
+  one; the trend of a factor's share within a run of comparable years has its own
+  (`factor_trends`).
 - Involvement per kilometre by driver age uses survey-based kilometres. Its interval comes from
   bootstrap replicates of both surveys (EMEF respondents within strata, Madrid households) crossed
   with draws of the crash counts. As the interval of an average of two surveys it is narrower than
@@ -170,6 +198,10 @@ deadly they are once they happen (severity).
   surveys' replicates are paired one to one for 18-29, 30-44 and 65 and over; for 65-74 and 75 and
   over, whose split at 75 also comes from the Madrid survey, every replicate of one survey is
   crossed with every replicate of the other.
+- The ends of these intervals would move with another set of replicates. Each carries a Monte Carlo
+  standard error, from 200 resamples of the replicates (a pigeonhole bootstrap where the two surveys
+  are crossed; the `mc_se` columns). An end is read as lying above or below 1 only when it stands at
+  least three such errors from 1; otherwise the interval is said to reach 1.
 - A sampling interval is not a range across assumptions. Where the denominator rests on a choice
   (how far older drivers drive, how the survey regions stand for Spain), the results carry a range
   across the alternatives beside the interval, and the text reports the range.
@@ -284,43 +316,57 @@ use the census. Involvement per kilometre needs kilometres by driver age, which 
 gives. They are estimated by sharing out DGT's national car-kilometre total with the average of two
 working-day age profiles of car-driving distance, the EMEF survey's (Barcelona area, 2023-2025) and
 the Madrid survey's (2018), after splitting the EMEF's 65-and-over kilometres at 75 with the Madrid
-survey's ratio. The ranges replace that choice with each survey alone, parts of the Barcelona area
-or a transfer per licence holder; give the kilometres the surveys do not cover other age mixes (the
-EMEF's weekend stays, MOVILIA 2006's weekend trips and MOVILIA 2007's long journeys); split the
-65-and-over kilometres at 75 in other ways; and place the drivers of unrecorded age in one group. A
-working-day comparison inside Barcelona is separate evidence about a different population and cannot
-confirm or bound the national ratios. The estimates, their bootstrap intervals and the ranges across
-assumptions are described in
-[`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md). The one table of ranges is
-`risk_national_ranges.csv`. A range leaves out each alternative's own sampling error; by one rule
-for every age group, where that of the profile giving the end nearest 1 takes the end to 1, the
-direction is read as only suggested.
-Rates by sex are per holder of a car (B) licence for car drivers and per
-holder of a licence of any class for all motor-vehicle drivers; men are compared with women both
-crude and at equal age (Mantel-Haenszel over age bands). Per kilometre, the survey's kilometres are
-split by sex, and the range for men against women varies only the regional profile. Deaths once
-involved by age are also compared between drivers of the same sex.
+survey's ratio. The two surveys measure driving differently. The EMEF's kilometres are road
+kilometres of every trip with a stage as car driver, half the trip where it used another vehicle
+too. Madrid's are the straight-line distances of trips, from Monday to Thursday, whose main mode is
+car driving. Each profile is divided by its own total before the two are averaged, so the
+difference of scale cancels; the difference in which trips count does not.
+
+The ranges replace that average with each survey alone, with one part of the province of Barcelona
+alone, or with one or both surveys carried per licence holder; give the kilometres the surveys do
+not cover other age mixes (the EMEF's weekend stays, MOVILIA 2006's weekend trips and MOVILIA 2007's
+long journeys); and split the 65-and-over kilometres at 75 in other ways. These three choices are
+tried in every combination. Two more are tried one at a time around the central estimate: the EMEF's
+trip distances treated in other ways (`emef/exposure.py`, `trip_km_variants`: trips without a
+distance band bounded at another speed, with their durations capped, unbounded or left out; the car
+stage of a trip with another vehicle counted as nothing or in full; fixed midpoints of the bands;
+and a road distance bounded by speed), and all the drivers of unrecorded age placed in one group.
+The kilometres the surveys do not cover are weighted as at the setting of `risk_coverage` that
+explains least. That setting gives the part no source explains its largest share, 27% of DGT's car
+kilometres, and the weekends and public holidays 15%, against 31% at the setting that explains most.
+
+A working-day comparison inside Barcelona is separate evidence about a different population and
+cannot confirm or bound the national ratios. The estimates, their bootstrap intervals and the ranges
+across assumptions are described in [`DRIVER_AGE_EXPOSURE.md`](DRIVER_AGE_EXPOSURE.md). The one
+table of ranges is `risk_national_ranges.csv`. A range leaves out each alternative's own sampling
+error; by one rule for every age group, where that of the profile giving the end nearest 1 takes the
+end to 1, the direction is read as only suggested. Rates by sex are per holder of a car (B) licence
+for car drivers and per holder of a licence of any class for all motor-vehicle drivers; men are
+compared with women both crude and at equal age (Mantel-Haenszel over age bands). Per kilometre, the
+survey's kilometres are split by sex, and the range for men against women varies only the regional
+profile. Deaths once involved by age are also compared between drivers of the same sex.
 
 **Vehicles** ([Vehicles](https://rahv-fb.github.io/dgt-stats/vehicles.html), `vehicles.py`). A 2022
-cross-section. Vehicles involved in injury and fatal crashes by type are divided by vehicle-kilometres
-from DGT's ITV estimates, for six groups: motorcycles, mopeds, cars, vans with light trucks, heavy
-trucks and buses. Rates are per billion vehicle-kilometres, with exact Poisson intervals.
-Kilometres by vehicle type exist for all roads only, so every rate covers all roads. The kilometres
-describe a normal year imputed from inspection readings, not 2022 travel. To show how far 2022
-stands for other years, each type's ratio to cars is also computed from the crash counts of every
-year from 2020 to 2025 set against the 2022 fleet and kilometres (`q6_ratios_by_year.csv`), which
-assumes that each type's share of travel did not change. Each year DGT estimated the kilometres for
-is also set against its own: the vehicle-kilometres by type of every exercise in table 5 of DGT's
-latest release, each year marked by its exercise's method (`q6_ratios_by_exercise.csv`). A year is
-set against 2022 only if DGT estimated it by the 2022 approach. That leaves 2023, whose exercise
-refitted the models with some variables changed ([`data_sources.md`](data_sources.md)); it is set
-against 2022 as the ratio of the two years' ratios, and the 2024 and 2025 rows are shown on their
-own. The ratios carry log-normal intervals. Over the years together, and for the change from 2022 to
-2023, the interval is widened by the square root of the Pearson dispersion of the counts across
-2020-2025 on the 2022 kilometres, floored at 1, and uses Student's t on the dispersion's degrees of
-freedom, the number of years less one, so that a change between years is read against the ratio's
-ordinary variation from year to year. These intervals treat each vehicle as independent, although
-several vehicles of one type can be in the same crash, so they understate the uncertainty.
+cross-section. Vehicles involved in injury and fatal crashes by type are divided by
+vehicle-kilometres from DGT's ITV estimates, for six groups: motorcycles, mopeds, cars, vans with
+light trucks, heavy trucks and buses. Rates are per billion vehicle-kilometres, with exact Poisson
+intervals. Kilometres by vehicle type exist for all roads only, so every rate covers all roads. The
+kilometres describe a normal year imputed from inspection readings, not 2022 travel. To show how far
+2022 stands for other years, each type's ratio to cars is also computed from the crash counts of
+every year from 2020 to 2025 set against the 2022 fleet and kilometres (`q6_ratios_by_year.csv`),
+which assumes that each type's share of travel did not change. Each year DGT estimated the
+kilometres for is also set against its own: the vehicle-kilometres by type of every exercise in
+table 5 of DGT's latest release, each year marked by its exercise's method
+(`q6_ratios_by_exercise.csv`). A year is set against 2022 only if DGT estimated it by the 2022
+approach. That leaves 2023, whose exercise refitted the models with some variables changed
+([`data_sources.md`](data_sources.md)); it is set against 2022 as the ratio of the two years'
+ratios, and the 2024 and 2025 rows are shown on their own. The ratios carry log-normal intervals.
+Over the years together, and for the change from 2022 to 2023, the interval is widened by the square
+root of the Pearson dispersion of the counts across 2020-2025 on the 2022 kilometres, floored at 1,
+and uses Student's t on the dispersion's degrees of freedom, the number of years less one, so that a
+change between years is read against the ratio's ordinary variation from year to year. These
+intervals treat each vehicle as independent, although several vehicles of one type can be in the
+same crash, so they understate the uncertainty.
 
 **Speed and other recorded factors** ([factors](https://rahv-fb.github.io/dgt-stats/factors.html),
 `factors.py`, `speed.py`). From DGT's speed-factor report and yearly tables: the share of crashes
@@ -390,9 +436,10 @@ where the dependence is: the regressions do not read lighting, surface or alignm
 records, nor the weather. The weather records the same wet conditions as the surface, and read
 without it would carry the surface's share of the association in those records alone; its own
 recording is less clearly tied to the outcome. Rain is 0.61 times as common among those records'
-crashes with such an outcome as among the others, against 0.80 in the rest of Spain; three of the
-four provinces lie within the range of the other provinces and Lleida below it, all four below their
-median. Every Catalan crash takes one level, "not read", in the four fields; it is the same for each
+crashes with such an outcome as among the others, against 0.80 in the rest of Spain. Among the
+provinces with at least 10 crashes in rain with such an outcome, three of the four Catalan ones lie
+within the range of the others and Lleida below it, all four below their median. Every Catalan
+crash takes one level, "not read", in the four fields; it is the same for each
 of them, so it carries no information about which were fatal. The location contrasts are also fitted
 with alignment left out, with a term for each province, with the other missing-value levels folded
 into their reference, without the Catalan crashes, and with the four fields read as recorded, which
@@ -447,28 +494,33 @@ less often than the others, mostly because deaths are more common on interurban 
 are recorded more fully. Those levels are fitted and reported but never read as an effect. These are
 associations, not a prediction tool: the national microdata hold no driver, vehicle or speed fields.
 
+The way the locations are read changed with the 2025 update. Before it, a location's log odds ratio
+was the sum of its zone's term and its road type's. The refit with one factor took its place because
+those two terms are estimated from other locations' crashes as well. `q3_location_contrasts` still
+gives the earlier reading beside the present one, as `odds_ratio_terms`.
+
 **Catalonia and Barcelona** ([Catalonia](https://rahv-fb.github.io/dgt-stats/catalonia.html),
 [Barcelona](https://rahv-fb.github.io/dgt-stats/barcelona.html), `microdata/`,
 `scripts/microdata.py`). The Catalan file holds crashes with a death or serious injury, so it
 supports the frequency of serious crashes and severity among them, never the chance of a crash. Its
-fatal counts equal DGT's 24-hour counts province by province and year (2016-2023), so its severity is
-read on the 24-hour definition. The Barcelona files are six tables sharing a case number; they
+fatal counts equal DGT's 24-hour counts province by province and year (2016-2023), so its severity
+is read on the 24-hour definition. The Barcelona files are six tables sharing a case number; they
 meet DGT's records of the city only in monthly totals, each source under its own definitions
-(`bcn_vs_dgt_month`), which are close over the year but not in every month. The two cause tables
-are aggregated to one row per crash before any join, and the vehicle table, which has no vehicle
-key, is only counted. Each table is read from a fixed file named in
-`microdata/sources.py` and listed with its checksum in the manifest, and on reading only the
-column names are normalised. Cleaning rules that interpret a value (blank Barcelona counts are
-zeros, the Catalan speed field is a code where the generic limit applies) are checked on every
-build. The Catalan file codes motorways and dual carriageways as
-such almost only in 2013-2015 and nearly every crash on the same roads as a crash on a conventional
-road in the other years (`cat_road_type_by_year`, which sets DGT's coding of the same crashes beside
-the file's, and `cat_road_type_by_road`). Road types are therefore compared only within 2013-2015,
-and the zone, which the break does not touch, over every year. Neither source has a measure of
-travel, so both describe severity among recorded crashes.
+(`bcn_vs_dgt_month`), which are close over the year but not in every month. The two cause tables are
+aggregated to one row per crash before any join, and the vehicle table, which has no vehicle key, is
+only counted. Each table is read from a fixed file named in `microdata/sources.py` and listed with
+its checksum in the manifest, and on reading only the column names are normalised. Cleaning rules
+that interpret a value (blank Barcelona counts are zeros, the Catalan speed field is a code where
+the generic limit applies) are checked on every build. The Catalan file codes motorways and dual
+carriageways as such almost only in 2013-2015 and nearly every crash on the same roads as a crash on
+a conventional road in the other years (`cat_road_type_by_year`, which sets DGT's coding of the same
+crashes beside the file's, and `cat_road_type_by_road`). Road types are therefore compared only
+within 2013-2015, and the zone, which the break does not touch, over every year. Neither source has
+a measure of travel, so both describe severity among recorded crashes.
 
-**The Catalan severity model** ([model page](https://rahv-fb.github.io/dgt-stats/severity-models.html),
-`severity_model.py`, `scripts/severity_model.py`; described in [`SEVERITY_MODEL.md`](SEVERITY_MODEL.md)).
+**The Catalan severity model**
+([model page](https://rahv-fb.github.io/dgt-stats/severity-models.html), `severity_model.py`,
+`scripts/severity_model.py`; described in [`SEVERITY_MODEL.md`](SEVERITY_MODEL.md)).
 A penalised logistic model of whether a Catalan severe crash was fatal. It is evaluated by nested
 rolling origin: each year's penalty and specification are chosen on earlier years only. It is
 compared on unseen later years with a simple table of outcome shares by crash type and place, and
@@ -481,14 +533,16 @@ tested outside Catalonia.
 The pipeline, in order, is in the [README](../README.md#reproduce). It uses Python 3.11 and the
 versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
 
-- Raw inputs are immutable and manifested. Staging, processed and feature layers are rebuilt from
-  them.
+- Raw inputs are immutable and manifested. The staging, processed and feature layers are built from
+  them. `ingest.py`, `build_tables.py` and `microdata.py` skip work whose output already exists, so
+  after a change to a reader or a raw file run them with `--force`.
 - All logic is in `src/dgt_stats/` and `scripts/`. There are no notebooks.
 - The fitted models run with a single BLAS thread (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`,
-  `MKL_NUM_THREADS=1`) so that their coefficients agree to the digits written. Seeds are fixed in the
-  modules that draw random numbers (the severity model, the survey bootstraps). Result tables are
-  written with a fixed number of significant digits so that last-bit differences between library
-  versions do not reach the committed files.
+  `MKL_NUM_THREADS=1`), which fixes the order in which numbers are added up: one machine then writes
+  the same tables every time, though processors can still differ in the last digits of a fit. Seeds
+  are fixed in the modules that draw random numbers (the severity model, the survey bootstraps).
+  Result tables are written with a fixed number of significant digits, which keeps most last-bit
+  differences between library versions out of the committed files.
 - CI rebuilds every table and figure from the raw files. In a table a number written whole in both
   copies must match exactly, and a number in a column of whole numbers (counts, years, codes) may
   not gain a fraction larger than a millionth, the size of rounding noise at zero. Every other
@@ -498,11 +552,15 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   that also holds fractions is held to the same tolerance. A figure must print exactly the same
   labels, numbers and titles, and draw the same elements, each within a point of where the committed
   copy has it. In a separate job CI builds the site and `FINDINGS.md` from the committed tables and
-  requires both to match the committed copies byte for byte. No step writes the hand-written
-  documents, and nothing checks them against the code.
-- `pytest` runs the reconciliation, the data-contract, analysis and site tests. `pytest -m slow`
-  checks every raw file against its checksum in `data/raw/manifest.csv`; CI runs it before the
-  pipeline. In CI a test that skips because a layer or table is missing fails instead
+  requires both to match the committed copies byte for byte.
+- No step writes the hand-written documents. `tests/test_docs.py` checks the README's questions
+  against `FINDINGS.md`, the quotations of rule 1 and of the EMEF 2021 report, the page names, and
+  the numbers of these documents that a committed table or a constant of the code holds, where the
+  comparison is cheap. A few other tests pin single statements. Nothing else checks the documents'
+  sentences against the code.
+- `pytest` runs the reconciliation, the data-contract, analysis, document and site tests.
+  `pytest -m slow` checks every raw file against its checksum in `data/raw/manifest.csv`; CI does so
+  before the pipeline. In CI a test that skips because a layer or table is missing fails instead
   (`REQUIRE_DATA`).
 - Numbers on the site and in `FINDINGS.md` are computed from the committed tables, apart from the
   coverage years and file dates the site reads from the tracked raw files. Checks in the page
@@ -524,8 +582,9 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   DGT says the 2024 one used a different method, which changed some values, and the 2025 one follows
   that method but fits its models to the 2025 inspections, with other variables in the model of
   every vehicle type but cars, whose model keeps the 2024 variables (a refit). They are not one
-  series: only 2022 to 2023 compares estimates made by the same approach
-  ([`data_sources.md`](data_sources.md)). Kilometres by driver age are estimated from regional
+  series: only 2022 and 2023 compare estimates made by one approach, and the 2023 exercise refitted
+  the models with some variables changed ([`data_sources.md`](data_sources.md)).
+  Kilometres by driver age are estimated from regional
   travel surveys and carried to Spain, and the public EMEF files stop at 65 and over. Rates per
   kilometre also take distance as the measure of exposure; time behind the wheel is an alternative,
   and in one insurer's telematics records models of at-fault crash frequency performed better with
@@ -533,3 +592,6 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   available ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).
 - The regional crash records have no measure of travel. The Catalan file holds only serious crashes.
 - No record is linked across sources.
+
+[dgt-2025-figures]: https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Principales_Cifras_Siniestralidad/INF_ANUAL_2025_v2_FINAL.pdf
+[emef-2021-report]: https://www.omc.cat/documents/662112/1025112/Informe_Dist%C3%A0ncies_EMEF21_octubre22.pdf/970a54c7-f15c-4c87-ae10-7716b3802bb0

@@ -1223,7 +1223,9 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
         ("75+", split.loc["75+", "ratio_to_45_64"]),
     ):
         assert involved.loc[group, "range_min"] <= value <= involved.loc[group, "range_max"]
-    exposure_doc = (PROJECT_ROOT / "docs" / "DRIVER_AGE_EXPOSURE.md").read_text(encoding="utf-8")
+    exposure_doc = " ".join(
+        (PROJECT_ROOT / "docs" / "DRIVER_AGE_EXPOSURE.md").read_text(encoding="utf-8").split()
+    )
     assert "the published estimates used the Barcelona-area profile alone" in exposure_doc
     assert "Earlier versions of this site" not in per_km
     # Men and women: what the range covers and which way the metropolitan surveys lean; car
@@ -1270,9 +1272,7 @@ def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> 
     # documentation.
     others = ("two", "three", "four", "five", "six")[len(national.SPLITS) - 3]
     assert f"{others.capitalize()} other splits are tried in the range." in section
-    assert f"{others.capitalize()} other splits are tried (`risk_older_split`)" in " ".join(
-        exposure_doc.split()
-    )
+    assert f"{others.capitalize()} other splits are tried (`risk_older_split`)" in exposure_doc
     assert "come out more often involved per kilometre" not in section
     assert "conditional estimate" in section
     assert (
