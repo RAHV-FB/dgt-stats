@@ -19,7 +19,7 @@ tables.
 ## Research questions and conclusions
 
 The questions are those of [`docs/FINDINGS.md`](docs/FINDINGS.md), in its order. No answer is
-causal. The national data reconcile with DGT's published totals.
+causal. The national data reconcile with DGT's published totals, nearly all exactly (question 11).
 
 1. **How have road deaths changed since 1993?** They fell steeply until 2013 and, outside the
    pandemic years, have not been lower since; a rise is not statistically clear. A post-pandemic

@@ -917,6 +917,11 @@ SEASONS: list[Case] = [
     # The measures of traffic disagree about February, July and August.
     (
         seasons._facts,
+        [_index(8, "toll_intensity", 125.0)],
+        "road fuel sold peaks in July, petrol and toll traffic in August",
+    ),
+    (
+        seasons._facts,
         [_index(2, "toll_intensity", 100.0)],
         "February's shortfall per tonne: barely there against petrol, gone against toll",
     ),
@@ -950,7 +955,13 @@ SEASONS: list[Case] = [
         [_index(7, "toll_intensity", 120.0)],
         "deaths above toll traffic in neither summer month",
     ),
-    # Whether deaths per kilometre fell in the lockdown cannot be told, on any baseline.
+    # What a tonne of fuel stood for changed in the lockdown, and whether deaths per kilometre
+    # fell cannot be told, on any baseline.
+    (
+        seasons._facts,
+        [set_rows("season_lockdown", {"month": 4}, "diesel_tonnes_change", -0.7)],
+        "diesel fell less than road fuel, and road fuel less than petrol, in April",
+    ),
     (
         seasons._facts,
         [

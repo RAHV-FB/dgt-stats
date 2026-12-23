@@ -277,11 +277,9 @@ def _seasons() -> list[str]:
     # Every claim of this section is one of the page's, whose checks stop the build first. The
     # answer, and the months of both rates: "per day the months whose intervals lie above the
     # average month are July, August and September, as per tonne of fuel". The lockdown: "deaths per
-    # tonne fell in the April lockdown, with no change in the interval", "diesel fell less than
-    # road fuel, and road fuel less than petrol, in April". The limit: "road fuel sold peaks in
-    # July, petrol and toll traffic in August", "petrol sold and toll traffic disagree about
-    # August, toll traffic alone about July", "another measure disagrees about each month that does
-    # not keep its side, also per day".
+    # tonne fell in the April lockdown, with no change in the interval". The limit: "petrol sold and
+    # toll traffic disagree about August, toll traffic alone about July", "another measure disagrees
+    # about each month that does not keep its side, also per day".
 
     def ratios(*rows: pd.Series) -> str:
         """Months against the average month, each with its interval: '1.11 (1.06–1.17) and …'."""
@@ -306,9 +304,7 @@ def _seasons() -> list[str]:
             f"Against the Aprils of {f.baseline}, deaths fell {_fmt_pct(-f.deaths_fall, 0)} and "
             f"road fuel sold {_fmt_pct(-f.fuel_fall, 0)}, deaths per tonne "
             f"{_fmt_pct(-f.per_tonne, 0)} ({_signed(f.per_tonne_low, 0)} to "
-            f"{_signed(f.per_tonne_high, 0)}). Diesel, nearly all lorries' fuel, fell "
-            f"{_fmt_pct(-f.diesel_fall, 0)} and petrol {_fmt_pct(-f.petrol_fall, 0)}, changing "
-            "what a tonne stood for.",
+            f"{_signed(f.per_tonne_high, 0)}).",
         ),
     ]
     return _section(
@@ -316,10 +312,9 @@ def _seasons() -> list[str]:
         "When in the year are deaths highest?",
         f"In {summer}.",
         claims,
-        "road fuel sold, not kilometres driven, is the only monthly stand-in for traffic that "
-        "covers all roads; petrol sold and toll-motorway traffic, peaking in August, disagree "
-        "with it about August, and toll-motorway traffic about July, so whether summer is riskier "
-        "per kilometre is unknown.",
+        "road fuel sold is not kilometres driven. Petrol sold disagrees with it about August, "
+        "toll-motorway traffic about July and August, so whether summer is riskier per kilometre is "
+        "unknown.",
     )
 
 
@@ -501,6 +496,7 @@ def _vehicles() -> list[str]:
     # The one later year whose kilometres DGT estimated by the approach of the year compared.
     (later,) = f.later
     bike_later = f.bike_own.loc[later]
+    per_vehicle = f.rates.fatal_involvement_per_100k_vehicles.map(_times)
     # The page's checks behind the other claims. Motorcycles: "motorcycles lead per kilometre,
     # clear of every other type's interval", "motorcycles are in fatal crashes far more often per
     # kilometre than cars in every year" (and so over the years together, whose ratio is the mean
@@ -509,8 +505,8 @@ def _vehicles() -> list[str]:
     # be told from the year compared here's". Heavy trucks: "the heavy truck's excess is severity,
     # by a wide margin", "the heavy truck's fatal share against a car's is highest in the year
     # compared here and still a severity excess over the years", "most deaths in heavy-truck fatal
-    # crashes are outside the truck". The answer: "buses and heavy trucks lead per vehicle, and
-    # each ranks lower per kilometre". The limit: "on the kilometres of the exercises made by
+    # crashes are outside the truck". Per vehicle, and the answer: "buses and heavy trucks lead per
+    # vehicle, and each ranks lower per kilometre". The limit: "on the kilometres of the exercises made by
     # another method, motorcycles' ratio to cars is lower than in the year compared here, and still
     # far above one".
     _require(
@@ -529,7 +525,9 @@ def _vehicles() -> list[str]:
             "mostly because they are in more crashes; "
             f"{_times(bike_pooled)} over {years} on the same kilometres, "
             f"{_times(bike_later.ratio_per_bn_km)} in {later} on {later}'s (same approach, some "
-            "variables changed).",
+            f"variables changed). Per 100,000 vehicles in {f.year}, buses were in "
+            f"{per_vehicle['bus']}, heavy trucks {per_vehicle['heavy_truck']}, motorcycles "
+            f"{per_vehicle['motorcycle']}, cars {per_vehicle['car']}.",
         ),
         _claim(
             "Moderate",
@@ -620,6 +618,13 @@ def _circumstances() -> list[str]:
     f = severity._facts()
     place, street = f.conventional, f.head_on_street
     alternatives = f.other_conventional
+    dark, rain = f.fatal.loc[("lighting", "dark, no lighting")], f.fatal.loc[("weather", "rain")]
+    # The recorded conditions of light and weather, without their reference levels and the levels
+    # that stand for a field left unread or unrecorded.
+    conditions = f.fatal.loc[["lighting", "weather"]]
+    conditions = conditions[
+        ~conditions.is_reference.astype(bool) & ~conditions.is_nuisance.astype(bool)
+    ]
     # The page's checks behind the other claims: "the two largest odds ratios are a head-on
     # collision and a pedestrian struck", "no other single term outside zone and road type comes
     # close", "every interurban road type goes with higher odds than an urban street", "besides
@@ -636,6 +641,11 @@ def _circumstances() -> list[str]:
             "outcome out of the predictors": float(alternatives.or_low.min()) > 1,
             "a head-on collision raises the odds on urban streets alone too": float(street.or_low)
             > 1,
+            "every light and weather condition's interval ends nearer 1 than those of the crash "
+            "types and the road named begin": max(
+                float(conditions.or_high.max()), 1 / float(conditions.or_low.min())
+            )
+            < min(float(row.or_low) for row in (f.pedestrian, f.head_on, street, place)),
         },
     )
     claims = [
@@ -652,7 +662,10 @@ def _circumstances() -> list[str]:
             f"{_times(place.odds_ratio)} times an urban street's odds "
             f"({_ci(place.or_low, place.or_high)}), and "
             f"{_times(alternatives.odds_ratio.min())} to {_times(alternatives.odds_ratio.max())} "
-            "in the other fits that keep the outcome out of the predictors.",
+            "in the other fits that keep the outcome out of the predictors. The odds differ less by "
+            f"light and weather: {_times(dark.odds_ratio)} times in unlit darkness "
+            f"({_ci(dark.or_low, dark.or_high)}), {_times(rain.odds_ratio)} in rain "
+            f"({_ci(rain.or_low, rain.or_high)}).",
         ),
     ]
     return _section(
@@ -836,8 +849,8 @@ def render() -> str:
         f"{int(yearbook.max())}, police crash records for Catalonia ({int(catalonia.min())}–"
         f"{int(catalonia.max())}) and Barcelona ({barcelona}), and the kilometres driven by "
         "drivers of each age. Every result is descriptive or an association in recorded data, "
-        f"not a causal effect. The full evidence is on the [site]({SITE_URL}/); definitions and "
-        f"checks are in the [methodology]({SITE_URL}/data.html). "
+        "not a causal effect. The full evidence, definitions and checks are on the "
+        f"[site]({SITE_URL}/). "
         "Strength: **Strong** is counted, or an interval far from no effect that survives the "
         "checks. **Moderate** is clear on the central assumptions, open to a stated alternative. "
         "**Weak** is suggestive. **Not established**: the data cannot tell. Unnamed bracketed "

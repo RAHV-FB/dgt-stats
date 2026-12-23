@@ -322,6 +322,12 @@ OWN: list[Case] = [
         "a head-on collision raises the odds on urban streets alone too",
     ),
     (
+        findings._circumstances,
+        [_odds("rain", "or_low", 0.3, "weather")],
+        "every light and weather condition's interval ends nearer 1 than those of the crash types "
+        "and the road named begin",
+    ),
+    (
         findings._data,
         [("validation", lambda table: table.assign(passed=table.index > 0))],
         "every check passes",
@@ -487,16 +493,6 @@ LEFT_TO_THE_PAGE: list[Case] = [
         findings._seasons,
         [_april("deaths_per_road_fuel_tonnes_change_high", -0.01)],
         "deaths per tonne fell in the April lockdown, with no change in the interval",
-    ),
-    (
-        findings._seasons,
-        [_april("diesel_tonnes_change", -0.7)],
-        "diesel fell less than road fuel, and road fuel less than petrol, in April",
-    ),
-    (
-        findings._seasons,
-        [_month(8, "toll_intensity", 125.0)],
-        "road fuel sold peaks in July, petrol and toll traffic in August",
     ),
     (
         findings._seasons,

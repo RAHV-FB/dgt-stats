@@ -2506,8 +2506,11 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     # in the lockdown is not established.
     document = " ".join((PROJECT_ROOT / "docs" / "FINDINGS.md").read_text(encoding="utf-8").split())
     assert "only traffic series available by month" not in document
-    assert "the only monthly stand-in for traffic that covers all roads" in document
-    assert "disagree with it about August, and toll-motorway traffic about July" in document
+    assert (
+        "Main limit: road fuel sold is not kilometres driven. Petrol sold disagrees with it about "
+        "August, toll-motorway traffic about July and August, so whether summer is riskier per "
+        "kilometre is unknown."
+    ) in document
     assert "**Not established.** A fall in deaths per unit of traffic in the April 2020" in document
 
 

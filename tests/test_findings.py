@@ -329,6 +329,17 @@ def test_the_vehicles_section_says_how_the_later_kilometres_were_estimated() -> 
         f"on those of {years}, made by another method, the motorcycles' ratio in those years is "
         f"{ratios}."
     ) in limit
+    # The answer names the types that lead per vehicle on the road, and a claim with its strength
+    # gives their rates.
+    assert "per vehicle on the road, buses and heavy trucks. - **Strong.** Per kilometre" in section
+    per_vehicle = f.rates.fatal_involvement_per_100k_vehicles
+    assert per_vehicle.nlargest(2).index.tolist() == ["bus", "heavy_truck"]
+    strong = section[section.index("**Strong.**") : section.index("**Moderate.**")]
+    assert strong.endswith(
+        f"Per 100,000 vehicles in {f.year}, buses were in {per_vehicle.bus:.1f}, heavy trucks "
+        f"{per_vehicle.heavy_truck:.1f}, motorcycles {per_vehicle.motorcycle:.1f}, cars "
+        f"{per_vehicle.car:.1f}. - "
+    )
     # The heavy trucks' ratios are those of the year compared; the pooled ones are named as such.
     assert (
         f"**Moderate.** In {f.year}, per kilometre, heavy trucks had {f.truck_crashes:.2f} times "
@@ -353,6 +364,18 @@ def test_the_severity_sections_word_ratios_as_associations() -> None:
         f"({f.pedestrian.or_low:.1f}–{f.pedestrian.or_high:.1f}) and a head-on collision "
         f"{f.head_on.odds_ratio:.1f} ({f.head_on.or_low:.1f}–{f.head_on.or_high:.1f}), averages "
         "weighted towards interurban roads"
+    ) in section
+    # The answer sets the kind of crash and the place against the weather and the light, and the
+    # claim gives the odds ratios of both, each with its interval.
+    assert "The kind of crash and where it happens, much more than the weather or the light." in (
+        section
+    )
+    odds = f.fatal
+    dark, rain = odds.loc[("lighting", "dark, no lighting")], odds.loc[("weather", "rain")]
+    assert (
+        f"The odds differ less by light and weather: {dark.odds_ratio:.1f} times in unlit darkness "
+        f"({dark.or_low:.1f}–{dark.or_high:.1f}), {rain.odds_ratio:.1f} in rain "
+        f"({rain.or_low:.1f}–{rain.or_high:.1f})."
     ) in section
     # The second ratio is that of a heavy vehicle too, against the same collision between two
     # cars, and its range covers every other fit the page gives.
