@@ -299,8 +299,9 @@ aged 45-64 make more of their city driving on crossing trips, so counting none o
 gives the older drivers the lowest ratio and, on the three editions pooled, neither extreme gives
 the highest. The methodology page tabulates the two extremes and the middle version and gives the
 other two in its text. The intervals treat respondents as independent although the survey samples
-them in clusters, so they are probably too narrow, and the inside-city kilometres of the youngest
-group rest on few respondents (`respondents_with_km`).
+them in clusters, so they are probably too narrow, and at 18-29 the version that counts only trips
+inside the city rests on few respondents: 54, against 286 in each of the others
+(`respondents_with_km`).
 
 The crashes include drivers whose kilometres the survey does not count, mostly of working age, so
 the older drivers' ratio is more likely biased down than up. Two variants of the count, each applied

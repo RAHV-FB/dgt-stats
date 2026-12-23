@@ -791,7 +791,7 @@ def _facts() -> SimpleNamespace:
     )
     _check(
         young_respondents < 100,
-        "the inside-city kilometres at 18-29 rest on few survey respondents",
+        "the inside-city version of Barcelona's kilometres rests at 18-29 on few respondents",
     )
     # The trip motive the police recorded, and the two other counts.
     by_age = city[city.denominator == city_design.VERSIONS[0]].set_index("age4")
@@ -836,7 +836,7 @@ def _facts() -> SimpleNamespace:
         "ratio in Barcelona under every version of the kilometres",
     )
     # The latest edition alone, the crashes' year, as a sensitivity: a third of the sample, so
-    # the inside-city kilometres at 18-29 fall below the survey's minimum and are left empty.
+    # the inside-city version at 18-29 falls below the survey's minimum and is left empty.
     latest = read_table("risk_barcelona_latest_survey")
     latest_year = int(latest.survey_year.iloc[0])
     latest_older = latest[latest.age4 == "65+"].set_index("denominator")
@@ -866,8 +866,8 @@ def _facts() -> SimpleNamespace:
             for name, row in latest_older.iterrows()
             if name != city_design.VERSIONS[-1]
         ),
-        "on the latest survey edition alone, the crashes' year, only the inside-city kilometres "
-        "at 18-29 fall below the survey's minimum; at 65 and over the highest ratio, counting "
+        "on the latest survey edition alone, the crashes' year, only the inside-city version at "
+        "18-29 falls below the survey's minimum; at 65 and over the highest ratio, counting "
         "crossing trips in full, has an interval above 1, and the other versions' include 1 or "
         "start at 1.0",
     )
@@ -1233,11 +1233,21 @@ def _share_table(f: SimpleNamespace) -> str:
     )
 
 
+def _either(shares: tuple[float, ...]) -> str:
+    """The shares an assumption takes at the settings that explain least and most: '60% or
+    100%'."""
+    return " or ".join(_fmt_pct(share, 0) for share in shares)
+
+
+# The parts of DGT's kilometres, as the coverage table names them. Two of them rest on an
+# assumption, not on data (docs/DRIVER_AGE_EXPOSURE.md), which their rows state.
 COVERAGE_LABELS = {
     "working days": "Working days, as the survey measures them",
-    "professionals' work driving": "Work trips of people who drive for a living (counted, not described)",
+    "professionals' work driving": "Work trips of people who drive for a living (counted, not "
+    f"described; {_either(exposure.PROFESSIONAL_CAR_SHARES)} assumed to be by car)",
     "regional level": "More driving per resident in Spain than in the province",
-    "non-working days": "Weekends and public holidays",
+    "non-working days": "Weekends and public holidays (each day assumed to carry "
+    f"{_either(national.NON_WORKING_RATIOS)} of a working day's driving)",
     "months outside the fieldwork": "Months outside the survey's fieldwork",
     "remainder (not explained)": "Not explained by any part above",
 }
@@ -1280,9 +1290,8 @@ def _coverage_table(f: SimpleNamespace) -> str:
     return table(
         pd.DataFrame(rows),
         f"What the {YEAR} DGT car kilometres less taxis and ride-hailing cars "
-        f"({_fmt_dec(total)} billion) are made of. Each part is given at the setting that "
-        "explains least and the one that explains most, and the parts are added in the order "
-        "shown.",
+        f"({_fmt_dec(total)} billion) are made of. Each part is given at the settings that "
+        "explain least and most; the parts are added in the order shown.",
         data=("risk_coverage", "the coverage of DGT's kilometres"),
     )
 
@@ -1553,8 +1562,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"against {_pair(f.pooled_older.min(), f.pooled_older.max())}), highest "
         f"{_counting(f.latest_top.crossing_cap_km)} "
         f"(interval {joint_interval(f.latest_top)}; the others include 1 or start at 1.0); at "
-        "18–29 the inside-city "
-        f"kilometres rest on {int(f.empty.respondents_with_km.iloc[0])} respondents, too few to "
+        "18–29 the inside-city version "
+        f"rests on {int(f.empty.respondents_with_km.iloc[0])} respondents, too few to "
         'publish (<a href="tables/risk_barcelona_latest_survey.csv">table</a>).'
         "</p>"
         "<h3>Men and women</h3>"
@@ -1578,8 +1587,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"file{'s' if len(text_years) > 1 else ''} for {_join(text_years)}, and all "
         "motor-vehicle drivers against holders of a licence of any class. All motor-vehicle "
         f"drivers are those of {driver_risk.MOTOR_SCOPE}. Across them the gaps per licence holder "
-        "are wider: men "
-        f"were killed {float(f.motor.ratio):.2f} times as often as women per licence holder "
+        f"are wider: men were killed {float(f.motor.ratio):.2f} times as often as women "
         f"({f.sex_years}; 95% interval {_pair(f.motor.low, f.motor.high, 2)}), against "
         f"{float(f.adult.loc['deaths_per_million_licences', 'ratio']):.2f} for car drivers per "
         "car-licence holder. "

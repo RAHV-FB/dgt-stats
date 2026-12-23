@@ -2615,7 +2615,8 @@ TABLES: dict[str, Table] = {
             "crashes_without": "Crashes at the level without that set of records.",
             "n": "Crashes of the full model.",
             "n_without": "Crashes of the refit.",
-            "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio.",
+            "ratio_without_to_full": "odds_ratio_without ÷ odds_ratio; empty where either of "
+            "them is.",
             "within_full_interval": _WITHIN_FULL,
         },
     ),
@@ -2888,7 +2889,8 @@ TABLES: dict[str, Table] = {
             "or_high_as_recorded": CLUSTERED.high("odds_ratio_as_recorded"),
             "crashes": "Crashes at the level in the model.",
             "crashes_as_recorded": "Crashes at the level with the fields read as recorded.",
-            "ratio_as_recorded_to_model": "odds_ratio_as_recorded ÷ odds_ratio.",
+            "ratio_as_recorded_to_model": "odds_ratio_as_recorded ÷ odds_ratio; empty where "
+            "either of them is.",
             "within_model_interval": "True when odds_ratio_as_recorded lies within the model's "
             "interval, False when it does not or the reading as recorded lacks the level, and "
             "empty where the model gives the level no interval.",
