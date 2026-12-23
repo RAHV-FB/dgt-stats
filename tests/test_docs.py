@@ -46,8 +46,9 @@ from dgt_stats import (
     validate,
     vehicles,
 )
+from dgt_stats.dictionary import TABLES
 from dgt_stats.emef import distance, exposure, publication
-from dgt_stats.exposure_risk import barcelona, national
+from dgt_stats.exposure_risk import barcelona, coverage, national
 from dgt_stats.site import models
 from dgt_stats.site.components import ALL_PAGES, SITE_URL
 from dgt_stats.site.numbers import MC_MARGIN
@@ -322,7 +323,11 @@ def test_the_distance_report_is_cited_as_the_one_exception_to_rule_1() -> None:
     road = straight * ratio
     level = "{} km by road and {} km in a straight line (Taula 1, p. 10), give the ratio of {} that"
     checks = "(Taula 1; Gràfic 2, p. 18; p. 19; Taula 5, p. 26) only check the distance model"
-    applied = "It is a ratio of 2021 means applied to every edition."
+    # Not every kilometre: tests/test_emef.py measures those held to a maximum speed.
+    applied = (
+        "It is a ratio of 2021 means applied to every edition. It sets the level of nearly every "
+        "kilometre taken from the"
+    )
     report = f"{distance.REPORT_2021_PRODUCER}, {distance.REPORT_2021_DATE}"
     for name in (README, CONTRACT, METHODS, DRIVER_AGE):
         _quotes(
@@ -378,6 +383,57 @@ def test_the_distance_report_s_figures_are_those_of_its_pages() -> None:
     manifest = paths.MANIFEST.read_text(encoding="utf-8")
     assert distance.REPORT_2021_SHA256 not in manifest
     assert distance.REPORT_2021_URL not in manifest
+
+
+def test_only_the_values_typed_from_documents_are_said_to_come_from_them() -> None:
+    """The code types assumptions and settings too, such as a weekend day's driving against a
+    working day's. No document gives them, so the sentences on documents must leave them out."""
+    _quotes(CONTRACT, "The values typed from documents are of three kinds:")
+    _quotes(
+        README, "a few values typed in from cited documents and the assumptions of each analysis"
+    )
+    _quotes(README, "**Other values typed from documents** come from files archived in `data/raw`;")
+    _quotes(
+        METHODS, "The other values typed from documents come from files archived in `data/raw`,"
+    )
+    _quotes(
+        "data.html",
+        "The code also holds a few values typed from documents. Some are definitions",
+        text=_plain(_page("data")),
+    )
+    for name in (CONTRACT, README, METHODS):
+        _quotes(name, "They are choices of this study, not values from a document")
+
+
+def test_the_contract_gives_examples_of_the_levels_at_which_sources_meet() -> None:
+    """Rule 3's levels are examples, because the tables use more than any list there would keep up
+    with. What the microdata allow refers to the rule, not to the list."""
+    _quotes(CONTRACT, "meet only at an aggregation level both really have, with the definitions")
+    _quotes(CONTRACT, "with the definitions checked. Examples are Spain by month; Spain by year,")
+    _quotes(
+        CONTRACT, "aggregation to a level that rule 3 allows and comparison with other aggregates"
+    )
+
+
+def test_the_documents_name_the_bodies_whose_figures_the_rates_divide_by() -> None:
+    sources = {name: set(entry.sources) for name, entry in TABLES.items()}
+    assert sources["risk_index"] >= {"dgt", "ine", "cores"}
+    assert sources["road_class_risk"] == {"dgt", "transportes"}
+    assert sources["risk_licence_18_29"] == {"dgt", "ine"}
+    _quotes(
+        CONTRACT,
+        "INE's residents, CORES's road fuel and the Ministry's measured traffic (deaths per "
+        "resident, per tonne of fuel and per measured kilometre; licence holders per resident)",
+    )
+    surveys = {"emef", "crtm"}
+    assert sources["risk_national_rates"] >= {"dgt", *surveys}
+    assert sources["risk_barcelona_rates"] & surveys == {"emef"}
+    _quotes(
+        "sources.html",
+        "for Spain, DGT's car kilometres shared out between the ages by two travel surveys; inside "
+        "Barcelona, kilometres estimated from one of them",
+        text=_plain(_page("sources")),
+    )
 
 
 def test_the_scripts_are_listed_in_the_order_they_run() -> None:
@@ -516,6 +572,33 @@ def test_the_documents_give_the_years_of_the_files() -> None:
     says("public-use microdata {}–{}: one trip file", *emef)
     says("| one DGT crash with victims, {}–{} |", *crashes)
     says("{}–{} harmonised across the editions", *emef)
+
+
+def test_the_documents_say_what_the_census_tables_count_by_class_and_year_of_issue() -> None:
+    """Up to 2020 a row of those tables is a combination of classes, and the rows add up to the
+    drivers; from 2021 it is a class, and a driver stands in the row of each permit held."""
+    permits = []
+    for year in sorted(paths.CENSUS_TABLE_YEARS):
+        table = pd.read_excel(paths.census_tables_raw_path(year), "P_6_1_1_8", header=None)
+        counts = pd.to_numeric(table[table.columns[-1]], errors="coerce")
+        total = table[0].astype(str).str.strip().str.lower().str.startswith("total")
+        rows, drivers = counts[~total].sum(), counts[total].iloc[-1]
+        assert rows == drivers or rows > 2 * drivers, year
+        if rows > drivers:
+            permits.append(year)
+    assert permits == [year for year in paths.CENSUS_TABLE_YEARS if year >= permits[0]]
+    _quotes(
+        CONTRACT,
+        "the tables' rows by class and year of issue, which from {} count a driver once for each "
+        "permit held, are read in no year",
+        permits[0],
+    )
+    _quotes(
+        SOURCES,
+        "They count drivers in their totals, by province and by age band, and permits only in the "
+        "rows by class and year of issue from {} (`P_6_1_1_8`",
+        permits[0],
+    )
 
 
 def test_the_documents_name_the_files_as_the_manifest_does() -> None:
@@ -954,6 +1037,20 @@ def test_the_methods_give_the_rules_and_the_shares_of_the_kilometre_estimates() 
             *(100 * weekends[settings]),
             within=REBUILT,
         )
+        _quotes(
+            name,
+            " weekend day or holiday is taken to carry {}% of a working day's driving at the first "
+            "setting and {}% at the second",
+            *(100 * ratio for ratio in national.NON_WORKING_RATIOS),
+        )
+    # The weekends' two shares are that assumption's: a working day's kilometres at the level of
+    # driving per resident of each setting, times its ratio and the days.
+    working, other = national.working_days()
+    for setting, ratio, level in zip(
+        settings, national.NON_WORKING_RATIOS, coverage.regional_factors(), strict=True
+    ):
+        assumed = parts.loc["working days", setting] / working * level * ratio * other
+        assert weekends[setting] == pytest.approx(assumed, rel=REBUILT)
 
 
 # The outcome these passages speak of is a death or a hospital admission within 24 hours.
@@ -1343,6 +1440,43 @@ def test_the_driver_age_method_gives_the_survey_s_years_and_limits() -> None:
     says(f"are tried in the ranges ({reported} of them are reported in `emef_sensitivity`)")
 
 
+def test_the_driver_age_method_states_its_assumptions() -> None:
+    says = partial(_quotes, DRIVER_AGE)
+    assert exposure.MULTIMODAL_SHARE == 0.5
+    says("Trips that combine driving with another vehicle count for half their distance in the")
+    says("cannot be reached in their duration at {} km/h door to door", exposure.BAND_SPEED_LIMIT)
+    says("no more than the duration allows at {} km/h door to door", exposure.UNBANDED_MAX_SPEED)
+    unbanded = exposure.TRIP_VARIANTS.values()
+    says(
+        "a bound of {} or of {} km/h, durations capped at "
+        f"{WORDS[int(max(v.get('max_minutes', 0) for v in unbanded)) // 60]} hours, no bound, and "
+        "leaving the trips out",
+        *sorted(v["max_speed"] for v in unbanded if "max_speed" in v),
+    )
+    assert [v["unbanded"] for v in unbanded if "unbanded" in v] == ["uncapped", "excluded"]
+    says("bound road distance by a door-to-door speed, {} or {} km/h", *exposure.BOUNDED_SPEEDS)
+    says(
+        "Of the work trips that the survey counts but does not describe, {}% at the first setting "
+        "and {}% at the second are taken to be trips as a car driver",
+        *(100 * share for share in exposure.PROFESSIONAL_CAR_SHARES),
+    )
+    # MOVILIA's trips whose main mode is a car or motorcycle, in Spain on an average weekend day
+    # and on an average working day.
+    trips = {}
+    for sheet, day in (("T61-1", "I. En día medio laborable"), ("T61-5", "V. En día medio de fin")):
+        table = pd.read_excel(national.MOVILIA_PATH, sheet, header=None)
+        labels = table[0].astype(str).str.strip()
+        assert labels.str.startswith(day).any() and list(table[3][11:13]) == ["Coche", "o moto"]
+        trips[sheet] = float(table[3][labels[labels == "Total"].index[0]])
+    ratio = trips["T61-5"] / trips["T61-1"]
+    says(
+        "MOVILIA 2006's {} trips by car or motorcycle, drivers and passengers together, on an "
+        "average weekend day for each one on a working day",
+        ratio,
+    )
+    assert national.NON_WORKING_RATIOS[0] < ratio < national.NON_WORKING_RATIOS[1]
+
+
 def test_the_driver_age_method_describes_the_transfer_to_spain() -> None:
     says = partial(_quotes, DRIVER_AGE)
     ranked = _table("risk_licence_18_29").dropna(subset="rank").sort_values("rank")
@@ -1362,6 +1496,9 @@ def test_the_driver_age_method_describes_the_transfer_to_spain() -> None:
     parts = _table("risk_coverage").set_index("component")
     assert 0.45 < parts.loc["working days", "share_least_explained"] < 0.55
     says("its working days account for about half of DGT's car kilometres")
+    months = parts.loc["months outside the fieldwork"]
+    assert -0.02 < months.share_least_explained < months.share_most_explained < 0
+    says("the months outside the fieldwork take a little off")
     per_holder = _table("risk_older_per_licence_holder").set_index("sex")
     men, women = per_holder.loc["male"], per_holder.loc["female"]
     assert 0.45 < men.ratio_per_dgt_holder < 0.55

@@ -105,15 +105,16 @@ straight-line distance and, with Google's Distance Matrix API, the distance by r
 
 [emef-2021-report]: https://www.omc.cat/documents/662112/1025112/Informe_Dist%C3%A0ncies_EMEF21_octubre22.pdf/970a54c7-f15c-4c87-ae10-7716b3802bb0
 
-It is a ratio of 2021 means applied to every edition. It multiplies every age group's kilometres
-alike, so the ratios between ages hardly depend on it. It sets the level of every kilometre taken
-from the survey, and so the share of DGT's kilometres that its working days account for
-(`risk_coverage`) and the rates per kilometre inside Barcelona (`risk_barcelona_rates`); the level
-of the rates for Spain comes from DGT's total instead (next section). The 12.9 km mean also sets the
-two variants of the ranges that bound road distance by speed. The report's other figures (the
-straight-line means by mode in Taula 1; the daily road kilometres per person by age in Gràfic 2,
-p. 18, the text of p. 19 and Taula 5, p. 26) only check the model. All are transcribed in
-`emef/distance.py`.
+It is a ratio of 2021 means applied to every edition. It sets the level of nearly every kilometre
+taken from the survey (only the trips held to a maximum speed, below, do not follow it), and so the
+share of DGT's kilometres that its working days account for (`risk_coverage`) and the rates per
+kilometre inside Barcelona (`risk_barcelona_rates`); the level of the rates for Spain comes from
+DGT's total instead (next section). It multiplies the kilometres of every age group almost alike, so
+the ratios between ages hardly depend on it. The 12.9 km mean also sets the two variants of the
+ranges that bound road distance by a door-to-door speed, 80 or 100 km/h. The report's other figures
+(the straight-line means by mode in Taula 1; the daily road kilometres, by age, of the people who
+made a trip, in Gràfic 2, p. 18, the text of p. 19 and Taula 5, p. 26) only check the model. All are
+transcribed in `emef/distance.py`.
 
 The 2025 trip file also gives the straight-line distance itself (`DISTANCIA`, in metres; not a
 distance by road), which the model never reads, so it checks the model against a measure the model
@@ -123,12 +124,15 @@ extrapolates; that band holds a few dozen trips, so over all bands the model is 
 age group's distance is within a few per cent of the measured one; carried into the ratios to
 drivers aged 45-64, the differences would move them by a few per cent, far less than the ranges.
 
-Trips without a band, and trips whose band cannot be reached in their duration, take the model's
-mean given duration, but no more than the duration allows at a long-distance door-to-door speed
-(`exposure.UNBANDED_MAX_SPEED`). A trip whose origin or destination zone is not recorded is taken to
-stay within the survey area. A few long trips weigh heavily for drivers aged 65 and over, which is
-why the other treatments of trip distances are tried in the ranges (three of them are reported in
-`emef_sensitivity`) and why the older groups' intervals are the widest.
+Trips without a band, and trips whose band cannot be reached in their duration at 150 km/h door to
+door, take the model's mean given duration, but no more than the duration allows at 80 km/h door to
+door, a long-distance average (`exposure.BAND_SPEED_LIMIT` and `exposure.UNBANDED_MAX_SPEED`; both
+speeds are assumptions). A trip whose origin or destination zone is not recorded is taken to stay
+within the survey area. A few long trips weigh heavily for drivers aged 65 and over, which is why
+the other treatments of trip distances are tried in the ranges (three of them are reported in
+`emef_sensitivity`) and why the older groups' intervals are the widest. For the trips without a
+usable band, those treatments are a bound of 60 or of 100 km/h, durations capped at four hours, no
+bound, and leaving the trips out.
 
 ## From the survey to Spain
 
@@ -176,13 +180,24 @@ The EMEF's youngest group is 16-29 while drivers must be 18, so the group is mat
 The survey describes working days of residents in the fieldwork months. Carried to Spain, its
 working days account for about half of DGT's car kilometres (`risk_coverage`). The rest is weekends
 and public holidays, more driving per resident in Spain than in the province, the work trips of
-people who drive for a living, the months outside the fieldwork, and a remainder that no measured
-part explains. `exposure_risk/coverage.py` sizes each part from MOVILIA 2006, DGT's kilometres by
-the owner's autonomous community, fuel sales and toll-motorway traffic, at the setting that explains
-least and the one that explains most. The central estimate gives all of it the working-day age mix;
-the ranges give the weekends and the remainder other measured age mixes. They weight the parts only
-as at the setting that explains least, which gives the remainder its largest share, 27% of DGT's car
-kilometres, and the weekends and public holidays 15%, against 31% at the setting that explains most.
+people who drive for a living, and a remainder that none of these explains; the months outside the
+fieldwork take a little off. `exposure_risk/coverage.py` sizes each part at two settings, the one
+that explains least and the one that explains most.
+
+Two of the parts are sized from data: the driving per resident, from MOVILIA 2006 and DGT's
+kilometres by the owner's autonomous community, and the months outside the fieldwork, from fuel
+sales and toll-motorway traffic. The other two rest on assumptions. A weekend day or holiday is
+taken to carry 60% of a working day's driving at the first setting and 100% at the second. The
+nearest evidence, which sets neither value, is MOVILIA 2006's 0.83 trips by car or motorcycle,
+drivers and passengers together, on an average weekend day for each one on a working day. Of the
+work trips that the survey counts but does not describe, 25% at the first setting and 50% at the
+second are taken to be trips as a car driver, of the age group's mean length.
+
+The central estimate gives all the kilometres outside the survey's working days the working-day age
+mix; the ranges give the weekends and the remainder other measured age mixes. They weight the parts
+only as at the setting that explains least, which gives the remainder its largest share, 27% of
+DGT's car kilometres, and the weekends and public holidays 15%, against 31% at the setting that
+explains most. These shares rest on the assumptions above.
 
 ## The ranges
 
