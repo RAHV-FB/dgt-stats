@@ -1269,7 +1269,8 @@ def _since_2019(f: SimpleNamespace) -> str:
         "went on.</p>"
     )
     body += (
-        "<p>Part of that fall is in how the records were made. In "
+        f"<p>Part of the fall over {int(f.hosp_trend_count.first_year)}–"
+        f"{int(f.hosp_trend_count.last_year)} is in how the records were made. In "
         f"{int(f.step.year)} the people admitted per crash in {f.step['name']} city's records drop "
         f"by {_fmt_pct(f.step_fall, 0)}, while the number of crashes holds "
         '(<a href="data.html#coding-breaks">coding breaks</a>); had the city kept its rate of '
