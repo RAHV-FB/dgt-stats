@@ -3493,6 +3493,22 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     assert f"{ratio:.2f} times as many (95% interval {low:.2f}–{high:.2f}" in road_types
     assert "allows for crashes with several deaths but takes the kilometres as exact" in road_types
     assert f"those of {int(roads.year.max())} are partly estimated" in road_types
+    # The last records code fewer Catalan crashes on numbered roads as on urban crossings than
+    # those of the years named, and not than every year before: some coded none so.
+    coded = pd.read_csv(TABLES_DIR / "dgt_audit_recodings.csv").set_index("year")
+    crossings = coded.catalan_named_urban_crossing
+    last_records = int(crossings.index.max())
+    since = int(crossings.index[crossings == 0].max()) + 1
+    assert crossings[last_records] < crossings.loc[since : last_records - 1].min()
+    span = f"{since}–{last_records - 1}"
+    assert (
+        f"In the {last_records} records far fewer of the Catalan crashes on numbered roads than in "
+        f"{span} are coded as on urban crossings, so that year's conventional roads" in road_types
+    )
+    assert (
+        f"The {last_records} records also code far fewer Catalan crashes on numbered roads as on "
+        f"urban crossings than those of {span}, and no rule" in notes
+    )
     # The Catalan owner code depends on the outcome and the Basque one follows the year, so the
     # coverage reads the road's name there.
     interurban = _section(long_run, "interurban")
