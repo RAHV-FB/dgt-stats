@@ -456,10 +456,10 @@ records, nor the weather. (The Catalan model does read lighting and surface: the
 Trànsit's own file codes them unreliably too, but not clearly according to the outcome.) The weather
 records the same wet conditions as the surface, and read without it would carry the surface's share
 of the association in those records alone; its own recording is less clearly tied to the outcome.
-Rain is 0.61 times as common among those records'
-crashes with such an outcome as among the others, against 0.80 in the rest of Spain. Among the
-provinces with at least 10 crashes in rain with such an outcome, three of the four Catalan ones lie
-within the range of the others and Lleida below it, all four below their median. Every Catalan
+Rain is 0.61 times as common among those records' crashes with such an outcome as
+among the others, against 0.80 in the rest of Spain. Among the provinces with at least
+10 crashes in rain with such an outcome, three of the four Catalan ones lie within the
+range of the others and Lleida below it, all four below their median. Every Catalan
 crash takes one level, "not read", in the four fields; it is the same for each
 of them, so it carries no information about which were fatal. The location contrasts are also fitted
 with alignment left out, with a term for each province, with the other missing-value levels folded
