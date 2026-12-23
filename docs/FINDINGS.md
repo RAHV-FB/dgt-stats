@@ -22,12 +22,12 @@ Deaths fell steeply to 2013 and, outside the pandemic years, have not been lower
   admission rose 11%. Each split rests on how fully the lesser casualties are recorded.
 - **Not established.** A post-pandemic rise in risk. Deaths per tonne of fuel are 14% and 13% above
   the 2011–2019 trend in 2024 and 2025, 8% and 6% above one from 2013; 12 projections rebuilt before
-  2020 were at least as far off in 19 of 24 readings (five and six years ahead, over 13 different
-  years). Per measured interurban km, partly estimated, 2025 is 4% above trend, within range.
+  2020 were at least as far off in 19 of 24 readings (five and six years ahead, 13 different years).
+  Deaths per measured interurban km, partly estimated in 2025, are 4% above trend, within range.
 - **Weak.** Hospital admissions per tonne of fuel in 2025 are 14% above 2019, just beyond ordinary
   year-to-year variation (+2.5% to +26.5%), but not once the four comparisons made are allowed for;
-  without riders of personal mobility and other vehicles, 9.4% (−1.9% to +22.1%), within it. The two
-  are 48% and 42% above their falling 2013–2019 trends continued; trends fitted to 12 earlier
+  without riders of personal mobility and “other” vehicles, 9.4% (−1.9% to +22.1%), within it. The
+  two are 48% and 42% above their falling 2013–2019 trends continued; trends fitted to 12 earlier
   stretches were at least as far off six years ahead in 3 and 4. These police-recorded admissions,
   not DGT's hospital-coded serious injuries (MAIS3+), depend on how fully they are recorded.
 - **Not established.** A change in deaths since 2019. The 1,775 deaths of 2025 are 1.1% above 2019
@@ -43,7 +43,7 @@ Conventional roads, much more than motorways and autovías.
   3.78 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.45 times
   (3.00–3.96, taking the kilometres as exact; those of 2025 are partly estimated).
 
-Main limit: urban streets, urban crossings and municipal roads are not compared.
+Main limit: urban streets and crossings, and roads of municipalities or other bodies, are left out.
 
 ## 3. When in the year are deaths highest?
 
@@ -109,8 +109,8 @@ Per kilometre, motorcycles; per vehicle on the road, buses and heavy trucks.
 
 - **Strong.** Per kilometre in 2022, motorcycles were in fatal crashes 10.1 times as often as cars
   (39.5–47.8 against 4.1–4.5 per billion km), mostly through more crashes; 10.0 over 2020–2025 on
-  the same kilometres, 9.8 in 2023 on 2023's (same approach, some variables changed). Vehicles in
-  fatal crashes per 100,000 in 2022: buses 73.0, heavy trucks 57.5, motorcycles 12.3, cars 5.6.
+  the same kilometres, 9.8 in 2023 on 2023's (same approach, some variables changed). In fatal
+  crashes per 100,000 vehicles in 2022: buses 73.0, heavy trucks 57.5, motorcycles 12.3, cars 5.6.
 - **Moderate.** In 2022, per kilometre, heavy trucks had 0.42 times cars' injury crashes, but their
   fatal share was 5.9 times a car's, the highest of 2020–2025, and 5.0 times over those years. Their
   occupants averaged 0.18 deaths per truck in a fatal crash, so most who died were outside it.
@@ -132,27 +132,27 @@ Crashes recorded with inappropriate speed are deadlier.
   where speed is rarely recorded, mostly in 2015, when recorded urban crashes rose 16%. A change in
   recording practice is not excluded, so the series is not read as a change in behaviour.
 
-Main limit: the factor is a police judgement, recorded more or less often by year and place, so the
-association is open to recording bias: if speed made no difference, recording it 1.2 to 1.8 times as
-often in fatal crashes as in others would alone give the interurban ratios, and 5.3 times the urban
-one. The report excludes Catalonia and the Basque Country and ends in 2023, and is not extended with
-DGT's provisional 2025 report on conventional roads, with many deaths' speed infraction pending.
+Main limit: the factor is a police judgement, recorded more or less often by year and severity, so
+the association is open to recording bias: if speed made no difference, recording it 1.2 to 1.8
+times as often in fatal crashes as in others would alone give the interurban ratios, and 5.3 times
+the urban one. The report excludes Catalonia and the Basque Country and ends in 2023; DGT's annual
+reports for later years count the crashes with speed recorded, but not the deaths in them.
 
 ## 8. What goes with a death in Spain's injury crashes?
 
 The kind of crash and where it happens, much more than the weather or the light.
 
-- **Moderate.** In 2016–2025, against a side or front-side collision, a pedestrian struck has 6.3
-  times the odds of a death (5.2–7.6) and a head-on collision 5.8 (5.3–6.3), averages weighted
+- **Moderate.** In 2016–2025, against a side or front-side collision, a pedestrian struck has 6.2
+  times the odds of a death (5.0–7.6) and a head-on collision 5.8 (5.3–6.3), averages weighted
   towards interurban roads, which have 70% of the crashes with a death; on urban streets alone a
-  head-on one has 3.0 (2.5–3.7). A conventional interurban road has 5.0 times an urban street's odds
+  head-on one has 3.0 (2.4–3.6). A conventional interurban road has 5.0 times an urban street's odds
   (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the predictors. The odds
-  differ less by light and weather: 1.5 times in unlit darkness (1.4–1.7), 0.8 in rain (0.7–0.9).
+  differ less by light and weather: 1.5 times in unlit darkness (1.3–1.7), 0.8 in rain (0.7–0.9).
 
 Main limit: the records hold only injury crashes, so odds ratios are associations given a crash, and
 recording differs: the Catalan records fill in alignment, road surface and lighting by the outcome,
-Barcelona city's the crash type and four cities' street records the lighting, the weather or the
-road surface in a year or two; the regressions read none of these, nor the Catalan weather.
+Barcelona city's the crash type and four cities' street records the junction, lighting, weather or
+road surface in a year or two; the regressions read none of them there, nor the Catalan weather.
 
 ## 9. Which severe crashes in Catalonia were fatal?
 
@@ -162,13 +162,13 @@ Those on interurban roads, involving heavy vehicles and in head-on collisions.
   fatal, and in all 32 province-years of 2016–2023 the fatal ones equal DGT's crashes with a death
   within 24 hours. The fatal share was 19.2% on interurban roads and 6.9% on urban streets, 27.8%
   with a heavy vehicle involved and 25.0% in head-on collisions (the highest of any kind of crash).
-- **Moderate.** With the other recorded circumstances held equal, the model puts the fatal share
-  with a heavy vehicle involved at 2.0 times that without one (1.8–2.2), averaged over the recorded
-  crashes; for a side collision on a regional road, at 2.0 times that between two cars (1.7–2.2),
-  and at 1.9 to 2.2 times in the model's variants and its refits on two periods. The intervals cover
-  coefficient uncertainty only. Predicting each year of 2016–2023 from earlier ones, the model ranks
-  fatal crashes better than a table by road and crash type (ROC-AUC 0.74 against 0.71) and, by less,
-  than one also split by heavy vehicle (0.72), but not on roads through towns (0.55 against 0.58).
+- **Moderate.** Averaged over the crashes, other recorded circumstances held equal, the model puts
+  the fatal share with a heavy vehicle involved at 2.0 times that without one (1.8–2.2, coefficient
+  uncertainty only; 1.9 to 2.1 times in its variants and refits on two periods). It puts interurban
+  front-side collisions of two cars or vans between junctions too low (19.7% against 32.0%
+  recorded). Predicting each year of 2016–2023 from earlier ones, it ranks fatal crashes better than
+  a table by road and crash type (ROC-AUC 0.74 against 0.71) and, by less, than one also split by
+  heavy vehicle (0.72); on roads through towns (0.55 against 0.58) crashes are too few to tell.
 
 Main limit: the model was tested only within Catalonia; its inputs are recorded in no other source,
 and its 24-hour fatal crashes are, in DGT's records, 67% of the crashes with a death within 30 days
@@ -193,8 +193,8 @@ As counts, well; as measures of causes or of kilometres by age, only within the 
   some cyclists from 2024) and its kilometre releases repeat one another. In Barcelona in 2025 DGT's
   records hold 6,827 crashes with a victim and the city police's 6,851, but 619 and 689 in July.
 
-Main limit: the police records code circumstances unevenly across years and regions (the
-[methodology](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) lists the coding breaks).
-The study lacks national kilometres by age, a regional measure of exposure and exact ages over 65.
+Main limit: the [police coding](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks) of
+circumstances is uneven across years and regions. The study lacks national kilometres by driver age,
+a measure of travel in the regional crash records and exact ages over 65 in the Barcelona survey.
 
 Road-fuel statistics: Fuente CORES (www.cores.es), last updated 14 September 2026.
