@@ -40,6 +40,7 @@ from dgt_stats.site import (
 from dgt_stats.site import policy as policy_page
 
 NEEDED = (
+    "cat_dgt_road_type_ratios",
     "cat_fatal_share",
     "cat_frequency",
     "cat_road_type_by_year",
@@ -160,14 +161,35 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         _set({"source": "DGT", "year": 2023, "label": "other"}, "crashes", 40),
         "DGT's records code most of their 'other' roads' crashes in one year",
     ),
-    "DGT's other roads as deadly as motorways": (
+    "the motorways' ratio reaching 1 with DGT's other roads counted": (
         regional.page_catalonia,
-        "cat_road_type_by_year",
-        _all(
-            _set({"source": "DGT", "year": 2023, "label": "other"}, "crashes", 1_140),
-            _set({"source": "DGT", "year": 2023, "label": "other"}, "fatal_crashes", 400),
-        ),
-        "counted as on conventional roads the motorways' and dual carriageways' shares stay above",
+        "cat_dgt_road_type_ratios",
+        _set({"road_type": "motorway", "reference": "conventional or other road"}, "ratio_low", 1),
+        "crashes on motorways were more often fatal than crashes on conventional roads",
+    ),
+    "dual carriageways told apart in DGT's coding": (
+        regional.page_catalonia,
+        "cat_dgt_road_type_ratios",
+        _set({"road_type": "dual carriageway"}, "ratio_low", 1.01),
+        "allowing for that it cannot be told from the share on conventional roads",
+    ),
+    "dual carriageways' share steady between years": (
+        regional.page_catalonia,
+        "cat_dgt_road_type_ratios",
+        _set({"road_type": "dual carriageway"}, "dispersion", 1),
+        "the fatal share on dual carriageways scatters between years",
+    ),
+    "pedestrians told apart on roads through towns": (
+        regional.page_catalonia,
+        "cat_fatal_share",
+        _fatal("pedestrian involved, by zone", "through-town road, pedestrian involved", 70),
+        "on roads through towns a test cannot tell the fatal share of crashes involving a",
+    ),
+    "pedestrians not told apart on urban streets": (
+        regional.page_catalonia,
+        "cat_fatal_share",
+        _fatal("pedestrian involved, by zone", "urban street, pedestrian involved", 290),
+        "within each of the two largest zones, interurban roads and urban streets, a test finds",
     ),
     "through-town roads not told apart from urban streets": (
         regional.page_catalonia,

@@ -4492,6 +4492,20 @@ def test_the_explorer_says_the_unread_city_years_change_none_of_its_figures(buil
     assert not read & {str(features.PREDICTORS[name]["source"]) for name in unread}
 
 
+def test_the_explorer_says_what_its_interval_covers(built: Path) -> None:
+    # The interval beside a fatal share is a Wilson interval of the crashes selected: it takes each
+    # crash as independent and one share for the whole selection, whatever years it pools. The page
+    # says so and links the definition of such an interval.
+    page = (built / "crash-explorer.html").read_text(encoding="utf-8")
+    assert (
+        '<p>The <a href="data.html#sampling-interval">95% interval</a> of a fatal share allows for '
+        "chance only, taking each crash as independent; it does not cover ordinary differences "
+        "between years or changes in how crashes are recorded.</p>"
+    ) in page
+    data = (built / "data.html").read_text(encoding="utf-8")
+    assert '<dt id="sampling-interval">Sampling interval</dt>' in data
+
+
 def test_the_catalan_falls_are_qualified_wherever_the_pages_name_them(built: Path) -> None:
     # Barcelona city's records of the first year give most falls without a death or a hospital
     # admission within 24 hours the code for other run-offs, so no page says that every Catalan

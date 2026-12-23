@@ -255,8 +255,16 @@ def cat_checks(frame: pd.DataFrame) -> pd.DataFrame:
             ),
             ("fatal crashes", int(frame.fatal.sum())),
             ("serious (non-fatal) crashes", int((frame.fatal == 0).sum())),
-            ("municipalities", int(frame.municipality.nunique())),
-            ("comarques", int(frame.comarca.nunique())),
+            # The file writes the name of the crash's year: a place renamed between 2010 and
+            # 2023 has two names.
+            (
+                "municipality names (a municipality renamed in the period counts under each name)",
+                int(frame.municipality.nunique()),
+            ),
+            (
+                "comarca names (Val d'Aran, later named Aran, counts under each name)",
+                int(frame.comarca.nunique()),
+            ),
             ("demarcations", int(frame.demarcation.nunique())),
         ],
         columns=["check", "value"],

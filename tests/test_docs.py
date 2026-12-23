@@ -1065,7 +1065,10 @@ def test_the_severity_note_gives_the_deaths_after_the_first_day() -> None:
         "{}% on urban streets and {}% of crashes in which a pedestrian was struck",
         *(100 * late.share_fatal_within_24h),
     )
-    day, month = 100 * late.fatal_share_24h, 100 * late.fatal_share_30d
+    # From the counts: the table's shares are already rounded, and rounding one again can print
+    # another digit (1,236 of 5,709 is 21.65003%, 0.2165 in the table).
+    severe = late.crashes_fatal_or_serious_24h
+    day, month = 100 * late.of_which_fatal_24h / severe, 100 * late.of_which_fatal_30d / severe
     says(
         "is {} times the urban-street share counting deaths within 24 hours and {} times counting",
         *(shares.iloc[0] / shares.iloc[1] for shares in (day, month)),

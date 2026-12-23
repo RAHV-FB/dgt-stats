@@ -92,10 +92,9 @@ CAT_SOURCE, DGT_SOURCE = "Servei Català de Trànsit", "DGT"
 # hardly at all in the others.
 MOSTLY_CODED_YEARS = 0.8
 HARDLY_CODED = 0.05
-# A province leads "only narrowly" in a year when its rate is less than this share above the next.
-NARROW_LEAD = 0.02
 # The fatal shares at several posted limits differ "by no more than chance" when neither a test
-# of equal shares nor a test for a trend with the limit finds a difference at this level.
+# of equal shares nor a test for a trend with the limit finds a difference at this level, and one
+# province's rate leads another's by no more than chance when a test of equal rates finds none.
 CHANCE_P = 0.05
 
 # Barcelona's two cause lists: causes attached to a driver's action, and contributing factors.
@@ -140,6 +139,11 @@ def _interval(low: float, high: float) -> str:
     return f"{_fmt_pct(low).removesuffix('%')}–{_fmt_pct(high)}"
 
 
+def _ratio_interval(row: pd.Series) -> str:
+    """The 95% interval of a ratio of two shares, with an en dash: '1.16–1.72'."""
+    return f"{_fmt_dec(row.ratio_low, 2)}–{_fmt_dec(row.ratio_high, 2)}"
+
+
 def _field_phrase(column: str) -> str:
     """One Catalan field named in words, as the subject of a sentence."""
     if column in CAT_INFLUENCES:
@@ -162,13 +166,6 @@ def _period(dataset: str) -> str:
     return re.search(r"\d{4}-\d{4}", dataset).group(0).replace("-", "–")
 
 
-def _pooled_share(rows: pd.DataFrame) -> SimpleNamespace:
-    """Crashes, fatal crashes, the fatal share and its 95% interval, over the rows given."""
-    n, events = int(rows.crashes.sum()), int(rows.fatal_crashes.sum())
-    low, high = wilson(events, n)
-    return SimpleNamespace(n=n, events=events, share=events / n, ci_low=low, ci_high=high)
-
-
 def _limit_tests(rows: pd.DataFrame) -> SimpleNamespace:
     """Two tests on the fatal shares at several posted limits (rows with ``n``, ``events`` and
     ``limit``): a chi-square test that the shares are equal, and a Cochran-Armitage test for a
@@ -185,16 +182,24 @@ def _limit_tests(rows: pd.DataFrame) -> SimpleNamespace:
     return SimpleNamespace(chi2=float(chi2), df=int(df), p_equal=float(p_equal), p_trend=p_trend)
 
 
+def _rate_test(first: pd.Series, second: pd.Series) -> float:
+    """The two-sided p-value of the exact test that two provinces have the same rate per resident:
+    given the crashes of both, the first's are binomial with its part of their residents."""
+    counts = int(first.crashes_fatal_or_serious), int(second.crashes_fatal_or_serious)
+    part = float(first.population / (first.population + second.population))
+    return float(stats.binomtest(counts[0], sum(counts), part).pvalue)
+
+
 def _share_difference(
-    first: pd.Series, second: pd.Series, column: str
+    first: pd.Series, second: pd.Series, fatal: str
 ) -> tuple[float, float, float]:
-    """The difference between two groups' fatal shares in ``column`` of ``cat_dgt_late_deaths``,
-    each over its crashes with a death or serious injury within 24 hours, with Newcombe's 95%
-    interval (from the two Wilson intervals): (difference, low, high)."""
+    """The difference between two groups' fatal shares in ``cat_dgt_late_deaths``, whose fatal
+    crashes are in the column ``fatal``, each over its crashes with a death or serious injury
+    within 24 hours, with Newcombe's 95% interval (from the two Wilson intervals): (difference,
+    low, high)."""
     shares, bounds = [], []
     for row in (first, second):
-        n = int(row.crashes_fatal_or_serious_24h)
-        events = round(float(row[column]) * n)
+        n, events = int(row.crashes_fatal_or_serious_24h), int(row[fatal])
         shares.append(events / n)
         bounds.append(wilson(events, n))
     (p1, p2), ((low1, high1), (low2, high2)) = shares, bounds
@@ -302,28 +307,36 @@ def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
         "in those years a test cannot tell the fatal shares on dual carriageways and on "
         "conventional roads apart",
     )
-    dgt_motorway = _pooled_share(dgt_rows[dgt_rows.label == "motorway"])
-    dgt_dual = _pooled_share(dgt_rows[dgt_rows.label == "dual carriageway"])
-    dgt_conventional = _pooled_share(dgt_rows[dgt_rows.label == "conventional road"])
+    # DGT's coding of the same crashes: each road type's fatal share against the conventional
+    # roads', by the ratio pooled over the years and its interval widened for the scatter between
+    # them. The crashes DGT codes only as on "other" roads, most of them in one year, are left out,
+    # and counting them as on conventional roads changes neither reading.
+    ratios = read_table("cat_dgt_road_type_ratios").set_index(["road_type", "reference"])
+    dgt_motorway = ratios.loc[("motorway", "conventional road")]
+    dgt_dual = ratios.loc[("dual carriageway", "conventional road")]
+    dual_years = dgt_rows[dgt_rows.label == "dual carriageway"]
+    dual_yearly = dual_years.fatal_crashes / dual_years.crashes
     _check(
-        dgt_motorway.ci_low > dgt_conventional.ci_high
-        and dgt_dual.ci_low > dgt_conventional.ci_high,
+        bool((ratios.loc["motorway"].ratio_low > 1).all()),
         "catalonia",
-        "in DGT's coding of the same crashes, crashes on motorways and crashes on dual "
-        "carriageways were each more often fatal than crashes on conventional roads",
+        "in DGT's coding of the same crashes, crashes on motorways were more often fatal than "
+        "crashes on conventional roads, with or without the 'other' roads among these",
     )
-    # The crashes DGT's records code only as on "other" roads, most of them in one year: the
-    # comparison leaves them out, and counting them as on conventional roads does not change it.
+    dual_ratios = ratios.loc["dual carriageway"]
+    _check(
+        bool(((dual_ratios.ratio_low <= 1) & (dual_ratios.ratio_high >= 1)).all())
+        and float(dgt_dual.dispersion) > 1,
+        "catalonia",
+        "in DGT's coding, the fatal share on dual carriageways scatters between years, and "
+        "allowing for that it cannot be told from the share on conventional roads, with or "
+        "without the 'other' roads among these",
+    )
     dgt_other = dgt_rows[dgt_rows.label == "other"].groupby("year").crashes.sum()
     other_year = int(dgt_other.idxmax())
-    with_other = _pooled_share(dgt_rows[dgt_rows.label.isin(["conventional road", "other"])])
     _check(
-        int(dgt_other.max()) > int(dgt_other.sum()) / 2
-        and min(dgt_motorway.ci_low, dgt_dual.ci_low) > with_other.ci_high,
+        int(dgt_other.max()) > int(dgt_other.sum()) / 2,
         "catalonia",
-        "DGT's records code most of their 'other' roads' crashes in one year, and with them "
-        "counted as on conventional roads the motorways' and dual carriageways' shares stay "
-        "above",
+        "DGT's records code most of their 'other' roads' crashes in one year",
     )
     dgt_period = f"{overlap_years[0]}–{overlap_years[-1]}"
     return SimpleNamespace(
@@ -346,7 +359,7 @@ def _road_type_facts(shares: pd.DataFrame) -> SimpleNamespace:
         dgt_high=int(dgt_high.crashes.sum()),
         dgt_motorway=dgt_motorway,
         dgt_dual=dgt_dual,
-        dgt_conventional=dgt_conventional,
+        dual_yearly=dual_yearly,
         dgt_other=int(dgt_other.sum()),
         dgt_other_year=other_year,
         dgt_other_most=int(dgt_other.max()),
@@ -405,25 +418,34 @@ def _catalonia_facts() -> SimpleNamespace:
     )
     # Crashes involving a pedestrian, within each zone: below average over all zones, because
     # most are on urban streets, but above the other crashes on interurban roads and on urban
-    # streets alike.
+    # streets alike. On roads through towns, with far fewer crashes, chance can explain the
+    # difference.
     walking = _dimension(shares, "pedestrian involved, by zone").set_index("label")
     pedestrian = units.loc["pedestrian"]
     ped_interurban = walking.loc["interurban road, pedestrian involved"]
     rest_interurban = walking.loc["interurban road, no pedestrian involved"]
     ped_urban = walking.loc["urban street, pedestrian involved"]
     rest_urban = walking.loc["urban street, no pedestrian involved"]
-    in_town = float(walking.loc["through-town road, pedestrian involved"].share)
-    rest_in_town = float(walking.loc["through-town road, no pedestrian involved"].share)
+    ped_town = walking.loc["through-town road, pedestrian involved"]
+    rest_town = walking.loc["through-town road, no pedestrian involved"]
     _check(
         pedestrian.ci_high < overall.share
         and ped_urban.n > pedestrian.n / 2
-        and ped_interurban.ci_low > rest_interurban.ci_high
-        and ped_urban.ci_low > rest_urban.ci_high
-        and in_town > rest_in_town,
+        and through.n < min(interurban.n, urban.n)
+        and all(
+            walked.share > rest.share and _fisher(walked, rest) < APART
+            for walked, rest in ((ped_interurban, rest_interurban), (ped_urban, rest_urban))
+        ),
         "catalonia",
-        "crashes involving a pedestrian are less often fatal than average, most are on urban "
-        "streets, and within every zone they are more often fatal than the other crashes, "
-        "clearly so on interurban roads and urban streets",
+        "crashes involving a pedestrian are less often fatal than average and most are on urban "
+        "streets, but within each of the two largest zones, interurban roads and urban streets, "
+        "a test finds them more often fatal than the other crashes",
+    )
+    _check(
+        _fisher(ped_town, rest_town) >= APART,
+        "catalonia",
+        "on roads through towns a test cannot tell the fatal share of crashes involving a "
+        "pedestrian from that of the others",
     )
     _check(
         top_type.label == "head-on collision"
@@ -489,7 +511,13 @@ def _catalonia_facts() -> SimpleNamespace:
         "province-year",
     )
     # What the 24-hour definition leaves out, in DGT's records for the same provinces and years.
+    # The shares are taken from the counts: a share the table has already rounded can print one
+    # digit off.
     late = read_table("cat_dgt_late_deaths").set_index(["dimension", "level"])
+    late = late.assign(
+        fatal_share_24h=late.of_which_fatal_24h / late.crashes_fatal_or_serious_24h,
+        fatal_share_30d=late.of_which_fatal_30d / late.crashes_fatal_or_serious_24h,
+    )
     late_interurban = late.loc[("zone", "interurban road")]
     late_street = late.loc[("zone", "urban street")]
     late_town = late.loc[("zone", "road through a town")]
@@ -509,7 +537,7 @@ def _catalonia_facts() -> SimpleNamespace:
     # (95% interval) counting deaths within 24 hours and within 30 days.
     pedestrian_gap_24h, pedestrian_gap_30d = (
         _share_difference(late_pedestrian, late_other, column)
-        for column in ("fatal_share_24h", "fatal_share_30d")
+        for column in ("of_which_fatal_24h", "of_which_fatal_30d")
     )
     _check(
         pedestrian_gap_24h[2] < 0
@@ -603,21 +631,13 @@ def _catalonia_facts() -> SimpleNamespace:
         "the same province has the highest rate per resident in every year",
     )
     rates = [f"{esc(name)} ({_fmt_dec(rate)})" for name, rate in pooled.iloc[1:].items()]
-    # The year in which the leading province led by least, and the province next to it.
-    yearly = per_resident.pivot(
-        index="year", columns="demarcation", values="crashes_fatal_or_serious_per_100k_residents"
-    )
-    runner_up = yearly.drop(columns=pooled.index[0])
-    margin = yearly[pooled.index[0]] / runner_up.max(axis=1) - 1
-    narrow_year = int(margin.idxmin())
-    narrow_rate = float(yearly.loc[narrow_year, pooled.index[0]])
-    narrow_next = str(runner_up.loc[narrow_year].idxmax())
-    narrow_next_rate = float(runner_up.loc[narrow_year].max())
-    _check(
-        float(margin.min()) < NARROW_LEAD and int((margin < 2 * NARROW_LEAD).sum()) == 1,
-        "catalonia",
-        "the leading province led narrowly in one year only",
-    )
+    # The years in which a test cannot tell the leading province's rate from some other's.
+    close_years = []
+    for year, provinces in per_resident.set_index("demarcation").groupby("year"):
+        others = provinces.drop(index=pooled.index[0])
+        leader = provinces.loc[pooled.index[0]]
+        if max(_rate_test(leader, other) for _, other in others.iterrows()) >= CHANCE_P:
+            close_years.append(int(year))
 
     outcome_dependent = artefacts[artefacts.verdict == "outcome-dependent recording"]
     # The recording check runs on every year but the last.
@@ -735,18 +755,20 @@ def page_catalonia(captions: dict[str, str]) -> str:
         "can be told apart only from the share on urban streets "
         f"({_fmt_pct(road.street.share)}).</p>"
         f"<p>DGT's records hold the same crashes from {road.dgt_first} and code motorways and "
-        f"dual carriageways in every year. In their coding of {road.dgt_period}, crashes on both "
-        "were more often fatal than crashes on conventional roads: "
-        f"{_fmt_pct(road.dgt_motorway.share)} on motorways "
-        f"({_interval(road.dgt_motorway.ci_low, road.dgt_motorway.ci_high)}) and "
-        f"{_fmt_pct(road.dgt_dual.share)} on dual carriageways "
-        f"({_interval(road.dgt_dual.ci_low, road.dgt_dual.ci_high)}), against "
-        f"{_fmt_pct(road.dgt_conventional.share)} "
-        f"({_interval(road.dgt_conventional.ci_low, road.dgt_conventional.ci_high)}). That "
-        f"leaves out the {_fmt_int(road.dgt_other)} crashes they code in the “other” road group, "
+        f"dual carriageways in every year. In their coding of {road.dgt_period}, crashes on "
+        "motorways were more often fatal than crashes on conventional roads: "
+        f"{_fmt_pct(road.dgt_motorway.fatal_share)} against "
+        f"{_fmt_pct(road.dgt_motorway.fatal_share_reference)}, "
+        f"{_fmt_dec(road.dgt_motorway.ratio, 2)} times (95% interval "
+        f"{_ratio_interval(road.dgt_motorway)}). On dual carriageways the share was "
+        f"{_fmt_pct(road.dgt_dual.fatal_share)}, but it ran from "
+        f"{_fmt_pct(road.dual_yearly.min())} to {_fmt_pct(road.dual_yearly.max())} between "
+        "years, and allowing for that the data cannot tell it from the conventional roads' share "
+        f"({_fmt_dec(road.dgt_dual.ratio, 2)} times, {_ratio_interval(road.dgt_dual)}). "
+        f"Counting the {_fmt_int(road.dgt_other)} crashes they code on “other” roads, "
         f"{_fmt_int(road.dgt_other_most)} of them in {road.dgt_other_year} "
-        '(<a href="data.html#coding-breaks">coding breaks</a>); counted as crashes on '
-        "conventional roads, they do not change the order.</p>"
+        '(<a href="data.html#coding-breaks">coding breaks</a>), as on conventional roads changes '
+        "neither reading.</p>"
     )
     body += figure(
         "cat1_fatal_by_road",
@@ -772,12 +794,16 @@ def page_catalonia(captions: dict[str, str]) -> str:
     body += (
         "<p>Crashes involving a pedestrian were fatal less often than average "
         f"({_fmt_pct(f.pedestrian.share)}), but most of them were on urban streets, where few "
-        "crashes are fatal. Within a zone the order reverses: on interurban roads "
-        f"{_fmt_pct(f.ped_interurban.share)} of crashes involving a pedestrian were fatal, "
-        f"against {_fmt_pct(f.rest_interurban.share)} of the others, and on urban streets "
-        f"{_fmt_pct(f.ped_urban.share)} against {_fmt_pct(f.rest_urban.share)}. The 24-hour "
-        f"definition also lowers their share: in DGT's records for Catalonia in "
-        f"{_dash(f.late_pedestrian.years)}, {_fmt_pct(f.late_pedestrian.fatal_share_24h)} of "
+        "crashes are fatal. Within each of the two largest zones the order reverses: on "
+        f"interurban roads {_fmt_pct(f.ped_interurban.share)} of crashes involving a pedestrian "
+        f"were fatal, against {_fmt_pct(f.rest_interurban.share)} of the others, and on urban "
+        f"streets {_fmt_pct(f.ped_urban.share)} against {_fmt_pct(f.rest_urban.share)}. On roads "
+        f"through towns the difference ({_fmt_pct(f.ped_town.share)} against "
+        f"{_fmt_pct(f.rest_town.share)}) is within chance.</p>"
+        "<p>The 24-hour definition also lowers the share of crashes involving a pedestrian. Among "
+        "the crashes with a death or serious injury within 24 hours in DGT's records for "
+        f"Catalonia in {_dash(f.late_pedestrian.years)}, "
+        f"{_fmt_pct(f.late_pedestrian.fatal_share_24h)} of "
         "crashes in which a pedestrian was struck were fatal within 24 hours against "
         f"{_fmt_pct(f.late_other.fatal_share_24h)} of the others, and within 30 days "
         f"{_fmt_pct(f.late_pedestrian.fatal_share_30d)} against "
@@ -850,16 +876,21 @@ def page_catalonia(captions: dict[str, str]) -> str:
         '<p id="dgt-agreement">These counts agree with DGT\'s national records, compared by '
         f"province and year: in all {len(f.dgt)} province-years of {f.overlap} the file's fatal "
         "crashes equal DGT's crashes with a death within 24 hours. The file does not state its "
-        "definition of a fatal crash; this agreement shows it. Counted within 30 days, the ratio "
-        "between zones would be smaller: in DGT's records of the same provinces and years the "
-        f"interurban share is {_fmt_dec(f.zone_ratio_24h)} times the urban one counting deaths "
-        f"within 24 hours and {_fmt_dec(f.zone_ratio_30d)} times counting deaths within 30 days, "
-        "as later deaths are commoner after urban crashes.</p>"
-        "<p>Relative to population, such crashes were most frequent in the province of "
-        f"{esc(f.pooled.index[0])} in every year, though in {f.narrow_year} only narrowly "
-        f"({_fmt_dec(f.narrow_rate)} per 100,000 residents against {_fmt_dec(f.narrow_next_rate)} "
-        f"in {esc(f.narrow_next)}). Over {f.period} there were {_fmt_dec(f.pooled.iloc[0])} a "
-        f"year per 100,000 residents in {esc(f.pooled.index[0])}, followed by {_join(f.rates)}. "
+        "definition of a fatal crash; this agreement shows it.</p>"
+        "<p>Counted within 30 days, the ratio between zones would be smaller: among the crashes "
+        "with a death or serious injury within 24 hours in the same records, the interurban "
+        f"share is {_fmt_dec(f.zone_ratio_24h)} times the urban one counting deaths within 24 "
+        f"hours and {_fmt_dec(f.zone_ratio_30d)} times counting deaths within 30 days, as later "
+        "deaths are commoner after urban crashes.</p>"
+        "<p>Relative to population, crashes with a death or serious injury were most frequent in "
+        f"the province of {esc(f.pooled.index[0])} in every year"
+        + (
+            f", though in {_join([str(year) for year in f.close_years])} by no more than chance"
+            if f.close_years
+            else ""
+        )
+        + f". Over {f.period} there were {_fmt_dec(f.pooled.iloc[0])} a year per 100,000 "
+        f"residents in {esc(f.pooled.index[0])}, followed by {_join(f.rates)}. "
         "Crashes are counted "
         "where they happened and residents where they live, so visitors and through traffic "
         "count in a province's crashes but not in its population. The file has no measure of "
@@ -873,6 +904,10 @@ def page_catalonia(captions: dict[str, str]) -> str:
         [
             ("cat_fatal_share", "fatal share by group"),
             ("cat_road_type_by_year", "road type by year, in the file and in DGT's records"),
+            (
+                "cat_dgt_road_type_ratios",
+                "motorways and dual carriageways against conventional roads, in DGT's records",
+            ),
             (
                 "cat_road_type_by_road",
                 f"how the motorways and dual carriageways of {road.coded_period} are coded then "

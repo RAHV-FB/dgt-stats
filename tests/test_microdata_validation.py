@@ -317,9 +317,21 @@ def test_the_late_deaths_table_compares_the_two_definitions_on_the_same_crashes(
     assert (late.of_which_fatal_24h <= late.crashes_fatal_30d).all()
     # A death within 24 hours is a death within 30 days: the 30-day share is never lower.
     assert (late.fatal_share_30d >= late.fatal_share_24h).all()
+    # The table holds the count behind each share, over the crashes with a death or serious injury
+    # within 24 hours. Every other crash with a death within 30 days is outside that population.
+    severe = late.crashes_fatal_or_serious_24h
+    assert (late.of_which_fatal_24h / severe).to_numpy() == pytest.approx(
+        late.fatal_share_24h.to_numpy(), rel=1e-5
+    )
+    assert (late.of_which_fatal_30d / severe).to_numpy() == pytest.approx(
+        late.fatal_share_30d.to_numpy(), rel=1e-5
+    )
+    assert (late.of_which_fatal_24h <= late.of_which_fatal_30d).all()
+    assert (late.of_which_fatal_30d <= late.crashes_fatal_30d).all()
     zones = late.loc["zone"]
     everything = late.loc[("all crashes", "all")]
     assert zones.crashes_fatal_30d.sum() == everything.crashes_fatal_30d
+    assert zones.of_which_fatal_30d.sum() == everything.of_which_fatal_30d
     assert set(late.years) == {"2016-2023"}
 
 

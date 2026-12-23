@@ -559,8 +559,9 @@ def catalonia_file() -> list[tuple[str, str, str]]:
         ),
         (
             "geography",
-            f"{frame.nomDem.nunique()} demarcations, {frame.nomMun.nunique()} "
-            "municipalities, road and kilometre point",
+            f"{frame.nomDem.nunique()} demarcations, {frame.nomMun.nunique()} municipality "
+            "names (a municipality renamed in the period counts under each name), road and "
+            "kilometre point",
             "measured",
         ),
         ("time coverage", _years(frame.Any), "measured"),

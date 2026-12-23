@@ -32,6 +32,7 @@ from dgt_stats.site.components import (
     _fmt_int,
     _fmt_pct,
     _join,
+    definition_link,
     esc,
     read_table,
 )
@@ -754,6 +755,9 @@ def page_crash_explorer(captions: dict[str, str]) -> str:
         "one death within 30 days. Shares are among recorded injury crashes, not rates per "
         'person, vehicle or kilometre driven; the <a href="long-run.html">long-run trends</a> '
         "set deaths against vehicles and distance driven.</p>"
+        f"<p>The {definition_link('Sampling interval', '95% interval')} of a fatal share allows "
+        "for chance only, taking each crash as independent; it does not cover ordinary "
+        "differences between years or changes in how crashes are recorded.</p>"
         "<p>Region is the autonomous community of the province where the crash happened. Road "
         f"types group DGT's road codes: urban streets are {_codes('urban_street')}, "
         f"conventional roads {_codes('conventional')} (roads for motor vehicles, "

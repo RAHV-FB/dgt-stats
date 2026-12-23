@@ -601,18 +601,26 @@ def test_model_page_gives_the_contrasts_under_other_choices(pages: dict[str, str
 
 def test_the_24_hour_definition_is_set_beside_the_30_day_one(pages: dict[str, str]) -> None:
     late = _table("cat_dgt_late_deaths").set_index(["dimension", "level"])
+    # The shares from their counts, not from the table's rounded ones.
+    severe = late.crashes_fatal_or_serious_24h
+    late["fatal_share_24h"] = late.of_which_fatal_24h / severe
+    late["fatal_share_30d"] = late.of_which_fatal_30d / severe
     interurban, street = late.loc[("zone", "interurban road")], late.loc[("zone", "urban street")]
     at_24h = interurban.fatal_share_24h / street.fatal_share_24h
     at_30d = interurban.fatal_share_30d / street.fatal_share_30d
     assert at_30d < at_24h
     import html
 
+    # The ratio stands in the paragraph after the agreement, with the crashes it is taken over:
+    # DGT's records hold every injury crash, among which the ratio is another.
     agreement = html.unescape(
-        re.search(r'<p id="dgt-agreement">(.*?)</p>', pages["catalonia"], re.S).group(1)
+        re.search(r'<p id="dgt-agreement">.*?</p><p>(.*?)</p>', pages["catalonia"], re.S).group(1)
     )
+    population = "mong the crashes with a death or serious injury within 24 hours in "
     assert (
-        f"interurban share is {at_24h:.1f} times the urban one counting deaths within 24 hours "
-        f"and {at_30d:.1f} times counting deaths within 30 days" in agreement
+        f"a{population}the same records, the interurban share is {at_24h:.1f} times the urban one "
+        f"counting deaths within 24 hours and {at_30d:.1f} times counting deaths within 30 days"
+        in agreement
     )
     # The 30-day count lowers the ratio between the zones, not necessarily the gap in percentage
     # points (which in these records it does not narrow), and the page says ratio.
@@ -628,7 +636,9 @@ def test_the_24_hour_definition_is_set_beside_the_30_day_one(pages: dict[str, st
         > pedestrian.fatal_share_24h / other.fatal_share_24h
     )
     catalonia = _main(pages["catalonia"])
+    assert catalonia.count(population) == 2
     assert (
+        f"A{population}DGT's records for Catalonia in {pedestrian.years.replace('-', '–')}, "
         f"{_fmt_pct(pedestrian.fatal_share_24h)} of crashes in which a pedestrian was struck "
         f"were fatal within 24 hours against {_fmt_pct(other.fatal_share_24h)} of the others, "
         f"and within 30 days {_fmt_pct(pedestrian.fatal_share_30d)} against "
@@ -642,6 +652,11 @@ def test_the_24_hour_definition_is_set_beside_the_30_day_one(pages: dict[str, st
         f"within 30 days had one within 24 hours, against "
         f"{_fmt_pct(street.share_fatal_within_24h, 0)} of those on urban streets" in notes
     )
+    assert (
+        f"and {_fmt_pct(interurban.fatal_share_30d)} and {_fmt_pct(street.fatal_share_30d)} "
+        f"counting deaths within 30 days ({at_30d:.1f} times)" in notes
+    )
+    assert "21.7% and 8.7% counting deaths within 30 days" in notes
     model = _main(pages["severity-models"])
     assert "Later deaths are commoner after urban and pedestrian crashes" in model
     # A 30-day count raises the urban and pedestrian shares proportionally more, not by more
@@ -790,42 +805,50 @@ def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
         f"{_interval(conventional)}), against {_fmt_pct(dual.share)} ({_interval(dual)}) on dual "
         "carriageways, a difference these numbers cannot tell from chance." in text
     )
-    # DGT's coding of the same crashes, from 2016, with the shares and intervals computed from its
-    # counts: motorways and dual carriageways both above conventional roads.
-    from dgt_stats.microdata.common import wilson
-
+    # DGT's coding of the same crashes, from 2016. The share on motorways lies above that on
+    # conventional roads. The share on dual carriageways scatters between years, and by the study's
+    # rule for a ratio pooled over years, which allows for that, the records cannot tell it from
+    # the conventional roads' share. Two intervals of the pooled shares, which allow for chance
+    # only, do not overlap, and the page does not read that as a difference.
     years = _table("cat_road_type_by_year")
-    dgt = years[years.source == "DGT"].groupby("label")[["crashes", "fatal_crashes"]].sum()
-    on = dgt.fatal_crashes / dgt.crashes
-    low, high = wilson(dgt.fatal_crashes, dgt.crashes)
-    interval = {
-        label: f"{_fmt_pct(low[i]).removesuffix('%')}–{_fmt_pct(high[i])}"
-        for i, label in enumerate(dgt.index)
-    }
-    assert int(years[years.source == "DGT"].year.min()) == 2016
+    dgt = years[years.source == "DGT"]
+    on = dgt.groupby("label")[["crashes", "fatal_crashes"]].sum()
+    on = on.fatal_crashes / on.crashes
+    assert int(dgt.year.min()) == 2016
+    ratios = _table("cat_dgt_road_type_ratios").set_index(["road_type", "reference"])
+    fast = ratios.loc[("motorway", "conventional road")]
+    dual_ratio = ratios.loc[("dual carriageway", "conventional road")]
+    assert fast.ratio == pytest.approx(on["motorway"] / on["conventional road"], rel=1e-4)
+    assert fast.ratio_low > 1
+    assert dual_ratio.ratio_low < 1 < dual_ratio.ratio_high and dual_ratio.dispersion > 1
+    yearly = dgt[dgt.label == "dual carriageway"]
+    yearly = yearly.fatal_crashes / yearly.crashes
     assert (
         "DGT's records hold the same crashes from 2016 and code motorways and dual carriageways "
-        "in every year. In their coding of 2016–2023, crashes on both were more often fatal than "
-        f"crashes on conventional roads: {_fmt_pct(on['motorway'])} on motorways "
-        f"({interval['motorway']}) and {_fmt_pct(on['dual carriageway'])} on dual carriageways "
-        f"({interval['dual carriageway']}), against {_fmt_pct(on['conventional road'])} "
-        f"({interval['conventional road']})." in text
+        "in every year. In their coding of 2016–2023, crashes on motorways were more often fatal "
+        f"than crashes on conventional roads: {_fmt_pct(on['motorway'])} against "
+        f"{_fmt_pct(on['conventional road'])}, {fast.ratio:.2f} times (95% interval "
+        f"{fast.ratio_low:.2f}–{fast.ratio_high:.2f}). On dual carriageways the share was "
+        f"{_fmt_pct(on['dual carriageway'])}, but it ran from {_fmt_pct(yearly.min())} to "
+        f"{_fmt_pct(yearly.max())} between years, and allowing for that the data cannot tell it "
+        f"from the conventional roads' share ({dual_ratio.ratio:.2f} times, "
+        f"{dual_ratio.ratio_low:.2f}–{dual_ratio.ratio_high:.2f})." in text
     )
-    assert "21.3% on dual carriageways (18.7–24.2%)" in text
-    i, j = list(dgt.index).index("dual carriageway"), list(dgt.index).index("conventional road")
-    assert low[i] > high[j]
+    assert "(1.23 times, 0.98–1.55)" in text and "crashes on both were more often fatal" not in text
     # DGT codes some of these crashes only as "other", most of them in the last year: the page says
-    # how many the comparison leaves out, and the order holds with them on conventional roads.
-    other = years[(years.source == "DGT") & (years.label == "other")].set_index("year").crashes
+    # how many, and that counting them on conventional roads changes neither reading.
+    other = dgt[dgt.label == "other"].set_index("year").crashes
     assert other.idxmax() == 2023 and other[2023] > other.sum() / 2
     assert (
-        f"That leaves out the {_fmt_int(other.sum())} crashes they code in the “other” road group, "
-        f"{_fmt_int(other[2023])} of them in 2023" in text
+        f"Counting the {_fmt_int(other.sum())} crashes they code on “other” roads, "
+        f'{_fmt_int(other[2023])} of them in 2023 (<a href="data.html#coding-breaks">coding '
+        "breaks</a>), as on conventional roads changes neither reading." in text
     )
-    assert "counted as crashes on conventional roads, they do not change the order." in text
-    merged = dgt.loc[["conventional road", "other"]].sum()
-    assert merged.fatal_crashes / merged.crashes < min(on["motorway"], on["dual carriageway"])
-    assert 'href="tables/cat_road_type_by_year.csv"' in pages["catalonia"]
+    with_other = ratios.xs("conventional or other road", level="reference")
+    assert with_other.loc["motorway"].ratio_low > 1
+    assert with_other.loc["dual carriageway"].ratio_low < 1
+    for name in ("cat_road_type_by_year", "cat_dgt_road_type_ratios"):
+        assert f'href="tables/{name}.csv"' in pages["catalonia"], name
     assert (
         "How the motorways and dual carriageways of 2013–2015 are coded then and in the other "
         "years" in text
@@ -849,12 +872,28 @@ def test_catalonia_states_where_a_pooled_ranking_reverses_or_levels_off(
     text = _main(pages["catalonia"])
     shares = _table("cat_fatal_share")
     by_zone = shares[shares.dimension == "pedestrian involved, by zone"].set_index("label")
-    interurban = by_zone.loc["interurban road, pedestrian involved"]
-    others = by_zone.loc["interurban road, no pedestrian involved"]
-    assert "Within a zone the order reverses" in text
+    # The order reverses in the two largest zones, by a test in each; on roads through towns the
+    # difference is within chance, and the page says so.
+    pairs = {
+        zone: (
+            by_zone.loc[f"{zone}, pedestrian involved"],
+            by_zone.loc[f"{zone}, no pedestrian involved"],
+        )
+        for zone in ("interurban road", "urban street", "through-town road")
+    }
+    assert {zone for zone, rows in pairs.items() if _fisher(*rows) < 0.05} == {
+        "interurban road",
+        "urban street",
+    }
+    assert min(pairs, key=lambda zone: sum(row.n for row in pairs[zone])) == "through-town road"
+    share = {zone: [_fmt_pct(row.share) for row in rows] for zone, rows in pairs.items()}
     assert (
-        f"on interurban roads {_fmt_pct(interurban.share)} of crashes involving a pedestrian "
-        f"were fatal, against {_fmt_pct(others.share)} of the others" in text
+        "Within each of the two largest zones the order reverses: on interurban roads "
+        f"{share['interurban road'][0]} of crashes involving a pedestrian were fatal, against "
+        f"{share['interurban road'][1]} of the others, and on urban streets "
+        f"{share['urban street'][0]} against {share['urban street'][1]}. On roads through towns "
+        f"the difference ({share['through-town road'][0]} against "
+        f"{share['through-town road'][1]}) is within chance." in text
     )
     # The fatal share rises with the posted limit up to 70 km/h and is level from there. The
     # bands of the figure put 60 with 70 km/h, so the page reads the shape from each limit on its
@@ -884,13 +923,41 @@ def test_catalonia_states_where_a_pooled_ranking_reverses_or_levels_off(
         "than chance: a chi-square test of equal shares gives" in notes
     )
     assert f"The share at 60 km/h, {_fmt_pct(exact['posted 60 km/h'])} (95% interval" in notes
-    # The leading province led narrowly in one year, named with its rate and the next one's.
-    rates = _table("cat_per_resident_province_year").pivot(
-        index="year", columns="demarcation", values="crashes_fatal_or_serious_per_100k_residents"
+
+
+def test_catalonia_names_the_years_a_province_leads_by_no_more_than_chance(
+    pages: dict[str, str],
+) -> None:
+    # Lleida has the highest rate per resident in every year. The exact test of two Poisson rates
+    # (its crashes, given both provinces' crashes, against its part of their residents) finds the
+    # years in which another province's rate could be the same.
+    from scipy import stats
+
+    rates = _table("cat_per_resident_province_year")
+    column = "crashes_fatal_or_serious_per_100k_residents"
+    leader = rates.loc[rates.groupby("year")[column].idxmax()]
+    assert set(leader.demarcation) == {"Lleida"}
+    close = []
+    for year, rows in rates.groupby("year"):
+        lead = rows[rows.demarcation == "Lleida"].iloc[0]
+        others = rows[rows.demarcation != "Lleida"]
+        p_values = [
+            stats.binomtest(
+                int(lead.crashes_fatal_or_serious),
+                int(lead.crashes_fatal_or_serious + other.crashes_fatal_or_serious),
+                lead.population / (lead.population + other.population),
+            ).pvalue
+            for other in others.itertuples()
+        ]
+        if max(p_values) >= 0.05:
+            close.append(str(year))
+    assert close == ["2010", "2018", "2020", "2022"]
+    assert (
+        "Relative to population, crashes with a death or serious injury were most frequent in the "
+        f"province of Lleida in every year, though in {', '.join(close[:-1])} and {close[-1]} by "
+        "no more than chance." in _main(pages["catalonia"])
     )
-    narrow = "most frequent in the province of Lleida in every year, though in 2010 only narrowly"
-    assert narrow in text
-    assert f"({rates.loc[2010, 'Lleida']:.1f} per 100,000 residents against " in text
+    assert "only narrowly" not in pages["catalonia"]
 
 
 def test_each_posted_limit_adds_up_to_its_band() -> None:

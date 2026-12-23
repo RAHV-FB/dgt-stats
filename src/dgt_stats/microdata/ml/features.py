@@ -131,7 +131,7 @@ CATALONIA_CATALOGUE: tuple[Feature, ...] = (
     Feature(
         "demarcation", "categorical", S, "demarcation (province): broad geography", CAT_CTX, "broad"
     ),
-    Feature("comarca", "categorical", S, "comarca (43): finer geography", CAT_CTX, "comarca"),
+    Feature("comarca", "categorical", S, "comarca (42): finer geography", CAT_CTX, "comarca"),
     Feature(
         "municipality",
         "categorical",

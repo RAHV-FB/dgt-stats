@@ -2923,10 +2923,40 @@ TABLES: dict[str, Table] = {
             "and dual carriageways as such.",
         },
     ),
+    "cat_dgt_road_type_ratios": Table(
+        "The fatal shares on motorways and on dual carriageways against the share on conventional "
+        "roads, as ratios, in DGT's records for the four Catalan provinces: the DGT rows of "
+        "cat_road_type_by_year, pooled over its years. The intervals are widened by the "
+        "dispersion between years with Student's t, as speed_severity_pooled's are. One row per "
+        "road type and reference.",
+        ("dgt",),
+        {
+            "road_type": "motorway (toll or free) or dual carriageway.",
+            "reference": "The roads it is compared with: conventional roads, or conventional roads "
+            "and DGT's other codes, which are neither these types nor an urban street.",
+            "years": "The years pooled.",
+            "crashes": "Crashes on the road type with a death or serious injury within 24 hours.",
+            "fatal_crashes": "Of them, with a death within 24 hours.",
+            "fatal_share": "fatal_crashes ÷ crashes.",
+            "crashes_reference": "The same crashes on the reference roads.",
+            "fatal_crashes_reference": "Of them, with a death within 24 hours.",
+            "fatal_share_reference": "fatal_crashes_reference ÷ crashes_reference.",
+            "ratio": "fatal_share ÷ fatal_share_reference.",
+            "ratio_low": "Lower end of the 95% interval of ratio: the log-normal Poisson interval "
+            "widened by the square root of dispersion, with Student's t on df.",
+            "ratio_high": "Upper end of that interval.",
+            "dispersion": "Pearson dispersion of a Poisson model of the yearly fatal crashes, with "
+            "road type and year terms and crashes as exposure, at least 1.",
+            "df": "Its residual degrees of freedom.",
+            "p_value": "Two-sided p-value of the same Student's t test of equal shares.",
+        },
+    ),
     "cat_road_type_by_road": Table(
         "The roads the Catalan file codes as motorways or dual carriageways along their length "
         "in the years that code road types, with their crashes in those years and in the other "
-        "years by recorded road type. One row per road.",
+        "years by recorded road type. A road is listed when at least "
+        f"{descriptive.WHOLE_ROAD_SHARE:.0%} of its crashes in those years are coded as on a "
+        "motorway or a dual carriageway. One row per road.",
         ("sct",),
         {
             "road": "The road.",
@@ -3004,8 +3034,9 @@ TABLES: dict[str, Table] = {
             "share_fatal_within_24h": "of_which_fatal_24h ÷ crashes_fatal_30d.",
             "crashes_fatal_or_serious_24h": "Crashes with a death or serious injury within 24 "
             "hours (the Catalan file's population).",
-            "fatal_share_24h": "Of them, the share with a death within 24 hours.",
-            "fatal_share_30d": "Of them, the share with a death within 30 days.",
+            "of_which_fatal_30d": "Of them, with a death within 30 days.",
+            "fatal_share_24h": "of_which_fatal_24h ÷ crashes_fatal_or_serious_24h.",
+            "fatal_share_30d": "of_which_fatal_30d ÷ crashes_fatal_or_serious_24h.",
         },
     ),
     "ml_recording_artefacts": Table(

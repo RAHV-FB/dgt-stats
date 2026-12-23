@@ -134,3 +134,72 @@ def test_the_comparison_holds_the_force_s_own_counts() -> None:
         table.dgt_victims_24h
         == table.dgt_deaths_24h + table.dgt_hospitalised_24h + table.dgt_not_hospitalised_24h
     ).all()
+
+
+def _yearly(years: list[int], compared: list[tuple], reference: list[tuple]) -> pd.DataFrame:
+    """DGT rows as ``road_type_by_year`` writes them, (crashes, fatal crashes) a year: the same
+    counts on motorways and dual carriageways, against conventional roads."""
+    rows = [
+        (crosssource.DGT_SOURCE, year, label, *counts)
+        for label, values in (
+            ("motorway", compared),
+            ("dual carriageway", compared),
+            ("conventional road", reference),
+        )
+        for year, counts in zip(years, values, strict=True)
+    ]
+    return pd.DataFrame(rows, columns=["source", "year", "label", "crashes", "fatal_crashes"])
+
+
+def test_the_road_type_ratios_follow_the_rule_of_the_pooled_speed_ratios() -> None:
+    # The study widens a ratio pooled over years for the scatter between them by one rule. Given
+    # the speed ratios' own yearly counts, this table's function must give their published ratios,
+    # dispersions and intervals.
+    names = ("speed_severity", "speed_severity_pooled")
+    if not all((TABLES_DIR / f"{name}.csv").exists() for name in names):
+        pytest.skip("run `python scripts/analyse.py tables` first")
+    yearly, pooled = (pd.read_csv(TABLES_DIR / f"{name}.csv") for name in names)
+    pooled = pooled[pooled.totals_source.eq("pooled")].set_index("road_type")
+    assert len(pooled) == 4 and pooled.dispersion.gt(1).any()
+    for road_type, expected in pooled.iterrows():
+        first, last = (int(year) for year in expected.year.split("-"))
+        rows = yearly[yearly.road_type.eq(road_type) & yearly.year.between(first, last)]
+        speed = list(zip(rows.speed_crashes, rows.speed_deaths))
+        other = list(zip(rows.other_crashes, rows.other_deaths))
+        ratios = crosssource.road_type_ratios(_yearly(list(rows.year), speed, other))
+        found = ratios[ratios.reference.eq("conventional road")].iloc[0]
+        for column, theirs in (
+            ("ratio", "rate_ratio"),
+            *((name, name) for name in ("ratio_low", "ratio_high", "dispersion", "df")),
+        ):
+            assert found[column] == pytest.approx(expected[theirs], rel=1e-8), (road_type, column)
+        # The p-value is that of the same test: below 0.05 exactly when the interval excludes 1.
+        assert (found.p_value < 0.05) == (not found.ratio_low <= 1 <= found.ratio_high)
+
+
+def test_a_road_type_missing_from_a_year_stops_the_ratios() -> None:
+    table = _yearly([2016, 2017], [(100, 20), (90, 18)], [(600, 100), (650, 110)])
+    assert crosssource.road_type_ratios(table).df.tolist() == [1, 1, 1, 1]
+    table = table[~(table.label.eq("dual carriageway") & table.year.eq(2017))]
+    with pytest.raises(ValueError, match="lack dual carriageway or conventional road"):
+        crosssource.road_type_ratios(table)
+
+
+def test_the_committed_road_type_ratios_come_from_the_yearly_counts() -> None:
+    names = ("cat_road_type_by_year", "cat_dgt_road_type_ratios")
+    if not all((TABLES_DIR / f"{name}.csv").exists() for name in names):
+        pytest.skip("run `python scripts/microdata.py analyse` first")
+    yearly, ratios = (pd.read_csv(TABLES_DIR / f"{name}.csv") for name in names)
+    again = crosssource.road_type_ratios(yearly)
+    assert ratios.columns.tolist() == again.columns.tolist() and len(ratios) == 4
+    text = ["road_type", "reference", "years"]
+    assert ratios[text].equals(again[text])
+    numbers = ratios.columns.drop(text)
+    assert ratios[numbers].to_numpy(float) == pytest.approx(
+        again[numbers].to_numpy(float), rel=1e-5
+    )
+    # The crashes on DGT's other roads join the reference of the second row of each pair only.
+    dgt = yearly[yearly.source.eq("DGT")].groupby("label")[["crashes", "fatal_crashes"]].sum()
+    plain, wider = (rows for _, rows in ratios.groupby("reference", sort=False))
+    assert set(plain.crashes_reference) == {dgt.crashes["conventional road"]}
+    assert set(wider.crashes_reference) == {dgt.crashes[["conventional road", "other"]].sum()}
