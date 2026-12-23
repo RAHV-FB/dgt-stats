@@ -318,6 +318,12 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         ),
         "the Catalan records code far fewer crashes on numbered roads as on urban crossings",
     ),
+    "the ring roads' crashes coded as urban in a year before the last too": (
+        long_run.page_long_run,
+        "dgt_audit_recodings",
+        _set({"year": 2021}, "rondes_outside_urban", 60),
+        "the years before code nearly all the crashes on the rondes as on interurban roads",
+    ),
     # Drivers: exposure by time would give other ratios.
     "the same minutes per kilometre at every age": (
         drivers.page_drivers,
