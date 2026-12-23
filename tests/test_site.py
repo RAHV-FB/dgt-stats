@@ -1126,8 +1126,9 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     assert (
         "Every rate leaves out the drivers whose age is not recorded "
         f"({components._fmt_pct(numerator.unknown_share.iloc[0])} of those involved in "
-        f"{national.YEAR}) and the {numerator.loc[national.UNDER_18, 'involved']:.0f} under 18, "
-        "who cannot hold a car licence."
+        f"{national.YEAR}) and those under 18 "
+        f"({numerator.loc[national.UNDER_18, 'involved']:.0f} in {national.YEAR}), who cannot hold "
+        "a car licence."
     ) in body
     assert 'src="figures/a3_sex_ratios.svg"' in sexes
     # About a dozen tables are offered for download, among them the ones behind the comparison of
@@ -3646,18 +3647,20 @@ def test_vehicles_page_quotes_per_km_rates_for_all_roads_only(built: Path) -> No
     ) in text
     # The buses' rate in the table of occupant deaths rests on few crashes, one of which killed
     # seven: the note under it gives the counts, the interval that allows for them and the ratio
-    # over all the years.
+    # over all the years, after saying whose kilometres these are.
     killed = rates[rates.measure == "occupant_deaths"].set_index("group")
     buses, buses_pooled = killed.loc["bus"], ratio("bus", "occupant_deaths", span)
     assert buses[["count", "crashes_with_occupant_killed"]].tolist() == [13, 6]
     assert buses.most_killed_in_one_crash == 7
     assert (
+        "The kilometres are those driven by the vehicles, however many people they carried, so "
+        "these rates are not an occupant's risk per kilometre travelled. "
         "The buses' rate rests on 13 deaths in six crashes, seven of them in one, so its 95% "
         f"interval runs from {buses.per_billion_km_low:.1f} to {buses.per_billion_km_high:.1f}. "
-        f"Over {span.replace('-', '–')} bus occupants were killed "
-        f"{buses_pooled.ratio_per_bn_km:.1f} times as often per kilometre as car occupants "
-        f"({interval(buses_pooled)})."
+        f"Over {span.replace('-', '–')} it was {buses_pooled.ratio_per_bn_km:.1f} times a car's "
+        f"({interval(buses_pooled)}), so their order is not established."
     ) in text
+    assert buses_pooled.ratio_per_bn_km_low < 1 < buses_pooled.ratio_per_bn_km_high
     # Occupant deaths: the ratio of the two rates is tested, not the overlap of their intervals.
     occupants = ratio("heavy_truck", "occupant_deaths", span)
     occupants_2022 = ratio("heavy_truck", "occupant_deaths", "2022")

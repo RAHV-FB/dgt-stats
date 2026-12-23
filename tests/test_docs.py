@@ -916,10 +916,27 @@ def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None
     says("every year from {} to {} set against the {} fleet and kilometres", *counts, km_year)
     says("across {}-{} on the {} kilometres", *counts, km_year)
     says(f"all motor-vehicle drivers, those of {driver_risk.MOTOR_SCOPE};")
+    # Only among car drivers do the pooled years' ratios at 18 and over differ by more than chance
+    # both crude and at equal age.
+    adults = _rows("drivers_sex_ratios", measure=driver_risk.YEARLY_MEASURE, band="18+")
+    p_values = adults.set_index("scope")[["homogeneity_p", "age_adjusted_homogeneity_p"]]
+    assert (p_values.max(axis=1) < 0.05).to_dict() == {"motor": False, "car": True}
+    says(
+        "For car drivers aged {} and over, the ratio of involvement per licence holder differs "
+        "between the pooled years by more than that, crude and at equal age, so it is given with "
+        "the lowest and the highest year's",
+        18,
+    )
     # A year's occupant deaths carry the factor, and no other row of the rates does.
     rates = _table("q6_rates_2022")
     assert (rates.dispersion.notna() == (rates.measure == "occupant_deaths")).all()
     says("(the `dispersion` of `q6_rates_{}.csv`)", km_year)
+    says("Rates are per billion vehicle-kilometres, however many people the vehicles carried, with")
+    says("exact Poisson intervals, widened for occupant deaths (below)")
+    says(
+        "The intervals of a year's occupant deaths by vehicle type also allow for several deaths "
+        "in one crash (see the vehicles paragraph below)"
+    )
     _quotes(
         CONTRACT,
         "hold the {} fleet and kilometres fixed for the crashes of every year from {}",

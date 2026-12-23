@@ -117,19 +117,22 @@ def test_typed_survey_figures_are_in_the_archived_documents() -> None:
         assert re.search(rf"{year} [^0-9]*{numbers[0]} [\d.]+ {numbers[1]} ", table), year
 
 
-def test_the_manifest_and_the_register_name_each_edition_s_area() -> None:
+def test_the_manifest_and_the_documents_name_each_edition_s_area() -> None:
     described = pd.read_csv(MANIFEST).set_index("path").description
     for year in v.YEARS:
         text = described[f"emef/{year}/emef_{year}_trips.csv"]
         fares = "resident in the area of the integrated fare system (STI)" in text
         assert fares == (year < v.PROVINCE_FROM), year
         assert ("extended to the Berguedà" in text) == (year in (2017, 2018)), year
-    register = (PROJECT_ROOT / "docs" / "data_sources.md").read_text(encoding="utf-8")
-    assert (
-        "The editions of 2014-2018 cover the area of the ATM's integrated fare system (STI), "
-        "extended to the Berguedà in 2017 and 2018; those since 2019 cover the province of "
-        "Barcelona, the ATM's planning area."
-    ) in " ".join(register.split())
+    area = (
+        f"The editions of {v.YEARS[0]}-{v.PROVINCE_FROM - 1} cover the area of the ATM's integrated "
+        "fare system (STI), extended to the Berguedà in 2017 and 2018; those since "
+        f"{v.PROVINCE_FROM} cover the province of Barcelona, the ATM's planning area."
+    )
+    # And nowhere else is the later area given, as that of every edition.
+    for name in ("data_sources.md", "DRIVER_AGE_EXPOSURE.md"):
+        text = " ".join((PROJECT_ROOT / "docs" / name).read_text(encoding="utf-8").split())
+        assert text.count(area) == text.count("planning area") == 1, name
 
 
 def test_every_year_is_present_with_both_files(people: pd.DataFrame, trips: pd.DataFrame) -> None:

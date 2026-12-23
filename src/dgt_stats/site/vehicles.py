@@ -349,6 +349,18 @@ def _facts() -> SimpleNamespace:
         )
         == ["bus"]
         and killed.dispersion.idxmax() == "bus",
+        "the rates of occupants killed, and the buses' ratio to cars over the years, are per "
+        "kilometre driven by the vehicles, the fleet times its mean": bool(
+            np.allclose(killed.vehicle_km / (rates.n_vehicles * rates.km_per_vehicle), 1, atol=1e-3)
+            and np.allclose(killed.per_billion_km, 1e9 * killed["count"] / killed.vehicle_km)
+            and np.isclose(
+                bus_pooled.ratio_per_bn_km,
+                (bus_pooled["count"] / killed.vehicle_km["bus"])
+                / (bus_pooled.car_count / killed.vehicle_km["car"]),
+            )
+        ),
+        "the ratio of the rates of occupants killed over the years cannot put buses and cars in "
+        "order": float(bus_pooled.ratio_per_bn_km_low) < 1 < float(bus_pooled.ratio_per_bn_km_high),
         "the heavy truck's fatal share against a car's is highest in the year compared here and "
         "still a severity excess over the years": truck_fatal_shares.drop(span).idxmax()
         == str(year)
@@ -567,13 +579,13 @@ def page_vehicles(captions: dict[str, str]) -> str:
     occupants, occupants_this_year = f.occupants_pooled, f.occupants_this_year
     bus = f.bus_killed
     body += (
-        f"<p>The buses' rate rests on {_fmt_int(bus['count'])} deaths in "
-        f"{WORDS[int(bus.crashes_with_occupant_killed)]} crashes, "
-        f"{WORDS[int(bus.most_killed_in_one_crash)]} of them in one, so its 95% interval runs "
-        f"from {bus.per_billion_km_low:.1f} to {bus.per_billion_km_high:.1f}. Over "
-        f"{f.first_year}–{f.last_year} bus occupants were killed "
-        f"{_x(f.bus_pooled.ratio_per_bn_km)} as often per kilometre as car occupants "
-        f"({_interval(f.bus_pooled)}).</p>"
+        "<p>The kilometres are those driven by the vehicles, however many people they carried, so "
+        "these rates are not an occupant's risk per kilometre travelled. The buses' rate rests on "
+        f"{_fmt_int(bus['count'])} deaths in {WORDS[int(bus.crashes_with_occupant_killed)]} "
+        f"crashes, {WORDS[int(bus.most_killed_in_one_crash)]} of them in one, so its 95% interval "
+        f"runs from {bus.per_billion_km_low:.1f} to {bus.per_billion_km_high:.1f}. Over "
+        f"{f.first_year}–{f.last_year} it was {_x(f.bus_pooled.ratio_per_bn_km)} a car's "
+        f"({_interval(f.bus_pooled)}), so their order is not established.</p>"
         "<p>Counted by the deaths of their own occupants, heavy trucks had a lower rate per "
         f"kilometre than cars: {_x(occupants.ratio_per_bn_km)} a car's over "
         f"{f.first_year}–{f.last_year} ({_interval(occupants)}). In {year} alone the two rates "

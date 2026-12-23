@@ -21,9 +21,9 @@ holder and once involved (`drivers_sex_ratios`). The per-kilometre results depen
 
 ## The data
 
-**EMEF, 2014-2025.** The Enquesta de mobilitat en dia feiner is the annual survey of the mobility of
-residents aged 16 and over on a working day in the planning area of the Autoritat del Transport
-Metropolità of the Barcelona area, run with Idescat and the Institut Metròpoli. The public files
+**EMEF, 2014-2025.** The Enquesta de mobilitat en dia feiner is the annual survey of the
+working-day mobility of residents of the Barcelona area aged 16 and over, run by the Autoritat del
+Transport Metropolità (ATM) with Idescat and the Institut Metròpoli. The public files
 (`data/raw/emef/<year>/`) hold, for each year, a respondent file (including respondents who made no
 trip), a trip file and a dictionary. The code is `src/dgt_stats/emef/`: `variables.py` records, year
 by year, which column holds each harmonised variable and what its codes mean, `ingest.py` reads and
@@ -42,8 +42,10 @@ dictionary and the codes present in the file; where the two disagree the file wi
   the group.
 * *Age.* The published group: 16-29, 30-64 and 65 and over in every year, with 30-44 and 45-64 apart
   from 2019. No year publishes exact age or a split of 65 and over.
-* *Survey area.* It changed over the years and became the province of Barcelona in 2019. The
-  estimates for Spain use the three latest editions (2023-2025), which share one area.
+* *Survey area.* The editions of 2014-2018 cover the area of the ATM's integrated fare system
+  (STI), extended to the Berguedà in 2017 and 2018; those since 2019 cover the province of
+  Barcelona, the ATM's planning area. The estimates for Spain use the three latest editions
+  (2023-2025), which share one area.
 * *Distance.* A trip's straight-line distance in seven bands exists only from 2021; before 2021
   there is only duration. From 2025 the trip file also gives the straight-line distance itself, in
   metres, which is not a distance by road; the estimates do not read it, so that every edition

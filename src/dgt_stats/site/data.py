@@ -260,6 +260,11 @@ def _rates() -> str:
             == {"injury_involvement", "fatal_involvement", "occupant_deaths"}
             and per_vehicle.per_100k_vehicles.notna().all()
             and bool(per_vehicle.denominator.str.startswith("circulating fleet").all()),
+            "of the rates by vehicle type, those of occupants killed, and no other, have intervals "
+            "that allow for several deaths in one crash": bool(
+                (per_vehicle.dispersion.notna() == (per_vehicle.measure == "occupant_deaths")).all()
+                and per_vehicle.dispersion.max() > 1
+            ),
         }
     )
     denominators = [
@@ -327,7 +332,9 @@ def _rates() -> str:
         f'{TITLES["long-run"]}</a>, <a href="drivers.html">{TITLES["drivers"]}</a> and '
         f'<a href="vehicles.html">{TITLES["vehicles"]}</a>.</p>'
         "<h3>Intervals and ordinary year-to-year variation</h3>"
-        "<p>Rates carry 95% intervals that treat counts as Poisson with a known denominator; "
+        "<p>Rates carry 95% intervals that treat counts as Poisson with a known denominator, "
+        "except those of a year's occupant deaths by vehicle type, which also allow for several "
+        'deaths in one crash (<a href="#vehicle-kilometres">vehicle types</a>); '
         "ratios of two rates carry log-normal intervals. Spain's annual counts scatter around "
         "their trend more than Poisson chance allows, so changes against "
         f"{risk_trends.BASE_YEAR} are read against intervals widened to span an ordinary "
