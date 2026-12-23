@@ -37,17 +37,17 @@ Barcelona 2025,person record with a recorded victimisation,serious or fatal inju
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,role,passenger,1995,25,passenger,0.0125313,0.00850231,0.0184341,False,2009,0.012444
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,role,pedestrian,1032,67,pedestrian,0.0649225,0.0514447,0.0816274,False,1064,0.0629699
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,bicycle,976,19,bicycle,0.0194672,0.0124975,0.0302049,False,1059,0.0179415
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,bus_or_coach,1405,27,bus_or_coach,0.0192171,0.0132402,0.0278159,False,1463,0.0184552
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,bus_or_coach,1405,27,bus or coach,0.0192171,0.0132402,0.0278159,False,1463,0.0184552
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,car,5644,26,car,0.00460666,0.00314571,0.00674154,False,6185,0.00420372
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,heavy_truck,166,1,heavy_truck,0.0060241,0.00106417,0.0333302,False,207,0.00483092
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,heavy_truck,166,1,heavy truck,0.0060241,0.00106417,0.0333302,False,207,0.00483092
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,moped,397,8,moped,0.0201511,0.0102454,0.0392545,False,427,0.0187354
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,motorcycle,4660,146,motorcycle,0.0313305,0.0267018,0.0367312,False,4886,0.0298813
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,not_recorded,19,0,not_recorded,0,0,0.168184,True,148,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,not_recorded,19,0,not recorded,0,0,0.168184,True,148,0
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,other,111,5,other,0.045045,0.0193915,0.101136,False,123,0.0406504
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,personal_mobility_vehicle,632,13,personal_mobility_vehicle,0.0205696,0.0120596,0.0348728,False,680,0.0191176
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,personal_mobility_vehicle,632,13,personal mobility vehicle,0.0205696,0.0120596,0.0348728,False,680,0.0191176
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,taxi,592,6,taxi,0.0101351,0.00465301,0.0219339,False,627,0.00956938
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,tram_or_train,38,1,tram_or_train,0.0263158,0.00466047,0.134952,False,40,0.025
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,van_or_light_truck,1208,8,van_or_light_truck,0.00662252,0.00335945,0.0130136,False,1354,0.00590842
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,tram_or_train,38,1,tram or train,0.0263158,0.00466047,0.134952,False,40,0.025
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,van_or_light_truck,1208,8,van or light truck,0.00662252,0.00335945,0.0130136,False,1354,0.00590842
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,female,4950,91,female,0.0183838,0.0149978,0.0225168,False,5032,0.0180843
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,male,10815,169,male,0.0156264,0.013455,0.0181419,False,11042,0.0153052
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,not recorded,83,0,not recorded,0,0,0.0442369,False,1125,0

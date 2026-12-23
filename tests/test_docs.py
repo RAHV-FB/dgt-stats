@@ -1882,6 +1882,15 @@ def test_the_documents_give_the_kilometres_and_the_catalan_road_types() -> None:
     )
     for name in (METHODS, CONTRACT, SEVERITY):
         _quotes(name, "as such almost only in {}-{}", *years)
+    ratios = _table("cat_dgt_road_type_ratios")
+    assert set(ratios.road_type) == {"motorway", "dual carriageway"}
+    (compared,) = ratios.years.unique()
+    _quotes(
+        METHODS,
+        "In DGT's coding, motorways and dual carriageways are compared with conventional roads "
+        "over {}-{} by the ratio of their fatal shares",
+        *map(int, compared.split("-")),
+    )
     employed = exposure.CENSUS_EMPLOYED_65_PLUS_CATALONIA
     says("({} employed people aged 65 and over in Catalonia)", employed)
     says("employed people aged 65 and over in Catalonia ({})", employed)

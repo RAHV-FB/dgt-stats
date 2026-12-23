@@ -1,0 +1,5 @@
+road_type,reference,years,crashes,fatal_crashes,fatal_share,crashes_reference,fatal_crashes_reference,fatal_share_reference,ratio,ratio_low,ratio_high,dispersion,df,p_value
+motorway,conventional road,2016-2023,737,180,0.244233,4650,803,0.172688,1.4143,1.16373,1.71883,1,7,0.00401897
+motorway,conventional or other road,2016-2023,737,180,0.244233,4816,832,0.172757,1.41374,1.16399,1.71707,1,7,0.0039763
+dual carriageway,conventional road,2016-2023,835,178,0.213174,4650,803,0.172688,1.23444,0.980457,1.55422,1.38275,7,0.0674061
+dual carriageway,conventional or other road,2016-2023,835,178,0.213174,4816,832,0.172757,1.23395,0.9768,1.55879,1.43214,7,0.0709726
