@@ -1,11 +1,11 @@
 field,applies_share,unrecorded_share,unrecorded_share_catalonia,unrecorded_share_rest_of_spain,province_min,province_max,province_spread,province_max_without_inverted_junction_years,province_spread_without_inverted_junction_years,highest_provinces,catalan_provinces_in_top_five,provinces_compared,comparable_across_provinces
-DIA_SEMANA,1,0,0,0,0,0,0,,,Barcelona 0%; Madrid 0%; Valencia/València 0%,1,50,True
-ZONA,1,0,0,0,0,0,0,,,Barcelona 0%; Madrid 0%; Valencia/València 0%,1,50,True
-ZONA_AGRUPADA,1,0,0,0,0,0,0,,,Barcelona 0%; Madrid 0%; Valencia/València 0%,1,50,True
+DIA_SEMANA,1,0,0,0,0,0,0,,,,0,50,True
+ZONA,1,0,0,0,0,0,0,,,,0,50,True
+ZONA_AGRUPADA,1,0,0,0,0,0,0,,,,0,50,True
 TITULARIDAD_VIA,1,0.013599,0.0548558,3.93737e-05,0,0.0617552,0.0617552,,,Barcelona 6%; Tarragona 4%; Girona 3%,4,50,True
-TIPO_VIA,1,8.68584e-05,0,0.000115406,0,0.000574018,0.000574018,,,Madrid 0%; Barcelona 0%; Valencia/València 0%,1,50,True
-TIPO_ACCIDENTE,1,3.57652e-05,0,4.75199e-05,0,0.000492187,0.000492187,,,Toledo 0%; Ciudad Real 0%; León 0%,0,50,True
-NUDO,1,0.000363784,0,0.000483346,0,0.013273,0.013273,,,Santa Cruz de Tenerife 1%; Toledo 0%; Jaén 0%,0,50,True
+TIPO_VIA,1,8.68584e-05,0,0.000115406,0,0.000574018,0.000574018,,,Madrid 0.06%,0,50,True
+TIPO_ACCIDENTE,1,3.57652e-05,0,4.75199e-05,0,0.000492187,0.000492187,,,Toledo 0.05%; Ciudad Real 0.04%; León 0.03%,0,50,True
+NUDO,1,0.000363784,0,0.000483346,0,0.013273,0.013273,,,Santa Cruz de Tenerife 1%; Toledo 0.09%; Jaén 0.07%,0,50,True
 NUDO_INFO,0.431436,0.12317,0.353037,0.0113541,0,0.50754,0.50754,0.0872422,0.0872422,Lleida 51%; Tarragona 45%; Girona 42%,4,50,False
 PRIORI_NORMA,0.47596,0.210971,0.511011,0.0932732,0,0.538591,0.538591,0.388805,0.388805,Barcelona 54%; Lleida 48%; Tarragona 42%,4,50,False
 PRIORI_AGENTE,0.47596,0.210616,0.511011,0.09278,0,0.538591,0.538591,0.388805,0.388805,Barcelona 54%; Lleida 48%; Tarragona 42%,4,50,False
@@ -22,10 +22,10 @@ PRIORI_CIRCUNSTANCIAL,0.47596,0.210616,0.511011,0.09278,0,0.538591,0.538591,0.38
 PRIORI_OTRA,0.47596,0.210616,0.511011,0.09278,0,0.538591,0.538591,0.388805,0.388805,Barcelona 54%; Lleida 48%; Tarragona 42%,4,50,False
 CONDICION_NIVEL_CIRCULA,1,0.433923,0.941257,0.267182,0.0316487,0.95162,0.919971,,,Barcelona 95%; Girona 92%; Tarragona 90%,4,50,False
 CONDICION_FIRME,1,0.0209022,5.78343e-05,0.027753,0,0.26904,0.26904,,,Bizkaia 27%; Araba/Álava 21%; Gipuzkoa 13%,0,50,False
-CONDICION_ILUMINACION,1,0.000930918,5.78343e-05,0.00121787,0,0.0280746,0.0280746,,,Gipuzkoa 3%; Santa Cruz de Tenerife 2%; Toledo 0%,0,50,True
+CONDICION_ILUMINACION,1,0.000930918,5.78343e-05,0.00121787,0,0.0280746,0.0280746,,,Gipuzkoa 3%; Santa Cruz de Tenerife 2%; Toledo 0.09%,0,50,True
 CONDICION_METEO,1,0.0579192,0.000218944,0.0768832,9.53516e-05,0.271031,0.270935,,,Bizkaia 27%; Madrid 22%; Araba/Álava 20%,0,50,False
-CONDICION_NIEBLA,1,0,0,0,0,0,0,,,Barcelona 0%; Madrid 0%; Valencia/València 0%,1,50,True
-CONDICION_VIENTO,1,0,0,0,0,0,0,,,Barcelona 0%; Madrid 0%; Valencia/València 0%,1,50,True
-VISIB_RESTRINGIDA_POR,1,0.31508,0.823019,0.14814,0.0361924,0.834054,0.797861,,,Barcelona 83%; Lleida 81%; Girona 80%,4,50,False
-ACERA,0.130782,0.294068,1,0.0857039,0,1,1,,,Barcelona 100%; Girona 100%; Tarragona 100%,4,50,False
+CONDICION_NIEBLA,1,0,0,0,0,0,0,,,,0,50,True
+CONDICION_VIENTO,1,0,0,0,0,0,0,,,,0,50,True
+VISIB_RESTRINGIDA_POR,1,0.349075,0.960445,0.14814,0.0361924,0.964452,0.92826,,,Barcelona 96%; Girona 95%; Lleida 95%,4,50,False
+ACERA,0.130782,0.294068,1,0.0857039,0,1,1,,,Barcelona 100%; Girona 100%; Lleida 100%; Tarragona 100%,4,50,False
 TRAZADO_PLANTA,0.374085,0.241791,0.935584,0.0135196,0,0.950617,0.950617,,,Barcelona 95%; Girona 92%; Tarragona 92%,4,50,False

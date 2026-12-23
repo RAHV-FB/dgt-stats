@@ -258,6 +258,43 @@
       return by === name || (level !== null && data[FILTERS[name].list][level] !== data.notRecorded);
     }
 
+    // The changes in the towns whose crashes a region's records cover that move its crashes in
+    // towns. data.towns has one entry per region and year. A change matters to a selection that
+    // holds its year or the one before, and to all roads or urban streets, where nearly all of the
+    // towns' crashes are. The changes of one region's records alone, chosen or not, say through
+    // which towns and by how much; those of several name each region with its years.
+    function drawTowns() {
+      var road = chosen("road"), region = chosen("region");
+      if (road !== null && road !== data.streets) return;
+      var moves = data.towns.filter(function (move) {
+        return (selected(move.year) || selected(move.year - 1)) && (region === null || move.region === region);
+      });
+      if (!moves.length) return;
+      var link = { href: "data.html#coding-breaks", text: "coding breaks" };
+      if (moves.some(function (move) { return move.region !== moves[0].region; })) {
+        var named = [], keyed = {};
+        moves.forEach(function (move) {
+          if (!keyed[move.region]) named.push(keyed[move.region] = { name: move.name, years: [] });
+          keyed[move.region].years.push(String(move.year));
+        });
+        line([
+          "Some regions' records change the towns whose crashes they cover from one year to the next: " +
+            list(named.map(function (item) { return item.name + " in " + list(item.years); }), true) +
+            ". Crashes in towns there, and in Spain as a whole, are not comparable across those years (",
+          link,
+          ").",
+        ]);
+        return;
+      }
+      line([
+        capital(moves[0].name) + " records change the towns whose crashes they cover: " +
+          moves.map(function (move) { return move.text; }).join("; and ") +
+          ". Crashes in towns there are not comparable across " + (moves.length > 1 ? "those years" : "that year") + " (",
+        link,
+        ").",
+      ]);
+    }
+
     // The moves between road types that the selection includes. data.breaks has one entry per
     // region and year in which the region's records move crashes from one road type to another;
     // they matter only where a road type is chosen or is the breakdown, and in the selected years.
@@ -302,7 +339,8 @@
     // (data.recodings), each in the selected years only: Barcelona's ring roads coded as urban
     // roads, which moves their crashes between road types, where a road type is chosen or is the
     // breakdown and the Catalan records are in the selection; and the years with far fewer Basque
-    // crashes in towns, for the Basque Country or a breakdown by region.
+    // crashes in towns, with what the records show of the fall being in their recording, for the
+    // Basque Country or a breakdown by region.
     function drawRecodings(by) {
       var region = chosen("region"), recodings = data.recodings;
       var catalanRecords = region === null || region === data.catalonia;
@@ -326,7 +364,12 @@
                 return fall.fall + "% fewer crashes in towns in " + fall.year + " than the year before" + (fall.where ? ", " + fall.where : "");
               })
               .join(", and ") +
-            ", while their interurban crashes hold steady; nothing in them says whether the fall is in crashes or in their recording (",
+            ", while their interurban crashes hold steady." +
+            basque
+              .filter(function (fall) { return fall.recording; })
+              .map(function (fall) { return " Part of the fall is in the recording: " + fall.recording + "."; })
+              .join("") +
+            " It is not read as a change in safety (",
           { href: "data.html#coding-" + latest, text: "changes of " + latest },
           ").",
         ]);
@@ -398,9 +441,10 @@
       });
     }
 
-    // How the records code the selected crashes: the moves between road types, the latest records'
-    // other changes and the crash types coded their own way.
+    // How the records code the selected crashes: the towns they cover, the moves between road
+    // types, the latest records' other changes and the crash types coded their own way.
     function drawCodings(by) {
+      drawTowns();
       drawRoadBreaks(by);
       drawRecodings(by);
       drawTypeRegimes(by);

@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import codes, dgt_coding, dgt_places, regions
+from dgt_stats import codes, dgt_coding, dgt_places, regions, risk_trends
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
 processed = pytest.mark.skipif(
@@ -169,9 +169,31 @@ def test_a_fall_that_leaves_the_severe_crashes_out_is_named_a_fall_in_recording(
     blank, kept = dgt_places.fall_recording(coverage, capitals, 2025)
     assert blank.values.tolist() == [["Vitoria-Gasteiz", 7, 40, 40, 2023]]
     assert kept.values.tolist() == [["Vitoria-Gasteiz", 30, 32, 480, 293]]
+    # The same in running text. Bilbao's crashes fall by more, 192 against 185.
+    month, severe = dgt_places.recording_evidence(coverage, capitals, 2025)
+    assert month == (
+        "Vitoria-Gasteiz's records hold no crash in towns in July 2025, against 40 to 40 in the "
+        "Julys of 2023–2024"
+    )
+    assert severe == (
+        "in Vitoria-Gasteiz the crashes with a death or a hospital admission within 24 hours go "
+        "from 30 to 32 while the others go from 480 to 293"
+    )
+    # Read beside a town whose crashes all fall, by less, the text says that its fall is the largest.
+    smaller = _crashes(
+        _town("39075", {2023: 480, 2024: 480, 2025: 330})
+        + _town("39075", {2024: 30, 2025: 20}, TOTAL_HG24H=1)
+    )
+    beside = dgt_places.town_coverage(pd.concat([frame.drop(index=drop), smaller]))
+    towns = ["Santander", "Vitoria-Gasteiz"]
+    assert dgt_places.recording_evidence(beside, towns, 2025) == [
+        month,
+        severe.replace("in Vitoria-Gasteiz", "in Vitoria-Gasteiz, where the fall is largest,"),
+    ]
     # In a year without either, the records say nothing more of it.
     blank, kept = dgt_places.fall_recording(coverage, capitals, 2024)
     assert blank.empty and kept.empty
+    assert dgt_places.recording_evidence(coverage, capitals, 2024) == []
 
 
 # ------------------------------------------------------------------------ people admitted to hospital
@@ -221,6 +243,60 @@ def test_a_step_in_the_people_admitted_is_a_fall_that_the_crashes_do_not_share()
     assert step.at_former_rate == pytest.approx(198)
     first = admissions.set_index(["name", "year"]).loc[("Madrid", 2018), dgt_places.MONTHS]
     assert step.last_months == first.iloc[-4:].sum()
+
+
+def _admissions(steps: dict[tuple[str, int], tuple[int, int, int, int]]) -> pd.DataFrame:
+    """A table of people admitted with the steps given: ``{(city, year): (crashes and people
+    admitted the year before, the same that year)}``."""
+    rows = []
+    for (name, year), (crashes_before, admitted_before, crashes, admitted) in steps.items():
+        for when, held, people, step in (
+            (year - 1, crashes_before, admitted_before, False),
+            (year, crashes, admitted, True),
+        ):
+            months = dict.fromkeys(dgt_places.MONTHS, people / 12)
+            row = {"name": name, "year": when, "crashes": held, "admitted": people, "step": step}
+            rows.append(row | months)
+    return pd.DataFrame(rows)
+
+
+def test_a_trends_step_is_the_largest_after_its_first_year() -> None:
+    admissions = _admissions(
+        {
+            ("Madrid", 2019): (1_000, 200, 1_000, 100),
+            ("Valencia", 2016): (1_000, 160, 1_000, 80),
+            ("Bilbao", 2013): (1_000, 900, 1_000, 100),
+            ("Sevilla", 2023): (1_000, 500, 1_000, 100),
+        }
+    )
+    # Bilbao's comes with the trend's first year, so the trend holds one side of it alone, and
+    # Seville's after its last.
+    assert dgt_places.trend_step(admissions, 2013, 2019)["name"] == "Madrid"
+    assert dgt_places.trend_step(admissions, 2013, 2018)["name"] == "Valencia"
+    with pytest.raises(ValueError, match="no city's people admitted step down within 2020-2022"):
+        dgt_places.trend_step(admissions, 2020, 2022)
+
+
+def test_the_trend_without_its_step_keeps_the_citys_former_rate_in_its_last_year() -> None:
+    admissions = _admissions({("Madrid", 2019): (1_000, 200, 1_100, 100)})
+    # The city would have had 220 people admitted at its rate of 2018, 120 more than it records.
+    level = pd.Series([round(1_000 * 0.98**n) for n in range(7)], index=range(2013, 2020))
+    published = level.copy()
+    published.loc[2019] -= 120
+    with_step = risk_trends.fit_segment(published.index.to_numpy(), published.to_numpy(), None)
+    without = dgt_places.trend_without_step(admissions, published, 2013, 2019)
+    assert without.annual_change == pytest.approx(-0.02, abs=2e-4)
+    assert with_step.annual_change < without.annual_change
+    # A series on its trend has the least scatter the fit allows, that of chance alone.
+    assert without.dispersion == 1 < with_step.dispersion
+    # The years outside the trend change nothing, and the caller's counts are left as they were.
+    longer = pd.concat([pd.Series({2012: 5_000.0}), published, pd.Series({2020: 1.0})])
+    again = dgt_places.trend_without_step(admissions, longer, 2013, 2019)
+    assert again.annual_change == pytest.approx(without.annual_change)
+    assert published.loc[2019] == pytest.approx(level.loc[2019] - 120)
+    # A step before the last year would need the rate of the years after it, which nothing shows.
+    with pytest.raises(ValueError, match="in 2019, is not in the trend's last year"):
+        dgt_places.trend_without_step(admissions, longer, 2013, 2020)
 
 
 # ----------------------------------------------------------------------------- the codes of a field
@@ -344,6 +420,31 @@ def test_what_the_records_show_of_the_basque_capitals_fall_of_2025(coverage: pd.
         ["Donostia/San Sebastián", 38, 45, 467, 288],
         ["Vitoria-Gasteiz", 37, 40, 426, 239],
     ]
+    # Bilbao's records show neither, and the text does not name it.
+    evidence = dgt_places.recording_evidence(coverage, list(fall["capitals"]), fall["year"])
+    assert len(evidence) == 2 and "Bilbao" in fall["capitals"]
+    assert not any("Bilbao" in clause for clause in evidence)
+    assert "where the fall is largest" in evidence[1]
+    assert evidence[1].endswith("go from 75 to 85 while the others go from 893 to 527")
+
+
+@processed
+def test_what_madrid_citys_step_does_to_the_trend_of_the_people_admitted() -> None:
+    admissions = dgt_places.town_admissions()
+    panel = pd.read_csv(TABLES_DIR / "risk_annual_panel.csv").set_index("year")
+    counts = panel.hospitalised_30d
+    first, last = risk_trends.SCATTER_YEARS
+    published = risk_trends.fit_segment(
+        np.arange(first, last + 1), counts.loc[first:last].to_numpy(dtype=float), None
+    )
+    step = dgt_places.trend_step(admissions, first, last)
+    assert (step["name"], step.year) == ("Madrid", 2019)
+    assert (step.admitted, round(step.at_former_rate, 1)) == (560, 910.9)
+    without = dgt_places.trend_without_step(admissions, counts, first, last)
+    assert round(100 * published.annual_change, 2) == -2.12
+    assert round(100 * without.annual_change, 2) == -1.72
+    assert (round(published.dispersion, 2), round(without.dispersion, 2)) == (7.70, 5.67)
+    assert published.df == without.df == 5
 
 
 @processed

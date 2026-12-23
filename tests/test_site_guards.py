@@ -764,6 +764,27 @@ LONG_RUN: list[Case] = [
         [_by_year(2025, "hospitalised_urban", 0)],
         "most of the extra admissions were on urban streets",
     ),
+    # A step in one city's records is part of the fall in admissions, and of an ordinary year's
+    # variation: without it the rise per resident is at the edge of that variation.
+    (
+        long_run._facts,
+        [set_rows("risk_dispersion", {"outcome": "hospitalised_30d"}, "dispersion", 5.0)],
+        "a step in one city's records is part of the yearly fall in the people admitted and of "
+        "the scatter around it",
+    ),
+    (
+        long_run._facts,
+        [
+            set_rows(
+                "risk_index",
+                {"year": last, "outcome": "hospitalised_30d", "denominator": "residents"},
+                "ratio_to_base",
+                1.2,
+            )
+        ],
+        "the rise in the people admitted per resident is within ordinary variation as published, "
+        "and at its edge without that step",
+    ),
     # Conventional roads have several times the deaths per vehicle-kilometre of motorways.
     (
         long_run._facts,

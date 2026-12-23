@@ -17,6 +17,7 @@ from dgt_stats import (
     codes,
     crash_cells,
     dgt_coding,
+    dgt_places,
     dictionary,
     features,
     io_exposure,
@@ -85,18 +86,6 @@ NUMBER_WORDS = {
     7: "seven",
     8: "eight",
     9: "nine",
-}
-# Ordinal words for the coding breaks' opening, which numbers the items after the Catalan ones.
-ORDINALS = {
-    2: "second",
-    3: "third",
-    4: "fourth",
-    5: "fifth",
-    6: "sixth",
-    7: "seventh",
-    8: "eighth",
-    9: "ninth",
-    10: "tenth",
 }
 
 
@@ -366,23 +355,89 @@ def _none(count: object) -> str:
     return "none" if int(count) == 0 else _fmt_int(count)
 
 
-def _moves(rows: pd.DataFrame) -> str:
-    """One region's moves between road groups (rows of ``dgt_audit_road_breaks``): in each zone, for
-    each year, the group that changed most and the group that moved most the other way, with their
-    crashes the year before and that year; the zones in the order of their first move."""
+def _series(items: list[str]) -> str:
+    """Items in running text, set apart by a comma or semicolons where one holds an "and"."""
+    if len(items) < 2 or not any(" and " in item for item in items):
+        return _join(items)
+    mark = "," if len(items) == 2 else ";"
+    return f"{mark} ".join(items[:-1]) + f"{mark} and {items[-1]}"
+
+
+def _chain(rows: pd.DataFrame) -> str:
+    """One road group's moves in one region and zone (rows of ``dgt_audit_road_breaks``), each run
+    of consecutive years as one: 'from none in 2019 to 232 in 2020 and none in 2021'."""
+    runs: list[list] = []
+    for row in rows.sort_values("year").itertuples():
+        if runs and int(row.year) == int(runs[-1][-1].year) + 1:
+            runs[-1].append(row)
+        else:
+            runs.append([row])
+    return _series(
+        [
+            f"from {_none(run[0].before)} in {int(run[0].year) - 1} to "
+            + _join([f"{_none(row.after)} in {int(row.year)}" for row in run])
+            for run in runs
+        ]
+    )
+
+
+def _moved_group(rows: pd.DataFrame) -> pd.DataFrame:
+    """The rows that stand for one region's moves in one zone (``dgt_audit_road_breaks``): those of
+    the road group flagged in the most years. The build stops unless every other flagged group
+    moves against it in the same year, so that a text that gives its moves leaves none out."""
+    group = rows.groupby("road_group").year.nunique().idxmax()
+    own = rows[rows.road_group.eq(group)]
+    others = rows[~rows.road_group.eq(group)]
+    _require(
+        {
+            f"the moves between road groups on {rows.zone.iloc[0]} roads in "
+            f"{regions.possessive(rows.community.iloc[0])} records are all into or out of one "
+            "group": set(others.year) <= set(own.year) and bool(others.partner.eq(group).all())
+        }
+    )
+    return own
+
+
+def _group_crashes(group: str, zone: str, named: str) -> str:
+    """The crashes of a road group in a zone, as the coding breaks name them; ``named`` is the
+    group the sentence has just named."""
+    if group == "other":
+        owner = "its" if named == group else "the “other” group's"
+        return (
+            f"{owner} interurban crashes" if zone == "interurban" else f"{owner} crashes in towns"
+        )
+    roads = crash_cells.ROAD_TYPES[group].lower()
+    return (
+        f"interurban crashes on {roads}" if zone == "interurban" else f"crashes on {roads} in towns"
+    )
+
+
+def _there_and_back(rows: pd.DataFrame) -> list[str]:
+    """The numbered roads that a region's records take out of a road group in one year and put back
+    in the next, from the group's rows of ``dgt_audit_road_breaks``: one clause for each such
+    year."""
     names = {key: label.lower() for key, label in crash_cells.ROAD_TYPES.items()}
-    zones = []
-    for zone, in_zone in rows.sort_values("year").groupby("zone", sort=False):
-        years = []
-        for year, part in in_zone.groupby("year"):
-            main = part.loc[(part.after - part.before).abs().idxmax()]
-            years.append(
-                f"{int(year)} ({names[main.road_group]} {_fmt_int(main.before)} to "
-                f"{_fmt_int(main.after)}, {names[main.partner]} {_fmt_int(main.partner_before)} "
-                f"to {_fmt_int(main.partner_after)})"
+    by_year = rows.set_index("year").sort_index()
+    clauses = []
+    for year in by_year.index:
+        if year + 1 not in by_year.index:
+            continue
+        gone, back = by_year.loc[year], by_year.loc[year + 1]
+        roads = [road for road, _, _ in dgt_coding.recoded_roads(gone)]
+        returned = {road for road, _, _ in dgt_coding.recoded_roads(back)}
+        if (
+            roads
+            and set(roads) == returned
+            and gone.partner == back.partner
+            and gone.after < gone.before
+            and back.after > back.before
+        ):
+            clauses.append(
+                f"{regions.possessive(gone.community)} records code "
+                f"{_join([f'the {road}' for road in roads])} as {names[gone.partner]} in {year} and "
+                f"as {names[gone.road_group]} in {year - 1} and {year + 1}"
             )
-        zones.append(f"on {zone} roads in {_join(years)}")
-    return _join(zones)
+    return clauses
 
 
 def _pct_range_dec(values: pd.Series) -> str:
@@ -398,83 +453,176 @@ def _regime_move(rows: pd.DataFrame, level: str) -> str:
     return f"{float(row.odds_ratio):.2f} to {float(row.odds_ratio_without):.2f}"
 
 
-def _coding_breaks() -> str:
-    other = read_table("q2_other_road_by_period")
-    recoded = other[other.recoded.astype(bool)]
-    _require({"one run of years codes urban streets as 'other'": len(recoded) == 1})
-    earlier, later = other.iloc[0], recoded.iloc[0]
-    # The years after the recoded ones, if the records have gone back to the street code.
-    after = other[~other.recoded.astype(bool) & (other.first_year > int(later.last_year))]
-    earlier_count = int(earlier.last_year) - int(earlier.first_year) + 1
+def _covered_towns() -> str:
+    """The towns whose crashes the records hold in some years and hardly in others, and what that
+    does to the crashes in towns of their regions and of Spain (``dgt_places.town_coverage``): one
+    item of the coding breaks."""
+    coverage = read_table("dgt_audit_town_coverage")
+    low = coverage[coverage.low_year.astype(bool)]
+    changed = coverage[coverage.name.isin(low.name)]
+    towns = low.name.nunique()
+    covered = int((coverage.groupby("name").crashes.max() >= dgt_places.COVERED_CRASHES).sum())
+    others = changed[~changed.low_year.astype(bool)]
+    severe = float(low.severe_crashes.sum() / low.crashes.sum())
+    severe_others = float(others.severe_crashes.sum() / others.crashes.sum())
+    moves = dgt_places.region_moves(coverage)
+    # Spain's crashes in towns from the first year to the last, with those towns and without them.
+    spain = read_table("dgt_audit_recodings").set_index("year").sort_index().urban_crashes
+    without = spain - changed.groupby("year").crashes.sum()
+    first, last = int(spain.index.min()), int(spain.index.max())
+    rise = float(spain.loc[last] / spain.loc[first]) - 1
+    fall = 1 - float(without.loc[last] / without.loc[first])
+    _require(
+        {
+            "some towns' records hold far fewer crashes in some years than in others, and through "
+            "those towns the crashes in towns of whole regions move": towns > 0
+            and not moves.empty
+            and bool((moves.share.abs() >= dgt_places.REGION_MOVE).all()),
+            "in those towns' low years a larger share of the crashes recorded had a death or a "
+            "hospital admission within 24 hours than in their other years": severe
+            > 2 * severe_others,
+            "Spain's crashes in towns rise from the first year to the last, and fall without those "
+            "towns": rise > 0 and fall > 0,
+        }
+    )
+    examples = [
+        f"{row.name} ({_fmt_int(row.low)}{' crashes' if i == 0 else ''} in {int(row.low_year)} and "
+        f"{_fmt_int(row.high)} in {int(row.high_year)})"
+        for i, row in enumerate(dgt_places.widest_ranges(coverage, 3).itertuples(index=False))
+    ]
+    where = [
+        f"{_region_name(name)} ({_join([str(int(year)) for year in rows.year])})"
+        for name, rows in moves.groupby("community", sort=True)
+    ]
+    return (
+        "<li>The towns whose crashes the records cover change from year to year: of the "
+        f"{_fmt_int(covered)} municipalities with {_fmt_int(dgt_places.COVERED_CRASHES)} or more "
+        f"crashes in towns in some year, {_fmt_int(towns)} have a year with less than a "
+        f"{_fraction(dgt_places.LOW_YEAR_SHARE)} as many as their largest, such as "
+        f"{_join(examples)}. "
+        "Through those municipalities the crashes in towns change by "
+        f"{_fmt_pct(dgt_places.REGION_MOVE, 0)} or more from the year before in {_series(where)}, "
+        f"and Spain's rise {_fmt_pct(rise)} from {first} to {last} where without them they fall "
+        f"{_fmt_pct(fall)}. Neither the crashes in towns nor shares of them can be compared across "
+        f"those years: in the low years {_fmt_pct(severe, 0)} of the crashes in towns recorded for "
+        "those municipalities had a death or a hospital admission within 24 hours, against "
+        f"{_fmt_pct(severe_others, 0)} in their other years "
+        '(<a href="tables/dgt_audit_town_coverage.csv">crashes in towns by municipality, year and '
+        "month</a>).</li>"
+    )
+
+
+def _admission_steps() -> str:
+    """The cities whose records count far fewer people admitted to hospital per crash from one year
+    to the next while their crashes hold (``dgt_places.admission_steps``): one item of the coding
+    breaks."""
+    admissions = read_table("dgt_audit_town_admissions")
+    steps = dgt_places.admission_steps(admissions)
+    chance = admissions[admissions.step.astype(bool)].p_value
+    pairs = int(admissions.compared.astype(bool).sum())
+    # The four months on each side of the turn of the year show whether the fall comes with it.
+    _require(
+        {
+            "some cities' people admitted per crash fall by more than a third from one year to the "
+            "next while their crashes hold, each from the first months of the year": not steps.empty
+            and bool((steps.first_months < 2 / 3 * steps.last_months).all())
+            and bool((steps.crashes >= dgt_places.CRASHES_HELD * steps.crashes_before).all()),
+            "chance does not explain any of those falls among all the pairs of years compared": len(
+                chance
+            )
+            == len(steps)
+            and bool((chance * pairs < dgt_places.STEP_LEVEL).all()),
+        }
+    )
+    cities = []
+    for name, rows in steps.groupby("name", sort=True):
+        years = [
+            f"{int(row.year)} ({_fmt_int(row.admitted_before)}"
+            f"{'' if cities or i else ' people'} to {_fmt_int(row.admitted)}, with "
+            f"{_fmt_int(row.crashes_before)} and {_fmt_int(row.crashes)}"
+            f"{'' if cities or i else ' crashes'})"
+            for i, row in enumerate(rows.sort_values("year").itertuples(index=False))
+        ]
+        cities.append(f"{name} city's {'' if cities else 'records '}of {_join(years)}")
+    # The step inside the trend that the admissions of the base year close on the long-run page.
+    trend = read_table("risk_dispersion").set_index("outcome").loc["hospitalised_30d"]
+    step = dgt_places.trend_step(admissions, int(trend.first_year), int(trend.last_year))
+    since = f'<a href="long-run.html#since-{risk_trends.BASE_YEAR}">{TITLES["long-run"]}</a>'
+    return (
+        "<li>The people admitted to hospital per crash fall by more than a "
+        f"{_fraction(dgt_places.STEP_FALL)} from one year to the next, while the crashes hold and "
+        "by more than chance explains, in "
+        f"{_series(cities)}. Each fall comes with the turn of the year, and a fall like that, with "
+        "as many crashes, is read here as a change in how the records count the people admitted "
+        '(<a href="tables/dgt_audit_town_admissions.csv">people admitted by city, year and month'
+        f"</a>). They are not compared across those years in those cities, and {since} says what the "
+        f"change in {step['name']} city's records in {int(step.year)} does to the yearly fall in "
+        "Spain's admissions.</li>"
+    )
+
+
+def _road_type_breaks() -> str:
+    """The records' changes of road type, three items of the coding breaks: the Catalan
+    conventional roads, the Catalan records' moves into and out of the "other" road group, and the
+    moves of the other regions' records, the last two as ``dgt_coding.road_group_breaks`` finds
+    them."""
     coding = read_table("gen_coding_by_region").set_index(["region", "year"]).sort_index()
     cat, rest = coding.loc["Catalonia"], coding.loc["Spain outside Catalonia"]
     switch = int(cat[cat.road_type_5_dual_carriageway.eq(0)].index.min())
-    cat_before = cat.loc[switch - 1]
+    until = cat.loc[: switch - 1]
     rest_dual = rest.road_type_5_dual_carriageway
-    other_year = int(later.period)
-    cat_other = int(cat.loc[other_year, "road_type_14_other"])
-    all_other = cat_other + int(rest.loc[other_year, "road_type_14_other"])
     # The "other" road group of derive.py, and its last code, labelled "other" itself.
     other_codes = sorted(code for code, group in ROAD_GROUP_BY_TYPE.items() if group == "other")
     road_types = codes.labels_for("TIPO_VIA")
-    # The years in which a region's records move crashes from one road group to another, by the
-    # rule of dgt_coding.road_group_breaks: the Catalan ones, in the list below, and the others.
     moves = read_table("dgt_audit_road_breaks")
-    cat_moves = moves[moves.community.eq("Catalonia")]
-    streets = cat_moves[cat_moves.road_group.eq("urban_street")].iloc[0]
-    street_year = int(streets.year)
-    urban_other = cat_moves[cat_moves.road_group.eq("other") & cat_moves.zone.eq("urban")]
-    urban_other = urban_other.set_index("year")
-    first_other = cat_moves[cat_moves.road_group.eq("other")].year.min()
-    entering = cat_moves[cat_moves.road_group.eq("other") & cat_moves.year.eq(first_other)]
-    entering = entering.set_index("zone")
-    through = cat_moves[cat_moves.road_group.eq("conventional") & cat_moves.year.eq(first_other)]
-    # The move back, if the Catalan records code their urban streets as streets again after the
-    # year they code none: the rule flags it as a move out of the "other" group.
-    back = cat_moves[cat_moves.road_group.eq("urban_street") & cat_moves.year.gt(street_year)]
-    # The same records' crashes on urban crossings that they do not code as on a conventional
-    # road: as on urban streets before the moves, in the "other" group in the years from the first
-    # move to the street year, and as on urban streets again in the year of the move back
-    # (``dgt_coding.recodings_by_year``); the moves rule finds them with the urban zone's moves.
-    crossings = read_table("dgt_audit_recodings").set_index("year")
-    crossing_street, crossing_other = (
-        crossings.catalan_crossing_street,
-        crossings.catalan_crossing_other,
+    catalan = moves[moves.community.eq("Catalonia")]
+    into_other = {zone: _moved_group(rows) for zone, rows in catalan.groupby("zone")}
+    # The year whose Catalan records code no crash as on an urban street, the year after it, and
+    # how the association analysis reads that year's streets (``features.road_codes``).
+    streets = catalan[catalan.road_group.eq("urban_street")].set_index("year").sort_index()
+    _require(
+        {
+            "in one year the Catalan records code no crash as on an urban street": int(
+                streets.after.eq(0).sum()
+            )
+            == 1
+        }
     )
-    crossing_before = crossing_street.loc[: int(first_other) - 1]
-    crossing_moved = list(range(int(first_other), street_year + 1))
-    crossing_last = int(crossings.index.max())
-    # A move the rule cannot flag: before the moves it does flag, the Catalan records' largest
-    # count of code 14 comes in one year, in which their crashes fell by far more than it.
-    early_other = cat.road_type_14_other.loc[: int(first_other) - 1]
-    jump_year = int(early_other.idxmax())
-    around = cat.road_type_14_other.reindex([jump_year - 1, jump_year + 1])
+    street_year = int(streets.index[streets.after.eq(0)][0])
     explored = read_table(crash_cells.NAME)
-    cat_streets = explored[
+    explored = explored[
         explored.community.eq("Catalonia")
         & explored.road_type.eq(crash_cells.ROAD_TYPES["urban_street"])
         & explored.year.eq(street_year)
-    ].injury_crashes.sum()
-    elsewhere = moves[~moves.community.eq("Catalonia")]
-    regional = [
-        f"{regions.possessive(name)} {_moves(rows)}"
-        for name, rows in elsewhere.groupby("community", sort=True)
     ]
-    # A region whose moves span both zones or several years carries an "and" of its own, so the
-    # regions are then set apart by semicolons.
-    if any(" and " in item for item in regional) and len(regional) > 1:
-        regional_list = "; ".join(regional[:-1]) + "; and " + regional[-1]
-    else:
-        regional_list = _join(regional)
-    # The Basque records' moves are of the road type: in each of their years the crashes on the
-    # measured networks that DGT codes only as "other" (code 14) change by at least half the move,
-    # the same way. The name rule that reads a Basque road's owner (``dgt_coding.NAME_RULES``)
+    catalan_other = int(cat.road_type_14_other.loc[street_year])
+    all_other = catalan_other + int(rest.road_type_14_other.loc[street_year])
+    road_read = read_table("q3_road_coding").set_index(["region", "year"])
+    streets_read = int(road_read.recoded.sum())
+    detectors = read_table("dgt_audit_detectors")
+    street_share = detectors.street_coded_other / detectors.street_crashes
+    street_rows = detectors.streets_coded_other.astype(bool)
+    # The moves of the other regions' records, and the roads they take out of a group for a year.
+    elsewhere = moves[~moves.community.eq("Catalonia")]
+    regional, returned = [], []
+    for community, rows in elsewhere.groupby("community", sort=True):
+        phrases: list[str] = []
+        named = ""
+        for zone, in_zone in rows.groupby("zone", sort=True):
+            own = _moved_group(in_zone)
+            group = str(own.road_group.iloc[0])
+            verb = "" if phrases else "go "
+            phrases.append(f"{_group_crashes(group, zone, named)} {verb}{_chain(own)}")
+            returned += _there_and_back(own)
+            named = group
+        regional.append(f"in {regions.possessive(community)}, {_series(phrases)}")
+    # The Basque records' interurban moves are of the road type: in each of their years the crashes
+    # on the measured networks that DGT codes only as "other" (code 14) change by at least half the
+    # move, the same way. The name rule that reads a Basque road's owner (``dgt_coding.NAME_RULES``)
     # reads no road type, so it neither explains nor undoes them.
     basque_name = "Basque Country"
-    basque_owner = regions.possessive(basque_name)
-    basque_moves = elsewhere[
-        elsewhere.community.eq(basque_name) & elsewhere.road_group.eq("other")
-    ].set_index("year")
+    basque = elsewhere[elsewhere.community.eq(basque_name) & elsewhere.zone.eq("interurban")]
+    basque_moves = basque[basque.road_group.eq("other")].set_index("year")
     other_kinds = read_table("road_class_other_roads")
     coded_other = (
         other_kinds[
@@ -486,96 +634,17 @@ def _coding_breaks() -> str:
     )
     _require(
         {
-            "the Basque records' moves between road groups are moves into or out of DGT's road "
-            "type 'other' on the measured networks, by at least half of each move": not (
-                basque_moves.empty
+            "until the switch the Catalan records use the dual-carriageway code for conventional "
+            "roads": bool(
+                (
+                    until.road_type_6_single_carriageway < 0.01 * until.road_type_5_dual_carriageway
+                ).all()
             )
-            and all(
-                year - 1 in coded_other.index
-                and year in coded_other.index
-                and (float(coded_other.loc[year]) - float(coded_other.loc[year - 1]))
-                * (float(row.after) - float(row.before))
-                > 0
-                and abs(float(coded_other.loc[year]) - float(coded_other.loc[year - 1]))
-                >= abs(float(row.after) - float(row.before)) / 2
-                for year, row in basque_moves.iterrows()
+            and bool((cat.loc[switch:].road_type_5_dual_carriageway == 0).all()),
+            "elsewhere the dual-carriageway code holds steady": float(
+                rest_dual.max() / rest_dual.min()
             )
-            and set(elsewhere[elsewhere.community.eq(basque_name)].year) == set(basque_moves.index),
-        }
-    )
-    _require(
-        {
-            "the Catalan records stop coding urban streets in the year the 'other' group takes "
-            "them, and code none at all that year": int(streets.after) == 0
-            and street_year == other_year
-            and streets.partner == "other"
-            and int(cat_streets) == 0,
-            "the Catalan records first move crashes into the 'other' group the year before, on "
-            "interurban roads, which had almost none, and on urban roads, from conventional "
-            "roads": int(first_other) == street_year - 1
-            and set(entering.index) == {"interurban", "urban"}
-            and int(entering.loc["interurban", "before"]) <= 1
-            and len(through) == 1
-            and through.partner.iloc[0] == "other"
-            and through.zone.iloc[0] == "urban",
-            "the rule flags no other Catalan year than those and, if the records code their "
-            "urban streets as streets again, the year they do": set(cat_moves.year)
-            == {first_other, street_year, *back.year},
-            "the move back is in the first year after the one with no urban street, out of the "
-            "'other' group, and in the years the road-type table reads as streets again": (
-                back.empty and after.empty
-            )
-            or (
-                len(back) == 1
-                and not after.empty
-                and int(back.year.iloc[0]) == street_year + 1 == int(after.first_year.min())
-                and int(back.before.iloc[0]) == 0
-                and back.partner.iloc[0] == "other"
-                and back.zone.iloc[0] == "urban"
-            ),
-            "before the moves the rule flags, the Catalan records' largest count of code 14 is a "
-            "jump in one year of at least the rule's minimum, which it does not flag": int(
-                early_other.max()
-            )
-            >= dgt_coding.MIN_BREAK_CRASHES
-            and bool(around.notna().all())
-            and float(around.max()) < 0.1 * float(early_other.max())
-            and jump_year not in set(cat_moves.year),
-            "that year the Catalan records' crashes fall by far more than the jump": float(
-                cat.crashes.loc[jump_year - 1] - cat.crashes.loc[jump_year]
-            )
-            > 10 * float(early_other.max()),
-            "every region named has a move": len(regional) == elsewhere.community.nunique() > 0,
-            "the Catalan records code crashes on urban crossings as on urban streets in every "
-            "year before the first move, in none of the years to the street year, when the "
-            "'other' group holds them, and as on urban streets again, more than before and "
-            "mostly off Barcelona's rondes, in the latest year, that of the move back": bool(
-                (crossing_before > crossing_other.loc[: int(first_other) - 1]).all()
-            )
-            and bool((crossing_street.loc[crossing_moved] == 0).all())
-            and bool((crossing_other.loc[crossing_moved] > crossing_before.max()).all())
-            and not back.empty
-            and int(back.year.iloc[0]) == crossing_last
-            and int(crossing_street.loc[crossing_last]) > int(crossing_before.max())
-            and int(crossing_other.loc[crossing_last]) < int(crossing_before.min())
-            and 0
-            < int(crossings.loc[crossing_last, "catalan_crossing_street_rondes"])
-            < int(crossing_street.loc[crossing_last]) / 2,
-        }
-    )
-    _require(
-        {
-            "most of the later 'other' crashes are on urban streets": float(later.street_share)
-            > 0.5
-            > float(earlier.street_share),
-            "far more urban-street crashes are coded 'other' in the later year": float(
-                later.street_crashes
-            )
-            > 2 * float(earlier.street_crashes) / earlier_count,
-            "the later road-type period is a single year": str(later.period).isdigit(),
-            "after it the group's crashes are mostly off urban streets again, as before it": bool(
-                (after.street_share < 0.5).all()
-            ),
+            < 1.5,
             "the group's codes are DGT's service and slip roads, local tracks, enclosed areas, "
             "cycle paths and tracks, and 'other', in that order": [
                 road_types.get(str(code)) for code in other_codes
@@ -589,23 +658,80 @@ def _coding_breaks() -> str:
                 "Senda ciclable",
                 "Otro",
             ],
-            "most of the group's crashes in the later year carry code 14": all_other
-            > 0.5 * float(later.crashes),
-            "until the switch the Catalan records use the dual-carriageway code for conventional "
-            "roads": bool(
-                (
-                    cat.loc[: switch - 1].road_type_6_single_carriageway
-                    < 0.01 * cat.loc[: switch - 1].road_type_5_dual_carriageway
-                ).all()
+            "the Catalan records' moves are into and out of the 'other' group, on interurban roads "
+            "and in towns": set(into_other) == {"interurban", "urban"}
+            and all(set(rows.road_group) == {"other"} for rows in into_other.values()),
+            "the 'other' group takes the Catalan urban streets of the one year, and the records "
+            "code as many crashes on urban streets the year after as the year before": explored.empty
+            and set(streets.partner) == {"other"}
+            and list(streets.index) == [street_year, street_year + 1]
+            and int(streets.after.loc[street_year + 1])
+            > 0.9 * int(streets.before.loc[street_year]),
+            "that year's code-14 crashes are mostly Catalan": catalan_other > 0.75 * all_other,
+            "the association analysis reads as urban streets only the Catalan street crashes "
+            "coded 'other' in that year": streets_read > 0
+            and int(road_read.loc[("Catalonia", street_year), "recoded"]) == streets_read
+            and {int(year) for year in detectors.year[street_rows]} == {street_year},
+            "every region named has a move": len(regional) == elsewhere.community.nunique() > 0,
+            "the Basque records' interurban moves between road groups are moves into or out of "
+            "DGT's road type 'other' on the measured networks, by at least half of each move": not (
+                basque_moves.empty
             )
-            and bool((cat.loc[switch:].road_type_5_dual_carriageway == 0).all()),
-            "elsewhere the dual-carriageway code holds steady": float(
-                rest_dual.max() / rest_dual.min()
-            )
-            < 1.5,
-            "the later code-14 crashes are mostly Catalan": cat_other > 0.75 * all_other,
+            and set(basque.year) == set(basque_moves.index)
+            and all(
+                {year - 1, year} <= set(coded_other.index)
+                and (float(coded_other.loc[year]) - float(coded_other.loc[year - 1]))
+                * (float(row.after) - float(row.before))
+                > 0
+                and abs(float(coded_other.loc[year]) - float(coded_other.loc[year - 1]))
+                >= abs(float(row.after) - float(row.before)) / 2
+                for year, row in basque_moves.iterrows()
+            ),
         }
     )
+    severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
+    other_code = other_codes[-1]
+    basque_clause = (
+        "Basque interurban moves are of roads coded only as “other” "
+        f"(code {road_class.OTHER_ROAD_TYPE}), which stay out of both classes of the road-type "
+        "comparison"
+    )
+    roads_moved = f"{_series([*returned, f'the {basque_clause}'])}."
+    return (
+        f"<li>Until {switch - 1} DGT's records for the Catalan provinces code almost every crash on "
+        "a conventional road as a conventional road with a dual carriageway "
+        f"({_fmt_int(until.road_type_5_dual_carriageway.loc[switch - 1])} such crashes in "
+        f"{switch - 1}, {_fmt_int(until.road_type_6_single_carriageway.loc[switch - 1])} on single "
+        f"carriageways); from {switch} they use the single-carriageway code instead. Elsewhere the "
+        f"dual-carriageway code holds between {_fmt_int(rest_dual.min())} and "
+        f"{_fmt_int(rest_dual.max())} crashes a year.</li>"
+        "<li>Those records also move crashes into and out of the “other” road group (codes "
+        f"{_code_list(other_codes)}: service roads, slip roads, local tracks, enclosed areas, cycle "
+        "paths and roads DGT records only as “other”): its interurban crashes go "
+        f"{_chain(into_other['interurban'])}, and its crashes in towns "
+        f"{_chain(into_other['urban'])}. In {street_year} they code no crash as on an urban street, "
+        f"against {_fmt_int(streets.before.loc[street_year])} in {street_year - 1} and "
+        f"{_fmt_int(streets.after.loc[street_year + 1])} in {street_year + 1}, and "
+        f"{_fmt_int(catalan_other)} of the {_fmt_int(all_other)} crashes in Spain with code "
+        f"{other_code}, “other” itself, are theirs. The association analysis reads the "
+        f"{_fmt_int(streets_read)} on their urban streets as on streets ({severity}), by a rule "
+        f"read on every province and year: code {other_code} on more than "
+        f"{_fmt_pct(features.STREETS_CODED_OTHER_SHARE, 0)} of the street crashes, as in the four "
+        f"Catalan provinces that year ({_pct_range(street_share[street_rows])}) and nowhere else "
+        f"(at most {_fmt_pct(street_share[~street_rows].max(), 0)}).</li>"
+        f"<li>The records of {_words(len(regional))} other regions move crashes from one road "
+        f"group to another: {_series(regional)}. {roads_moved[:1].upper()}{roads_moved[1:]} Road "
+        "groups are not compared across those years in those regions "
+        '(<a href="tables/dgt_audit_road_breaks.csv">moves between road groups by region, zone and '
+        "year</a>).</li>"
+    )
+
+
+def _coding_breaks() -> str:
+    """The coding breaks of the police records: a reference list that puts first what moves a count
+    or a share a reader could compare, then the latest year's changes, the codes some places use
+    their own way, and the fields no analysis reads. The source register holds the longer account
+    of each."""
     # The junction flag, by province and year, from the DGT microdata audit.
     junctions = read_table("dgt_audit_junction_coding")
     inverted = junctions[junctions.junction_flag_inverted.astype(bool)]
@@ -654,9 +780,6 @@ def _coding_breaks() -> str:
     mixed_other_years = consistent[
         (consistent.province == mixed.province) & (consistent.year != mixed.year)
     ]
-    # How the association analysis reads the road type of the Catalan streets coded "other".
-    road_read = read_table("q3_road_coding").set_index(["region", "year"])
-    streets_read = int(road_read.recoded.sum())
     # The detectors of DGT's coding changes, read on every province and year: the junction flag
     # (the audit's junction table), the streets coded "other", the State's roads coded off the
     # measured networks, the owner recodes and the placeholder records (the detectors table). A
@@ -665,13 +788,8 @@ def _coding_breaks() -> str:
     _require(dgt_coding.detector_checks(detectors, junctions, read_table("dgt_audit_recodings")))
     junction_share = junctions.away_with_junction_type / junctions.away_from_junction
     inverted_rows = junctions.junction_flag_inverted.astype(bool)
-    street_share = detectors.street_coded_other / detectors.street_crashes
-    street_rows = detectors.streets_coded_other.astype(bool)
     _require(
         {
-            "the association analysis reads as urban streets only the Catalan street crashes "
-            "coded 'other' in the later year": streets_read > 0
-            and int(road_read.loc[("Catalonia", other_year), "recoded"]) == streets_read,
             "the province-year whose junction flag disagrees most with its junction type does so "
             "both ways, below the share that marks an inverted flag": int(
                 mixed.at_junction_type_not_specified
@@ -737,97 +855,68 @@ def _coding_breaks() -> str:
             ),
         }
     )
-    # A region's one-year recoding of its numbered roads' owner, where no name rule reads it.
-    recodes_item, recoded_regions, recode_year = _owner_recodes(detectors)
+    recodes_item = _owner_recodes(detectors)
     severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
     catalonia = f'<a href="catalonia.html">{TITLES["catalonia"]}</a>'
+    register = (
+        f'<a href="{DOCS_URL}/data_sources.md#coding-breaks-between-years">source register</a>'
+    )
     # The Servei Català de Trànsit file's own break, from the tables behind the Catalonia page.
     road = _road_type_facts(read_table("cat_fatal_share"))
-    first_list = (
-        f"<ul><li>Until {switch - 1} DGT's records for the Catalan provinces code almost every "
-        "crash on a conventional road as a conventional road with a dual carriageway "
-        f"({_fmt_int(cat_before.road_type_5_dual_carriageway)} such crashes in {switch - 1}, "
-        f"{_fmt_int(cat_before.road_type_6_single_carriageway)} on single carriageways); from "
-        f"{switch} they use the single-carriageway code instead. Elsewhere the dual-carriageway "
-        f"code holds between {_fmt_int(rest_dual.min())} and {_fmt_int(rest_dual.max())} crashes "
-        f"a year.</li><li>In {int(first_other)} those records move crashes into the “other” "
-        f"road group (codes {_code_list(other_codes)}, service roads, slip roads, local tracks, "
-        "enclosed areas, cycle paths and roads DGT records only as “other”): "
-        f"{_fmt_int(entering.loc['interurban', 'after'])} on interurban roads, against "
-        f"{_none(entering.loc['interurban', 'before'])} the year before, and "
-        f"{_fmt_int(entering.loc['urban', 'after'])} on urban roads, where conventional roads "
-        f"fall from {_fmt_int(through.before.iloc[0])} to {_fmt_int(through.after.iloc[0])}. In "
-        f"{street_year} they code no crash as an urban street, against "
-        f"{_fmt_int(streets.before)} the year before, and their urban crashes in the group rise "
-        f"from {_fmt_int(urban_other.loc[street_year, 'before'])} to "
-        f"{_fmt_int(urban_other.loc[street_year, 'after'])}. Across Spain the zone field places "
-        f"{_fmt_pct(later.street_share, 0)} of that year's crashes in the group on urban "
-        f"streets, against {_fmt_pct(earlier.street_share, 0)} in "
-        f"{str(earlier.period).replace('-', '–')}. Most of them carry code {other_codes[-1]}, "
-        f"“other” itself, and {_fmt_int(cat_other)} of the {_fmt_int(all_other)} crashes with "
-        f"that code in {later.period} are Catalan"
-        + (
-            f". In {_runs(range(int(after.first_year.min()), int(after.last_year.max()) + 1))} "
-            "they code their urban streets as streets again "
-            f"({_fmt_int(back.after.iloc[0])} crashes"
-            + (
-                ""
-                if int(after.first_year.min()) == int(after.last_year.max())
-                else f" in {int(back.year.iloc[0])}"
-            )
-            + ", while their urban crashes in the group fall from "
-            f"{_fmt_int(back.partner_before.iloc[0])} to "
-            f"{_fmt_int(back.partner_after.iloc[0])}), and across Spain "
-            f"{_pct_range(after.street_share)} of the group's crashes are on urban streets"
-            if not after.empty
-            else ""
-        )
-        + ". On urban crossings they code "
-        + f"{_fmt_int(crossing_before.min())}–{_fmt_int(crossing_before.max())} crashes a year as "
-        + f"on urban streets in {_span(crossing_before.index.to_series())}, none in "
-        + f"{_join([str(y) for y in crossing_moved])}, when they code "
-        + f"{_join([_fmt_int(crossing_other.loc[y]) for y in crossing_moved])} as “other”, and "
-        + f"{_fmt_int(crossing_street.loc[crossing_last])} in {crossing_last}, "
-        + f"{_fmt_int(crossings.loc[crossing_last, 'catalan_crossing_street_rondes'])} of them on "
-        + "Barcelona's rondes inside the city, against "
-        + f"{_fmt_int(crossing_other.loc[crossing_last])} as “other”"
-        + ". The association analysis reads code "
-        + f"{features.OTHER_ROAD_CODE} as a street where it holds more than "
-        + f"{_fmt_pct(features.STREETS_CODED_OTHER_SHARE, 0)} of a province-year's crashes on "
-        + "streets, a rule read on every province and year: it finds the four Catalan provinces "
-        + f"in {_runs(sorted({int(y) for y in detectors.year[street_rows]}))}, with "
-        + f"{_pct_range(street_share[street_rows])}, and no other province-year, code "
-        + f"{features.OTHER_ROAD_CODE} holding at most "
-        + f"{_fmt_pct(street_share[~street_rows].max(), 0)} of the street crashes elsewhere"
-        + f".</li><li>From {flip} the same records code the "
-        "junction flag the wrong way round. The share of their crashes coded at a junction goes "
-        f"from between {_fmt_pct(cat_share.loc[before].min(), 0)} and "
+    # The conventional roads' group: the roads for motor vehicles and both kinds of conventional road
+    # (``derive.ROAD_GROUP_BY_TYPE``).
+    conventional = [c for c, group in ROAD_GROUP_BY_TYPE.items() if group == "conventional"]
+    kinds = [codes.labels_for("TIPO_VIA").get(str(code), "").lower() for code in conventional]
+    _require(
+        {
+            "the conventional roads' group holds the roads for motor vehicles and conventional "
+            "roads with one carriageway or two": sorted(kinds)
+            == [
+                "carretera convencional de calzada única",
+                "carretera convencional de doble calzada",
+                "vía para automóviles",
+            ],
+        }
+    )
+    recoded_year, recodings = _recodings()
+    return (
+        '<h3 id="coding-breaks">Coding breaks in the police records</h3>'
+        "<p>DGT's records do not code every field the same way in every region and year, and the "
+        "towns whose crashes they cover change too. The changes that move a count or a share a "
+        f"reader could compare come first, then those of {recoded_year}, the codes that some places "
+        "use their own way, and last the fields that no analysis here reads. The "
+        f'{register} gives the longer account of each, and the <a href="#checks">checks on the '
+        "data</a> name the rules that find them, read on every region, town and year, and the "
+        "breaks that no rule finds.</p><ul>"
+        + _covered_towns()
+        + _admission_steps()
+        + _road_type_breaks()
+        + f"<li>From {flip} the Catalan records code the junction flag the wrong way round: the "
+        "share of their crashes coded at a junction goes from between "
+        f"{_fmt_pct(cat_share.loc[before].min(), 0)} and "
         f"{_fmt_pct(cat_share.loc[before].max(), 0)} a year in {cat_share.index.min()}–"
         f"{flip - 1} ("
         + _join([f"{_fmt_pct(cat_share.loc[y], 0)} in {y}" for y in narrow_years])
         + ", under the narrower definition below) to "
         + _join([f"{_fmt_pct(cat_share.loc[y], 0)} in {y}" for y in after_years])
-        + ". Elsewhere it stays between "
-        f"{_fmt_pct(rest_share.min(), 0)} and {_fmt_pct(rest_share.max(), 0)}. From {flip}, "
-        "their crashes coded at a junction carry no junction type (“not specified”) in "
+        + ", while elsewhere it stays between "
+        f"{_fmt_pct(rest_share.min(), 0)} and {_fmt_pct(rest_share.max(), 0)}. From {flip} their "
+        "crashes coded at a junction carry no junction type (“not specified”) in "
         + (
             "every case"
             if float(blank_at.loc[flip:].min()) == 1
             else f"{_pct_range(blank_at.loc[flip:])} of cases"
         )
-        + f", and {_pct_range(typed_away.loc[flip:])} "
-        "of those coded away from a junction carry one, a field the rest of Spain leaves empty "
-        "away from a junction. The Servei Català de Trànsit's file holds the same crashes with "
-        f"a death or serious injury: in {int(compared.year)} DGT codes "
-        f"{_fmt_pct(compared.dgt_share_at_junction)} of the Catalan ones at a junction, and the "
-        f"Catalan file places {_fmt_pct(compared.cat_share_between_junctions)} of them between "
-        "junctions. DGT's microdata audit finds the flag the wrong way round where more than "
-        f"{_fmt_pct(features.INVERTED_TYPE_SHARE, 0)} of a province-year's crashes coded away from "
-        "a junction carry a junction type, a rule read on every province and year: it finds the "
-        f"four Catalan provinces in {_runs(after_years)}, with "
-        f"{_pct_range(junction_share[inverted_rows])}, and no other province-year, the share "
-        f"being at most {_fmt_pct(junction_share[~inverted_rows].max(), 0)} elsewhere "
-        '(<a href="tables/dgt_audit_junction_coding.csv">junction flag by province and year</a>).'
+        + f" and {_pct_range(typed_away.loc[flip:])} of those coded away from one carry one, and "
+        f"in {int(compared.year)} DGT codes {_fmt_pct(compared.dgt_share_at_junction)} of the "
+        "Catalan crashes with a death or serious injury at a junction where the Servei Català de "
+        f"Trànsit's file places {_fmt_pct(compared.cat_share_between_junctions)} of them between "
+        "junctions. A rule read on every province and year finds the flag the wrong way round "
+        f"where more than {_fmt_pct(features.INVERTED_TYPE_SHARE, 0)} of the crashes coded away "
+        "from a junction carry a junction type: in the four Catalan provinces in "
+        f"{_runs(after_years)} ({_pct_range(junction_share[inverted_rows])}) and in no other "
+        f"province-year (at most {_fmt_pct(junction_share[~inverted_rows].max(), 0)}; "
+        '<a href="tables/dgt_audit_junction_coding.csv">junction flag by province and year</a>).'
         "</li>"
         "<li>In "
         + _join([str(y) for y in narrow_years])
@@ -857,84 +946,13 @@ def _coding_breaks() -> str:
         "crashes of the other years are coded as on conventional roads. DGT's records hold the "
         f"same crashes for {road.dgt_period} and code {_fmt_int(road.dgt_high)} of them as on "
         f"motorways or dual carriageways, against the file's {_fmt_int(road.file_high)}.</li></ul>"
-    )
-    # The opening counts the first list's items by their records: the Catalan provinces' changes
-    # first, then one in the Basque provinces' records and one in the Servei Català de Trànsit's
-    # file, which name their own records; and the latest year's changes by theirs.
-    listed = first_list.split("<li>")[1:]
-    # After the Catalan changes: the Basque records' owner code, the one-year owner recodes of the
-    # regions no name rule reads (when there are any), and the Servei Català de Trànsit's file.
-    others = 3 if recodes_item else 2
-    catalan_changes = len(listed) - others
-    recoded_year, recoded, recodings = _recodings()
-    _require(
-        {
-            "the first list holds the Catalan changes, then the Basque records' owner code, the "
-            "regions' one-year owner recodes if there are any, and the Servei Català de Trànsit's "
-            "file's road types, one item each": catalan_changes > 0
-            and catalan_changes + others in ORDINALS
-            and listed[-others].startswith("In the records for the three Basque provinces")
-            and (not recodes_item or listed[-2].startswith(f"In {recode_year} the records"))
-            and listed[-1].startswith("The Servei Català de Trànsit's file")
-            and all(
-                "Basque" not in item and "Servei" not in item[:40] for item in listed[:-others]
-            ),
-        }
-    )
-    recodes_clause = (
-        f", as does a {ORDINALS[catalan_changes + 2]}, in the {recode_year} records for "
-        f"{_join([_region_name(name) for name in recoded_regions])}"
-        if recodes_item
-        else ""
-    )
-    return (
-        '<h3 id="coding-breaks">Coding breaks in the police records</h3>'
-        f"<p>{_words(catalan_changes).capitalize()} changes in the coding of DGT's records for "
-        "the four Catalan provinces affect series by road type, junction and road owner, and a "
-        f"{ORDINALS[catalan_changes + 1]}, in the records for the three Basque provinces, affects "
-        f"series by road owner{recodes_clause}. "
-        f"{_article(ORDINALS[catalan_changes + others]).capitalize()} "
-        f"{ORDINALS[catalan_changes + others]}, in the Servei Català de Trànsit's own file, "
-        "affects that file's series by road type. "
-        f"{_words(sum(recoded.values())).capitalize()} more, in DGT's records of {recoded_year}, "
-        "are listed after them: "
-        + _join([f"{_words(count)} in {RECODED_RECORDS[key]}" for key, count in recoded.items()])
-        + ". The records of "
-        f"{_words(len(regional))} regions besides Catalonia also move crashes from one road "
-        "group to another within a zone from one year to the next: "
-        + regional_list
-        + f". {basque_owner[:1].upper()}{basque_owner[1:]} moves are of DGT's road type "
-        f"“other” (code {road_class.OTHER_ROAD_TYPE}) on roads of the measured networks, which "
-        "the name rule for their owner code (below) does not read: the crashes so coded stay out "
-        "of both classes of the road-type comparison. Such a year is flagged where, in one region "
-        "and zone, a road group changes by at "
-        f"least {dgt_coding.MIN_BREAK_CRASHES} crashes and "
-        f"{_fmt_pct(dgt_coding.MIN_BREAK_SHARE, 0)} of its crashes the year before, while the "
-        "zone's total changes by less than half as much and the zone's other groups change the "
-        "other way by at least half as much together. In the Catalan records the rule flags the "
-        "moves into the “other” group described below"
-        + (" and the move back out of it" if not back.empty else "")
-        + ", and no other year "
-        '(<a href="tables/dgt_audit_road_breaks.csv">moves between road groups, CSV</a>). The '
-        "rule cannot flag a move in a year when the zone's total changes by half the move or "
-        f"more, so such a move goes unlisted: in {jump_year}, when the Catalan records' crashes "
-        f"fell from {_fmt_int(cat.crashes.loc[jump_year - 1])} to "
-        f"{_fmt_int(cat.crashes.loc[jump_year])}, they code {_fmt_int(early_other.max())} "
-        f"crashes as “other” (code {other_codes[-1]}), against "
-        f"{_fmt_int(around.loc[jump_year - 1])} the year before and "
-        f"{_fmt_int(around.loc[jump_year + 1])} the year after. Some records, the Catalan "
-        "provinces' among them, also code the crash type, the zone or some missing values their "
-        "own way in some years; they are listed after the fog and wind breaks.</p>"
-        + first_list
-        + "<p>Road-type series are therefore read year by year and alongside zone, the two kinds "
-        "of conventional road form one group, and no road-type trend is fitted. Comparisons of "
-        "Catalonia with the rest of Spain group every conventional road together for the same "
-        "reason. The Catalan file's road types are compared only within "
-        f"{road.coded_period} ({catalonia}), and the Catalan severity model's motorway and dual-"
-        'carriageway terms rest almost only on those years (<a href="#how-the-model-was-built">'
-        "how the model was built</a>). The association of crash circumstances with fatal "
-        f"outcomes reads the {_fmt_int(streets_read)} Catalan crashes on urban streets coded "
-        f"“other” in {other_year} as urban streets ({severity}).</p>"
+        + "<p>Road-type series are therefore read year by year and alongside zone, and no road-type "
+        "trend is fitted. Every conventional road, with one carriageway or two, forms one group with "
+        'the roads for motor vehicles (<span lang="es">vías para automóviles</span>), in comparisons '
+        "of Catalonia with the rest of Spain too. The Catalan file's road types are compared only "
+        f"within {road.coded_period} ({catalonia}), and the Catalan severity model's motorway and "
+        "dual-carriageway terms rest almost only on those years "
+        '(<a href="#how-the-model-was-built">how the model was built</a>).</p>'
         f"<p>Junction shares as published are not compared across {flip}. The association of "
         "junctions with fatal outcomes reads the flag the other way round in those "
         "province-years, which puts the Catalan share at a junction at "
@@ -953,8 +971,8 @@ def _coding_breaks() -> str:
         "always agree. That is below the share that marks a flag as inverted, and the "
         "association analysis reads the flag there as published.</p>"
         + recodings
-        + _presence_breaks()
         + _regional_breaks()
+        + _unread_fields()
     )
 
 
@@ -983,31 +1001,25 @@ BUILD_STOPPING_RULES = {
     "roads named A-, AP- or N- coded off the measured networks": "roads named A-, AP- or N-",
     "a region's one-year recoding of its numbered roads' owner": "numbered roads' owner",
     "the records with placeholders for a crash's circumstances": "placeholders",
+    "the visibility code for “other restrictions” given in place of “unknown”": "visibility code",
     "the island code 0 outside the island provinces": "island field",
     "Barcelona's rondes coded as urban roads": "rondes",
     "the Catalan crashes on numbered roads coded as on urban crossings": "urban crossings",
 }
 
 
-# Whose records each of the latest year's changes is in, as the coding breaks' opening names them.
-RECODED_RECORDS = {
-    "catalan": "the records for the Catalan provinces",
-    "basque": "those for the Basque provinces",
-    "mainland": "those of the provinces outside the Balearic and Canary Islands",
-}
-
-
-def _recodings() -> tuple[int, dict[str, int], str]:
+def _recodings() -> tuple[int, str]:
     """What DGT's latest records code differently, from the counts of ``dgt_audit_recodings``
-    (``dgt_coding.recodings_by_year``), and how the study reads each: the latest year, how many
-    of its changes are in each set of records (:data:`RECODED_RECORDS`), and the list."""
+    (``dgt_coding.recodings_by_year``), and how the study reads each: the latest year, and the list
+    of its changes. The source register gives the longer account of each."""
     counts = read_table("dgt_audit_recodings").set_index("year")
     year = int(counts.index.max())
     now, before = counts.loc[year], counts.loc[: year - 1]
     prior = counts.loc[year - 1]
     island_share = float(now.island_zero_mainland) / float(now.mainland_crashes)
+    zero_before = [int(y) for y in before.index[before.island_zero_mainland == 0]]
     # Road owners in the Catalan records: the State's code on the roads named A-, AP- and N-, by
-    # outcome, the Generalitat's on the C- roads' deaths, and the outcome rule of the earlier years.
+    # outcome, and the Generalitat's on the C- roads' deaths.
     state_share = float(now.catalan_state_road_coded_state) / float(now.catalan_state_road_crashes)
     state_before = before.catalan_state_road_coded_state / before.catalan_state_road_crashes
     severe_share = float(now.catalan_state_road_severe_coded_state) / float(
@@ -1023,17 +1035,6 @@ def _recodings() -> tuple[int, dict[str, int], str]:
     ) / (before.catalan_state_road_crashes - before.catalan_state_road_severe)
     regional_share = float(now.catalan_c_road_deaths_regional) / float(now.catalan_c_road_deaths)
     regional_before = before.catalan_c_road_deaths_regional / before.catalan_c_road_deaths
-    local_before = before.catalan_c_road_deaths_local_other
-    pooled = before.sum()
-    nonfatal_read_in = float(
-        (pooled.catalan_numbered_read_in - pooled.catalan_numbered_fatal_read_in)
-        / (pooled.catalan_numbered_crashes - pooled.catalan_numbered_fatal)
-    )
-    fatal_read_in = float(pooled.catalan_numbered_fatal_read_in / pooled.catalan_numbered_fatal)
-    yearly_nonfatal = (before.catalan_numbered_read_in - before.catalan_numbered_fatal_read_in) / (
-        before.catalan_numbered_crashes - before.catalan_numbered_fatal
-    )
-    yearly_fatal = before.catalan_numbered_fatal_read_in / before.catalan_numbered_fatal
     first_year = int(before.index.min())
     # The urban crossings on the Catalan numbered roads, against the years since the records last
     # coded none, and elsewhere in Spain: the rule read on every year
@@ -1043,23 +1044,16 @@ def _recodings() -> tuple[int, dict[str, int], str]:
     window = pd.Index(falls.loc[year, "reference"])
     crossing_window, rest_window = crossing.loc[window], rest_crossing.loc[window]
     crossing_years = [int(y) for y in falls.index[falls.flagged.astype(bool)]]
-    crossing_read_from = int(falls.threshold.first_valid_index())
     none_years = [int(y) for y in before.index[before.catalan_named_urban_crossing == 0]]
     # The Catalan crashes outside Barcelona city, the rondes aside, on roads the records do not
-    # name, against the rest of Spain's; their fatal ones coded to the measured networks' owners,
-    # against the fatal ones on the numbered roads the records name; and the Catalan deaths the
-    # share of interurban deaths outside the measured networks counts outside them.
+    # name, against the rest of Spain's; and the Catalan deaths the share of interurban deaths
+    # outside the measured networks counts outside them.
     unnamed_share = counts.catalan_interurban_unnamed / counts.catalan_interurban_crashes
     rest_unnamed = counts.rest_interurban_unnamed / counts.rest_interurban_crashes
     unnamed_rise = unnamed_share.diff()
     near_rises = unnamed_rise.loc[: year - 1][
         unnamed_rise.loc[: year - 1] > 0.75 * float(unnamed_rise.loc[year])
     ]
-    unnamed_on = before.catalan_unnamed_fatal_on_networks.sum() / before.catalan_unnamed_fatal.sum()
-    named_on = 1 - before.catalan_numbered_fatal_read_in.sum() / before.catalan_numbered_fatal.sum()
-    named_on_yearly = 1 - before.catalan_numbered_fatal_read_in / before.catalan_numbered_fatal
-    unnamed_on_now = float(now.catalan_unnamed_fatal_on_networks) / float(now.catalan_unnamed_fatal)
-    named_on_now = 1 - float(now.catalan_numbered_fatal_read_in) / float(now.catalan_numbered_fatal)
     coverage = read_table("longrun_km_coverage").set_index("year")
     covered = coverage.loc[year]
     outside_share = float(covered.deaths_outside) / float(
@@ -1068,27 +1062,15 @@ def _recodings() -> tuple[int, dict[str, int], str]:
     outside_if_numbered = float(
         covered.deaths_outside - now.catalan_deaths_outside_unnamed
     ) / float(covered.deaths_outside + covered.deaths_counted_network)
-    # The Basque crashes in towns: a fall the detector flags is caveated, never a stop.
-    basque_falls = {
-        int(fall["year"]): fall for fall in dgt_coding.basque_town_falls(counts.reset_index())
-    }
     # The detectors read on every province and year: the State's roads coded off the measured
     # networks, and the placeholder records by province.
     detectors = read_table("dgt_audit_detectors")
-    state_rows = dgt_coding.state_roads_coded_other(detectors)
     catalan_rows = detectors[detectors.province.isin(dgt_coding.CATALAN_PROVINCES)]
-    catalan_off = catalan_rows.state_road_coded_off / catalan_rows.state_road_crashes
     catalan_flagged = catalan_rows.state_roads_coded_other.astype(bool)
-    basque_state = state_rows[state_rows.province.isin(dgt_coding.BASQUE_PROVINCES)]
-    basque_from = basque_state.groupby("province_name", sort=False).year.min().sort_values()
-    basque_years = [sorted(map(int, part.year)) for _, part in basque_state.groupby("province")]
-    # The detectors count the records with placeholders in every province.
     holders = detectors[detectors.placeholder_records > 0]
     held = holders[holders.year == year].sort_values("placeholder_records", ascending=False)
-    zero_before = [int(y) for y in before.index[before.island_zero_mainland == 0]]
     severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
     long_run = f'<a href="long-run.html">{TITLES["long-run"]}</a>'
-    detectors_link = '(<a href="tables/dgt_audit_detectors.csv">detectors by province and year</a>)'
     _require(
         {
             "in the latest year a large share of crashes outside the island provinces carry the "
@@ -1099,12 +1081,8 @@ def _recodings() -> tuple[int, dict[str, int], str]:
             "or an empty cell, in some crashes": int(now.island_zero_islands) > 0
             and int(now.island_empty_islands) > 0,
             "the rule for the State's roads finds the four Catalan provinces in the latest year "
-            "alone, and each Basque province it finds in every year from its first to the "
-            "latest": bool(catalan_flagged[catalan_rows.year == year].all())
-            and not bool(catalan_flagged[catalan_rows.year < year].any())
-            and len(basque_from) > 0
-            and set(basque_state.province) < set(dgt_coding.BASQUE_PROVINCES)
-            and all(years == list(range(years[0], year + 1)) for years in basque_years),
+            "alone": bool(catalan_flagged[catalan_rows.year == year].all())
+            and not bool(catalan_flagged[catalan_rows.year < year].any()),
             "the latest year's placeholder records add up over their provinces, and the rule "
             "that counts them in every province finds them in the Catalan provinces alone": int(
                 held.placeholder_records.sum()
@@ -1113,10 +1091,8 @@ def _recodings() -> tuple[int, dict[str, int], str]:
             and set(holders.province) <= set(dgt_coding.CATALAN_PROVINCES)
             and set(holders.year) == {year},
             "the share of interurban deaths outside the measured networks leaves out the "
-            "placeholder records' deaths read as interurban, most of them on roads the records do "
-            "not name": int(now.placeholder_deaths_interurban) == int(covered.deaths_placeholder)
-            and int(now.placeholder_deaths_interurban_unnamed)
-            > int(now.placeholder_deaths_interurban) / 2,
+            "placeholder records' deaths read as interurban": int(now.placeholder_deaths_interurban)
+            == int(covered.deaths_placeholder),
             "the city's crashes in DGT's interurban zone fall in the latest year, and the rule reads "
             "the named rondes among the city's interurban crashes": int(
                 now.barcelona_interurban_zone
@@ -1125,12 +1101,6 @@ def _recodings() -> tuple[int, dict[str, int], str]:
             and int(now.barcelona_read_interurban)
             == int(now.barcelona_interurban_zone) + int(now.barcelona_rondes_urban_crossing)
             and int(now.barcelona_rondes_crashes) < int(prior.barcelona_rondes_crashes),
-            "in every year the Catalan records code the owner of numbered roads by the outcome, "
-            "most non-fatal crashes off the measured networks and few fatal ones": nonfatal_read_in
-            > 0.5
-            > 0.25
-            > fatal_read_in
-            and bool((yearly_nonfatal > 2 * yearly_fatal).all()),
             "in the latest year the Catalan records code few crashes on roads named A-, AP- or N- "
             "as the State's, and in every year before most": state_share < 0.5
             and bool((state_before > 0.5).all()),
@@ -1138,12 +1108,9 @@ def _recodings() -> tuple[int, dict[str, int], str]:
             "or an admission and almost none of the others, which before were coded like them": (
                 severe_share > 0.5 > 0.05 > others_share
             )
-            and bool((others_before > 0.5).all())
-            and others_coded < 0.05 * int(now.catalan_state_road_coded_state),
+            and bool((others_before > 0.5).all()),
             "in the latest year they code a smaller share of the C- roads' deaths as the "
-            "Generalitat's than in any year before, and more of them as a municipality's or "
-            "another body's": regional_share < float(regional_before.min())
-            and int(now.catalan_c_road_deaths_local_other) > int(local_before.max()),
+            "Generalitat's than in any year before": regional_share < float(regional_before.min()),
             "in the latest year nearly every named crash on Barcelona's rondes in the city is coded "
             "as on an urban crossing, in no year before, and the rondes go unnamed in the year's "
             "last months": (
@@ -1189,20 +1156,13 @@ def _recodings() -> tuple[int, dict[str, int], str]:
                 ).all()
             ),
             "in the latest year the Catalan records name no road for a larger share of their "
-            "interurban crashes than in any year before, on urban crossings for more crashes than "
-            "the year before, while the rest of Spain's share falls; the share has risen nearly as "
-            "much from one year to the next before": float(unnamed_share.loc[year])
+            "interurban crashes than in any year before, while the rest of Spain's share falls; "
+            "the share has risen nearly as much from one year to the next before": float(
+                unnamed_share.loc[year]
+            )
             > float(unnamed_share.loc[: year - 1].max())
-            and int(now.catalan_crossing_unnamed) > int(prior.catalan_crossing_unnamed)
             and float(rest_unnamed.loc[year]) < float(rest_unnamed.loc[year - 1])
             and len(near_rises) > 0,
-            "their fatal crashes on unnamed roads are coded to the measured networks' owners far "
-            "less often than those on the numbered roads they name, in the latest year and "
-            "before, and more often in the latest year than before": unnamed_on
-            < 0.5 * float(named_on_yearly.min())
-            and unnamed_on_now < named_on_now
-            and unnamed_on_now > unnamed_on
-            and int(now.catalan_unnamed_fatal) > int(before.catalan_unnamed_fatal.max()),
             "every Catalan death the share outside the measured networks counts outside them in "
             "the latest year is on a road the records do not name, and the share's table counts "
             "them": (int(now.catalan_deaths_outside_unnamed) == int(now.catalan_deaths_outside) > 0)
@@ -1222,7 +1182,6 @@ def _recodings() -> tuple[int, dict[str, int], str]:
         if none_years and none_years == list(range(none_years[0], none_years[-1] + 1))
         else ""
     )
-    found = f"{_runs(crossing_years)} alone" if len(crossing_years) == 1 else _runs(crossing_years)
     # The rule's reference years, which leave out the years it finds after the first.
     window_text = (
         f"each year from {int(window.min())} to {year - 1}"
@@ -1231,228 +1190,114 @@ def _recodings() -> tuple[int, dict[str, int], str]:
     )
     rises = _join(
         [
-            f"{_fmt_dec(100 * float(rise), 1)} points in {int(rise_year)}"
+            f"{_fmt_dec(100 * float(rise), 1)} in {int(rise_year)}"
             for rise_year, rise in near_rises.items()
         ]
     )
-    # Each of the latest year's changes: whose records it is in, whether a rule read on every year
-    # finds it, and the item.
-    items: list[tuple[str, bool, str]] = [
+    holding = _join(
+        [f"{_fmt_int(row.placeholder_records)} in {row.province_name}" for row in held.itertuples()]
+    )
+    # Each of the latest year's changes, and whether a rule read on every year finds it.
+    items: list[tuple[bool, str]] = [
         (
-            "mainland",
             True,
-            f"<li>The island field carries the code 0, which DGT's dictionary does not list, in "
+            "<li>The island field carries the code 0, which DGT's dictionary does not list, in "
             f"{_fmt_int(now.island_zero_mainland)} of the {_fmt_int(now.mainland_crashes)} "
             f"crashes outside the Balearic and Canary provinces ({_fmt_pct(island_share, 0)}), "
             f"against {_fmt_int(prior.island_zero_mainland)} in {year - 1} and none in "
-            f"{_runs(zero_before)}; the change is found where the code is on more than "
-            f"{_fmt_pct(dgt_coding.ISLAND_ZERO_SHARE, 0)} of those crashes, and a check of every "
-            "year's island codes against the crash's province finds no other change. No island "
-            "applies there, so the study reads the code "
-            "there as “not applicable”, as it reads an empty island field. In the island "
-            "provinces, where every crash is on an island, it reads the code 0 and an empty field "
-            f"alike as the island not recorded ({_fmt_int(now.island_zero_islands)} and "
-            f"{_fmt_int(now.island_empty_islands)} of their {_fmt_int(now.island_crashes)} "
-            f"crashes in {year}), so a file that gives a blank where another gives 0 is read the "
-            "same way.</li>",
+            f"{_runs(zero_before)}. No island applies there, so the study reads the code as “not "
+            "applicable”, as it reads an empty island field. In the island provinces it reads a 0 "
+            f"and an empty field alike as the island not recorded "
+            f"({_fmt_int(now.island_zero_islands)} and {_fmt_int(now.island_empty_islands)} of "
+            f"their {_fmt_int(now.island_crashes)} crashes).</li>",
         ),
         (
-            "catalan",
             True,
-            "<li>The Catalan records' coding of a road's owner by the outcome, above, holds on "
-            f"their numbered roads: over {first_year}–{year - 1} they code "
-            f"{_fmt_pct(nonfatal_read_in, 0)} of the non-fatal "
-            "interurban crashes on numbered roads as on a municipality's or another body's road, "
-            f"against {_fmt_pct(fatal_read_in, 0)} of the fatal ones. In {year} they code "
-            f"{_fmt_int(now.catalan_state_road_coded_state)} of their "
+            f"<li>The Catalan records code {_fmt_int(now.catalan_state_road_coded_state)} of their "
             f"{_fmt_int(now.catalan_state_road_crashes)} interurban crashes on roads named A-, "
             f"AP- or N- as on the State's roads, {_fmt_pct(state_share, 0)}, against "
             f"{_pct_range(state_before)} in every year before, and keep that code for "
             f"{_fmt_pct(severe_share, 0)} of those with a death or a hospital admission within "
-            f"30 days but {_fmt_pct(others_share, 1)} of the others. On the Generalitat's C- roads "
-            f"they code {_fmt_int(now.catalan_c_road_deaths_regional)} of the "
-            f"{_fmt_int(now.catalan_c_road_deaths)} deaths as on the autonomous community's "
-            f"roads, {_fmt_pct(regional_share, 0)}, against {_pct_range(regional_before)} in "
-            "every year before, and "
-            f"{_fmt_int(now.catalan_c_road_deaths_local_other)} as on a municipality's or another "
-            f"body's, against {_fmt_int(local_before.min())}–{_fmt_int(local_before.max())} a "
-            "year before. A rule read on every province and year finds where most interurban "
-            "crashes on roads named A-, AP- or N- are coded off the measured networks: the four "
-            f"Catalan provinces in {year} alone ({_pct_range(catalan_off[catalan_flagged])} of "
-            "those crashes, against at most "
-            f"{_fmt_pct(catalan_off[~catalan_flagged].max(), 0)} in any earlier year), and the "
-            "Basque provinces of "
-            + _join([f"{name} from {int(first)}" for name, first in basque_from.items()])
-            + ", whose N- roads are coded to another body (above); elsewhere such names are "
-            "often not the State's roads, and the rule asks only whether the owner code keeps "
-            f"them on the networks {detectors_link}. So in every year the study reads a Catalan "
-            "crash on a numbered road of the State, the Generalitat or a Diputació as on the "
-            "networks whose kilometres are measured, whatever its owner code, and Barcelona's "
-            f"rondes inside the city by their code ({long_run}); the change of {year} then moves "
-            "no crash on a numbered road the records name off those networks. A crash on a road "
-            "they do not name keeps its owner code, even if that road carries a number "
-            "(below).</li>",
+            f"30 days but {_fmt_pct(others_share, 1)} of the others. They code "
+            f"{_fmt_int(now.catalan_c_road_deaths_regional)} of the "
+            f"{_fmt_int(now.catalan_c_road_deaths)} deaths on the Generalitat's C- roads as on the "
+            f"autonomous community's roads, {_fmt_pct(regional_share, 0)}, against "
+            f"{_pct_range(regional_before)} a year before. In every year the study reads a Catalan "
+            "crash on a "
+            "numbered road of the State, the Generalitat or a Diputació as on the networks whose "
+            f"kilometres are measured, whatever its owner code ({long_run}), so the change moves "
+            "no crash on a numbered road the records name off those networks.</li>",
         ),
         (
-            "catalan",
             True,
-            f"<li>The records code {_fmt_int(now.barcelona_rondes_urban_crossing)} of the "
+            f"<li>They code {_fmt_int(now.barcelona_rondes_urban_crossing)} of the "
             f"{_fmt_int(now.barcelona_rondes_crashes)} crashes on Barcelona's rondes, the B-10 "
-            "and B-20, inside the city as on urban crossings, with the road type of an urban "
-            f"street, and {_fmt_int(now.rondes_outside_urban)} of the "
-            f"{_fmt_int(now.rondes_outside_crashes)} on their sections outside the city as on "
-            "urban crossings or urban motorways, where every year before codes nearly all of them "
-            "as on interurban roads; the year is found where more than half of the named crashes "
-            "on the rondes inside the city are coded as on urban crossings. Inside the city they "
-            f"name the road until {month} and on no crash after it, so a crash there later in the "
-            "year cannot be told from other crashes, and no rule recovers it: "
-            f"the records name {_fmt_int(now.barcelona_rondes_crashes)} crashes on the rondes "
-            f"inside the city in {year}, against {_fmt_int(prior.barcelona_rondes_crashes)} in "
-            f"{year - 1}. DGT's split between interurban roads and towns moves the crashes coded "
-            f"as urban into towns: {_fmt_int(now.barcelona_urban_crossing)} of Barcelona's "
-            f"crashes are on urban crossings, against {_fmt_int(prior.barcelona_urban_crossing)} "
-            f"in {year - 1}, and {_fmt_int(now.barcelona_interurban_zone)} in its interurban "
-            f"zone, against {_fmt_int(prior.barcelona_interurban_zone)}. The association "
-            "analysis, the comparison of road types and the share of interurban deaths outside "
-            "the measured networks read the named ones as on interurban roads, which puts "
-            f"{_fmt_int(now.barcelona_read_interurban)} of the city's {year} crashes there "
-            f"({severity}).</li>",
+            "and B-20, inside the city as on urban crossings, and "
+            f"{_fmt_int(now.rondes_outside_urban)} of the {_fmt_int(now.rondes_outside_crashes)} on "
+            "their sections outside it as on urban crossings or urban motorways, where every year "
+            "before codes nearly all of them as on interurban roads. Inside the city they name the "
+            f"road until {month} and on no crash after it, so no rule recovers the later ones: they "
+            f"name {_fmt_int(now.barcelona_rondes_crashes)} crashes there, against "
+            f"{_fmt_int(prior.barcelona_rondes_crashes)} in {year - 1}, and hold "
+            f"{_fmt_int(now.barcelona_interurban_zone)} of the city's crashes in the interurban "
+            f"zone, against {_fmt_int(prior.barcelona_interurban_zone)}. The association analysis "
+            f"({severity}), the comparison of road types and the share of interurban deaths outside "
+            "the measured networks read the named ones as on interurban roads.</li>",
         ),
         (
-            "catalan",
             True,
-            "<li>Outside Barcelona city, and the rondes aside, the Catalan records code "
+            "<li>Outside Barcelona city, and the rondes aside, they code "
             f"{_fmt_int(now.catalan_named_urban_crossing)} of their "
             f"{_fmt_int(now.catalan_named_crashes)} crashes on numbered roads as on urban "
             f"crossings, roads through a town, {_fmt_pct(float(crossing.loc[year]))}, against "
             f"{_fmt_pct(float(crossing_window.min()))}–{_fmt_pct(float(crossing_window.max()))} "
-            f"in {window_text}{none_text}; in the rest of "
-            f"Spain the share is {_fmt_pct(float(rest_crossing.loc[year]))}, within its "
+            f"in {window_text}{none_text}; in the rest of Spain the share is "
+            f"{_fmt_pct(float(rest_crossing.loc[year]))}, within its "
             f"{_fmt_pct(float(rest_window.min()))}–{_fmt_pct(float(rest_window.max()))} of those "
-            "years. A rule read on every year finds the change where the Catalan share falls "
-            f"below {_fmt_pct(dgt_coding.URBAN_CROSSING_FALL, 0)} of its lowest in the years "
-            "since the records last coded none so, less the years the rule finds (below "
-            f"{_fmt_pct(float(falls.loc[year, 'threshold']))} in {year}), while the rest of "
-            "Spain's share stays within its range of those years; it needs "
-            f"{_words(dgt_coding.URBAN_CROSSING_YEARS)} such years, so it is read from "
-            f"{crossing_read_from}, and it finds {found}. Deaths on those Catalan urban crossings "
-            f"fall from {_fmt_int(prior.catalan_named_crossing_deaths)} in {year - 1} to "
-            f"{_fmt_int(now.catalan_named_crossing_deaths)}. The records code nearly all the "
-            "others on those roads as on interurban roads, and no rule can tell which of them "
+            "years. Deaths on those Catalan urban crossings fall from "
+            f"{_fmt_int(prior.catalan_named_crossing_deaths)} in {year - 1} to "
+            f"{_fmt_int(now.catalan_named_crossing_deaths)}. The records code nearly all the other "
+            "crashes on those roads as on interurban roads, and no rule can tell which of them "
             f"were on an urban crossing, so DGT's interurban counts for {year}, and the study's, "
             "may include some.</li>",
         ),
         (
-            "catalan",
             False,
-            "<li>Outside Barcelona city, and the rondes aside, the Catalan records name no road "
+            "<li>Outside Barcelona city, and the rondes aside, they name no road "
             f"(“No inventariada”) for {_fmt_int(now.catalan_interurban_unnamed)} of their "
             f"{_fmt_int(now.catalan_interurban_crashes)} crashes on interurban roads, "
             f"{_fmt_pct(float(unnamed_share.loc[year]))}, against "
             f"{_fmt_pct(float(unnamed_share.loc[: year - 1].min()))}–"
             f"{_fmt_pct(float(unnamed_share.loc[: year - 1].max()))} in each year from "
-            f"{first_year} to {year - 1} ({_fmt_int(prior.catalan_interurban_unnamed)} in "
-            f"{year - 1}), and for {_fmt_int(now.catalan_crossing_unnamed)} of their "
-            f"{_fmt_int(now.catalan_crossing_crashes)} crashes on urban crossings, against "
-            f"{_fmt_int(prior.catalan_crossing_unnamed)} of "
-            f"{_fmt_int(prior.catalan_crossing_crashes)}; in the rest of Spain the share on "
-            f"interurban roads falls from {_fmt_pct(float(rest_unnamed.loc[year - 1]))} to "
-            f"{_fmt_pct(float(rest_unnamed.loc[year]))}. No rule finds this change: the Catalan "
-            f"share rose by {_fmt_dec(100 * float(unnamed_rise.loc[year]), 1)} points in "
-            f"{year}, but it also rose by {rises}. Nothing in the records says which of those "
-            "roads carry a number. The records code "
-            f"{_fmt_int(now.catalan_unnamed_fatal_on_networks)} of their "
-            f"{_fmt_int(now.catalan_unnamed_fatal)} fatal crashes on interurban roads they do not "
-            "name to the owners of the measured networks, against "
-            f"{_fmt_pct(named_on_now, 0)} of those on the numbered roads they name, and "
-            f"{_fmt_int(before.catalan_unnamed_fatal_on_networks.sum())} of "
-            f"{_fmt_int(before.catalan_unnamed_fatal.sum())} in {first_year}–{year - 1}, against "
-            f"{_pct_range(named_on_yearly)} a year: were the numbered roads among them coded like "
-            "the named ones, and the other roads never to those owners, about "
-            f"{_fmt_pct(round(unnamed_on_now / named_on_now, 1), 0)} of the fatal crashes of "
-            f"{year} would be on numbered roads, against about "
-            f"{_fmt_pct(round(unnamed_on / named_on, 1), 0)} in the years before, though "
-            f"{_fmt_int(now.catalan_unnamed_fatal)} crashes are too few to say more. The share of "
-            "interurban deaths outside the measured networks "
-            "reads those roads by their owner code: all "
-            f"{_fmt_int(now.catalan_deaths_outside_unnamed)} Catalan deaths it counts outside the "
-            f"networks in {year} are on them, against "
+            f"{first_year} to {year - 1}. No rule finds this change, because the share rose by "
+            f"{_fmt_dec(100 * float(unnamed_rise.loc[year]), 1)} points in {year} but also by "
+            f"{rises}. A road without a name keeps its owner code, and all "
+            f"{_fmt_int(now.catalan_deaths_outside_unnamed)} Catalan deaths counted outside the "
+            f"measured networks in {year} are on such roads, against "
             f"{_fmt_int(before.catalan_deaths_outside_unnamed.min())}–"
-            f"{_fmt_int(before.catalan_deaths_outside_unnamed.max())} a year before, and were "
-            f"they all on numbered roads, {_fmt_pct(outside_if_numbered)} of the year's "
-            f"interurban deaths would be outside the networks rather than "
-            f"{_fmt_pct(outside_share)} ({long_run}).</li>",
+            f"{_fmt_int(before.catalan_deaths_outside_unnamed.max())} a year before: were they all "
+            f"on numbered roads, {_fmt_pct(outside_if_numbered)} of the year's interurban deaths "
+            f"would be outside the networks rather than {_fmt_pct(outside_share)} "
+            f"({long_run}).</li>",
         ),
         (
-            "catalan",
             True,
-            f"<li>Of the Catalan records, {_fmt_int(now.placeholder_records)} ("
-            + _join(
-                [
-                    f"{_fmt_int(row.placeholder_records)} in {row.province_name}"
-                    for row in held.itertuples()
-                ]
-            )
-            + ") each hold one victim, who died after the first day and not within it, and one "
-            "vehicle, and carry placeholders for the crash's circumstances: lighting, weather and "
-            "road surface “not specified”. A rule read on every year and province finds them by "
-            f"those placeholders, and finds none before {year} and none outside the Catalan "
-            "provinces. Since their circumstances are placeholders, the study counts their deaths "
-            "and does not count them as crashes: the crash explorer and the comparison of road "
-            "types count their deaths and no crash for them, the share of interurban deaths "
-            "outside the measured networks counts their deaths in neither group, most of them "
-            "naming no road, and the association analysis leaves them out, while DGT's totals, "
-            f"which the records are checked against, count them as crashes {detectors_link}.</li>",
+            f"<li>Of the Catalan records, {_fmt_int(now.placeholder_records)} ({holding}) each hold "
+            "one victim, who died after the first day and not within it, and one vehicle, and "
+            "carry placeholders for the crash's circumstances. The study counts their deaths and "
+            "does not count them as crashes, and the association analysis leaves them out, while "
+            "DGT's totals, which the records are checked against, count them as crashes. The rule "
+            f"that finds them by those placeholders finds none before {year} and none outside the "
+            'Catalan provinces (<a href="tables/dgt_audit_detectors.csv">detectors by province and '
+            "year</a>).</li>",
         ),
     ]
-    fall = basque_falls.get(year)
-    if fall is not None:
-        capitals = _join(
-            [
-                f"{name} {_fmt_int(pair[0])} to {_fmt_int(pair[1])}"
-                for name, pair in fall["capitals"].items()
-            ]
-        )
-        capital_fall = fall["capitals_total"][0] - fall["capitals_total"][1]
-        town_fall = fall["urban"][0] - fall["urban"][1]
-        _require(
-            {
-                "the Basque fall in crashes in towns is in the three capitals, while the other "
-                "Basque towns' crashes rise": capital_fall >= town_fall > 0
-                and fall["rest"][1] > fall["rest"][0],
-            }
-        )
-        items.append(
-            (
-                "basque",
-                True,
-                f"<li>The Basque provinces' records hold {_fmt_int(fall['urban'][1])} crashes in "
-                f"towns, {fall['fall']}% fewer than in {year - 1}, the whole fall in the three "
-                f"capitals ({capitals}) while the other Basque towns go from "
-                f"{_fmt_int(fall['rest'][0])} to {_fmt_int(fall['rest'][1])}; their interurban "
-                f"crashes number {_fmt_int(fall['interurban'][1])}, against "
-                f"{_fmt_int(fall['interurban'][0])}, their deaths {_fmt_int(now.basque_deaths)}, "
-                f"against {_fmt_int(prior.basque_deaths)}, and Spain's crashes in towns rise from "
-                f"{_fmt_int(fall['spain_urban'][0])} to {_fmt_int(fall['spain_urban'][1])}. The "
-                "Basque traffic authority supplies these records, and nothing in them says "
-                "whether the fall is in crashes or in their recording, so it is not read as a "
-                "change in safety. A year is flagged where the Basque crashes in towns fall by "
-                f"more than a {_fraction(dgt_coding.BASQUE_URBAN_FALL)} while their interurban "
-                f"crashes change by less than {_fmt_pct(dgt_coding.BASQUE_STEADY, 0)}; the flag "
-                "adds this caveat, here and in the crash explorer, and stops nothing.</li>",
-            )
-        )
-    records = [key for key, _, _ in items]
-    listed = [item for _, _, item in items]
-    unruled = [item for _, ruled, item in items if not ruled]
-    counts = {key: records.count(key) for key in RECODED_RECORDS if key in records}
+    basque = _basque_town_fall(counts, year)
+    if basque:
+        items.append((True, basque))
+    unruled = [item for ruled, item in items if not ruled]
     _require(
         {
-            "each of the latest year's changes is in one set of records the opening names": set(
-                records
-            )
-            <= set(RECODED_RECORDS)
-            and all(item.startswith("<li>") and item.endswith("</li>") for item in listed),
             "one change of the latest year, the rise in unnamed Catalan roads, is found by no "
             "rule, and its item says so": len(unruled) == 1
             and "No rule finds this change" in unruled[0]
@@ -1461,12 +1306,58 @@ def _recodings() -> tuple[int, dict[str, int], str]:
     )
     return (
         year,
-        counts,
-        f'<p id="coding-{year}">DGT\'s records of {year} change {_words(len(listed))} things '
-        f"more. Rules read on every year of the records find "
-        f"{_words(len(listed) - len(unruled))} of them; no rule finds the rise in the Catalan "
-        "crashes on roads the records do not name, which is set out with what it leaves "
-        "uncertain. The yearbook flags none of them.</p><ul>" + "".join(listed) + "</ul>",
+        f'<p id="coding-{year}">DGT\'s records of {year} change {_words(len(items))} things '
+        "more. Rules read on every year of the records find "
+        f"{_words(len(items) - len(unruled))} of them, and no rule finds the rise in the Catalan "
+        "crashes on roads the records do not name. The yearbook flags none of them.</p><ul>"
+        + "".join(item for _, item in items)
+        + "</ul>",
+    )
+
+
+def _basque_town_fall(counts: pd.DataFrame, year: int) -> str:
+    """The fall in the Basque crashes in towns that ``dgt_coding.basque_town_falls`` flags in
+    ``year``, with what the records show of its recording (``dgt_places.recording_evidence``): one
+    item of that year's changes, or none where the rule flags no fall. The flag adds the caveat,
+    here and in the crash explorer, and stops nothing."""
+    flagged = {
+        int(fall["year"]): fall for fall in dgt_coding.basque_town_falls(counts.reset_index())
+    }
+    fall = flagged.get(year)
+    if fall is None:
+        return ""
+    capitals = _join(
+        [
+            f"{name} {_fmt_int(pair[0])} to {_fmt_int(pair[1])}"
+            for name, pair in fall["capitals"].items()
+        ]
+    )
+    capital_fall = fall["capitals_total"][0] - fall["capitals_total"][1]
+    town_fall = fall["urban"][0] - fall["urban"][1]
+    _require(
+        {
+            "the Basque fall in crashes in towns is in the three capitals, while the other "
+            "Basque towns' crashes rise": capital_fall >= town_fall > 0
+            and fall["rest"][1] > fall["rest"][0],
+        }
+    )
+    evidence = dgt_places.recording_evidence(
+        read_table("dgt_audit_town_coverage"),
+        [name for _, name in dgt_coding.BASQUE_CAPITALS.values()],
+        year,
+    )
+    recording = (
+        f"Part of the fall is in the recording: {', and '.join(evidence)}. It "
+        if evidence
+        else "Nothing in the records says whether the fall is in crashes or in their recording, "
+        "and it "
+    )
+    return (
+        f"<li>The Basque provinces' records hold {_fmt_int(fall['urban'][1])} crashes in towns, "
+        f"{fall['fall']}% fewer than in {year - 1}, the whole fall in the three capitals "
+        f"({capitals}), while their interurban crashes number "
+        f"{_fmt_int(fall['interurban'][1])}, against {_fmt_int(fall['interurban'][0])}. "
+        f"{recording}is not read as a change in safety.</li>"
     )
 
 
@@ -1503,7 +1394,6 @@ def _regional_breaks() -> str:
     basque, andalusia = "Basque Country", "Andalusia"
     rear, other = f"code_{dgt_coding.REAR_END_CODE}", f"code_{dgt_coding.OTHER_TYPE_CODE}"
     overturn = f"code_{dgt_coding.OVERTURN_CODE}"
-    run_off = f"code_{dgt_coding.RUN_OFF_RIGHT_OTHER_CODE}"
     head_on, side = f"code_{dgt_coding.HEAD_ON_CODE}", f"code_{dgt_coding.SIDE_CODE}"
     fall = f"code_{dgt_coding.FALL_CODE}"
     early = slice(first, early_last)
@@ -1512,13 +1402,13 @@ def _regional_breaks() -> str:
     madrid_zone = count(madrid, "zone_4")
     unknown = ("weather_unknown", "surface_unknown", "alignment_unknown")
     severity = f'<a href="severity.html">{TITLES["severity"]}</a>'
-    chain, obstacle = f"code_{dgt_coding.CHAIN_CODE}", f"code_{dgt_coding.OBSTACLE_CODE}"
+    obstacle = f"code_{dgt_coding.OBSTACLE_CODE}"
     madrid_run_off = dgt_coding.run_off_share(places, madrid)
     basque_run_off = dgt_coding.run_off_share(places, basque)
     middle = slice(first + 1, other_year - 1)
     after = slice(other_year, last)
     rest = "rest of Spain"
-    overturn_until, fall_from = dgt_coding.BASQUE_OVERTURN_UNTIL, dgt_coding.BASQUE_FALL_FROM
+    overturn_until = dgt_coding.BASQUE_OVERTURN_UNTIL
     # The one year of the Basque records' lighting, weather and surface "not specified".
     blank_year = dgt_coding.basque_not_specified_year(places)
     # What the Basque records' crash types do to the regressions: each crash type's odds ratio
@@ -1615,6 +1505,24 @@ def _regional_breaks() -> str:
             == int(catalan[overturn].sum() + catalan[fall].sum())
         }
     )
+    # Madrid city's visibility and traffic level "not specified", where its weather is: the scan of
+    # every code (``dgt_places.code_jumps``) lists them for the year after.
+    jumps = read_table("dgt_audit_code_jumps")
+    madrid_blank = jumps[
+        jumps.level.eq("municipality")
+        & jumps.name.eq("Madrid")
+        & jumps.year.eq(early_last + 1)
+        & jumps.code.eq(str(codes.NOT_SPECIFIED_CODE))
+        & jumps.field.isin([dgt_coding.VISIBILITY, "CONDICION_NIVEL_CIRCULA"])
+    ]
+    _require(
+        {
+            "Madrid city's visibility and traffic level are not specified in most crashes of the "
+            "last year whose weather is, and in almost none the year after": len(madrid_blank) == 2
+            and bool((madrid_blank.share_before > 0.9).all())
+            and bool((madrid_blank.share < 0.01).all()),
+        }
+    )
     explorer = f'<a href="crash-explorer.html">{TITLES["crash-explorer"]}</a>'
     return (
         "<p>The crash type, the urban-motorway zone and some missing values are coded their own "
@@ -1635,83 +1543,70 @@ def _regional_breaks() -> str:
         "with a death or a hospital admission within 24 hours carry it as the Servei Català de "
         "Trànsit's file counts falls on the road "
         '(<a href="tables/dgt_audit_fall_coding.csv">falls by province and year</a>).</li>'
-        "<li>Barcelona city's records move most rear-end collisions to “other crash type” "
-        f"between {first} and {settled}: rear-end collisions go from "
-        f"{_fmt_int(int(count(bcn, rear).loc[first]))} in {first} to "
+        "<li>Barcelona city's records move most rear-end collisions to “other crash type”: the "
+        f"first go from {_fmt_int(int(count(bcn, rear).loc[first]))} crashes in {first} to "
         f"{_fmt_int(int(count(bcn, rear).loc[first + 1]))} in {first + 1} and at most "
-        f"{_fmt_int(int(count(bcn, rear).loc[settled:].max()))} a year after, while “other "
-        f"crash type” goes from {_fmt_pct(float(share(bcn, other).loc[first]), 0)} of the "
-        f"city's crashes to {_fmt_pct(float(share(bcn, other).loc[first + 1]), 0)} and then at "
-        f"least {_fmt_pct(float(share(bcn, other).loc[settled:].min()), 0)}. The overturn code "
-        f"goes from {_fmt_int(int(count(bcn, overturn).loc[first]))} crashes in {first} to "
-        f"{_fmt_int(int(count(bcn, overturn).loc[first + 1]))} in {first + 1}, and the code for "
-        f"other run-offs to the right from {_fmt_int(int(count(bcn, run_off).loc[first]))} to "
-        f"{_fmt_int(int(count(bcn, run_off).loc[first + 1]))}. " + _city_outcome(city) + "</li>"
-        "<li>Madrid city's records code almost no head-on or side collision in "
+        f"{_fmt_int(int(count(bcn, rear).loc[settled:].max()))} a year after, while the second "
+        f"goes from {_fmt_pct(float(share(bcn, other).loc[first]), 0)} of the city's crashes to "
+        f"{_fmt_pct(float(share(bcn, other).loc[first + 1]), 0)} and then at least "
+        f"{_fmt_pct(float(share(bcn, other).loc[settled:].min()), 0)}. "
+        + _city_outcome(city)
+        + "</li><li>Madrid city's records code almost no head-on or side collision in "
         f"{first}–{early_last}: {span(count(madrid, head_on).loc[early])} head-on and "
         f"{span(count(madrid, side).loc[early])} side collisions a year, against "
         f"{span(count(madrid, head_on).loc[late])} and {span(count(madrid, side).loc[late])} "
         f"from {early_last + 1}, and give the run-off codes (11 to 19) to "
         f"{_pct_range(madrid_run_off.loc[early])} of their crashes a year, against "
         f"{_pct_range(madrid_run_off.loc[late])} after. In the same years they give the "
-        "urban-motorway "
-        "zone to " + _join([_fmt_int(int(v)) for v in madrid_zone.loc[early]]) + " crashes, "
+        "urban-motorway zone to "
+        + _join([_fmt_int(int(v)) for v in madrid_zone.loc[early]])
+        + " crashes, "
         f"{_fmt_pct(float(madrid_zone.loc[early].sum()) / zone_total, 0)} of all the crashes "
         f"with that zone in {first}–{last}, and to {_words(int(madrid_zone.loc[late].sum()))} "
-        "after. They also give the weather “not specified” to "
-        f"{_pct_range(share(madrid, 'weather_not_specified').loc[early])} of their crashes a "
-        "year in those years, and to none after.</li>"
+        "after.</li>"
         f"<li>The Basque Country's records give no crash the fall code in {first}, against "
-        f"{span(count(basque, fall).loc[first + 1 :])} a year after, and give the "
-        f"chain-collision code to {_fmt_pct(float(share(basque, chain).loc[first]), 0)} of their "
-        f"crashes that year, against at most "
-        f"{_fmt_pct(float(share(basque, chain).loc[first + 1 :].max()), 0)} later. In "
+        f"{span(count(basque, fall).loc[first + 1 :])} a year after, and in "
         f"{first + 1}–{other_year - 1} they give the code for a collision with an obstacle to "
         f"{_pct_range(share(basque, obstacle).loc[middle])} of their crashes a year and the "
         f"run-off codes to {_pct_range(basque_run_off.loc[middle])}, against "
         f"{_fmt_pct(float(share(basque, obstacle).loc[first]), 0)} and "
         f"{_fmt_pct(float(basque_run_off.loc[first]), 0)} in {first} and "
         f"{_pct_range(share(basque, obstacle).loc[after])} and "
-        f"{_pct_range(basque_run_off.loc[after])} from {other_year}, where the rest of Spain's "
-        "records hold both shares steady. In "
-        f"{first} they also give the weather, road surface and alignment “unknown” to "
-        + _join([_fmt_pct(float(share(basque, c).loc[first]), 0) for c in unknown])
-        + " of their crashes, against at most "
-        + _join([_fmt_pct(float(share(basque, c).loc[first + 1 :].max()), 0) for c in unknown])
-        + f" later; the later peak of the first two, in {peak_year}, comes from "
-        f"{peak_city.iloc[0]}'s street crashes, listed below. They give “other crash type” to "
-        f"{_pct_range(share(basque, other).loc[: other_year - 1])} of their crashes a year in "
-        f"{first}–{other_year - 1}, against "
-        f"{_pct_range(share(rest, other).loc[: other_year - 1])} in the rest of Spain's "
-        f"records, then to {_fmt_pct(float(share(basque, other).loc[other_year]), 0)} in "
-        f"{other_year} and to {_pct_range(share(basque, other).loc[other_year + 1 :])} from "
-        f"{other_year + 1}. They give the code for an overturn on the carriageway to "
-        f"{_pct_range(share(basque, overturn).loc[:overturn_until])} of their crashes a year in "
+        f"{_pct_range(basque_run_off.loc[after])} from {other_year}. They give “other crash type” "
+        f"to {_pct_range(share(basque, other).loc[: other_year - 1])} of their crashes a year in "
+        f"{first}–{other_year - 1}, {_fmt_pct(float(share(basque, other).loc[other_year]), 0)} in "
+        f"{other_year} and {_pct_range(share(basque, other).loc[other_year + 1 :])} from "
+        f"{other_year + 1}, and the code for an overturn on the carriageway to "
+        f"{_pct_range(share(basque, overturn).loc[:overturn_until])} a year in "
         f"{first}–{overturn_until}, against "
-        f"{_pct_range_dec(share(rest, overturn).loc[:overturn_until])} in the rest of Spain's, "
-        f"and to {_pct_range(share(basque, overturn).loc[overturn_until + 1 :])} from "
-        f"{overturn_until + 1}, while the fall code goes from "
-        f"{_pct_range_dec(share(basque, fall).loc[first + 1 : fall_from - 1])} of their crashes "
-        f"a year in {first + 1}–{fall_from - 1} to "
-        f"{_pct_range_dec(share(basque, fall).loc[fall_from:])} from {fall_from}, against "
-        f"{_pct_range_dec(share(rest, fall).loc[fall_from:])} in the rest of Spain's records in "
-        "the same years. The association "
-        "analysis reads their overturn code as published, as a run-off or overturn; refitted "
-        "without the Basque Country's records, no crash type's odds ratio moves by more than "
-        f"{_fmt_pct(basque_type_move, 0)} (for a death, a run-off or overturn "
+        f"{_pct_range_dec(share(rest, overturn).loc[:overturn_until])} in the rest of Spain's "
+        "records. The association analysis reads that code as published, as a run-off or overturn; "
+        "refitted without the Basque Country's records, no crash type's odds ratio moves by more "
+        f"than {_fmt_pct(basque_type_move, 0)} (for a death, a run-off or overturn "
         f"{_regime_move(basque_types, 'run-off or overturn')} and a fall "
-        f"{_regime_move(basque_types, 'fall')}). In {blank_year} they give lighting, weather and "
-        "surface “not specified” to "
-        f"{_fmt_int(int(count(basque, 'lighting_not_specified').loc[blank_year]))} crashes "
-        "each.</li>"
-        "<li>Andalusia's records give the weather “unknown” to "
-        f"{_pct_range(share(andalusia, 'weather_unknown').loc[early])} of their crashes a year "
-        f"in {first}–{early_last} and the road surface to "
-        f"{_pct_range(share(andalusia, 'surface_unknown').loc[early])}, against at most "
+        f"{_regime_move(basque_types, 'fall')}).</li>"
+        "<li>Some records leave the weather and other conditions unrecorded far more often in some "
+        "years. Madrid city's give the weather “not specified” to "
+        f"{_pct_range(share(madrid, 'weather_not_specified').loc[early])} of their crashes a year "
+        f"in {first}–{early_last} and to none after, and the visibility and the traffic level to "
+        f"{_pct_range(madrid_blank.share_before)} in {early_last} and at most "
+        f"{_fmt_pct(float(madrid_blank.share.max()))} in {early_last + 1}; the Basque Country's "
+        "give the weather, the road surface and the alignment “unknown” to "
+        + _join([_fmt_pct(float(share(basque, c).loc[first]), 0) for c in unknown])
+        + f" of theirs in {first}, against at most "
+        + _join([_fmt_pct(float(share(basque, c).loc[first + 1 :].max()), 0) for c in unknown])
+        + " later, and lighting, weather and surface “not specified” to "
+        f"{_fmt_int(int(count(basque, 'lighting_not_specified').loc[blank_year]))} crashes each in "
+        f"{blank_year}; and Andalusia's give the weather “unknown” to "
+        f"{_pct_range(share(andalusia, 'weather_unknown').loc[early])} and the surface to "
+        f"{_pct_range(share(andalusia, 'surface_unknown').loc[early])} a year in "
+        f"{first}–{early_last}, against at most "
         f"{_fmt_pct(float(share(andalusia, 'weather_unknown').loc[late].max()), 0)} and "
-        f"{_fmt_pct(float(share(andalusia, 'surface_unknown').loc[late].max()), 0)} a year from "
+        f"{_fmt_pct(float(share(andalusia, 'surface_unknown').loc[late].max()), 0)} from "
         f"{early_last + 1} "
-        '(<a href="tables/dgt_audit_place_coding.csv">codes by place and year</a>).</li>'
+        '(<a href="tables/dgt_audit_place_coding.csv">codes by place and year</a>). The later '
+        f"Basque peak of the weather and the surface, in {peak_year}, comes from "
+        f"{peak_city.iloc[0]}'s street crashes, in the next item.</li>"
         f"<li>On their urban streets, {features.city_years_in_text(city_years)} fill these "
         "fields in according to the outcome: the crashes without a death or a hospital "
         "admission within 24 hours leave them unrecorded at least "
@@ -1729,8 +1624,9 @@ def _regional_breaks() -> str:
 
 
 def _owner_break() -> str:
-    """The road's owner in the Catalan records, coded by whether a crash was fatal and under two
-    codes that take turns, from the owner-coding table of the road-type comparison."""
+    """The road's owner in the Catalan records, coded by whether a crash was fatal, under two codes
+    that take turns and, for one year's urban streets, as not specified, from the owner-coding
+    table of the road-type comparison and the detectors table: one item of the coding breaks."""
     owners = read_table("road_class_owner_coding")
     owners = owners.assign(municipal_or_other=owners.owner_municipal + owners.owner_other)
     pooled = owners.groupby(["region", "fatal"])[["crashes", "municipal_or_other"]].sum()
@@ -1744,6 +1640,14 @@ def _owner_break() -> str:
     before, after = cat_years.loc[swap - 1], cat_years.loc[swap]
     first, last = int(owners.year.min()), int(owners.year.max())
     rest_shares = [_fmt_pct(share.loc[(rest, fatal)], 0) for fatal in (False, True)]
+    # The owner of the urban streets, "not specified" on nearly all the Catalan ones of one year.
+    detectors = read_table("dgt_audit_detectors")
+    catalan = detectors.province.isin(dgt_coding.CATALAN_PROVINCES)
+    columns = ["street_crashes", "street_owner_not_specified"]
+    streets = detectors[catalan].groupby("year")[columns].sum()
+    streets_rest = detectors[~catalan].groupby("year").street_owner_not_specified.sum()
+    blank_year = int(streets.street_owner_not_specified.idxmax())
+    blank = streets.loc[blank_year]
     _require(
         {
             "the Catalan records code far more non-fatal than fatal interurban crashes as on "
@@ -1764,6 +1668,15 @@ def _owner_break() -> str:
                 rest_years.owner_municipal.max() / rest_years.owner_municipal.min()
             )
             < 1.5,
+            "in one year the Catalan records leave the owner of most crashes on urban streets not "
+            "specified, and in no other year any": float(blank.street_owner_not_specified)
+            > 0.9 * float(blank.street_crashes)
+            and int(streets.street_owner_not_specified.sum())
+            == int(blank.street_owner_not_specified),
+            "elsewhere few street crashes a year have an owner not specified": float(
+                streets_rest.max()
+            )
+            < 0.01 * float(blank.street_owner_not_specified),
         }
     )
     elsewhere = (
@@ -1772,24 +1685,18 @@ def _owner_break() -> str:
         else f"{rest_shares[0]} and {rest_shares[1]}"
     )
     return (
-        "<li>The road's owner in those records depends on whether a crash was fatal: over "
+        "<li>The road's owner in the Catalan records depends on whether a crash was fatal: over "
         f"{first}–{last}, {_fmt_pct(share.loc[(cat, False)], 0)} of their non-fatal crashes on "
         "interurban roads are coded as on a road of a municipality or of another body, against "
         f"{_fmt_pct(share.loc[(cat, True)], 0)} of fatal ones; elsewhere {elsewhere}. The two "
-        f"codes also take turns: the municipal code is used in {_runs(municipal_years)} and "
-        f"the code for another body in {_runs(other_years)} "
-        f"({_fmt_int(before.owner_municipal)} crashes coded municipal and "
-        f"{_fmt_int(before.owner_other)} coded to another body in {swap - 1}; "
-        f"{_fmt_int(after.owner_municipal)} and {_fmt_int(after.owner_other)} in {swap}). The "
-        "comparisons per measured kilometre on "
+        f"codes also take turns, the municipal one in {_runs(municipal_years)} and that for another "
+        f"body in {_runs(other_years)}, and in {blank_year} the owner is “not specified” on "
+        f"{_fmt_int(blank.street_owner_not_specified)} of their {_fmt_int(blank.street_crashes)} "
+        f"crashes on urban streets, against at most {_fmt_int(streets_rest.max())} such crashes a "
+        "year in the rest of Spain. The comparisons per measured kilometre on "
         f'<a href="long-run.html#interurban">{TITLES["long-run"]}</a> therefore read the owner '
         "of a numbered Catalan road from its name.</li>"
     )
-
-
-def _article(word: str) -> str:
-    """The indefinite article before ``word``."""
-    return "an" if word[:1] in "aeiou" else "a"
 
 
 # Unit fractions in words, for a rule's threshold that is one.
@@ -1809,14 +1716,14 @@ def _region_name(name: str) -> str:
     return f"the {name}" if name in regions.WITH_ARTICLE else name
 
 
-def _owner_recodes(detectors: pd.DataFrame) -> tuple[str, list[str], int | None]:
+def _owner_recodes(detectors: pd.DataFrame) -> str:
     """The regions whose records, where no name rule reads them, recode the owner of their
     numbered roads for one year (``dgt_coding.owner_recodes``), and what that does to the share of
-    interurban deaths outside the measured networks that year: the list item, the regions and the
-    year (an empty item when the rule finds none)."""
+    interurban deaths outside the measured networks that year: one item of the coding breaks, or
+    none where the rule finds no such region."""
     recodes = dgt_coding.owner_recodes(detectors)
     if recodes.empty:
-        return "", [], None
+        return ""
     coverage = read_table("longrun_km_coverage").set_index("year")
     years = sorted({int(year) for year in recodes.year})
     year = years[0]
@@ -1841,36 +1748,26 @@ def _owner_recodes(detectors: pd.DataFrame) -> tuple[str, list[str], int | None]
     def listed(column: str) -> str:
         return _join([_fmt_int(value) if value else "none" for value in rows[column].astype(int)])
 
-    names = [_region_name(name) for name in rows.community]
     return (
-        (
-            f"<li>In {year} the records for {_join(names)} code {listed('coded_off')} of "
-            "their interurban crashes on numbered roads as off the measured networks, on a "
-            "municipality's, another body's or no stated owner's road, against at most "
-            f"{listed('before_max')} a year in the {_words(dgt_coding.OWNER_RECODE_YEARS)} years "
-            f"before and {listed('after')} the year after. No name rule reads those records, so "
-            "the owner code decides, and it puts "
-            f"{_words(deaths) if deaths < 10 else _fmt_int(deaths)} deaths of {year} off the "
-            f"measured networks ({listed('deaths_outside')}). Read as on them, "
-            f"{_fmt_pct(read_in)} of {year}'s interurban deaths would be outside the networks "
-            f"rather than {_fmt_pct(share)}, and its deaths on them "
-            f"{_fmt_pct(deaths / float(counted))} more, the base of the comparisons per measured "
-            f'kilometre on <a href="long-run.html#interurban">{TITLES["long-run"]}</a>. The rule '
-            "that finds such a year asks for at least "
-            f"{_fmt_int(dgt_coding.OWNER_RECODE_MIN)} crashes so coded and more than "
-            f"{_words(dgt_coding.OWNER_RECODE_FACTOR)} times the most of the "
-            f"{_words(dgt_coding.OWNER_RECODE_YEARS)} years before, in the regions whose roads' "
-            'owner no name rule reads (<a href="tables/dgt_audit_detectors.csv">detectors by '
-            "province and year</a>).</li>"
-        ),
-        list(rows.community),
-        year,
+        f"<li>In {year} the records for {_join([_region_name(name) for name in rows.community])} "
+        f"code {listed('coded_off')} of their interurban crashes on numbered roads as off the "
+        "measured networks, on a municipality's, another body's or no stated owner's road, against "
+        f"at most {listed('before_max')} a year in the {_words(dgt_coding.OWNER_RECODE_YEARS)} "
+        f"years before and {listed('after')} the year after "
+        '(<a href="tables/dgt_audit_detectors.csv">detectors by province and year</a>). No name '
+        "rule reads those records, so the owner code decides, and it puts "
+        f"{_words(deaths) if deaths < 10 else _fmt_int(deaths)} deaths of {year} off the networks "
+        f"({listed('deaths_outside')}). Read as on them, {_fmt_pct(read_in)} of {year}'s "
+        f"interurban deaths would be outside the networks rather than {_fmt_pct(share)}, and its "
+        f"deaths on them {_fmt_pct(deaths / float(counted))} more, the base of the comparisons per "
+        f'measured kilometre on <a href="long-run.html#interurban">{TITLES["long-run"]}</a>.</li>'
     )
 
 
 def _basque_owner_break() -> str:
     """The road's owner in the Basque records, coded differently on the same roads from year to
-    year, from the Basque owner-coding table of the road-type comparison."""
+    year, from the Basque owner-coding table of the road-type comparison: one item of the coding
+    breaks."""
     table = read_table("road_class_basque_owner_coding")
     n_roads = table[table.road_group == "N"].set_index("year").sort_index()
     numbered = (
@@ -1886,27 +1783,6 @@ def _basque_owner_break() -> str:
     rest_years = municipal_share.index.difference(municipal_years)
     provincial = n_roads.loc[provincial_years].owner_provincial
     other = n_roads.loc[other_years].owner_other
-    # The rule for the State's roads (``dgt_coding.state_roads_coded_other``), read on every province
-    # and year, finds the N- roads' change only in the province-years where it leaves most crashes
-    # on roads named A-, AP- or N- off the measured networks, and no rule finds the municipal codes.
-    detectors = read_table("dgt_audit_detectors")
-    rows = detectors[detectors.province.isin(dgt_coding.BASQUE_PROVINCES)]
-    rows = rows.assign(off=rows.state_road_coded_off / rows.state_road_crashes)
-    flagged = rows.state_roads_coded_other.astype(bool)
-    found = rows[flagged].groupby("province_name", sort=False).year.min().sort_values()
-    missed = rows[~flagged & rows.year.ge(swap)]
-    last = int(detectors.year.max())
-    missed_text = [
-        (
-            f"in {name} in {_runs(part.year)} ({_pct_range(part.off)} of those crashes)"
-            if name in found.index
-            else f"in {name} in any year (at most "
-            f"{_fmt_pct(rows[rows.province_name.eq(name)].off.max(), 0)})"
-        )
-        for name, part in sorted(
-            missed.groupby("province_name"), key=lambda item: (item[0] not in found.index, item[0])
-        )
-    ]
     _require(
         {
             "from the change every Basque N- road crash is coded to another body, or nearly": bool(
@@ -1914,20 +1790,6 @@ def _basque_owner_break() -> str:
                     n_roads.loc[other_years].owner_other >= 0.99 * n_roads.loc[other_years].crashes
                 ).all()
             ),
-            "the rule for the State's roads finds Basque provinces only from the change, each in "
-            "every year from its first to the last, and not every Basque province in every year "
-            "since": not found.empty
-            and int(found.min()) >= swap
-            and all(
-                sorted(int(y) for y in rows[flagged & rows.province_name.eq(name)].year)
-                == list(range(int(year), last + 1))
-                for name, year in found.items()
-            )
-            and not missed.empty,
-        }
-    )
-    _require(
-        {
             "the Basque records code the N- roads to a provincial council up to one year and to "
             "another body from the next": len(provincial_years) > 0
             and int(provincial_years.max()) == swap - 1
@@ -1951,40 +1813,33 @@ def _basque_owner_break() -> str:
     # as well, more crashes on numbered roads are coded municipal from 2021.
     return (
         "<li>In the records for the three Basque provinces the owner code of the same road "
-        "changes from year to year. The interurban crashes on N- roads are coded to a provincial "
+        "changes from year to year: the interurban crashes on N- roads are coded to a provincial "
         f"council in {_runs(provincial_years)} ({_fmt_int(provincial.min())} to "
         f"{_fmt_int(provincial.max())} a year) and to another body in {_runs(other_years)} "
-        f"({_fmt_int(other.min())} to {_fmt_int(other.max())} a year); in "
+        f"({_fmt_int(other.min())} to {_fmt_int(other.max())} a year), and in "
         f"{_runs(municipal_years)}, {_pct_range(municipal_share.loc[municipal_years])} of the "
         "interurban crashes on numbered roads are coded municipal, against at most "
         f"{_fmt_pct(municipal_share.loc[rest_years].max())} in the other years. The Ministerio de "
         "Transportes counts the Basque provincial councils' roads with the regional networks, so "
         'the comparisons per measured kilometre on <a href="long-run.html#interurban">'
         f"{TITLES['long-run']}</a> read a numbered Basque road as on the measured networks "
-        "whatever its owner code. The rule for the State's roads (below), read on every province "
-        "and year, finds the N- roads' change of code where it leaves most of a province's crashes "
-        "on roads named A-, AP- or N- off the measured networks: in "
-        + _join([f"{name} from {int(year)}" for name, year in found.items()])
-        + ", not "
-        + " or ".join(missed_text)
-        + ". No rule finds the municipal codes.</li>"
+        "whatever its owner code.</li>"
     )
 
 
 def _city_outcome(city: pd.DataFrame) -> str:
     """What Barcelona city's records do with the crash type according to the outcome, from the DGT
-    microdata audit's city table (``dgt_coding.city_checks``): in the first year they give the
-    overturn code mostly to the falls with a death or a hospital admission within 24 hours, as many
-    as the Catalan file counts, and code 19 to most other falls, and from the year they move the
-    rear-end collisions to "other crash type" they give it almost only to the crashes without such
-    an outcome."""
+    microdata audit's city table (``dgt_coding.city_checks``): from the year they move the rear-end
+    collisions to "other crash type" they give it almost only to the crashes without a death or a
+    hospital admission within 24 hours, and in the first year they give the overturn code mostly to
+    the falls with such an outcome, as many as the Catalan file counts, and code 19 to most other
+    falls."""
     t = city.set_index("year").sort_index()
     first = int(t.index.min())
     moved = dgt_coding.city_other_years(city)
-    later_severe = (t.severe_code_9 / t.code_9).loc[first + 1 :]
     held = (t.code_9 + t.code_19).loc[first : dgt_coding.BARCELONA_SETTLED]
     severe_other, others_other = dgt_coding.city_shares(city, dgt_coding.OTHER_TYPE_CODE)
-    first_year = t.loc[first]
+    first_year, next_year = t.loc[first], t.loc[first + 1]
     _require(
         {
             "Barcelona city's crashes coded 9 with a death or a hospital admission within 24 "
@@ -1996,34 +1851,43 @@ def _city_outcome(city: pd.DataFrame) -> str:
             and float(first_year.code_9) / 2
             < float(first_year.severe_code_9)
             < float(first_year.code_9),
+            "the other falls of the first year are under code 19: the two codes together hold as "
+            "many crashes as in the next years, and few of those under code 19 had such an "
+            "outcome": float(held.max()) < 1.25 * float(held.min())
+            and float(first_year.severe_code_19) < 0.05 * float(first_year.code_19),
             "the city's records give 'other crash type' its larger share from the year after the "
             "first to the last": moved == [int(year) for year in t.index if year > first],
         }
     )
     return (
-        f"In {first} the city's records give the overturn code mostly to the falls with a death "
-        "or a hospital admission within 24 hours, and most other falls the code for other "
-        "run-offs to the "
-        f"right: {_fmt_int(int(first_year.severe_code_9))} of the "
-        f"{_fmt_int(int(first_year.code_9))} crashes coded as overturns had such an outcome, as "
-        "many as the Servei Català de Trànsit's file counts falls in the city, and the other "
-        f"{_words(int(first_year.code_9 - first_year.severe_code_9))} had none, against "
-        f"{_words(int(first_year.severe_code_19))} of the {_fmt_int(int(first_year.code_19))} "
-        f"coded as other run-offs to the right and {_pct_range(later_severe)} of those coded as "
-        "overturns in each later year, while the two codes together hold "
-        f"{_fmt_int(int(held.min()))} to {_fmt_int(int(held.max()))} crashes a year in "
-        f"{first}–{dgt_coding.BARCELONA_SETTLED}. From {moved[0]} they give “other crash type” "
-        f"to at most {_fmt_pct(float(severe_other.loc[moved].max()), 1)} of their crashes with "
-        "such an outcome a year and to "
+        f"From {moved[0]} they give “other crash type” to at most "
+        f"{_fmt_pct(float(severe_other.loc[moved].max()), 1)} a year of their crashes with a death "
+        "or a hospital admission within 24 hours and to "
         f"{_pct_range(others_other.loc[moved])} of the others "
         '(<a href="tables/dgt_audit_city_coding.csv">crash types by outcome in Barcelona city'
-        "</a>)."
+        f"</a>). In {first} they give most falls without such an outcome the code for other "
+        f"run-offs to the right ({_fmt_int(int(first_year.code_19))} crashes, against "
+        f"{_fmt_int(int(next_year.code_19))} in {first + 1}) and the overturn code to only "
+        f"{_fmt_int(int(first_year.code_9))} crashes, against {_fmt_int(int(next_year.code_9))}, "
+        f"{_fmt_int(int(first_year.severe_code_9))} of them with such an outcome, as many as the "
+        "Servei Català de Trànsit's file counts falls in the city."
     )
 
 
-def _presence_breaks() -> str:
+def _unread_fields() -> str:
+    """The list that closes the coding breaks: the fields coded another way in some records that no
+    analysis reads, or none reads in those records (fog and strong wind, the visibility and
+    Barcelona city's lighting), and the scan of every code (``dgt_places.code_jumps``)."""
+    return (
+        "<p>No analysis here reads the fields below, or none reads them in the records named.</p>"
+        f"<ul>{_presence_break()}{_visibility_break()}{_lighting_break()}{_code_scan()}</ul>"
+    )
+
+
+def _presence_break() -> str:
     """The fog and strong-wind fields where a province's records code them another way, from the
-    DGT microdata audit's presence table."""
+    DGT microdata audit's presence table: one item, or none where the rule finds no such
+    province."""
     presence = read_table("dgt_audit_presence_coding")
     breaks = dgt_coding.presence_breaks(presence)
     if breaks.empty:
@@ -2037,8 +1901,6 @@ def _presence_breaks() -> str:
     fog_years = list(fog_province.years)
     own = presence[presence.province.eq(fog_province.province)].set_index("year")
     own_before = own.loc[own.index < min(fog_years)]
-    overlap = own.loc[fog_years].dropna(subset=["cat_file_severe_crashes"])
-    catalan_years = [int(y) for y in overlap.index]
     unread = {
         str(spec["source"])
         for spec in features.PREDICTORS.values()
@@ -2057,11 +1919,6 @@ def _presence_breaks() -> str:
                 own_before.CONDICION_NIEBLA_share.max()
             )
             < 0.01,
-            "the Catalan file records fog in the same crashes in every year both hold": len(
-                catalan_years
-            )
-            > 0
-            and bool((overlap.severe_CONDICION_NIEBLA_recorded == overlap.cat_file_fog).all()),
             "neither field enters the national association analysis or the severity model": not unread
             and not any(
                 field in model_source for field in ("D_BOIRA", "D_VENT", "NIEBLA", "VIENTO")
@@ -2085,24 +1942,125 @@ def _presence_breaks() -> str:
         ]
     )
     return (
-        "<p>The fog and strong-wind fields are filled in only when there was fog or strong "
-        "wind, so a blank in them is read as none, except where a province's records give the "
-        f"condition to more than {_fmt_pct(dgt_coding.MAX_PRESENCE_SHARE, 0)} of their crashes. "
-        "Elsewhere fog or strong wind is recorded in at most "
+        "<li>The fog and strong-wind fields are filled in only when there was fog or strong wind, "
+        "so a blank in them is read as none, except where a province's records give the condition "
+        f"to more than {_fmt_pct(dgt_coding.MAX_PRESENCE_SHARE, 0)} of their crashes in a year "
+        "(elsewhere at most "
         f"{_fmt_pct(max(float(others[f'{c}_share'].max()) for c in dgt_coding.PRESENCE_NAMES))} "
-        "of a province-year's crashes.</p>"
-        f"<p>From {min(fog_years)} the records for the province of "
-        f"{fog_province.province_name} code fog in {_fmt_pct(fog_province.share_low, 0)} to "
-        f"{_fmt_pct(fog_province.share_high, 0)} of crashes a year, against "
-        f"{_fmt_pct(own_before.CONDICION_NIEBLA_share.max())} in "
-        + _runs(own_before.index)
-        + ". The Servei Català de Trànsit's file records fog in the same number of the "
-        "province's crashes with a death or serious injury in each year of "
-        f"{catalan_years[0]}–{catalan_years[-1]}. "
-        + (f"Strong wind is recorded {wind_text}. " if not wind.empty else "")
-        + "In those province-years the field is coded another way: neither a value nor a "
-        "blank says whether there was fog or strong wind. Neither field enters the "
-        "national association analysis or the severity model.</p>"
+        f"do). The records for the province of {fog_province.province_name} code fog in "
+        f"{_fmt_pct(fog_province.share_low, 0)} to {_fmt_pct(fog_province.share_high, 0)} of "
+        f"crashes a year from {min(fog_years)}, against "
+        f"{_fmt_pct(own_before.CONDICION_NIEBLA_share.max())} in {_runs(own_before.index)}"
+        + (f", and strong wind is recorded {wind_text}" if not wind.empty else "")
+        + ". There neither a value nor a blank says whether there was fog or strong wind.</li>"
+    )
+
+
+def _visibility_break() -> str:
+    """The restricted-visibility field in the Catalan records of the years that use no "unknown"
+    code (``dgt_coding.detector_table``), and the traffic level, which swaps its codes in the same
+    records and years, as the scan of every code shows: one item."""
+    detectors = read_table("dgt_audit_detectors")
+    columns = ["visibility_other", "visibility_unknown", "visibility_not_specified"]
+    catalan = detectors[detectors.province.isin(dgt_coding.CATALAN_PROVINCES)]
+    counts = catalan.groupby("year")[["crashes", *columns]].sum()
+    share = counts[columns].div(counts.crashes, axis=0)
+    flagged = detectors[detectors.visibility_other_unknown.astype(bool)]
+    years = sorted({int(year) for year in flagged.year})
+    others = [int(year) for year in share.index if int(year) not in years]
+    # The years the Catalan records turn to the other codes or back, and those in which every
+    # Catalan province's share of traffic levels "not specified" jumps.
+    turns = {year for year in map(int, share.index[1:]) if (year in years) != ((year - 1) in years)}
+    jumps = read_table("dgt_audit_code_jumps")
+    level = jumps[
+        jumps.level.eq("province")
+        & jumps.field.eq("CONDICION_NIVEL_CIRCULA")
+        & jumps.code.eq(str(codes.NOT_SPECIFIED_CODE))
+        & jumps.name.isin(catalan.province_name)
+    ]
+    swapped = level.groupby("year").name.nunique().eq(catalan.province_name.nunique())
+    read = {str(spec["source"]) for spec in features.PREDICTORS.values()}
+    _require(
+        {
+            "the records that give the visibility code for other restrictions in place of unknown "
+            "are the four Catalan provinces', in each of the years found": bool(years)
+            and set(flagged.province) == set(dgt_coding.CATALAN_PROVINCES)
+            and len(flagged) == len(years) * len(dgt_coding.CATALAN_PROVINCES),
+            "in those years they give no crash the unknown code, and in the others nearly every "
+            "one": bool(others)
+            and int(counts.loc[years].visibility_unknown.sum()) == 0
+            and float(share.loc[others].visibility_unknown.min()) > 0.9,
+            "each time they turn to those codes or back, all four provinces' traffic level turns "
+            "to not specified or back": bool(turns)
+            and turns == {int(year) for year in swapped.index[swapped]},
+            "neither field is read by the association analysis": not read
+            & {dgt_coding.VISIBILITY, "CONDICION_NIVEL_CIRCULA"},
+        }
+    )
+    return (
+        f"<li>In {_runs(years)} the Catalan records never give the visibility as “unknown”, as they "
+        f"do for {_pct_range(share.loc[others].visibility_unknown)} of their crashes a year in the "
+        "other years: they give it as “not specified” for "
+        f"{_pct_range(share.loc[years].visibility_not_specified)} and as limited by “other "
+        f"restrictions” (code {codes.UNKNOWN_BY_OTHER_CODE[dgt_coding.VISIBILITY]}) for "
+        f"{_pct_range(share.loc[years].visibility_other)}. The count of missing values takes that "
+        "code as unknown where a province's records give it to more than "
+        f"{_fmt_pct(codes.OTHER_CODE_SHARE, 0)} of their crashes in a year, which only the four "
+        "Catalan provinces' do. The traffic level goes from “unknown” to “not specified” in the "
+        "same records and years.</li>"
+    )
+
+
+def _lighting_break() -> str:
+    """Barcelona city's lighting codes, which its records swap for the crashes in the dark under
+    street lights (``dgt_coding.city_lighting_change``): one item."""
+    city = read_table("dgt_audit_city_coding")
+    year, month = dgt_coding.city_lighting_change(city)
+    t = city.set_index("year").sort_index()
+    outside = t.spain_dark_not_lit - t.dark_not_lit
+    _require(
+        {
+            "Spain's crashes with the code for lights not on more than double through the city's, "
+            "while those outside it do not rise": float(t.spain_dark_not_lit.loc[year + 1])
+            > 2 * float(t.spain_dark_not_lit.loc[year - 1])
+            and float(outside.loc[year + 1]) <= float(outside.loc[year - 1]),
+            "the association analysis leaves the lighting of the Catalan records unread": (
+                "lighting" in features.NOT_READ_FIELDS
+            ),
+        }
+    )
+    return (
+        f"<li>From {MONTH_NAMES[month - 1]} {year} Barcelona city's records give crashes in the "
+        "dark the code for street lights not on where they gave the code for lights on: the first "
+        f"goes from {_fmt_int(t.dark_not_lit.loc[year - 1])} crashes in {year - 1} to "
+        f"{_fmt_int(t.dark_not_lit.loc[year + 1])} in {year + 1}, the second from "
+        f"{_fmt_int(t.dark_lit.loc[year - 1])} to {_fmt_int(t.dark_lit.loc[year + 1])}. That takes "
+        f"Spain's crashes with lights not on from {_fmt_int(t.spain_dark_not_lit.loc[year - 1])} to "
+        f"{_fmt_int(t.spain_dark_not_lit.loc[year + 1])}, so in those records the code does not "
+        "mean an unlit street. No analysis here reads the lighting of the Catalan records in DGT's "
+        "file.</li>"
+    )
+
+
+def _code_scan() -> str:
+    """The scan of every code by province and town (``dgt_places.code_jumps``): one item."""
+    jumps = read_table("dgt_audit_code_jumps")
+    read = {str(spec["source"]) for spec in features.PREDICTORS.values()}
+    unread = jumps[~jumps.field.isin(read)]
+    _require(
+        {
+            "most of the jumps the scan lists are in fields the association analysis does not "
+            "read": 2 * len(unread) > len(jumps) > 0,
+        }
+    )
+    return (
+        "<li>Other codes jump in single provinces and municipalities: a scan of every coded field "
+        f"lists {_fmt_int(len(jumps))} jumps of at least "
+        f"{_fmt_int(100 * dgt_places.JUMP_SHARE)} points and {_fmt_int(dgt_places.JUMP_CRASHES)} "
+        "crashes, from one year to the next, in the share of a place's crashes given one code "
+        '(<a href="tables/dgt_audit_code_jumps.csv">jumps by place, year, field and code</a>). '
+        f"Of them, {_fmt_int(len(unread))} are in fields the association analysis does not read. "
+        "A code's share of a place's crashes is not compared across a year listed for it.</li>"
     )
 
 
@@ -2365,26 +2323,15 @@ def _checks() -> str:
         check: {str(unit).split(":")[0] for unit in rows.unit} for check, rows in checks.items()
     }
     victims = {"deaths_24h", "deaths_30d", "hospitalised_30d", "victims_30d"}
-    # The coding breaks listed above, by the rules read on every province and year that find them:
-    # those whose expected province-years stop the build (``dgt_coding.detector_checks``), named in
-    # the words of BUILD_STOPPING_RULES, and the breaks no rule finds, each with what shows that the
-    # rules leave it unflagged. The rule for moves between road groups flags neither the Catalan
-    # records' dual-carriageway switch nor their jump in code 14 before the moves it flags, and the
-    # junction rule not their year of a narrower junction definition. Of the owner codes set by the
-    # outcome (Catalan) or by the year (Basque), the rule for the State's roads finds only the four
-    # Catalan provinces in the latest year and the Basque provinces where their N- roads, coded to
-    # another body from one year, put most crashes on roads named A-, AP- or N- off the networks;
-    # the rule for a region's one-year owner recode leaves out every province a name rule reads.
-    coding = read_table("gen_coding_by_region").set_index(["region", "year"]).sort_index()
-    catalan_codes = coding.loc["Catalonia"]
-    dual_until = (
-        int(catalan_codes[catalan_codes.road_type_5_dual_carriageway.eq(0)].index.min()) - 1
-    )
+    # The coding breaks listed above, by the rules that find them: those read on every province and
+    # year whose expected province-years stop the build (``dgt_coding.detector_checks``), named in
+    # the words of BUILD_STOPPING_RULES, the others, and the breaks no rule finds, each with what
+    # shows that the rules leave it unflagged. Of the owner codes set by the outcome (Catalan) or by
+    # the year (Basque), the rule for the State's roads finds only the four Catalan provinces in the
+    # latest year and the Basque provinces where their N- roads, coded to another body from one year,
+    # put most crashes on roads named A-, AP- or N- off the networks; the rule for a region's
+    # one-year owner recode leaves out every province a name rule reads.
     moves = read_table("dgt_audit_road_breaks")
-    catalan_moves = moves[moves.community.eq("Catalonia")]
-    moved_years = {int(y) for y in catalan_moves.year}
-    first_other = int(catalan_moves[catalan_moves.road_group.eq("other")].year.min())
-    jump_year = int(catalan_codes.road_type_14_other.loc[: first_other - 1].idxmax())
     junctions = read_table("dgt_audit_junction_coding")
     matched = dgt_coding.catalan_junction_years(junctions)
     narrow_years = {
@@ -2405,12 +2352,24 @@ def _checks() -> str:
     name_read = detectors.province.isin(
         [*dgt_coding.CATALAN_PROVINCES, *dgt_coding.BASQUE_PROVINCES]
     )
-    # The other rules read on every year, each of which finds a break the section lists: the moves
-    # between road groups, the fog and strong-wind fields, the city-years filled in by the outcome
-    # and the Basque fall in crashes in towns, which the latest year's list holds.
+    # The other rules, each of which finds a break the section lists: the towns covered, the people
+    # admitted, the moves between road groups, the fog and strong-wind fields, the city-years filled
+    # in by the outcome and the Basque fall in crashes in towns, which the latest year's list holds;
+    # and the scan of every code, which lists none of the breaks named as found by no rule.
+    coverage = read_table("dgt_audit_town_coverage")
+    admission_steps = dgt_places.admission_steps(read_table("dgt_audit_town_admissions"))
     presence = dgt_coding.presence_breaks(read_table("dgt_audit_presence_coding"))
     city_years = features.city_years_not_read(read_table("q3_city_year_recording"))
     town_falls = {int(fall["year"]) for fall in dgt_coding.basque_town_falls(recodings)}
+    jumps = read_table("dgt_audit_code_jumps")
+    by_town = jumps[jumps.level.eq("municipality")]
+    barcelona = by_town[by_town.name.eq(dgt_places.TOWN_NAMES[features.BARCELONA_CITY])]
+    madrid = by_town[by_town.name.eq(dgt_places.TOWN_NAMES[dgt_coding.MADRID_CITY])]
+    junction_jumps = jumps[
+        jumps.field.eq("NUDO")
+        & jumps.community.eq("Catalonia")
+        & jumps.year.isin({year + step for year in narrow_years for step in (0, 1)})
+    ]
     # The rises in a region's numbered roads coded off the networks that the rule for a one-year
     # owner recode leaves unflagged, below its factor: the largest, relative to the most of the
     # years before, of the latest year and of the years before it (the source register gives both).
@@ -2491,12 +2450,16 @@ def _checks() -> str:
             and all(
                 any(words in claim for claim in claims) for words in BUILD_STOPPING_RULES.values()
             ),
-            "the rule for moves between road groups flags neither the Catalan dual-carriageway "
-            "switch nor the earlier jump in code 14, and the junction rule does not flag the year "
-            "of the narrower junction definition": dual_until + 1 not in moved_years
-            and jump_year not in moved_years
-            and bool(narrow_years)
-            and not narrow_years & inverted_years,
+            "neither the junction rule nor the scan of every code finds the year of the narrower "
+            "junction definition": bool(narrow_years)
+            and not narrow_years & inverted_years
+            and junction_jumps.empty,
+            "the scan of every code lists no jump in the crash type of Barcelona city or Madrid "
+            "city, in Barcelona city's lighting or in Madrid city's zone, and reads no road name": (
+                not barcelona.field.isin(["TIPO_ACCIDENTE", "CONDICION_ILUMINACION"]).any()
+                and not madrid.field.isin(["TIPO_ACCIDENTE", "ZONA"]).any()
+                and not {"CARRETERA", "CARRETERA_CRUCE"} & set(dgt_coding.CANDIDATES)
+            ),
             "of the owner codes set by the outcome or by the year, the rule for the State's roads "
             "finds only the four Catalan provinces in the latest year and some Basque provinces, "
             "each from the year their N- roads are coded to another body or later; the rule for a "
@@ -2509,10 +2472,15 @@ def _checks() -> str:
             and int(basque_from.min()) >= n_swap
             and set(basque_state.province) < set(dgt_coding.BASQUE_PROVINCES)
             and bool(detectors.name_rule.astype(bool).eq(name_read).all()),
-            "each of the other rules named finds a coding break the section lists": not moves.empty
+            "each of the other rules named finds a coding break the section lists": bool(
+                coverage.low_year.astype(bool).any()
+            )
+            and not admission_steps.empty
+            and not moves.empty
             and not presence.empty
             and not city_years.empty
-            and recoded_year in town_falls,
+            and recoded_year in town_falls
+            and not jumps.empty,
         }
     )
     (earlier_release, latest_release) = pairs[0]
@@ -2560,14 +2528,17 @@ def _checks() -> str:
         "such a rule is expected to find: "
         + _join(list(BUILD_STOPPING_RULES))
         + ' (<a href="tables/dgt_audit_detectors.csv">detectors by province and year</a>). '
-        "Other rules read on every year find the moves between road groups, the fog and "
-        "strong-wind fields coded another way, the city-years whose records fill fields in "
-        "according to the outcome and the Basque fall in crashes in towns. No rule finds the "
-        f"Catalan records' dual-carriageway code until {dual_until}, the jump in {jump_year} in "
-        "their crashes coded “other”, their narrower junction definition of "
-        f"{_runs(sorted(narrow_years))}, the rise in {recoded_year} in their crashes on roads "
-        "they do not name, the crash types, zones and missing values that the records of "
-        f"{dgt_coding.REST_LEAVES_OUT} code their own way, or the road types of the Servei "
+        "Other rules, read on every region, town and year, find the towns whose crashes the records "
+        "cover in some years only, the steps in the people admitted to hospital, the moves between "
+        "road groups, the fog and strong-wind fields coded another way, the city-years whose "
+        "records fill fields in according to the outcome and the Basque fall in crashes in towns, "
+        "and a scan of every code lists each jump of at least "
+        f"{_fmt_int(100 * dgt_places.JUMP_SHARE)} points and {_fmt_int(dgt_places.JUMP_CRASHES)} "
+        "crashes in its share of a province's or a municipality's crashes. No rule finds the Catalan records' narrower junction definition "
+        f"of {_runs(sorted(narrow_years))}, the rise in {recoded_year} in their crashes on roads "
+        "they do not name, the crash types that Barcelona city's and Madrid city's records code "
+        "their own way, Barcelona city's lighting codes, the urban-motorway zone in Madrid city's "
+        "records, or the road types of the Servei "
         "Català de Trànsit's file. Of the owner codes that the Catalan records set by the outcome "
         "and the Basque records change from year to year, the rule for the State's roads finds "
         "only those that leave most crashes on roads named A-, AP- or N- off the measured "
@@ -2928,6 +2899,9 @@ def page_data(captions: dict[str, str]) -> str:
             ("validation", "checks on the data"),
             ("missingness_by_year", "missing values by field and year"),
             ("dgt_audit_recodings", "yearly counts behind the coding changes"),
+            ("dgt_audit_town_coverage", "crashes in towns by municipality, year and month"),
+            ("dgt_audit_town_admissions", "people admitted by city, year and month"),
+            ("dgt_audit_code_jumps", "jumps in one code's share by place and year"),
             ("gen_coding_by_region", "road-type and junction codes by region and year"),
             ("q2_other_road_by_period", "crashes on “other” roads by run of years"),
             ("dgt_audit_presence_coding", "fog and wind coding by province and year"),

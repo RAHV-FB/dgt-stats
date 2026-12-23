@@ -23,11 +23,13 @@ codes counts the records as published.
 
 from __future__ import annotations
 
+import calendar
+
 import numpy as np
 import pandas as pd
 from scipy import stats
 
-from dgt_stats import codes, dgt_coding, regions
+from dgt_stats import codes, dgt_coding, regions, risk_trends
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
 # A town is read for its years where the records hold at least this many of its crashes in one of
@@ -453,6 +455,35 @@ def fall_recording(
     return blank, pd.DataFrame(rows, columns=columns)
 
 
+def recording_evidence(coverage: pd.DataFrame, towns: list[str], year: int) -> list[str]:
+    """What :func:`fall_recording` finds, in running text: a clause for each month with no crash,
+    against the same month of the earlier years, and one for the towns whose crashes with a death
+    or a hospital admission within 24 hours do not fall while the others do, which says so where
+    those are the towns whose crashes fall most. Empty where the records show neither."""
+    blank, kept = fall_recording(coverage, towns, year)
+    clauses = [
+        f"{row.name}'s records hold no crash in towns in {calendar.month_name[row.month]} {year}, "
+        f"against {row.low:,} to {row.high:,} in the {calendar.month_name[row.month]}s of "
+        f"{row.first_year}–{year - 1}"
+        for row in blank.itertuples(index=False)
+    ]
+    if not kept.empty:
+        crashes = coverage[coverage.name.isin(towns)].pivot(
+            index="name", columns="year", values="crashes"
+        )
+        falls = (crashes[year - 1] - crashes[year]).sort_values(ascending=False)
+        names = list(kept.name)
+        most = len(names) < len(falls) and set(names) == set(falls.index[: len(names)])
+        listed = " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
+        before, after = kept.severe_before.sum(), kept.severe.sum()
+        clauses.append(
+            f"in {listed}{', where the fall is largest,' if most else ''} the crashes with a death "
+            f"or a hospital admission within 24 hours go from {before:,} to {after:,} while the "
+            f"others go from {kept.others_before.sum():,} to {kept.others.sum():,}"
+        )
+    return clauses
+
+
 # ------------------------------------------------------------------------ people admitted to hospital
 
 ADMISSION_COLUMNS = [
@@ -581,6 +612,33 @@ def admission_steps(admissions: pd.DataFrame) -> pd.DataFrame:
     out = pd.DataFrame(rows, columns=columns)
     order = (out.at_former_rate - out.admitted).sort_values(ascending=False, kind="stable").index
     return out.loc[order].reset_index(drop=True)
+
+
+def trend_step(admissions: pd.DataFrame, first: int, last: int) -> pd.Series:
+    """The largest of :func:`admission_steps` within a trend fitted over ``first`` to ``last``: one
+    in a year after its first."""
+    steps = admission_steps(admissions)
+    steps = steps[steps.year.gt(first) & steps.year.le(last)]
+    if steps.empty:
+        raise ValueError(f"no city's people admitted step down within {first}-{last}")
+    return steps.iloc[0]
+
+
+def trend_without_step(
+    admissions: pd.DataFrame, counts: pd.Series, first: int, last: int
+) -> risk_trends.SegmentTrend:
+    """The trend of Spain's people admitted (``counts``, by year) over ``first`` to ``last``, had the
+    city of :func:`trend_step` kept the people admitted per crash of the year before its step.
+
+    Only the step's own year is raised, by the people that rate would have added to it, so the step
+    has to be in the trend's last year: a later year would need a rate the records do not show.
+    """
+    step = trend_step(admissions, first, last)
+    if int(step.year) != last:
+        raise ValueError(f"the largest step, in {step.year}, is not in the trend's last year")
+    kept = counts.loc[first:last].astype(float)
+    kept.loc[last] += float(step.at_former_rate) - float(step.admitted)
+    return risk_trends.fit_segment(kept.index.to_numpy(), kept.to_numpy(), None)
 
 
 # ----------------------------------------------------------------------------- the codes of a field

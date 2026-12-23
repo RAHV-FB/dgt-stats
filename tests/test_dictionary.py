@@ -187,8 +187,10 @@ def test_every_table_a_page_or_a_tool_reads_is_linked_and_described(build: Build
     for slug, name in (
         ("data", "dgt_audit_recodings"),
         ("data", "gen_coding_by_region"),
-        ("data", "q2_other_road_by_period"),
+        ("data", "dgt_audit_town_coverage"),
+        ("data", "dgt_audit_code_jumps"),
         ("long-run", "risk_annual_panel"),
+        ("long-run", "dgt_audit_town_admissions"),
         ("long-run", "longrun_km_panel"),
         ("long-run", "risk_km_crosscheck"),
         ("vehicles", "risk_km_crosscheck"),
