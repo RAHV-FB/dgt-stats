@@ -754,16 +754,17 @@ def test_the_24_hour_definition_is_set_beside_the_30_day_one(pages: dict[str, st
     assert at_30d < at_24h
     import html
 
-    # The ratio stands in the paragraph after the agreement, with the crashes it is taken over:
-    # DGT's records hold every injury crash, among which the ratio is another.
+    # The ratio stands in the paragraph after the agreement, with the crashes, the place and the
+    # years it is taken over: DGT's records hold every injury crash of the whole country, among
+    # which the ratio is another.
     agreement = html.unescape(
         re.search(r'<p id="dgt-agreement">.*?</p><p>(.*?)</p>', pages["catalonia"], re.S).group(1)
     )
     population = "mong the crashes with a death or serious injury within 24 hours in "
     assert (
-        f"a{population}the same records, the interurban share is {at_24h:.1f} times the urban one "
-        f"counting deaths within 24 hours and {at_30d:.1f} times counting deaths within 30 days"
-        in agreement
+        f"a{population}DGT's records of the same provinces and years, the interurban fatal share "
+        f"is {at_24h:.1f} times the urban one counting deaths within 24 hours and {at_30d:.1f} "
+        "times counting deaths within 30 days" in agreement
     )
     # The 30-day count lowers the ratio between the zones, not necessarily the gap in percentage
     # points (which in these records it does not narrow), and the page says ratio.
@@ -779,8 +780,11 @@ def test_the_24_hour_definition_is_set_beside_the_30_day_one(pages: dict[str, st
         > pedestrian.fatal_share_24h / other.fatal_share_24h
     )
     catalonia = _main(pages["catalonia"])
-    assert catalonia.count(population) == 2
+    # Three shares come from DGT's records, and each names its crashes: the road types', the
+    # pedestrian crashes' and the ratio between zones.
+    assert catalonia.count(population) == 3
     assert (
+        "The 24-hour definition also lowers the fatal share of crashes involving a pedestrian. "
         f"A{population}DGT's records for Catalonia in {pedestrian.years.replace('-', '–')}, "
         f"{_fmt_pct(pedestrian.fatal_share_24h)} of crashes in which a pedestrian was struck "
         f"were fatal within 24 hours against {_fmt_pct(other.fatal_share_24h)} of the others, "
@@ -903,7 +907,7 @@ def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
     conventional = roads.loc["Carretera convencional"]
     motorway = roads.loc["Autopista"]
     assert "codes motorways and dual carriageways as such almost only in 2013–2015" in text
-    assert "Road types are therefore compared within 2013–2015 only" in text
+    assert "The file's road types are therefore compared within 2013–2015 only" in text
     assert (
         "about half of the fatal crashes were on conventional roads "
         f"({_fmt_int(conventional.events)} of {_fmt_int(roads.events.sum())})" in text
@@ -968,24 +972,26 @@ def test_catalonia_compares_road_types_only_in_the_years_that_code_them(
     yearly = yearly.fatal_crashes / yearly.crashes
     assert (
         "DGT's records hold the same crashes from 2016 and code motorways and dual carriageways "
-        "in every year. In their coding of 2016–2023, crashes on motorways were more often fatal "
-        f"than crashes on conventional roads: {_fmt_pct(on['motorway'])} against "
+        "in every year. Among the crashes with a death or serious injury within 24 hours in those "
+        "records of 2016–2023, crashes on motorways were more often fatal than crashes on "
+        f"conventional roads: {_fmt_pct(on['motorway'])} against "
         f"{_fmt_pct(on['conventional road'])}, {fast.ratio:.2f} times (95% interval "
-        f"{fast.ratio_low:.2f}–{fast.ratio_high:.2f}). On dual carriageways the share was "
-        f"{_fmt_pct(on['dual carriageway'])}, but it ran from {_fmt_pct(yearly.min())} to "
+        f"{fast.ratio_low:.2f}–{fast.ratio_high:.2f}).</p><p>On dual carriageways the fatal share "
+        f"was {_fmt_pct(on['dual carriageway'])}, but it ran from {_fmt_pct(yearly.min())} to "
         f"{_fmt_pct(yearly.max())} between years, and allowing for that the data cannot tell it "
         f"from the conventional roads' share ({dual_ratio.ratio:.2f} times, "
         f"{dual_ratio.ratio_low:.2f}–{dual_ratio.ratio_high:.2f})." in text
     )
     assert "(1.23 times, 0.98–1.55)" in text and "crashes on both were more often fatal" not in text
     # DGT codes some of these crashes only as "other", most of them in the last year: the page says
-    # how many, and that counting them on conventional roads changes neither reading.
+    # how many, and that counting them on conventional roads changes neither result.
     other = dgt[dgt.label == "other"].set_index("year").crashes
     assert other.idxmax() == 2023 and other[2023] > other.sum() / 2
     assert (
-        f"Counting the {_fmt_int(other.sum())} crashes they code on “other” roads, "
+        f"Counting the {_fmt_int(other.sum())} crashes DGT codes on “other” roads, "
         f'{_fmt_int(other[2023])} of them in 2023 (<a href="data.html#coding-breaks">coding '
-        "breaks</a>), as on conventional roads changes neither reading." in text
+        "breaks</a>), as on conventional roads changes neither this result nor the one for "
+        "motorways." in text
     )
     with_other = ratios.xs("conventional or other road", level="reference")
     assert with_other.loc["motorway"].ratio_low > 1
