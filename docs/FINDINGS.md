@@ -63,8 +63,8 @@ toll-motorway traffic about July and August, so whether summer is riskier per ki
 They fell around its introduction; the series cannot show it caused the fall or whether it lasted.
 
 - **Weak.** Over January 2000 to November 2007, under every trend tried for the earlier months, the
-  model puts a step at July 2006 of −7.1% to −12.6%; weighted by how well each trend fits those
-  months, −10.5% (−18.2% to −2.0%). Refitted the same way on the 60 months before and 17 after each
+  model puts a step at July 2006 of −7.1% to −12.6% (two of six intervals include zero); weighted by
+  how well each fits, −10.5% (−18.2% to −2.0%). Refitted on the 60 months before and 17 after each
   of 15 Julys of 1998–2018, July 2006 has the largest step, −9.8%, with July 2004 next at −7.1%.
 - **Not established.** That the fall lasted. Averaged over the 17 months from July 2006 the change
   runs from −1.8% to −11.5% across the trends: a drop in level in January 2004 gives a fall that
@@ -72,8 +72,8 @@ They fell around its introduction; the series cannot show it caused the fall or 
   −2.5% (−9.1% to +4.6%). Weighted, it is −8.2% (−16.5% to +0.9%).
 - **Not established.** That the licence caused the fall. The two best-fitting trends place a fall of
   about as much in January 2004, 7.9% or 9.7%. The refit at July 2004 cannot place a change in the
-  18 months before that July, so it counts that fall, or part of it, after it: in those refits, the
-  17 months after July 2004 fell further than those after July 2006 (−9.5% against −7.4%).
+  18 months before that July, so it counts that fall, or part of it, as coming after. Of those
+  refits, July 2004's has the largest 17-month fall, −9.5%, and July 2006's the next, −7.4%.
 
 Main limit: one national monthly series, a long downward trend and no comparison group.
 
