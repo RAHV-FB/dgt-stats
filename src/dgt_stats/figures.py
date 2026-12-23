@@ -535,7 +535,7 @@ def _factor_figures(figures_dir: Path, captions: dict[str, str], summary) -> Non
         series_order=["Interurban roads", "Urban streets"],
     )
     captions["f2_factor_shares"] = _caption(
-        "Injury crashes in which the police recorded each factor, as a share of all "
+        "Injury crashes with each factor recorded, as a share of all "
         "injury crashes on interurban roads and on urban streets, Spain outside Catalonia and "
         f"the Basque Country, {report_years}; a line breaks, at a short vertical mark, where the "
         "share "

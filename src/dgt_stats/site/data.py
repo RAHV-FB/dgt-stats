@@ -213,8 +213,9 @@ def _definitions() -> str:
         (
             "Recorded factor",
             "A circumstance the police record about a crash, such as alcohol, inappropriate speed "
-            "or distraction (Barcelona's records call them causes). It is a police judgement, "
-            "not a finding by this study that the circumstance caused the crash.",
+            "or distraction (Barcelona's records call them causes). It is a police judgement or, "
+            "for DGT's alcohol counts, a test result, not a finding by this study that the "
+            "circumstance caused the crash.",
         ),
         (
             "Association",

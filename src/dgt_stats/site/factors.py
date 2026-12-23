@@ -16,6 +16,8 @@ from dgt_stats.paths import MICRODATA_YEARS
 from dgt_stats.site.components import (
     ALL_PAGES,
     DOCS_URL,
+    SOURCE_REGISTER,
+    _fmt_dec,
     _fmt_int,
     _fmt_pct,
     _join,
@@ -33,14 +35,11 @@ from dgt_stats.site.numbers import _factor_numbers, _speed_numbers, _window
 TITLES = dict(ALL_PAGES)
 # The section of the methodology page that holds this page's technical notes.
 NOTES = "factors-method"
+WORDS = {3: "three", 4: "four"}
 
 
 def _share(value: object, decimals: int = 1) -> str:
     return _fmt_pct(float(value), decimals)
-
-
-def _run(row: pd.Series) -> str:
-    return f"{int(row.first_year)}–{int(row.last_year)}"
 
 
 def _years(span: object) -> str:
@@ -53,10 +52,10 @@ def _zone_series(row: pd.Series) -> str:
     return f"the {row.zone} {str(row.factor).lower()} series"
 
 
-def _trend(row: pd.Series, label: bool = True) -> str:
+def _trend(row: pd.Series) -> str:
     """A run's fitted change in share with its 95% interval, as signed percentages."""
     interval = f"{_signed_pct(float(row.trend_low))} to {_signed_pct(float(row.trend_high))}"
-    return f"{_signed_pct(float(row.trend_change))} ({'95% interval ' if label else ''}{interval})"
+    return f"{_signed_pct(float(row.trend_change))} (95% interval {interval})"
 
 
 def _facts() -> SimpleNamespace:
@@ -141,6 +140,7 @@ def _facts() -> SimpleNamespace:
         (changes.zone == "urban") & (changes.factor == "Distraction or inattention") & changes.jump
     ]
     manoeuvres = _window(windows, "interurban", "Illegal manoeuvres", last)
+    manoeuvres_urban = _window(windows, "urban", "Illegal manoeuvres", last)
     n_breaks = int(changes.is_break.sum())
     urban_alcohol_jump = changes[
         (changes.zone == "urban") & (changes.factor == "Alcohol") & changes.jump
@@ -264,6 +264,7 @@ def _facts() -> SimpleNamespace:
     def trend(zone: str, factor: str, run: pd.Series) -> pd.Series:
         return trends.loc[(zone, factor, int(run.first_year))]
 
+    # The trends of the runs in which the page states a rise or a fall.
     stated_rises = [
         trend("interurban", "Alcohol", alcohol_inter),
         trend("urban", "Alcohol", alcohol_urban),
@@ -273,7 +274,26 @@ def _facts() -> SimpleNamespace:
         trend("urban", "Inappropriate speed", speed_urban),
         trend("interurban", "Inappropriate speed", speed_inter),
         trend("all", "Inappropriate speed", speed_all),
+        trend("urban", "Illegal manoeuvres", manoeuvres_urban),
     ]
+    stated = [*stated_rises, *stated_falls]
+    # The urban falls of the step year in a run long enough for a trend.
+    step_runs = windows[
+        (windows.zone == "urban")
+        & (windows.first_year < step_to)
+        & (windows.last_year >= step_to)
+        & (windows.n_years >= factors.MIN_TREND_YEARS)
+    ]
+    # A trend's interval takes the years as independent. The notes read none for the trends whose
+    # neighbouring years go together, which they name in this order.
+    together = [
+        trend("interurban", "Illegal manoeuvres", manoeuvres),
+        trend("urban", "Illegal manoeuvres", manoeuvres_urban),
+        trend("interurban", "Inappropriate speed", speed_inter),
+    ]
+    named_together = {row.name for row in together}
+    intervals_read = [row for row in stated if row.name not in named_together]
+    together_years = {int(row.n_years) for row in together}
     # The road-type dispersions: one Poisson model per road type over the same years.
     n_type_years = int(by_type.year.nunique())
     type_df = int(types.df.iloc[0])
@@ -481,13 +501,29 @@ def _facts() -> SimpleNamespace:
         "that rise is about half of the interurban alcohol rise after the first breaks": 0.4
         <= alcohol_peak_part
         <= 0.6,
-        "every rise the page states is that of the run's trend, its interval wholly above zero": all(
-            float(row.trend_low) > 0 for row in stated_rises
+        "every rise the page states is that of the run's trend": all(
+            float(row.trend_change) > 0 for row in stated_rises
         ),
-        "every fall the page states is that of the run's trend, its interval wholly below zero": all(
-            float(row.trend_high) < 0 for row in stated_falls
+        "every fall the page states is that of the run's trend": all(
+            float(row.trend_change) < 0 for row in stated_falls
         ),
-        "the shares scatter around their trends more than chance would": bool(
+        "the urban falls of that year in a run long enough for a trend are among them": {
+            ("urban", str(run.factor), int(run.first_year)) for run in step_runs.itertuples()
+        }
+        <= {row.name for row in stated_falls},
+        "of those trends, neighbouring years go together in illegal manoeuvres on both kinds of "
+        "road and in interurban speed, and in no other": {
+            row.name for row in stated if float(row.residual_lag1) > factors.MAX_RESIDUAL_LAG1
+        }
+        == named_together
+        and len(together_years) == 1,
+        "every other rise's interval lies wholly above zero, every other fall's wholly below": all(
+            float(row.trend_low) > 0 for row in stated_rises if row.name not in named_together
+        )
+        and all(
+            float(row.trend_high) < 0 for row in stated_falls if row.name not in named_together
+        ),
+        "the shares vary around their trends by more than chance": bool(
             (road_trends.pearson_dispersion > 2).all()
         ),
         "the speed ratios and the factor shares stop in the same year, before the provisional "
@@ -594,13 +630,15 @@ def page_factors(captions: dict[str, str]) -> str:
         "from these.</p>"
     )
 
-    body += '<h2 id="recorded-factors">A recorded factor is a police judgement about a crash</h2>'
+    body += '<h2 id="recorded-factors">A recorded factor is a police record, not a cause</h2>'
     body += (
-        "<p>Each share below is the proportion of injury crashes in which officers recorded the "
-        "factor: a judgement made after the crash, usually once its outcome is known, not a "
-        "finding that the factor caused it. A crash can carry several factors, so the shares "
-        "overlap. They describe the police record of crashes, not how often drivers drink, speed "
-        "or are distracted on the road.</p>"
+        "<p>Each share below is the proportion of injury crashes with the factor recorded. For "
+        "speed, distraction and illegal manoeuvres that record is the officers' judgement about "
+        "the crash, not a finding that the factor caused it. For alcohol DGT counts only crashes "
+        "in which every driver was tested and at least one tested positive, so that share also "
+        "rises when more crashes are fully tested. A crash can carry several factors, so the "
+        "shares overlap. They describe the police record of crashes, not how often drivers "
+        "drink, speed or are distracted on the road.</p>"
         "<p>No file records how fast anyone was travelling, so the ratio above shows that "
         "crashes with speed recorded were deadlier than other crashes on the same kind of road, "
         "not that speed caused those crashes or their deaths. Nor does it separate speed from "
@@ -620,16 +658,21 @@ def page_factors(captions: dict[str, str]) -> str:
         "<p>Recording could bias the ratio either way. Police may look harder for speed when "
         "someone has died, which would raise it, while speed that played a part but went "
         "unrecorded leaves those crashes among the others, which would lower it. The data "
-        f"cannot measure either bias. The series also stop at {f.last}, the speed report's last "
-        "year: DGT's provisional report on conventional roads for "
-        f"{factors.PROVISIONAL_SPEED_YEAR} still lists the speed infraction of many of its "
-        "deaths as pending confirmation.</p>"
+        "cannot measure either bias.</p>"
         "<p>For scale: if speed made no difference to deaths, recording it more often in fatal "
         "crashes than in others would by itself produce a ratio above one. The interurban "
         f"ratios would need speed recorded {float(f.needed_interurban.min()):.1f} to "
         f"{float(f.needed_interurban.max()):.1f} times as often in fatal crashes; the urban "
         f"ratio of {float(urban.rate_ratio):.2f} would need it "
         f"{float(f.needed.loc['urban']):.1f} times as often.</p>"
+        f"<p>The series stop at {f.last}, the speed report's last year. DGT's annual reports for "
+        "later years count the crashes with speed recorded on all roads together. They give the "
+        "share on interurban roads only in whole per cent, and the fatal crashes rather than the "
+        "deaths, so they extend neither the ratios nor the shares by kind of road. DGT's "
+        f"provisional report on conventional roads for {factors.PROVISIONAL_SPEED_YEAR} still "
+        "lists the speed infraction of many of its deaths as pending confirmation. The "
+        f'<a href="{SOURCE_REGISTER}">source register</a> names these reports and gives DGT\'s '
+        "definitions of the factors.</p>"
     )
 
     body += '<h2 id="trends">Recorded alcohol rose; recorded speed fell late</h2>'
@@ -641,8 +684,8 @@ def page_factors(captions: dict[str, str]) -> str:
     body += figure(
         "f2_factor_shares",
         "One panel per factor, each showing by year the share of injury crashes with that "
-        "factor recorded on interurban roads and on urban streets. The lines break where "
-        f"recording stops being comparable: {'; '.join(break_phrases)}. "
+        "factor recorded on interurban roads and on urban streets. The lines break where a "
+        f"series stops being comparable: {'; '.join(break_phrases)}. "
         "On interurban roads alcohol rises, illegal manoeuvres rise to "
         f"{f.manoeuvre_step_year} and then level off, and inappropriate speed is flat to "
         f"{f.flat_to} and then falls.",
@@ -693,7 +736,7 @@ def page_factors(captions: dict[str, str]) -> str:
         f"little, from {_share(f.manoeuvres_after.share_first)} to "
         f"{_share(f.manoeuvres_after.share_last)}.</p>"
     )
-    body += '<h2 id="series-that-break">Where recording is not comparable</h2>'
+    body += '<h2 id="series-that-break">Where the series are not comparable</h2>'
     body += (
         "<p>A share can move because something changed on the road, because the way crashes "
         "are recorded changed, or both. A fixed rule therefore marks an abrupt rise or fall "
@@ -708,17 +751,18 @@ def page_factors(captions: dict[str, str]) -> str:
         "on urban streets rose "
         f"{_fmt_pct(float(rise.share_ratio) - 1, 0)} in {int(rise.to_year)} and fell "
         f"{_fmt_pct(1 - float(fall.share_ratio), 0)} in {int(fall.to_year)} while the "
-        "interurban series moved smoothly, so it is compared only within "
-        + _join([_run(row) for row in f.urban_runs.itertuples(index=False)])
-        + f". Recorded alcohol on urban streets rose {_fmt_pct(f.urban_alcohol_ratio - 1, 0)} "
-        f"in {f.urban_alcohol_year} too; the reason for the shared timing is unknown.</p>"
+        f"interurban series moved smoothly, so it is not compared across {int(rise.to_year)} or "
+        f"{int(fall.to_year)}. Recorded alcohol on urban streets rose "
+        f"{_fmt_pct(f.urban_alcohol_ratio - 1, 0)} in {f.urban_alcohol_year} too; the reason for "
+        "the shared timing is unknown.</p>"
         '<h3 id="driver-tables">The driver tables cannot show a trend in speeding</h3>'
         "<p>DGT's yearbook tables record for each driver in an injury crash whether the police "
         f"noted a speed infraction, but from {status_jump} about half of drivers have no speed "
         f"status ({_fmt_pct(status.loc[status_jump - 1], 0)} in {status_jump - 1}, "
         f"{_fmt_pct(status.loc[status_jump], 0)} in {status_jump}), so no trend in speeding "
-        "can be read from them. The speed report's crash series, used above, has no break of "
-        "this kind.</p>"
+        "can be read from them. The speed report's crash series, used above, counts a crash when "
+        "officers marked a speed infraction as having influenced it or named inappropriate speed "
+        f"as a factor in it, and shows no jump in {status_jump}.</p>"
     )
     body += downloads(
         [
@@ -838,16 +882,21 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{int(f.robust['low'].to_year)}, as the page says; above it "
         f"{_zone_series(f.robust['high'])} no longer breaks in {int(f.robust['high'].to_year)}."
         "</p>"
-        "<p>Within a run by kind of road the shares scatter around a log-linear trend "
+        "<p>Within a run by kind of road the variance of the shares around a log-linear trend is "
         f"{float(f.road_trends.pearson_dispersion.min()):.1f} to "
-        f"{float(f.road_trends.pearson_dispersion.max()):.0f} times as much as chance alone "
-        "would make them, so a change between two single years says little on its own. Each "
-        "rise or fall the page states within a run is also the direction of a trend fitted to "
-        "every year of the run (quasi-Poisson, with Student's t), and that trend's 95% interval "
-        "lies wholly above zero for each rise and wholly below zero for each fall. For "
-        "interurban alcohol the trend gives "
-        f"{_trend(f.stated_rises[0])} against "
-        f"{_signed_pct(float(f.stated_rises[0].change_in_share))} between the end years; for "
-        f"interurban illegal manoeuvres, {_trend(f.stated_rises[2], label=False)} against "
-        f"{_signed_pct(float(f.stated_rises[2].change_in_share))}.</p>"
+        f"{float(f.road_trends.pearson_dispersion.max()):.0f} times what chance alone would "
+        "give, so a change between two single years says little on its own. Each rise or fall the "
+        f"page states within a run of {WORDS[factors.MIN_TREND_YEARS]} years or more is also the "
+        "direction of a trend fitted to every year of the run (quasi-Poisson, with Student's t). "
+        f"For interurban alcohol the trend gives {_trend(f.stated_rises[0])} against "
+        f"{_signed_pct(float(f.stated_rises[0].change_in_share))} between the end years.</p>"
+        "<p>A trend's interval takes the years as independent, which so few years can hardly "
+        "check. In interurban and urban illegal manoeuvres and in interurban speed, neighbouring "
+        "years tend to fall on the same side of the trend: the correlation between one year's "
+        "residual and the next is "
+        f"{_join([_fmt_dec(row.residual_lag1, 2) for row in f.together])}, where independent "
+        f"years would give about {_fmt_dec(-2 / min(f.together_years))}. No interval is read "
+        f"for these. In the other {WORDS[len(f.intervals_read)]} trends behind the page's "
+        "statements the interval lies wholly above zero for a rise and wholly below zero for a "
+        "fall.</p>"
     )

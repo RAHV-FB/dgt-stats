@@ -297,7 +297,7 @@ def test_independent_years_seldom_pass_the_limit_on_the_residuals_correlation() 
 
 
 @pytestmark_data
-def test_known_recording_breaks_are_found() -> None:
+def test_the_known_breaks_are_found() -> None:
     changes = factors.factor_consistency()
     breaks = changes[changes.jump]
     urban_distraction = breaks[

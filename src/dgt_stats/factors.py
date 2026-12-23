@@ -96,6 +96,9 @@ STRICTER_BREAK_RATIO = 1.20
 MIN_CRASHES = 200
 # The years a series must stay down before its fall is read as one (``turning_year``).
 FALL_YEARS = 2
+# The shortest run given a trend: over two years a line passes through both shares and leaves
+# nothing to judge it by.
+MIN_TREND_YEARS = 3
 # A trend's interval takes the years of its run as independent. Above this lag-one correlation of
 # the fit's residuals, neighbouring years are read as going together, and the pages give the trend's
 # direction but no interval. A line fitted to n independent years, n from 3 to 10, leaves −2/n on
@@ -736,7 +739,7 @@ def share_trends(shares: pd.DataFrame | None = None) -> pd.DataFrame:
     table = shares.set_index(["zone", "factor", "year"]).sort_index()
     records = []
     for run in windows.itertuples(index=False):
-        if run.n_years < 3 or run.too_few:
+        if run.n_years < MIN_TREND_YEARS or run.too_few:
             continue
         years = np.arange(run.first_year, run.last_year + 1)
         rows = table.loc[[(run.zone, run.factor, year) for year in years]]
