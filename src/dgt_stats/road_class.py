@@ -54,13 +54,14 @@ that the 2025 records code as on urban crossings or urban motorways and name are
 interurban roads, as the other years code nearly all of them (:func:`dgt_coding.read_as_interurban`,
 the rule the share of interurban deaths outside the measured networks reads too); inside the city
 the records name no crash on them after October 2025, and those cannot be told from other crashes.
-One mismatch is left: crashes on these kinds of road recorded in the urban zone (urban crossings)
-are in neither numerator, while whether their kilometres are in the table is not stated.
-:func:`class_risk` gives their deaths, a few dozen a year and almost all on conventional roads, and
-the deaths per kilometre with them. In 2025 the Catalan records code fewer of their crashes on
-numbered roads as on urban crossings than any year since 2020, and no rule can tell which of the
-crashes they code as interurban were on one (``dgt_audit_recodings``). The 14 Catalan records of
-2025 with placeholders for the crash's circumstances
+One mismatch is left: crashes on these kinds of road that the records put in a town are in neither
+numerator, while whether their kilometres are in the table is not stated. The deaths on urban
+crossings, a few dozen a year and almost all on conventional roads, are given by
+:func:`class_risk`, with the deaths per kilometre that count them; those on urban motorways, one to
+four a year and all on autovías, are in none of its columns. In 2025 the Catalan records code fewer
+of their crashes on numbered roads as on urban crossings than any year since 2020, and no rule can
+tell which of the crashes they code as interurban were on one (``dgt_audit_recodings``). The 14
+Catalan records of 2025 with placeholders for the crash's circumstances
 (:func:`dgt_coding.placeholder_records`) count as deaths and not as crashes: their deaths count in
 the class of the road they are coded to, and they count as no injury crash. Three of them name a
 numbered road, and the other eleven, which name none, are off the measured networks or urban.
