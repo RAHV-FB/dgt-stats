@@ -576,6 +576,15 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
             f"; {named} {'have' if plural else 'has'} no fatal crash and "
             f"{'are' if plural else 'is'} not drawn"
         )
+    # A level whose fatal crashes come from too few provinces has an odds ratio and no interval
+    # (``models.MIN_EVENT_PROVINCES``): its marker is drawn alone, and the caption says why.
+    alone = table[table.odds_ratio.notna() & table.or_low.isna()]
+    no_interval = (
+        f" (none for {_join_words([f'“{level}”' for level in alone.level])}, whose fatal crashes "
+        "come from too few provinces)"
+        if not alone.empty
+        else ""
+    )
     years = coefficients[coefficients.predictor == "year"].level.astype(int)
     # The fields the regression does not read in the Catalan records, from the table, and of them
     # those the records fill in according to the outcome; and those it does not read in Barcelona
@@ -644,7 +653,7 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
     )
     captions["s1_forest_fatal"] = _caption(
         "Odds ratios of a death from a year-adjusted logistic regression of injury crashes, "
-        "against reference levels (hollow markers), with 95% intervals, Spain, "
+        f"against reference levels (hollow markers), with 95% intervals{no_interval}, Spain, "
         f"{years.min()}–{years.max()}; zone and road type describe a location only together; "
         "Table 1 reads each location on its own crashes"
         + note

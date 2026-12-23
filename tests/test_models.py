@@ -1,8 +1,15 @@
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import features, models
+from dgt_stats import features, models, summaries
+from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROJECT_ROOT, TABLES_DIR
+
+# The provinces of the frames below: enough for every level to have an interval
+# (``models.MIN_EVENT_PROVINCES``) unless a test puts its crashes in a few of them.
+PROVINCES = [str(i) for i in range(1, 31)]
 
 
 def _synthetic(n: int = 40_000, seed: int = 7) -> pd.DataFrame:
@@ -18,7 +25,7 @@ def _synthetic(n: int = 40_000, seed: int = 7) -> pd.DataFrame:
     return pd.DataFrame(
         {
             "crash_year": rng.choice([2016, 2017, 2023, 2024], size=n),
-            "province": rng.choice([str(i) for i in range(1, 11)], size=n),
+            "province": rng.choice(PROVINCES, size=n),
             "fatal": y,
             "serious": y,
             "x1": pd.Categorical(x1, categories=["a", "b", "c"], ordered=True),
@@ -35,6 +42,120 @@ def test_fit_recovers_known_odds_ratios() -> None:
     assert table.loc["c", "odds_ratio"] == pytest.approx(0.5, rel=0.2)
     assert (table.or_low < table.odds_ratio).all() and (table.odds_ratio < table.or_high).all()
     assert fit.events == int(frame.fatal.sum())
+
+
+def _with_held_levels() -> pd.DataFrame:
+    """:func:`_synthetic` with a third predictor. Its levels "few" and "enough" have crashes in
+    every province, "few" with deaths in one province fewer than an interval needs and "enough"
+    with deaths in exactly as many."""
+    frame = _synthetic()
+    level = np.random.default_rng(17).choice(
+        ["base", "few", "enough"], size=len(frame), p=[0.6, 0.2, 0.2]
+    )
+    for name, held in (
+        ("few", models.MIN_EVENT_PROVINCES - 1),
+        ("enough", models.MIN_EVENT_PROVINCES),
+    ):
+        beyond = frame.fatal & ~frame.province.isin(PROVINCES[:held])
+        level = np.where((level == name) & beyond, "base", level)
+    levels = ["base", "few", "enough"]
+    return frame.assign(x3=pd.Categorical(level, categories=levels, ordered=True))
+
+
+def test_a_level_with_the_outcome_in_few_provinces_has_an_estimate_and_no_interval() -> None:
+    frame = _with_held_levels()
+    names = ("x1", "x2", "x3")
+    # The rule counts the provinces of the deaths, not those of the crashes, which are everywhere.
+    crashes = frame.groupby("x3", observed=True).province.nunique()
+    deaths = frame[frame.fatal].groupby("x3", observed=True).province.nunique()
+    assert set(crashes) == {len(PROVINCES)}
+    assert (deaths["few"], deaths["enough"]) == (
+        models.MIN_EVENT_PROVINCES - 1,
+        models.MIN_EVENT_PROVINCES,
+    )
+    fit = models.fit_severity(frame, "fatal", names)
+    assert fit.without_interval == ["x3=few"]
+    interval = ["se", "or_low", "or_high", "p_value"]
+    table = models.odds_ratios(fit).set_index("level")
+    assert table.loc["few", interval].isna().all()
+    assert table.drop(index="few")[interval].notna().all(axis=None)
+    coefficients = models.coefficient_table(frame, fit).set_index("level")
+    assert coefficients.loc["few", interval].isna().all()
+    assert np.isfinite(coefficients.loc["few", "odds_ratio"])
+    # Its estimate is the likelihood's, and a fit without clusters gives every level its interval.
+    plain = models.fit_severity(frame, "fatal", names, cluster=None)
+    assert np.allclose(fit.params, plain.params)
+    assert plain.without_interval == [] and plain.cov.notna().all(axis=None)
+    # Its row and column of the covariance are empty and every other value is the sandwich's.
+    matrix = models.design_matrix(frame, names).to_numpy()
+    y = frame.fatal.astype(float).to_numpy()
+    _, probability, bread = models._irls(matrix, y)
+    groups = pd.factorize(frame.province)[0]
+    scores = models._cluster_scores(matrix, y - probability, groups)
+    factor = models._small_sample(len(frame), matrix.shape[1], len(PROVINCES))
+    sandwich = pd.DataFrame(
+        factor * bread @ (scores.T @ scores) @ bread, index=fit.cov.index, columns=fit.cov.columns
+    )
+    others = fit.cov.columns.drop("x3=few")
+    assert fit.cov.loc["x3=few"].isna().all() and fit.cov["x3=few"].isna().all()
+    assert np.allclose(fit.cov.loc[others, others], sandwich.loc[others, others], rtol=1e-12)
+    # A ratio of two levels' odds ratios has an interval only where both have one.
+    against_few = models.level_ratio(fit, "x3", "enough", "few")
+    assert against_few["ratio"] == pytest.approx(
+        table.loc["enough", "odds_ratio"] / table.loc["few", "odds_ratio"]
+    )
+    assert np.isnan([against_few[name] for name in ("ratio_low", "ratio_high", "p_value")]).all()
+    assert np.isfinite(list(models.level_ratio(fit, "x3", "enough", "base").values())).all()
+
+
+def _with_left_out_levels(frame: pd.DataFrame) -> pd.DataFrame:
+    """``frame`` with two levels no fit can estimate: "d" of x1, a twentieth of the crashes and
+    none with a death (separated), and "same" of x3, the crashes of level c (aliased)."""
+    rare = np.random.default_rng(23).random(len(frame)) < 0.05
+    return frame.assign(
+        fatal=frame.fatal & ~rare,
+        x1=pd.Categorical(
+            np.where(rare, "d", frame.x1.astype(str)),
+            categories=["a", "d", "b", "c"],
+            ordered=True,
+        ),
+        x3=pd.Categorical(
+            np.where((frame.x1 == "c") & ~rare, "same", "base"),
+            categories=["base", "same"],
+            ordered=True,
+        ),
+    )
+
+
+def test_the_levels_a_fit_leaves_out_keep_their_places_with_empty_cells() -> None:
+    frame = _with_left_out_levels(_synthetic())
+    fit = models.fit_severity(frame, "fatal", ("x1", "x2", "x3"))
+    assert (fit.separated, fit.aliased) == (["x1=d"], ["x3=same"])
+    assert fit.levels == ["x1=d", "x1=b", "x1=c", "x2=q", "x3=same"]
+    assert models.left_out_levels(fit) == {"x1": ["d"], "x3": ["same"]}
+    values = ["log_odds", "se", "odds_ratio", "or_low", "or_high", "p_value"]
+    table = models.odds_ratios(fit, left_out=True)
+    assert list(table.predictor + "=" + table.level) == fit.levels
+    gone = table.level.isin(["d", "same"])
+    assert table[gone][values].isna().all(axis=None)
+    assert table[~gone][values].notna().all(axis=None)
+    pd.testing.assert_frame_equal(
+        models.odds_ratios(fit), table[~gone].reset_index(drop=True), check_exact=True
+    )
+    coefficients = models.coefficient_table(frame, fit)
+    assert list(coefficients.level) == ["a", "d", "b", "c", "p", "q", "base", "same"]
+    # The separated level's crashes count with the reference; the repeated level's do not: the
+    # level they repeat has their term.
+    assert models.reference_levels(frame, fit, "x1") == "a; d"
+    assert models.reference_levels(frame, fit, "x2") == "p"
+    assert models.reference_levels(frame, fit, "x3") == "base"
+    # A pair with either level has no ratio.
+    ratios = models.level_ratios(
+        {"all zones": fit}, (("x1", "b", "d"), ("x1", "b", "c"))
+    ).set_index("against")
+    assert ratios.loc["d", ["odds_ratio_against", "ratio", "ratio_low", "ratio_high"]].isna().all()
+    assert ratios.loc["d", "odds_ratio_level"] == pytest.approx(ratios.loc["c", "odds_ratio_level"])
+    assert ratios.loc["c"].notna().all()
 
 
 def test_coefficient_table_and_predictions() -> None:
@@ -68,6 +189,14 @@ def test_holdout_on_synthetic_years(monkeypatch: pytest.MonkeyPatch) -> None:
     # With no missing-value level, folding them away changes nothing and they alone rank nothing.
     assert summary.auc_recorded_only.iloc[0] == pytest.approx(summary.auc.iloc[0])
     assert summary.auc_missing_only.iloc[0] == pytest.approx(0.5)
+    # The training fit estimates every level here. With the deaths at level c in the held-out
+    # years alone, it leaves that level out, and the summary's last column names it.
+    left_out = "levels_left_out_on_training_years"
+    assert summary.columns[-1] == left_out and summary[left_out].iloc[0] == ""
+    frame["fatal"] = frame.fatal & ~((frame.x1 == "c") & (frame.crash_year < 2023))
+    _, summary = models.holdout_check(frame, "fatal", (2023, 2024))
+    assert summary[left_out].iloc[0] == "x1: c"
+    assert summary.levels_merged_on_training_years.iloc[0] == ""
 
 
 def test_holdout_measures_what_the_missing_levels_rank(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -95,16 +224,17 @@ def test_holdout_measures_what_the_missing_levels_rank(monkeypatch: pytest.Monke
 
 def test_period_refits_fit_the_two_coding_regimes_apart(monkeypatch: pytest.MonkeyPatch) -> None:
     frame = _synthetic(40_000)
-    # Level b doubles the odds before the break year and does nothing from it, and only in
-    # provinces 1 and 2, which stand for the region whose coding changed.
+    # Level b doubles the odds before the break year and does nothing from it, and only in the
+    # first six provinces, which stand for the region whose coding changed.
+    region = tuple(PROVINCES[:6])
     rng = np.random.default_rng(9)
-    late = (frame.crash_year >= 2023) & frame.province.isin(["1", "2"])
+    late = (frame.crash_year >= 2023) & frame.province.isin(region)
     log_odds = -2.5 + np.log(2) * ((frame.x1 == "b") & ~late) + 0.4 * (frame.x2 == "q")
     frame["fatal"] = rng.random(len(frame)) < 1 / (1 + np.exp(-log_odds))
     monkeypatch.setattr(features, "PREDICTORS", {"x1": {}, "x2": {}})
     monkeypatch.setattr(features, "PREDICTOR_LABELS", {"x1": "X1", "x2": "X2"})
     out = models.period_refits(
-        frame, "fatal", break_year=2023, terms=(("x1", "b"),), provinces=("1", "2")
+        frame, "fatal", break_year=2023, terms=(("x1", "b"),), provinces=region
     ).set_index(["period", "scope"])
     assert set(out.index) == {
         ("before", "all provinces"),
@@ -121,9 +251,9 @@ def test_period_refits_fit_the_two_coding_regimes_apart(monkeypatch: pytest.Monk
         < out.loc[("from", "outside Catalonia"), "odds_ratio"]
     )
     assert out.loc[("from", "outside Catalonia"), "n"] == int(
-        ((frame.crash_year >= 2023) & ~frame.province.isin(["1", "2"])).sum()
+        ((frame.crash_year >= 2023) & ~frame.province.isin(region)).sum()
     )
-    inside_late = frame[(frame.crash_year >= 2023) & frame.province.isin(["1", "2"])]
+    inside_late = frame[(frame.crash_year >= 2023) & frame.province.isin(region)]
     assert out.loc[("from", "all provinces"), "share_at_level_inside"] == pytest.approx(
         (inside_late.x1 == "b").mean()
     )
@@ -210,6 +340,34 @@ def test_period_refits_give_each_change_with_its_interval(monkeypatch: pytest.Mo
     assert models.LOCATION not in set(out.predictor)
 
 
+def test_a_change_between_the_periods_needs_an_interval_in_both(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _synthetic()
+    late = frame.crash_year >= 2023
+    # The deaths at level q before 2023 come from twelve provinces, and there are none at level c
+    # from it.
+    beyond = (frame.x2 == "q") & ~frame.province.isin(PROVINCES[:12])
+    frame["fatal"] = frame.fatal & ~(~late & beyond) & ~(late & (frame.x1 == "c"))
+    monkeypatch.setattr(features, "PREDICTORS", {"x1": {}, "x2": {}})
+    monkeypatch.setattr(features, "PREDICTOR_LABELS", {"x1": "X1", "x2": "X2"})
+    out = models.period_refits(frame, "fatal", break_year=2023, terms=None, provinces=("1",))
+    rows = out[out.scope == "all provinces"].set_index(["level", "period"])
+    interval = ["or_low", "or_high"]
+    change = ["ratio_to_before_low", "ratio_to_before_high", "p_value_change"]
+    before, after = rows.loc[("q", "before")], rows.loc[("q", "from")]
+    assert np.isfinite(before.odds_ratio) and before[interval].isna().all()
+    assert after[interval].notna().all()
+    assert after.ratio_to_before == pytest.approx(after.odds_ratio / before.odds_ratio)
+    assert after[change].isna().all()
+    assert rows.loc[("b", "from"), change].notna().all()
+    # The level the later fit leaves out keeps its row there, with its crashes and no odds ratio.
+    before, after = rows.loc[("c", "before")], rows.loc[("c", "from")]
+    assert before[interval].notna().all()
+    assert after.n_level == int((late & (frame.x1 == "c")).sum())
+    assert after[["odds_ratio", *interval, "ratio_to_before", *change]].isna().all()
+
+
 def _locations(n: int = 60_000, seed: int = 5) -> pd.DataFrame:
     """Crashes in seven combinations of zone and road type over two periods. Each combination has
     log odds of its own, not the sum of a zone term and a road term, and only a street-zone crash
@@ -232,7 +390,7 @@ def _locations(n: int = 60_000, seed: int = 5) -> pd.DataFrame:
     return pd.DataFrame(
         {
             "crash_year": year,
-            "province": rng.choice([str(i) for i in range(1, 21)], size=n),
+            "province": rng.choice(PROVINCES, size=n),
             "fatal": rng.random(n) < 1 / (1 + np.exp(-log_odds)),
             "zone": pd.Categorical(
                 [keys[i][0] for i in pick],
@@ -310,6 +468,16 @@ def test_period_refits_read_each_location_on_its_own_crashes(
     )
     # The pooled combinations are fitted but never reported.
     assert models.OTHER_LOCATION not in set(out.level)
+    # A location with no death in one period keeps its row in both, empty where it is left out.
+    gone = "urban crossing, urban street"
+    late = frame.crash_year >= 2023
+    street = (frame.zone == "urban crossing") & (frame.road == "urban street")
+    frame["fatal"] = frame.fatal & ~(late & street)
+    out = models.period_refits(frame, "fatal", break_year=2023, terms=None, provinces=("1",))
+    rows = out[(out.scope == "all provinces") & (out.level == gone)].set_index("period")
+    assert np.isfinite(rows.loc["before", "odds_ratio"])
+    assert rows.loc["from", ["odds_ratio", "or_low", "ratio_to_before"]].isna().all()
+    assert rows.loc["from", "n_level"] == int((late & street).sum())
 
 
 def _non_additive_locations(n: int = 60_000, seed: int = 4) -> pd.DataFrame:
@@ -333,10 +501,10 @@ def _non_additive_locations(n: int = 60_000, seed: int = 4) -> pd.DataFrame:
     picked = rng.choice(len(keys), size=n, p=shares / shares.sum())
     zone = np.array([keys[i][0] for i in picked])
     road = np.array([keys[i][1] for i in picked])
-    log_odds = -3.5 + np.array([cells[keys[i]][1] for i in picked])
+    log_odds = -2.5 + np.array([cells[keys[i]][1] for i in picked])
     return pd.DataFrame(
         {
-            "province": rng.choice([str(i) for i in range(1, 31)], size=n),
+            "province": rng.choice(PROVINCES, size=n),
             "fatal": rng.random(n) < 1 / (1 + np.exp(-log_odds)),
             "zone": pd.Categorical(
                 zone, categories=["street", "interurban road", "urban crossing"], ordered=True
@@ -395,6 +563,28 @@ def test_location_contrasts_read_each_location_from_its_own_level() -> None:
     # The specifications are refitted from the model with the one factor, not from the terms.
     with pytest.raises(ValueError, match="one factor"):
         models.location_sensitivity(frame, frame, {"fatal": terms})
+
+
+def test_a_location_with_few_or_no_deaths_keeps_its_row_without_an_interval() -> None:
+    frame = _non_additive_locations()
+    # Another road through a town with its deaths in five provinces at most, an urban street
+    # through one with none.
+    crossing = frame.zone == "urban crossing"
+    beyond = ~frame.province.isin(PROVINCES[:5]) & (frame.road == "other road")
+    frame["fatal"] = frame.fatal & ~(crossing & (beyond | (frame.road == "urban street")))
+    terms = models.fit_severity(frame, "fatal", ("zone", "road"))
+    located, fit = models.fit_locations(frame, "fatal", ("zone", "road"))
+    out = models.location_contrasts(located, fit, terms=terms).set_index(["zone", "road"])
+    few = out.loc[("urban crossing", "other road")]
+    none = out.loc[("urban crossing", "urban street")]
+    assert 0 < few.provinces_with_events <= 5 and np.isfinite(few.odds_ratio)
+    assert few[["se", "or_low", "or_high"]].isna().all()
+    assert none.events == 0 and none.crashes > 0
+    assert none[["log_odds", "se", "odds_ratio", "or_low", "or_high"]].isna().all()
+    enough = out.provinces_with_events >= models.MIN_EVENT_PROVINCES
+    assert (out.or_low.notna() == (enough | out.is_reference)).all()
+    # The sums keep their intervals: both terms have deaths in every province.
+    assert out.loc[enough, "or_low_terms"].notna().all() and np.isfinite(few.or_low_terms)
 
 
 def test_the_regime_refits_read_their_locations_from_the_one_factor() -> None:
@@ -482,6 +672,41 @@ def test_zone_strata_fit_each_zone_apart(monkeypatch: pytest.MonkeyPatch) -> Non
             (rows[predictor] == level).sum()
         )
     assert out.loc[("urban street", "lighting", "dark, no lighting"), "odds_ratio"] > 1
+
+
+def test_each_zone_fit_names_its_reference_and_lists_the_levels_it_leaves_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _with_left_out_facts(_road_frame())
+    # At dusk no crash on a street is fatal; on interurban roads some are.
+    dusk = np.random.default_rng(29).random(len(frame)) < 0.1
+    frame["lighting"] = pd.Categorical(
+        np.where(dusk, "dusk", frame.lighting.astype(str)),
+        categories=["daylight", "dusk", "dark, no lighting"],
+        ordered=True,
+    )
+    frame["fatal"] = frame.fatal & ~(dusk & (frame.zone == "urban street"))
+    _zone_setup(monkeypatch)
+    out = models.zone_strata(frame, "fatal").set_index(["stratum", "predictor", "level"])
+    street, interurban = out.loc["urban street"], out.loc["interurban road"]
+    # The street fit leaves dusk out and counts its crashes with daylight's: the reference column
+    # names both, in every row of the predictor, the empty one included.
+    assert set(street.loc["lighting"].reference) == {"daylight; dusk"}
+    gone = street.loc[("lighting", "dusk")]
+    assert gone.crashes == int((dusk & (frame.zone == "urban street")).sum())
+    assert gone[["log_odds", "se", "odds_ratio", "or_low", "or_high", "p_value"]].isna().all()
+    assert set(interurban.loc["lighting"].reference) == {"daylight"}
+    assert np.isfinite(interurban.loc[("lighting", "dusk"), "odds_ratio"])
+    # Set against the two together: the odds ratio of a fit with dusk's crashes as daylight's.
+    rows = models.zone_rows(frame, "urban street")
+    merged = rows.lighting.astype(str).replace("dusk", "daylight")
+    rows = rows.assign(
+        lighting=pd.Categorical(merged, ["daylight", "dark, no lighting"], ordered=True)
+    )
+    alone = models.fit_severity(rows, "fatal", ("lighting",))
+    assert street.loc[("lighting", "dark, no lighting"), "log_odds"] == pytest.approx(
+        alone.params["lighting=dark, no lighting"]
+    )
 
 
 def test_the_zone_fits_stand_where_the_left_out_crashes_hold_no_death(
@@ -577,6 +802,83 @@ def test_the_reference_cell_holds_the_separated_levels_crashes() -> None:
     assert list(frame.road.cat.categories)[0] == "urban street"
     with pytest.raises(ValueError, match=r"crashes at the reference of road \('conventional'\)"):
         models.fit_severity(frame, "fatal", ("road", "lighting"))
+
+
+def test_a_reference_with_a_handful_of_deaths_is_refused() -> None:
+    # One death among 300 crashes at the reference: every odds ratio against it is finite and
+    # rests on that crash. The message names the fit and the level.
+    frame = _synthetic()
+    at_reference = frame.index < 300
+    levels = np.where(frame.index % 2, "u", "v")
+    frame["x3"] = pd.Categorical(
+        np.where(at_reference, "base", levels), categories=["base", "u", "v"], ordered=True
+    )
+    frame.loc[at_reference, "fatal"] = False
+    frame.loc[0, "fatal"] = True
+    with pytest.raises(
+        ValueError,
+        match=r"^fatal, a named fit: only 1 of the 300 crashes at the reference of x3 \('base'\) "
+        "has the outcome, fewer than 10 with it",
+    ):
+        models.fit_severity(frame, "fatal", ("x1", "x3"), name="a named fit")
+    # As many deaths as the rule asks for, and the fit stands.
+    frame.loc[range(models.MIN_REFERENCE_CRASHES), "fatal"] = True
+    assert np.isfinite(models.fit_severity(frame, "fatal", ("x1", "x3")).params).all()
+    # The same few crashes without the outcome, among 300 that have it.
+    frame.loc[at_reference, "fatal"] = True
+    frame.loc[range(3), "fatal"] = False
+    with pytest.raises(ValueError, match="^fatal: all but 3 of the 300 crashes .* without it"):
+        models.fit_severity(frame, "fatal", ("x1", "x3"))
+
+
+def _parting_levels(frame: pd.DataFrame, apart: np.ndarray) -> pd.DataFrame:
+    """``frame`` with x3 and x4 both missing in the same tenth of the crashes, and x3 alone in
+    those ``apart`` marks, none with a death: each level has deaths, and between them the two part
+    the crashes ``apart`` from every other."""
+    both = (np.random.default_rng(2).random(len(frame)) < 0.1) & ~apart
+    categories = ["recorded", features.UNKNOWN]
+    marks = {"x3": both | apart, "x4": both}
+    return frame.assign(
+        fatal=frame.fatal & ~apart,
+        **{
+            name: pd.Categorical(np.where(mark, categories[1], categories[0]), categories)
+            for name, mark in marks.items()
+        },
+    )
+
+
+def test_a_fit_whose_levels_part_the_outcomes_is_refused_by_name() -> None:
+    names = ("x1", "x3", "x4")
+    # Thirty crashes apart: the two odds ratios run away from each other, one to 0 and the other
+    # without bound, and a missing-value level is held to the same limit as any other.
+    frame = _synthetic()
+    with pytest.raises(
+        ValueError,
+        match=r"^fatal, a named fit: the log odds ratio of x[34] 'unknown' is -?1\d\.\d, further "
+        "from 0 than 10",
+    ):
+        models.fit_severity(
+            _parting_levels(frame, frame.index < 30), "fatal", names, name="a named fit"
+        )
+    # One crash apart where deaths are rare: the likelihood flattens before either odds ratio gets
+    # that far, and the information matrix gives the fit away. The message names the two levels.
+    rare = np.random.default_rng(31).random(len(frame)) < 0.1
+    parted = _parting_levels(frame.assign(fatal=frame.fatal & rare), frame.index < 1)
+    with pytest.raises(
+        ValueError,
+        match=r"^fatal: the information matrix is close to singular .* hardly tell apart "
+        "x3 'unknown', x4 'unknown';",
+    ):
+        models.fit_severity(parted, "fatal", names)
+
+
+def test_a_fit_that_does_not_converge_is_refused_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    def stuck(*_: object) -> None:
+        raise RuntimeError("IRLS did not converge in 25 iterations")
+
+    monkeypatch.setattr(models, "_irls", stuck)
+    with pytest.raises(RuntimeError, match="^fatal, a named fit: IRLS did not converge"):
+        models.fit_severity(_synthetic(2_000), "fatal", ("x1", "x2"), name="a named fit")
 
 
 def test_folding_the_missing_levels_keeps_the_not_read_level(
@@ -737,7 +1039,7 @@ def _road_frame(n: int = 20_000) -> pd.DataFrame:
     y = rng.random(n) < 1 / (1 + np.exp(-log_odds))
     return pd.DataFrame(
         {
-            "province": rng.choice([str(i) for i in range(1, 11)], size=n),
+            "province": rng.choice(PROVINCES, size=n),
             "fatal": y,
             "road": pd.Categorical(
                 road, categories=["urban street", "conventional", "motorway"], ordered=True
@@ -782,7 +1084,7 @@ def _adverse_frame(n: int = 60_000, seed: int = 11) -> pd.DataFrame:
     return pd.DataFrame(
         {
             "crash_year": rng.choice([2016, 2024], size=n),
-            "province": rng.choice([str(i) for i in range(1, 11)], size=n),
+            "province": rng.choice(PROVINCES, size=n),
             "fatal": y,
             "serious": y,
             "weather": pd.Categorical(
@@ -842,6 +1144,12 @@ def test_adverse_conditions_separates_two_collinear_predictors(
     assert ("no_surface", "wet") not in out.index
     # A stratified fit uses only its own rows.
     assert out.loc[("interurban", "wet"), "n_crashes"] < len(frame)
+    # A level the variant's fit leaves out, here with no death on interurban roads, keeps its row.
+    frame["fatal"] = frame.fatal & ~((frame.zone == "interurban road") & (frame.surface == "wet"))
+    out = models.adverse_conditions(frame, "fatal").set_index(["variant", "level"])
+    gone = out.loc[("interurban", "wet")]
+    assert gone[["odds_ratio", "or_low", "or_high"]].isna().all()
+    assert np.isfinite(out.loc[("full", "wet"), "odds_ratio"])
 
 
 def test_missing_state_levels_are_flagged_as_nuisance() -> None:
@@ -971,8 +1279,262 @@ def test_recording_regime_and_the_refit_without_some_provinces() -> None:
     assert set(out.regime) == {"first_two"} and set(out.regime_label) == {"provinces 1 and 2"}
     out = out.set_index(["predictor", "level"])
     assert int(out.n_without.iloc[0]) == int((~inside).sum())
-    # The level that exists only inside the dropped provinces cannot be refitted.
+    # The level that exists only inside the dropped provinces cannot be refitted, and held by two
+    # provinces it has no interval to be inside or outside of.
     assert np.isnan(out.loc[("x2", features.UNKNOWN), "odds_ratio_without"])
     assert bool(out.loc[("x2", features.UNKNOWN), "is_nuisance"])
+    assert np.isnan(out.loc[("x2", features.UNKNOWN), "or_low"])
+    assert pd.isna(out.loc[("x2", features.UNKNOWN), "within_full_interval"])
     # The true effect of level b is the same everywhere, so it survives the refit.
     assert bool(out.loc[("x1", "b"), "within_full_interval"])
+
+
+def test_a_flag_is_false_for_a_missing_estimate_and_empty_without_an_interval() -> None:
+    table = pd.DataFrame(
+        {
+            "low": [0.5, 0.5, 0.5, np.nan, np.nan],
+            "high": [2.0, 2.0, 2.0, np.nan, np.nan],
+            "estimate": [1.0, 3.0, np.nan, 1.0, np.nan],
+        }
+    )
+    table["inside"] = models._within(table.estimate, table.low, table.high)
+    lines = table.to_csv(index=False).splitlines()[1:]
+    assert [line.rsplit(",", 1)[1] for line in lines] == ["True", "False", "False", "", ""]
+
+
+def test_a_regime_refit_lists_the_levels_either_fit_leaves_out() -> None:
+    frame = _with_left_out_levels(_synthetic(60_000))
+    # Outside the regime's provinces no crash at level b is fatal: the refit leaves it out.
+    regime = models.Regime("the first 22 provinces", tuple(PROVINCES[:22]))
+    frame["fatal"] = frame.fatal & ~((frame.x1 == "b") & ~regime.rows(frame))
+    fit = models.fit_severity(frame, "fatal", ("x1", "x2", "x3"))
+    out = models.regime_sensitivity(frame, {"fatal": fit}, {"first": regime})
+    assert list(out.predictor + "=" + out.level) == fit.levels
+    out = out.set_index("level")
+    # The full model gives it an interval and the refit no odds ratio: not inside.
+    lost = out.loc["b"]
+    assert np.isfinite(lost.or_low) and np.isnan(lost.odds_ratio_without)
+    assert pd.notna(lost.within_full_interval) and not lost.within_full_interval
+    assert lost.crashes_without == int(((frame.x1 == "b") & ~regime.rows(frame)).sum())
+    # A level the full model leaves out has no interval to be inside of.
+    for level in ("d", "same"):
+        assert out.loc[level, ["odds_ratio", "or_low", "or_high"]].isna().all()
+        assert out.loc[level, "crashes"] > 0 and pd.isna(out.loc[level, "within_full_interval"])
+
+
+def test_a_level_the_reading_as_recorded_lacks_is_outside_the_models_interval() -> None:
+    # The fields of some records are left unread in the model and read in the comparison, which
+    # then has no such level: its flag is False, neither True nor empty, since the model gives an
+    # interval and the reading no odds ratio to lie inside it.
+    recorded = _synthetic()
+    unread = np.random.default_rng(37).random(len(recorded)) < 0.1
+    categories = ["p", "q", features.NOT_READ_CITY_YEAR]
+    frame = recorded.assign(
+        x2=pd.Categorical(
+            np.where(unread, features.NOT_READ_CITY_YEAR, recorded.x2.astype(str)),
+            categories=categories,
+            ordered=True,
+        )
+    )
+    # A level only the reading as recorded has, for the other side.
+    recorded["x2"] = recorded.x2.cat.add_categories(features.UNKNOWN)
+    recorded.loc[np.random.default_rng(41).random(len(recorded)) < 0.1, "x2"] = features.UNKNOWN
+    fit = models.fit_severity(frame, "fatal", ("x1", "x2"))
+    out = models.city_year_sensitivity(frame, frame, {"fatal": fit}, recorded=recorded)
+    out = out.set_index("level")
+    lost = out.loc[features.NOT_READ_CITY_YEAR]
+    assert np.isfinite([lost.odds_ratio, lost.or_low, lost.or_high]).all()
+    assert np.isnan(lost.odds_ratio_as_recorded) and lost.crashes_as_recorded == 0
+    assert pd.notna(lost.within_model_interval) and not lost.within_model_interval
+    gained = out.loc[features.UNKNOWN]
+    assert np.isnan(gained.odds_ratio) and np.isfinite(gained.odds_ratio_as_recorded)
+    assert pd.isna(gained.within_model_interval)
+    assert bool(out.loc["b", "within_model_interval"])
+
+
+# ---- the committed tables, and the document that quotes them ----------------------------------
+
+needs_tables = pytest.mark.skipif(
+    not summaries.model_tables_present(), reason="run `python scripts/model.py` first"
+)
+
+# Each table's estimates with their intervals, and what is empty where the interval is.
+INTERVALS = {
+    "q3_model_coefficients": [("odds_ratio", "or_low", "or_high", ("se", "p_value"))],
+    "q3_zone_strata": [("odds_ratio", "or_low", "or_high", ("se", "p_value"))],
+    "q3_location_contrasts": [
+        ("odds_ratio", "or_low", "or_high", ("se",)),
+        ("odds_ratio_terms", "or_low_terms", "or_high_terms", ()),
+    ],
+    "q3_location_sensitivity": [("odds_ratio", "or_low", "or_high", ("se",))],
+    "q3_period_refits": [
+        ("odds_ratio", "or_low", "or_high", ()),
+        ("ratio_to_before", "ratio_to_before_low", "ratio_to_before_high", ("p_value_change",)),
+    ],
+    "q3_regime_sensitivity": [
+        ("odds_ratio", "or_low", "or_high", ("within_full_interval",)),
+        ("odds_ratio_without", "or_low_without", "or_high_without", ()),
+    ],
+    "q3_regime_locations": [
+        ("odds_ratio", "or_low", "or_high", ("within_full_interval",)),
+        ("odds_ratio_without", "or_low_without", "or_high_without", ()),
+    ],
+    "q3_city_year_sensitivity": [
+        ("odds_ratio", "or_low", "or_high", ("within_model_interval",)),
+        ("odds_ratio_as_recorded", "or_low_as_recorded", "or_high_as_recorded", ()),
+    ],
+    "q3_adverse_conditions": [("odds_ratio", "or_low", "or_high", ())],
+    "q3_junction_sensitivity": [("odds_ratio", "or_low", "or_high", ())],
+    "q3_level_ratios": [("ratio", "ratio_low", "ratio_high", ("p_value",))],
+}
+
+
+@needs_tables
+@pytest.mark.parametrize("name", INTERVALS)
+def test_a_published_interval_goes_with_its_estimate_and_its_test(name: str) -> None:
+    table = pd.read_csv(TABLES_DIR / f"{name}.csv")
+    known = {column for estimates in INTERVALS[name] for column in estimates[1:3]}
+    assert known == {c for c in table if re.search(r"(^|_)(low|high)(_|$)", c)}, name
+    for estimate, low, high, others in INTERVALS[name]:
+        empty = table[low].isna()
+        # Both ends or neither, and none without an odds ratio; the interval holds the odds ratio.
+        assert (table[high].isna() == empty).all(), low
+        given = table[~empty]
+        assert given[estimate].between(given[low], given[high]).all(), estimate
+        # The standard error, the p-value and the flag are empty with it, but for a reference
+        # level's p-value.
+        reference = table.get("is_reference", pd.Series(False, index=table.index)).astype(bool)
+        for column in others:
+            assert (table[column].isna() == empty)[~reference].all(), column
+
+
+@needs_tables
+@pytest.mark.parametrize(
+    ("name", "flag", "refitted"),
+    [
+        ("q3_regime_sensitivity", "within_full_interval", "odds_ratio_without"),
+        ("q3_regime_locations", "within_full_interval", "odds_ratio_without"),
+        ("q3_city_year_sensitivity", "within_model_interval", "odds_ratio_as_recorded"),
+    ],
+)
+def test_a_published_flag_says_where_the_other_odds_ratio_lies(
+    name: str, flag: str, refitted: str
+) -> None:
+    table = pd.read_csv(TABLES_DIR / f"{name}.csv")
+    with_interval = table[table.or_low.notna()]
+    inside = with_interval[refitted].between(with_interval.or_low, with_interval.or_high)
+    # An odds ratio the other fit does not give is not inside.
+    assert (with_interval[flag].eq(True) == inside).all()
+    assert (with_interval[flag].eq(False) == ~inside).all()
+    assert inside.any()
+    assert table.loc[table.or_low.isna(), flag].isna().all()
+
+
+@needs_tables
+def test_the_published_intervals_rest_on_enough_provinces_and_the_methods_say_so() -> None:
+    if not DGT_PROCESSED_CRASHES.exists():
+        pytest.skip("run `python scripts/build_tables.py` first (processed crashes missing)")
+    frame = features.model_frame()
+    table = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
+    table = table[~table.is_reference.astype(bool) & table.odds_ratio.notna()]
+    provinces = {
+        (outcome, predictor, str(level)): count
+        for outcome in features.OUTCOMES
+        for predictor in table.predictor.unique()
+        for level, count in frame[frame[outcome].astype(bool)]
+        .groupby(predictor, observed=True)
+        .province.nunique()
+        .items()
+    }
+    held = pd.Series(
+        [provinces[(row.outcome, row.predictor, str(row.level))] for row in table.itertuples()],
+        index=table.index,
+    )
+    enough = held >= models.MIN_EVENT_PROVINCES
+    assert enough.any() and not enough.all()
+    assert (table.or_low.notna() == enough).all()
+
+    # The methods document states the rule, the checks on each fit and what the refits without a
+    # set of records show, with the numbers of the tables.
+    methods = " ".join(
+        (PROJECT_ROOT / "docs" / "methodology.md").read_text(encoding="utf-8").split()
+    )
+    assert (
+        "so a level whose crashes with the outcome come from fewer than "
+        f"{models.MIN_EVENT_PROVINCES} provinces has an odds ratio and no interval" in methods
+    )
+    assert models.MIN_REFERENCE_CRASHES == 10
+    assert (
+        f"(a log odds ratio beyond {models.MAX_LOG_ODDS:g} either way, terms that nearly repeat "
+        "one another, or a reference level with fewer than ten crashes with the outcome or "
+        "without it)" in methods
+    )
+    refits = pd.read_csv(TABLES_DIR / "q3_regime_sensitivity.csv")
+    refits = refits[refits.regime != "catalonia"]
+    assert not refits.within_full_interval.eq(False).any()
+    locations = pd.read_csv(TABLES_DIR / "q3_regime_locations.csv")
+    locations = locations[locations.regime != "catalonia"]
+    assert not locations.within_full_interval.eq(False).any()
+    assert (
+        "Without each of the last three, the odds ratio of every recorded circumstance and of "
+        "every contrast of zone and road type stays inside the full model's interval wherever "
+        "there is one, in both regressions" in methods
+    )
+    recorded = refits[~refits.is_nuisance.astype(bool)]
+    without_one = recorded[recorded.or_low.isna()]
+    assert set(without_one.level) == {"urban motorway or dual carriageway"}
+    counts = [
+        provinces[(o, "zone", "urban motorway or dual carriageway")] for o in ("fatal", "serious")
+    ]
+    assert (
+        f"The urban-motorway zone has none: its crashes with a death come from {counts[0]} "
+        f"provinces, and those with a death or a hospitalisation from {counts[1]}" in methods
+    )
+
+    def moved(rows: pd.DataFrame, regime: str, level: str) -> list[str]:
+        """'1.01 to 1.60' for each outcome, the largest move among ``rows`` in both."""
+        moves = []
+        for outcome in features.OUTCOMES:
+            part = rows[rows.outcome == outcome]
+            row = part.loc[np.log(part.ratio_without_to_full).abs().idxmax()]
+            assert (row.regime, row.level) == (regime, level), outcome
+            moves.append(f"{row.odds_ratio:.2f} to {row.odds_ratio_without:.2f}")
+        return moves
+
+    zone = moved(recorded, "madrid_city_2016_2018", "urban motorway or dual carriageway")
+    row = without_one[without_one.regime == "madrid_city_2016_2018"].iloc[0]
+    assert (
+        f"It moves most, from {zone[0]} for a death and from {zone[1]} for a death or a "
+        "hospitalisation, without Madrid city's records of 2016-2018, which hold "
+        f"{1 - row.crashes_without / row.crashes:.0%} of all the crashes" in methods
+    )
+    missing = refits[refits.is_nuisance.astype(bool) & refits.or_low.notna()]
+    assert set(zip(missing.outcome, missing.predictor, missing.level, strict=True)) == {
+        ("fatal", "weather", "unknown"),
+        ("fatal", "surface", "unknown"),
+        ("serious", "weather", "unknown"),
+        ("serious", "surface", "unknown"),
+        ("serious", "alignment", "unknown"),
+    }
+    assert (
+        "those with an interval stay inside it: the weather's and the road surface's \"unknown\" in "
+        "both regressions and the alignment's in the one for a death or a hospitalisation"
+        in methods
+    )
+    weather = refits[
+        (refits.regime == "madrid_city_2016_2018")
+        & (refits.predictor == "weather")
+        & (refits.level == features.NOT_SPECIFIED)
+    ].set_index("outcome")
+    share = pd.read_csv(TABLES_DIR / "q3_recording_regime.csv").query(
+        "predictor == 'weather' and level == @features.NOT_SPECIFIED"
+    )
+    fatal, serious = (
+        f"{weather.loc[o].odds_ratio:.2f} to {weather.loc[o].odds_ratio_without:.2f}"
+        for o in ("fatal", "serious")
+    )
+    assert (
+        f'The weather "not specified", {share.iloc[0].share_in_madrid_city_2016_2018:.1%} of '
+        "whose crashes are Madrid city's of 2016-2018, moves without those records from "
+        f"{fatal} for a death and from {serious} for a death or a hospitalisation" in methods
+    )

@@ -1016,8 +1016,10 @@ def forest(
     """Odds ratios on a log axis, one row per level, grouped by predictor with group headings.
 
     Rows flagged by ``reference_flag`` are drawn as hollow markers at 1 with no whisker. A level
-    the fit could not estimate (no crashes of the modelled outcome, so no odds ratio) is left out
-    of the plot altogether rather than drawn as a labelled but empty row; the caption names it.
+    with an odds ratio and no interval is drawn as its marker alone and its label says so, since a
+    marker alone looks like a very narrow interval. A level the fit could not estimate (no crashes
+    of the modelled outcome, so no odds ratio) is left out of the plot altogether rather than drawn
+    as a labelled but empty row; the caption names it.
     """
     apply_style()
     estimable = frame[value].notna()
@@ -1028,7 +1030,9 @@ def forest(
     for name, block in frame.groupby(group, sort=False):
         rows.append((_fit(name), None))
         for _, row in block.iterrows():
-            rows.append((_fit(row[label]), row))
+            is_reference = reference_flag is not None and bool(row[reference_flag])
+            alone = not is_reference and pd.isna(row[low])
+            rows.append((_fit(f"{row[label]} (no interval)" if alone else row[label]), row))
     positions = _row_positions([text for text, _ in rows])
     top = positions[0]
     height = max(3.5, 0.24 * (top + 1) + 1.2)
@@ -1043,7 +1047,8 @@ def forest(
         if is_reference:
             _dots(axis, [1.0], [position], [1.0], [1.0], "reference")
             continue
-        _dots(axis, [row[value]], [position], [row[low]], [row[high]], "focal")
+        ends = (row[low], row[high]) if pd.notna(row[low]) else (row[value], row[value])
+        _dots(axis, [row[value]], [position], [ends[0]], [ends[1]], "focal")
     _reference_line(axis, 1.0, vertical=True)
     axis.set_xscale("log")
     axis.set_yticks(positions, tick_labels, fontsize=NOTE_SIZE)

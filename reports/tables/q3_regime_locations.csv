@@ -4,10 +4,10 @@ catalonia,Catalonia (the four provinces),fatal,death within 30 days,interurban r
 catalonia,Catalonia (the four provinces),fatal,death within 30 days,urban crossing,conventional,11858,7584,4.63043,3.21565,6.66765,6.99104,5.62251,8.69267,1.5098,False
 catalonia,Catalonia (the four provinces),fatal,death within 30 days,interurban road,motorway,34673,15591,4.62807,3.59001,5.9663,4.84298,3.67966,6.37409,1.04644,True
 catalonia,Catalonia (the four provinces),fatal,death within 30 days,interurban road,other road,21406,2062,4.38968,3.42437,5.62712,4.79736,3.78239,6.08468,1.09287,True
-catalonia,Catalonia (the four provinces),fatal,death within 30 days,urban motorway or dual carriageway,autovía,2651,60,2.95136,1.24485,6.99726,2.8962,1.15881,7.23846,0.98131,True
+catalonia,Catalonia (the four provinces),fatal,death within 30 days,urban motorway or dual carriageway,autovía,2651,60,2.95136,,,2.8962,,,0.98131,
 catalonia,Catalonia (the four provinces),fatal,death within 30 days,street,other road,16588,86,2.32218,1.84017,2.93045,2.45749,1.96061,3.08029,1.05827,True
-catalonia,Catalonia (the four provinces),fatal,death within 30 days,urban crossing,other road,1268,1062,1.93682,1.27002,2.95372,,,,,False
-catalonia,Catalonia (the four provinces),fatal,death within 30 days,urban crossing,urban street,1461,1254,1.85153,1.21151,2.82965,,,,,False
+catalonia,Catalonia (the four provinces),fatal,death within 30 days,urban crossing,other road,1268,1062,1.93682,,,,,,,
+catalonia,Catalonia (the four provinces),fatal,death within 30 days,urban crossing,urban street,1461,1254,1.85153,,,,,,,
 catalonia,Catalonia (the four provinces),serious,death or hospitalisation within 30 days,interurban road,other road,21406,2062,2.07513,1.6961,2.53885,2.27993,1.87422,2.77346,1.09869,True
 catalonia,Catalonia (the four provinces),serious,death or hospitalisation within 30 days,interurban road,conventional,211840,45259,2.05821,1.7754,2.38607,2.25873,1.96987,2.58996,1.09743,True
 catalonia,Catalonia (the four provinces),serious,death or hospitalisation within 30 days,urban crossing,conventional,11858,7584,1.85565,1.4293,2.40919,2.50755,2.16014,2.91084,1.3513,False
@@ -15,35 +15,35 @@ catalonia,Catalonia (the four provinces),serious,death or hospitalisation within
 catalonia,Catalonia (the four provinces),serious,death or hospitalisation within 30 days,interurban road,autovía,80380,17443,1.6145,1.38461,1.88258,1.78303,1.55802,2.04054,1.10438,True
 catalonia,Catalonia (the four provinces),serious,death or hospitalisation within 30 days,interurban road,motorway,34673,15591,1.54089,1.28313,1.85044,1.76498,1.55763,1.99993,1.14543,True
 catalonia,Catalonia (the four provinces),serious,death or hospitalisation within 30 days,street,other road,16588,86,1.4741,1.254,1.73283,1.55485,1.33049,1.81704,1.05478,True
-catalonia,Catalonia (the four provinces),serious,death or hospitalisation within 30 days,urban crossing,urban street,1461,1254,1.40001,1.16087,1.68843,,,,,False
-catalonia,Catalonia (the four provinces),serious,death or hospitalisation within 30 days,urban motorway or dual carriageway,autovía,2651,60,0.845715,0.545664,1.31076,0.872067,0.55213,1.37739,1.03116,True
+catalonia,Catalonia (the four provinces),serious,death or hospitalisation within 30 days,urban crossing,urban street,1461,1254,1.40001,,,,,,,
+catalonia,Catalonia (the four provinces),serious,death or hospitalisation within 30 days,urban motorway or dual carriageway,autovía,2651,60,0.845715,,,0.872067,,,1.03116,
 basque_country,Basque Country,fatal,death within 30 days,interurban road,autovía,80380,3061,4.9868,4.14313,6.00226,4.98731,4.1254,6.02931,1.0001,True
 basque_country,Basque Country,fatal,death within 30 days,interurban road,conventional,211840,10220,4.98097,4.08291,6.07656,5.00889,4.07708,6.15367,1.00561,True
 basque_country,Basque Country,fatal,death within 30 days,urban crossing,conventional,11858,305,4.63043,3.21565,6.66765,4.7111,3.24186,6.8462,1.01742,True
 basque_country,Basque Country,fatal,death within 30 days,interurban road,motorway,34673,2488,4.62807,3.59001,5.9663,4.78241,3.66981,6.23231,1.03335,True
 basque_country,Basque Country,fatal,death within 30 days,interurban road,other road,21406,5122,4.38968,3.42437,5.62712,4.80778,3.75059,6.16296,1.09524,True
-basque_country,Basque Country,fatal,death within 30 days,urban motorway or dual carriageway,autovía,2651,1,2.95136,1.24485,6.99726,2.93745,1.23991,6.95906,0.995286,True
+basque_country,Basque Country,fatal,death within 30 days,urban motorway or dual carriageway,autovía,2651,1,2.95136,,,2.93745,,,0.995286,
 basque_country,Basque Country,fatal,death within 30 days,street,other road,16588,2857,2.32218,1.84017,2.93045,2.2812,1.84755,2.81664,0.982351,True
-basque_country,Basque Country,fatal,death within 30 days,urban crossing,other road,1268,88,1.93682,1.27002,2.95372,2.08012,1.4268,3.03261,1.07399,True
-basque_country,Basque Country,fatal,death within 30 days,urban crossing,urban street,1461,20,1.85153,1.21151,2.82965,1.91331,1.26081,2.90348,1.03337,True
+basque_country,Basque Country,fatal,death within 30 days,urban crossing,other road,1268,88,1.93682,,,2.08012,,,1.07399,
+basque_country,Basque Country,fatal,death within 30 days,urban crossing,urban street,1461,20,1.85153,,,1.91331,,,1.03337,
 basque_country,Basque Country,serious,death or hospitalisation within 30 days,interurban road,other road,21406,5122,2.07513,1.6961,2.53885,2.17895,1.79254,2.64866,1.05003,True
 basque_country,Basque Country,serious,death or hospitalisation within 30 days,interurban road,conventional,211840,10220,2.05821,1.7754,2.38607,2.043,1.75598,2.37692,0.99261,True
 basque_country,Basque Country,serious,death or hospitalisation within 30 days,urban crossing,conventional,11858,305,1.85565,1.4293,2.40919,1.8351,1.40987,2.38858,0.988923,True
-basque_country,Basque Country,serious,death or hospitalisation within 30 days,urban crossing,other road,1268,88,1.83801,1.61801,2.08792,1.80698,1.60369,2.03603,0.983115,True
+basque_country,Basque Country,serious,death or hospitalisation within 30 days,urban crossing,other road,1268,88,1.83801,1.61801,2.08792,1.80698,,,0.983115,True
 basque_country,Basque Country,serious,death or hospitalisation within 30 days,interurban road,autovía,80380,3061,1.6145,1.38461,1.88258,1.60568,1.3731,1.87764,0.994533,True
 basque_country,Basque Country,serious,death or hospitalisation within 30 days,interurban road,motorway,34673,2488,1.54089,1.28313,1.85044,1.54644,1.27412,1.87695,1.0036,True
 basque_country,Basque Country,serious,death or hospitalisation within 30 days,street,other road,16588,2857,1.4741,1.254,1.73283,1.39763,1.22482,1.59482,0.948126,True
-basque_country,Basque Country,serious,death or hospitalisation within 30 days,urban crossing,urban street,1461,20,1.40001,1.16087,1.68843,1.35832,1.1355,1.62486,0.97022,True
-basque_country,Basque Country,serious,death or hospitalisation within 30 days,urban motorway or dual carriageway,autovía,2651,1,0.845715,0.545664,1.31076,0.841987,0.543326,1.30482,0.995592,True
+basque_country,Basque Country,serious,death or hospitalisation within 30 days,urban crossing,urban street,1461,20,1.40001,,,1.35832,,,0.97022,
+basque_country,Basque Country,serious,death or hospitalisation within 30 days,urban motorway or dual carriageway,autovía,2651,1,0.845715,,,0.841987,,,0.995592,
 madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,interurban road,autovía,80380,1054,4.9868,4.14313,6.00226,5.01207,4.14667,6.05807,1.00507,True
 madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,interurban road,conventional,211840,101,4.98097,4.08291,6.07656,4.98708,4.08449,6.08913,1.00123,True
 madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,urban crossing,conventional,11858,0,4.63043,3.21565,6.66765,4.64383,3.22157,6.69398,1.00289,True
 madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,interurban road,motorway,34673,926,4.62807,3.59001,5.9663,4.69361,3.56911,6.1724,1.01416,True
 madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,interurban road,other road,21406,16,4.38968,3.42437,5.62712,4.39745,3.42559,5.64503,1.00177,True
-madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,urban motorway or dual carriageway,autovía,2651,1798,2.95136,1.24485,6.99726,5.10406,2.92138,8.91753,1.72939,True
+madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,urban motorway or dual carriageway,autovía,2651,1798,2.95136,,,5.10406,,,1.72939,
 madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,street,other road,16588,0,2.32218,1.84017,2.93045,2.32332,1.84192,2.93054,1.00049,True
-madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,urban crossing,other road,1268,0,1.93682,1.27002,2.95372,1.94566,1.27485,2.96946,1.00456,True
-madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,urban crossing,urban street,1461,85,1.85153,1.21151,2.82965,1.78188,1.13619,2.79453,0.962387,True
+madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,urban crossing,other road,1268,0,1.93682,,,1.94566,,,1.00456,
+madrid_city_2016_2018,"Madrid city, 2016–2018",fatal,death within 30 days,urban crossing,urban street,1461,85,1.85153,,,1.78188,,,0.962387,
 madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisation within 30 days,interurban road,other road,21406,16,2.07513,1.6961,2.53885,2.08476,1.69556,2.56329,1.00464,True
 madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisation within 30 days,interurban road,conventional,211840,101,2.05821,1.7754,2.38607,2.06884,1.77421,2.4124,1.00517,True
 madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisation within 30 days,urban crossing,conventional,11858,0,1.85565,1.4293,2.40919,1.86469,1.432,2.42813,1.00487,True
@@ -51,23 +51,23 @@ madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisatio
 madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisation within 30 days,interurban road,autovía,80380,1054,1.6145,1.38461,1.88258,1.63694,1.39621,1.91917,1.0139,True
 madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisation within 30 days,interurban road,motorway,34673,926,1.54089,1.28313,1.85044,1.56448,1.28458,1.90536,1.01531,True
 madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisation within 30 days,street,other road,16588,0,1.4741,1.254,1.73283,1.47276,1.25459,1.72885,0.99909,True
-madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisation within 30 days,urban crossing,urban street,1461,85,1.40001,1.16087,1.68843,1.36579,1.15184,1.61949,0.975558,True
-madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisation within 30 days,urban motorway or dual carriageway,autovía,2651,1798,0.845715,0.545664,1.31076,1.36977,0.843858,2.22343,1.61966,False
+madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisation within 30 days,urban crossing,urban street,1461,85,1.40001,,,1.36579,,,0.975558,
+madrid_city_2016_2018,"Madrid city, 2016–2018",serious,death or hospitalisation within 30 days,urban motorway or dual carriageway,autovía,2651,1798,0.845715,,,1.36977,,,1.61966,
 andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,interurban road,autovía,80380,4609,4.9868,4.14313,6.00226,5.06228,4.16105,6.15869,1.01514,True
 andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,interurban road,conventional,211840,10016,4.98097,4.08291,6.07656,5.03662,4.08692,6.207,1.01117,True
 andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,urban crossing,conventional,11858,200,4.63043,3.21565,6.66765,4.47063,3.10491,6.43707,0.965489,True
 andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,interurban road,motorway,34673,561,4.62807,3.59001,5.9663,4.68237,3.58885,6.1091,1.01173,True
 andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,interurban road,other road,21406,891,4.38968,3.42437,5.62712,4.44022,3.42683,5.75329,1.01151,True
-andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,urban motorway or dual carriageway,autovía,2651,23,2.95136,1.24485,6.99726,2.90627,1.20872,6.98786,0.98472,True
+andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,urban motorway or dual carriageway,autovía,2651,23,2.95136,,,2.90627,,,0.98472,
 andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,street,other road,16588,1251,2.32218,1.84017,2.93045,2.30856,1.81159,2.94188,0.994135,True
-andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,urban crossing,other road,1268,3,1.93682,1.27002,2.95372,1.96285,1.29637,2.97197,1.01344,True
-andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,urban crossing,urban street,1461,6,1.85153,1.21151,2.82965,1.86247,1.21811,2.8477,1.00591,True
+andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,urban crossing,other road,1268,3,1.93682,,,1.96285,,,1.01344,
+andalusia_2016_2018,"Andalusia, 2016–2018",fatal,death within 30 days,urban crossing,urban street,1461,6,1.85153,,,1.86247,,,1.00591,
 andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,interurban road,other road,21406,891,2.07513,1.6961,2.53885,2.07793,1.69066,2.55391,1.00135,True
 andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,interurban road,conventional,211840,10016,2.05821,1.7754,2.38607,2.05175,1.76232,2.3887,0.99686,True
 andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,urban crossing,conventional,11858,200,1.85565,1.4293,2.40919,1.83408,1.41064,2.38462,0.988372,True
-andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,urban crossing,other road,1268,3,1.83801,1.61801,2.08792,1.83317,1.61414,2.08193,0.997369,True
+andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,urban crossing,other road,1268,3,1.83801,1.61801,2.08792,1.83317,,,0.997369,True
 andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,interurban road,autovía,80380,4609,1.6145,1.38461,1.88258,1.60672,1.37263,1.88074,0.995179,True
 andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,interurban road,motorway,34673,561,1.54089,1.28313,1.85044,1.53355,1.27743,1.84103,0.995235,True
 andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,street,other road,16588,1251,1.4741,1.254,1.73283,1.46082,1.23328,1.73035,0.990996,True
-andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,urban crossing,urban street,1461,6,1.40001,1.16087,1.68843,1.4014,1.15823,1.69562,1.00099,True
-andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,urban motorway or dual carriageway,autovía,2651,23,0.845715,0.545664,1.31076,0.842245,0.545091,1.30139,0.995898,True
+andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,urban crossing,urban street,1461,6,1.40001,,,1.4014,,,1.00099,
+andalusia_2016_2018,"Andalusia, 2016–2018",serious,death or hospitalisation within 30 days,urban motorway or dual carriageway,autovía,2651,23,0.845715,,,0.842245,,,0.995898,

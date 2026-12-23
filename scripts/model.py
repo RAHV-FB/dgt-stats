@@ -114,11 +114,19 @@ def main(argv: list[str] | None = None) -> int:
     location_fits: dict[str, models.Fit] = {}
     coefficients, calibrations, summaries, periods, locations = [], [], [], [], []
     for outcome in features.OUTCOMES:
-        fit = models.fit_severity(frame, outcome)
+        fit = models.fit_severity(frame, outcome, name="the full model")
         fits[outcome] = fit
         log.info("%s: fitted on %s crashes, %s events", outcome, f"{fit.n:,}", f"{fit.events:,}")
+        log.info(
+            "%s: no interval, for crashes with the outcome in fewer than %d provinces: %s",
+            outcome,
+            models.MIN_EVENT_PROVINCES,
+            ", ".join(fit.without_interval) or "no level",
+        )
         coefficients.append(models.coefficient_table(frame, fit))
-        located, location_fits[outcome] = models.fit_locations(frame, outcome)
+        located, location_fits[outcome] = models.fit_locations(
+            frame, outcome, name="the full model"
+        )
         locations.append(models.location_contrasts(located, location_fits[outcome], terms=fit))
         log.info(
             "%s: zone and road type as one factor, %d locations",
