@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import io_traffic
-from dgt_stats.paths import CORES_FUEL_PATH, TOLL_TRAFFIC_PATH
+from dgt_stats.paths import CORES_FUEL_PATH, PROJECT_ROOT, TOLL_TRAFFIC_PATH
 
 pytestmark = pytest.mark.skipif(
     not (CORES_FUEL_PATH.exists() and TOLL_TRAFFIC_PATH.exists()),
@@ -51,6 +51,26 @@ def test_toll_traffic_is_a_complete_monthly_series_from_1990() -> None:
     assert set(peaks) <= {7, 8}
     # April 2020 is the lockdown floor of the whole series.
     assert toll.loc[toll.veh_km_millions.idxmin(), "period"] == pd.Timestamp("2020-04-01")
+
+
+def test_two_monthly_cells_of_the_toll_workbook_are_slips() -> None:
+    """The two that docs/data_sources.md names; every other month of 1996 and 2012 agrees with its
+    length, intensity and days."""
+    toll = io_traffic.read_toll_traffic().set_index("period")
+    days = pd.Series(toll.index.days_in_month, index=toll.index)
+    implied = toll.network_km * toll.imd * days / 1e6
+    may, april = pd.Timestamp("2012-05-01"), pd.Timestamp("1996-04-01")
+    both = toll[toll.year.isin([1996, 2012])]
+    apart = (both.veh_km_millions / implied[both.index] - 1).abs() > 0.01
+    assert list(both.index[apart]) == [april, may]
+    assert toll.veh_km_millions[may] == toll.veh_km_millions[pd.Timestamp("2012-06-01")] == 1_362.75
+    intensity = toll.veh_km_millions[april] * 1e6 / (toll.network_km[april] * days[april])
+    register = (PROJECT_ROOT / "docs" / "data_sources.md").read_text(encoding="utf-8")
+    assert (
+        f"(1,362.75 million, where length, intensity and days give {implied[may]:,.0f}), and April "
+        f"1996's average daily intensity, {toll.imd[april]:,.0f}, does not fit that month's "
+        f"vehicle-kilometres, which give {intensity:,.0f}, the value the annual row agrees with"
+    ) in register
 
 
 def test_the_two_series_agree_on_the_shape_of_a_spanish_year() -> None:

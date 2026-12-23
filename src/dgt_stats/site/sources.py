@@ -20,6 +20,7 @@ from dgt_stats import (
     regions,
     risk_trends,
 )
+from dgt_stats.emef.variables import PROVINCE_FROM
 from dgt_stats.exposure_risk import coverage
 from dgt_stats.microdata import sources as microdata_sources
 from dgt_stats.paths import RAW_DATA_DIR
@@ -156,7 +157,13 @@ def _source_table(numbers: dict[str, str]) -> str:
         ]
     )
     # The microdata only: the archived methodology report covers earlier years the study lacks.
-    emef_years = _span(_raw_years("emef/", "_persons"))
+    editions = _raw_years("emef/", "_persons")
+    emef_years = _span(editions)
+    _check(
+        editions[0] < PROVINCE_FROM <= editions[-1],
+        "sources",
+        "the mobility survey's editions cover the fare area at first and the province later",
+    )
     edm_year = _span(_raw_years("crtm/"))
     toll_from = int(io_traffic.read_toll_traffic().year.min())
     # The MOVILIA surveys behind the weekend and long-distance age mixes, and the employment
@@ -247,8 +254,10 @@ def _source_table(numbers: dict[str, str]) -> str:
             "Working-day mobility survey (EMEF)",
             "Autoritat del Transport Metropolità, Idescat and Institut Metròpoli",
             f"Barcelona area, working days, {emef_years}",
-            "Public-use microdata of residents aged 16 and over of the ATM's planning area: one "
-            "row per respondent and per trip, with sex, age group, mode and distance.",
+            "Public-use microdata of residents aged 16 and over (of the area of the ATM's "
+            f"integrated fares to {PROVINCE_FROM - 1}, of the province of Barcelona since "
+            f"{PROVINCE_FROM}): one row per respondent and per trip, with sex, age group, mode "
+            "and distance.",
             "Car-driving kilometres by age: the age profile behind the national rates per "
             "kilometre by driver age, and the kilometres driven inside Barcelona city behind its "
             "working-day rates.",

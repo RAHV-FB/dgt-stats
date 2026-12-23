@@ -19,8 +19,8 @@ def test_infraction_shares_add_up_and_show_the_unknown_jump() -> None:
     both = shares[shares.zone == "all"].set_index("year")
     assert both.loc[2024, "total"] == 61_318 + 108_869
     assert both.loc[2024, "unknown"] == 30_115 + 58_537
-    # 2025: TABLA 6.1, interurban and urban (the yearbook's table 54 prints 157 fewer urban
-    # drivers than the workbook).
+    # 2025: TABLA 6.1, interurban and urban (table 54 of DGT's Anuario estadístico de accidentes
+    # 2025, cited in docs/data_sources.md, prints 157 fewer urban drivers than the workbook).
     assert both.loc[2025, "total"] == 62_080 + 110_651
     assert both.loc[2025, "unknown"] == 30_738 + 59_864
     assert both.loc[2014, "share_unknown"] < 0.2 and both.loc[2016, "share_unknown"] > 0.5

@@ -68,15 +68,15 @@ across sources and there is no merged database.
 - **ATM, Idescat and Institut Metròpoli** (Enquesta de mobilitat en dia feiner, EMEF; published by
   the Autoritat del Transport Metropolità on the Observatori de la Mobilitat de Catalunya,
   <https://www.omc.cat/ca/w/enquesta-emef>): public-use microdata of the working-day mobility
-  survey of residents aged 16 and over in the ATM planning area, 2014-2025, one trip file, one
-  respondent file and one dictionary per year (`emef/<year>/`), with the 2025 executive summary
-  (`emef/2025/`) and the technical document of May 2026 (`emef/docs/`). Each file of 2014-2024 was
-  compared byte for byte with the copy served by omc.cat on 7 October 2026 and matched; each 2025
-  file and document, with a second download from omc.cat on 17 December 2026, and matched. The same
-  page links the survey's report on distances and speeds in 2021, from which the ratio of road to
-  straight-line distance is typed. Its reuse rights are unresolved, so it is not kept here: its
-  figures are the one exception to rule 1 of the [data contract](DATA_CONTRACT.md), which gives the
-  report's title, producer, date, address, SHA-256 and pages.
+  survey, 2014-2025, one trip file, one respondent file and one dictionary per year
+  (`emef/<year>/`), with the 2025 executive summary (`emef/2025/`) and the technical document of May
+  2026 (`emef/docs/`). Each file of 2014-2024 was compared byte for byte with the copy served by
+  omc.cat on 7 October 2026 and matched; each 2025 file and document, with a second download from
+  omc.cat on 17 December 2026, and matched. The same page links the survey's report on distances and
+  speeds in 2021, from which the ratio of road to straight-line distance is typed. Its reuse rights
+  are unresolved, so it is not kept here: its figures are the one exception to rule 1 of the [data
+  contract](DATA_CONTRACT.md), which gives the report's title, producer, date, address, SHA-256 and
+  pages.
 - **Àrea Metropolitana de Barcelona** (RECAM, <https://recam.amb.cat>): the EMEF 2024 executive
   summary by Institut Metròpoli (`emef/2024/`), against which the processing of the microdata, the
   2019-2024 universes and the 2024 sample are checked. It gives four of the published distances the
@@ -722,7 +722,7 @@ year and province by province.
 |---|---|---|
 | `series_historicas_2025.xlsx` | 1993-2025 | annual series: crashes, victims (30 days) and deaths (24 hours and 30 days), by month, province, sex, age, pedestrians, driver deaths by vehicle type, rates per fleet and population (originally `Series-Historicas-Anuario-Accidentes-2025.xlsx`, last updated on 3 December 2026, as DGT's page states; it replaced the 2024 edition, which nothing reads any more) |
 | `tablas_estadisticas_2020.xlsx` ... `_2025.xlsx` | one workbook per year | the yearbook's statistical tables with the same sheet names: province and month totals (1.1, 3.1), vehicles involved by type (2.3), victims by mode (2.2), drivers by age and sex (4.1.1, 4.2), drivers who left the scene by age group (4.4, read for the driver-age year, 2025: `io_tables.read_table_4_4_fled`), driver infractions (6.1). The 2025 workbook changes the layout only of sheets the study does not read (7.4, 8.1, 8.3) |
-| `chapters/<2014..2019>/grupo_4`, `grupo_6` | 2014-2019 | the same tables 4.1.1, 4.2 and 6.1 for the earlier years, from the chapter workbooks of those years (chapter 4: drivers; chapter 6: infractions). 2014 is `.xls`; 2015 uses upper-case titles without the year |
+| `chapters/<2014..2019>/grupo_4`, `grupo_6` | 2014-2019 | the same tables 4.1.1, 4.2 and 6.1 for the earlier years, from the chapter workbooks of those years (chapter 4: drivers; chapter 6: infractions). 2014 is `.xls`. The 2015-2018 workbooks use upper-case titles, and those of chapter 4 do not name the year; the driver deaths of each year's table 4.1.1 equal the yearbook series' (`validate.check_driver_tables`) |
 
 Each edition of the series repeats every year from 1993. The 2025 edition revises 38 cells of the
 2024 edition, all for 2024: 37 in the detail by vehicle and by age, where one or two victims move
@@ -736,27 +736,41 @@ From 2024 the `Bicicletas` column of the driver and occupant sheets (`Cond-Pasj_
 out cyclists that the sheet's `TOTAL` counts, so the vehicle columns no longer add up to it: in 2025
 by 4 deaths, 25 hospitalised and 143 not hospitalised among drivers and passengers, in 2024 by 5, 13
 and 61. Each gap equals TABLA 2.2's cyclists less the series column. No column of the series names
-those cyclists, in the workbook or in the series tables of the 2025 yearbook's PDF, which fall short
-in the same way (table 17, of the drivers and passengers killed, by 5 deaths in 2024 and 4 in 2025).
-The PDF prints a column headed only "43", a vehicle code it does not label, in three other tables of
-2025: the drivers involved by infraction on interurban roads (table 53, 26 drivers) and the vehicles
-involved on interurban and urban roads (tables 59 and 59.1, 27 and 158 vehicles), whose counterparts
-in the yearbook's workbook (TABLA 6.1.I, 8.1.I and 8.1.U) count them as bicycles; its table of the
-drivers involved on urban roads (54) leaves such drivers out of its columns and its total, 157 fewer
-than TABLA 6.1.U. An electrically assisted bicycle is a plausible reading of the code, not a
-documented one, and the microdata dictionary lists no vehicle codes.
-`validate.check_series_road_users` checks every year's columns against `TOTAL` and passes a year
-only where the gap is exactly those cyclists, and records it. Cyclists are counted from the
-microdata or TABLA 2.2, never from the series' bicycle column: in 2025, 79 cyclists were killed,
-not the series' 75.
+those cyclists, in the workbook or in the series tables of the yearbook's PDF (cited below), which
+fall short in the same way (table 17, of the drivers and passengers killed, by 5 deaths in 2024 and
+4 in 2025). The PDF prints a column headed only "43", a vehicle code it does not label, in three
+other tables of 2025: the drivers involved by infraction on interurban roads (table 53, 26 drivers)
+and the vehicles involved on interurban and urban roads (tables 59 and 59.1, 27 and 158 vehicles),
+whose counterparts in the yearbook's workbook (TABLA 6.1.I, 8.1.I and 8.1.U) count them as bicycles;
+its table of the drivers involved on urban roads (54) leaves such drivers out of its columns and its
+total, 157 fewer than TABLA 6.1.U. The archived 2024 workbook prints the same unlabelled column in
+TABLA 8.3, the age of the motor vehicles involved (87 vehicles: 24 on interurban and 63 on urban
+roads), and its totals include them; the 2025 workbook has no such column. An electrically assisted
+bicycle is a plausible reading of the code, not a documented one, and the microdata dictionary lists
+no vehicle codes. `validate.check_series_road_users` checks every year's columns against `TOTAL` and
+passes a year only where the gap is exactly those cyclists, and records it. Cyclists are counted
+from the microdata or TABLA 2.2, never from the series' bicycle column: in 2025, 79 cyclists were
+killed, not the series' 75.
+
+In the 2024 workbook the `Bicicleta` column of TABLA 4.1.1.I is too high by exactly the 5, 5 and 13
+interurban drivers the series leaves out, as if it counted them twice: 69 killed, 356 hospitalised
+and 2,020 not hospitalised, against 64, 351 and 2,007 in TABLA 2.2.I. Its vehicle columns therefore
+exceed its `Total`. No result uses that column, and `io_tables.read_table_4_1_1` accepts this excess
+and no other.
+
+The yearbook's PDF is cited here and not archived, and no figure from it enters a result.
+
+- DGT, Observatorio Nacional de Seguridad Vial, *Anuario estadístico de accidentes 2025*:
+  <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/publicaciones/Anuario-Estadistico-de-Accidentes/Anuario-Accidentes-2025_v_final.pdf>.
+  Table 17, p. 112; table 53, p. 243; table 54, p. 244; tables 59 and 59.1, pp. 257-258.
 
 ## Driver census and kilometre estimates
 
 | File | Coverage | Content |
 |---|---|---|
-| `dgt/census/censo_conductores_<2023..2025>.txt` | 2023-2025 | pipe-delimited: province x sex x licence class x year of issue -> drivers. Classes are each driver's single highest class and sum to the number of drivers; the 2025 workbook's tables by class and year of issue count permits, a different question. 2025 is UTF-8 with a byte-order mark. Its year of issue has no 2025 category although its total counts the drivers first licensed in 2025 (746,202 in the 2025 tables) and "Anterior_2014" grows by 360,359 on 2024: the year of issue of 2025 is not used, and nothing reads it |
+| `dgt/census/censo_conductores_<2023..2025>.txt` | 2023-2025 | pipe-delimited: province x sex x licence class x year of issue -> drivers. Each driver is counted once, under one class, so the file sums to the number of drivers. That class is not the highest the driver holds: the 2025 file puts 7,136,847 drivers under AM, while the 2025 tables count only 899,407 drivers without a B permit. DGT's specification of the file (cited below) does not say which class it is. It calls the year "Año del primer permiso", but the file counts fewer drivers by year than the tables, which date each driver by the earliest issue (586,496 against 684,341 for 2024 in the 2025 files). 2025 is UTF-8 with a byte-order mark; its year has no 2025 category although its total counts the drivers first licensed in 2025 (746,202 in the 2025 tables), and "Anterior_2014" grows by 360,359 on 2024. No result uses the class or the year |
 | `dgt/census/censo_conductores_edad_<2023..2025>.txt` | 2023-2025 | province x sex x age band (15-17, 18-20, 21-24, then five-year bands to 70-74, "Más de 74", "Se desconoce") -> permits and licences by class, including `NUM_PERMISOS_B`. 2023 and 2024 are Latin-1, 2025 UTF-8 with a byte-order mark |
-| `dgt/census/censo_tablas_<2014..2023>.xlsx`, `dgt/census/censo_tablas_2025.xlsx` | 2014-2023, 2025 | published census tables; 2014-2023 include drivers by licence class x age band (plus men and women sheets), which are read for licence holders by age, and from the 2025 workbook only the province totals are read (sheet `P_6_1_1_10`). The class rows give the holders of a car licence (B or a class that requires it) by sex and age in two layouts: for 2015-2020 a row for each combination of classes held, the rows adding up to `TOTAL`, read for 2018 (`io_exposure.car_licence_holders_from_tables`); from 2021 one block of rows per permit group, so that the holders are the census total less the row `Sin permiso grupo B`, read for 2021-2023 (in 2023 the same holders aged 18 and over as the text file). The 2014 tables put some combinations together as `Otras`. The 2024 workbook holds only province tables, which nothing reads, so it is not kept |
+| `dgt/census/censo_tablas_<2014..2023>.xlsx`, `dgt/census/censo_tablas_2025.xlsx` | 2014-2023, 2025 | published census tables. They count drivers in their totals, by province and by age band, and permits only in the rows by class and year of issue from 2021 (`P_6_1_1_8` and its sheets for men and women). The study takes its drivers from both sources: licence holders by age from the tables of 2014-2023 (sheets by licence class x age band, for all, men and women), and from the text files from 2024. In 2023, the year both cover, they agree within 1% in every age band (`census_age_2023` in `validation.csv`). From the 2025 workbook only the province totals are read (sheet `P_6_1_1_10`). The class rows give the holders of a car licence (B or a class that requires it) by sex and age in two layouts: for 2015-2020 a row for each combination of classes held, the rows adding up to `TOTAL`, read for 2018 (`io_exposure.car_licence_holders_from_tables`); from 2021 one block of rows per permit group, so that the holders are the census total less the row `Sin permiso grupo B`, read for 2021-2023 (in 2023 the same holders aged 18 and over as the text file). The 2014 tables put some combinations together as `Otras`. The 2024 workbook holds only province tables, which nothing reads, so it is not kept |
 | `dgt/km_itv_2022/media_km_antiguedad_tipo_2022.xlsx` | 2022 | circulating fleet ("parque circulante": vehicles with an ITV, insurance, ownership-change, re-registration or fine record in the previous ten years) and mean annual km by vehicle type (7) and age band (5); multiplied, total vehicle-km by type. The means are the models' estimates for every vehicle (the 2022 report's table 11, "Valor Estimado"), not the version of that table in which observed inspection readings replace most of them. Heavy trucks and tractor units are one type |
 | `dgt/km_itv_2024/km_medios_tipo_2024.xlsx` | 2022-2024 | table 6 of the 2024 release: mean annual km by category from DGT's three estimation exercises of 2022, 2023 and 2024, side by side (its 2022 row equals the 2022 release's means and its 2023 row the 2023 report's table 10; the 2024 exercise used a different method, below), and a 2024 detail sheet of vehicles and total km. It is kept for the check that the 2025 release repeats it unchanged (`validate.check_km_releases`) and for the 2024 detail sheet |
 | `dgt/km_itv_2025/km_medios_tipo_2025.xlsx` | 2022-2025 | table 6 of the 2025 release: the mean annual km of the four exercises, 2022 to 2025, with a 2025 detail sheet of vehicles and total km |
@@ -764,6 +778,13 @@ not the series' 75.
 | `dgt/km_itv_2025/km_edad_propietario_2025.xlsx` | 2025 | vehicle category x age band of the **registered owner** (and a row for vehicles in a company's name) -> vehicles, total and mean annual km. Summed over the bands it falls short of the release's own fleet and kilometres per category by at most 0.12%; the reader allows 0.5%. The owner's age is not the driver's: there are about 0.24 cars per B-permit holder at 18-24 and about 1.1 at 75 and over |
 | `dgt/km_itv_2025/km_servicio_2025.xlsx` | 2025 | vehicle category x class of service (private; public: taxi, car hire with and without driver, driving school...) -> vehicles, total and mean annual km; the national car-km total, less taxis and ride-hailing cars |
 | `dgt/km_itv_2025/km_comunidades_2025.xlsx` | 2025 | table 9: mean annual km by category and the owner's autonomous community, with a 2025 detail sheet of vehicles and total km |
+
+DGT's specification of the census text files by class is cited here and not archived.
+
+- DGT, Observatorio Nacional de Seguridad Vial, *Interfaz de salida. Fichero de Censo de Conductores
+  Anual: Clasificación por Clases y Antigüedad del Permiso*:
+  <https://www.dgt.es/export/sites/web-DGT/.galleries/downloads/dgt-en-cifras/matraba/Interfaz-de-Salida-Fichero-Censo-Conductores-Anual-por-Clases-y-Antigueedad-del-Permiso.pdf>.
+  The content of each field, table 3, p. 7.
 
 DGT has estimated the kilometres in four yearly exercises, and the 2025 release's tables 5 and 6
 set their vehicle-kilometres and mean kilometres side by side ("los cuatro ejercicios de
@@ -856,9 +877,9 @@ figure from them.
 | File | Coverage | Content |
 |---|---|---|
 | `ine/ine_poblacion_provincias_edad_sexo.csv` | 1 January 2002 to 1 January 2026 | INE table 56947 extract: residents by province x five-year age group x sex, 1 January and 1 July; rebuilt by `scripts/fetch_ine.py` |
-| `ine/ine_poblacion_edad_simple_sexo.csv` | 1 January 2002 to 1 January 2026 | INE table 56934 extract: residents of Spain by single year of age (0-104 and "105 y más", plus the overlapping aggregates "85 y más" and "100 y más") x sex; rebuilt by `scripts/fetch_ine.py --table single_age` |
+| `ine/ine_poblacion_edad_simple_sexo.csv` | 1 January 2002 to 1 January 2026 | INE table 56934 extract: residents of Spain by single year of age (0-104 and "105 y más", plus the overlapping aggregates "85 y más" and "100 y más") x sex; the single ages 100 to 104 and "105 y más" are blank up to and including 1 January 2012 in the source, and `exposure_risk/national.py` refuses a date with a blank; rebuilt by `scripts/fetch_ine.py --table single_age` |
 | `cores/cores_consumos_pp.xlsx` | 1996-2026, monthly | CORES consumption of petroleum products in tonnes. The `Gasolinas` and `Gasoleos` sheets carry the automotive subtotals, whose sum is national road fuel, complete monthly from January 1996. Each subtotal is the sum of the product columns before it (biofuels included, checked to one part in a million) and each sheet gives the mass share of biofuel. It measures fuel sold, not distance |
-| `transportes/peaje_trafico_total.xls` | 1990-2026, monthly | Boletín Estadístico Online: average daily intensity and vehicle-kilometres on the whole state toll-motorway network. The `LONGITUD` column records the network length in service, which falls as concessions expire, so the series is a traffic index, never a denominator |
+| `transportes/peaje_trafico_total.xls` | 1990-2026, monthly | Boletín Estadístico Online: average daily intensity and vehicle-kilometres on the whole state toll-motorway network. The `LONGITUD` column records the network length in service, which falls as concessions expire, so the series is a traffic index, never a denominator. Two monthly cells are slips of the workbook: May 2012 repeats June 2012's vehicle-kilometres (1,362.75 million, where length, intensity and days give 1,281), and April 1996's average daily intensity, 17,685, does not fit that month's vehicle-kilometres, which give 15,545, the value the annual row agrees with. No result uses either |
 | `transportes/carreteras_2025.pdf` | 2004-2025, annual | The road-traffic series of the yearbook *Los transportes y las infraestructuras 2025* (tables 1.2.13 to 1.2.17, published by the Dirección General de Carreteras on 4 December 2026; downloaded under its own name). Each edition repeats every year: of the years 2004-2023 it shares with the 2023 edition it replaced, this one revises 2021 alone, without a note saying why (`io_traffic.ROAD_TRAFFIC_REVISIONS`): the total by 1.3%, from 239,946 to 243,041 million vehicle-km (autovías and free motorways 125,971 to 128,712, multi-lane 15,554 to 15,593, conventional 84,859 to 85,173, toll motorways unchanged), and the share of heavy vehicles on conventional roads from 8.7% to 8.4% and on the whole network from 12.2% to 12.3%. Table 1.2.14: vehicle-kilometres and the share of heavy vehicles by type of road (toll motorways; autovías and free motorways; multi-lane; conventional) on the State, regional and provincial interurban networks, parsed by `io_traffic.read_road_traffic`, which requires the four types to add up to the published total to within 5 million vehicle-km (`io_traffic.ROAD_TRAFFIC_SUM_TOLERANCE`): the published 2009 row is 5 million short (249,366 against 249,371) in both editions, and no other year is more than 1 million apart. Comparable from 2008 (new road inventory). Municipal interurban roads, up to a tenth of traffic by the Ministry's estimate, are not included, and 6.3%-8.9% of interurban deaths in the crash microdata (2016-2025) are on roads of municipal, other or unspecified owners, the owner of a numbered Catalan or Basque road being read from its name (`dgt_coding.on_measured_network`) and the 2025 deaths recorded with placeholders left out. The 2025 figures are partly estimated. The regional and provincial networks keep their 2024 lengths (table 1.2.14, note 1), and the 2025 traffic of the administrations that sent no counts is estimated (table 1.2.15): that of the provincial council of Álava and the regions of Andalusia, Aragon, Cantabria, Catalonia and La Rioja is extrapolated with the regions' growth from 2024 to 2025 (note 3), as are the latest counts of three Balearic island councils, Formentera's and Menorca's of 2024 and Mallorca's of 2023 (note 7), and that of other provincial councils is estimated from the growth of the councils that sent counts or from a curve fitted to the counts received (notes 4 and 5) |
 | `transportes/movilia_2006.xls` | 2006 | MOVILIA 2006 daily-mobility tables, of which the code reads residents by province (table 9) and trips by main mode on an average working day and an average weekend day, by province (table 61) and by sex and age (table 64); the mode is "coche o moto", with no driver/passenger split |
 | `transportes/movilia_2007.xls` | 2007 | MOVILIA 2007 long-distance tables, of which the code reads journeys over 50 km by sex, age and main mode (table 13); journeys of drivers and passengers, not kilometres |
@@ -915,12 +936,14 @@ totals are not agreement of the records, and no crash is matched.
 ## Working-day mobility survey (`emef/`)
 
 Public-use microdata of the EMEF (Enquesta de mobilitat en dia feiner), the annual survey of the
-working-day (Monday to Friday, not a public holiday) mobility of residents aged 16 and over in the
-planning area of the ATM of the Barcelona area. Non-residents' trips, weekends and holidays are
-outside its scope, and the trips of people who make eight or more work trips a day (drivers,
-couriers, sales staff) are excluded apart from their journey to work. Every year has a respondent
-file with one row per respondent, those who made no trip on the reference day included, and a trip
-file whose `ID` values all appear in the respondent file.
+working-day (Monday to Friday, not a public holiday) mobility of residents aged 16 and over. The
+editions of 2014-2018 cover the area of the ATM's integrated fare system (STI), extended to the
+Berguedà in 2017 and 2018; those since 2019 cover the province of Barcelona, the ATM's planning
+area. Non-residents' trips, weekends and holidays are outside its scope, and the trips of people who
+make eight or more work trips a day (drivers, couriers, sales staff) are excluded apart from their
+journey to work. Every year has a respondent file with one row per respondent, those who made no
+trip on the reference day included, and a trip file whose `ID` values all appear in the respondent
+file.
 
 | File (downloaded as) | Coverage | Content |
 |---|---|---|

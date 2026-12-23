@@ -5,6 +5,7 @@ import pytest
 
 from dgt_stats import io_tables as tables
 from dgt_stats import vehicles
+from dgt_stats.paths import PROJECT_ROOT, TABLE_CHAPTER_YEARS, tables_raw_path
 
 
 @pytest.fixture(scope="module")
@@ -205,6 +206,52 @@ def test_the_vehicle_columns_add_up_but_for_the_cyclists_of_2024(
     users = tables.read_series_road_users()
     left_in = (users.vehicle_type == "Bicicletas") & (users.population == "drivers")
     assert cyclists(users, "severity", left_in) == [59, 346, 1_994]
+    assert (
+        "too high by exactly the 5, 5 and 13 interurban drivers the series leaves out, as if it "
+        "counted them twice: 69 killed, 356 hospitalised and 2,020 not hospitalised, against 64, "
+        "351 and 2,007 in TABLA 2.2.I."
+    ) in _register()
+
+
+def _register() -> str:
+    text = (PROJECT_ROOT / "docs" / "data_sources.md").read_text(encoding="utf-8")
+    return " ".join(text.split())
+
+
+def test_the_2024_workbook_prints_a_vehicle_column_it_does_not_label() -> None:
+    """TABLA 8.3 of 2024 heads its last column only "43", and its totals include it; 2025's has no
+    such column. docs/data_sources.md gives its counts."""
+
+    def sheet(year: int) -> list[list[str]]:
+        frame = pd.read_excel(tables_raw_path(year), sheet_name="TABLA 8.3", header=None, dtype=str)
+        return frame.fillna("").values.tolist()
+
+    rows = sheet(2024)
+    header = next(row for row in rows if "Turismo" in row)
+    column, total = header.index("43"), header.index("Total")
+    totals = [[int(cell) for cell in row[total:]] for row in rows if row[1] == "Total"]
+    assert all(row[0] == sum(row[1:]) for row in totals)
+    interurban, urban, both = (row[column - total] for row in totals)
+    assert (interurban, urban, both) == (24, 63, 87)
+    assert (
+        f"({both} vehicles: {interurban} on interurban and {urban} on urban roads)" in _register()
+    )
+    assert not any("43" in row for row in sheet(2025)[:3])
+
+
+def test_only_chapter_4_of_2015_to_2018_leaves_the_year_out_of_its_titles() -> None:
+    """What docs/data_sources.md says of the chapter workbooks' titles, which no reader uses."""
+    for year in TABLE_CHAPTER_YEARS:
+        capitals = 2015 <= year <= 2018
+        for chapter in (4, 6):
+            sheets = pd.read_excel(
+                tables_raw_path(year, chapter), sheet_name=None, header=None, nrows=3, dtype=str
+            )
+            for name, frame in sheets.items():
+                title, *rest = [cell for cell in frame.fillna("").to_numpy().ravel() if cell]
+                assert title.isupper() == capitals, (year, name)
+                dated = f"Año {year}".casefold() in " ".join([title, *rest[:1]]).casefold()
+                assert dated == (not capitals or chapter == 6), (year, name)
 
 
 def test_drivers_involved_every_year(drivers_involved) -> None:

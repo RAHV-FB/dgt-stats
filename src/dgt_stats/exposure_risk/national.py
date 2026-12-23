@@ -125,6 +125,9 @@ def single_age_population(year: int = YEAR, reference: str = REFERENCE_DATE) -> 
     # Keep single years and the open "105 y más"; drop the totals and the overlapping
     # aggregates "85 y más" and "100 y más".
     raw = raw[raw.age.str.match(r"^\d+ años?$") | (raw.age == "105 y más años")]
+    # INE leaves the ages from 100 blank up to 1 January 2012; a sum would skip them unseen.
+    if raw.population.isna().any():
+        raise ValueError(f"single-age population: ages without a count at {reference} {year}")
     sexes = {"Hombres": "male", "Mujeres": "female", "Total": "total"}
     out = pd.DataFrame(
         {

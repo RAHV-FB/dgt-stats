@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from dgt_stats import io_exposure, io_microdata, validate
-from dgt_stats.paths import MICRODATA_YEARS, TABLE_YEARS
+from dgt_stats.paths import MICRODATA_YEARS, PROJECT_ROOT, TABLE_YEARS
 
 pytestmark = pytest.mark.skipif(
     not io_microdata.all_years_path().exists(),
@@ -166,6 +166,11 @@ def test_series_road_user_columns_add_up_but_for_the_cyclists_left_out(
         for severity, expected in zip(severities, short, strict=True):
             unit = f"drivers_and_passengers:{severity}:all"
             assert national[(year, unit)] == expected, (year, unit)
+    register = (PROJECT_ROOT / "docs" / "data_sources.md").read_text(encoding="utf-8")
+    assert (
+        "in 2025 by 4 deaths, 25 hospitalised and 143 not hospitalised among drivers and "
+        "passengers, in 2024 by 5, 13 and 61."
+    ) in " ".join(register.split())
 
 
 def test_series_road_user_check_fails_a_gap_the_cyclists_do_not_explain() -> None:

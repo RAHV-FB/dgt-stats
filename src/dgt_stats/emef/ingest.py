@@ -119,11 +119,8 @@ def persons_year(year: int) -> pd.DataFrame:
             ).to_numpy(),
         }
     )
-    if year in v.WORK_TRIPS_COLUMN:
-        work = _code(raw[v.WORK_TRIPS_COLUMN[year]])
-        out["work_trips"] = work.where(out.mobility_professional, 0).astype("Float64")
-    else:
-        out["work_trips"] = pd.array([pd.NA] * len(raw), dtype="Float64")
+    work = _code(raw[v.WORK_TRIPS_COLUMN[year]])
+    out["work_trips"] = work.where(out.mobility_professional, 0).astype("Float64")
     if year in v.CAR_DRIVER_FREQUENCY:
         column, scale = v.CAR_DRIVER_FREQUENCY[year]
         frequency = _code(raw[column])

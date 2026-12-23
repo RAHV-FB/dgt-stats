@@ -338,7 +338,7 @@ def _mix_samples() -> dict[str, pd.Series]:
     groups = list(GROUPS)
     return {
         WORKING_DAY_MIX: frame[frame.drove].groupby("age4").size().reindex(groups, fill_value=0),
-        PROFESSIONAL_MIX: frame[frame.work_trips.fillna(0) > 0]
+        PROFESSIONAL_MIX: frame[exposure.work_trips(frame) > 0]
         .groupby("age4")
         .size()
         .reindex(groups, fill_value=0),

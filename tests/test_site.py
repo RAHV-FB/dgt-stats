@@ -212,6 +212,12 @@ def test_sources_date_the_mobility_survey_by_its_microdata(built: Path) -> None:
     assert years == list(range(years[0], years[-1] + 1))
     text = (built / "sources.html").read_text(encoding="utf-8")
     assert f"Barcelona area, working days, {years[0]}–{years[-1]}" in text
+    # The area is each edition's own (Table 1 of the survey's technical document, which
+    # tests/test_emef.py reads), not the latest one's for them all.
+    assert (
+        "of residents aged 16 and over (of the area of the ATM's integrated fares to 2018, of the "
+        "province of Barcelona since 2019):"
+    ) in text.replace("&#x27;", "'")
 
 
 def test_sources_give_the_census_tables_car_licence_holders_from_2015(built: Path) -> None:

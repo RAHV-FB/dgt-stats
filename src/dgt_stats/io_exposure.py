@@ -56,10 +56,13 @@ KM_VEHICLE_TYPES = (
 
 
 def read_census_year(year: int) -> pd.DataFrame:
-    """One census extract: drivers by province, sex, highest licence class and year of issue.
+    """One census extract: drivers by province, sex, licence class and year.
 
-    ``CLASE_PERMISO`` is the driver's single highest class, so the file sums to the number of
-    licensed drivers, not to the number of permits.
+    Each driver is counted once, under one class, so the file sums to the number of licensed
+    drivers, not to the number of permits. The class (``CLASE_PERMISO``) is not the highest one held
+    and DGT's specification of the file does not say which it is; the year
+    (``DESC_ANTIG_PERMISO``) counts fewer drivers than DGT's tables date by each driver's earliest
+    issue. No result uses either (docs/data_sources.md).
     """
     raw = pd.read_csv(census_raw_path(year), sep="|", dtype=str, encoding="utf-8-sig")
     raw.columns = [column.strip() for column in raw.columns]

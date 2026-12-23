@@ -88,7 +88,8 @@ def extract_single_age(source: Path, target: Path = SINGLE_AGE_TARGET) -> pd.Dat
     frame = frame[frame["Periodo"].str.startswith(tuple(REFERENCES))].copy()
     frame["year"] = frame["Periodo"].str.extract(r"(\d{4})")[0].astype(int)
     frame = frame[frame.year >= FIRST_SINGLE_AGE_YEAR].copy()
-    # INE leaves "105 y más años" blank before 2012; it stays blank (missing) here.
+    # INE leaves the single ages 100 to 104 and "105 y más años" blank up to and including 1 January
+    # 2012, when only "100 y más años" counts those residents; they stay blank (missing) here.
     digits = frame["Total"].str.replace(".", "", regex=False)
     frame["population"] = pd.to_numeric(digits, errors="raise").astype("Int64")
     frame["reference"] = frame["Periodo"].str.extract(r"^(1 de \w+)")[0].map(REFERENCES)
