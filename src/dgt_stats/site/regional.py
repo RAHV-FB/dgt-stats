@@ -759,6 +759,12 @@ def page_catalonia(captions: dict[str, str]) -> str:
         "vehicle and on unlit roads at night</h2>"
     )
     body += (
+        f"<p>On interurban roads {_fmt_pct(f.interurban.share)} of crashes with a death or serious "
+        f"injury were fatal, against {_fmt_pct(f.through.share)} on roads through towns and "
+        f"{_fmt_pct(f.urban.share)} on urban streets (Figure {figure_ref('cat1_fatal_by_road')}). "
+        f"Crashes involving a heavy vehicle were fatal in {_fmt_pct(f.heavy.share)} of cases "
+        f"(Figure {figure_ref('cat3_fatal_by_unit')}), and night crashes on roads without street "
+        f"lighting in {_fmt_pct(f.unlit.share)}.</p>"
         "<p>Each share looks at one circumstance at a time, and the groups overlap: a crash on "
         "an unlit interurban road involving a heavy vehicle belongs to all three, so no share "
         "isolates the part one circumstance plays. The "
@@ -766,52 +772,10 @@ def page_catalonia(captions: dict[str, str]) -> str:
         "how the fatal share changes when one circumstance changes and the other recorded "
         "circumstances are held equal.</p>"
     )
-    road = f.road
-    example = road.example
-    body += (
-        "<p>Roads through towns lay between interurban roads and urban streets, at "
-        f"{_fmt_pct(f.through.share)}. The file also records the type of road, but it codes "
-        f"motorways and dual carriageways as such almost only in {road.coded_period}; in the "
-        "other years it codes nearly every crash on the same roads as a crash on a conventional "
-        "road. The "
-        f"{esc(example.road)} motorway, for example, is coded as a motorway in all "
-        f"{_fmt_int(example.crashes_coded_years)} of its crashes in {road.coded_period} and as a "
-        f"conventional road in {_fmt_int(example.conventional_other_years)} of its "
-        f"{_fmt_int(example.crashes_other_years)} crashes in the other years. The file's road "
-        f"types are therefore compared within {road.coded_period} only "
-        f"(Figure {figure_ref('cat1_fatal_by_road')}).</p>"
-        f"<p>In those years about half of the fatal crashes were on conventional roads "
-        f"({_fmt_int(road.conventional.events)} of {_fmt_int(road.coded_fatal)}), where "
-        f"{_fmt_pct(road.conventional.share)} of serious crashes were fatal (95% interval "
-        f"{_interval(road.conventional.ci_low, road.conventional.ci_high)}), against "
-        f"{_fmt_pct(road.dual.share)} ({_interval(road.dual.ci_low, road.dual.ci_high)}) on dual "
-        "carriageways, a difference these numbers cannot tell from chance. The share was highest "
-        f"on motorways, {_fmt_pct(road.top_road.share)} of {_fmt_int(road.top_road.n)} crashes "
-        f"({_interval(road.top_road.ci_low, road.top_road.ci_high)}), but with so few crashes it "
-        "can be told apart only from the share on urban streets "
-        f"({_fmt_pct(road.street.share)}).</p>"
-        f"<p>DGT's records hold the same crashes from {road.dgt_first} and code motorways and "
-        "dual carriageways in every year. Among the crashes with a death or serious injury within "
-        f"24 hours in those records of {road.dgt_period}, crashes on motorways were more often "
-        "fatal than crashes on conventional roads: "
-        f"{_fmt_pct(road.dgt_motorway.fatal_share)} against "
-        f"{_fmt_pct(road.dgt_motorway.fatal_share_reference)}, "
-        f"{_fmt_dec(road.dgt_motorway.ratio, 2)} times (95% interval "
-        f"{_ratio_interval(road.dgt_motorway)}).</p>"
-        f"<p>On dual carriageways the fatal share was {_fmt_pct(road.dgt_dual.fatal_share)}, but "
-        f"it ran from {_fmt_pct(road.dual_yearly.min())} to {_fmt_pct(road.dual_yearly.max())} "
-        "between years, and allowing for that the data cannot tell it from the conventional "
-        f"roads' share ({_fmt_dec(road.dgt_dual.ratio, 2)} times, "
-        f"{_ratio_interval(road.dgt_dual)}). "
-        f"Counting the {_fmt_int(road.dgt_other)} crashes DGT codes on “other” roads, "
-        f"{_fmt_int(road.dgt_other_most)} of them in {road.dgt_other_year} "
-        '(<a href="data.html#coding-breaks">coding breaks</a>), as on conventional roads changes '
-        "neither this result nor the one for motorways.</p>"
-    )
     body += figure(
         "cat1_fatal_by_road",
         f"Dot chart of the fatal share of crashes with a death or serious injury by zone in "
-        f"{f.period} and by road type in {road.coded_period}, with 95% intervals; interurban "
+        f"{f.period} and by road type in {f.road.coded_period}, with 95% intervals; interurban "
         "roads and motorways have the highest shares and urban streets the lowest",
         captions,
     )
@@ -839,8 +803,8 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"through towns the difference ({_fmt_pct(f.ped_town.share)} against "
         f"{_fmt_pct(f.rest_town.share)}) is within chance.</p>"
         "<p>The 24-hour definition also lowers the fatal share of crashes involving a pedestrian. "
-        "Among the crashes with a death or serious injury within 24 hours in DGT's records for "
-        f"Catalonia in {_dash(f.late_pedestrian.years)}, "
+        "Among the crashes with a death or serious injury within 24 hours in the records of DGT, "
+        f"Spain's traffic authority, for Catalonia in {_dash(f.late_pedestrian.years)}, "
         f"{_fmt_pct(f.late_pedestrian.fatal_share_24h)} of "
         "crashes in which a pedestrian was struck were fatal within 24 hours against "
         f"{_fmt_pct(f.late_other.fatal_share_24h)} of the others, and within 30 days "
@@ -876,6 +840,48 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"({_fmt_pct(f.top_type.share)}). Away from a junction {_fmt_pct(f.between.share)} of "
         f"crashes were fatal, inside one {_fmt_pct(f.inside.share)}. Every share, with its count "
         f"and interval, is in the {notes}.</p>"
+    )
+    road = f.road
+    example = road.example
+    body += (
+        '<h3 id="road-types">On motorways serious crashes were more often fatal than on '
+        "conventional roads</h3>"
+        f"<p>DGT's records hold the same crashes from {road.dgt_first} and code motorways and "
+        "dual carriageways in every year. Among the crashes with a death or serious injury within "
+        f"24 hours in those records of {road.dgt_period}, crashes on motorways were more often "
+        "fatal than crashes on conventional roads: "
+        f"{_fmt_pct(road.dgt_motorway.fatal_share)} against "
+        f"{_fmt_pct(road.dgt_motorway.fatal_share_reference)}, "
+        f"{_fmt_dec(road.dgt_motorway.ratio, 2)} times (95% interval "
+        f"{_ratio_interval(road.dgt_motorway)}).</p>"
+        f"<p>On dual carriageways the fatal share was {_fmt_pct(road.dgt_dual.fatal_share)}, but "
+        f"it ran from {_fmt_pct(road.dual_yearly.min())} to {_fmt_pct(road.dual_yearly.max())} "
+        "between years, and allowing for that the data cannot tell it from the conventional "
+        f"roads' share ({_fmt_dec(road.dgt_dual.ratio, 2)} times, "
+        f"{_ratio_interval(road.dgt_dual)}). "
+        f"Counting the {_fmt_int(road.dgt_other)} crashes DGT codes on “other” roads, "
+        f"{_fmt_int(road.dgt_other_most)} of them in {road.dgt_other_year} "
+        '(<a href="data.html#coding-breaks">coding breaks</a>), as on conventional roads changes '
+        "neither this result nor the one for motorways.</p>"
+        "<p>The Catalan file itself codes motorways and dual carriageways as such almost only in "
+        f"{road.coded_period}; in the other years it codes nearly every crash on the same roads "
+        f"as a crash on a conventional road. The {esc(example.road)} motorway, for example, is "
+        f"coded as a motorway in all {_fmt_int(example.crashes_coded_years)} of its crashes in "
+        f"{road.coded_period} and as a conventional road in "
+        f"{_fmt_int(example.conventional_other_years)} of its "
+        f"{_fmt_int(example.crashes_other_years)} crashes in the other years. The file's road "
+        f"types are therefore compared within {road.coded_period} only "
+        f"(Figure {figure_ref('cat1_fatal_by_road')}).</p>"
+        f"<p>In those years about half of the fatal crashes were on conventional roads "
+        f"({_fmt_int(road.conventional.events)} of {_fmt_int(road.coded_fatal)}), where "
+        f"{_fmt_pct(road.conventional.share)} of serious crashes were fatal (95% interval "
+        f"{_interval(road.conventional.ci_low, road.conventional.ci_high)}), against "
+        f"{_fmt_pct(road.dual.share)} ({_interval(road.dual.ci_low, road.dual.ci_high)}) on dual "
+        "carriageways, a difference these numbers cannot tell from chance. The share was highest "
+        f"on motorways, {_fmt_pct(road.top_road.share)} of {_fmt_int(road.top_road.n)} crashes "
+        f"({_interval(road.top_road.ci_low, road.top_road.ci_high)}), but with so few crashes it "
+        "can be told apart only from the share on urban streets "
+        f"({_fmt_pct(road.street.share)}).</p>"
     )
 
     body += (
@@ -1620,19 +1626,12 @@ def page_barcelona(captions: dict[str, str]) -> str:
     body += (
         '<h2 id="road-users">Pedestrians were '
         f"{'among the road users' if len(tied_users) else 'the road users'} "
-        "most often seriously hurt, and people aged 75 and over were the age group most often "
-        "so</h2>"
-    )
-    body += figure(
-        "bcn1_severity_by_road_user",
-        "Dot chart of the share of people seriously or fatally injured, by road user, with 95% "
-        "intervals; pedestrians "
-        f"{'are among the highest' if len(tied_users) else 'have the highest share'}",
-        captions,
+        "most often seriously hurt</h2>"
     )
     users_ranking = (
         f"Among road users, the share is highest for pedestrians: {_fmt_pct(pedestrian.share)} "
-        f"(95% interval {_interval(pedestrian.ci_low, pedestrian.ci_high)})."
+        f"(95% interval {_interval(pedestrian.ci_low, pedestrian.ci_high)}; Figure "
+        f"{figure_ref('bcn1_severity_by_road_user')})."
     )
     if len(tied_users):
         next_users = [
@@ -1655,13 +1654,26 @@ def page_barcelona(captions: dict[str, str]) -> str:
         )
     else:
         riders_text = ", but none of them can be told apart from that of motorcyclists"
-    sex_ratio, sex_low, sex_high = (_fmt_dec(value, 2) for value in f.sex_ratio)
     body += (
         f"<p>{users_ranking} The shares for {_join(f.rider_shares)} are higher than that of car "
         f"drivers{riders_text}.</p>"
-        "<p>By age, the share is highest among people aged 75 and over "
-        f"({_fmt_pct(f.oldest.share)}); in every younger age band it lies between "
-        f"{_fmt_pct(f.younger.share.min())} and {_fmt_pct(f.younger.share.max())}. The shares "
+    )
+    body += figure(
+        "bcn1_severity_by_road_user",
+        "Dot chart of the share of people seriously or fatally injured, by road user, with 95% "
+        "intervals; pedestrians "
+        f"{'are among the highest' if len(tied_users) else 'have the highest share'}",
+        captions,
+    )
+    sex_ratio, sex_low, sex_high = (_fmt_dec(value, 2) for value in f.sex_ratio)
+    body += (
+        '<h2 id="age">People aged 75 and over were the age group most often seriously hurt</h2>'
+        f"<p>Of the people aged 75 and over in these crashes, {_fmt_pct(f.oldest.share)} were "
+        "seriously injured or killed (95% interval "
+        f"{_interval(f.oldest.ci_low, f.oldest.ci_high)}); in every younger age band the share "
+        "lies between "
+        f"{_fmt_pct(f.younger.share.min())} and {_fmt_pct(f.younger.share.max())} (Figure "
+        f"{figure_ref('bcn2_severity_by_age')}). The shares "
         f"for women ({_fmt_pct(f.female.share)}) and men ({_fmt_pct(f.male.share)}) cannot be "
         f"told apart: their ratio is {sex_ratio} (95% interval {sex_low}–{sex_high}).</p>"
     )
@@ -1682,7 +1694,8 @@ def page_barcelona(captions: dict[str, str]) -> str:
     ranking = (
         f"Among crash types with at least {MIN_N} crashes, the share is highest when a "
         f"pedestrian was struck: {_fmt_pct(struck.share)} (95% interval "
-        f"{_interval(struck.ci_low, struck.ci_high)})."
+        f"{_interval(struck.ci_low, struck.ci_high)}; Figure "
+        f"{figure_ref('bcn4_crash_severity_by_type')})."
     )
     if len(tied):
         next_types = [
@@ -1758,7 +1771,8 @@ def page_barcelona(captions: dict[str, str]) -> str:
     d = _barcelona_dgt_facts()
     body += limitation(
         "The records cover one year in one city, so they show no change over time, and they "
-        "share no identifier with the Catalan file or DGT's records. Over the year DGT's "
+        "share no identifier with the Catalan file or the records of DGT, Spain's traffic "
+        "authority. Over the year DGT's "
         f"records of the city hold {_fmt_int(d.total.dgt_crashes_with_victim_24h)} crashes "
         f"with a victim within 24 hours against the force's "
         f"{_fmt_int(d.total.gu_crashes_with_victim)}, but "

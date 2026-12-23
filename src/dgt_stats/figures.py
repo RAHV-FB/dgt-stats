@@ -675,16 +675,20 @@ def _severity_figures(figures_dir: Path, captions: dict[str, str]) -> None:
             [f"most “{held[0].level}” crashes are {records[held[0].regime]}"]
             + [f"most “{row.level}” ones {records[row.regime]}" for row in held[1:]]
         )
-        + ": without them, "
-        + _join_words([f"{row.odds_ratio_without:.2f}" for row in held])
+        + ": without those records "
+        + (
+            f"the odds ratio is {held[0].odds_ratio_without:.2f}"
+            if len(held) == 1
+            else f"the {_number_word(len(held))} odds ratios are "
+            + _join_words([f"{row.odds_ratio_without:.2f}" for row in held])
+        )
         if held
         else ""
     )
     captions["s1_forest_fatal"] = _caption(
         "Odds ratios of a death in injury crashes (year-adjusted logistic regression), "
         f"against reference levels (hollow), with 95% intervals{reliable}, Spain, "
-        f"{years.min()}–{years.max()}; zone and road type describe a location only together; "
-        "the location table reads each on its own crashes"
+        f"{years.min()}–{years.max()}; read zone and road type together in the location table"
         + note
         + ("; missing values fitted, not drawn" if len(nuisance) else "")
         + unread_note

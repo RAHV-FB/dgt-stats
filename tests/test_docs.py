@@ -1896,7 +1896,7 @@ def test_the_severity_note_gives_the_choices_made_on_data() -> None:
     collisions = additive.loc[("urban", False, "two or more")]
     withs, withouts = "share_with_heavy_vehicle", "share_without_heavy_vehicle"
     says(
-        "{}% of crashes with a lorry or bus were fatal against {}% without one, while in crashes "
+        "{}% of crashes with a truck or bus were fatal against {}% without one, while in crashes "
         "of two or more vehicles with no such road user the shares were {}% ({}-{}%) and {}% "
         "({}-{}%), a difference within chance",
         *(100 * riders[[withs, withouts]]),
@@ -2209,7 +2209,7 @@ def test_the_severity_note_gives_the_calibration_on_later_years() -> None:
     barcelona_roads = f"{CELL}Barcelona|interurban"
     share, interval = ["mean_predicted", "prevalence"], ["observed_low", "observed_high"]
     says(
-        "on interurban roads in Barcelona it lies just inside the upper end of its interval ({}% "
+        "on interurban roads in Barcelona it lies inside its interval, at the upper end ({}% "
         "against {}-{}%)",
         *(100 * cells.loc[barcelona_roads, [share[0], *interval]]),
     )

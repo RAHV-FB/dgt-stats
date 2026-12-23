@@ -438,6 +438,39 @@ def test_the_severity_sections_word_ratios_as_associations() -> None:
     assert "does not beat" not in section and "except on roads through towns" not in section
 
 
+def test_the_answers_on_who_and_which_name_a_higher_share_not_a_majority() -> None:
+    """Section 9 asks which severe crashes were fatal and section 10 who is seriously hurt. Each
+    answer names what goes with a higher share: most crashes with a heavy vehicle were not fatal,
+    and most people seriously hurt were not 75 or older."""
+    catalonia = pd.read_csv(TABLES_DIR / "cat_fatal_share.csv").set_index(["dimension", "label"])
+    named = [
+        ("zone", "interurban road"),
+        ("unit type involved", "heavy vehicle"),
+        ("crash subtype", "head-on collision"),
+    ]
+    assert (catalonia.loc[named].share < 0.5).all()
+    section = _section_text(9)
+    assert (
+        "More often those on interurban roads, those involving a heavy vehicle and head-on "
+        "collisions." in section
+    )
+    assert "Those on interurban roads, involving" not in section
+    assert (
+        "Main limit: the model was tested only within Catalonia; no other source records all its "
+        "inputs, and its 24-hour fatal crashes are, in DGT's records, " in section
+    )
+    people = pd.read_csv(TABLES_DIR / "bcn_person_severity_share.csv")
+    people = people.set_index(["dimension", "level"])
+    hurt = people.loc["age band"].events
+    assert hurt["75+"] < hurt.sum() / 5
+    section = _section_text(10)
+    assert (
+        "More often pedestrians, motorcyclists and people aged 75 and over than others in a crash."
+        in section
+    )
+    assert "Pedestrians, motorcyclists and the oldest" not in section
+
+
 def test_the_data_section_gives_the_years_of_the_checks_and_the_two_police_counts() -> None:
     from dgt_stats import validate
     from dgt_stats.site import components, regional

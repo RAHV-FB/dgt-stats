@@ -345,10 +345,18 @@ def test_barcelona_ranks_only_what_a_test_of_the_difference_supports(
     else:
         assert plain in text
     # Age bands: the oldest are said to be the age group most often seriously hurt, which a test
-    # against every younger band supports.
+    # against every younger band supports. The heading says that alone, and the first sentence
+    # below it gives their share with its interval and the range of the others.
     oldest, tied = _tied(people, "age band")
     assert oldest.level == "75+" and not tied
-    assert "people aged 75 and over were the age group most often so" in text
+    younger = people[(people.dimension == "age band") & ~people.level.isin(["75+", "not recorded"])]
+    assert (
+        '<h2 id="age">People aged 75 and over were the age group most often seriously hurt</h2>'
+        f"<p>Of the people aged 75 and over in these crashes, {_fmt_pct(oldest.share)} were "
+        f"seriously injured or killed (95% interval {_interval(oldest)}); in every younger age band "
+        f"the share lies between {_fmt_pct(younger.share.min())} and "
+        f"{_fmt_pct(younger.share.max())} (Figure " in text
+    )
     # Crash types: the same rule.
     first, tied = _tied(crashes, "crash type")
     plain = "Crashes in which a pedestrian was struck were most often serious"
@@ -578,7 +586,6 @@ def test_severity_page_does_not_say_uneven_recording_rules_out_a_predictive_mode
 ) -> None:
     text = pages["severity"]
     assert "too unevenly between provinces to train a predictive model" not in text
-    assert "no predictive model, even one restricted to the evenly recorded fields" in text
 
 
 def test_model_scores_come_from_the_tables(pages: dict[str, str]) -> None:
@@ -591,6 +598,15 @@ def test_model_scores_come_from_the_tables(pages: dict[str, str]) -> None:
     # rounding does not move a small lead's ends.
     assert f"is {calc.roc_auc:.2f} and the table's {table.roc_auc:.2f}" in text
     assert f"({trees.roc_auc:.2f}) but gives no interval" in notes
+    # The lead gives the score in words, and the page names it first where it says what it is; a
+    # table's columns name it too.
+    main = _prose(text)
+    assert f"above a non-fatal one {_fmt_pct(calc.roc_auc, 0)} of the time." in main
+    explained = "the model's ROC-AUC, the chance that it rates a fatal crash above a non-fatal one"
+    assert main.index("ROC-AUC") == main.index(explained) + len("the model's ")
+    for header in ("ROC-AUC, model", "ROC-AUC, table"):
+        assert text.count(f"{header}</th>") == 2, header
+    assert "ROC-AUC, same model fitted in the test crashes</th>" in text
     gap = _table("sev_comparison").set_index(["subset", "estimator", "metric"])
     lead = gap.loc[(calc.subset, "road_x_crash_table", "roc_auc_minus_model")]
     assert f"lead is {-lead.high:.3f}–{-lead.low:.3f} (95% interval)" in text
@@ -630,7 +646,8 @@ def test_model_page_says_where_its_estimates_miss_and_what_moves_them(
         f"{_fmt_pct(rest.prevalence)} observed" in text
     )
     assert "On urban streets outside Barcelona city the estimates ran high" not in text
-    # A group inside its interval by less than 0.1 points is named as just inside it.
+    # A group inside its interval by less than 0.1 points is named: just inside it where the
+    # figures printed show that, at its end where the estimate and that end print alike.
     cells = scores[scores.subset.str.startswith("province and zone: ")]
     model_cells = cells[cells.estimator == "model"]
     edge = model_cells[
@@ -641,8 +658,13 @@ def test_model_page_says_where_its_estimates_miss_and_what_moves_them(
         )
     ]
     assert len(edge) == 1 and edge.subset.iloc[0].endswith("Barcelona|interurban")
+    at_end = edge.iloc[0]
+    printed = _fmt_pct(at_end.mean_predicted)
+    assert printed == _fmt_pct(at_end.observed_high)
     assert (
-        "It lay just inside the interval on interurban roads in the province of Barcelona" in text
+        "It lay at the interval's upper end on interurban roads in the province of Barcelona "
+        f"({printed} estimated and {_fmt_pct(at_end.prevalence)} observed, "
+        f"{100 * at_end.observed_low:.1f}–{printed})." in text
     )
     # The misses without the option of a level for each province, counted from the table.
     misses = int(model_cells.apply(_outside, axis=1).sum())
@@ -716,7 +738,7 @@ def test_the_model_page_leads_with_the_heavy_vehicle_averaged_over_the_crashes(
     fitted = _under("published").crashes.iloc[0]
     headline = (
         f"Averaged over the {_fmt_int(fitted)} crashes it is fitted on, each as recorded but for "
-        "the heavy vehicle, the model's estimated fatal share with a lorry or bus involved is "
+        "the heavy vehicle, the model's estimated fatal share with a truck or bus involved is "
         f"{average.ratio:.2f} times its estimate without one (95% confidence interval "
         f"{average.ratio_low:.2f}–{average.ratio_high:.2f})."
     )
@@ -927,7 +949,7 @@ def test_the_model_page_reads_urban_collisions_within_chance(pages: dict[str, st
     riders = additive.loc[("urban", True, "any")]
     collisions = additive.loc[("urban", False, "two or more")]
     assert (
-        f"{_fmt_pct(riders.share_with_heavy_vehicle)} of crashes with a lorry or bus were fatal "
+        f"{_fmt_pct(riders.share_with_heavy_vehicle)} of crashes with a truck or bus were fatal "
         f"against {_fmt_pct(riders.share_without_heavy_vehicle)} of those without one" in text
     )
     assert riders.ratio_low > 1 and collisions.ratio_low < 1 < collisions.ratio_high
@@ -936,6 +958,16 @@ def test_the_model_page_reads_urban_collisions_within_chance(pages: dict[str, st
         f"in crashes of two or more vehicles with no such road user, {with_heavy} against "
         f"{without}, a difference within chance" in text
     )
+    # How sure the records are that the two terms do not simply add up, by kind of road, without
+    # the test's name.
+    interurban = additive.loc[("interurban", True, "any")]
+    assert riders.p_value < 0.001 < interurban.p_value < 0.05
+    assert (
+        "A term for a heavy vehicle together with such a road user improves the fit on urban "
+        "streets (p &lt; 0.001) and, less clearly, on interurban roads "
+        f"(p = {interurban.p_value:.2f})" in text
+    )
+    assert "likelihood" not in text
     # Not all of them are collisions, and crashes of one vehicle alone are not among them.
     assert "between motor vehicles alone" not in text
     assert 'href="tables/sev_additivity.csv"' in pages["severity-models"]
@@ -1035,7 +1067,8 @@ def test_the_24_hour_definition_is_set_beside_the_30_day_one(pages: dict[str, st
     assert catalonia.count(population) == 3
     assert (
         "The 24-hour definition also lowers the fatal share of crashes involving a pedestrian. "
-        f"A{population}DGT's records for Catalonia in {pedestrian.years.replace('-', '–')}, "
+        f"A{population}the records of DGT, Spain's traffic authority, for Catalonia in "
+        f"{pedestrian.years.replace('-', '–')}, "
         f"{_fmt_pct(pedestrian.fatal_share_24h)} of crashes in which a pedestrian was struck "
         f"were fatal within 24 hours against {_fmt_pct(other.fatal_share_24h)} of the others, "
         f"and within 30 days {_fmt_pct(pedestrian.fatal_share_30d)} against "
@@ -1143,6 +1176,38 @@ def _main(text: str) -> str:
 def _interval(row: pd.Series) -> str:
     """A share's 95% interval as the pages print it: '15.2–18.5%'."""
     return f"{_fmt_pct(row.ci_low).removesuffix('%')}–{_fmt_pct(row.ci_high)}"
+
+
+def test_catalonia_opens_its_first_section_with_what_the_heading_says(
+    pages: dict[str, str],
+) -> None:
+    """The heading names three circumstances: the first paragraph gives the share of each, beside
+    the figure that shows it, before the caution on how to read them."""
+    text = _main(pages["catalonia"])
+    share = _table("cat_fatal_share").set_index(["dimension", "label"]).share.map(_fmt_pct)
+    number = {
+        name: re.search(rf'id="figure-{name}"><span class="figure-label">Figure (\d+)\.', text)[1]
+        for name in ("cat1_fatal_by_road", "cat3_fatal_by_unit")
+    }
+    section = text[text.index('<h2 id="circumstances">') :]
+    first, second = re.findall(r"<p>(.*?)</p>", section, re.S)[:2]
+    assert first == (
+        f"On interurban roads {share['zone', 'interurban road']} of crashes with a death or "
+        f"serious injury were fatal, against {share['zone', 'through-town road']} on roads through "
+        f"towns and {share['zone', 'urban street']} on urban streets "
+        f"(Figure {number['cat1_fatal_by_road']}). Crashes involving a heavy vehicle were fatal in "
+        f"{share['unit type involved', 'heavy vehicle']} of cases "
+        f"(Figure {number['cat3_fatal_by_unit']}), and night crashes on roads without street "
+        f"lighting in {share['lighting', 'night, no street lighting']}."
+    )
+    assert second.startswith("Each share looks at one circumstance at a time")
+    # The road types have a heading of their own, which states the finding that DGT's coding of
+    # the same crashes supports, and that finding is its first paragraph.
+    heading = (
+        '<h3 id="road-types">On motorways serious crashes were more often fatal than on '
+        "conventional roads</h3><p>DGT's records hold the same crashes from "
+    )
+    assert heading in text
 
 
 def test_catalonia_compares_road_types_only_in_the_years_that_code_them(

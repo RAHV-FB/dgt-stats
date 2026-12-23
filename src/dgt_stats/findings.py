@@ -25,6 +25,7 @@ import pandas as pd
 
 from dgt_stats import io_traffic, validate
 from dgt_stats.exposure_risk import national as national_rates
+from dgt_stats.metrics import wilson
 from dgt_stats.paths import PROJECT_ROOT
 from dgt_stats.site import (
     drivers,
@@ -756,10 +757,11 @@ def _catalonia() -> list[str]:
     return _section(
         9,
         "Which severe crashes in Catalonia were fatal?",
-        "Those on interurban roads, involving heavy vehicles and in head-on collisions.",
+        "More often those on interurban roads, those involving a heavy vehicle and head-on "
+        "collisions.",
         claims,
-        "the model was tested only within Catalonia; its inputs are recorded in no other "
-        "source, and its 24-hour fatal crashes are, in DGT's records, "
+        "the model was tested only within Catalonia; no other source records all its inputs, and "
+        "its 24-hour fatal crashes are, in DGT's records, "
         f"{_fmt_pct(m.late_street.share_fatal_within_24h, 0)} of the crashes with a death within "
         f"30 days on urban streets and {_fmt_pct(m.late_pedestrian.share_fatal_within_24h, 0)} "
         "of those in which a pedestrian was struck, against "
@@ -770,6 +772,25 @@ def _catalonia() -> list[str]:
 # ----------------------------------------------------------------------------- 9. Barcelona
 def _barcelona() -> list[str]:
     b = regional._barcelona_facts()
+    # The answer compares each of three groups with everyone else in the crashes: the 95% interval
+    # of the group's share lies above that of the others'.
+    apart = []
+    for dimension, level in (
+        ("road user", "pedestrian"),
+        ("road user", "motorcycle driver"),
+        ("age band", "75+"),
+    ):
+        rows = b.people[b.people.dimension == dimension].set_index("level")
+        others = rows.drop(index=level)
+        _, others_high = wilson(int(others.events.sum()), int(others.n.sum()))
+        apart.append(float(rows.ci_low[level]) > others_high)
+    _require(
+        "barcelona",
+        {
+            "pedestrians, motorcyclists and people aged 75 and over are each more often seriously "
+            "hurt than everyone else in the crashes": all(apart)
+        },
+    )
     # Every claim of this section is one of the page's, whose checks stop the build first: "the
     # person shares leave out only people with no recorded outcome and natural deaths",
     # "pedestrians are more often seriously hurt than car drivers", "motorcyclists are more often
@@ -795,7 +816,7 @@ def _barcelona() -> list[str]:
     return _section(
         10,
         f"Who is seriously hurt in Barcelona's crashes ({b.year})?",
-        "Pedestrians, motorcyclists and the oldest.",
+        "More often pedestrians, motorcyclists and people aged 75 and over than others in a crash.",
         claims,
         "one year of the crashes the city police attended, as shares, not rates per trip or km.",
     )

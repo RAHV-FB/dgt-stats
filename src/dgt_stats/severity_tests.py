@@ -9,9 +9,10 @@ no intercept of its own to learn, so those tests use the specification without p
 intercepts. The test of Barcelona city keeps the published design with province intercepts, a
 choice made on the last two years of all the crashes, the city's included.
 
-No test uses another source: no other file records the model's inputs (DGT's records lack the
-road's owning network and the posted limit, and their road-type coding disagrees with the Catalan
-file's on the same crashes). The rolling-origin evaluation over 2016-2023 is
+No test uses another source: no other file records all the model's inputs. DGT's records lack the
+posted limit and the kinds of vehicle involved, they give most interurban crashes in Catalonia a
+road owned by a municipality or by an owner coded as other, and their road type disagrees with the
+Catalan file's on the same crashes. The rolling-origin evaluation over 2016-2023 is
 :func:`severity_model.nested_rolling`.
 """
 

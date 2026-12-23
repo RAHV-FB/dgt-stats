@@ -49,7 +49,7 @@ ANCHORS = {
     "factors": {"road-types", "recorded-factors", "trends", "series-that-break"},
     "severity": {"type-and-location", "wet-roads-and-junctions", "what-the-records-show"},
     "catalonia": {"circumstances", "speed-limits", "frequency"},
-    "barcelona": {"road-users", "serious-injury-by-type-of-crash", "causes"},
+    "barcelona": {"road-users", "age", "serious-injury-by-type-of-crash", "causes"},
     "severity-models": {"heavy-vehicles", "ranking", "later-years", "tested-within-catalonia"},
     "driver-risk": set(),
     "crash-explorer": set(),
