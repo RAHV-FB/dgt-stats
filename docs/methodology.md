@@ -72,11 +72,12 @@ population, CORES fuel and Ministry traffic files are read from `data/raw/` wher
 other scripts write the result tables. `microdata.py` builds the Catalan and Barcelona layers. The
 site reads the committed result tables and figures, and a few tracked raw files for coverage years,
 file dates and code labels (the manifest, DGT's dictionary, the INE population files and the
-toll-motorway series). Every table a page links is offered as a CSV file, and the site's downloads
-page says what each of its columns holds, with its unit, its death window and the kind of each
-interval, and on what terms it may be reused (`src/dgt_stats/dictionary.py`); the site build stops
-if a linked table or column is not described there, or if a page shows a figure without linking the
-tables it is drawn from.
+toll-motorway series). Every table a page or a tool takes its numbers from is offered as a CSV
+file, and the site's downloads page says what each of its columns holds, with its unit, its death
+window and the kind of each interval, and on what terms it may be reused
+(`src/dgt_stats/dictionary.py`); the site build stops if a page or a tool reads a table that no page
+links, if a linked table or column is not described there, or if a page shows a figure without
+linking the tables it is drawn from.
 
 ## Reconciliation with DGT's published totals
 
@@ -165,7 +166,7 @@ Every rate names its denominator and what it misses.
   so deaths per tonne are a proxy rate and are labelled so. Deaths per tonne can also move with
   the mix of vehicles, not only with risk: in Spain, dearer fuel has gone with fewer car crashes
   and more motorcycle crashes, consistent with, but not proof of, a shift from cars to motorcycles
-  ([Moreno González and Labeaga, 2026](https://doi.org/10.1016/j.aap.2026.108895), who observed
+  ([Moreno-González and Labeaga, 2027](https://doi.org/10.1016/j.aap.2026.108895), who observed
   counts of crashes, not kilometres).
 - **Measured kilometres** (Ministerio de Transportes): vehicle-kilometres on the state, regional
   and provincial interurban networks only. Urban streets and some interurban roads are outside
@@ -604,7 +605,7 @@ versions in `requirements.lock`, compiled with hashes from `pyproject.toml`.
   kilometre also take distance as the measure of exposure; time behind the wheel is an alternative,
   and in one insurer's telematics records models of at-fault crash frequency performed better with
   it than with distance when detailed location data, such as the share of urban driving, were not
-  available ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).
+  available ([Guillen et al., 2026](https://doi.org/10.1111/risa.70423)).
 - The regional crash records have no measure of travel. The Catalan file holds only serious crashes.
 - No record is linked across sources.
 

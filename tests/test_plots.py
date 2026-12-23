@@ -730,6 +730,24 @@ def test_build_all_writes_every_registered_figure(tmp_path: Path) -> None:
         assert width < figures.svg_width(tmp_path / f"{name}.svg"), name
     saved = json.loads((tmp_path / "captions.json").read_text(encoding="utf-8"))
     assert saved == captions
+    # A figure drawn from a table that rests on CORES's data ends its caption with the notice
+    # CORES's terms require and the date the workbook states, and names CORES among its sources;
+    # no other caption carries it.
+    from dgt_stats import dictionary, io_traffic, labels
+
+    notice = f" {io_traffic.cores_notice()}."
+    for name, caption in captions.items():
+        from_cores = any(
+            "cores" in dictionary.TABLES[table].sources for table in dictionary.FIGURE_TABLES[name]
+        )
+        assert caption.endswith(notice) == from_cores, name
+        assert (figures.FUEL_SOURCE in caption) == from_cores, name
+    assert sum(caption.endswith(notice) for caption in captions.values()) >= 6
+    # The Catalan charts cite the crash file in the form its licence requires.
+    catalan = {name for name in captions if name.startswith(("cat", "sev"))}
+    assert {"cat1_fatal_by_road", "sev2_held_out"} <= catalan
+    for name in catalan:
+        assert f"Source: {labels.SCT_CITATION}, " in captions[name], name
     # n is counted from the frame each figure draws and says what it counts.
     n_speed = int(frames["speed_severity_pooled"].speed_crashes.sum())
     assert captions["f1_speed_severity"].endswith(

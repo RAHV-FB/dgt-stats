@@ -14,23 +14,23 @@ Barcelona 2025,crash,serious or fatal injury,crash type,rear-end collision,1908,
 Barcelona 2025,crash,serious or fatal injury,crash type,run-off-road with collision,13,1,run-off-road with collision,0.0769231,0.0137101,0.333145,True
 Barcelona 2025,crash,serious or fatal injury,crash type,run-off-road with overturn,4,0,run-off-road with overturn,0,0,0.4899,True
 Barcelona 2025,crash,serious or fatal injury,crash type,side collision,1826,44,side collision,0.0240964,0.0179985,0.0321925,False
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,,3,0,,0,0,0.561506,True
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Abast,1672,2,Abast,0.00119617,0.000328088,0.00435111,False
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Abast multiple,193,0,Abast multiple,0,0,0.0195162,False
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,blank,3,0,not recorded,0,0,0.561506,True
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Abast,1672,2,rear-end collision,0.00119617,0.000328088,0.00435111,False
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Abast multiple,193,0,multiple rear-end collision,0,0,0.0195162,False
 Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Altres,160,0,other,0,0,0.023447,False
 Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Atropellament,885,65,pedestrian struck,0.0734463,0.0580411,0.0925387,False
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Bolcada (més de dues rodes),8,0,Bolcada (més de dues rodes),0,0,0.324416,True
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Caiguda (dues rodes),472,14,Caiguda (dues rodes),0.029661,0.017749,0.0491673,False
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Caiguda interior vehicle,402,23,Caiguda interior vehicle,0.0572139,0.0384236,0.0843869,False
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Col.lisió frontal,147,9,Col.lisió frontal,0.0612245,0.0325411,0.112257,False
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Col.lisió fronto-lateral,1235,56,Col.lisió fronto-lateral,0.0453441,0.0350826,0.0584254,False
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Col.lisió lateral,1826,44,Col.lisió lateral,0.0240964,0.0179985,0.0321925,False
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Encalç,43,26,rear-end collision,0.604651,0.455788,0.736349,False
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Bolcada (més de dues rodes),8,0,overturn (more than two wheels),0,0,0.324416,True
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Caiguda (dues rodes),472,14,fall (two-wheeler),0.029661,0.017749,0.0491673,False
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Caiguda interior vehicle,402,23,fall inside a vehicle,0.0572139,0.0384236,0.0843869,False
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Col.lisió frontal,147,9,head-on collision,0.0612245,0.0325411,0.112257,False
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Col.lisió fronto-lateral,1235,56,front-side collision,0.0453441,0.0350826,0.0584254,False
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Col.lisió lateral,1826,44,side collision,0.0240964,0.0179985,0.0321925,False
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Encalç,43,26,rear collision while catching up,0.604651,0.455788,0.736349,False
 Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Resta sortides de via,2,2,other run-off-road,1,0.342372,1,True
 Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Sortida de via amb bolcada,4,0,run-off-road with overturn,0,0,0.4899,True
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Sortida de via amb xoc o col.lisió,13,1,Sortida de via amb xoc o col.lisió,0.0769231,0.0137101,0.333145,True
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Xoc amb animal a la calçada,12,0,hit an animal,0,0,0.242501,True
-Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Xoc contra element estàtic,664,10,Xoc contra element estàtic,0.0150602,0.00820054,0.0274989,False
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Sortida de via amb xoc o col.lisió,13,1,run-off-road with collision,0.0769231,0.0137101,0.333145,True
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Xoc amb animal a la calçada,12,0,collision with an animal,0,0,0.242501,True
+Barcelona 2025,crash,serious or fatal injury,crash-type code as recorded,Xoc contra element estàtic,664,10,collision with a fixed object,0.0150602,0.00820054,0.0274989,False
 Barcelona 2025,crash,serious or fatal injury,district,Ciutat Vella,398,7,Ciutat Vella,0.0175879,0.00854503,0.0358545,False
 Barcelona 2025,crash,serious or fatal injury,district,Eixample,1925,73,Eixample,0.0379221,0.0302685,0.0474162,False
 Barcelona 2025,crash,serious or fatal injury,district,Gràcia,417,13,Gràcia,0.0311751,0.0183076,0.0526017,False
@@ -66,11 +66,11 @@ Barcelona 2025,crash,serious or fatal injury,pedestrian cause,disobeying the tra
 Barcelona 2025,crash,serious or fatal injury,pedestrian cause,none recorded,7220,213,none recorded,0.0295014,0.0258415,0.0336616,False
 Barcelona 2025,crash,serious or fatal injury,pedestrian cause,other,115,7,other,0.0608696,0.0297947,0.120335,False
 Barcelona 2025,crash,serious or fatal injury,pedestrian cause,walking on the carriageway,53,4,walking on the carriageway,0.0754717,0.0297391,0.178587,False
-Barcelona 2025,crash,serious or fatal injury,rear-end code by vehicles involved,"Abast multiple, 3 or more vehicles",193,0,"Abast multiple, 3 or more vehicles",0,0,0.0195162,False
-Barcelona 2025,crash,serious or fatal injury,rear-end code by vehicles involved,"Abast, 1 or 2 vehicles",1577,2,"Abast, 1 or 2 vehicles",0.00126823,0.000347856,0.00461254,False
-Barcelona 2025,crash,serious or fatal injury,rear-end code by vehicles involved,"Abast, 3 or more vehicles",95,0,"Abast, 3 or more vehicles",0,0,0.0388662,False
-Barcelona 2025,crash,serious or fatal injury,rear-end code by vehicles involved,"Encalç, 1 or 2 vehicles",36,22,"Encalç, 1 or 2 vehicles",0.611111,0.448642,0.752153,False
-Barcelona 2025,crash,serious or fatal injury,rear-end code by vehicles involved,"Encalç, 3 or more vehicles",7,4,"Encalç, 3 or more vehicles",0.571429,0.250454,0.841783,True
+Barcelona 2025,crash,serious or fatal injury,rear-end code by vehicles involved,"Abast multiple, 3 or more vehicles",193,0,"multiple rear-end collision, 3 or more vehicles",0,0,0.0195162,False
+Barcelona 2025,crash,serious or fatal injury,rear-end code by vehicles involved,"Abast, 1 or 2 vehicles",1577,2,"rear-end collision, 1 or 2 vehicles",0.00126823,0.000347856,0.00461254,False
+Barcelona 2025,crash,serious or fatal injury,rear-end code by vehicles involved,"Abast, 3 or more vehicles",95,0,"rear-end collision, 3 or more vehicles",0,0,0.0388662,False
+Barcelona 2025,crash,serious or fatal injury,rear-end code by vehicles involved,"Encalç, 1 or 2 vehicles",36,22,"rear collision while catching up, 1 or 2 vehicles",0.611111,0.448642,0.752153,False
+Barcelona 2025,crash,serious or fatal injury,rear-end code by vehicles involved,"Encalç, 3 or more vehicles",7,4,"rear collision while catching up, 3 or more vehicles",0.571429,0.250454,0.841783,True
 Barcelona 2025,crash,serious or fatal injury,cause recorded,all,7741,252,all,0.0325539,0.0288266,0.036745,False
 Barcelona 2025,crash,serious or fatal injury,cause recorded,alcohol (mediate),337,5,alcohol (mediate),0.0148368,0.00635351,0.0342566,False
 Barcelona 2025,crash,serious or fatal injury,cause recorded,excessive or inappropriate speed (mediate),38,7,excessive or inappropriate speed (mediate),0.184211,0.0922165,0.334192,False
@@ -78,7 +78,7 @@ Barcelona 2025,crash,serious or fatal injury,cause recorded,drugs or medication 
 Barcelona 2025,crash,serious or fatal injury,cause recorded,road surface in poor condition (mediate),58,1,road surface in poor condition (mediate),0.0172414,0.00304996,0.0914107,False
 Barcelona 2025,crash,serious or fatal injury,cause recorded,state of the signalling (mediate),8,1,state of the signalling (mediate),0.125,0.0224169,0.470895,True
 Barcelona 2025,crash,serious or fatal injury,cause recorded,weather (mediate),10,0,weather (mediate),0,0,0.27754,True
-Barcelona 2025,crash,serious or fatal injury,cause recorded,objects or animals on the road (mediate),22,0,objects or animals on the road (mediate),0,1.38778e-17,0.14866,True
+Barcelona 2025,crash,serious or fatal injury,cause recorded,objects or animals on the road (mediate),22,0,objects or animals on the road (mediate),0,0,0.14866,True
 Barcelona 2025,crash,serious or fatal injury,cause recorded,lack of attention to driving (driver),2082,50,lack of attention to driving (driver),0.0240154,0.0182635,0.0315205,False
 Barcelona 2025,crash,serious or fatal injury,cause recorded,not keeping a safe distance (driver),1002,14,not keeping a safe distance (driver),0.0139721,0.00834078,0.0233159,False
 Barcelona 2025,crash,serious or fatal injury,cause recorded,improper or careless turn (driver),794,26,improper or careless turn (driver),0.0327456,0.0224428,0.047548,False

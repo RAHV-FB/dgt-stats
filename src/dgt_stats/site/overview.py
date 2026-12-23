@@ -22,6 +22,7 @@ from dgt_stats.site.components import (
     _fmt_int,
     _fmt_pct,
     _signed_pct,
+    cores_source,
     definition_link,
     esc,
     read_table,
@@ -78,6 +79,9 @@ def page_index(captions: dict[str, str]) -> str:
     body += _heavy_vehicles()
     body += "</ul>"
     body += _pages()
+    # The page links no table, but the range at 18-29 (risk_national_ranges) rests in part on
+    # CORES's fuel series, through the weights of the kilometres the surveys do not cover.
+    body += cores_source()
     barcelona_year = _year_label(read_table("bcn_person_severity_share"))
     lead = (
         f"An independent statistical study of road deaths and injuries in Spain from {first} to "

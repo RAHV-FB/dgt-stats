@@ -90,20 +90,31 @@ across sources and there is no merged database.
 ## Reuse terms
 
 The code in this repository is under the MIT licence (`LICENSE`), which covers the code only. The
-files under `data/raw/` are not under it: each keeps the terms of the body that published it, listed
-here as read on 19 September 2026, and for the regional crash files on 8 October 2026. Nor are the
-results computed from them, the result tables, the figures and the tools' data: each may be reused
-on the terms of the sources it is computed from, and the site's downloads page
+files under `data/raw/` are not under it: each keeps the terms of the body that published it. Nor
+are the results computed from them, the result tables, the figures and the tools' data: each may be
+reused on the terms of the sources it is computed from, and the site's downloads page
 (`site/downloads.html`, built from `src/dgt_stats/dictionary.py`) names those sources for every
 published table and gives their conditions. The published terms of most sources below allow their
-data to be transformed and the results published and reused, commercially or not, on conditions.
-DGT's statistics other than the crash microdata, and the CORES file, carry no licence: they are
-reused as public-sector information under Ley 37/2007, and this project applies to them the
-datos.gob.es conditions. The AMB's executive summary of the EMEF 2024 is under a licence that allows
-neither derived works nor commercial use (CC BY-NC-ND 4.0): it is kept unchanged, no table
-reproduces it, and this project takes from it only published figures against which the processing of
-the survey is checked. On 17 December 2026 the datos.gob.es, DGT, INE, OMC, Idescat, CRTM and
-Generalitat notices and the licence of each of the six Open Data BCN datasets still read as
+data to be transformed and the results published and reused, commercially or not, on conditions. The
+exceptions are these:
+
+- DGT's statistics other than the crash microdata carry no licence. They are reused as public-sector
+  information under Ley 37/2007, and this project applies to them the datos.gob.es conditions.
+- CORES's legal notice allows its information to be used, on conditions, but not reproduced without
+  its written authorisation. This project does not have that authorisation for the file kept here.
+- The legal notice of the Observatori de la Mobilitat de Catalunya (OMC) restricts its contents in
+  one section and opens them to reuse in another. This project relies on the second for the EMEF
+  microdata and dictionaries. Whether three documents on the survey published there may be reused is
+  an open question, and this project has no permission for them.
+- The AMB's executive summary of the EMEF 2024 is under a licence that allows neither derived works
+  nor commercial use (CC BY-NC-ND 4.0). It is kept unchanged, no table reproduces it, and this
+  project takes from it only published figures against which the processing of the survey is
+  checked.
+
+The table gives each provider's terms, and the section after it quotes the CORES and OMC notices.
+The CORES, OMC and Generalitat notices are given as read on 22 December 2026, and the others as read
+on 19 September 2026 or on the date in the table. On 17 December 2026 the datos.gob.es, DGT, INE,
+Idescat and CRTM notices and the licence of each of the six Open Data BCN datasets still read as
 summarised here; the Ministerio de Transportes' site answered every request with "page not found",
 so its notice could not be read again. Whatever the provider, this project names the source, keeps
 every file as downloaded with its checksum and date added (the `added` column of the manifest), its
@@ -122,22 +133,78 @@ manifest gives each workbook's checksum).
 | DGT, from dgt.es | series, statistical tables, driver census, kilometre estimates and the speed-factor report (`dgt/tables/`, `dgt/census/`, `dgt/km_itv_2022/`, `dgt/km_itv_2024/`, `dgt/km_itv_2025/`, `dgt/reports/`) | public-sector information within the scope of Ley 37/2007. DGT's legal notice claims the intellectual property of the portal, its graphic design and its code, states that unauthorised reproduction, distribution, commercialisation or transformation of those works other than for personal and private use is an infringement, and warns that unauthorised placement of the information the portal contains may lead to legal action; it grants no reuse licence for the statistics and names no licence at all. Redistribution of these files here therefore rests on the Ley 37/2007 regime for public-sector information, applying the datos.gob.es conditions above to every DGT file by this project's own choice; no permission has been requested from DGT | <https://www.dgt.es/contenido/aviso-legal/> |
 | INE | population (`ine/ine_poblacion_provincias_edad_sexo.csv`, `ine/ine_poblacion_edad_simple_sexo.csv`) | [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) unless a product says otherwise; processed data are cited as "Elaboración propia con datos extraídos del sitio web del INE: www.ine.es"; keep the date of last update; do not suggest that INE endorses the reuse | <https://www.ine.es/aviso_legal/> |
 | Ministerio de Transportes y Movilidad Sostenible | MOVILIA 2006 and 2007 workbooks (`transportes/movilia_2006.xls`, `transportes/movilia_2007.xls`); the toll-motorway traffic series (`transportes/peaje_trafico_total.xls`); the road-traffic series of the yearbook *Los transportes y las infraestructuras 2025* (`transportes/carreteras_2025.pdf`) | reusable for commercial and non-commercial purposes: cite "Origen de los datos: Ministerio de Transportes y Movilidad Sostenible", keep the date of last update, do not distort the content, do not suggest endorsement, keep the metadata | <https://www.transportes.gob.es/ministerio/aviso-legal> |
-| ATM (Autoritat del Transport Metropolità), on omc.cat | the EMEF microdata and dictionaries in `emef/`, the 2025 executive summary (`emef/2025/emef_2025_executive_summary.pdf`), the technical document of May 2026 (`emef/docs/emef_technical_document_2025.pdf`) and the methodology report 2003-2018 (`emef/docs/emef_methodology_2003_2018.pdf`, by the IERMB, now Institut Metròpoli), kept unchanged and carrying no notice of their own | the OMC legal notice's open-data clause permits reproduction, distribution, public communication and transformation worldwide and without time limit under article 8 of Ley 37/2007, on four conditions: cite the rights holder (Consorci de l'Autoritat del Transport Metropolità de l'àrea de Barcelona), do not distort the meaning, cite the source, state the date of last update (the manifest descriptions give each file's date on omc.cat). The dictionaries add that results computed from the public-use files are the user's responsibility, not official statistics, and should be cited as "ATM, Idescat i Institut Metròpoli, <year>. Enquesta de mobilitat en dia feiner <year>. Autoritat del Transport Metropolità"; they also allow an estimate to be published only if it rests on at least 20 sample observations, and a table only if at least 60% of its cells can be, and ask that a cell that may not be published be marked ".." (note 3 of the `Sumari` sheet). Every published table built from the survey meets both conditions (`src/dgt_stats/emef/publication.py`, also applied to the age mix of `risk_coverage` in `src/dgt_stats/exposure_risk/coverage.py`); a cell the rule withholds is left empty, with the count of sample observations it would rest on beside it | <https://www.omc.cat/ca/avis-legal>, read on 7 October 2026; the `Sumari` sheet of each dictionary |
+| ATM (Autoritat del Transport Metropolità), on omc.cat | the EMEF microdata and dictionaries in `emef/`, the 2025 executive summary (`emef/2025/emef_2025_executive_summary.pdf`), the technical document of May 2026 (`emef/docs/emef_technical_document_2025.pdf`) and the methodology report 2003-2018 (`emef/docs/emef_methodology_2003_2018.pdf`, by the IERMB, now Institut Metròpoli), all kept unchanged | for the microdata and dictionaries, the OMC legal notice's open-data clause, which permits reproduction, distribution, public communication and transformation worldwide and without time limit under article 8 of Ley 37/2007 unless a work's own licence or notice says otherwise, on four conditions: cite the rights holder (Consorci de l'Autoritat del Transport Metropolità de l'àrea de Barcelona), do not distort the meaning, cite the source, state the date of last update (the manifest descriptions give each file's date on omc.cat). Another section of the notice restricts the website's contents, and the documents are an open question (both below). The dictionaries' own notes add that results computed from the public-use files are the user's responsibility, not official statistics, and should be cited as "ATM, Idescat i Institut Metròpoli, <year>. Enquesta de mobilitat en dia feiner <year>. Autoritat del Transport Metropolità"; they also allow an estimate to be published only if it rests on at least 20 sample observations, and a table only if at least 60% of its cells can be, and require a cell that may not be published to be marked ".." (note 3 of the `Sumari` sheet). Every published table built from the survey meets the first two conditions (`src/dgt_stats/emef/publication.py`, also applied to the age mix of `risk_coverage` in `src/dgt_stats/exposure_risk/coverage.py`). The files depart from the third: a cell the rule withholds is left empty, so that its column stays numeric, with the count of sample observations it would rest on beside it | <https://www.omc.cat/ca/avis-legal>, read on 7 October 2026 and again on 22 December 2026; the `Sumari` sheet of each dictionary |
 | Consorcio Regional de Transportes de Madrid (CRTM), on its ArcGIS open-data site | the EDM2018 extracts in `crtm/edm2018/` | the CRTM open-data licence permits reuse, commercial or not, on conditions: cite the CRTM as the source, saying whether the data are raw or processed (*datos en bruto o explotados*); show "Powered by CRTM" with a link to www.crtm.es on any digital platform that uses the data; keep, unaltered, the metadata on the date of update and the conditions of reuse; keep the information shown up to date; do not manipulate or distort the information, do not use it to harm the public image of the CRTM or of public transport, or where it could be linked to illegal acts, and do not suggest that the CRTM takes part in, sponsors or supports the reuse. The CRTM's own data are shared under the same type of licence, so the extracts, which keep columns and rows of the published workbooks unchanged, are distributed under it; derived works that add value may be offered under different licences, and the tables computed from the extracts are such works. The site cites the Madrid figures as processed data, Powered by CRTM | <https://www.crtm.es/licencia-de-uso>, the licence linked from each ArcGIS item, read on 8 October 2026 and again on 17 December 2026 |
 | Idescat (Institut d'Estadística de Catalunya) | `idescat/idescat_census_2024_activity_release.html`, the release of 8 July 2026 on the 2024 census and economic activity, kept unchanged; one count from it (67,143 employed people aged 65 and over in Catalonia) is typed into `emef/exposure.py` | Idescat's legal notice, section "Intellectual property rights", allows the information on its website to be reused provided that the source is quoted, the content is not altered or denatured and the date of the latest update is mentioned; information processed afterwards is cited as "Source: created upon the basis of Idescat's own data" (unprocessed, "Source: Idescat"); no involvement, sponsorship or support by Idescat may be suggested; Idescat may limit reuse to protect other legal interests, such as privacy or third parties' intellectual property. It names no Creative Commons or other standard licence, and cites Ley 37/2007 as amended by Ley 18/2015 | <https://www.idescat.cat/institut/web/?lang=en> (legal notice), read on 8 October 2026 |
 | Àrea Metropolitana de Barcelona (AMB), on its repository RECAM (recam.amb.cat) | `emef/2024/emef_2024_executive_summary.pdf`, *Enquesta de mobilitat en dia feiner: EMEF, 2024* (Institut Metròpoli, edited by the AMB, issued 1 April 2025; <https://hdl.handle.net/20.500.14439/4922>), kept unchanged; four figures from it (the mean straight-line trip and the daily straight-line kilometres per person in three age groups) are typed into `emef/distance.py`, where they are used only to check the distance model, and further published figures into `emef/ingest.py`, where they are used only to check the processing of the microdata | Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0), rights holder the Àrea Metropolitana de Barcelona, as the repository's record of the item states: the PDF may be copied and redistributed unchanged, for non-commercial purposes, with attribution and a link to the licence. The MIT licence of the code does not reach it, and a commercial reuse of the PDF goes back to the AMB | <https://creativecommons.org/licenses/by-nc-nd/4.0/>, the licence named in the item's record (`dc.rights`, `dc.rights.uri`, `dc.rights.holder`), read through the repository's API on 8 October 2026 |
-| CORES | `cores/cores_consumos_pp.xlsx` | public-sector information within the scope of Ley 37/2007: CORES is a corporation of public law under the Ministerio para la Transición Ecológica and publishes these statistics as part of its statutory duty. Its site names no reuse licence, so the file is redistributed here on the same footing as the DGT statistics, applying the datos.gob.es conditions by this project's own choice: the source is named, the meaning is not distorted, the date of last update is kept (the `Actualizado el` cell of each sheet) and no endorsement is implied | <https://www.cores.es/es/estadisticas> |
-| Servei Català de Trànsit, on the Generalitat's open-data portal | `catalonia/accidents_morts_ferits_greus_catalunya_2010_2023.csv` | the portal gives the licence as "See Terms of Use", linking the Llicència oberta d'ús d'informació - Catalunya: sharing, modification and reuse are free on condition that the content and its meaning are not altered, the source is cited as "Generalitat de Catalunya. Departament d'Interior i Seguretat Pública. Servei Català de Trànsit", and the date of last update is stated (5 December 2024 on the portal); sublicensing is not allowed, so the file is redistributed here under that licence and not under the code's | <https://administraciodigital.gencat.cat/ca/dades/dades-obertes/informacio-practica/llicencies/>, read on 8 October 2026; dataset metadata at <https://analisi.transparenciacatalunya.cat/d/rmgc-ncpb> |
+| CORES | `cores/cores_consumos_pp.xlsx` | CORES allows its information to be used if its meaning is not distorted, whatever uses it ends with the words "Fuente CORES (www.cores.es)", the date of last update is given where the information refers to a date, and nothing suggests that CORES supports the user's conclusions. It prohibits reproducing the information without its prior written authorisation, which this project has not obtained for this file (below) | <https://www.cores.es/es/aviso-legal>, section 3, read on 22 December 2026 |
+| Servei Català de Trànsit, on the Generalitat's open-data portal | `catalonia/accidents_morts_ferits_greus_catalunya_2010_2023.csv` | the portal gives the licence as "See Terms of Use", linking the Llicència oberta d'ús d'informació - Catalunya: sharing, modification and reuse are free on condition that the content and its meaning are not altered, the source is cited as "Generalitat de Catalunya. Departament d'Interior i Seguretat Pública. Servei Català de Trànsit", and the date of last update is stated (5 December 2024 on the portal); sublicensing is not allowed, so the file is redistributed here under that licence and not under the code's. Information supplied anonymised or pseudonymised must carry a prohibition on "activitats tendents a revertir el procés de dissociació mitjançant l'addició de noves dades obtingudes d'altres fonts". The file names and identifies no one, so this project applies the prohibition to it and to every table computed from it: no one may try to reverse the anonymisation by adding data from other sources | <https://web.gencat.cat/ca/generalitat/dades-indicadors/dades-obertes/llicencies>, where the address the portal gives (<https://administraciodigital.gencat.cat/ca/dades/dades-obertes/informacio-practica/llicencies/>) now leads, read on 8 October 2026 and again on 22 December 2026; dataset metadata at <https://analisi.transparenciacatalunya.cat/d/rmgc-ncpb> |
 | Ajuntament de Barcelona (Guàrdia Urbana), on Open Data BCN | the six tables in `barcelona/2025/` | Creative Commons Attribution 4.0 for each of the six datasets: reuse, commercial or not, with attribution to the Ajuntament de Barcelona, a link to the licence and a note of any changes. The files are kept unchanged here; the analysis reads them into new tables, which the site describes | <https://creativecommons.org/licenses/by/4.0/>, the licence each dataset's metadata names, read on 8 October 2026 |
+
+### The CORES and OMC notices
+
+**CORES.** Section 3 of its legal notice prohibits reproducing the information on its website
+without authorisation: "Queda prohibido reproducir, transmitir, modificar o suprimir la información,
+contenido u advertencias de estas Webs sin la previa autorización escrita de CORES." It then allows
+CORES's own information to be used ("CORES autoriza el uso únicamente de la información original de
+CORES proporcionada a través de estas Webs"), on conditions that hold in every case:
+
+- the meaning of the information is not distorted;
+- CORES is cited as the source, whether the information is used word for word or by reference. In
+  writing, the words "Fuente CORES (www.cores.es)" come at the end, "en lugar perfectamente visible
+  y utilizando la misma calidad y tamaño tipográfico que la información donde se citan los datos
+  obtenidos de CORES";
+- where the information used refers to a given date, the date of its last update is cited;
+- the use does not suggest that CORES supports, corroborates, confirms or sponsors the conclusions
+  drawn from the information, or agrees with them.
+
+On the site, those words and the date the file states end the caption of every figure drawn from the
+data, the description of every table computed from them on the downloads page, and every page that
+links such a table or prints a result that rests on the data. The copy of the file in
+`data/raw/cores/` is a reproduction. It is redistributed here without the prior written
+authorisation the notice requires, which this project has not obtained; the repository's owner may
+ask CORES for it.
+
+Fuente CORES (www.cores.es), last updated 14 September 2026.
+
+**OMC.** The legal notice of the website on which the ATM publishes the EMEF has two sections on the
+use of its contents, and does not say how they fit together.
+
+- "Copyright i drets de propietat intel·lectual" restricts it. The contents are the ATM's exclusive
+  property: "En queda prohibida la utilització sense permís previ de l'ATM. També en queda prohibida
+  la reproducció, duplicació, còpia, venda, revenda o aprofitament amb finalitat comercial." And:
+  "Es prohibeix la modificació, còpia, reproducció, descàrrega, transmissió, distribució o
+  transformació dels continguts sense l'autorització del titular." Some contents may be downloaded,
+  for private use and without commercial purpose. Contents that are not the ATM's own are there
+  under a non-exclusive right of use: "La seva publicació per part de l'ATM no legitima l'ús per
+  part de 3ers."
+- "Dades Obertes" opens it: "L'Administració permet la reutilització dels continguts i de les dades
+  per a tot el món i sense cap mena de limitació temporal ni restricció més enllà de les condicions
+  bàsiques establertes en l'article 8 de la Llei 37/2007 [...] i sempre que no es contradigui amb la
+  llicència o avís que pugui tenir una obra i que és la que preval." A work's own licence or notice
+  therefore prevails over this clause.
+
+This project relies on the open-data clause for the microdata, which the survey publishes as
+public-use files ("Microdades d'ús públic"), and for their dictionaries. The dictionaries' notes, in
+the table above, are those works' own notice, and prevail where they add to the clause.
+
+The methodology report, the technical document and the 2025 executive summary carry no notice and
+name no rights holder. The first is the work of the IERMB's team, now Institut Metròpoli; the other
+two say that the ATM promotes the survey and that Institut Metròpoli carries it out. If Institut
+Metròpoli kept the rights, they are contents that are not the ATM's own, and their publication on
+the website does not entitle others to use them. Whether they may be redistributed here is therefore
+an open question. This project has obtained no permission for them, and the repository's owner may
+ask the ATM. They are used only to check the processing of the survey, its universes and samples,
+and for the dates of its 2025 fieldwork, and no table reproduces them.
 
 ### Dates of last update
 
-The DGT (through datos.gob.es), INE, Ministerio de Transportes, OMC, Idescat, Generalitat and CRTM
-terms ask that the date of the data's last update be kept. The dates below are those the providers
-publish, as the manifest's descriptions or the files themselves record them. Where a provider
-publishes none, the date given is the download date (the manifest's `added` column), and the entry
-says so. The methodology page's Reuse section gives the same dates, read from the manifest when the
-page is built.
+The DGT (through datos.gob.es), INE, Ministerio de Transportes, CORES, OMC, Idescat, Generalitat and
+CRTM terms require the date of the data's last update to be given or kept. The dates below are those
+the providers publish, as the manifest's descriptions or the files themselves record them. Where a
+provider publishes none, the date given is the download date (the manifest's `added` column), and
+the entry says so. The methodology page's Reuse section gives the same dates, read from the manifest
+or the file when the page is built.
 
 - **DGT.** DGT en Cifras gives each file a page that states a date of creation and a date of last
   update. The manifest descriptions record the dates of last update of the latest files: the 2024

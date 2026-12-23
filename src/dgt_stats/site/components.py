@@ -6,11 +6,13 @@ import html
 import json
 import math
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
 
-from dgt_stats import labels
+from dgt_stats import dictionary, io_traffic, labels
 from dgt_stats.paths import FIGURES_DIR, NARROW_FIGURES_DIR, TABLES_DIR
 from dgt_stats.policy import INTERVENTIONS
 from dgt_stats.site.script import CONTENT_SECURITY_POLICY, JS_FLAG
@@ -153,8 +155,30 @@ def esc(text: object) -> str:
     return html.escape(str(text))
 
 
+# The records :func:`recording` has open; :func:`read_table` adds the tables it reads to each.
+_RECORDS: list[set[str]] = []
+
+
 def read_table(name: str) -> pd.DataFrame:
+    """A committed result table. Every page and tool that takes a number from ``reports/tables``
+    reads it here, so that the build knows which tables the number can come from
+    (:func:`recording`)."""
+    for record in _RECORDS:
+        record.add(name)
     return pd.read_csv(TABLES_DIR / f"{name}.csv")
+
+
+@contextmanager
+def recording() -> Iterator[set[str]]:
+    """The names of the result tables :func:`read_table` reads inside the block. The build records
+    what each page and tool reads, and stops if one of them reads a table that no page links or
+    that :mod:`dgt_stats.dictionary` does not describe (``downloads.check``)."""
+    record: set[str] = set()
+    _RECORDS.append(record)
+    try:
+        yield record
+    finally:
+        _RECORDS.pop()
 
 
 def read_captions() -> dict[str, str]:
@@ -199,6 +223,7 @@ def _svg_size(name: str, directory: Path = FIGURES_DIR) -> tuple[float, float] |
 # names of organisations, places, roads (Barcelona's rondes) and laws are proper names, which
 # WCAG 2.1 SC 3.1.2 exempts, so they are not listed here.
 SPANISH_RUNS: tuple[str, ...] = (
+    io_traffic.CORES_NOTICE,
     labels.SERIES_TITLE,
     labels.MICRODATA_NAME,
     labels.TABLES_TITLE,
@@ -282,10 +307,6 @@ def mark_languages(markup: str) -> str:
             if language and language[1].lower() != "en":
                 foreign, depth = name, 1
     return "".join(out) + (markup[end:] if foreign else _RUN.sub(_marked, markup[end:]))
-
-
-# The rule's earlier name.
-mark_spanish = mark_languages
 
 
 # Charts are shown at one fixed multiple of their own size, so that their text is the same size on
@@ -540,6 +561,28 @@ def summary(text: str) -> str:
     return f'<p class="summary">{text}</p>'
 
 
+# A link to a published result table.
+TABLE_LINK = re.compile(r'href="tables/([^"/]+)\.csv"')
+
+
+def cores_source() -> str:
+    """The line that closes a page whose results, or whose linked tables, use CORES's fuel
+    statistics: the source notice CORES's terms require at the end of anything written with its
+    data, in its own words and in the type of the page's text, with the date of last update the
+    file states."""
+    return (
+        '<p class="cores-source">Some of the results on this page or in the tables it links are '
+        "computed from CORES's road-fuel statistics. "
+        f"{esc(io_traffic.cores_notice())}.</p>"
+    )
+
+
+def _links_cores_table(body: str) -> bool:
+    """Whether a page links a result table computed from CORES's data."""
+    entries = (dictionary.TABLES.get(name) for name in TABLE_LINK.findall(body))
+    return any("cores" in entry.sources for entry in entries if entry)
+
+
 # Terms of the methodology page's definitions that other pages link to at their first use, and
 # their anchors there.
 DEFINITION_IDS = {
@@ -763,7 +806,9 @@ SITE_TITLE = "Road safety in Spain"
 
 def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> str:
     """A whole page: the site header and navigation, the page's opening (section and title), its
-    argument with a contents list when it is long, the reading-order links and the footer.
+    argument with a contents list when it is long, the reading-order links and the footer. A page
+    that links a table computed from CORES's data closes with :func:`cores_source`; on the
+    downloads page the description of each such table does.
 
     ``lead`` is one sentence on what the page covers. It is the page's search description, and it
     is shown under the title only where no summary follows to state the result: on the home page,
@@ -771,6 +816,7 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
     page's Spanish and Catalan words are marked as such (:func:`mark_languages`)."""
     eyebrow, pager = _place(slug)
     page_title = SITE_TITLE if slug == "index" else esc(title) + " · " + SITE_TITLE
+    notice = cores_source() if slug != "downloads" and _links_cores_table(body) else ""
     body = body.replace(DOWNLOADS_MARKER, f"downloads.html#tables-on-{slug}")
     body = _number(body)
     entries = _sections(body)
@@ -821,7 +867,7 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
 <header class="page-header" id="content">
 {eyebrow}<h1>{esc(title)}</h1>{shown_lead}
 </header>
-{body}
+{body}{notice}
 {pager}</main>{rail}
 </div>
 <footer class="site-footer">

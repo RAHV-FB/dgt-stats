@@ -351,4 +351,7 @@ and at equal age (the Mantel-Haenszel ratio over age bands).
   Time behind the wheel is an alternative: in one insurer's telematics records, models of at-fault
   crash frequency performed better with it than with distance when detailed location data, such as
   the share of urban driving, were not available
-  ([Guillén et al., 2026](https://doi.org/10.1111/risa.70423)).
+  ([Guillen et al., 2026](https://doi.org/10.1111/risa.70423)).
+
+The ranges use CORES's road-fuel statistics, through the seasonal part of the kilometre coverage.
+Fuente CORES (www.cores.es), last updated 14 September 2026.

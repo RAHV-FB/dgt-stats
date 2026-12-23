@@ -477,6 +477,7 @@ tr.is-reference > th { font-weight: 600; }
 .data-method ul { list-style: none; padding: 0; margin: 0; }
 .data-method ul.many { columns: 2 16rem; column-gap: var(--space-6); }
 .data-method li { margin: 0 0 var(--space-1); break-inside: avoid; }
+.data-method + .cores-source { margin-top: var(--space-4); }
 
 /* ------------------------------------------------------------------ pager */
 nav.pager {

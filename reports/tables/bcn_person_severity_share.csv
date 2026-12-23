@@ -50,7 +50,7 @@ Barcelona 2025,person record with a recorded victimisation,serious or fatal inju
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,associated vehicle,van_or_light_truck,1208,8,van_or_light_truck,0.00662252,0.00335945,0.0130136,False,1354,0.00590842
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,female,4950,91,female,0.0183838,0.0149978,0.0225168,False,5032,0.0180843
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,male,10815,169,male,0.0156264,0.013455,0.0181419,False,11042,0.0153052
-Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,not recorded,83,0,not recorded,0,3.46945e-18,0.0442369,False,1125,0
+Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,sex,not recorded,83,0,not recorded,0,0,0.0442369,False,1125,0
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,collision with a fixed object,599,10,collision with a fixed object,0.0166945,0.00909283,0.0304559,False,957,0.0104493
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,collision with an animal,19,0,collision with an animal,0,0,0.168184,True,20,0
 Barcelona 2025,person record with a recorded victimisation,serious or fatal injury,crash type,fall (two-wheeler),786,14,fall (two-wheeler),0.0178117,0.0106391,0.0296748,False,851,0.0164512

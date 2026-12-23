@@ -42,14 +42,19 @@ def to_float(series: pd.Series, decimal_comma: bool = False) -> pd.Series:
 
 
 def wilson(successes: np.ndarray | pd.Series, totals: np.ndarray | pd.Series, z: float = 1.96):
-    """Wilson score interval for a proportion; returns (low, high) arrays, clipped to [0, 1]."""
+    """Wilson score interval for a proportion; returns (low, high) arrays, clipped to [0, 1].
+
+    With no success the lower end is 0, and with no failure the upper end is 1: they are set, as
+    the subtraction leaves a residue of about 1e-17 where it should leave nothing."""
     k = np.asarray(successes, dtype=float)
     n = np.asarray(totals, dtype=float)
     with np.errstate(invalid="ignore", divide="ignore"):
         p = k / n
         centre = (p + z * z / (2 * n)) / (1 + z * z / n)
         half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    return np.clip(centre - half, 0.0, 1.0), np.clip(centre + half, 0.0, 1.0)
+    low, high = np.clip(centre - half, 0.0, 1.0), np.clip(centre + half, 0.0, 1.0)
+    # [()] gives a scalar back for a scalar, as np.clip does.
+    return np.where(p == 0, 0.0, low)[()], np.where(p == 1, 1.0, high)[()]
 
 
 def write_parquet(frame: pd.DataFrame, path: Path, provenance: dict) -> Path:

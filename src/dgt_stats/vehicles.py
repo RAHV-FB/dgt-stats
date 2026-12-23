@@ -371,14 +371,16 @@ def summary_2022() -> pd.DataFrame:
 REFERENCE_GROUP = "car"
 
 # The study the vehicles page cites as context for the motorcycle-car ratio from one year to the
-# next (:func:`ratios_by_year`), as it is cited and its DOI link (Moreno González and Labeaga, "A
-# matter of wheels: How fuel prices affect motorcyclists differently, evidence from Spain",
-# Accident Analysis & Prevention 241, 108895). Across Spain's provinces, higher fuel prices went
-# with fewer car crashes and more motorcycle crashes, which its authors find consistent with, but
-# not proof of, a shift of travel between the two. It estimates crash counts, not kilometres; it is
-# read from its abstract, and no figure is taken from it.
-MORENO_GONZALEZ_LABEAGA_2026_CITATION = "Moreno González and Labeaga, 2026"
-MORENO_GONZALEZ_LABEAGA_2026_URL = "https://doi.org/10.1016/j.aap.2026.108895"
+# next (:func:`ratios_by_year`), as it is cited and its DOI link (Javier Moreno-González and José M.
+# Labeaga, "A matter of wheels: How fuel prices affect motorcyclists differently, evidence from
+# Spain", Accident Analysis & Prevention 241, January 2027, 108895, whose DOI was registered in
+# November 2026). The name is the byline's and the year the issue's, as for every paper cited.
+# Across Spain's provinces, higher fuel prices went with fewer car crashes and more motorcycle
+# crashes, which its authors find consistent with, but not proof of, a shift of travel between the
+# two. It estimates crash counts, not kilometres; it is read from its abstract, and no figure is
+# taken from it.
+MORENO_GONZALEZ_LABEAGA_2027_CITATION = "Moreno-González and Labeaga, 2027"
+MORENO_GONZALEZ_LABEAGA_2027_URL = "https://doi.org/10.1016/j.aap.2026.108895"
 
 
 def _widened_half(dispersion: float, df: int, *counts: float) -> float:

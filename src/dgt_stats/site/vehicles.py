@@ -39,8 +39,8 @@ from dgt_stats.site.components import (
 from dgt_stats.validate import KM_TABLE_5_DECIMALS
 from dgt_stats.vehicles import (
     MERGED_GROUP,
-    MORENO_GONZALEZ_LABEAGA_2026_CITATION,
-    MORENO_GONZALEZ_LABEAGA_2026_URL,
+    MORENO_GONZALEZ_LABEAGA_2027_CITATION,
+    MORENO_GONZALEZ_LABEAGA_2027_URL,
     RATE_GROUPS,
     REFERENCE_GROUP,
 )
@@ -103,8 +103,8 @@ def _change_interval(row: pd.Series) -> str:
 def _fuel_price_study() -> str:
     """The citation of the study of fuel prices and crashes by vehicle type, as context."""
     return (
-        f'<a href="{MORENO_GONZALEZ_LABEAGA_2026_URL}">'
-        f"{esc(MORENO_GONZALEZ_LABEAGA_2026_CITATION)}</a>"
+        f'<a href="{MORENO_GONZALEZ_LABEAGA_2027_URL}">'
+        f"{esc(MORENO_GONZALEZ_LABEAGA_2027_CITATION)}</a>"
     )
 
 
@@ -640,6 +640,7 @@ def page_vehicles(captions: dict[str, str]) -> str:
             ("q6_rates_2022", "rates with 95% intervals"),
             ("q6_ratios_by_year", "ratios to cars by year"),
             ("q6_ratios_by_exercise", "ratios to cars on each year's kilometres"),
+            ("risk_km_crosscheck", "DGT's yearly kilometre estimates, by method"),
             ("q6_vehicle_km_2022", "fleet and kilometres"),
             ("q6_km_by_age_2022", "fleet and kilometres by vehicle age"),
         ],

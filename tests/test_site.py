@@ -178,6 +178,8 @@ def test_reuse_names_each_provider_its_terms_and_its_dates(built: Path) -> None:
         "https://www.transportes.gob.es/ministerio/aviso-legal",
         "https://www.omc.cat/ca/avis-legal",
         "https://www.idescat.cat/institut/web/?lang=en",
+        "https://www.cores.es/es/aviso-legal",
+        "https://web.gencat.cat/ca/generalitat/dades-indicadors/dades-obertes/llicencies",
     ):
         assert f'href="{terms}"' in reuse, terms
     assert "CORES" in reuse and "Idescat" in reuse
@@ -586,12 +588,15 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         assert re.search(rf"{predicted}( fitted)? \({re.escape(gap)} {more}\)", notes), outcome
     assert "every tenth's observed share is within half of its fitted share" in notes
     assert "improve little" not in text + notes
-    # The full coefficient table is linked, not printed, and the download list stays short.
+    # The full coefficient table is linked, not printed, and the list of tables to download holds
+    # about a dozen, the junction flag's readings and the recording regimes the page counts among
+    # them.
     assert 'href="tables/q3_model_coefficients.csv"' in text
     assert text.count("<table>") <= 4
-    downloads = re.search(r'<ul class="downloads">(.*?)</ul>', text, re.S)
-    if downloads:
-        assert downloads.group(1).count("<li>") <= 7
+    block = re.search(r'<section class="data-method".*?</section>', text, re.S).group(0)
+    links = re.findall(r'href="tables/([a-z0-9_]+)\.csv"', block)
+    assert len(links) == len(set(links)) <= 15
+    assert {"q3_junction_coding", "q3_recording_regime", "q3_city_year_recording"} <= set(links)
     # The summary names location beside crash type, from the joint zone and road-type contrast,
     # and gives the junction association with the inverted Catalan flag read the other way round.
     locations = pd.read_csv(TABLES_DIR / "q3_location_contrasts.csv")
@@ -1046,7 +1051,16 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     # men and women: the rates the figure counts and the per-kilometre ratio the text quotes.
     links = set(re.findall(r'href="tables/([a-z0-9_]+)\.csv"', body))
     assert 8 <= len(links) <= 15 and "risk_national_ranges" in links
-    assert {"drivers_sex_rates", "risk_sex_per_km", "risk_sex_per_km_by_age"} <= links
+    assert {"drivers_sex_rates", "risk_sex_per_km_by_age", "emef_sensitivity"} <= links
+    # The two rows of ``risk_sex_per_km`` are the published profile's 18+ rows of the table by age,
+    # which is the one the page reads and links.
+    assert "risk_sex_per_km" not in links
+    overall = by_age[(by_age.profile == national.CENTRAL_METHOD) & (by_age.group == "18+")]
+    shared = [column for column in per_km_sex.columns if column in overall.columns]
+    assert {"men", "women", "ratio_men_to_women", "ratio_age_adjusted"} <= set(shared)
+    pd.testing.assert_frame_equal(
+        overall.set_index("measure")[shared], per_km_sex[shared], check_like=True
+    )
 
 
 def test_drivers_technical_notes_hold_the_method_and_the_checks(built: Path) -> None:
@@ -3129,12 +3143,12 @@ def test_vehicles_page_cites_the_fuel_price_study_as_context_only(built: Path) -
     # Beside the motorcycle comparison across years, with a link to the paper; what the paper
     # finds is about crash counts, and the shift of travel is not established by it.
     assert (
-        '<a href="https://doi.org/10.1016/j.aap.2026.108895">Moreno González and Labeaga, 2026</a>'
+        '<a href="https://doi.org/10.1016/j.aap.2026.108895">Moreno-González and Labeaga, 2027</a>'
     ) in ranking
     assert (
         "A study of Spain's provinces found higher fuel prices going with fewer car crashes and "
         "more motorcycle crashes, consistent with, though not proof of, a shift of travel between "
-        "the two (Moreno González and Labeaga, 2026), so a change"
+        "the two (Moreno-González and Labeaga, 2027), so a change"
     ) in components.html.unescape(_visible(ranking))
     assert (
         "so a change in this ratio from one year to the next can reflect the mix of travel as well "

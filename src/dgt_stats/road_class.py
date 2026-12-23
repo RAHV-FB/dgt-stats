@@ -117,7 +117,10 @@ RISK_KM_TYPES = {
 RISK_CLASS_OF = {"autopista": "motorway", "autovia": "motorway", "conventional": "conventional"}
 # The row of the crashes on the measured networks' other kinds of road, which have no kilometres.
 OTHER_CLASS = "other"
-OTHER_CLASS_LABEL = "Other kinds of road (service and slip roads, tracks, other), no kilometres"
+OTHER_CLASS_LABEL = (
+    "Other kinds of road (service and slip roads, local tracks, enclosed areas, cycle paths and "
+    "tracks, other), no kilometres"
+)
 # DGT's road-type codes outside the two classes, in English; DGT's own labels in the comments.
 OTHER_ROAD_TYPES = {
     7: "service road",  # Vía de servicio

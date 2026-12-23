@@ -11,7 +11,9 @@ by the road fuel sold each year. Two published Spanish series are monthly and re
   consumption, which covers all roads and all vehicles. Each subtotal is the sum of its products,
   the bioethanol, biodiesel and blends among them, which the reader checks; the biofuel blended
   into ordinary petrol and diesel is inside those products. CORES also publishes the biofuel's
-  share of each subtotal by mass, which nothing here reads.
+  share of each subtotal by mass, which nothing here reads. Its legal notice requires a fixed
+  source notice (``CORES_NOTICE``), with the date of last update, wherever its data are used:
+  :func:`cores_notice` gives both, the date read from the workbook.
 * The **Ministerio de Transportes** publishes monthly average daily intensity and
   vehicle-kilometres on the network of state toll motorways from January 1990. That is a direct
   measurement of traffic, but on 1,400-2,500 km of motorway rather than on the roads where most
@@ -37,7 +39,9 @@ by ``road_class`` (deaths per measured kilometre on motorways and conventional r
 
 from __future__ import annotations
 
+import datetime as dt
 import re
+from functools import cache
 
 import pandas as pd
 import pymupdf
@@ -79,9 +83,38 @@ CORES_SHEETS = {
 }
 CORES_COLUMNS = {"Gasolinas": "petrol_tonnes", "Gasoleos": "diesel_tonnes"}
 
+# The words CORES's legal notice (https://www.cores.es/es/aviso-legal, section 3) requires, exactly,
+# at the end of anything written with its information, plainly visible and in the type of the text
+# that uses it. Where the information refers to a given date, the notice requires the date of its
+# last update too.
+CORES_NOTICE = "Fuente CORES (www.cores.es)"
+
 
 def _text(value: object) -> str:
     return "" if pd.isna(value) else " ".join(str(value).split())
+
+
+@cache
+def cores_updated() -> dt.date:
+    """The date of last update CORES's workbook states: "Actualizado el dd-mm-yyyy", on the cover
+    sheet and again on every other sheet. A sheet without it, or with another date, stops the
+    build."""
+    sheets = pd.read_excel(CORES_FUEL_PATH, sheet_name=None, header=None, usecols=[0], nrows=30)
+    stated: dict[str, list[str]] = {}
+    for sheet, frame in sheets.items():
+        cells = " | ".join(_text(value) for value in frame.to_numpy().ravel())
+        stated[sheet] = re.findall(r"Actualizado el (\d{2}-\d{2}-\d{4})", cells)
+    dates = {date for found in stated.values() for date in found}
+    if len(dates) != 1 or not all(stated.values()):
+        raise ValueError(f"CORES: the sheets do not state one date of last update: {stated}")
+    return dt.datetime.strptime(dates.pop(), "%d-%m-%Y").date()
+
+
+def cores_notice() -> str:
+    """CORES's source notice with the date of last update: "Fuente CORES (www.cores.es), last
+    updated 14 September 2026"."""
+    updated = cores_updated()
+    return f"{CORES_NOTICE}, last updated {updated.day} {updated:%B %Y}"
 
 
 def _cores_sheet(sheet: str) -> pd.DataFrame:

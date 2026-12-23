@@ -117,6 +117,9 @@ BCN_REAR_END_CODES = ("Abast", "Abast multiple", "Encalç")
 BCN_REAR_END_BANDS = {1: "1 or 2 vehicles", 2: "1 or 2 vehicles"}
 BCN_SEVERAL_VEHICLES = "3 or more vehicles"
 BCN_VEHICLES_NOT_RECORDED = "vehicles not recorded"
+# The breakdown by the code as recorded, and the level of the crashes that carry none.
+BCN_CODE_DIMENSION = "crash-type code as recorded"
+BCN_NO_CODE = "blank"
 
 
 def rear_end_band(n_vehicles: pd.Series) -> pd.Series:
@@ -148,7 +151,7 @@ BCN_CRASH_DIMENSIONS = {
     "crash type": "accident_type",
     # The code as the Guàrdia Urbana recorded it, so that a term read into another group (the
     # outcome-dependent "Encalç", read as a rear-end collision) can still be counted.
-    "crash-type code as recorded": "Descripcio_tipus_accident",
+    BCN_CODE_DIMENSION: "Descripcio_tipus_accident",
     "district": "district",
     "shift": "shift",
     "weekday": "weekday",
@@ -402,6 +405,13 @@ def barcelona_crash_severity() -> pd.DataFrame:
         "serious or fatal injury",
         "crash",
     )
+    # The codes keep the file's terms as their levels, with this study's English reading beside
+    # them; crashes without a code have a level of their own name, since an empty key would be read
+    # as a missing one.
+    codes = out.dimension == BCN_CODE_DIMENSION
+    terms = out.level[codes].str.strip()
+    out.loc[codes, "level"] = terms.mask(terms == "", BCN_NO_CODE)
+    out.loc[codes, "label"] = [barcelona.ACCIDENT_TYPES[term] for term in terms]
     # Each rear-end code as recorded, for collisions of up to two vehicles and of more.
     rear_end = crashes[crashes.Descripcio_tipus_accident.isin(BCN_REAR_END_CODES)].copy()
     vehicles = rear_end_band(rear_end.n_vehicles)
@@ -414,6 +424,10 @@ def barcelona_crash_severity() -> pd.DataFrame:
         "serious or fatal injury",
         "crash",
     )
+    code, vehicle_band = by_vehicles.level.str.split(", ", n=1, expand=True).T.to_numpy()
+    by_vehicles["label"] = [
+        f"{barcelona.ACCIDENT_TYPES[c]}, {v}" for c, v in zip(code, vehicle_band)
+    ]
     mediate = {
         f"mediate_{code}_recorded": f"{label} (mediate)"
         for code, label in barcelona.MEDIATE_CAUSES.values()

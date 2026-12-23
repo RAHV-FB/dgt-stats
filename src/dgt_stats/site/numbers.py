@@ -111,9 +111,8 @@ def _driver_numbers() -> dict[str, object]:
     """Involvement per km by driver age and sex, read from ``risk_*``: the central estimate
     (the average of the Barcelona and Madrid profiles; ``central`` for the four age groups,
     ``older`` for 65-74 and 75 and over under the Madrid split), the ranges across alternative
-    assumptions (``ranges``, a table by measure and group), deaths once involved (``severity``)
-    and the working-day comparison inside Barcelona (``city``); ``rates`` holds every profile's
-    rates, each with its own sampling interval."""
+    assumptions (``ranges``, a table by measure and group) and deaths once involved
+    (``severity``); ``rates`` holds every profile's rates, each with its own sampling interval."""
     from dgt_stats.exposure_risk import national
 
     rates = read_table("risk_national_rates")
@@ -123,15 +122,12 @@ def _driver_numbers() -> dict[str, object]:
         (split.profile == national.CENTRAL_METHOD) & (split.assumption == national.REFERENCE_SPLIT)
     ].set_index("group")
     ranges = read_table("risk_national_ranges")
-    city = read_table("risk_barcelona_rates")
     return {
         "central": central,
         "older": older,
         "rates": rates,
         "ranges": ranges,
         "involved_ranges": ranges[ranges.measure == "involved per km"].set_index("group"),
-        "city": city[city.numerator == city.numerator.iloc[0]],
-        "city_all": city,
         "severity": read_table("risk_severity_and_licences").set_index("group"),
     }
 

@@ -120,6 +120,7 @@ def held_out_tests(rec: sev.Records, nested: sev.Nested) -> pd.DataFrame:
                 "observed_low": low,
                 "observed_high": high,
                 "roc_auc": float(roc_auc_score(yt, p)),
+                "pr_auc": float(average_precision_score(yt, p)),
                 **_bootstrap_ci(yt, p),
                 **_calibration(yt, p),
                 "table_roc_auc": float(roc_auc_score(yt, table)),

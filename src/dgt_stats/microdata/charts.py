@@ -14,10 +14,11 @@ from pathlib import Path
 import pandas as pd
 
 from dgt_stats import plots
+from dgt_stats.labels import SCT_CITATION
 from dgt_stats.paths import TABLES_DIR
 
 MIN_N = 30
-CAT_SOURCE = "Servei Català de Trànsit, crashes with a death or serious injury"
+CAT_SOURCE = f"{SCT_CITATION}, crashes with a death or serious injury"
 BCN_SOURCE = "Ajuntament de Barcelona, Guàrdia Urbana crash records"
 
 # Barcelona road users as the person table names them (role and vehicle type), where English has

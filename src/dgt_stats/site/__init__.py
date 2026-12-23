@@ -5,8 +5,10 @@ works without it) and two self-hosted open fonts (``fonts``). The navigation (``
 national picture from DGT and INE, the crash records of Spain, Catalonia and Barcelona and the
 severity model, the two interactive tools, and the sources and methods.
 Every sentence that carries a number computes it from a committed result table at build time, so
-the prose cannot drift from the tables; full tables are linked as CSV rather than printed. Only
-the tables a page links are copied into ``site/tables``, and only the figures a page shows into
+the prose cannot drift from the tables; full tables are linked as CSV rather than printed. The
+build records which tables each page and tool reads (``components.recording``) and stops if one of
+them is linked by no page, so a reader can download and look up whatever table a number comes from.
+Only the tables a page links are copied into ``site/tables``, and only the figures a page shows into
 ``site/figures``, with their drawings for a phone's column in ``site/figures/narrow``; the other
 result tables stay in the repository, unpublished.
 
@@ -45,6 +47,7 @@ from dgt_stats.site.components import (
     esc,
     mark_languages,
     read_captions,
+    recording,
     table,
 )
 from dgt_stats.site.data import page_data
@@ -145,8 +148,13 @@ def build(site_dir: Path = SITE_DIR) -> list[Path]:
         target = tools_dir / source.name
         shutil.copyfile(source, target)
         written.append(target)
+    # The result tables each page and each tool's data file is computed from, by the file's address.
+    read: dict[str, set[str]] = {}
     for _, module in TOOLS:
-        for name, payload in module.data_files().items():
+        with recording() as tables:
+            files = module.data_files()
+        for name, payload in files.items():
+            read[f"tools/{name}"] = tables
             target = tools_dir / name
             target.write_text(
                 json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
@@ -161,15 +169,19 @@ def build(site_dir: Path = SITE_DIR) -> list[Path]:
     written.extend([style, script])
     for slug, builder in PAGE_BUILDERS.items():
         target = site_dir / f"{slug}.html"
-        target.write_text(builder(captions), encoding="utf-8")
+        with recording() as tables:
+            text = builder(captions)
+        read[target.name] = tables
+        target.write_text(text, encoding="utf-8")
         written.append(target)
     # The downloads page describes the tables the other pages link, so it is built from them; it
-    # stops the build if one of those tables, or a column of one, is not described.
+    # stops the build if one of those tables, or a column of one, is not described, or if a page or
+    # a tool reads a table that no page links.
     built = {
         path.stem: path.read_text(encoding="utf-8") for path in written if path.suffix == ".html"
     }
     target = site_dir / "downloads.html"
-    target.write_text(page_downloads(built), encoding="utf-8")
+    target.write_text(page_downloads(built, read), encoding="utf-8")
     written.append(target)
     # The old addresses' notices and the not-found page.
     for slug, text in retired.pages().items():

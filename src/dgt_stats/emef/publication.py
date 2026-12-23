@@ -3,9 +3,10 @@
 Every edition's dictionary (``data/raw/emef/<year>/emef_<year>_dictionary.xlsx``, sheet
 ``Sumari``, note 3) sets the precision requirements Eurostat sets and Idescat adopted: an estimate
 is reliable and may be published only if the cell has at least 20 sample observations, and a table
-only if at least 60% of its cells have valid values; cells that may not be published are marked
-"..". The published tables leave such a cell's estimates empty and keep its sample count, so that
-the reason is visible; a ``suppressed`` column flags the row where a table can have one.
+only if at least 60% of its cells have valid values; cells that may not be published must be marked
+"..". The published tables meet the first two conditions and depart from the third: they leave such
+a cell's estimates empty, so that the column stays numeric, and keep its sample count, so that the
+reason is visible; a ``suppressed`` column flags the row where a table can have one.
 
 The rule is about precision, not confidentiality, so no second cell is hidden to stop a suppressed
 share being recovered as the complement of the others.

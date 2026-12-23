@@ -5,16 +5,19 @@ import dataclasses
 import html
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import dictionary, site, summaries
+from dgt_stats import dictionary, findings, io_traffic, labels, site, summaries
 from dgt_stats.emef import publication
 from dgt_stats.paths import FIGURES_DIR, PROJECT_ROOT, TABLES_DIR
-from dgt_stats.site import downloads
+from dgt_stats.site import components, downloads, tool_driver_risk
 
 pytestmark = pytest.mark.skipif(
     not (FIGURES_DIR / "captions.json").exists()
@@ -26,11 +29,51 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+@contextmanager
+def _tables_opened() -> Iterator[set[str]]:
+    """The committed result tables pandas opens inside the block, whoever asks for them."""
+    opened: set[str] = set()
+    read_csv = pd.read_csv
+
+    def watched(source, *args, **kwargs):
+        if isinstance(source, (str, Path)) and Path(source).parent == TABLES_DIR:
+            opened.add(Path(source).stem)
+        return read_csv(source, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(pd, "read_csv", watched)
+        yield opened
+
+
+@dataclasses.dataclass
+class Build:
+    """A build of the site: its folder, the tables the build recorded for each page and tool,
+    and every result table pandas opened while it ran."""
+
+    folder: Path
+    read: dict[str, set[str]]
+    opened: set[str]
+
+
 @pytest.fixture(scope="module")
-def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def build(tmp_path_factory: pytest.TempPathFactory) -> Build:
+    record: dict[str, set[str]] = {}
+    page_downloads = site.page_downloads
+
+    def watched(pages, read):
+        record.update(read)
+        return page_downloads(pages, read)
+
     target = tmp_path_factory.mktemp("site")
-    site.build(target)
-    return target
+    with _tables_opened() as opened, pytest.MonkeyPatch.context() as patch:
+        patch.setattr(site, "page_downloads", watched)
+        site.build(target)
+    return Build(target, record, opened)
+
+
+@pytest.fixture(scope="module")
+def built(build: Build) -> Path:
+    return build.folder
 
 
 def _pages(built: Path) -> dict[str, str]:
@@ -119,6 +162,102 @@ def test_a_column_without_a_description_is_reported() -> None:
     ]
 
 
+def test_every_table_a_page_or_a_tool_reads_is_linked_and_described(build: Build) -> None:
+    # The build records the tables behind each page and each tool's data file. Every result table
+    # pandas opened while it ran is in those records, but for the linked tables that no page or
+    # tool reads, whose columns alone the downloads page looks up: no page takes a number from a
+    # table the build does not know of.
+    pages = {path.name for path in build.folder.glob("*.html")}
+    assert {address for address in build.read if not address.startswith("tools/")} <= pages
+    assert {"index.html", "drivers.html", "data.html", "driver-risk.html"} <= set(build.read)
+    recorded = {name for names in build.read.values() for name in names}
+    fuller = set(downloads.fuller_tables(_pages(build.folder), build.read))
+    assert not recorded & fuller
+    unread = build.opened - recorded
+    assert unread <= set(dictionary.TABLES) and fuller <= unread
+    figures = {name for names in dictionary.FIGURE_TABLES.values() for name in names}
+    assert unread - fuller <= figures
+    # Each of them is linked by a page and described; so is every table FINDINGS.md quotes.
+    assert recorded <= set(dictionary.TABLES)
+    with _tables_opened() as opened:
+        findings.render()
+    assert {"risk_index", "q3_model_coefficients"} <= opened <= set(dictionary.TABLES)
+    # The tables pages print from without having linked them, now offered under those pages.
+    linked = downloads.linked_tables(_pages(build.folder))
+    for slug, name in (
+        ("data", "dgt_audit_recodings"),
+        ("data", "gen_coding_by_region"),
+        ("data", "q2_other_road_by_period"),
+        ("long-run", "risk_annual_panel"),
+        ("long-run", "longrun_km_panel"),
+        ("long-run", "risk_km_crosscheck"),
+        ("vehicles", "risk_km_crosscheck"),
+        ("drivers", "emef_sensitivity"),
+        ("barcelona", "mq_bcn_count_semantics"),
+        ("severity", "q3_junction_coding"),
+        ("severity", "q3_recording_regime"),
+        ("sources", "dgt_audit_recodings"),
+    ):
+        assert name in build.read[f"{slug}.html"], (slug, name)
+        assert name in linked[slug], (slug, name)
+
+
+def test_a_table_read_but_not_linked_stops_the_build() -> None:
+    page = "".join(f'<a href="tables/{name}.csv">{name} (CSV)</a>' for name in dictionary.TABLES)
+    read = {"long-run.html": {"risk_index"}}
+    downloads.check({"long-run": page}, read)
+    # A table no page links stops it, whether a page or a tool's data file reads it.
+    message = "takes its numbers from no_such_table, which no page links"
+    for address in ("long-run.html", "tools/driver-risk.json"):
+        with pytest.raises(ValueError, match=f"{re.escape(address)}: {message}"):
+            downloads.check({"long-run": page}, {**read, address: {"risk_index", "no_such_table"}})
+    # Linking it is not enough: it needs a description too.
+    linked = page + '<a href="tables/no_such_table.csv">x (CSV)</a>'
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            downloads,
+            "table_columns",
+            lambda name: (
+                list(dictionary.TABLES[name].columns) if name in dictionary.TABLES else ["value"]
+            ),
+        )
+        with pytest.raises(ValueError, match="no_such_table: linked but not described"):
+            downloads.check({"long-run": linked}, {"long-run.html": {"no_such_table"}})
+
+
+def test_recording_notes_the_tables_read_inside_it() -> None:
+    components.read_table("risk_index")
+    with components.recording() as outer:
+        components.read_table("risk_coverage")
+        with components.recording() as inner:
+            components.read_table("risk_dispersion")
+    components.read_table("q3_profiles")
+    assert inner == {"risk_dispersion"}
+    assert outer == {"risk_coverage", "risk_dispersion"}
+    # An error inside the block closes the record too.
+    with pytest.raises(RuntimeError), components.recording() as broken:
+        raise RuntimeError
+    components.read_table("risk_index")
+    assert broken == set()
+
+
+def test_the_downloads_page_names_the_tables_behind_each_tool(build: Build) -> None:
+    terms = _reuse((build.folder / "downloads.html").read_text(encoding="utf-8"))
+    entries = dict(re.findall(r"<li><code>(tools/[a-z-]+\.json)</code>: (.*?)</li>", terms, re.S))
+    assert set(entries) == {"tools/driver-risk.json", "tools/crash-explorer.json"}
+    assert set(entries) == {address for address in build.read if address.startswith("tools/")}
+    for address, entry in entries.items():
+        assert (build.folder / address).is_file(), address
+        tables, sources = entry.split("Sources:")
+        assert set(re.findall(r'href="#([a-z0-9_]+)"', tables)) == build.read[address], address
+        keys = {key for name in build.read[address] for key in dictionary.TABLES[name].sources}
+        assert set(re.findall(r'href="#terms-([a-z]+)"', sources)) == keys, address
+    # The driver-risk tool's page links exactly the tables its data file is computed from, and the
+    # crash explorer's data file carries the Catalan file's terms for the falls it counts there.
+    assert build.read["tools/driver-risk.json"] == {n for n, _ in tool_driver_risk.DATA_TABLES}
+    assert dictionary.SOURCES["sct"].name in html.unescape(entries["tools/crash-explorer.json"])
+
+
 def test_every_figure_names_the_tables_it_is_drawn_from(built: Path) -> None:
     captions = json.loads((FIGURES_DIR / "captions.json").read_text(encoding="utf-8"))
     assert set(captions) == set(dictionary.FIGURE_TABLES)
@@ -203,7 +342,7 @@ def test_the_definitions_name_the_traps_of_each_file() -> None:
     assert "chance in the counts alone" in columns["risk_index"]["ratio_poisson_low"]
     # A prediction interval read as a ratio is not a range across assumptions, and the reverse.
     assert "not a range across assumptions" in columns["longrun_series"]["range_low"]
-    assert "not a confidence interval" in columns["risk_sex_per_km"]["range_low"]
+    assert "not a confidence interval" in columns["risk_sex_per_km_by_age"]["range_low"]
     # The seasonal profile holds indices, with the years they average.
     assert "average month = 100" in columns["season_profile"]["deaths_all"]
     assert "2014–2019 and 2022–2025" in dictionary.TABLES["season_profile"].about
@@ -222,6 +361,133 @@ def test_the_definitions_name_the_traps_of_each_file() -> None:
     method, same = exercise["method"], exercise["same_approach_as_base"]
     assert "the later of them with the models refitted and some variables changed" in method
     assert "refitted the models and changed some of their variables" in same
+
+
+# Columns of the association model's tables with empty cells their definitions do not explain yet.
+# A column whose definition says when it is empty comes off this list.
+UNEXPLAINED = {
+    ("q3_city_year_recording", "municipality"),
+    ("q3_holdout_summary", "levels_merged_on_training_years"),
+    *(
+        ("q3_model_coefficients", column)
+        for column in ("log_odds", "se", "odds_ratio", "or_low", "or_high", "p_value")
+    ),
+    *(
+        ("q3_period_refits", column)
+        for column in ("ratio_to_before_low", "ratio_to_before_high", "p_value_change")
+    ),
+    *(
+        (name, column)
+        for name in ("q3_regime_sensitivity", "q3_regime_locations")
+        for column in ("or_low_without", "or_high_without", "ratio_without_to_full")
+    ),
+}
+
+
+def test_every_empty_cell_is_accounted_for() -> None:
+    # The page says that an empty cell holds a value that does not apply or cannot be computed. A
+    # column with one says which rows, or the table's description does; the definition of an
+    # interval's lower end speaks for its upper end.
+    silent = set()
+    for name, entry in dictionary.TABLES.items():
+        frame = pd.read_csv(TABLES_DIR / f"{name}.csv", dtype=str, keep_default_na=False)
+        for column in frame.columns[(frame == "").any()]:
+            lower = entry.columns.get(column.replace("high", "low"), "")
+            said = f"{entry.about} {entry.columns[column]} {lower}"
+            if not re.search(r"\b(?:empty|blank)\b", said):
+                silent.add((name, column))
+    assert silent == UNEXPLAINED
+
+
+def test_the_ratios_the_definitions_state_hold_on_every_row() -> None:
+    # A definition that opens with one column divided by another is recomputed from the file, to
+    # the four decimals it is rounded to where it says so.
+    ratio = re.compile(r"^(\w+) ÷ (\w+)(?: \(0 to 1[^)]*\))?(?=[ .;,:])(?! [×÷−+(])")
+    held = []
+    for name, entry in dictionary.TABLES.items():
+        frame = pd.read_csv(TABLES_DIR / f"{name}.csv")
+        for column, text in entry.columns.items():
+            parts = ratio.match(text)
+            if parts is None or not set(parts.groups()) <= set(frame.columns):
+                continue
+            above, below = (frame[part] for part in parts.groups())
+            again = above / below.where(below != 0)
+            both = again.notna() & frame[column].notna()
+            assert both.any(), (name, column)
+            rounded = 5.1e-5 if "four decimals" in text else 0
+            close = np.allclose(again[both], frame.loc[both, column], rtol=2e-3, atol=rounded)
+            assert close, (name, column)
+            held.append((name, column))
+    assert len(held) >= 70
+    assert ("emef_employment_benchmark", "employed_share") in held
+    # A ratio between the rows of one column: drivers aged 15-17 are in neither part of it.
+    groups = pd.read_csv(TABLES_DIR / "risk_national_numerator.csv").set_index("group")
+    adults = groups.involved[["18-29", "30-44", "45-64", "65+", "unknown"]]
+    assert np.allclose(groups.unknown_share, adults["unknown"] / adults.sum(), rtol=1e-6)
+    text = dictionary.TABLES["risk_national_numerator"].columns["unknown_share"]
+    assert "that row and the four age groups from 18-29 up together" in text
+
+
+def test_the_definitions_name_the_keys_and_the_years_of_each_file() -> None:
+    columns = {name: entry.columns for name, entry in dictionary.TABLES.items()}
+    about = {name: entry.about for name, entry in dictionary.TABLES.items()}
+
+    def values(name: str, column: str) -> set[str]:
+        frame = pd.read_csv(TABLES_DIR / f"{name}.csv", dtype=str, keep_default_na=False)
+        return set(frame[column]) - {""}
+
+    # The pooled speed table has an adjusted row fitted by a model, and no row for every road type.
+    for column in ("road_type", "totals_source"):
+        for name in ("speed_severity", "speed_severity_pooled"):
+            named = set(re.findall(r"[a-z_]+", columns[name][column]))
+            assert values(name, column) <= named, (name, column)
+    assert {"adjusted", "model"} <= values("speed_severity_pooled", "road_type") | values(
+        "speed_severity_pooled", "totals_source"
+    )
+    # Barcelona's outcomes are spelt as the file spells them.
+    text = columns["bcn_people_by_severity"]["injury_severity"]
+    assert all(
+        re.search(rf"\b{key}\b", text)
+        for key in values("bcn_people_by_severity", "injury_severity")
+    )
+    # Breakdowns have a name on every row: the three Barcelona crashes without a crash-type code
+    # are "blank", and every label is in English.
+    shares = pd.read_csv(TABLES_DIR / "bcn_crash_severity_share.csv", keep_default_na=False)
+    assert (shares.level != "").all() and (shares.label != "").all()
+    # The fuel measure's segments start later than the others'.
+    first = pd.read_csv(TABLES_DIR / "longrun_segments.csv").groupby("measure").start.min()
+    assert first["road_fuel"] > first["count"]
+    assert f"fuel from {int(first['road_fuel'])}" in about["longrun_segments"]
+    # The recording audit reads the Catalan file but for its last year, and keeps the file's own
+    # "NA" as text: its rows by demarcation are the crashes of the years before the last.
+    for name in ("ml_recording_artefacts", "ml_recording_levels"):
+        assert "The file's last year" in about[name] and "is left out" in about[name], name
+        assert "NA" in values(name, "level"), name
+        assert "keep_default_na=False" in columns[name]["level"], name
+    levels = pd.read_csv(TABLES_DIR / "ml_recording_levels.csv").set_index("column").rows
+    crashes = pd.read_csv(TABLES_DIR / "cat_per_resident_province_year.csv")
+    before = crashes[crashes.year < crashes.year.max()]
+    assert levels["demarcation"].sum() == before.crashes_fatal_or_serious.sum()
+    # Monte Carlo errors are not interval ends, and rounded whole numbers say so.
+    for name, entry in dictionary.TABLES.items():
+        for column, text in entry.columns.items():
+            if re.search(r"mc_se_(?:low|high)$", column):
+                assert text.startswith("Monte Carlo standard error of"), (name, column)
+            elif re.search(r"(?:^|_)(?:low|high)$", column):
+                assert "Monte Carlo standard error" not in text, (name, column)
+    assert "rounded to whole kilometres" in columns["q6_summary_2022"]["km_per_vehicle"]
+    # The other kinds of road are the ones the file counts, enclosed areas and cycle paths among
+    # them, in both tables' definitions and in the label the file gives them.
+    label = " ".join(values("road_class_risk", "road_class_label"))
+    for kind in (
+        "service and slip roads",
+        "local tracks",
+        "enclosed areas",
+        "cycle paths and tracks",
+    ):
+        assert kind in about["road_class_other_roads"], kind
+        assert kind in columns["road_class_risk"]["road_class"], kind
+        assert kind in label, kind
 
 
 def test_the_renamed_columns_say_what_they_hold() -> None:
@@ -311,12 +577,12 @@ def test_the_terms_of_reuse_are_stated_for_every_source_and_file(built: Path) ->
     assert "explotados" in register and "27 February 2020" in register
 
 
-def test_the_emef_summaries_are_reused_on_their_own_terms(built: Path) -> None:
+def test_the_emef_documents_are_used_on_the_terms_they_carry(built: Path) -> None:
     # The EMEF 2024 executive summary, from the AMB's repository under CC BY-NC-ND 4.0, only
-    # checks the processing, the universes (2019-2024, p. 10) and the distances; the 2025 summary
-    # and the technical document, from
-    # omc.cat with no notice of their own, come under the OMC's open-data clause, and the 2025
-    # summary gives the fieldwork dates of the kilometre coverage. The page says each.
+    # checks the processing, the universes (2019-2024, p. 10) and the distances. The methodology
+    # report, the technical document and the 2025 summary, from omc.cat, carry no notice and name
+    # no rights holder, so whether they may be reused is an open question; the 2025 summary gives
+    # the fieldwork dates of the kilometre coverage. The page says each.
     from dgt_stats.exposure_risk import coverage
 
     terms = _flat(_reuse((built / "downloads.html").read_text(encoding="utf-8")))
@@ -326,22 +592,172 @@ def test_the_emef_summaries_are_reused_on_their_own_terms(built: Path) -> None:
         "only to check the survey's processing, its universes and its distances."
     ) in terms
     assert (
-        "Its 2025 executive summary and its technical document, published on the Observatori de "
-        "la Mobilitat de Catalunya with no notice of their own and so under the open-data clause "
-        "of its legal notice, are used to check the processing, the universes and the samples, "
-        "and the 2025 summary for the dates of its fieldwork. No file here reproduces any of "
-        "them."
+        "The survey's methodology report of 2003–2018, its technical document and its 2025 "
+        "executive summary are used only to check the processing, the universes and the samples, "
+        "and the 2025 summary for the dates of its fieldwork. The Observatori de la Mobilitat de "
+        "Catalunya publishes these with no notice of their own and no rights holder named. If "
+        "Institut Metròpoli, which carries out the survey, kept the rights, the legal notice of "
+        "that website does not extend them to others. Whether they may be reused is therefore an "
+        "open question, and this study has obtained no permission for them. No file here "
+        "reproduces any of these documents."
     ) in terms
+    # The README and the register say the same of the three, and no document says that the
+    # open-data clause covers them.
+    for name in ("README.md", "docs/data_sources.md"):
+        text = " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())
+        assert "carry no notice and name no rights holder" in text, name
+        assert re.search(r"Whether the(?:y| three) may be redistributed here is therefore", text)
+        assert "obtained no permission for them" in text, name
+        assert "the repository's owner may ask the ATM" in text, name
+        for document in ("methodology report", "technical document", "2025 executive summary"):
+            assert document in text, (name, document)
+    data = _flat(_reuse((built / "data.html").read_text(encoding="utf-8")))
+    assert "documents on the survey kept in the repository is an open question" in re.sub(
+        r"<[^>]+>", "", data
+    )
     manifest = pd.read_csv(PROJECT_ROOT / "data" / "raw" / "manifest.csv").set_index("path")
     url = manifest.source_url
     assert "recam.amb.cat" in url["emef/2024/emef_2024_executive_summary.pdf"]
     assert "omc.cat" in url["emef/docs/emef_technical_document_2025.pdf"]
+    assert "omc.cat" in url["emef/docs/emef_methodology_2003_2018.pdf"]
     # The fieldwork dates come only from summaries published on omc.cat: the 2025 one. The page
     # reads each summary's year and host from the manifest, and stops where they disagree.
     assert list(coverage.FIELDWORK) == [2025]
     for year in coverage.FIELDWORK:
         assert "omc.cat" in url[f"emef/{year}/emef_{year}_executive_summary.pdf"], year
     assert "omc.cat" in url[downloads.EMEF_TECHNICAL_DOCUMENT]
+
+
+def test_cores_data_carry_the_notice_its_terms_require(built: Path) -> None:
+    # CORES's legal notice requires its own words at the end of whatever uses its information, in
+    # the type of the text, with the date of last update. They end the description of every table
+    # computed from its data and every page that links one, and the home page, whose range at
+    # 18-29 rests on one of them; the date is read from the workbook.
+    notice = f"{io_traffic.cores_notice()}."
+    marked = f'<span lang="es">{io_traffic.CORES_NOTICE}</span>'
+    from_cores = {name for name, entry in dictionary.TABLES.items() if "cores" in entry.sources}
+    assert {"longrun_series", "season_profile", "risk_index", "risk_national_ranges"} <= from_cores
+    text = (built / "downloads.html").read_text(encoding="utf-8")
+    entries = re.split(r'<h3 class="file-name" id="', text)[1:]
+    assert len(entries) == len(dictionary.TABLES)
+    for entry in entries:
+        name, block = entry.split('"', 1)
+        block = re.split(r"<h2|</main>|<nav", block)[0]
+        closes = _flat(re.sub(r"<[^>]+>", "", block)).endswith(notice)
+        assert closes == (name in from_cores), name
+        assert (marked in block) == (name in from_cores), name
+    carrying = set()
+    for slug, page in _pages(built).items():
+        main = page[page.index("<main") : page.index("</main>")]
+        links = from_cores & set(components.TABLE_LINK.findall(main))
+        lines = re.findall(r'<p class="cores-source">(.*?)</p>', main)
+        assert len(lines) == bool(links or slug == "index"), slug
+        if lines:
+            carrying.add(slug)
+            assert _flat(re.sub(r"<[^>]+>", "", lines[0])).endswith(notice), slug
+            # Nothing of the page's own text follows it.
+            rest = main[main.index(lines[0]) + len(lines[0]) :]
+            assert not re.search(r"<(?:h2|h3|table|figure|ul|dl)\b", rest), slug
+    assert carrying == {
+        "index",
+        "long-run",
+        "seasons",
+        "drivers",
+        "driver-risk",
+        "vehicles",
+        "data",
+    }
+    # The documents that print results from the data end with it too, or give it with the terms.
+    for name in ("docs/FINDINGS.md", "docs/DRIVER_AGE_EXPOSURE.md", "reports/README.md"):
+        document = " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())
+        assert document.endswith(notice), name
+    for name in ("README.md", "docs/data_sources.md"):
+        document = " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())
+        assert notice in document, name
+    assert _flat(re.sub(r"<[^>]+>", "", _reuse((built / "data.html").read_text("utf-8")))).count(
+        notice
+    )
+
+
+def test_the_terms_say_that_the_cores_file_is_copied_without_authorisation(built: Path) -> None:
+    # The notice lets CORES's information be used on conditions and prohibits reproducing it
+    # without prior written authorisation, which the project does not have for the copy of the
+    # workbook under data/raw. The register quotes the prohibition; no text says that the file is
+    # reused on the datos.gob.es conditions, or under no terms.
+    source = dictionary.SOURCES["cores"]
+    assert source.link == "https://www.cores.es/es/aviso-legal"
+    for clause in (
+        "do not distort its meaning",
+        f"with the words “{io_traffic.CORES_NOTICE}”, plainly visible and in the type of the text",
+        "give the date of last update where the information refers to a date",
+        "do not suggest that CORES supports, confirms or agrees with the conclusions",
+        "The notice prohibits reproducing the information without CORES's prior written "
+        "authorisation, which this study has not obtained for the copy of the file in its "
+        "repository.",
+    ):
+        assert clause in source.terms, clause
+    assert "Ley 37/2007" not in source.terms and "datos.gob.es" not in source.terms
+    documents = {
+        name: " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())
+        for name in ("README.md", "docs/data_sources.md", "data/README.md")
+    }
+    documents["data.html"] = _flat(_reuse((built / "data.html").read_text(encoding="utf-8")))
+    for name, text in documents.items():
+        assert "prior written authorisation" in text, name
+        assert re.search(r"which this (?:project|study) has not obtained", text), name
+    register = documents["docs/data_sources.md"]
+    assert (
+        '"Queda prohibido reproducir, transmitir, modificar o suprimir la información, contenido u '
+        'advertencias de estas Webs sin la previa autorización escrita de CORES."' in register
+    )
+    assert "the repository's owner may ask CORES for it" in register
+    assert source.link in register
+
+
+def test_the_register_quotes_both_sections_of_the_omc_notice() -> None:
+    register = " ".join((PROJECT_ROOT / "docs/data_sources.md").read_text("utf-8").split())
+    for quoted in (
+        "En queda prohibida la utilització sense permís previ de l'ATM.",
+        "Es prohibeix la modificació, còpia, reproducció, descàrrega, transmissió, distribució o "
+        "transformació dels continguts sense l'autorització del titular.",
+        "La seva publicació per part de l'ATM no legitima l'ús per part de 3ers.",
+        "L'Administració permet la reutilització dels continguts i de les dades per a tot el món",
+        "i sempre que no es contradigui amb la llicència o avís que pugui tenir una obra i que és "
+        "la que preval.",
+    ):
+        assert quoted in register, quoted
+    # The terms on the downloads page name both, and say which one the study relies on.
+    terms = dictionary.SOURCES["emef"].terms
+    assert "relies on the open-data clause" in terms
+    assert "unless a work's own licence or notice says otherwise" in terms
+    assert "prohibits using or reproducing the website's contents without permission" in terms
+
+
+def test_the_catalan_prohibition_on_undoing_the_anonymisation_is_stated(built: Path) -> None:
+    # The Llicència oberta requires information supplied anonymised to carry the prohibition.
+    texts = {
+        "SOURCES": dictionary.SOURCES["sct"].terms,
+        "data.html": _flat(_reuse((built / "data.html").read_text(encoding="utf-8"))),
+        **{
+            name: " ".join((PROJECT_ROOT / name).read_text(encoding="utf-8").split())
+            for name in ("README.md", "docs/data_sources.md", "data/README.md")
+        },
+    }
+    manifest = pd.read_csv(PROJECT_ROOT / "data" / "raw" / "manifest.csv").set_index("path")
+    texts["manifest.csv"] = manifest.description[
+        "catalonia/accidents_morts_ferits_greus_catalunya_2010_2023.csv"
+    ]
+    for name, text in texts.items():
+        assert re.search(
+            r"(?:no one may try|no attempt) to reverse the anonymisation by adding data from "
+            r"other sources",
+            text,
+        ), name
+    # The source is cited in the licence's own form, from one constant.
+    for name in ("SOURCES", "data.html", "docs/data_sources.md", "manifest.csv"):
+        assert labels.SCT_CITATION in texts[name], name
+    assert dictionary.SOURCES["sct"].link in texts["docs/data_sources.md"]
+    assert dictionary.SOURCES["sct"].link in texts["manifest.csv"]
 
 
 def test_the_crtm_misstatements_are_caught() -> None:
@@ -370,7 +786,7 @@ def test_the_terms_name_the_data_that_carry_no_licence(built: Path) -> None:
     assert "Every one of those sources" not in terms
     assert "The published terms of most of those sources allow their data" in terms
     unlicensed = {key for key, source in dictionary.SOURCES.items() if source.unlicensed}
-    assert unlicensed == {"dgt", "cores"}
+    assert unlicensed == {"dgt"}
     for key, source in dictionary.SOURCES.items():
         names_none = re.search(r"names? no licence", source.terms)
         if key in unlicensed:
@@ -379,15 +795,15 @@ def test_the_terms_name_the_data_that_carry_no_licence(built: Path) -> None:
         else:
             assert not names_none, key
     assert (
-        "DGT's statistics other than its crash microdata, and the CORES fuel statistics, carry no "
-        "licence: they are reused as public-sector information under Ley 37/2007" in terms
+        "DGT's statistics other than its crash microdata carry no licence: they are reused as "
+        "public-sector information under Ley 37/2007" in terms
     )
     # The register says the same, and sets the executive summary of the EMEF 2024 apart: its
     # licence allows neither derived works nor commercial use.
     register = " ".join((PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8").split())
     assert "Every source below allows" not in register
     assert "The published terms of most sources below allow their data" in register
-    assert "DGT's statistics other than the crash microdata, and the CORES file, carry" in register
+    assert "DGT's statistics other than the crash microdata carry no licence." in register
     assert "allows neither derived works nor commercial use (CC BY-NC-ND 4.0)" in register
 
 
@@ -417,14 +833,17 @@ def test_the_survey_rule_is_stated_in_full(built: Path) -> None:
         flat = _flat(text)
         assert f"at least {publication.MIN_SAMPLE_OBSERVATIONS} sample observations" in flat, name
         assert f"{publication.MIN_VALID_CELL_SHARE:.0%} of its cells" in flat, name
-        # The dictionaries ask whoever publishes to mark a withheld cell ".."; these files leave
-        # it empty instead, and every statement says both.
-        assert re.search(r"marked [\"“]\.\.[\"”]", flat), name
-        assert re.search(r"(?:left|leaves?) (?:such a cell )?empty", flat), name
+        # The dictionaries require whoever publishes to mark a withheld cell ".." ("s'han de
+        # marcar"); these files depart from that and leave it empty, and every statement says so.
+        assert re.search(
+            r"require a cell that may not be published to be marked [\"“]\.\.[\"”]", flat
+        ), name
+        assert "depart from" in flat and re.search(r"(?:left|leave)[^.]* empty", flat), name
+        assert "column stays numeric" in flat, name
         assert "survey's own tables" not in flat, name
     coverage = dictionary.TABLES["risk_coverage"].columns["mix_share_65_plus"]
-    assert "dictionaries ask that such a cell be marked '..'" in coverage
-    assert "leaves it empty instead" in coverage and "own tables" not in coverage
+    assert "dictionaries require such a cell to be marked '..'" in coverage
+    assert "leaves it empty, so that the column stays numeric" in coverage
     # The citation the dictionaries give, with the body that publishes the survey, for the
     # latest edition the tables read, in the words of that edition's dictionary (its Sumari
     # sheet).
@@ -434,7 +853,10 @@ def test_the_survey_rule_is_stated_in_full(built: Path) -> None:
     citation = f"Enquesta de mobilitat en dia feiner {latest}. Autoritat del Transport Metropolità"
     assert citation in dictionary.SOURCES["emef"].terms
     sumari = pd.read_excel(ingest.raw_path(latest, "dictionary"), sheet_name="Sumari", header=None)
-    assert any(citation in str(cell) for cell in sumari.to_numpy().ravel())
+    cells = [" ".join(str(cell).split()) for cell in sumari.to_numpy().ravel()]
+    assert any(citation in cell for cell in cells)
+    # The rule itself, in the same sheet: a requirement, not a request.
+    assert any("no publicables s'han de marcar amb" in cell.replace("’", "'") for cell in cells)
 
 
 def test_the_format_says_which_columns_are_rounded(built: Path) -> None:

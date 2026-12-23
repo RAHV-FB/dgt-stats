@@ -26,9 +26,9 @@ The raw sources:
 | `raw/ine/` | INE | residents by province, age and sex, and of Spain by single year of age and sex, 1 January 2002 to 1 January 2026 (extracts written by `scripts/fetch_ine.py`) |
 | `raw/crtm/edm2018/` | Consorcio Regional de Transportes de Madrid (CRTM) | Madrid household travel survey 2018: respondents and car-driver trips (extracts written by `scripts/fetch_edm.py`; CRTM open-data licence, "Powered by CRTM") |
 | `raw/transportes/` | Ministerio de Transportes | the road-traffic series 2004–2025 (vehicle-km by road type, table 1.2.14 of its yearbook Los transportes y las infraestructuras 2025), toll-motorway traffic, MOVILIA 2006–2007 |
-| `raw/cores/` | CORES | monthly road fuel by product |
+| `raw/cores/` | CORES | monthly road fuel by product (CORES's legal notice requires its prior written authorisation to reproduce the file, which this project has not obtained) |
 | `raw/idescat/` | Idescat | the release on the 2024 census and economic activity (employed people aged 65 and over in Catalonia) |
-| `raw/catalonia/` | Servei Català de Trànsit | crashes with a death or serious injury, 2010–2023 (downloaded as `export.csv`) |
+| `raw/catalonia/` | Servei Català de Trànsit | crashes with a death or serious injury, 2010–2023 (downloaded as `export.csv`; under its licence no one may try to reverse the anonymisation by adding data from other sources) |
 | `raw/barcelona/2025/` | Ajuntament de Barcelona, Guàrdia Urbana | six crash tables for 2025 sharing `Numero_expedient` (downloaded as `download.csv` … `download(5).csv`) |
 | `raw/emef/2024/emef_2024_executive_summary.pdf` | AMB, Institut Metròpoli | the EMEF 2024 executive summary: published figures that check the survey processing, the published distances the distance model is checked against, and the 2019–2024 universes and the 2024 sample, which the technical document also gives |
 | `raw/emef/2025/emef_2025_executive_summary.pdf` | ATM, Institut Metròpoli, on omc.cat | the EMEF 2025 executive summary: published figures that check the 2025 processing (straight-line distances included), the 2025 sample and the dates of the 2025 fieldwork, re-calls included |
