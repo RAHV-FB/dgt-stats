@@ -461,7 +461,8 @@ _EFFECTIVE_COLUMNS = {
     "a few of them carry; empty for a reference and where there is no estimate.",
     "cr2_width_ratio": "How many times as wide the interval would be on the log scale from a "
     "bias-reduced (CR2) standard error and Student's t on effective_df degrees of freedom (above "
-    "1, the interval given is probably too narrow); empty where there is no interval.",
+    "1, the interval given is probably too narrow); empty for a reference and where there is no "
+    "interval.",
 }
 
 # The rows a table built from the model's fits keeps for the levels a fit leaves out
@@ -2555,7 +2556,8 @@ TABLES: dict[str, Table] = {
             "or_high_terms": "Upper end of that interval.",
             "effective_df_terms": "effective_df for the standard error of the sum in "
             "odds_ratio_terms; empty for the reference.",
-            "cr2_width_ratio_terms": "cr2_width_ratio for the interval of odds_ratio_terms.",
+            "cr2_width_ratio_terms": "cr2_width_ratio for the interval of odds_ratio_terms; empty "
+            "for the reference and where there is no interval.",
         },
     ),
     "q3_location_sensitivity": Table(
