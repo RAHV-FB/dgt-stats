@@ -5851,10 +5851,11 @@ def test_the_basque_other_overturn_and_fall_codes_are_disclosed(built: Path) -> 
     assert (
         "The association analysis reads their overturn code as published, as a run-off or "
         "overturn; refitted without the Basque Country's records, no crash type's odds ratio moves "
-        f"by more than {int(np.ceil(move * 100))}% (for a death, a run-off or overturn "
-        f"{run_off.odds_ratio:.2f} to {run_off.odds_ratio_without:.2f} and a fall "
-        f"{fall.odds_ratio:.2f} to {fall.odds_ratio_without:.2f})"
+        f"by more than {int(np.ceil(move * 100))}% (for a death, that of a run-off or overturn "
+        f"stays at {run_off.odds_ratio:.2f} and that of a fall goes from {fall.odds_ratio:.2f} to "
+        f"{fall.odds_ratio_without:.2f})"
     ) in breaks
+    assert f"{run_off.odds_ratio:.2f}" == f"{run_off.odds_ratio_without:.2f}"
     # The source register names them, and the regimes whose fields the analysis leaves unread
     # because they are filled in according to the outcome.
     row = source_profile._dgt_artefacts()

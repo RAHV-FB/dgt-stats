@@ -499,8 +499,8 @@ year and province by province.
     do, but the Basque records use both codes in every year from 2017, so the two cannot be told
     apart crash by crash. The association analysis reads their code 9 as published, as a run-off
     or overturn; refitted without the Basque Country's records, no crash type's odds ratio moves
-    by more than 6% (for a death, a run-off or overturn from 2.15 to 2.15 and a fall from 0.76 to
-    0.78; `reports/tables/q3_regime_sensitivity.csv`).
+    by more than 6% (for a death, that of a run-off or overturn stays at 2.15 and that of a fall
+    goes from 0.76 to 0.78; `reports/tables/q3_regime_sensitivity.csv`).
   - The crash explorer reads code 9 in the four Catalan provinces as a fall too (`crash_cells`,
     through `features.crash_type_codes`), so it counts no Catalan overturn; Barcelona city's crashes
     coded 19 in 2016, most of them falls without a death or a hospital admission within 24 hours,

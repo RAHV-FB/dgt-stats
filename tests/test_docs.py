@@ -2032,13 +2032,16 @@ def test_the_sources_give_the_crash_types_of_the_basque_country() -> None:
     refits = _rows("q3_regime_sensitivity", regime="basque_country", predictor="crash_type")
     fatal = refits[refits.outcome == "fatal"].set_index("level")
     says(
-        "no crash type's odds ratio moves by more than {}% (for a death, a run-off or overturn from "
-        "{} to {} and a fall from {} to {};",
+        "no crash type's odds ratio moves by more than {}% (for a death, that of a run-off or "
+        "overturn stays at {} and that of a fall goes from {} to {};",
         100 * (refits.ratio_without_to_full[~refits.is_nuisance] - 1).abs().max(),
-        *fatal.loc["run-off or overturn", ["odds_ratio", "odds_ratio_without"]],
+        fatal.odds_ratio["run-off or overturn"],
         *fatal.loc["fall", ["odds_ratio", "odds_ratio_without"]],
         within=REBUILT,
     )
+    # "Stays" is of the two decimals given.
+    run_off = fatal.loc["run-off or overturn", ["odds_ratio", "odds_ratio_without"]]
+    assert len({f"{float(ratio):.2f}" for ratio in run_off}) == 1
 
 
 def test_the_sources_give_the_values_some_records_leave_missing() -> None:
