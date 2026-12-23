@@ -89,16 +89,17 @@ Allowed: comparison and denominators at the published aggregation and scope. For
 disaggregating to crashes or people. From 2024 the series' `Bicicletas` column leaves out cyclists
 that its `TOTAL` and TABLA 2.2 count, so cyclists are counted from the microdata or TABLA 2.2.
 
-**DGT driver census (`dgt/census/`).** Unit: licence holders by province, sex, licence class or
-age band, year; a year's census is the stock on 31 December, so it is the denominator of that
-year's crashes. The published class-by-age tables and the text files both count each driver once, so
-the holders by age and sex are read from the tables to 2023 and from the text files from 2024, and a
+**DGT driver census (`dgt/census/`).** Unit: licence holders by province, sex, licence class or age
+band, year; a year's census is the stock on 31 December, so it is the denominator of that year's
+crashes. The published class-by-age tables and the text files both count each driver once, so the
+holders by age and sex are read from the tables to 2023 and from the text files from 2024, and a
 check compares the two in 2023 (`validate.py`). Of the 2025 tables only the province totals of
-drivers are read, to check the text file; the tables of permits by class and year of issue count a
-driver once for each permit held, and are read in no year. Denominator for driver outcomes of the
-same sex, age band and year; not for passengers or pedestrians. The year of issue in the 2025 text
-file is not read: it has no 2025 category although the file's total counts the drivers first
-licensed in 2025.
+drivers are read, to check the text file; the tables' rows by class and year of issue, which from
+2021 count a driver once for each permit held, are read in no year. Denominator for driver outcomes
+of the same sex, age band and year; not for passengers or pedestrians. The text file by class and
+year of issue puts each driver under one class, which is not the highest held; DGT's specification
+does not say which it is, and neither that class nor that year enters a result
+([`data_sources.md`](data_sources.md)).
 
 **DGT kilometre estimates (`dgt/km_itv_2022/`, `dgt/km_itv_2024/`, `dgt/km_itv_2025/`).**
 Vehicle-kilometres from ITV odometer readings, by vehicle type, class of service, autonomous

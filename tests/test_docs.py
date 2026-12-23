@@ -502,6 +502,33 @@ def test_the_documents_give_the_years_of_the_files() -> None:
     says("{}–{} harmonised across the editions", *emef)
 
 
+def test_the_documents_say_what_the_census_tables_count_by_class_and_year_of_issue() -> None:
+    """Up to 2020 a row of those tables is a combination of classes, and the rows add up to the
+    drivers; from 2021 it is a class, and a driver stands in the row of each permit held."""
+    permits = []
+    for year in sorted(paths.CENSUS_TABLE_YEARS):
+        table = pd.read_excel(paths.census_tables_raw_path(year), "P_6_1_1_8", header=None)
+        counts = pd.to_numeric(table[table.columns[-1]], errors="coerce")
+        total = table[0].astype(str).str.strip().str.lower().str.startswith("total")
+        rows, drivers = counts[~total].sum(), counts[total].iloc[-1]
+        assert rows == drivers or rows > 2 * drivers, year
+        if rows > drivers:
+            permits.append(year)
+    assert permits == [year for year in paths.CENSUS_TABLE_YEARS if year >= permits[0]]
+    _quotes(
+        CONTRACT,
+        "the tables' rows by class and year of issue, which from {} count a driver once for each "
+        "permit held, are read in no year",
+        permits[0],
+    )
+    _quotes(
+        SOURCES,
+        "They count drivers in their totals, by province and by age band, and permits only in the "
+        "rows by class and year of issue from {} (`P_6_1_1_8`",
+        permits[0],
+    )
+
+
 def test_the_documents_name_the_files_as_the_manifest_does() -> None:
     manifest = pd.read_csv(paths.MANIFEST)
     extracts = WORDS[manifest.path.str.match("ine/|crtm/").sum()]

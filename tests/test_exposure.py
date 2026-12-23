@@ -1,7 +1,7 @@
 import openpyxl
 
 from dgt_stats import io_exposure as exposure
-from dgt_stats.paths import census_tables_raw_path
+from dgt_stats.paths import PROJECT_ROOT, census_tables_raw_path
 
 CENSUS_TOTALS = {2023: 27_914_572, 2024: 28_142_470, 2025: 28_472_636}
 # The classes of the census tables; those that entitle their holder to drive a car are B and every
@@ -109,17 +109,22 @@ def test_km_releases_are_read_by_year_from_their_own_detail_sheets() -> None:
     assert set(owners.year) == {2025} and owners.is_company.any()
 
 
-def _class_age_sheet(year: int, sheet: str) -> tuple[list[str], list[list[str]], list[str]]:
-    """A class × age sheet of the census tables as text: the age header, the labelled rows below it
-    up to the first row ``TOTAL`` (to the end where there is none), and that row."""
+def _sheet(year: int, sheet: str) -> list[list[str]]:
+    """A sheet of the census tables as rows of text."""
     workbook = openpyxl.load_workbook(census_tables_raw_path(year), read_only=True, data_only=True)
     try:
-        rows = [
+        return [
             [" ".join(str(cell).split()) if cell is not None else "" for cell in row]
             for row in workbook[sheet].iter_rows(values_only=True)
         ]
     finally:
         workbook.close()
+
+
+def _class_age_sheet(year: int, sheet: str) -> tuple[list[str], list[list[str]], list[str]]:
+    """A class × age sheet of the census tables as text: the age header, the labelled rows below it
+    up to the first row ``TOTAL`` (to the end where there is none), and that row."""
+    rows = _sheet(year, sheet)
     header = next(i for i, row in enumerate(rows) if any(c.startswith("15 a 17") for c in row))
     total = next(
         (i for i, row in enumerate(rows) if i > header and row and row[0].upper() == "TOTAL"),
@@ -132,6 +137,36 @@ def _class_age_sheet(year: int, sheet: str) -> tuple[list[str], list[list[str]],
 def _count(cell: str) -> int:
     """A count cell: empty, or "." where no one of that age holds the combination, is 0."""
     return 0 if cell in ("", ".") else int(float(cell))
+
+
+def test_the_text_file_s_class_is_not_the_highest_and_its_year_not_the_earliest_issue() -> None:
+    """What docs/data_sources.md says of the census text file by class and year, which no result
+    reads by either: each driver stands under one class, seven times as many under AM as hold no B
+    permit, and under a year, fewer in each than the tables date by the driver's earliest issue."""
+    text = exposure.read_census_year(2025)
+    classes = text.groupby("licence_class").n_drivers.sum()
+    _, rows, _ = _class_age_sheet(2025, "P_6_1_1_7")
+    without_b = next(_count(row[-1]) for row in rows if row[1] == exposure.WITHOUT_B_ROW)
+    assert (classes["AM"], without_b) == (7_136_847, 899_407)
+
+    years = text.groupby("licence_year").n_drivers.sum()
+    rows = _sheet(2025, "P_6_1_1_8")
+    header = next(row for row in rows if "2024" in row)
+    total = next(row for row in rows if row[0] == "Total censo")
+    issued = {label: _count(cell) for label, cell in zip(header, total) if label.isdigit()}
+    assert list(issued) == [str(year) for year in range(2019, 2026)]
+    assert "2025" not in years and issued["2025"] == 746_202
+    assert all(years[year] < issued[year] for year in issued if year in years)
+    # The class rows of those tables count a driver once for each permit held.
+    permits = sum(_count(row[-1]) for row in rows if row[0] in LICENCE_CLASSES)
+    assert permits > 2 * _count(total[-1]) == 2 * CENSUS_TOTALS[2025]
+
+    register = (PROJECT_ROOT / "docs" / "data_sources.md").read_text(encoding="utf-8")
+    assert (
+        f"the 2025 file puts {classes['AM']:,} drivers under AM, while the 2025 tables count only "
+        f"{without_b:,} drivers without a B permit"
+    ) in register
+    assert f"({years['2024']:,} against {issued['2024']:,} for 2024 in the 2025 files)" in register
 
 
 def test_census_tables_give_car_licence_holders_in_two_layouts() -> None:
