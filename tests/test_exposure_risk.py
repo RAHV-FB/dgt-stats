@@ -59,6 +59,18 @@ def test_barcelona_2025_calendar() -> None:
     assert dt.date(2025, 10, 12) not in calendar.HOLIDAYS_BARCELONA_2025  # a Sunday in 2025
 
 
+def test_a_day_the_calendar_cannot_place_is_not_a_working_day() -> None:
+    # Christmas Day of a year without a holiday list, and a crash without a date.
+    for days, message in (
+        (["2025-12-25", "2024-12-25"], r"no public holidays are listed for \[2024\]"),
+        (["2025-12-25", None], "1 missing dates have no type of day"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            calendar.day_type(pd.Series(pd.to_datetime(days)))
+    with pytest.raises(ValueError, match="no public holidays are listed"):
+        calendar.days_in_year(2024)
+
+
 def test_single_age_population_has_no_overlapping_aggregates() -> None:
     people = national.single_age_population()
     assert not people.duplicated(["age", "sex"]).any()

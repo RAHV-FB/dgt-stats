@@ -166,7 +166,8 @@ VAN_LORRY_MODES: dict[int, tuple[int, ...]] = {y: (16,) if y < 2020 else (16, 22
 MOPED_DRIVER_MODE: dict[int, int | None] = {y: None if y < 2020 else 20 for y in YEARS}
 MISSING_MODE = 99
 
-# Straight-line origin-destination distance, published from 2021 in seven bands (metres).
+# Straight-line origin-destination distance, published from 2021 in seven bands. The survey's
+# dictionaries give their bounds in metres; here they are in kilometres, the distance model's unit.
 DISTANCE_FROM = 2021
 DISTANCE_BANDS: dict[int, tuple[float, float]] = {
     1: (0.0, 0.5),

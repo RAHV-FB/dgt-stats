@@ -39,15 +39,16 @@ jobs:
           ruff check src scripts tests
           ruff format --check src scripts tests
 
-      # The data-layer cache below is keyed on the raw files' manifest, so the raw files must match
-      # the checksums it lists.
+      # The data-layer cache below is keyed on the raw files' manifest, so the manifest must list
+      # every raw file, and every raw file must match its checksum there. Both tests are in
+      # tests/test_paths.py, which reads the raw files only; the checksum test is marked slow.
       - name: Check the raw files against their checksums
         env:
           REQUIRE_DATA: "1"
-        run: pytest -m slow tests/test_paths.py
+        run: pytest -m "slow or not slow" tests/test_paths.py
 
       # The staging and processed layers of the national data are rebuilt from the raw files in
-      # data/raw, which are tracked. They take about six minutes to build, so they are cached on
+      # data/raw, which are tracked. They take about four minutes to build, so they are cached on
       # the raw files' manifest, the locked dependencies and every module of the code that reads
       # them (tests/test_workflows.py checks the list); the reconciliation checks rerun either way.
       - name: Restore the data layers
@@ -75,7 +76,10 @@ jobs:
       - name: Build the processed layer
         run: python scripts/build_tables.py
 
-      # The fitted models run on one BLAS thread so that their coefficients reproduce byte for byte.
+      # The scripts below run on one BLAS thread: the thread count sets the order in which numbers
+      # are added up, and with it the last digits of a fit, so with one thread a machine rebuilds
+      # every table byte for byte. Each script sets the three variables itself too, for a reader who
+      # runs it without them (tests/test_workflows.py checks both).
       - name: Rebuild the national tables
         env:
           OMP_NUM_THREADS: "1"
@@ -146,12 +150,14 @@ jobs:
           path: reports/
           retention-days: 14
 
-      # Here every layer and table has been built, so a test that skips for want of one fails
-      # (tests/conftest.py).
+      # Here every layer and table has been built, so the slow tests run too, and a test that skips
+      # for want of a layer fails (tests/conftest.py). The tables under reports/ are now the ones
+      # this machine rebuilt, whose last digits can differ from the committed ones, so whether
+      # docs/FINDINGS.md is the build of the committed tables is checked in the browser job.
       - name: Test
         env:
           REQUIRE_DATA: "1"
-        run: pytest
+        run: pytest -m "slow or not slow" --deselect tests/test_findings.py::test_the_committed_document_is_the_build
 
   browser:
     name: Build the site and test it in a browser
@@ -164,12 +170,12 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: requirements.lock
+          cache-dependency-path: requirements-browser.lock
 
+      # requirements-browser.lock is requirements.lock with Playwright added.
       - name: Install the locked dependencies and a browser
         run: |
-          pip install --require-hashes -r requirements.lock
-          pip install "playwright==1.56.0"
+          pip install --require-hashes -r requirements-browser.lock
           python -m playwright install --with-deps chromium
 
       # The site is built from the committed result tables and figures and a few tracked raw files

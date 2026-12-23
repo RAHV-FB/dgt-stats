@@ -11,8 +11,7 @@ Usage:
 Every estimate runs the harmonisation checks of ``ingest.validate`` first and stops if one fails.
 The checks themselves, the published figures of the 2024 and 2025 summaries, the distance
 report's benchmarks and the duration-only distance check are asserted by ``tests/test_emef.py``
-and write no tables. ``all``
-takes about a minute.
+and write no tables. ``all`` takes under a minute.
 """
 
 from __future__ import annotations
@@ -24,9 +23,9 @@ import sys
 import time
 from pathlib import Path
 
-# The distance model's fit sums a log-likelihood over tens of thousands of trips, so where the
-# optimiser stops depends on the order of floating-point sums, which the BLAS thread count
-# changes. One thread makes the committed tables reproducible on any machine.
+# One BLAS thread, set before numpy loads: the thread count sets the order in which the libraries
+# add numbers up, and with it the last digits of a fit. With one thread a machine rebuilds every
+# table byte for byte; scripts/compare_reports.py says what still differs between processors.
 for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ[variable] = "1"
 
@@ -58,10 +57,12 @@ def run_exposure() -> None:
     write(exposure.band_validation(), "emef_band_validation")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("step", choices=("build", "exposure", "all"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     start = time.time()
     if args.step in ("build", "all"):

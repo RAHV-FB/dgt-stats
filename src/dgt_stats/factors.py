@@ -81,8 +81,13 @@ PROVISIONAL_SPEED_YEAR = 2025
 ZONE_LABELS = {"all": "All roads", "interurban": "Interurban roads", "urban": "Urban streets"}
 # A single-year change in a factor's share beyond this ratio (either way) is a recording break.
 BREAK_RATIO = 1.25
+# The stricter ratio the factors page tries on the interurban run of illegal manoeuvres, whose
+# largest one-year rise sits just under the break rule.
+STRICTER_BREAK_RATIO = 1.20
 # Below this many crashes in either year the change is too noisy for the rule to apply.
 MIN_CRASHES = 200
+# The years a series must stay down before its fall is read as one (``turning_year``).
+FALL_YEARS = 2
 # The records' zone codes (ZONA) within DGT's urban zone, which the report's "vías urbanas", the
 # site's urban streets, cover whole.
 URBAN_PARTS = {
@@ -98,9 +103,16 @@ NIGHT_HOURS = frozenset({22, 23, 0, 1, 2, 3, 4, 5})
 
 
 def report_road_type(zone: pd.Series, tipo_via: pd.Series) -> pd.Series:
-    """The report's four road types from the microdata's zone and road-type code."""
-    code = pd.to_numeric(tipo_via, errors="coerce").fillna(0).to_numpy()
-    urban = (zone == "urban").fillna(False).to_numpy(dtype=bool)
+    """The report's four road types from the microdata's zone and road-type code.
+
+    Every crash needs a zone, and an interurban one a road type too: without them it would be
+    counted with the other interurban roads."""
+    code = pd.to_numeric(tipo_via, errors="coerce")
+    urban = zone.isin(["urban"]).to_numpy(dtype=bool)
+    placed = urban | (zone.isin(["interurban"]) & code.notna()).to_numpy(dtype=bool)
+    if not placed.all():
+        raise ValueError(f"{int((~placed).sum()):,} crashes have no known road type")
+    code = code.fillna(0).to_numpy()
     interurban = np.where(
         np.isin(code, [1, 2]),
         "motorway",
@@ -113,6 +125,8 @@ def _scoped_crashes(columns: list[str]) -> pd.DataFrame:
     """The crash records of the report's provinces, with ``columns``."""
     crashes = pd.read_parquet(PROCESSED_CRASHES, columns=["COD_PROVINCIA", *columns])
     province = pd.to_numeric(crashes.COD_PROVINCIA, errors="coerce")
+    if province.isna().any():
+        raise ValueError(f"{int(province.isna().sum()):,} crashes have no province")
     return crashes[~province.isin(EXCLUDED_PROVINCES)].copy()
 
 
@@ -158,6 +172,13 @@ def speed_crashes() -> pd.DataFrame:
     return out.astype({"year": "int16", "road_type": "string"})
 
 
+def pooled_years() -> tuple[int, int]:
+    """The first and last of the report's years that the crash records cover too, which are the
+    years of every ratio by road type."""
+    report, records = report_totals().year, scoped_microdata_totals().year
+    return int(max(report.min(), records.min())), int(min(report.max(), records.max()))
+
+
 def _severity_row(year, road_type, speed_c, speed_d, total_c, total_d, source) -> dict:
     other_c, other_d = total_c - speed_c, total_d - speed_d
     speed_rate, speed_low, speed_high = rates.rate(speed_d, speed_c, per=100)
@@ -189,9 +210,11 @@ def _severity_row(year, road_type, speed_c, speed_d, total_c, total_d, source) -
 def speed_severity() -> pd.DataFrame:
     """Deaths per 100 injury crashes with and without recorded speed, by year and road type.
 
-    Zone rows (all roads, all interurban, urban) use the report's own totals and cover 2014–2023;
-    rows by interurban road type use the microdata totals of the same scope and cover 2016–2023.
+    Zone rows (all roads, all interurban, urban) use the report's own totals and cover its years,
+    2014–2023; rows by interurban road type use the microdata totals of the same scope and cover
+    the years both have, 2016–2023 (``pooled_years``).
     """
+    first_pooled, last_pooled = pooled_years()
     speed = speed_crashes()
     totals = report_totals().set_index(["year", "zone"])
     micro = scoped_microdata_totals().set_index(["year", "road_type"])
@@ -218,9 +241,9 @@ def speed_severity() -> pd.DataFrame:
                     "report",
                 )
             )
+        if not first_pooled <= year <= last_pooled:
+            continue
         for road_type in ("motorway", "dual_carriageway", "other_interurban"):
-            if (year, road_type) not in micro.index:
-                continue
             total = micro.loc[(year, road_type)]
             row = by_type.loc[road_type]
             records.append(
@@ -261,13 +284,14 @@ def _poisson(formula: str, data: pd.DataFrame):
 
 
 def speed_severity_pooled() -> pd.DataFrame:
-    """The 2016–2023 ratio pooled by road type, then adjusted for road type and year.
+    """The ratio pooled by road type over the years the report and the crash records share
+    (``pooled_years``, 2016–2023), then adjusted for road type and year.
 
-    The pooled rows sum the eight years. Their intervals allow for the deaths varying from year to
+    The pooled rows sum those years. Their intervals allow for the deaths varying from year to
     year more than a Poisson count would: the log-normal Poisson interval is widened by the
     square root of the Pearson dispersion (floored at 1) of a Poisson model of that road type's
     deaths with speed and year as terms (``dispersion``). That dispersion is estimated from the
-    same eight years, on the model's ``df`` residual degrees of freedom, so the interval uses
+    same few years, on the model's ``df`` residual degrees of freedom, so the interval uses
     Student's t on those degrees of freedom instead of the normal quantile
     (``risk_trends.t_quantile``), as every interval resting on such a scatter factor does.
 
@@ -289,7 +313,8 @@ def speed_severity_pooled() -> pd.DataFrame:
     detail = table[
         table.road_type.isin(["motorway", "dual_carriageway", "other_interurban", "urban"])
     ]
-    detail = detail[detail.year >= 2016]
+    first, last = pooled_years()
+    detail = detail[detail.year.between(first, last)]
     long = _long_panel(detail)
     records = []
     for road_type, group in detail.groupby("road_type", sort=False):
@@ -297,7 +322,7 @@ def speed_severity_pooled() -> pd.DataFrame:
         total_c = sums.speed_crashes + sums.other_crashes
         total_d = sums.speed_deaths + sums.other_deaths
         row = _severity_row(
-            "2016-2023",
+            f"{first}-{last}",
             road_type,
             sums.speed_crashes,
             sums.speed_deaths,
@@ -331,7 +356,7 @@ def speed_severity_pooled() -> pd.DataFrame:
     crude = records_crude(detail)
     records.append(
         {
-            "year": "2016-2023",
+            "year": f"{first}-{last}",
             "road_type": "adjusted",
             "road_type_label": "All roads, adjusted for road type and year",
             "totals_source": "model",
@@ -353,7 +378,8 @@ def speed_severity_pooled() -> pd.DataFrame:
 
 
 def records_crude(detail: pd.DataFrame) -> float:
-    """The unadjusted 2016–2023 ratio over all four road types, for comparison with the model."""
+    """The unadjusted ratio over all four road types and the same years, for comparison with the
+    model."""
     sums = detail[["speed_crashes", "speed_deaths", "other_crashes", "other_deaths"]].sum()
     return float(
         (sums.speed_deaths / sums.speed_crashes) / (sums.other_deaths / sums.other_crashes)
@@ -403,7 +429,10 @@ def time_of_week_cells() -> pd.DataFrame:
     totals = totals[totals.zone.isin(["urban", "interurban"])].groupby("zone")
     totals = totals[["crashes", "deaths"]].sum()
     records = _scoped_crashes(["ANYO", "zone", "DIA_SEMANA", "HORA", "n_deaths"])
-    records = records[records.ANYO <= last_year].dropna(subset=["zone", "DIA_SEMANA", "HORA"])
+    records = records[records.ANYO <= last_year]
+    # A crash without its cell would be left out of the mix without a word.
+    if records[["zone", "DIA_SEMANA", "HORA"]].isna().any().any():
+        raise ValueError("crash records without a zone, a day of the week or an hour")
     micro = (
         records.groupby(["zone", "DIA_SEMANA", "HORA"])
         .agg(crashes=("ANYO", "size"), deaths=("n_deaths", "sum"))
@@ -412,6 +441,8 @@ def time_of_week_cells() -> pd.DataFrame:
         .astype({"zone": str, "weekday": int, "hour": int, "crashes": float, "deaths": float})
         .set_index(["zone", "weekday", "hour"])
     )
+    if not micro.index.isin(speed.index).all():
+        raise ValueError("crash records in a day-and-hour cell the speed report does not give")
     out = speed.join(micro, how="left").fillna({"crashes": 0.0, "deaths": 0.0}).reset_index()
     by_zone = micro.groupby(level="zone")[["crashes", "deaths"]].sum()
     out["all_crashes"] = out.crashes * out.zone.map(totals.crashes / by_zone.crashes)
@@ -478,9 +509,11 @@ def urban_zone_parts() -> pd.DataFrame:
     autovías. The report gives no speed counts by these parts, so the urban ratio cannot be split
     between them.
     """
-    first, last = int(scoped_microdata_totals().year.min()), int(report_totals().year.max())
+    first, last = pooled_years()
     crashes = _scoped_crashes(["ANYO", "zone", "ZONA", "n_deaths"])
-    urban = (crashes.zone == "urban").fillna(False).to_numpy(dtype=bool)
+    if crashes.zone.isna().any():
+        raise ValueError(f"{int(crashes.zone.isna().sum()):,} crashes have no zone")
+    urban = (crashes.zone == "urban").to_numpy(dtype=bool)
     crashes = crashes[urban & crashes.ANYO.between(first, last).to_numpy(dtype=bool)]
     code = pd.to_numeric(crashes.ZONA, errors="coerce")
     if not code.isin(list(URBAN_PARTS)).all():
@@ -523,6 +556,17 @@ def factor_shares() -> pd.DataFrame:
     out["zone_label"] = out.zone.map(ZONE_LABELS)
     out = out.sort_values(["zone", "factor", "year"]).reset_index(drop=True)
     return out.astype({"year": "int16", "zone": "string", "factor": "string"})
+
+
+def turning_year(share: pd.Series) -> int:
+    """The year after which a series, indexed by year, falls and stays down: the first year after
+    which every share is below every share up to it, with ``FALL_YEARS`` later years or more to
+    show it. A series without such a year raises, because the pages describe one."""
+    share = share.sort_index()
+    for year in share.index[:-FALL_YEARS]:
+        if share.loc[year + 1 :].max() < share.loc[:year].min():
+            return int(year)
+    raise ValueError(f"no year after which every share is lower: {share.to_dict()}")
 
 
 def factor_consistency(

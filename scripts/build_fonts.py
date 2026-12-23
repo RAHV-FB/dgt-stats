@@ -21,6 +21,7 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import io
 import sys
 from pathlib import Path
@@ -119,6 +120,20 @@ def build(source: Path) -> list[Path]:
     return written
 
 
-if __name__ == "__main__":
-    for path in build(Path(sys.argv[1])):
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("source", type=Path, help="directory holding the source fonts")
+    args = parser.parse_args(argv)
+    needed = dict.fromkeys(name for name, *_ in (*FONTS, *CHART_FONTS))
+    missing = [name for name in needed if not (args.source / name).is_file()]
+    if missing:
+        parser.error(f"{args.source} does not hold {', '.join(missing)}")
+    for path in build(args.source):
         print(path.relative_to(ROOT), path.stat().st_size)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

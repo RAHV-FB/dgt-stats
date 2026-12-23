@@ -208,19 +208,29 @@ REFERENCE: dict[str, str] = {
 }
 
 # --------------------------------------------------------------------------- recoding
+#
+# Every value the file uses is named here, and one that is not stops the recoding: left unnamed,
+# it would pass for the reference level or for a blank owner.
 
+# A zone's road, an interurban road's type and a conventional road's owner network: road_of reads
+# them in that order.
+_ZONE = {"Zona urbana": "urban_street", "Travessera": "through_town", "Carretera": "interurban"}
 _ROAD_TYPE = {
     "Autopista": "motorway",
     "Autovia": "dual_carriageway",
     "Camí rural/pista forestal": "rural_track",
     "Altres": "other_interurban",
+    "Carretera convencional": "conventional",
 }
+# A blank owner is written "NA".
 _OWNER = {
     "Estatal": "conventional_state",
     "Autonòmica": "conventional_regional",
     "Provincial": "conventional_provincial",
     "Municipal": "conventional_local",
     "Altres": "conventional_owner_other",
+    "Sense Especificar": "conventional_owner_blank",
+    "NA": "conventional_owner_blank",
 }
 _CRASH = {
     "Atropellament": "pedestrian_struck",
@@ -298,39 +308,40 @@ def _recode(series: pd.Series, mapping: dict[str, str], name: str) -> pd.Series:
 
 
 def road_of(frame: pd.DataFrame) -> pd.Series:
-    zone = frame.D_SUBZONA
-    road = pd.Series("conventional_owner_blank", index=frame.index, dtype=object)
-    road[zone == "Zona urbana"] = "urban_street"
-    road[zone == "Travessera"] = "through_town"
-    interurban = zone == "Carretera"
-    typed = frame.D_TIPUS_VIA.map(_ROAD_TYPE)
-    road[interurban & typed.notna()] = typed[interurban & typed.notna()]
-    conventional = interurban & typed.isna()
-    owner = frame.D_TITULARITAT_VIA.map(_OWNER)
-    road[conventional & owner.notna()] = owner[conventional & owner.notna()]
+    """Each crash's road: a key of ``ROADS`` or one of ``EXCLUDED_ROADS``."""
+    road = _recode(frame.D_SUBZONA, _ZONE, "zone").astype(object)
+    interurban = road == "interurban"
+    road[interurban] = _recode(frame.D_TIPUS_VIA[interurban], _ROAD_TYPE, "road type")
+    conventional = road == "conventional"
+    owner = frame.D_TITULARITAT_VIA[conventional].fillna("NA")
+    road[conventional] = _recode(owner, _OWNER, "road owner")
     return road
 
 
 def scenarios_from_records(frame: pd.DataFrame) -> pd.DataFrame:
     """The Catalan feature table recoded to the model's inputs, one row per crash."""
+    flags = list(_USER_COLUMNS.values())
+    missing = frame[flags].isna().sum()
+    if missing.any():
+        raise ValueError(f"crashes with no record of a road user: {missing[missing > 0].to_dict()}")
     units = frame.n_units.astype(int).clip(upper=4).astype(str).replace({"4": "4+"})
     out = pd.DataFrame(
         {
             "road": road_of(frame),
-            "province": frame.demarcation.astype(str),
+            "province": _recode(frame.demarcation, {name: name for name in PROVINCES}, "province"),
             "crash_type": _recode(frame.D_SUBTIPUS_ACCIDENT, _CRASH, "crash type"),
             "lighting": _recode(frame.D_LLUMINOSITAT, _LIGHT, "lighting"),
             "weather": _recode(frame.D_CLIMATOLOGIA, _WEATHER, "weather"),
             "surface": _recode(frame.D_SUPERFICIE, _SURFACE, "surface"),
             "junction": _recode(frame.D_INTER_SECCIO, _JUNCTION, "junction"),
             "speed_limit": _recode(frame.speed_limit_category, _LIMIT, "speed limit"),
-            "hour": frame.hour_band.astype(str),
+            "hour": _recode(frame.hour_band, {band: band for band in HOURS}, "hour"),
             "units": units,
         },
         index=frame.index,
     )
     for user, column in _USER_COLUMNS.items():
-        out[user] = frame[column].fillna(0).astype(int)
+        out[user] = frame[column].astype(int)
     return out
 
 
@@ -907,6 +918,8 @@ def predict_chosen(
 
 # --------------------------------------------------------------------------- evaluation
 
+# The test years. The first has six years of crashes before it; the last is the file's last, which
+# nested_rolling checks.
 ROLLING_TEST_YEARS: tuple[int, ...] = tuple(range(2016, 2024))
 # The benchmark table, declared before the test: fatal shares by road and crash type. A second
 # table also splits by whether a heavy vehicle was involved, the largest contrast of any input the
@@ -993,6 +1006,10 @@ def nested_rolling(rec: Records | None = None, comparators: bool = True) -> Nest
     field, scored by each year's fit under each rule of ``LEFT_OUT_NETWORKS`` for placing them on
     a network."""
     rec = rec or records()
+    if rec.years.max() != ROLLING_TEST_YEARS[-1]:
+        raise ValueError(
+            f"the crashes run to {rec.years.max()}, the test years to {ROLLING_TEST_YEARS[-1]}"
+        )
     lefts = (
         {
             label: records_keeping(network=rule, only_left_out=True)
@@ -1375,15 +1392,17 @@ def sensitivity(choice: Choice, other_c: float, rec: Records | None = None) -> p
 
 
 def stability(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
-    """Key contrasts from models fitted separately on two periods and on two areas, with the
-    published model's specification and penalty."""
+    """Key contrasts from models fitted separately on two periods, the halves of the file's years,
+    and on two areas, with the published model's specification and penalty."""
     rec = rec or records()
     years, y, frame = rec.years, rec.y, rec.frame
+    first, last = years.min(), years.max()
+    middle = (first + last) // 2
     columns, x = rec.design(choice.specification, choice.provinces)
     c = choice.c
     splits = {
-        "2010-2016": years <= 2016,
-        "2017-2023": years >= 2017,
+        f"{first}-{middle}": years <= middle,
+        f"{middle + 1}-{last}": years > middle,
         "Barcelona province": (frame.demarcation == "Barcelona").to_numpy(),
         "Girona, Lleida, Tarragona": (frame.demarcation != "Barcelona").to_numpy(),
     }

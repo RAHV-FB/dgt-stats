@@ -206,6 +206,8 @@ _SVG_SIZE = re.compile(r'<svg[^>]*?\swidth="([\d.]+)pt"[^>]*?\sheight="([\d.]+)p
 
 
 _SVG_VIEWBOX = re.compile(r'<svg[^>]*?\sviewBox="[\d.\-]+ [\d.\-]+ ([\d.]+) ([\d.]+)"')
+# The characters of an SVG file read to find its size: its opening tag stands well within them.
+SVG_HEAD_CHARACTERS = 2000
 
 
 def _svg_size(name: str, directory: Path = FIGURES_DIR) -> tuple[float, float] | None:
@@ -213,34 +215,103 @@ def _svg_size(name: str, directory: Path = FIGURES_DIR) -> tuple[float, float] |
     path = directory / f"{name}.svg"
     if not path.exists():
         return None
-    head = path.read_text(encoding="utf-8")[:2000]
+    head = path.read_text(encoding="utf-8")[:SVG_HEAD_CHARACTERS]
     match = _SVG_SIZE.search(head) or _SVG_VIEWBOX.search(head)
     if not match:
         return None
     return float(match.group(1)), float(match.group(2))
 
 
-# The Spanish titles and terms the pages quote inside English sentences. Organisations, places and
-# publication names are proper names, which WCAG 2.1 SC 3.1.2 exempts, so they are not listed here.
+# The Spanish and Catalan titles, notices and terms the pages quote inside English sentences. The
+# names of organisations, places, roads (Barcelona's rondes) and laws are proper names, which
+# WCAG 2.1 SC 3.1.2 exempts, so they are not listed here.
 SPANISH_RUNS: tuple[str, ...] = (
     labels.SERIES_TITLE,
     labels.MICRODATA_TITLE,
     labels.TABLES_TITLE,
-    "Kilómetros recorridos estimados a partir de la ITV 2022",
+    "Kilómetros recorridos estimados a partir de la ITV",
     *labels.KM_RELEASE_TITLES,
+    "Estimación de la distancia recorrida anualmente por el parque móvil para el año",
     labels.ROAD_TRAFFIC_TITLE,
+    "tabla 1.2.14",
+    "tráfico en autopistas estatales de peaje",
+    "consumo de productos petrolíferos",
     "Estadística Continua de Población",
-    "Censo de conductores 2014–2025",
+    "Censo de conductores",
     "Informe temático Factor Velocidad",
+    "Encuesta Domiciliaria de Movilidad",
+    "Elaboración propia con datos extraídos del sitio web del INE: www.ine.es",
+    "Origen de los datos: Ministerio de Transportes y Movilidad Sostenible",
+    "datos explotados",
     "parque circulante",
+    "autopistas",
+    "autovías",
+    "No inventariada",
 )
+CATALAN_RUNS: tuple[str, ...] = (
+    "Enquesta de mobilitat en dia feiner",
+    "ATM, Idescat i Institut Metròpoli",
+    "Llicència oberta d'ús d'informació - Catalunya",
+    "Llicència oberta",
+    "Caiguda en la via",
+    "comarca",
+)
+# Every run and its language.
+FOREIGN_RUNS: dict[str, str] = dict.fromkeys(SPANISH_RUNS, "es") | dict.fromkeys(CATALAN_RUNS, "ca")
+# The runs as whole words, longest first, with the years that follow a title. Escaped or not, an
+# apostrophe is the same letter.
+_APOSTROPHE = "(?:'|’|&#x27;|&#39;)"
+_RUN = re.compile(
+    r"(?<!\w)("
+    + "|".join(
+        re.escape(run).replace("\\ ", r"\s+").replace("'", _APOSTROPHE)
+        for run in sorted(FOREIGN_RUNS, key=len, reverse=True)
+    )
+    + r")(?:\s+\d{4}(?:–\d{4})?)?(?!\w)"
+)
+# What stands between the texts of a page: a comment, a script or another element whose text cannot
+# hold a mark, whole, or a tag with its attributes.
+_BETWEEN = re.compile(
+    r"""<!--.*?-->
+    |<(?P<whole>script|style|title|textarea|option|svg)\b.*?</(?P=whole)\s*>
+    |<(?P<end>/?)(?P<name>[a-z][^\s/>]*)(?:"[^"]*"|'[^']*'|[^'">])*>""",
+    re.S | re.I | re.X,
+)
+_LANGUAGE = re.compile(r"""\slang\s*=\s*["']?([a-z]+)""", re.I)
 
 
-def mark_spanish(text: str) -> str:
-    """Mark the Spanish runs of an already escaped English string with ``lang="es"``."""
-    for run in SPANISH_RUNS:
-        text = text.replace(run, f'<span lang="es">{run}</span>')
-    return text
+def _marked(match: re.Match[str]) -> str:
+    run = " ".join(html.unescape(match[1]).replace("’", "'").split())
+    return f'<span lang="{FOREIGN_RUNS[run]}">{match[0]}</span>'
+
+
+def mark_languages(markup: str) -> str:
+    """English HTML with every run of ``FOREIGN_RUNS`` in its text marked with its language.
+
+    Only text is marked: no attribute, comment, script or title element, and nothing inside an
+    element already marked with another language, so marking twice changes nothing.
+    :func:`render_page` marks every page whole, its captions and tables included."""
+    out: list[str] = []
+    end = 0
+    foreign, depth = "", 0  # the element in another language being passed over, if any
+    for match in _BETWEEN.finditer(markup):
+        text = markup[end : match.start()]
+        out += [text if foreign else _RUN.sub(_marked, text), match[0]]
+        end = match.end()
+        name = (match["name"] or "").lower()
+        if foreign:
+            if name == foreign:
+                depth += -1 if match["end"] else 1
+                foreign = foreign if depth else ""
+        elif name and not match["end"]:
+            language = _LANGUAGE.search(match[0])
+            if language and language[1].lower() != "en":
+                foreign, depth = name, 1
+    return "".join(out) + (markup[end:] if foreign else _RUN.sub(_marked, markup[end:]))
+
+
+# The rule's earlier name.
+mark_spanish = mark_languages
 
 
 # Charts are shown at one fixed multiple of their own size, so that their text is the same size on
@@ -307,13 +378,9 @@ def figure(name: str, alt: str, captions: dict[str, str], title: str | None = No
             f'<img class="figure-narrow" src="figures/narrow/{name}.svg" alt="{esc(alt)}"'
             f' width="{narrow[0]:.0f}" height="{narrow[1]:.0f}" loading="lazy" decoding="async">'
         )
-    title_html = (
-        f'<p class="figure-title" id="figure-{name}">{mark_spanish(esc(heading))}</p>'
-        if heading
-        else ""
-    )
+    title_html = f'<p class="figure-title" id="figure-{name}">{esc(heading)}</p>' if heading else ""
     labelled = f' aria-labelledby="figure-{name}"' if heading else ""
-    source_html = f'<p class="figure-source">{mark_spanish(esc(source))}</p>' if source else ""
+    source_html = f'<p class="figure-source">{esc(source)}</p>' if source else ""
     return (
         f"<figure{figure_attrs}{labelled}>{title_html}"
         '<p class="figure-tools">Scroll sideways to see the whole chart, or '
@@ -322,7 +389,7 @@ def figure(name: str, alt: str, captions: dict[str, str], title: str | None = No
         f'<a href="figures/{name}.svg">'
         f'<img class="figure-wide" src="figures/{name}.svg" alt="{esc(alt)}"{dims}'
         f' loading="lazy" decoding="async">{narrow_img}</a></div>'
-        f"<figcaption><p>{mark_spanish(esc(shown))}</p>{source_html}</figcaption></figure>"
+        f"<figcaption><p>{esc(shown)}</p>{source_html}</figcaption></figure>"
     )
 
 
@@ -354,7 +421,6 @@ def table(
     frame: pd.DataFrame,
     caption: str,
     formats: dict[str, str] | None = None,
-    spanish_columns: tuple[str, ...] = (),
     reference_rows: tuple[str, ...] = (),
     data: tuple[str, str] | None = None,
 ) -> str:
@@ -421,8 +487,6 @@ def table(
         )
         for position, column in enumerate(frame.columns):
             content = esc(values[column])
-            if content and column in spanish_columns:
-                content = f'<span lang="es">{content}</span>'
             if position == 0:
                 # A row shaded as the reference says so in words too, for screen readers.
                 if reference and not any("(reference)" in str(v) for v in values):
@@ -440,9 +504,9 @@ def table(
     # are never cut off on a small screen; the caption carries the same words for screen readers.
     title, note = _caption_parts(caption)
     title = title.rstrip(".:")
-    shown = f'<p class="table-title" aria-hidden="true">{mark_spanish(esc(title))}</p>'
+    shown = f'<p class="table-title" aria-hidden="true">{esc(title)}</p>'
     if note:
-        shown += f'<p class="table-note" aria-hidden="true">{mark_spanish(esc(note))}</p>'
+        shown += f'<p class="table-note" aria-hidden="true">{esc(note)}</p>'
     spoken = esc(title) + (f". {esc(note)}" if note else "")
     table_class = ' class="stack"' if stacked else ""
     source = (
@@ -734,7 +798,8 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
 
     ``lead`` is one sentence on what the page covers. It is the page's search description, and it
     is shown under the title only where no summary follows to state the result: on the home page,
-    which it introduces, and on the tool pages, where it says what the tool computes."""
+    which it introduces, and on the tool pages, where it says what the tool computes. The
+    page's Spanish and Catalan words are marked as such (:func:`mark_languages`)."""
     eyebrow, pager = _place(slug)
     page_title = SITE_TITLE if slug == "index" else esc(title) + " · " + SITE_TITLE
     body = body.replace(DOWNLOADS_MARKER, f"downloads.html#tables-on-{slug}")
@@ -753,7 +818,7 @@ def render_page(slug: str, title: str, lead: str, body: str, head: str = "") -> 
     )
     body_class = ' class="home"' if slug == "index" else ""
     page_class = "page has-toc" if rail else "page"
-    return f"""<!DOCTYPE html>
+    page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -807,6 +872,7 @@ All results are computed by the repository's code from the published files and t
 </body>
 </html>
 """
+    return mark_languages(page)
 
 
 def _ratio_ci(ratio: float, low: float, high: float) -> str:

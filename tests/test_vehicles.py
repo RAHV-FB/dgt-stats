@@ -40,6 +40,20 @@ def test_vehicle_km_sums_the_age_bands_and_shares_add_up() -> None:
     assert vans.n_vehicles == km[km.group.isin(["van", "light_truck"])].n_vehicles.sum()
 
 
+def test_a_unit_type_without_a_group_stops_the_counts(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Grouping would leave out the crashes of a type the groups do not name, and its occupants.
+    tables = {
+        name: io_tables.read_table(name)
+        for name in ("tables_units_by_type", "tables_victims_by_mode")
+    }
+    for name, table in tables.items():
+        renamed = table.unit_type.mask(table.unit_type == "Furgoneta", "Furgoneta eléctrica")
+        changed = {**tables, name: table.assign(unit_type=renamed)}
+        monkeypatch.setattr(io_tables, "read_table", changed.__getitem__)
+        with pytest.raises(ValueError, match=r"unit types without a group: \['Furgoneta eléctrica"):
+            vehicles._counts(vehicles.KM_YEAR)
+
+
 def test_rates_recompute_from_their_columns_and_intervals_hold() -> None:
     long = vehicles.rates_2022()
     assert set(long.measure) == set(vehicles.MEASURES)

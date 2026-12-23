@@ -1,5 +1,6 @@
 """The microdata pages: numbers come from the result tables, never from the page code."""
 
+import ast
 import calendar
 import html
 import math
@@ -71,6 +72,29 @@ def test_page_code_types_no_year_and_no_result() -> None:
     # Percentages other than the 95% of an interval would be results typed into the page.
     shares = [s for s in strings if re.search(r"\b(?!95%)\d+(\.\d+)?%", s)]
     assert not shares, shares
+
+
+def test_page_code_types_no_year_as_a_number() -> None:
+    # A year typed in the code stays behind when the tables move on. The one other number of that
+    # size is how much of a chart's file is read to find its size.
+    typed = []
+    for path in sorted((PROJECT_ROOT / "src/dgt_stats/site").glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        exempt = {
+            node.value
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Assign)
+            and [getattr(target, "id", None) for target in node.targets] == ["SVG_HEAD_CHARACTERS"]
+        }
+        typed += [
+            f"{path.name}:{node.lineno}: {node.value}"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant)
+            and type(node.value) in (int, float)
+            and 1900 <= node.value <= 2100
+            and node not in exempt
+        ]
+    assert not typed, typed
 
 
 def test_microdata_pages_open_with_a_summary_and_link_their_tables(pages: dict[str, str]) -> None:

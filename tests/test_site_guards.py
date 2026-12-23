@@ -1,11 +1,11 @@
 """The build stops when a result table no longer supports a statement the page checks against it.
 
-Each test changes one result table in memory, as the page reads it, and builds the section that
-describes it: either the section's check stops the build, or the sentence follows the table. No
-file is written. The sentences are the methodology page's on the checks on the data, the rates and
-their denominators, the speed report, the long-run trends, the drivers of unrecorded age, the
-fields the missing-values figure leaves out and Barcelona's records against DGT's, and the sources
-page's on unrecorded fields in DGT's records.
+Each test changes one result table in memory, as the page reads it (the ``mutate`` fixture of
+tests/conftest.py), and builds the section that describes it: either the section's check stops the
+build, or the sentence follows the table. No file is written. The sentences are the methodology
+page's on the checks on the data, the rates and their denominators, the speed report, the long-run
+trends, the drivers of unrecorded age, the fields the missing-values figure leaves out and
+Barcelona's records against DGT's, and the sources page's on unrecorded fields in DGT's records.
 """
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Callable
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -62,21 +61,6 @@ pytestmark = pytest.mark.skipif(
 )
 
 Change = Callable[[pd.DataFrame], pd.DataFrame]
-
-
-@pytest.fixture
-def mutate(monkeypatch: pytest.MonkeyPatch) -> Callable[[str, Change], None]:
-    """Change a result table as the pages read it, in memory only."""
-    original = pd.read_csv
-    changes: dict[str, Change] = {}
-
-    def read_csv(path: object, *args: object, **kwargs: object) -> pd.DataFrame:
-        frame = original(path, *args, **kwargs)
-        name = Path(path).stem if isinstance(path, (str, Path)) else ""
-        return changes[name](frame.copy()) if name in changes else frame
-
-    monkeypatch.setattr(pd, "read_csv", read_csv)
-    return changes.__setitem__
 
 
 @pytest.fixture(scope="module")

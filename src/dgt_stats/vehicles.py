@@ -166,6 +166,11 @@ def label(group: str) -> str:
 
 
 def _group_column(unit_type: pd.Series) -> pd.Series:
+    """The group of each unit type of DGT's tables. A type without one raises: the counts by group
+    would leave its vehicles and their occupants out."""
+    unknown = set(unit_type) - set(UNIT_TO_GROUP)
+    if unknown:
+        raise ValueError(f"DGT's tables: unit types without a group: {sorted(map(str, unknown))}")
     return unit_type.map(UNIT_TO_GROUP)
 
 

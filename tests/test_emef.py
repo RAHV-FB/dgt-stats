@@ -303,11 +303,10 @@ def test_truncated_mean_stays_inside_its_band() -> None:
         assert (mean >= low).all() and (mean <= high).all()
 
 
-def test_the_distance_likelihoods_gradient_is_its_own_derivative() -> None:
-    # Synthetic interval-censored trips with both open edges (the first band starts at zero, the
-    # last has no upper edge): the analytic gradient must match central finite differences.
+def _synthetic_trips(n: int = 400) -> tuple[np.ndarray, ...]:
+    """Interval-censored trips drawn from the distance model, with both open edges: the first band
+    starts at zero and the last has no upper edge."""
     rng = np.random.default_rng(7)
-    n = 400
     x = np.column_stack([np.ones(n), rng.normal(size=n), rng.integers(0, 2, n)])
     log_duration = rng.normal(2.5, 0.5, n)
     log_km = x @ np.array([2.0, 1.5, -0.3]) + np.exp(-0.7 + 0.1 * log_duration) * rng.normal(size=n)
@@ -316,40 +315,61 @@ def test_the_distance_likelihoods_gradient_is_its_own_derivative() -> None:
     log_low = np.concatenate([[-np.inf], edges])[band]
     log_high = np.concatenate([edges, [np.inf]])[band]
     assert np.isinf(log_low).any() and np.isinf(log_high).any()
+    return x, log_duration, log_low, log_high
+
+
+def test_the_distance_likelihoods_derivatives_are_its_own() -> None:
+    # The analytic gradient and Hessian must match central finite differences.
+    data = _synthetic_trips()
     theta = np.array([1.8, 1.2, -0.1, -0.5, 0.05])
-    _, gradient = distance.negative_log_likelihood(theta, x, log_duration, log_low, log_high)
     step = 1e-6
-    numeric = np.array(
-        [
-            (
-                distance.negative_log_likelihood(theta + e, x, log_duration, log_low, log_high)[0]
-                - distance.negative_log_likelihood(theta - e, x, log_duration, log_low, log_high)[0]
-            )
-            / (2 * step)
-            for e in np.eye(len(theta)) * step
-        ]
-    )
-    np.testing.assert_allclose(gradient, numeric, rtol=1e-6, atol=1e-6)
+    either_side = [
+        (
+            distance.negative_log_likelihood(theta + e, *data),
+            distance.negative_log_likelihood(theta - e, *data),
+        )
+        for e in np.eye(len(theta)) * step
+    ]
+    slopes = [(up[0] - down[0]) / (2 * step) for up, down in either_side]
+    curves = [(up[1] - down[1]) / (2 * step) for up, down in either_side]
+    _, gradient = distance.negative_log_likelihood(theta, *data)
+    np.testing.assert_allclose(gradient, slopes, rtol=1e-6, atol=1e-6)
+    np.testing.assert_allclose(distance.hessian(theta, *data), curves, rtol=1e-6, atol=1e-6)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_the_distance_fit_does_not_depend_on_the_order_of_its_sums() -> None:
+    # Processors and thread counts add the trips up in different orders, and so does the same data
+    # set in another order. L-BFGS-B alone stops at points up to 1e-9 apart on these trips, and
+    # 7e-7 apart on the survey's. The infinite edges of the first and last bands raise no warning.
+    data = _synthetic_trips(5000)
+    fitted = distance._maximise(*data)
+    for seed in range(3):
+        order = np.random.default_rng(seed).permutation(len(data[0]))
+        again = distance._maximise(*(part[order] for part in data))
+        np.testing.assert_allclose(again, fitted, rtol=0, atol=1e-13)
+
+
+def test_a_distance_fit_that_does_not_settle_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(distance, "NEWTON_STEP", -1.0)  # no step is that short
+    with pytest.raises(RuntimeError, match="did not settle"):
+        distance._maximise(*_synthetic_trips())
 
 
 def test_the_distance_model_is_fitted_to_its_optimum(trips: pd.DataFrame) -> None:
-    # At the optimum the likelihood's gradient vanishes. A fit that stops short (as one with
-    # finite-difference gradients and default tolerances did, at a point that depended on the
-    # processor) leaves a gradient of order one per hundred thousand per trip.
+    # At the optimum the likelihood's gradient vanishes, up to the rounding of a sum over the
+    # trips (about 2e-11). L-BFGS-B alone left 0.005, and with finite-difference gradients and the
+    # default tolerances it stopped further away still, at a point that depended on the processor.
     model = exposure.driving_model()
     measured = trips[trips.year >= v.DISTANCE_FROM]
     driving = measured[distance.mode_group(measured) == "driving"]
     driving = driving[driving.distance_band.notna()]
-    low, high = distance._band_limits(driving.distance_band)
     _, gradient = distance.negative_log_likelihood(
         np.concatenate([model.beta, model.gamma]),
-        distance.design(driving, model.columns),
-        distance._log_duration(driving),
-        np.where(low > 0, np.log(np.maximum(low, 1e-12)), -np.inf),
-        np.where(np.isinf(high), np.inf, np.log(high)),
+        *distance.likelihood_data(driving, model.columns),
     )
     assert len(driving) == model.n
-    assert np.abs(gradient).max() / model.n < 1e-6
+    assert np.abs(gradient).max() < 1e-8
 
 
 def test_distance_model_reproduces_the_report_for_driving() -> None:

@@ -144,6 +144,19 @@ def test_the_manifest_records_each_files_original_name() -> None:
         assert re.fullmatch(r"[^/]+\.(?:xlsx?|csv|txt|pdf|html)", name, flags=re.I), row["path"]
 
 
+def test_the_census_years_are_those_of_the_text_files_kept() -> None:
+    from dgt_stats import io_exposure
+    from dgt_stats.paths import RAW_CENSUS_DIR
+
+    for pattern in ("censo_conductores_[0-9]*.txt", "censo_conductores_edad_*.txt"):
+        kept = sorted(int(path.stem[-4:]) for path in RAW_CENSUS_DIR.glob(pattern))
+        assert list(CENSUS_YEARS) == kept, pattern
+    # A year's file is read once its encoding is known; until then its reader says what is missing.
+    assert set(io_exposure.CENSUS_AGE_ENCODINGS) == set(CENSUS_YEARS)
+    with pytest.raises(ValueError, match="census by age 1999: its text encoding is not in"):
+        io_exposure.read_census_age_year(1999)
+
+
 def test_the_census_tables_kept_are_the_ones_the_code_reads() -> None:
     from dgt_stats import io_exposure
     from dgt_stats.paths import CENSUS_TABLES_2025_PATH, RAW_CENSUS_DIR

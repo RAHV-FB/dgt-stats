@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -48,6 +50,45 @@ def test_severity_row_splits_speed_from_the_rest() -> None:
     assert row["ratio_low"] < 10.0 < row["ratio_high"]
 
 
+def test_a_crash_of_no_known_road_type_is_not_counted_as_another() -> None:
+    zone = pd.Series(["urban", "interurban", "interurban"], dtype="string")
+    codes = pd.Series([pd.NA, 3, 6], dtype="Int64")
+    road_types = factors.report_road_type(zone, codes)
+    assert road_types.tolist() == ["urban", "dual_carriageway", "other_interurban"]
+    for changed_zone, changed_codes in (
+        (zone.where([True, False, True]), codes),  # a crash without a zone
+        (zone.where([True, False, True], "rural"), codes),  # or in one the report does not have
+        (zone, codes.where([True, True, False])),  # an interurban crash without a road type
+    ):
+        with pytest.raises(ValueError, match="1 crashes have no known road type"):
+            factors.report_road_type(changed_zone, changed_codes)
+
+
+def test_a_crash_without_a_province_is_not_taken_into_the_report_scope(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "crashes.parquet"
+    crashes = pd.DataFrame({"COD_PROVINCIA": [8, 28, 48, 50], "ANYO": 2020})
+    monkeypatch.setattr(factors, "PROCESSED_CRASHES", path)
+    crashes.to_parquet(path)
+    assert factors._scoped_crashes(["ANYO"]).COD_PROVINCIA.tolist() == [28, 50]
+    crashes.assign(COD_PROVINCIA=[8, None, 48, 50]).to_parquet(path)
+    with pytest.raises(ValueError, match="1 crashes have no province"):
+        factors._scoped_crashes(["ANYO"])
+
+
+def test_the_turning_year_is_the_last_before_a_fall_that_lasts() -> None:
+    def series(*values: float) -> pd.Series:
+        return pd.Series(values, index=range(2014, 2014 + len(values)))
+
+    # Up and down within a band, then lower in every later year than in any year before.
+    assert factors.turning_year(series(18.6, 17.7, 19.3, 17.5, 18.5, 16.5, 14.4)) == 2018
+    # One low year at the end is not a fall yet, and a fall that recovers is not one either.
+    for values in ((18.6, 17.7, 19.3, 18.5, 14.4), (17.7, 18.6, 14.4, 14.3, 17.8)):
+        with pytest.raises(ValueError, match="no year after which every share is lower"):
+            factors.turning_year(series(*values))
+
+
 pytestmark_data = pytest.mark.skipif(
     not (io_reports.SPEED_REPORT_STAGING.exists() and DGT_PROCESSED_CRASHES.exists()),
     reason="run `python scripts/ingest.py all` and `python scripts/build_tables.py` first",
@@ -80,6 +121,25 @@ def test_the_report_records_the_five_factors_the_pages_count(monkeypatch) -> Non
         monkeypatch.setattr(factors, "_report", lambda changed=changed: changed)
         with pytest.raises(ValueError, match="speed report: factor labels"):
             factors.factor_shares()
+
+
+@pytestmark_data
+def test_the_road_type_ratios_cover_every_year_both_sources_do(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first, last = factors.pooled_years()
+    micro = factors.scoped_microdata_totals()
+    assert (first, last) == (micro.year.min(), factors.report_totals().year.max()) == (2016, 2023)
+    table = factors.speed_severity()
+    by_type = table[table.totals_source == "microdata"].groupby("road_type").year
+    assert len(by_type) == 3
+    assert all(list(years) == list(range(first, last + 1)) for _, years in by_type)
+    assert set(factors.speed_severity_pooled().year) == {f"{first}-{last}"}
+    # A road type without records in one of those years stops the build; it is not left out.
+    gap = micro[~((micro.year == 2019) & (micro.road_type == "motorway"))]
+    monkeypatch.setattr(factors, "scoped_microdata_totals", lambda: gap)
+    with pytest.raises(KeyError):
+        factors.speed_severity()
 
 
 @pytestmark_data
@@ -235,6 +295,19 @@ def test_day_and_hour_cells_add_up_to_the_report_and_give_its_ratio_when_collaps
 
 
 @pytestmark_data
+def test_a_crash_outside_the_day_and_hour_cells_stops_the_comparison(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    records = factors._scoped_crashes(["ANYO", "zone", "DIA_SEMANA", "HORA", "n_deaths"])
+    one = records.index == records.index[0]
+    for hour, message in ((pd.NA, "without a zone"), (24, "the speed report does not give")):
+        changed = records.assign(HORA=records.HORA.mask(one, hour))
+        monkeypatch.setattr(factors, "_scoped_crashes", lambda columns, changed=changed: changed)
+        with pytest.raises(ValueError, match=message):
+            factors.time_of_week_cells()
+
+
+@pytestmark_data
 def test_urban_zone_parts_add_up_to_the_pooled_urban_row() -> None:
     parts = factors.urban_zone_parts().set_index("code")
     assert set(parts.index) == set(factors.URBAN_PARTS)
@@ -243,6 +316,12 @@ def test_urban_zone_parts_add_up_to_the_pooled_urban_row() -> None:
     assert parts.deaths.sum() == pooled.speed_deaths + pooled.other_deaths
     # Through-town stretches are a small part of the zone's crashes but a larger one of its deaths.
     assert parts.loc[2, "share_of_deaths"] > 3 * parts.loc[2, "share_of_crashes"]
+
+
+def test_recorded_speed_on_interurban_roads_turned_in_2020() -> None:
+    shares = pd.read_csv(TABLES_DIR / "factor_shares.csv")
+    rows = shares[(shares.zone == "interurban") & (shares.factor == "Inappropriate speed")]
+    assert factors.turning_year(rows.set_index("year").share) == 2020
 
 
 @pytest.mark.skipif(

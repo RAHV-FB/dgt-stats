@@ -122,41 +122,55 @@ No record is linked across sources and there is no merged crash database.
 ```bash
 git clone https://github.com/RAHV-FB/dgt-stats.git
 cd dgt-stats
-python -m venv .venv && source .venv/bin/activate   # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install -r requirements.lock          # pinned and hashed
+python -m venv .venv && source .venv/bin/activate
+python -m pip install --require-hashes -r requirements.lock
 
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1   # the fitted models need one BLAS thread
+# The raw files: the manifest lists every one, and each matches its checksum there
+REQUIRE_DATA=1 pytest -m "slow or not slow" tests/test_paths.py
 
-python scripts/ingest.py all          # data/raw -> data/staging/dgt, reconciliation checks (~4-5 min)
+# Every data layer, table and figure, from the raw files (about a quarter of an hour in CI)
+python scripts/ingest.py all          # data/raw -> data/staging/dgt, reconciliation checks (~4 min)
 python scripts/build_tables.py        # data/processed/dgt_accidentes.parquet
-python scripts/model.py               # associations in DGT crash records (~6-8 min)
+python scripts/model.py               # associations in DGT crash records (~4 min)
 python scripts/analyse.py tables      # national result tables, incl. the crash explorer's (~1 min)
-python scripts/microdata.py build     # Catalonia and Barcelona: staging and processed tables (the five microdata.py steps take under a minute together)
+python scripts/microdata.py build     # Catalonia and Barcelona: the five steps take under a minute
 python scripts/microdata.py quality
 python scripts/microdata.py features
 python scripts/microdata.py analyse
 python scripts/microdata.py sources
-python scripts/severity_model.py      # Catalan severity model and its evaluation (~5 min)
-python scripts/emef.py all            # EMEF survey: car-driving distance by age (~1 min)
-python scripts/exposure_risk.py all   # involvement per km by driver age and the ranges (~1-2 min)
-python scripts/analyse.py figures     # SVG figures and captions (under a minute)
-python scripts/build_site.py          # site/ and docs/FINDINGS.md
+python scripts/severity_model.py      # Catalan severity model and its evaluation (~3 min)
+python scripts/emef.py all            # EMEF survey: car-driving distance by age
+python scripts/exposure_risk.py all   # involvement per km by driver age and the ranges (~1 min)
+python scripts/analyse.py figures     # SVG figures and captions
 
-pytest                                # tests, including the reconciliation checks
-pytest -m slow                        # raw-file checksums against data/raw/manifest.csv
+# The rebuilt tables and figures against the committed ones, and every test on the rebuilt files
+python scripts/compare_reports.py
+REQUIRE_DATA=1 pytest -m "slow or not slow" \
+  --deselect tests/test_findings.py::test_the_committed_document_is_the_build
 
-# The tests of the built site in a browser, which CI runs; without Playwright and Chromium they skip
-# (on Linux, add --with-deps, as CI does, to install the system libraries Chromium needs)
-python -m pip install "playwright==1.56.0" && python -m playwright install chromium
+# The pages and docs/FINDINGS.md against the committed ones. They are built from the committed
+# tables, because a rebuild on another processor can differ in the last digits: the first command
+# puts those back in place of yours
+git checkout -- reports
+python scripts/build_site.py
+git status --short -- site docs/FINDINGS.md     # prints nothing when both are unchanged
+
+# The built site in a browser (on Linux, playwright install --with-deps adds the system libraries)
+python -m pip install --require-hashes -r requirements-browser.lock
+python -m playwright install chromium
 REQUIRE_BROWSER=1 pytest tests/test_site_browser.py tests/test_tools_browser.py
 ```
 
-CI checks every raw file against its checksum and runs the whole pipeline. It fails if a committed
-document or page changes; if, in a table, a number written whole in both copies changes, or a
-number in a column of whole numbers (counts, years, codes) gains a fraction larger than a
-millionth; if any other number moves by more than one part in a thousand; if a figure prints
-anything different or draws anything more than a point from where it was; or if a test skips for
-want of a file the pipeline should have written.
+The block is for a POSIX shell. In PowerShell the environment is activated with
+`.venv\Scripts\Activate.ps1`, and `$env:REQUIRE_DATA = "1"` sets a variable before the command that
+needs it. The scripts that fit models set one BLAS thread themselves.
+
+CI runs the same commands, the last two parts in a job of their own on a fresh checkout. It fails if
+a raw file is not the one the manifest lists; if a committed document or page changes; if, in a
+table, a number written whole in both copies changes, or a number in a column of whole numbers
+(counts, years, codes) gains a fraction larger than a millionth; if any other number moves by more
+than one part in a thousand; if a figure prints anything different or draws anything more than a
+point from where it was; or if a test skips for want of a file the pipeline should have written.
 `scripts/fetch_ine.py` and `scripts/fetch_edm.py` rebuild committed extracts and stand outside the
 build. Details of each script are in [`scripts/README.md`](scripts/README.md).
 

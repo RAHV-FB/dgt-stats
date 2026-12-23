@@ -303,8 +303,8 @@ def test_figures_are_copied_and_captioned(built: Path) -> None:
     # The caption is set in two parts: what is shown, then its source on a line of its own.
     shown, source = components._split_source(captions["l1_trend_projection"])
     assert source.startswith("Source: ")
-    assert f"<figcaption><p>{site.mark_spanish(site.esc(shown))}</p>" in text
-    assert f'<p class="figure-source">{site.mark_spanish(site.esc(source))}</p>' in text
+    assert site.mark_languages(f"<figcaption><p>{site.esc(shown)}</p>") in text
+    assert site.mark_languages(f'<p class="figure-source">{site.esc(source)}</p>') in text
 
 
 def test_table_formats_numbers() -> None:
@@ -2153,7 +2153,7 @@ def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: P
         "but cars"
     ) in long_run_notes
     later_title = getattr(risk_trends, f"KM_REPORT_{later_year}_TITLE")
-    assert f"{later_title}</a>, pp. 4 and 12)" in long_run_notes
+    assert f"{site.mark_languages(later_title)}</a>, pp. 4 and 12)" in long_run_notes
     assert "adds model variables" not in long_run_notes
     assert f"cannot measure the change over {first}–{later_year}" in long_run_notes
     later = exercises.loc[later_year]
@@ -2215,7 +2215,8 @@ def test_dgts_kilometre_estimates_are_separate_exercises_not_one_series(built: P
         "a partly different set of inspection years and some variables changed"
     ) in sources
     assert f'href="{risk_trends.KM_REPORT_2023_URL}"' in sources
-    assert f"{risk_trends.KM_REPORT_2023_TITLE}</a>, pp. 4, 11 and 12" in sources
+    title = site.mark_languages(risk_trends.KM_REPORT_2023_TITLE)
+    assert f"{title}</a>, pp. 4, 11 and 12" in sources
     assert f"The {later_year} exercise followed the {changed_year} method" in sources
     # One description of the later exercise everywhere, from its report: the long-run notes, the
     # vehicles notes and the sources page read it from risk_trends, and the sources page adds the

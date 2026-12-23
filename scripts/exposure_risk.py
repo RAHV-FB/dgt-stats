@@ -7,8 +7,7 @@ Usage:
 
 Reads the EMEF raw files through ``dgt_stats.emef``, which runs the survey's checks first and stops
 if one fails, and needs the Barcelona crash layer (``scripts/microdata.py``) and the DGT table
-layer (``scripts/ingest.py``). Writes ``reports/tables/risk_*.csv``; ``all`` takes about 1-2
-minutes.
+layer (``scripts/ingest.py``). Writes ``reports/tables/risk_*.csv``; ``all`` takes about a minute.
 """
 
 from __future__ import annotations
@@ -20,9 +19,9 @@ import sys
 import time
 from pathlib import Path
 
-# The rates refit the EMEF distance model (``emef.exposure.driving_model``), whose optimiser stops
-# where the order of floating-point sums leads it, and the BLAS thread count changes that order.
-# One thread, as in ``scripts/emef.py``, makes the committed tables reproducible on any machine.
+# One BLAS thread, set before numpy loads: the thread count sets the order in which the libraries
+# add numbers up, and with it the last digits of a fit. With one thread a machine rebuilds every
+# table byte for byte; scripts/compare_reports.py says what still differs between processors.
 for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ[variable] = "1"
 
@@ -80,10 +79,12 @@ def run_national() -> None:
     write(ranges.ranges(rates, older_split, sex), "risk_national_ranges")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("step", choices=("barcelona", "national", "all"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     start = time.time()
     if args.step in ("barcelona", "all"):

@@ -93,7 +93,11 @@ ROAD_TRAFFIC_PATH = _latest(RAW_TRANSPORTES_DIR, r"carreteras_(\d{4})\.pdf")
 
 # The years of DGT's crash microdata: one workbook per year.
 MICRODATA_YEARS = _years(RAW_MICRODATA_DIR, r"accidentes_(\d{4})\.xlsx")
-CENSUS_YEARS = (2023, 2024, 2025)
+# The years of the driver census kept as text files. Each has two, its drivers by licence class
+# (``census_raw_path``) and by age (``census_age_raw_path``), and the readers go over both.
+CENSUS_YEARS = _years(RAW_CENSUS_DIR, r"censo_conductores_(\d{4})\.txt")
+if CENSUS_YEARS != _years(RAW_CENSUS_DIR, r"censo_conductores_edad_(\d{4})\.txt"):
+    raise ValueError(f"{RAW_CENSUS_DIR}: a year of the driver census lacks one of its text files")
 # Years whose published census tables are kept, the ones the code reads: the class-by-age tables
 # of 2014-2023 (``io_exposure.CENSUS_AGE_TABLE_YEARS``) and the 2025 province totals
 # (``CENSUS_TABLES_2025_PATH``). The 2024 workbook has only province tables and is not kept.

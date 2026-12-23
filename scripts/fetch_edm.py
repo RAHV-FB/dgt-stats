@@ -86,23 +86,32 @@ def sha256(path: Path) -> str:
 
 
 def extract(directory: Path, target: Path = TARGET_DIR) -> None:
-    target.mkdir(parents=True, exist_ok=True)
+    """Write both extracts from the workbooks in ``directory``. Both are read before either is
+    written, so a workbook that cannot be read leaves the kept pair as it was."""
     for name in ITEMS:
         log.info("%s sha256 %s", name, sha256(directory / name))
     people = pd.read_excel(directory / "EDM2018INDIVIDUOS.xlsx", sheet_name="INDIVIDUOS")
     people = people[list(PERSON_COLUMNS)]
-    people.to_csv(target / "edm2018_individuos.csv", index=False)
-    log.info("respondents: %s", f"{len(people):,}")
     trips = pd.read_excel(directory / "EDM2018VIAJES.xlsx", sheet_name="VIAJES")
     trips = trips.loc[trips.MODO_PRIORITARIO.isin(CAR_DRIVER_MODES), list(TRIP_COLUMNS)]
+    target.mkdir(parents=True, exist_ok=True)
+    people.to_csv(target / "edm2018_individuos.csv", index=False)
+    log.info("respondents: %s", f"{len(people):,}")
     trips.to_csv(target / "edm2018_viajes_conductor.csv", index=False)
     log.info("car-driver trips: %s", f"{len(trips):,}")
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--from-dir", type=Path, help="workbooks already downloaded here")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--from-dir", type=Path, metavar="DIR", help="workbooks already downloaded here"
+    )
     args = parser.parse_args(argv)
+    missing = [name for name in ITEMS if args.from_dir and not (args.from_dir / name).is_file()]
+    if missing:
+        parser.error(f"{args.from_dir} does not hold {', '.join(missing)}")
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S"
     )
