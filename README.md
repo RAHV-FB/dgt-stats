@@ -142,10 +142,10 @@ no merged crash database.
   working days, and the year from which DGT has counted deaths within 30 days (2011).
 - **Every rate names its denominator**, and the denominator is stated with what it misses.
 - **The Catalan severity model is kept because it was tested.** It is compared with simple tables on
-  later records it has not seen, and ranks fatal crashes better than they do, except on roads
-  through towns. The rule is this model's alone: the others describe trends, distances and
-  associations, and [`docs/methodology.md`](docs/methodology.md) gives their checks. Negative
-  results are reported.
+  later records it has not seen, and ranks fatal crashes better than they do; on roads through towns
+  the crashes are too few to tell. The rule is this model's alone: the others describe trends,
+  distances and associations, and [`docs/methodology.md`](docs/methodology.md) gives their checks.
+  Negative results are reported.
 - **Numbers on the site are computed** from the committed tables, and coverage years and file dates
   from the tracked raw files. Many qualitative claims are guarded by checks that stop the site build
   when the tables stop supporting them; not every sentence has such a check.

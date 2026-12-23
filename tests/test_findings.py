@@ -6,8 +6,10 @@ import subprocess
 import sys
 from typing import Any
 
+import pandas as pd
+
 from dgt_stats import findings
-from dgt_stats.paths import PROJECT_ROOT
+from dgt_stats.paths import PROJECT_ROOT, TABLES_DIR
 
 SECTIONS = 11
 
@@ -337,23 +339,35 @@ def test_the_severity_sections_word_ratios_as_associations() -> None:
         f"{f.head_on.odds_ratio:.1f} ({f.head_on.or_low:.1f}–{f.head_on.or_high:.1f}), averages "
         "weighted towards interurban roads"
     ) in section
-    # The second ratio is that of a heavy vehicle too, against the same collision between two
-    # cars, and its range covers every other fit the page gives.
+    # The model's estimate for a heavy vehicle is its average over the crashes recorded, and the
+    # range is that of the same average in every other fit the page gives. The reference crash,
+    # which the model puts too low, gives no second ratio: the section says how far it is off.
     m = models._facts()
     section = _section_text(9)
-    assert m.variant_heavy.ratio.isin(m.heavy_refits).all() and len(m.heavy_refits) == (
-        len(m.variant_heavy) + 2
-    )
+    variants = pd.read_csv(TABLES_DIR / "sev_sensitivity.csv").query("base == 'every fitted crash'")
+    assert set(variants.ratio) <= set(m.average_refits)
+    assert len(m.average_refits) == len(variants) + 2
     assert (
-        f"the model puts the fatal share with a heavy vehicle involved at "
-        f"{m.average_heavy.ratio:.1f} times that without one"
+        "Averaged over the crashes, other recorded circumstances held equal, the model puts the "
+        f"fatal share with a heavy vehicle involved at {m.average_heavy.ratio:.1f} times that "
+        f"without one ({m.average_heavy.ratio_low:.1f}–{m.average_heavy.ratio_high:.1f}, "
+        f"coefficient uncertainty only; {m.average_refits.min():.1f} to "
+        f"{m.average_refits.max():.1f} times in its variants and refits on two periods)."
     ) in section
+    nearest = pd.read_csv(TABLES_DIR / "sev_nearest_crashes.csv").set_index("level")
+    reference = nearest.loc["reference"]
+    assert reference.model_mean < reference.fatal_share_low
     assert (
-        f"for a side collision on a regional road, at {m.heavy.ratio:.1f} times that between two "
-        f"cars ({m.heavy.ratio_low:.1f}–{m.heavy.ratio_high:.1f}), and at "
-        f"{m.heavy_refits.min():.1f} to {m.heavy_refits.max():.1f} times in the model's variants "
-        "and its refits on two periods."
+        "It puts interurban front-side collisions of two cars or vans between junctions too low "
+        f"({100 * reference.model_mean:.1f}% against {100 * reference.fatal_share:.1f}% recorded)."
     ) in section
+    # On roads through towns neither ranks better beyond chance, and the section does not say that
+    # the model fails there.
+    gap = pd.read_csv(TABLES_DIR / "sev_comparison.csv")
+    gap = gap[(gap.subset == "zone: through_town") & (gap.metric == "roc_auc_minus_model")]
+    assert (gap.low < 0).all() and (gap.high > 0).all()
+    assert "crashes are too few to tell." in section
+    assert "does not beat" not in section and "except on roads through towns" not in section
 
 
 def test_the_data_section_gives_the_years_of_the_checks_and_the_two_police_counts() -> None:

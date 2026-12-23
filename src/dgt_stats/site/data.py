@@ -856,26 +856,32 @@ def _coding_breaks() -> str:
         f"{road.coded_period}, {_fmt_int(road.switched)} of the {_fmt_int(road.other_years)} "
         "crashes of the other years are coded as on conventional roads. DGT's records hold the "
         f"same crashes for {road.dgt_period} and code {_fmt_int(road.dgt_high)} of them as on "
-        f"motorways or dual carriageways, against the file's {_fmt_int(road.file_high)}.</li></ul>"
+        f"motorways or dual carriageways, against the file's {_fmt_int(road.file_high)}.</li>"
+        + _condition_break()
+        + "</ul>"
     )
     # The opening counts the first list's items by their records: the Catalan provinces' changes
-    # first, then one in the Basque provinces' records and one in the Servei Català de Trànsit's
+    # first, then one in the Basque provinces' records and two in the Servei Català de Trànsit's
     # file, which name their own records; and the latest year's changes by theirs.
     listed = first_list.split("<li>")[1:]
     # After the Catalan changes: the Basque records' owner code, the one-year owner recodes of the
-    # regions no name rule reads (when there are any), and the Servei Català de Trànsit's file.
-    others = 3 if recodes_item else 2
+    # regions no name rule reads (when there are any), and the Servei Català de Trànsit's file's
+    # road types, and its surfaces and lighting.
+    others = 4 if recodes_item else 3
     catalan_changes = len(listed) - others
     recoded_year, recoded, recodings = _recodings()
     _require(
         {
             "the first list holds the Catalan changes, then the Basque records' owner code, the "
             "regions' one-year owner recodes if there are any, and the Servei Català de Trànsit's "
-            "file's road types, one item each": catalan_changes > 0
+            "file's road types, then its road surface and lighting, one item each": (
+                catalan_changes > 0
+            )
             and catalan_changes + others in ORDINALS
             and listed[-others].startswith("In the records for the three Basque provinces")
-            and (not recodes_item or listed[-2].startswith(f"In {recode_year} the records"))
-            and listed[-1].startswith("The Servei Català de Trànsit's file")
+            and (not recodes_item or listed[-3].startswith(f"In {recode_year} the records"))
+            and listed[-2].startswith("The Servei Català de Trànsit's file codes motorways")
+            and listed[-1].startswith("The Servei Català de Trànsit's file also codes the road")
             and all(
                 "Basque" not in item and "Servei" not in item[:40] for item in listed[:-others]
             ),
@@ -893,9 +899,11 @@ def _coding_breaks() -> str:
         "the four Catalan provinces affect series by road type, junction and road owner, and a "
         f"{ORDINALS[catalan_changes + 1]}, in the records for the three Basque provinces, affects "
         f"series by road owner{recodes_clause}. "
-        f"{_article(ORDINALS[catalan_changes + others]).capitalize()} "
-        f"{ORDINALS[catalan_changes + others]}, in the Servei Català de Trànsit's own file, "
-        "affects that file's series by road type. "
+        f"{_article(ORDINALS[catalan_changes + others - 1]).capitalize()} "
+        f"{ORDINALS[catalan_changes + others - 1]} and "
+        f"{_article(ORDINALS[catalan_changes + others])} {ORDINALS[catalan_changes + others]}, in "
+        "the Servei Català de Trànsit's own file, affect that file's road types, and its road "
+        "surfaces and lighting. "
         f"{_words(sum(recoded.values())).capitalize()} more, in DGT's records of {recoded_year}, "
         "are listed after them: "
         + _join([f"{_words(count)} in {RECODED_RECORDS[key]}" for key, count in recoded.items()])
@@ -955,6 +963,61 @@ def _coding_breaks() -> str:
         + recodings
         + _presence_breaks()
         + _regional_breaks()
+    )
+
+
+def _condition_break() -> str:
+    """The road surface and the lighting in the Servei Català de Trànsit's file, from the table by
+    year that the Catalan severity model's notes rest on (``severity_model.condition_coding``)."""
+    coding = read_table("sev_condition_coding").set_index(["check", "year"])
+    rain, night, city = (
+        coding.loc[check]
+        for check in (
+            severity_model.RAIN_CODED_DRY,
+            severity_model.NIGHT_CODED_DAY,
+            severity_model.CITY_CODED_POOR,
+        )
+    )
+    dry = rain.crashes_coded_so / rain.crashes
+    # The first such year, or the first of all if there is none, which the checks refuse.
+    dry_from = int((dry > 0.5).idxmax())
+    poor_from = int((city.crashes_coded_so > 0).idxmax())
+    wet, since = rain.loc[: dry_from - 1], rain.loc[dry_from:]
+    turned, settled = city.loc[poor_from], city.loc[poor_from + 1 :]
+    _require(
+        {
+            "from one year on the Catalan file codes most interurban crashes in rain as on a dry "
+            "surface, and hardly any before it": bool((dry.loc[dry_from:] > 0.5).all())
+            and not wet.empty
+            and bool((dry.loc[: dry_from - 1] < 0.05).all()),
+            "from one year on it codes nearly every night crash on Barcelona city's lit streets "
+            "as poorly lit, most of them in that year and none before it": poor_from
+            > int(city.index.min())
+            and 0.5 * turned.crashes < turned.crashes_coded_so < turned.crashes
+            and not settled.empty
+            and bool((settled.crashes_coded_so >= settled.crashes - 1).all()),
+            "in every year it codes some crashes between 01:00 and 04:59 as in daylight": bool(
+                (night.crashes_coded_so > 0).all()
+            ),
+        }
+    )
+    model = TITLES["severity-models"]
+    return (
+        "<li>The Servei Català de Trànsit's file also codes the road surface and the lighting in "
+        "ways that change from one year to another or that the rest of the record contradicts. Of "
+        f"its crashes in rain on interurban roads, {_fmt_int(wet.crashes_coded_so.sum())} of "
+        f"{_fmt_int(wet.crashes.sum())} in {_span(wet.index.to_series())} are coded as on a dry "
+        f"surface, and {_fmt_int(since.crashes_coded_so.sum())} of "
+        f"{_fmt_int(since.crashes.sum())} in {_span(since.index.to_series())}. Of its crashes at "
+        "night on Barcelona city's lit streets, none is coded as poorly lit before "
+        f"{poor_from}, {_fmt_int(turned.crashes_coded_so)} of {_fmt_int(turned.crashes)} in that "
+        f"year and {_fmt_int(settled.crashes_coded_so.sum())} of "
+        f"{_fmt_int(settled.crashes.sum())} since. Of all its crashes between 01:00 and 04:59, "
+        f"when it is dark all year, {_fmt_int(night.crashes_coded_so.sum())} of "
+        f"{_fmt_int(night.crashes.sum())} are coded as in daylight "
+        '(<a href="tables/sev_condition_coding.csv">coding by year</a>). The '
+        f'<a href="severity-models.html">{model}</a> reads both fields, and is refitted without '
+        'them as a check (<a href="#how-the-model-was-built">how the model was built</a>).</li>'
     )
 
 
@@ -2277,6 +2340,12 @@ def _records(captions: dict[str, str]) -> str:
         'another way (<a href="#coding-breaks">coding breaks</a>). In Barcelona\'s crash table '
         "a blank count also means zero: no cell holds an explicit zero, and with blanks read as "
         "zero the victims add up in every crash.</p>"
+        "<p>The severity models merge the missing values too rare to estimate a term of their own. "
+        "The regressions on DGT's records read one that fewer than "
+        f"{_fmt_int(features.MIN_LEVEL_CRASHES)} crashes have as its field's reference category "
+        '(<a href="#severity-regressions">notes</a>), and the Catalan severity model reads the few '
+        "values its crashes have as not specified as the reference category or as “other” "
+        '(<a href="#how-the-model-was-built">notes</a>).</p>'
         "<p>The audit of DGT's records counts a field as unrecorded when it is “not specified”, "
         "“unknown” or empty in a crash it applies to: the junction type and the right-of-way "
         "flags, for instance, do not apply to a crash away from a junction unless a value is "

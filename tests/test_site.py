@@ -3740,7 +3740,7 @@ def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
     start = data.index('id="coding-breaks"')
     block = components.html.unescape(data[start : data.index("<h2", start)])
     # The first list holds the Catalan records' five changes, the Basque records' owner code, the
-    # one-year owner recodes of 2019 and the Servei Català de Trànsit file's own break, so the
+    # one-year owner recodes of 2019 and the Servei Català de Trànsit file's own two breaks, so the
     # opening sentences name those records and that file and count the items listed; they do not
     # say that every change in DGT's coding is Catalan, nor count the Basque records' moves between
     # road groups, named after them, as the Basque change listed.
@@ -3748,14 +3748,15 @@ def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
         "Five changes in the coding of DGT's records for the four Catalan provinces affect series "
         "by road type, junction and road owner, and a sixth, in the records for the three Basque "
         "provinces, affects series by road owner, as does a seventh, in the 2019 records for the "
-        "Balearic Islands, the Canary Islands and Navarre. An eighth, in the Servei Català de "
-        "Trànsit's own file, affects that file's series by road type." in block
+        "Balearic Islands, the Canary Islands and Navarre. An eighth and a ninth, in the Servei "
+        "Català de Trànsit's own file, affect that file's road types, and its road surfaces and "
+        "lighting." in block
     )
     assert "all five come from" not in block and "all four come from" not in block
     assert "Six changes in DGT's coding" not in block and "A eighth" not in block
     assert "regions besides Catalonia also move crashes" in block
     items = block[block.index("<ul>") : block.index("</ul>")].split("<li>")[1:]
-    assert len(items) == 8
+    assert len(items) == 9
     # The Catalan changes come first, so the bullets' "those records" are the Catalan ones; the
     # Basque bullet, the 2019 recodes and the Servei Català de Trànsit's name their own records.
     assert items[5].startswith("In the records for the three Basque provinces")
@@ -3768,7 +3769,10 @@ def test_coding_breaks_name_the_catalan_owner_code(built: Path) -> None:
         "6.1% of 2019's interurban deaths would be outside the networks rather than 6.7%"
         in (items[6])
     )
-    assert items[7].startswith("The Servei Català de Trànsit's file")
+    assert items[7].startswith("The Servei Català de Trànsit's file codes motorways")
+    assert items[8].startswith(
+        "The Servei Català de Trànsit's file also codes the road surface and the lighting"
+    )
     owners = pd.read_csv(TABLES_DIR / "road_class_owner_coding.csv")
     catalan = owners[owners.region == "Catalonia"]
     pooled = catalan.groupby("fatal")[["crashes", "owner_municipal", "owner_other"]].sum()

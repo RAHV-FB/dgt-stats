@@ -328,17 +328,32 @@ _SCORE_COLUMNS = {
 _SEV_DELTA = Interval(
     "95% interval", "from the delta method on the bootstrap covariance of the coefficients"
 )
-# The severity model's predicted fatal shares for one-input changes of a reference crash.
+_SEV_SUBSET = Interval(
+    "95% interval",
+    "from the delta method on the bootstrap covariance of the subset's coefficients "
+    f"({severity_model.N_BOOTSTRAP_STABILITY} resamples)",
+)
+# The severity model's predicted fatal shares for changes of a reference crash
+# (``severity_model._variants``).
 _CONTRAST_COLUMNS = {
-    "input": "The input changed from the reference crash (road, crash type, lighting and so "
-    "on; users for a road user added).",
-    "level": "The value the input is changed to.",
-    "probability": "The model's predicted fatal share for the reference crash with that one "
-    "change (0 to 1).",
+    "input": "The circumstance changed from the reference crash (road, crash type, lighting and "
+    "so on; users for a road user added).",
+    "level": "The value it is changed to. A pedestrian struck brings a pedestrian, a car off the "
+    "road, an object hit or a fall leaves one vehicle, and rain, hail or snow wets the surface.",
+    "probability": "The model's predicted fatal share for the reference crash with that change "
+    "(0 to 1). For a road through a town it is the regression's estimate, in place of which the "
+    "published model gives the average fatal share of such roads in the province.",
     "base_probability": "The model's predicted fatal share for the reference crash itself.",
     "ratio": "probability ÷ base_probability: an association between two modelled crashes, "
     "not the effect of changing the circumstance.",
 }
+# The base of the rows that average over the crashes instead of starting from a reference crash.
+_ON_AVERAGE = f"the rows whose base is {severity_model.AVERAGE_BASE}"
+_AVERAGE_BASE = (
+    f"or {severity_model.AVERAGE_BASE}, the rows whose probability and base_probability are the "
+    "model's mean estimates over those crashes as recorded, each read with a heavy vehicle "
+    "involved and with none"
+)
 
 # The owners of DGT's road-owner codes, as the Basque owner table's columns name them.
 _OWNERS = {
@@ -3192,87 +3207,114 @@ TABLES: dict[str, Table] = {
     ),
     # ------------------------------------------------------------------ the Catalan severity model
     "sev_contrasts": Table(
-        "The Catalan severity model's predicted fatal share for a reference crash and for each "
-        "one-input change of it: from an interurban reference crash, from an urban one, and a "
-        "heavy vehicle against none averaged over every fitted crash. Fatal is the Catalan "
-        "file's label, whose counts equal DGT's crashes with a death within 24 hours. "
-        "Associations between modelled crashes, not effects. One row per base, input and level.",
+        "The Catalan severity model's predicted fatal share for a reference crash, a front-side "
+        "collision between two cars or vans, and for each change of it by one circumstance: on an "
+        "interurban road and on an urban street; and a heavy vehicle against none, averaged over "
+        "every fitted crash. The model puts the reference crash too low (sev_nearest_crashes). "
+        "Fatal is the Catalan file's label, whose counts equal DGT's crashes with a death within "
+        "24 hours. Associations between modelled crashes, not effects. One row per base, input "
+        "and level.",
         ("sct",),
         {
             **_CONTRAST_COLUMNS,
             **_empty_on(
-                "the every-fitted-crash row", _bounds("probability", "probability", _SEV_DELTA)
+                _ON_AVERAGE,
+                _bounds("probability", "probability", _SEV_DELTA)
+                | _bounds("base_probability", "base_probability", _SEV_DELTA),
             ),
             **_bounds("ratio", "ratio", _SEV_DELTA),
             "crashes_with_level": "Fitted crashes with the changed level (on the changed road, "
-            "or in the base's zone).",
+            "or in the base's zone), whatever their other circumstances.",
             "crashes_like_scenario": "Of them, those that also share the base's lighting and "
-            "time of day; empty on the every-fitted-crash row.",
-            "base": "The reference crash: interurban or urban; or every fitted crash, the row "
-            "whose probability and base_probability are the model's mean estimates over the "
-            "crashes as recorded, each read with a heavy vehicle involved and with none.",
+            f"time of day; empty on {_ON_AVERAGE}.",
+            "base": f"The reference crash, interurban or urban, {_AVERAGE_BASE}.",
+        },
+    ),
+    "sev_nearest_crashes": Table(
+        "The recorded crashes nearest the interurban reference crash of the severity model and "
+        "nearest each worked example of the model page, beside the model's mean estimate for the "
+        "same crashes. Nearest means the same zone, crash type, position at a junction, number of "
+        "vehicles and road users, and in the row that changes it the same posted limit; the road, "
+        "the province, the light, the weather, the surface and the hour vary. A mean outside the "
+        "recorded interval says that the model puts such crashes too low or too high. One row per "
+        "crash.",
+        ("sct",),
+        {
+            "input": "The circumstance changed from the reference crash, or reference for that "
+            "crash itself.",
+            "level": "The value it is changed to, or reference.",
+            "crashes": "Fitted crashes nearest the row's crash.",
+            "fatal": "Of them, fatal.",
+            "fatal_share": "fatal ÷ crashes.",
+            **_bounds("fatal_share", "fatal_share", WILSON),
+            "model_mean": "The published model's mean predicted fatal share for those crashes.",
         },
     ),
     "sev_sensitivity": Table(
-        "The contrasts from the interurban reference crash when one choice of the severity model "
-        "is made otherwise, each refitted on every year. Point estimates. One row per variant, "
-        "input and level.",
+        "The contrasts from the interurban reference crash, and a heavy vehicle's averaged over "
+        "the crashes fitted, when one choice of the severity model is made otherwise, each "
+        "refitted on every year. Point estimates. One row per variant, base, input and level; the "
+        "variant without road surface and lighting has no row for either.",
         ("sct",),
         {
-            "variant": "The choice made otherwise (published: the model as published).",
+            "variant": "The choice made otherwise (published: the model as published). The terms "
+            "for a front-side collision stand for the reference crash's kind of collision.",
             "specification": "common or by_zone.",
             "c": "Inverse strength of the L2 penalty (larger is weaker).",
             "crashes": "Crashes fitted.",
             "fatal": "Of them, fatal.",
+            "base": f"The reference crash, interurban, {_AVERAGE_BASE}.",
             **_CONTRAST_COLUMNS,
         },
     ),
     "sev_additivity": Table(
         "Whether a heavy vehicle's term adds to the other road users' terms as the severity "
-        "model assumes: fatal shares with and without a heavy vehicle, among crashes with a "
-        "pedestrian, cyclist, moped or motorcycle involved and among the others, by zone. One "
-        "row per zone and group.",
+        "model assumes: fatal shares with and without a heavy vehicle, by zone, among crashes "
+        "with a pedestrian, cyclist, moped or motorcycle involved, and among the others the "
+        "crashes of one vehicle apart from the collisions of two or more. One row per zone and "
+        "group.",
         ("sct",),
         {
             "zone": "urban or interurban.",
             "vulnerable_user": "True for crashes with a pedestrian, cyclist, moped or motorcycle "
             "involved.",
+            "units": "The number of vehicles involved: any on the rows with such a road user, one "
+            "or two or more on the others.",
             "crashes_with_heavy_vehicle": "Crashes with a heavy vehicle.",
             "fatal_with_heavy_vehicle": "Of them, fatal.",
+            "share_with_heavy_vehicle": "Fatal share with a heavy vehicle.",
+            **_bounds("share_with_heavy_vehicle", "share_with_heavy_vehicle", WILSON),
             "crashes_without_heavy_vehicle": "Crashes without one.",
             "fatal_without_heavy_vehicle": "Of them, fatal.",
-            "share_with_heavy_vehicle": "Fatal share with a heavy vehicle.",
             "share_without_heavy_vehicle": "Fatal share without.",
+            **_bounds("share_without_heavy_vehicle", "share_without_heavy_vehicle", WILSON),
             "ratio": "share_with_heavy_vehicle ÷ share_without_heavy_vehicle.",
+            **_bounds(
+                "ratio",
+                "ratio",
+                Interval("95% interval", "from the delta method on the ratio's logarithm"),
+            ),
             "likelihood_ratio": "Likelihood-ratio statistic of a term for a heavy vehicle "
-            "together with such a road user in the zone (unpenalised fits).",
+            "together with such a road user in the zone (unpenalised fits), the same on every "
+            "row of a zone.",
             "p_value": "Its chi-square p-value on 1 degree of freedom.",
         },
     ),
     "sev_stability": Table(
-        "Key contrasts of the severity model fitted separately on two periods and on two areas. "
-        "One row per subset, base, input and level.",
+        "Key contrasts of the severity model fitted separately on two periods and on two areas, "
+        "and a heavy vehicle's averaged over the crashes fitted. One row per subset, base, input "
+        "and level.",
         ("sct",),
         {
             "subset": "The period or area fitted.",
-            "base": "The reference crash: interurban or urban.",
+            "base": f"The reference crash, interurban or urban, {_AVERAGE_BASE}.",
             **_CONTRAST_COLUMNS,
-            **_bounds(
-                "probability",
-                "probability",
-                Interval(
-                    "95% interval",
-                    "from the delta method on a bootstrap covariance of the subset's fit",
-                ),
+            **_empty_on(
+                _ON_AVERAGE,
+                _bounds("probability", "probability", _SEV_SUBSET)
+                | _bounds("base_probability", "base_probability", _SEV_SUBSET),
             ),
-            **_bounds(
-                "ratio",
-                "ratio",
-                Interval(
-                    "95% interval",
-                    "from the delta method on a bootstrap covariance of the subset's fit",
-                ),
-            ),
+            **_bounds("ratio", "ratio", _SEV_SUBSET),
             "crashes": "Crashes fitted.",
         },
     ),
@@ -3295,8 +3337,9 @@ TABLES: dict[str, Table] = {
         "label. One row per subset and estimator.",
         ("sct",),
         {
-            "subset": "The crashes scored: all test years, a year, a zone, a province or a "
-            "province and zone.",
+            "subset": "The crashes scored: all test years, a year, a zone, Barcelona city's urban "
+            "streets, the other urban streets of Catalonia or of the province of Barcelona, a "
+            "province, or a province and zone.",
             "estimator": "model; boosted_trees; road_x_crash_table and "
             "road_x_crash_x_heavy_table, tables of fatal shares by road and crash type (and heavy "
             "vehicle); or model_without_province_option, the model chosen without the option of "
@@ -3322,10 +3365,11 @@ TABLES: dict[str, Table] = {
     "sev_comparison": Table(
         "Paired bootstrap intervals of each estimator's scores over the test years and of its "
         "difference from the model's, on the same resampled crashes "
-        f"({metrics.N_BOOT:,} resamples). The point scores are in sev_rolling_scores. One row per "
-        "estimator and metric.",
+        f"({metrics.N_BOOT:,} resamples), and of the model's and the two-way table's in each zone. "
+        "The point scores are in sev_rolling_scores. One row per subset, estimator and metric.",
         ("sct",),
         {
+            "subset": "The crashes scored: all test years, or a zone in those years.",
             "estimator": "The estimator.",
             "metric": "roc_auc, brier or log_loss, or its difference from the model "
             "(<metric>_minus_model).",
@@ -3401,7 +3445,9 @@ TABLES: dict[str, Table] = {
     "sev_geography": Table(
         "The severity model and the road-by-crash-type table on places they were not fitted on: "
         "each demarcation from the other three, and Barcelona city's urban streets from the "
-        "rest of Catalonia's. One row per test and estimator.",
+        "rest of Catalonia's. Every test here is fitted without province intercepts, which a "
+        "demarcation left out could not have; the test of Barcelona city in sev_tests keeps them. "
+        "One row per test and estimator.",
         ("sct",),
         {
             "test": "The test.",
@@ -3489,12 +3535,47 @@ TABLES: dict[str, Table] = {
     "sev_road_coding": Table(
         "The published model's contrasts from the interurban reference crash, refitted with one "
         "coding of road type for every year (motorways and dual carriageways read as "
-        "conventional roads, as the file codes them in most years). Point estimates. One row "
-        "per input and level.",
+        "conventional roads, as the file codes them in most years, and left out where no owner "
+        "network is named, as conventional roads are). Point estimates. One row per input and "
+        "level.",
         ("sct",),
         {
             **_CONTRAST_COLUMNS,
-            "crashes": "Crashes fitted.",
+            "crashes": "Crashes fitted, fewer than the published model's by those left out.",
+            "fatal": "Of them, fatal.",
+        },
+    ),
+    "sev_condition_coding": Table(
+        "How the Catalan file codes the road surface and the lighting, two inputs of the severity "
+        "model, over all its crashes: of three groups of crashes, those coded in a way that the "
+        "rest of the record contradicts or that changes from one year to another. One row per "
+        "check and year.",
+        ("sct",),
+        {
+            "check": "The group of crashes and the code counted: in rain on interurban roads, on a "
+            "dry surface; from 01:00 to 04:59, when it is dark all year, in daylight; and at night "
+            "on Barcelona city's lit streets, with poor lighting.",
+            "year": "Calendar year.",
+            "crashes": "Crashes of the group.",
+            "crashes_coded_so": "Of them, those with that code.",
+            "fatal": "Fatal crashes of the group.",
+            "fatal_coded_so": "Of them, those with that code.",
+            "fitted": "Crashes of the group that the severity model is fitted on.",
+            "fitted_coded_so": "Of them, those with that code.",
+        },
+    ),
+    "sev_unspecified": Table(
+        "The crashes the severity model is fitted on whose record gives a field as not specified, "
+        "or a posted limit that cannot be right, and the level of the input each is read as: too "
+        "few for a term of their own. One row per input, and one for the crashes with any of them.",
+        ("sct",),
+        {
+            "input": f"The model's input, or {severity_model.ANY_UNSPECIFIED}.",
+            "recorded_as": "The file's value (Sense especificar: not specified), or posted, "
+            f"implausible value; empty on the row {severity_model.ANY_UNSPECIFIED}.",
+            "read_as": "The level of the input it is read as; empty on the row "
+            f"{severity_model.ANY_UNSPECIFIED}.",
+            "crashes": "Fitted crashes with the value.",
             "fatal": "Of them, fatal.",
         },
     ),

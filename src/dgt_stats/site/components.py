@@ -617,8 +617,10 @@ def evidence_note(text: str) -> str:
     return f'<div class="evidence-note"><p>{text}</p></div>'
 
 
-def limitation(text: str) -> str:
-    """A short methodological limitation, kept next to the results it qualifies."""
+def limitation(*paragraphs: str) -> str:
+    """A short methodological limitation, kept next to the results it qualifies, in as many
+    paragraphs as it has points."""
+    text = "</p><p>".join(paragraphs)
     return (
         '<aside class="limit" aria-label="Limitations">'
         f'<p><span class="limit-label">Limitations.</span> {text}</p></aside>'

@@ -1,0 +1,7 @@
+input,recorded_as,read_as,crashes,fatal
+lighting,Sense especificar,day,6,0
+weather,Sense especificar,fine,4,0
+surface,Sense especificar,dry,4,0
+crash_type,Sense Especificar,other,1,0
+speed_limit,"posted, implausible value",not_recorded,9,0
+any of these,,,16,0

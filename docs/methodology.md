@@ -144,9 +144,13 @@ never combined. Provisional figures are not used.
   carriageway, conventional road, urban street, other, from DGT's road-type code.
 - **Night** means the lighting was recorded as no natural light, not a clock hour. **Weekend**
   means Saturday, Sunday and Friday from 20:00.
-- **Missing states** are kept apart everywhere: not specified, not applicable, a field's explicit
-  unknown code, and an empty cell. Placeholders such as kilometre point 9999 count as not observed,
-  so a year that swapped an empty cell for a placeholder does not read as better recording.
+- **Missing states** are kept apart: not specified, not applicable, a field's explicit unknown code,
+  and an empty cell. Placeholders such as kilometre point 9999 count as not observed, so a year that
+  swapped an empty cell for a placeholder does not read as better recording. The severity models
+  merge the states too rare to estimate a term of their own: the regressions on DGT's records read
+  one held by fewer than 500 crashes as its field's reference level, and the Catalan model reads the
+  few values its crashes have as not specified as the reference level or as "other"
+  ([`SEVERITY_MODEL.md`](SEVERITY_MODEL.md)).
 
 ## Rates and denominators
 
@@ -448,9 +452,11 @@ there, alignment "unknown" marks the crashes without the outcome, and the crashe
 alignment are a selection of the severe ones, which inflates the location contrasts. This is the
 Catalan severity model's rule (a field whose recording depends on the outcome is left out) applied
 where the dependence is: the regressions do not read lighting, surface or alignment in those
-records, nor the weather. The weather records the same wet conditions as the surface, and read
-without it would carry the surface's share of the association in those records alone; its own
-recording is less clearly tied to the outcome. Rain is 0.61 times as common among those records'
+records, nor the weather. (The Catalan model does read lighting and surface: the Servei Català de
+Trànsit's own file codes them unreliably too, but not clearly according to the outcome.) The weather
+records the same wet conditions as the surface, and read without it would carry the surface's share
+of the association in those records alone; its own recording is less clearly tied to the outcome.
+Rain is 0.61 times as common among those records'
 crashes with such an outcome as among the others, against 0.80 in the rest of Spain. Among the
 provinces with at least 10 crashes in rain with such an outcome, three of the four Catalan ones lie
 within the range of the others and Lleida below it, all four below their median. Every Catalan

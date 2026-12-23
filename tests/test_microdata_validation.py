@@ -263,32 +263,55 @@ def test_the_severity_tests_sit_beside_a_reference_and_the_table() -> None:
 
 
 def test_the_severity_contrasts_count_their_support_and_keep_to_what_the_model_can_say() -> None:
+    from dgt_stats import severity_model
+
     contrasts = _table("sev_contrasts")
     one_at_a_time = contrasts[contrasts.base.isin(["interurban", "urban"])]
     # Each row counts the fitted crashes with its changed level, and of those the ones with the
     # reference crash's lighting and time of day.
     assert one_at_a_time.crashes_with_level.notna().all()
     assert (one_at_a_time.crashes_like_scenario <= one_at_a_time.crashes_with_level).all()
-    rain = one_at_a_time[
-        (one_at_a_time.base == "interurban") & (one_at_a_time.level == "heavy_rain_snow")
-    ].iloc[0]
+    # Heavy rain was hardly ever recorded in the reference crash's light and hours, so the table
+    # keeps its row and the model page does not quote it; every example it quotes has far more.
+    rows = one_at_a_time[one_at_a_time.base == "interurban"].set_index(["input", "level"])
+    rain = rows.loc[("weather", "heavy_rain_snow")]
     assert rain.crashes_like_scenario < 20 <= rain.crashes_with_level
+    assert ("weather", "heavy_rain_snow") not in severity_model.WORKED_EXAMPLES
+    assert rows.loc[list(severity_model.WORKED_EXAMPLES)].crashes_like_scenario.min() > 50
     # The road users add up in the model, which urban streets reject for heavy vehicles, so no
     # road-user contrast is written from the urban reference crash.
     for name in ("sev_contrasts", "sev_stability"):
         table = _table(name)
         assert table[(table.base == "urban") & (table.input == "users")].empty, name
-    additive = _table("sev_additivity").set_index(["zone", "vulnerable_user"])
-    urban = additive.loc[("urban", True)]
-    assert urban.p_value < 0.001 and urban.ratio > additive.loc[("urban", False)].ratio
+    additive = _table("sev_additivity").set_index(["zone", "vulnerable_user", "units"])
+    urban = additive.loc[("urban", True, "any")]
+    collisions = additive.loc[("urban", False, "two or more")]
+    assert urban.p_value < 0.001 and urban.ratio > collisions.ratio
+    # A zone's rows hold each of its fitted crashes once: those with a pedestrian or a rider, the
+    # other crashes of one vehicle, and the other collisions.
+    population = _table("sev_population").set_index(["zone", "province", "period"])
+    fitted = population[population.population.str.startswith("fitted")]
+    interurban = additive.loc["interurban"]
+    assert list(interurban.index) == [(True, "any"), (False, "one"), (False, "two or more")]
+    for count in ("crashes", "fatal"):
+        rows = interurban[[f"{count}_with_heavy_vehicle", f"{count}_without_heavy_vehicle"]]
+        assert rows.to_numpy().sum() == fitted.loc[("interurban roads", "all", "all"), count]
     # The heavy vehicle averaged over every fitted crash, with its interval.
     average = contrasts[contrasts.base == "every fitted crash"].iloc[0]
     assert average.ratio_low < average.ratio < average.ratio_high
     # The sensitivity refits start from the published model.
     variants = _table("sev_sensitivity")
-    published = variants[variants.variant == "published"].set_index(["input", "level"])
-    reference = one_at_a_time[one_at_a_time.base == "interurban"].set_index(["input", "level"])
-    assert np.allclose(published.ratio, reference.loc[published.index].ratio, rtol=0, atol=1e-9)
+    published = variants[variants.variant == "published"].set_index(["base", "input", "level"])
+    contrasts = contrasts.set_index(["base", "input", "level"])
+    assert np.allclose(published.ratio, contrasts.loc[published.index].ratio, rtol=0, atol=1e-9)
+    # Each variant gives the same contrasts and the average over its own crashes; only the one
+    # without the surface and the lighting has none of theirs.
+    for name, rows in variants.groupby("variant"):
+        given = rows.set_index(["base", "input", "level"]).index
+        assert given.is_unique and given.difference(published.index).empty, name
+        left_out = {changed for _, changed, _ in published.index.difference(given)}
+        without = name == severity_model.WITHOUT_SURFACE_AND_LIGHTING
+        assert left_out == ({"surface", "lighting"} if without else set()), name
     assert (
         variants.groupby("variant").crashes.first().max()
         == _table("sev_population")

@@ -163,13 +163,13 @@ Those on interurban roads, involving heavy vehicles and in head-on collisions.
   fatal, and in all 32 province-years of 2016–2023 the fatal ones equal DGT's crashes with a death
   within 24 hours. The fatal share was 19.2% on interurban roads and 6.9% on urban streets, 27.8%
   with a heavy vehicle involved and 25.0% in head-on collisions (the highest of any kind of crash).
-- **Moderate.** With the other recorded circumstances held equal, the model puts the fatal share
-  with a heavy vehicle involved at 2.0 times that without one (1.8–2.2), averaged over the recorded
-  crashes; for a side collision on a regional road, at 2.0 times that between two cars (1.7–2.2),
-  and at 1.9 to 2.2 times in the model's variants and its refits on two periods. The intervals cover
-  coefficient uncertainty only. Predicting each year of 2016–2023 from earlier ones, the model ranks
-  fatal crashes better than a table by road and crash type (ROC-AUC 0.74 against 0.71) and, by less,
-  than one also split by heavy vehicle (0.72), but not on roads through towns (0.55 against 0.58).
+- **Moderate.** Averaged over the crashes, other recorded circumstances held equal, the model puts
+  the fatal share with a heavy vehicle involved at 2.0 times that without one (1.8–2.2, coefficient
+  uncertainty only; 1.9 to 2.1 times in its variants and refits on two periods). It puts interurban
+  front-side collisions of two cars or vans between junctions too low (19.7% against 32.0%
+  recorded). Predicting each year of 2016–2023 from earlier ones, it ranks fatal crashes better than
+  a table by road and crash type (ROC-AUC 0.74 against 0.71) and, by less, than one also split by
+  heavy vehicle (0.72); on roads through towns (0.55 against 0.58) crashes are too few to tell.
 
 Main limit: the model was tested only within Catalonia; its inputs are recorded in no other source,
 and its 24-hour fatal crashes are, in DGT's records, 67% of the crashes with a death within 30 days

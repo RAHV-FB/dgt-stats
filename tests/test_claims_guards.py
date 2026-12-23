@@ -23,6 +23,7 @@ import pytest
 from dgt_stats import figures, labels, policy, summaries
 from dgt_stats.microdata.common import wilson
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
+from dgt_stats.severity_model import AVERAGE_BASE, WORKED_EXAMPLES
 from dgt_stats.site import (
     PAGE_BUILDERS,
     components,
@@ -209,23 +210,24 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         _set({"estimator": "model", "group": 5}, "mean_predicted", 0.5),
         "in every tenth of the crashes, the model's and the table's predictions lie inside",
     ),
-    "a heavy vehicle's ratio in the earlier years far from two": (
+    "a heavy vehicle's averaged ratio in the earlier years far from two": (
         models.page_severity_models,
         "sev_stability",
-        _set({"subset": "2010-2016", "base": "interurban", "level": "heavy_vehicle"}, "ratio", 1.6),
+        _set({"subset": "2010-2016", "base": AVERAGE_BASE}, "ratio", 1.6),
         "in every variant and in both periods' refits a heavy vehicle goes with about twice",
     ),
-    "a type of crash with a larger ratio than a heavy vehicle": (
+    "a worked example the model puts too high or too low, and the page does not name": (
         models.page_severity_models,
-        "sev_contrasts",
-        _set({"base": "interurban", "level": "fixed_object"}, "ratio", 2.4),
-        "the largest estimated increase of any one input, the provinces included",
+        "sev_nearest_crashes",
+        _set({"input": "users", "level": "heavy_vehicle"}, "model_mean", 0.2),
+        "the model's mean lies outside the recorded interval for the crashes nearest the reference "
+        "and the urban street, below it, and for no other row of the table",
     ),
-    "a province with a larger ratio than a heavy vehicle": (
+    "a head-on collision clearly less often fatal from an urban street too": (
         models.page_severity_models,
         "sev_contrasts",
-        _set({"base": "interurban", "level": "Tarragona"}, "ratio", 2.4),
-        "a heavy vehicle has the largest contrast of any input the two-way table leaves out",
+        _set({"base": "urban", "level": "head_on"}, "ratio_high", 0.98),
+        "on an urban street the model finds no clear difference within a junction or for a head-on",
     ),
     "a published choice that predicted worse": (
         models.page_severity_models,
@@ -236,15 +238,15 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         ),
         "each of the published model's choices predicted the validation years better",
     ),
-    "heavy rain not clear in the earlier years": (
+    "running off the road clear in the earlier years too": (
         models.page_severity_models,
         "sev_stability",
         _set(
-            {"subset": "2010-2016", "base": "interurban", "level": "heavy_rain_snow"},
-            "ratio_high",
+            {"subset": "2010-2016", "base": "interurban", "level": "run_off_road"},
+            "ratio_low",
             1.05,
         ),
-        "only heavy rain or snow is clearly below 1 in the earlier period alone",
+        "of the worked examples, only running off the road is clear in one period alone, the later",
     ),
     # Vehicles: the figure's alternative text says both leaders per vehicle rank lower per km.
     "heavy trucks no lower per kilometre": (
@@ -372,8 +374,8 @@ def test_catalonia_names_the_lighting_it_cannot_tell_from_the_lowest(
 
 
 def test_the_model_page_gives_both_periods_and_both_log_losses(captions: dict[str, str]) -> None:
-    """A change that is clear in one period only is given with both intervals, and a choice that
-    predicted better by no more than chance is given with both losses."""
+    """The one ratio of the worked examples that is clear in one period only is given with both
+    intervals, and a choice that predicted better by no more than chance with both losses."""
     page = _text(models.page_severity_models(captions))
     stability = _table("sev_stability").set_index(["base", "input", "level", "subset"])
     stability = stability.sort_index()
@@ -386,13 +388,23 @@ def test_the_model_page_gives_both_periods_and_both_log_losses(captions: dict[st
         )
         return first, second
 
-    rain = by_period("weather", "heavy_rain_snow")
     run_off = by_period("crash_type", "run_off_road")
     assert (
-        f"For heavy rain or snow it excluded 1 only in the earlier period, at {rain[0]} and then "
-        f"{rain[1]}, and for running off the road only in the later, at {run_off[0]} and then "
-        f"{run_off[1]}." in page
+        "Refitted separately on 2010–2016 and on 2017–2023, six of the seven ratios in the table "
+        "keep an interval on the same side of 1. That of a car running off the road is clear only "
+        f"in the later years, at {run_off[0]} and then {run_off[1]}." in page
     )
+    clear = {
+        (kind, level): [
+            1 if row.ratio_low > 1 else -1 if row.ratio_high < 1 else 0
+            for row in stability.loc[("interurban", kind, level)]
+            .loc[["2010-2016", "2017-2023"]]
+            .itertuples()
+        ]
+        for kind, level in WORKED_EXAMPLES
+    }
+    assert clear.pop(("crash_type", "run_off_road")) == [0, 1]
+    assert all(first == second != 0 for first, second in clear.values()), clear
     assert "reversed direction" not in page
     published = _table("sev_choices").iloc[-1]
     common, by_zone = published.validation_log_loss_common, published.validation_log_loss_by_zone
