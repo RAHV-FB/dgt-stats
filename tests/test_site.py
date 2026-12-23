@@ -3614,8 +3614,8 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     assert crossings[last_records] < crossings.loc[since : last_records - 1].min()
     span = f"{since}–{last_records - 1}"
     assert (
-        f"In the {last_records} records far fewer of the Catalan crashes on numbered roads than in "
-        f"{span} are coded as on urban crossings, so that year's conventional roads" in road_types
+        f"The {last_records} records code far fewer Catalan crashes on numbered roads as on urban "
+        f"crossings than those of {span}, so that year's conventional roads may" in road_types
     )
     assert (
         f"The {last_records} records also code far fewer Catalan crashes on numbered roads as on "
