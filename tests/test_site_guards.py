@@ -846,6 +846,16 @@ SEASONS: list[Case] = [
     ),
     (
         seasons._facts,
+        [_index(9, "toll_intensity", 115.0)],
+        "the summer months the lead calls disputed are the months above the average month",
+    ),
+    (
+        seasons._facts,
+        [_index(3, "toll_intensity", 100.0)],
+        "toll traffic alone disagrees about March and July",
+    ),
+    (
+        seasons._facts,
         [_index(7, "toll_intensity", 120.0)],
         "deaths above toll traffic in neither summer month",
     ),
@@ -903,7 +913,17 @@ POINTS: list[Case] = [
         [_calibrated("mean", "calibrated_high", -0.01)],
         "the calibrated 17-month interval includes no change",
     ),
+    (
+        policy._facts,
+        [set_rows("q8_points_pretrends", {"form": "bend"}, "delta_qaic", 8.0)],
+        "a form under which the fall wears off is within seven QAIC points",
+    ),
     # Falls nearly as large follow other Julys.
+    (
+        policy._facts,
+        [_july(2016, "mean_change", 0.0)],
+        "more than one other July was followed by a 17-month fall nearly as large",
+    ),
     (policy._facts, [_july(2006, "level_change", -0.9)], "its step is"),
     (
         policy._facts,
@@ -1029,6 +1049,18 @@ FACTORS: list[Case] = [
     ),
     (
         factors._facts,
+        [
+            set_rows(
+                "factor_shares",
+                {"zone": "urban", "factor": "Alcohol", "segment": 1},
+                "share",
+                lambda rows: 0.03 * 0.99 ** (rows.year - rows.year.min()),
+            )
+        ],
+        "urban alcohol rose after its break",
+    ),
+    (
+        factors._facts,
         [_trend("interurban", "Alcohol", "trend_low", -0.1)],
         "every rise the page states is that of the run's trend, its interval wholly above zero",
     ),
@@ -1048,6 +1080,11 @@ def _term(predictor: str, level: str, column: str, value: float) -> TableChange:
 def _place(zone: str, column: str, value: float, **more: object) -> TableChange:
     rows = {"outcome": "fatal", "zone": zone, **more}
     return set_rows("q3_location_contrasts", rows, column, value)
+
+
+def _adverse(variant: str, level: str, column: str, value: float) -> TableChange:
+    rows = {"outcome": "fatal", "variant": variant, "level": level}
+    return set_rows("q3_adverse_conditions", rows, column, value)
 
 
 SEVERITY: list[Case] = [
@@ -1130,15 +1167,18 @@ SEVERITY: list[Case] = [
     ),
     (
         severity._facts,
-        [
-            set_rows(
-                "q3_adverse_conditions",
-                {"outcome": "fatal", "variant": "full", "level": "wet"},
-                "or_high",
-                1.05,
-            )
-        ],
+        [_adverse("full", "wet", "or_high", 1.05)],
         "a wet surface goes with lower odds of a death in the full model",
+    ),
+    (
+        severity._facts,
+        [_adverse("street", "at a junction", "or_high", 1.05)],
+        "the junction association is present in every variant",
+    ),
+    (
+        severity._facts,
+        [_adverse("street", "wet", "or_high", 1.05)],
+        "the wet-surface odds ratio is below 1 in every variant that has it",
     ),
     (
         severity._facts,
@@ -1229,6 +1269,16 @@ CATALONIA: list[Case] = [
         "crashes away from a junction are more often fatal than crashes inside one",
     ),
     # It rises with the posted speed limit up to a limit.
+    (
+        regional._catalonia_facts,
+        [_catalan("posted speed limit", "posted 120 km/h", "events", 100)],
+        "the fatal share is level, within chance, from one posted limit up",
+    ),
+    (
+        regional._catalonia_facts,
+        [_catalan("posted speed limit", "posted 60 km/h", "ci_high", 0.5)],
+        "below that limit the fatal share rises with the limit",
+    ),
     (
         regional._catalonia_facts,
         [_catalan("speed limit", "posted 10-30 km/h", "share", 0.3)],
