@@ -195,8 +195,8 @@ def _long_run() -> list[str]:
             f"{f.backtest_projections} projections rebuilt before {f.pandemic} were at least as far "
             f"off in {f.further} of {f.backtest_readings} readings "
             f"({long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead, "
-            f"over {f.backtest_years_read} different years). Per measured interurban km, partly "
-            f"estimated, {f.km_last} is {_fmt_pct(km.ratio - 1, 0)} above trend, within range.",
+            f"{f.backtest_years_read} different years). Deaths per measured interurban km, partly "
+            f"estimated in {f.km_last}, are {_fmt_pct(km.ratio - 1, 0)} above trend, within range.",
         ),
         _claim(
             "Weak",
@@ -528,7 +528,7 @@ def _vehicles() -> list[str]:
             "mostly through more crashes; "
             f"{_times(bike_pooled)} over {years} on the same kilometres, "
             f"{_times(bike_later.ratio_per_bn_km)} in {later} on {later}'s (same approach, some "
-            f"variables changed). Vehicles in fatal crashes per 100,000 in {f.year}: buses "
+            f"variables changed). In fatal crashes per 100,000 vehicles in {f.year}: buses "
             f"{per_vehicle['bus']}, heavy trucks {per_vehicle['heavy_truck']}, motorcycles "
             f"{per_vehicle['motorcycle']}, cars {per_vehicle['car']}.",
         ),
@@ -626,6 +626,7 @@ def _circumstances() -> list[str]:
     # The recorded conditions of light and weather, without their reference levels and the levels
     # that stand for a field left unread or unrecorded.
     conditions = f.fatal.loc[["lighting", "weather"]]
+    against = conditions.index[conditions.is_reference.astype(bool)]
     conditions = conditions[
         ~conditions.is_reference.astype(bool) & ~conditions.is_nuisance.astype(bool)
     ]
@@ -645,6 +646,8 @@ def _circumstances() -> list[str]:
             "outcome out of the predictors": float(alternatives.or_low.min()) > 1,
             "a head-on collision raises the odds on urban streets alone too": float(street.or_low)
             > 1,
+            "the odds of light are taken against daylight's and those of weather against clear "
+            "weather's": set(against) == {("lighting", "daylight"), ("weather", "clear")},
             "every light and weather condition's interval ends nearer 1 than those of the crash "
             "types and the road named begin": max(
                 float(conditions.or_high.max()), 1 / float(conditions.or_low.min())
@@ -666,9 +669,9 @@ def _circumstances() -> list[str]:
             f"{_times(place.odds_ratio)} times an urban street's odds "
             f"({_ci(place.or_low, place.or_high)}), and "
             f"{_times(alternatives.odds_ratio.min())} to {_times(alternatives.odds_ratio.max())} "
-            "in the other fits that keep the outcome out of the predictors. The odds differ less by "
-            f"light and weather: {_times(dark.odds_ratio)} times in unlit darkness "
-            f"({_ci(dark.or_low, dark.or_high)}), {_times(rain.odds_ratio)} in rain "
+            "in the other fits that keep the outcome out of the predictors. Unlit darkness has "
+            f"{_times(dark.odds_ratio)} times daylight's odds ({_ci(dark.or_low, dark.or_high)}) "
+            f"and rain {_times(rain.odds_ratio)} times clear weather's "
             f"({_ci(rain.or_low, rain.or_high)}).",
         ),
     ]
