@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import features, models, summaries
+from dgt_stats import features, models, source_profile, summaries
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, PROJECT_ROOT, TABLES_DIR
 
 # The provinces of the frames below: enough for every level to have an interval
@@ -1487,8 +1487,9 @@ def test_the_published_intervals_rest_on_enough_provinces_and_the_methods_say_so
         provinces[(o, "zone", "urban motorway or dual carriageway")] for o in ("fatal", "serious")
     ]
     assert (
-        f"The urban-motorway zone has none: its crashes with a death come from {counts[0]} "
-        f"provinces, and those with a death or a hospitalisation from {counts[1]}" in methods
+        "Of the recorded circumstances only the urban-motorway zone has none: its crashes with a "
+        f"death come from {counts[0]} provinces, and those with a death or a hospitalisation from "
+        f"{counts[1]}" in methods
     )
 
     def moved(rows: pd.DataFrame, regime: str, level: str) -> list[str]:
@@ -1504,9 +1505,27 @@ def test_the_published_intervals_rest_on_enough_provinces_and_the_methods_say_so
     zone = moved(recorded, "madrid_city_2016_2018", "urban motorway or dual carriageway")
     row = without_one[without_one.regime == "madrid_city_2016_2018"].iloc[0]
     assert (
-        f"It moves most, from {zone[0]} for a death and from {zone[1]} for a death or a "
-        "hospitalisation, without Madrid city's records of 2016-2018, which hold "
+        f"It is also the one that moves most, from {zone[0]} for a death and from {zone[1]} for a "
+        "death or a hospitalisation, without Madrid city's records of 2016-2018, which hold "
         f"{1 - row.crashes_without / row.crashes:.0%} of all the crashes" in methods
+    )
+    # The contrasts of zone and road type are a set of their own: how many of them have no
+    # interval, and the one that moves most.
+    contrasts = locations.assign(level=locations.zone + ", " + locations.road)
+    contrast = moved(
+        contrasts, "madrid_city_2016_2018", "urban motorway or dual carriageway, autovía"
+    )
+    number = source_profile.NUMBER_WORDS
+    fatal, serious = (
+        number[contrasts[contrasts.or_low.isna() & (contrasts.outcome == o)].level.nunique()]
+        for o in ("fatal", "serious")
+    )
+    assert (
+        f"{fatal.capitalize()} of the {number[contrasts.level.nunique()]} contrasts have no "
+        f"interval for a death, and {serious} have none for a death or a hospitalisation. The one "
+        "that moves most, again without Madrid city's records of 2016-2018, is the urban motorway "
+        f"or dual carriageway coded autovía, from {contrast[0]} for a death and from {contrast[1]} "
+        "for a death or a hospitalisation" in methods
     )
     missing = refits[refits.is_nuisance.astype(bool) & refits.or_low.notna()]
     assert set(zip(missing.outcome, missing.predictor, missing.level, strict=True)) == {
