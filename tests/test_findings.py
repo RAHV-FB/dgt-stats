@@ -126,11 +126,21 @@ def test_the_long_run_section_takes_its_years_and_steps_from_the_tables() -> Non
         f"{f.backtest_years_read} different years)."
     ) in section
     assert "outside a range" not in section and "outside its range" not in section
-    assert "**Not established.** A post-pandemic rise in risk." in section
+    # What stands above the trends is named: deaths per tonne of fuel, in the last two years.
+    above = [
+        " and ".join(components._fmt_pct(float(row.ratio) - 1, 0) for row in rows)
+        for rows in ([f.fuel[year] for year in f.recent], f.fuel_later)
+    ]
+    assert (
+        "**Not established.** A post-pandemic rise in risk. Deaths per tonne of fuel are "
+        f"{above[0]} above the {f.fuel_start}–{f.fit_end} trend in "
+        f"{' and '.join(str(year) for year in f.recent)}, {above[1]} above one from "
+        f"{f.plateau_start};"
+    ) in section
     # The Ministry's latest edition estimates part of its last year's kilometres, so the rate per
     # measured kilometre of that year says so.
     assert (
-        f"Per measured interurban kilometre, partly estimated, {f.km_last} is "
+        f"Per measured interurban km, partly estimated, {f.km_last} is "
         f"{components._fmt_pct(float(f.km_row.ratio) - 1, 0)} above trend, within range."
     ) in section
     # Admissions are the police records' count, not the hospital-coded MAIS3+ definition.
@@ -330,14 +340,16 @@ def test_the_vehicles_section_says_how_the_later_kilometres_were_estimated() -> 
         f"{ratios}."
     ) in limit
     # The answer names the types that lead per vehicle on the road, and a claim with its strength
-    # gives their rates.
+    # gives their rates and says what they count: the vehicles in fatal crashes, not the crashes
+    # (two cars in one are two) and not the vehicles in injury crashes, of which there are far more.
     assert "per vehicle on the road, buses and heavy trucks. - **Strong.** Per kilometre" in section
-    per_vehicle = f.rates.fatal_involvement_per_100k_vehicles
+    per_vehicle = f.rates.fatal_involvement / f.rates.n_vehicles * 100_000
     assert per_vehicle.nlargest(2).index.tolist() == ["bus", "heavy_truck"]
+    assert (f.rates.injury_involvement_per_100k_vehicles > 10 * per_vehicle).all()
     strong = section[section.index("**Strong.**") : section.index("**Moderate.**")]
     assert strong.endswith(
-        f"Per 100,000 vehicles in {f.year}, buses were in {per_vehicle.bus:.1f}, heavy trucks "
-        f"{per_vehicle.heavy_truck:.1f}, motorcycles {per_vehicle.motorcycle:.1f}, cars "
+        f"Vehicles in fatal crashes per 100,000 in {f.year}: buses {per_vehicle.bus:.1f}, heavy "
+        f"trucks {per_vehicle.heavy_truck:.1f}, motorcycles {per_vehicle.motorcycle:.1f}, cars "
         f"{per_vehicle.car:.1f}. - "
     )
     # The heavy trucks' ratios are those of the year compared; the pooled ones are named as such.
@@ -410,11 +422,17 @@ def test_the_data_section_gives_the_years_of_the_checks_and_the_two_police_count
     apart = checks[~between & (checks.expected != checks.actual)]
     furthest = (apart.actual / apart.expected - 1).abs().max()
     assert components._fmt_pct(furthest) == "1.1%" and furthest <= 0.011
+    # The series does not add up in every year of its checks: from one year its bicycle column
+    # leaves out cyclists whom its total counts, which the sentence says.
+    series = checks[checks.check == "series_road_users"].astype({"year": int})
+    short = series[series.expected != series.actual]
+    assert sorted(set(short.year)) == list(range(short.year.min(), series.year.max() + 1))
+    assert short.note.str.contains(validate.LEFT_OUT_NOTE).all()
     assert (
         f"All {(~between).sum():,} checks against totals and codes DGT publishes ({spans[0]}) "
-        f"pass, {len(apart)} to within 1.1% and the others exactly, and so do all "
-        f"{between.sum():,} ({spans[1]}) that its yearbook series adds up and its kilometre "
-        "releases repeat one another."
+        f"pass, {len(apart)} to within 1.1% and the rest exactly, and so do all "
+        f"{between.sum():,} ({spans[1]}) that its yearbook series adds up (but for some cyclists "
+        f"from {short.year.min()}) and its kilometre releases repeat one another."
     ) in section
     # The checks without a year are those of the codes, which read the crash records of the
     # years the other checks of those records cover.

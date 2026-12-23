@@ -186,17 +186,17 @@ def _long_run() -> list[str]:
         ),
         _claim(
             "Not established",
-            f"A post-pandemic rise in risk. Per tonne of fuel, {fuel_years[0]} and {fuel_years[1]} "
-            f"are {_fmt_pct(f.fuel[fuel_years[0]].ratio - 1, 0)} and "
+            "A post-pandemic rise in risk. Deaths per tonne of fuel are "
+            f"{_fmt_pct(f.fuel[fuel_years[0]].ratio - 1, 0)} and "
             f"{_fmt_pct(f.fuel[fuel_years[1]].ratio - 1, 0)} above the {f.fuel_start}–{f.fit_end} "
-            f"trend, {_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
+            f"trend in {fuel_years[0]} and {fuel_years[1]}, "
+            f"{_fmt_pct(later[fuel_years[0]].ratio - 1, 0)} and "
             f"{_fmt_pct(later[fuel_years[1]].ratio - 1, 0)} above one from {f.plateau_start}; "
             f"{f.backtest_projections} projections rebuilt before {f.pandemic} were at least as far "
             f"off in {f.further} of {f.backtest_readings} readings "
             f"({long_run.WORDS[f.horizons[0]]} and {long_run.WORDS[f.horizons[1]]} years ahead, "
-            f"over {f.backtest_years_read} different years). Per measured interurban kilometre, "
-            f"partly estimated, {f.km_last} is {_fmt_pct(km.ratio - 1, 0)} above trend, within "
-            "range.",
+            f"over {f.backtest_years_read} different years). Per measured interurban km, partly "
+            f"estimated, {f.km_last} is {_fmt_pct(km.ratio - 1, 0)} above trend, within range.",
         ),
         _claim(
             "Weak",
@@ -525,10 +525,10 @@ def _vehicles() -> list[str]:
             f"Per kilometre in {f.year}, motorcycles were in fatal crashes "
             f"{_times(f.bike_per_km)} times as often as cars ({_ci(bike.per_billion_km_low, bike.per_billion_km_high)} "
             f"against {_ci(car.per_billion_km_low, car.per_billion_km_high)} per billion km), "
-            "mostly because they are in more crashes; "
+            "mostly through more crashes; "
             f"{_times(bike_pooled)} over {years} on the same kilometres, "
             f"{_times(bike_later.ratio_per_bn_km)} in {later} on {later}'s (same approach, some "
-            f"variables changed). Per 100,000 vehicles in {f.year}, buses were in "
+            f"variables changed). Vehicles in fatal crashes per 100,000 in {f.year}: buses "
             f"{per_vehicle['bus']}, heavy trucks {per_vehicle['heavy_truck']}, motorcycles "
             f"{per_vehicle['motorcycle']}, cars {per_vehicle['car']}.",
         ),
@@ -808,12 +808,21 @@ def _data() -> list[str]:
     # figures differ, by less than the tolerance of their check.
     consistency = validation.check.isin(validate.CONSISTENCY_CHECKS)
     apart = validate.unequal_checks(validation)
+    # The years in which the series' columns fall short of its totals. Their checks pass because
+    # the shortfall is the cyclists its bicycle column leaves out, which the note counts.
+    series = validation[validation.check == "series_road_users"]
+    short = series[series.expected != series.actual]
+    short_years = sorted({int(year) for year in short.year})
     _require(
         "data",
         {
             "every check passes": bool(validation.passed.all()),
             "only the checks with a tolerance hold figures that differ": set(apart.check)
             == set(validate.TOLERANCE_CHECKS),
+            "the yearbook series falls short of its totals only by cyclists its bicycle column "
+            "leaves out": bool(short.note.fillna("").str.contains(validate.LEFT_OUT_NOTE).all()),
+            "the yearbook series falls short in every year from the first that it does": short_years
+            == list(range(min(short_years, default=0), int(series.year.max()) + 1)),
         },
     )
     city = regional._barcelona_dgt_facts()
@@ -822,9 +831,10 @@ def _data() -> list[str]:
             "Strong",
             f"All {_fmt_int((~consistency).sum())} checks against totals and codes DGT publishes "
             f"({_years(validation[~consistency])}) pass, {_fmt_int(len(apart))} to within "
-            f"{_pct_at_most(apart.relative_gap.max())} and the others exactly, and so do all "
+            f"{_pct_at_most(apart.relative_gap.max())} and the rest exactly, and so do all "
             f"{_fmt_int(consistency.sum())} ({_years(validation[consistency])}) that its yearbook "
-            "series adds up and its kilometre releases repeat one another. In "
+            f"series adds up (but for some cyclists from {short_years[0]}) and its kilometre "
+            "releases repeat one another. In "
             f"Barcelona in {city.year} DGT's records hold "
             f"{_fmt_int(city.total.dgt_crashes_with_victim_24h)} crashes with a victim and the "
             f"city police's {_fmt_int(city.total.gu_crashes_with_victim)}, but "

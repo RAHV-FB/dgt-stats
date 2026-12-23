@@ -76,8 +76,8 @@ causal. The national data reconcile with DGT's published totals, nearly all exac
     [Barcelona](https://rahv-fb.github.io/dgt-stats/barcelona.html).
 11. **How far can the data be trusted?** As counts, well: every check against totals and codes DGT
     publishes passes, nearly all exactly and the rest to within about 1%, and so does every check
-    that its yearbook series adds up and its kilometre releases repeat one another. As measures of
-    causes or of kilometres by age, only within the limits below.
+    that its yearbook series adds up (but for some cyclists from 2024) and its kilometre releases
+    repeat one another. As measures of causes or of kilometres by age, only within the limits below.
     [Checks](https://rahv-fb.github.io/dgt-stats/data.html#checks),
     [coding breaks](https://rahv-fb.github.io/dgt-stats/data.html#coding-breaks).
 

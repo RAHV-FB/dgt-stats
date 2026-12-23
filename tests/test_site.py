@@ -3604,9 +3604,10 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     )
     assert (
         f"All {components._fmt_int((~consistency).sum())} checks against totals and codes DGT "
-        f"publishes ({first}) pass, {len(apart)} to within 1.1% and the others exactly, and so do "
+        f"publishes ({first}) pass, {len(apart)} to within 1.1% and the rest exactly, and so do "
         f"all {components._fmt_int(consistency.sum())} ({second}) that its yearbook series adds "
-        "up and its kilometre releases repeat one another." in findings
+        f"up (but for some cyclists from {noted[0]}) and its kilometre releases repeat one "
+        "another." in findings
     )
 
 

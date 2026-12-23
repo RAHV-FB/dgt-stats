@@ -355,6 +355,24 @@ OWN: list[Case] = [
         [set_rows("validation", {"check": "row_count", "year": 2016}, "actual", 0)],
         "only the checks with a tolerance hold figures that differ",
     ),
+    (
+        findings._data,
+        [set_rows("validation", {"check": "series_road_users", "year": 2023}, "actual", 0)],
+        "the yearbook series falls short of its totals only by cyclists its bicycle column leaves "
+        "out",
+    ),
+    (
+        findings._data,
+        [
+            set_rows(
+                "validation",
+                {"check": "series_road_users", "year": last},
+                "actual",
+                lambda rows: rows.expected,
+            )
+        ],
+        "the yearbook series falls short in every year from the first that it does",
+    ),
 ]
 
 #: The checks of the pages that the document relies on, as its comments name them.
