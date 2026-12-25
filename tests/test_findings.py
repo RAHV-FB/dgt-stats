@@ -505,8 +505,8 @@ def test_the_answers_on_who_and_which_name_a_higher_share_not_a_majority() -> No
     assert (catalonia.loc[named].share < 0.5).all()
     section = _section_text(9)
     assert (
-        "More often those on interurban roads, those involving a heavy vehicle and head-on "
-        "collisions." in section
+        "More often those on interurban roads, head-on collisions there and those with a heavy "
+        "vehicle." in section
     )
     assert "Those on interurban roads, involving" not in section
     assert (

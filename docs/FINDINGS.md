@@ -156,7 +156,7 @@ road surface in a year or two; the regressions read none of them there, nor the 
 
 ## 9. Which severe crashes in Catalonia were fatal?
 
-More often those on interurban roads, those involving a heavy vehicle and head-on collisions.
+More often those on interurban roads, head-on collisions there and those with a heavy vehicle.
 
 - **Strong.** Of 24,478 crashes with a death or serious injury in Catalonia (2010–2023), 12.6% were
   fatal, and in all 32 province-years of 2016–2023 the fatal ones equal DGT's crashes with a death

@@ -757,8 +757,8 @@ def _catalonia() -> list[str]:
     return _section(
         9,
         "Which severe crashes in Catalonia were fatal?",
-        "More often those on interurban roads, those involving a heavy vehicle and head-on "
-        "collisions.",
+        "More often those on interurban roads, head-on collisions there and those with a heavy "
+        "vehicle.",
         claims,
         "the model was tested only within Catalonia; no other source records all its inputs, and "
         "its 24-hour fatal crashes are, in DGT's records, "
