@@ -2398,7 +2398,10 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
         f"{speed['interurban'][2020] * 100:.1f}% that year to "
         f"{speed['interurban'][2022] * 100:.1f}% in 2022 (Figure 2)."
     ) in plain
-    assert f"On urban streets {fell('urban', 2014, 2023)}. About half of that came in" in plain
+    urban_fall = fell("urban", 2014, 2023).removeprefix("it ")
+    assert (
+        f"On urban streets recorded inappropriate speed {urban_fall}. About half of that came in"
+    ) in plain
     assert f"On all roads {fell('all', 2014, 2023)}, more than on either kind of road" in plain
     # The two largest one-year rises of interurban alcohol, each with its shares and its year, and
     # the breaks they fall in; the urban rise has its years too.
