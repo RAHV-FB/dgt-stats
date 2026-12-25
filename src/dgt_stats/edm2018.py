@@ -19,8 +19,10 @@ Every rate divides weighted
 totals by the weighted residents of the group (person weight ``ELE_G_POND``), those who made no
 trip included. Intervals come from a bootstrap of households (the sampling unit).
 
-Source and licence: CRTM open-data licence (https://www.crtm.es/licencia-de-uso). Reuse requires
-citing the CRTM and showing "Powered by CRTM" with a link to www.crtm.es on digital platforms.
+Source and licence: CRTM open-data licence (https://www.crtm.es/licencia-de-uso). Reuse requires,
+among other conditions (docs/data_sources.md), citing the CRTM as the source, saying whether the
+data are raw or processed (the profiles computed here are processed data), and showing "Powered by
+CRTM" with a link to www.crtm.es on digital platforms.
 """
 
 from __future__ import annotations

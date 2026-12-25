@@ -69,4 +69,15 @@ def test_rows_add_up_and_grids_are_complete(report: pd.DataFrame) -> None:
     vehicle = _grid(report, "vehicle", "crashes")
     assert vehicle.loc["VMP", "2014"] != vehicle.loc["VMP", "2014"]  # n.d. is missing
     assert vehicle.loc["VMP", "2023"] == 116
-    assert report.table_index.nunique() >= 57
+
+
+def test_every_table_but_the_three_variation_tables_is_read(report: pd.DataFrame) -> None:
+    tables = report.drop_duplicates("table_index")
+    assert len(tables) == 61
+    # The report numbers its tables from 1 to 61 and uses three of the numbers twice. Tables 2, 4
+    # and 6 give the year-on-year variation.
+    assert sorted(tables.table_number) == sorted([1, 3, 5, *range(7, 62), 13, 36, 37])
+    # Of the three tables of totals, every row but the fatality index.
+    totals = report[report.table_number.isin([1, 3, 5])]
+    assert set(totals.groupby("table_number").category.nunique()) == {4}
+    assert not totals.category.str.contains("letalidad").any()

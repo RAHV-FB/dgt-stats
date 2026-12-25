@@ -2,24 +2,31 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import io_tables, policy, summaries
+from dgt_stats import io_tables, policy
 
 pytestmark = pytest.mark.skipif(
-    not (io_tables.staging_path("series_monthly").exists() and policy.PROCESSED_CRASHES.exists()),
-    reason="run `python scripts/ingest.py tables` and `python scripts/build_tables.py` first",
+    not io_tables.staging_path("series_monthly").exists(),
+    reason="run `python scripts/ingest.py tables` first",
 )
+
+
+@pytest.fixture(scope="module")
+def tables() -> dict[str, pd.DataFrame]:
+    """The published tables of the case study, fitted once for the tests that read them."""
+    return policy.points_licence_fits()
 
 
 def test_monthly_series_is_complete_and_matches_the_yearbook() -> None:
     series = policy.monthly_series()
-    assert len(series) == 384
+    assert len(series) == 396
     assert series.period.iloc[0] == pd.Timestamp("1993-01-01")
-    assert series.period.iloc[-1] == pd.Timestamp("2024-12-01")
+    assert series.period.iloc[-1] == pd.Timestamp("2025-12-01")
     year_2006 = series[series.period.dt.year == 2006].set_index(
         series.period.dt.month[series.period.dt.year == 2006]
     )
     assert year_2006.deaths.loc[7] == 380 and year_2006.deaths.loc[12] == 324
     assert series[series.period.dt.year == 2024].deaths.sum() == 1_785
+    assert series[series.period.dt.year == 2025].deaths.sum() == 1_775
     interurban = policy.monthly_series(zone="interurban")
     urban = policy.monthly_series(zone="urban")
     gap = interurban.deaths + urban.deaths - series.deaths
@@ -30,70 +37,13 @@ def test_monthly_series_is_complete_and_matches_the_yearbook() -> None:
     assert (day.deaths <= series.deaths).all()
 
 
-def test_road_group_panel_covers_every_month_and_sums_to_the_microdata() -> None:
-    panel = policy.monthly_by_road_group()
-    assert set(panel.group) == {policy.TREATED, policy.CONTROL}
-    assert panel.groupby("group").size().eq(9 * 12).all()
-    treated = panel[panel.group == policy.TREATED].set_index("period").deaths
-    control = panel[panel.group == policy.CONTROL].set_index("period").deaths
-    # Snapshots of the two series, kept as a tripwire on the shape of the panel.
-    assert treated.loc["2016-01-01"] == 67 and treated.loc["2016-07-01"] == 110
-    assert control.loc["2016-01-01"] == 24 and control.loc["2016-07-01"] == 30
-    # The panel reconciles to the microdata for the road-type codes methodology section 14 names.
-    crashes = summaries.read_crashes(["TIPO_VIA", "TOTAL_MU30DF"])
-    codes = [*policy.TREATED_CODES, *policy.CONTROL_CODES]
-    assert panel.deaths.sum() == crashes[crashes.TIPO_VIA.isin(codes)].TOTAL_MU30DF.sum() == 10_741
-    assert (
-        panel[panel.group == policy.TREATED].deaths.sum()
-        == crashes[crashes.TIPO_VIA.isin(policy.TREATED_CODES)].TOTAL_MU30DF.sum()
-    )
-    micro = pd.read_parquet(
-        summaries.PROCESSED_CRASHES, columns=["ANYO", "MES", "TIPO_VIA", "TOTAL_MU30DF"]
-    )
-    by_year = panel.groupby([panel.period.dt.year, "group"]).deaths.sum().unstack()
-    treated_raw = (
-        micro[micro.TIPO_VIA.isin(policy.TREATED_CODES)].groupby("ANYO").TOTAL_MU30DF.sum()
-    )
-    control_raw = (
-        micro[micro.TIPO_VIA.isin(policy.CONTROL_CODES)].groupby("ANYO").TOTAL_MU30DF.sum()
-    )
-    assert (by_year[policy.TREATED] == treated_raw.loc[by_year.index]).all()
-    assert (by_year[policy.CONTROL] == control_raw.loc[by_year.index]).all()
-    raw = pd.DataFrame(
-        {
-            "ANYO": [2016, 2016, 2016, 2016, 2016],
-            "MES": [1, 1, 2, 3, 3],
-            "TIPO_VIA": [6, 9, 1, 4, 5],
-            "TOTAL_MU30DF": [2, 5, 1, 3, 4],
-        }
-    )
-    small = policy.monthly_by_road_group(raw)
-    # Code 9 (street) and code 4 (vía para automóviles) belong to neither group.
-    assert len(small) == 24 and small.deaths.sum() == 7
-    assert (
-        small[(small.group == policy.CONTROL) & (small.period == "2016-02-01")].deaths.iloc[0] == 1
-    )
-
-
-def test_intervention_windows_and_the_toll_covariate() -> None:
+def test_intervention_windows() -> None:
     points = policy.INTERVENTIONS["points_licence"]
     assert points.post_months == 17
     assert points.second_break == pd.Timestamp("2007-12-01")
-    speed = policy.INTERVENTIONS["speed_limit_90"]
-    assert speed.post_months == 13 and speed.design == "did"
     series = policy.monthly_series()
     inside = policy.window(series, points.pre_start, points.post_end)
     assert len(inside) == 78 + 17
-    # The toll covariate is the network's intensity, not its vehicle-km, which step with the
-    # length of the network in service at the very month of the break.
-    from dgt_stats import io_traffic
-
-    toll = io_traffic.read_toll_traffic().set_index("period")
-    june, july = toll.loc["2006-06-01"], toll.loc["2006-07-01"]
-    assert july.network_km > june.network_km
-    covariate = policy.exposure_covariate(inside.period, "toll")
-    logged = np.log(inside.period.map(toll.imd).to_numpy(dtype=float))
-    assert covariate.log_toll.to_numpy() == pytest.approx(logged - logged.mean())
 
 
 def _synthetic_series(
@@ -188,133 +138,188 @@ def test_placebo_calibration_counts_misses_and_widens_the_interval() -> None:
     assert row.se_ratio > 1
 
 
-def test_death_definition_ratio_finds_where_the_ratio_starts_to_vary() -> None:
-    periods = pd.date_range("2000-01-01", "2003-12-01", freq="MS")
-    one_day = pd.DataFrame({"period": periods, "deaths": 100.0})
-    wobble = np.where(periods.year >= 2002, np.tile([0.1, -0.1], 24), np.tile([0.01, -0.01], 24))
-    thirty = pd.DataFrame({"period": periods, "deaths": 100.0 * (1.15 + wobble)})
-    out = policy.death_definition_ratio(thirty, one_day)
-    assert list(out.year) == [2000, 2001, 2002, 2003]
-    assert (out.regime_from == 2002).all()
-    assert list(out.later_regime) == [False, False, True, True]
-    assert out["mean"].to_numpy() == pytest.approx(1.15)
-    steady = policy.death_definition_ratio(
-        pd.DataFrame({"period": periods, "deaths": 115.0}), one_day
-    )
-    assert steady.regime_from.isna().all() and not steady.later_regime.any()
+def test_segmented_fit_uses_quasi_poisson_errors() -> None:
+    import statsmodels.api as sm
 
-
-def test_placebo_distribution_ranks_a_real_break_first() -> None:
     it = policy.INTERVENTIONS["points_licence"]
-    placebo = policy.placebo_fits(_synthetic_series(-0.2, "2006-07-01"), it)
-    assert placebo.is_true.sum() == 1
-    true = placebo[placebo.is_true].iloc[0]
-    assert true["rank"] == 1 and placebo.n_fits.iloc[0] == len(placebo) == 39
-    assert placebo.break_date.min() == it.pre_start + pd.DateOffset(months=it.placebo_pre)
-    assert placebo[~placebo.is_true].break_date.max() < it.date - pd.DateOffset(
-        months=it.post_months - 1
+    series = policy.monthly_series()
+    fit = policy.segmented_fit(series, it)
+    frame = policy.window(series, it.pre_start, it.post_end)
+    design = policy._segmented_design(frame, it.date, True, None)
+    poisson = sm.GLM(frame.deaths.to_numpy(), design.to_numpy(), family=sm.families.Poisson())
+    plain = poisson.fit()
+    # The Poisson standard errors scaled by the square root of the Pearson dispersion: no
+    # correction for autocorrelation, which the residuals do not show.
+    assert fit.dispersion > 1
+    se = fit.coefficients.set_index("term").se
+    assert np.allclose(se.to_numpy(), np.asarray(plain.bse) * np.sqrt(fit.dispersion))
+    assert policy.residual_diagnostics(fit)["ljung_box_min_p"] > 0.05
+
+
+def test_trend_basis_builds_each_form() -> None:
+    t = np.arange(10, dtype=float)
+    bend = policy._trend_basis(t, "piecewise", (4.0,))
+    # A bend continues the trend and changes its slope; a change of level is a step.
+    assert list(bend) == ["t", "t_hinge1"]
+    assert bend["t_hinge1"].tolist() == [0.0] * 5 + [1.0, 2.0, 3.0, 4.0, 5.0]
+    shift = policy._trend_basis(t, "shift", (4.0,))
+    assert shift["t_shift1"].tolist() == [0.0] * 4 + [1.0] * 6
+    both = policy._trend_basis(t, "shift_bend", (4.0,))
+    assert list(both) == ["t", "t_shift1", "t_hinge1"]
+    two = policy._trend_basis(t, "piecewise", (2.0, 6.0))
+    assert list(two) == ["t", "t_hinge1", "t_hinge2"] and two["t_hinge2"][-1] == 3
+    assert list(policy._trend_basis(t, "quadratic", ())) == ["t", "t2"]
+    for trend, offsets in (("linear", (3.0,)), ("shift", ()), ("shift_bend", (2.0, 6.0))):
+        with pytest.raises(ValueError):
+            policy._trend_basis(t, trend, offsets)
+
+
+def test_pretrend_candidates_respect_the_edges_and_the_gap() -> None:
+    periods = pd.date_range("2000-01-01", periods=60, freq="MS")
+    pre = pd.DataFrame({"period": periods, "deaths": 1.0})
+    candidates = policy.pretrend_candidates(pre)
+    forms = pd.Series([form for form, _ in candidates]).value_counts()
+    positions = 60 - 2 * policy.EDGE_MONTHS
+    assert forms["straight"] == forms["curve"] == 1
+    assert forms["bend"] == forms["shift"] == forms["shift_bend"] == positions
+    gap = policy.MIN_BEND_GAP
+    assert forms["two_bends"] == (positions - gap) * (positions - gap + 1) // 2
+    knots = [knot for _, ks in candidates for knot in ks]
+    assert min(knots) == periods[policy.EDGE_MONTHS]
+    assert max(knots) == periods[-policy.EDGE_MONTHS - 1]
+    for form, ks in candidates:
+        if form == "two_bends":
+            assert policy._months_between(*ks) >= gap
+
+
+def _shifted_series(drop: float, seed: int = 2) -> pd.DataFrame:
+    """Poisson counts on a straight decline with a season and a one-off change of level."""
+    rng = np.random.default_rng(seed)
+    periods = pd.date_range("2000-01-01", "2006-06-01", freq="MS")
+    t = np.arange(len(periods))
+    season = 0.12 * np.sin(2 * np.pi * (periods.month - 1) / 12)
+    level = np.log1p(drop) * (periods >= pd.Timestamp("2004-01-01"))
+    mu = np.exp(np.log(450) - 0.002 * t + season + level)
+    return pd.DataFrame({"period": periods, "deaths": rng.poisson(mu).astype(float)})
+
+
+def test_pretrend_table_finds_a_known_change_of_level() -> None:
+    table = policy.pretrend_table(_shifted_series(-0.12))
+    best = table.loc[table.qaic.idxmin()]
+    assert best.form in ("shift", "shift_bend") and best.knot1 == pd.Timestamp("2004-01-01")
+    assert best.level_shift == pytest.approx(-0.12, abs=0.04)
+    chosen = table[table.best_of_form]
+    assert set(chosen.form) == set(policy.PRETREND_FORMS) and len(chosen) == 6
+    assert (
+        chosen.weight.sum() == pytest.approx(1) and (table[~table.best_of_form].weight == 0).all()
     )
-    assert placebo[~placebo.is_true].level_change.abs().mean() < 0.1
+    # One dispersion for every candidate, that of the best fit with most terms; a searched
+    # position costs one parameter beyond its coefficient.
+    largest = table[table.n_coefficients == table.n_coefficients.max()]
+    dispersion = largest.loc[largest.deviance.idxmin(), "pearson_dispersion"]
+    assert (table.dispersion == max(1.0, dispersion)).all()
+    straight = table[table.form == "straight"].iloc[0]
+    bend = table[table.best_of_form & (table.form == "bend")].iloc[0]
+    assert bend.n_parameters == straight.n_parameters + 2
+    assert bend.qaic - straight.qaic == pytest.approx(
+        (bend.deviance - straight.deviance) / straight.dispersion + 4
+    )
+    # Without a change of level, the straight line is not beaten by a wide margin.
+    flat = policy.pretrend_table(_shifted_series(0.0))
+    assert flat[flat.form == "straight"].delta_qaic.iloc[0] < 4
 
 
-def test_did_fit_recovers_a_treated_change_and_a_flat_control() -> None:
-    rng = np.random.default_rng(5)
-    periods = pd.date_range("2016-01-01", "2020-02-01", freq="MS")
-    post = (periods >= pd.Timestamp("2019-02-01")).astype(float)
-    season = 0.15 * np.sin(2 * np.pi * (periods.month - 1) / 12)
-    rows = []
-    for group, base, effect in ((policy.TREATED, 60, -0.25), (policy.CONTROL, 40, 0.0)):
-        mu = np.exp(
-            np.log(base) - 0.003 * np.arange(len(periods)) + season + np.log1p(effect) * post
-        )
-        rows.append(pd.DataFrame({"period": periods, "group": group, "deaths": rng.poisson(mu)}))
-    panel = pd.concat(rows, ignore_index=True).astype({"deaths": float})
-    it = policy.INTERVENTIONS["speed_limit_90"]
-    fit = policy.did_fit(panel, it)
-    assert fit.level_change == pytest.approx(-0.25, abs=0.08)
-    control = fit.coefficients.set_index("term")
-    assert abs(np.expm1(control.estimate["post"])) < 0.12
-    assert control.low["post"] < 0 < control.high["post"]
-    interleaved = panel.sort_values(["period", "group"]).reset_index(drop=True)
-    again = policy.did_fit(interleaved, it)
-    assert again.level_low == pytest.approx(fit.level_low)  # errors do not depend on row order
-    assert again.level_high == pytest.approx(fit.level_high)
-    placebo = policy.did_placebos(panel, it)
-    assert list(placebo.break_date) == [*it.placebo_dates, it.date]
-    assert placebo[placebo.is_true].level_change.iloc[0] == fit.level_change
-    assert (placebo[~placebo.is_true].low < 0).all() and (placebo[~placebo.is_true].high > 0).all()
+def test_weighted_changes_add_the_spread_between_fits() -> None:
+    it = policy.INTERVENTIONS["points_licence"]
+    series = policy.monthly_series()
+    bend = policy.segmented_fit(series, it, trend="piecewise", knots=(pd.Timestamp("2003-08-01"),))
+    shift = policy.segmented_fit(series, it, trend="shift", knots=(pd.Timestamp("2004-01-01"),))
+    months = it.post_months
+    alone = policy.weighted_changes([bend], np.array([1.0]), months)
+    assert alone["mean_change"] == pytest.approx(
+        policy.post_period_change(bend, months)["mean_change"]
+    )
+    assert alone["level_low"] == pytest.approx(bend.level_low)
+    both = policy.weighted_changes([bend, shift], np.array([0.5, 0.5]), months)
+    changes = [policy.log_changes(fit, months)["mean"] for fit in (bend, shift)]
+    theta = np.mean([c[0] for c in changes])
+    assert np.log1p(both["mean_change"]) == pytest.approx(theta)
+    spread = np.mean([c[1] ** 2 + (c[0] - theta) ** 2 for c in changes])
+    assert np.log1p(both["mean_high"]) == pytest.approx(theta + policy.Z95 * np.sqrt(spread))
+    # The interval is wider than either fit's own, because the fits disagree.
+    width = np.log1p(both["mean_high"]) - np.log1p(both["mean_low"])
+    assert all(width > 2 * policy.Z95 * c[1] for c in changes)
+    with pytest.raises(ValueError):
+        policy.weighted_changes([bend, shift], np.array([0.5, 0.6]), months)
 
 
-def test_points_licence_fits_assembles_the_published_tables() -> None:
-    tables = policy.points_licence_fits()
+def test_points_licence_fits_assembles_the_published_tables(tables) -> None:
     assert set(tables) == {
         "q8_points_fit",
         "q8_points_series",
+        "q8_points_pretrends",
         "q8_points_sensitivity",
         "q8_points_trend_choice",
-        "q8_points_placebo",
         "q8_points_calendar_placebo",
         "q8_points_calibration",
-        "q8_points_death_definitions",
         "q8_points_transitions",
         "q8_points_forecast",
     }
-    sens = tables["q8_points_sensitivity"]
-    assert sens.variant.iloc[0] == "main"
-    assert set(sens.variant) >= {
-        "main",
-        "linear_trend",
-        "quadratic",
-        "knot_2004",
-        "fuel",
-        "toll",
-        "24h",
-        "interurban",
-        "urban",
-        "long",
-    }
-    assert "fleet_offset" not in set(sens.variant)  # the fleet does not divide every road user
-    long_row = sens[sens.variant == "long"].iloc[0]
-    assert long_row.n_months > sens[sens.variant == "main"].iloc[0].n_months
-    assert np.isfinite(long_row.second_break_change)
-    assert sens[sens.variant != "long"].second_break_change.isna().all()
-    # The main specification is the piecewise one and it gives a smaller drop than the straight
-    # line: that difference is the finding the page reports, so it is asserted here.
-    main = sens[sens.variant == "main"].iloc[0]
-    linear = sens[sens.variant == "linear_trend"].iloc[0]
-    assert main.level_change < 0 and linear.level_change < main.level_change
-    # Read with its slope change, the preferred step wears off inside the window: the average
-    # change over the 17 months is small and its interval includes no change. Only the straight
-    # line gives a fall that lasts.
-    assert (sens.post_months == 17).all()
-    assert main.slope_change_annual > 0 and 0 < main.months_to_zero < 17
-    assert main.mean_low < main.mean_change < 0 < main.mean_high and main.end_change > 0
-    assert main.mean_change == pytest.approx(
-        np.expm1(np.log1p(main.level_change) + 8 * np.log1p(main.slope_change_annual) / 12)
+    pretrends = tables["q8_points_pretrends"]
+    chosen = pretrends[pretrends.form != "weighted"]
+    weighted = pretrends[pretrends.form == "weighted"].iloc[0]
+    assert set(chosen.form) == set(policy.PRETREND_FORMS) and pretrends.form.iloc[-1] == "weighted"
+    assert chosen.delta_qaic.is_monotonic_increasing and chosen.delta_qaic.iloc[0] == 0
+    assert chosen.weight.sum() == pytest.approx(1) and (chosen.post_months == 17).all()
+    # The weighted estimate is the weighted mean of the forms' on the log scale.
+    assert np.log1p(weighted.mean_change) == pytest.approx(
+        float(chosen.weight @ np.log1p(chosen.mean_change))
     )
-    assert linear.mean_high < 0
-    no_slope = sens[sens.variant == "no_slope"].iloc[0]
-    assert no_slope.mean_change == pytest.approx(no_slope.level_change)
-    assert np.isnan(no_slope.months_to_zero)
+    forms = chosen.set_index("form")
+    # The finding the page reports: a fall at the change under every pre-trend, but a fall that
+    # lasts under the change of level and wears off under the bend, which fit the earlier months
+    # within a few QAIC points of each other.
+    assert (chosen.level_change < 0).all() and weighted.level_high < 0
+    assert forms.loc["shift", "mean_high"] < 0 < forms.loc["bend", "end_change"]
+    assert 0 < forms.loc["bend", "months_to_zero"] < 17
+    assert weighted.mean_low < 0 < weighted.mean_high
+    assert forms.loc["bend", "delta_qaic"] < 7 < 10 < forms.loc["straight", "delta_qaic"]
+    assert (chosen.ljung_box_min_p > 0.05).all() and (chosen.residual_lag1.abs() < 0.2).all()
+    sens = tables["q8_points_sensitivity"].set_index("variant")
+    assert list(sens.index) == ["main", "every_position", "no_slope", "negative_binomial", "long"]
+    assert sens.loc["main", "mean_change"] == pytest.approx(weighted.mean_change)
+    assert np.isfinite(sens.loc["long", "second_break_change"])
+    assert sens.drop(index="long").second_break_change.isna().all()
+    assert sens.loc["long", "n_months"] > sens.loc["main", "n_months"]
+    assert sens.loc["no_slope", "mean_change"] == pytest.approx(
+        sens.loc["no_slope", "level_change"]
+    )
     trend = tables["q8_points_trend_choice"]
-    assert trend.chosen.sum() == 1
-    straight = trend[trend.label == "one linear trend"].iloc[0]
-    assert straight.delta_qaic > 2  # the pre-period prefers a bend
-    assert trend[trend.chosen].delta_qaic.iloc[0] == 0
-    calibration = tables["q8_points_calibration"].iloc[0]
-    assert calibration.n_placebos == 14
-    assert calibration.expected_excluding_zero == pytest.approx(0.7)
-    assert calibration.n_excluding_zero > 2 * calibration.expected_excluding_zero
-    assert calibration.calibrated_low < calibration.nominal_low < calibration.level_change
-    forecast = tables["q8_points_forecast"]
-    assert (forecast["rank"] == forecast.log_ratio.rank(method="min")).all()
+    assert trend.qaic.is_monotonic_increasing and trend.best_of_form.sum() == 6
+    assert trend.weight[trend.best_of_form].sum() == pytest.approx(1)
     series = tables["q8_points_series"]
-    assert {"fitted_main", "counterfactual_main", "counterfactual_linear"} <= set(series.columns)
-    placebo = tables["q8_points_placebo"]
-    assert placebo.is_true.sum() == 1 and int(placebo[placebo.is_true]["rank"].iloc[0]) >= 1
+    for form in policy.PRETREND_FORMS:
+        assert {f"fitted_{form}", f"counterfactual_{form}"} <= set(series.columns)
+    pre = series[~series.post]
+    assert np.allclose(pre.fitted_bend, pre.counterfactual_bend)
+    fit = tables["q8_points_fit"]
+    assert set(fit.form) == set(policy.PRETREND_FORMS)
+    calibration = tables["q8_points_calibration"].set_index(["design", "measure"])
+    assert list(calibration.index) == [
+        ("weighted", "step"),
+        ("weighted", "mean"),
+        ("straight", "step"),
+        ("straight", "mean"),
+    ]
+    assert (calibration.n_placebos == 14).all()
+    assert np.allclose(calibration.expected_excluding_zero, 0.7)
+    # A straight line projected 17 months ahead misses by more than its intervals allow.
+    assert calibration.loc[("straight", "mean"), "n_excluding_zero"] > 2 * 0.7
+    assert not {"z", "rank_z", "dispersion"} & set(tables["q8_points_forecast"].columns)
+    assert not {"deaths_after", "deaths_before"} & set(tables["q8_points_transitions"].columns)
 
 
-def test_calendar_placebos_use_clean_windows_at_the_same_month() -> None:
+def test_calendar_placebos_use_clean_windows_at_the_same_month(tables) -> None:
     it = policy.INTERVENTIONS["points_licence"]
     series = policy.monthly_series()
     dates = policy.calendar_placebo_years(series, it)
@@ -325,15 +330,41 @@ def test_calendar_placebos_use_clean_windows_at_the_same_month() -> None:
         end = date + pd.DateOffset(months=it.post_months - 1)
         assert start >= series.period.min() and end <= series.period.max()
         assert not (start <= it.date <= end)  # never contains the real intervention
-        assert not (start < policy.EXCLUDED_WINDOW[1] and end > policy.EXCLUDED_WINDOW[0])
-    fits = policy.calendar_placebo_fits(series, it)
-    assert fits.is_true.sum() == 1 and len(fits) == len(dates) + 1
-    true = fits[fits.is_true].iloc[0]
-    assert true.level_change == fits.level_change.min()
-    assert int(true["rank"]) == 1 and int(true.n_fits) == len(fits)
-    # The point of the test is that rank 1 is not the same as "outside the distribution".
-    runner_up = fits[~fits.is_true].level_change.min()
-    assert runner_up < 0 and abs(runner_up - true.level_change) < 0.05
+        # Never a month of the pandemic, whose first and last months both count.
+        assert end < policy.EXCLUDED_WINDOW[0] or start > policy.EXCLUDED_WINDOW[1]
+    calendar = tables["q8_points_calendar_placebo"]
+    assert list(calendar.design.unique()) == list(policy.PLACEBO_DESIGNS)
+    for design, fits in calendar.groupby("design"):
+        assert fits.is_true.sum() == 1 and len(fits) == len(dates) + 1, design
+        assert (fits.n_fits == len(fits)).all()
+        assert (fits["rank"] == fits.level_change.rank(method="min")).all()
+        assert (fits.mean_rank == fits.mean_change.rank(method="min")).all()
+        true = fits[fits.is_true].iloc[0]
+        # July 2006 has the largest step, but not outside the distribution: the next July is
+        # within a few points.
+        assert int(true["rank"]) == 1, design
+        runner_up = fits[~fits.is_true].level_change.min()
+        assert runner_up < 0 and abs(runner_up - true.level_change) < 0.05, design
+    # The straight-line design is one straight segmented fit in each window.
+    straight = calendar[(calendar.design == "straight") & calendar.is_true].iloc[0]
+    direct = policy.segmented_fit(
+        series,
+        it,
+        start=it.date - pd.DateOffset(months=policy.CALENDAR_PRE_MONTHS),
+        end=it.date + pd.DateOffset(months=it.post_months - 1),
+    )
+    assert straight.level_change == pytest.approx(direct.level_change)
+    assert straight.low == pytest.approx(direct.level_low)
+
+
+def test_the_pandemic_window_counts_its_first_and_last_months() -> None:
+    first, last = policy.EXCLUDED_WINDOW
+    month = pd.DateOffset(months=1)
+    assert policy._overlaps_excluded(first - 12 * month, first)
+    assert policy._overlaps_excluded(last, last + 12 * month)
+    assert policy._overlaps_excluded(first - month, last + month)
+    assert not policy._overlaps_excluded(first - 12 * month, first - month)
+    assert not policy._overlaps_excluded(last + month, last + 12 * month)
 
 
 def test_seasonal_transitions_cancel_seasonality_and_rank_2006() -> None:
@@ -342,15 +373,25 @@ def test_seasonal_transitions_cancel_seasonality_and_rank_2006() -> None:
     assert set(transitions.year) == set(series.period.dt.year)
     # The first and last years cannot have a twelve-month ratio on both sides.
     assert transitions.twelve_month_ratio.isna().sum() == 2
-    assert transitions[transitions.year.isin((2019, 2020, 2021))].excluded.all()
+    # A year is left out when its twenty-four months, July before to June after, hold a month of
+    # the pandemic: 2022 reads July to December 2021.
+    assert set(transitions[transitions.excluded].year) == {2019, 2020, 2021, 2022}
+    for row in transitions.itertuples():
+        first = pd.Timestamp(year=row.year - 1, month=7, day=1)
+        last = pd.Timestamp(year=row.year + 1, month=6, day=1)
+        touches = first <= policy.EXCLUDED_WINDOW[1] and last >= policy.EXCLUDED_WINDOW[0]
+        assert row.excluded == touches, row.year
     assert transitions[transitions.excluded]["rank"].isna().all()
+    # Every other year with twelve months on each side is ranked: 1994 to 2024 with the series
+    # to December 2025, less the four.
     ranked = transitions[transitions["rank"].notna()]
-    assert len(ranked) == int(transitions.n_ranked.iloc[0])
+    assert len(ranked) == int(transitions.n_ranked.iloc[0]) == 27
+    assert ranked.year.min() == 1994 and ranked.year.max() == 2024
     row = transitions[transitions.year == 2006].iloc[0]
-    assert row.deaths_before > row.deaths_after > 0
-    assert row.twelve_month_ratio == pytest.approx(
-        float(np.log(row.deaths_after / row.deaths_before))
-    )
+    values = series.set_index("period").deaths
+    after = values["2006-07-01":"2007-06-01"].sum()
+    before = values["2005-07-01":"2006-06-01"].sum()
+    assert row.twelve_month_ratio == pytest.approx(float(np.log(after / before)))
     assert 1 < row["rank"] <= 6  # a large fall, but not the largest in the series
     # The deadliest month of each year: usually July or August, but not always.
     by_month = series.assign(year=series.period.dt.year, month=series.period.dt.month)
@@ -359,76 +400,63 @@ def test_seasonal_transitions_cancel_seasonality_and_rank_2006() -> None:
     assert len(transitions) // 2 < transitions.peak_month.isin((7, 8)).sum() < len(transitions)
 
 
-def test_forecast_validation_compares_like_with_like() -> None:
+def test_forecast_validation_compares_like_with_like(tables) -> None:
     it = policy.INTERVENTIONS["points_licence"]
     series = policy.monthly_series()
-    forecast = policy.forecast_validation(series, it)
-    assert forecast.is_true.sum() == 1
-    assert len(forecast) == len(policy.calendar_placebo_years(series, it)) + 1
-    assert (forecast.predicted > 0).all() and (forecast.observed > 0).all()
-    assert np.allclose(forecast.log_ratio, np.log(forecast.observed / forecast.predicted))
-    true = forecast[forecast.is_true].iloc[0]
-    assert true.log_ratio < 0 and true.z < 0  # fewer deaths than the pre-July fit projects
-    assert int(true["rank"]) > 1  # other Julys undershot their own forecast by more
-    # The rank is the proportional shortfall the page describes; the z score keeps its own.
-    assert int(true["rank"]) == int((forecast.log_ratio < true.log_ratio).sum()) + 1
-    assert int(true.rank_z) == int((forecast.z < true.z).sum()) + 1
-
-
-def test_flexible_pre_trend_is_chosen_on_the_pre_period_only() -> None:
-    it = policy.INTERVENTIONS["points_licence"]
-    series = policy.monthly_series()
-    knot, table = policy.choose_trend_knot(series, it)
-    assert knot is not None and it.pre_start < knot < it.date
-    assert table.qaic.is_monotonic_increasing and table.delta_qaic.iloc[0] == 0
-    assert (table.label == "one linear trend").sum() == 1
-    # QAIC divides the deviance by one dispersion for every candidate and charges a knot two
-    # terms, so the straight line's deficit is its extra deviance scaled, less four.
-    straight = table[table.label == "one linear trend"].iloc[0]
-    best = table.iloc[0]
-    assert (table.dispersion == best.dispersion).all() and best.dispersion > 1
-    assert best.n_parameters == straight.n_parameters + 2
-    assert straight.delta_qaic == pytest.approx(
-        (straight.deviance - best.deviance) / best.dispersion - 4
+    forecast = tables["q8_points_forecast"]
+    n = len(policy.calendar_placebo_years(series, it)) + 1
+    assert list(forecast.design.unique()) == list(policy.PLACEBO_DESIGNS)
+    for design, rows in forecast.groupby("design"):
+        assert rows.is_true.sum() == 1 and len(rows) == n, design
+        assert (rows.predicted > 0).all() and (rows.observed > 0).all()
+        assert np.allclose(rows.log_ratio, np.log(rows.observed / rows.predicted))
+        true = rows[rows.is_true].iloc[0]
+        assert true.log_ratio < 0  # fewer deaths than the pre-July fit projects
+        assert int(true["rank"]) > 1  # other Julys undershot their own forecast by more
+        # The rank is the proportional shortfall the page describes.
+        assert int(true["rank"]) == int((rows.log_ratio < true.log_ratio).sum()) + 1
+    # The straight-line forecast is a straight line and month terms fitted on the 60 months
+    # before the July alone.
+    pre = policy._pre_period(
+        series, it.date - pd.DateOffset(months=policy.CALENDAR_PRE_MONTHS), it.date
     )
-    piecewise = policy.segmented_fit(series, it, trend="piecewise", knots=(knot,))
-    linear = policy.segmented_fit(series, it)
-    assert piecewise.level_change > linear.level_change
-    # A knot placed anywhere reasonable gives the same story, which is what makes it reportable.
-    for month in ("2003-01-01", "2004-01-01", "2005-01-01"):
-        alternative = policy.segmented_fit(
-            series, it, trend="piecewise", knots=(pd.Timestamp(month),)
-        )
-        assert -0.11 < alternative.level_change < -0.05
+    ahead = policy.window(series, it.date, it.post_end)
+    predicted = policy._pre_forecast(pre, ahead, "straight", ())
+    straight = forecast[(forecast.design == "straight") & forecast.is_true].iloc[0]
+    assert straight.predicted == pytest.approx(predicted.sum())
 
 
-def test_exposure_covariate_is_a_centred_log_series() -> None:
+def test_window_starts_repeat_the_procedure(tables) -> None:
+    starts = policy.window_start_fits((2000, 2002))
+    assert list(starts.start_year) == [2000, 2002]
+    main = tables["q8_points_pretrends"].set_index("form").loc["weighted"]
+    first = starts.iloc[0]
+    assert first.mean_change == pytest.approx(main.mean_change)
+    assert first.level_low == pytest.approx(main.level_low)
+    assert starts.iloc[1].n_months == first.n_months - 24
+    assert set(starts.best_form) <= set(policy.PRETREND_FORMS)
+    # The best fit's knots are published with it: one for a change of level and bend.
+    best = tables["q8_points_pretrends"].iloc[0]
+    assert pd.Timestamp(first.best_knot1) == pd.Timestamp(best.knot1)
+    assert pd.isna(first.best_knot2)
+
+
+def test_window_starts_run_from_the_series_start_to_the_last_with_room_for_every_form() -> None:
+    """Every January from the first of the series to the last whose months before the change can
+    hold two bends a year apart, so no start is left out by choice."""
+    series = policy.monthly_series()
     it = policy.INTERVENTIONS["points_licence"]
-    series = policy.window(policy.monthly_series(), it.pre_start, it.post_end)
-    for name in policy.EXPOSURE_SERIES:
-        column = policy.exposure_covariate(series.period, name)
-        assert list(column.columns) == [f"log_{name}"]
-        assert column.iloc[:, 0].mean() == pytest.approx(0.0, abs=1e-12)
-        assert column.notna().all().all()
-    with pytest.raises(ValueError):
-        policy.exposure_covariate(series.period, "not a series")
-    # Fuel consumption starts in 1996, so a window that reaches 1993 has to raise rather than fill.
-    with pytest.raises(ValueError):
-        policy.exposure_covariate(policy.monthly_series().period.head(24), "fuel")
+    starts = policy.WINDOW_STARTS
+    assert starts == tuple(range(starts[0], starts[-1] + 1))
+    assert starts[0] == series.period.dt.year.min()
+    assert it.pre_start.year in starts
 
+    def forms(year: int) -> set[str]:
+        pre = policy._pre_period(series, pd.Timestamp(year=year, month=1, day=1), it.date)
+        room = policy.leaves_room_for_every_form(len(pre))
+        found = {form for form, _ in policy.pretrend_candidates(pre)}
+        assert room == (found == set(policy.PRETREND_FORMS)), year
+        return found
 
-def test_speed_limit_fits_keep_only_the_negative_result_tables() -> None:
-    tables = policy.speed_limit_fits()
-    assert set(tables) == {"q8_speed_placebo", "q8_speed_sensitivity"}
-    sens = tables["q8_speed_sensitivity"]
-    it = policy.INTERVENTIONS["speed_limit_90"]
-    main = policy.did_fit(policy.monthly_by_road_group(), it)
-    assert sens.variant.iloc[0] == "main"
-    assert sens.level_change.iloc[0] == pytest.approx(main.level_change)
-    assert sens.control_change.notna().all()
-    placebo = tables["q8_speed_placebo"]
-    assert placebo.is_true.sum() == 1
-    assert sorted(pd.to_datetime(placebo.break_date)) == sorted([*it.placebo_dates, it.date])
-    # The design fails: at least one placebo break moves the two groups apart on its own.
-    fake = placebo[~placebo.is_true]
-    assert ((fake.low > 0) | (fake.high < 0)).any()
+    assert forms(starts[-1]) == set(policy.PRETREND_FORMS)
+    assert "two_bends" not in forms(starts[-1] + 1)

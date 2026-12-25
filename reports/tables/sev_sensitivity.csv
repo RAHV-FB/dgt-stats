@@ -1,0 +1,474 @@
+variant,specification,c,crashes,fatal,base,input,level,probability,base_probability,ratio
+published,by_zone,0.1,22638,2822,interurban,road,urban_street,0.03666094204,0.1340935955,0.2733981583
+published,by_zone,0.1,22638,2822,interurban,road,through_town,0.08831701753,0.1340935955,0.6586221902
+published,by_zone,0.1,22638,2822,interurban,road,motorway,0.1275587347,0.1340935955,0.9512664217
+published,by_zone,0.1,22638,2822,interurban,road,dual_carriageway,0.1137382931,0.1340935955,0.8482007861
+published,by_zone,0.1,22638,2822,interurban,road,conventional_state,0.1362236109,0.1340935955,1.015884543
+published,by_zone,0.1,22638,2822,interurban,road,conventional_provincial,0.1040825166,0.1340935955,0.7761930482
+published,by_zone,0.1,22638,2822,interurban,road,conventional_local,0.09922694262,0.1340935955,0.7399827134
+published,by_zone,0.1,22638,2822,interurban,road,rural_track,0.09621908025,0.1340935955,0.7175516469
+published,by_zone,0.1,22638,2822,interurban,road,other_interurban,0.1009149786,0.1340935955,0.7525712043
+published,by_zone,0.1,22638,2822,interurban,province,Girona,0.2000022567,0.1340935955,1.491512372
+published,by_zone,0.1,22638,2822,interurban,province,Lleida,0.1892266855,0.1340935955,1.411153791
+published,by_zone,0.1,22638,2822,interurban,province,Tarragona,0.2230749775,0.1340935955,1.663576674
+published,by_zone,0.1,22638,2822,interurban,crash_type,pedestrian_struck,0.2011043254,0.1340935955,1.499731025
+published,by_zone,0.1,22638,2822,interurban,crash_type,head_on,0.1882901918,0.1340935955,1.404169909
+published,by_zone,0.1,22638,2822,interurban,crash_type,rear_end,0.08501203065,0.1340935955,0.6339753242
+published,by_zone,0.1,22638,2822,interurban,crash_type,sideswipe,0.07410650355,0.1340935955,0.5526475988
+published,by_zone,0.1,22638,2822,interurban,crash_type,run_off_road,0.167730639,0.1340935955,1.250847503
+published,by_zone,0.1,22638,2822,interurban,crash_type,fixed_object,0.1301762692,0.1340935955,0.970786627
+published,by_zone,0.1,22638,2822,interurban,crash_type,fall,0.1056542663,0.1340935955,0.7879143362
+published,by_zone,0.1,22638,2822,interurban,crash_type,other,0.09594157154,0.1340935955,0.7154821318
+published,by_zone,0.1,22638,2822,interurban,lighting,overcast,0.1520699482,0.1340935955,1.13405825
+published,by_zone,0.1,22638,2822,interurban,lighting,dawn_dusk,0.1734507661,0.1340935955,1.293505223
+published,by_zone,0.1,22638,2822,interurban,lighting,night_lit,0.1295613381,0.1340935955,0.966200792
+published,by_zone,0.1,22638,2822,interurban,lighting,night_poorly_lit,0.1697797797,0.1340935955,1.266128924
+published,by_zone,0.1,22638,2822,interurban,lighting,night_unlit,0.1783732802,0.1340935955,1.330214763
+published,by_zone,0.1,22638,2822,interurban,weather,light_rain,0.1434105652,0.1340935955,1.069481094
+published,by_zone,0.1,22638,2822,interurban,weather,heavy_rain_snow,0.1158594724,0.1340935955,0.8640194334
+published,by_zone,0.1,22638,2822,interurban,surface,wet,0.1575761278,0.1340935955,1.175120462
+published,by_zone,0.1,22638,2822,interurban,surface,slippery,0.1491755514,0.1340935955,1.112473351
+published,by_zone,0.1,22638,2822,interurban,junction,junction,0.1013020192,0.1340935955,0.755457551
+published,by_zone,0.1,22638,2822,interurban,junction,approach,0.1266524085,0.1340935955,0.9445075138
+published,by_zone,0.1,22638,2822,interurban,speed_limit,10_30,0.1030769016,0.1340935955,0.7686936971
+published,by_zone,0.1,22638,2822,interurban,speed_limit,40_50,0.08818528011,0.1340935955,0.6576397613
+published,by_zone,0.1,22638,2822,interurban,speed_limit,60_70,0.1283431522,0.1340935955,0.9571161978
+published,by_zone,0.1,22638,2822,interurban,speed_limit,80_90,0.1470876471,0.1340935955,1.09690285
+published,by_zone,0.1,22638,2822,interurban,speed_limit,100_120,0.158449623,0.1340935955,1.181634533
+published,by_zone,0.1,22638,2822,interurban,hour,00-05,0.1735123223,0.1340935955,1.293964277
+published,by_zone,0.1,22638,2822,interurban,hour,06-09,0.133595054,0.1340935955,0.9962821383
+published,by_zone,0.1,22638,2822,interurban,hour,14-17,0.1567783863,0.1340935955,1.169171322
+published,by_zone,0.1,22638,2822,interurban,hour,18-21,0.1487949132,0.1340935955,1.109634749
+published,by_zone,0.1,22638,2822,interurban,hour,22-23,0.1887987968,0.1340935955,1.40796282
+published,by_zone,0.1,22638,2822,interurban,users,pedestrian,0.139786078,0.1340935955,1.042451562
+published,by_zone,0.1,22638,2822,interurban,users,bicycle,0.1240490075,0.1340935955,0.9250927094
+published,by_zone,0.1,22638,2822,interurban,users,moped,0.07144952676,0.1340935955,0.5328332536
+published,by_zone,0.1,22638,2822,interurban,users,motorcycle,0.131477715,0.1340935955,0.9804921302
+published,by_zone,0.1,22638,2822,interurban,users,heavy_vehicle,0.2654409553,0.1340935955,1.979520009
+published,by_zone,0.1,22638,2822,interurban,users,other_unit,0.12046146,0.1340935955,0.8983386533
+published,by_zone,0.1,22638,2822,every fitted crash,users,heavy_vehicle,0.218056487,0.1105285916,1.972851403
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,road,urban_street,0.03663278008,0.1510740696,0.2424822485
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,road,through_town,0.0883399865,0.1510740696,0.5847461893
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,road,motorway,0.1367089683,0.1510740696,0.904913521
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,road,dual_carriageway,0.1244682259,0.1510740696,0.8238887471
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,road,conventional_state,0.1549787135,0.1510740696,1.025845891
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,road,conventional_provincial,0.1109368999,0.1510740696,0.7343212521
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,road,conventional_local,0.1102116071,0.1510740696,0.7295203433
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,road,rural_track,0.1167052386,0.1510740696,0.7725034411
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,road,other_interurban,0.1249132913,0.1510740696,0.8268347546
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,province,Girona,0.1881088249,0.1510740696,1.245143031
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,province,Lleida,0.1784665607,0.1510740696,1.181318284
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,province,Tarragona,0.2078036013,0.1510740696,1.375508066
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,crash_type,pedestrian_struck,0.239399779,0.1510740696,1.584651686
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,crash_type,head_on,0.2095252235,0.1510740696,1.386903948
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,crash_type,rear_end,0.09523591145,0.1510740696,0.6303921758
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,crash_type,sideswipe,0.08194606731,0.1510740696,0.5424231142
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,crash_type,run_off_road,0.1569072711,0.1510740696,1.038611533
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,crash_type,fixed_object,0.1312717388,0.1510740696,0.8689230334
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,crash_type,fall,0.1180500291,0.1510740696,0.7814049716
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,crash_type,other,0.1083941688,0.1510740696,0.717490229
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,lighting,overcast,0.1731486905,0.1510740696,1.146117868
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,lighting,dawn_dusk,0.1850925831,0.1510740696,1.225177713
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,lighting,night_lit,0.1293012465,0.1510740696,0.8558798132
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,lighting,night_poorly_lit,0.1784556128,0.1510740696,1.181245817
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,lighting,night_unlit,0.1867371543,0.1510740696,1.236063573
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,weather,light_rain,0.1560759738,0.1510740696,1.033108953
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,weather,heavy_rain_snow,0.1285203175,0.1510740696,0.8507106336
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,surface,wet,0.1780422871,0.1510740696,1.178509903
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,surface,slippery,0.1670719211,0.1510740696,1.105894093
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,junction,junction,0.1020093836,0.1510740696,0.6752276142
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,junction,approach,0.1300750316,0.1510740696,0.8610017053
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,speed_limit,10_30,0.109883617,0.1510740696,0.727349288
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,speed_limit,40_50,0.1009434879,0.1510740696,0.6681721631
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,speed_limit,60_70,0.1431954814,0.1510740696,0.9478495003
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,speed_limit,80_90,0.1589841692,0.1510740696,1.052359082
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,speed_limit,100_120,0.1641545096,0.1510740696,1.086582959
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,hour,00-05,0.233498844,0.1510740696,1.545591806
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,hour,06-09,0.1654437241,0.1510740696,1.095116618
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,hour,14-17,0.1810327057,0.1510740696,1.19830429
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,hour,18-21,0.1881350949,0.1510740696,1.245316919
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,hour,22-23,0.2362023556,0.1510740696,1.563487078
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,users,pedestrian,0.1667401067,0.1510740696,1.103697724
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,users,bicycle,0.122686135,0.1510740696,0.8120926067
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,users,moped,0.07950793806,0.1510740696,0.5262844793
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,users,motorcycle,0.1466450958,0.1510740696,0.970683428
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,users,heavy_vehicle,0.3140798475,0.1510740696,2.078979194
+"kept, network read from the road's name",by_zone,0.1,24478,3093,interurban,users,other_unit,0.1116793184,0.1510740696,0.73923552
+"kept, network read from the road's name",by_zone,0.1,24478,3093,every fitted crash,users,heavy_vehicle,0.227678117,0.1112587558,2.046383814
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,road,urban_street,0.03668549581,0.1455129867,0.2521114895
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,road,through_town,0.08852256142,0.1455129867,0.6083481855
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,road,motorway,0.1348459918,0.1455129867,0.9266938637
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,road,dual_carriageway,0.1230560663,0.1455129867,0.8456706793
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,road,conventional_state,0.1545381893,0.1455129867,1.062023348
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,road,conventional_provincial,0.1207862784,0.1455129867,0.8300721547
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,road,conventional_local,0.113204155,0.1455129867,0.7779659919
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,road,rural_track,0.1159421149,0.1455129867,0.7967819064
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,road,other_interurban,0.1247689582,0.1455129867,0.8574420818
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,province,Girona,0.181192485,0.1455129867,1.245198034
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,province,Lleida,0.1743220124,0.1455129867,1.197982506
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,province,Tarragona,0.201379046,0.1455129867,1.383924903
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,crash_type,pedestrian_struck,0.2307657123,0.1455129867,1.585877093
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,crash_type,head_on,0.2014050786,0.1455129867,1.384103805
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,crash_type,rear_end,0.09212296795,0.1455129867,0.6330910391
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,crash_type,sideswipe,0.07896062289,0.1455129867,0.5426362601
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,crash_type,run_off_road,0.1496403071,0.1455129867,1.028363932
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,crash_type,fixed_object,0.1263472685,0.1455129867,0.8682886071
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,crash_type,fall,0.1135524871,0.1455129867,0.7803598134
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,crash_type,other,0.10379436,0.1455129867,0.7132996331
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,lighting,overcast,0.1669238212,0.1455129867,1.147140369
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,lighting,dawn_dusk,0.1783114992,0.1455129867,1.225399212
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,lighting,night_lit,0.1251125748,0.1455129867,0.8598034966
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,lighting,night_poorly_lit,0.1729682673,0.1455129867,1.188679246
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,lighting,night_unlit,0.1803690045,0.1455129867,1.23953888
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,weather,light_rain,0.1507598922,0.1455129867,1.036057988
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,weather,heavy_rain_snow,0.1244899385,0.1455129867,0.8555245916
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,surface,wet,0.1718967302,0.1455129867,1.181315387
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,surface,slippery,0.1607082662,0.1455129867,1.10442559
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,junction,junction,0.0985958891,0.1455129867,0.6775744993
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,junction,approach,0.1259543323,0.1455129867,0.8655882554
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,speed_limit,10_30,0.1055981057,0.1455129867,0.7256954041
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,speed_limit,40_50,0.09661709226,0.1455129867,0.6639757348
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,speed_limit,60_70,0.1392048464,0.1455129867,0.956648953
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,speed_limit,80_90,0.1556920305,0.1455129867,1.06995282
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,speed_limit,100_120,0.1610846793,0.1455129867,1.107012391
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,hour,00-05,0.2264104014,0.1455129867,1.555946356
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,hour,06-09,0.1598687674,0.1455129867,1.098656354
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,hour,14-17,0.1748720898,0.1455129867,1.201762769
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,hour,18-21,0.1811155097,0.1455129867,1.244669042
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,hour,22-23,0.2283290466,0.1455129867,1.569131744
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,users,pedestrian,0.1593680301,0.1455129867,1.095215168
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,users,bicycle,0.114926003,0.1455129867,0.7897989427
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,users,moped,0.07535530108,0.1455129867,0.5178596275
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,users,motorcycle,0.1394527724,0.1455129867,0.9583527601
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,users,heavy_vehicle,0.3050447673,0.1455129867,2.0963405
+"kept, all on the regional network",by_zone,0.1,24478,3093,interurban,users,other_unit,0.1072915702,0.1455129867,0.7373332965
+"kept, all on the regional network",by_zone,0.1,24478,3093,every fitted crash,users,heavy_vehicle,0.2278625349,0.1112363309,2.048454252
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,road,urban_street,0.03630121474,0.1752808022,0.2071031983
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,road,through_town,0.08821915799,0.1752808022,0.5033018839
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,road,motorway,0.1450326405,0.1752808022,0.8274302641
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,road,dual_carriageway,0.1333066327,0.1752808022,0.7605318493
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,road,conventional_state,0.1759540095,0.1752808022,1.003840736
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,road,conventional_provincial,0.1254294285,0.1752808022,0.7155913649
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,road,conventional_local,0.1234042099,0.1752808022,0.7040372264
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,road,rural_track,0.1168634717,0.1752808022,0.666721456
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,road,other_interurban,0.123559202,0.1752808022,0.7049214768
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,province,Girona,0.2161082492,0.1752808022,1.232925948
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,province,Lleida,0.2020826349,0.1752808022,1.152907976
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,province,Tarragona,0.2450908354,0.1752808022,1.398275409
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,crash_type,pedestrian_struck,0.2711470104,0.1752808022,1.54692931
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,crash_type,head_on,0.2418933815,0.1752808022,1.380033514
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,crash_type,rear_end,0.1149753557,0.1752808022,0.6559495064
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,crash_type,sideswipe,0.09849712757,0.1752808022,0.5619390504
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,crash_type,run_off_road,0.2163258582,0.1752808022,1.234167435
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,crash_type,fixed_object,0.1625887896,0.1752808022,0.9275904008
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,crash_type,fall,0.1303225768,0.1752808022,0.7435074184
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,crash_type,other,0.1591204644,0.1752808022,0.9078031501
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,lighting,overcast,0.1752316721,0.1752808022,0.9997197061
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,lighting,dawn_dusk,0.1852105189,0.1752808022,1.056650338
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,lighting,night_lit,0.1272893518,0.1752808022,0.7262024713
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,lighting,night_poorly_lit,0.1725021614,0.1752808022,0.9841474891
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,lighting,night_unlit,0.172902909,0.1752808022,0.9864338067
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,weather,light_rain,0.1723684094,0.1752808022,0.9833844164
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,weather,heavy_rain_snow,0.1460107936,0.1752808022,0.8330107563
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,surface,wet,0.1935995425,0.1752808022,1.104510819
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,surface,slippery,0.1828651463,0.1752808022,1.043269679
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,junction,junction,0.1235542224,0.1752808022,0.7048930679
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,junction,approach,0.1517805149,0.1752808022,0.865927774
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,speed_limit,10_30,0.121383023,0.1752808022,0.69250609
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,speed_limit,40_50,0.1037761688,0.1752808022,0.5920566738
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,speed_limit,60_70,0.1473781095,0.1752808022,0.8408114728
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,speed_limit,80_90,0.1645152398,0.1752808022,0.9385810524
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,speed_limit,100_120,0.1725381951,0.1752808022,0.9843530663
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,hour,00-05,0.2941427722,0.1752808022,1.678123151
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,hour,06-09,0.1941481448,0.1752808022,1.107640667
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,hour,14-17,0.2037774067,0.1752808022,1.162576871
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,hour,18-21,0.2264906651,0.1752808022,1.292158994
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,hour,22-23,0.3009388781,0.1752808022,1.716895828
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,users,pedestrian,0.193654821,0.1752808022,1.104826191
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,users,bicycle,0.1552971777,0.1752808022,0.8859907972
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,users,moped,0.0926642482,0.1752808022,0.5286617074
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,users,motorcycle,0.1741898665,0.1752808022,0.9937760681
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,users,heavy_vehicle,0.3323232771,0.1752808022,1.895947947
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,interurban,users,other_unit,0.1458485801,0.1752808022,0.8320853066
+"only the blank owners kept, network read from the road's name",by_zone,0.1,23068,3051,every fitted crash,users,heavy_vehicle,0.2283785545,0.1174397917,1.94464373
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,road,urban_street,0.03695949218,0.1150083548,0.3213635413
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,road,through_town,0.08827138023,0.1150083548,0.7675214585
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,road,motorway,0.1192740876,0.1150083548,1.037090634
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,road,dual_carriageway,0.1053487839,0.1150083548,0.9160098331
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,road,conventional_state,0.1194068386,0.1150083548,1.038244906
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,road,conventional_provincial,0.09192262903,0.1150083548,0.7992691417
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,road,conventional_local,0.08786126502,0.1150083548,0.7639554984
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,road,rural_track,0.0944350483,0.1150083548,0.8211146786
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,road,other_interurban,0.1006510087,0.1150083548,0.8751625818
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,province,Girona,0.1749873603,0.1150083548,1.521518681
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,province,Lleida,0.1669805602,0.1150083548,1.45189939
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,province,Tarragona,0.1902101102,0.1150083548,1.653880803
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,crash_type,pedestrian_struck,0.175155987,0.1150083548,1.522984893
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,crash_type,head_on,0.1620425615,0.1150083548,1.40896339
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,crash_type,rear_end,0.07049221902,0.1150083548,0.6129312878
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,crash_type,sideswipe,0.06117330167,0.1150083548,0.5319031106
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,crash_type,run_off_road,0.12195015,0.1150083548,1.060359051
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,crash_type,fixed_object,0.1057557987,0.1150083548,0.919548835
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,crash_type,fall,0.09528236404,0.1150083548,0.8284821063
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,crash_type,other,0.06538892018,0.1150083548,0.5685579999
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,lighting,overcast,0.1494067397,0.1150083548,1.299094661
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,lighting,dawn_dusk,0.1713801792,0.1150083548,1.490154167
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,lighting,night_lit,0.1283692974,0.1150083548,1.11617367
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,lighting,night_poorly_lit,0.1720463576,0.1150083548,1.495946602
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,lighting,night_unlit,0.1881054858,0.1150083548,1.63558105
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,weather,light_rain,0.1285941022,0.1150083548,1.118128351
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,weather,heavy_rain_snow,0.1011201672,0.1150083548,0.8792419242
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,surface,wet,0.1433286205,0.1150083548,1.24624529
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,surface,slippery,0.1350866863,0.1150083548,1.174581503
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,junction,junction,0.08418104195,0.1150083548,0.7319558835
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,junction,approach,0.1096199131,0.1150083548,0.9531473892
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,speed_limit,10_30,0.09254920929,0.1150083548,0.8047172698
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,speed_limit,40_50,0.08460876166,0.1150083548,0.7356749151
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,speed_limit,60_70,0.1236260649,0.1150083548,1.074931166
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,speed_limit,80_90,0.1412159524,0.1150083548,1.227875598
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,speed_limit,100_120,0.1499060417,0.1150083548,1.303436102
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,hour,00-05,0.1368496401,0.1150083548,1.189910423
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,hour,06-09,0.112995183,0.1150083548,0.9824954297
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,hour,14-17,0.138579111,0.1150083548,1.204948208
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,hour,18-21,0.1228913131,0.1150083548,1.068542483
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,hour,22-23,0.1481036649,0.1150083548,1.287764399
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,users,pedestrian,0.1179603418,0.1150083548,1.025667587
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,users,bicycle,0.098915322,0.1150083548,0.8600707502
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,users,moped,0.06086498412,0.1150083548,0.5292222832
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,users,motorcycle,0.1098973802,0.1150083548,0.9555599714
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,users,heavy_vehicle,0.2480767905,0.1150083548,2.157032773
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,interurban,users,other_unit,0.0927106435,0.1150083548,0.8061209436
+"only the owners recorded as other kept, network read from the road's name",by_zone,0.1,24048,2864,every fitted crash,users,heavy_vehicle,0.2159642347,0.1048537256,2.059671543
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,road,urban_street,0.03742079783,0.1362561803,0.2746355999
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,road,through_town,0.09053183926,0.1362561803,0.6644237278
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,road,motorway,0.1305602149,0.1362561803,0.9581966457
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,road,dual_carriageway,0.1154008008,0.1362561803,0.8469399374
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,road,conventional_state,0.1388758887,0.1362561803,1.019226345
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,road,conventional_provincial,0.1055581682,0.1362561803,0.7747037086
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,road,conventional_local,0.1009423871,0.1362561803,0.7408279527
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,road,rural_track,0.09789847275,0.1362561803,0.7184883102
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,road,other_interurban,0.1030276717,0.1362561803,0.7561320992
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,province,Girona,0.2034151473,0.1362561803,1.492887492
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,province,Lleida,0.1920765102,0.1362561803,1.409671912
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,province,Tarragona,0.226850582,0.1362561803,1.66488288
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,crash_type,pedestrian_struck,0.1969026436,0.1362561803,1.445091468
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,crash_type,head_on,0.1915965103,0.1362561803,1.406149137
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,crash_type,rear_end,0.08737308565,0.1362561803,0.6412412666
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,crash_type,sideswipe,0.07503482864,0.1362561803,0.5506893593
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,crash_type,run_off_road,0.1709563261,0.1362561803,1.254668417
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,crash_type,fixed_object,0.1339717337,0.1362561803,0.9832341795
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,crash_type,fall,0.1103080184,0.1362561803,0.8095634129
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,crash_type,other,0.09750865095,0.1362561803,0.7156273625
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,lighting,overcast,0.1548273653,0.1362561803,1.136296093
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,lighting,dawn_dusk,0.1764297903,0.1362561803,1.29483881
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,lighting,night_lit,0.1311561974,0.1362561803,0.9625706305
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,lighting,night_poorly_lit,0.1727147236,0.1362561803,1.267573502
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,lighting,night_unlit,0.1809715325,0.1362561803,1.328171185
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,weather,light_rain,0.1450296744,0.1362561803,1.064389696
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,weather,heavy_rain_snow,0.1179129538,0.1362561803,0.8653769209
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,surface,wet,0.1597761679,0.1362561803,1.172615932
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,surface,slippery,0.1507787651,0.1362561803,1.106582944
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,junction,junction,0.1024038637,0.1362561803,0.7515538996
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,junction,approach,0.1286794305,0.1362561803,0.9443933493
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,speed_limit,10_30,0.1050340451,0.1362561803,0.7708571082
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,speed_limit,40_50,0.08989026594,0.1362561803,0.6597151464
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,speed_limit,60_70,0.1301455661,0.1362561803,0.9551534895
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,speed_limit,80_90,0.1488821471,0.1362561803,1.092663443
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,speed_limit,100_120,0.1612891738,0.1362561803,1.183720059
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,hour,00-05,0.1754616031,0.1362561803,1.287733171
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,hour,06-09,0.1353505697,0.1362561803,0.9933536179
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,hour,14-17,0.158910536,0.1362561803,1.166262959
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,hour,18-21,0.1509097627,0.1362561803,1.10754435
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,hour,22-23,0.1915148045,0.1362561803,1.405549488
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,users,pedestrian,0.1374182208,0.1362561803,1.008528351
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,users,bicycle,0.1219500798,0.1362561803,0.8950058594
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,users,moped,0.07071380667,0.1362561803,0.5189768751
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,users,motorcycle,0.1302276009,0.1362561803,0.9557555523
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,users,heavy_vehicle,0.2569900279,0.1362561803,1.88607979
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,interurban,users,other_unit,0.1236337035,0.1362561803,0.9073621704
+with a term for a heavy vehicle together with a vulnerable road user,by_zone,0.1,22638,2822,every fitted crash,users,heavy_vehicle,0.2324638427,0.1104084971,2.105488696
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,road,urban_street,0.0355486641,0.1833089643,0.1939275814
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,road,through_town,0.08355023216,0.1833089643,0.4557891234
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,road,motorway,0.1762973402,0.1833089643,0.961749693
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,road,dual_carriageway,0.1574567888,0.1833089643,0.8589693872
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,road,conventional_state,0.1870834072,0.1833089643,1.020590607
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,road,conventional_provincial,0.1442283818,0.1833089643,0.7868048478
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,road,conventional_local,0.1384478139,0.1833089643,0.755270286
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,road,rural_track,0.1341023415,0.1833089643,0.7315645584
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,road,other_interurban,0.1406722484,0.1833089643,0.7674051778
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,province,Girona,0.2662677596,0.1833089643,1.452562675
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,province,Lleida,0.2522525736,0.1833089643,1.376106043
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,province,Tarragona,0.2936230814,0.1833089643,1.601793357
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,crash_type,pedestrian_struck,0.1971072605,0.1833089643,1.075273439
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,crash_type,head_on,0.1810377214,0.1833089643,0.9876097549
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,crash_type,rear_end,0.07851863421,0.1833089643,0.4283403951
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,crash_type,sideswipe,0.06829307315,0.1833089643,0.3725571927
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,crash_type,run_off_road,0.1660898139,0.1833089643,0.9060648754
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,crash_type,fixed_object,0.1273316396,0.1833089643,0.6946285472
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,crash_type,fall,0.1022060107,0.1833089643,0.5575614431
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,crash_type,other,0.08782601761,0.1833089643,0.4791146899
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,lighting,overcast,0.2066124687,0.1833089643,1.127126922
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,lighting,dawn_dusk,0.2331387371,0.1833089643,1.271834893
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,lighting,night_lit,0.1778264065,0.1833089643,0.9700911638
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,lighting,night_poorly_lit,0.2300464483,0.1833089643,1.254965621
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,lighting,night_unlit,0.2401123728,0.1833089643,1.309877963
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,weather,light_rain,0.1936800691,0.1833089643,1.056577183
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,weather,heavy_rain_snow,0.1590645439,0.1833089643,0.8677401264
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,surface,wet,0.2121642067,0.1833089643,1.157413154
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,surface,slippery,0.2011650638,0.1833089643,1.097409854
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,junction,junction,0.1395129158,0.1833089643,0.7610807048
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,junction,approach,0.1734818034,0.1833089643,0.946390178
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,speed_limit,10_30,0.1428745111,0.1833089643,0.7794191167
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,speed_limit,40_50,0.1239477897,0.1833089643,0.6761687307
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,speed_limit,60_70,0.1742072457,0.1833089643,0.9503476618
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,speed_limit,80_90,0.1992022815,0.1833089643,1.086702345
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,speed_limit,100_120,0.2149550509,0.1833089643,1.172637965
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,hour,00-05,0.2337599584,0.1833089643,1.275223824
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,hour,06-09,0.1830048919,0.1833089643,0.9983412025
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,hour,14-17,0.2114142233,0.1833089643,1.153321792
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,hour,18-21,0.2024191296,0.1833089643,1.104251122
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,hour,22-23,0.2516029112,0.1833089643,1.372561959
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,users,pedestrian,0.1258132918,0.1833089643,0.6863455492
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,users,bicycle,0.1127390582,0.1833089643,0.6150220671
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,users,moped,0.06399257191,0.1833089643,0.3490967948
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,users,motorcycle,0.1193571835,0.1833089643,0.6511257316
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,users,heavy_vehicle,0.2422775507,0.1833089643,1.321689594
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,interurban,users,other_unit,0.1047773503,0.1833089643,0.5715887962
+with a term for a front-side collision between two cars or vans on an interurban road,by_zone,0.1,22638,2822,every fitted crash,users,heavy_vehicle,0.2225897499,0.1102364381,2.019203031
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,road,urban_street,0.03524267359,0.1815793623,0.1940896429
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,road,through_town,0.08198107606,0.1815793623,0.4514889524
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,road,motorway,0.1756600908,0.1815793623,0.9674011882
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,road,dual_carriageway,0.1566035236,0.1815793623,0.8624522173
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,road,conventional_state,0.1855940658,0.1815793623,1.022109911
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,road,conventional_provincial,0.1426365401,0.1815793623,0.7855327735
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,road,conventional_local,0.1376902743,0.1815793623,0.7582925317
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,road,rural_track,0.1329361525,0.1815793623,0.7321104714
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,road,other_interurban,0.139284065,0.1815793623,0.7670699094
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,province,Girona,0.264234422,0.1815793623,1.455200738
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,province,Lleida,0.2495840185,0.1815793623,1.374517541
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,province,Tarragona,0.2907874195,0.1815793623,1.601434303
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,crash_type,pedestrian_struck,0.1966117022,0.1815793623,1.082786611
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,crash_type,head_on,0.1813223845,0.1815793623,0.9985847634
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,crash_type,rear_end,0.07852110789,0.1815793623,0.4324340988
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,crash_type,sideswipe,0.06795506731,0.1815793623,0.3742444431
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,crash_type,run_off_road,0.1658383756,0.1815793623,0.9133107063
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,crash_type,fixed_object,0.1263590811,0.1815793623,0.6958890015
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,crash_type,fall,0.1006261208,0.1815793623,0.5541715728
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,crash_type,other,0.08684093482,0.1815793623,0.4782533308
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,lighting,overcast,0.2044867224,0.1815793623,1.126156187
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,lighting,dawn_dusk,0.2313402103,0.1815793623,1.274044624
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,lighting,night_lit,0.1759518744,0.1815793623,0.9690081083
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,lighting,night_poorly_lit,0.2270840157,0.1815793623,1.250604765
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,lighting,night_unlit,0.2377507187,0.1815793623,1.309348792
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,weather,light_rain,0.1922308174,0.1815793623,1.058660054
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,weather,heavy_rain_snow,0.1552113576,0.1815793623,0.8547852335
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,surface,wet,0.210998176,0.1815793623,1.162016285
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,surface,slippery,0.2000750842,0.1815793623,1.101860265
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,junction,junction,0.1376532457,0.1815793623,0.7580886064
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,junction,approach,0.1720458308,0.1815793623,0.947496613
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,speed_limit,10_30,0.1416233918,0.1815793623,0.7799531291
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,speed_limit,40_50,0.1226941279,0.1815793623,0.6757052471
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,speed_limit,60_70,0.172305755,0.1815793623,0.9489280767
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,speed_limit,80_90,0.1972789547,0.1815793623,1.086461326
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,speed_limit,100_120,0.21352852,0.1815793623,1.175951481
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,hour,00-05,0.2319095497,0.1815793623,1.277180109
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,hour,06-09,0.1813172361,0.1815793623,0.9985564097
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,hour,14-17,0.209196229,0.1815793623,1.152092542
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,hour,18-21,0.2004546127,0.1815793623,1.103950417
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,hour,22-23,0.2495172011,0.1815793623,1.374149562
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,users,pedestrian,0.1210401986,0.1815793623,0.6665966719
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,users,bicycle,0.1073822896,0.1815793623,0.5913793739
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,users,moped,0.06074103486,0.1815793623,0.3345150797
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,users,motorcycle,0.1131539991,0.1815793623,0.6231655275
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,users,heavy_vehicle,0.3088332894,0.1815793623,1.700817128
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,interurban,users,other_unit,0.1675136571,0.1815793623,0.9225368731
+"with terms for a front-side collision between two vehicles on an interurban road, with no pedestrian or rider, and for a heavy vehicle in it",by_zone,0.1,22638,2822,every fitted crash,users,heavy_vehicle,0.2212414001,0.1102955655,2.005895695
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,road,urban_street,0.03687038856,0.1375630731,0.2680253336
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,road,through_town,0.08853034652,0.1375630731,0.6435618551
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,road,motorway,0.1283380251,0.1375630731,0.9329395037
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,road,dual_carriageway,0.1157869854,0.1375630731,0.8417010666
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,road,conventional_state,0.1398908327,0.1375630731,1.016921399
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,road,conventional_provincial,0.1072847614,0.1375630731,0.7798950621
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,road,conventional_local,0.1017937093,0.1375630731,0.7399784475
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,road,rural_track,0.1000405016,0.1375630731,0.7272336923
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,road,other_interurban,0.1042878745,0.1375630731,0.7581095143
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,province,Girona,0.2062039655,0.1375630731,1.498977603
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,province,Lleida,0.1941555277,0.1375630731,1.411392777
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,province,Tarragona,0.2295474785,0.1375630731,1.668670766
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,crash_type,pedestrian_struck,0.2087190473,0.1375630731,1.517260719
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,crash_type,head_on,0.1932401826,0.1375630731,1.404738773
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,crash_type,rear_end,0.0870000085,0.1375630731,0.6324372271
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,crash_type,sideswipe,0.07593815719,0.1375630731,0.5520242859
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,crash_type,run_off_road,0.1738237037,0.1375630731,1.263592764
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,crash_type,fixed_object,0.1347358274,0.1375630731,0.9794476405
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,crash_type,fall,0.1094065392,0.1375630731,0.7953190981
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,crash_type,other,0.09754085114,0.1375630731,0.7090627517
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,weather,light_rain,0.1370293418,0.1375630731,0.9961200973
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,weather,heavy_rain_snow,0.1108200223,0.1375630731,0.8055942613
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,junction,junction,0.1030420269,0.1375630731,0.7490529585
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,junction,approach,0.1293128101,0.1375630731,0.940025598
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,speed_limit,10_30,0.105627798,0.1375630731,0.7678499439
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,speed_limit,40_50,0.08968343032,0.1375630731,0.6519440741
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,speed_limit,60_70,0.1316758296,0.1375630731,0.9572033149
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,speed_limit,80_90,0.1503464131,0.1375630731,1.092927118
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,speed_limit,100_120,0.162755431,0.1375630731,1.183133142
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,hour,00-05,0.2130042978,0.1375630731,1.548411888
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,hour,06-09,0.1477067825,0.1375630731,1.073738607
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,hour,14-17,0.1610766257,0.1375630731,1.170929248
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,hour,18-21,0.171012578,0.1375630731,1.243157587
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,hour,22-23,0.2305432027,0.1375630731,1.675909076
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,users,pedestrian,0.1435926295,0.1375630731,1.043831213
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,users,bicycle,0.1247739104,0.1375630731,0.9070305542
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,users,moped,0.07292872325,0.1375630731,0.5301475287
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,users,motorcycle,0.1314616366,0.1375630731,0.9556462622
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,users,heavy_vehicle,0.2716976442,0.1375630731,1.975076872
+without road surface and lighting,by_zone,0.1,22638,2822,interurban,users,other_unit,0.1242591333,0.1375630731,0.9032884373
+without road surface and lighting,by_zone,0.1,22638,2822,every fitted crash,users,heavy_vehicle,0.2181915421,0.1104862712,1.974829449
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,road,urban_street,0.05698667325,0.1088663789,0.5234552102
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,road,through_town,0.08905625874,0.1088663789,0.8180327079
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,road,motorway,0.1013097726,0.1088663789,0.9305882461
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,road,dual_carriageway,0.08732104698,0.1088663789,0.8020937948
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,road,conventional_state,0.1101536886,0.1088663789,1.011824677
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,road,conventional_provincial,0.08281344393,0.1088663789,0.7606888808
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,road,conventional_local,0.08050569927,0.1088663789,0.7394909253
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,road,rural_track,0.07591181393,0.1088663789,0.6972934591
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,road,other_interurban,0.07947464905,0.1088663789,0.7300201389
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,province,Girona,0.1711703064,0.1088663789,1.572297233
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,province,Lleida,0.1618122106,0.1088663789,1.486337768
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,province,Tarragona,0.1927111684,0.1088663789,1.77016238
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,crash_type,pedestrian_struck,0.1388751929,0.1088663789,1.275648132
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,crash_type,head_on,0.1639735059,0.1088663789,1.506190502
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,crash_type,rear_end,0.07744158925,0.1088663789,0.711345321
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,crash_type,sideswipe,0.07114861042,0.1088663789,0.6535407086
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,crash_type,run_off_road,0.1525000571,0.1088663789,1.400800308
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,crash_type,fixed_object,0.1546377811,0.1088663789,1.420436526
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,crash_type,fall,0.08204582737,0.1088663789,0.7536378834
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,crash_type,other,0.111150077,0.1088663789,1.020977074
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,lighting,overcast,0.1193538377,0.1088663789,1.096333312
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,lighting,dawn_dusk,0.1352152901,0.1088663789,1.24202983
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,lighting,night_lit,0.1213458996,0.1088663789,1.11463154
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,lighting,night_poorly_lit,0.1393278659,0.1088663789,1.279806193
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,lighting,night_unlit,0.1482106862,0.1088663789,1.361399982
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,weather,light_rain,0.1192492586,0.1088663789,1.095372692
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,weather,heavy_rain_snow,0.09522237022,0.1088663789,0.8746719711
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,surface,wet,0.1243750637,0.1088663789,1.142456146
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,surface,slippery,0.1334775366,0.1088663789,1.226067569
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,junction,junction,0.08988768716,0.1088663789,0.8256698539
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,junction,approach,0.1005079392,0.1088663789,0.9232229473
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,speed_limit,10_30,0.09599044968,0.1088663789,0.8817272205
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,speed_limit,40_50,0.09669327476,0.1088663789,0.8881830711
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,speed_limit,60_70,0.1177479966,0.1088663789,1.081582742
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,speed_limit,80_90,0.1308888801,0.1088663789,1.202289278
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,speed_limit,100_120,0.1350513214,0.1088663789,1.240523683
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,hour,00-05,0.1489678506,0.1088663789,1.368354969
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,hour,06-09,0.1183389523,0.1088663789,1.087011008
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,hour,14-17,0.1175306211,0.1088663789,1.079586024
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,hour,18-21,0.1136292073,0.1088663789,1.043749305
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,hour,22-23,0.1444712078,0.1088663789,1.327050732
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,users,pedestrian,0.1059930814,0.1088663789,0.9736071181
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,users,bicycle,0.08292217594,0.1088663789,0.7616876466
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,users,moped,0.05959785085,0.1088663789,0.5474403709
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,users,motorcycle,0.1047431068,0.1088663789,0.9621253859
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,users,heavy_vehicle,0.218575281,0.1088663789,2.007739057
+the other specification at its own best penalty,common,0.1,22638,2822,interurban,users,other_unit,0.1054877145,0.1088663789,0.9689650332
+the other specification at its own best penalty,common,0.1,22638,2822,every fitted crash,users,heavy_vehicle,0.210971054,0.1111229762,1.89853675

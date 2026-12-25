@@ -1,11 +1,51 @@
-population,zone,crashes,fatal,fatal_share,fatal_share_low,fatal_share_high
-fitted (named owner network or not a conventional road),all zones,22638,2822,0.1246576553,0.1204180926,0.1290245852
-fitted (named owner network or not a conventional road),interurban roads,9186,1841,0.200413673,0.1923533321,0.2087244841
-excluded: owner recorded as other,all zones,1410,42,0.02978723404,0.02211179664,0.04001793558
-excluded: owner recorded as other,interurban roads,1410,42,0.02978723404,0.02211179664,0.04001793558
-excluded: owner blank,all zones,430,229,0.5325581395,0.4853187201,0.5792209644
-excluded: owner blank,interurban roads,430,229,0.5325581395,0.4853187201,0.5792209644
-excluded: both,all zones,1840,271,0.1472826087,0.1318247498,0.1642102241
-excluded: both,interurban roads,1840,271,0.1472826087,0.1318247498,0.1642102241
-all crashes in the file,all zones,24478,3093,0.1263583626,0.1222545743,0.1305794119
-all crashes in the file,interurban roads,11026,2112,0.1915472519,0.1843098292,0.1989995376
+population,zone,province,period,crashes,fatal,fatal_share,fatal_share_low,fatal_share_high
+fitted (named owner network or not a conventional road),all zones,all,all,22638,2822,0.1246576553,0.1204180926,0.1290245852
+fitted (named owner network or not a conventional road),interurban roads,all,all,9186,1841,0.200413673,0.1923533321,0.2087244841
+excluded: owner recorded as other,all zones,all,all,1410,42,0.02978723404,0.02211179664,0.04001793558
+excluded: owner recorded as other,interurban roads,all,all,1410,42,0.02978723404,0.02211179664,0.04001793558
+excluded: owner blank,all zones,all,all,430,229,0.5325581395,0.4853187201,0.5792209644
+excluded: owner blank,interurban roads,all,all,430,229,0.5325581395,0.4853187201,0.5792209644
+excluded: both,all zones,all,all,1840,271,0.1472826087,0.1318247498,0.1642102241
+excluded: both,interurban roads,all,all,1840,271,0.1472826087,0.1318247498,0.1642102241
+all crashes in the file,all zones,all,all,24478,3093,0.1263583626,0.1222545743,0.1305794119
+all crashes in the file,interurban roads,all,all,11026,2112,0.1915472519,0.1843098292,0.1989995376
+fitted (named owner network or not a conventional road),interurban roads,Barcelona,2010-2015,2340,353,0.1508547009,0.1369258613,0.1659280517
+fitted (named owner network or not a conventional road),interurban roads,Barcelona,2016-2023,2090,292,0.1397129187,0.1255093164,0.1552385683
+fitted (named owner network or not a conventional road),interurban roads,Girona,2010-2015,911,210,0.2305159166,0.2043322064,0.2589628602
+fitted (named owner network or not a conventional road),interurban roads,Girona,2016-2023,757,203,0.2681638045,0.2378339815,0.3008347769
+fitted (named owner network or not a conventional road),interurban roads,Lleida,2010-2015,795,169,0.2125786164,0.1855552208,0.2423664097
+fitted (named owner network or not a conventional road),interurban roads,Lleida,2016-2023,756,184,0.2433862434,0.2141434273,0.2752238303
+fitted (named owner network or not a conventional road),interurban roads,Tarragona,2010-2015,782,196,0.2506393862,0.2215327615,0.282184018
+fitted (named owner network or not a conventional road),interurban roads,Tarragona,2016-2023,755,234,0.3099337748,0.2779770284,0.343814924
+excluded: owner recorded as other,interurban roads,Barcelona,2010-2015,168,7,0.04166666667,0.02032729169,0.08349855723
+excluded: owner recorded as other,interurban roads,Barcelona,2016-2023,550,17,0.03090909091,0.01938602286,0.04893965004
+excluded: owner recorded as other,interurban roads,Girona,2010-2015,40,2,0.05,0.01382037715,0.1650417082
+excluded: owner recorded as other,interurban roads,Girona,2016-2023,202,7,0.03465346535,0.01688545412,0.06979090285
+excluded: owner recorded as other,interurban roads,Lleida,2010-2015,41,3,0.07317073171,0.02519737325,0.1942774002
+excluded: owner recorded as other,interurban roads,Lleida,2016-2023,159,3,0.01886792453,0.006437094386,0.0539995508
+excluded: owner recorded as other,interurban roads,Tarragona,2010-2015,88,3,0.03409090909,0.01166078588,0.09549762599
+excluded: owner recorded as other,interurban roads,Tarragona,2016-2023,162,0,0,0,0.02316427241
+excluded: owner blank,interurban roads,Barcelona,2010-2015,90,31,0.3444444444,0.2544576592,0.4471672065
+excluded: owner blank,interurban roads,Barcelona,2016-2023,242,165,0.6818181818,0.6206839796,0.7372700851
+excluded: owner blank,interurban roads,Girona,2010-2015,21,5,0.2380952381,0.1062785639,0.4509158197
+excluded: owner blank,interurban roads,Girona,2016-2023,5,0,0,0,0.4344914948
+excluded: owner blank,interurban roads,Lleida,2010-2015,23,9,0.3913043478,0.2215737798,0.592148204
+excluded: owner blank,interurban roads,Lleida,2016-2023,22,3,0.1363636364,0.04748917264,0.3333541188
+excluded: owner blank,interurban roads,Tarragona,2010-2015,19,13,0.6842105263,0.4601001018,0.84635829
+excluded: owner blank,interurban roads,Tarragona,2016-2023,8,3,0.375,0.1368417595,0.6942621454
+excluded: both,interurban roads,Barcelona,2010-2015,258,38,0.1472868217,0.1092248719,0.1956984099
+excluded: both,interurban roads,Barcelona,2016-2023,792,182,0.2297979798,0.2018438992,0.26036064
+excluded: both,interurban roads,Girona,2010-2015,61,7,0.1147540984,0.05671130643,0.2184453831
+excluded: both,interurban roads,Girona,2016-2023,207,7,0.03381642512,0.01647522295,0.06814564883
+excluded: both,interurban roads,Lleida,2010-2015,64,12,0.1875,0.1106453488,0.2997459155
+excluded: both,interurban roads,Lleida,2016-2023,181,6,0.03314917127,0.0152792054,0.07042444573
+excluded: both,interurban roads,Tarragona,2010-2015,107,16,0.1495327103,0.09418750704,0.2291712319
+excluded: both,interurban roads,Tarragona,2016-2023,170,3,0.01764705882,0.006019333252,0.05059312315
+all crashes in the file,interurban roads,Barcelona,2010-2015,2598,391,0.1505003849,0.1372673857,0.1647654514
+all crashes in the file,interurban roads,Barcelona,2016-2023,2882,474,0.1644691187,0.151383214,0.1784483333
+all crashes in the file,interurban roads,Girona,2010-2015,972,217,0.2232510288,0.1981899644,0.250491051
+all crashes in the file,interurban roads,Girona,2016-2023,964,210,0.2178423237,0.1929322525,0.2449923004
+all crashes in the file,interurban roads,Lleida,2010-2015,859,181,0.2107101281,0.1847562195,0.2392400273
+all crashes in the file,interurban roads,Lleida,2016-2023,937,190,0.2027748132,0.1782679341,0.2297089241
+all crashes in the file,interurban roads,Tarragona,2010-2015,889,212,0.2384701912,0.2116197659,0.2675711678
+all crashes in the file,interurban roads,Tarragona,2016-2023,925,237,0.2562162162,0.2291318913,0.2853170739

@@ -1,0 +1,18 @@
+road,years_coding_road_types,coded_as,crashes_coded_years,motorway_coded_years,dual_carriageway_coded_years,conventional_coded_years,crashes_other_years,motorway_other_years,dual_carriageway_other_years,conventional_other_years
+AP-7,2013-2015,motorway,108,108,0,0,422,8,0,413
+A-2,2013-2015,dual carriageway,96,0,95,1,287,0,9,277
+C-32,2013-2015,motorway,57,56,0,1,196,2,0,193
+C-17,2013-2015,dual carriageway,59,0,56,3,175,0,1,174
+B-10,2013-2015,dual carriageway,40,0,36,4,128,0,26,101
+B-20,2013-2015,dual carriageway,33,0,33,0,84,0,23,60
+B-23,2013-2015,dual carriageway,15,0,15,0,51,1,0,50
+B-30,2013-2015,dual carriageway,11,0,10,1,40,0,0,40
+T-11,2013-2015,dual carriageway,10,0,10,0,30,0,0,30
+AP-2,2013-2015,motorway,9,9,0,0,28,2,0,26
+C-60,2013-2015,dual carriageway,8,0,8,0,25,0,1,23
+C-33,2013-2015,motorway,5,5,0,0,19,0,0,19
+B-24,2013-2015,dual carriageway,6,0,6,0,10,0,0,10
+B-40,2013-2015,dual carriageway,3,0,3,0,7,0,0,7
+A-26,2013-2015,dual carriageway,2,0,2,0,5,0,0,5
+C-58C,2013-2015,dual carriageway,1,0,1,0,4,0,0,4
+LL-12,2013-2015,dual carriageway,1,0,1,0,2,0,0,2

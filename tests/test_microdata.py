@@ -15,6 +15,7 @@ EXPECTED_ROWS = {
     2022: 97_916,
     2023: 101_306,
     2024: 101_996,
+    2025: 103_591,
 }
 
 
@@ -92,6 +93,19 @@ def test_canonical_columns_match_the_raw_headers() -> None:
         header = set(_raw_header(year))
         rebuilt = (header - {io.LEGACY_ID_COLUMN}) | {io.ID_COLUMN} | set(io.OPTIONAL_COLUMNS)
         assert rebuilt == set(io.CANONICAL_COLUMNS), year
+
+
+@pytest.mark.skipif(
+    not microdata_raw_path(2025).exists(), reason="download the 2025 microdata workbook first"
+)
+def test_the_2025_workbook_is_one_sheet_the_reader_takes_whatever_its_name() -> None:
+    """Until 2024 each workbook holds the crash sheet and a description sheet; the 2025 one holds a
+    single sheet named Sheet1. The reader takes the first sheet, so the name does not matter."""
+    workbook = openpyxl.load_workbook(microdata_raw_path(2025), read_only=True)
+    names = workbook.sheetnames
+    workbook.close()
+    assert names == ["Sheet1"]
+    assert _raw_header(2025)[:2] == ["ID_ACCIDENTE", "ANYO"]
 
 
 @pytest.mark.skipif(

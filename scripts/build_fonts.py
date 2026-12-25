@@ -3,10 +3,13 @@
 The web fonts, the sans in two styles, go to ``src/dgt_stats/site/fonts`` and the site build copies
 them. The charts' fonts, two static weights of the serif, go to ``src/dgt_stats/fonts``: matplotlib
 lays chart text out with them, and each chart embeds the glyphs it uses, so it reads the same on
-every system. Not part of
-the pipeline: the subsets are committed. Run it again only to change the character set or update
-a font. It needs ``fonttools`` with Brotli for
-WOFF2 output, and the source fonts from the google/fonts repository (SIL Open Font License):
+every system. Every subset holds the characters of ``dgt_stats.site.style.UNICODE_RANGE``, the range
+the stylesheet declares for the web font, so a character added there is added here too
+(``tests/test_plots.py`` checks the committed chart fonts against it).
+
+Not part of the pipeline: the subsets are committed. Run it again only to change the character set
+or update a font. It needs ``fonttools`` with Brotli for WOFF2 output, and the source fonts from the
+google/fonts repository (SIL Open Font License):
 
 - ``ofl/nunitosans/NunitoSans[YTLC,opsz,wdth,wght].ttf`` and its italic: the stand-in for Avenir
   Next on systems that do not have it (Avenir Next ships with macOS and iOS only);
@@ -18,6 +21,7 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import io
 import sys
 from pathlib import Path
@@ -27,15 +31,13 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from dgt_stats.site.style import UNICODE_RANGE  # noqa: E402
+
 TARGET = ROOT / "src" / "dgt_stats" / "site" / "fonts"
 CHART_TARGET = ROOT / "src" / "dgt_stats" / "fonts"
 
-# Latin with Spanish and Catalan letters, and the punctuation and signs the pages use.
-UNICODES = (
-    "U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+0160-0161,U+0178,U+017D-017E,U+02C6,U+02DA,"
-    "U+02DC,U+2009-200A,U+2010-2014,U+2018-201E,U+2022,U+2026,U+2030,U+2032-2033,U+2039-203A,"
-    "U+2044,U+20AC,U+2122,U+2212,U+2215,U+2248,U+2260,U+2264-2265"
-)
 FEATURES = [
     "kern",
     "liga",
@@ -70,7 +72,6 @@ FONTS = (
     ),
 )
 
-
 # The charts' serif: the text weight and the weight of their few headings.
 CHART_FONTS = (
     ("STIXTwoText[wght].ttf", "STIXTwoText-Regular.ttf", 400),
@@ -87,6 +88,7 @@ def _limited(path: Path, limits: dict) -> TTFont:
 
 
 def build(source: Path) -> list[Path]:
+    unicodes = subset.parse_unicodes(UNICODE_RANGE)
     TARGET.mkdir(parents=True, exist_ok=True)
     written = []
     for name, output, limits in FONTS:
@@ -97,7 +99,7 @@ def build(source: Path) -> list[Path]:
         options.name_IDs = ["*"]
         options.notdef_outline = True
         subsetter = subset.Subsetter(options)
-        subsetter.populate(unicodes=subset.parse_unicodes(UNICODES))
+        subsetter.populate(unicodes=unicodes)
         subsetter.subset(font)
         path = TARGET / output
         subset.save_font(font, str(path), options)
@@ -110,7 +112,7 @@ def build(source: Path) -> list[Path]:
         options.name_IDs = ["*"]
         options.notdef_outline = True
         subsetter = subset.Subsetter(options)
-        subsetter.populate(unicodes=subset.parse_unicodes(UNICODES))
+        subsetter.populate(unicodes=unicodes)
         subsetter.subset(font)
         path = CHART_TARGET / output
         subset.save_font(font, str(path), options)
@@ -118,6 +120,20 @@ def build(source: Path) -> list[Path]:
     return written
 
 
-if __name__ == "__main__":
-    for path in build(Path(sys.argv[1])):
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("source", type=Path, help="directory holding the source fonts")
+    args = parser.parse_args(argv)
+    needed = dict.fromkeys(name for name, *_ in (*FONTS, *CHART_FONTS))
+    missing = [name for name in needed if not (args.source / name).is_file()]
+    if missing:
+        parser.error(f"{args.source} does not hold {', '.join(missing)}")
+    for path in build(args.source):
         print(path.relative_to(ROOT), path.stat().st_size)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

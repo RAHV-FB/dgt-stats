@@ -30,31 +30,69 @@ NOT_CODE_SHEETS = frozenset(
 )
 
 # Codes that occur in the published files but are absent from the dictionary, with the meaning
-# inferred from the data. ``ISLA`` 0 appears from 2018 on, almost only in island provinces, where a
-# crash was assigned to no island; it is treated as "not specified".
+# inferred from the data. ``ISLA`` 0 appears in the island provinces from 2018 (7 crashes that
+# year, 320 to 547 a year in 2021-2024, 169 in 2025), where a crash was assigned to no island, and
+# outside them in 2024 (70 crashes) and 2025 (23,371 of the 97,183 records outside them, 24%: 3% in
+# January and February, 14% in March and 26-31% a month from April, nearly all urban). No island
+# applies outside the island provinces, so there the code means what an empty island field means,
+# "not applicable"; inside them both mean the island was not recorded (:func:`status` with
+# ``provinces``). So the reading does not change if a file gives a blank where another gave 0.
 UNDOCUMENTED_CODES: dict[str, dict[str, str]] = {"ISLA": {"0": "Isla sin especificar"}}
 UNDOCUMENTED_NOT_SPECIFIED: dict[str, str] = {"ISLA": "0"}
+# The provinces with islands (INE codes): Illes Balears, Las Palmas and Santa Cruz de Tenerife.
+ISLAND_PROVINCES = frozenset({7, 35, 38})
+# The province of each island in DGT's dictionary (``ISLA`` 1 to 13): Mallorca, Menorca, Ibiza,
+# Formentera, Cabrera and Conejera are in Illes Balears; Gran Canaria, Fuerteventura and Lanzarote in
+# Las Palmas; Tenerife, La Palma, Gomera and Hierro in Santa Cruz de Tenerife. The check that a
+# crash's island lies in its province reads it (``validate.check_island_codes``).
+ISLAND_PROVINCE: dict[int, int] = {
+    **{island: 7 for island in range(1, 7)},
+    **{island: 35 for island in range(7, 10)},
+    **{island: 38 for island in range(10, 14)},
+}
 
 # The four non-coded fields have no code list, so they carry no 999 or 998; each uses a placeholder
 # of its own instead, and the missingness profile counts these as not observed:
 #   CARRETERA   "No inventariada" is the dictionary sheet's own label for a crash with no road
-#               (an urban street), so it is "not applicable", like the empty KM in the same rows.
+#               (an urban street), so it is "not applicable", like the empty KM in the same rows,
+#               and so it is on an interurban road coded to a municipality, another body or no
+#               stated owner, whose roads need carry no number; except on an interurban road coded
+#               to an owner whose roads carry a number (the State, an autonomous community or a
+#               provincial council, :data:`NUMBERED_OWNERS`): there the road has a number the
+#               record leaves out, so it is "not specified". 863 of the 1,965 such crashes of
+#               2016-2025 are in Álava's and Gipuzkoa's records of 2016, which name few roads. The
+#               Catalan records code the owner by the outcome, but they code few of their crashes
+#               on unnamed interurban roads to those owners even among the fatal ones (14 of 96 in
+#               2016-2024, against about four in five on the numbered roads they name;
+#               ``dgt_coding.recodings_by_year``), so there too the owner code is read.
 #   COD_MUNICIPIO "00000" is documented as "Municipio menos de 5000 habitantes", a deliberate
 #               coarsening of the identifier, so it is "not specified", like ISLA 0.
 #   KM          9999 (and 1000 in 2019, the year DGT used that value) is a fill value written
-#               instead of an empty km post. It is inferred, not documented: the KM sheet gives
-#               only a number format. It counts as a placeholder only where there is no road,
-#               because km 1000 is a real km post on a long N-road.
+#               instead of an empty km post, and so is 0, which the Basque records write from 2021
+#               on most of their crashes in towns, whose km post they left empty before. It is
+#               inferred, not documented: the KM sheet gives only a number format. It counts as a
+#               placeholder only where there is no road, because km 0 and km 1000 are real km
+#               posts of a named road.
 # CARRETERA_CRUCE needs no placeholder: it is simply empty when there is no junction.
 NO_ROAD = "No inventariada"
+# The road-owner codes (``TITULARIDAD_VIA``) whose roads carry a number: the State's, an autonomous
+# community's and a provincial council's, cabildo's or consell's.
+NUMBERED_OWNERS = (1, 2, 3)
 TEXT_PLACEHOLDERS: dict[str, dict[str, str]] = {
     "CARRETERA": {NO_ROAD: "not_applicable"},
     "COD_MUNICIPIO": {"00000": "not_specified"},
 }
 # KM is a float column, so its placeholders are compared as numbers, not as text.
 NUMERIC_PLACEHOLDERS: dict[str, dict[float, str]] = {
-    "KM": {1000.0: "not_specified", 9999.0: "not_specified"}
+    "KM": {0.0: "not_specified", 1000.0: "not_specified", 9999.0: "not_specified"}
 }
+
+
+def blank_posts() -> str:
+    """The kilometre posts that stand for none on a road with no name, in running text."""
+    *others, last = (f"{value:.0f}" for value in sorted(NUMERIC_PLACEHOLDERS["KM"]))
+    return f"{', '.join(others)} or {last}"
+
 
 # Code that means "unknown" inside a column's own code list.
 EXPLICIT_UNKNOWN: dict[str, int] = {
@@ -65,6 +103,17 @@ EXPLICIT_UNKNOWN: dict[str, int] = {
     "VISIB_RESTRINGIDA_POR": 18,
     "TRAZADO_PLANTA": 4,
 }
+
+# A field whose records, in some provinces and years, give "unknown" another code: the restricted
+# visibility, whose code 17, "other restrictions", is on at most a few per cent of a province-year's
+# crashes but for the Catalan ones of 2021 and from 2023, which give it to a third or more of
+# theirs and the unknown code (18) to none, where their other years do the reverse. Above
+# ``OTHER_CODE_SHARE`` of a province-year's crashes the code says nothing of the visibility, and
+# :func:`status` reads it as "unknown" there. ``dgt_coding.detector_table`` counts both codes by
+# province and year, and ``dgt_coding.detector_checks`` holds the rule to the province-years it is
+# expected to find.
+UNKNOWN_BY_OTHER_CODE: dict[str, int] = {"VISIB_RESTRINGIDA_POR": 17}
+OTHER_CODE_SHARE = 0.1
 
 PRIORI_COLUMNS: tuple[str, ...] = (
     "PRIORI_NORMA",
@@ -200,8 +249,41 @@ def decode(column: str, values: Iterable[object]) -> pd.Series:
     return out.astype("string")
 
 
-def status(column: str, values: Iterable[object]) -> pd.Series:
-    """Classify each value as observed / unknown / not_specified / not_applicable / empty."""
+def coded_unknown_otherwise(
+    column: str, values: pd.Series, provinces: Iterable[object], years: Iterable[object]
+) -> pd.Series:
+    """The values of ``column`` that say "unknown" by another code (:data:`UNKNOWN_BY_OTHER_CODE`):
+    those with that code in the province-years whose records give it to more than
+    :data:`OTHER_CODE_SHARE` of their crashes. ``values`` must hold every crash of each
+    province-year it holds any of."""
+    code = UNKNOWN_BY_OTHER_CODE.get(column)
+    if code is None:
+        return pd.Series(False, index=values.index)
+    given = pd.to_numeric(values, errors="coerce").eq(code).fillna(False).astype(bool)
+    place = [
+        pd.to_numeric(pd.Series(list(part), index=values.index), errors="coerce")
+        for part in (provinces, years)
+    ]
+    share = given.astype(float).groupby(place).transform("mean")
+    return given & share.gt(OTHER_CODE_SHARE)
+
+
+def status(
+    column: str,
+    values: Iterable[object],
+    provinces: Iterable[object] | None = None,
+    years: Iterable[object] | None = None,
+) -> pd.Series:
+    """Classify each value as observed / unknown / not_specified / not_applicable / empty.
+
+    ``provinces``, the crashes' province codes, matters for the island field. Outside the island
+    provinces (:data:`ISLAND_PROVINCES`) no island applies: an empty cell is the dictionary's
+    "No aplica" and stays "empty", and the undocumented 0 is "not applicable". Inside them every
+    crash is on an island, so an empty cell and a 0 alike are "not specified", the island not
+    recorded. Without the provinces every 0 is "not specified" and every empty cell "empty".
+
+    With ``years`` too, the crashes' years, the restricted-visibility field's code 17 is "unknown"
+    in the province-years whose records use it so (:func:`coded_unknown_otherwise`)."""
     series = values if isinstance(values, pd.Series) else pd.Series(list(values))
     keys = series.map(_code_key)
     unknown = EXPLICIT_UNKNOWN.get(column)
@@ -219,15 +301,24 @@ def status(column: str, values: Iterable[object]) -> pd.Series:
             return "unknown"
         return "observed"
 
+    states = keys.map(classify)
+    if provinces is not None and column == "ISLA":
+        code = pd.to_numeric(pd.Series(list(provinces), index=series.index), errors="coerce")
+        mainland = ~code.isin(ISLAND_PROVINCES)
+        zero = keys.eq(UNDOCUMENTED_NOT_SPECIFIED["ISLA"]).fillna(False).astype(bool)
+        states = states.mask(mainland & zero, "not_applicable")
+        states = states.mask(~mainland & states.eq("empty"), "not_specified")
+    if provinces is not None and years is not None and column in UNKNOWN_BY_OTHER_CODE:
+        states = states.mask(coded_unknown_otherwise(column, series, provinces, years), "unknown")
     return pd.Series(
-        pd.Categorical(keys.map(classify), categories=list(STATUS_LEVELS)),
+        pd.Categorical(states, categories=list(STATUS_LEVELS)),
         index=series.index,
         name=f"status_{column}",
     )
 
 
 def allowed_codes(column: str) -> set[str]:
-    """Every code that may legitimately appear in ``column``: dictionary codes plus 999 and 998."""
-    allowed = set(labels_for(column)) - {""}
-    allowed.update({str(NOT_SPECIFIED_CODE), str(NOT_APPLICABLE_CODE)})
-    return allowed
+    """Every code that may appear in ``column``: those its sheet of DGT's dictionary lists and those
+    of :data:`UNDOCUMENTED_CODES`. The missing markers, 999 and 998, are allowed only where the
+    sheet lists them."""
+    return set(labels_for(column)) - {""}

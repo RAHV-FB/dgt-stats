@@ -1,0 +1,521 @@
+province,province_name,community,year,crashes,street_crashes,street_coded_other,street_read_as_street,street_owner_not_specified,state_road_crashes,state_road_coded_state,state_road_coded_off,state_road_on_networks,numbered_crashes,numbered_coded_off,numbered_deaths_outside,placeholder_records,placeholder_single,island_zero,island_empty,visibility_other,visibility_unknown,visibility_not_specified,visibility_other_unknown,pedestrian_crashes,pedestrian_one_vehicle,name_rule,streets_coded_other,state_roads_coded_other,pedestrians_among_vehicles
+1,Araba/Álava,Basque Country,2016,1006,713,18,0,0,123,32,0,123,123,0,0,0,0,0,1006,6,696,0,False,143,142,True,False,False,False
+1,Araba/Álava,Basque Country,2017,998,726,6,0,0,261,24,20,261,261,20,0,0,0,0,998,5,673,0,False,152,149,True,False,False,False
+1,Araba/Álava,Basque Country,2018,1044,664,7,0,0,370,36,22,370,371,22,0,0,0,0,1044,6,587,0,False,141,136,True,False,False,False
+1,Araba/Álava,Basque Country,2019,1029,663,10,0,0,352,32,37,352,352,37,0,0,0,0,1029,10,579,0,False,132,130,True,False,False,False
+1,Araba/Álava,Basque Country,2020,849,570,16,0,0,264,0,20,264,264,20,0,0,0,0,849,6,509,0,False,86,84,True,False,False,False
+1,Araba/Álava,Basque Country,2021,877,553,15,0,0,302,0,51,302,303,51,0,0,0,0,877,0,500,0,False,10,9,True,False,False,False
+1,Araba/Álava,Basque Country,2022,839,503,18,0,0,316,0,59,316,319,59,0,0,0,0,839,1,384,0,False,74,70,True,False,False,False
+1,Araba/Álava,Basque Country,2023,889,549,11,0,0,319,0,53,319,319,53,0,0,0,0,889,4,441,0,False,84,79,True,False,False,False
+1,Araba/Álava,Basque Country,2024,867,501,188,0,0,352,0,54,352,354,54,0,0,0,0,867,8,217,0,False,85,82,True,False,False,False
+1,Araba/Álava,Basque Country,2025,728,331,40,0,0,386,0,71,386,386,71,0,0,0,0,728,3,245,0,False,58,56,True,False,False,False
+2,Albacete,Castile-La Mancha,2016,690,518,13,0,0,65,63,2,63,155,3,1,0,0,0,690,1,23,287,False,138,134,False,False,False,False
+2,Albacete,Castile-La Mancha,2017,711,545,11,0,0,74,70,4,70,148,7,0,0,0,0,711,5,14,0,False,140,138,False,False,False,False
+2,Albacete,Castile-La Mancha,2018,708,542,8,0,0,64,63,1,63,147,2,0,0,0,0,708,8,24,0,False,134,134,False,False,False,False
+2,Albacete,Castile-La Mancha,2019,702,533,19,0,0,63,61,2,61,148,6,0,0,0,0,702,5,17,0,False,137,133,False,False,False,False
+2,Albacete,Castile-La Mancha,2020,557,383,7,0,0,76,76,0,76,158,6,0,0,0,0,557,3,22,0,False,83,83,False,False,False,False
+2,Albacete,Castile-La Mancha,2021,732,460,12,0,0,121,119,2,119,256,7,0,0,0,0,732,2,28,0,False,90,90,False,False,False,False
+2,Albacete,Castile-La Mancha,2022,650,432,14,0,0,96,93,3,93,199,8,0,0,0,0,650,5,14,0,False,113,111,False,False,False,False
+2,Albacete,Castile-La Mancha,2023,775,517,9,0,0,112,110,2,110,239,7,0,0,0,0,775,3,32,0,False,135,129,False,False,False,False
+2,Albacete,Castile-La Mancha,2024,854,536,4,0,0,135,135,0,135,298,15,0,0,0,2,852,4,26,0,False,125,123,False,False,False,False
+2,Albacete,Castile-La Mancha,2025,901,557,5,0,0,164,162,2,162,330,20,1,0,0,354,547,2,26,0,False,124,119,False,False,False,False
+3,Alicante/Alacant,Valencian Community,2016,3028,1746,50,0,0,524,512,12,512,1174,21,3,0,0,0,3028,11,47,1168,False,422,403,False,False,False,False
+3,Alicante/Alacant,Valencian Community,2017,2954,1650,66,0,0,554,545,9,545,1189,18,1,0,0,0,2954,17,36,0,False,388,368,False,False,False,False
+3,Alicante/Alacant,Valencian Community,2018,3021,1614,57,0,0,632,625,7,625,1319,26,1,0,0,0,3021,13,56,0,False,381,362,False,False,False,False
+3,Alicante/Alacant,Valencian Community,2019,2853,1487,48,0,0,597,592,5,592,1279,15,0,0,0,0,2853,12,29,15,False,362,350,False,False,False,False
+3,Alicante/Alacant,Valencian Community,2020,1882,776,19,0,0,440,434,6,434,1035,15,0,0,0,0,1882,3,44,2,False,184,173,False,False,False,False
+3,Alicante/Alacant,Valencian Community,2021,2404,1110,50,0,0,519,516,3,516,1176,10,0,0,0,0,2404,8,100,0,False,231,217,False,False,False,False
+3,Alicante/Alacant,Valencian Community,2022,3323,2051,23,0,0,530,528,2,528,1194,31,0,0,0,0,3323,15,102,0,False,428,400,False,False,False,False
+3,Alicante/Alacant,Valencian Community,2023,3887,2468,50,0,0,615,605,10,605,1352,60,1,0,0,0,3887,12,123,1,False,472,440,False,False,False,False
+3,Alicante/Alacant,Valencian Community,2024,3758,2333,37,0,3,587,574,13,574,1340,84,0,0,0,5,3753,18,182,4,False,429,401,False,False,False,False
+3,Alicante/Alacant,Valencian Community,2025,4303,2878,45,0,0,613,600,13,600,1346,55,2,0,0,1614,2689,13,409,0,False,582,552,False,False,False,False
+4,Almería,Andalusia,2016,713,171,5,0,0,309,153,31,278,527,127,5,0,0,0,713,5,9,286,False,67,60,False,False,False,False
+4,Almería,Andalusia,2017,1190,582,28,0,0,351,177,22,329,590,144,4,0,0,0,1190,8,4,0,False,146,139,False,False,False,False
+4,Almería,Andalusia,2018,1194,483,22,0,0,374,182,41,333,689,189,3,0,0,0,1194,6,1,0,False,123,111,False,False,False,False
+4,Almería,Andalusia,2019,1092,417,4,0,0,397,183,32,365,661,140,4,0,0,0,1092,9,1,0,False,114,110,False,False,False,False
+4,Almería,Andalusia,2020,861,293,6,0,0,280,139,21,259,562,148,11,0,0,0,861,2,9,0,False,91,85,False,False,False,False
+4,Almería,Andalusia,2021,696,163,4,0,0,291,144,26,265,524,112,5,0,0,0,696,4,12,0,False,41,39,False,False,False,False
+4,Almería,Andalusia,2022,1205,655,23,0,0,308,151,19,289,547,111,2,0,0,0,1205,2,32,0,False,157,132,False,False,False,False
+4,Almería,Andalusia,2023,1589,877,30,0,0,400,202,23,377,704,138,4,0,0,0,1589,9,31,3,False,192,167,False,False,False,False
+4,Almería,Andalusia,2024,1503,808,38,0,2,391,182,32,359,686,147,4,0,0,0,1503,6,22,2,False,164,136,False,False,False,False
+4,Almería,Andalusia,2025,1592,912,53,0,0,411,213,28,383,677,159,3,0,0,0,1592,2,61,0,False,178,164,False,False,False,False
+5,Ávila,Castile and León,2016,442,181,3,0,0,86,84,2,84,232,2,0,0,0,0,442,2,12,160,False,76,72,False,False,False,False
+5,Ávila,Castile and León,2017,385,150,1,0,0,87,85,2,85,216,5,0,0,0,0,385,2,11,0,False,56,56,False,False,False,False
+5,Ávila,Castile and León,2018,382,110,1,0,0,80,77,3,77,252,4,0,0,0,0,382,1,5,0,False,43,43,False,False,False,False
+5,Ávila,Castile and León,2019,336,105,1,0,0,50,46,4,46,218,7,0,0,0,0,336,2,7,0,False,47,45,False,False,False,False
+5,Ávila,Castile and León,2020,235,64,2,0,0,56,53,3,53,151,3,0,0,0,0,235,0,15,0,False,35,34,False,False,False,False
+5,Ávila,Castile and León,2021,292,83,4,0,0,63,63,0,63,185,1,0,0,0,0,292,1,15,0,False,38,38,False,False,False,False
+5,Ávila,Castile and León,2022,287,59,5,0,0,73,71,2,71,209,3,0,0,0,0,287,1,4,0,False,33,31,False,False,False,False
+5,Ávila,Castile and León,2023,301,74,6,0,0,62,61,1,61,206,4,0,0,0,0,301,1,15,0,False,31,31,False,False,False,False
+5,Ávila,Castile and León,2024,363,149,2,0,0,71,70,1,70,200,2,0,0,0,0,363,1,29,0,False,55,54,False,False,False,False
+5,Ávila,Castile and León,2025,336,139,7,0,0,69,67,2,67,180,2,0,0,0,0,336,0,30,0,False,62,61,False,False,False,False
+6,Badajoz,Extremadura,2016,889,512,7,0,0,103,99,4,99,320,6,1,0,0,0,889,3,51,319,False,147,141,False,False,False,False
+6,Badajoz,Extremadura,2017,1013,631,12,0,0,94,91,3,91,334,7,0,0,0,0,1013,6,47,0,False,178,166,False,False,False,False
+6,Badajoz,Extremadura,2018,951,532,20,0,0,121,120,1,120,359,3,0,0,0,0,951,3,33,0,False,148,139,False,False,False,False
+6,Badajoz,Extremadura,2019,881,477,31,0,0,120,113,7,113,349,16,0,0,0,0,881,10,45,0,False,120,116,False,False,False,False
+6,Badajoz,Extremadura,2020,651,352,20,0,0,92,91,1,91,264,4,3,0,0,0,651,2,26,0,False,87,82,False,False,False,False
+6,Badajoz,Extremadura,2021,777,432,17,0,0,89,88,1,88,309,1,0,0,0,0,777,1,33,0,False,105,101,False,False,False,False
+6,Badajoz,Extremadura,2022,1027,656,56,0,0,120,117,3,117,325,6,0,0,0,0,1027,5,109,0,False,176,157,False,False,False,False
+6,Badajoz,Extremadura,2023,1070,678,30,0,0,115,113,2,113,347,11,5,0,0,0,1070,2,71,0,False,151,135,False,False,False,False
+6,Badajoz,Extremadura,2024,1075,705,19,0,0,117,115,2,115,319,6,1,0,0,1,1074,4,90,0,False,170,157,False,False,False,False
+6,Badajoz,Extremadura,2025,1012,650,12,0,0,119,118,1,118,327,7,0,0,0,299,713,7,77,0,False,166,144,False,False,False,False
+7,"Balears, Illes",Balearic Islands,2016,3821,2429,52,0,0,0,0,0,0,1242,0,0,0,0,0,0,17,105,1574,False,416,399,False,False,False,False
+7,"Balears, Illes",Balearic Islands,2017,3783,2236,51,0,0,0,0,0,0,1409,7,0,0,0,0,11,19,146,0,False,394,366,False,False,False,False
+7,"Balears, Illes",Balearic Islands,2018,3450,2047,52,0,0,0,0,0,0,1277,2,0,0,0,3,1,16,191,0,False,396,373,False,False,False,False
+7,"Balears, Illes",Balearic Islands,2019,3356,2019,75,0,0,0,0,0,0,1231,84,3,0,0,39,32,11,172,0,False,382,353,False,False,False,False
+7,"Balears, Illes",Balearic Islands,2020,2092,1261,39,0,0,0,0,0,0,762,10,0,0,0,34,19,8,84,0,False,206,181,False,False,False,False
+7,"Balears, Illes",Balearic Islands,2021,2748,1666,76,0,0,0,0,0,0,942,21,0,0,0,86,312,8,152,0,False,283,259,False,False,False,False
+7,"Balears, Illes",Balearic Islands,2022,3078,1928,75,0,0,0,0,0,0,1048,14,0,0,0,112,534,7,124,0,False,322,300,False,False,False,False
+7,"Balears, Illes",Balearic Islands,2023,2871,1640,43,0,0,0,0,0,0,1134,31,0,0,0,147,803,7,100,1,False,310,277,False,False,False,False
+7,"Balears, Illes",Balearic Islands,2024,2888,1580,46,0,1,0,0,0,0,1204,18,0,0,0,136,917,13,120,2,False,293,264,False,False,False,False
+7,"Balears, Illes",Balearic Islands,2025,2710,1524,42,0,0,0,0,0,0,1113,17,3,0,0,59,153,7,167,0,False,298,264,False,False,False,False
+8,Barcelona,Catalonia,2016,20910,14726,0,0,0,1059,763,295,1059,5255,3818,2,0,0,0,20910,22,20181,0,False,2722,2606,True,False,False,False
+8,Barcelona,Catalonia,2017,20986,14602,0,0,0,1162,839,314,1162,5381,3852,0,0,0,0,20986,19,20164,0,False,2556,2475,True,False,False,False
+8,Barcelona,Catalonia,2018,20862,14583,0,0,0,1168,839,325,1168,5331,3907,3,0,0,0,20862,21,20109,0,False,2550,2473,True,False,False,False
+8,Barcelona,Catalonia,2019,20591,14675,0,0,0,1078,818,257,1078,4954,3483,6,0,0,0,20591,14,19839,0,False,2692,2608,True,False,False,False
+8,Barcelona,Catalonia,2020,13403,9685,2,0,0,604,492,110,604,3052,2194,2,0,0,0,13403,6,12931,0,False,1540,1497,True,False,False,False
+8,Barcelona,Catalonia,2021,16683,11785,0,0,11386,800,627,169,800,4161,3055,2,0,0,0,16683,5624,0,10545,True,1810,6,True,False,False,True
+8,Barcelona,Catalonia,2022,17394,12193,0,0,0,887,715,164,887,4478,3199,5,0,0,0,17394,10,16801,0,False,2006,1948,True,False,False,False
+8,Barcelona,Catalonia,2023,17704,12249,0,0,0,948,771,174,948,4740,3362,2,0,0,0,17704,6118,0,10894,True,2045,1986,True,False,False,False
+8,Barcelona,Catalonia,2024,17945,11887,11887,11887,0,1053,872,176,1053,5178,3630,2,0,0,0,17945,6202,0,11109,True,2015,1967,True,True,False,False
+8,Barcelona,Catalonia,2025,17884,12138,23,0,0,1005,35,970,1005,4942,4759,0,11,11,0,17884,6098,0,11193,True,1986,1937,True,False,True,False
+9,Burgos,Castile and León,2016,845,497,23,0,0,177,165,7,170,322,9,0,0,0,0,845,7,33,318,False,142,137,False,False,False,False
+9,Burgos,Castile and León,2017,807,485,22,0,0,138,129,7,131,296,7,0,0,0,0,807,8,16,0,False,136,131,False,False,False,False
+9,Burgos,Castile and León,2018,749,455,20,0,0,147,140,3,144,273,3,1,0,0,0,749,14,10,0,False,128,124,False,False,False,False
+9,Burgos,Castile and León,2019,638,336,16,0,0,147,138,1,146,284,1,0,0,0,0,638,15,17,0,False,115,110,False,False,False,False
+9,Burgos,Castile and León,2020,375,129,6,0,0,110,105,1,109,232,2,0,0,0,0,375,6,21,0,False,34,34,False,False,False,False
+9,Burgos,Castile and León,2021,552,265,17,0,0,103,100,1,102,270,1,0,0,0,0,552,6,28,0,False,82,79,False,False,False,False
+9,Burgos,Castile and León,2022,619,389,11,0,0,104,99,0,104,218,0,0,0,0,0,619,10,25,0,False,103,95,False,False,False,False
+9,Burgos,Castile and León,2023,625,377,4,0,0,96,89,1,95,231,1,0,0,0,0,625,3,26,1,False,91,85,False,False,False,False
+9,Burgos,Castile and León,2024,655,400,2,0,0,120,115,0,120,242,1,0,0,0,0,655,11,33,0,False,112,106,False,False,False,False
+9,Burgos,Castile and León,2025,648,391,4,0,0,112,108,1,111,244,2,0,0,0,221,427,6,53,0,False,105,102,False,False,False,False
+10,Cáceres,Extremadura,2016,419,142,8,0,0,81,79,2,79,244,3,1,0,0,0,419,0,30,125,False,63,61,False,False,False,False
+10,Cáceres,Extremadura,2017,478,184,6,0,0,79,78,1,78,261,2,1,0,0,0,478,2,25,0,False,64,59,False,False,False,False
+10,Cáceres,Extremadura,2018,504,225,10,0,0,77,76,1,76,252,1,0,0,0,0,504,0,29,0,False,76,72,False,False,False,False
+10,Cáceres,Extremadura,2019,531,199,8,0,0,106,100,6,100,279,7,1,0,0,0,531,1,21,0,False,53,49,False,False,False,False
+10,Cáceres,Extremadura,2020,378,151,8,0,0,60,59,1,59,198,3,0,0,0,0,378,3,20,0,False,40,36,False,False,False,False
+10,Cáceres,Extremadura,2021,497,193,14,0,0,94,89,5,89,267,7,0,0,0,0,497,1,34,0,False,66,65,False,False,False,False
+10,Cáceres,Extremadura,2022,451,157,8,0,0,89,88,1,88,259,3,1,0,0,0,451,5,22,0,False,61,57,False,False,False,False
+10,Cáceres,Extremadura,2023,472,202,23,0,0,73,72,1,72,237,4,0,0,0,0,472,1,19,0,False,67,63,False,False,False,False
+10,Cáceres,Extremadura,2024,517,227,35,0,0,93,93,0,93,263,5,0,0,0,0,517,1,39,0,False,64,60,False,False,False,False
+10,Cáceres,Extremadura,2025,415,196,30,0,0,68,67,1,67,197,8,0,0,0,0,415,2,28,0,False,76,71,False,False,False,False
+11,Cádiz,Andalusia,2016,2757,2147,120,0,0,480,201,15,465,591,18,1,0,0,0,2757,9,102,1249,False,345,326,False,False,False,False
+11,Cádiz,Andalusia,2017,2869,2190,89,0,0,524,243,15,509,655,16,0,0,0,0,2869,13,176,0,False,338,315,False,False,False,False
+11,Cádiz,Andalusia,2018,2556,1865,63,0,0,553,272,12,541,670,15,0,0,0,0,2556,6,126,0,False,303,288,False,False,False,False
+11,Cádiz,Andalusia,2019,2765,2034,69,0,0,581,272,28,553,713,28,0,0,0,0,2765,13,95,0,False,356,343,False,False,False,False
+11,Cádiz,Andalusia,2020,2125,1583,60,0,0,408,182,7,401,524,9,1,0,0,0,2125,7,65,0,False,265,255,False,False,False,False
+11,Cádiz,Andalusia,2021,2463,1769,78,0,0,526,223,10,516,656,10,0,0,0,0,2463,4,96,0,False,276,258,False,False,False,False
+11,Cádiz,Andalusia,2022,2629,1992,85,0,0,483,201,9,474,607,11,0,0,0,0,2629,11,146,0,False,355,328,False,False,False,False
+11,Cádiz,Andalusia,2023,2874,2223,118,0,0,534,226,25,509,632,26,1,0,0,0,2874,10,124,1,False,335,312,False,False,False,False
+11,Cádiz,Andalusia,2024,2707,2063,129,0,2,499,225,11,488,615,11,0,0,0,0,2707,9,153,2,False,349,322,False,False,False,False
+11,Cádiz,Andalusia,2025,2738,2112,155,0,0,495,216,7,488,607,10,0,0,0,1,2737,9,162,0,False,360,338,False,False,False,False
+12,Castellón/Castelló,Valencian Community,2016,786,340,19,0,0,193,177,16,177,400,35,3,0,0,0,786,5,22,259,False,88,88,False,False,False,False
+12,Castellón/Castelló,Valencian Community,2017,809,291,23,0,0,209,202,7,202,473,18,0,0,0,0,809,3,36,0,False,95,88,False,False,False,False
+12,Castellón/Castelló,Valencian Community,2018,885,300,18,0,0,218,215,3,215,544,21,0,0,0,0,885,5,28,0,False,74,66,False,False,False,False
+12,Castellón/Castelló,Valencian Community,2019,878,362,19,0,0,183,180,3,180,460,22,0,0,0,0,878,9,27,0,False,111,103,False,False,False,False
+12,Castellón/Castelló,Valencian Community,2020,688,275,11,0,0,153,146,7,146,374,24,0,0,0,0,688,7,24,0,False,81,76,False,False,False,False
+12,Castellón/Castelló,Valencian Community,2021,811,318,21,0,0,165,160,4,161,440,28,1,0,0,0,811,1,37,0,False,87,85,False,False,False,False
+12,Castellón/Castelló,Valencian Community,2022,990,476,25,0,0,198,192,6,192,469,31,1,0,0,0,990,9,53,0,False,128,117,False,False,False,False
+12,Castellón/Castelló,Valencian Community,2023,1096,505,37,0,0,268,260,8,260,556,30,0,0,0,0,1096,5,40,0,False,126,108,False,False,False,False
+12,Castellón/Castelló,Valencian Community,2024,1066,482,31,0,0,242,232,10,232,539,30,0,0,0,0,1066,10,69,1,False,123,116,False,False,False,False
+12,Castellón/Castelló,Valencian Community,2025,1091,521,46,0,0,224,217,7,217,534,27,0,0,0,12,1079,7,71,0,False,111,103,False,False,False,False
+13,Ciudad Real,Castile-La Mancha,2016,675,365,3,0,0,116,111,5,111,301,19,0,0,0,0,675,1,16,218,False,66,61,False,False,False,False
+13,Ciudad Real,Castile-La Mancha,2017,563,248,11,0,0,113,106,7,106,303,32,5,0,0,0,563,4,9,0,False,56,54,False,False,False,False
+13,Ciudad Real,Castile-La Mancha,2018,500,183,3,0,0,115,108,7,108,309,25,2,0,0,0,500,1,10,0,False,41,38,False,False,False,False
+13,Ciudad Real,Castile-La Mancha,2019,463,175,6,0,0,99,91,8,91,284,27,2,0,0,0,463,0,3,0,False,41,37,False,False,False,False
+13,Ciudad Real,Castile-La Mancha,2020,351,109,0,0,0,71,71,0,71,239,14,1,0,0,0,351,1,7,0,False,30,28,False,False,False,False
+13,Ciudad Real,Castile-La Mancha,2021,385,90,1,0,0,93,87,6,87,293,38,0,0,0,0,385,1,6,0,False,18,18,False,False,False,False
+13,Ciudad Real,Castile-La Mancha,2022,414,135,4,0,0,108,102,6,102,269,21,1,0,0,0,414,0,10,0,False,37,34,False,False,False,False
+13,Ciudad Real,Castile-La Mancha,2023,487,231,5,0,0,93,85,8,85,250,26,0,0,0,0,487,1,11,1,False,59,53,False,False,False,False
+13,Ciudad Real,Castile-La Mancha,2024,546,287,5,0,2,99,93,6,93,256,25,3,0,0,0,546,1,16,2,False,61,58,False,False,False,False
+13,Ciudad Real,Castile-La Mancha,2025,551,285,3,0,0,97,93,4,93,251,21,0,0,0,15,536,0,18,0,False,77,64,False,False,False,False
+14,Córdoba,Andalusia,2016,1359,899,88,0,0,347,143,25,322,445,41,0,0,0,0,1359,16,46,599,False,173,165,False,False,False,False
+14,Córdoba,Andalusia,2017,1170,725,79,0,0,333,138,10,323,434,19,0,0,0,0,1170,12,47,0,False,139,133,False,False,False,False
+14,Córdoba,Andalusia,2018,1077,618,51,0,0,358,145,13,345,449,24,1,0,0,0,1077,5,32,0,False,123,114,False,False,False,False
+14,Córdoba,Andalusia,2019,1142,594,66,0,0,408,161,15,393,520,29,1,0,0,0,1142,2,39,0,False,133,125,False,False,False,False
+14,Córdoba,Andalusia,2020,809,446,46,0,0,260,99,12,248,348,28,3,0,0,0,809,4,71,0,False,78,72,False,False,False,False
+14,Córdoba,Andalusia,2021,993,604,48,0,0,295,111,19,276,376,27,0,0,0,0,993,3,86,0,False,109,104,False,False,False,False
+14,Córdoba,Andalusia,2022,927,478,65,0,0,338,156,12,326,434,25,1,0,0,0,927,0,57,0,False,93,89,False,False,False,False
+14,Córdoba,Andalusia,2023,922,530,71,0,0,298,126,16,282,380,25,1,0,0,0,922,2,56,4,False,113,107,False,False,False,False
+14,Córdoba,Andalusia,2024,812,372,66,0,0,345,160,8,337,434,18,0,0,0,0,812,4,45,1,False,71,67,False,False,False,False
+14,Córdoba,Andalusia,2025,874,438,43,0,0,340,165,14,326,423,21,1,0,0,0,874,1,64,0,False,114,104,False,False,False,False
+15,"Coruña, A",Galicia,2016,1978,817,55,0,0,238,230,8,230,965,35,1,0,0,0,1978,12,26,709,False,355,342,False,False,False,False
+15,"Coruña, A",Galicia,2017,1876,759,27,0,0,231,228,3,228,953,19,0,0,0,0,1876,9,29,0,False,335,317,False,False,False,False
+15,"Coruña, A",Galicia,2018,1752,719,25,0,0,215,203,12,203,903,22,0,0,0,0,1752,12,33,0,False,325,308,False,False,False,False
+15,"Coruña, A",Galicia,2019,1816,673,38,0,0,239,232,5,234,1008,20,2,0,0,0,1816,9,23,0,False,296,284,False,False,False,False
+15,"Coruña, A",Galicia,2020,1227,473,24,0,0,141,141,0,141,654,11,0,0,0,0,1227,5,35,2,False,175,170,False,False,False,False
+15,"Coruña, A",Galicia,2021,1458,553,37,0,0,178,176,2,176,792,12,0,0,0,0,1458,9,47,0,False,232,221,False,False,False,False
+15,"Coruña, A",Galicia,2022,1654,653,53,0,0,198,195,3,195,854,6,0,0,0,0,1654,8,42,0,False,268,250,False,False,False,False
+15,"Coruña, A",Galicia,2023,1890,774,67,0,0,218,212,6,212,958,25,1,0,0,0,1890,10,51,0,False,309,299,False,False,False,False
+15,"Coruña, A",Galicia,2024,1713,646,37,0,1,222,219,3,219,936,15,2,0,0,0,1713,7,72,1,False,310,295,False,False,False,False
+15,"Coruña, A",Galicia,2025,1709,554,18,0,0,246,242,4,242,1005,13,0,0,0,277,1432,5,80,1,False,252,244,False,False,False,False
+16,Cuenca,Castile-La Mancha,2016,294,73,1,0,0,107,104,3,104,211,11,0,0,0,0,294,0,29,109,False,32,30,False,False,False,False
+16,Cuenca,Castile-La Mancha,2017,282,88,1,0,0,93,91,2,91,191,18,1,0,0,0,282,0,14,0,False,30,30,False,False,False,False
+16,Cuenca,Castile-La Mancha,2018,250,67,1,0,0,82,80,2,80,181,15,0,0,0,0,250,1,6,0,False,21,19,False,False,False,False
+16,Cuenca,Castile-La Mancha,2019,271,61,2,0,0,104,101,3,101,206,16,0,0,0,0,271,3,6,0,False,19,17,False,False,False,False
+16,Cuenca,Castile-La Mancha,2020,166,42,1,0,0,55,54,1,54,122,7,1,0,0,0,166,0,10,0,False,18,17,False,False,False,False
+16,Cuenca,Castile-La Mancha,2021,286,65,2,0,0,107,105,2,105,217,18,4,0,0,0,286,2,23,0,False,21,20,False,False,False,False
+16,Cuenca,Castile-La Mancha,2022,288,67,2,0,0,118,117,1,117,213,16,5,0,0,0,288,1,3,0,False,20,20,False,False,False,False
+16,Cuenca,Castile-La Mancha,2023,264,47,1,0,0,111,110,1,110,212,12,1,0,0,0,264,1,5,0,False,14,14,False,False,False,False
+16,Cuenca,Castile-La Mancha,2024,268,48,2,0,0,106,106,0,106,212,9,0,0,0,0,268,3,6,0,False,17,15,False,False,False,False
+16,Cuenca,Castile-La Mancha,2025,289,65,4,0,0,103,103,0,103,219,13,1,0,0,0,289,1,15,0,False,16,13,False,False,False,False
+17,Girona,Catalonia,2016,2701,1286,0,0,0,331,285,45,331,1193,799,0,0,0,0,2701,6,2544,0,False,259,248,True,False,False,False
+17,Girona,Catalonia,2017,2676,1202,0,0,0,355,310,43,355,1171,778,0,0,0,0,2676,3,2516,0,False,266,258,True,False,False,False
+17,Girona,Catalonia,2018,2550,1128,0,0,0,346,302,44,346,1156,763,0,0,0,0,2550,1,2439,0,False,237,224,True,False,False,False
+17,Girona,Catalonia,2019,2520,1094,0,0,0,322,289,33,322,1148,807,0,0,0,0,2520,2,2402,0,False,217,206,True,False,False,False
+17,Girona,Catalonia,2020,1843,893,0,0,0,191,167,23,191,725,521,0,0,0,0,1843,0,1755,0,False,137,134,True,False,False,False
+17,Girona,Catalonia,2021,2027,839,0,0,777,243,218,25,243,912,643,0,0,0,0,2027,833,0,1104,True,164,0,True,False,False,True
+17,Girona,Catalonia,2022,2135,872,0,0,0,290,254,33,290,1019,706,0,0,0,0,2135,0,2042,0,False,169,158,True,False,False,False
+17,Girona,Catalonia,2023,2188,878,0,0,0,296,260,36,296,1054,745,0,0,0,0,2188,873,0,1236,True,166,158,True,False,False,False
+17,Girona,Catalonia,2024,2247,951,951,951,0,305,266,39,305,1031,712,0,0,0,0,2247,936,0,1223,True,199,196,True,True,False,False
+17,Girona,Catalonia,2025,2379,962,28,0,0,313,25,288,313,1119,1061,0,3,3,0,2379,963,0,1333,True,198,189,True,False,True,False
+18,Granada,Andalusia,2016,1931,1061,8,0,0,623,290,46,577,851,82,0,0,0,0,1931,12,45,712,False,210,201,False,False,False,False
+18,Granada,Andalusia,2017,1839,1023,7,0,0,554,263,10,544,800,48,2,0,0,0,1839,7,37,0,False,203,195,False,False,False,False
+18,Granada,Andalusia,2018,1692,818,7,0,0,651,292,18,633,863,57,0,0,0,0,1692,13,37,0,False,201,195,False,False,False,False
+18,Granada,Andalusia,2019,1783,890,1,0,0,619,292,17,602,885,49,1,0,0,0,1783,6,31,0,False,153,148,False,False,False,False
+18,Granada,Andalusia,2020,1126,559,2,0,0,381,178,8,373,560,40,3,0,0,0,1126,2,36,0,False,94,91,False,False,False,False
+18,Granada,Andalusia,2021,1416,729,8,0,0,397,159,16,381,675,47,7,0,0,0,1416,4,29,0,False,125,119,False,False,False,False
+18,Granada,Andalusia,2022,1510,816,15,0,0,396,131,17,379,676,49,5,0,0,0,1510,4,42,0,False,151,141,False,False,False,False
+18,Granada,Andalusia,2023,1478,798,20,0,0,390,146,8,382,667,37,3,0,0,0,1478,2,67,0,False,161,148,False,False,False,False
+18,Granada,Andalusia,2024,1319,739,9,0,1,364,119,10,354,571,33,6,0,0,0,1319,3,81,2,False,155,144,False,False,False,False
+18,Granada,Andalusia,2025,1535,863,19,0,0,394,131,11,383,652,33,6,0,0,0,1535,2,83,0,False,172,158,False,False,False,False
+19,Guadalajara,Castile-La Mancha,2016,254,66,2,0,0,106,105,1,105,185,9,0,0,0,0,254,0,5,84,False,28,28,False,False,False,False
+19,Guadalajara,Castile-La Mancha,2017,257,66,0,0,0,85,85,0,85,189,4,0,0,0,0,257,0,5,0,False,34,31,False,False,False,False
+19,Guadalajara,Castile-La Mancha,2018,327,64,7,0,0,115,113,2,113,256,10,3,0,0,0,327,0,1,0,False,24,23,False,False,False,False
+19,Guadalajara,Castile-La Mancha,2019,312,47,0,0,0,99,98,1,98,262,6,0,0,0,0,312,4,4,0,False,16,14,False,False,False,False
+19,Guadalajara,Castile-La Mancha,2020,277,83,3,0,0,74,74,0,74,192,1,1,0,0,0,277,2,4,0,False,29,26,False,False,False,False
+19,Guadalajara,Castile-La Mancha,2021,315,111,1,0,0,81,81,0,81,198,5,0,0,0,0,315,2,14,0,False,35,33,False,False,False,False
+19,Guadalajara,Castile-La Mancha,2022,372,109,3,0,0,102,102,0,102,255,10,0,0,0,0,372,4,10,0,False,46,44,False,False,False,False
+19,Guadalajara,Castile-La Mancha,2023,399,110,5,0,0,107,107,0,107,286,7,0,0,0,0,399,4,13,0,False,25,23,False,False,False,False
+19,Guadalajara,Castile-La Mancha,2024,410,103,8,0,0,141,141,0,141,299,4,0,0,0,0,410,4,22,0,False,43,39,False,False,False,False
+19,Guadalajara,Castile-La Mancha,2025,346,77,3,0,0,117,117,0,117,261,5,0,0,0,0,346,0,17,0,False,37,37,False,False,False,False
+20,Gipuzkoa,Basque Country,2016,1938,992,86,0,0,245,0,0,245,245,0,0,0,0,0,1938,48,910,0,False,118,116,True,False,False,False
+20,Gipuzkoa,Basque Country,2017,1723,944,52,0,0,290,0,12,290,770,57,0,0,0,0,1723,25,775,0,False,152,142,True,False,False,False
+20,Gipuzkoa,Basque Country,2018,1784,900,49,0,0,310,0,9,310,873,42,0,0,0,0,1784,33,726,0,False,128,124,True,False,False,False
+20,Gipuzkoa,Basque Country,2019,1799,880,46,0,0,378,0,22,378,911,55,0,0,0,0,1799,30,713,0,False,129,122,True,False,False,False
+20,Gipuzkoa,Basque Country,2020,1549,788,56,0,0,291,0,23,291,744,55,0,0,0,0,1549,20,638,0,False,106,102,True,False,False,False
+20,Gipuzkoa,Basque Country,2021,1720,932,71,0,0,276,0,182,276,740,182,0,0,0,0,1720,31,732,0,False,111,107,True,False,True,False
+20,Gipuzkoa,Basque Country,2022,1736,897,40,0,0,284,0,186,284,802,187,0,0,0,0,1736,28,766,0,False,132,124,True,False,True,False
+20,Gipuzkoa,Basque Country,2023,1613,713,67,0,0,357,0,217,357,867,219,0,0,0,0,1613,5,592,0,False,132,128,True,False,True,False
+20,Gipuzkoa,Basque Country,2024,1438,593,51,0,0,355,0,211,355,823,212,0,0,0,0,1438,9,20,463,False,117,113,True,False,True,False
+20,Gipuzkoa,Basque Country,2025,1263,427,44,0,0,302,0,193,302,785,195,0,0,0,0,1263,9,180,0,False,104,100,True,False,True,False
+21,Huelva,Andalusia,2016,644,196,1,0,0,344,129,4,340,409,8,0,0,0,0,644,1,10,301,False,64,61,False,False,False,False
+21,Huelva,Andalusia,2017,763,308,17,0,0,356,128,11,345,448,41,1,0,0,0,763,2,64,0,False,100,94,False,False,False,False
+21,Huelva,Andalusia,2018,718,286,20,0,0,342,119,12,330,423,30,3,0,0,0,718,11,25,0,False,108,103,False,False,False,False
+21,Huelva,Andalusia,2019,752,280,38,0,0,341,122,6,335,459,32,0,0,0,0,752,1,10,0,False,82,82,False,False,False,False
+21,Huelva,Andalusia,2020,509,154,16,0,0,269,89,11,258,349,34,2,0,0,0,509,4,15,0,False,50,49,False,False,False,False
+21,Huelva,Andalusia,2021,698,263,12,0,0,320,111,5,315,419,36,1,0,0,0,698,2,17,0,False,78,73,False,False,False,False
+21,Huelva,Andalusia,2022,685,236,22,0,0,334,131,1,333,431,25,0,0,0,0,685,3,19,0,False,74,69,False,False,False,False
+21,Huelva,Andalusia,2023,756,322,31,0,0,319,109,10,309,410,35,2,0,0,0,756,5,50,1,False,83,81,False,False,False,False
+21,Huelva,Andalusia,2024,743,278,22,0,2,338,117,6,332,441,23,3,0,0,0,743,2,27,2,False,77,72,False,False,False,False
+21,Huelva,Andalusia,2025,637,199,24,0,0,326,125,9,317,423,27,2,0,0,0,637,1,23,0,False,65,63,False,False,False,False
+22,Huesca,Aragon,2016,463,173,11,0,0,248,138,2,246,259,4,0,0,0,0,463,2,13,164,False,76,67,False,False,False,False
+22,Huesca,Aragon,2017,498,164,4,0,0,285,154,1,284,298,3,0,0,0,0,498,2,10,0,False,57,51,False,False,False,False
+22,Huesca,Aragon,2018,380,117,2,0,0,223,116,3,220,232,4,0,0,0,0,380,4,8,0,False,39,36,False,False,False,False
+22,Huesca,Aragon,2019,441,165,7,0,0,243,129,2,241,250,3,0,0,0,0,441,5,11,0,False,60,53,False,False,False,False
+22,Huesca,Aragon,2020,340,127,6,0,0,171,83,4,167,192,7,0,0,0,0,340,4,15,0,False,38,35,False,False,False,False
+22,Huesca,Aragon,2021,392,132,6,0,0,215,90,3,212,237,9,0,0,0,0,392,3,22,0,False,40,38,False,False,False,False
+22,Huesca,Aragon,2022,435,124,1,0,0,269,136,7,262,290,13,0,0,0,0,435,3,31,0,False,39,38,False,False,False,False
+22,Huesca,Aragon,2023,376,116,2,0,0,222,108,3,219,246,8,0,0,0,0,376,1,19,0,False,33,32,False,False,False,False
+22,Huesca,Aragon,2024,437,140,1,0,0,249,128,4,245,266,14,0,0,0,0,437,2,22,0,False,50,46,False,False,False,False
+22,Huesca,Aragon,2025,527,146,16,0,0,316,157,6,310,355,14,1,0,0,8,519,1,13,0,False,61,60,False,False,False,False
+23,Jaén,Andalusia,2016,925,516,10,0,0,322,109,13,309,389,21,1,0,0,0,925,3,22,407,False,108,100,False,False,False,False
+23,Jaén,Andalusia,2017,928,524,6,0,0,318,134,5,313,383,13,0,0,0,0,928,12,22,0,False,109,107,False,False,False,False
+23,Jaén,Andalusia,2018,855,443,11,0,0,334,148,5,329,390,6,0,0,0,0,855,7,24,0,False,98,96,False,False,False,False
+23,Jaén,Andalusia,2019,835,437,5,0,0,321,153,7,314,377,12,1,0,0,0,835,9,39,0,False,102,99,False,False,False,False
+23,Jaén,Andalusia,2020,617,291,6,0,0,250,105,5,245,308,8,0,0,0,0,617,9,29,1,False,66,64,False,False,False,False
+23,Jaén,Andalusia,2021,658,348,3,0,0,237,98,4,233,294,7,0,0,0,0,658,3,61,0,False,97,90,False,False,False,False
+23,Jaén,Andalusia,2022,796,452,9,0,0,252,119,6,246,322,18,2,0,0,0,796,2,43,0,False,96,92,False,False,False,False
+23,Jaén,Andalusia,2023,878,550,11,0,0,258,79,17,241,310,19,1,0,0,0,878,5,70,4,False,110,103,False,False,False,False
+23,Jaén,Andalusia,2024,959,605,12,0,2,268,104,13,255,337,22,2,0,0,0,959,3,59,2,False,125,122,False,False,False,False
+23,Jaén,Andalusia,2025,1009,681,20,0,0,260,103,14,246,312,25,0,0,0,68,941,8,55,0,False,140,132,False,False,False,False
+24,León,Castile and León,2016,899,394,13,0,0,189,173,8,181,466,14,0,0,0,0,899,2,18,355,False,209,204,False,False,False,False
+24,León,Castile and León,2017,859,339,6,0,0,198,183,5,193,490,8,0,0,0,0,859,1,18,0,False,188,180,False,False,False,False
+24,León,Castile and León,2018,819,323,7,0,0,192,174,6,186,443,7,0,0,0,0,819,6,14,0,False,206,195,False,False,False,False
+24,León,Castile and León,2019,745,265,3,0,0,185,170,2,183,443,5,1,0,0,0,745,2,18,0,False,154,153,False,False,False,False
+24,León,Castile and León,2020,471,174,3,0,0,115,105,5,110,270,8,0,0,0,0,471,1,10,0,False,104,102,False,False,False,False
+24,León,Castile and León,2021,496,207,11,0,0,107,100,0,107,263,3,0,0,0,0,496,3,7,0,False,112,110,False,False,False,False
+24,León,Castile and León,2022,477,180,3,0,0,120,109,7,113,273,9,0,0,0,0,477,4,15,0,False,120,117,False,False,False,False
+24,León,Castile and León,2023,545,166,5,0,0,135,127,1,134,348,3,1,0,0,0,545,3,14,0,False,84,80,False,False,False,False
+24,León,Castile and León,2024,403,100,4,0,1,111,103,1,110,283,2,0,0,0,0,403,6,14,2,False,65,60,False,False,False,False
+24,León,Castile and León,2025,343,107,2,0,0,91,85,4,87,225,9,3,0,0,3,340,0,15,0,False,63,60,False,False,False,False
+25,Lleida,Catalonia,2016,1316,395,0,0,0,280,228,52,280,747,453,0,0,0,0,1316,2,1240,0,False,132,127,True,False,False,False
+25,Lleida,Catalonia,2017,1391,386,0,0,0,316,263,53,316,805,485,0,0,0,0,1391,2,1313,0,False,117,112,True,False,False,False
+25,Lleida,Catalonia,2018,1431,401,0,0,0,304,255,49,304,803,483,0,0,0,0,1431,1,1357,0,False,127,125,True,False,False,False
+25,Lleida,Catalonia,2019,1352,405,0,0,0,303,255,47,303,772,460,0,0,0,0,1352,2,1291,0,False,125,123,True,False,False,False
+25,Lleida,Catalonia,2020,995,303,0,0,0,173,154,19,173,499,313,0,0,0,0,995,1,955,0,False,99,97,True,False,False,False
+25,Lleida,Catalonia,2021,1140,352,0,0,307,213,172,41,213,575,354,0,0,0,0,1140,369,0,712,True,107,0,True,False,False,True
+25,Lleida,Catalonia,2022,1341,487,0,0,0,241,199,42,241,658,402,0,0,0,0,1341,4,1282,0,False,123,121,True,False,False,False
+25,Lleida,Catalonia,2023,1409,462,0,0,0,252,200,52,252,713,452,0,0,0,0,1409,498,0,853,True,130,128,True,False,False,False
+25,Lleida,Catalonia,2024,1542,522,522,522,0,269,222,45,269,794,516,0,0,0,0,1542,506,0,976,True,144,142,True,True,False,False
+25,Lleida,Catalonia,2025,1537,471,5,0,0,285,29,255,285,793,722,0,0,0,0,1537,500,0,973,True,138,130,True,False,True,False
+26,"Rioja, La",La Rioja,2016,712,415,2,0,0,120,113,7,113,240,10,1,0,0,0,712,3,11,317,False,144,139,False,False,False,False
+26,"Rioja, La",La Rioja,2017,709,418,8,0,0,119,108,11,108,228,11,0,0,0,0,709,6,14,0,False,147,146,False,False,False,False
+26,"Rioja, La",La Rioja,2018,602,375,3,0,0,85,83,2,83,185,2,0,0,0,0,602,4,16,0,False,130,122,False,False,False,False
+26,"Rioja, La",La Rioja,2019,594,359,2,0,0,92,87,5,87,182,6,0,0,0,0,594,6,8,0,False,111,111,False,False,False,False
+26,"Rioja, La",La Rioja,2020,461,236,5,0,0,87,80,7,80,200,7,1,0,0,0,461,3,10,0,False,68,67,False,False,False,False
+26,"Rioja, La",La Rioja,2021,569,331,6,0,0,93,92,1,92,188,3,0,0,0,0,569,2,9,0,False,100,97,False,False,False,False
+26,"Rioja, La",La Rioja,2022,654,384,10,0,0,100,96,4,96,235,4,0,0,0,0,654,3,22,0,False,106,106,False,False,False,False
+26,"Rioja, La",La Rioja,2023,686,436,7,0,0,97,90,7,90,212,14,0,0,0,0,686,5,17,1,False,145,142,False,False,False,False
+26,"Rioja, La",La Rioja,2024,669,446,10,0,0,90,88,2,88,186,3,0,0,0,0,669,4,30,0,False,141,136,False,False,False,False
+26,"Rioja, La",La Rioja,2025,718,454,17,0,0,104,102,2,102,224,6,0,0,0,0,718,2,32,0,False,131,129,False,False,False,False
+27,Lugo,Galicia,2016,611,234,10,0,0,127,118,9,118,334,20,2,0,0,0,611,4,17,185,False,96,93,False,False,False,False
+27,Lugo,Galicia,2017,547,199,14,0,0,130,129,1,129,312,10,0,0,0,0,547,4,19,0,False,92,88,False,False,False,False
+27,Lugo,Galicia,2018,532,172,8,0,0,125,121,4,121,312,8,0,0,0,0,532,1,15,0,False,97,89,False,False,False,False
+27,Lugo,Galicia,2019,453,126,7,0,0,104,103,1,103,307,11,0,0,0,0,453,3,14,0,False,60,57,False,False,False,False
+27,Lugo,Galicia,2020,381,98,6,0,0,97,94,3,94,257,9,0,0,0,0,381,4,21,0,False,45,44,False,False,False,False
+27,Lugo,Galicia,2021,412,140,6,0,0,100,100,0,100,247,8,0,0,0,0,412,2,22,0,False,77,75,False,False,False,False
+27,Lugo,Galicia,2022,449,164,6,0,0,103,100,3,100,254,5,0,0,0,0,449,1,12,0,False,72,65,False,False,False,False
+27,Lugo,Galicia,2023,379,166,9,0,0,69,68,1,68,190,6,0,0,0,0,379,0,20,1,False,71,70,False,False,False,False
+27,Lugo,Galicia,2024,391,147,9,0,1,93,91,2,91,222,11,0,0,0,0,391,2,24,1,False,76,72,False,False,False,False
+27,Lugo,Galicia,2025,403,126,14,0,0,102,102,0,102,254,7,0,0,0,0,403,2,25,0,False,56,54,False,False,False,False
+28,Madrid,Madrid,2016,16158,12384,59,0,0,1205,1143,62,1143,3151,67,0,0,0,0,16158,19,255,12784,False,2528,2386,False,False,False,False
+28,Madrid,Madrid,2017,16248,12386,49,0,0,1198,1127,71,1127,3233,77,1,0,0,0,16248,19,255,10407,False,2430,2319,False,False,False,False
+28,Madrid,Madrid,2018,16614,12700,36,0,0,1224,1154,70,1154,3259,79,0,0,0,0,16614,20,244,10678,False,2455,2342,False,False,False,False
+28,Madrid,Madrid,2019,16628,13400,37,0,0,1129,1073,55,1074,3214,91,0,0,0,0,16628,83,1460,0,False,2385,2265,False,False,False,False
+28,Madrid,Madrid,2020,10766,8691,26,0,0,674,648,25,649,2057,33,0,0,0,0,10766,53,899,0,False,1448,1357,False,False,False,False
+28,Madrid,Madrid,2021,13476,10829,55,0,0,796,774,22,774,2604,32,0,0,0,0,13476,37,1055,0,False,1782,1678,False,False,False,False
+28,Madrid,Madrid,2022,15086,12159,63,0,0,994,974,20,974,2898,95,1,0,0,0,15086,57,1043,0,False,2075,1948,False,False,False,False
+28,Madrid,Madrid,2023,14680,11820,81,0,0,961,936,25,936,2830,96,2,0,0,0,14680,39,1152,0,False,2032,1889,False,False,False,False
+28,Madrid,Madrid,2024,14183,11538,41,0,1,938,914,24,914,2619,35,0,0,0,6,14177,47,1343,2,False,1888,1746,False,False,False,False
+28,Madrid,Madrid,2025,14240,11646,32,0,0,936,913,23,913,2572,37,0,0,0,7769,6471,47,1590,0,False,1958,1836,False,False,False,False
+29,Málaga,Andalusia,2016,2215,1347,60,0,0,728,300,69,659,860,75,2,0,0,0,2215,16,88,951,False,270,258,False,False,False,False
+29,Málaga,Andalusia,2017,2035,1249,51,0,0,652,327,9,643,767,21,1,0,0,0,2035,15,125,0,False,290,278,False,False,False,False
+29,Málaga,Andalusia,2018,4265,3431,70,0,0,697,328,9,688,820,10,0,0,0,0,4265,22,552,0,False,472,445,False,False,False,False
+29,Málaga,Andalusia,2019,5006,4073,96,0,0,792,353,15,777,917,19,0,0,0,0,5006,35,314,0,False,594,546,False,False,False,False
+29,Málaga,Andalusia,2020,3544,2886,48,0,0,520,227,13,507,631,16,0,0,0,0,3544,50,157,0,False,416,387,False,False,False,False
+29,Málaga,Andalusia,2021,4475,3502,47,0,0,789,390,6,783,940,8,0,0,0,0,4475,42,121,0,False,479,449,False,False,False,False
+29,Málaga,Andalusia,2022,4961,4025,44,0,0,771,344,35,736,913,41,0,0,0,0,4961,61,86,0,False,515,488,False,False,False,False
+29,Málaga,Andalusia,2023,5006,4040,47,0,0,802,363,50,752,938,56,1,0,0,0,5006,46,100,4,False,542,506,False,False,False,False
+29,Málaga,Andalusia,2024,5185,4178,50,0,1,818,391,42,776,973,52,0,0,0,5,5180,56,116,1,False,538,504,False,False,False,False
+29,Málaga,Andalusia,2025,5413,4334,46,0,0,873,411,94,779,1046,111,1,0,0,2693,2720,32,115,0,False,524,491,False,False,False,False
+30,Murcia,Murcia,2016,2304,1928,413,0,0,111,84,27,84,340,33,1,0,0,0,2304,8,26,892,False,303,289,False,False,False,False
+30,Murcia,Murcia,2017,2480,1986,30,0,0,156,119,37,119,453,45,2,0,0,0,2480,15,55,0,False,290,274,False,False,False,False
+30,Murcia,Murcia,2018,2518,1958,14,0,0,209,169,40,169,503,48,3,0,0,0,2518,9,40,0,False,298,277,False,False,False,False
+30,Murcia,Murcia,2019,2682,2088,10,0,0,196,153,41,155,535,52,0,0,0,0,2682,7,38,0,False,301,288,False,False,False,False
+30,Murcia,Murcia,2020,2048,1538,8,0,0,149,117,32,117,454,39,2,0,0,0,2048,8,39,0,False,182,168,False,False,False,False
+30,Murcia,Murcia,2021,2523,1998,5,0,0,148,116,32,116,447,39,0,0,0,0,2523,10,38,0,False,237,228,False,False,False,False
+30,Murcia,Murcia,2022,3136,2536,15,0,0,212,169,43,169,543,47,3,0,0,0,3136,10,75,0,False,350,341,False,False,False,False
+30,Murcia,Murcia,2023,3464,2790,9,0,0,244,203,41,203,589,47,2,0,0,0,3464,14,116,1,False,409,393,False,False,False,False
+30,Murcia,Murcia,2024,3922,3144,11,0,0,287,250,37,250,703,40,2,0,0,17,3905,16,143,0,False,397,380,False,False,False,False
+30,Murcia,Murcia,2025,4176,3327,12,0,0,330,254,76,254,781,93,0,0,0,2269,1907,16,142,0,False,402,388,False,False,False,False
+31,Navarra,Navarre,2016,731,476,13,0,0,98,5,1,97,245,1,1,0,0,0,731,2,42,298,False,166,163,False,False,False,False
+31,Navarra,Navarre,2017,872,591,17,0,0,102,7,0,102,277,0,0,0,0,0,872,5,40,0,False,181,171,False,False,False,False
+31,Navarra,Navarre,2018,825,550,9,0,0,108,0,1,107,269,2,1,0,0,0,825,9,36,0,False,175,168,False,False,False,False
+31,Navarra,Navarre,2019,789,536,9,0,0,111,1,8,103,250,15,3,0,0,0,789,3,49,0,False,164,151,False,False,False,False
+31,Navarra,Navarre,2020,576,379,13,0,0,81,5,0,81,190,0,0,0,0,0,576,3,55,0,False,104,95,False,False,False,False
+31,Navarra,Navarre,2021,880,632,8,0,0,84,3,0,84,242,0,0,0,0,0,880,6,46,0,False,127,115,False,False,False,False
+31,Navarra,Navarre,2022,788,513,3,0,0,92,1,0,92,267,0,0,0,0,0,788,7,39,0,False,140,131,False,False,False,False
+31,Navarra,Navarre,2023,704,440,4,0,0,93,1,4,89,255,8,0,0,0,0,704,6,50,2,False,153,144,False,False,False,False
+31,Navarra,Navarre,2024,842,595,12,0,0,98,2,0,98,240,1,1,0,0,0,842,2,23,0,False,155,136,False,False,False,False
+31,Navarra,Navarre,2025,830,601,8,0,0,87,2,1,86,223,1,0,0,0,345,485,2,55,0,False,147,143,False,False,False,False
+32,Ourense,Galicia,2016,422,181,1,0,0,83,77,6,77,217,16,0,0,0,0,422,2,4,116,False,85,80,False,False,False,False
+32,Ourense,Galicia,2017,446,205,1,0,0,90,88,2,88,219,19,1,0,0,0,446,6,4,0,False,90,87,False,False,False,False
+32,Ourense,Galicia,2018,402,147,1,0,0,83,80,3,80,234,12,1,0,0,0,402,1,4,0,False,83,79,False,False,False,False
+32,Ourense,Galicia,2019,390,159,3,0,0,83,82,1,82,215,18,1,0,0,0,390,4,6,0,False,77,73,False,False,False,False
+32,Ourense,Galicia,2020,352,129,0,0,0,64,56,5,59,203,27,0,0,0,0,352,5,8,0,False,55,52,False,False,False,False
+32,Ourense,Galicia,2021,386,157,2,0,0,68,59,9,59,219,26,2,0,0,0,386,7,13,0,False,55,54,False,False,False,False
+32,Ourense,Galicia,2022,433,176,4,0,0,67,62,5,62,241,24,6,0,0,0,433,4,7,0,False,72,66,False,False,False,False
+32,Ourense,Galicia,2023,407,177,6,0,0,62,55,7,55,215,23,0,0,0,0,407,4,10,0,False,75,72,False,False,False,False
+32,Ourense,Galicia,2024,397,150,3,0,0,91,80,11,80,238,31,0,0,0,0,397,3,2,0,False,70,68,False,False,False,False
+32,Ourense,Galicia,2025,441,127,5,0,0,84,81,3,81,300,47,3,0,0,0,441,7,9,0,False,61,55,False,False,False,False
+33,Asturias,Asturias,2016,2224,1283,73,0,0,326,310,16,310,811,31,0,0,0,0,2224,7,41,961,False,381,372,False,False,False,False
+33,Asturias,Asturias,2017,2312,1257,25,0,0,348,337,11,337,902,17,0,0,0,0,2312,15,75,0,False,373,361,False,False,False,False
+33,Asturias,Asturias,2018,2068,1111,31,0,0,344,324,20,324,807,24,0,0,0,0,2068,19,55,0,False,344,335,False,False,False,False
+33,Asturias,Asturias,2019,1981,1042,19,0,0,333,317,16,317,828,27,0,0,0,0,1981,15,65,0,False,335,329,False,False,False,False
+33,Asturias,Asturias,2020,1552,782,18,0,0,239,233,6,233,637,9,1,0,0,0,1552,9,79,0,False,212,203,False,False,False,False
+33,Asturias,Asturias,2021,1831,992,20,0,1,271,264,7,264,713,10,0,0,0,0,1831,8,78,0,False,275,255,False,False,False,False
+33,Asturias,Asturias,2022,1762,968,19,0,0,274,270,4,270,687,9,0,0,0,0,1762,14,71,0,False,277,267,False,False,False,False
+33,Asturias,Asturias,2023,1842,997,16,0,0,280,272,8,272,731,17,0,0,0,0,1842,12,103,0,False,314,306,False,False,False,False
+33,Asturias,Asturias,2024,1945,1091,29,0,0,279,271,8,271,736,10,0,0,0,0,1945,9,148,1,False,337,330,False,False,False,False
+33,Asturias,Asturias,2025,2213,1211,39,0,0,347,330,17,330,864,18,0,0,0,465,1748,8,179,0,False,334,323,False,False,False,False
+34,Palencia,Castile and León,2016,250,103,2,0,0,40,30,1,39,137,1,0,0,0,0,250,3,5,93,False,51,51,False,False,False,False
+34,Palencia,Castile and León,2017,239,93,2,0,0,49,41,2,47,141,3,0,0,0,0,239,2,2,0,False,35,35,False,False,False,False
+34,Palencia,Castile and León,2018,185,55,2,0,0,48,41,0,48,123,3,0,0,0,0,185,1,2,0,False,20,20,False,False,False,False
+34,Palencia,Castile and León,2019,163,58,1,0,0,42,31,2,40,99,2,1,0,0,0,163,2,5,0,False,35,35,False,False,False,False
+34,Palencia,Castile and León,2020,121,37,0,0,0,24,23,0,24,80,0,0,0,0,0,121,1,5,0,False,18,16,False,False,False,False
+34,Palencia,Castile and León,2021,151,44,1,0,0,33,29,0,33,99,0,0,0,0,0,151,1,3,0,False,24,23,False,False,False,False
+34,Palencia,Castile and León,2022,196,67,1,0,0,43,33,1,42,123,1,0,0,0,0,196,0,3,0,False,28,27,False,False,False,False
+34,Palencia,Castile and León,2023,212,62,2,0,0,61,45,1,60,142,1,0,0,0,0,212,0,4,0,False,24,23,False,False,False,False
+34,Palencia,Castile and León,2024,151,28,0,0,0,36,31,0,36,117,1,0,0,0,0,151,0,11,0,False,14,13,False,False,False,False
+34,Palencia,Castile and León,2025,211,64,5,0,0,62,54,1,61,141,1,0,0,0,1,210,1,12,0,False,26,22,False,False,False,False
+35,"Palmas, Las",Canary Islands,2016,1314,620,16,0,0,0,0,0,0,667,8,0,0,0,0,0,3,38,573,False,152,145,False,False,False,False
+35,"Palmas, Las",Canary Islands,2017,1302,505,9,0,0,0,0,0,0,767,8,0,0,0,0,0,6,42,0,False,131,126,False,False,False,False
+35,"Palmas, Las",Canary Islands,2018,1272,471,24,0,0,0,0,0,0,767,15,0,0,0,2,16,4,39,0,False,131,120,False,False,False,False
+35,"Palmas, Las",Canary Islands,2019,2158,1277,76,0,0,0,0,0,0,804,25,0,0,0,27,50,17,167,1,False,245,235,False,False,False,False
+35,"Palmas, Las",Canary Islands,2020,1790,1119,86,0,0,0,0,0,0,619,8,0,0,0,55,66,11,213,0,False,193,186,False,False,False,False
+35,"Palmas, Las",Canary Islands,2021,1971,1193,47,0,0,0,0,0,0,659,26,1,0,0,191,288,5,336,0,False,217,208,False,False,False,False
+35,"Palmas, Las",Canary Islands,2022,2068,1175,52,0,0,0,0,0,0,833,15,1,0,0,265,330,4,475,0,False,223,213,False,False,False,False
+35,"Palmas, Las",Canary Islands,2023,2189,1213,45,0,0,0,0,0,0,941,24,2,0,0,302,381,2,465,0,False,236,231,False,False,False,False
+35,"Palmas, Las",Canary Islands,2024,1920,957,58,0,2,0,0,0,0,931,1,0,0,0,317,412,4,236,3,False,204,196,False,False,False,False
+35,"Palmas, Las",Canary Islands,2025,1830,798,29,0,0,0,0,0,0,981,40,2,0,0,72,172,5,104,0,False,203,190,False,False,False,False
+36,Pontevedra,Galicia,2016,1726,502,24,0,0,383,369,14,369,1087,29,0,0,0,0,1726,13,32,652,False,199,193,False,False,False,False
+36,Pontevedra,Galicia,2017,1760,459,23,0,0,457,440,17,440,1157,30,0,0,0,0,1760,15,24,0,False,203,193,False,False,False,False
+36,Pontevedra,Galicia,2018,1694,388,11,0,0,452,440,12,440,1187,26,0,0,0,0,1694,15,27,0,False,165,155,False,False,False,False
+36,Pontevedra,Galicia,2019,1868,699,22,0,0,427,420,7,420,1052,23,1,0,0,0,1868,15,36,0,False,233,224,False,False,False,False
+36,Pontevedra,Galicia,2020,1491,634,16,0,0,270,264,6,264,781,22,0,0,0,0,1491,13,38,0,False,164,161,False,False,False,False
+36,Pontevedra,Galicia,2021,1664,757,30,0,0,289,283,6,283,803,23,1,0,0,0,1664,10,63,0,False,201,190,False,False,False,False
+36,Pontevedra,Galicia,2022,1957,1011,32,0,0,335,330,5,330,841,15,0,0,0,0,1957,7,44,0,False,224,217,False,False,False,False
+36,Pontevedra,Galicia,2023,1929,883,27,0,0,337,333,4,333,920,18,0,0,0,0,1929,9,57,0,False,237,230,False,False,False,False
+36,Pontevedra,Galicia,2024,1737,662,21,0,0,326,320,6,320,931,15,0,0,0,0,1737,11,57,1,False,196,191,False,False,False,False
+36,Pontevedra,Galicia,2025,1594,586,19,0,0,324,317,7,317,884,25,1,0,0,116,1478,14,69,0,False,206,197,False,False,False,False
+37,Salamanca,Castile and León,2016,662,388,8,0,0,122,115,7,115,264,9,0,0,0,0,662,5,6,259,False,125,122,False,False,False,False
+37,Salamanca,Castile and León,2017,500,250,3,0,0,84,77,7,77,239,18,0,0,0,0,500,5,11,0,False,68,65,False,False,False,False
+37,Salamanca,Castile and León,2018,500,194,4,0,0,123,110,13,110,297,26,0,0,0,0,500,6,5,0,False,70,65,False,False,False,False
+37,Salamanca,Castile and León,2019,388,121,2,0,0,119,110,9,110,259,10,0,0,0,0,388,0,19,0,False,45,45,False,False,False,False
+37,Salamanca,Castile and León,2020,266,62,1,0,0,69,61,8,61,195,13,0,0,0,0,266,2,13,0,False,21,21,False,False,False,False
+37,Salamanca,Castile and León,2021,415,201,5,0,0,74,71,3,71,200,10,0,0,0,0,415,5,5,0,False,56,50,False,False,False,False
+37,Salamanca,Castile and León,2022,546,328,3,0,0,84,80,4,80,207,16,0,0,0,0,546,3,17,0,False,99,95,False,False,False,False
+37,Salamanca,Castile and León,2023,698,454,4,0,0,86,78,8,78,236,26,0,0,0,0,698,6,15,0,False,119,117,False,False,False,False
+37,Salamanca,Castile and León,2024,660,446,12,0,0,75,70,5,70,207,15,2,0,0,0,660,3,14,0,False,106,96,False,False,False,False
+37,Salamanca,Castile and León,2025,754,494,6,0,0,93,87,6,87,254,26,1,0,0,315,439,0,14,0,False,133,121,False,False,False,False
+38,Santa Cruz de Tenerife,Canary Islands,2016,2257,1074,72,0,0,0,0,0,0,1124,0,0,0,0,0,376,12,56,868,False,299,281,False,False,False,False
+38,Santa Cruz de Tenerife,Canary Islands,2017,2216,1046,26,0,0,0,0,0,0,1103,7,0,0,0,0,385,23,58,0,False,303,284,False,False,False,False
+38,Santa Cruz de Tenerife,Canary Islands,2018,2167,988,27,0,0,0,0,0,0,1126,3,0,0,0,2,361,13,55,0,False,278,263,False,False,False,False
+38,Santa Cruz de Tenerife,Canary Islands,2019,2242,1170,14,0,0,0,0,0,0,1048,104,1,0,0,36,732,7,56,315,False,288,281,False,False,False,False
+38,Santa Cruz de Tenerife,Canary Islands,2020,1669,898,14,0,0,0,0,0,0,754,54,0,0,0,40,878,11,89,54,False,197,185,False,False,False,False
+38,Santa Cruz de Tenerife,Canary Islands,2021,1994,1037,16,0,0,0,0,0,0,915,2,0,0,0,43,1183,8,112,0,False,244,234,False,False,False,False
+38,Santa Cruz de Tenerife,Canary Islands,2022,2137,1070,19,0,0,0,0,0,0,1053,2,0,0,0,59,1212,11,129,0,False,241,222,False,False,False,False
+38,Santa Cruz de Tenerife,Canary Islands,2023,2081,1006,15,0,0,0,0,0,0,1062,10,0,0,0,98,1089,12,90,1,False,254,244,False,False,False,False
+38,Santa Cruz de Tenerife,Canary Islands,2024,1937,973,29,0,0,0,0,0,0,958,0,0,0,0,82,1042,14,120,0,False,255,242,False,False,False,False
+38,Santa Cruz de Tenerife,Canary Islands,2025,1868,882,25,0,0,0,0,0,0,978,0,0,0,0,38,206,9,250,0,False,244,238,False,False,False,False
+39,Cantabria,Cantabria,2016,710,133,16,0,0,277,262,15,262,532,15,0,0,0,0,710,4,18,296,False,76,68,False,False,False,False
+39,Cantabria,Cantabria,2017,714,102,5,0,0,312,297,15,297,582,17,1,0,0,0,714,5,16,0,False,60,58,False,False,False,False
+39,Cantabria,Cantabria,2018,628,90,5,0,0,266,257,9,257,509,9,0,0,0,0,628,4,16,0,False,53,51,False,False,False,False
+39,Cantabria,Cantabria,2019,920,283,11,0,0,324,309,15,309,606,18,1,0,0,0,920,7,16,0,False,90,85,False,False,False,False
+39,Cantabria,Cantabria,2020,830,383,15,0,0,200,193,7,193,420,8,0,0,0,0,830,4,38,0,False,101,85,False,False,False,False
+39,Cantabria,Cantabria,2021,974,453,15,0,0,238,233,5,233,480,12,0,0,0,0,974,2,39,0,False,113,103,False,False,False,False
+39,Cantabria,Cantabria,2022,1009,503,29,0,0,234,225,9,225,472,9,0,0,0,0,1009,2,29,0,False,132,123,False,False,False,False
+39,Cantabria,Cantabria,2023,1180,604,32,0,0,262,251,11,251,540,14,0,0,0,0,1180,6,36,0,False,180,172,False,False,False,False
+39,Cantabria,Cantabria,2024,1203,637,30,0,0,269,252,17,252,538,23,0,0,0,0,1203,2,29,0,False,193,170,False,False,False,False
+39,Cantabria,Cantabria,2025,1240,651,36,0,0,277,259,18,259,568,23,0,0,0,362,878,4,45,0,False,167,158,False,False,False,False
+40,Segovia,Castile and León,2016,312,103,8,0,0,66,60,1,65,202,9,0,0,0,0,312,2,9,111,False,44,42,False,False,False,False
+40,Segovia,Castile and León,2017,295,86,5,0,0,75,65,2,73,203,12,0,0,0,0,295,2,11,0,False,40,38,False,False,False,False
+40,Segovia,Castile and León,2018,357,101,6,0,0,108,95,3,105,252,13,0,0,0,0,357,5,12,0,False,49,47,False,False,False,False
+40,Segovia,Castile and León,2019,325,104,4,0,0,86,69,5,81,214,21,0,0,0,0,325,4,9,0,False,56,56,False,False,False,False
+40,Segovia,Castile and León,2020,227,56,2,0,0,54,47,1,53,163,7,1,0,0,0,227,0,7,0,False,23,23,False,False,False,False
+40,Segovia,Castile and León,2021,221,36,3,0,0,65,54,3,62,172,10,0,0,0,0,221,1,9,0,False,21,19,False,False,False,False
+40,Segovia,Castile and León,2022,296,89,10,0,0,86,73,2,84,198,4,0,0,0,0,296,2,11,0,False,29,28,False,False,False,False
+40,Segovia,Castile and León,2023,322,90,11,0,0,96,82,4,92,218,11,0,0,0,0,322,1,15,0,False,34,34,False,False,False,False
+40,Segovia,Castile and León,2024,345,92,6,0,0,102,86,1,101,243,5,0,0,0,0,345,1,16,1,False,36,35,False,False,False,False
+40,Segovia,Castile and León,2025,298,88,5,0,0,85,70,2,83,202,2,0,0,0,0,298,0,15,0,False,22,21,False,False,False,False
+41,Sevilla,Andalusia,2016,5033,3841,47,0,0,896,221,15,881,1156,20,0,0,0,0,5033,11,3000,879,False,751,559,False,False,False,False
+41,Sevilla,Andalusia,2017,4592,3466,44,0,0,802,199,5,797,1082,10,1,0,0,0,4592,14,1897,0,False,630,489,False,False,False,False
+41,Sevilla,Andalusia,2018,4454,3272,39,0,0,865,267,7,858,1142,9,0,0,0,0,4454,20,587,0,False,594,476,False,False,False,False
+41,Sevilla,Andalusia,2019,4589,3408,51,0,0,843,232,4,839,1132,14,0,0,0,0,4589,10,155,0,False,597,439,False,False,False,False
+41,Sevilla,Andalusia,2020,3201,2343,45,0,0,613,164,3,610,811,7,1,0,0,0,3201,13,108,1,False,435,317,False,False,False,False
+41,Sevilla,Andalusia,2021,4073,2960,51,0,0,780,189,5,775,1041,9,0,0,0,0,4073,21,163,0,False,490,347,False,False,False,False
+41,Sevilla,Andalusia,2022,3983,3020,64,0,0,689,189,11,678,935,17,1,0,0,0,3983,15,212,0,False,541,383,False,False,False,False
+41,Sevilla,Andalusia,2023,3864,2757,41,0,0,789,218,27,762,1076,38,3,0,0,0,3864,13,168,0,False,490,380,False,False,False,False
+41,Sevilla,Andalusia,2024,4748,3629,36,0,1,791,230,9,782,1080,14,1,0,0,2,4746,11,208,3,False,668,470,False,False,False,False
+41,Sevilla,Andalusia,2025,4946,3765,31,0,0,860,241,41,819,1144,53,2,0,0,2582,2364,20,201,0,False,660,486,False,False,False,False
+42,Soria,Castile and León,2016,143,37,1,0,0,58,58,0,58,99,0,0,0,0,0,143,0,8,44,False,22,22,False,False,False,False
+42,Soria,Castile and León,2017,113,28,1,0,0,44,44,0,44,79,1,0,0,0,0,113,0,2,0,False,22,22,False,False,False,False
+42,Soria,Castile and León,2018,144,37,0,0,0,50,50,0,50,98,0,0,0,0,0,144,1,6,0,False,30,29,False,False,False,False
+42,Soria,Castile and León,2019,123,29,0,0,0,54,52,2,52,92,2,0,0,0,0,123,0,13,0,False,12,12,False,False,False,False
+42,Soria,Castile and León,2020,105,20,1,0,0,27,26,1,26,78,4,0,0,0,0,105,0,9,0,False,12,12,False,False,False,False
+42,Soria,Castile and León,2021,93,17,1,0,0,33,32,1,32,71,1,0,0,0,0,93,0,10,0,False,7,7,False,False,False,False
+42,Soria,Castile and León,2022,105,18,0,0,0,36,35,1,35,79,1,0,0,0,0,105,0,5,0,False,10,10,False,False,False,False
+42,Soria,Castile and León,2023,144,44,1,0,0,40,39,1,39,92,1,0,0,0,0,144,1,3,0,False,18,18,False,False,False,False
+42,Soria,Castile and León,2024,117,31,1,0,0,35,33,2,33,79,3,0,0,0,0,117,0,11,0,False,12,11,False,False,False,False
+42,Soria,Castile and León,2025,156,41,0,0,0,45,45,0,45,108,2,0,0,0,0,156,0,8,0,False,13,12,False,False,False,False
+43,Tarragona,Catalonia,2016,2066,862,1,0,0,455,426,29,455,1099,553,0,0,0,0,2066,4,1917,0,False,269,259,True,False,False,False
+43,Tarragona,Catalonia,2017,1999,781,0,0,0,444,434,8,444,1087,519,0,0,0,0,1999,3,1864,0,False,234,229,True,False,False,False
+43,Tarragona,Catalonia,2018,2064,804,0,0,0,432,422,9,432,1117,557,0,0,0,0,2064,2,1907,0,False,238,233,True,False,False,False
+43,Tarragona,Catalonia,2019,2113,772,0,0,0,439,432,7,439,1096,527,0,0,0,0,2113,9,1991,0,False,243,234,True,False,False,False
+43,Tarragona,Catalonia,2020,1538,666,0,0,0,277,267,10,277,769,408,0,0,0,0,1538,0,1433,0,False,165,162,True,False,False,False
+43,Tarragona,Catalonia,2021,2045,894,0,0,809,369,347,21,369,934,498,0,0,0,0,2045,869,0,1051,True,225,3,True,False,False,True
+43,Tarragona,Catalonia,2022,2189,901,0,0,0,449,428,21,449,1104,567,0,0,0,0,2189,1,2077,0,False,219,213,True,False,False,False
+43,Tarragona,Catalonia,2023,2289,1045,0,0,0,417,401,16,417,1091,553,0,0,0,0,2289,1033,0,1125,True,220,212,True,False,False,False
+43,Tarragona,Catalonia,2024,2381,989,989,989,0,482,467,15,482,1201,609,0,0,0,0,2381,972,0,1265,True,243,235,True,True,False,False
+43,Tarragona,Catalonia,2025,2291,913,27,0,0,483,35,448,483,1218,1143,0,0,0,0,2291,873,0,1273,True,226,219,True,False,True,False
+44,Teruel,Aragon,2016,182,32,3,0,0,119,68,1,118,130,2,0,0,0,0,182,2,6,46,False,10,10,False,False,False,False
+44,Teruel,Aragon,2017,214,23,2,0,0,148,83,0,148,166,5,0,0,0,0,214,1,8,0,False,15,13,False,False,False,False
+44,Teruel,Aragon,2018,185,22,0,0,0,133,75,0,133,148,0,0,0,0,0,185,0,1,0,False,13,13,False,False,False,False
+44,Teruel,Aragon,2019,185,17,1,0,0,133,66,3,130,145,5,0,0,0,0,185,2,4,0,False,9,7,False,False,False,False
+44,Teruel,Aragon,2020,170,10,0,0,0,116,63,1,115,135,1,0,0,0,0,170,1,4,0,False,7,7,False,False,False,False
+44,Teruel,Aragon,2021,177,12,2,0,0,126,58,4,122,150,10,0,0,0,0,177,0,7,0,False,7,7,False,False,False,False
+44,Teruel,Aragon,2022,227,54,5,0,0,138,72,0,138,158,0,0,0,0,0,227,0,5,0,False,23,22,False,False,False,False
+44,Teruel,Aragon,2023,231,50,6,0,0,139,64,1,138,159,5,0,0,0,0,231,0,4,0,False,19,17,False,False,False,False
+44,Teruel,Aragon,2024,254,46,1,0,0,161,74,2,159,187,9,0,0,0,0,254,0,2,0,False,18,18,False,False,False,False
+44,Teruel,Aragon,2025,255,45,1,0,0,157,76,3,154,191,12,0,0,0,0,255,3,1,0,False,17,17,False,False,False,False
+45,Toledo,Castile-La Mancha,2016,906,255,3,0,0,321,311,10,311,612,14,0,0,0,0,906,6,52,309,False,95,87,False,False,False,False
+45,Toledo,Castile-La Mancha,2017,836,190,8,0,0,322,306,16,306,602,24,0,0,0,0,836,4,25,0,False,68,65,False,False,False,False
+45,Toledo,Castile-La Mancha,2018,709,104,5,0,0,302,287,15,287,572,27,0,0,0,0,709,3,3,0,False,41,40,False,False,False,False
+45,Toledo,Castile-La Mancha,2019,777,173,7,0,0,295,280,15,280,582,52,1,0,0,0,777,4,15,0,False,69,66,False,False,False,False
+45,Toledo,Castile-La Mancha,2020,595,146,1,0,0,178,168,10,168,435,17,0,0,0,0,595,2,18,0,False,44,44,False,False,False,False
+45,Toledo,Castile-La Mancha,2021,681,152,6,0,0,223,215,8,215,491,15,0,0,0,0,681,2,54,0,False,55,54,False,False,False,False
+45,Toledo,Castile-La Mancha,2022,880,266,13,0,0,276,266,10,266,585,14,0,0,0,0,880,1,41,0,False,88,85,False,False,False,False
+45,Toledo,Castile-La Mancha,2023,1003,318,16,0,0,326,317,9,317,659,14,0,0,0,0,1003,2,52,3,False,93,89,False,False,False,False
+45,Toledo,Castile-La Mancha,2024,918,296,9,0,4,269,263,6,263,597,8,0,0,0,0,918,2,31,5,False,82,71,False,False,False,False
+45,Toledo,Castile-La Mancha,2025,822,258,11,0,0,244,236,8,236,538,10,0,0,0,112,710,2,49,0,False,92,82,False,False,False,False
+46,Valencia/València,Valencian Community,2016,4402,2621,32,0,0,475,465,10,465,1594,26,0,0,0,0,4402,11,220,1642,False,529,516,False,False,False,False
+46,Valencia/València,Valencian Community,2017,4278,2592,94,0,0,476,457,19,457,1526,47,1,0,0,0,4278,10,266,0,False,532,519,False,False,False,False
+46,Valencia/València,Valencian Community,2018,4280,2494,29,0,0,499,482,17,482,1629,38,0,0,0,0,4280,18,131,0,False,512,493,False,False,False,False
+46,Valencia/València,Valencian Community,2019,4404,2625,29,0,0,485,467,18,467,1610,40,1,0,0,0,4404,17,254,0,False,493,459,False,False,False,False
+46,Valencia/València,Valencian Community,2020,3114,1856,47,0,0,323,316,7,316,1126,20,0,0,0,0,3114,5,165,0,False,308,282,False,False,False,False
+46,Valencia/València,Valencian Community,2021,4312,2736,163,0,0,422,414,8,414,1421,29,0,0,0,0,4312,13,242,1,False,483,442,False,False,False,False
+46,Valencia/València,Valencian Community,2022,4771,3404,38,0,0,396,386,10,386,1254,25,0,0,0,0,4771,15,192,0,False,593,532,False,False,False,False
+46,Valencia/València,Valencian Community,2023,5237,3768,28,0,0,406,398,8,398,1371,33,0,0,0,0,5237,12,260,3,False,710,628,False,False,False,False
+46,Valencia/València,Valencian Community,2024,5779,4242,47,0,1,431,423,8,423,1438,17,1,0,0,32,5747,19,282,2,False,700,633,False,False,False,False
+46,Valencia/València,Valencian Community,2025,6443,4850,41,0,0,467,456,11,456,1477,22,1,0,0,3401,3042,23,391,0,False,750,715,False,False,False,False
+47,Valladolid,Castile and León,2016,904,565,10,0,0,166,144,7,159,316,10,0,0,0,0,904,8,11,367,False,138,135,False,False,False,False
+47,Valladolid,Castile and León,2017,932,558,21,0,0,184,163,10,174,355,10,0,0,0,0,932,5,9,0,False,119,113,False,False,False,False
+47,Valladolid,Castile and León,2018,887,534,30,0,0,196,181,4,192,332,7,0,0,0,0,887,4,8,0,False,116,114,False,False,False,False
+47,Valladolid,Castile and León,2019,895,511,20,0,0,182,155,8,174,370,12,0,0,0,0,895,2,12,0,False,120,118,False,False,False,False
+47,Valladolid,Castile and León,2020,616,380,14,0,0,103,92,3,100,213,4,0,0,0,0,616,5,9,0,False,76,75,False,False,False,False
+47,Valladolid,Castile and León,2021,813,487,40,0,0,150,137,2,148,306,2,0,0,0,0,813,3,11,0,False,76,73,False,False,False,False
+47,Valladolid,Castile and León,2022,790,511,41,0,0,128,116,3,125,266,5,0,0,0,0,790,5,18,0,False,113,108,False,False,False,False
+47,Valladolid,Castile and León,2023,903,585,28,0,0,148,129,2,146,303,4,0,0,0,0,903,9,23,0,False,94,91,False,False,False,False
+47,Valladolid,Castile and León,2024,889,554,24,0,0,155,130,7,148,314,13,0,0,0,0,889,7,24,0,False,103,101,False,False,False,False
+47,Valladolid,Castile and León,2025,789,452,35,0,0,164,150,2,162,317,6,0,0,0,0,789,4,62,0,False,78,73,False,False,False,False
+48,Bizkaia,Basque Country,2016,1923,954,168,0,0,384,15,107,384,933,107,0,0,0,0,1923,40,788,0,False,230,225,True,False,False,False
+48,Bizkaia,Basque Country,2017,2002,1041,87,0,0,410,28,49,410,938,93,0,0,0,0,2002,12,840,0,False,128,124,True,False,False,False
+48,Bizkaia,Basque Country,2018,1924,932,89,0,0,405,14,65,405,949,106,0,0,0,0,1924,13,733,0,False,104,102,True,False,False,False
+48,Bizkaia,Basque Country,2019,2024,1049,104,0,0,406,32,71,406,950,118,0,0,0,0,2024,12,811,0,False,116,104,True,False,False,False
+48,Bizkaia,Basque Country,2020,1408,662,91,0,0,281,0,68,281,709,111,0,0,0,0,1408,4,495,0,False,75,74,True,False,False,False
+48,Bizkaia,Basque Country,2021,1862,924,217,0,0,328,0,159,328,806,161,0,0,0,0,1862,9,408,0,False,46,44,True,False,False,False
+48,Bizkaia,Basque Country,2022,1883,957,191,0,0,363,0,192,363,809,194,0,0,0,0,1883,8,391,0,False,232,219,True,False,True,False
+48,Bizkaia,Basque Country,2023,1965,925,180,0,0,410,0,221,410,911,224,0,0,0,0,1965,6,407,0,False,202,195,True,False,True,False
+48,Bizkaia,Basque Country,2024,1849,883,197,0,0,356,0,189,356,859,190,0,0,0,0,1849,10,430,0,False,244,235,True,False,True,False
+48,Bizkaia,Basque Country,2025,1752,804,173,0,0,400,0,210,400,875,212,0,0,0,0,1752,9,341,0,False,209,199,True,False,True,False
+49,Zamora,Castile and León,2016,124,10,1,0,0,65,62,3,62,107,5,2,0,0,0,124,1,0,28,False,12,11,False,False,False,False
+49,Zamora,Castile and León,2017,215,69,2,0,0,79,76,3,76,134,3,0,0,0,0,215,2,5,0,False,52,52,False,False,False,False
+49,Zamora,Castile and León,2018,241,87,4,0,0,82,76,6,76,142,7,0,0,0,0,241,4,4,0,False,44,43,False,False,False,False
+49,Zamora,Castile and León,2019,206,71,2,0,0,77,73,4,73,127,4,0,0,0,0,206,1,11,0,False,34,33,False,False,False,False
+49,Zamora,Castile and León,2020,179,80,1,0,0,51,51,0,51,87,0,0,0,0,0,179,1,5,0,False,28,28,False,False,False,False
+49,Zamora,Castile and León,2021,219,81,3,0,0,65,64,1,64,123,1,0,0,0,0,219,3,3,0,False,22,21,False,False,False,False
+49,Zamora,Castile and León,2022,202,72,4,0,0,68,67,1,67,120,1,1,0,0,0,202,2,4,0,False,34,33,False,False,False,False
+49,Zamora,Castile and León,2023,196,60,1,0,0,66,65,1,65,128,2,1,0,0,0,196,0,4,0,False,21,21,False,False,False,False
+49,Zamora,Castile and León,2024,227,81,1,0,0,74,73,1,73,134,1,0,0,0,0,227,1,5,0,False,29,28,False,False,False,False
+49,Zamora,Castile and León,2025,208,90,1,0,0,56,56,0,56,109,0,0,0,0,62,146,0,4,0,False,36,35,False,False,False,False
+50,Zaragoza,Aragon,2016,1529,917,22,0,0,510,307,29,481,580,32,0,0,0,0,1529,6,49,656,False,221,216,False,False,False,False
+50,Zaragoza,Aragon,2017,1694,974,25,0,0,618,433,29,589,691,37,1,0,0,0,1694,7,64,0,False,278,275,False,False,False,False
+50,Zaragoza,Aragon,2018,1585,948,22,0,0,541,354,31,510,601,36,1,0,0,0,1585,16,27,0,False,264,263,False,False,False,False
+50,Zaragoza,Aragon,2019,1609,1010,21,0,0,507,332,24,483,575,29,1,0,0,0,1609,3,45,0,False,264,259,False,False,False,False
+50,Zaragoza,Aragon,2020,1169,738,21,0,0,367,251,9,358,409,17,0,0,0,0,1169,3,128,0,False,170,163,False,False,False,False
+50,Zaragoza,Aragon,2021,1546,973,11,0,0,474,324,12,462,536,16,0,0,0,0,1546,1,64,0,False,195,188,False,False,False,False
+50,Zaragoza,Aragon,2022,1589,1093,25,0,0,409,286,9,400,471,9,0,0,0,0,1589,9,81,0,False,215,209,False,False,False,False
+50,Zaragoza,Aragon,2023,1578,1017,22,0,0,453,302,20,433,535,23,1,0,0,0,1578,6,95,0,False,251,239,False,False,False,False
+50,Zaragoza,Aragon,2024,1599,1049,23,0,0,464,298,13,451,529,15,1,0,0,0,1599,7,144,0,False,248,238,False,False,False,False
+50,Zaragoza,Aragon,2025,1663,1015,23,0,0,545,347,19,526,627,20,1,0,0,0,1663,6,186,0,False,247,242,False,False,False,False
+51,Ceuta,Ceuta,2016,297,256,5,0,0,41,40,1,40,41,1,0,0,0,0,297,0,13,149,False,58,57,False,False,False,False
+51,Ceuta,Ceuta,2017,409,366,18,0,0,43,42,1,42,43,1,0,0,0,0,409,0,47,0,False,75,73,False,False,False,False
+51,Ceuta,Ceuta,2018,406,365,8,0,0,41,41,0,41,41,0,0,0,0,0,406,3,50,0,False,80,77,False,False,False,False
+51,Ceuta,Ceuta,2019,309,280,1,0,0,29,27,2,27,29,2,0,0,0,0,309,1,18,0,False,56,55,False,False,False,False
+51,Ceuta,Ceuta,2020,172,165,2,0,0,7,7,0,7,7,0,0,0,0,0,172,2,15,0,False,31,29,False,False,False,False
+51,Ceuta,Ceuta,2021,244,232,1,0,0,12,11,1,11,12,1,0,0,0,0,244,0,40,0,False,46,43,False,False,False,False
+51,Ceuta,Ceuta,2022,257,240,1,0,0,17,15,2,15,17,2,0,0,0,0,257,0,47,0,False,51,50,False,False,False,False
+51,Ceuta,Ceuta,2023,322,281,4,0,0,40,40,0,40,40,0,0,0,0,0,322,0,79,0,False,46,45,False,False,False,False
+51,Ceuta,Ceuta,2024,300,287,1,0,0,13,13,0,13,13,0,0,0,0,0,300,0,21,0,False,47,47,False,False,False,False
+51,Ceuta,Ceuta,2025,266,255,2,0,0,9,9,0,9,9,0,0,0,0,0,266,1,22,0,False,45,45,False,False,False,False
+52,Melilla,Melilla,2016,562,562,6,0,0,0,0,0,0,0,0,0,0,0,0,562,2,9,229,False,156,154,False,False,False,False
+52,Melilla,Melilla,2017,466,466,7,0,0,0,0,0,0,0,0,0,0,0,0,466,6,20,0,False,124,124,False,False,False,False
+52,Melilla,Melilla,2018,350,350,6,0,0,0,0,0,0,0,0,0,0,0,0,350,4,19,0,False,137,135,False,False,False,False
+52,Melilla,Melilla,2019,376,376,8,0,0,0,0,0,0,0,0,0,0,0,0,376,1,18,0,False,109,108,False,False,False,False
+52,Melilla,Melilla,2020,242,242,7,0,0,0,0,0,0,0,0,0,0,0,0,242,0,11,0,False,68,65,False,False,False,False
+52,Melilla,Melilla,2021,339,339,12,0,0,0,0,0,0,0,0,0,0,0,0,339,1,3,0,False,83,77,False,False,False,False
+52,Melilla,Melilla,2022,300,300,6,0,0,0,0,0,0,0,0,0,0,0,0,300,2,22,0,False,71,68,False,False,False,False
+52,Melilla,Melilla,2023,437,437,6,0,0,0,0,0,0,0,0,0,0,0,0,437,1,22,0,False,94,90,False,False,False,False
+52,Melilla,Melilla,2024,413,412,6,0,0,0,0,0,0,1,1,0,0,0,0,413,0,19,0,False,73,68,False,False,False,False
+52,Melilla,Melilla,2025,400,400,10,0,0,0,0,0,0,0,0,0,0,0,7,393,2,28,0,False,59,58,False,False,False,False

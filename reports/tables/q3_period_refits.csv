@@ -1,41 +1,391 @@
-outcome,period,first_year,last_year,scope,predictor,predictor_label,level,n,n_level,share_at_level,share_at_level_inside,odds_ratio,or_low,or_high
-fatal,before,2016,2022,all provinces,junction,Junction,at a junction,671711,261015,0.388582,0.395886,0.685443,0.649672,0.723184
-fatal,before,2016,2022,all provinces,surface,Road surface,wet,671711,75388,0.112233,0.0920117,0.613346,0.507672,0.741016
-fatal,before,2016,2022,all provinces,weather,Weather,rain,671711,50545,0.0752481,0.0720658,0.906315,0.749515,1.09592
-fatal,before,2016,2022,all provinces,crash_type,Crash type,head-on collision,671711,21489,0.0319914,0.0303651,5.41056,4.83664,6.05258
-fatal,before,2016,2022,all provinces,crash_type,Crash type,pedestrian struck,671711,84535,0.12585,0.115987,6.3592,5.29752,7.63366
-fatal,before,2016,2022,outside Catalonia,junction,Junction,at a junction,501450,193611,0.386102,0.395886,0.693219,0.653162,0.735733
-fatal,before,2016,2022,outside Catalonia,surface,Road surface,wet,501450,59722,0.119099,0.0920117,0.722083,0.662182,0.787404
-fatal,before,2016,2022,outside Catalonia,weather,Weather,rain,501450,38275,0.0763286,0.0720658,0.798684,0.68259,0.934525
-fatal,before,2016,2022,outside Catalonia,crash_type,Crash type,head-on collision,501450,16319,0.0325436,0.0303651,5.47184,4.8508,6.17238
-fatal,before,2016,2022,outside Catalonia,crash_type,Crash type,pedestrian struck,501450,64787,0.129199,0.115987,6.73223,5.51253,8.2218
-fatal,from,2023,2024,all provinces,junction,Junction,at a junction,203302,76462,0.376101,0.372204,0.717817,0.649818,0.792932
-fatal,from,2023,2024,all provinces,surface,Road surface,wet,203302,18828,0.092611,0.0710198,0.640583,0.512899,0.800055
-fatal,from,2023,2024,all provinces,weather,Weather,rain,203302,13311,0.065474,0.0553191,0.713098,0.572655,0.887986
-fatal,from,2023,2024,all provinces,crash_type,Crash type,head-on collision,203302,6610,0.0325132,0.0300388,5.68036,4.82229,6.69111
-fatal,from,2023,2024,all provinces,crash_type,Crash type,pedestrian struck,203302,25032,0.123127,0.108207,5.92416,4.6317,7.5773
-fatal,from,2023,2024,outside Catalonia,junction,Junction,at a junction,155597,58706,0.377295,0.372204,0.742542,0.662277,0.832533
-fatal,from,2023,2024,outside Catalonia,surface,Road surface,wet,155597,15440,0.0992307,0.0710198,0.707988,0.582904,0.859913
-fatal,from,2023,2024,outside Catalonia,weather,Weather,rain,155597,10672,0.0685874,0.0553191,0.65707,0.530193,0.814308
-fatal,from,2023,2024,outside Catalonia,crash_type,Crash type,head-on collision,155597,5177,0.0332718,0.0300388,6.08548,5.3236,6.9564
-fatal,from,2023,2024,outside Catalonia,crash_type,Crash type,pedestrian struck,155597,19870,0.127702,0.108207,6.68406,5.31341,8.40828
-serious,before,2016,2022,all provinces,junction,Junction,at a junction,671711,261015,0.388582,0.395886,0.855374,0.800885,0.91357
-serious,before,2016,2022,all provinces,surface,Road surface,wet,671711,75388,0.112233,0.0920117,0.625231,0.484191,0.807354
-serious,before,2016,2022,all provinces,weather,Weather,rain,671711,50545,0.0752481,0.0720658,0.93451,0.762829,1.14483
-serious,before,2016,2022,all provinces,crash_type,Crash type,head-on collision,671711,21489,0.0319914,0.0303651,2.98599,2.79482,3.19024
-serious,before,2016,2022,all provinces,crash_type,Crash type,pedestrian struck,671711,84535,0.12585,0.115987,2.45138,2.09531,2.86797
-serious,before,2016,2022,outside Catalonia,junction,Junction,at a junction,501450,193611,0.386102,0.395886,0.875867,0.815853,0.940297
-serious,before,2016,2022,outside Catalonia,surface,Road surface,wet,501450,59722,0.119099,0.0920117,0.765977,0.727727,0.806237
-serious,before,2016,2022,outside Catalonia,weather,Weather,rain,501450,38275,0.0763286,0.0720658,0.805995,0.755747,0.859585
-serious,before,2016,2022,outside Catalonia,crash_type,Crash type,head-on collision,501450,16319,0.0325436,0.0303651,2.9104,2.69471,3.14336
-serious,before,2016,2022,outside Catalonia,crash_type,Crash type,pedestrian struck,501450,64787,0.129199,0.115987,2.74108,2.48163,3.02767
-serious,from,2023,2024,all provinces,junction,Junction,at a junction,203302,76462,0.376101,0.372204,0.889646,0.841176,0.940908
-serious,from,2023,2024,all provinces,surface,Road surface,wet,203302,18828,0.092611,0.0710198,0.614526,0.491842,0.767811
-serious,from,2023,2024,all provinces,weather,Weather,rain,203302,13311,0.065474,0.0553191,0.912971,0.759177,1.09792
-serious,from,2023,2024,all provinces,crash_type,Crash type,head-on collision,203302,6610,0.0325132,0.0300388,2.80693,2.51649,3.13089
-serious,from,2023,2024,all provinces,crash_type,Crash type,pedestrian struck,203302,25032,0.123127,0.108207,2.30682,1.86487,2.85349
-serious,from,2023,2024,outside Catalonia,junction,Junction,at a junction,155597,58706,0.377295,0.372204,0.914826,0.859798,0.973375
-serious,from,2023,2024,outside Catalonia,surface,Road surface,wet,155597,15440,0.0992307,0.0710198,0.737216,0.667883,0.813746
-serious,from,2023,2024,outside Catalonia,weather,Weather,rain,155597,10672,0.0685874,0.0553191,0.79317,0.71776,0.876502
-serious,from,2023,2024,outside Catalonia,crash_type,Crash type,head-on collision,155597,5177,0.0332718,0.0300388,2.82257,2.4847,3.20639
-serious,from,2023,2024,outside Catalonia,crash_type,Crash type,pedestrian struck,155597,19870,0.127702,0.108207,2.61272,2.29858,2.96979
+outcome,outcome_label,period,first_year,last_year,scope,predictor,predictor_label,level,is_nuisance,n,n_level,share_at_level,share_at_level_inside,odds_ratio,or_low,or_high,ratio_to_before,ratio_to_before_low,ratio_to_before_high,p_value_change
+fatal,death within 30 days,before,2016,2022,all provinces,zone,Zone,interurban road,False,671711,241136,0.358988,0.32271,2.18281,1.71633,2.77606,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,zone,Zone,interurban road,False,306879,107439,0.350102,0.357764,1.37973,0.98622,1.93026,0.632091,0.46174,0.865289,0.00419617
+fatal,death within 30 days,before,2016,2022,all provinces,zone,Zone,urban crossing,False,671711,10473,0.0155915,0.0428225,2.0141,1.38924,2.92003,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,zone,Zone,urban crossing,False,306879,4209,0.0137155,0.0363391,1.13291,0.788443,1.62789,0.562491,0.39574,0.799507,0.00134022
+fatal,death within 30 days,before,2016,2022,all provinces,zone,Zone,urban motorway or dual carriageway,False,671711,2642,0.00393324,0.000311287,1.04402,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,zone,Zone,urban motorway or dual carriageway,False,306879,171,0.000557223,0.000473564,1.70963,,,1.63755,,,
+fatal,death within 30 days,before,2016,2022,all provinces,road,Road type,conventional,False,671711,157493,0.234465,0.223099,2.25392,1.7505,2.90212,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,road,Road type,conventional,False,306879,66213,0.215763,0.206947,3.7381,2.61929,5.33481,1.65849,1.19379,2.30407,0.00256185
+fatal,death within 30 days,before,2016,2022,all provinces,road,Road type,autovía,False,671711,59110,0.0879992,0.0763123,2.21613,1.6619,2.9552,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,road,Road type,autovía,False,306879,24008,0.0782328,0.0628169,3.90951,2.75418,5.54949,1.76412,1.20382,2.58518,0.00359837
+fatal,death within 30 days,before,2016,2022,all provinces,road,Road type,motorway,False,671711,23440,0.034896,0.0602722,2.09269,1.5657,2.79705,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,road,Road type,motorway,False,306879,11393,0.0371254,0.0746003,3.4562,2.36523,5.05038,1.65156,1.17879,2.31394,0.00354599
+fatal,death within 30 days,before,2016,2022,all provinces,road,Road type,other road,False,671711,24476,0.0364383,0.00174438,2.07067,1.69019,2.53679,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,road,Road type,other road,False,306879,14788,0.0481884,0.0405733,2.90053,2.08572,4.03365,1.40077,1.08807,1.80334,0.00892774
+fatal,death within 30 days,before,2016,2022,all provinces,location,Zone and road type,"interurban road, conventional",False,671711,148141,0.220543,0.18494,4.9142,4.03897,5.9791,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,location,Zone and road type,"interurban road, conventional",False,306879,63699,0.20757,0.191807,5.14216,4.12313,6.41304,1.04639,0.925844,1.18262,0.467769
+fatal,death within 30 days,before,2016,2022,all provinces,location,Zone and road type,"interurban road, autovía",False,671711,56569,0.0842163,0.076136,4.82957,3.99713,5.83537,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,location,Zone and road type,"interurban road, autovía",False,306879,23811,0.0775908,0.062399,5.38419,4.38829,6.6061,1.11484,0.952282,1.30514,0.176404
+fatal,death within 30 days,before,2016,2022,all provinces,location,Zone and road type,"interurban road, motorway",False,671711,23293,0.0346771,0.0601371,4.58027,3.60933,5.8124,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,location,Zone and road type,"interurban road, motorway",False,306879,11380,0.037083,0.0745445,4.76754,3.47254,6.54548,1.04088,0.853823,1.26893,0.691773
+fatal,death within 30 days,before,2016,2022,all provinces,location,Zone and road type,"urban crossing, conventional",False,671711,9347,0.0139152,0.0381591,4.57979,2.98256,7.03238,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,location,Zone and road type,"urban crossing, conventional",False,306879,2511,0.00818238,0.0151401,4.58334,3.30569,6.35479,1.00077,0.660982,1.51524,0.997085
+fatal,death within 30 days,before,2016,2022,all provinces,location,Zone and road type,"interurban road, other road",False,671711,13133,0.0195516,0.0014977,4.53645,3.54629,5.80307,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,location,Zone and road type,"interurban road, other road",False,306879,8273,0.0269585,0.0251685,4.12781,3.04507,5.59554,0.90992,0.728371,1.13672,0.405765
+fatal,death within 30 days,before,2016,2022,all provinces,location,Zone and road type,"street, other road",False,671711,11197,0.0166694,1.762e-05,2.0589,1.68318,2.51851,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,location,Zone and road type,"street, other road",False,306879,5391,0.0175672,0.00115605,2.92118,2.0855,4.09174,1.41881,1.10929,1.81468,0.00533631
+fatal,death within 30 days,before,2016,2022,all provinces,location,Zone and road type,"urban crossing, urban street",False,671711,929,0.00138304,0.00443437,1.79147,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,location,Zone and road type,"urban crossing, urban street",False,306879,532,0.00173358,0.00695025,2.0121,,,1.12316,,,
+fatal,death within 30 days,before,2016,2022,all provinces,crash_type,Crash type,rear-end or chain collision,False,671711,136660,0.203451,0.14022,0.484276,0.435425,0.538609,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,crash_type,Crash type,rear-end or chain collision,False,306879,57814,0.188393,0.145175,0.540159,0.452775,0.644407,1.11539,0.916614,1.35728,0.275486
+fatal,death within 30 days,before,2016,2022,all provinces,crash_type,Crash type,pedestrian struck,False,671711,77391,0.115215,0.0740275,6.36923,5.06953,8.00215,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,crash_type,Crash type,pedestrian struck,False,306879,34969,0.11395,0.0704496,5.7559,4.62078,7.16987,0.903704,0.761267,1.07279,0.247251
+fatal,death within 30 days,before,2016,2022,all provinces,crash_type,Crash type,run-off or overturn,False,671711,106483,0.158525,0.102202,2.11579,1.72353,2.59732,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,crash_type,Crash type,run-off or overturn,False,306879,49140,0.160128,0.100493,2.23411,1.81421,2.7512,1.05593,0.837845,1.33077,0.644773
+fatal,death within 30 days,before,2016,2022,all provinces,crash_type,Crash type,head-on collision,False,671711,20522,0.0305518,0.0246856,5.69048,5.12329,6.32047,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,crash_type,Crash type,head-on collision,False,306879,9792,0.0319083,0.0257396,5.98387,5.3404,6.70488,1.05156,0.908666,1.21692,0.499899
+fatal,death within 30 days,before,2016,2022,all provinces,crash_type,Crash type,fall,False,671711,60039,0.0893822,0.0818038,0.750564,0.627909,0.897177,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,crash_type,Crash type,fall,False,306879,33536,0.109281,0.108321,0.778871,0.624759,0.971,1.03772,0.795289,1.35404,0.785076
+fatal,death within 30 days,before,2016,2022,all provinces,crash_type,Crash type,object or animal struck,False,671711,19380,0.0288517,0.0242745,1.32168,1.00026,1.74639,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,crash_type,Crash type,object or animal struck,False,306879,9058,0.0295165,0.0369241,1.13355,0.841996,1.52607,0.857658,0.601454,1.223,0.396384
+fatal,death within 30 days,before,2016,2022,all provinces,crash_type,Crash type,other crash type,False,671711,19333,0.0287817,0.0279747,1.65289,1.35834,2.01131,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,crash_type,Crash type,other crash type,False,306879,7279,0.0237194,0.0276478,1.945,1.22949,3.0769,1.17673,0.809628,1.71028,0.393647
+fatal,death within 30 days,before,2016,2022,all provinces,crash_type,Crash type,not read,True,671711,57303,0.085309,0.33656,0.943844,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,crash_type,Crash type,not read,True,306879,20566,0.0670166,0.28645,1.12755,,,1.19463,,,
+fatal,death within 30 days,before,2016,2022,all provinces,junction,Junction,at a junction,False,671711,260930,0.388456,0.395886,0.699113,0.661619,0.738731,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,junction,Junction,at a junction,False,306879,114994,0.374721,0.369519,0.701934,0.635856,0.774879,1.00404,0.907239,1.11116,0.937928
+fatal,death within 30 days,before,2016,2022,all provinces,junction,Junction,not read (city-year),True,671711,362,0.000538922,0,0.435562,,,,,,
+fatal,death within 30 days,before,2016,2022,all provinces,lighting,Lighting,dusk or dawn,False,671711,33380,0.049694,0,1.15793,1.02657,1.3061,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,lighting,Lighting,dusk or dawn,False,306879,15696,0.0511472,0,1.1478,0.960588,1.37151,0.991255,0.801181,1.22642,0.935546
+fatal,death within 30 days,before,2016,2022,all provinces,lighting,Lighting,"dark, street lighting",False,671711,77728,0.115716,0,1.16768,1.00043,1.36288,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,lighting,Lighting,"dark, street lighting",False,306879,37156,0.121077,0,1.11502,0.924078,1.34542,0.954907,0.84087,1.08441,0.477016
+fatal,death within 30 days,before,2016,2022,all provinces,lighting,Lighting,"dark, no lighting",False,671711,35622,0.0530317,0,1.53766,1.35255,1.7481,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,lighting,Lighting,"dark, no lighting",False,306879,15284,0.0498046,0,1.48738,1.25689,1.76014,0.967304,0.831716,1.125,0.666167
+fatal,death within 30 days,before,2016,2022,all provinces,lighting,Lighting,not read,True,671711,170261,0.253474,1,0.678714,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,lighting,Lighting,not read,True,306879,71796,0.233955,1,0.661674,,,0.974894,,,
+fatal,death within 30 days,before,2016,2022,all provinces,lighting,Lighting,not read (city-year),True,671711,362,0.000538922,0,,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,lighting,Lighting,not read (city-year),True,306879,505,0.0016456,0,0.468237,,,,,,
+fatal,death within 30 days,before,2016,2022,all provinces,weather,Weather,cloudy,False,671711,35017,0.0521311,0,0.972185,0.880072,1.07394,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,weather,Weather,cloudy,False,306879,17934,0.05844,0,1.06577,0.930782,1.22033,1.09626,0.92113,1.30469,0.300727
+fatal,death within 30 days,before,2016,2022,all provinces,weather,Weather,rain,False,671711,38219,0.056898,0,0.811517,0.692938,0.950387,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,weather,Weather,rain,False,306879,17398,0.0566934,0,0.726644,0.604272,0.873797,0.895414,0.710039,1.12919,0.350617
+fatal,death within 30 days,before,2016,2022,all provinces,weather,Weather,hail or snow,False,671711,1183,0.00176117,0,0.806887,0.600106,1.08492,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,weather,Weather,hail or snow,False,306879,342,0.00111445,0,0.398418,,,0.493772,,,
+fatal,death within 30 days,before,2016,2022,all provinces,weather,Weather,unknown,True,671711,18084,0.0269223,0,0.853278,0.696251,1.04572,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,weather,Weather,unknown,True,306879,4927,0.0160552,0,0.749267,0.530599,1.05805,0.878104,0.581996,1.32486,0.535625
+fatal,death within 30 days,before,2016,2022,all provinces,weather,Weather,not specified,True,671711,31349,0.0466704,0,0.636531,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,weather,Weather,not specified,True,306879,67,0.000218327,0,,,,,,,
+fatal,death within 30 days,before,2016,2022,all provinces,weather,Weather,not read,True,671711,170261,0.253474,1,,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,weather,Weather,not read,True,306879,71796,0.233955,1,,,,,,,
+fatal,death within 30 days,before,2016,2022,all provinces,weather,Weather,not read (city-year),True,671711,2767,0.00411933,0,0.684428,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,weather,Weather,not read (city-year),True,306879,1096,0.00357144,0,0.861156,,,1.25821,,,
+fatal,death within 30 days,before,2016,2022,all provinces,surface,Road surface,wet,False,671711,59588,0.0887108,0,0.721581,0.661662,0.786927,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,surface,Road surface,wet,False,306879,25105,0.0818075,0,0.735886,0.618228,0.875937,1.01983,0.851077,1.22203,0.83155
+fatal,death within 30 days,before,2016,2022,all provinces,surface,Road surface,other surface,False,671711,13538,0.0201545,0,0.901468,0.782805,1.03812,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,surface,Road surface,other surface,False,306879,6885,0.0224356,0,0.948352,0.755005,1.19121,1.05201,0.817884,1.35315,0.693031
+fatal,death within 30 days,before,2016,2022,all provinces,surface,Road surface,unknown,True,671711,14665,0.0218323,0,1.01914,0.710834,1.46117,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,surface,Road surface,unknown,True,306879,3472,0.0113139,0,1.20294,0.758872,1.90686,1.18034,0.688738,2.02284,0.546341
+fatal,death within 30 days,before,2016,2022,all provinces,surface,Road surface,not read,True,671711,170261,0.253474,1,,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,surface,Road surface,not read,True,306879,71796,0.233955,1,,,,,,,
+fatal,death within 30 days,before,2016,2022,all provinces,surface,Road surface,not read (city-year),True,671711,2877,0.00428309,0,0.918503,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,surface,Road surface,not read (city-year),True,306879,1096,0.00357144,0,,,,,,,
+fatal,death within 30 days,before,2016,2022,all provinces,alignment,Alignment,curve,False,671711,67148,0.0999656,0,1.07729,1.00196,1.15827,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,alignment,Alignment,curve,False,306879,28210,0.0919255,0,1.0644,0.973535,1.16375,0.988041,0.893913,1.09208,0.813796
+fatal,death within 30 days,before,2016,2022,all provinces,alignment,Alignment,unknown,True,671711,2649,0.00394366,0,0.459055,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,alignment,Alignment,unknown,True,306879,1068,0.0034802,0,0.519981,,,1.13272,,,
+fatal,death within 30 days,before,2016,2022,all provinces,alignment,Alignment,not read,True,671711,170261,0.253474,1,,,,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,alignment,Alignment,not read,True,306879,71796,0.233955,1,,,,,,,
+fatal,death within 30 days,before,2016,2022,all provinces,hour_band,Time of day,00-06,False,671711,50248,0.074806,0.0751082,1.48617,1.25538,1.75939,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,hour_band,Time of day,00-06,False,306879,25213,0.0821594,0.0815923,1.38368,1.13272,1.69024,0.931033,0.811214,1.06855,0.30931
+fatal,death within 30 days,before,2016,2022,all provinces,hour_band,Time of day,07-09,False,671711,92729,0.138049,0.14634,1.00868,0.931211,1.09259,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,hour_band,Time of day,07-09,False,306879,43318,0.141157,0.146902,0.959169,0.876037,1.05019,0.950918,0.857907,1.05401,0.337915
+fatal,death within 30 days,before,2016,2022,all provinces,hour_band,Time of day,14-16,False,671711,128235,0.190908,0.191001,0.922638,0.864526,0.984657,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,hour_band,Time of day,14-16,False,306879,59608,0.194239,0.190247,0.874617,0.792957,0.964686,0.947952,0.846074,1.0621,0.356827
+fatal,death within 30 days,before,2016,2022,all provinces,hour_band,Time of day,17-19,False,671711,127397,0.18966,0.199088,1.01284,0.94585,1.08458,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,hour_band,Time of day,17-19,False,306879,57558,0.187559,0.198493,0.934633,0.855497,1.02109,0.92278,0.84543,1.00721,0.071987
+fatal,death within 30 days,before,2016,2022,all provinces,hour_band,Time of day,20-23,False,671711,109133,0.16247,0.14745,1.01129,0.901798,1.13407,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,hour_band,Time of day,20-23,False,306879,46325,0.150955,0.138058,1.08785,0.906798,1.30505,1.0757,0.952785,1.21448,0.238501
+fatal,death within 30 days,before,2016,2022,all provinces,weekend,Weekend,weekend,False,671711,182845,0.272208,0.256964,1.1823,1.13227,1.23454,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,weekend,Weekend,weekend,False,306879,83308,0.271469,0.262898,1.14194,1.07365,1.21458,0.965863,0.897808,1.03908,0.351489
+fatal,death within 30 days,before,2016,2022,all provinces,vehicles,Vehicles involved,1 vehicle,False,671711,249022,0.370728,0.329101,0.837104,0.682646,1.02651,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,vehicles,Vehicles involved,1 vehicle,False,306879,116784,0.380554,0.367249,0.905062,0.758887,1.07939,1.08118,0.91655,1.27539,0.354397
+fatal,death within 30 days,before,2016,2022,all provinces,vehicles,Vehicles involved,3 or more vehicles,False,671711,59044,0.0879009,0.0875244,1.47756,1.3499,1.61729,,,,
+fatal,death within 30 days,from,2023,2025,all provinces,vehicles,Vehicles involved,3 or more vehicles,False,306879,24818,0.0808723,0.0815644,1.65205,1.50333,1.81549,1.1181,1.00971,1.23812,0.0318901
+fatal,death within 30 days,before,2016,2022,all provinces,vehicles,Vehicles involved,not read,True,671711,2306,0.00343302,0.0135439,1.37998,,,,,,
+fatal,death within 30 days,before,2016,2022,outside Catalonia,zone,Zone,interurban road,False,501450,186191,0.371305,0.32271,2.19684,1.7093,2.82345,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,zone,Zone,interurban road,False,235083,81753,0.347762,0.357764,1.50679,1.07751,2.10709,0.68589,0.512399,0.918121,0.011273
+fatal,death within 30 days,before,2016,2022,outside Catalonia,zone,Zone,urban crossing,False,501450,3182,0.0063456,0.0428225,3.10901,2.28008,4.23931,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,zone,Zone,urban crossing,False,235083,1600,0.00680611,0.0363391,1.41801,0.910204,2.20913,0.456097,0.289153,0.719428,0.000735166
+fatal,death within 30 days,before,2016,2022,outside Catalonia,zone,Zone,urban motorway or dual carriageway,False,501450,2589,0.00516303,0.000311287,0.976961,,,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,zone,Zone,urban motorway or dual carriageway,False,235083,137,0.000582773,0.000473564,1.75373,,,1.79508,,,
+fatal,death within 30 days,before,2016,2022,outside Catalonia,road,Road type,conventional,False,501450,119508,0.238325,0.223099,2.38545,1.85771,3.06311,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,road,Road type,conventional,False,235083,51355,0.218455,0.206947,3.74387,2.569,5.45603,1.56946,1.14142,2.15801,0.00553619
+fatal,death within 30 days,before,2016,2022,outside Catalonia,road,Road type,autovía,False,501450,46117,0.0919673,0.0763123,2.38843,1.8359,3.10724,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,road,Road type,autovía,False,235083,19498,0.0829409,0.0628169,3.92411,2.73109,5.63827,1.64297,1.1688,2.30949,0.00426682
+fatal,death within 30 days,before,2016,2022,outside Catalonia,road,Road type,motorway,False,501450,13178,0.0262798,0.0602722,2.11312,1.55233,2.8765,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,road,Road type,motorway,False,235083,6037,0.0256803,0.0746003,3.46249,2.26544,5.29205,1.63857,1.14263,2.34974,0.0072549
+fatal,death within 30 days,before,2016,2022,outside Catalonia,road,Road type,other road,False,501450,24179,0.0482182,0.00174438,2.15919,1.77733,2.62309,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,road,Road type,other road,False,235083,11875,0.0505141,0.0405733,3.14432,2.26219,4.37045,1.45625,1.13,1.8767,0.0036798
+fatal,death within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"interurban road, conventional",False,501450,116653,0.232631,0.18494,5.22902,4.27591,6.39458,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"interurban road, conventional",False,235083,49928,0.212385,0.191807,5.63465,4.57263,6.94333,1.07757,0.940425,1.23472,0.28209
+fatal,death within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"interurban road, autovía",False,501450,43606,0.0869598,0.076136,5.23976,4.50277,6.09738,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"interurban road, autovía",False,235083,19331,0.0822305,0.062399,5.90753,4.84842,7.19801,1.12744,0.9577,1.32727,0.149638
+fatal,death within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"interurban road, motorway",False,501450,13054,0.0260325,0.0601371,4.65728,3.51996,6.16205,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"interurban road, motorway",False,235083,6028,0.025642,0.0745445,5.22407,3.79239,7.19623,1.1217,0.891334,1.41161,0.327495
+fatal,death within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"urban crossing, conventional",False,501450,2850,0.00568352,0.0381591,7.68331,5.8762,10.0462,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"urban crossing, conventional",False,235083,1424,0.00605744,0.0151401,5.54709,3.97596,7.73905,0.721966,0.474593,1.09828,0.128008
+fatal,death within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"interurban road, other road",False,501450,12878,0.0256815,0.0014977,4.78788,3.74593,6.11964,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"interurban road, other road",False,235083,6466,0.0275052,0.0251685,4.78741,3.6236,6.32501,0.999903,0.806758,1.23929,0.999295
+fatal,death within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"street, other road",False,501450,11194,0.0223233,1.762e-05,2.14765,1.75916,2.62194,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"street, other road",False,235083,5308,0.0225793,0.00115605,3.16357,2.27842,4.3926,1.47304,1.14937,1.88784,0.00221531
+fatal,death within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,rear-end or chain collision,False,501450,112786,0.22492,0.14022,0.467583,0.423101,0.51674,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,rear-end or chain collision,False,235083,47391,0.201593,0.145175,0.547536,0.447542,0.669872,1.17099,0.956022,1.4343,0.127168
+fatal,death within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,pedestrian struck,False,501450,64787,0.129199,0.0740275,6.72867,5.50768,8.22034,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,pedestrian struck,False,235083,29911,0.127236,0.0704496,6.3199,5.25605,7.59907,0.939249,0.786995,1.12096,0.487331
+fatal,death within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,run-off or overturn,False,501450,89082,0.177649,0.102202,2.27341,1.90584,2.71188,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,run-off or overturn,False,235083,41925,0.178341,0.100493,2.49624,2.06469,3.01799,1.09802,0.856347,1.40789,0.460978
+fatal,death within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,head-on collision,False,501450,16319,0.0325436,0.0246856,5.46899,4.84728,6.17045,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,head-on collision,False,235083,7944,0.0337923,0.0257396,6.0018,5.26804,6.83777,1.09742,0.930948,1.29367,0.268063
+fatal,death within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,fall,False,501450,46111,0.0919553,0.0818038,0.731437,0.590049,0.906705,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,fall,False,235083,25759,0.109574,0.108321,0.865746,0.691567,1.08379,1.18362,0.879341,1.5932,0.266186
+fatal,death within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,object or animal struck,False,501450,15247,0.0304058,0.0242745,1.25493,0.892874,1.7638,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,object or animal struck,False,235083,6407,0.0272542,0.0369241,1.24814,0.89755,1.73568,0.99459,0.674047,1.46757,0.978198
+fatal,death within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,other crash type,False,501450,14570,0.0290557,0.0279747,1.57255,1.2892,1.91819,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,other crash type,False,235083,5294,0.0225197,0.0276478,1.47264,1.0963,1.97818,0.936466,0.648146,1.35304,0.726632
+fatal,death within 30 days,before,2016,2022,outside Catalonia,junction,Junction,at a junction,False,501450,193526,0.385933,0.395886,0.693154,0.653382,0.735348,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,junction,Junction,at a junction,False,235083,88464,0.37631,0.369519,0.72297,0.646565,0.808404,1.04301,0.935593,1.16277,0.447583
+fatal,death within 30 days,before,2016,2022,outside Catalonia,junction,Junction,not read (city-year),True,501450,362,0.000721906,0,0.467914,,,,,,
+fatal,death within 30 days,before,2016,2022,outside Catalonia,lighting,Lighting,dusk or dawn,False,501450,33380,0.066567,0,1.20266,1.07819,1.3415,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,lighting,Lighting,dusk or dawn,False,235083,15696,0.0667679,0,1.17848,0.990852,1.40165,0.9799,0.792014,1.21236,0.851702
+fatal,death within 30 days,before,2016,2022,outside Catalonia,lighting,Lighting,"dark, street lighting",False,501450,77728,0.155006,0,1.26299,1.13271,1.40824,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,lighting,Lighting,"dark, street lighting",False,235083,37156,0.158055,0,1.20933,1.04639,1.39764,0.957517,0.832627,1.10114,0.542652
+fatal,death within 30 days,before,2016,2022,outside Catalonia,lighting,Lighting,"dark, no lighting",False,501450,35622,0.071038,0,1.64248,1.49571,1.80365,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,lighting,Lighting,"dark, no lighting",False,235083,15284,0.0650153,0,1.55987,1.34237,1.8126,0.949703,0.80339,1.12266,0.545478
+fatal,death within 30 days,before,2016,2022,outside Catalonia,lighting,Lighting,not read (city-year),True,501450,362,0.000721906,0,,,,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,lighting,Lighting,not read (city-year),True,235083,505,0.00214818,0,0.454789,,,,,,
+fatal,death within 30 days,before,2016,2022,outside Catalonia,weather,Weather,cloudy,False,501450,35017,0.0698315,0,0.961259,0.871326,1.06047,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,weather,Weather,cloudy,False,235083,17934,0.0762879,0,1.05376,0.920098,1.20684,1.09623,0.920581,1.30539,0.302448
+fatal,death within 30 days,before,2016,2022,outside Catalonia,weather,Weather,rain,False,501450,38219,0.076217,0,0.801032,0.685082,0.936606,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,weather,Weather,rain,False,235083,17398,0.0740079,0,0.723852,0.60178,0.870687,0.90365,0.716958,1.13895,0.390872
+fatal,death within 30 days,before,2016,2022,outside Catalonia,weather,Weather,hail or snow,False,501450,1183,0.00235916,0,0.785526,0.587878,1.04962,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,weather,Weather,hail or snow,False,235083,342,0.00145481,0,0.400068,,,0.509299,,,
+fatal,death within 30 days,before,2016,2022,outside Catalonia,weather,Weather,unknown,True,501450,18084,0.0360634,0,0.859852,0.701331,1.0542,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,weather,Weather,unknown,True,235083,4927,0.0209586,0,0.758942,0.540031,1.06659,0.882642,0.586163,1.32908,0.550004
+fatal,death within 30 days,before,2016,2022,outside Catalonia,weather,Weather,not specified,True,501450,31349,0.0625167,0,0.663817,,,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,weather,Weather,not specified,True,235083,67,0.000285006,0,,,,,,,
+fatal,death within 30 days,before,2016,2022,outside Catalonia,weather,Weather,not read (city-year),True,501450,2767,0.005518,0,0.690931,,,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,weather,Weather,not read (city-year),True,235083,1096,0.00466218,0,0.961102,,,1.39102,,,
+fatal,death within 30 days,before,2016,2022,outside Catalonia,surface,Road surface,wet,False,501450,59588,0.118831,0,0.720228,0.661132,0.784607,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,surface,Road surface,wet,False,235083,25105,0.106792,0,0.725657,0.609842,0.863466,1.00754,0.840601,1.20763,0.935244
+fatal,death within 30 days,before,2016,2022,outside Catalonia,surface,Road surface,other surface,False,501450,13538,0.0269977,0,0.907977,0.789544,1.04418,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,surface,Road surface,other surface,False,235083,6885,0.0292875,0,0.924624,0.73496,1.16323,1.01833,0.79137,1.31039,0.887699
+fatal,death within 30 days,before,2016,2022,outside Catalonia,surface,Road surface,unknown,True,501450,14665,0.0292452,0,1.0574,0.73761,1.51582,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,surface,Road surface,unknown,True,235083,3472,0.0147693,0,1.23693,0.788707,1.93987,1.16979,0.680693,2.0103,0.570271
+fatal,death within 30 days,before,2016,2022,outside Catalonia,surface,Road surface,not read (city-year),True,501450,2877,0.00573736,0,0.96329,,,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,surface,Road surface,not read (city-year),True,235083,1096,0.00466218,0,,,,,,,
+fatal,death within 30 days,before,2016,2022,outside Catalonia,alignment,Alignment,curve,False,501450,67148,0.133908,0,1.05451,0.986973,1.12668,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,alignment,Alignment,curve,False,235083,28210,0.12,0,1.02656,0.948296,1.11127,0.973488,0.880564,1.07622,0.59963
+fatal,death within 30 days,before,2016,2022,outside Catalonia,alignment,Alignment,unknown,True,501450,2649,0.00528268,0,0.447719,,,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,alignment,Alignment,unknown,True,235083,1068,0.00454308,0,0.493719,,,1.10274,,,
+fatal,death within 30 days,before,2016,2022,outside Catalonia,hour_band,Time of day,00-06,False,501450,37460,0.0747034,0.0751082,1.30646,1.20432,1.41725,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,hour_band,Time of day,00-06,False,235083,19355,0.0823326,0.0815923,1.25038,1.05968,1.47541,0.957082,0.805978,1.13651,0.616829
+fatal,death within 30 days,before,2016,2022,outside Catalonia,hour_band,Time of day,07-09,False,501450,67813,0.135234,0.14634,0.991654,0.907966,1.08306,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,hour_band,Time of day,07-09,False,235083,32771,0.139402,0.146902,0.983225,0.887216,1.08962,0.9915,0.887137,1.10814,0.880422
+fatal,death within 30 days,before,2016,2022,outside Catalonia,hour_band,Time of day,14-16,False,501450,95715,0.190876,0.191001,0.897113,0.841286,0.956645,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,hour_band,Time of day,14-16,False,235083,45949,0.195459,0.190247,0.851455,0.767587,0.944488,0.949106,0.834197,1.07984,0.427592
+fatal,death within 30 days,before,2016,2022,outside Catalonia,hour_band,Time of day,17-19,False,501450,93500,0.186459,0.199088,0.989002,0.921236,1.06175,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,hour_band,Time of day,17-19,False,235083,43307,0.18422,0.198493,0.918652,0.839309,1.0055,0.928868,0.838681,1.02875,0.156778
+fatal,death within 30 days,before,2016,2022,outside Catalonia,hour_band,Time of day,20-23,False,501450,84028,0.16757,0.14745,0.926929,0.862548,0.996114,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,hour_band,Time of day,20-23,False,235083,36413,0.154894,0.138058,0.986952,0.876004,1.11195,1.06476,0.936019,1.2112,0.339921
+fatal,death within 30 days,before,2016,2022,outside Catalonia,weekend,Weekend,weekend,False,501450,139094,0.277384,0.256964,1.17298,1.11922,1.22932,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,weekend,Weekend,weekend,False,235083,64433,0.274086,0.262898,1.15392,1.07623,1.23721,0.98375,0.910972,1.06234,0.676094
+fatal,death within 30 days,before,2016,2022,outside Catalonia,vehicles,Vehicles involved,1 vehicle,False,501450,192989,0.384862,0.329101,0.789697,0.690116,0.903647,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,vehicles,Vehicles involved,1 vehicle,False,235083,90417,0.384617,0.367249,0.835238,0.738751,0.944326,1.05767,0.88363,1.26599,0.541049
+fatal,death within 30 days,before,2016,2022,outside Catalonia,vehicles,Vehicles involved,3 or more vehicles,False,501450,44142,0.0880287,0.0875244,1.44741,1.29867,1.61318,,,,
+fatal,death within 30 days,from,2023,2025,outside Catalonia,vehicles,Vehicles involved,3 or more vehicles,False,235083,18962,0.0806609,0.0815644,1.60052,1.42694,1.79522,1.10578,0.971155,1.25908,0.128993
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,zone,Zone,interurban road,False,671711,241136,0.358988,0.32271,1.5223,1.29875,1.78433,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,zone,Zone,interurban road,False,306879,107439,0.350102,0.357764,1.23866,0.966088,1.58813,0.813677,0.627026,1.05589,0.120923
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,zone,Zone,urban crossing,False,671711,10473,0.0155915,0.0428225,1.39613,1.16459,1.67372,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,zone,Zone,urban crossing,False,306879,4209,0.0137155,0.0363391,1.11812,0.871319,1.43482,0.800868,0.656775,0.976575,0.0282219
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,zone,Zone,urban motorway or dual carriageway,False,671711,2642,0.00393324,0.000311287,0.761069,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,zone,Zone,urban motorway or dual carriageway,False,306879,171,0.000557223,0.000473564,1.55497,,,2.04314,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,road,Road type,conventional,False,671711,157493,0.234465,0.223099,1.34742,1.13843,1.59477,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,road,Road type,conventional,False,306879,66213,0.215763,0.206947,1.66849,1.31391,2.11876,1.23829,0.980417,1.56398,0.0728201
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,road,Road type,autovía,False,671711,59110,0.0879992,0.0763123,1.04005,0.855691,1.26413,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,road,Road type,autovía,False,306879,24008,0.0782328,0.0628169,1.36559,1.09721,1.69961,1.313,0.991027,1.73958,0.0578055
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,road,Road type,motorway,False,671711,23440,0.034896,0.0602722,0.992023,0.792897,1.24116,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,road,Road type,motorway,False,306879,11393,0.0371254,0.0746003,1.29543,1.02447,1.63807,1.30585,1.01383,1.68198,0.0387983
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,road,Road type,other road,False,671711,24476,0.0364383,0.00174438,1.42209,1.22986,1.64437,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,road,Road type,other road,False,306879,14788,0.0481884,0.0405733,1.54549,1.2421,1.92299,1.08677,0.923325,1.27916,0.316993
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,location,Zone and road type,"interurban road, other road",False,671711,13133,0.0195516,0.0014977,2.15237,1.74311,2.65771,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,location,Zone and road type,"interurban road, other road",False,306879,8273,0.0269585,0.0251685,1.91123,1.49079,2.45024,0.887965,0.72453,1.08827,0.252241
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,location,Zone and road type,"interurban road, conventional",False,671711,148141,0.220543,0.18494,2.05234,1.79124,2.3515,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,location,Zone and road type,"interurban road, conventional",False,306879,63699,0.20757,0.191807,2.06605,1.69574,2.51723,1.00668,0.883464,1.14708,0.920396
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,location,Zone and road type,"urban crossing, conventional",False,671711,9347,0.0139152,0.0381591,1.8663,1.42483,2.44456,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,location,Zone and road type,"urban crossing, conventional",False,306879,2511,0.00818238,0.0151401,1.842,1.38581,2.44838,0.986982,0.766063,1.27161,0.919267
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,location,Zone and road type,"urban crossing, urban street",False,671711,929,0.00138304,0.00443437,1.64959,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,location,Zone and road type,"urban crossing, urban street",False,306879,532,0.00173358,0.00695025,1.01405,,,0.61473,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,location,Zone and road type,"interurban road, autovía",False,671711,56569,0.0842163,0.076136,1.58547,1.36733,1.8384,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,location,Zone and road type,"interurban road, autovía",False,306879,23811,0.0775908,0.062399,1.68864,1.38512,2.05866,1.06507,0.91408,1.24101,0.418963
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,location,Zone and road type,"interurban road, motorway",False,671711,23293,0.0346771,0.0601371,1.50895,1.28846,1.76719,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,location,Zone and road type,"interurban road, motorway",False,306879,11380,0.037083,0.0745445,1.6045,1.24337,2.07051,1.06332,0.908963,1.24389,0.442964
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,location,Zone and road type,"street, other road",False,671711,11197,0.0166694,1.762e-05,1.43819,1.24909,1.65593,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,location,Zone and road type,"street, other road",False,306879,5391,0.0175672,0.00115605,1.53257,1.205,1.94918,1.06562,0.89045,1.27525,0.487902
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,crash_type,Crash type,rear-end or chain collision,False,671711,136660,0.203451,0.14022,0.425383,0.383644,0.471663,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,crash_type,Crash type,rear-end or chain collision,False,306879,57814,0.188393,0.145175,0.430488,0.393504,0.470947,1.012,0.854701,1.19825,0.889935
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,crash_type,Crash type,pedestrian struck,False,671711,77391,0.115215,0.0740275,2.52907,2.15708,2.96521,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,crash_type,Crash type,pedestrian struck,False,306879,34969,0.11395,0.0704496,2.31178,1.88626,2.83328,0.91408,0.830951,1.00553,0.0647937
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,crash_type,Crash type,run-off or overturn,False,671711,106483,0.158525,0.102202,1.21274,1.03457,1.42158,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,crash_type,Crash type,run-off or overturn,False,306879,49140,0.160128,0.100493,1.1501,0.960848,1.37663,0.948353,0.869235,1.03467,0.232827
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,crash_type,Crash type,head-on collision,False,671711,20522,0.0305518,0.0246856,2.98294,2.78949,3.1898,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,crash_type,Crash type,head-on collision,False,306879,9792,0.0319083,0.0257396,2.8013,2.52566,3.10703,0.939109,0.832377,1.05953,0.307439
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,crash_type,Crash type,fall,False,671711,60039,0.0893822,0.0818038,0.960921,0.809451,1.14074,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,crash_type,Crash type,fall,False,306879,33536,0.109281,0.108321,0.913317,0.725596,1.14961,0.95046,0.857223,1.05384,0.334789
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,crash_type,Crash type,object or animal struck,False,671711,19380,0.0288517,0.0242745,0.996174,0.886337,1.11962,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,crash_type,Crash type,object or animal struck,False,306879,9058,0.0295165,0.0369241,0.866678,0.74897,1.00288,0.870006,0.74471,1.01638,0.0792342
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,crash_type,Crash type,other crash type,False,671711,19333,0.0287817,0.0279747,1.46796,1.14038,1.88964,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,crash_type,Crash type,other crash type,False,306879,7279,0.0237194,0.0276478,1.65475,1.0228,2.67715,1.12724,0.877082,1.44876,0.349508
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,crash_type,Crash type,not read,True,671711,57303,0.085309,0.33656,0.433981,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,crash_type,Crash type,not read,True,306879,20566,0.0670166,0.28645,0.573455,,,1.32138,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,junction,Junction,at a junction,False,671711,260930,0.388456,0.395886,0.877077,0.823306,0.93436,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,junction,Junction,at a junction,False,306879,114994,0.374721,0.369519,0.885745,0.840646,0.933264,1.00988,0.917362,1.11173,0.841014
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,junction,Junction,not read (city-year),True,671711,362,0.000538922,0,4.95825,,,,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,lighting,Lighting,dusk or dawn,False,671711,33380,0.049694,0,1.06069,0.985894,1.14116,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,lighting,Lighting,dusk or dawn,False,306879,15696,0.0511472,0,1.16264,1.08594,1.24475,1.09611,1.00717,1.19292,0.0335559
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,lighting,Lighting,"dark, street lighting",False,671711,77728,0.115716,0,1.1075,1.03649,1.18339,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,lighting,Lighting,"dark, street lighting",False,306879,37156,0.121077,0,1.12589,1.02851,1.23248,1.0166,0.935516,1.10471,0.697861
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,lighting,Lighting,"dark, no lighting",False,671711,35622,0.0530317,0,1.26473,1.1449,1.39711,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,lighting,Lighting,"dark, no lighting",False,306879,15284,0.0498046,0,1.26368,1.15798,1.37904,0.99917,0.913721,1.09261,0.985478
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,lighting,Lighting,not read,True,671711,170261,0.253474,1,0.781886,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,lighting,Lighting,not read,True,306879,71796,0.233955,1,0.860096,,,1.10003,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,lighting,Lighting,not read (city-year),True,671711,362,0.000538922,0,,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,lighting,Lighting,not read (city-year),True,306879,505,0.0016456,0,1.09658,,,,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,weather,Weather,cloudy,False,671711,35017,0.0521311,0,0.983734,0.922574,1.04895,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,weather,Weather,cloudy,False,306879,17934,0.05844,0,1.06425,0.997666,1.13529,1.08185,1.00854,1.16049,0.0279852
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,weather,Weather,rain,False,671711,38219,0.056898,0,0.805845,0.755826,0.859175,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,weather,Weather,rain,False,306879,17398,0.0566934,0,0.841539,0.76124,0.930308,1.04429,0.934364,1.16716,0.445048
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,weather,Weather,hail or snow,False,671711,1183,0.00176117,0,0.731578,0.567019,0.943895,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,weather,Weather,hail or snow,False,306879,342,0.00111445,0,0.642458,0.466061,0.885618,0.87818,0.606124,1.27235,0.492273
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,weather,Weather,unknown,True,671711,18084,0.0269223,0,0.804751,0.699592,0.925718,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,weather,Weather,unknown,True,306879,4927,0.0160552,0,0.740408,0.623765,0.878862,0.920046,0.728151,1.16251,0.485032
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,weather,Weather,not specified,True,671711,31349,0.0466704,0,1.27199,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,weather,Weather,not specified,True,306879,67,0.000218327,0,1.45676,,,1.14526,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,weather,Weather,not read,True,671711,170261,0.253474,1,,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,weather,Weather,not read,True,306879,71796,0.233955,1,,,,,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,weather,Weather,not read (city-year),True,671711,2767,0.00411933,0,0.262041,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,weather,Weather,not read (city-year),True,306879,1096,0.00357144,0,0.765846,,,2.92262,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,surface,Road surface,wet,False,671711,59588,0.0887108,0,0.769678,0.732103,0.80918,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,surface,Road surface,wet,False,306879,25105,0.0818075,0,0.738924,0.667198,0.81836,0.960043,0.877868,1.04991,0.371768
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,surface,Road surface,other surface,False,671711,13538,0.0201545,0,0.969341,0.879733,1.06808,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,surface,Road surface,other surface,False,306879,6885,0.0224356,0,1.03244,0.924792,1.15261,1.06509,0.951175,1.19265,0.274552
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,surface,Road surface,unknown,True,671711,14665,0.0218323,0,0.735469,0.540561,1.00065,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,surface,Road surface,unknown,True,306879,3472,0.0113139,0,1.07687,0.931388,1.24508,1.4642,1.08064,1.98388,0.0138782
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,surface,Road surface,not read,True,671711,170261,0.253474,1,,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,surface,Road surface,not read,True,306879,71796,0.233955,1,,,,,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,surface,Road surface,not read (city-year),True,671711,2877,0.00428309,0,1.46144,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,surface,Road surface,not read (city-year),True,306879,1096,0.00357144,0,,,,,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,alignment,Alignment,curve,False,671711,67148,0.0999656,0,1.12461,1.05661,1.19699,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,alignment,Alignment,curve,False,306879,28210,0.0919255,0,1.1777,1.04957,1.32147,1.04721,0.973417,1.1266,0.215976
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,alignment,Alignment,unknown,True,671711,2649,0.00394366,0,0.58342,0.452888,0.751574,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,alignment,Alignment,unknown,True,306879,1068,0.0034802,0,0.647797,0.455406,0.921467,1.11035,0.877872,1.40438,0.38252
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,alignment,Alignment,not read,True,671711,170261,0.253474,1,,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,alignment,Alignment,not read,True,306879,71796,0.233955,1,,,,,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,hour_band,Time of day,00-06,False,671711,50248,0.074806,0.0751082,1.28126,1.20123,1.36663,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,hour_band,Time of day,00-06,False,306879,25213,0.0821594,0.0815923,1.19536,1.09332,1.30692,0.932952,0.876705,0.992807,0.028706
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,hour_band,Time of day,07-09,False,671711,92729,0.138049,0.14634,0.975371,0.944686,1.00705,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,hour_band,Time of day,07-09,False,306879,43318,0.141157,0.146902,0.944617,0.90714,0.983643,0.96847,0.917193,1.02261,0.248375
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,hour_band,Time of day,14-16,False,671711,128235,0.190908,0.191001,0.93108,0.906799,0.956012,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,hour_band,Time of day,14-16,False,306879,59608,0.194239,0.190247,0.896952,0.863314,0.931901,0.963345,0.931322,0.99647,0.0303871
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,hour_band,Time of day,17-19,False,671711,127397,0.18966,0.199088,1.02751,0.996688,1.05929,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,hour_band,Time of day,17-19,False,306879,57558,0.187559,0.198493,0.961502,0.909565,1.01641,0.935756,0.888063,0.986009,0.0128519
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,hour_band,Time of day,20-23,False,671711,109133,0.16247,0.14745,0.976657,0.92784,1.02804,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,hour_band,Time of day,20-23,False,306879,46325,0.150955,0.138058,0.956549,0.876987,1.04333,0.979411,0.919554,1.04316,0.517901
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,weekend,Weekend,weekend,False,671711,182845,0.272208,0.256964,1.22419,1.19214,1.25709,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,weekend,Weekend,weekend,False,306879,83308,0.271469,0.262898,1.18734,1.15654,1.21897,0.969906,0.939947,1.00082,0.0562842
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,vehicles,Vehicles involved,1 vehicle,False,671711,249022,0.370728,0.329101,1.0512,0.916287,1.20598,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,vehicles,Vehicles involved,1 vehicle,False,306879,116784,0.380554,0.367249,1.10086,0.924973,1.3102,1.04724,0.982567,1.11617,0.155828
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,vehicles,Vehicles involved,3 or more vehicles,False,671711,59044,0.0879009,0.0875244,1.22618,1.17284,1.28196,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,all provinces,vehicles,Vehicles involved,3 or more vehicles,False,306879,24818,0.0808723,0.0815644,1.27715,1.20346,1.35535,1.04157,0.966347,1.12264,0.286936
+serious,death or hospitalisation within 30 days,before,2016,2022,all provinces,vehicles,Vehicles involved,not read,True,671711,2306,0.00343302,0.0135439,1.34957,,,,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,zone,Zone,interurban road,False,501450,186191,0.371305,0.32271,1.52239,1.29543,1.78913,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,zone,Zone,interurban road,False,235083,81753,0.347762,0.357764,1.38256,1.08808,1.75675,0.908151,0.743927,1.10863,0.343803
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,zone,Zone,urban crossing,False,501450,3182,0.0063456,0.0428225,1.7341,1.44854,2.07596,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,zone,Zone,urban crossing,False,235083,1600,0.00680611,0.0363391,1.42444,1.11721,1.81616,0.821427,0.631652,1.06822,0.142209
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,zone,Zone,urban motorway or dual carriageway,False,501450,2589,0.00516303,0.000311287,0.712259,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,zone,Zone,urban motorway or dual carriageway,False,235083,137,0.000582773,0.000473564,1.90404,,,2.67325,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,road,Road type,conventional,False,501450,119508,0.238325,0.223099,1.44934,1.24537,1.68673,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,road,Road type,conventional,False,235083,51355,0.218455,0.206947,1.7115,1.31338,2.2303,1.18088,0.939373,1.48447,0.154387
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,road,Road type,autovía,False,501450,46117,0.0919673,0.0763123,1.12946,0.94883,1.34448,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,road,Road type,autovía,False,235083,19498,0.0829409,0.0628169,1.38369,1.09527,1.74807,1.22509,0.940647,1.59555,0.132054
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,road,Road type,motorway,False,501450,13178,0.0262798,0.0602722,1.10813,0.924539,1.32817,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,road,Road type,motorway,False,235083,6037,0.0256803,0.0746003,1.39381,1.09749,1.77014,1.25781,0.958892,1.6499,0.0975681
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,road,Road type,other road,False,501450,24179,0.0482182,0.00174438,1.49402,1.30196,1.71442,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,road,Road type,other road,False,235083,11875,0.0505141,0.0405733,1.64563,1.31152,2.06486,1.10148,0.926738,1.30916,0.272789
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"interurban road, other road",False,501450,12878,0.0256815,0.0014977,2.28034,1.83621,2.83189,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"interurban road, other road",False,235083,6466,0.0275052,0.0251685,2.26519,1.88409,2.72339,0.993357,0.865343,1.14031,0.924568
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"interurban road, conventional",False,501450,116653,0.232631,0.18494,2.20476,1.90598,2.55039,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"interurban road, conventional",False,235083,49928,0.212385,0.191807,2.36916,2.03957,2.75202,1.07456,0.953423,1.2111,0.238635
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"urban crossing, conventional",False,501450,2850,0.00568352,0.0381591,2.56577,2.17559,3.02593,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"urban crossing, conventional",False,235083,1424,0.00605744,0.0151401,2.38154,1.93052,2.93792,0.928195,0.746975,1.15338,0.501356
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"interurban road, autovía",False,501450,43606,0.0869598,0.076136,1.72159,1.47174,2.01387,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"interurban road, autovía",False,235083,19331,0.0822305,0.062399,1.91271,1.62926,2.24548,1.11101,0.930499,1.32654,0.244554
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"interurban road, motorway",False,501450,13054,0.0260325,0.0601371,1.68657,1.46009,1.94818,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"interurban road, motorway",False,235083,6028,0.025642,0.0745445,1.92903,1.6301,2.28277,1.14375,0.948004,1.37992,0.160785
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,location,Zone and road type,"street, other road",False,501450,11194,0.0223233,1.762e-05,1.49651,1.30175,1.72042,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,location,Zone and road type,"street, other road",False,235083,5308,0.0225793,0.00115605,1.65571,1.31547,2.08394,1.10638,0.928006,1.31903,0.259743
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,rear-end or chain collision,False,501450,112786,0.22492,0.14022,0.432014,0.384733,0.485106,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,rear-end or chain collision,False,235083,47391,0.201593,0.145175,0.425021,0.382023,0.472858,0.983812,0.804218,1.20351,0.873906
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,pedestrian struck,False,501450,64787,0.129199,0.0740275,2.74318,2.48392,3.0295,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,pedestrian struck,False,235083,29911,0.127236,0.0704496,2.58556,2.27198,2.94241,0.942539,0.850549,1.04448,0.258725
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,run-off or overturn,False,501450,89082,0.177649,0.102202,1.35917,1.25106,1.47661,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,run-off or overturn,False,235083,41925,0.178341,0.100493,1.31408,1.19955,1.43955,0.96683,0.865895,1.07953,0.548748
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,head-on collision,False,501450,16319,0.0325436,0.0246856,2.9088,2.69213,3.14291,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,head-on collision,False,235083,7944,0.0337923,0.0257396,2.80784,2.50703,3.14474,0.965291,0.838786,1.11088,0.622096
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,fall,False,501450,46111,0.0919553,0.0818038,1.07602,0.979007,1.18266,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,fall,False,235083,25759,0.109574,0.108321,1.08471,0.936956,1.25577,1.00808,0.90241,1.12611,0.886785
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,object or animal struck,False,501450,15247,0.0304058,0.0242745,0.97764,0.841562,1.13572,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,object or animal struck,False,235083,6407,0.0272542,0.0369241,0.963258,0.840948,1.10336,0.985289,0.828813,1.17131,0.866619
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,crash_type,Crash type,other crash type,False,501450,14570,0.0290557,0.0279747,1.18603,1.06359,1.32255,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,crash_type,Crash type,other crash type,False,235083,5294,0.0225197,0.0276478,0.953668,0.858182,1.05978,0.804087,0.689013,0.938381,0.00565679
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,junction,Junction,at a junction,False,501450,193526,0.385933,0.395886,0.878306,0.818774,0.942166,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,junction,Junction,at a junction,False,235083,88464,0.37631,0.369519,0.903849,0.851795,0.959085,1.02908,0.918129,1.15345,0.622361
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,junction,Junction,not read (city-year),True,501450,362,0.000721906,0,5.14837,,,,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,lighting,Lighting,dusk or dawn,False,501450,33380,0.066567,0,1.05623,0.980834,1.13743,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,lighting,Lighting,dusk or dawn,False,235083,15696,0.0667679,0,1.17142,1.09901,1.24859,1.10905,1.01693,1.20951,0.0193107
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,lighting,Lighting,"dark, street lighting",False,501450,77728,0.155006,0,1.11402,1.04952,1.18248,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,lighting,Lighting,"dark, street lighting",False,235083,37156,0.158055,0,1.15428,1.0806,1.23299,1.03614,0.950406,1.12961,0.420426
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,lighting,Lighting,"dark, no lighting",False,501450,35622,0.071038,0,1.22097,1.11299,1.33944,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,lighting,Lighting,"dark, no lighting",False,235083,15284,0.0650153,0,1.20779,1.11173,1.31215,0.9892,0.899253,1.08815,0.82335
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,lighting,Lighting,not read (city-year),True,501450,362,0.000721906,0,,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,lighting,Lighting,not read (city-year),True,235083,505,0.00214818,0,1.08192,,,,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,weather,Weather,cloudy,False,501450,35017,0.0698315,0,0.976777,0.91753,1.03985,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,weather,Weather,cloudy,False,235083,17934,0.0762879,0,1.05108,0.986276,1.12014,1.07607,1.00324,1.15419,0.0403269
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,weather,Weather,rain,False,501450,38219,0.076217,0,0.804649,0.755459,0.85704,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,weather,Weather,rain,False,235083,17398,0.0740079,0,0.838999,0.759682,0.926598,1.04269,0.932458,1.16595,0.46338
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,weather,Weather,hail or snow,False,501450,1183,0.00235916,0,0.721311,0.559888,0.929275,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,weather,Weather,hail or snow,False,235083,342,0.00145481,0,0.630147,0.459164,0.864802,0.873613,0.605153,1.26117,0.470732
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,weather,Weather,unknown,True,501450,18084,0.0360634,0,0.824881,0.718956,0.946412,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,weather,Weather,unknown,True,235083,4927,0.0209586,0,0.752784,0.63629,0.890608,0.912598,0.722803,1.15223,0.441998
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,weather,Weather,not specified,True,501450,31349,0.0625167,0,1.30424,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,weather,Weather,not specified,True,235083,67,0.000285006,0,2.15102,,,1.64925,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,weather,Weather,not read (city-year),True,501450,2767,0.005518,0,0.263444,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,weather,Weather,not read (city-year),True,235083,1096,0.00466218,0,0.849975,,,3.2264,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,surface,Road surface,wet,False,501450,59588,0.118831,0,0.766057,0.72961,0.804324,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,surface,Road surface,wet,False,235083,25105,0.106792,0,0.729479,0.660341,0.805856,0.952252,0.871872,1.04004,0.276877
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,surface,Road surface,other surface,False,501450,13538,0.0269977,0,0.955804,0.86462,1.05661,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,surface,Road surface,other surface,False,235083,6885,0.0292875,0,0.995506,0.895108,1.10716,1.04154,0.932063,1.16387,0.472591
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,surface,Road surface,unknown,True,501450,14665,0.0292452,0,0.767748,0.547438,1.07672,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,surface,Road surface,unknown,True,235083,3472,0.0147693,0,1.10703,0.960792,1.27554,1.44192,1.0277,2.0231,0.0341652
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,surface,Road surface,not read (city-year),True,501450,2877,0.00573736,0,1.50523,,,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,surface,Road surface,not read (city-year),True,235083,1096,0.00466218,0,,,,,,,
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,alignment,Alignment,curve,False,501450,67148,0.133908,0,1.06814,1.02524,1.11283,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,alignment,Alignment,curve,False,235083,28210,0.12,0,1.07556,1.02184,1.1321,1.00695,0.957709,1.05872,0.786664
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,alignment,Alignment,unknown,True,501450,2649,0.00528268,0,0.567495,0.435802,0.738984,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,alignment,Alignment,unknown,True,235083,1068,0.00454308,0,0.587002,0.418421,0.823503,1.03437,0.841444,1.27154,0.748307
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,hour_band,Time of day,00-06,False,501450,37460,0.0747034,0.0751082,1.29565,1.21693,1.37947,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,hour_band,Time of day,00-06,False,235083,19355,0.0823326,0.0815923,1.18505,1.095,1.2825,0.914633,0.845499,0.989421,0.026069
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,hour_band,Time of day,07-09,False,501450,67813,0.135234,0.14634,0.988326,0.953607,1.02431,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,hour_band,Time of day,07-09,False,235083,32771,0.139402,0.146902,0.930755,0.892279,0.970889,0.941749,0.891726,0.994578,0.0311455
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,hour_band,Time of day,14-16,False,501450,95715,0.190876,0.191001,0.927268,0.901717,0.953542,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,hour_band,Time of day,14-16,False,235083,45949,0.195459,0.190247,0.886434,0.858097,0.915707,0.955964,0.920951,0.992308,0.0180011
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,hour_band,Time of day,17-19,False,501450,93500,0.186459,0.199088,1.03051,0.997538,1.06456,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,hour_band,Time of day,17-19,False,235083,43307,0.18422,0.198493,0.954273,0.89497,1.01751,0.926024,0.867231,0.988804,0.0216536
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,hour_band,Time of day,20-23,False,501450,84028,0.16757,0.14745,0.984087,0.944708,1.02511,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,hour_band,Time of day,20-23,False,235083,36413,0.154894,0.138058,0.933755,0.879976,0.99082,0.948854,0.887751,1.01416,0.122131
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,weekend,Weekend,weekend,False,501450,139094,0.277384,0.256964,1.22051,1.18392,1.25823,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,weekend,Weekend,weekend,False,235083,64433,0.274086,0.262898,1.18428,1.15374,1.21562,0.970314,0.93841,1.0033,0.0772849
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,vehicles,Vehicles involved,1 vehicle,False,501450,192989,0.384862,0.329101,0.986095,0.921265,1.05549,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,vehicles,Vehicles involved,1 vehicle,False,235083,90417,0.384617,0.367249,0.996908,0.917678,1.08298,1.01097,0.946492,1.07983,0.745647
+serious,death or hospitalisation within 30 days,before,2016,2022,outside Catalonia,vehicles,Vehicles involved,3 or more vehicles,False,501450,44142,0.0880287,0.0875244,1.19419,1.13475,1.25674,,,,
+serious,death or hospitalisation within 30 days,from,2023,2025,outside Catalonia,vehicles,Vehicles involved,3 or more vehicles,False,235083,18962,0.0806609,0.0815644,1.30149,1.22485,1.38293,1.08986,1.01959,1.16496,0.011389

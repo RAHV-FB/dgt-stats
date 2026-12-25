@@ -13,8 +13,8 @@ mediate causes         1 or more (blank = none)   aggregated to one row per cras
 driver causes          1 or more (no person key)  aggregated to one row per crash first
 people                 1 or more                  stays person-level; crash context joins
                                                   onto it ``validate="many_to_one"``
-vehicle records        1 or more (semantics       only type *presence* per crash is used;
-                       unproven, see vehicles.py) row counts are not read as vehicles
+vehicle records        1 or more (semantics       staged and counted only: their rows are not
+                       unproven)                  read as vehicles
 =====================  =========================  ==========================================
 
 Every source column is kept with its published values; derived columns are added beside them in
@@ -30,13 +30,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from dgt_stats.microdata import coordinates, sources
+from dgt_stats.microdata import sources
 from dgt_stats.microdata.common import (
     assert_unique,
     blank,
     read_provenance,
     slug,
-    to_float,
     to_int,
     write_parquet,
 )
@@ -58,7 +57,6 @@ PROCESSED_ACCIDENTS = PROCESSED_DATA_DIR / "barcelona_accidents.parquet"
 PROCESSED_PEOPLE = PROCESSED_DATA_DIR / "barcelona_people.parquet"
 PROCESSED_MEDIATE = PROCESSED_DATA_DIR / "barcelona_crash_mediate_causes.parquet"
 PROCESSED_DRIVER_CAUSES = PROCESSED_DATA_DIR / "barcelona_crash_driver_causes.parquet"
-PROCESSED_VEHICLE_TYPES = PROCESSED_DATA_DIR / "barcelona_crash_vehicle_types.parquet"
 
 
 def staging_path(role: str) -> Path:
@@ -67,7 +65,9 @@ def staging_path(role: str) -> Path:
 
 # ----------------------------------------------------------------------------- code lists
 # Every value below was read from the 2025 files. A value that is not listed stops the build
-# (victimisation) or is kept under its own slug (causes), so nothing is silently re-coded.
+# (weekday, shift, sex, role, vehicle type, victimisation), or is kept in the crash table under
+# its own name (crash type, causes) and stops the tables of shares, so nothing is silently
+# re-coded or left out.
 
 WEEKDAYS = {
     "Dilluns": "Monday",
@@ -97,6 +97,12 @@ VICTIMISATION: dict[str, tuple[str, str]] = {
     "": ("not_recorded", "not_recorded"),
 }
 SEVERITY_TARGET = {"uninjured": 0, "minor": 0, "serious": 1, "fatal": 1}
+# A casualty is a person record with an injury, slight to fatal; the two categories DGT's
+# definitions treat apart: a slight injury the person refused care for, and a death after the
+# first 24 hours (which the crash table counts as a serious injury).
+CASUALTY_SEVERITIES = ("minor", "serious", "fatal")
+REFUSED_CARE = VICTIMISATION["Ferit lleu: Rebutja assistència sanitària"][0]
+DIED_AFTER_24H = VICTIMISATION["Mort (després de 24h posteriors accident)"][0]
 
 MEDIATE_CAUSES = {
     "Alcoholèmia": ("alcohol", "alcohol"),
@@ -157,21 +163,6 @@ VEHICLE_GROUPS = {
     "Sense Informar": "not_recorded",
     "": "not_recorded",
 }
-VEHICLE_GROUP_ORDER = (
-    "car",
-    "taxi",
-    "motorcycle",
-    "moped",
-    "bicycle",
-    "personal_mobility_vehicle",
-    "van_or_light_truck",
-    "heavy_truck",
-    "bus_or_coach",
-    "tram_or_train",
-    "other",
-    "not_recorded",
-)
-
 AGE_BANDS = (
     (0, 15, "0-15"),
     (16, 24, "16-24"),
@@ -216,13 +207,13 @@ PEDESTRIAN_CAUSES = {
 # ----------------------------------------------------------------------------- staging
 def stage(force: bool = False) -> dict[str, Path]:
     """Copy each raw table into ``data/staging/barcelona`` as text with normalised column names."""
-    files = sources.discover()
     written = {}
     for role in ROLES:
         target = staging_path(role)
-        item = sources.resolve_one(role, files)
+        item = sources.SOURCES[role]
+        digest = item.sha256
         if target.exists() and not force:
-            if read_provenance(target).get("source_sha256") == item.sha256:
+            if read_provenance(target).get("source_sha256") == digest:
                 written[role] = target
                 continue
         frame = sources.read_raw(item.path)
@@ -232,11 +223,10 @@ def stage(force: bool = False) -> dict[str, Path]:
             target,
             {
                 "table": role,
-                "unit_of_observation": item.role.unit,
-                "cardinality": item.role.cardinality,
+                "unit_of_observation": item.unit,
+                "cardinality": item.cardinality,
                 "source_file": item.relative,
-                "source_sha256": item.sha256,
-                "years": list(item.years),
+                "source_sha256": digest,
             },
         )
         log.info("staged %s: %s rows from %s", role, f"{len(frame):,}", item.relative)
@@ -252,6 +242,16 @@ def load(role: str) -> pd.DataFrame:
 
 
 # ----------------------------------------------------------------------------- crash table
+def _english(values: pd.Series, codes: dict[str, str], what: str) -> pd.Series:
+    """Each value's term in its code list: a blank has none unless the list gives it one, and a
+    value the list does not hold stops the build."""
+    text = values.mask(blank(values), "")
+    unlisted = sorted(set(text) - set(codes) - {""})
+    if unlisted:
+        raise ValueError(f"unlisted {what}: {unlisted}; review the code list")
+    return text.map(codes)
+
+
 def _date_fields(frame: pd.DataFrame, year: str, month: str, day: str) -> pd.DataFrame:
     out = pd.DataFrame(index=frame.index)
     out["year"] = to_int(frame[year])
@@ -267,10 +267,10 @@ def crash_core(accidents: pd.DataFrame) -> pd.DataFrame:
     out = accidents.copy()
     dates = _date_fields(out, "NK_Any", "Mes_any", "Dia_mes")
     out = pd.concat([out, dates], axis=1)
-    out["weekday"] = out["Descripcio_dia_setmana"].map(WEEKDAYS).astype("string")
+    out["weekday"] = _english(out["Descripcio_dia_setmana"], WEEKDAYS, "weekdays").astype("string")
     out["weekday_from_date"] = out["date"].dt.day_name().astype("string")
     out["hour"] = to_int(out["Hora_dia"])
-    out["shift"] = out["Descripcio_torn"].map(SHIFTS).astype("string")
+    out["shift"] = _english(out["Descripcio_torn"], SHIFTS, "shifts").astype("string")
     out["district_code"] = to_int(out["Codi_districte"])
     out["district"] = out["Nom_districte"].astype("string")
     out["neighbourhood_code"] = to_int(out["Codi_barri"])
@@ -294,10 +294,6 @@ def crash_core(accidents: pd.DataFrame) -> pd.DataFrame:
         out["pedestrian_cause"].fillna(out["Descripcio_causa_vianant"]).astype("string")
     )
     out["pedestrian_cause_recorded"] = (~blank(out["Descripcio_causa_vianant"])).astype(bool)
-    corrected = coordinates.corrected_utm(out, "bcn_accidents")
-    out = pd.concat([out, corrected], axis=1)
-    out["longitude"] = to_float(out["Longitud_WGS84"])
-    out["latitude"] = to_float(out["Latitud_WGS84"])
     return out
 
 
@@ -395,27 +391,10 @@ def aggregate_driver_causes(driver: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def vehicle_type_presence(vehicles: pd.DataFrame) -> pd.DataFrame:
-    """One row per crash: which vehicle groups appear among its vehicle records.
-
-    Only presence is used, so whether a vehicle record is one vehicle, a duplicate or a record per
-    person (see :mod:`vehicles`) does not change the answer: a crash with any record of a
-    motorcycle involved a motorcycle. Row counts of this table are never read as vehicle counts.
-    """
-    groups = vehicles["Descripcio_tipus_vehicle"].fillna("").map(VEHICLE_GROUPS)
-    groups = groups.fillna("other")
-    present = pd.crosstab(vehicles[KEY], groups).gt(0)
-    present = present.reindex(columns=list(VEHICLE_GROUP_ORDER), fill_value=False)
-    present.columns = [f"vehicle_records_include_{name}" for name in present.columns]
-    present.insert(0, "vehicle_table_rows", vehicles.groupby(KEY).size())
-    out = present.reset_index()
-    assert_unique(out, KEY, "vehicle-type presence")
-    return out
-
-
 def person_composition(people: pd.DataFrame) -> pd.DataFrame:
     """One row per crash: how many person records of each role it has (records, not people)."""
-    roles = people["Descripcio_tipus_persona"].map(ROLES_OF_PERSON).fillna("other")
+    roles = _english(people["Descripcio_tipus_persona"], ROLES_OF_PERSON, "roles")
+    roles = roles.fillna("not recorded")
     counts = pd.crosstab(people[KEY], roles)
     counts = counts.reindex(columns=["driver", "passenger", "pedestrian"], fill_value=0)
     counts.columns = [f"n_{role}_records" for role in counts.columns]
@@ -435,7 +414,6 @@ def build_crashes(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     for extra in (
         aggregate_mediate(tables["bcn_mediate_causes"]),
         aggregate_driver_causes(tables["bcn_driver_causes"]),
-        vehicle_type_presence(tables["bcn_vehicles"]),
         person_composition(tables["bcn_people"]),
     ):
         unknown = set(extra[KEY]) - set(out[KEY])
@@ -477,11 +455,12 @@ def build_people(people: pd.DataFrame) -> pd.DataFrame:
     out = pd.concat([out, dates], axis=1)
     out["age"] = to_int(out["Edat"])
     out["age_band"] = age_band(out["age"])
-    out["sex"] = out["Descripcio_sexe"].map(SEXES).fillna("not recorded").astype("string")
-    out["person_role"] = out["Descripcio_tipus_persona"].map(ROLES_OF_PERSON).astype("string")
-    raw_vehicle = out["Desc_Tipus_vehicle_implicat"].fillna("")
-    out["associated_vehicle_group"] = raw_vehicle.map(VEHICLE_GROUPS).fillna("other")
-    out["associated_vehicle_group"] = out["associated_vehicle_group"].astype("string")
+    sex = _english(out["Descripcio_sexe"], SEXES, "sexes")
+    out["sex"] = sex.fillna("not recorded").astype("string")
+    role = _english(out["Descripcio_tipus_persona"], ROLES_OF_PERSON, "roles")
+    out["person_role"] = role.astype("string")
+    vehicle = _english(out["Desc_Tipus_vehicle_implicat"], VEHICLE_GROUPS, "vehicle types")
+    out["associated_vehicle_group"] = vehicle.astype("string")
     victim = out["Descripcio_victimitzacio"].fillna("")
     out["victimisation"] = victim.map(lambda v: VICTIMISATION[v][0]).astype("string")
     out["injury_severity"] = victim.map(lambda v: VICTIMISATION[v][1]).astype("string")
@@ -514,13 +493,11 @@ def build(force: bool = False) -> dict[str, Path]:
         raise ValueError(f"{len(orphans)} person records point at unknown crashes")
     mediate = aggregate_mediate(tables["bcn_mediate_causes"])
     driver = aggregate_driver_causes(tables["bcn_driver_causes"])
-    vehicles = vehicle_type_presence(tables["bcn_vehicles"])
     outputs = {
         PROCESSED_ACCIDENTS: (crashes, "one crash (Numero_expedient)", KEY),
         PROCESSED_PEOPLE: (people, "one person record (no source person id)", "person_record_id"),
         PROCESSED_MEDIATE: (mediate, "one crash (aggregated mediate causes)", KEY),
         PROCESSED_DRIVER_CAUSES: (driver, "one crash (aggregated driver causes)", KEY),
-        PROCESSED_VEHICLE_TYPES: (vehicles, "one crash (vehicle-type presence)", KEY),
     }
     written = {}
     for path, (frame, unit, key) in outputs.items():

@@ -3,8 +3,9 @@
 Usage:
     python scripts/build_tables.py [--force]
 
-Reads data/staging/dgt/microdata/accidentes_all.parquet, adds the derived fields and English labels
-from dgt_stats.derive, and writes data/processed/dgt_accidentes.parquet.
+Reads data/staging/dgt/microdata/accidentes_all.parquet, adds the derived fields of
+dgt_stats.derive (outcome flags, zone, road group, hour band, night and weekend) beside the codes,
+and writes data/processed/dgt_accidentes.parquet.
 """
 
 from __future__ import annotations
@@ -45,7 +46,9 @@ def build(force: bool = False) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--force", action="store_true", help="rebuild even if the output exists")
     args = parser.parse_args(argv)
     logging.basicConfig(

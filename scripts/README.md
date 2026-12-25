@@ -1,47 +1,62 @@
 # Scripts
 
-The command-line entry points. `fetch_ine.py`, `fetch_edm.py` and `build_fonts.py` stand outside
-the build; the rest run in the order below:
+The command-line entry points. They run in this order, except that `analyse.py figures` runs after
+`exposure_risk.py`. `fetch_ine.py`, `fetch_edm.py` and `build_fonts.py` stand outside the build. The
+run times are CI's; the whole pipeline takes it about a quarter of an hour.
 
-- `ingest.py {microdata,tables,exposure,reports,validate,all} [--years Y ...] [--force] [-v]`: the
-  DGT, INE, traffic and fuel files under `data/raw/` parsed into `data/staging/dgt/`, the speed
-  report transcribed, and the 482 reconciliation checks (about six minutes for `all`);
+- `ingest.py {microdata,tables,exposure,reports,validate,all} [--years Y ...] [--force] [-v]`: DGT's
+  files under `data/raw/` parsed into `data/staging/dgt/`, and the checks of them against DGT's
+  published totals, each other and the code dictionary (`validation.csv`; about four minutes for
+  `all`). The INE, fuel and traffic files are read from `data/raw/` by the steps that use them.
 - `build_tables.py [--force]`: `data/staging/dgt/` to `data/processed/dgt_accidentes.parquet`
-  (derived fields and labels);
-- `model.py`: the supporting association analysis of the DGT crash records, its
-  adverse-conditions and junction-coding sensitivity fits and the holdout, written to
-  `reports/tables/q3_*.csv` (about fifteen minutes), and the crash explorer's counts by year,
-  region, road type and crash type (`reports/tables/explore_dgt_crashes.csv`);
-- `microdata.py {inventory,build,quality,features,analyse,models,validate,sources,all}`: the
-  Catalan and Barcelona layers, from the raw files to staging, processed and feature tables, then
-  the descriptive tables, the source models and their rule baselines, the validation (transfer
-  tests, Barcelona diagnosis, DGT microdata audit, generalisability, model decisions) and the
-  generated documents; `documents` re-renders the documents from saved tables, and `organise`
-  files loose downloads under `data/raw/<source>/`;
-- `severity_calculator.py {review,calculator,all}`: the independent re-evaluation of every model
-  (`reports/tables/review_*.csv`) and the crash-severity calculator model: its nested
-  rolling-origin evaluation, in which every year's penalty, specification and through-town rule
-  are chosen on earlier years only, its validation tables (`sev_*.csv`) and its export for the
-  browser (`reports/models/severity_model.json`; about twenty minutes for `calculator`);
-- `emef.py {build,validate,exposure,all}`: the EMEF 2014–2024 microdata read, harmonised and
-  checked, the published figures and the distance report reproduced, and working-day car-driving
-  exposure by age (`emef_*.csv`);
-- `exposure_risk.py {barcelona,madrid,national,all}`: the Barcelona working-day design, the Madrid
-  survey's age profile, the national exposure methods, the share of DGT's car kilometres the
-  survey covers and the age-mix scenarios for the rest, and car drivers involved per kilometre by
-  age (`risk_*.csv`, `edm_*.csv`);
-- `analyse.py {tables,figures,cards,all}`: the national result tables, every figure and its
-  caption, and the cards of the two national models;
-- `build_site.py`: `site/`;
-- `build_fonts.py <source font directory>`: stands outside the build too; it cuts the committed
-  font subsets (the site's web fonts and the charts' serif) from the open fonts in the
-  google/fonts repository, and is needed only to change the character set or update a font;
-- `fetch_ine.py [--table provinces|single_age] [--from-file CSV]`: rebuilds the committed INE
-  population extracts (`data/raw/ine/ine_poblacion_provincias_edad_sexo.csv` from table 56947,
-  `data/raw/ine/ine_poblacion_edad_simple_sexo.csv` from table 56934), or filters an already
-  downloaded copy;
+  (derived fields: outcome flags, zone, road group, hour band, night and weekend).
+- `model.py`: the associations between recorded circumstances and crash severity in DGT's crash
+  records, with their sensitivity fits, regime refits and holdout (`q3_*` tables; about four to
+  five minutes).
+- `analyse.py {tables,figures,all}`: the national result tables, including the crash explorer's
+  table (`explore_dgt_crashes`; about a minute), and the SVG figures with their captions (under a
+  minute). `tables` needs the staging and processed layers. `figures` draws the national charts
+  from the same layers and reads the tables written by `ingest.py` (`missingness_by_year`),
+  `model.py`, `microdata.py analyse`, `severity_model.py` and `exposure_risk.py`, so it runs after
+  them.
+- `microdata.py {build,quality,features,analyse,sources,all} [--force]`: the Catalan and Barcelona
+  layers. `build` makes staging and processed tables from the raw files (`--force` rebuilds the
+  staged ones), `quality` the data-quality checks, `features` the severity model's matrix and the
+  tests of whether the Catalan file's recording follows the outcome (`ml_*`), `analyse` the
+  descriptive tables, DGT's coding tables, the reconciliation of the Catalan file with DGT's counts
+  and the monthly comparison of the Barcelona tables with DGT's records of the city
+  (`bcn_vs_dgt_month`), and `sources` the comparison of how each source is recorded
+  (`source_comparison`; the steps take under a minute together).
+- `severity_model.py`: the Catalan penalised logistic model, its nested rolling-origin evaluation
+  against a simple table, and the tests within Catalonia (`sev_*` tables; about three to four
+  minutes).
+- `emef.py {build,exposure,all}`: the EMEF survey from 2014, every edition under `data/raw/emef`,
+  read and harmonised, and working-day car-driving distance by age (`emef_*` tables). Its checks
+  against the published figures run as tests.
+- `exposure_risk.py {barcelona,national,all}`: the exposure methods and car drivers involved
+  per kilometre by driver age, with the ranges across assumptions (`risk_*` tables).
+- `compare_reports.py`: after the pipeline, checks the rebuilt tables and figures against the
+  committed ones: no file new or missing; in a table every number written whole in both copies
+  identical, no fraction larger than a millionth in a column of whole numbers, and every other
+  number within one part in a thousand; in a figure everything it prints identical and everything
+  it draws within a point (CI runs it; documents are compared byte for byte).
+  `--rebuilt-after FILE` also fails for every tracked generated file under `reports/` (`.csv`,
+  `.svg`, `.json`) that is older than FILE, so a committed file the pipeline no longer rewrites is
+  reported as "committed but not rebuilt"; CI touches FILE before the pipeline starts.
+- `build_site.py`: `site/` and `docs/FINDINGS.md`, from the committed tables and figures and a few
+  tracked raw files (the manifest, DGT's dictionary, the INE population files, the toll-motorway
+  series and the date in the CORES workbook).
+- `fetch_ine.py [--table provinces|single_age [--from-file CSV]]`: rebuilds the committed INE
+  population extracts in `data/raw/ine/`, or one of them, from an already downloaded copy if one is
+  given.
 - `fetch_edm.py [--from-dir DIR]`: rebuilds the committed extracts of the Madrid household travel
-  survey 2018 (`data/raw/crtm/edm2018/`) from the CRTM's workbooks.
+  survey 2018 in `data/raw/crtm/edm2018/` from the CRTM's workbooks.
+- `build_fonts.py DIR`: cuts the committed font subsets (the site's Nunito Sans and the charts'
+  STIX Two Text) from the open fonts in `DIR`, taken from the google/fonts repository, to the
+  character set the site's stylesheet declares. Needed only to change the character set or update
+  a font; it needs `fonttools` with Brotli.
 
-Scripts are thin orchestration layers. Reusable logic belongs in `src/dgt_stats/` and is covered by
-tests.
+Scripts are thin. Reusable logic is in `src/dgt_stats/` and covered by tests. The committed tables
+were written with one BLAS thread (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1` and
+`MKL_NUM_THREADS=1`), which fixes the order in which numbers are added; the last digits can still
+differ between processors, within the limits of `compare_reports.py`.

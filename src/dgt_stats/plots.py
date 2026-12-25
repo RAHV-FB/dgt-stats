@@ -29,6 +29,7 @@ import re
 import textwrap
 from collections.abc import Iterator
 from pathlib import Path
+from weakref import WeakKeyDictionary
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -49,6 +50,13 @@ CHART_FONT_FILES = {
     600: FONT_DIR / "STIXTwoText-SemiBold.ttf",
 }
 HEADING_WEIGHT = 600
+# Lay chart text out with the committed files even where the system has its own copy of the
+# family: another version would measure the text differently and move the layout.
+font_manager.fontManager.ttflist = [
+    entry
+    for entry in font_manager.fontManager.ttflist
+    if entry.name != CHART_FONT or Path(entry.fname).parent == FONT_DIR
+]
 for _font_file in CHART_FONT_FILES.values():
     font_manager.fontManager.addfont(str(_font_file))
 
@@ -130,6 +138,18 @@ NARROW = False
 # prints it above the figure.
 TITLES: dict[str, str] = {}
 
+# The intervals and the markers of each set of estimates drawn on a figure, one interval a marker
+# in the same order, for ``_note_hidden_intervals``.
+ESTIMATES: WeakKeyDictionary[plt.Figure, list[tuple[object, object]]] = WeakKeyDictionary()
+# An interval shows when it reaches at least this many points past its marker's edge: about one
+# pixel of a phone's screen.
+SHOWN_POINTS = 0.25
+# The label of a level that has an estimate and no interval ends so, and the line that a drawing
+# whose markers hide an interval carries under its axis label. A hollow marker is a reference level,
+# which has no interval.
+NO_INTERVAL = "(no interval)"
+HIDDEN_INTERVAL_NOTE = "A filled dot without a line: its interval is too short to show"
+
 
 @contextlib.contextmanager
 def narrow(width: float = NARROW_WIDTH) -> Iterator[None]:
@@ -183,7 +203,8 @@ def _axis_text(text: str) -> str:
 
 def _mark(size: float) -> float:
     """A marker's size in points: smaller in a narrow chart, whose plot is about half as wide, so
-    that a short interval still shows on either side of its dot."""
+    that fewer short intervals are hidden under their dots (``_note_hidden_intervals`` names those
+    that still are)."""
     return size * NARROW_MARKER_SCALE if NARROW else size
 
 
@@ -236,6 +257,10 @@ def _series_style(index: int) -> dict[str, object]:
 
 
 def apply_style() -> None:
+    # Start from matplotlib's own defaults, so that no matplotlibrc on the machine changes what is
+    # drawn: a system-wide one that turns off text hinting, for example, changes how wide every
+    # label measures, and with it where a narrow chart's constrained layout puts the axes.
+    plt.rcdefaults()
     plt.rcParams.update(
         {
             "figure.facecolor": SURFACE,
@@ -335,11 +360,67 @@ def _thin_crowded_ticks(fig: plt.Figure) -> None:
         axis.set_xlim(limits)
 
 
+def _hides_an_interval(fig: plt.Figure) -> bool:
+    """Whether a marker on the figure hides its interval: neither end reaches ``SHOWN_POINTS``
+    past the marker's edge. An open ring hides nothing, and a row without an interval, drawn as
+    one of no length, has nothing to hide."""
+    estimates = ESTIMATES.get(fig, [])
+    if estimates and not NARROW:
+        # A narrow chart is laid out already, for its ticks.
+        fig.draw_without_rendering()
+    hidden = False
+    for intervals, markers in estimates:
+        face = markers.get_markerfacecolor()
+        if face == "none":
+            continue
+        shape = matplotlib.markers.MarkerStyle(markers.get_marker())
+        width = shape.get_path().transformed(shape.get_transform()).get_extents().width
+        edge = (width * markers.get_markersize() + markers.get_markeredgewidth()) / 2
+        centres = markers.get_transform().transform(markers.get_xydata())
+        for segment, centre in zip(intervals.get_segments(), centres, strict=True):
+            if len(segment) < 2 or (segment[0] == segment[1]).all():
+                continue
+            ends = intervals.get_transform().transform(segment)
+            if np.abs(ends - centre).max() * 72 / fig.dpi < edge + SHOWN_POINTS:
+                hidden = True
+                if face == SURFACE:
+                    raise ValueError("a hollow marker hides its interval, which no note explains")
+    return hidden
+
+
+def _note_hidden_intervals(fig: plt.Figure) -> None:
+    """Say under the axis label of a drawing whose markers hide an interval what a dot without a
+    line means, so that a short interval is not taken for a missing one. Only the drawing that
+    needs the line carries it: an interval hidden in a narrow chart can show in the wide one. A
+    legend under a wide chart's label moves down with it."""
+    if not _hides_an_interval(fig):
+        return
+    note = HIDDEN_INTERVAL_NOTE
+    labels = [label.get_text() for axis in fig.axes for label in axis.get_yticklabels()]
+    if any(label.endswith(NO_INTERVAL) for label in labels):
+        note += ", except where its label says it has none"
+    note = _axis_text(note)
+    if len(fig.axes) > 1:
+        text = "\n".join(filter(None, (fig.get_supxlabel(), note)))
+        fig.supxlabel(text, fontsize=NOTE_SIZE, color=TEXT_SECONDARY)
+    else:
+        axis, legend = fig.axes[0], fig.axes[0].get_legend()
+        end = axis.xaxis.label.get_window_extent().y0
+        axis.set_xlabel("\n".join(filter(None, (axis.get_xlabel(), note))))
+        if legend is not None and legend.get_window_extent().y1 < axis.bbox.y0:
+            # It stands at a fixed offset (``_legend_below``), in fractions of the axes' height.
+            fig.draw_without_rendering()
+            longer = (end - axis.xaxis.label.get_window_extent().y0) / axis.bbox.height
+            left, top = axis.transAxes.inverted().transform(legend.get_bbox_to_anchor().min)
+            legend.set_bbox_to_anchor((left, top - longer), axis.transAxes)
+
+
 def save(fig: plt.Figure, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     if NARROW:
         _add_sparse_ticks(fig)
         _thin_crowded_ticks(fig)
+    _note_hidden_intervals(fig)
     buffer = io.StringIO()
     fig.savefig(buffer, format="svg", metadata={"Date": None}, bbox_inches="tight", pad_inches=0.08)
     plt.close(fig)
@@ -514,98 +595,6 @@ def _line_look(
         else:
             looks[name] = {"color": CATEGORICAL[index], **_series_style(index)}
     return looks
-
-
-def line_series(
-    frame: pd.DataFrame,
-    x: str,
-    y: str,
-    path: Path,
-    title: str,
-    series: str | None = None,
-    ylabel: str = "",
-    percent: bool = False,
-    zero_based: bool = True,
-    reference: float | None = None,
-    height: float = 4.2,
-    end_labels: bool = True,
-    band: tuple[str, str] | None = None,
-    focal: str | None = None,
-    colors: dict[str, str] | None = None,
-    linestyles: dict[str, object] | None = None,
-) -> Path:
-    """One or more lines on a single axis, labelled at their ends when there are up to five.
-
-    ``focal`` names the series drawn in the accent, the others in greys; without it the series
-    take the categorical colours. ``colors`` and ``linestyles`` fix a series' look by name.
-    Pass ``end_labels=False`` when the series converge at the right edge (a legend is drawn
-    instead) and ``band=(low_column, high_column)`` to show an interval around each line: shaded
-    for one line, as thin dotted bounds for several.
-    """
-    apply_style()
-    fig, axis = _subplots(figsize=(FIGURE_WIDTH, height))
-    groups = [(None, frame)] if series is None else list(frame.groupby(series, sort=False))
-    if len(groups) > len(CATEGORICAL):
-        raise ValueError("more series than fixed colours; fold to 'Other' or facet")
-    looks = _line_look([name for name, _ in groups], focal, colors)
-    if series is None:
-        looks = {None: {"color": ACCENT, "linestyle": "-", "linewidth": 2.0}}
-    labelled = end_labels and series is not None and len(groups) <= 5
-    entries = []
-    for name, group in groups:
-        group = group.sort_values(x)
-        look = dict(looks[name])
-        if linestyles and str(name) in linestyles:
-            look["linestyle"] = linestyles[str(name)]
-        colour = look["color"]
-        if band is not None and len(groups) == 1:
-            axis.fill_between(
-                group[x], group[band[0]], group[band[1]], color=colour, alpha=0.13, linewidth=0
-            )
-        elif band is not None:
-            # Several intervals are drawn as thin bounds in each line's colour: shaded, they
-            # would overlap into one colour that belongs to no line.
-            for bound in band:
-                axis.plot(
-                    group[x],
-                    group[bound],
-                    color=colour,
-                    linewidth=0.8,
-                    alpha=1.0,
-                    linestyle=(0, (1, 1.6)),
-                )
-        axis.plot(group[x], group[y], label=None if name is None else str(name), **look)
-        last = group.dropna(subset=[y]).iloc[-1] if group[y].notna().any() else None
-        if last is not None:
-            axis.plot(
-                [last[x]],
-                [last[y]],
-                marker="o",
-                markersize=5,
-                color=colour,
-                markeredgecolor=SURFACE,
-                markeredgewidth=1.2,
-                linestyle="none",
-            )
-            if labelled:
-                entries.append((last[x], last[y], str(name), colour))
-    if reference is not None:
-        _reference_line(axis, reference)
-    if zero_based:
-        axis.set_ylim(bottom=0)
-    if percent:
-        _percent(axis)
-    else:
-        _thousands(axis)
-    _integer_x(axis)
-    _title(path, title)
-    axis.set_ylabel(_axis_text(ylabel))
-    axis.set_xlabel("")
-    if labelled:
-        _end_labels(axis, entries)
-    elif len(groups) >= 2:
-        _legend_below(axis, -0.1, min(len(groups), 3))
-    return save(fig, path)
 
 
 def bar_shares(
@@ -809,13 +798,29 @@ DOT_STYLES: dict[str, dict[str, object]] = {
         "line": TEXT_PRIMARY,
         "alpha": 0.9,
     },
+    # An estimate that rests on a further assumption (a conditional estimate): the focal colour,
+    # hollow.
+    "conditional": {
+        "marker": "o",
+        "size": 6.5,
+        "face": SURFACE,
+        "edge": ACCENT,
+        "line": ACCENT,
+        "alpha": 0.8,
+    },
 }
+# A range across alternative assumptions, drawn as a broad light band behind a row's estimate and
+# interval, so that it never looks like the interval: the interval is sampling error, the band
+# how far the estimate moves under other analytic choices.
+RANGE_BAND = {"color": "#d7d7d4", "linewidth": 8.0}
 
 
-def _log_ratio_axis(axis: plt.Axes, lows, highs, reference: float | None = None) -> None:
+def _log_ratio_axis(
+    axis: plt.Axes, lows, highs, reference: float | None = None, dense: bool = False
+) -> None:
     """A logarithmic value axis for ratios: the range of the intervals (and the reference line)
     with a little room, labelled at each doubling, or also at 0.75, 1.5, 3 and so on when the
-    range holds fewer than three doublings."""
+    range holds fewer than three doublings or ``dense`` asks for them."""
     values = [float(v) for v in [*lows, *highs] if pd.notna(v) and float(v) > 0]
     if reference is not None:
         values.append(float(reference))
@@ -824,7 +829,7 @@ def _log_ratio_axis(axis: plt.Axes, lows, highs, reference: float | None = None)
     axis.set_xlim(left, right)
     doublings = [2.0**power for power in range(-4, 5)]
     ticks = [tick for tick in doublings if left <= tick <= right]
-    if len(ticks) < 3:
+    if len(ticks) < 3 or dense:
         extended = sorted({*doublings, *(1.5 * tick for tick in doublings if tick >= 0.5)})
         ticks = [tick for tick in extended if left <= tick <= right]
     axis.xaxis.set_major_locator(matplotlib.ticker.FixedLocator(ticks))
@@ -834,8 +839,10 @@ def _log_ratio_axis(axis: plt.Axes, lows, highs, reference: float | None = None)
 
 def _dots(axis: plt.Axes, xs, ys, lows, highs, kind: str) -> None:
     look = DOT_STYLES[kind]
-    axis.hlines(ys, lows, highs, color=look["line"], linewidth=1.6, alpha=look["alpha"], zorder=2)
-    axis.plot(
+    intervals = axis.hlines(
+        ys, lows, highs, color=look["line"], linewidth=1.6, alpha=look["alpha"], zorder=2
+    )
+    (markers,) = axis.plot(
         xs,
         ys,
         marker=look["marker"],
@@ -846,6 +853,7 @@ def _dots(axis: plt.Axes, xs, ys, lows, highs, kind: str) -> None:
         linestyle="none",
         zorder=3,
     )
+    ESTIMATES.setdefault(axis.figure, []).append((intervals, markers))
 
 
 def dot_interval(
@@ -868,6 +876,9 @@ def dot_interval(
     xlim: tuple[float, float] | None = None,
     log: bool = False,
     integer_ticks: bool = False,
+    range_low: str | None = None,
+    range_high: str | None = None,
+    legend: dict[str, str] | None = None,
 ) -> Path:
     """Dots with interval whiskers, one row per label, highest value at the top.
 
@@ -885,6 +896,11 @@ def dot_interval(
     axis; a row whose value lies beyond its right end is written out at that end instead. A row
     with no value is a note: its label is written with nothing drawn beside it, so that a gap in
     a sequence (years left out, say) shows on the axis.
+
+    ``range_low`` and ``range_high`` name columns of a range across alternative assumptions,
+    drawn as a light band behind each row that has one (:data:`RANGE_BAND`), and taken into the
+    value axis. ``legend`` lists the elements drawn, under the chart: each key is a kind of row
+    (a key of ``DOT_STYLES``) or ``"range"`` for the band, and each value its text.
     """
     apply_style()
     if keep_order or group is not None:
@@ -918,6 +934,22 @@ def dot_interval(
     height = max(2.4, 0.27 * (top + 1) + 1.0)
     fig, axis = _subplots(figsize=(FIGURE_WIDTH, height))
     notes = {i for i in ordered.index if pd.isna(ordered.loc[i, value])}
+    banded = range_low is not None and range_high is not None
+    if banded:
+        for pos, (_, i) in zip(positions, rows):
+            if i is None or i in notes:
+                continue
+            start, end = ordered.loc[i, range_low], ordered.loc[i, range_high]
+            if pd.notna(start) and pd.notna(end):
+                axis.hlines(
+                    pos,
+                    float(start),
+                    float(end),
+                    color=RANGE_BAND["color"],
+                    linewidth=RANGE_BAND["linewidth"],
+                    capstyle="butt",
+                    zorder=1,
+                )
     for kind in DOT_STYLES:
         picked = [
             (pos, i)
@@ -936,12 +968,14 @@ def dot_interval(
             ordered.loc[idx, high],
             kind,
         )
+    # A band is taller than a whisker: the reference line's label stands higher above the top row.
+    headroom = 0.4 if banded else 0.0
     if reference is not None:
         _reference_line(axis, reference, vertical=True)
         if reference_label:
             axis.annotate(
                 reference_label,
-                (reference, top + 0.45),
+                (reference, top + 0.45 + headroom),
                 xytext=(4, 0),
                 textcoords="offset points",
                 fontsize=NOTE_SIZE,
@@ -953,7 +987,8 @@ def dot_interval(
         if i is None:
             tick.set_fontweight(HEADING_WEIGHT)
             tick.set_color(TEXT_PRIMARY)
-    axis.tick_params(axis="y", length=0)
+    # A dot at the axis's left end (a share of 0%) reaches past it: the labels stand clear of it.
+    axis.tick_params(axis="y", length=0, pad=6)
     axis.spines["left"].set_visible(False)
     axis.grid(True, axis="x")
     axis.grid(False, axis="y")
@@ -980,7 +1015,11 @@ def dot_interval(
                 arrowprops={"arrowstyle": "->", "color": TEXT_PRIMARY, "lw": 0.8, "shrinkA": 3},
             )
     elif log:
-        _log_ratio_axis(axis, ordered[low], ordered[high], reference)
+        lows, highs = list(ordered[low]), list(ordered[high])
+        if banded:
+            lows, highs = lows + list(ordered[range_low]), highs + list(ordered[range_high])
+        # Ranges are read against more ticks than intervals alone.
+        _log_ratio_axis(axis, lows, highs, reference, dense=banded)
     elif float(ordered[low].min()) >= -1e-9:
         axis.set_xlim(left=0)
         # A share of 0 sits on the axis: its marker and interval are drawn whole, not cut in half
@@ -996,121 +1035,43 @@ def dot_interval(
         axis.xaxis.set_major_formatter(
             matplotlib.ticker.FuncFormatter(lambda v, _: _percent_text(v, signed=signed))
         )
-    axis.set_ylim(-0.7, top + 0.7)
+    axis.set_ylim(-0.7, top + 0.7 + headroom)
     _title(path, title)
     axis.set_xlabel(_axis_text(xlabel))
-    return save(fig, path)
-
-
-def dot_range(
-    frame: pd.DataFrame,
-    label: str,
-    value: str,
-    low: str,
-    high: str,
-    alternative: str,
-    path: Path,
-    title: str,
-    xlabel: str = "",
-    value_label: str = "",
-    alternative_label: str = "",
-    log: bool = False,
-    reference: float | None = None,
-    reference_label: str = "",
-) -> Path:
-    """One row per label (first row at the top): an estimate with its interval, and the same
-    quantity under an alternative assumption joined to it by a broad grey band.
-
-    The band is a sensitivity range, not an interval, so it is drawn differently from the
-    whisker: broad, light and behind, with a hollow grey diamond at the alternative value. Rows
-    where the two agree show no band. The legend names the three marks.
-    """
-    apply_style()
-    ordered = frame.reset_index(drop=True)
-    labels = [_fit(v) for v in ordered[label]]
-    positions = _row_positions(labels)
-    top = positions[0]
-    height = max(2.6, 0.36 * (top + 1) + 1.5)
-    fig, axis = _subplots(figsize=(FIGURE_WIDTH, height))
-    for position, (_, row) in zip(positions, ordered.iterrows()):
-        a, b = float(row[value]), float(row[alternative])
-        if not np.isclose(a, b, rtol=1e-6):
-            axis.hlines(
-                position,
-                min(a, b),
-                max(a, b),
-                color=NEUTRAL_LIGHT,
-                linewidth=8,
-                alpha=0.6,
-                capstyle="butt",
-                zorder=1,
+    if legend:
+        handles = []
+        for key, text in legend.items():
+            if key == "range":
+                handles.append(
+                    matplotlib.lines.Line2D(
+                        [],
+                        [],
+                        color=RANGE_BAND["color"],
+                        linewidth=RANGE_BAND["linewidth"],
+                        solid_capstyle="butt",
+                        label=_axis_text(text),
+                    )
+                )
+                continue
+            look = DOT_STYLES[key]
+            hollow = look["face"] == SURFACE
+            handles.append(
+                matplotlib.lines.Line2D(
+                    [],
+                    [],
+                    color=look["line"],
+                    alpha=look["alpha"],
+                    linewidth=1.6,
+                    marker=look["marker"],
+                    markersize=_mark(look["size"]),
+                    markerfacecolor=look["face"],
+                    markeredgecolor=look["edge"],
+                    markeredgewidth=1.4 if hollow else 1.0,
+                    label=_axis_text(text),
+                )
             )
-            axis.plot(
-                [b],
-                [position],
-                marker="D",
-                markersize=_mark(6),
-                markerfacecolor=SURFACE,
-                markeredgecolor=NEUTRAL,
-                markeredgewidth=1.4,
-                linestyle="none",
-                zorder=3,
-            )
-    _dots(axis, ordered[value], positions, ordered[low], ordered[high], "focal")
-    if reference is not None:
-        _reference_line(axis, reference, vertical=True)
-        if reference_label:
-            axis.annotate(
-                reference_label,
-                (reference, top + 0.45),
-                xytext=(4, 0),
-                textcoords="offset points",
-                fontsize=NOTE_SIZE,
-                color=TEXT_SECONDARY,
-                va="center",
-            )
-    if log:
-        axis.set_xscale("log")
-        axis.xaxis.set_major_locator(
-            matplotlib.ticker.FixedLocator([100, 200, 300, 500, 1000, 2000, 3000, 5000])
-        )
-        axis.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
-        axis.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(_tick))
-    axis.set_yticks(positions, labels, fontsize=TICK_SIZE)
-    axis.tick_params(axis="y", length=0)
-    axis.spines["left"].set_visible(False)
-    axis.grid(True, axis="x")
-    axis.grid(False, axis="y")
-    axis.set_ylim(-0.7, top + 0.7)
-    handles = [
-        matplotlib.lines.Line2D(
-            [],
-            [],
-            color=ACCENT,
-            marker="o",
-            markersize=_mark(6.5),
-            markeredgecolor=SURFACE,
-            linewidth=1.6,
-            label=_axis_text(value_label),
-        ),
-        matplotlib.lines.Line2D(
-            [],
-            [],
-            color=NEUTRAL,
-            marker="D",
-            markersize=_mark(6),
-            markerfacecolor=SURFACE,
-            markeredgewidth=1.4,
-            linestyle="none",
-            label=_axis_text(alternative_label),
-        ),
-        matplotlib.lines.Line2D(
-            [], [], color=NEUTRAL_LIGHT, linewidth=8, alpha=0.6, label="Range between the two"
-        ),
-    ]
-    _legend_below(axis, -0.16, 1, handles=handles)
-    _title(path, title)
-    axis.set_xlabel(_axis_text(xlabel))
+        # Under the axis title, in one row (a narrow chart stacks the entries).
+        _legend_below(axis, -0.27, len(handles), handles=handles)
     return save(fig, path)
 
 
@@ -1129,8 +1090,10 @@ def forest(
     """Odds ratios on a log axis, one row per level, grouped by predictor with group headings.
 
     Rows flagged by ``reference_flag`` are drawn as hollow markers at 1 with no whisker. A level
-    the fit could not estimate (no crashes of the modelled outcome, so no odds ratio) is left out
-    of the plot altogether rather than drawn as a labelled but empty row; the caption names it.
+    with an odds ratio and no interval is drawn as its marker alone and its label says so, since a
+    marker alone looks like a very narrow interval. A level the fit could not estimate (no crashes
+    of the modelled outcome, so no odds ratio) is left out of the plot altogether rather than drawn
+    as a labelled but empty row; the caption names it.
     """
     apply_style()
     estimable = frame[value].notna()
@@ -1141,7 +1104,9 @@ def forest(
     for name, block in frame.groupby(group, sort=False):
         rows.append((_fit(name), None))
         for _, row in block.iterrows():
-            rows.append((_fit(row[label]), row))
+            is_reference = reference_flag is not None and bool(row[reference_flag])
+            alone = not is_reference and pd.isna(row[low])
+            rows.append((_fit(f"{row[label]} {NO_INTERVAL}" if alone else row[label]), row))
     positions = _row_positions([text for text, _ in rows])
     top = positions[0]
     height = max(3.5, 0.24 * (top + 1) + 1.2)
@@ -1156,7 +1121,8 @@ def forest(
         if is_reference:
             _dots(axis, [1.0], [position], [1.0], [1.0], "reference")
             continue
-        _dots(axis, [row[value]], [position], [row[low]], [row[high]], "focal")
+        ends = (row[low], row[high]) if pd.notna(row[low]) else (row[value], row[value])
+        _dots(axis, [row[value]], [position], [ends[0]], [ends[1]], "focal")
     _reference_line(axis, 1.0, vertical=True)
     axis.set_xscale("log")
     axis.set_yticks(positions, tick_labels, fontsize=NOTE_SIZE)
@@ -1248,71 +1214,6 @@ def calibration(
     return save(fig, path)
 
 
-def calibration_intervals(
-    frame: pd.DataFrame,
-    path: Path,
-    title: str,
-    xlabel: str = "Predicted probability (mean in the band)",
-    ylabel: str = "Observed share",
-) -> Path:
-    """Observed share against mean predicted probability by probability band, one dot per band
-    with its 95% interval (``observed_low``, ``observed_high``) and its number of records (``n``)
-    written below and to the right of it, on equal axes with the diagonal on which prediction equals observation."""
-    apply_style()
-    fig, axis = _subplots(figsize=(FIGURE_WIDTH, 5.2 if not NARROW else FIGURE_WIDTH + 0.4))
-    frame = frame.sort_values("mean_predicted")
-    top = float(frame[["mean_predicted", "observed_high"]].max().max()) * 1.08
-    axis.plot([0, top], [0, top], color=REFERENCE, linewidth=1.1, linestyle=":", zorder=1)
-    axis.annotate(
-        "predicted = observed",
-        (top * 0.70, top * 0.60),
-        ha="left",
-        va="top",
-        fontsize=NOTE_SIZE,
-        color=TEXT_SECONDARY,
-    )
-    axis.vlines(
-        frame.mean_predicted,
-        frame.observed_low,
-        frame.observed_high,
-        color=ACCENT,
-        linewidth=1.6,
-        zorder=2,
-    )
-    axis.plot(
-        frame.mean_predicted,
-        frame.observed,
-        marker="o",
-        markersize=_mark(7),
-        linestyle="none",
-        color=ACCENT,
-        markeredgecolor=SURFACE,
-        markeredgewidth=1,
-        zorder=3,
-    )
-    for _, row in frame.iterrows():
-        axis.annotate(
-            f"{int(row.n):,}",
-            (float(row.mean_predicted), float(row.observed)),
-            xytext=(7, -6),
-            textcoords="offset points",
-            ha="left",
-            va="top",
-            fontsize=NOTE_SIZE,
-            color=TEXT_SECONDARY,
-        )
-    axis.set_xlim(0, top)
-    axis.set_ylim(0, top)
-    axis.set_aspect("equal", adjustable="box")
-    axis.grid(True, axis="both")
-    _percent(axis, 0)
-    axis.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v * 100:.0f}%"))
-    _title(path, title)
-    axis.set_xlabel(_axis_text(xlabel))
-    axis.set_ylabel(_axis_text(ylabel))
-    return save(fig, path)
-
-
 def calibration_comparison(
     frame: pd.DataFrame,
     path: Path,
@@ -1322,12 +1223,16 @@ def calibration_comparison(
     ylabel: str = "Observed share",
 ) -> Path:
     """Observed share against mean predicted probability, by equal-sized group of prediction, for
-    two estimators on the same records: the first in ``series`` as filled dots with 95% intervals,
-    the second as hollow dots, both labelled directly at their highest group. Equal axes, with the
-    diagonal on which prediction equals observation."""
+    two estimators on the same records, every dot at its group's own mean prediction with its 95%
+    interval, and a legend naming the two. The first in ``series`` is drawn as filled dots; the
+    second as larger open rings, their intervals wider and paler behind the first's, so that both
+    show where the two predict alike. Equal axes, with the diagonal on which prediction equals
+    observation."""
     apply_style()
     side = min(5.4, FIGURE_WIDTH)
-    fig, axis = _subplots(figsize=(side, side))
+    # A narrow chart is taller than wide, so that its square plot takes the column's width and the
+    # wrapped axis label and the legend stand under it.
+    fig, axis = _subplots(figsize=(side, side * 1.3 if NARROW else side))
     top = float(frame[["mean_predicted", "observed_high"]].max().max()) * 1.06
     axis.plot([0, top], [0, top], color=REFERENCE, linewidth=1.1, linestyle=":", zorder=1)
     # A narrow chart's label is long against its axes: it starts lower so that it ends inside.
@@ -1342,31 +1247,46 @@ def calibration_comparison(
         fontsize=NOTE_SIZE,
         color=TEXT_SECONDARY,
     )
+    # Each estimator's marker (its colour, face and size) and interval (colour, width and layer).
     styles = [
-        {"color": ACCENT, "markerfacecolor": ACCENT, "markersize": _mark(7), "offset": 0.0},
-        {"color": NEUTRAL, "markerfacecolor": SURFACE, "markersize": _mark(6.5), "offset": 0.003},
+        ((ACCENT, ACCENT, 5), (ACCENT, 1.4, 2)),
+        ((NEUTRAL, "none", 9.5), (NEUTRAL_LIGHT, 3.2, 1.5)),
     ]
     handles = []
-    for (estimator, label), style in zip(series.items(), styles):
+    for (estimator, label), (marker, interval) in zip(series.items(), styles, strict=True):
         part = frame[frame.estimator == estimator].sort_values("mean_predicted")
-        x = part.mean_predicted + style["offset"]
-        axis.vlines(
-            x, part.observed_low, part.observed_high, color=style["color"], linewidth=1.4, zorder=2
+        colour, face, size = marker
+        line_colour, line_width, layer = interval
+        intervals = axis.vlines(
+            part.mean_predicted,
+            part.observed_low,
+            part.observed_high,
+            color=line_colour,
+            linewidth=line_width,
+            zorder=layer,
         )
-        (handle,) = axis.plot(
-            x,
-            part.observed,
-            marker="o",
-            linestyle="none",
-            color=style["color"],
-            markerfacecolor=style["markerfacecolor"],
-            markeredgecolor=style["color"],
-            markeredgewidth=1.4,
-            markersize=style["markersize"],
-            zorder=3,
-            label=label,
+        look = {
+            "marker": "o",
+            "markerfacecolor": face,
+            "markeredgecolor": colour,
+            "markeredgewidth": 1.4,
+            "markersize": _mark(size),
+        }
+        (markers,) = axis.plot(
+            part.mean_predicted, part.observed, linestyle="none", zorder=3, **look
         )
-        handles.append(handle)
+        ESTIMATES.setdefault(fig, []).append((intervals, markers))
+        handles.append(
+            matplotlib.lines.Line2D(
+                [],
+                [],
+                color=line_colour,
+                linewidth=line_width,
+                solid_capstyle="butt",
+                label=_axis_text(label),
+                **look,
+            )
+        )
     if NARROW:
         # Inside a narrow chart's axes the legend would cover the highest groups.
         _legend_below(axis, 0, 1, handles=handles, frameon=False, handletextpad=0.4)
@@ -1493,8 +1413,9 @@ def dot_interval_panels(
             axis.set_xlim(min(left, reference - pad), max(right, reference + pad))
         axis.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(_tick))
         axis.xaxis.set_major_locator(
-            # A stacked panel is the full width of a narrow chart, with room for more numbers.
-            matplotlib.ticker.MaxNLocator(nbins=6 if NARROW else 4, steps=[1, 2, 2.5, 5, 10])
+            # A stacked panel is the full width of a narrow chart, with room for more numbers. A
+            # panel beside others needs three at least: a ratio is read on both sides of 1.
+            matplotlib.ticker.MaxNLocator(nbins=6 if NARROW else 5, steps=[1, 2, 2.5, 5, 10])
         )
         axis.tick_params(labelsize=NOTE_SIZE)
         if reference is not None:
@@ -1995,9 +1916,11 @@ def month_lines(
 
     Used for seasonal indices, where ``reference`` (100 for an index, 0 for a change) is the
     average month, and for month-by-month changes. With ``focal`` that series is drawn in the
-    accent and the others in greys, each labelled at its December end; otherwise the series
-    take the categorical colours and a legend. ``styles`` fixes a series' colour, dash, marker
-    and marker size by name, for context series that must be told apart from each other.
+    accent and the others in greys, and a wide chart labels each at its December end; a narrow
+    one, where the wrapped labels would be pushed beside the ends of other lines, and a chart
+    without ``focal``, whose series take the categorical colours, have a legend. ``styles`` fixes
+    a series' colour, dash, marker and marker size by name, for context series that must be told
+    apart from each other.
     """
     apply_style()
     names = order or list(dict.fromkeys(frame[series]))
@@ -2017,7 +1940,14 @@ def month_lines(
             **look,
             **(styles or {}).get(str(name), {}),
         }
-        axis.plot(group["month"], group[value], label=str(name), **look)
+        # The series the chart is about lies over the others, so that none covers its markers.
+        axis.plot(
+            group["month"],
+            group[value],
+            label=str(name),
+            zorder=2.1 if name == focal else 2,
+            **look,
+        )
         last = group.iloc[-1]
         entries.append((last["month"], last[value], str(name), look["color"]))
     if reference is not None:
@@ -2033,7 +1963,7 @@ def month_lines(
     axis.set_xlim(0.6, 12.4)
     _title(path, title)
     axis.set_ylabel(_axis_text(ylabel))
-    if focal is not None:
+    if focal is not None and not NARROW:
         _end_labels(axis, entries, width=20)
     else:
         _legend_below(axis, -0.1, min(len(names), 2))

@@ -1,0 +1,1304 @@
+province,province_name,municipality,city,year,crashes,at_junction,share_at_junction,junction_change,junction_jump,junction_low,hour_zero,hour_zero_daylight,hour_filled
+1,Araba/Álava,01059,Vitoria-Gasteiz,2016,695,210,0.302158,,False,False,6,0,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2017,755,220,0.291391,-0.0107675,False,False,9,0,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2018,698,214,0.30659,0.0151995,False,False,4,0,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2019,697,179,0.256815,-0.0497753,False,False,8,0,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2020,585,166,0.283761,0.0269458,False,False,5,0,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2021,572,42,0.0734266,-0.210334,True,True,1,1,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2022,542,61,0.112546,0.0391196,False,True,3,1,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2023,596,40,0.0671141,-0.045432,False,True,2,0,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2024,547,78,0.142596,0.0754819,False,True,1,0,False
+1,Araba/Álava,01059,Vitoria-Gasteiz,2025,355,44,0.123944,-0.0186523,False,True,6,5,False
+2,Albacete,02003,,2016,377,235,0.623342,,False,False,5,0,False
+2,Albacete,02003,,2017,404,227,0.561881,-0.061461,False,False,6,0,False
+2,Albacete,02003,,2018,410,239,0.582927,0.0210456,False,False,1,0,False
+2,Albacete,02003,,2019,440,253,0.575,-0.00792683,False,False,9,1,False
+2,Albacete,02003,,2020,321,193,0.601246,0.0262461,False,False,0,0,False
+2,Albacete,02003,,2021,407,230,0.565111,-0.0361355,False,False,7,0,False
+2,Albacete,02003,,2022,363,187,0.515152,-0.049959,False,False,4,0,False
+2,Albacete,02003,,2023,448,202,0.450893,-0.0642587,False,False,4,0,False
+2,Albacete,02003,,2024,492,215,0.436992,-0.013901,False,False,8,0,False
+2,Albacete,02003,,2025,482,226,0.46888,0.0318878,False,False,3,0,False
+3,Alicante/Alacant,03009,,2016,113,24,0.212389,,False,False,2,0,False
+3,Alicante/Alacant,03011,,2023,100,35,0.35,,False,False,2,0,False
+3,Alicante/Alacant,03011,,2024,109,46,0.422018,0.0720183,False,False,4,0,False
+3,Alicante/Alacant,03011,,2025,119,47,0.394958,-0.0270604,False,False,2,0,False
+3,Alicante/Alacant,03014,,2016,130,52,0.4,,False,False,4,0,False
+3,Alicante/Alacant,03014,,2017,143,52,0.363636,-0.0363636,False,False,0,0,False
+3,Alicante/Alacant,03014,,2018,163,67,0.411043,0.0474066,False,False,1,0,False
+3,Alicante/Alacant,03014,,2019,181,67,0.370166,-0.0408772,False,False,1,0,False
+3,Alicante/Alacant,03014,,2020,127,55,0.433071,0.0629051,False,False,0,0,False
+3,Alicante/Alacant,03014,,2021,323,214,0.662539,0.229468,False,False,3,0,False
+3,Alicante/Alacant,03014,,2022,279,162,0.580645,-0.0818935,False,False,2,0,False
+3,Alicante/Alacant,03014,,2023,362,177,0.48895,-0.0916949,False,False,6,0,False
+3,Alicante/Alacant,03014,,2024,546,182,0.333333,-0.155617,False,False,5,0,False
+3,Alicante/Alacant,03014,,2025,716,277,0.386872,0.0535382,False,False,13,0,False
+3,Alicante/Alacant,03031,,2016,305,134,0.439344,,False,False,6,0,False
+3,Alicante/Alacant,03031,,2017,277,136,0.490975,0.0516305,False,False,2,0,False
+3,Alicante/Alacant,03031,,2018,240,93,0.3875,-0.103475,False,False,4,0,False
+3,Alicante/Alacant,03031,,2019,247,123,0.497976,0.110476,False,False,5,0,False
+3,Alicante/Alacant,03031,,2020,161,82,0.509317,0.0113411,False,False,3,0,False
+3,Alicante/Alacant,03031,,2021,201,86,0.427861,-0.0814561,False,False,4,0,False
+3,Alicante/Alacant,03031,,2022,214,91,0.425234,-0.00262705,False,False,3,0,False
+3,Alicante/Alacant,03031,,2023,257,104,0.404669,-0.0205644,False,False,3,0,False
+3,Alicante/Alacant,03031,,2024,304,118,0.388158,-0.0165114,False,False,1,0,False
+3,Alicante/Alacant,03031,,2025,305,81,0.265574,-0.122584,False,False,6,0,False
+3,Alicante/Alacant,03065,,2016,746,430,0.576408,,False,False,10,0,False
+3,Alicante/Alacant,03065,,2017,832,481,0.578125,0.00171749,False,False,10,0,False
+3,Alicante/Alacant,03065,,2018,824,470,0.570388,-0.00773665,False,False,15,0,False
+3,Alicante/Alacant,03065,,2019,616,361,0.586039,0.0156506,False,False,12,1,False
+3,Alicante/Alacant,03065,,2020,137,70,0.510949,-0.0750901,False,False,1,0,False
+3,Alicante/Alacant,03065,,2021,151,79,0.523179,0.0122299,False,False,1,0,False
+3,Alicante/Alacant,03065,,2022,894,498,0.557047,0.0338682,False,False,8,0,False
+3,Alicante/Alacant,03065,,2023,938,455,0.485075,-0.0719724,False,False,6,0,False
+3,Alicante/Alacant,03065,,2024,492,228,0.463415,-0.02166,False,False,7,0,False
+3,Alicante/Alacant,03065,,2025,588,275,0.467687,0.00427244,False,False,8,0,False
+3,Alicante/Alacant,03066,,2016,100,71,0.71,,False,False,1,0,False
+3,Alicante/Alacant,03066,,2017,100,65,0.65,-0.06,False,False,1,0,False
+3,Alicante/Alacant,03090,,2025,113,44,0.389381,,False,False,2,0,False
+3,Alicante/Alacant,03099,,2016,148,54,0.364865,,False,False,1,0,False
+3,Alicante/Alacant,03099,,2017,185,76,0.410811,0.0459459,False,False,2,0,False
+3,Alicante/Alacant,03099,,2018,146,59,0.40411,-0.00670122,False,False,6,0,False
+3,Alicante/Alacant,03099,,2019,183,82,0.448087,0.0439778,False,False,2,0,False
+3,Alicante/Alacant,03099,,2020,115,56,0.486957,0.0388691,False,False,1,0,False
+3,Alicante/Alacant,03099,,2021,164,63,0.384146,-0.10281,False,False,2,0,False
+3,Alicante/Alacant,03099,,2022,185,58,0.313514,-0.0706328,False,False,2,0,False
+3,Alicante/Alacant,03099,,2023,155,61,0.393548,0.0800349,False,False,1,0,False
+3,Alicante/Alacant,03099,,2024,221,35,0.158371,-0.235177,False,False,5,0,False
+3,Alicante/Alacant,03099,,2025,279,38,0.136201,-0.0221703,False,False,8,0,False
+3,Alicante/Alacant,03121,,2023,123,54,0.439024,,False,False,1,0,False
+3,Alicante/Alacant,03121,,2024,122,64,0.52459,0.0855658,False,False,4,0,False
+3,Alicante/Alacant,03121,,2025,131,64,0.48855,-0.0360405,False,False,1,0,False
+3,Alicante/Alacant,03133,,2018,145,92,0.634483,,False,False,3,0,False
+3,Alicante/Alacant,03133,,2019,194,133,0.685567,0.0510843,False,False,2,0,False
+3,Alicante/Alacant,03133,,2020,157,105,0.66879,-0.0167772,False,False,6,0,False
+3,Alicante/Alacant,03133,,2021,177,105,0.59322,-0.0755695,False,False,5,0,False
+3,Alicante/Alacant,03133,,2022,257,129,0.501946,-0.0912748,False,False,4,0,False
+3,Alicante/Alacant,03133,,2023,267,128,0.479401,-0.0225448,False,False,7,1,False
+3,Alicante/Alacant,03133,,2024,188,110,0.585106,0.105706,False,False,2,0,False
+3,Alicante/Alacant,03133,,2025,181,82,0.453039,-0.132068,False,False,5,0,False
+3,Alicante/Alacant,03139,,2025,112,47,0.419643,,False,False,2,1,False
+4,Almería,04013,,2017,507,307,0.605523,,False,False,7,0,False
+4,Almería,04013,,2018,528,317,0.600379,-0.00514389,False,False,9,0,False
+4,Almería,04013,,2019,426,239,0.561033,-0.0393459,False,False,6,0,False
+4,Almería,04013,,2020,307,199,0.648208,0.0871756,False,False,1,0,False
+4,Almería,04013,,2021,199,112,0.562814,-0.0853944,False,False,1,0,False
+4,Almería,04013,,2022,366,217,0.592896,0.0300821,False,False,7,0,False
+4,Almería,04013,,2023,451,264,0.585366,-0.00753032,False,False,9,1,False
+4,Almería,04013,,2024,503,298,0.592445,0.00707947,False,False,13,0,False
+4,Almería,04013,,2025,459,268,0.583878,-0.00856733,False,False,8,0,False
+4,Almería,04079,,2022,127,67,0.527559,,False,False,1,0,False
+4,Almería,04079,,2023,305,164,0.537705,0.0101459,False,False,6,0,False
+4,Almería,04079,,2024,181,110,0.607735,0.0700299,False,False,5,0,False
+4,Almería,04079,,2025,158,88,0.556962,-0.0507728,False,False,1,0,False
+4,Almería,04902,,2016,127,69,0.543307,,False,False,4,0,False
+4,Almería,04902,,2017,147,71,0.482993,-0.0603139,False,False,7,0,False
+4,Almería,04902,,2018,136,61,0.448529,-0.0344638,False,False,4,0,False
+4,Almería,04902,,2019,122,50,0.409836,-0.0386933,False,False,2,0,False
+4,Almería,04902,,2020,117,43,0.367521,-0.0423147,False,False,4,0,False
+4,Almería,04902,,2022,217,101,0.465438,,False,False,3,0,False
+4,Almería,04902,,2023,171,76,0.444444,-0.0209933,False,False,2,0,False
+4,Almería,04902,,2024,190,92,0.484211,0.0397661,False,False,3,0,False
+4,Almería,04902,,2025,318,146,0.459119,-0.025091,False,False,8,0,False
+5,Ávila,05019,,2016,157,87,0.55414,,False,False,1,0,False
+5,Ávila,05019,,2017,133,67,0.503759,-0.0503807,False,False,1,0,False
+5,Ávila,05019,,2018,110,66,0.6,0.0962406,False,False,1,0,False
+5,Ávila,05019,,2024,143,76,0.531469,,False,False,1,0,False
+5,Ávila,05019,,2025,117,72,0.615385,0.0839161,False,False,1,0,False
+6,Badajoz,06015,,2016,322,170,0.52795,,False,False,4,0,False
+6,Badajoz,06015,,2017,416,209,0.502404,-0.0255465,False,False,5,0,False
+6,Badajoz,06015,,2018,366,182,0.497268,-0.00513609,False,False,10,0,False
+6,Badajoz,06015,,2019,326,166,0.509202,0.0119347,False,False,0,0,False
+6,Badajoz,06015,,2020,261,125,0.478927,-0.0302753,False,False,4,2,False
+6,Badajoz,06015,,2021,332,162,0.487952,0.0090246,False,False,2,0,False
+6,Badajoz,06015,,2022,389,185,0.475578,-0.0123734,False,False,6,0,False
+6,Badajoz,06015,,2023,382,155,0.405759,-0.0698192,False,False,7,0,False
+6,Badajoz,06015,,2024,395,186,0.470886,0.0651269,False,False,5,0,False
+6,Badajoz,06015,,2025,345,120,0.347826,-0.12306,False,False,11,0,False
+6,Badajoz,06083,,2022,146,53,0.363014,,False,False,2,0,False
+6,Badajoz,06083,,2023,135,57,0.422222,0.0592085,False,False,0,0,False
+6,Badajoz,06083,,2024,172,82,0.476744,0.054522,False,False,3,0,False
+6,Badajoz,06083,,2025,164,76,0.463415,-0.0133296,False,False,5,0,False
+7,"Balears, Illes",07011,,2016,196,86,0.438776,,False,False,5,0,False
+7,"Balears, Illes",07011,,2017,190,68,0.357895,-0.0808808,False,False,4,0,False
+7,"Balears, Illes",07011,,2018,175,60,0.342857,-0.0150376,False,False,4,0,False
+7,"Balears, Illes",07011,,2019,157,56,0.356688,0.0138308,False,False,5,0,False
+7,"Balears, Illes",07011,,2021,120,33,0.275,,False,False,4,0,False
+7,"Balears, Illes",07011,,2022,134,38,0.283582,0.00858209,False,False,7,0,False
+7,"Balears, Illes",07011,,2024,137,38,0.277372,,False,False,1,0,False
+7,"Balears, Illes",07011,,2025,188,59,0.31383,0.0364575,False,False,6,0,False
+7,"Balears, Illes",07026,,2016,312,169,0.541667,,False,False,7,1,False
+7,"Balears, Illes",07026,,2017,266,136,0.511278,-0.0303885,False,False,6,1,False
+7,"Balears, Illes",07026,,2018,240,117,0.4875,-0.0237782,False,False,5,0,False
+7,"Balears, Illes",07026,,2019,162,88,0.54321,0.0557099,False,False,2,0,False
+7,"Balears, Illes",07026,,2020,107,62,0.579439,0.0362294,False,False,1,0,False
+7,"Balears, Illes",07026,,2021,201,102,0.507463,-0.0719766,False,False,2,0,False
+7,"Balears, Illes",07026,,2022,217,70,0.322581,-0.184882,False,False,2,0,False
+7,"Balears, Illes",07026,,2023,226,92,0.40708,0.084499,False,False,5,0,False
+7,"Balears, Illes",07026,,2024,120,36,0.3,-0.10708,False,False,4,0,False
+7,"Balears, Illes",07026,,2025,122,58,0.47541,0.17541,False,False,2,0,False
+7,"Balears, Illes",07027,,2018,109,84,0.770642,,False,False,0,0,False
+7,"Balears, Illes",07027,,2019,104,63,0.605769,-0.164873,False,False,4,0,False
+7,"Balears, Illes",07031,,2016,137,62,0.452555,,False,False,2,0,False
+7,"Balears, Illes",07031,,2017,111,45,0.405405,-0.0471493,False,False,1,0,False
+7,"Balears, Illes",07031,,2018,110,60,0.545455,0.140049,False,False,2,0,False
+7,"Balears, Illes",07031,,2021,122,56,0.459016,,False,False,2,0,False
+7,"Balears, Illes",07031,,2022,101,41,0.405941,-0.0530758,False,False,1,0,False
+7,"Balears, Illes",07031,,2023,101,31,0.306931,-0.0990099,False,False,0,0,False
+7,"Balears, Illes",07031,,2024,121,46,0.380165,0.0732346,False,False,1,0,False
+7,"Balears, Illes",07031,,2025,105,49,0.466667,0.0865014,False,False,2,0,False
+7,"Balears, Illes",07032,,2023,107,39,0.364486,,False,False,1,0,False
+7,"Balears, Illes",07033,,2016,114,75,0.657895,,False,False,1,0,False
+7,"Balears, Illes",07033,,2017,186,100,0.537634,-0.12026,False,False,1,0,False
+7,"Balears, Illes",07033,,2018,127,61,0.480315,-0.0573194,False,False,0,0,False
+7,"Balears, Illes",07033,,2019,186,82,0.44086,-0.0394547,False,False,4,0,False
+7,"Balears, Illes",07033,,2022,149,54,0.362416,,False,False,1,0,False
+7,"Balears, Illes",07033,,2023,104,46,0.442308,0.0798916,False,False,0,0,False
+7,"Balears, Illes",07036,,2016,125,67,0.536,,False,False,4,0,False
+7,"Balears, Illes",07036,,2017,119,61,0.512605,-0.023395,False,False,1,0,False
+7,"Balears, Illes",07040,,2016,1846,838,0.453954,,False,False,32,1,False
+7,"Balears, Illes",07040,,2017,1710,749,0.438012,-0.0159428,False,False,28,0,False
+7,"Balears, Illes",07040,,2018,1582,658,0.415929,-0.0220825,False,False,38,1,False
+7,"Balears, Illes",07040,,2019,1524,620,0.406824,-0.00910506,False,False,29,0,False
+7,"Balears, Illes",07040,,2020,1013,421,0.415597,0.00877309,False,False,15,0,False
+7,"Balears, Illes",07040,,2021,1187,535,0.450716,0.0351189,False,False,16,0,False
+7,"Balears, Illes",07040,,2022,1212,499,0.411716,-0.0389999,False,False,26,1,False
+7,"Balears, Illes",07040,,2023,1062,468,0.440678,0.0289618,False,False,11,0,False
+7,"Balears, Illes",07040,,2024,1135,528,0.465198,0.0245203,False,False,29,0,False
+7,"Balears, Illes",07040,,2025,1107,380,0.34327,-0.121928,False,False,18,0,False
+7,"Balears, Illes",07046,,2018,141,68,0.48227,,False,False,3,0,False
+7,"Balears, Illes",07046,,2019,104,48,0.461538,-0.020731,False,False,3,0,False
+7,"Balears, Illes",07046,,2021,103,38,0.368932,,False,False,3,0,False
+7,"Balears, Illes",07046,,2022,103,40,0.38835,0.0194175,False,False,3,0,False
+7,"Balears, Illes",07046,,2023,122,55,0.45082,0.0624702,False,False,3,0,False
+7,"Balears, Illes",07046,,2025,120,43,0.358333,,False,False,1,0,False
+7,"Balears, Illes",07048,,2017,102,41,0.401961,,False,False,3,0,False
+7,"Balears, Illes",07048,,2021,101,37,0.366337,,False,False,0,0,False
+7,"Balears, Illes",07054,,2016,223,90,0.403587,,False,False,4,0,False
+7,"Balears, Illes",07054,,2017,192,81,0.421875,0.0182876,False,False,4,0,False
+7,"Balears, Illes",07054,,2018,145,63,0.434483,0.0126078,False,False,1,0,False
+7,"Balears, Illes",07054,,2019,138,54,0.391304,-0.0431784,False,False,3,0,False
+7,"Balears, Illes",07054,,2022,127,59,0.464567,,False,False,4,0,False
+7,"Balears, Illes",07054,,2023,127,56,0.440945,-0.023622,False,False,3,0,False
+7,"Balears, Illes",07054,,2024,106,40,0.377358,-0.0635864,False,False,1,0,False
+8,Barcelona,08015,,2016,782,414,0.529412,,False,False,4,2,False
+8,Barcelona,08015,,2017,700,366,0.522857,-0.00655462,False,False,5,1,False
+8,Barcelona,08015,,2018,644,309,0.479814,-0.0430435,False,False,9,1,False
+8,Barcelona,08015,,2019,682,379,0.555718,0.0759048,False,False,10,2,False
+8,Barcelona,08015,,2020,560,284,0.507143,-0.0485756,False,False,10,2,False
+8,Barcelona,08015,,2021,683,281,0.41142,-0.0957227,False,False,6,0,False
+8,Barcelona,08015,,2022,653,296,0.453292,0.0418723,False,False,5,0,False
+8,Barcelona,08015,,2023,673,295,0.438336,-0.0149567,False,False,11,0,False
+8,Barcelona,08015,,2024,732,311,0.424863,-0.0134724,False,False,10,0,False
+8,Barcelona,08015,,2025,737,363,0.492537,0.0676739,False,False,16,5,False
+8,Barcelona,08019,Barcelona,2016,9409,4900,0.520778,,False,False,139,2,False
+8,Barcelona,08019,Barcelona,2017,9450,4702,0.497566,-0.0232118,False,False,164,3,False
+8,Barcelona,08019,Barcelona,2018,9218,4523,0.49067,-0.00689571,False,False,147,2,False
+8,Barcelona,08019,Barcelona,2019,9299,4523,0.486396,-0.00427404,False,False,143,0,False
+8,Barcelona,08019,Barcelona,2020,5706,2707,0.474413,-0.0119835,False,False,69,1,False
+8,Barcelona,08019,Barcelona,2021,6970,3121,0.447776,-0.0266367,False,False,98,2,False
+8,Barcelona,08019,Barcelona,2022,7251,3310,0.456489,0.00871258,False,False,125,3,False
+8,Barcelona,08019,Barcelona,2023,6944,3064,0.441244,-0.0152445,False,False,110,1,False
+8,Barcelona,08019,Barcelona,2024,6795,2844,0.418543,-0.0227012,False,False,119,2,False
+8,Barcelona,08019,Barcelona,2025,6827,2740,0.401348,-0.0171955,False,False,95,4,False
+8,Barcelona,08054,,2017,112,36,0.321429,,False,False,1,0,False
+8,Barcelona,08054,,2018,101,22,0.217822,-0.103607,False,False,1,0,False
+8,Barcelona,08054,,2019,104,20,0.192308,-0.0255141,False,False,1,1,False
+8,Barcelona,08073,,2016,351,136,0.387464,,False,False,3,1,False
+8,Barcelona,08073,,2017,406,128,0.315271,-0.0721935,False,False,0,0,False
+8,Barcelona,08073,,2018,411,167,0.406326,0.0910551,False,False,2,0,False
+8,Barcelona,08073,,2019,375,135,0.36,-0.046326,False,False,3,0,False
+8,Barcelona,08073,,2020,232,89,0.383621,0.0236207,False,False,2,0,False
+8,Barcelona,08073,,2021,314,103,0.328025,-0.0555952,False,False,2,0,False
+8,Barcelona,08073,,2022,311,102,0.327974,-5.12012e-05,False,False,2,0,False
+8,Barcelona,08073,,2023,350,129,0.368571,0.0405972,False,False,7,1,False
+8,Barcelona,08073,,2024,341,130,0.381232,0.0126602,False,False,6,1,False
+8,Barcelona,08073,,2025,304,117,0.384868,0.00363675,False,False,7,0,False
+8,Barcelona,08076,,2016,101,20,0.19802,,False,False,3,0,False
+8,Barcelona,08077,,2016,211,90,0.42654,,False,False,2,0,False
+8,Barcelona,08077,,2017,186,68,0.365591,-0.0609489,False,False,0,0,False
+8,Barcelona,08077,,2018,181,88,0.486188,0.120596,False,False,3,0,False
+8,Barcelona,08077,,2019,166,57,0.343373,-0.142814,False,False,4,0,False
+8,Barcelona,08077,,2020,103,50,0.485437,0.142063,False,False,1,0,False
+8,Barcelona,08077,,2021,106,54,0.509434,0.0239971,False,False,1,0,False
+8,Barcelona,08089,,2016,178,82,0.460674,,False,False,2,0,False
+8,Barcelona,08089,,2017,180,83,0.461111,0.000436954,False,False,1,0,False
+8,Barcelona,08089,,2018,176,83,0.471591,0.0104798,False,False,0,0,False
+8,Barcelona,08089,,2019,153,69,0.45098,-0.0206105,False,False,2,1,False
+8,Barcelona,08089,,2020,138,58,0.42029,-0.0306905,False,False,4,0,False
+8,Barcelona,08089,,2021,142,49,0.34507,-0.0752194,False,False,5,2,False
+8,Barcelona,08089,,2022,184,91,0.494565,0.149495,False,False,2,0,False
+8,Barcelona,08089,,2023,170,84,0.494118,-0.00044757,False,False,3,0,False
+8,Barcelona,08089,,2024,186,98,0.526882,0.0327641,False,False,2,1,False
+8,Barcelona,08089,,2025,185,91,0.491892,-0.0349898,False,False,5,0,False
+8,Barcelona,08096,,2016,173,86,0.49711,,False,False,1,0,False
+8,Barcelona,08096,,2017,135,71,0.525926,0.0288161,False,False,0,0,False
+8,Barcelona,08096,,2018,204,119,0.583333,0.0574074,False,False,2,0,False
+8,Barcelona,08096,,2019,221,126,0.570136,-0.0131976,False,False,0,0,False
+8,Barcelona,08096,,2020,156,78,0.5,-0.0701357,False,False,2,0,False
+8,Barcelona,08096,,2021,160,88,0.55,0.05,False,False,4,1,False
+8,Barcelona,08096,,2022,196,107,0.545918,-0.00408163,False,False,1,0,False
+8,Barcelona,08096,,2023,194,104,0.536082,-0.00983589,False,False,1,0,False
+8,Barcelona,08096,,2024,140,66,0.471429,-0.0646539,False,False,4,1,False
+8,Barcelona,08101,,2016,790,345,0.436709,,False,False,5,0,False
+8,Barcelona,08101,,2017,829,351,0.423402,-0.0133072,False,False,7,0,False
+8,Barcelona,08101,,2018,795,347,0.436478,0.0130763,False,False,8,0,False
+8,Barcelona,08101,,2019,721,312,0.432732,-0.00374567,False,False,7,0,False
+8,Barcelona,08101,,2020,442,154,0.348416,-0.084316,False,False,1,0,False
+8,Barcelona,08101,,2021,677,185,0.273264,-0.0751519,False,False,5,0,False
+8,Barcelona,08101,,2022,733,238,0.324693,0.0514286,False,False,13,4,False
+8,Barcelona,08101,,2023,741,164,0.221323,-0.103371,False,False,5,0,False
+8,Barcelona,08101,,2024,663,204,0.307692,0.0863698,False,False,9,0,False
+8,Barcelona,08101,,2025,738,301,0.407859,0.100167,False,False,9,0,False
+8,Barcelona,08102,,2022,106,64,0.603774,,False,False,1,0,False
+8,Barcelona,08102,,2023,133,95,0.714286,0.110512,False,False,1,0,False
+8,Barcelona,08102,,2024,137,103,0.751825,0.0375391,False,False,2,0,False
+8,Barcelona,08102,,2025,149,100,0.671141,-0.0806839,False,False,3,0,False
+8,Barcelona,08113,,2016,343,146,0.425656,,False,False,2,1,False
+8,Barcelona,08113,,2017,307,133,0.433225,0.00756878,False,False,4,1,False
+8,Barcelona,08113,,2018,299,130,0.434783,0.00155785,False,False,1,0,False
+8,Barcelona,08113,,2019,282,144,0.510638,0.0758557,False,False,3,0,False
+8,Barcelona,08114,,2018,107,19,0.17757,,False,False,2,2,False
+8,Barcelona,08121,,2016,424,195,0.459906,,False,False,4,0,False
+8,Barcelona,08121,,2017,403,181,0.449132,-0.0107741,False,False,4,0,False
+8,Barcelona,08121,,2018,446,210,0.470852,0.0217205,False,False,4,0,False
+8,Barcelona,08121,,2019,388,184,0.474227,0.00337479,False,False,4,0,False
+8,Barcelona,08121,,2020,311,132,0.424437,-0.0497895,False,False,4,0,False
+8,Barcelona,08121,,2021,428,190,0.443925,0.0194879,False,False,4,0,False
+8,Barcelona,08121,,2022,453,186,0.410596,-0.0333292,False,False,8,0,False
+8,Barcelona,08121,,2023,459,224,0.488017,0.0774214,False,False,6,0,False
+8,Barcelona,08121,,2024,416,222,0.533654,0.0456364,False,False,3,0,False
+8,Barcelona,08121,,2025,446,253,0.567265,0.0336107,False,False,1,0,False
+8,Barcelona,08124,,2016,137,61,0.445255,,False,False,2,0,False
+8,Barcelona,08124,,2017,124,55,0.443548,-0.00170709,False,False,3,0,False
+8,Barcelona,08124,,2018,123,60,0.487805,0.0442565,False,False,1,0,False
+8,Barcelona,08124,,2019,132,54,0.409091,-0.078714,False,False,1,0,False
+8,Barcelona,08124,,2022,125,48,0.384,,False,False,1,0,False
+8,Barcelona,08124,,2023,127,54,0.425197,0.0411969,False,False,1,0,False
+8,Barcelona,08124,,2024,132,49,0.371212,-0.0539847,False,False,1,0,False
+8,Barcelona,08124,,2025,133,50,0.37594,0.00472773,False,False,1,0,False
+8,Barcelona,08125,,2016,145,15,0.103448,,False,False,3,0,False
+8,Barcelona,08125,,2017,129,16,0.124031,0.0205827,False,False,2,0,False
+8,Barcelona,08125,,2018,120,22,0.183333,0.0593023,False,False,2,0,False
+8,Barcelona,08125,,2019,157,35,0.22293,0.0395966,False,False,0,0,False
+8,Barcelona,08125,,2022,106,17,0.160377,,False,False,3,1,False
+8,Barcelona,08125,,2023,101,29,0.287129,0.126751,False,False,0,0,False
+8,Barcelona,08125,,2024,120,29,0.241667,-0.045462,False,False,0,0,False
+8,Barcelona,08125,,2025,127,32,0.251969,0.0103018,False,False,1,0,False
+8,Barcelona,08169,,2016,318,143,0.449686,,False,False,4,0,False
+8,Barcelona,08169,,2017,322,153,0.475155,0.0254697,False,False,1,0,False
+8,Barcelona,08169,,2018,320,162,0.50625,0.0310947,False,False,5,1,False
+8,Barcelona,08169,,2019,269,121,0.449814,-0.0564359,False,False,7,0,False
+8,Barcelona,08169,,2020,193,96,0.497409,0.0475952,False,False,4,0,False
+8,Barcelona,08169,,2021,221,97,0.438914,-0.0584953,False,False,5,0,False
+8,Barcelona,08169,,2022,249,111,0.445783,0.00686911,False,False,2,0,False
+8,Barcelona,08169,,2023,232,109,0.469828,0.0240445,False,False,2,0,False
+8,Barcelona,08169,,2024,263,119,0.452471,-0.0173561,False,False,5,0,False
+8,Barcelona,08169,,2025,307,118,0.384365,-0.0681067,False,False,2,0,False
+8,Barcelona,08180,,2016,123,56,0.455285,,False,False,1,0,False
+8,Barcelona,08180,,2017,109,48,0.440367,-0.0149176,False,False,0,0,False
+8,Barcelona,08180,,2018,132,62,0.469697,0.02933,False,False,2,1,False
+8,Barcelona,08180,,2019,122,61,0.5,0.030303,False,False,1,0,False
+8,Barcelona,08180,,2022,114,46,0.403509,,False,False,1,0,False
+8,Barcelona,08180,,2025,102,28,0.27451,,False,False,3,0,False
+8,Barcelona,08181,,2017,104,39,0.375,,False,False,1,0,False
+8,Barcelona,08181,,2024,126,32,0.253968,,False,False,1,0,False
+8,Barcelona,08181,,2025,105,27,0.257143,0.0031746,False,False,1,0,False
+8,Barcelona,08187,,2016,138,38,0.275362,,False,False,4,2,False
+8,Barcelona,08187,,2017,111,44,0.396396,0.121034,False,False,4,2,False
+8,Barcelona,08187,,2018,139,58,0.417266,0.0208698,False,False,2,1,False
+8,Barcelona,08187,,2023,102,29,0.284314,,False,False,2,1,False
+8,Barcelona,08187,,2024,126,26,0.206349,-0.0779645,False,False,0,0,False
+8,Barcelona,08187,,2025,127,32,0.251969,0.0456193,False,False,2,1,False
+8,Barcelona,08194,,2016,171,63,0.368421,,False,False,1,0,False
+8,Barcelona,08194,,2017,239,103,0.430962,0.0625413,False,False,1,0,False
+8,Barcelona,08194,,2018,240,91,0.379167,-0.0517957,False,False,3,3,False
+8,Barcelona,08194,,2019,201,74,0.368159,-0.0110075,False,False,2,0,False
+8,Barcelona,08194,,2020,152,64,0.421053,0.0528934,False,False,3,0,False
+8,Barcelona,08194,,2021,205,90,0.439024,0.0179718,False,False,1,0,False
+8,Barcelona,08194,,2022,230,78,0.33913,-0.099894,False,False,3,1,False
+8,Barcelona,08194,,2023,220,74,0.336364,-0.0027668,False,False,2,0,False
+8,Barcelona,08194,,2024,253,86,0.339921,0.00355731,False,False,5,1,False
+8,Barcelona,08194,,2025,251,86,0.342629,0.00270853,False,False,4,0,False
+8,Barcelona,08200,,2016,332,141,0.424699,,False,False,5,0,False
+8,Barcelona,08200,,2017,280,119,0.425,0.000301205,False,False,1,0,False
+8,Barcelona,08200,,2018,354,169,0.477401,0.0524011,False,False,8,1,False
+8,Barcelona,08200,,2019,303,155,0.511551,0.03415,False,False,2,0,False
+8,Barcelona,08200,,2020,229,115,0.502183,-0.00936775,False,False,3,0,False
+8,Barcelona,08200,,2021,315,142,0.450794,-0.0513898,False,False,2,0,False
+8,Barcelona,08200,,2022,327,140,0.428135,-0.0226591,False,False,4,0,False
+8,Barcelona,08200,,2023,383,166,0.43342,0.00528581,False,False,1,0,False
+8,Barcelona,08200,,2024,362,156,0.430939,-0.00248114,False,False,7,0,False
+8,Barcelona,08200,,2025,377,135,0.35809,-0.072849,False,False,1,0,False
+8,Barcelona,08205,,2016,212,74,0.349057,,False,False,1,0,False
+8,Barcelona,08205,,2017,151,51,0.337748,-0.0113083,False,False,2,0,False
+8,Barcelona,08205,,2018,203,57,0.280788,-0.0569602,False,False,4,0,False
+8,Barcelona,08205,,2019,142,30,0.211268,-0.0695206,False,False,2,0,False
+8,Barcelona,08205,,2020,114,43,0.377193,0.165925,False,False,0,0,False
+8,Barcelona,08205,,2021,101,11,0.108911,-0.268282,False,False,3,1,False
+8,Barcelona,08205,,2022,103,25,0.242718,0.133808,False,False,1,0,False
+8,Barcelona,08205,,2023,118,25,0.211864,-0.030854,False,False,1,0,False
+8,Barcelona,08205,,2024,146,28,0.191781,-0.0200836,False,False,0,0,False
+8,Barcelona,08205,,2025,112,27,0.241071,0.0492906,False,False,0,0,False
+8,Barcelona,08211,,2016,102,37,0.362745,,False,False,0,0,False
+8,Barcelona,08211,,2017,108,46,0.425926,0.0631808,False,False,1,0,False
+8,Barcelona,08211,,2018,116,45,0.387931,-0.0379949,False,False,0,0,False
+8,Barcelona,08211,,2019,104,35,0.336538,-0.0513926,False,False,0,0,False
+8,Barcelona,08211,,2025,110,37,0.336364,,False,False,0,0,False
+8,Barcelona,08217,,2016,104,29,0.278846,,False,False,2,0,False
+8,Barcelona,08217,,2023,159,59,0.371069,,False,False,0,0,False
+8,Barcelona,08217,,2024,165,60,0.363636,-0.00743282,False,False,0,0,False
+8,Barcelona,08217,,2025,170,59,0.347059,-0.0165775,False,False,1,0,False
+8,Barcelona,08231,,2018,104,47,0.451923,,False,False,1,0,False
+8,Barcelona,08231,,2023,107,43,0.401869,,False,False,1,0,False
+8,Barcelona,08231,,2024,111,49,0.441441,0.0395723,False,False,3,1,False
+8,Barcelona,08238,,2016,117,21,0.179487,,False,False,2,0,False
+8,Barcelona,08238,,2017,126,34,0.269841,0.0903541,False,False,0,0,False
+8,Barcelona,08238,,2018,127,47,0.370079,0.100237,False,False,1,0,False
+8,Barcelona,08238,,2019,106,20,0.188679,-0.181399,False,False,5,0,False
+8,Barcelona,08238,,2022,104,30,0.288462,,False,False,1,0,False
+8,Barcelona,08238,,2023,102,40,0.392157,0.103695,False,False,4,1,False
+8,Barcelona,08238,,2024,102,41,0.401961,0.00980392,False,False,1,0,False
+8,Barcelona,08238,,2025,101,15,0.148515,-0.253446,False,False,2,0,False
+8,Barcelona,08245,,2016,285,114,0.4,,False,False,4,0,False
+8,Barcelona,08245,,2017,279,108,0.387097,-0.0129032,False,False,5,0,False
+8,Barcelona,08245,,2018,261,100,0.383142,-0.00395501,False,False,0,0,False
+8,Barcelona,08245,,2019,232,73,0.314655,-0.0684866,False,False,3,0,False
+8,Barcelona,08245,,2020,191,72,0.376963,0.0623082,False,False,1,0,False
+8,Barcelona,08245,,2021,243,75,0.308642,-0.0683214,False,False,3,0,False
+8,Barcelona,08245,,2022,251,85,0.338645,0.0300034,False,False,9,0,False
+8,Barcelona,08245,,2023,213,98,0.460094,0.121448,False,False,11,0,False
+8,Barcelona,08245,,2024,271,114,0.420664,-0.0394297,False,False,4,0,False
+8,Barcelona,08245,,2025,285,148,0.519298,0.098634,False,False,3,1,False
+8,Barcelona,08252,,2017,184,95,0.516304,,False,False,1,0,False
+8,Barcelona,08252,,2018,183,86,0.469945,-0.046359,False,False,2,0,False
+8,Barcelona,08252,,2019,162,61,0.376543,-0.0934021,False,False,0,0,False
+8,Barcelona,08252,,2020,103,36,0.349515,-0.0270286,False,False,0,0,False
+8,Barcelona,08252,,2021,114,24,0.210526,-0.138988,False,False,0,0,False
+8,Barcelona,08252,,2022,126,37,0.293651,0.0831245,False,False,3,0,False
+8,Barcelona,08252,,2023,135,45,0.333333,0.0396825,False,False,2,0,False
+8,Barcelona,08252,,2024,199,68,0.341709,0.00837521,False,False,1,0,False
+8,Barcelona,08252,,2025,231,69,0.298701,-0.0430072,False,False,2,0,False
+8,Barcelona,08260,,2018,103,36,0.349515,,False,False,3,0,False
+8,Barcelona,08260,,2023,106,62,0.584906,,False,False,1,0,False
+8,Barcelona,08263,,2016,116,38,0.327586,,False,False,0,0,False
+8,Barcelona,08263,,2017,143,32,0.223776,-0.10381,False,False,2,0,False
+8,Barcelona,08263,,2023,108,25,0.231481,,False,False,3,0,False
+8,Barcelona,08266,,2017,110,32,0.290909,,False,False,2,0,False
+8,Barcelona,08266,,2018,177,34,0.19209,-0.0988187,False,False,1,0,False
+8,Barcelona,08266,,2019,240,85,0.354167,0.162076,False,False,2,0,False
+8,Barcelona,08266,,2020,175,75,0.428571,0.0744048,False,False,4,0,False
+8,Barcelona,08266,,2021,227,103,0.453744,0.0251731,False,False,2,0,False
+8,Barcelona,08266,,2022,259,122,0.471042,0.017298,False,False,2,0,False
+8,Barcelona,08266,,2023,235,127,0.540426,0.0693831,False,False,3,0,False
+8,Barcelona,08266,,2024,253,116,0.458498,-0.0819275,False,False,1,0,False
+8,Barcelona,08266,,2025,133,54,0.406015,-0.052483,False,False,1,0,False
+8,Barcelona,08279,Terrassa,2016,751,373,0.496671,,False,False,2,1,False
+8,Barcelona,08279,Terrassa,2017,796,176,0.221106,-0.275566,True,True,14,9,False
+8,Barcelona,08279,Terrassa,2018,747,211,0.282463,0.0613577,False,True,43,41,True
+8,Barcelona,08279,Terrassa,2019,780,383,0.491026,0.208562,True,False,7,0,False
+8,Barcelona,08279,Terrassa,2020,326,159,0.48773,-0.00329558,False,False,6,3,False
+8,Barcelona,08279,Terrassa,2021,743,367,0.493943,0.00621341,False,False,4,0,False
+8,Barcelona,08279,Terrassa,2022,646,327,0.506192,0.0122485,False,False,7,1,False
+8,Barcelona,08279,Terrassa,2023,705,358,0.507801,0.00160947,False,False,12,2,False
+8,Barcelona,08279,Terrassa,2024,700,309,0.441429,-0.0663728,False,False,6,0,False
+8,Barcelona,08279,Terrassa,2025,720,317,0.440278,-0.00115079,False,False,8,1,False
+8,Barcelona,08298,,2016,135,63,0.466667,,False,False,1,0,False
+8,Barcelona,08298,,2017,124,53,0.427419,-0.0392473,False,False,1,0,False
+8,Barcelona,08298,,2018,157,75,0.477707,0.0502877,False,False,0,0,False
+8,Barcelona,08298,,2019,144,65,0.451389,-0.0263181,False,False,0,0,False
+8,Barcelona,08298,,2020,126,60,0.47619,0.0248016,False,False,1,0,False
+8,Barcelona,08298,,2021,170,71,0.417647,-0.0585434,False,False,0,0,False
+8,Barcelona,08298,,2022,209,75,0.358852,-0.0587954,False,False,2,0,False
+8,Barcelona,08298,,2023,193,67,0.34715,-0.0117014,False,False,0,0,False
+8,Barcelona,08298,,2024,194,79,0.407216,0.0600662,False,False,2,0,False
+8,Barcelona,08298,,2025,223,71,0.318386,-0.0888308,False,False,3,1,False
+8,Barcelona,08301,,2016,163,98,0.601227,,False,False,1,0,False
+8,Barcelona,08301,,2017,179,94,0.52514,-0.0760873,False,False,2,0,False
+8,Barcelona,08301,,2018,130,64,0.492308,-0.032832,False,False,2,0,False
+8,Barcelona,08301,,2019,191,79,0.413613,-0.0786951,False,False,3,1,False
+8,Barcelona,08301,,2020,132,55,0.416667,0.0030541,False,False,2,0,False
+8,Barcelona,08301,,2023,166,81,0.487952,,False,False,2,0,False
+8,Barcelona,08301,,2024,164,87,0.530488,0.042536,False,False,0,0,False
+8,Barcelona,08301,,2025,172,89,0.517442,-0.0130459,False,False,1,0,False
+8,Barcelona,08305,,2016,141,128,0.907801,,False,False,2,1,False
+8,Barcelona,08305,,2017,149,122,0.818792,-0.0890095,False,False,0,0,False
+8,Barcelona,08305,,2019,158,127,0.803797,,False,False,1,0,False
+8,Barcelona,08305,,2020,103,80,0.776699,-0.0270984,False,False,0,0,False
+8,Barcelona,08305,,2021,125,95,0.76,-0.016699,False,False,2,1,False
+8,Barcelona,08305,,2022,160,124,0.775,0.015,False,False,3,0,False
+8,Barcelona,08305,,2024,191,87,0.455497,,False,False,0,0,False
+8,Barcelona,08305,,2025,163,89,0.546012,0.0905149,False,False,3,0,False
+8,Barcelona,08307,,2016,296,163,0.550676,,False,False,4,0,False
+8,Barcelona,08307,,2017,240,135,0.5625,0.0118243,False,False,2,0,False
+8,Barcelona,08307,,2018,291,147,0.505155,-0.0573454,False,False,5,1,False
+8,Barcelona,08307,,2019,310,170,0.548387,0.0432325,False,False,6,1,False
+8,Barcelona,08307,,2020,225,114,0.506667,-0.0417204,False,False,1,0,False
+8,Barcelona,08307,,2021,237,126,0.531646,0.0249789,False,False,2,1,False
+8,Barcelona,08307,,2022,286,134,0.468531,-0.0631141,False,False,4,2,False
+8,Barcelona,08307,,2023,304,161,0.529605,0.0610738,False,False,3,0,False
+8,Barcelona,08307,,2024,296,157,0.530405,0.000800142,False,False,1,0,False
+8,Barcelona,08307,,2025,331,154,0.465257,-0.0651486,False,False,5,0,False
+9,Burgos,09059,,2016,459,187,0.407407,,False,False,7,0,False
+9,Burgos,09059,,2017,423,186,0.439716,0.0323089,False,False,3,0,False
+9,Burgos,09059,,2018,406,177,0.435961,-0.00375572,False,False,7,0,False
+9,Burgos,09059,,2019,269,113,0.420074,-0.0158862,False,False,3,0,False
+9,Burgos,09059,,2021,207,72,0.347826,,False,False,4,0,False
+9,Burgos,09059,,2022,285,69,0.242105,-0.105721,False,False,2,0,False
+9,Burgos,09059,,2023,308,60,0.194805,-0.0473001,False,False,3,0,False
+9,Burgos,09059,,2024,316,58,0.183544,-0.0112609,False,False,4,0,False
+9,Burgos,09059,,2025,290,49,0.168966,-0.0145788,False,False,3,0,False
+10,Cáceres,10037,,2017,124,32,0.258065,,False,False,0,0,False
+10,Cáceres,10037,,2018,170,51,0.3,0.0419355,False,False,6,0,False
+10,Cáceres,10037,,2019,154,47,0.305195,0.00519481,False,False,1,0,False
+10,Cáceres,10037,,2020,121,47,0.38843,0.0832349,False,False,2,0,False
+10,Cáceres,10037,,2021,148,77,0.52027,0.131841,False,False,2,0,False
+10,Cáceres,10037,,2022,103,52,0.504854,-0.0154159,False,False,3,0,False
+10,Cáceres,10037,,2023,146,74,0.506849,0.00199495,False,False,3,0,False
+10,Cáceres,10037,,2024,151,69,0.456954,-0.0498957,False,False,5,0,False
+10,Cáceres,10037,,2025,116,52,0.448276,-0.00867778,False,False,1,0,False
+11,Cádiz,11004,,2016,261,77,0.295019,,False,False,4,0,False
+11,Cádiz,11004,,2017,246,87,0.353659,0.0586394,False,False,4,0,False
+11,Cádiz,11004,,2018,258,132,0.511628,0.157969,False,False,2,0,False
+11,Cádiz,11004,,2019,258,118,0.457364,-0.0542636,False,False,1,0,False
+11,Cádiz,11004,,2020,156,60,0.384615,-0.072749,False,False,1,0,False
+11,Cádiz,11004,,2021,162,73,0.450617,0.0660019,False,False,1,0,False
+11,Cádiz,11004,,2022,188,89,0.473404,0.022787,False,False,3,0,False
+11,Cádiz,11004,,2023,204,82,0.401961,-0.0714435,False,False,1,0,False
+11,Cádiz,11004,,2024,185,72,0.389189,-0.0127716,False,False,2,0,False
+11,Cádiz,11004,,2025,189,68,0.359788,-0.0294008,False,False,2,0,False
+11,Cádiz,11012,,2016,371,197,0.530997,,False,False,10,0,False
+11,Cádiz,11012,,2017,430,197,0.45814,-0.0728578,False,False,7,0,False
+11,Cádiz,11012,,2018,340,157,0.461765,0.00362517,False,False,6,0,False
+11,Cádiz,11012,,2019,331,131,0.39577,-0.0659943,False,False,8,1,False
+11,Cádiz,11012,,2020,258,107,0.414729,0.0189583,False,False,7,3,False
+11,Cádiz,11012,,2021,343,121,0.35277,-0.061959,False,False,6,0,False
+11,Cádiz,11012,,2022,341,112,0.328446,-0.0243239,False,False,3,0,False
+11,Cádiz,11012,,2023,319,113,0.354232,0.0257862,False,False,5,0,False
+11,Cádiz,11012,,2024,264,116,0.439394,0.085162,False,False,1,0,False
+11,Cádiz,11012,,2025,299,132,0.441472,0.00207763,False,False,4,0,False
+11,Cádiz,11015,,2017,128,55,0.429688,,False,False,1,0,False
+11,Cádiz,11015,,2022,102,46,0.45098,,False,False,0,0,False
+11,Cádiz,11015,,2023,129,55,0.426357,-0.0246238,False,False,2,0,False
+11,Cádiz,11015,,2025,114,57,0.5,,False,False,4,0,False
+11,Cádiz,11020,,2016,510,211,0.413725,,False,False,7,0,False
+11,Cádiz,11020,,2017,488,223,0.456967,0.0432417,False,False,8,0,False
+11,Cádiz,11020,,2018,539,256,0.474954,0.0179864,False,False,6,1,False
+11,Cádiz,11020,,2019,592,280,0.472973,-0.00198064,False,False,5,0,False
+11,Cádiz,11020,,2020,445,178,0.4,-0.072973,False,False,4,0,False
+11,Cádiz,11020,,2021,536,231,0.43097,0.0309701,False,False,11,0,False
+11,Cádiz,11020,,2022,475,214,0.450526,0.0195562,False,False,10,0,False
+11,Cádiz,11020,,2023,562,247,0.439502,-0.0110245,False,False,11,0,False
+11,Cádiz,11020,,2024,482,190,0.394191,-0.0453109,False,False,7,0,False
+11,Cádiz,11020,,2025,461,170,0.368764,-0.0254273,False,False,7,0,False
+11,Cádiz,11022,,2016,258,158,0.612403,,False,False,3,0,False
+11,Cádiz,11022,,2017,246,143,0.581301,-0.0311023,False,False,4,0,False
+11,Cádiz,11022,,2018,113,62,0.548673,-0.0326282,False,False,1,0,False
+11,Cádiz,11022,,2019,159,87,0.54717,-0.00150276,False,False,0,0,False
+11,Cádiz,11022,,2020,194,120,0.618557,0.0713869,False,False,10,2,False
+11,Cádiz,11022,,2021,236,143,0.605932,-0.0126245,False,False,3,0,False
+11,Cádiz,11022,,2022,258,146,0.565891,-0.0400407,False,False,2,0,False
+11,Cádiz,11022,,2023,289,166,0.574394,0.00850299,False,False,7,0,False
+11,Cádiz,11022,,2024,277,169,0.610108,0.0357138,False,False,6,0,False
+11,Cádiz,11022,,2025,255,133,0.521569,-0.0885397,False,False,5,0,False
+11,Cádiz,11027,El Puerto de Santa María,2016,323,180,0.557276,,False,False,7,1,False
+11,Cádiz,11027,El Puerto de Santa María,2017,314,150,0.477707,-0.0795685,False,False,4,0,False
+11,Cádiz,11027,El Puerto de Santa María,2018,304,145,0.476974,-0.000733322,False,False,6,0,False
+11,Cádiz,11027,El Puerto de Santa María,2019,336,176,0.52381,0.0468358,False,False,6,0,False
+11,Cádiz,11027,El Puerto de Santa María,2020,237,112,0.472574,-0.0512357,False,False,24,11,True
+11,Cádiz,11027,El Puerto de Santa María,2021,213,89,0.41784,-0.0547335,False,False,3,0,False
+11,Cádiz,11027,El Puerto de Santa María,2022,279,123,0.44086,0.0230198,False,False,5,0,False
+11,Cádiz,11027,El Puerto de Santa María,2023,252,122,0.484127,0.0432668,False,False,5,0,False
+11,Cádiz,11027,El Puerto de Santa María,2024,308,139,0.451299,-0.0328283,False,False,12,0,False
+11,Cádiz,11027,El Puerto de Santa María,2025,327,142,0.434251,-0.0170479,False,False,12,0,False
+11,Cádiz,11031,,2016,110,60,0.545455,,False,False,3,0,False
+11,Cádiz,11031,,2017,129,70,0.542636,-0.00281889,False,False,0,0,False
+11,Cádiz,11031,,2018,116,56,0.482759,-0.059877,False,False,3,0,False
+11,Cádiz,11031,,2019,116,60,0.517241,0.0344828,False,False,1,0,False
+11,Cádiz,11031,,2021,117,70,0.598291,,False,False,1,0,False
+11,Cádiz,11031,,2022,107,59,0.551402,-0.0468887,False,False,2,0,False
+11,Cádiz,11031,,2023,144,81,0.5625,0.0110981,False,False,1,0,False
+11,Cádiz,11031,,2024,148,87,0.587838,0.0253378,False,False,4,0,False
+11,Cádiz,11031,,2025,147,82,0.557823,-0.0300147,False,False,2,1,False
+11,Cádiz,11032,,2016,292,148,0.506849,,False,False,13,0,False
+11,Cádiz,11032,,2017,286,132,0.461538,-0.0453109,False,False,5,0,False
+11,Cádiz,11032,,2018,237,94,0.396624,-0.064914,False,False,4,0,False
+11,Cádiz,11032,,2019,290,129,0.444828,0.0482031,False,False,5,0,False
+11,Cádiz,11032,,2020,235,102,0.434043,-0.010785,False,False,8,2,False
+11,Cádiz,11032,,2021,238,113,0.47479,0.0407474,False,False,7,0,False
+11,Cádiz,11032,,2022,217,100,0.460829,-0.0139604,False,False,4,0,False
+11,Cádiz,11032,,2023,336,138,0.410714,-0.0501152,False,False,11,1,False
+11,Cádiz,11032,,2024,321,115,0.358255,-0.0524588,False,False,5,0,False
+11,Cádiz,11032,,2025,325,124,0.381538,0.023283,False,False,7,0,False
+12,Castellón/Castelló,12032,,2024,102,56,0.54902,,False,False,1,0,False
+12,Castellón/Castelló,12040,,2016,103,67,0.650485,,False,False,4,0,False
+12,Castellón/Castelló,12040,,2021,100,39,0.39,,False,False,0,0,False
+12,Castellón/Castelló,12040,,2022,114,51,0.447368,0.0573684,False,False,1,0,False
+12,Castellón/Castelló,12040,,2023,131,69,0.526718,0.0793491,False,False,1,0,False
+12,Castellón/Castelló,12040,,2024,110,51,0.463636,-0.0630812,False,False,4,0,False
+12,Castellón/Castelló,12040,,2025,122,63,0.516393,0.0527571,False,False,2,0,False
+12,Castellón/Castelló,12135,,2022,103,48,0.466019,,False,False,3,0,False
+12,Castellón/Castelló,12135,,2023,126,68,0.539683,0.0736631,False,False,2,0,False
+12,Castellón/Castelló,12135,,2024,134,69,0.514925,-0.0247572,False,False,3,0,False
+12,Castellón/Castelló,12135,,2025,140,67,0.478571,-0.0363539,False,False,0,0,False
+13,Ciudad Real,13071,,2016,138,60,0.434783,,False,False,2,0,False
+14,Córdoba,14021,,2016,798,302,0.378446,,False,False,13,0,False
+14,Córdoba,14021,,2017,618,220,0.355987,-0.0224591,False,False,8,0,False
+14,Córdoba,14021,,2018,561,194,0.345811,-0.010176,False,False,12,0,False
+14,Córdoba,14021,,2019,519,192,0.369942,0.0241311,False,False,14,0,False
+14,Córdoba,14021,,2020,421,185,0.43943,0.0694877,False,False,5,0,False
+14,Córdoba,14021,,2021,500,204,0.408,-0.0314299,False,False,8,0,False
+14,Córdoba,14021,,2022,414,139,0.335749,-0.0722512,False,False,5,0,False
+14,Córdoba,14021,,2023,447,155,0.346756,0.0110074,False,False,3,0,False
+14,Córdoba,14021,,2024,306,88,0.287582,-0.0591745,False,False,6,0,False
+14,Córdoba,14021,,2025,364,106,0.291209,0.00362709,False,False,4,0,False
+14,Córdoba,14038,,2022,105,48,0.457143,,False,False,3,0,False
+15,"Coruña, A",15030,,2016,408,142,0.348039,,False,False,7,0,False
+15,"Coruña, A",15030,,2017,370,144,0.389189,0.04115,False,False,4,0,False
+15,"Coruña, A",15030,,2018,369,151,0.409214,0.0200249,False,False,1,0,False
+15,"Coruña, A",15030,,2019,369,162,0.439024,0.0298103,False,False,7,0,False
+15,"Coruña, A",15030,,2020,286,124,0.433566,-0.00545796,False,False,1,0,False
+15,"Coruña, A",15030,,2021,326,137,0.420245,-0.013321,False,False,8,0,False
+15,"Coruña, A",15030,,2022,332,131,0.394578,-0.0256671,False,False,7,0,False
+15,"Coruña, A",15030,,2023,379,161,0.424802,0.0302238,False,False,5,0,False
+15,"Coruña, A",15030,,2024,276,102,0.369565,-0.0552369,False,False,3,0,False
+15,"Coruña, A",15030,,2025,201,63,0.313433,-0.0561324,False,False,2,0,False
+15,"Coruña, A",15036,,2024,121,64,0.528926,,False,False,0,0,False
+15,"Coruña, A",15036,,2025,101,39,0.386139,-0.142787,False,False,0,0,False
+15,"Coruña, A",15054,,2019,107,56,0.523364,,False,False,1,0,False
+15,"Coruña, A",15078,,2016,216,77,0.356481,,False,False,2,0,False
+15,"Coruña, A",15078,,2017,272,99,0.363971,0.00748911,False,False,2,0,False
+15,"Coruña, A",15078,,2018,199,69,0.346734,-0.0172369,False,False,3,0,False
+15,"Coruña, A",15078,,2019,211,71,0.336493,-0.0102408,False,False,7,0,False
+15,"Coruña, A",15078,,2020,131,42,0.320611,-0.0158822,False,False,1,0,False
+15,"Coruña, A",15078,,2021,138,54,0.391304,0.0706937,False,False,4,0,False
+15,"Coruña, A",15078,,2022,182,60,0.32967,-0.061634,False,False,6,0,False
+15,"Coruña, A",15078,,2023,193,67,0.34715,0.0174799,False,False,1,0,False
+15,"Coruña, A",15078,,2024,207,78,0.376812,0.0296613,False,False,5,0,False
+15,"Coruña, A",15078,,2025,202,77,0.381188,0.00437652,False,False,3,0,False
+17,Girona,17023,,2016,121,53,0.438017,,False,False,1,1,False
+17,Girona,17066,,2016,157,48,0.305732,,False,False,3,0,False
+17,Girona,17066,,2017,181,76,0.41989,0.114157,False,False,1,1,False
+17,Girona,17066,,2018,149,60,0.402685,-0.0172049,False,False,1,0,False
+17,Girona,17066,,2019,147,56,0.380952,-0.0217322,False,False,1,0,False
+17,Girona,17066,,2022,111,53,0.477477,,False,False,1,0,False
+17,Girona,17066,,2023,129,59,0.457364,-0.0201131,False,False,1,0,False
+17,Girona,17066,,2024,145,73,0.503448,0.0460839,False,False,3,0,False
+17,Girona,17066,,2025,117,56,0.478632,-0.0248158,False,False,1,0,False
+17,Girona,17079,,2016,575,290,0.504348,,False,False,4,0,False
+17,Girona,17079,,2017,543,320,0.589319,0.0849708,False,False,5,0,False
+17,Girona,17079,,2018,570,288,0.505263,-0.0840554,False,False,9,0,False
+17,Girona,17079,,2019,575,225,0.391304,-0.113959,False,False,5,0,False
+17,Girona,17079,,2020,455,172,0.378022,-0.0132824,False,False,1,0,False
+17,Girona,17079,,2021,383,135,0.35248,-0.0255416,False,False,7,0,False
+17,Girona,17079,,2022,406,140,0.344828,-0.00765283,False,False,7,1,False
+17,Girona,17079,,2023,424,174,0.410377,0.0655498,False,False,7,0,False
+17,Girona,17079,,2024,368,157,0.42663,0.0162531,False,False,3,0,False
+17,Girona,17079,,2025,428,178,0.415888,-0.0107426,False,False,5,0,False
+17,Girona,17114,,2023,103,50,0.485437,,False,False,0,0,False
+17,Girona,17114,,2024,110,48,0.436364,-0.0490733,False,False,1,0,False
+17,Girona,17114,,2025,120,44,0.366667,-0.069697,False,False,1,0,False
+17,Girona,17152,,2016,100,44,0.44,,False,False,2,0,False
+17,Girona,17152,,2022,109,34,0.311927,,False,False,5,1,False
+17,Girona,17152,,2024,103,35,0.339806,,False,False,1,0,False
+18,Granada,18021,,2016,138,67,0.485507,,False,False,3,0,False
+18,Granada,18087,,2016,842,367,0.435867,,False,False,16,1,False
+18,Granada,18087,,2017,819,398,0.485958,0.0500915,False,False,21,3,False
+18,Granada,18087,,2018,760,366,0.481579,-0.00437954,False,False,14,2,False
+18,Granada,18087,,2019,828,353,0.426329,-0.0552504,False,False,14,0,False
+18,Granada,18087,,2020,481,187,0.388773,-0.0375551,False,False,13,4,False
+18,Granada,18087,,2021,662,278,0.41994,0.0311662,False,False,13,0,False
+18,Granada,18087,,2022,626,272,0.434505,0.0145652,False,False,13,0,False
+18,Granada,18087,,2023,581,263,0.452668,0.018163,False,False,18,0,False
+18,Granada,18087,,2024,547,252,0.460695,0.00802688,False,False,12,0,False
+18,Granada,18087,,2025,652,327,0.501534,0.040839,False,False,14,0,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2016,891,380,0.426487,,False,False,10,0,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2017,923,408,0.442037,0.0155497,False,False,13,0,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2018,908,396,0.436123,-0.00591349,False,False,8,0,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2019,877,346,0.394527,-0.0415966,False,False,17,0,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2020,744,275,0.369624,-0.0249031,False,False,8,0,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2021,821,290,0.353228,-0.0163959,False,False,12,0,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2022,874,304,0.347826,-0.00540168,False,False,11,0,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2023,697,34,0.0487805,-0.299046,True,True,7,5,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2024,606,39,0.0643564,0.0155759,False,True,9,0,False
+20,Gipuzkoa,20069,Donostia/San Sebastián,2025,426,60,0.140845,0.0764886,False,True,4,1,False
+21,Huelva,21041,,2016,124,54,0.435484,,False,False,1,0,False
+21,Huelva,21041,,2017,111,46,0.414414,-0.0210695,False,False,1,0,False
+21,Huelva,21041,,2018,122,46,0.377049,-0.0373652,False,False,2,0,False
+21,Huelva,21041,,2019,166,61,0.36747,-0.0095793,False,False,2,0,False
+21,Huelva,21041,,2021,125,48,0.384,,False,False,3,0,False
+21,Huelva,21041,,2023,147,73,0.496599,,False,False,2,0,False
+21,Huelva,21041,,2024,117,49,0.418803,-0.0777952,False,False,3,0,False
+22,Huesca,22125,,2019,107,46,0.429907,,False,False,1,0,False
+22,Huesca,22125,,2024,100,41,0.41,,False,False,0,0,False
+22,Huesca,22125,,2025,113,55,0.486726,0.0767257,False,False,0,0,False
+23,Jaén,23050,,2016,304,131,0.430921,,False,False,3,0,False
+23,Jaén,23050,,2017,311,129,0.414791,-0.0161301,False,False,1,0,False
+23,Jaén,23050,,2018,265,110,0.415094,0.000303343,False,False,1,0,False
+23,Jaén,23050,,2019,288,113,0.392361,-0.0227332,False,False,4,0,False
+23,Jaén,23050,,2020,197,76,0.385787,-0.00657431,False,False,2,1,False
+23,Jaén,23050,,2021,192,56,0.291667,-0.0941201,False,False,3,0,False
+23,Jaén,23050,,2022,271,99,0.365314,0.073647,False,False,4,0,False
+23,Jaén,23050,,2023,359,164,0.456825,0.0915109,False,False,8,0,False
+23,Jaén,23050,,2024,375,144,0.384,-0.0728245,False,False,5,0,False
+23,Jaén,23050,,2025,426,163,0.382629,-0.00137089,False,False,5,0,False
+23,Jaén,23055,,2016,101,34,0.336634,,False,False,1,0,False
+23,Jaén,23055,,2017,105,42,0.4,0.0633663,False,False,4,0,False
+24,León,24089,,2016,204,104,0.509804,,False,False,1,0,False
+24,León,24089,,2017,192,79,0.411458,-0.0983456,False,False,1,0,False
+24,León,24089,,2018,181,70,0.38674,-0.024718,False,False,5,1,False
+24,León,24089,,2019,156,79,0.50641,0.11967,False,False,3,0,False
+24,León,24089,,2020,105,43,0.409524,-0.0968864,False,False,3,1,False
+24,León,24089,,2021,117,51,0.435897,0.0263736,False,False,1,0,False
+24,León,24115,,2016,100,41,0.41,,False,False,0,0,False
+25,Lleida,25120,,2016,354,142,0.40113,,False,False,3,1,False
+25,Lleida,25120,,2017,349,128,0.366762,-0.0343678,False,False,8,0,False
+25,Lleida,25120,,2018,359,114,0.317549,-0.0492134,False,False,5,1,False
+25,Lleida,25120,,2019,359,105,0.292479,-0.0250696,False,False,4,0,False
+25,Lleida,25120,,2020,252,88,0.349206,0.0567272,False,False,4,0,False
+25,Lleida,25120,,2021,328,105,0.320122,-0.0290844,False,False,6,0,False
+25,Lleida,25120,,2022,444,167,0.376126,0.0560042,False,False,7,1,False
+25,Lleida,25120,,2023,443,155,0.349887,-0.026239,False,False,12,2,False
+25,Lleida,25120,,2024,445,158,0.355056,0.00516905,False,False,5,1,False
+25,Lleida,25120,,2025,447,209,0.467562,0.112505,False,False,6,0,False
+26,"Rioja, La",26089,,2016,420,220,0.52381,,False,False,1,0,False
+26,"Rioja, La",26089,,2017,419,200,0.477327,-0.0464826,False,False,1,0,False
+26,"Rioja, La",26089,,2018,386,174,0.450777,-0.0265498,False,False,2,0,False
+26,"Rioja, La",26089,,2019,368,211,0.57337,0.122592,False,False,4,0,False
+26,"Rioja, La",26089,,2020,230,122,0.530435,-0.0429348,False,False,4,0,False
+26,"Rioja, La",26089,,2021,298,163,0.54698,0.0165451,False,False,1,0,False
+26,"Rioja, La",26089,,2022,348,169,0.485632,-0.0613477,False,False,0,0,False
+26,"Rioja, La",26089,,2023,362,190,0.524862,0.0392297,False,False,4,0,False
+26,"Rioja, La",26089,,2024,392,221,0.563776,0.0389136,False,False,4,0,False
+26,"Rioja, La",26089,,2025,370,184,0.497297,-0.0664782,False,False,2,0,False
+27,Lugo,27028,,2016,205,78,0.380488,,False,False,0,0,False
+27,Lugo,27028,,2017,180,78,0.433333,0.0528455,False,False,3,0,False
+27,Lugo,27028,,2018,143,65,0.454545,0.0212121,False,False,4,0,False
+27,Lugo,27028,,2021,120,65,0.541667,,False,False,4,0,False
+27,Lugo,27028,,2022,140,64,0.457143,-0.0845238,False,False,1,0,False
+27,Lugo,27028,,2023,105,55,0.52381,0.0666667,False,False,3,1,False
+27,Lugo,27028,,2024,111,53,0.477477,-0.046332,False,False,0,0,False
+28,Madrid,28005,,2016,240,89,0.370833,,False,False,7,0,False
+28,Madrid,28005,,2017,265,96,0.362264,-0.00856918,False,False,0,0,False
+28,Madrid,28005,,2018,254,91,0.358268,-0.00399643,False,False,6,0,False
+28,Madrid,28005,,2019,269,107,0.39777,0.0395018,False,False,1,0,False
+28,Madrid,28005,,2020,186,78,0.419355,0.0215853,False,False,1,0,False
+28,Madrid,28005,,2021,231,90,0.38961,-0.0297444,False,False,3,0,False
+28,Madrid,28005,,2022,273,95,0.347985,-0.041625,False,False,4,0,False
+28,Madrid,28005,,2023,274,89,0.324818,-0.0231678,False,False,0,0,False
+28,Madrid,28005,,2024,170,42,0.247059,-0.0777587,False,False,3,0,False
+28,Madrid,28005,,2025,267,81,0.303371,0.056312,False,False,3,0,False
+28,Madrid,28006,,2016,256,116,0.453125,,False,False,1,0,False
+28,Madrid,28006,,2017,294,132,0.44898,-0.00414541,False,False,0,0,False
+28,Madrid,28006,,2018,293,110,0.375427,-0.073553,False,False,7,0,False
+28,Madrid,28006,,2019,257,92,0.357977,-0.01745,False,False,1,0,False
+28,Madrid,28006,,2020,159,69,0.433962,0.0759856,False,False,5,0,False
+28,Madrid,28006,,2021,175,82,0.468571,0.0346092,False,False,2,0,False
+28,Madrid,28006,,2022,237,101,0.42616,-0.0424111,False,False,3,0,False
+28,Madrid,28006,,2023,203,102,0.502463,0.0763027,False,False,4,0,False
+28,Madrid,28006,,2024,196,88,0.44898,-0.0534835,False,False,0,0,False
+28,Madrid,28006,,2025,149,63,0.422819,-0.0261608,False,False,1,0,False
+28,Madrid,28007,,2016,268,121,0.451493,,False,False,2,0,False
+28,Madrid,28007,,2017,232,101,0.435345,-0.0161477,False,False,1,0,False
+28,Madrid,28007,,2018,255,104,0.407843,-0.0275017,False,False,4,0,False
+28,Madrid,28007,,2019,301,128,0.425249,0.017406,False,False,0,0,False
+28,Madrid,28007,,2020,196,73,0.372449,-0.0528002,False,False,0,0,False
+28,Madrid,28007,,2021,260,98,0.376923,0.0044741,False,False,2,0,False
+28,Madrid,28007,,2022,285,150,0.526316,0.149393,False,False,3,0,False
+28,Madrid,28007,,2023,217,86,0.396313,-0.130002,False,False,1,0,False
+28,Madrid,28007,,2024,206,75,0.364078,-0.0322357,False,False,2,0,False
+28,Madrid,28007,,2025,228,70,0.307018,-0.0570601,False,False,3,0,False
+28,Madrid,28013,,2016,107,54,0.504673,,False,False,3,0,False
+28,Madrid,28013,,2017,110,50,0.454545,-0.0501274,False,False,0,0,False
+28,Madrid,28013,,2018,112,66,0.589286,0.13474,False,False,3,0,False
+28,Madrid,28014,,2016,104,52,0.5,,False,False,0,0,False
+28,Madrid,28014,,2019,129,42,0.325581,,False,False,1,0,False
+28,Madrid,28014,,2022,103,35,0.339806,,False,False,1,0,False
+28,Madrid,28014,,2023,108,32,0.296296,-0.0435095,False,False,3,0,False
+28,Madrid,28014,,2024,119,21,0.176471,-0.119826,False,False,0,0,False
+28,Madrid,28014,,2025,114,32,0.280702,0.104231,False,False,3,0,False
+28,Madrid,28022,,2023,102,40,0.392157,,False,False,0,0,False
+28,Madrid,28045,,2019,116,57,0.491379,,False,False,4,0,False
+28,Madrid,28045,,2024,101,57,0.564356,,False,False,2,0,False
+28,Madrid,28047,,2016,118,32,0.271186,,False,False,3,0,False
+28,Madrid,28047,,2022,103,25,0.242718,,False,False,1,0,False
+28,Madrid,28049,,2016,110,38,0.345455,,False,False,3,0,False
+28,Madrid,28058,,2016,313,115,0.367412,,False,False,3,1,False
+28,Madrid,28058,,2017,213,113,0.530516,0.163104,False,False,2,0,False
+28,Madrid,28058,,2018,139,64,0.460432,-0.0700848,False,False,3,0,False
+28,Madrid,28058,,2019,196,73,0.372449,-0.0879827,False,False,3,0,False
+28,Madrid,28058,,2020,101,47,0.465347,0.0928976,False,False,3,0,False
+28,Madrid,28058,,2021,242,115,0.475207,0.00986008,False,False,3,0,False
+28,Madrid,28058,,2022,210,97,0.461905,-0.0133018,False,False,1,0,False
+28,Madrid,28058,,2023,244,121,0.495902,0.0339969,False,False,6,0,False
+28,Madrid,28058,,2024,133,46,0.345865,-0.150037,False,False,6,0,False
+28,Madrid,28058,,2025,163,72,0.441718,0.0958531,False,False,2,0,False
+28,Madrid,28065,,2016,315,102,0.32381,,False,False,4,0,False
+28,Madrid,28065,,2017,298,103,0.345638,0.0218281,False,False,2,0,False
+28,Madrid,28065,,2018,282,81,0.287234,-0.0584035,False,False,8,0,False
+28,Madrid,28065,,2019,363,127,0.349862,0.0626282,False,False,8,0,False
+28,Madrid,28065,,2020,262,87,0.332061,-0.0178012,False,False,10,2,False
+28,Madrid,28065,,2021,237,79,0.333333,0.00127226,False,False,8,0,False
+28,Madrid,28065,,2022,327,103,0.314985,-0.0183486,False,False,6,0,False
+28,Madrid,28065,,2023,271,45,0.166052,-0.148933,False,False,3,0,False
+28,Madrid,28065,,2024,255,58,0.227451,0.0613993,False,False,7,0,False
+28,Madrid,28065,,2025,269,56,0.208178,-0.0192725,False,False,9,0,False
+28,Madrid,28074,,2017,140,59,0.421429,,False,False,2,0,False
+28,Madrid,28074,,2018,266,115,0.432331,0.0109023,False,False,3,0,False
+28,Madrid,28074,,2019,299,140,0.468227,0.0358966,False,False,4,0,False
+28,Madrid,28074,,2020,191,100,0.52356,0.0553328,False,False,2,0,False
+28,Madrid,28074,,2021,255,111,0.435294,-0.0882661,False,False,0,0,False
+28,Madrid,28074,,2022,229,88,0.384279,-0.0510146,False,False,4,0,False
+28,Madrid,28074,,2023,232,93,0.400862,0.0165826,False,False,4,0,False
+28,Madrid,28074,,2024,301,116,0.385382,-0.01548,False,False,7,0,False
+28,Madrid,28074,,2025,360,123,0.341667,-0.0437154,False,False,9,0,False
+28,Madrid,28079,Madrid,2016,10843,5739,0.529282,,False,False,183,2,False
+28,Madrid,28079,Madrid,2017,11116,3720,0.334653,-0.194629,True,True,193,1,False
+28,Madrid,28079,Madrid,2018,11413,5016,0.439499,0.104846,False,False,214,1,False
+28,Madrid,28079,Madrid,2019,11288,5056,0.447909,0.00841047,False,False,211,2,False
+28,Madrid,28079,Madrid,2020,7153,3353,0.468754,0.0208451,False,False,152,1,False
+28,Madrid,28079,Madrid,2021,8799,4004,0.455052,-0.0137027,False,False,171,2,False
+28,Madrid,28079,Madrid,2022,9850,4525,0.459391,0.00433915,False,False,184,1,False
+28,Madrid,28079,Madrid,2023,9641,4707,0.488227,0.0288365,False,False,224,1,False
+28,Madrid,28079,Madrid,2024,9570,4640,0.484848,-0.00337888,False,False,221,2,False
+28,Madrid,28079,Madrid,2025,9609,4630,0.48184,-0.00300854,False,False,214,2,False
+28,Madrid,28080,,2016,167,55,0.329341,,False,False,2,0,False
+28,Madrid,28080,,2017,186,59,0.317204,-0.012137,False,False,0,0,False
+28,Madrid,28080,,2018,199,55,0.276382,-0.0408224,False,False,2,0,False
+28,Madrid,28080,,2019,166,70,0.421687,0.145305,False,False,0,0,False
+28,Madrid,28080,,2021,134,63,0.470149,,False,False,2,0,False
+28,Madrid,28080,,2022,166,57,0.343373,-0.126776,False,False,0,0,False
+28,Madrid,28080,,2023,170,67,0.394118,0.0507442,False,False,0,0,False
+28,Madrid,28080,,2024,168,73,0.434524,0.0404062,False,False,0,0,False
+28,Madrid,28080,,2025,169,73,0.431953,-0.00257115,False,False,2,0,False
+28,Madrid,28092,,2016,378,155,0.410053,,False,False,5,0,False
+28,Madrid,28092,,2017,348,148,0.425287,0.0152344,False,False,1,0,False
+28,Madrid,28092,,2018,382,158,0.413613,-0.0116748,False,False,1,1,False
+28,Madrid,28092,,2019,341,152,0.445748,0.0321352,False,False,4,0,False
+28,Madrid,28092,,2020,258,122,0.472868,0.0271204,False,False,2,0,False
+28,Madrid,28092,,2021,332,162,0.487952,0.0150836,False,False,4,0,False
+28,Madrid,28092,,2022,378,196,0.518519,0.0305667,False,False,9,0,False
+28,Madrid,28092,,2023,369,147,0.398374,-0.120145,False,False,4,0,False
+28,Madrid,28092,,2024,369,155,0.420054,0.0216802,False,False,5,0,False
+28,Madrid,28092,,2025,350,154,0.44,0.0199458,False,False,3,0,False
+28,Madrid,28106,,2016,201,122,0.606965,,False,False,7,1,False
+28,Madrid,28106,,2017,199,96,0.482412,-0.124553,False,False,0,0,False
+28,Madrid,28106,,2018,226,120,0.530973,0.0485614,False,False,4,0,False
+28,Madrid,28106,,2019,215,110,0.511628,-0.0193455,False,False,1,1,False
+28,Madrid,28106,,2020,141,81,0.574468,0.0628402,False,False,2,0,False
+28,Madrid,28106,,2021,177,104,0.587571,0.0131025,False,False,3,0,False
+28,Madrid,28106,,2022,190,78,0.410526,-0.177044,False,False,1,0,False
+28,Madrid,28106,,2023,224,113,0.504464,0.093938,False,False,5,0,False
+28,Madrid,28106,,2024,166,83,0.5,-0.00446429,False,False,3,0,False
+28,Madrid,28106,,2025,217,93,0.428571,-0.0714286,False,False,5,0,False
+28,Madrid,28115,,2016,212,92,0.433962,,False,False,5,0,False
+28,Madrid,28115,,2017,210,89,0.42381,-0.0101527,False,False,3,0,False
+28,Madrid,28115,,2018,196,83,0.423469,-0.000340136,False,False,5,1,False
+28,Madrid,28115,,2019,207,101,0.487923,0.0644533,False,False,3,0,False
+28,Madrid,28115,,2020,123,50,0.406504,-0.0814186,False,False,2,0,False
+28,Madrid,28115,,2021,144,52,0.361111,-0.045393,False,False,1,0,False
+28,Madrid,28115,,2022,149,54,0.362416,0.001305,False,False,5,0,False
+28,Madrid,28115,,2023,149,58,0.389262,0.0268456,False,False,6,0,False
+28,Madrid,28115,,2024,147,63,0.428571,0.0393097,False,False,2,0,False
+28,Madrid,28115,,2025,140,57,0.407143,-0.0214286,False,False,1,0,False
+28,Madrid,28123,,2016,106,37,0.349057,,False,False,2,0,False
+28,Madrid,28123,,2023,102,30,0.294118,,False,False,3,0,False
+28,Madrid,28127,,2016,203,76,0.374384,,False,False,2,0,False
+28,Madrid,28127,,2017,173,68,0.393064,0.0186793,False,False,2,0,False
+28,Madrid,28127,,2018,152,54,0.355263,-0.0378004,False,False,1,0,False
+28,Madrid,28127,,2019,147,60,0.408163,0.0529001,False,False,0,0,False
+28,Madrid,28127,,2020,123,34,0.276423,-0.131741,False,False,3,0,False
+28,Madrid,28127,,2021,176,53,0.301136,0.0247136,False,False,2,0,False
+28,Madrid,28127,,2022,171,49,0.28655,-0.0145867,False,False,2,0,False
+28,Madrid,28127,,2023,134,35,0.261194,-0.0253557,False,False,1,0,False
+28,Madrid,28127,,2024,135,37,0.274074,0.01288,False,False,3,0,False
+28,Madrid,28130,,2016,123,40,0.325203,,False,False,1,0,False
+28,Madrid,28130,,2018,131,48,0.366412,,False,False,2,0,False
+28,Madrid,28130,,2021,118,39,0.330508,,False,False,1,1,False
+28,Madrid,28130,,2022,121,25,0.206612,-0.123897,False,False,4,0,False
+28,Madrid,28130,,2023,139,31,0.223022,0.01641,False,False,4,1,False
+28,Madrid,28130,,2024,124,30,0.241935,0.0189139,False,False,0,0,False
+28,Madrid,28130,,2025,115,21,0.182609,-0.0593268,False,False,2,0,False
+28,Madrid,28134,,2016,210,101,0.480952,,False,False,4,0,False
+28,Madrid,28134,,2017,242,108,0.446281,-0.0346714,False,False,1,0,False
+28,Madrid,28134,,2018,217,105,0.483871,0.03759,False,False,3,0,False
+28,Madrid,28134,,2019,201,88,0.437811,-0.04606,False,False,2,0,False
+28,Madrid,28134,,2020,120,56,0.466667,0.0288557,False,False,3,0,False
+28,Madrid,28134,,2021,153,61,0.398693,-0.0679739,False,False,6,0,False
+28,Madrid,28134,,2022,179,76,0.424581,0.0258882,False,False,5,0,False
+28,Madrid,28134,,2023,177,68,0.384181,-0.0404002,False,False,4,0,False
+28,Madrid,28134,,2024,141,57,0.404255,0.0200745,False,False,2,0,False
+28,Madrid,28134,,2025,124,39,0.314516,-0.0897392,False,False,2,0,False
+28,Madrid,28148,,2016,261,122,0.467433,,False,False,5,0,False
+28,Madrid,28148,,2017,227,115,0.506608,0.039175,False,False,4,0,False
+28,Madrid,28148,,2018,250,97,0.388,-0.118608,False,False,2,0,False
+28,Madrid,28148,,2019,227,100,0.440529,0.0525286,False,False,4,0,False
+28,Madrid,28148,,2020,158,72,0.455696,0.0151676,False,False,6,2,False
+28,Madrid,28148,,2021,225,98,0.435556,-0.0201406,False,False,2,0,False
+28,Madrid,28148,,2022,258,87,0.337209,-0.0983463,False,False,5,1,False
+28,Madrid,28148,,2023,234,77,0.32906,-0.00814947,False,False,2,0,False
+28,Madrid,28148,,2024,203,94,0.463054,0.133994,False,False,4,0,False
+28,Madrid,28148,,2025,192,68,0.354167,-0.108888,False,False,2,0,False
+28,Madrid,28161,,2018,101,32,0.316832,,False,False,1,0,False
+28,Madrid,28161,,2019,103,33,0.320388,0.00355667,False,False,1,0,False
+29,Málaga,29007,,2024,100,35,0.35,,False,False,0,0,False
+29,Málaga,29015,,2017,101,40,0.39604,,False,False,2,0,False
+29,Málaga,29015,,2023,102,36,0.352941,,False,False,0,0,False
+29,Málaga,29025,,2019,174,64,0.367816,,False,False,1,0,False
+29,Málaga,29025,,2021,110,39,0.354545,,False,False,5,0,False
+29,Málaga,29025,,2022,126,40,0.31746,-0.0370851,False,False,1,0,False
+29,Málaga,29025,,2025,129,30,0.232558,,False,False,2,0,False
+29,Málaga,29051,,2018,111,56,0.504505,,False,False,3,0,False
+29,Málaga,29051,,2019,180,74,0.411111,-0.0933934,False,False,6,0,False
+29,Málaga,29051,,2021,170,80,0.470588,,False,False,2,0,False
+29,Málaga,29051,,2022,150,61,0.406667,-0.0639216,False,False,7,0,False
+29,Málaga,29051,,2023,126,21,0.166667,-0.24,False,False,4,0,False
+29,Málaga,29051,,2024,112,22,0.196429,0.0297619,False,False,1,0,False
+29,Málaga,29051,,2025,106,19,0.179245,-0.0171833,False,False,7,0,False
+29,Málaga,29054,,2016,248,98,0.395161,,False,False,10,0,False
+29,Málaga,29054,,2017,222,96,0.432432,0.0372711,False,False,4,0,False
+29,Málaga,29054,,2018,208,81,0.389423,-0.0430094,False,False,3,0,False
+29,Málaga,29054,,2019,200,76,0.38,-0.00942308,False,False,2,0,False
+29,Málaga,29054,,2020,129,55,0.426357,0.0463566,False,False,5,4,False
+29,Málaga,29054,,2021,144,56,0.388889,-0.0374677,False,False,2,0,False
+29,Málaga,29054,,2022,118,55,0.466102,0.0772128,False,False,4,0,False
+29,Málaga,29054,,2023,108,24,0.222222,-0.243879,False,False,2,0,False
+29,Málaga,29054,,2024,135,37,0.274074,0.0518519,False,False,5,0,False
+29,Málaga,29054,,2025,139,32,0.230216,-0.0438582,False,False,5,0,False
+29,Málaga,29067,Málaga,2016,164,62,0.378049,,False,False,9,0,False
+29,Málaga,29067,Málaga,2017,175,53,0.302857,-0.0751916,False,False,4,0,False
+29,Málaga,29067,Málaga,2018,2566,1264,0.492595,0.189738,False,False,39,0,False
+29,Málaga,29067,Málaga,2019,2646,1234,0.466364,-0.0262312,False,False,47,2,False
+29,Málaga,29067,Málaga,2020,1913,891,0.465761,-0.000603738,False,False,35,1,False
+29,Málaga,29067,Málaga,2021,2628,1185,0.450913,-0.0148473,False,False,37,2,False
+29,Málaga,29067,Málaga,2022,3089,1417,0.458725,0.00781126,False,False,83,1,False
+29,Málaga,29067,Málaga,2023,3123,1380,0.441883,-0.0168417,False,False,73,10,False
+29,Málaga,29067,Málaga,2024,3176,1335,0.42034,-0.0215428,False,False,65,5,False
+29,Málaga,29067,Málaga,2025,3355,1380,0.411326,-0.00901367,False,False,76,13,False
+29,Málaga,29069,,2016,269,74,0.275093,,False,False,3,0,False
+29,Málaga,29069,,2017,187,58,0.31016,0.0350675,False,False,6,0,False
+29,Málaga,29069,,2018,123,31,0.252033,-0.0581279,False,False,6,1,False
+29,Málaga,29069,,2019,441,180,0.408163,0.156131,False,False,11,0,False
+29,Málaga,29069,,2020,361,162,0.448753,0.0405902,False,False,13,5,False
+29,Málaga,29069,,2021,272,113,0.415441,-0.0333123,False,False,6,0,False
+29,Málaga,29069,,2022,224,85,0.379464,-0.0359769,False,False,8,0,False
+29,Málaga,29069,,2023,333,135,0.405405,0.0259411,False,False,6,0,False
+29,Málaga,29069,,2024,411,221,0.537713,0.132307,False,False,6,0,False
+29,Málaga,29069,,2025,390,169,0.433333,-0.10438,False,False,15,0,False
+29,Málaga,29070,,2016,134,60,0.447761,,False,False,4,0,False
+29,Málaga,29070,,2017,137,62,0.452555,0.00479355,False,False,2,0,False
+29,Málaga,29070,,2019,232,90,0.387931,,False,False,3,0,False
+29,Málaga,29070,,2020,145,45,0.310345,-0.0775862,False,False,5,1,False
+29,Málaga,29070,,2021,169,59,0.349112,0.0387676,False,False,1,0,False
+29,Málaga,29070,,2022,166,58,0.349398,0.000285164,False,False,2,0,False
+29,Málaga,29070,,2023,223,95,0.426009,0.0766114,False,False,1,0,False
+29,Málaga,29070,,2024,192,81,0.421875,-0.00413397,False,False,4,0,False
+29,Málaga,29070,,2025,210,89,0.42381,0.00193452,False,False,5,0,False
+29,Málaga,29094,,2016,363,210,0.578512,,False,False,9,0,False
+29,Málaga,29094,,2017,370,227,0.613514,0.0350011,False,False,4,0,False
+29,Málaga,29094,,2018,341,191,0.560117,-0.0533962,False,False,4,0,False
+29,Málaga,29094,,2019,367,179,0.487738,-0.0723789,False,False,6,0,False
+29,Málaga,29094,,2020,255,130,0.509804,0.0220655,False,False,8,4,False
+29,Málaga,29094,,2021,264,128,0.484848,-0.0249554,False,False,8,0,False
+29,Málaga,29094,,2022,300,134,0.446667,-0.0381818,False,False,4,0,False
+29,Málaga,29094,,2023,302,139,0.460265,0.0135982,False,False,5,0,False
+29,Málaga,29094,,2024,269,104,0.386617,-0.0736478,False,False,7,0,False
+29,Málaga,29094,,2025,308,144,0.467532,0.0809154,False,False,4,0,False
+29,Málaga,29901,,2016,263,123,0.467681,,False,False,4,0,False
+29,Málaga,29901,,2017,231,90,0.38961,-0.0780702,False,False,1,0,False
+29,Málaga,29901,,2018,220,109,0.495455,0.105844,False,False,4,0,False
+29,Málaga,29901,,2019,117,52,0.444444,-0.0510101,False,False,5,0,False
+29,Málaga,29901,,2021,122,65,0.532787,,False,False,2,0,False
+29,Málaga,29901,,2022,112,60,0.535714,0.0029274,False,False,7,0,False
+30,Murcia,30003,,2024,135,65,0.481481,,False,False,4,0,False
+30,Murcia,30003,,2025,150,88,0.586667,0.105185,False,False,3,0,False
+30,Murcia,30016,,2019,295,144,0.488136,,False,False,2,0,False
+30,Murcia,30016,,2020,224,121,0.540179,0.052043,False,False,3,0,False
+30,Murcia,30016,,2021,260,120,0.461538,-0.0786401,False,False,2,0,False
+30,Murcia,30016,,2022,428,236,0.551402,0.0898634,False,False,12,0,False
+30,Murcia,30016,,2023,578,300,0.519031,-0.0323707,False,False,10,0,False
+30,Murcia,30016,,2024,654,365,0.558104,0.0390728,False,False,11,0,False
+30,Murcia,30016,,2025,587,309,0.526405,-0.0316985,False,False,8,0,False
+30,Murcia,30024,,2019,131,39,0.29771,,False,False,1,0,False
+30,Murcia,30024,,2020,108,33,0.305556,0.00784563,False,False,2,0,False
+30,Murcia,30024,,2022,118,27,0.228814,,False,False,3,0,False
+30,Murcia,30024,,2023,164,41,0.25,0.0211864,False,False,2,0,False
+30,Murcia,30024,,2024,115,31,0.269565,0.0195652,False,False,1,0,False
+30,Murcia,30024,,2025,110,30,0.272727,0.00316206,False,False,0,0,False
+30,Murcia,30027,,2017,125,70,0.56,,False,False,1,0,False
+30,Murcia,30027,,2019,112,68,0.607143,,False,False,1,0,False
+30,Murcia,30030,,2016,1561,716,0.45868,,False,False,33,0,False
+30,Murcia,30030,,2017,1664,873,0.524639,0.0659591,False,False,19,0,False
+30,Murcia,30030,,2018,1685,827,0.490801,-0.0338382,False,False,36,0,False
+30,Murcia,30030,,2019,1616,715,0.44245,-0.0483507,False,False,22,1,False
+30,Murcia,30030,,2020,1197,610,0.509607,0.0671569,False,False,16,0,False
+30,Murcia,30030,,2021,1554,810,0.521236,0.0116282,False,False,19,0,False
+30,Murcia,30030,,2022,1794,908,0.506132,-0.015104,False,False,33,1,False
+30,Murcia,30030,,2023,1910,994,0.520419,0.0142873,False,False,38,0,False
+30,Murcia,30030,,2024,2105,1044,0.495962,-0.0244569,False,False,35,2,False
+30,Murcia,30030,,2025,2262,1154,0.510168,0.014206,False,False,47,0,False
+30,Murcia,30035,,2025,102,49,0.480392,,False,False,2,0,False
+31,Navarra,31201,,2016,277,167,0.602888,,False,False,1,0,False
+31,Navarra,31201,,2017,396,219,0.55303,-0.0498578,False,False,3,0,False
+31,Navarra,31201,,2018,371,219,0.590296,0.0372662,False,False,4,0,False
+31,Navarra,31201,,2019,371,261,0.703504,0.113208,False,False,2,0,False
+31,Navarra,31201,,2020,246,171,0.695122,-0.00838209,False,False,1,0,False
+31,Navarra,31201,,2021,439,326,0.742597,0.0474749,False,False,5,0,False
+31,Navarra,31201,,2022,351,220,0.626781,-0.115816,False,False,3,0,False
+31,Navarra,31201,,2023,277,145,0.523466,-0.103315,False,False,4,0,False
+31,Navarra,31201,,2024,449,185,0.412027,-0.111439,False,False,7,0,False
+31,Navarra,31201,,2025,449,199,0.443207,0.0311804,False,False,6,0,False
+32,Ourense,32054,,2016,166,49,0.295181,,False,False,4,0,False
+32,Ourense,32054,,2017,170,58,0.341176,0.0459957,False,False,3,0,False
+32,Ourense,32054,,2019,118,41,0.347458,,False,False,1,0,False
+32,Ourense,32054,,2020,118,40,0.338983,-0.00847458,False,False,4,1,False
+32,Ourense,32054,,2021,133,48,0.360902,0.0219192,False,False,1,0,False
+32,Ourense,32054,,2022,144,31,0.215278,-0.145624,False,False,1,0,False
+32,Ourense,32054,,2023,135,38,0.281481,0.0662037,False,False,1,0,False
+32,Ourense,32054,,2024,114,26,0.22807,-0.0534113,False,False,4,0,False
+33,Asturias,33004,,2016,199,107,0.537688,,False,False,4,0,False
+33,Asturias,33004,,2017,202,89,0.440594,-0.0970944,False,False,1,0,False
+33,Asturias,33004,,2018,156,84,0.538462,0.0978675,False,False,1,0,False
+33,Asturias,33004,,2019,172,90,0.523256,-0.0152057,False,False,0,0,False
+33,Asturias,33004,,2020,166,87,0.524096,0.000840572,False,False,4,0,False
+33,Asturias,33004,,2021,194,114,0.587629,0.0635325,False,False,3,0,False
+33,Asturias,33004,,2022,158,104,0.658228,0.070599,False,False,3,0,False
+33,Asturias,33004,,2023,157,86,0.547771,-0.110457,False,False,2,0,False
+33,Asturias,33004,,2024,156,99,0.634615,0.0868447,False,False,1,0,False
+33,Asturias,33004,,2025,148,86,0.581081,-0.0535343,False,False,2,0,False
+33,Asturias,33024,,2016,687,289,0.42067,,False,False,4,0,False
+33,Asturias,33024,,2017,656,319,0.48628,0.0656109,False,False,12,0,False
+33,Asturias,33024,,2018,627,331,0.527911,0.0416302,False,False,10,0,False
+33,Asturias,33024,,2019,512,260,0.507812,-0.0200982,False,False,8,0,False
+33,Asturias,33024,,2020,450,223,0.495556,-0.0122569,False,False,10,1,False
+33,Asturias,33024,,2021,505,245,0.485149,-0.010407,False,False,7,0,False
+33,Asturias,33024,,2022,514,240,0.466926,-0.0182224,False,False,9,1,False
+33,Asturias,33024,,2023,549,248,0.45173,-0.0151957,False,False,11,1,False
+33,Asturias,33024,,2024,588,291,0.494898,0.0431675,False,False,14,0,False
+33,Asturias,33024,,2025,676,332,0.491124,-0.0037737,False,False,8,0,False
+33,Asturias,33044,,2016,408,179,0.438725,,False,False,8,0,False
+33,Asturias,33044,,2017,410,167,0.407317,-0.0314084,False,False,7,0,False
+33,Asturias,33044,,2018,335,139,0.414925,0.0076083,False,False,8,0,False
+33,Asturias,33044,,2019,333,151,0.453453,0.0385281,False,False,1,0,False
+33,Asturias,33044,,2020,183,86,0.469945,0.0164919,False,False,2,0,False
+33,Asturias,33044,,2021,256,91,0.355469,-0.114477,False,False,3,0,False
+33,Asturias,33044,,2022,231,93,0.402597,0.0471287,False,False,6,0,False
+33,Asturias,33044,,2023,229,101,0.441048,0.0384506,False,False,1,0,False
+33,Asturias,33044,,2024,316,130,0.411392,-0.0296556,False,False,5,0,False
+33,Asturias,33044,,2025,353,137,0.388102,-0.0232904,False,False,6,0,False
+33,Asturias,33066,,2016,145,60,0.413793,,False,False,5,0,False
+33,Asturias,33066,,2017,163,77,0.472393,0.0585995,False,False,4,0,False
+33,Asturias,33066,,2018,107,48,0.448598,-0.0237945,False,False,3,0,False
+33,Asturias,33066,,2019,141,58,0.411348,-0.0372506,False,False,3,0,False
+33,Asturias,33066,,2020,114,49,0.429825,0.018477,False,False,1,0,False
+33,Asturias,33066,,2021,158,66,0.417722,-0.012103,False,False,2,0,False
+33,Asturias,33066,,2022,106,55,0.518868,0.101146,False,False,0,0,False
+33,Asturias,33066,,2023,117,54,0.461538,-0.0573295,False,False,0,0,False
+33,Asturias,33066,,2024,107,46,0.429907,-0.0316319,False,False,1,0,False
+33,Asturias,33066,,2025,135,53,0.392593,-0.0373139,False,False,1,0,False
+35,"Palmas, Las",35004,,2023,121,54,0.446281,,False,False,2,0,False
+35,"Palmas, Las",35016,,2017,109,19,0.174312,,False,False,2,0,False
+35,"Palmas, Las",35016,,2019,969,326,0.336429,,False,False,15,0,False
+35,"Palmas, Las",35016,,2020,926,340,0.367171,0.0307413,False,False,10,2,False
+35,"Palmas, Las",35016,,2021,902,289,0.320399,-0.0467715,False,False,8,1,False
+35,"Palmas, Las",35016,,2022,825,255,0.309091,-0.0113082,False,False,14,2,False
+35,"Palmas, Las",35016,,2023,760,257,0.338158,0.029067,False,False,11,0,False
+35,"Palmas, Las",35016,,2024,658,164,0.24924,-0.0889178,False,False,9,1,False
+35,"Palmas, Las",35016,,2025,636,172,0.27044,0.0212001,False,False,7,0,False
+35,"Palmas, Las",35017,,2016,170,91,0.535294,,False,False,3,0,False
+35,"Palmas, Las",35017,,2017,184,96,0.521739,-0.013555,False,False,3,0,False
+35,"Palmas, Las",35017,,2018,213,115,0.539906,0.018167,False,False,3,0,False
+35,"Palmas, Las",35017,,2019,193,109,0.564767,0.0248607,False,False,4,0,False
+35,"Palmas, Las",35017,,2020,122,71,0.581967,0.0172004,False,False,2,0,False
+35,"Palmas, Las",35017,,2021,145,126,0.868966,0.286998,False,False,2,0,False
+35,"Palmas, Las",35017,,2022,217,188,0.866359,-0.00260607,False,False,4,0,False
+35,"Palmas, Las",35017,,2023,221,192,0.868778,0.00241883,False,False,5,1,False
+35,"Palmas, Las",35017,,2024,183,144,0.786885,-0.081893,False,False,1,0,False
+35,"Palmas, Las",35017,,2025,144,106,0.736111,-0.0507741,False,False,3,0,False
+35,"Palmas, Las",35019,,2019,168,23,0.136905,,False,False,0,0,False
+35,"Palmas, Las",35019,,2020,114,25,0.219298,0.0823935,False,False,3,0,False
+35,"Palmas, Las",35019,,2021,162,44,0.271605,0.0523067,False,False,2,0,False
+35,"Palmas, Las",35019,,2022,183,50,0.273224,0.00161911,False,False,5,0,False
+35,"Palmas, Las",35019,,2023,222,51,0.22973,-0.0434943,False,False,6,0,False
+35,"Palmas, Las",35019,,2024,172,41,0.238372,0.00864236,False,False,2,0,False
+35,"Palmas, Las",35019,,2025,166,27,0.162651,-0.0757215,False,False,2,0,False
+35,"Palmas, Las",35022,,2016,123,60,0.487805,,False,False,4,0,False
+35,"Palmas, Las",35022,,2017,143,69,0.482517,-0.0052874,False,False,0,0,False
+35,"Palmas, Las",35022,,2018,107,46,0.429907,-0.0526109,False,False,3,0,False
+35,"Palmas, Las",35022,,2023,119,65,0.546218,,False,False,2,0,False
+35,"Palmas, Las",35026,,2016,159,66,0.415094,,False,False,3,0,False
+35,"Palmas, Las",35026,,2017,164,61,0.371951,-0.0431431,False,False,0,0,False
+35,"Palmas, Las",35026,,2018,132,40,0.30303,-0.0689209,False,False,3,0,False
+35,"Palmas, Las",35026,,2019,166,38,0.228916,-0.0741146,False,False,1,1,False
+35,"Palmas, Las",35026,,2020,116,27,0.232759,0.00384296,False,False,1,0,False
+35,"Palmas, Las",35026,,2021,135,39,0.288889,0.0561303,False,False,1,0,False
+35,"Palmas, Las",35026,,2023,115,18,0.156522,,False,False,3,0,False
+35,"Palmas, Las",35026,,2024,115,11,0.0956522,-0.0608696,False,False,1,0,False
+35,"Palmas, Las",35026,,2025,154,35,0.227273,0.131621,False,False,0,0,False
+36,Pontevedra,36033,,2016,113,27,0.238938,,False,False,3,0,False
+36,Pontevedra,36033,,2017,133,26,0.195489,-0.0434493,False,False,5,0,False
+36,Pontevedra,36038,,2016,217,84,0.387097,,False,False,3,0,False
+36,Pontevedra,36038,,2017,224,86,0.383929,-0.0031682,False,False,3,0,False
+36,Pontevedra,36038,,2018,220,79,0.359091,-0.0248377,False,False,5,0,False
+36,Pontevedra,36038,,2019,208,75,0.360577,0.00148601,False,False,6,0,False
+36,Pontevedra,36038,,2020,140,47,0.335714,-0.0248626,False,False,1,0,False
+36,Pontevedra,36038,,2021,180,63,0.35,0.0142857,False,False,3,0,False
+36,Pontevedra,36038,,2022,215,81,0.376744,0.0267442,False,False,5,0,False
+36,Pontevedra,36038,,2023,229,97,0.423581,0.0468366,False,False,6,0,False
+36,Pontevedra,36038,,2024,193,70,0.362694,-0.0608865,False,False,3,0,False
+36,Pontevedra,36038,,2025,205,66,0.321951,-0.0407431,False,False,5,0,False
+36,Pontevedra,36045,,2017,100,33,0.33,,False,False,0,0,False
+36,Pontevedra,36057,,2016,268,102,0.380597,,False,False,5,0,False
+36,Pontevedra,36057,,2017,211,63,0.298578,-0.0820188,False,False,2,0,False
+36,Pontevedra,36057,,2018,250,93,0.372,0.0734218,False,False,4,0,False
+36,Pontevedra,36057,,2019,559,208,0.372093,9.30233e-05,False,False,3,0,False
+36,Pontevedra,36057,,2020,510,221,0.433333,0.0612403,False,False,6,0,False
+36,Pontevedra,36057,,2021,538,207,0.384758,-0.048575,False,False,7,0,False
+36,Pontevedra,36057,,2022,736,289,0.392663,0.00790468,False,False,7,0,False
+36,Pontevedra,36057,,2023,578,227,0.392734,7.05205e-05,False,False,4,0,False
+36,Pontevedra,36057,,2024,388,144,0.371134,-0.0215995,False,False,3,0,False
+36,Pontevedra,36057,,2025,343,124,0.361516,-0.00961799,False,False,3,0,False
+36,Pontevedra,36060,,2024,102,55,0.539216,,False,False,4,1,False
+37,Salamanca,37274,,2016,335,205,0.61194,,False,False,1,0,False
+37,Salamanca,37274,,2017,211,118,0.559242,-0.0526986,False,False,2,0,False
+37,Salamanca,37274,,2018,167,90,0.538922,-0.0203196,False,False,2,0,False
+37,Salamanca,37274,,2021,180,73,0.405556,,False,False,2,0,False
+37,Salamanca,37274,,2022,259,115,0.444015,0.0384599,False,False,2,0,False
+37,Salamanca,37274,,2023,371,155,0.41779,-0.0262257,False,False,7,0,False
+37,Salamanca,37274,,2024,347,134,0.386167,-0.0316226,False,False,7,0,False
+37,Salamanca,37274,,2025,396,153,0.386364,0.000196489,False,False,9,0,False
+38,Santa Cruz de Tenerife,38001,,2016,182,34,0.186813,,False,False,5,0,False
+38,Santa Cruz de Tenerife,38001,,2017,175,55,0.314286,0.127473,False,False,5,0,False
+38,Santa Cruz de Tenerife,38001,,2018,172,48,0.27907,-0.0352159,False,False,1,0,False
+38,Santa Cruz de Tenerife,38001,,2019,192,79,0.411458,0.132389,False,False,7,0,False
+38,Santa Cruz de Tenerife,38001,,2020,119,41,0.344538,-0.0669205,False,False,1,0,False
+38,Santa Cruz de Tenerife,38001,,2021,116,37,0.318966,-0.0255723,False,False,2,0,False
+38,Santa Cruz de Tenerife,38001,,2022,150,42,0.28,-0.0389655,False,False,5,0,False
+38,Santa Cruz de Tenerife,38001,,2023,171,45,0.263158,-0.0168421,False,False,2,0,False
+38,Santa Cruz de Tenerife,38001,,2024,140,27,0.192857,-0.0703008,False,False,0,0,False
+38,Santa Cruz de Tenerife,38001,,2025,108,22,0.203704,0.0108466,False,False,5,0,False
+38,Santa Cruz de Tenerife,38006,,2016,212,91,0.429245,,False,False,6,0,False
+38,Santa Cruz de Tenerife,38006,,2017,354,114,0.322034,-0.107211,False,False,10,0,False
+38,Santa Cruz de Tenerife,38006,,2018,384,108,0.28125,-0.0407839,False,False,16,0,False
+38,Santa Cruz de Tenerife,38006,,2019,297,109,0.367003,0.0857534,False,False,10,0,False
+38,Santa Cruz de Tenerife,38006,,2020,206,65,0.315534,-0.0514694,False,False,2,0,False
+38,Santa Cruz de Tenerife,38006,,2021,242,60,0.247934,-0.0676001,False,False,2,0,False
+38,Santa Cruz de Tenerife,38006,,2022,303,78,0.257426,0.00949186,False,False,4,0,False
+38,Santa Cruz de Tenerife,38006,,2023,300,72,0.24,-0.0174257,False,False,4,0,False
+38,Santa Cruz de Tenerife,38006,,2024,300,60,0.2,-0.04,False,False,9,3,False
+38,Santa Cruz de Tenerife,38006,,2025,305,100,0.327869,0.127869,False,False,10,0,False
+38,Santa Cruz de Tenerife,38017,,2018,108,39,0.361111,,False,False,0,0,False
+38,Santa Cruz de Tenerife,38017,,2019,120,38,0.316667,-0.0444444,False,False,2,0,False
+38,Santa Cruz de Tenerife,38017,,2022,113,29,0.256637,,False,False,1,0,False
+38,Santa Cruz de Tenerife,38017,,2023,121,31,0.256198,-0.000438821,False,False,3,0,False
+38,Santa Cruz de Tenerife,38017,,2025,115,25,0.217391,,False,False,1,0,False
+38,Santa Cruz de Tenerife,38023,,2016,506,144,0.284585,,False,False,10,0,False
+38,Santa Cruz de Tenerife,38023,,2017,528,173,0.327652,0.0430665,False,False,10,1,False
+38,Santa Cruz de Tenerife,38023,,2018,508,177,0.348425,0.0207737,False,False,2,0,False
+38,Santa Cruz de Tenerife,38023,,2019,498,170,0.341365,-0.00705974,False,False,5,0,False
+38,Santa Cruz de Tenerife,38023,,2020,434,167,0.384793,0.0434272,False,False,3,0,False
+38,Santa Cruz de Tenerife,38023,,2021,474,209,0.440928,0.0561356,False,False,5,0,False
+38,Santa Cruz de Tenerife,38023,,2022,499,199,0.398798,-0.0421307,False,False,5,0,False
+38,Santa Cruz de Tenerife,38023,,2023,501,195,0.389222,-0.00957604,False,False,8,0,False
+38,Santa Cruz de Tenerife,38023,,2024,482,195,0.404564,0.0153428,False,False,8,1,False
+38,Santa Cruz de Tenerife,38023,,2025,493,230,0.466531,0.0619671,False,False,7,0,False
+38,Santa Cruz de Tenerife,38028,,2016,125,32,0.256,,False,False,1,0,False
+38,Santa Cruz de Tenerife,38035,,2017,101,31,0.306931,,False,False,2,0,False
+38,Santa Cruz de Tenerife,38035,,2018,114,39,0.342105,0.0351746,False,False,2,0,False
+38,Santa Cruz de Tenerife,38038,Santa Cruz de Tenerife,2016,412,231,0.56068,,False,False,4,0,False
+38,Santa Cruz de Tenerife,38038,Santa Cruz de Tenerife,2017,292,141,0.482877,-0.0778029,False,False,6,0,False
+38,Santa Cruz de Tenerife,38038,Santa Cruz de Tenerife,2018,249,127,0.51004,0.0271634,False,False,2,0,False
+38,Santa Cruz de Tenerife,38038,Santa Cruz de Tenerife,2019,415,99,0.238554,-0.271486,False,False,5,0,False
+38,Santa Cruz de Tenerife,38038,Santa Cruz de Tenerife,2020,305,110,0.360656,0.122102,False,False,4,0,False
+38,Santa Cruz de Tenerife,38038,Santa Cruz de Tenerife,2021,354,149,0.420904,0.0602482,False,False,1,0,False
+38,Santa Cruz de Tenerife,38038,Santa Cruz de Tenerife,2022,316,142,0.449367,0.0284631,False,False,3,0,False
+38,Santa Cruz de Tenerife,38038,Santa Cruz de Tenerife,2023,291,120,0.412371,-0.036996,False,False,3,0,False
+38,Santa Cruz de Tenerife,38038,Santa Cruz de Tenerife,2024,204,76,0.372549,-0.0398221,False,False,3,0,False
+39,Cantabria,39075,,2019,218,107,0.490826,,False,False,2,0,False
+39,Cantabria,39075,,2020,344,145,0.421512,-0.0693141,False,False,5,0,False
+39,Cantabria,39075,,2021,388,165,0.425258,0.0037461,False,False,2,1,False
+39,Cantabria,39075,,2022,423,181,0.427896,0.00263825,False,False,3,0,False
+39,Cantabria,39075,,2023,465,204,0.43871,0.0108137,False,False,7,1,False
+39,Cantabria,39075,,2024,431,193,0.447796,0.00908615,False,False,5,0,False
+39,Cantabria,39075,,2025,411,170,0.413625,-0.0341705,False,False,10,0,False
+39,Cantabria,39087,,2024,111,33,0.297297,,False,False,3,1,False
+39,Cantabria,39087,,2025,128,51,0.398438,0.10114,False,False,5,0,False
+40,Segovia,40194,,2016,101,45,0.445545,,False,False,3,0,False
+40,Segovia,40194,,2018,114,42,0.368421,,False,False,0,0,False
+40,Segovia,40194,,2019,115,50,0.434783,0.0663616,False,False,2,0,False
+41,Sevilla,41004,,2016,163,73,0.447853,,False,False,3,0,False
+41,Sevilla,41004,,2017,160,72,0.45,0.00214724,False,False,6,0,False
+41,Sevilla,41004,,2018,154,70,0.454545,0.00454545,False,False,2,0,False
+41,Sevilla,41004,,2019,158,77,0.487342,0.0327963,False,False,0,0,False
+41,Sevilla,41004,,2020,116,53,0.456897,-0.0304452,False,False,3,2,False
+41,Sevilla,41004,,2021,144,59,0.409722,-0.0471743,False,False,1,0,False
+41,Sevilla,41004,,2022,169,65,0.384615,-0.0251068,False,False,3,0,False
+41,Sevilla,41004,,2023,121,39,0.322314,-0.0623013,False,False,1,0,False
+41,Sevilla,41004,,2024,163,75,0.460123,0.137809,False,False,2,0,False
+41,Sevilla,41004,,2025,204,92,0.45098,-0.00914231,False,False,3,0,False
+41,Sevilla,41021,,2017,118,40,0.338983,,False,False,1,0,False
+41,Sevilla,41021,,2018,114,32,0.280702,-0.0582813,False,False,0,0,False
+41,Sevilla,41021,,2019,101,24,0.237624,-0.043078,False,False,1,0,False
+41,Sevilla,41038,,2016,264,126,0.477273,,False,False,5,0,False
+41,Sevilla,41038,,2017,182,83,0.456044,-0.0212288,False,False,0,0,False
+41,Sevilla,41038,,2018,159,66,0.415094,-0.0409496,False,False,3,0,False
+41,Sevilla,41038,,2019,187,79,0.42246,0.00736555,False,False,3,0,False
+41,Sevilla,41038,,2020,134,68,0.507463,0.0850028,False,False,5,1,False
+41,Sevilla,41038,,2021,197,88,0.446701,-0.0607622,False,False,3,0,False
+41,Sevilla,41038,,2022,199,72,0.361809,-0.0848915,False,False,6,0,False
+41,Sevilla,41038,,2023,190,84,0.442105,0.0802962,False,False,1,0,False
+41,Sevilla,41038,,2024,172,42,0.244186,-0.197919,False,False,1,0,False
+41,Sevilla,41038,,2025,263,87,0.330798,0.0866124,False,False,4,0,False
+41,Sevilla,41091,Sevilla,2016,3106,71,0.022859,,False,True,52,0,False
+41,Sevilla,41091,Sevilla,2017,2824,505,0.178824,0.155965,True,True,50,2,False
+41,Sevilla,41091,Sevilla,2018,2751,1113,0.40458,0.225756,True,False,76,14,False
+41,Sevilla,41091,Sevilla,2019,3019,1471,0.487247,0.0826673,False,False,70,15,False
+41,Sevilla,41091,Sevilla,2020,1986,949,0.477845,-0.00940252,False,False,78,19,False
+41,Sevilla,41091,Sevilla,2021,2541,1195,0.470287,-0.00755763,False,False,77,26,False
+41,Sevilla,41091,Sevilla,2022,2493,1141,0.457682,-0.0126058,False,False,119,14,False
+41,Sevilla,41091,Sevilla,2023,2351,1095,0.465759,0.00807774,False,False,80,15,False
+41,Sevilla,41091,Sevilla,2024,3080,1449,0.470455,0.00469529,False,False,97,19,False
+41,Sevilla,41091,Sevilla,2025,3110,1416,0.455305,-0.0151491,False,False,83,10,False
+41,Sevilla,41095,,2018,105,40,0.380952,,False,False,2,0,False
+41,Sevilla,41095,,2022,102,41,0.401961,,False,False,2,0,False
+41,Sevilla,41095,,2023,105,34,0.32381,-0.0781513,False,False,3,0,False
+41,Sevilla,41095,,2024,103,42,0.407767,0.0839575,False,False,0,0,False
+43,Tarragona,43037,,2016,100,54,0.54,,False,False,1,0,False
+43,Tarragona,43037,,2023,101,66,0.653465,,False,False,2,0,False
+43,Tarragona,43037,,2025,109,65,0.59633,,False,False,4,0,False
+43,Tarragona,43123,,2016,334,47,0.140719,,False,False,4,2,False
+43,Tarragona,43123,,2017,287,40,0.139373,-0.00134574,False,False,3,2,False
+43,Tarragona,43123,,2018,288,41,0.142361,0.00298829,False,False,3,1,False
+43,Tarragona,43123,,2019,335,45,0.134328,-0.00803275,False,False,2,1,False
+43,Tarragona,43123,,2020,237,26,0.109705,-0.0246237,False,False,4,3,False
+43,Tarragona,43123,,2021,336,15,0.0446429,-0.0650618,False,False,5,4,False
+43,Tarragona,43123,,2022,383,38,0.0992167,0.0545739,False,False,4,4,False
+43,Tarragona,43123,,2023,382,29,0.0759162,-0.0233005,False,False,2,2,False
+43,Tarragona,43123,,2024,358,44,0.122905,0.0469888,False,False,2,1,False
+43,Tarragona,43123,,2025,145,34,0.234483,0.111578,False,False,5,4,False
+43,Tarragona,43148,,2016,366,162,0.442623,,False,False,4,0,False
+43,Tarragona,43148,,2017,399,173,0.433584,-0.00903899,False,False,2,0,False
+43,Tarragona,43148,,2018,420,178,0.42381,-0.00977444,False,False,2,0,False
+43,Tarragona,43148,,2019,428,224,0.523364,0.099555,False,False,6,1,False
+43,Tarragona,43148,,2020,285,138,0.484211,-0.039154,False,False,5,0,False
+43,Tarragona,43148,,2021,433,175,0.404157,-0.0800535,False,False,3,0,False
+43,Tarragona,43148,,2022,429,200,0.4662,0.0620434,False,False,9,4,False
+43,Tarragona,43148,,2023,485,235,0.484536,0.0183356,False,False,5,0,False
+43,Tarragona,43148,,2024,466,221,0.474249,-0.0102872,False,False,4,1,False
+43,Tarragona,43148,,2025,531,246,0.463277,-0.0109721,False,False,12,2,False
+43,Tarragona,43163,,2016,142,79,0.556338,,False,False,1,0,False
+43,Tarragona,43163,,2017,162,86,0.530864,-0.0254738,False,False,1,0,False
+43,Tarragona,43163,,2018,158,85,0.537975,0.00711049,False,False,2,0,False
+43,Tarragona,43163,,2019,147,78,0.530612,-0.00736244,False,False,4,0,False
+43,Tarragona,43163,,2020,106,55,0.518868,-0.0117443,False,False,2,0,False
+43,Tarragona,43163,,2021,150,64,0.426667,-0.0922013,False,False,2,0,False
+43,Tarragona,43163,,2022,144,56,0.388889,-0.0377778,False,False,1,0,False
+43,Tarragona,43163,,2023,160,81,0.50625,0.117361,False,False,2,0,False
+43,Tarragona,43163,,2024,190,91,0.478947,-0.0273026,False,False,1,1,False
+43,Tarragona,43163,,2025,171,80,0.467836,-0.0111111,False,False,1,0,False
+45,Toledo,45165,,2023,164,41,0.25,,False,False,4,0,False
+45,Toledo,45165,,2024,184,52,0.282609,0.0326087,False,False,2,0,False
+45,Toledo,45165,,2025,149,45,0.302013,0.0194047,False,False,1,0,False
+45,Toledo,45168,,2016,164,62,0.378049,,False,False,1,1,False
+45,Toledo,45168,,2017,145,46,0.317241,-0.0608074,False,False,1,0,False
+45,Toledo,45168,,2019,129,64,0.496124,,False,False,1,0,False
+45,Toledo,45168,,2021,112,37,0.330357,,False,False,0,0,False
+45,Toledo,45168,,2022,157,58,0.369427,0.0390696,False,False,4,0,False
+45,Toledo,45168,,2023,115,39,0.33913,-0.0302963,False,False,5,0,False
+46,Valencia/València,46017,,2021,158,99,0.626582,,False,False,2,0,False
+46,Valencia/València,46017,,2022,115,59,0.513043,-0.113539,False,False,0,0,False
+46,Valencia/València,46017,,2023,120,65,0.541667,0.0286232,False,False,1,0,False
+46,Valencia/València,46131,,2016,191,113,0.591623,,False,False,5,0,False
+46,Valencia/València,46131,,2017,119,69,0.579832,-0.0117911,False,False,3,0,False
+46,Valencia/València,46131,,2022,267,141,0.52809,,False,False,6,0,False
+46,Valencia/València,46131,,2023,218,99,0.454128,-0.0739614,False,False,3,0,False
+46,Valencia/València,46131,,2024,289,150,0.519031,0.0649027,False,False,8,0,False
+46,Valencia/València,46131,,2025,241,118,0.489627,-0.0294046,False,False,2,0,False
+46,Valencia/València,46190,,2016,173,74,0.427746,,False,False,2,0,False
+46,Valencia/València,46190,,2017,202,87,0.430693,0.0029474,False,False,5,0,False
+46,Valencia/València,46190,,2018,187,77,0.411765,-0.0189284,False,False,4,0,False
+46,Valencia/València,46190,,2019,185,64,0.345946,-0.0658188,False,False,2,0,False
+46,Valencia/València,46190,,2020,124,31,0.25,-0.0959459,False,False,4,1,False
+46,Valencia/València,46190,,2021,194,79,0.407216,0.157216,False,False,5,0,False
+46,Valencia/València,46190,,2022,172,65,0.377907,-0.0293095,False,False,0,0,False
+46,Valencia/València,46190,,2023,212,64,0.301887,-0.0760202,False,False,3,0,False
+46,Valencia/València,46190,,2024,169,42,0.248521,-0.0533661,False,False,2,0,False
+46,Valencia/València,46190,,2025,185,34,0.183784,-0.0647369,False,False,3,0,False
+46,Valencia/València,46244,,2016,185,92,0.497297,,False,False,3,0,False
+46,Valencia/València,46244,,2017,149,83,0.557047,0.0597497,False,False,4,0,False
+46,Valencia/València,46244,,2023,106,49,0.462264,,False,False,4,1,False
+46,Valencia/València,46244,,2024,112,39,0.348214,-0.11405,False,False,0,0,False
+46,Valencia/València,46244,,2025,119,42,0.352941,0.00472689,False,False,1,1,False
+46,Valencia/València,46250,,2016,1838,805,0.437976,,False,False,30,1,False
+46,Valencia/València,46250,,2017,1979,928,0.468924,0.0309476,False,False,39,3,False
+46,Valencia/València,46250,,2018,2069,1098,0.530691,0.0617675,False,False,51,2,False
+46,Valencia/València,46250,,2019,2198,1226,0.55778,0.0270886,False,False,45,4,False
+46,Valencia/València,46250,,2020,1580,815,0.515823,-0.041957,False,False,22,0,False
+46,Valencia/València,46250,,2021,2177,1187,0.545246,0.029423,False,False,41,3,False
+46,Valencia/València,46250,,2022,2427,1063,0.437989,-0.107256,False,False,43,8,False
+46,Valencia/València,46250,,2023,2647,1016,0.383831,-0.0541585,False,False,57,14,False
+46,Valencia/València,46250,,2024,3206,1311,0.408921,0.02509,False,False,69,9,False
+46,Valencia/València,46250,,2025,3644,1803,0.494786,0.0858652,False,False,83,1,False
+47,Valladolid,47186,,2016,546,308,0.564103,,False,False,5,0,False
+47,Valladolid,47186,,2017,550,302,0.549091,-0.0150117,False,False,8,0,False
+47,Valladolid,47186,,2018,511,270,0.528376,-0.0207152,False,False,6,0,False
+47,Valladolid,47186,,2019,517,261,0.504836,-0.0235401,False,False,7,0,False
+47,Valladolid,47186,,2020,360,200,0.555556,0.05072,False,False,5,2,False
+47,Valladolid,47186,,2021,465,205,0.44086,-0.114695,False,False,6,0,False
+47,Valladolid,47186,,2022,511,247,0.483366,0.0425057,False,False,3,0,False
+47,Valladolid,47186,,2023,561,256,0.456328,-0.027038,False,False,7,0,False
+47,Valladolid,47186,,2024,523,171,0.32696,-0.129368,False,False,3,1,False
+47,Valladolid,47186,,2025,408,122,0.29902,-0.0279402,False,False,3,1,False
+48,Bizkaia,48013,,2016,106,0,0,,False,False,0,0,False
+48,Bizkaia,48013,,2017,176,4,0.0227273,0.0227273,False,False,1,0,False
+48,Bizkaia,48013,,2018,179,9,0.0502793,0.0275521,False,False,6,1,False
+48,Bizkaia,48013,,2019,125,6,0.048,-0.00227933,False,False,1,0,False
+48,Bizkaia,48013,,2020,117,4,0.034188,-0.013812,False,False,0,0,False
+48,Bizkaia,48020,Bilbao,2016,601,0,0,,False,True,8,0,False
+48,Bizkaia,48020,Bilbao,2017,702,242,0.344729,0.344729,True,False,7,6,False
+48,Bizkaia,48020,Bilbao,2018,634,232,0.365931,0.0212013,False,False,7,7,False
+48,Bizkaia,48020,Bilbao,2019,743,281,0.378197,0.0122659,False,False,11,9,False
+48,Bizkaia,48020,Bilbao,2020,449,163,0.363029,-0.0151675,False,False,8,4,False
+48,Bizkaia,48020,Bilbao,2021,543,47,0.0865562,-0.276473,True,True,57,46,True
+48,Bizkaia,48020,Bilbao,2022,608,51,0.0838816,-0.00267459,False,True,51,44,True
+48,Bizkaia,48020,Bilbao,2023,540,31,0.0574074,-0.0264742,False,True,47,35,True
+48,Bizkaia,48020,Bilbao,2024,557,35,0.0628366,0.00542922,False,True,25,19,True
+48,Bizkaia,48020,Bilbao,2025,461,55,0.119306,0.0564692,False,True,2,1,False
+48,Bizkaia,48044,Getxo,2021,123,16,0.130081,,False,False,9,7,True
+48,Bizkaia,48044,Getxo,2022,107,12,0.11215,-0.0179318,False,False,21,17,True
+48,Bizkaia,48044,Getxo,2023,105,13,0.12381,0.01166,False,False,32,30,True
+48,Bizkaia,48044,Getxo,2024,113,10,0.0884956,-0.0353139,False,False,5,4,False
+48,Bizkaia,48902,,2017,114,36,0.315789,,False,False,4,0,False
+48,Bizkaia,48902,,2019,103,37,0.359223,,False,False,1,0,False
+48,Bizkaia,48902,,2021,105,41,0.390476,,False,False,1,0,False
+48,Bizkaia,48902,,2023,110,33,0.3,,False,False,4,0,False
+50,Zaragoza,50297,,2016,988,453,0.458502,,False,False,9,0,False
+50,Zaragoza,50297,,2017,1118,455,0.406977,-0.0515253,False,False,5,0,False
+50,Zaragoza,50297,,2018,1082,458,0.42329,0.0163135,False,False,7,0,False
+50,Zaragoza,50297,,2019,1129,467,0.41364,-0.00964981,False,False,8,0,False
+50,Zaragoza,50297,,2020,805,350,0.434783,0.0211422,False,False,8,1,False
+50,Zaragoza,50297,,2021,1058,402,0.379962,-0.0548204,False,False,9,1,False
+50,Zaragoza,50297,,2022,1137,524,0.460862,0.0808997,False,False,15,0,False
+50,Zaragoza,50297,,2023,1097,452,0.412033,-0.0488291,False,False,13,0,False
+50,Zaragoza,50297,,2024,1095,466,0.425571,0.013538,False,False,13,0,False
+50,Zaragoza,50297,,2025,1110,466,0.41982,-0.00575096,False,False,15,0,False
+51,Ceuta,51001,Ceuta,2016,297,70,0.23569,,False,False,5,0,False
+51,Ceuta,51001,Ceuta,2017,409,104,0.254279,0.0185885,False,False,11,2,False
+51,Ceuta,51001,Ceuta,2018,406,80,0.197044,-0.0572344,False,False,7,0,False
+51,Ceuta,51001,Ceuta,2019,309,61,0.197411,0.000366668,False,False,6,0,False
+51,Ceuta,51001,Ceuta,2020,172,52,0.302326,0.104915,False,False,18,12,True
+51,Ceuta,51001,Ceuta,2021,244,82,0.336066,0.03374,False,False,5,0,False
+51,Ceuta,51001,Ceuta,2022,257,81,0.315175,-0.0208905,False,False,6,0,False
+51,Ceuta,51001,Ceuta,2023,322,94,0.291925,-0.0232496,False,False,6,0,False
+51,Ceuta,51001,Ceuta,2024,300,124,0.413333,0.121408,False,False,5,0,False
+51,Ceuta,51001,Ceuta,2025,266,88,0.330827,-0.0825063,False,False,1,0,False
+52,Melilla,52001,,2016,562,220,0.391459,,False,False,14,1,False
+52,Melilla,52001,,2017,466,217,0.465665,0.0742062,False,False,10,1,False
+52,Melilla,52001,,2018,350,171,0.488571,0.0229062,False,False,11,0,False
+52,Melilla,52001,,2019,376,176,0.468085,-0.0204863,False,False,17,0,False
+52,Melilla,52001,,2020,242,96,0.396694,-0.0713909,False,False,2,0,False
+52,Melilla,52001,,2021,339,175,0.516224,0.11953,False,False,6,0,False
+52,Melilla,52001,,2022,300,148,0.493333,-0.0228909,False,False,5,0,False
+52,Melilla,52001,,2023,437,201,0.459954,-0.0333791,False,False,10,0,False
+52,Melilla,52001,,2024,413,195,0.472155,0.0122007,False,False,12,0,False
+52,Melilla,52001,,2025,400,175,0.4375,-0.034655,False,False,14,1,False

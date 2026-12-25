@@ -12,17 +12,67 @@ import pytest
 
 from dgt_stats import site, summaries
 from dgt_stats.paths import FIGURES_DIR, TABLES_DIR
-from dgt_stats.site import components
+from dgt_stats.site import components, retired
 from dgt_stats.site.style import FIGURE_SWITCH_REMS, STYLE
 
 pytestmark = pytest.mark.skipif(
     not (FIGURES_DIR / "captions.json").exists()
-    or not (TABLES_DIR / "q1_annual_headline.csv").exists()
+    or not (TABLES_DIR / "risk_annual_panel.csv").exists()
     or not summaries.model_tables_present(),
     reason="run `python scripts/model.py` and `python scripts/analyse.py all` first",
 )
 
 LIVE = tuple(slug for slug, _ in site.ALL_PAGES)
+
+# The anchor of every section of every page. A bookmark, a shared link or a citation holds one of
+# these, so a section keeps its anchor when its heading is reworded or a number in it moves. A
+# new section adds its own here.
+ANCHORS = {
+    "index": {"main-findings", "the-pages"},
+    "long-run": {
+        "trend",
+        "recent-years",
+        "interurban",
+        "road-fuel",
+        "since-2019",
+        "frequency-and-severity",
+        "road-types",
+    },
+    "seasons": {"month-effects", "traffic-measures", "lockdown"},
+    "policy": {"estimate", "placebos", "attribution"},
+    "drivers": {
+        "involvement-in-crashes-per-kilometre-driven",
+        "deaths-once-a-crash-has-happened",
+        "men-and-women",
+    },
+    "vehicles": {"ranking", "frequency-severity", "who-dies", "own-kilometres"},
+    "factors": {"road-types", "recorded-factors", "trends", "series-that-break"},
+    "severity": {"type-and-location", "wet-roads-and-junctions", "what-the-records-show"},
+    "catalonia": {"circumstances", "speed-limits", "frequency"},
+    "barcelona": {"road-users", "age", "serious-injury-by-type-of-crash", "causes"},
+    "severity-models": {"heavy-vehicles", "ranking", "later-years", "tested-within-catalonia"},
+    "driver-risk": set(),
+    "crash-explorer": set(),
+    "sources": {"the-sources", "crash-records", "no-linkage", "uneven-recording", "scope"},
+    "data": {
+        "definitions",
+        "rates",
+        "records",
+        "checks",
+        "reproduce",
+        "reuse",
+        "long-run-method",
+        "seasons-method",
+        "policy-method",
+        "drivers-per-km",
+        "vehicle-kilometres",
+        "factors-method",
+        "severity-method",
+        "catalonia-method",
+        "barcelona-method",
+        "how-the-model-was-built",
+    },
+}
 
 
 @pytest.fixture(scope="module")
@@ -34,7 +84,12 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def pages(built: Path) -> dict[str, str]:
-    return {page.stem: page.read_text(encoding="utf-8") for page in built.glob("*.html")}
+    # The not-found page writes its links from the site's root, so that they work at any depth;
+    # read here as the other pages write them.
+    return {
+        page.stem: page.read_text(encoding="utf-8").replace(f'="{retired.SITE_PATH}', '="')
+        for page in built.glob("*.html")
+    }
 
 
 def _main(text: str) -> str:
@@ -82,6 +137,65 @@ def test_internal_links_and_anchors_resolve(built: Path, pages: dict[str, str]) 
         assert len(found) == len(set(found)), slug
 
 
+def test_a_section_keeps_its_anchor_when_its_heading_changes(pages: dict[str, str]) -> None:
+    for slug in LIVE:
+        found = re.findall(r'<h2 id="([^"]+)"', _main(pages[slug]))
+        # The closing block has the same anchor on every page that has one; the downloads page
+        # has a section for each page whose tables it lists, named after the page.
+        own = set(found) - {"data-and-method"}
+        if slug == "downloads":
+            assert own - {"format", "reuse"} == {
+                f"tables-on-{page}"
+                for page in LIVE
+                if f'href="downloads.html#tables-on-{page}"' in pages[page]
+            }
+            continue
+        assert own == ANCHORS[slug], slug
+
+
+@pytest.mark.parametrize(
+    ("body", "problem"),
+    [
+        ("<h2>Deaths fell 68%</h2>", "the section heading 'Deaths fell 68%' names no anchor"),
+        ('<h2 class="a">Deaths</h2>', "the section heading 'Deaths' names no anchor"),
+        (
+            '<h2 id="deaths">Deaths</h2><h2 id="deaths">Deaths since</h2>',
+            "two section headings name the anchor 'deaths'",
+        ),
+    ],
+)
+def test_a_heading_without_an_anchor_of_its_own_stops_the_build(body: str, problem: str) -> None:
+    with pytest.raises(ValueError, match=problem):
+        components.render_page("long-run", "A title", "What the page covers.", body)
+
+
+def test_a_figure_is_referred_to_by_name_and_numbered_by_its_place(pages: dict[str, str]) -> None:
+    # A number typed in the prose would go on pointing at the same place when a figure is added
+    # before it; a reference by name follows its figure, and one to a figure that is not on the
+    # page stops the build.
+    def body(*figures: str) -> str:
+        titles = "".join(
+            f'<p class="figure-title" id="figure-{name}">A title</p>' for name in figures
+        )
+        return f"<p>See Figure {components.figure_ref('speeds')}.</p>{titles}"
+
+    for before in ((), ("roads",), ("roads", "users")):
+        page = components.render_page("catalonia", "A title", "A lead.", body(*before, "speeds"))
+        assert f"<p>See Figure {len(before) + 1}.</p>" in page
+    with pytest.raises(ValueError, match="the prose refers to figure speeds, not on the page"):
+        components.render_page("catalonia", "A title", "A lead.", body("roads"))
+    # The Catalonia page names the two figures its prose rests on.
+    text = _plain(_main(pages["catalonia"]))
+    numbers = {
+        name: re.search(
+            rf'id="figure-{name}"><span class="figure-label">Figure (\d+)\.', pages["catalonia"]
+        ).group(1)
+        for name in ("cat1_fatal_by_road", "cat2_fatal_by_speed_limit")
+    }
+    assert f"only (Figure {numbers['cat1_fatal_by_road']})." in text
+    assert f"Figure {numbers['cat2_fatal_by_speed_limit']} groups the limits in bands" in text
+
+
 def test_the_skip_link_reaches_the_page_opening(pages: dict[str, str]) -> None:
     for slug, text in pages.items():
         assert '<a class="skip-link" href="#content">Skip to content</a>' in text, slug
@@ -98,14 +212,18 @@ def test_the_navigation_holds_only_live_pages_and_marks_the_current_one(
         assert linked == every, slug
         assert nav.count('aria-current="page"') == 1, slug
         assert f'href="{slug}.html" aria-current="page"' in nav, slug
-    # The reading-order links run through the articles; the tools are opened from their page.
-    assert set(components.READING_ORDER) == set(every) - {"explore", *components.TOOL_SLUGS}
+    # The reading-order links run through every page, in the navigation's order.
+    assert list(components.READING_ORDER) == every
 
 
 def test_every_table_has_a_caption_and_header_cells(pages: dict[str, str]) -> None:
     for slug in LIVE:
         main = _main(pages[slug])
-        blocks = re.findall(r'<div class="table-block">.*?</table></div></div>', main, re.S)
+        blocks = re.findall(
+            r'<div class="table-block">.*?</table></div>(?:<p class="table-data">.*?</p>)?</div>',
+            main,
+            re.S,
+        )
         # A tool's own table is filled, caption included, by its script (tested in the browser).
         scripted = len(re.findall(r"<table data-table>", main))
         assert len(blocks) + scripted == len(re.findall(r"<table[ >]", main)), slug
@@ -193,25 +311,22 @@ def test_long_pages_have_contents_and_short_pages_do_not(pages: dict[str, str]) 
         assert between == "", slug
 
 
-def test_technical_details_and_limitations_use_one_form(pages: dict[str, str]) -> None:
+def test_disclosures_and_limitations_use_one_form(pages: dict[str, str]) -> None:
     for slug in LIVE:
         main = _main(pages[slug])
-        # Every disclosure is either the contents list or a technical block with a specific label.
-        # A disclosure may carry an id, which a link in the text opens.
+        # The one disclosure is a long page's contents list: technical detail is set out on the
+        # methodology page, not folded away on the page it supports.
         details = re.findall(r'<details class="([^"]+)"[^>]*>', main)
-        assert set(details) <= {"toc-inline", "technical"}, slug
+        assert set(details) <= {"toc-inline"}, slug
         assert len(details) == main.count("<details"), slug
-        labels = re.findall(r'<details class="technical"[^>]*><summary>([^<]+)</summary>', main)
-        assert len(labels) == len(set(labels)), slug
-        for label in labels:
-            assert len(label) > 10 and label.lower() not in {"details", "more", "technical"}
         for note in re.findall(r'<aside class="limit"[^>]*>(.*?)</aside>', main, re.S):
             assert '<span class="limit-label">Limitations.</span> ' in note, slug
-        # Every article closes on the same block: its tables, its method (the methodology page is
-        # its own) and its sources. A tool page closes on short notes about its numbers instead.
-        if slug not in ("index", "explore", *components.TOOL_SLUGS):
+        # Every article closes on the same block: its tables, where their columns are defined,
+        # its method (the methodology page is its own) and its sources. A tool page closes on
+        # short notes about its numbers instead, and the downloads page is the tables' own list.
+        if slug not in ("index", "downloads", *components.TOOL_SLUGS):
             block = re.search(r'<section class="data-method".*?</section>', main, re.S).group(0)
-            terms = ["Result tables (CSV)", "Source documentation"]
+            terms = ["Result tables (CSV)", "Columns and reuse", "Source documentation"]
             if slug != "data":
                 terms.append("Method")
             for term in terms:

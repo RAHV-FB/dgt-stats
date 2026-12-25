@@ -8,14 +8,19 @@ from __future__ import annotations
 
 import pandas as pd
 
-from dgt_stats import codes, labels
+from dgt_stats import labels
 
+# DGT's road-type codes in the road groups the crash explorer shows. Conventional roads are codes 4
+# to 6 together: the records for the four Catalan provinces code almost every conventional road as
+# one with a dual carriageway (5) until 2020 and as a single carriageway (6) from 2021, so the two
+# kinds are not comparable across those years (docs/data_sources.md). Dual carriageways are the
+# autovías (3).
 ROAD_GROUP_BY_TYPE: dict[int, str] = {
     1: "motorway",
     2: "motorway",
     3: "dual_carriageway",
-    5: "dual_carriageway",
     4: "conventional",
+    5: "conventional",
     6: "conventional",
     9: "urban_street",
     7: "other",
@@ -41,13 +46,28 @@ def hour_band(hours: pd.Series) -> pd.Series:
     return out.astype("string")
 
 
+def _grouped(values: pd.Series, groups: dict[int, str], field: str) -> pd.Series:
+    """Each code's group: an empty cell has none, and a code no group holds raises, so that no
+    crash leaves the groups unseen."""
+    out = pd.to_numeric(values, errors="coerce").map(groups).astype("string")
+    stray = values.notna() & out.isna()
+    if stray.any():
+        raise ValueError(f"{field} codes with no group: {sorted(set(values[stray]), key=str)}")
+    return out
+
+
 def road_group(tipo_via: pd.Series) -> pd.Series:
-    numeric = pd.to_numeric(tipo_via, errors="coerce")
-    return numeric.map(ROAD_GROUP_BY_TYPE).astype("string")
+    """The road group of each road-type code (:data:`ROAD_GROUP_BY_TYPE`)."""
+    return _grouped(tipo_via, ROAD_GROUP_BY_TYPE, "TIPO_VIA")
+
+
+def zone(zona_agrupada: pd.Series) -> pd.Series:
+    """The zone of each code of the grouped zone field (:data:`ZONE_BY_CODE`)."""
+    return _grouped(zona_agrupada, ZONE_BY_CODE, "ZONA_AGRUPADA")
 
 
 def add_fields(df: pd.DataFrame) -> pd.DataFrame:
-    """Return a copy of ``df`` with outcome flags, groupings, status companions and English labels."""
+    """Return a copy of ``df`` with outcome flags and groupings."""
     out = df.copy()
 
     deaths = out["TOTAL_MU30DF"].fillna(0).astype("int32")
@@ -58,8 +78,7 @@ def add_fields(df: pd.DataFrame) -> pd.DataFrame:
     vulnerable = sum(out[column].fillna(0).astype("int32") for column in labels.VULNERABLE_TYPES)
     out["n_vulnerable_deaths"] = vulnerable.astype("int32")
 
-    out["zone"] = pd.to_numeric(out["ZONA_AGRUPADA"], errors="coerce").map(ZONE_BY_CODE)
-    out["zone"] = out["zone"].astype("string")
+    out["zone"] = zone(out["ZONA_AGRUPADA"])
     out["road_group"] = road_group(out["TIPO_VIA"])
     out["hour_band"] = hour_band(out["HORA"])
 
@@ -70,12 +89,6 @@ def add_fields(df: pd.DataFrame) -> pd.DataFrame:
     hour = pd.to_numeric(out["HORA"], errors="coerce")
     friday_night = (weekday == 5) & (hour >= 20)
     out["weekend"] = (weekday.isin([6, 7]) | friday_night).fillna(False).astype(bool)
-
-    for column in codes.CONDITION_COLUMNS:
-        out[f"status_{column}"] = codes.status(column, out[column]).astype("string")
-
-    for column in labels.LABELLED_COLUMNS:
-        out[f"{column}_label"] = labels.english(column, out[column])
 
     return out
 
@@ -90,6 +103,4 @@ DERIVED_COLUMNS: tuple[str, ...] = (
     "hour_band",
     "night",
     "weekend",
-    *(f"status_{column}" for column in codes.CONDITION_COLUMNS),
-    *(f"{column}_label" for column in labels.LABELLED_COLUMNS),
 )

@@ -115,7 +115,10 @@
     if (!all.length) { container.appendChild(element("p", { class: "tool-empty" }, spec.empty || "No data for this selection.")); return; }
     var xs = all.map(function (p) { return p[0]; });
     var ys = all.map(function (p) { return p[1]; });
-    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+    // The years the series covers. A single year is drawn in the middle of a scale one year wider
+    // on each side, but only the years covered are labelled.
+    var first = Math.min.apply(null, xs), last = Math.max.apply(null, xs);
+    var x0 = first, x1 = last;
     if (x0 === x1) { x0 -= 1; x1 += 1; }
     var yMin = Math.min.apply(null, ys), yMax = Math.max.apply(null, ys);
     if (spec.zero !== false) yMin = Math.min(0, yMin);
@@ -133,7 +136,7 @@
     });
     var span = x1 - x0;
     var step = span <= 12 ? (narrow && span > 6 ? 2 : 1) : span <= 30 ? (narrow ? 10 : 5) : 10;
-    for (var year = Math.ceil(x0 / step) * step; year <= x1; year += step) {
+    for (var year = Math.ceil(first / step) * step; year <= last; year += step) {
       svg.appendChild(svgElement("text", { x: X(year), y: height - margin.bottom + 20, "text-anchor": "middle", class: "tick" }, String(year)));
     }
     svg.appendChild(svgElement("line", { x1: margin.left, x2: width - margin.right, y1: margin.top + plotH, y2: margin.top + plotH, class: "axis" }));
@@ -161,7 +164,8 @@
   }
 
   /* Horizontal bars, each with an optional interval and an optional range drawn behind it.
-     spec = { bars: [{ label, value, low, high, rangeLow, rangeHigh, note }], format, reference, referenceLabel, xLabel, log } */
+     spec = { bars: [{ label, value, low, high, rangeLow, rangeHigh, muted, shown }], format, reference, xLabel, log, style, description }
+     A bar's tooltip gives its value as the tool's text prints it (shown), or else through format. */
   function barChart(container, spec) {
     container.textContent = "";
     var bars = spec.bars.filter(function (b) { return b.value !== null && isFinite(b.value); });
@@ -214,7 +218,7 @@
         svg.appendChild(svgElement("line", { x1: X(b.low), x2: X(b.high), y1: mid, y2: mid, class: "whisker" }));
       }
       var dot = svgElement("circle", { cx: X(b.value), cy: mid, r: 5, class: "dot" + (b.muted ? " muted" : "") });
-      dot.appendChild(svgElement("title", {}, b.label + ": " + spec.format(b.value)));
+      dot.appendChild(svgElement("title", {}, b.label + ": " + (b.shown === undefined ? spec.format(b.value) : b.shown)));
       svg.appendChild(dot);
     });
     container.appendChild(svg);

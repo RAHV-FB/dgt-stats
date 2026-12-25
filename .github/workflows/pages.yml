@@ -1,59 +1,134 @@
 name: Publish site
 
+# Publishes site/ as built from the tip of main, once the Checks workflow has passed on that commit,
+# so a page the checks would reject is never published. Checks already ran the tests, so none run
+# here.
+# - Checks also runs on pull requests, and a pull request from a fork's main branch has a head
+#   branch called main too. Only a passed Checks run on a push to main of this repository
+#   publishes; every other run is skipped before anything is checked out.
+# - Only the commit at the tip of main is published. That is checked when the run starts, again
+#   before the site is uploaded and again before it is deployed, so re-running an older Checks run,
+#   or an older run of this workflow, cannot roll the site back.
+# - A manual run publishes the tip of main, and only if a Checks run on that commit, on a push to
+#   main or a manual run of Checks there, has passed.
+# - The job that builds the site runs the repository's code with a read-only token. The job that
+#   deploys it runs none of that code.
 on:
-  push:
+  workflow_run:
+    workflows: ["Checks"]
+    types: [completed]
     branches: [main]
-    paths:
-      - "site/**"
-      - "reports/**"
-      - "src/dgt_stats/**"
-      - "scripts/build_site.py"
-      - "requirements.lock"
-      - "pyproject.toml"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
+  build:
+    name: Build the site of a checked commit at the tip of main
+    # For a workflow_run event, github.sha is the tip of main when the Checks run completed.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha)
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      actions: read # to find the Checks runs of a commit
+      contents: read # to check out the commit and read the tip of main
+    outputs:
+      current: ${{ steps.tip.outputs.current }}
+    steps:
+      - name: Require a passed Checks run on this commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=success" \
+            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | length')
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::No Checks run on $GITHUB_SHA on main has passed, so it is not published."
+            exit 1
+          fi
+
+      # The event's commit: the one the Checks run passed, which the gate above makes the tip of
+      # main, or the tip of main for a manual run.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install the locked dependencies
+        run: pip install --require-hashes -r requirements.lock
+      - name: Build the site
+        run: python scripts/build_site.py
+      # Deploy only pages that match the committed ones, with no page the build writes that is
+      # not committed.
+      - name: Check the build matches the committed pages
+        run: |
+          git diff --exit-code -- site
+          test -z "$(git status --porcelain -- site)" || { git status --porcelain -- site; exit 1; }
+
+      # The tip of main may have moved on while this run waited or built; the newer commit
+      # publishes itself once its own checks pass.
+      - name: Check the commit is still the tip of main
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not publishing $GITHUB_SHA: main is now at $tip."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.tip.outputs.current == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    name: Deploy the site to GitHub Pages
+    needs: build
+    if: needs.build.outputs.current == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # to read the tip of main
+      pages: write # to deploy to Pages
+      id-token: write # to show that the deployment comes from this workflow
+    # One deployment at a time; a later one waits rather than cancelling this one. Set on this job
+    # rather than on the workflow, so that a run whose build is skipped cannot displace a waiting
+    # deployment.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: |
-          pip install --require-hashes -r requirements.lock
-          pip install "playwright==1.56.0"
-          python -m playwright install --with-deps chromium
-      - run: python scripts/build_site.py
-      # Deploy only pages that match the committed ones, with no page the build writes that is
-      # not committed, and that pass the site's own tests, the calculator's engine against the
-      # exported model and the pages in a browser: a push straight to main cannot publish a page
-      # the checks would reject. Four engine tests need the regional feature layer, which this
-      # job does not build; they skip here and run in the Checks workflow.
-      - run: |
-          git diff --exit-code -- site
-          test -z "$(git status --porcelain -- site)" || { git status --porcelain -- site; exit 1; }
-      - run: pytest -q tests/test_site.py tests/test_site_editorial.py tests/test_site_design.py tests/test_severity_engine.py tests/test_tools.py
-      - run: pytest -q tests/test_site_browser.py tests/test_tools_browser.py
+      # Re-running this job on its own deploys the site the run's first attempt uploaded, which may
+      # no longer be the tip of main. The check fails the job rather than skipping the deployment:
+      # the github-pages environment records a deployment of this commit with the job's outcome,
+      # so a job that passed without deploying would record a deployment that never happened.
+      # (When main moves on between the build and this check, the run fails although nothing is
+      # wrong; the newer commit publishes itself once its own checks pass.)
+      - name: Check the commit is still the tip of main
         env:
-          REQUIRE_BROWSER: "1"
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::error::Not deploying $GITHUB_SHA: main is now at $tip."
+            exit 1
+          fi
+      - uses: actions/configure-pages@v6
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

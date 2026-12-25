@@ -1,4 +1,5 @@
-"""Readers for the published DGT tables: the 1993–2024 series and the yearly statistical tables.
+"""Readers for the published DGT tables: the yearbook series from 1993 and the yearly statistical
+tables.
 
 Every function returns a tidy ``pandas.DataFrame`` and records the sheet it came from in a
 ``source_sheet`` column. Sheet layouts are located by the label in the first header cell rather than
@@ -17,8 +18,8 @@ from dgt_stats import agebands
 from dgt_stats.paths import (
     DGT_STAGING_DIR,
     SERIES_PATH,
+    TABLE_WORKBOOK_YEARS,
     TABLE_YEARS,
-    TABLES_2024_PATH,
     tables_raw_path,
 )
 
@@ -72,25 +73,6 @@ MONTHLY_SHEETS: dict[str, tuple[str, str]] = {
     "Fallec_24h_U": ("deaths_24h", "urban"),
 }
 
-# Province sheets: sheet -> (metric, zone).
-PROVINCE_SHEETS: dict[str, tuple[str, str]] = {
-    "Acc_Vict_I-U_Provincias": ("crashes", "all"),
-    "Acc_Vict_I_Provincias": ("crashes", "interurban"),
-    "Acc_Vict_U_Provincias": ("crashes", "urban"),
-    "MU_I-U_Provincias": ("deaths_30d", "all"),
-    "MU_I_Provincias": ("deaths_30d", "interurban"),
-    "MU_U_Provincias": ("deaths_30d", "urban"),
-    "HG_I-U-Provincias": ("hospitalised_30d", "all"),
-    "HG_I_Provincias": ("hospitalised_30d", "interurban"),
-    "HG_U_Provincias": ("hospitalised_30d", "urban"),
-    "HL_I-U_Provincias": ("non_hospitalised_30d", "all"),
-    "HL_I_Provincias": ("non_hospitalised_30d", "interurban"),
-    "HL_U_Provincias": ("non_hospitalised_30d", "urban"),
-    "VIC_I-U_Provincias": ("victims_30d", "all"),
-    "VIC_I_Provincias": ("victims_30d", "interurban"),
-    "VIC_U_Provincias": ("victims_30d", "urban"),
-}
-
 # Driver / occupant death sheets by vehicle type: sheet -> (population, severity, zone).
 ROAD_USER_SHEETS: dict[str, tuple[str, str, str]] = {
     "Cond-Pasj_MU_I-U": ("drivers_and_passengers", "deaths_30d", "all"),
@@ -113,30 +95,9 @@ ROAD_USER_SHEETS: dict[str, tuple[str, str, str]] = {
     "Cond_HL_U": ("drivers", "non_hospitalised_30d", "urban"),
 }
 
-AGE_SHEETS: dict[str, str] = {"Vict_ED_I_U": "all", "Vict_ED_I": "interurban", "Vict_ED_U": "urban"}
-SEX_SHEETS: dict[str, str] = {"Vict_SX_I_U": "all", "Vict_SX_I": "interurban", "Vict_SX_U": "urban"}
-PEDESTRIAN_SHEETS: dict[str, str] = {
-    "Pea_Vic_I-U": "all",
-    "Pea_Vic_I": "interurban",
-    "Pea_Vic_U": "urban",
-}
-PEDESTRIAN_AGE_SHEETS: dict[str, str] = {
-    "Edad_Pea_VIC_I-U": "all",
-    "Edad_Pea_VIC_I": "interurban",
-    "Edad_Pea_VIC_U": "urban",
-}
-
-SEVERITY_LABELS = {
-    "Fallecidos": "deaths_30d",
-    "Heridos hospitalizados": "hospitalised_30d",
-    "Heridos no hospitalizados": "non_hospitalised_30d",
-    "Total": "victims_30d",
-    "TOTAL": "victims_30d",
-}
-
-
-# --------------------------------------------------------------------------- generic helpers
-
+# The series' column for cyclists, and the name for them in TABLA 2.2 and 4.1.1.
+SERIES_BICYCLES = "Bicicletas"
+TABLE_BICYCLES = "Bicicleta"
 
 _WORKBOOKS: dict[Path, openpyxl.Workbook] = {}
 
@@ -177,14 +138,20 @@ def _number(value: object) -> float | None:
     return float(value)
 
 
+def _has_number(cells: tuple) -> bool:
+    return any(isinstance(cell, (int, float)) for cell in cells)
+
+
 def _year_rows(rows: list[tuple], header_index: int) -> list[tuple]:
+    """The rows below the header that start with a year. Numbers under any other label raise: a
+    year with a note beside it, for one, would be left out of the series."""
     body = []
     for row in rows[header_index + 1 :]:
-        if not row or row[0] is None:
-            continue
         try:
             year = int(row[0])
-        except (TypeError, ValueError):
+        except (IndexError, TypeError, ValueError):
+            if _has_number(row[1:]):
+                raise ValueError(f"series: numbers in a row labelled {_text(row[0])!r}") from None
             continue
         body.append((year, *row[1:]))
     return body
@@ -194,7 +161,7 @@ def _year_rows(rows: list[tuple], header_index: int) -> list[tuple]:
 
 
 def read_series_annual() -> pd.DataFrame:
-    """Annual national totals 1993–2024: crashes by zone, victims by severity, and DGT rate table."""
+    """Annual national totals from 1993: crashes by zone, victims by severity, and DGT rate table."""
     frames: list[pd.DataFrame] = []
 
     rows = _rows(SERIES_PATH, "Acc_Vict")
@@ -298,105 +265,24 @@ def read_series_monthly() -> pd.DataFrame:
     )
 
 
-def read_series_province() -> pd.DataFrame:
-    """Province × year for crashes and victims by severity and zone, 1993–2024."""
-    frames: list[pd.DataFrame] = []
-    for sheet, (metric, zone) in PROVINCE_SHEETS.items():
-        rows = _rows(SERIES_PATH, sheet)
-        header = _find_header(rows, "Provincias")
-        years = [int(cell) for cell in rows[header][1:] if cell is not None]
-        for row in rows[header + 1 :]:
-            name = _text(row[0])
-            if not name:
-                continue
-            values = [_number(v) for v in row[1 : 1 + len(years)]]
-            if all(v is None for v in values):
-                continue
-            frames.append(
-                pd.DataFrame(
-                    {
-                        "province": name,
-                        "is_total": name.upper() == "TOTAL",
-                        "year": years,
-                        "metric": metric,
-                        "zone": zone,
-                        "value": values,
-                        "source_sheet": sheet,
-                    }
-                )
-            )
-    out = pd.concat(frames, ignore_index=True)
-    return out.astype(
-        {
-            "province": "string",
-            "year": "int16",
-            "metric": "string",
-            "zone": "string",
-            "source_sheet": "string",
-        }
-    )
-
-
-def _read_two_level_sheets(
-    sheets: dict[str, str], group_field: str, sub_field: str
-) -> pd.DataFrame:
-    """Sheets with a group header row and a sub-header row (severity × age band, sex × severity).
-
-    Whichever of the two fields is ``severity`` is normalised with :data:`SEVERITY_LABELS`.
-    """
-    frames: list[pd.DataFrame] = []
-    for sheet, zone in sheets.items():
-        rows = _rows(SERIES_PATH, sheet)
-        header = _find_header(rows, "Años")
-        groups = rows[header]
-        subs = rows[header + 1]
-        columns: list[tuple[str, str]] = []
-        current = ""
-        for group, sub in zip(groups[1:], subs[1:]):
-            if group is not None and _text(group):
-                current = _text(group)
-            columns.append((current, _text(sub)))
-        records: list[dict[str, object]] = []
-        for year, *values in _year_rows(rows, header + 1):
-            for (group, sub), value in zip(columns, values):
-                if not sub:
-                    continue
-                record = {"year": year, group_field: group, sub_field: sub}
-                record["severity"] = SEVERITY_LABELS.get(record["severity"], record["severity"])
-                record.update({"zone": zone, "value": _number(value), "source_sheet": sheet})
-                records.append(record)
-        frames.append(pd.DataFrame.from_records(records))
-    out = pd.concat(frames, ignore_index=True)
-    return out.astype(
-        {
-            "year": "int16",
-            group_field: "string",
-            sub_field: "string",
-            "zone": "string",
-            "source_sheet": "string",
-        }
-    )
-
-
-def read_series_age() -> pd.DataFrame:
-    """Victims by age band × severity × zone, 1993–2024."""
-    return _read_two_level_sheets(AGE_SHEETS, "severity", "age_band")
-
-
-def read_series_sex() -> pd.DataFrame:
-    """Victims by sex × severity × zone, 1993–2024."""
-    return _read_two_level_sheets(SEX_SHEETS, "sex", "severity")
-
-
 def read_series_road_users() -> pd.DataFrame:
-    """Driver (and passenger) casualties by vehicle type × year × zone, 1993–2024."""
+    """Driver (and passenger) casualties by vehicle type × year × zone, from 1993.
+
+    The columns are as published. From 2024 the ``Bicicletas`` column of the 2025 edition leaves
+    out some cyclists that ``TOTAL`` counts, so the columns no longer add up to it there
+    (``validate.check_series_road_users``); cyclists are counted from the microdata or TABLA 2.2.
+    """
     records: list[dict[str, object]] = []
     for sheet, (population, severity, zone) in ROAD_USER_SHEETS.items():
         rows = _rows(SERIES_PATH, sheet)
         header = _find_header(rows, "Años")
-        types = [_text(cell) for cell in rows[header][1:] if cell is not None]
+        types = {
+            column: _text(cell)
+            for column, cell in enumerate(rows[header])
+            if column and _text(cell)
+        }
         for year, *values in _year_rows(rows, header):
-            for vehicle_type, value in zip(types, values):
+            for column, vehicle_type in types.items():
                 records.append(
                     {
                         "year": year,
@@ -405,7 +291,7 @@ def read_series_road_users() -> pd.DataFrame:
                         "vehicle_type": vehicle_type,
                         "is_total": vehicle_type.upper() == "TOTAL",
                         "zone": zone,
-                        "value": _number(value),
+                        "value": _number(values[column - 1]),
                         "source_sheet": sheet,
                     }
                 )
@@ -422,42 +308,7 @@ def read_series_road_users() -> pd.DataFrame:
     )
 
 
-def read_series_pedestrians() -> pd.DataFrame:
-    """Pedestrian victims by severity × zone and by age band × zone, 1993–2024."""
-    records: list[dict[str, object]] = []
-    for breakdown, sheets in (("severity", PEDESTRIAN_SHEETS), ("age_band", PEDESTRIAN_AGE_SHEETS)):
-        for sheet, zone in sheets.items():
-            rows = _rows(SERIES_PATH, sheet)
-            header = _find_header(rows, "Años")
-            labels = [_text(cell) for cell in rows[header][1:] if cell is not None]
-            for year, *values in _year_rows(rows, header):
-                for label, value in zip(labels, values):
-                    category = (
-                        SEVERITY_LABELS.get(label, label) if breakdown == "severity" else label
-                    )
-                    records.append(
-                        {
-                            "year": year,
-                            "breakdown": breakdown,
-                            "category": category,
-                            "zone": zone,
-                            "value": _number(value),
-                            "source_sheet": sheet,
-                        }
-                    )
-    out = pd.DataFrame.from_records(records)
-    return out.astype(
-        {
-            "year": "int16",
-            "breakdown": "string",
-            "category": "string",
-            "zone": "string",
-            "source_sheet": "string",
-        }
-    )
-
-
-# --------------------------------------------------------------------------- 2024 statistical tables
+# --------------------------------------------------------------------------- province and month tables
 
 PROVINCE_TABLE_METRICS = (
     "crashes",
@@ -468,9 +319,14 @@ PROVINCE_TABLE_METRICS = (
 )
 
 
-def read_table_1_1() -> pd.DataFrame:
-    """TABLA 1.1: 2024 crashes and victims by province and zone."""
-    rows = _rows(TABLES_2024_PATH, "TABLA 1.1")
+# The years whose province and month tables (TABLA 1.1 and 3.1) the microdata are reconciled with:
+# every yearly workbook, which from 2020 share one layout.
+PROVINCE_MONTH_TABLE_YEARS = TABLE_WORKBOOK_YEARS
+
+
+def read_table_1_1(year: int) -> pd.DataFrame:
+    """TABLA 1.1: one year's crashes and victims by province and zone."""
+    rows = _rows(tables_raw_path(year), "TABLA 1.1")
     header = _find_header(rows, "PROVINCIAS")
     zones = ("interurban", "urban", "all")
     frames: list[pd.DataFrame] = []
@@ -486,6 +342,7 @@ def read_table_1_1() -> pd.DataFrame:
             frames.append(
                 pd.DataFrame(
                     {
+                        "year": year,
                         "province": name,
                         "is_total": name.upper() == "TOTAL",
                         "zone": zone,
@@ -497,7 +354,13 @@ def read_table_1_1() -> pd.DataFrame:
             )
     out = pd.concat(frames, ignore_index=True)
     return out.astype(
-        {"province": "string", "zone": "string", "metric": "string", "source_sheet": "string"}
+        {
+            "year": "int16",
+            "province": "string",
+            "zone": "string",
+            "metric": "string",
+            "source_sheet": "string",
+        }
     )
 
 
@@ -511,9 +374,9 @@ MONTH_TABLE_METRICS = (
 )
 
 
-def read_table_3_1() -> pd.DataFrame:
-    """TABLA 3.1: 2024 crashes and victims by month and zone."""
-    rows = _rows(TABLES_2024_PATH, "TABLA 3.1")
+def read_table_3_1(year: int) -> pd.DataFrame:
+    """TABLA 3.1: one year's crashes and victims by month and zone."""
+    rows = _rows(tables_raw_path(year), "TABLA 3.1")
     header = _find_header(rows, "MES")
     zones = ("interurban", "urban", "all")
     frames: list[pd.DataFrame] = []
@@ -525,11 +388,14 @@ def read_table_3_1() -> pd.DataFrame:
         values = [_number(v) for v in row[1:19]]
         if all(v is None for v in values):
             continue
+        if month is None and name.upper() != "TOTAL":
+            raise ValueError(f"TABLA 3.1 {year}: {name!r} is neither a month nor the total")
         for zone_index, zone in enumerate(zones):
             block = values[zone_index * 6 : zone_index * 6 + 6]
             frames.append(
                 pd.DataFrame(
                     {
+                        "year": year,
                         "month_name": name,
                         "month": month,
                         "is_total": name.upper() == "TOTAL",
@@ -543,6 +409,7 @@ def read_table_3_1() -> pd.DataFrame:
     out = pd.concat(frames, ignore_index=True)
     return out.astype(
         {
+            "year": "int16",
             "month_name": "string",
             "month": "Int8",
             "zone": "string",
@@ -552,8 +419,34 @@ def read_table_3_1() -> pd.DataFrame:
     )
 
 
-VEHICLE_TABLE_METRICS = ("crashes", "fatal_crashes", "injury_crashes")
-VEHICLE_TABLE_YEARS = tuple(range(2020, 2025))
+# TABLA 2.3's zone blocks and the columns of each, by header. The crashes "con heridos" are those
+# with no death within 30 days: with the fatal ones they add up to the crashes "con víctimas".
+VEHICLE_TABLE_ZONES = {
+    "Total": "all",
+    "Vías interurbanas": "interurban",
+    "Vías urbanas": "urban",
+}
+VEHICLE_TABLE_METRICS = {
+    "Accidentes con víctimas": "crashes",
+    "Accidentes mortales a 30 días": "fatal_crashes",
+    "Accidentes con heridos": "non_fatal_crashes",
+}
+
+
+def read_province_tables_all(years: tuple[int, ...] = PROVINCE_MONTH_TABLE_YEARS) -> pd.DataFrame:
+    out = pd.concat([read_table_1_1(year) for year in years], ignore_index=True)
+    close_workbooks()
+    return out
+
+
+def read_month_tables_all(years: tuple[int, ...] = PROVINCE_MONTH_TABLE_YEARS) -> pd.DataFrame:
+    out = pd.concat([read_table_3_1(year) for year in years], ignore_index=True)
+    close_workbooks()
+    return out
+
+
+# The yearly workbooks, from 2020, publish the vehicle tables 2.2 and 2.3 in one layout.
+VEHICLE_TABLE_YEARS = TABLE_WORKBOOK_YEARS
 UNIT_ROLES = ("total", "driver", "passenger", "pedestrian")
 UNIT_VICTIM_METRICS = (
     "involved",
@@ -564,15 +457,19 @@ UNIT_VICTIM_METRICS = (
 )
 
 
-def read_table_2_3(year: int = 2024) -> pd.DataFrame:
+def read_table_2_3(year: int) -> pd.DataFrame:
     """TABLA 2.3: units (vehicles and pedestrians) involved, by type, zone and crash severity.
 
-    The five workbooks 2020–2024 share the layout: one row per unit type, three zone blocks of three
-    severity columns (injury crashes, 30-day fatal crashes, crashes with injured only).
+    The yearly workbooks from 2020 share the layout: one row per unit type, three zone blocks of
+    three severity columns (injury crashes, 30-day fatal crashes, crashes with injured only). The
+    headers are checked, because the columns are read by position.
     """
     rows = _rows(tables_raw_path(year), "TABLA 2.3")
     header = _find_header(rows, "TIPO VEHÍCULO")
-    zones = ("all", "interurban", "urban")
+    zone_labels = [_text(cell) for cell in rows[header][1:10:3]]
+    column_labels = [_text(cell) for cell in rows[header + 1][1:10]]
+    if zone_labels != list(VEHICLE_TABLE_ZONES) or column_labels != 3 * list(VEHICLE_TABLE_METRICS):
+        raise ValueError(f"TABLA 2.3 {year}: unexpected headers {zone_labels} {column_labels}")
     frames: list[pd.DataFrame] = []
     for row in rows[header + 2 :]:
         name = _text(row[0])
@@ -581,7 +478,7 @@ def read_table_2_3(year: int = 2024) -> pd.DataFrame:
         values = [_number(v) for v in row[1:10]]
         if all(v is None for v in values):
             continue
-        for zone_index, zone in enumerate(zones):
+        for zone_index, zone in enumerate(VEHICLE_TABLE_ZONES.values()):
             block = values[zone_index * 3 : zone_index * 3 + 3]
             frames.append(
                 pd.DataFrame(
@@ -590,7 +487,7 @@ def read_table_2_3(year: int = 2024) -> pd.DataFrame:
                         "unit_type": name,
                         "is_total": name.upper() == "TOTAL",
                         "zone": zone,
-                        "metric": list(VEHICLE_TABLE_METRICS),
+                        "metric": list(VEHICLE_TABLE_METRICS.values()),
                         "value": block,
                         "source_sheet": "TABLA 2.3",
                     }
@@ -619,8 +516,8 @@ def read_units_by_type_all(years: tuple[int, ...] = VEHICLE_TABLE_YEARS) -> pd.D
 def read_table_2_2(year: int) -> pd.DataFrame:
     """TABLA 2.2: victims by means of transport, role (driver, passenger, pedestrian) and zone.
 
-    2020–2022 publish one sheet with the interurban and urban blocks side by side; 2023–2024 split it
-    into ``2.2.I`` and ``2.2.U``. Each zone block is four role blocks of five columns: units
+    2020–2022 publish one sheet with the interurban and urban blocks side by side; from 2023 it is
+    split into ``2.2.I`` and ``2.2.U``. Each zone block is four role blocks of five columns: units
     involved, victims, deaths, hospitalised and non-hospitalised (30-day definitions).
     """
     path = tables_raw_path(year)
@@ -640,6 +537,8 @@ def read_table_2_2(year: int) -> pd.DataFrame:
         for row in rows[header + 1 :]:
             name = _text(row[0])
             if not name or not isinstance(row[1], (int, float)):
+                if _has_number(row[1:]):
+                    raise ValueError(f"TABLA 2.2 {year}: {name!r} has numbers but no units")
                 continue
             values = [_number(v) for v in row[1 : 1 + width * len(zones)]]
             for zone_index, block_zone in enumerate(zones):
@@ -680,45 +579,7 @@ def read_victims_by_mode_all(years: tuple[int, ...] = VEHICLE_TABLE_YEARS) -> pd
     return out
 
 
-def read_table_8_1_1() -> pd.DataFrame:
-    """TABLA 8.1.1: 2024 crashes and victims by number of vehicles involved and zone."""
-    rows = _rows(TABLES_2024_PATH, "TABLA 8.1.1")
-    header = _find_header(rows, "VEHÍCULOS IMPLICADOS")
-    zones = ("all", "interurban", "urban")
-    frames: list[pd.DataFrame] = []
-    for row in rows[header + 2 :]:
-        name = _text(row[0])
-        if not name:
-            continue
-        values = [_number(v) for v in row[1:16]]
-        if all(v is None for v in values):
-            continue
-        for zone_index, zone in enumerate(zones):
-            block = values[zone_index * 5 : zone_index * 5 + 5]
-            frames.append(
-                pd.DataFrame(
-                    {
-                        "vehicles_involved": name,
-                        "is_total": name.upper() == "TOTAL",
-                        "zone": zone,
-                        "metric": list(PROVINCE_TABLE_METRICS),
-                        "value": block,
-                        "source_sheet": "TABLA 8.1.1",
-                    }
-                )
-            )
-    out = pd.concat(frames, ignore_index=True)
-    return out.astype(
-        {
-            "vehicles_involved": "string",
-            "zone": "string",
-            "metric": "string",
-            "source_sheet": "string",
-        }
-    )
-
-
-# --------------------------------------------------------------------------- driver tables 2014–2024
+# --------------------------------------------------------------------------- driver tables from 2014
 
 DRIVER_SEX_LABELS = {
     "v": "male",
@@ -805,12 +666,51 @@ def _driver_body(rows: list[tuple], first_index: int) -> tuple[list[tuple[str, s
     return body, grand_total
 
 
+def _cyclists_counted_twice(year: int, zone: str, frame: pd.DataFrame) -> dict[str, float]:
+    """By severity, how many drivers the bicycle column of table 4.1.1 (``frame``) holds beyond the
+    cyclist drivers of TABLA 2.2, where the yearbook series' columns fall short of its ``TOTAL``
+    by as many; 0 elsewhere.
+
+    The 2024 workbook's interurban sheet is so: 5 drivers killed, 5 hospitalised and 13 not
+    hospitalised, the cyclists the series' own bicycle column leaves out. Both comparisons are
+    needed. The first alone would accept any slip of the bicycle column, and the second alone a slip
+    of another column that one of the bicycle column makes up for.
+    """
+    if year not in VEHICLE_TABLE_YEARS:
+        return dict.fromkeys(DRIVER_SEVERITIES, 0.0)
+    column = frame[frame.vehicle_type == TABLE_BICYCLES].groupby("severity").value.sum()
+    victims = read_table_2_2(year)
+    cyclists = (
+        victims[
+            (victims.unit_type == TABLE_BICYCLES)
+            & (victims.role == "driver")
+            & (victims.zone == zone)
+        ]
+        .groupby("metric")
+        .value.sum()
+    )
+    series = read_series_road_users()
+    drivers = series[
+        (series.year == year) & (series.population == "drivers") & (series.zone == zone)
+    ]
+    twice = {}
+    for severity in DRIVER_SEVERITIES:
+        block = drivers[drivers.severity == severity]
+        shortfall = block.value[block.is_total].sum() - block.value[~block.is_total].sum()
+        beyond = column.get(severity, 0.0) - cyclists.get(severity, 0.0)
+        twice[severity] = float(beyond) if beyond == shortfall else 0.0
+    return twice
+
+
 def read_table_4_1_1(year: int) -> pd.DataFrame:
     """Table 4.1.1: driver victims by age band, sex and vehicle type, interurban and urban.
 
     One row per age × sex × vehicle type × severity (killed, hospitalised, not hospitalised, all
-    30-day). Sexes are recorded as published (male, female, unknown); totals are not stored, they
-    are sums. The parsed rows must reproduce the published grand total of deaths.
+    30-day). Sexes are recorded as published (male, female, unknown). Totals by age and sex are not
+    stored, they are sums; the vehicle ``Total`` is stored as published. The parsed rows must
+    reproduce the published grand total of each severity, and the vehicle types must add up to
+    ``Total``. They do in every sheet but 2024's interurban one, whose bicycle column is too high
+    by the drivers of :func:`_cyclists_counted_twice`, the only excess accepted.
     """
     frames: list[pd.DataFrame] = []
     for suffix, zone in DRIVER_ZONES.items():
@@ -850,12 +750,23 @@ def read_table_4_1_1(year: int) -> pd.DataFrame:
                         }
                     )
         frame = pd.DataFrame.from_records(records)
-        parsed_deaths = frame[frame.is_total & (frame.severity == "deaths_30d")].value.sum()
-        published = _number(grand_total[blocks[0][0]])
-        if parsed_deaths != published:
-            raise ValueError(
-                f"table 4.1.1 {year} {zone}: parsed deaths {parsed_deaths} != published {published}"
-            )
+        parsed = frame[frame.is_total].groupby("severity").value.sum()
+        for offset, severity in enumerate(DRIVER_SEVERITIES):
+            published = _number(grand_total[blocks[0][0] + offset])
+            if parsed[severity] != published:
+                raise ValueError(
+                    f"table 4.1.1 {year} {zone}: parsed {severity} {parsed[severity]} != "
+                    f"published {published}"
+                )
+        excess = frame[~frame.is_total].groupby("severity").value.sum() - parsed
+        if excess.any():
+            twice = _cyclists_counted_twice(year, zone, frame)
+            for severity in DRIVER_SEVERITIES:
+                if excess[severity] != twice[severity]:
+                    raise ValueError(
+                        f"table 4.1.1 {year} {zone}: the vehicle types do not add up, {severity} "
+                        f"{excess[severity]:+.0f} on the total"
+                    )
         frames.append(frame)
     return _driver_frame(pd.concat(frames, ignore_index=True))
 
@@ -900,8 +811,76 @@ def read_table_4_2(year: int) -> pd.DataFrame:
             raise ValueError(
                 f"table 4.2 {year} {zone}: parsed total {parsed_total} != published {published}"
             )
+        if frame[~frame.is_total].value.sum() != parsed_total:
+            raise ValueError(f"table 4.2 {year} {zone}: the vehicle types do not add up")
         frames.append(frame)
     return _driver_frame(pd.concat(frames, ignore_index=True))
+
+
+def read_table_4_4_fled(year: int) -> pd.DataFrame:
+    """Table 4.4 (I and U): drivers involved in injury crashes, of every vehicle type, by age group
+    (both sexes), and how many of them left the scene ("Fugado"). One row per zone and age group.
+
+    The sheet holds three blocks over the same drivers: by the age of their licence ("Total
+    Antigüedad" is every driver), by whether they fled, and by whether they held a licence. Its age
+    groups are coarser than table 4.2's (0-13, 14-17, 18-24, 25-44, 45-64, 65-74, 75 and over,
+    unrecorded). Each block's total row must match the published row total, and the fled and
+    not-fled drivers must add up to every driver. Read from the raw workbook; no staging."""
+    records: list[dict[str, object]] = []
+    for suffix, zone in DRIVER_ZONES.items():
+        sheet = f"4.4.{suffix}"
+        rows = _rows_any(_driver_table_path(year), sheet)
+        header = next(
+            i
+            for i, row in enumerate(rows)
+            if len(row) > 3 and _text(row[2]).lower().startswith("de 0 a")
+        )
+        ages = [
+            (column, _text(label))
+            for column, label in enumerate(rows[header])
+            if column >= 2 and _text(label) and _text(label).lower() not in DRIVER_TOTAL_LABELS
+        ]
+        published_total = next(
+            column
+            for column, label in enumerate(rows[header])
+            if _text(label).lower() in DRIVER_TOTAL_LABELS
+        )
+
+        def block_total(label: str) -> tuple:
+            """The 'Total' row (both sexes) of the block whose first row is labelled ``label``."""
+            start = next(i for i, row in enumerate(rows) if _text(row[0]) == label)
+            for row in rows[start : start + 4]:
+                if _text(row[1]).lower() in DRIVER_TOTAL_LABELS:
+                    return row
+            raise ValueError(f"table 4.4 {year} {zone}: no total row in block {label!r}")
+
+        every, fled, stayed = (
+            block_total(label) for label in ("Total Antigüedad", "Fugado", "No fugado")
+        )
+        for row in (every, fled, stayed):
+            parsed = sum(_number(row[column]) or 0.0 for column, _ in ages)
+            if parsed != _number(row[published_total]):
+                raise ValueError(f"table 4.4 {year} {zone}: age groups do not add up")
+        for column, label in ages:
+            involved = _number(every[column]) or 0.0
+            if (_number(fled[column]) or 0.0) + (_number(stayed[column]) or 0.0) != involved:
+                raise ValueError(f"table 4.4 {year} {zone}: fled and not fled differ from {label}")
+            parsed = agebands.parse_age_label(label)
+            records.append(
+                {
+                    "year": year,
+                    "zone": zone,
+                    "band": agebands.UNKNOWN
+                    if parsed is None
+                    else f"{parsed[0]}+"
+                    if parsed[1] is None
+                    else f"{parsed[0]}-{parsed[1]}",
+                    "involved": involved,
+                    "fled": _number(fled[column]) or 0.0,
+                    "source_sheet": sheet,
+                }
+            )
+    return pd.DataFrame.from_records(records)
 
 
 def _driver_table_path(year: int) -> Path:
@@ -1021,7 +1000,8 @@ def read_table_6_1(year: int, zone: str) -> pd.DataFrame:
 
     Long format: ``year``, ``zone``, ``block`` (speed, driver, door, lighting, load, summary),
     ``item``, ``vehicle_group``, ``value``. The block totals are the drivers involved. Rows are
-    located by label, so the four layouts of 2014–2024 parse the same way.
+    located by label, so the four layouts from 2014 parse the same way, and so are the vehicle
+    columns: their groups must add up to the total in every row, or a column was not recognised.
     """
     zone_code = {"interurban": "I", "urban": "U"}[zone]
     rows = _rows_any(tables_raw_path(year, 6), f"6.1.{zone_code}")
@@ -1072,6 +1052,9 @@ def read_table_6_1(year: int, zone: str) -> pd.DataFrame:
     keys = ["year", "zone", "block", "item", "vehicle_group"]
     if out.duplicated(keys).any():
         raise ValueError(f"table 6.1 {year} {zone}: a row was assigned to a block twice")
+    wide = out.pivot(index=["block", "item"], columns="vehicle_group", values="value")
+    if (wide.drop(columns="total").sum(axis=1) != wide.total).any():
+        raise ValueError(f"table 6.1 {year} {zone}: the vehicle groups do not add up to the total")
     return out.astype(
         {
             "year": "int16",
@@ -1095,16 +1078,11 @@ def read_driver_infractions_all(years: tuple[int, ...] = TABLE_YEARS) -> pd.Data
 TABLE_BUILDERS = {
     "series_annual": read_series_annual,
     "series_monthly": read_series_monthly,
-    "series_province": read_series_province,
-    "series_age": read_series_age,
-    "series_sex": read_series_sex,
     "series_road_users": read_series_road_users,
-    "series_pedestrians": read_series_pedestrians,
-    "tables_2024_province": read_table_1_1,
-    "tables_2024_month": read_table_3_1,
+    "tables_province": read_province_tables_all,
+    "tables_month": read_month_tables_all,
     "tables_units_by_type": read_units_by_type_all,
     "tables_victims_by_mode": read_victims_by_mode_all,
-    "tables_2024_vehicles_involved": read_table_8_1_1,
     "tables_driver_victims": read_driver_victims_all,
     "tables_drivers_involved": read_drivers_involved_all,
     "tables_driver_infractions": read_driver_infractions_all,

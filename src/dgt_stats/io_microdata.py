@@ -1,7 +1,7 @@
 """Read the yearly DGT crash workbooks and write a harmonised Parquet layer.
 
-The nine raw workbooks (2016–2024) share one record layout with three differences that this module
-absorbs: the identifier column was called ``SECUENCIAL`` until 2020 and ``ID_ACCIDENTE`` from 2021,
+The raw workbooks, one a year from 2016, share one record layout with three differences that this
+module absorbs: the identifier column was called ``SECUENCIAL`` until 2020 and ``ID_ACCIDENTE`` from 2021,
 ``TOT_VMP_MU30DF`` (personal-mobility-vehicle deaths) exists only from 2020, and ``TOT_VMP_MU24H``
 exists only in 2020. Codes are kept as they are; decoding happens later with :mod:`dgt_stats.codes`.
 """

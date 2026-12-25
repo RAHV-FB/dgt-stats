@@ -1,57 +1,53 @@
-"""English labels for the DGT codes that appear on the site.
-
-Every code of a labelled column has an entry; the two generic missing markers (999, 998) and the
-explicit "unknown" codes are labelled too, so that tables never show a bare number. The Spanish
-originals stay available through :func:`dgt_stats.codes.decode`.
-"""
+"""English labels for the DGT crash-type codes and the road-user death columns, and the Spanish
+titles of the publications the captions and pages cite."""
 
 from __future__ import annotations
 
-from typing import Iterable
+from dgt_stats.paths import (
+    KM_RELEASE_YEARS,
+    MICRODATA_YEARS,
+    ROAD_TRAFFIC_PATH,
+    SERIES_YEAR,
+)
 
-import pandas as pd
+# The titles of the DGT publications the study reads, with the years of the editions and files it
+# holds, as the figure captions cite them and the pages mark them as Spanish.
+SERIES_TITLE = f"Series históricas del Anuario de Accidentes {SERIES_YEAR}"
+# The titles of the crash microdata, the statistical tables, the driver census and the speed-factor
+# report without their years: a result that rests on some of the years cites those years.
+MICRODATA_NAME = "Ficheros de microdatos de accidentes con víctimas"
+TABLES_NAME = "Accidentes con víctimas, tablas estadísticas"
+CENSUS_NAME = "Censo de conductores"
+SPEED_REPORT_NAME = "Informe temático Factor Velocidad"
+MICRODATA_TITLE = f"{MICRODATA_NAME} {MICRODATA_YEARS[0]}–{MICRODATA_YEARS[-1]}"
+# DGT's first kilometre release has a title of another form than the later ones.
+KM_FIRST_RELEASE_NAME = "Kilómetros recorridos estimados a partir de la ITV"
+KM_FIRST_RELEASE_TITLE = f"{KM_FIRST_RELEASE_NAME} {KM_RELEASE_YEARS[0]}"
 
-from dgt_stats import codes
 
-NOT_SPECIFIED = "Not specified"
-NOT_APPLICABLE = "Not applicable"
+def km_release_title(year: int) -> str:
+    """The title of DGT's kilometre release for ``year`` (from 2024)."""
+    return f"Kilómetros anualizados recorridos por el parque móvil {year}"
+
+
+KM_RELEASE_TITLES = tuple(km_release_title(year) for year in KM_RELEASE_YEARS if year >= 2024)
+# How the Llicència oberta d'ús d'informació - Catalunya requires the Catalan crash file to be
+# cited: the Generalitat, the department and the body under it.
+SCT_CITATION = (
+    "Generalitat de Catalunya. Departament d'Interior i Seguretat Pública. Servei Català de Trànsit"
+)
+# The Ministry's road-traffic series: the tables of the year's edition of its yearbook Los
+# transportes y las infraestructuras that its Dirección General de Carreteras publishes as a
+# "Serie histórica".
+ROAD_TRAFFIC_YEAR = int(ROAD_TRAFFIC_PATH.stem.rsplit("_", 1)[-1])
+ROAD_TRAFFIC_TITLE = f"Los transportes y las infraestructuras {ROAD_TRAFFIC_YEAR}"
+# The edition's table the study reads (``io_traffic.ROAD_TRAFFIC_TABLE``).
+ROAD_TRAFFIC_TABLE = "tabla 1.2.14"
 
 ENGLISH: dict[str, dict[str, str]] = {
-    "DIA_SEMANA": {
-        "1": "Monday",
-        "2": "Tuesday",
-        "3": "Wednesday",
-        "4": "Thursday",
-        "5": "Friday",
-        "6": "Saturday",
-        "7": "Sunday",
-    },
-    "ZONA": {
-        "1": "Interurban road",
-        "2": "Urban crossing (travesía)",
-        "3": "Street",
-        "4": "Urban motorway or dual carriageway (autovía)",
-    },
-    "ZONA_AGRUPADA": {"1": "Interurban", "2": "Urban"},
-    "TIPO_VIA": {
-        "1": "Toll motorway",
-        "2": "Free motorway",
-        "3": "Dual carriageway (autovía)",
-        "4": "Road for motor vehicles",
-        "5": "Conventional road, dual carriageway",
-        "6": "Conventional road, single carriageway",
-        "7": "Service road",
-        "8": "Slip road",
-        "9": "Street",
-        "10": "Local track",
-        "11": "Enclosed area",
-        "12": "Cycle track",
-        "13": "Cycle path",
-        "14": "Other",
-    },
     "TIPO_ACCIDENTE": {
         "1": "Head-on collision",
-        "2": "Head-on/side collision",
+        "2": "Front-side collision",
         "3": "Side collision",
         "4": "Rear-end collision",
         "5": "Multiple or chain collision",
@@ -70,41 +66,6 @@ ENGLISH: dict[str, dict[str, str]] = {
         "18": "Run-off to the right with overturn",
         "19": "Run-off to the right, other",
         "20": "Other crash type",
-    },
-    "NUDO": {"1": "At a junction", "2": "Not at a junction"},
-    "CONDICION_ILUMINACION": {
-        "1": "Daylight",
-        "2": "Dawn or dusk, no artificial light",
-        "3": "Dawn or dusk, artificial light",
-        "4": "Dark, street lighting on",
-        "5": "Dark, street lighting off",
-        "6": "Dark, no lighting",
-    },
-    "CONDICION_METEO": {
-        "1": "Clear",
-        "2": "Cloudy",
-        "3": "Light rain",
-        "4": "Heavy rain",
-        "5": "Hail",
-        "6": "Snow",
-        "7": "Unknown",
-    },
-    "CONDICION_FIRME": {
-        "1": "Dry and clean",
-        "2": "Mud or loose gravel",
-        "3": "Wet",
-        "4": "Flooded",
-        "5": "Ice",
-        "6": "Snow",
-        "7": "Oil",
-        "8": "Other",
-        "9": "Unknown",
-    },
-    "TRAZADO_PLANTA": {
-        "1": "Straight",
-        "2": "Signed curve",
-        "3": "Unsigned curve",
-        "4": "Unknown",
     },
 }
 
@@ -145,24 +106,3 @@ VULNERABLE_TYPES: tuple[str, ...] = (
     "TOT_MOTO_MU30DF",
     "TOT_VMP_MU30DF",
 )
-
-
-LABELLED_COLUMNS: tuple[str, ...] = tuple(ENGLISH)
-
-
-def english(column: str, values: Iterable[object]) -> pd.Series:
-    """English label for each code of ``column``; missing markers get their generic label."""
-    mapping = ENGLISH[column]
-    series = values if isinstance(values, pd.Series) else pd.Series(list(values))
-    keys = series.map(codes._code_key)
-
-    def label(key: object) -> object:
-        if key is None or key is pd.NA or (isinstance(key, float) and pd.isna(key)):
-            return pd.NA
-        if key == str(codes.NOT_SPECIFIED_CODE):
-            return NOT_SPECIFIED
-        if key == str(codes.NOT_APPLICABLE_CODE):
-            return NOT_APPLICABLE
-        return mapping.get(key, key)
-
-    return keys.map(label).astype("string")

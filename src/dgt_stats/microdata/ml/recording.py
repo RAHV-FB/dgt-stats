@@ -13,18 +13,25 @@ A placeholder that a structural condition explains ("NA" for the road owner on u
 for the junction type away from junctions) is not a recording artefact. A field is classed as
 *outcome-dependent* when its placeholder covers at least :data:`MIN_RATE` of crashes, is not
 structurally explained, and its rate among fatal crashes differs from the rate among serious
-crashes by a factor of :data:`RATIO_LIMIT` or more. Those fields stay out of the primary model and
-enter only the retrospective administrative model; ``tests/test_microdata_models.py`` checks that
-the catalogue agrees with this verdict.
+crashes by a factor of :data:`RATIO_LIMIT` or more. Those fields are left out of the severity
+model; ``tests/test_microdata_tables.py`` checks that the catalogue agrees with this verdict.
+
+An ordinary level can carry the outcome too, as "Encalç", the Catalan term for a rear-end
+collision, does in Barcelona's records, where the city police used it mostly for serious crashes.
+:func:`level_scan` therefore compares every recorded level of the fields the severity model reads
+with the other crashes of the same zone, and flags a level whose fatal crashes are
+:data:`LEVEL_RATIO_LIMIT` times the expected number or more, or that fraction of it or less.
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from dgt_stats.microdata import catalonia
 from dgt_stats.microdata.ml import features
+from dgt_stats.paths import TABLES_DIR
 
 PLACEHOLDERS = ("NA", "Sense especificar", "Sense Especificar")
 MIN_RATE = 0.01
@@ -115,3 +122,94 @@ def verdict(row) -> str:
 
 def outcome_dependent_fields(result: pd.DataFrame) -> set[str]:
     return set(result.loc[result.verdict.eq("outcome-dependent recording"), "column"])
+
+
+# ----------------------------------------------------------------------------- every level
+# The fields the severity model reads, as recorded, and the zone each level is compared within;
+# the unit-type flags are scanned where the unit was involved. A test checks that the model reads
+# no field outside these.
+MODEL_FIELDS = (
+    "D_TIPUS_VIA",
+    "D_TITULARITAT_VIA",
+    "D_SUBTIPUS_ACCIDENT",
+    "D_LLUMINOSITAT",
+    "D_CLIMATOLOGIA",
+    "D_SUPERFICIE",
+    "D_INTER_SECCIO",
+    "speed_limit_category",
+    "hour_band",
+    "n_units",
+    "demarcation",
+)
+MODEL_FLAGS = tuple(catalonia.UNIT_FLAGS.values())
+ZONE_FIELD = "D_SUBZONA"
+LEVEL_MIN_ROWS = 30
+LEVEL_RATIO_LIMIT = 3.0
+LEVEL_ALPHA = 0.05
+
+
+def level_scan(
+    frame: pd.DataFrame | None = None,
+    rows: np.ndarray | None = None,
+    fields: tuple[str, ...] = MODEL_FIELDS,
+    flags: tuple[str, ...] = MODEL_FLAGS,
+) -> pd.DataFrame:
+    """One row per recorded level (of at least :data:`LEVEL_MIN_ROWS` crashes) of each field the
+    model reads: its fatal crashes against the number expected from the fatal share of the other
+    crashes in the same zone, with an exact Poisson test of the difference. A level is flagged when
+    the ratio is :data:`LEVEL_RATIO_LIMIT` or more, or its inverse or less, and the test passes at
+    :data:`LEVEL_ALPHA` divided by the number of levels scanned."""
+    frame = catalonia.read() if frame is None else frame
+    if rows is not None:
+        frame = frame.iloc[rows]
+    fatal = frame["fatal"].eq(1).to_numpy()
+    zone = frame[ZONE_FIELD].astype(str).str.strip().to_numpy()
+    recorded = {column: frame[column].astype(str).str.strip() for column in fields}
+    recorded |= {flag: frame[flag].astype(bool).map({True: "involved"}) for flag in flags}
+    out = []
+    for column, values in recorded.items():
+        for level, n in values.value_counts().items():
+            if n < LEVEL_MIN_ROWS:
+                continue
+            mask = values.eq(level).to_numpy()
+            rest = pd.Series(fatal[~mask]).groupby(zone[~mask]).mean()
+            expected = float(pd.Series(zone[mask]).map(rest).fillna(fatal[~mask].mean()).sum())
+            observed = int(fatal[mask].sum())
+            tail = (
+                stats.poisson.cdf(observed, expected)
+                if observed < expected
+                else stats.poisson.sf(observed - 1, expected)
+            )
+            out.append(
+                {
+                    "column": column,
+                    "level": level,
+                    "rows": int(n),
+                    "fatal": observed,
+                    "expected_fatal": expected,
+                    "ratio_to_expected": observed / expected,
+                    "p_value": min(1.0, 2 * float(tail)),
+                }
+            )
+    result = pd.DataFrame(out)
+    far = (result.ratio_to_expected >= LEVEL_RATIO_LIMIT) | (
+        result.ratio_to_expected <= 1 / LEVEL_RATIO_LIMIT
+    )
+    flagged = far & (result.p_value < LEVEL_ALPHA / len(result))
+    result["verdict"] = np.where(flagged, "outcome-dependent recording", "not flagged")
+    return result
+
+
+def write() -> pd.DataFrame:
+    """Write ``ml_recording_artefacts`` (the placeholder audit) and ``ml_recording_levels`` (the
+    scan of every level the model reads), both on every year but the last, so that the checks
+    never read the most recent year."""
+    frame = catalonia.read()
+    training = np.flatnonzero(frame["year"] < frame["year"].max())
+    result = audit(frame, training)
+    TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    result.to_csv(TABLES_DIR / "ml_recording_artefacts.csv", index=False, float_format="%.6g")
+    level_scan(frame, training).to_csv(
+        TABLES_DIR / "ml_recording_levels.csv", index=False, float_format="%.6g"
+    )
+    return result

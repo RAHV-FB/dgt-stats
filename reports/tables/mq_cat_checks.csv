@@ -7,7 +7,14 @@ dates that do not parse,0
 rows whose date year differs from Any,0
 "hours that do not parse as H,MM",0
 rows identical in every source column,0
-rows identical in every source column except the time,14
+rows identical in every source column except the time,20
+"rows sharing another row's date, minute, municipality, deaths, serious injuries and units",118
+groups of rows sharing them,58
+rows in those groups beyond the first of each,60
+fatal rows in those groups beyond the first of each,6
+pairs of rows sharing them at the same minute,62
+pairs of rows sharing them one minute apart,8
+rows identical in every source column except the time that also share another row's date and minute,0
 rows where victims = deaths + serious + minor,24478
 rows where units = the sum of the unit types (pedestrians included),24476
 fatal label with no death recorded,0
@@ -15,6 +22,6 @@ serious label with a death recorded,0
 serious label with no serious injury recorded,0
 fatal crashes,3093
 serious (non-fatal) crashes,21385
-municipalities,894
-comarques,43
+municipality names (a municipality renamed in the period counts under each name),894
+"comarca names (Val d'Aran, later named Aran, counts under each name)",43
 demarcations,4

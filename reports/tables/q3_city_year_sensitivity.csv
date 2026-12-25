@@ -1,0 +1,97 @@
+outcome,outcome_label,predictor,predictor_label,level,is_nuisance,odds_ratio,or_low,or_high,odds_ratio_as_recorded,or_low_as_recorded,or_high_as_recorded,crashes,crashes_as_recorded,ratio_as_recorded_to_model,within_model_interval
+fatal,death within 30 days,zone,Zone,interurban road,False,1.85309,1.46597,2.34244,1.85392,1.46817,2.34102,348575,348575,1.00045,True
+fatal,death within 30 days,zone,Zone,urban crossing,False,1.65209,1.16742,2.338,1.65318,1.16921,2.33748,14682,14682,1.00066,True
+fatal,death within 30 days,zone,Zone,urban motorway or dual carriageway,False,1.00546,,,1.01137,,,2813,2813,1.00588,
+fatal,death within 30 days,road,Road type,conventional,False,2.69621,2.10755,3.44928,2.69257,2.10885,3.43786,223706,223706,0.998651,True
+fatal,death within 30 days,road,Road type,autovía,False,2.70046,2.09966,3.47317,2.69678,2.10162,3.46048,83118,83118,0.998637,True
+fatal,death within 30 days,road,Road type,motorway,False,2.50111,1.88972,3.31029,2.49771,1.88998,3.30085,34833,34833,0.99864,True
+fatal,death within 30 days,road,Road type,other road,False,2.32641,1.85576,2.91641,2.32338,1.85617,2.90818,39264,39264,0.998696,True
+fatal,death within 30 days,crash_type,Crash type,rear-end or chain collision,False,0.501178,0.454848,0.552227,0.501355,0.455031,0.552395,194474,194474,1.00035,True
+fatal,death within 30 days,crash_type,Crash type,pedestrian struck,False,6.17982,5.01181,7.62004,6.17966,5.0116,7.61996,112360,112360,0.999974,True
+fatal,death within 30 days,crash_type,Crash type,run-off or overturn,False,2.15341,1.81075,2.56091,2.15306,1.81041,2.56057,155623,155623,0.999839,True
+fatal,death within 30 days,crash_type,Crash type,head-on collision,False,5.77971,5.31383,6.28644,5.78065,5.31511,6.28697,30314,30314,1.00016,True
+fatal,death within 30 days,crash_type,Crash type,fall,False,0.760235,0.656412,0.88048,0.760459,0.656566,0.880792,93575,93575,1.00029,True
+fatal,death within 30 days,crash_type,Crash type,object or animal struck,False,1.26216,1.00208,1.58973,1.26255,1.00236,1.59028,28438,28438,1.00031,True
+fatal,death within 30 days,crash_type,Crash type,other crash type,False,1.72533,1.35272,2.20059,1.72884,1.35592,2.20432,26612,26612,1.00203,True
+fatal,death within 30 days,crash_type,Crash type,not read,True,0.984228,,,0.984141,,,77869,77869,0.999912,
+fatal,death within 30 days,junction,Junction,at a junction,False,0.700036,0.663222,0.738893,0.699967,0.663045,0.738944,375924,376009,0.999901,True
+fatal,death within 30 days,junction,Junction,not read (city-year),True,0.703288,,,,,,362,0,,
+fatal,death within 30 days,lighting,Lighting,dusk or dawn,False,1.15375,1.04357,1.27556,1.1529,1.04276,1.27468,49076,49090,0.999264,True
+fatal,death within 30 days,lighting,Lighting,"dark, street lighting",False,1.15127,0.986869,1.34307,1.15039,0.986197,1.34192,114884,114903,0.99923,True
+fatal,death within 30 days,lighting,Lighting,"dark, no lighting",False,1.52419,1.34912,1.72199,1.52381,1.34885,1.72148,50906,50909,0.999752,True
+fatal,death within 30 days,lighting,Lighting,not read,True,0.673023,,,0.672491,,,242057,242057,0.999209,
+fatal,death within 30 days,lighting,Lighting,not read (city-year),True,0.569403,,,,,,867,0,,
+fatal,death within 30 days,weather,Weather,cloudy,False,1.00185,0.92705,1.08268,1.00099,0.926217,1.0818,52951,52990,0.999143,True
+fatal,death within 30 days,weather,Weather,rain,False,0.785367,0.69108,0.892518,0.783641,0.689018,0.891259,55617,55685,0.997802,True
+fatal,death within 30 days,weather,Weather,hail or snow,False,0.703369,0.52389,0.944336,0.703687,0.524026,0.944945,1525,1526,1.00045,True
+fatal,death within 30 days,weather,Weather,unknown,True,0.818905,0.69395,0.96636,0.814146,0.689128,0.961845,23011,24438,0.994189,True
+fatal,death within 30 days,weather,Weather,not specified,True,0.644428,,,0.636537,,,31416,32189,0.987755,
+fatal,death within 30 days,weather,Weather,not read,True,,,,,,,242057,242057,,
+fatal,death within 30 days,weather,Weather,not read (city-year),True,0.761901,,,,,,3863,0,,
+fatal,death within 30 days,surface,Road surface,wet,False,0.725887,0.664883,0.792489,0.726979,0.66542,0.794234,84693,84844,1.0015,True
+fatal,death within 30 days,surface,Road surface,other surface,False,0.920106,0.808915,1.04658,0.919361,0.808265,1.04573,20423,20519,0.999191,True
+fatal,death within 30 days,surface,Road surface,unknown,True,1.08022,0.794851,1.46804,1.0309,0.758637,1.40088,18137,19894,0.954347,True
+fatal,death within 30 days,surface,Road surface,not read,True,,,,,,,242057,242057,,
+fatal,death within 30 days,surface,Road surface,not read (city-year),True,0.918451,,,,,,3973,0,,
+fatal,death within 30 days,alignment,Alignment,curve,False,1.07399,1.00818,1.14409,1.07392,1.00812,1.144,95358,95358,0.999935,True
+fatal,death within 30 days,alignment,Alignment,unknown,True,0.478413,,,0.479298,,,3717,3717,1.00185,
+fatal,death within 30 days,alignment,Alignment,not read,True,,,,,,,242057,242057,,
+fatal,death within 30 days,hour_band,Time of day,00-06,False,1.4496,1.22899,1.70982,1.45037,1.22976,1.71056,75461,75461,1.00053,True
+fatal,death within 30 days,hour_band,Time of day,07-09,False,0.992543,0.926807,1.06294,0.992734,0.927012,1.06311,136047,136047,1.00019,True
+fatal,death within 30 days,hour_band,Time of day,14-16,False,0.90726,0.857824,0.959545,0.90729,0.857848,0.959582,187843,187843,1.00003,True
+fatal,death within 30 days,hour_band,Time of day,17-19,False,0.987957,0.927657,1.05218,0.988158,0.927847,1.05239,184955,184955,1.0002,True
+fatal,death within 30 days,hour_band,Time of day,20-23,False,1.03292,0.91128,1.17081,1.03333,0.911712,1.17117,155458,155458,1.00039,True
+fatal,death within 30 days,weekend,Weekend,weekend,False,1.16994,1.1278,1.21366,1.16998,1.12785,1.21368,266153,266153,1.00003,True
+fatal,death within 30 days,vehicles,Vehicles involved,1 vehicle,False,0.85731,0.718298,1.02322,0.857635,0.718567,1.02362,365806,365806,1.00038,True
+fatal,death within 30 days,vehicles,Vehicles involved,3 or more vehicles,False,1.53147,1.41672,1.65551,1.53141,1.41668,1.65542,83862,83862,0.99996,True
+fatal,death within 30 days,vehicles,Vehicles involved,not read,True,1.47823,,,1.47789,,,2306,2306,0.999765,
+fatal,death within 30 days,lighting,Lighting,not specified,True,,,,0.41864,,,0,897,,
+fatal,death within 30 days,surface,Road surface,not specified,True,,,,,,,0,547,,
+serious,death or hospitalisation within 30 days,zone,Zone,interurban road,False,1.42076,1.22404,1.64909,1.41788,1.22131,1.64609,348575,348575,0.997973,True
+serious,death or hospitalisation within 30 days,zone,Zone,urban crossing,False,1.28611,1.05863,1.56247,1.28443,1.05766,1.55983,14682,14682,0.998695,True
+serious,death or hospitalisation within 30 days,zone,Zone,urban motorway or dual carriageway,False,0.758437,,,0.756394,,,2813,2813,0.997306,
+serious,death or hospitalisation within 30 days,road,Road type,conventional,False,1.44903,1.23297,1.70294,1.44961,1.23443,1.7023,223706,223706,1.0004,True
+serious,death or hospitalisation within 30 days,road,Road type,autovía,False,1.1369,0.973571,1.32762,1.13716,0.974895,1.32643,83118,83118,1.00023,True
+serious,death or hospitalisation within 30 days,road,Road type,motorway,False,1.08713,0.896423,1.3184,1.08742,0.897856,1.31701,34833,34833,1.00027,True
+serious,death or hospitalisation within 30 days,road,Road type,other road,False,1.46456,1.25154,1.71382,1.46537,1.25341,1.71317,39264,39264,1.00055,True
+serious,death or hospitalisation within 30 days,crash_type,Crash type,rear-end or chain collision,False,0.426924,0.401416,0.454053,0.426875,0.401365,0.454006,194474,194474,0.999884,True
+serious,death or hospitalisation within 30 days,crash_type,Crash type,pedestrian struck,False,2.4586,2.07535,2.91262,2.4547,2.07213,2.9079,112360,112360,0.998415,True
+serious,death or hospitalisation within 30 days,crash_type,Crash type,run-off or overturn,False,1.19119,1.01422,1.39903,1.18872,1.01233,1.39585,155623,155623,0.997934,True
+serious,death or hospitalisation within 30 days,crash_type,Crash type,head-on collision,False,2.92128,2.75677,3.09561,2.92146,2.75667,3.09611,30314,30314,1.00006,True
+serious,death or hospitalisation within 30 days,crash_type,Crash type,fall,False,0.944491,0.783507,1.13855,0.9432,0.78263,1.13671,93575,93575,0.998633,True
+serious,death or hospitalisation within 30 days,crash_type,Crash type,object or animal struck,False,0.953238,0.858533,1.05839,0.951965,0.856828,1.05767,28438,28438,0.998665,True
+serious,death or hospitalisation within 30 days,crash_type,Crash type,other crash type,False,1.51365,1.0995,2.08381,1.51798,1.10373,2.0877,26612,26612,1.00286,True
+serious,death or hospitalisation within 30 days,crash_type,Crash type,not read,True,0.47141,,,0.471096,,,77869,77869,0.999334,
+serious,death or hospitalisation within 30 days,junction,Junction,at a junction,False,0.879386,0.844983,0.915188,0.877592,0.842831,0.913788,375924,376009,0.997961,True
+serious,death or hospitalisation within 30 days,junction,Junction,not read (city-year),True,2.41837,,,,,,362,0,,
+serious,death or hospitalisation within 30 days,lighting,Lighting,dusk or dawn,False,1.09308,1.02968,1.16038,1.09142,1.029,1.15764,49076,49090,0.998485,True
+serious,death or hospitalisation within 30 days,lighting,Lighting,"dark, street lighting",False,1.11362,1.04517,1.18655,1.11303,1.04428,1.18631,114884,114903,0.999474,True
+serious,death or hospitalisation within 30 days,lighting,Lighting,"dark, no lighting",False,1.26616,1.15958,1.38254,1.2663,1.15964,1.38278,50906,50909,1.00011,True
+serious,death or hospitalisation within 30 days,lighting,Lighting,not read,True,0.806808,,,0.80579,,,242057,242057,0.998739,
+serious,death or hospitalisation within 30 days,lighting,Lighting,not read (city-year),True,1.72665,,,,,,867,0,,
+serious,death or hospitalisation within 30 days,weather,Weather,cloudy,False,1.01018,0.956039,1.06738,1.01053,0.956029,1.06813,52951,52990,1.00035,True
+serious,death or hospitalisation within 30 days,weather,Weather,rain,False,0.817259,0.77137,0.865878,0.818347,0.771387,0.868166,55617,55685,1.00133,True
+serious,death or hospitalisation within 30 days,weather,Weather,hail or snow,False,0.708425,0.567317,0.884632,0.7105,0.569004,0.887183,1525,1526,1.00293,True
+serious,death or hospitalisation within 30 days,weather,Weather,unknown,True,0.771351,0.693973,0.857357,0.772973,0.697632,0.85645,23011,24438,1.0021,True
+serious,death or hospitalisation within 30 days,weather,Weather,not specified,True,1.29423,,,1.29408,,,31416,32189,0.99988,
+serious,death or hospitalisation within 30 days,weather,Weather,not read,True,,,,,,,242057,242057,,
+serious,death or hospitalisation within 30 days,weather,Weather,not read (city-year),True,0.317476,,,,,,3863,0,,
+serious,death or hospitalisation within 30 days,surface,Road surface,wet,False,0.760014,0.718465,0.803965,0.760653,0.718221,0.805592,84693,84844,1.00084,True
+serious,death or hospitalisation within 30 days,surface,Road surface,other surface,False,0.991506,0.908597,1.08198,0.988602,0.904331,1.08073,20423,20519,0.997071,True
+serious,death or hospitalisation within 30 days,surface,Road surface,unknown,True,0.824569,0.646753,1.05127,0.766549,0.598355,0.98202,18137,19894,0.929636,True
+serious,death or hospitalisation within 30 days,surface,Road surface,not read,True,,,,,,,242057,242057,,
+serious,death or hospitalisation within 30 days,surface,Road surface,not read (city-year),True,1.48125,,,,,,3973,0,,
+serious,death or hospitalisation within 30 days,alignment,Alignment,curve,False,1.14137,1.05689,1.23262,1.14088,1.05654,1.23197,95358,95358,0.99957,True
+serious,death or hospitalisation within 30 days,alignment,Alignment,unknown,True,0.604893,0.463904,0.788732,0.605552,0.464804,0.788921,3717,3717,1.00109,True
+serious,death or hospitalisation within 30 days,alignment,Alignment,not read,True,,,,,,,242057,242057,,
+serious,death or hospitalisation within 30 days,hour_band,Time of day,00-06,False,1.25104,1.17076,1.33683,1.25158,1.17132,1.33733,75461,75461,1.00043,True
+serious,death or hospitalisation within 30 days,hour_band,Time of day,07-09,False,0.965306,0.942548,0.988613,0.965652,0.942786,0.989074,136047,136047,1.00036,True
+serious,death or hospitalisation within 30 days,hour_band,Time of day,14-16,False,0.919684,0.896063,0.943927,0.919738,0.896102,0.943998,187843,187843,1.00006,True
+serious,death or hospitalisation within 30 days,hour_band,Time of day,17-19,False,1.0057,0.974123,1.0383,1.00592,0.974317,1.03854,184955,184955,1.00022,True
+serious,death or hospitalisation within 30 days,hour_band,Time of day,20-23,False,0.969046,0.91564,1.02557,0.969183,0.915722,1.02577,155458,155458,1.00014,True
+serious,death or hospitalisation within 30 days,weekend,Weekend,weekend,False,1.21253,1.1863,1.23934,1.21264,1.18636,1.2395,266153,266153,1.00009,True
+serious,death or hospitalisation within 30 days,vehicles,Vehicles involved,1 vehicle,False,1.06745,0.920511,1.23785,1.06933,0.922465,1.23957,365806,365806,1.00175,True
+serious,death or hospitalisation within 30 days,vehicles,Vehicles involved,3 or more vehicles,False,1.24163,1.1984,1.28641,1.24138,1.19831,1.28599,83862,83862,0.9998,True
+serious,death or hospitalisation within 30 days,vehicles,Vehicles involved,not read,True,1.34745,,,1.34852,,,2306,2306,1.0008,
+serious,death or hospitalisation within 30 days,lighting,Lighting,not specified,True,,,,0.164302,,,0,897,,
+serious,death or hospitalisation within 30 days,surface,Road surface,not specified,True,,,,2.40603,,,0,547,,

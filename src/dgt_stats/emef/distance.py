@@ -25,21 +25,29 @@ trip takes the 30-44 and 45-64 effects in proportion to the two groups' shares o
 respondents aged 30-64). One model is fitted per mode group (walking, cycling, public transport,
 driving), because speed differs by mode.
 
-**From straight line to road.** The EMEF 2021 distance report (Institut Metròpoli for the ATM,
-October 2022, Table 1) computed, for every trip with coordinates, both the straight-line distance
-and the road distance from Google's Distance Matrix API: driving trips averaged 8.9 km in a
-straight line and 12.9 km by road, a ratio of 1.45 (walking 1.32, cycling 1.41, public transport
-1.50, all trips 1.44). The report is not archived in this repository and could not be found online
-again, so these constants rest on the transcription; the EMEF 2024 summary report, which is online,
-gives a mean straight-line trip of 4.7 km and daily straight-line km per mobile person by age, and
-the model reproduces them within 3.1% (:func:`validate_against_report`). These ratios are applied to the expected straight-line distances. They are
-ratios of means for 2021 trips; the ratio for any one trip is unknown, so the sensitivity analysis
-varies the driving ratio. Because a common factor multiplies every age group's kilometres alike,
-it changes absolute rates per kilometre but hardly the ratio of one age group's rate to another's
-(not exactly, because trips without a band are bounded by a door-to-door speed whatever the ratio).
+**From straight line to road.** The EMEF 2021 distance report (:data:`REPORT_2021_TITLE`, Taula 1,
+p. 10) computed, for every trip with coordinates, both the straight-line distance and the road
+distance from Google's Distance Matrix API: driving trips averaged 8.9 km in a straight line and
+12.9 km by road, a ratio of 1.45 (walking 1.32, cycling 1.41, public transport 1.50 with the walk
+to the stop included, all trips 1.44). The report is not archived in this repository because its
+reuse rights are unresolved, so its figures are an exception to rule 1 of
+``docs/DATA_CONTRACT.md``, the only one: its producer, date, address and SHA-256 are typed below
+with the page of every figure, so that a reader can check them.
 
-:func:`validate_against_report` reproduces the report's mean straight-line distances by mode and
-its daily road distance per mobile person by age, the only published benchmarks for the method.
+The driving ratio is a ratio of 2021 means, applied to the expected straight-line distance of
+every edition. It sets the level of nearly every kilometre taken from the survey, and so the share
+of DGT's kilometres that the survey's working days account for
+(:mod:`dgt_stats.exposure_risk.coverage`) and the rates per kilometre inside Barcelona
+(:mod:`dgt_stats.exposure_risk.barcelona`). Because a common factor multiplies every age group's
+kilometres alike, it hardly changes the ratio of one age group's rate to another's (not exactly,
+because trips without a band are bounded by a door-to-door speed whatever the ratio). The ratio
+for any one trip is unknown, so two alternatives bound long trips' road distance by a speed and
+recalibrate the ratio to the same 12.9 km mean
+(:func:`dgt_stats.emef.exposure.trip_km_variants`).
+
+The report's other figures set nothing. :func:`validate_against_report` compares the model with
+them (mean straight-line distances by mode, daily road distance per mobile person by age) and with
+the distances of the EMEF 2024 executive summary, which is archived (``data/raw/emef/2024``).
 """
 
 from __future__ import annotations
@@ -49,16 +57,38 @@ from functools import cache
 
 import numpy as np
 import pandas as pd
-from scipy import optimize, stats
+from scipy import linalg, optimize, stats
 
 from dgt_stats.emef import variables as v
 
-# EMEF 2021 distance report, Table 1: road (Google) over straight-line mean distance by mode.
+# The EMEF 2021 distance report, "Estudi exploratori a partir de l'Enquesta de Mobilitat en Dia
+# Feiner 2021 (EMEF 2021)", by the institute that is now the Institut Metròpoli, under its agreement
+# with the ATM (p. 8). It is not in data/raw because its reuse rights are unresolved: the file at
+# this address, 56 pages, was read on 22 December 2026 and has this checksum. The survey's page,
+# https://www.omc.cat/ca/w/enquesta-emef, links to it.
+REPORT_2021_TITLE = (
+    "Anàlisi de les distàncies i velocitats en la mobilitat a l'àmbit Sistema Integrat de "
+    "Mobilitat Metropolitana de Barcelona (SIMMB)"
+)
+REPORT_2021_PRODUCER = "Institut d'Estudis Regionals i Metropolitans de Barcelona"
+REPORT_2021_DATE = "October 2022"
+REPORT_2021_URL = (
+    "https://www.omc.cat/documents/662112/1025112/Informe_Dist%C3%A0ncies_EMEF21_octubre22.pdf/"
+    "970a54c7-f15c-4c87-ae10-7716b3802bb0"
+)
+REPORT_2021_SHA256 = "e07a445f50ba8c71fb9e871c00ae1bb12ff0c186b29c4bc45cfd5d8c77de738c"
+
+# Taula 1, p. 10: road (Google) over straight-line distance by main mode, as the report states
+# them. The table's mean distances are rounded to 0.1 km, so their ratio departs from the stated
+# one where the means are short (walking: 1.4 / 1.0 = 1.40 against 1.32). Driving is the ratio of
+# its two means, 12.9 / 8.9 = 1.449, which the report rounds to 1.45: it reproduces the report's
+# mean road distance of a driving trip (12.9 km) from its mean straight-line one, which
+# :func:`dgt_stats.emef.exposure.bounded_road_ratio` targets.
 ROAD_RATIO: dict[str, float] = {
-    "walking": 1.4 / 1.0,
-    "cycling": 4.5 / 3.2,
+    "walking": 1.32,
+    "cycling": 1.41,
     "driving": 12.9 / 8.9,
-    "transit": 10.3 / 6.9,
+    "transit": 1.50,
 }
 # The same table's mean straight-line distance (km) by mode group, and the overall mean.
 REPORT_STRAIGHT_LINE_KM: dict[str, float] = {
@@ -69,20 +99,20 @@ REPORT_STRAIGHT_LINE_KM: dict[str, float] = {
     "all": 4.7,
 }
 # Its daily road distance per mobile person (km, Google distance), by the survey's three age
-# groups and overall (section 4.1, text and table).
-REPORT_DAILY_ROAD_KM: dict[str, float] = {"16-29": 29.7, "30-64": 29.2, "65+": 14.7, "all": 26.5}
+# groups and overall: Gràfic 2 (p. 18), the text of p. 19 and the last row of Taula 5 (p. 26).
+REPORT_DAILY_ROAD_KM: dict[str, float] = {"16-29": 29.2, "30-64": 29.7, "65+": 14.7, "all": 26.5}
 # The EMEF 2024 executive summary (data/raw/emef/2024/emef_2024_executive_summary.pdf, sections
-# 2.4 and 3.2): mean straight-line distance of a trip, all modes, and daily straight-line km per
-# person by the survey's three age groups.
+# 1.7 (p. 41) and 3.2 (p. 52)): mean straight-line distance of a trip, all modes, and daily
+# straight-line km per person by the survey's three age groups.
 REPORT_2024_STRAIGHT_LINE_KM = 4.7
 REPORT_2024_DAILY_STRAIGHT_KM: dict[str, float] = {"16-29": 22.5, "30-64": 22.0, "65+": 12.3}
 
-# The report's mode groups (Table 1 note): "Driving" is car, motorcycle, moped, lorry, van, other
-# private vehicles, works bus, school bus, coach and taxi; "Transit" is bus, metro, tram, FGC,
-# Rodalies, regional rail and other public transport; "Cycling" is bicycle and other non-motorised
-# means. From the 2022 dictionaries (23 other bus, 24 other public transport, 25 other private
-# vehicle); in 2020 and 2021, 23 is other public transport and 24 another private vehicle, with no
-# code 25 (:data:`MODE_GROUP_CODES_TO_2021`).
+# The 2021 report's mode groups (Taula 1, note): "Driving" is car, motorcycle, moped, lorry, van,
+# other private vehicles, works bus, school bus, coach and taxi; "Transit" is bus, metro, tram,
+# FGC, Rodalies, regional rail and other public transport; "Cycling" is bicycle and other
+# non-motorised means. From the 2022 dictionaries (23 other bus, 24 other public transport, 25
+# other private vehicle); in 2020 and 2021, 23 is other public transport and 24 another private
+# vehicle, with no code 25 (:data:`MODE_GROUP_CODES_TO_2021`).
 MODE_GROUP_CODES: dict[str, tuple[int, ...]] = {
     "walking": (1,),
     "cycling": (17, 18, 19),
@@ -93,16 +123,31 @@ MODE_GROUP_CODES_TO_2021: dict[str, tuple[int, ...]] = MODE_GROUP_CODES | {
     "transit": (5, 6, 7, 8, 9, 10, 23),
     "driving": (2, 3, 4, 11, 12, 13, 14, 15, 16, 20, 21, 22, 24),
 }
+# The dictionaries' "Altres mitjans", a means of transport none of the report's groups holds. No
+# trip from 2021 gives it.
+OTHER_MODE = 98
 
 
 def mode_group(trips: pd.DataFrame) -> pd.Series:
-    """The report's main-mode group for 2021–2024 trips: public transport first, then driving.
+    """The report's main-mode group for trips from 2021: public transport first, then driving.
 
     The survey's main mode gives public transport priority over private vehicles and motorised
-    over non-motorised means; the same order is applied across the three recorded stages.
+    over non-motorised means; the same order is applied across the three recorded stages. A trip
+    with a stage by an unrecorded or another means (:data:`OTHER_MODE`), neither of which has a
+    group, is "unknown" or "other" unless another stage was driven or by public transport. A stage
+    code outside the year's groups raises, and so does a trip with no stage: no trip is taken for
+    a walk because nothing else fits.
     """
     stages = trips[["mode1", "mode2", "mode3"]]
     early = (trips.year <= 2021).to_numpy()
+    for codes, rows in ((MODE_GROUP_CODES_TO_2021, early), (MODE_GROUP_CODES, ~early)):
+        listed = {code for group in codes.values() for code in group}
+        given = stages[rows].stack().dropna().unique()
+        stray = sorted(int(code) for code in set(given) - listed - {OTHER_MODE, v.MISSING_MODE})
+        if stray:
+            raise ValueError(f"EMEF means of transport with no group: {stray}")
+    if stages.isna().all(axis=1).any():
+        raise ValueError("EMEF trips with no means of transport")
     has = {
         name: pd.Series(
             np.where(
@@ -114,11 +159,13 @@ def mode_group(trips: pd.DataFrame) -> pd.Series:
         )
         for name, codes in MODE_GROUP_CODES.items()
     }
-    out = pd.Series("walking", index=trips.index, dtype="object")
+    out = pd.Series(pd.NA, index=trips.index, dtype="object")
+    out[has["walking"]] = "walking"
     out[has["cycling"]] = "cycling"
+    out[stages.isin([OTHER_MODE]).any(axis=1)] = "other"
+    out[stages.isin([v.MISSING_MODE]).any(axis=1)] = "unknown"
     out[has["driving"]] = "driving"
     out[has["transit"]] = "transit"
-    out[stages.isin([v.MISSING_MODE]).any(axis=1) & ~(has["driving"] | has["transit"])] = "unknown"
     return out.astype("string")
 
 
@@ -151,6 +198,8 @@ class IntervalModel:
         road_ratio``); where the bound falls below the band's lower edge, the lower edge is used.
         """
         mu, sigma = self.location_scale(trips)
+        if not (np.isfinite(mu).all() and np.isfinite(sigma).all()):
+            raise ValueError("distance model: a trip's covariates give no finite distribution")
         if use_band:
             low, high = _band_limits(trips.distance_band)
         else:
@@ -172,7 +221,8 @@ class IntervalModel:
 
 
 def _log_duration(trips: pd.DataFrame) -> np.ndarray:
-    # A duration of 0 or missing is treated as one minute / the median of the trip's band.
+    # A duration of 0 is treated as one minute; a missing one as the median duration of the trips
+    # passed with it (in :mod:`exposure`, the banded or the unbanded car-driver trips).
     duration = trips.duration_min.astype(float).to_numpy()
     duration = np.where(np.isnan(duration), np.nanmedian(duration), duration)
     return np.log(np.clip(duration, 1.0, 600.0))
@@ -189,20 +239,26 @@ def _band_limits(bands: pd.Series) -> tuple[np.ndarray, np.ndarray]:
 
 
 def design(trips: pd.DataFrame, columns: tuple[str, ...] | None = None) -> np.ndarray:
-    """The covariates ``x``: duration, flow type, Barcelona ends, age group, year."""
+    """The covariates ``x``: duration, flow type, Barcelona ends, age group, year.
+
+    A flag that cannot be read, because the municipality or a zone at one end is not recorded
+    (zone code 9), is 0: the trip is taken to stay within the survey area and to touch Barcelona
+    city only at an end that says so. Left missing, it made the trip's expected distance missing,
+    which a fallback turned into 0 km (three car-driver trips of 2024)."""
     log_duration = _log_duration(trips)
+
+    def either_end(zone: int) -> np.ndarray:
+        ends = (trips.origin_zone == zone) | (trips.destination_zone == zone)
+        return ends.fillna(False).astype(float).to_numpy()
+
     frame = pd.DataFrame(
         {
             "intercept": 1.0,
             "log_duration": log_duration,
             "log_duration_sq": log_duration**2,
             "same_municipality": trips.same_municipality.fillna(False).astype(float).to_numpy(),
-            "leaves_survey_area": ((trips.origin_zone == 6) | (trips.destination_zone == 6))
-            .astype(float)
-            .to_numpy(),
-            "barcelona_end": ((trips.origin_zone == 1) | (trips.destination_zone == 1))
-            .astype(float)
-            .to_numpy(),
+            "leaves_survey_area": either_end(6),
+            "barcelona_end": either_end(1),
         },
         index=trips.index,
     )
@@ -242,7 +298,12 @@ def design_columns(trips: pd.DataFrame) -> tuple[str, ...]:
 def truncated_lognormal_mean(
     mu: np.ndarray, sigma: np.ndarray, low: np.ndarray, high: np.ndarray
 ) -> np.ndarray:
-    """E[d | low <= d < high] for log d ~ N(mu, sigma^2); ``high`` may be infinite."""
+    """E[d | low <= d < high] for log d ~ N(mu, sigma^2); ``high`` may be infinite.
+
+    Raises if a location or scale is not finite: the trip's covariates could not be read, and no
+    fallback can stand for its distance."""
+    if not (np.isfinite(mu).all() and np.isfinite(sigma).all()):
+        raise ValueError("truncated log-normal mean: a location or scale is not finite")
     log_low = np.where(low > 0, np.log(np.maximum(low, 1e-12)), -np.inf)
     log_high = np.where(np.isinf(high), np.inf, np.log(np.maximum(high, 1e-12)))
     a = (log_low - mu) / sigma
@@ -251,8 +312,13 @@ def truncated_lognormal_mean(
     numerator = _log_diff_cdf(a - sigma, b - sigma)
     denominator = _log_diff_cdf(a, b)
     mean = np.exp(mu + sigma**2 / 2 + numerator - denominator)
-    # Guard against numerical failure far in a tail: fall back to the band's geometric middle.
-    fallback = np.where(np.isinf(high), low * 1.25, np.sqrt(np.maximum(low, 0.05) * high))
+    # Guard against numerical failure far in a tail: fall back to the band's geometric middle, or
+    # for an open band to 1.25 times its lower edge; with no edge at all, the untruncated mean.
+    fallback = np.where(
+        np.isinf(high),
+        np.where(low > 0, low * 1.25, np.exp(mu + sigma**2 / 2)),
+        np.sqrt(np.maximum(low, 0.05) * high),
+    )
     bad = ~np.isfinite(mean) | (mean < low) | (mean > high)
     return np.where(bad, fallback, mean)
 
@@ -269,48 +335,155 @@ def _log_diff_cdf(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return out
 
 
-def fit(trips: pd.DataFrame, columns: tuple[str, ...] | None = None) -> IntervalModel:
-    """Maximum-likelihood fit on trips with a known band (unweighted: a model of the trip)."""
-    trips = trips[trips.distance_band.notna()]
-    columns = columns or design_columns(trips)
-    x = design(trips, columns)
-    log_duration = _log_duration(trips)
+_HALF_LOG_2PI = 0.5 * np.log(2 * np.pi)
+
+# How far the fit is pushed. L-BFGS-B, given the likelihood's own gradient, stops when an iteration
+# lowers the negative log-likelihood by less than ``FIT_FTOL`` of its value. The likelihood is flat
+# near its optimum, so the point where that happens still depends on the processor's arithmetic:
+# with OpenBLAS's and numpy's AVX-512 kernels and with their AVX2 ones, the driving model's
+# coefficients there differed by up to 7e-7. Newton steps with the likelihood's own Hessian then
+# take them to the optimum, until a step moves none of them by more than ``NEWTON_STEP``. After
+# them the two sets of kernels give coefficients that agree to 2e-15, and every table that
+# scripts/emef.py and scripts/exposure_risk.py write is the same file.
+FIT_FTOL = 1e-15
+FIT_GTOL = 1e-6
+NEWTON_STEP = 1e-10
+NEWTON_STEPS = 10
+
+
+def negative_log_likelihood(
+    theta: np.ndarray,
+    x: np.ndarray,
+    log_duration: np.ndarray,
+    log_low: np.ndarray,
+    log_high: np.ndarray,
+) -> tuple[float, np.ndarray]:
+    """The interval-censored log-normal model's negative log-likelihood and its gradient.
+
+    ``theta`` holds the location coefficients (one per column of ``x``) and then the two scale
+    coefficients (log sigma = g0 + g1 log duration). Each trip contributes
+    -log(Phi(b) - Phi(a)) with a = (log low - mu) / sigma and b = (log high - mu) / sigma, whose
+    derivatives are -(phi(a) - phi(b)) / (sigma P) in mu and -(a phi(a) - b phi(b)) / P in
+    log sigma, with P = Phi(b) - Phi(a) and an infinite edge contributing nothing."""
+    a, b, density_a, density_b, sigma, log_p = _edges(theta, x, log_duration, log_low, log_high)
+    d_mu = (density_a - density_b) / sigma
+    d_log_sigma = a * density_a - b * density_b
+    gradient = -np.concatenate([x.T @ d_mu, [d_log_sigma.sum(), d_log_sigma @ log_duration]])
+    return -float(np.sum(log_p)), gradient
+
+
+def _edges(
+    theta: np.ndarray,
+    x: np.ndarray,
+    log_duration: np.ndarray,
+    log_low: np.ndarray,
+    log_high: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """What the likelihood's derivatives are made of, for each trip: the standardised edges a and
+    b, phi(a) / P and phi(b) / P, sigma and log P. An infinite edge has a density of 0, and is
+    given as 0 so that its products with the density are 0 too."""
+    k = x.shape[1]
+    beta, gamma = theta[:k], theta[k:]
+    mu = x @ beta
+    sigma = np.exp(gamma[0] + gamma[1] * log_duration)
+    a = (log_low - mu) / sigma
+    b = (log_high - mu) / sigma
+    log_p = _log_diff_cdf(a, b)
+    # phi(z) / P in log space; an infinite edge gives exp(-inf) = 0.
+    density_a = np.exp(-0.5 * a * a - _HALF_LOG_2PI - log_p)
+    density_b = np.exp(-0.5 * b * b - _HALF_LOG_2PI - log_p)
+    a = np.where(np.isfinite(a), a, 0.0)
+    b = np.where(np.isfinite(b), b, 0.0)
+    return a, b, density_a, density_b, sigma, log_p
+
+
+def hessian(
+    theta: np.ndarray,
+    x: np.ndarray,
+    log_duration: np.ndarray,
+    log_low: np.ndarray,
+    log_high: np.ndarray,
+) -> np.ndarray:
+    """The second derivatives of :func:`negative_log_likelihood`.
+
+    With r(z) = phi(z) / P, D = r(a) - r(b) and E = a r(a) - b r(b), so that the first derivatives
+    of log P are D / sigma in mu and E in log sigma, the second are (E - D^2) / sigma^2 in mu,
+    a^3 r(a) - b^3 r(b) - E^2 - E in log sigma, and (a^2 r(a) - b^2 r(b) - D E - D) / sigma in
+    both."""
+    a, b, density_a, density_b, sigma, _ = _edges(theta, x, log_duration, log_low, log_high)
+    d = density_a - density_b
+    e = a * density_a - b * density_b
+    mu_mu = (e - d * d) / sigma**2
+    mu_scale = (a**2 * density_a - b**2 * density_b - d * e - d) / sigma
+    scale_scale = a**3 * density_a - b**3 * density_b - e * e - e
+    z = np.column_stack([np.ones_like(log_duration), log_duration])
+    location = x.T @ (mu_mu[:, None] * x)
+    cross = x.T @ (mu_scale[:, None] * z)
+    scale = z.T @ (scale_scale[:, None] * z)
+    return -np.block([[location, cross], [cross.T, scale]])
+
+
+def likelihood_data(trips: pd.DataFrame, columns: tuple[str, ...]) -> tuple[np.ndarray, ...]:
+    """What :func:`negative_log_likelihood` takes after ``theta``, for trips with a known band."""
     low, high = _band_limits(trips.distance_band)
     log_low = np.where(low > 0, np.log(np.maximum(low, 1e-12)), -np.inf)
     log_high = np.where(np.isinf(high), np.inf, np.log(high))
-    k = x.shape[1]
-    # Start from least squares on the log band midpoints.
+    return design(trips, columns), _log_duration(trips), log_low, log_high
+
+
+def _maximise(
+    x: np.ndarray, log_duration: np.ndarray, log_low: np.ndarray, log_high: np.ndarray
+) -> np.ndarray:
+    """The coefficients at which the likelihood is largest: L-BFGS-B from least squares on the log
+    band midpoints, then Newton steps. Raises if either does not settle."""
     middle = np.where(
         np.isinf(log_high),
         log_low + 0.25,
         (np.where(np.isinf(log_low), np.log(0.25), log_low) + log_high) / 2,
     )
     start_beta = np.linalg.lstsq(x, middle, rcond=None)[0]
-    start = np.concatenate([start_beta, [np.log(0.5), 0.0]])
-
-    def negative_log_likelihood(theta: np.ndarray) -> float:
-        beta, gamma = theta[:k], theta[k:]
-        mu = x @ beta
-        sigma = np.exp(gamma[0] + gamma[1] * log_duration)
-        return -float(np.sum(_log_diff_cdf((log_low - mu) / sigma, (log_high - mu) / sigma)))
-
+    data = (x, log_duration, log_low, log_high)
     result = optimize.minimize(
-        negative_log_likelihood, start, method="L-BFGS-B", options={"maxiter": 2000}
+        negative_log_likelihood,
+        np.concatenate([start_beta, [np.log(0.5), 0.0]]),
+        args=data,
+        jac=True,
+        method="L-BFGS-B",
+        options={"maxiter": 20000, "maxfun": 40000, "ftol": FIT_FTOL, "gtol": FIT_GTOL},
     )
     if not result.success:
         raise RuntimeError(f"distance model did not converge: {result.message}")
+    theta = result.x
+    for _ in range(NEWTON_STEPS):
+        _, gradient = negative_log_likelihood(theta, *data)
+        # The Cholesky factorisation stops the fit if the Hessian is not positive definite.
+        step = linalg.cho_solve(linalg.cho_factor(hessian(theta, *data)), gradient)
+        theta = theta - step
+        if np.abs(step).max() <= NEWTON_STEP:
+            return theta
+    raise RuntimeError(f"distance model did not settle in {NEWTON_STEPS} Newton steps")
+
+
+def fit(trips: pd.DataFrame, columns: tuple[str, ...] | None = None) -> IntervalModel:
+    """Maximum-likelihood fit on trips with a known band (unweighted: a model of the trip)."""
+    trips = trips[trips.distance_band.notna()]
+    columns = tuple(columns or design_columns(trips))
+    data = likelihood_data(trips, columns)
+    theta = _maximise(*data)
     return IntervalModel(
-        columns=tuple(columns),
-        beta=result.x[:k],
-        gamma=result.x[k:],
+        columns=columns,
+        beta=theta[: len(columns)],
+        gamma=theta[len(columns) :],
         n=len(trips),
-        log_likelihood=-float(result.fun),
+        log_likelihood=-negative_log_likelihood(theta, *data)[0],
     )
 
 
 def validate_against_report() -> pd.DataFrame:
-    """The model's 2021 means beside the EMEF 2021 distance report's: mean straight-line distance
-    of a trip by mode group, and daily road distance per mobile person by age group."""
+    """The model's means beside the published ones. For 2021, the EMEF 2021 distance report's:
+    mean straight-line distance of a trip by mode group, and daily road distance per mobile person
+    by age group. For 2024, the archived executive summary's: mean straight-line distance of a
+    trip, and daily straight-line distance per mobile person by age group."""
     from dgt_stats.emef import ingest
 
     trips = ingest.trips()

@@ -7,12 +7,14 @@ workbooks hold about 31 MB; the extracts keep what the exposure analysis reads (
 * ``edm2018_individuos.csv``: every respondent, with sex, exact age, driving licence, activity,
   the reference weekday, the reason for not travelling and the person weight;
 * ``edm2018_viajes_conductor.csv``: every trip whose main mode is car driver (codes 11-13:
-  private, company or rental car), with its distance and trip weight;
-* ``edm2018_codebook.csv``: the "LIBRO DE CODIGOS" sheets of both workbooks.
+  private, company or rental car), with its distance and trip weight.
 
-Licence: CRTM open-data licence (https://www.crtm.es/licencia-de-uso): reuse, commercial or not,
-is allowed if the CRTM is cited as the source, "Powered by CRTM" is shown with a link to
-www.crtm.es on digital platforms, and derived data are distributed under the same licence.
+Licence: CRTM open-data licence (https://www.crtm.es/licencia-de-uso). Reuse, commercial or not,
+is allowed on conditions, among them: cite the CRTM as the source, saying whether the data are raw
+or processed; show "Powered by CRTM" with a link to www.crtm.es on digital platforms; and keep the
+metadata on the date of update and the reuse conditions. The CRTM's own data, such as these
+extracts, are shared under the same type of licence; derived works that add value may be offered
+under other licences. docs/data_sources.md gives every condition.
 
 Usage:
     python scripts/fetch_edm.py                  # download, extract
@@ -84,28 +86,32 @@ def sha256(path: Path) -> str:
 
 
 def extract(directory: Path, target: Path = TARGET_DIR) -> None:
-    target.mkdir(parents=True, exist_ok=True)
+    """Write both extracts from the workbooks in ``directory``. Both are read before either is
+    written, so a workbook that cannot be read leaves the kept pair as it was."""
     for name in ITEMS:
         log.info("%s sha256 %s", name, sha256(directory / name))
     people = pd.read_excel(directory / "EDM2018INDIVIDUOS.xlsx", sheet_name="INDIVIDUOS")
     people = people[list(PERSON_COLUMNS)]
-    people.to_csv(target / "edm2018_individuos.csv", index=False)
-    log.info("respondents: %s", f"{len(people):,}")
     trips = pd.read_excel(directory / "EDM2018VIAJES.xlsx", sheet_name="VIAJES")
     trips = trips.loc[trips.MODO_PRIORITARIO.isin(CAR_DRIVER_MODES), list(TRIP_COLUMNS)]
+    target.mkdir(parents=True, exist_ok=True)
+    people.to_csv(target / "edm2018_individuos.csv", index=False)
+    log.info("respondents: %s", f"{len(people):,}")
     trips.to_csv(target / "edm2018_viajes_conductor.csv", index=False)
     log.info("car-driver trips: %s", f"{len(trips):,}")
-    books = []
-    for name in ITEMS:
-        book = pd.read_excel(directory / name, sheet_name="LIBRO DE CODIGOS", header=None)
-        books.append(book.assign(workbook=name))
-    pd.concat(books, ignore_index=True).to_csv(target / "edm2018_codebook.csv", index=False)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--from-dir", type=Path, help="workbooks already downloaded here")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--from-dir", type=Path, metavar="DIR", help="workbooks already downloaded here"
+    )
     args = parser.parse_args(argv)
+    missing = [name for name in ITEMS if args.from_dir and not (args.from_dir / name).is_file()]
+    if missing:
+        parser.error(f"{args.from_dir} does not hold {', '.join(missing)}")
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S"
     )
