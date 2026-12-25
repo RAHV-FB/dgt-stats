@@ -908,7 +908,7 @@ def render() -> str:
         f"{int(yearbook.max())}, police crash records for Spain ({national}, from DGT, Spain's "
         f"traffic authority), Catalonia ({catalonia}) and Barcelona ({barcelona}), and "
         "kilometres by driver age. Every result is descriptive or an association in recorded "
-        "data, not a causal effect. The evidence and checks are on the [site]({SITE_URL}/). "
+        f"data, not a causal effect. The evidence and checks are on the [site]({SITE_URL}/). "
         "Strength: **Strong** is counted, or an interval far from no effect that survives the "
         "checks. **Moderate** is clear on the central assumptions, open to a stated alternative. "
         "**Weak** is suggestive. **Not established**: the data cannot tell. Unnamed bracketed "

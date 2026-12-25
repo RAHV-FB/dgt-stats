@@ -3,10 +3,10 @@
 This study covers road deaths and injuries in Spain from 1993 to 2025, police crash records for
 Spain (2016–2025, from DGT, Spain's traffic authority), Catalonia (2010–2023) and Barcelona (2025),
 and kilometres by driver age. Every result is descriptive or an association in recorded data, not a
-causal effect. The evidence and checks are on the [site]({SITE_URL}/). Strength: **Strong** is
-counted, or an interval far from no effect that survives the checks. **Moderate** is clear on the
-central assumptions, open to a stated alternative. **Weak** is suggestive. **Not established**: the
-data cannot tell. Unnamed bracketed ranges are 95% intervals.
+causal effect. The evidence and checks are on the [site](https://rahv-fb.github.io/dgt-stats/).
+Strength: **Strong** is counted, or an interval far from no effect that survives the checks.
+**Moderate** is clear on the central assumptions, open to a stated alternative. **Weak** is
+suggestive. **Not established**: the data cannot tell. Unnamed bracketed ranges are 95% intervals.
 
 ## 1. How have road deaths changed since 1993?
 

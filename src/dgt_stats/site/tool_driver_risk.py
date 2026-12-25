@@ -699,7 +699,7 @@ def page_driver_risk(captions: dict[str, str]) -> str:
         "<p>Rates per licence holder and per driver involved are observed counts, with 95% "
         "intervals that allow for chance in the counts only, not for differences between years. "
         "Where the ratio of men to women differs between the pooled years by more than that "
-        "chance, the lowest and the highest year stand in place of its interval; the group "
+        "chance, the lowest and the highest year stand in place of its interval. The group "
         "65 and over includes 65–74 and 75 and over, and the intervals of its comparisons with them "
         "allow for the drivers counted in both. The drivers counted per licence holder include "
         "those with a foreign licence or none, who are not among the licence holders.</p>"
