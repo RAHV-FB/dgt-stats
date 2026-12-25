@@ -1179,8 +1179,27 @@ def test_profiles(monkeypatch: pytest.MonkeyPatch) -> None:
     # The column is named by what the outcome is, not by the short code.
     death = features.outcome_column("fatal")
     assert death == "death_within_30_days" and "fatal" not in out.columns
-    assert out.set_index("profile")[death]["ref"] == pytest.approx(reference, rel=1e-6)
+    out = out.set_index("profile")
+    assert out[death]["ref"] == pytest.approx(reference, rel=1e-6)
     assert out[death].between(0, 1).all()
+    # Beside them, the crashes with the circumstances the profile names and their recorded share.
+    named = frame[frame.x1 == "b"]
+    assert out.crashes.to_dict() == {"ref": len(frame), "b": len(named)}
+    assert out[f"recorded_{death}"]["b"] == pytest.approx(named.fatal.mean())
+    # A circumstance named at its reference level leaves the prediction alone.
+    base = str(frame.x1.cat.categories[0])
+    monkeypatch.setattr(models, "PROFILES", {"ref": {"x1": base}})
+    again = models.profiles(frame, {"fatal": fit}).set_index("profile")
+    assert again[death]["ref"] == out[death]["ref"]
+    assert again.crashes["ref"] == (frame.x1 == base).sum()
+
+
+def test_each_profile_gives_the_circumstances_its_name_does() -> None:
+    # Its recorded crashes are counted by them, so none may be left to the reference unsaid.
+    for name, settings in models.PROFILES.items():
+        assert {"zone", "road", "crash_type", "lighting", "vehicles"} <= set(settings), name
+        assert ("one vehicle" in name) == (settings["vehicles"] == "1 vehicle"), name
+        assert ("two vehicles" in name) == (settings["vehicles"] == "2 vehicles"), name
 
 
 def test_every_result_table_says_what_its_outcome_is() -> None:
@@ -1219,6 +1238,47 @@ def _road_frame(n: int = 20_000) -> pd.DataFrame:
             ),
         }
     )
+
+
+def test_a_crash_type_with_one_vehicle_is_set_against_the_reference_with_two() -> None:
+    # A pedestrian struck mostly has one vehicle and a side collision two: the crash type's own
+    # term compares crashes of as many vehicles, the row its one vehicle against the reference's
+    # two, which is the ratio of the odds the fit predicts for the two crashes.
+    rng = np.random.default_rng(5)
+    n = 30_000
+    kinds = ["side or front-side collision", "pedestrian struck", "run-off or overturn"]
+    kind = rng.choice(kinds, size=n)
+    likely = np.where(kind == kinds[0], 0.02, 0.9)
+    one = rng.random(n) < likely
+    log_odds = -3 + 1.0 * (kind == kinds[1]) + 1.3 * (kind == kinds[2]) + 0.8 * one
+    frame = pd.DataFrame(
+        {
+            "province": rng.choice(PROVINCES, size=n),
+            "fatal": rng.random(n) < 1 / (1 + np.exp(-log_odds)),
+            "crash_type": pd.Categorical(kind, categories=kinds, ordered=True),
+            "vehicles": pd.Categorical(
+                np.where(one, "1 vehicle", "2 vehicles"),
+                categories=["2 vehicles", "1 vehicle"],
+                ordered=True,
+            ),
+        }
+    )
+    fit = models.fit_severity(frame, "fatal", ("crash_type", "vehicles"))
+    out = models.one_vehicle_types(frame, {models.ALL_ZONES: fit}).set_index("level")
+    assert list(out.index) == list(models.ONE_VEHICLE_TYPES) and set(out.against) == {kinds[0]}
+    both = models._profile_design(frame, fit, {})
+    reference = float(models.predict(fit, both)[0])
+    for level, row in out.iterrows():
+        settings = {"crash_type": level, "vehicles": models.ONE_VEHICLE}
+        share = float(models.predict(fit, models._profile_design(frame, fit, settings))[0])
+        assert row.odds_ratio == pytest.approx(share / (1 - share) / (reference / (1 - reference)))
+        columns = [f"{name}={value}" for name, value in settings.items()]
+        se = np.sqrt(fit.cov.loc[columns, columns].to_numpy().sum())
+        assert np.log(row.or_high / row.or_low) == pytest.approx(2 * 1.959964 * se, rel=1e-5)
+        assert row.odds_ratio_same_vehicles == pytest.approx(np.exp(fit.params[columns[0]]))
+        assert row.share_one_vehicle == pytest.approx(one[kind == level].mean())
+        assert row.share_one_vehicle_against == pytest.approx(one[kind == kinds[0]].mean())
+        assert row.effective_df >= models.MIN_EFFECTIVE_DF and row.cr2_width_ratio > 1
 
 
 def test_a_profile_is_a_valid_design_and_rejects_unknown_levels() -> None:
@@ -1565,6 +1625,7 @@ INTERVALS = {
     "q3_adverse_conditions": [("odds_ratio", "or_low", "or_high", ("cr2_width_ratio",))],
     "q3_junction_sensitivity": [("odds_ratio", "or_low", "or_high", ())],
     "q3_level_ratios": [("ratio", "ratio_low", "ratio_high", ("p_value", "cr2_width_ratio"))],
+    "q3_one_vehicle_types": [("odds_ratio", "or_low", "or_high", ("cr2_width_ratio",))],
 }
 
 

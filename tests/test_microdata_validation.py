@@ -443,6 +443,17 @@ def test_the_severity_tests_sit_beside_a_reference_and_the_table() -> None:
     assert (tests.pr_auc > tests.test_prevalence).all()
 
 
+def test_the_severity_tables_give_each_calibration_score_one_name() -> None:
+    # The last test year is scored in both tables, on the same predictions.
+    tests = _table("sev_tests")
+    assert "calibration_intercept" not in tests.columns
+    last = tests[tests.evidence_level.str.startswith("2")].iloc[0]
+    scores = _table("sev_rolling_scores").set_index(["subset", "estimator"])
+    row = scores.loc[(str(last.test_domain), "model")]
+    for column in ("calibration_in_the_large", "calibration_slope"):
+        assert np.isclose(last[column], row[column], rtol=1e-6), column
+
+
 def test_the_severity_contrasts_count_their_support_and_keep_to_what_the_model_can_say() -> None:
     from dgt_stats import severity_model
 
@@ -477,6 +488,17 @@ def test_the_severity_contrasts_count_their_support_and_keep_to_what_the_model_c
         (name, base) for name in periods for base in ("interurban", "urban")
     }
     assert set(between) == {3}
+    # Every row counts its own subset's crashes with the level, so one that rests on a handful,
+    # whose interval the penalty keeps narrow, shows it. The two periods hold every fitted crash
+    # once between them, and so do the two areas.
+    cell = ["base", "input", "level"]
+    whole = contrasts.set_index(cell).crashes_with_level
+    for halves in (periods, areas):
+        counted = stability[stability.subset.isin(halves)].groupby(cell).crashes_with_level.sum()
+        assert {"interurban", "urban", severity_model.AVERAGE_BASE} == set(
+            counted.index.get_level_values("base")
+        )
+        assert (counted == whole.loc[counted.index]).all()
     additive = _table("sev_additivity").set_index(["zone", "vulnerable_user", "units"])
     urban = additive.loc[("urban", True, "any")]
     collisions = additive.loc[("urban", False, "two or more")]
@@ -491,8 +513,28 @@ def test_the_severity_contrasts_count_their_support_and_keep_to_what_the_model_c
         rows = interurban[[f"{count}_with_heavy_vehicle", f"{count}_without_heavy_vehicle"]]
         assert rows.to_numpy().sum() == fitted.loc[("interurban roads", "all", "all"), count]
     # The heavy vehicle averaged over every fitted crash, with its interval.
-    average = contrasts[contrasts.base == "every fitted crash"].iloc[0]
-    assert average.ratio_low < average.ratio < average.ratio_high
+    averages = contrasts[contrasts.base.str.startswith(severity_model.AVERAGE_BASE)]
+    averages = averages.set_index("base")
+    assert list(averages.index) == [
+        severity_model.AVERAGE_BASE,
+        *severity_model.AVERAGE_ZONE_BASES.values(),
+    ]
+    assert (averages.ratio_low < averages.ratio).all() and (
+        averages.ratio < averages.ratio_high
+    ).all()
+    # The whole is the crash-weighted mean of the kinds of road.
+    zones = averages.loc[list(severity_model.AVERAGE_ZONE_BASES.values())]
+    whole = averages.loc[severity_model.AVERAGE_BASE]
+    assert zones.crashes_with_level.sum() == whole.crashes_with_level
+    roads = contrasts[(contrasts.base == "interurban") & (contrasts.input == "road")].set_index(
+        "level"
+    )
+    weights = [
+        *roads.loc[["urban_street", "through_town"]].crashes_with_level,
+        fitted.loc[("interurban roads", "all", "all"), "crashes"],
+    ]
+    for column in ("probability", "base_probability"):
+        assert np.isclose(np.average(zones[column], weights=weights), whole[column], rtol=1e-7)
     # The sensitivity refits start from the published model.
     variants = _table("sev_sensitivity")
     published = variants[variants.variant == "published"].set_index(["base", "input", "level"])

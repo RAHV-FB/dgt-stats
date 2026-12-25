@@ -29,6 +29,12 @@ zone: urban,road_x_crash_table,brier,0.05621071914,0.06604310362
 zone: urban,road_x_crash_table,brier_minus_model,4.059459549e-05,0.001458683279
 zone: urban,road_x_crash_table,log_loss,0.2236386773,0.2533086956
 zone: urban,road_x_crash_table,log_loss_minus_model,0.0009386551697,0.008241292347
+zone: urban,road_x_crash_x_heavy_table,roc_auc,0.6265596351,0.6816443472
+zone: urban,road_x_crash_x_heavy_table,roc_auc_minus_model,-0.02742128991,0.01591353316
+zone: urban,road_x_crash_x_heavy_table,brier,0.05562581408,0.0652921316
+zone: urban,road_x_crash_x_heavy_table,brier_minus_model,-0.0005750569353,0.0006548231738
+zone: urban,road_x_crash_x_heavy_table,log_loss,0.2191037359,0.2480944512
+zone: urban,road_x_crash_x_heavy_table,log_loss_minus_model,-0.003207304382,0.003115871073
 zone: through_town,model,roc_auc,0.4823054613,0.6085994401
 zone: through_town,model,brier,0.0861447209,0.1194633806
 zone: through_town,model,log_loss,0.3147860994,0.4042204468
@@ -38,6 +44,12 @@ zone: through_town,road_x_crash_table,brier,0.08452468424,0.1181047377
 zone: through_town,road_x_crash_table,brier_minus_model,-0.00373945979,0.001298745986
 zone: through_town,road_x_crash_table,log_loss,0.3085465417,0.3990244935
 zone: through_town,road_x_crash_table,log_loss_minus_model,-0.01403343586,0.006227335642
+zone: through_town,road_x_crash_x_heavy_table,roc_auc,0.5022614096,0.6349769149
+zone: through_town,road_x_crash_x_heavy_table,roc_auc_minus_model,-0.04064762764,0.08526210378
+zone: through_town,road_x_crash_x_heavy_table,brier,0.0846747065,0.1185491175
+zone: through_town,road_x_crash_x_heavy_table,brier_minus_model,-0.00312033196,0.001647384203
+zone: through_town,road_x_crash_x_heavy_table,log_loss,0.309379497,0.4012897352
+zone: through_town,road_x_crash_x_heavy_table,log_loss_minus_model,-0.01147768655,0.008185368773
 zone: interurban,model,roc_auc,0.6795854223,0.7162094844
 zone: interurban,model,brier,0.1450632963,0.1586358817
 zone: interurban,model,log_loss,0.4554416924,0.4892089173
@@ -47,3 +59,9 @@ zone: interurban,road_x_crash_table,brier,0.1521854959,0.1657337941
 zone: interurban,road_x_crash_table,brier_minus_model,0.004216183285,0.009343548721
 zone: interurban,road_x_crash_table,log_loss,0.477517763,0.5102872385
 zone: interurban,road_x_crash_table,log_loss_minus_model,0.01372407086,0.02818796539
+zone: interurban,road_x_crash_x_heavy_table,roc_auc,0.6410468174,0.6806526064
+zone: interurban,road_x_crash_x_heavy_table,roc_auc_minus_model,-0.0517682496,-0.02013780947
+zone: interurban,road_x_crash_x_heavy_table,brier,0.1495709489,0.163884147
+zone: interurban,road_x_crash_x_heavy_table,brier_minus_model,0.002426614901,0.006746250668
+zone: interurban,road_x_crash_x_heavy_table,log_loss,0.470050034,0.5053463373
+zone: interurban,road_x_crash_x_heavy_table,log_loss_minus_model,0.008835307965,0.02147471621

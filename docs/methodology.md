@@ -458,12 +458,13 @@ fewer than 20 provinces has an odds ratio and no interval, standard error or p-v
 and on the page. Nor has a level whose standard error rests on fewer than five effective degrees of
 freedom (Bell and McCaffrey's), which number one fewer than the provinces when each weighs the same
 and fall the more a few of them carry. An interval on fewer than twelve is probably a tenth to a
-third too narrow, and the page and its notes say so beside each such odds ratio that they print. Six
-tables give beside each interval its degrees of freedom (`effective_df`) and how many times as wide
-one that allows for them would be (`cr2_width_ratio`): `q3_model_coefficients`,
-`q3_location_contrasts`, `q3_location_sensitivity`, `q3_zone_strata`, `q3_level_ratios` and
-`q3_adverse_conditions`. The other tables of odds ratios with intervals follow the same rules and
-give neither figure. A level whose crashes all have the outcome or all lack it has no finite odds
+third too narrow, and the page and its notes say so beside each such odds ratio that they print.
+Seven tables give beside each interval its degrees of freedom (`effective_df`) and how many times as
+wide one that allows for them would be (`cr2_width_ratio`): `q3_model_coefficients`,
+`q3_location_contrasts`, `q3_location_sensitivity`, `q3_zone_strata`, `q3_level_ratios`,
+`q3_one_vehicle_types` and `q3_adverse_conditions`. The other tables of odds ratios with intervals
+follow the same rules and give neither figure. A level whose crashes all have the outcome or all
+lack it has no finite odds
 ratio: it is left out of the fit and its crashes count with the reference level. A level that marks
 the same crashes as levels of other fields is left out too, since their terms carry those crashes.
 The tables keep an empty row for both. Zone and road type are read together as one location, from
@@ -475,7 +476,12 @@ place, an average weighted towards interurban roads, where most deaths occur, so
 interurban roads are also fitted apart. Two crash types are compared by the ratio of their odds
 ratios, with its interval from the fit's covariance (`q3_level_ratios`), never by whether their
 intervals overlap: a run-off goes with a death less strongly than a pedestrian struck over all
-zones, and more strongly on urban streets alone. The regressions' checks are a holdout (fit on
+zones, and more strongly on urban streets alone. The number of vehicles is a predictor that the type
+of crash almost settles: 93% of the crashes in which a pedestrian was struck and 87% of the run-offs
+have one vehicle, against 0.8% of the side or front-side collisions they are set against. A crash
+type's own odds ratio therefore compares crashes that hardly ever have as many vehicles, so the page
+also sets these two types with one vehicle against a side or front-side collision of two, by the sum
+of the two terms (`q3_one_vehicle_types`). The regressions' checks are a holdout (fit on
 2016-2022 and scored on 2023-2025: every year from the first whose Catalan junction flag the
 regressions read the other way round is held out, so the regressions scored never see such a flag,
 and a new year joins the years scored), refits on 2016-2022 and on 2023-2025 apart, with each odds

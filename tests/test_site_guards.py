@@ -1874,6 +1874,19 @@ def _catalan(dimension: str, label: str, column: str, value: float) -> TableChan
 
 
 CATALONIA: list[Case] = [
+    # The province with the next lowest share of pedestrian crashes with one vehicle: every year low.
+    (
+        data._coding_breaks,
+        [
+            set_rows(
+                "dgt_audit_detectors",
+                {"province_name": "Sevilla", "year": 2016},
+                "pedestrian_one_vehicle",
+                lambda rows: rows.pedestrian_crashes,
+            )
+        ],
+        "the province with the next lowest share has fewer such crashes with one vehicle in every",
+    ),
     # The fatal share by zone, vehicle, light and junction.
     (
         regional._catalonia_facts,
@@ -1894,6 +1907,12 @@ CATALONIA: list[Case] = [
         regional._catalonia_facts,
         [_catalan("lighting", "night, no street lighting", "share", 0.1)],
         "unlit night crashes are the most often fatal",
+    ),
+    # Most head-on collisions are on interurban roads, whose zone the crash type's share follows.
+    (
+        regional._catalonia_facts,
+        [_catalan("head-on collision, by zone", "interurban road, head-on collision", "n", 1_500)],
+        "most head-on collisions are on interurban roads, and on urban streets a test finds them",
     ),
     # The lighting's two street classes trade Barcelona city's streets from one year on, and
     # without them the order holds.
@@ -2043,6 +2062,15 @@ def _heavy_vehicle(base: str, column: str, value: float) -> TableChange:
     return set_rows("sev_contrasts", rows, column, value)
 
 
+def _heavy_table(zone: str, column: str, value: float) -> TableChange:
+    rows = {
+        "subset": f"zone: {zone}",
+        "estimator": "road_x_crash_x_heavy_table",
+        "metric": "roc_auc_minus_model",
+    }
+    return set_rows("sev_comparison", rows, column, value)
+
+
 def _sensitivity(variant: object, level: str, value: float, base: str = "interurban"):
     rows = {"variant": variant, "level": level, "base": base}
     return set_rows("sev_sensitivity", rows, "ratio", value)
@@ -2073,6 +2101,19 @@ CATALAN_MODEL: list[Case] = [
         models._facts,
         [_heavy_vehicle(severity_model.AVERAGE_BASE, "ratio", 2.4)],
         "averaged over every fitted crash, a heavy vehicle goes with about twice the estimate",
+    ),
+    # The same average on each kind of road: its order, and clear of 1 on every one.
+    *(
+        (
+            models._facts,
+            [_heavy_vehicle(severity_model.AVERAGE_ZONE_BASES[zone], column, value)],
+            "averaged over one kind of road, a heavy vehicle goes with a clearly higher estimate on",
+        )
+        for zone, column, value in (
+            ("urban", "ratio", 1.7),
+            ("interurban", "ratio_low", 0.9),
+            ("through_town", "ratio_low", 0.9),
+        )
     ),
     (
         models._facts,
@@ -2144,10 +2185,20 @@ CATALAN_MODEL: list[Case] = [
             ("reference", "model_mean", 0.1),
         )
     ),
-    (
-        models._facts,
-        [_sensitivity(severity_model.WITH_FRONT_SIDE_CARS, "pedestrian_struck", 1.4)],
-        "with a term for collisions like the reference, the ratios of a head-on collision",
+    # The five ratios that fall below their intervals with either set of terms: one that stays
+    # inside, a sixth that leaves its own, and an urban street's that would print two figures.
+    *(
+        (
+            models._facts,
+            [_sensitivity(*change)],
+            "with a term for collisions like the reference, the ratios of a head-on collision",
+        )
+        for change in (
+            (severity_model.WITH_FRONT_SIDE_CARS, "pedestrian_struck", 1.4),
+            (severity_model.WITH_FRONT_SIDE_CARS, "urban_street", 0.25),
+            (severity_model.WITH_FRONT_SIDE_VEHICLES, "urban_street", 0.18),
+            (severity_model.WITH_FRONT_SIDE_VEHICLES, "junction", 0.4),
+        )
     ),
     (
         models._facts,
@@ -2197,7 +2248,7 @@ CATALAN_MODEL: list[Case] = [
     ),
     (
         models._facts,
-        [_coding(severity_model.NIGHT_CODED_DAY, "fatal_coded_so", 0)],
+        [_coding(severity_model.NIGHT_CODED_DAY, "fitted_fatal_coded_so", 0)],
         "neither rain coded as a dry surface nor the night coded as daylight is commoner or rarer",
     ),
     (
@@ -2227,6 +2278,15 @@ CATALAN_MODEL: list[Case] = [
             )
         ],
         "on roads through towns the crashes are too few to tell whether the model or the table",
+    ),
+    # Over the table that also splits by heavy vehicle, a clear lead on interurban roads alone.
+    *(
+        (
+            models._facts,
+            [_heavy_table(zone, "high", value)],
+            "within a kind of road the model ranks crashes better than the table that also splits by",
+        )
+        for zone, value in (("urban", -0.001), ("interurban", 0.001))
     ),
     # It matched the overall share and ranks crashes better than a table, but only moderately.
     (

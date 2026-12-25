@@ -26,6 +26,17 @@ def calibration_fit(y: np.ndarray, p: np.ndarray) -> tuple[float, float]:
     return float(fit.params[1]), float(fit.params[0])
 
 
+def calibration_slope_interval(y: np.ndarray, p: np.ndarray) -> tuple[float, float]:
+    """95% Wald interval of :func:`calibration_fit`'s slope."""
+    p = np.clip(p, 1e-6, 1 - 1e-6)
+    logit = np.log(p / (1 - p))
+    if np.ptp(logit) == 0:  # a constant prediction has no slope
+        return (np.nan, np.nan)
+    design = np.column_stack([np.ones_like(logit), logit])
+    low, high = sm.GLM(y, design, family=sm.families.Binomial()).fit().conf_int()[1]
+    return float(low), float(high)
+
+
 def calibration_in_the_large(y: np.ndarray, p: np.ndarray) -> float:
     """Intercept with the slope fixed at 1 (offset logit p): 0 means mean predictions are right."""
     p = np.clip(p, 1e-6, 1 - 1e-6)
@@ -36,6 +47,7 @@ def calibration_in_the_large(y: np.ndarray, p: np.ndarray) -> float:
 
 def scores(y: np.ndarray, p: np.ndarray) -> dict[str, float]:
     slope, intercept = calibration_fit(y, p)
+    slope_low, slope_high = calibration_slope_interval(y, p)
     prevalence = y.mean()
     brier = brier_score_loss(y, p)
     return {
@@ -49,6 +61,8 @@ def scores(y: np.ndarray, p: np.ndarray) -> dict[str, float]:
         "brier_skill": float(1 - brier / (prevalence * (1 - prevalence))),
         "log_loss": float(log_loss(y, np.clip(p, 1e-6, 1 - 1e-6))),
         "calibration_slope": slope,
+        "calibration_slope_low": slope_low,
+        "calibration_slope_high": slope_high,
         "calibration_intercept": intercept,
         "calibration_in_the_large": calibration_in_the_large(y, p),
     }

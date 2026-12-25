@@ -116,6 +116,7 @@ MODEL_TABLES = (
     "q3_location_sensitivity",
     "q3_zone_strata",
     "q3_level_ratios",
+    "q3_one_vehicle_types",
     "q3_profiles",
     "q3_adverse_conditions",
     "q3_outcome_recording",

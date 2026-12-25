@@ -1093,6 +1093,20 @@ LEFT_TO_THE_PAGE: list[Case] = [
         findings._catalonia,
         [
             set_rows(
+                "sev_comparison",
+                {"subset": "zone: urban", "estimator": "road_x_crash_x_heavy_table"}
+                | {"metric": "roc_auc_minus_model"},
+                "high",
+                -0.001,
+            )
+        ],
+        "within a kind of road the model ranks crashes better than the table that also splits by "
+        "heavy vehicle beyond chance on interurban roads alone",
+    ),
+    (
+        findings._catalonia,
+        [
+            set_rows(
                 "cat_dgt_late_deaths", {"level": "urban street"}, "share_fatal_within_24h", 0.95
             )
         ],

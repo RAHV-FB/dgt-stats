@@ -172,13 +172,15 @@ def main(argv: list[str] | None = None) -> int:
         ignore_index=True,
     )
     log.info("adverse conditions: %d variant estimates", len(adverse))
-    strata_parts, ratio_parts = [], []
+    strata_parts, ratio_parts, one_vehicle_parts = [], [], []
     for outcome in features.OUTCOMES:
         stratum_fits = {models.ALL_ZONES: fits[outcome]}
         strata_parts.append(models.zone_strata(frame, outcome, stratum_fits))
         ratio_parts.append(models.level_ratios(stratum_fits))
+        one_vehicle_parts.append(models.one_vehicle_types(frame, stratum_fits))
     strata = pd.concat(strata_parts, ignore_index=True)
     level_ratios = pd.concat(ratio_parts, ignore_index=True)
+    one_vehicle = pd.concat(one_vehicle_parts, ignore_index=True)
     log.info("zone strata: urban streets and interurban roads fitted apart")
     city_year_fits = models.city_year_sensitivity(crashes, frame, fits, recorded)
     log.info("city-years: refitted with their unread fields read as recorded")
@@ -204,6 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         "q3_location_sensitivity": location_specifications,
         "q3_zone_strata": strata,
         "q3_level_ratios": level_ratios,
+        "q3_one_vehicle_types": one_vehicle,
         "q3_profiles": models.profiles(frame, fits),
         "q3_adverse_conditions": adverse,
         "q3_outcome_recording": features.outcome_recording_table(crashes),

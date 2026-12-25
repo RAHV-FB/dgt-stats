@@ -64,10 +64,10 @@ nearly all exactly (question 11).
    regions and years.
    [Crash circumstances and fatal outcomes in Spain](https://rahv-fb.github.io/dgt-stats/severity.html).
 9. **Which severe crashes in Catalonia were fatal?** More often those on interurban roads, those
-   involving a heavy vehicle and head-on collisions. The Catalan file's fatal crashes equal DGT's
-   crashes with a death within 24 hours in every province and year from 2016 to 2023, the years both
-   files cover. The severity model ranks crashes only modestly better than a simple table and was
-   tested only within Catalonia.
+   involving a heavy vehicle and, on interurban roads, head-on collisions. The Catalan file's fatal
+   crashes equal DGT's crashes with a death within 24 hours in every province and year from 2016 to
+   2023, the years both files cover. The severity model ranks crashes only modestly better than a
+   simple table and was tested only within Catalonia.
    [Catalonia](https://rahv-fb.github.io/dgt-stats/catalonia.html),
    [Catalan crash severity model](https://rahv-fb.github.io/dgt-stats/severity-models.html),
    [`docs/SEVERITY_MODEL.md`](docs/SEVERITY_MODEL.md).
@@ -151,10 +151,11 @@ no merged crash database.
   this study, not values from a document; [`docs/methodology.md`](docs/methodology.md) and the
   documents it names state the main ones.
 - **The Catalan severity model is kept because it was tested.** It is compared with simple tables on
-  later records it has not seen, and ranks fatal crashes better than they do; on roads through towns
-  the crashes are too few to tell. The rule is this model's alone: the others describe trends,
-  distances and associations, and [`docs/methodology.md`](docs/methodology.md) gives their checks.
-  Negative results are reported.
+  later records it has not seen, and over all of them ranks fatal crashes better than they do. On
+  roads through towns the crashes are too few to tell, and on urban streets they are too few to tell
+  it from the table that also splits by heavy vehicle. The rule is this model's alone: the others
+  describe trends, distances and associations, and [`docs/methodology.md`](docs/methodology.md)
+  gives their checks. Negative results are reported.
 - **Numbers on the site are computed** from the committed tables, and coverage years and file dates
   from the tracked raw files. Many qualitative claims are guarded by checks that stop the site build
   when the tables stop supporting them; not every sentence has such a check.

@@ -769,6 +769,40 @@ def test_the_model_page_leads_with_the_heavy_vehicle_averaged_over_the_crashes(
         assert claim not in text.lower(), claim
 
 
+def test_the_model_page_gives_the_averaged_ratio_by_kind_of_road(pages: dict[str, str]) -> None:
+    from dgt_stats.severity_model import AVERAGE_ZONE_BASES
+
+    text = _prose(pages["severity-models"])
+    urban, interurban, town = (
+        _from_the_reference(AVERAGE_ZONE_BASES[zone]).loc[HEAVY]
+        for zone in ("urban", "interurban", "through_town")
+    )
+    assert min(row.ratio_low for row in (urban, interurban, town)) > 1
+    assert (
+        f"By kind of road the averaged ratio is {_ratio(urban)} on urban streets, "
+        f"{_ratio(interurban)} on interurban roads and {_ratio(town)} on roads through towns, where "
+        "the published model gives the provincial average instead."
+    ) in text
+    # What such an average does, so that nobody reads it as adding a vehicle to a crash.
+    assert (
+        "Each average changes the heavy vehicle alone and keeps the recorded number of vehicles and "
+        "pedestrians, so it also reads the model's term in crashes that could not hold one more"
+    ) in text
+    # The urban average holds a term that the records bear out only beside a pedestrian or a rider.
+    additive = _table("sev_additivity").set_index(["zone", "vulnerable_user", "units"]).loc["urban"]
+    clear = additive[additive.ratio_low > 1]
+    assert list(clear.index) == [(True, "any")]
+    assert (
+        "On urban streets the records show a clear excess only where a pedestrian, a cyclist or a rider "
+        "was involved" in text
+    )
+    # The three averages count every fitted crash with a heavy vehicle once.
+    every = _from_the_reference(AVERAGE).loc[HEAVY]
+    assert every.crashes_with_level == sum(
+        row.crashes_with_level for row in (urban, interurban, town)
+    )
+
+
 def test_the_worked_examples_sit_beside_the_crashes_recorded_like_them(
     pages: dict[str, str],
 ) -> None:
@@ -818,11 +852,12 @@ def test_the_worked_examples_sit_beside_the_crashes_recorded_like_them(
     assert (
         f"The model puts the reference crash too low: of the {_fmt_int(reference.crashes)} "
         f"recorded collisions like it {_fmt_pct(reference.fatal_share)} were fatal, against a "
-        f"mean estimate of {_fmt_pct(reference.model_mean)}. That raises the ratios to it, except "
-        "the urban street's: the model puts that crash too low by a larger factor "
+        f"mean estimate of {_fmt_pct(reference.model_mean)}. That raises the ratios to it, and all "
+        "but the urban street's lie above those of the recorded shares. The model puts the crash on "
+        "an urban street too low by a larger factor "
         f"({_fmt_pct(street.fatal_share)} of {_fmt_int(street.crashes)} recorded, "
-        f"{_fmt_pct(street.model_mean)} estimated), so its ratio lies below that of the recorded "
-        "shares, though the gap is within chance." in text
+        f"{_fmt_pct(street.model_mean)} estimated), so its ratio lies below, though the gap is "
+        "within chance." in text
     )
     # Each printed ratio beside that of the recorded shares, with its interval.
     recorded = {
@@ -856,13 +891,23 @@ def test_the_model_page_says_what_a_term_for_the_reference_collisions_changes(
     before = published.loc[raised].ratio
     after = pd.concat([rows.loc[raised].ratio for rows in with_term])
     heavy = [rows.loc[HEAVY].ratio for rows in with_term]
+    street = ("road", "urban_street")
+    # Every worked example whose ratio leaves its interval with either set of terms is named, and
+    # each of them falls below it.
+    for rows in with_term:
+        ratio = rows.ratio[list(severity_model.WORKED_EXAMPLES)]
+        ends = published.loc[ratio.index]
+        assert set(ratio.index[ratio < ends.ratio_low]) == {*raised, HEAVY, street}
+        assert not (ratio > ends.ratio_high).any()
     averages = _table("sev_sensitivity")
     averages = averages[averages.base == AVERAGE].set_index("variant").ratio
     assert (
-        "the ratios of a head-on collision, a car running off the road and a pedestrian struck "
-        f"are {after.min():.2f}–{after.max():.2f} instead of {before.min():.2f}–"
-        f"{before.max():.2f}, and that of a heavy vehicle is {heavy[0]:.2f} or {heavy[1]:.2f}, "
-        f"depending on the terms, instead of {published.loc[HEAVY].ratio:.2f}." in text
+        "five of the table's ratios fall below their intervals: those of a head-on collision, a "
+        f"car running off the road and a pedestrian struck, from {before.min():.2f}–"
+        f"{before.max():.2f} to {after.min():.2f}–{after.max():.2f}; a heavy vehicle's, from "
+        f"{published.loc[HEAVY].ratio:.2f} to {heavy[0]:.2f} or {heavy[1]:.2f}, depending on the "
+        f"terms; and an urban street's, from {published.loc[street].ratio:.2f} to "
+        f"{with_term[0].loc[street].ratio:.2f}." in text
     )
     assert "they were found on every year, the test years included" in text
     # Hardly: by less than a twentieth, about half of what the average's interval allows.
@@ -886,6 +931,18 @@ def test_model_page_gives_the_contrasts_under_other_choices(pages: dict[str, str
         "choices it was built with, and some of those choices move the estimates." in text
     )
     assert text.count("uncertainty of the") == 1
+    # The intervals are centred on terms the penalty shrinks: how often they hold the model's own.
+    coverage = _table("sev_interval_coverage").set_index("level")
+    street = coverage.loc["urban_street"]
+    others = coverage.ratio_coverage.drop(index=["reference", "urban_street"])
+    assert (
+        f"In {street.simulated_sets} sets of outcomes drawn from the model itself, each refitted, "
+        f"that row's ratio averaged {street.mean_refitted_ratio:.2f} where the model's own is "
+        f"{street.ratio:.2f}, and its 95% interval held the model's own in "
+        f"{street.simulated_sets * street.ratio_coverage:.0f} of them. Those of the other rows held "
+        f"theirs in {street.simulated_sets * others.min():.0f}–"
+        f"{street.simulated_sets * others.max():.0f}." in text
+    )
     kept = _under("kept, network read from the road's name")
     heavy, run_off = kept.loc[HEAVY], ("crash_type", "run_off_road")
     assert (
@@ -924,7 +981,8 @@ def test_model_page_gives_the_contrasts_under_other_choices(pages: dict[str, str
         "same crash on an urban street the model finds no clear difference within a junction "
         f"({_ratio(urban.loc[junction], ', ')}) or for a head-on collision "
         f"({_ratio(urban.loc[head_on], ', ')}), and a higher share at a posted limit of "
-        f"40–50 km/h ({_ratio(urban.loc[limit], ', ')})." in text
+        f"40–50 km/h than where the generic limit applied ({_ratio(urban.loc[limit], ', ')})."
+        in text
     )
     # Each changed circumstance was recorded often enough in the reference's light and hours, and
     # the sentence says that the other circumstances of those crashes vary.
@@ -1001,6 +1059,22 @@ def test_the_model_page_cannot_tell_which_ranks_better_through_towns(
     ).replace("-", "−") in text.replace("-", "−")
     assert "does not beat the table" not in text
     assert "except on roads through towns" not in text
+    # Nor, on urban streets too, whether it ranks better than the table split by heavy vehicle.
+    gaps = _table("sev_comparison").set_index(["estimator", "metric", "subset"])
+    gaps = gaps.loc[("road_x_crash_x_heavy_table", "roc_auc_minus_model")]
+    lead = {
+        zone: (-gaps.high[f"zone: {zone}"], -gaps.low[f"zone: {zone}"])
+        for zone in ("interurban", "urban", "through_town")
+    }
+    assert lead["interurban"][0] > 0 > max(lead["urban"][0], lead["through_town"][0])
+    assert (
+        "Against the table that also splits by heavy vehicle, the lead within one kind of road is "
+        "clear only on interurban roads ({:.3f}–{:.3f}, 95% interval). On urban streets it lies between "
+        "{:.3f} and {:.3f} and on roads through towns between {:.3f} and {:.3f}, so the records "
+        "cannot tell there which ranks better.".format(
+            *lead["interurban"], *lead["urban"], *lead["through_town"]
+        )
+    ).replace("-", "−") in text.replace("-", "−")
 
 
 def test_the_model_page_gives_the_coding_limits_of_its_inputs(pages: dict[str, str]) -> None:
@@ -1380,6 +1454,32 @@ def test_catalonia_states_where_a_pooled_ranking_reverses_or_levels_off(
         f"the difference ({share['through-town road'][0]} against "
         f"{share['through-town road'][1]}) is within chance." in text
     )
+    # So with the lighting with the lowest share and the type of crash with the highest: both follow
+    # the zones, and on urban streets a test in each finds the order reversed.
+    lights = shares[shares.dimension == "lighting, by zone"].set_index("label")
+    lit = lights.loc["urban street, night, adequate street lighting"]
+    day = lights.loc["urban street, daylight, clear"]
+    kinds = shares[shares.dimension == "head-on collision, by zone"].set_index("label")
+    head_on = kinds.loc["urban street, head-on collision"]
+    others = kinds.loc["urban street, other type of crash"]
+    assert lit.share > day.share and _fisher(lit, day) < 0.05
+    assert head_on.share < others.share and _fisher(head_on, others) < 0.05
+    pooled = shares.set_index(["dimension", "label"])
+    all_lit = pooled.loc[("lighting", "night, adequate street lighting")]
+    all_head_on = pooled.loc[("crash subtype", "head-on collision")]
+    assert lights[lights.index.str.endswith("night, adequate street lighting")].n.sum() == all_lit.n
+    assert kinds[kinds.index.str.endswith("head-on collision")].n.sum() == all_head_on.n
+    interurban = kinds.loc["interurban road, head-on collision"]
+    assert (
+        "Both rankings follow the zones. Most crashes under adequate lighting "
+        f"({_fmt_pct(lit.n / all_lit.n, 0)}) were on urban streets, where few crashes are fatal, "
+        f"and there {_fmt_pct(lit.share)} of them were fatal against {_fmt_pct(day.share)} of "
+        "those in clear daylight. Head-on collisions were the most often fatal type of crash "
+        f"({_fmt_pct(all_head_on.share)}), but most of them "
+        f"({_fmt_pct(interurban.n / all_head_on.n, 0)}) were on interurban roads; on urban streets "
+        f"{_fmt_pct(head_on.share)} were fatal, against {_fmt_pct(others.share)} of the other "
+        "crashes there." in text
+    )
     # The fatal share rises with the posted limit up to 70 km/h and is level from there. The
     # bands of the figure put 60 with 70 km/h, so the page reads the shape from each limit on its
     # own; overlapping band intervals are not taken to show that the share stops rising.
@@ -1542,8 +1642,8 @@ def test_the_model_notes_disclose_the_surface_and_lighting_coding(pages: dict[st
 
     def groups(row: pd.Series) -> tuple[list[int], list[int]]:
         """The crashes with the code and all of the group, for the fatal ones and the others."""
-        coded = [row.fatal_coded_so, row.crashes_coded_so - row.fatal_coded_so]
-        return coded, [row.fatal, row.crashes - row.fatal]
+        coded = [row.fitted_fatal_coded_so, row.fitted_coded_so - row.fitted_fatal_coded_so]
+        return coded, [row.fitted_fatal, row.fitted - row.fitted_fatal]
 
     for row in (rain, night):
         (fatal, others), (all_fatal, all_others) = groups(row)

@@ -321,6 +321,7 @@ _SCORE_COLUMNS = {
     "log_loss": "Mean log loss of the predictions (lower is better).",
     "calibration_slope": "Slope of a logistic regression of the outcome on the logit of the "
     "prediction (1 when the spread of the predictions is right).",
+    **_bounds("calibration_slope", "calibration_slope", "95% Wald interval"),
     "calibration_intercept": "Intercept of that regression.",
     "calibration_in_the_large": "Intercept with the slope fixed at 1 (0 when the predictions are "
     "right on average).",
@@ -370,6 +371,15 @@ _NO_URBAN_USERS = (
     "the records do not bear out adding a heavy vehicle's term to those of the other road users "
     "(sev_additivity)."
 )
+# How far the crashes behind a contrast bear it out.
+_SEV_SUPPORT = (
+    "Fitted crashes with the changed level (on the changed road, or in the base's zone), whatever "
+    "their other circumstances. The penalty holds near zero the term of a level that few crashes "
+    "have, so where this count is small the ratio stays near 1 and its interval is narrower than "
+    "the records allow."
+)
+# In ``sev_contrasts`` the same average is also given within each kind of road.
+_ON_AVERAGES = f"the rows whose base begins with {severity_model.AVERAGE_BASE}"
 
 # The owners of DGT's road-owner codes, as the Basque owner table's columns name them.
 _OWNERS = {
@@ -2800,6 +2810,35 @@ TABLES: dict[str, Table] = {
             "events": "Of them, crashes with the outcome.",
         },
     ),
+    "q3_one_vehicle_types": Table(
+        "The two crash types that mostly have one vehicle, set with it against a side or "
+        "front-side collision of two (models.one_vehicle_types), in the model of every zone and "
+        "in each zone fitted apart. The number of vehicles is one of the model's predictors, so a "
+        "crash type's own odds ratio compares crashes of as many vehicles. One row per outcome, "
+        "stratum and crash type.",
+        ("dgt",),
+        {
+            "outcome": _OUTCOME,
+            "outcome_label": _OUTCOME_LABEL,
+            "stratum": "all zones (the full model), or the zone fitted apart (street or "
+            "interurban road).",
+            "level": "The crash type.",
+            "against": "The crash type it is compared with, the model's reference.",
+            "crashes": "Crashes of the type in the stratum.",
+            "share_one_vehicle": "Share of them recorded with one vehicle (0 to 1).",
+            "share_one_vehicle_against": "The same share for the type in against (0 to 1).",
+            "odds_ratio_same_vehicles": "The crash type's own odds ratio, against the type in "
+            "against at the same number of vehicles, other predictors held equal.",
+            "odds_ratio": "The odds ratio of the crash type with one vehicle, against the type in "
+            "against with two: odds_ratio_same_vehicles × the odds ratio of one vehicle against "
+            "two, other predictors held equal. An association, not an effect.",
+            "or_low": "Lower end of the 95% Wald interval of odds_ratio, from the covariance of "
+            "the two terms, standard errors clustered by province; empty where either term has no "
+            f"interval, or the sum's own effective_df is below {models.MIN_EFFECTIVE_DF}.",
+            "or_high": "Upper end of that interval.",
+            **_EFFECTIVE_COLUMNS,
+        },
+    ),
     "q3_holdout_summary": Table(
         "The association model fitted without a year term on the years before "
         f"{models.JUNCTION_RECODING_YEAR}, the first year whose Catalan junction flag the model "
@@ -3103,8 +3142,9 @@ TABLES: dict[str, Table] = {
     ),
     "q3_profiles": Table(
         "The association model's predicted probability of each outcome for six named crash "
-        f"profiles in {models.PROFILE_YEAR}, the latest year of the records; predictors not named "
-        "sit at their reference level. One row per profile.",
+        f"profiles in {models.PROFILE_YEAR}, the latest year of the records, predictors not named "
+        "sitting at their reference level, and the recorded share of the crashes with the "
+        "circumstances the profile names. One row per profile.",
         ("dgt",),
         {
             "profile": "The crash profile.",
@@ -3112,6 +3152,12 @@ TABLES: dict[str, Table] = {
             "death_within_30_days": "Predicted probability of a death within 30 days (0 to 1).",
             "death_or_hospitalisation_within_30_days": "Predicted probability of a death, or an "
             "admission to hospital for more than 24 hours, within 30 days (0 to 1).",
+            "crashes": "Crashes the model is fitted on with the circumstances the profile names, "
+            "whatever their others.",
+            "recorded_death_within_30_days": "Share of those crashes with a death within 30 days "
+            "(0 to 1).",
+            "recorded_death_or_hospitalisation_within_30_days": "Share of those crashes with a "
+            "death, or an admission to hospital for more than 24 hours, within 30 days (0 to 1).",
         },
     ),
     # ------------------------------------------------------------------ Catalonia
@@ -3466,7 +3512,8 @@ TABLES: dict[str, Table] = {
         "The Catalan severity model's predicted fatal share for a reference crash, a front-side "
         "collision between two cars or vans, and for each change of it by one circumstance: on an "
         "interurban road and on an urban street; and a heavy vehicle against none, averaged over "
-        "every fitted crash. The model puts the reference crash too low (sev_nearest_crashes). "
+        "every fitted crash and over those on each kind of road. The model puts the reference crash "
+        "too low (sev_nearest_crashes). "
         "Fatal is the Catalan file's label, whose counts equal DGT's crashes with a death within "
         "24 hours. Associations between modelled crashes, not effects. "
         f"{_NO_URBAN_USERS} One row per base, input and level.",
@@ -3474,17 +3521,20 @@ TABLES: dict[str, Table] = {
         {
             **_CONTRAST_COLUMNS,
             **_empty_on(
-                _ON_AVERAGE,
+                _ON_AVERAGES,
                 _bounds("probability", "probability", _SEV_DELTA)
                 | _bounds("base_probability", "base_probability", _SEV_DELTA),
             ),
             **_bounds("ratio", "ratio", _SEV_DELTA),
-            "crashes_with_level": "Fitted crashes with the changed level (on the changed road, "
-            "or in the base's zone), whatever their other circumstances.",
+            "crashes_with_level": _SEV_SUPPORT,
             "crashes_like_scenario": "Of them, those that also share the base's lighting and "
             "time of day or, on a row that changes one of these, the other; empty on "
-            f"{_ON_AVERAGE}.",
-            "base": f"The reference crash, interurban or urban, {_AVERAGE_BASE}.",
+            f"{_ON_AVERAGES}.",
+            "base": f"The reference crash, interurban or urban, {_AVERAGE_BASE}. Three more rows "
+            "average in the same way over the fitted crashes on urban streets, on roads through "
+            "towns and on interurban roads. An average changes the heavy vehicle alone and keeps "
+            "the recorded number of units, so it also reads the model's term in crashes that could "
+            "not hold one more.",
         },
     ),
     "sev_nearest_crashes": Table(
@@ -3505,6 +3555,28 @@ TABLES: dict[str, Table] = {
             "fatal_share": "fatal ÷ crashes.",
             **_bounds("fatal_share", "fatal_share", WILSON),
             "model_mean": "The published model's mean predicted fatal share for those crashes.",
+        },
+    ),
+    "sev_interval_coverage": Table(
+        "How often the 95% intervals of the interurban reference crash and of each worked example "
+        "of the model page hold the severity model's own values: outcomes are drawn from the "
+        "published model for the fitted crashes, and the model is refitted to each set with the "
+        "same penalty. The penalty pulls the refitted terms towards no difference, so an interval "
+        "can hold the value less often than 95%. One row per crash.",
+        ("sct",),
+        {
+            "input": "The circumstance changed from the reference crash, or reference for that "
+            "crash itself.",
+            "level": "The value it is changed to, or reference.",
+            "simulated_sets": "Sets of outcomes drawn and refitted.",
+            "probability_coverage": "Share of the sets in which the interval of the crash's fatal "
+            "share holds the published model's.",
+            "ratio_coverage": "The same for its ratio to the reference crash; empty for the "
+            "reference.",
+            "ratio": "The published model's ratio, from which the outcomes are drawn; empty for "
+            "the reference.",
+            "mean_refitted_ratio": "Geometric mean of the refitted models' ratios; empty for the "
+            "reference.",
         },
     ),
     "sev_sensitivity": Table(
@@ -3575,6 +3647,7 @@ TABLES: dict[str, Table] = {
             "in the province of Barcelona, so in the area without that province the share is not "
             "a recorded province's: it lies between those of the three provinces fitted.",
             **_bounds("ratio", "ratio", _SEV_SUBSET),
+            "crashes_with_level": _SEV_SUPPORT,
             "crashes": "Crashes fitted.",
         },
     ),
@@ -3625,7 +3698,7 @@ TABLES: dict[str, Table] = {
     "sev_comparison": Table(
         "Paired bootstrap intervals of each estimator's scores over the test years and of its "
         "difference from the model's, on the same resampled crashes "
-        f"({metrics.N_BOOT:,} resamples), and of the model's and the two-way table's in each zone. "
+        f"({metrics.N_BOOT:,} resamples), and of the model's and the two tables' in each zone. "
         "The point scores are in sev_rolling_scores. One row per subset, estimator and metric.",
         ("sct",),
         {
@@ -3692,7 +3765,8 @@ TABLES: dict[str, Table] = {
                     f"from {severity_tests.N_BOOT} bootstrap resamples of the test crashes",
                 ),
             ),
-            "calibration_intercept": "Calibration in the large (0 when right on average).",
+            "calibration_in_the_large": "Intercept of a logistic regression of the outcome on the "
+            "logit of the prediction with the slope fixed at 1 (0 when right on average).",
             "calibration_slope": "Calibration slope (1 when the spread is right).",
             **_bounds("calibration_slope", "calibration_slope", "95% Wald interval"),
             "table_roc_auc": "Area under the ROC curve of the table of fatal shares by road and "
@@ -3822,6 +3896,8 @@ TABLES: dict[str, Table] = {
             "fatal_coded_so": "Of them, those with that code.",
             "fitted": "Crashes of the group that the severity model is fitted on.",
             "fitted_coded_so": "Of them, those with that code.",
+            "fitted_fatal": "Fatal crashes among those the model is fitted on.",
+            "fitted_fatal_coded_so": "Of them, those with that code.",
         },
     ),
     "sev_unspecified": Table(
@@ -3833,7 +3909,8 @@ TABLES: dict[str, Table] = {
             "input": f"The model's input, or {severity_model.ANY_UNSPECIFIED}.",
             "recorded_as": "The file's value (Sense especificar: not specified), or posted, "
             f"implausible value; empty on the row {severity_model.ANY_UNSPECIFIED}.",
-            "read_as": "The level of the input it is read as; empty on the row "
+            "read_as": "The level of the input it is read as (not_recorded: no limit posted, the "
+            "generic one for the type of road); empty on the row "
             f"{severity_model.ANY_UNSPECIFIED}.",
             "crashes": "Fitted crashes with the value.",
             "fatal": "Of them, fatal.",

@@ -23,6 +23,21 @@ def test_constant_prediction_has_no_calibration_slope() -> None:
     assert scores["calibration_in_the_large"] == pytest.approx(0.0, abs=1e-8)
 
 
+def test_the_calibration_slope_has_its_interval() -> None:
+    rng = np.random.default_rng(1)
+    p = rng.uniform(0.05, 0.6, 4_000)
+    y = (rng.random(p.size) < p).astype(int)
+    result = metrics.scores(y, p)
+    slope = result["calibration_slope"]
+    low, high = result["calibration_slope_low"], result["calibration_slope_high"]
+    assert low < slope < high
+    assert np.isclose(low + high, 2 * slope)
+    # Four times the crashes, half the width.
+    more = metrics.scores(np.tile(y, 4), np.tile(p, 4))
+    width = more["calibration_slope_high"] - more["calibration_slope_low"]
+    assert np.isclose(width, (high - low) / 2, rtol=1e-6)
+
+
 def test_calibrated_prediction_scores_slope_one() -> None:
     rng = np.random.default_rng(3)
     p = rng.uniform(0.02, 0.6, 40_000)

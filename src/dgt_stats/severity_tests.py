@@ -58,7 +58,7 @@ def _bootstrap_ci(y: np.ndarray, p: np.ndarray) -> dict[str, float]:
 
 
 def _calibration(y: np.ndarray, p: np.ndarray) -> dict[str, float]:
-    """Calibration intercept (in the large) and slope from a logistic recalibration."""
+    """Calibration in the large and slope from a logistic recalibration."""
     p = np.clip(p, 1e-6, 1 - 1e-6)
     logit = np.log(p / (1 - p))
     try:
@@ -67,11 +67,11 @@ def _calibration(y: np.ndarray, p: np.ndarray) -> dict[str, float]:
         large_fit = sm.GLM(
             y, np.ones((len(y), 1)), family=sm.families.Binomial(), offset=logit
         ).fit()
-        intercept = float(large_fit.params[0])
+        in_the_large = float(large_fit.params[0])
     except Exception:  # noqa: BLE001 - a degenerate test set cannot be recalibrated
-        slope, slope_se, intercept = math.nan, math.nan, math.nan
+        slope, slope_se, in_the_large = math.nan, math.nan, math.nan
     return {
-        "calibration_intercept": intercept,
+        "calibration_in_the_large": in_the_large,
         "calibration_slope": slope,
         "calibration_slope_low": slope - 1.96 * slope_se,
         "calibration_slope_high": slope + 1.96 * slope_se,

@@ -650,25 +650,26 @@ def _circumstances() -> list[str]:
             "types and the road named begin": max(
                 float(conditions.or_high.max()), 1 / float(conditions.or_low.min())
             )
-            < min(float(row.or_low) for row in (f.pedestrian, f.head_on, street, place)),
+            < min(float(row.or_low) for row in (f.pedestrian_one, f.head_on, street, place)),
         },
     )
     claims = [
         _claim(
             "Moderate",
-            f"In {f.first_year}–{f.last_year}, against a {f.reference_crash}, a pedestrian struck "
-            f"has {_times(f.pedestrian.odds_ratio)} times the odds of a death "
-            f"({_ci(f.pedestrian.or_low, f.pedestrian.or_high)}) and a head-on collision "
+            f"In {f.first_year}–{f.last_year}, against a {f.reference_crash} of two vehicles, a "
+            "pedestrian struck by one has "
+            f"{_times(f.pedestrian_one.odds_ratio)} times the odds of a death "
+            f"({_ci(f.pedestrian_one.or_low, f.pedestrian_one.or_high)}) and a head-on collision "
             f"{_times(f.head_on.odds_ratio)} ({_ci(f.head_on.or_low, f.head_on.or_high)}), "
-            "averages weighted towards interurban roads, which have "
-            f"{_fmt_pct(f.interurban_share, 0)} of the crashes with a death; on urban streets "
-            f"alone a head-on one has {_times(street.odds_ratio)} "
+            "averages weighted towards interurban roads "
+            f"({_fmt_pct(f.interurban_share, 0)} of the crashes with a death); on urban streets "
+            f"alone a head-on one {_times(street.odds_ratio)} "
             f"({_ci(street.or_low, street.or_high)}). A conventional interurban road has "
             f"{_times(place.odds_ratio)} times an urban street's odds "
             f"({_ci(place.or_low, place.or_high)}), and "
             f"{_times(alternatives.odds_ratio.min())} to {_times(alternatives.odds_ratio.max())} "
-            "in the other fits that keep the outcome out of the predictors. Unlit darkness has "
-            f"{_times(dark.odds_ratio)} times daylight's odds ({_ci(dark.or_low, dark.or_high)}) "
+            "in the other fits without the outcome in the predictors. Unlit darkness has "
+            f"{_times(dark.odds_ratio)} times daylight's ({_ci(dark.or_low, dark.or_high)}) "
             f"and rain {_times(rain.odds_ratio)} times clear weather's "
             f"({_ci(rain.or_low, rain.or_high)}).",
         ),
@@ -703,8 +704,6 @@ def _circumstances() -> list[str]:
 def _catalonia() -> list[str]:
     c = regional._catalonia_facts()
     m = models._facts()
-    through_model = float(m.zone["through_town"].roc_auc)
-    through_table = float(m.zone_table["through_town"].roc_auc)
     pooled = m.pooled
     # Every claim of this section is one of the two pages', whose checks stop the build first. The
     # counts: "fatal counts equal DGT's 24-hour counts in every province-year", "crashes on
@@ -717,7 +716,9 @@ def _catalonia() -> list[str]:
     # nearest the reference and the urban street, below it, and for no other row of the table",
     # "the model ranks crashes better than the table", "the model ranks crashes better than the
     # table that also splits by heavy vehicle, by less than it beats the two-way table", "on roads
-    # through towns the crashes are too few to tell whether the model or the table ranks better".
+    # through towns the crashes are too few to tell whether the model or the table ranks better",
+    # "within a kind of road the model ranks crashes better than the table that also splits by heavy
+    # vehicle beyond chance on interurban roads alone".
     claims = [
         _claim(
             "Strong",
@@ -728,7 +729,7 @@ def _catalonia() -> list[str]:
             f"share was {_fmt_pct(c.interurban.share)} on interurban roads and "
             f"{_fmt_pct(c.urban.share)} on urban streets, {_fmt_pct(c.heavy.share)} with a "
             f"heavy vehicle involved and {_fmt_pct(c.top_type.share)} in head-on collisions "
-            "(the highest of any kind of crash).",
+            f"({_fmt_pct(c.head_on_urban.share)} on urban streets).",
         ),
         _claim(
             "Moderate",
@@ -746,9 +747,8 @@ def _catalonia() -> list[str]:
             f"(ROC-AUC {_times(pooled.loc['model'].roc_auc, 2)} against "
             f"{_times(pooled.loc['road_x_crash_table'].roc_auc, 2)}) and, by less, than one also "
             "split by heavy vehicle "
-            f"({_times(pooled.loc['road_x_crash_x_heavy_table'].roc_auc, 2)}); on roads through "
-            f"towns ({_times(through_model, 2)} against {_times(through_table, 2)}) crashes are "
-            "too few to tell.",
+            f"({_times(pooled.loc['road_x_crash_x_heavy_table'].roc_auc, 2)}), though not clearly "
+            "on every kind of road.",
         ),
     ]
     # The limit, on the first of the two pages: "deaths after the first 24 hours are commoner after
@@ -908,7 +908,7 @@ def render() -> str:
         f"{int(yearbook.max())}, police crash records for Spain ({national}, from DGT, Spain's "
         f"traffic authority), Catalonia ({catalonia}) and Barcelona ({barcelona}), and "
         "kilometres by driver age. Every result is descriptive or an association in recorded "
-        "data, not a causal effect. The evidence and checks are on the [site]({SITE_URL}/). "
+        f"data, not a causal effect. The evidence and checks are on the [site]({SITE_URL}/). "
         "Strength: **Strong** is counted, or an interval far from no effect that survives the "
         "checks. **Moderate** is clear on the central assumptions, open to a stated alternative. "
         "**Weak** is suggestive. **Not established**: the data cannot tell. Unnamed bracketed "

@@ -17,6 +17,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -61,6 +62,7 @@ NEEDED = (
     "sev_choices",
     "sev_condition_coding",
     "sev_contrasts",
+    "sev_interval_coverage",
     "sev_sensitivity",
     "sev_stability",
     "speed_severity_pooled",
@@ -198,6 +200,18 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         _fatal("pedestrian involved, by zone", "urban street, pedestrian involved", 290),
         "within each of the two largest zones, interurban roads and urban streets, a test finds",
     ),
+    "head-on collisions no less often fatal than others on urban streets": (
+        regional.page_catalonia,
+        "cat_fatal_share",
+        _fatal("head-on collision, by zone", "urban street, head-on collision", 27),
+        "on urban streets a test finds them less often fatal than the other crashes",
+    ),
+    "lit nights not told apart from clear daylight on urban streets": (
+        regional.page_catalonia,
+        "cat_fatal_share",
+        _fatal("lighting, by zone", "urban street, night, adequate street lighting", 135),
+        "most crashes under adequate street lighting are on urban streets, where a test finds",
+    ),
     "through-town roads not told apart from urban streets": (
         regional.page_catalonia,
         "cat_fatal_share",
@@ -256,6 +270,12 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         "sev_contrasts",
         _set({"base": "urban", "level": "head_on"}, "ratio_high", 0.98),
         "on an urban street the model finds no clear difference within a junction or for a head-on",
+    ),
+    "an urban street's interval that holds the model's ratio as often as the others": (
+        models.page_severity_models,
+        "sev_interval_coverage",
+        _set({"level": "urban_street"}, "ratio_coverage", 0.95),
+        "its interval holds the model's own less often than 95%, while those of the others",
     ),
     "a published choice that predicted worse": (
         models.page_severity_models,
@@ -819,8 +839,19 @@ def test_the_severity_figure_is_described_by_its_groups_and_their_intervals(
     drawn = groups[groups.estimator.isin(("model", "road_x_crash_table"))]
     assert drawn.mean_predicted.between(drawn.observed_low, drawn.observed_high).all()
     alt = re.search(r'alt="(Dot chart of the observed share[^"]*)"', pages["severity-models"])
-    assert html.unescape(alt.group(1)).endswith(
-        "; every group's prediction lies within the 95% interval of the share observed."
+    text = html.unescape(alt.group(1))
+    assert "; every group's prediction lies within the 95% interval of the share observed" in text
+    # The one the interval holds by less than a tenth of a point is named, with its numbers.
+    model = groups[groups.estimator == "model"]
+    margin = np.minimum(
+        model.mean_predicted - model.observed_low, model.observed_high - model.mean_predicted
+    )
+    near = model.loc[margin.idxmin()]
+    assert (margin < 0.001).sum() == 1
+    assert text.endswith(
+        f" observed, that of the model's {near.group:.0f}th group just inside it "
+        f"({100 * near.mean_predicted:.1f}% estimated and {100 * near.observed:.1f}% observed, "
+        f"{100 * near.observed_low:.1f}–{100 * near.observed_high:.1f}%)."
     )
 
 
